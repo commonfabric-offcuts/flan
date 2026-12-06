@@ -28,7 +28,7 @@ and points to where it is defined or where it comes from.
   digits. Defined in: [Minimal whole
   numbers](./data-model/README.md#minimal-whole-numbers),
   [Tags](./data-model/README.md#tags).
-* A tag with a prefix has a version; an instance's tag (a type tag) always does.
+* A tag with a prefix has a version; a pickle's tag (a type tag) always does.
   Defined in: [Tags](./data-model/README.md#tags).
 * An unquoted symbol is at most 10 identifiers and a version, under the tag
   limits. Defined in: [`symbol`](./data-model/symbol.md#fval1-syntax),
@@ -36,7 +36,7 @@ and points to where it is defined or where it comes from.
 * An unquoted record key is in the tag syntax, under its limits, or is a minimal
   whole number of any length. Defined in:
   [`record`](./data-model/record.md#fval1-syntax).
-* FVAL1 and FVJ1 carry an instance only with a type tag, and a hash only with a
+* FVAL1 and FVJ1 carry a pickle only with a type tag, and a hash only with a
   tag in the tag syntax. Defined in: [Tags in
   interchange](./data-model/README.md#tags-in-interchange).
 
@@ -103,7 +103,7 @@ The quoted forms have no length limit of their own.
 * A `hash` payload is at least one byte. Defined in:
   [`hash`](./data-model/hash.md#fval1-syntax).
 * A `KeyPair@1` algorithm is a non-empty string, where FVJ1 takes one. Defined
-  in: [Standard instance tags](./data-model/standard-instance-tags.md#keypair1).
+  in: [Standard pickle tags](./data-model/standard-pickle-tags.md#keypair1).
 
 ### Structures
 
@@ -163,11 +163,11 @@ about 1,200 calls deep, by the shape of the function's body.
 ### Nesting depth
 
 * **Reading text.** FVAL1, FVJ1, JSON, and JSONC text is read to 512 levels of
-  nesting, counted as levels of the value: each array, record, and instance is a
-  level, so an instance whose payload is an array or a record is two, and no
+  nesting, counted as levels of the value: each array, record, and pickle is a
+  level, so a pickle whose payload is an array or a record is two, and no
   other value is a level (a `quant` included). In FVJ1, an escape (`/object`,
   `/quote`), a `/hole` entry, and a standard type's state (that of a standard
-  instance tag included) are none, so a value's JSON can nest deeper than the
+  pickle tag included) are none, so a value's JSON can nest deeper than the
   value.
   Text nested deeper is a syntax error, located at the token where the level
   past the limit begins (in FVJ1, the `[` or `{` where that value's text
@@ -198,13 +198,13 @@ about 1,200 calls deep, by the shape of the function's body.
   is, so a literal whose arrays and records nest past 512 levels within it is
   the same syntax error. Nesting through what the expression grammar reads,
   inside a literal or outside one (parentheses, an expression that begins with
-  a variable, an instance literal's parenthesized payload, a spread's operand,
+  a variable, a pickle literal's parenthesized payload, a spread's operand,
   a method call's or a call's arguments, a bracket form's key, a block, an
   `if`, an operator's operands), is not counted that way: it recurses, and is
   guaranteed to **256 levels**, the limit on Flan source nesting. Deeper may
   work or may not; past what the engine's call stack holds, the run ends with
   the engine's own error, as below. So a value nested deeper than 256 levels
-  through instances is read from input or built, not written as one literal.
+  through pickles is read from input or built, not written as one literal.
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
   method `op :==:`, and the library's `equals()`, which are one
   implementation) and the order (the comparisons `:<=>:`, `:<:`, `:<=:`,
@@ -219,11 +219,11 @@ about 1,200 calls deep, by the shape of the function's body.
   first, or one of a value with itself. The comparison is recursive, since a
   value's parts are compared by their own methods: a comparison at the limit
   takes up to about a third of the engine's default call stack (records;
-  arrays, about a fifth; instances, about a sixth), so the limit holds when
+  arrays, about a fifth; pickles, about a sixth), so the limit holds when
   the comparison is called with at least that much of the stack free, as from
   a program's top level. Without the limit, such a call would reach the end of
   the stack at about 1,650 levels of records, 2,500 of arrays, or 2,850 of
-  instances. The intra-type comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`,
+  pickles. The intra-type comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`,
   and `<=>`, and the methods `op ==` and `op <=>`) have the same limit, in
   the same count, and are recursive in the same way: a comparison settled
   above the limit, or of a value with itself, is not an error.
@@ -245,7 +245,7 @@ about 1,200 calls deep, by the shape of the function's body.
 | A value of nested arrays, written in the `debug` form | about 3,600 levels |
 | A Flan program: nested parentheses | about 1,050 levels |
 | A Flan program: nested constructions, as in `[([(...)])]` | about 520 levels |
-| A Flan program: nested instance payloads, as in `#T@1(#T@1(...))` | about 520 levels |
+| A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))` | about 520 levels |
 | A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 1,050 levels |
 | A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 1,050 levels |
 | A Flan program: nested blocks, as in `{ => { => ... } }` | about 780 levels |

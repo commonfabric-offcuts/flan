@@ -1266,9 +1266,9 @@ one before it counts once:
   digits that begin `0x`, `0X`, or `base64`), `hashes` (several tags, empty and
   of 32 bytes, the same base64 digits), `quants` (the standard quant units
   with `int` and `float` values, other units, every number form, and
-  instances under the standard units' FVJ1 tags), `arrays` (holes singly and
+  pickles under the standard units' FVJ1 tags), `arrays` (holes singly and
   in runs, up to 2^32 - 1), `records` (keys in and out of identifier and tag
-  form), `instances` (the two standard instance tags with valid and malformed
+  form), `pickles` (the two standard pickle tags with valid and malformed
   payloads, and other tags), `nesting` (to the limit of 512 levels, past it,
   and far past it), `documents` (the bench documents, and smaller ones of
   their shapes), and `malformed` (valid texts of the others, truncated or with
@@ -1351,7 +1351,7 @@ expect state-in-the-new-form-now-reads
   status: failure to success
   baseline stderr: /Bad state for `KeyPair@1`/
 
-expect hash-is-plain-instance-hash
+expect hash-is-plain-pickle-hash
   modes: hash
   input: /KeyPair@1|Unavailable@1/
   stdout: /^(#base64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/

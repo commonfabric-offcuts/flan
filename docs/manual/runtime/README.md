@@ -36,7 +36,7 @@ Contents:
 * [The terminal](./terminal.md): the object through which a program reaches
   the controlling terminal: whether there is one, and its background color.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
-  comparison, arithmetic, and bitwise operators and the instance, array,
+  comparison, arithmetic, and bitwise operators and the pickle, array,
   and record literals with expressions in them call.
 * [Comparisons](./comparison.md): the intrinsics object's comparison
   methods, which the comparison operators call: `:==:` and `:!=:`, which say
@@ -46,17 +46,17 @@ Contents:
 
 ## Runtime values
 
-A runtime value is an [`instance`](../data-model/instance.md) whose tag is in
+A runtime value is a [`pickle`](../data-model/pickle.md) whose tag is in
 the `core.` namespace, which is reserved by convention for the system rather
 than applications (see [the `core.`
-namespace](../data-model/instance.md#the-core-namespace)), and whose payload is
-a record of what it describes. It is an instance so that it
-needs no type of its own: `.type` is `@instance`, and `.tag` and `.payload`
-work as for any instance. Each page here also names shortcut getters for the
+namespace](../data-model/pickle.md#the-core-namespace)), and whose payload is
+a record of what it describes. It is a pickle so that it
+needs no type of its own: `.type` is `@pickle`, and `.tag` and `.payload`
+work as for any pickle. Each page here also names shortcut getters for the
 payload's fields.
 
-Being an instance, a runtime value is hashed and compared like any other: it has
-a hash, and an instance written in a program with the same tag and payload is
+Being a pickle, a runtime value is hashed and compared like any other: it has
+a hash, and a pickle written in a program with the same tag and payload is
 equal to it and indistinguishable from it afterward. It is not meant for
 interchange, and its tag has a prefix and no version, the recommended form of a
 tag outside interchange. Such a tag is outside the interchange syntax, since the
@@ -119,7 +119,7 @@ its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
 
 The [intrinsics object](./intrinsics.md), which every vat shares, is what
 `core:intrinsics` holds. The comparison, arithmetic, and bitwise operators
-and the instance, array, and record literals with expressions in them call
+and the pickle, array, and record literals with expressions in them call
 its methods without any name being looked up (see
 [Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
 binding of the name `intrinsics` does not change what they do.
@@ -170,7 +170,7 @@ true
 ```
 
 An identity-bearing object is a value like any other in most respects: it
-can be an array element, a record value, an instance's payload, or an
+can be an array element, a record value, a pickle's payload, or an
 argument, `.type` yields its type's symbol, and it takes `.hash()`. It
 differs where data is required:
 

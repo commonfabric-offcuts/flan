@@ -76,8 +76,8 @@ ordinary syntax are:
   text is read character by character after that, and its holes'
   contents as tokens, so an error in its text is located at the character.
 * A word: the longest run of letters, digits, and `_` starting with a letter
-  or `_`, optionally continued by one `@` and more word characters (an
-  instance tag with a version is one word). So `_1` is a word, not a number.
+  or `_`, optionally continued by one `@` and more word characters (a
+  pickle tag with a version is one word). So `_1` is a word, not a number.
 * A symbol: `@` immediately followed by a string, or by a word with the
   continuation an unquoted tag has: each `.` that a word character follows,
   with the run after it, and then one `@` and more word characters
@@ -124,7 +124,7 @@ The location is a 1-based line and column within the text being parsed.
   * **The start of the construct**, for an unterminated block comment (the
     `/*`), and for something missing inside a token being formed: the name
     after `@` in a symbol (located just past the `@`), or the `{` after `\u`
-    in a string escape (located at the backslash). An instance's tag, which
+    in a string escape (located at the backslash). A pickle's tag, which
     must begin right after its `#`, is located the same way: just past the
     `#`.
 
@@ -144,7 +144,7 @@ it reports depends on whether a token is present in its place:
 * `Expected <what>.` -- Nothing is present: the text ends where something is
   required (or, in a list of statements, a line break ends the expression
   there). Also used for the cases of something missing right after a
-  marker (after `@` in a symbol, after `#` in an instance, and after `\u`),
+  marker (after `@` in a symbol, after `#` in a pickle, and after `\u`),
   where the text that follows is not what the marker needs.
 
 `<what>` is drawn from one list of phrases, given in the catalog, so that the
@@ -184,9 +184,9 @@ between the backticks instead, so a string shows with its double quotes, as in
     (below).
   * `` `:` `` -- after a record key, after a hash tag which is a string, or
     after a `quant`'s unit.
-  * `` `(`, `[`, or `{` `` -- after an instance tag, where the payload
+  * `` `(`, `[`, or `{` `` -- after a pickle tag, where the payload
     begins.
-  * `` `)` `` -- after the payload in parentheses of an instance, in FVAL1.
+  * `` `)` `` -- after the payload in parentheses of a pickle, in FVAL1.
     (In a program, those parentheses hold an expression, which ends as a
     parenthesized expression does, with `` `)` ``.)
   * `` an expression `` -- at the start of an expression, when the
@@ -228,8 +228,8 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `a unit` -- where a `quant`'s unit is required, first inside its
     brackets.
   * `a record key` -- where a record key is required.
-  * `a tag` -- where an instance or hash tag is required. After an
-    instance's `#`, it is `Expected a tag.` located just past the `#`
+  * `a tag` -- where a pickle or hash tag is required. After a
+    pickle's `#`, it is `Expected a tag.` located just past the `#`
     whenever whitespace or a comment comes next, whatever follows, since the
     tag must immediately follow the `#` (as with the symbol case above).
   * `` `[` `` -- after the base of a `blob` or `hash` value (`#base64(1)`),
@@ -370,8 +370,8 @@ Each of these is located at the start of the offending token.
   expression or a `void` entry in it may repeat a key, the later winning;
   see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
   objects have the same message, [below](#json-syntax-errors).
-* `Invalid tag: `<word>`.` -- An unquoted instance or hash tag, or `quant`
-  unit (for an instance or a unit, a word or number token; for a hash, the
+* `Invalid tag: `<word>`.` -- An unquoted pickle or hash tag, or `quant`
+  unit (for a pickle or a unit, a word or number token; for a hash, the
   first run inside the brackets, which a `:` follows) whose name is not a
   `.`-joined sequence of identifiers, such as `a.1` or `a.1_`, or, for a
   hash, `x-y` or a run of digits written before a `:` (`#0x[01:02]`). Also a
@@ -381,25 +381,25 @@ Each of these is located at the start of the offending token.
   other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there `<word>`
   is the run of letters, digits, and `_` after the `#`, located just past the
   `#`.
-* `Invalid tag version: `<word>`.` -- An instance or hash tag, or `quant`
+* `Invalid tag version: `<word>`.` -- A pickle or hash tag, or `quant`
   unit, whose
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
   such as `Abc@0`, `Abc@01`, or `Abc@`.
-* `Cannot use the instance tag `<tag>` in FVAL1: it is not a valid type tag.`
-  -- In FVAL1, an instance tag outside the
+* `Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid type tag.`
+  -- In FVAL1, a pickle tag outside the
   [type tag syntax](../data-model/README.md#tags): any quoted tag
   (`"Odd Tag"`, and `"Abc@1"` too), which Flan reads; or an unquoted one
   with no version, such as `core.DataFormat`, which Flan reads too, or `widget`,
   which Flan reports as the next entry states. `<tag>` is as written, quotes included. A tag malformed
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
-* ``The instance tag `<word>` must be quoted: write `#"<word>"`.`` -- In
+* ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In
   Flan, a `#` followed by an identifier other than
   `base64` and `quant` (which begin a [`blob`](../data-model/blob.md) or
   [`hash`](../data-model/hash.md) value in base64 and a
   [`quant`](../data-model/quant.md)), an unquoted tag of a single component
   with no version, whatever comes after it:
-  `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such an instance tag is written
-  quoted (see [`instance`](../data-model/instance.md#flan-syntax)). `<word>`
+  `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such a pickle tag is written
+  quoted (see [`pickle`](../data-model/pickle.md#flan-syntax)). `<word>`
   is as written.
 * `Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.` -- The
   same, for a hash's algorithm tag outside the
@@ -658,10 +658,10 @@ value's description (``a value of type `<type>` ``, or `` `true` `` or
 `` `false` `` for a `boolean`), and `<name>` and `<key>` a name and a
 keyword:
 
-* `Expected a Flan AST node; got <what>.` -- a value which is not an
-  `instance`; or ``... got an instance tagged `<tag>`.`` for an instance
+* `Expected a Flan AST node; got <what>.` -- a value which is not a
+  `pickle`; or ``... got a pickle tagged `<tag>`.`` for a pickle
   whose tag is not in the `core.flan.ast` namespace.
-* ``Unknown Flan AST type `<tag>`.`` -- an instance of a tag in the
+* ``Unknown Flan AST type `<tag>`.`` -- a pickle of a tag in the
   namespace which names no type, or another version of one.
 * ``Expected an expression; got a `<type>`.`` -- a `VarDef`, a `VarSet`,
   an `Import`, or a `Program` where an expression must be (a `Program`
@@ -975,7 +975,7 @@ evaluated:
   so on: those of a call with an argument spread); ``the value of a
   `const` ``, ``the value of a `let` ``, and `the value of an assignment`;
   `an if test`; and, from the library's `evaluate()`, `a result`. (The
-  operands of a comparison operator, an instance's tag and payload, an array literal's elements, spreads'
+  operands of a comparison operator, a pickle's tag and payload, an array literal's elements, spreads'
   operands, and hole counts, and a record literal's computed keys and
   values and spreads' operands are method arguments: see
   [`intrinsics`](../runtime/intrinsics.md), [arrays](./ast.md#arrays), and
@@ -1113,10 +1113,10 @@ evaluated:
   `{ (1): 1 }` reports
   `` Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`. ``,
   at the argument.) The
-  [method `instance`](../data-model/instance.md#the-method-instance)
-  reports a tag which is not a `symbol` the same way, as `Instance tag`, at
+  [method `pickle`](../data-model/pickle.md#the-method-pickle)
+  reports a tag which is not a `symbol` the same way, as `Pickle tag`, at
   the call: `#(1)(2)` reports
-  `` Instance tag must be a value of type `symbol`; got `int`. ``
+  `` Pickle tag must be a value of type `symbol`; got `int`. ``
   An [`if`](./README.md#if)'s test which produces a value other than a
   `boolean` reports `If test`, at the test: `if (1) { => 2 }` reports
   `` If test must be a value of type `boolean`; got `int`. ``
@@ -1183,7 +1183,7 @@ evaluated:
   only two values of one type. So `1 == 1.` reports `` Cannot compare
   values of different types: `int`, `float`. `` Only the two values
   compared, or the values of two `quant`s of one unit, can be of different
-  types this way: the parts of arrays, records, and instances are compared
+  types this way: the parts of arrays, records, and pickles are compared
   as the inter-type comparisons compare them, so `[1, "x"] == [2, 5]` is
   `false`. (The inter-type comparisons compare values of any two types.)
   The method `op :<=>:` reports the same for an argument which is not of
@@ -1199,7 +1199,7 @@ evaluated:
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
   A comparison, of either set, or the method `op :==:`, `op :<=>:`,
   `op ==`, or `op <=>`, on two values whose comparison goes more
-  than 512 levels down, each array, record, and instance a level: an
+  than 512 levels down, each array, record, and pickle a level: an
   implementation
   [limit](../limits.md#nesting-depth).
 * `Arguments must not have holes; index <index> is a hole.` -- The
@@ -1336,7 +1336,7 @@ evaluated:
 
 ### FVAL1 encoding errors
 
-Writing a value as FVAL1 is a runtime error for a value with an instance tag
+Writing a value as FVAL1 is a runtime error for a value with a pickle tag
 outside the [type tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
 `core.DataFormat`, or one which only the quoted syntax can write; and for one with
@@ -1348,7 +1348,7 @@ library](../runtime)'s values are errors this way. The
 location only when it comes from a method call, such as a data format's
 `write`:
 
-* `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
+* `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
 * `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit.
 * `` Cannot write a value of type `<type>` as FVAL1. `` -- An
@@ -1361,28 +1361,28 @@ Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
 with a tag the format cannot carry, and for a `quant` it has no form for. The
 message has a location only when it comes from a method call:
 
-* `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
+* `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
   of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
   this way, and so are the [runtime library](../runtime)'s values.
 * `` Cannot write a value of type `<type>` as FVJ1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects),
   as for FVAL1 above.
-* ``Cannot write an instance tagged `<tag>` as FVJ1: the tag conflicts with
+* ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
   `Bytes@1`, `Hash@1`, `SpecialNumber@1`, `Symbol@1`, and `Undefined@1`),
-  which read back as a value of that type rather than as an instance.
-* `` Cannot write an instance tagged `<tag>` as FVJ1: <problem> `` -- The tag
-  is one of the [standard instance
-  tags](../data-model/standard-instance-tags.md), whose instances FVJ1 writes
+  which read back as a value of that type rather than as a pickle.
+* `` Cannot write a pickle tagged `<tag>` as FVJ1: <problem> `` -- The tag
+  is one of the [standard pickle
+  tags](../data-model/standard-pickle-tags.md), whose pickles FVJ1 writes
   as the tag's state, and the payload is not one the tag takes. `<problem>`
   is one of the [payload problems](#payload-problems).
-* `` Cannot write an instance tagged `<tag>` as FVJ1: the tag is FVJ1's form of
+* `` Cannot write a pickle tagged `<tag>` as FVJ1: the tag is FVJ1's form of
   a `quant`, written `#quant[<unit>: <int>]`. `` -- The tag is FVJ1's tag of
   one of the [standard quant units](../data-model/quant.md#overview-and-semantics)
   (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`),
-  which reads back as a `quant` rather than as an instance. `<unit>` is the
+  which reads back as a `quant` rather than as a pickle. `<unit>` is the
   unit whose tag it is.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
   outside the [tag syntax](../data-model/README.md#tags), as for
@@ -1396,8 +1396,8 @@ message has a location only when it comes from a method call:
 
 #### Payload problems
 
-What is wrong with the payload of an instance under a [standard instance
-tag](../data-model/standard-instance-tags.md), as the FVJ1 encoding error
+What is wrong with the payload of a pickle under a [standard pickle
+tag](../data-model/standard-pickle-tags.md), as the FVJ1 encoding error
 above states it. The payload is
 checked in this order, and the first problem found is the one reported: its
 type; each property, in key order, for whether the tag allows it and then for
@@ -1425,7 +1425,7 @@ has a location only when it comes from a method call:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
-  `hash`, `instance` (the [runtime library](../runtime)'s values
+  `hash`, `pickle` (the [runtime library](../runtime)'s values
   included), `iota`, and `object`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.

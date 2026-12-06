@@ -21,22 +21,22 @@ each type's page lists.
 Contents:
 
 * The type pages, listed under [Types](#types).
-* [Standard instance tags](./standard-instance-tags.md): the two tags of the
-  `labs` data model whose instances FVJ1 gives forms of its own.
+* [Standard pickle tags](./standard-pickle-tags.md): the two tags of the
+  `labs` data model whose pickles FVJ1 gives forms of its own.
 * [Hashing](./hashing.md): `.hash()` and the hash algorithms.
 
 ## Values
 
 * Every value has exactly one type, one of those listed below, and the
   getter call `.type` names it.
-* A value is a tree. An `array`, a `record`, or an `instance` contains other
+* A value is a tree. An `array`, a `record`, or a `pickle` contains other
   values, which may contain values in turn; nothing contains itself.
 * A value is its content, and nothing else. Two texts with the same content,
   such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`, denote the
   same value, and the value keeps no trace of which text it came from. Values
   that are [equal](#equality) have the same [hash](./hashing.md).
 * Values of different types are never equal: the integer `1` is not the float
-  `1.`, the symbol `@abc` is not the string `"abc"`, and an instance tagged
+  `1.`, the symbol `@abc` is not the string `"abc"`, and a pickle tagged
   `Bytes@1` is not a `blob`, whatever its payload.
 
 ## Equality
@@ -54,7 +54,7 @@ What "the same content" means for each type:
   `-0.` is not equal to `0.`. (IEEE 754's own comparison says the opposite
   of both.) Two floats are equal exactly when FVAL1 writes them the same.
 * [`hash`](hash.md) -- Equal algorithm tags, and equal payloads.
-* [`instance`](instance.md) -- Equal tags, and equal payloads.
+* [`pickle`](pickle.md) -- Equal tags, and equal payloads.
 * [`int`](int.md) -- The same integer.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type's one value
   is equal to itself.
@@ -69,7 +69,7 @@ What "the same content" means for each type:
   any other.
 * [`symbol`](symbol.md) -- The same string.
 
-A value's parts (an array's elements, a record's values, an instance's tag
+A value's parts (an array's elements, a record's values, a pickle's tag
 and payload, a `quant`'s unit and value, a `hash`'s tag and payload) are
 compared by this same definition, each with the part at its position in the
 other value: two parts of different types are not equal, and for two of one
@@ -79,7 +79,7 @@ parts of different types at a position, those are not equal, and neither are
 the values that contain them.
 
 This implementation compares values nested up to 512 levels, each array,
-record, and instance a level. Past that, the comparison is a runtime error:
+record, and pickle a level. Past that, the comparison is a runtime error:
 `Cannot compare the values: nesting too deep: more than 512 levels.` See
 [limits](../limits.md#nesting-depth).
 
@@ -103,7 +103,7 @@ is before the other.
 
 Two values of different types are in the order of the names of their types,
 whatever the values. The names in order: `array`, `blob`, `boolean`, `float`,
-`hash`, `instance`, `int`, `iota`, `null`, `object`, `quant`, `record`,
+`hash`, `int`, `iota`, `null`, `object`, `pickle`, `quant`, `record`,
 `string`, `symbol`, `undefined`. So every `float` is before every `int`, and
 every string before every symbol.
 
@@ -118,7 +118,7 @@ Two values of one type are in the order the type defines:
 * [`float`](float.md) -- By number, from `-infinity` up to `+infinity`, with
   `-0.` before `0.`, and with `nan` after every other `float`.
 * [`hash`](hash.md) -- By algorithm tag, and for two of one tag, by payload.
-* [`instance`](instance.md) -- By tag, and for two of one tag, by payload.
+* [`pickle`](pickle.md) -- By tag, and for two of one tag, by payload.
 * [`int`](int.md) -- By number.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type has one
   value, which is equal to itself.
@@ -170,10 +170,10 @@ for any two values, parts and all, but for two types, `float` and `quant`.
 So they differ from those comparisons only at the top: what is compared
 must be of one type, and two `float`s or two `quant`s are compared their
 own way. The parts of an [`array`](array.md), a [`record`](record.md), or
-an [`instance`](instance.md) are compared as [equality](#equality) and the
+a [`pickle`](pickle.md) are compared as [equality](#equality) and the
 [order](#order) compare them, a `float` among them included, so that two
 arrays of different lengths, two records of different keys, and two
-instances of different tags are compared, not an error: `[1, 2]` is not
+pickles of different tags are compared, not an error: `[1, 2]` is not
 equal to `[1, 2, 3]`, and is before it. Two
 [`object`](../runtime/object.md)s are of one type whatever their classes,
 and are compared by identity and sequence number. (That may change if types
@@ -194,7 +194,7 @@ The two types compared their own way:
 So the intra-type order is partial only because of `float`s and `quant`s
 with `float` values: a `nan` or a `quant` whose value is `nan` is not equal
 to itself, and "not before" does not mean "equal or after" for them. Inside
-an array, a record, or an instance, a `nan` is compared as equality and the
+an array, a record, or a pickle, a `nan` is compared as equality and the
 order compare it: `[nan]` is equal to `[nan]`, and `[-0.]` is before `[0.]`,
 by these comparisons as by those.
 
@@ -217,7 +217,7 @@ comparisons, and so are the universal methods
 * [`boolean`](boolean.md) -- `true`
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `#base64[md5: CY9rzUYh03PK3k6DJie09g]`
-* [`instance`](instance.md) -- `#MyType@123 { x: 876 }`
+* [`pickle`](pickle.md) -- `#MyType@123 { x: 876 }`
 * [`int`](int.md) -- `76543`
 * [`null`](null.md) -- `null`
 * [`quant`](quant.md) -- `#quant[durationNsec: 123123456]`
@@ -233,15 +233,15 @@ Taken together, these cover:
   number is never an `int`.)
 * Further territory available in JavaScript: `blob`, `int` (arbitrary
   precision; equivalent to JavaScript `bigint`), `symbol`, and `undefined`.
-* A general `instance` type, which is meant to be a catch-all for type-tagged
+* A general `pickle` type, which is meant to be a catch-all for type-tagged
   data (which isn't mistaken for any other type), a `hash` type for the
   common special case of a tagged digest, and a `quant` type for a number
   with a unit.
 * The other kinds of value of the Fabric data model: the temporal quantities,
   each as a `quant` under one of the [standard quant
   units](quant.md#overview-and-semantics) (`#quant[epochDay: 20000]`), and
-  key pairs and markers of unavailable data, each as an instance under one of
-  the [standard instance tags](standard-instance-tags.md)
+  key pairs and markers of unavailable data, each as a pickle under one of
+  the [standard pickle tags](standard-pickle-tags.md)
   (`#Unavailable@1 { reason: "pending" }`).
 
 Other sensible basic types may be added over time. See
@@ -311,7 +311,7 @@ not.
 
 ### Tags
 
-A **tag** names a kind of thing: the tag of an [`instance`](instance.md)
+A **tag** names a kind of thing: the tag of a [`pickle`](pickle.md)
 names the type of its payload, the tag of a [`hash`](hash.md) names the
 algorithm that made it, and the unit of a [`quant`](quant.md) is a tag that
 names a unit. All are written in the **tag syntax** of the data model's
@@ -334,7 +334,7 @@ component ::= identifier
   `com.example.Digest@2` are tags, while `com.example.Digest` is not.
 * A **type tag** is a tag with a version, whatever its prefixes: `Donut@2`,
   `widget@1`, `quote@1`, and `com.example.Widget@2` are type tags, while
-  `Widget`, `widget`, and `fid1` are not. An instance's tag is a type tag; a
+  `Widget`, `widget`, and `fid1` are not. A pickle's tag is a type tag; a
   hash's algorithm tag names an algorithm rather than a type, and needs no
   version, nor does a `quant`'s unit.
 * A tag is a token: no whitespace or comment anywhere in it, and no empty
@@ -351,14 +351,14 @@ component ::= identifier
 * Text past a limit is outside the syntax, like any other text that does not
   fit it: a syntax error where it is read unquoted, and written quoted where
   a quoted form exists, as for a long symbol or record key. FVAL1 cannot
-  write an instance, hash, or `quant` whose tag is past a limit.
-* A tag is never quoted in FVAL1, which reads and writes an instance only if
+  write a pickle, hash, or `quant` whose tag is past a limit.
+* A tag is never quoted in FVAL1, which reads and writes a pickle only if
   its tag is a type tag, and a hash or a `quant` only if its tag is in the
   tag syntax. [Flan](../flan/README.md) reads broader tags in a program's
-  literals, as the [`instance`](instance.md#flan-syntax),
+  literals, as the [`pickle`](pickle.md#flan-syntax),
   [`hash`](hash.md#flan-syntax), and [`quant`](quant.md#flan-syntax) pages
   describe: any quoted tag, and an unquoted tag with prefixes and no version,
-  though not an unquoted instance tag that is a single identifier with no
+  though not an unquoted pickle tag that is a single identifier with no
   version. FVAL1 cannot write a value with such a tag, and the
   [`debug` form](../formats/debug.md) can.
 
@@ -377,8 +377,8 @@ The Common Fabric `labs` project's data model defines both syntaxes above,
 and sets conventions for the tags that travel between implementations. The conventions are not syntax: a reader sorts tags by syntax
 alone, and treats a tag that departs from a convention like any other.
 
-* Its interchange formats, FVAL1 and [FVJ1](../formats/fvj1.md), carry an
-  instance's tag only if it is a type tag, and a hash's algorithm tag only if
+* Its interchange formats, FVAL1 and [FVJ1](../formats/fvj1.md), carry a
+  pickle's tag only if it is a type tag, and a hash's algorithm tag only if
   it is in the tag syntax. Writing a value with any other tag in such a format
   is an error, and so is reading one.
 * The name of a type tag starts with a capital letter, as in `Bytes@1` and
@@ -406,10 +406,10 @@ alone, and treats a tag that departs from a convention like any other.
   unversioned tag is the expected form. A `core.` tag with a version is still
   a type tag, and may reach an interchange format.
   This implementation's use of the prefix is
-  [the `core.` namespace](instance.md#the-core-namespace).
-* Two of the data model's type tags, the [standard instance
-  tags](standard-instance-tags.md) (`KeyPair@1` and `Unavailable@1`), name
-  kinds of value that are instances here, which FVJ1 gives a form of its own.
+  [the `core.` namespace](pickle.md#the-core-namespace).
+* Two of the data model's type tags, the [standard pickle
+  tags](standard-pickle-tags.md) (`KeyPair@1` and `Unavailable@1`), name
+  kinds of value that are pickles here, which FVJ1 gives a form of its own.
   Four more, `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and
   `DurationDay@1`, are FVJ1's forms of the [standard quant
   units](quant.md#overview-and-semantics). To every other format, and to
@@ -523,7 +523,7 @@ means the same wherever it applies:
   the length takes nothing, so the result is empty. A slice of the whole
   value is the value itself. Written with no start (`[..end]`), a slice
   starts at `0`.
-* `.tag` and `.payload` are the parts of an instance, and the other types
+* `.tag` and `.payload` are the parts of a pickle, and the other types
   that have parts get them through getters named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s
   `.string`).
@@ -538,12 +538,12 @@ Every type has these six:
 
 * `.type` -- The method `get type`: the name of the value's type, as a
   [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
-  `@hash`, `@instance`, `@int`, `@null`, `@quant`, `@record`, `@string`,
+  `@hash`, `@pickle`, `@int`, `@null`, `@quant`, `@record`, `@string`,
   `@symbol`, or `@undefined`; or, for the
   [runtime](../runtime/README.md)'s values beyond the data model, `@iota`
   for an [`iota`](../runtime/iota.md) and `@object` for an
   [object](../runtime/object.md). `.type.string` gets the name as a string.
-  The type of an instance is `@instance` and not its tag.
+  The type of a pickle is `@pickle` and not its tag.
 * `.hash(<algorithm>)` -- The value's hash under the named algorithm, the
   method `hash`, whose one argument is a `symbol` naming an algorithm
   (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.
@@ -581,7 +581,7 @@ Every type has these six:
   comparisons `<`, `<=`, `>`, `>=`, and `<=>` call this method. (There are
   no methods `op <`, `op <=`, `op >`, or `op >=`.)
 
-The methods `op ==` and `op <=>` of an array, a record, or an instance
+The methods `op ==` and `op <=>` of an array, a record, or a pickle
 compare each pair of parts as the methods `op :==:` and `op :<=>:` do; those
 of a `quant` compare its value by the value's own method of the same name.
 
@@ -594,7 +594,7 @@ Each type's page lists all of its methods, under "Methods", along with the
 universal methods, which every type has: [`array`](array.md#methods),
 [`blob`](blob.md#methods), [`boolean`](boolean.md#methods),
 [`float`](float.md#methods), [`hash`](hash.md#methods),
-[`instance`](instance.md#methods), [`int`](int.md#methods),
+[`pickle`](pickle.md#methods), [`int`](int.md#methods),
 [`null`](null.md#methods), [`quant`](quant.md#methods),
 [`record`](record.md#methods), [`string`](string.md#methods),
 [`symbol`](symbol.md#methods), and [`undefined`](undefined.md#methods). The

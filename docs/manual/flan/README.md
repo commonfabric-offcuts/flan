@@ -1066,7 +1066,7 @@ page.
   identifier is written and nothing else there writes an arbitrary name: as a
   variable, and as the name of a
   [`const` declaration](#const-declarations). (The name after a `.`, a
-  record key, and a symbol each take a string for that, and an instance's
+  record key, and a symbol each take a string for that, and a pickle's
   tag a quoted tag, so the form is not written there.) This is the general
   way to write a variable, since a binding's name may be
   any string, and the identifier by itself is the common way, for a name
@@ -1085,7 +1085,7 @@ page.
   they may within `#quant[...]`; none may stand between the `#` and the
   word. Anything but one string between the parentheses is a syntax error.
   `ident` is this form's word only when it is the whole of what follows the
-  `#`: `#ident@1(...)` and `#ident.x@1(...)` are instances, whose tags
+  `#`: `#ident@1(...)` and `#ident.x@1(...)` are pickles, whose tags
   those are.
 
   ```
@@ -1102,10 +1102,10 @@ page.
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
   `fval1:` format prefix (writing one is a syntax error). The value syntax here
-  is Flan's, which is FVAL1's with one extension: an instance or hash tag, or a
+  is Flan's, which is FVAL1's with one extension: a pickle or hash tag, or a
   `quant` unit, may be outside its FVAL1 syntax, quoted or unquoted
   (`#"Odd Tag"(1)`, `#"widget"(1)`, `#core.DataFormat {}`), as the
-  [`instance`](../data-model/instance.md#flan-syntax) page describes. In FVAL1
+  [`pickle`](../data-model/pickle.md#flan-syntax) page describes. In FVAL1
   input, such tags are a syntax error.
 * The **value positions** of a compound literal are an array element, the
   count of a hole run, and a record value, and each holds an expression,
@@ -1117,7 +1117,7 @@ page.
   `void * 3`, is a hole run's count as in FVAL1; a number literal with
   anything applied to it is not a count (`[void * 3 .type]` is a syntax
   error).
-* The **key positions** are a record key and an instance's tag. A word there
+* The **key positions** are a record key and a pickle's tag. A word there
   is the key or the tag itself, as in FVAL1 (`{ value: 1 }` has the key
   `@value`), so an expression there is written in parentheses, as a
   **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`.
@@ -1137,23 +1137,23 @@ page.
   literal there may be followed by a getter call or any of the other forms,
   which applies to it, and parentheses there are allowed, not needed:
   `it[(k)]` is `it[k]`.
-* The payload of an instance, `formPayload` in the [grammar](#grammar), in
+* The payload of a pickle, `formPayload` in the [grammar](#grammar), in
   parentheses holds an expression: `#Tag@1(it.length)`, `#Tag@1(x)`. An
   array or record payload written directly is a compound literal with value
   positions of its own, `#Tag@1 [it]` or `#Unavailable@1 { reason: r }`.
   A construction takes its payload as it comes, whatever the tag, under a
-  [standard instance tag](../data-model/standard-instance-tags.md) as under
+  [standard pickle tag](../data-model/standard-pickle-tags.md) as under
   any other.
 * A **spread entry** is `...` and an expression, as an element of an array
   literal or an entry of a record literal, anywhere among them and any number
   of times: `[...it, 1, ...it]`, `{ a: 1, ...it[@b], c: 2 }`. The
   `...` is one token, three dots with nothing between them, and whitespace and
   comments may follow it. Its expression ends as an element's does. A spread
-  entry stands only among an array's elements or a record's entries, an
-  instance's array or record payload written directly included
+  entry stands only among an array's elements or a record's entries, a
+  pickle's array or record payload written directly included
   (`#Tag@1 [...it]`), and among a method call's or a call's arguments: not
   as a record's key or value (`{ a: ...it }` is a syntax error), not in a
-  hole count, not between the parentheses of an instance's payload, not in a
+  hole count, not between the parentheses of a pickle's payload, not in a
   `blob`,
   `hash`, or `quant` value, not as an expression of its own, and not in a
   bracket form, whose brackets hold one expression (`it[...k]` is a
@@ -1234,7 +1234,7 @@ page.
   number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not
   the text of a string or of a quoted symbol or tag (a string has no
   interpolation).
-* A compound literal (an array, a record, or an instance) is a **value** when
+* A compound literal (an array, a record, or a pickle) is a **value** when
   each of its value positions holds a literal value by itself (a nested
   compound literal being a value by this same rule), its key positions hold
   literal keys and tags, and it has no `void` entry and no spread entry; it
@@ -1244,14 +1244,14 @@ page.
   value position, a part at a key
   position, a `void` entry, or a spread entry, directly or within a nested
   compound literal (which is then a construction itself): `[it]`,
-  `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...it]`. An
-  instance's payload in parentheses is the payload's own syntax, not a value
+  `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...it]`. A
+  pickle's payload in parentheses is the payload's own syntax, not a value
   position: an expression there which is a literal by itself is just that
   value, so `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`,
-  parentheses being syntax only), and any other makes the instance a
-  construction. An instance construction is a call of the
+  parentheses being syntax only), and any other makes the pickle a
+  construction. A pickle construction is a call of the
   [intrinsics object](../runtime/intrinsics.md)'s method
-  [`instance`](../data-model/instance.md#the-method-instance) with
+  [`pickle`](../data-model/pickle.md#the-method-pickle) with
   its tag and payload, and an array or record construction is a chain of
   calls of that object's and arrays' or records' methods (see
   [arrays](./ast.md#arrays) and [records](./ast.md#records) on the page on
@@ -1261,13 +1261,13 @@ page.
   `()`) then `)`. It evaluates to that expression's result, and what follows the
   `)` applies to that: `(it[@a]).length`, `((1)).type`. Inside the parentheses,
   a variable is the reference it is anywhere else. Where an expression may
-  begin, a `(` always opens a parenthesized expression; an instance and a
+  begin, a `(` always opens a parenthesized expression; a pickle and a
   `blob`, `hash`, or `quant` value begin with a `#`, so a lone `[` there always
   begins an array. A `/` begins nothing but a comment.
-* What follows a literal applies to the literal's value, as a whole: after an
-  instance with an array or record payload, a getter call applies to the
-  instance, not the payload (see
-  [`instance`](../data-model/instance.md#flan-syntax)).
+* What follows a literal applies to the literal's value, as a whole: after a
+  pickle with an array or record payload, a getter call applies to the
+  pickle, not the payload (see
+  [`pickle`](../data-model/pickle.md#flan-syntax)).
 * Whitespace is allowed between any two tokens of an expression, so `it [1]`
   and `it[ 1 ]` mean the same as `it[1]`. As with values, a string
   or a number is a single token, in which whitespace is no separator. So is an
@@ -1510,7 +1510,7 @@ expression after the `??` is the **alternative**.
   `(a ?? b) :==: c` and `a ?? (b :==: c)` each say which.
 * A `void` wrangler is an expression like any other, wherever an expression
   is: at the top level, as an array element, a record value, a hole count, or
-  an instance's payload, as an argument or a bracket form's key, as the
+  a pickle's payload, as an argument or a bracket form's key, as the
   operand of a spread (`...a ?? b` spreads `a ?? b`), and in parentheses,
   which is where a key position of a literal takes it, as it takes any
   expression.
@@ -2528,11 +2528,11 @@ chapter specifies them. The additions:
   [core syntax and transformations](#core-syntax-and-transformations)). A
   [function](../runtime/function.md) is an object which has the method
   `op ()`.
-* **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
+* **Tags beyond the tag rule.** A pickle or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1
   [tag syntax](../data-model/README.md#tags), unquoted or quoted
   (`#core.DataFormat {}`, `#"widget"(1)`, `#"Odd Tag"(1)`, `#quant["a b": 1]`),
-  as the [`instance`](../data-model/instance.md#flan-syntax),
+  as the [`pickle`](../data-model/pickle.md#flan-syntax),
   [`hash`](../data-model/hash.md#flan-syntax), and
   [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is
   a value like any other, but FVAL1 cannot write it; the
@@ -2540,9 +2540,9 @@ chapter specifies them. The additions:
 * **Constructions.** Inside a compound literal, an array element, a record
   value, and the count of a hole run each hold an expression, written as it
   stands: `[it, 1]`, `{ n: it.length }`, `[void * n]`. A record key and
-  an instance's tag hold an expression only in parentheses, `{ (k): 1 }`,
+  a pickle's tag hold an expression only in parentheses, `{ (k): 1 }`,
   `#(t)(1)`, since a word there is the key or the tag itself; and the
-  parentheses of the payload of an instance hold an expression
+  parentheses of the payload of a pickle hold an expression
   (`#Tag@1(it.length)`, `#EpochDay@1(it[@day])`). A literal with any
   expression in it other than a literal value is a **construction**, which
   builds its value each time it is evaluated. In FVAL1, a word other than the
@@ -2667,8 +2667,8 @@ FVAL1 rather than a part of a program.
   syntax": an [array](../data-model/array.md#flan-syntax)'s elements, hole
   counts, and spread entries, a
   [record](../data-model/record.md#flan-syntax)'s keys and values (including
-  what a repeated key, a `void` entry, and a spread entry mean), an
-  [instance](../data-model/instance.md#flan-syntax)'s tag and payload, and a
+  what a repeated key, a `void` entry, and a spread entry mean), a
+  [pickle](../data-model/pickle.md#flan-syntax)'s tag and payload, and a
   [hash](../data-model/hash.md#flan-syntax)'s tag.
 * An expression followed by a getter call, a method call, a bracket form, or a
   call evaluates the expression first, and the form applies to its result,
@@ -2681,7 +2681,7 @@ FVAL1 rather than a part of a program.
 * The result of each of the four forms is itself an ordinary value: `.length`
   yields an `int`, `.type` yields a symbol, `[index]` on a `blob` yields an
   `int`, and so on. So any result can be the receiver of another:
-  `it.tag.type` on an instance yields `@symbol`, and `it.blob.length`
+  `it.tag.type` on a pickle yields `@symbol`, and `it.blob.length`
   on a hash yields the payload length in bytes. (A method may instead produce
   [`void`](#producing-void).)
 * Which methods a value has depends only on its type, except for a value of
@@ -2751,7 +2751,7 @@ expression `void` produces `void` and does nothing else, as does a [block](#bloc
 * Anywhere a value is required, an expression which produces `void` is a
   runtime error: as the receiver of a getter call, a method call, a bracket
   form, or a call; as an argument or a bracket key; as an array element, a
-  hole count, a record key or value, or an instance's tag or payload; and as
+  hole count, a record key or value, or a pickle's tag or payload; and as
   the operand of a spread entry, and the arguments of a call with an
   argument spread. It does not make a
   hole or an absent entry: those are what `void` written as an array
@@ -2887,14 +2887,14 @@ FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
 `value`, except that within it the productions below from `array` on are
 Flan's own, in place of FVAL1's: `array`, an array's `element`, `hole`, and
 `indexed` entry, a record's
-`property`, `instance`, `formPayload`, `hash`, and `quant`, and `tag`, which in
-Flan is the tag of an instance and of a hash and a `quant`'s unit, in place of
+`property`, `pickle`, `formPayload`, `hash`, and `quant`, and `tag`, which in
+Flan is the tag of a pickle and of a hash and a `quant`'s unit, in place of
 FVAL1's `typeTag` and `tag`. An `element`, a `hole`'s count, and a
 `property`'s value take an `expression`, which the `,` or the closing bracket
-after it ends; a `property`'s key and an `instance`'s tag take a `part`, a
+after it ends; a `property`'s key and a `pickle`'s tag take a `part`, a
 parenthesized expression; `property` also takes `"void"` as its value, a
 `void` entry; `element` and `property` each also take a `spread`; and
-`formPayload`, an instance's payload, takes an `expression` between its
+`formPayload`, a pickle's payload, takes an `expression` between its
 parentheses.
 
 ```
@@ -2986,7 +2986,7 @@ hole           ::= "void" | "void" "*" expression
 indexed        ::= (int | part) ":" (expression | "void" | "?" operand)
 property       ::= (recordKey | part) ":" (expression | "void" | "?" operand)
                  | spread
-instance       ::= "#" (tag | part) formPayload
+pickle       ::= "#" (tag | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
 hash           ::= "#" base "[" tag ":" byteDigits "]"
 quant          ::= "#" "quant" "[" tag ":" number "]"
@@ -3065,7 +3065,7 @@ its token, and not a `prefixOp`. A `key` ends at the `]`
 after it, and each `argument` at the `,` or the `)` after it. Here `recordKey`, `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so is `record`, made of the
 `property` above. An `indexed` entry's `int` is an `int` literal that is not
-negative. As in FVAL1, an instance's tag, a
+negative. As in FVAL1, a pickle's tag, a
 `base`, and the word `quant` immediately follow the `#`. A hole's count which
 is an `int` literal by itself is a literal count. Which `literal`s are values and which are
 constructions is as the [expressions](#expressions) section states.

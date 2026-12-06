@@ -603,7 +603,7 @@ An unknown format or variant, an empty or repeated variant, both indentation
 variants, variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
 error.
 
-A result FVAL1 cannot write, a value with an instance tag outside the
+A result FVAL1 cannot write, a value with a pickle tag outside the
 [type tag syntax](../data-model/README.md#tags) (such as a data format,
 tagged `core.DataFormat`) or a hash tag outside the
 [tag syntax](../data-model/README.md#tags), is a runtime error,
@@ -705,7 +705,7 @@ $ fvi --write-format=fvj1 <<<'[1, 2., #0x[01], undefined]'
 fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
 ```
 
-An instance whose tag FVJ1 cannot carry is a runtime error, reported like an
+A pickle whose tag FVJ1 cannot carry is a runtime error, reported like an
 access error and stopping the run.
 
 ### JSON
@@ -930,7 +930,7 @@ A value error (status `1`) is any of:
 * A `-terminated` string input does not end with its terminator.
 * The program cannot be evaluated against a value.
 * A result cannot be written in the write format: a value with a tag FVAL1
-  cannot carry, a value JSON has no form for, or an instance whose tag FVJ1
+  cannot carry, a value JSON has no form for, or a pickle whose tag FVJ1
   cannot carry.
 
 A usage error (status `2`) is any of:

@@ -137,7 +137,7 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
   value `(i): ?x` whose operand produces `void`, puts a hole at the index.
   They are calls of `.with()` and `.without()` (see below), so a computed
   index of the wrong type, or a negative one, is their runtime error.
-* An element that is itself an array, a record, or an instance may hold
+* An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
 * Outside an array, `void` has one other use in Flan: a record's
   [`void` entry](record.md#flan-syntax).

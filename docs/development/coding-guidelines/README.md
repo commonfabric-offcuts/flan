@@ -33,7 +33,7 @@ listed under
   without them: FVAL names a family of formats, of which
   [FVAL1](../../manual/formats/fval1/README.md) is the current version, and
   the version every type tag carries is the data model's convention for
-  evolving the agreement on an [`instance`](../../manual/data-model/instance.md)
+  evolving the agreement on a [`pickle`](../../manual/data-model/pickle.md)
   payload over time.
 * **Timeouts, sleeps, retries, and polling.** `labs` forbids them, for reasons
   specific to its own setting. They are used here where the task calls for
@@ -178,8 +178,8 @@ finds nothing.
 * File and directory names match the code names they correspond to, unless a
   tool or platform makes that infeasible: a class lives in `<ClassName>.js`, a
   type's manual page is `<typeName>.md`, and a conformance area is named in
-  lowerCamel (`conformance/fvj1/standardInstanceTags/`, not
-  `standard-instance-tags`), a type's for the type. Where
+  lowerCamel (`conformance/fvj1/standardPickleTags/`, not
+  `standard-pickle-tags`), a type's for the type. Where
   one of the project's own tools restricts names, the tool is loosened rather
   than the name mangled.
 * Units are named in the singular, in every name that bears one: `day`, not
@@ -190,7 +190,7 @@ finds nothing.
   the wrapper holds. A type of several parts (`hash`) has a getter per part
   instead.
 * A function or method that makes a data value is named for the value, with
-  the bare type noun: `instance(tag, payload)`, not `newInstance()`, since two
+  the bare type noun: `pickle(tag, payload)`, not `newPickle()`, since two
   calls with the same arguments make equal values, nothing fresh. `new…` is
   for operations that create identity (as `iota()` does). `…Of` is for
   accessors, "the X of this" (`typeOf`), never for makers. `…From…` names
@@ -286,7 +286,7 @@ kind of problem it reports:
   with it (not ``A multi-line string with no lines closes with `-`.``).
 * **Something not done which had to be done.** The message says what must be
   so, with "must": `A line of a multi-line string must match the indentation
-  of its closing quotes.`, ``The instance tag `widget` must be quoted: write
+  of its closing quotes.`, ``The pickle tag `widget` must be quoted: write
   `#"widget"`.`` Where the requirement is on a value's type or on a count,
   it also says what it got: "<what> must be ...; got ...", or "... takes <n>
   arguments; got <m>."

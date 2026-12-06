@@ -34,7 +34,7 @@ base, in brackets: `#0x[01ab]` in hex, and `#base64[AQID]` in base64. A
 the digits, and these rules for the base and the digits are a hash's too.
 
 * The base is `0x` for hex or `base64` for base64, in lowercase, right after
-  the `#` with no whitespace or comment between, as an instance's tag follows
+  the `#` with no whitespace or comment between, as a pickle's tag follows
   its `#`. The hex base is the prefix of a hex [`int`](int.md#fval1-syntax)
   literal; base64, for which number literals have no prefix, has a word
   instead.
@@ -43,12 +43,12 @@ the digits, and these rules for the base and the digits are a hash's too.
   reported as an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and
   `#0b[01]` and `#0o[01]` are errors too.
 * The word `base64` begins a base only as itself: any other word after a `#`
-  (`#Base64`, `#base64s`, `#base64_x`, and `#base64@1` too) is an instance's
+  (`#Base64`, `#base64s`, `#base64_x`, and `#base64@1` too) is a pickle's
   tag. `#base64` followed by anything other than a `[` (after any whitespace
   and comments) is a syntax error: `#base64(AQ)` is
   ``Unexpected token `(`; expected `[`.``.
 * Whitespace and comments between the base and the `[` are optional, as
-  between an instance's tag and its bracket: `#0x[01]` and `#0x [01]` are
+  between a pickle's tag and its bracket: `#0x[01]` and `#0x [01]` are
   the same.
 * In hex, each byte is two digits, in either case. The digits are taken
   together, so they must be even in number however they are spaced:

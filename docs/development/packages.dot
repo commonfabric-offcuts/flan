@@ -32,7 +32,7 @@ digraph packages {
   "lexer";
   "output";
   "sha256";
-  "standard-instances";
+  "standard-pickles";
   "std-builtins";
   "std-core";
   "std-print";
@@ -46,7 +46,7 @@ digraph packages {
   "codec-fval1" -> "fval-syntax";
   "codec-fval1" -> "output";
   "codec-fvj1" -> "codec-json";
-  "codec-fvj1" -> "standard-instances";
+  "codec-fvj1" -> "standard-pickles";
   "codec-json" -> "data-model";
   "codec-json" -> "lexer";
   "codec-json" -> "output";
@@ -65,14 +65,14 @@ digraph packages {
   "fvi" -> "cli-node";
   "hash-fid1" -> "data-model";
   "hash-fid1" -> "sha256";
-  "hash-fid1" -> "standard-instances";
+  "hash-fid1" -> "standard-pickles";
   "hash-flan" -> "hash-fid1";
   "hash-sha256" -> "data-model";
   "hash-sha256" -> "sha256";
   "lexer" -> "util";
   "output" -> "util";
   "sha256" -> "error";
-  "standard-instances" -> "error";
+  "standard-pickles" -> "error";
   "std-builtins" -> "flan-parse";
   "std-builtins" -> "std-core";
   "std-core" -> "std-print";

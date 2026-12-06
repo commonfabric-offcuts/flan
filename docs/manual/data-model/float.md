@@ -22,7 +22,7 @@ two `float`s as IEEE 754 does, which differs for exactly those cases: `nan`
 is equal to no `float`, itself included, and is unordered with every `float`,
 neither before nor after it; and `-0.` is equal to `0.`. A
 [`quant`](quant.md) with a `float` value is compared by the same rule; a
-`float` inside an array, a record, or an instance is not, being compared as
+`float` inside an array, a record, or a pickle is not, being compared as
 equality and the order compare it (so `[nan] == [nan]` is `true`). A `float`
 cannot be compared that way with an `int`: the two are of different types.
 

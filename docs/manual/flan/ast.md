@@ -4,8 +4,8 @@ Flan AST types
 Parsing a Flan program or expression produces an **abstract syntax tree**
 (AST): a tree of nodes, each of which says what one piece of the text is, and
 holds the nodes of the pieces inside it. Every node is a value of the
-[data model](../data-model/README.md): an
-[`instance`](../data-model/instance.md) whose tag names the node's type and
+[data model](../data-model/README.md): a
+[`pickle`](../data-model/pickle.md) whose tag names the node's type and
 whose payload is a `record` of the node's fields, each field's name a key (a
 `symbol`, as every record key is). A node does nothing; it is
 data, and it is the same data whichever implementation parsed the text. Each
@@ -31,7 +31,7 @@ program gets the AST of Flan text as a value by reading the text with the
 ## Tags
 
 The tag of each type is `core.flan.ast.<name>@1`, in the
-[`core.` namespace](../data-model/instance.md#the-core-namespace), which is
+[`core.` namespace](../data-model/pickle.md#the-core-namespace), which is
 the system's. The `@1` is the version of the type's definition on this page.
 These are type tags like any other, so [FVAL1](../formats/fval1/README.md) and
 [FVJ1](../formats/fvj1.md) carry them; nothing reads a node specially because
@@ -73,8 +73,8 @@ An `Intrinsics` node, which has no text of its own, has no span. An
 expression in parentheses is its inner expression's node, whose span is the
 inner text, without the parentheses; a `Call` applied to it starts at its
 `(`. A [declaration](#vardef) starts at the word `const` or `let`, and an
-[assignment](#varset) at its variable's name. The `Call` an
-instance literal is covers the whole instance, and so does the outermost
+[assignment](#varset) at its variable's name. The `Call` a
+pickle literal is covers the whole pickle, and so does the outermost
 `Call` an array or record literal is; each node the literal desugars to
 covers the stretch of the literal's text it stands for (see
 [below](#arrays)), and a record's literal key covers the key.
@@ -249,16 +249,16 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
 
 A [comparison operator](./README.md#comparison-operators), `a == b` for
-instance, an [arithmetic operator](./README.md#arithmetic-operators),
+pickle, an [arithmetic operator](./README.md#arithmetic-operators),
 `a + b`, a [bitwise operator](./README.md#bitwise-operators), `a & b`, or
 the [coercion operator](./README.md#the-coercion-operator-as), `x as T`,
 is the call of the [intrinsics object](#the-intrinsics-object)'s method for
 the operator: a `Call` whose `target` is an `Intrinsics` node,
 whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
-`args` are the two operands. An instance literal with an expression in it,
+`args` are the two operands. A pickle literal with an expression in it,
 `#Tag@1(e)` or `#(t) [e]`, is likewise the call of the intrinsics object's
-method `instance`: a `Call` whose `target` is an `Intrinsics` node, whose
-`name` is `@instance`, and whose `args` are the tag and the payload. An array
+method `pickle`: a `Call` whose `target` is an `Intrinsics` node, whose
+`name` is `@pickle`, and whose `args` are the tag and the payload. An array
 or record literal with an expression in it is calls too, as
 [below](#arrays). A chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
@@ -345,7 +345,7 @@ import's binding, at the first reference to it.
 `core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
 the [intrinsics object](../runtime/intrinsics.md), the target of the calls
 the comparison, arithmetic, bitwise, and coercion operators and the computed
-instance, array, and record literals parse to. See
+pickle, array, and record literals parse to. See
 [below](#the-intrinsics-object).
 
 ### IsVoid
@@ -365,7 +365,7 @@ There is no syntax for an `IsVoid` alone: the
 `core.flan.ast.Literal@1`: a value written as itself.
 
 * `value`: the value, of any type of the data model. It is held as it is:
-  nothing reads it as a node, even if it is an instance whose tag is one of
+  nothing reads it as a node, even if it is a pickle whose tag is one of
   these.
 
 Every value that stands in an AST as itself is in a `Literal`. So anywhere
@@ -474,7 +474,7 @@ another implementation, written in a format and read back, or built by any
 other means. Before it is evaluated, the value is checked against the types
 above and read as their nodes:
 
-* Every node is an `instance` of one of the tags above, whose payload is a
+* Every node is a `pickle` of one of the tags above, whose payload is a
   `record` (`null` for an `Intrinsics`) with exactly the type's fields: each
   required one, any of the optional ones, and `span`, and no others.
 * Each field holds what its type says: a `symbol` for a name, an `array`
@@ -658,8 +658,8 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 * A variable reference is a `VarRef`.
 * A literal with no expression, spread, `void` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
-  is a compound literal. An instance literal with any of them is a `Call` of
-  the intrinsics object's method `instance`, as [above](#call); and an array
+  is a compound literal. A pickle literal with any of them is a `Call` of
+  the intrinsics object's method `pickle`, as [above](#call); and an array
   or record literal with any of them is the calls it desugars to, as
   [below](#arrays).
 * An expression in parentheses is that expression's node: parentheses are
@@ -832,7 +832,7 @@ arrays' `with`, for which the index alone is a hole.
 ## The intrinsics object
 
 The comparison, arithmetic, bitwise, and coercion operators, templates, and
-the instance, array, and record literals with an expression in them, parse
+the pickle, array, and record literals with an expression in them, parse
 to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an `Intrinsics`
 node. That node stands for the intrinsics object itself: it is evaluated to it
@@ -855,8 +855,8 @@ The methods the forms call are the AST's **intrinsics**:
   [bitwise operators](./README.md#bitwise-operators)' methods.
 * `infix as`: the
   [coercion operator](./README.md#the-coercion-operator-as)'s method.
-* `instance`: the
-  [method `instance`](../data-model/instance.md#the-method-instance).
+* `pickle`: the
+  [method `pickle`](../data-model/pickle.md#the-method-pickle).
 * `interpolate`: the method `interpolate` of the
   [intrinsics object](../runtime/intrinsics.md), which renders a
   [template](./README.md#templates).

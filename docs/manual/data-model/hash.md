@@ -45,7 +45,7 @@ and `#0x[fid1:010203]` in hex. The base and the digits follow the rules of a
   (`fid1`, `sha256`, `com.example.digest@2`). FVAL1 reads a hash only if its
   tag is in the tag syntax: any other tag, quoted or not, is a syntax error
   (``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.``), as
-  for an [`instance`](instance.md).
+  for a [`pickle`](pickle.md).
 * Whitespace and comments may come between the `[` and the tag, and between
   the tag and the `:`, as between a [`record`](record.md)'s key and its `:`:
   `#base64[fid1:AQID]` and `#base64 [ fid1 : AQID ]` are the same.

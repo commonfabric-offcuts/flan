@@ -92,7 +92,7 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `symbol`       | `2a` | `.string` as a string                                        | 4.6     |
 | `array`        | `10` | each element as a complete value, in order, then `00`        | 4.12    |
 | `record`       | `11` | each entry as the key as a string and then the value as a complete value, in key order, then `00` | 4.13 |
-| `instance`     | `12` | `.tag.string` as a string, then `.payload` as a complete value | 4.14 |
+| `pickle`     | `12` | `.tag.string` as a string, then `.payload` as a complete value | 4.14 |
 | `quant` of unit `epochNsec`, `int` value | `27` | the integer payload of `.value` | 4.9 |
 | `quant` of unit `epochDay`, `int` value | `28` | the integer payload of `.value` | 4.10 |
 | `quant` of unit `durationNsec`, `int` value | `2e` | the integer payload of `.value` | 4.20 |
@@ -103,9 +103,9 @@ The four `quant` rows before the last are the [standard quant
 units](./quant.md#overview-and-semantics), each with an `int` value, which
 are fed as the format's values of those kinds; every other `quant` is fed by
 the last row, under the tag byte the format reserves for it (see [other
-`quant`s](#other-quants) below). An instance is fed by the
-`instance` row whatever its tag, the [standard instance
-tags](./standard-instance-tags.md), `KeyPair@1` and `Unavailable@1`, and
+`quant`s](#other-quants) below). A pickle is fed by the
+`pickle` row whatever its tag, the [standard pickle
+tags](./standard-pickle-tags.md), `KeyPair@1` and `Unavailable@1`, and
 FVJ1's tags of the standard quant units included.
 
 Details the table abbreviates:
@@ -123,7 +123,7 @@ Details the table abbreviates:
   code unit's value. That is not the order of UTF-16 code units: a key
   starting with a supplementary character sorts after every key starting
   with a character of the Basic Multilingual Plane.
-* **Tags**, of an instance or a hash, and the unit of a `quant`, are fed as
+* **Tags**, of a pickle or a hash, and the unit of a `quant`, are fed as
   their text, the string of the tag's symbol, never as a `symbol` value:
   `#Map@1 []` is `12 24 05 4d 61 70 40 31 10 00`, with no `2a`.
 
@@ -147,11 +147,11 @@ program:1:1-30: Cannot hash a value of type `iota` with `fid1`.
 The stream encodes the value, not its text: texts that denote the same value
 (`0xff` and `255`, a record's keys in another order) feed the same stream. A
 value is fed by its type's row of the table above, and so each FVAL1 form by
-the row of the type of the value it denotes. An instance,
-`#<tag>(<payload>)` or `#<tag>` with an array or record payload, is fed as an
-instance: `12`, its tag as a string, and its payload as a complete value,
-whatever the tag, so that `#Bytes@1(#0x[01])` hashes as an instance, not as a
-`blob`, and `#EpochDay@1(42)` as an instance, not as a `quant`.
+the row of the type of the value it denotes. A pickle,
+`#<tag>(<payload>)` or `#<tag>` with an array or record payload, is fed as a
+pickle: `12`, its tag as a string, and its payload as a complete value,
+whatever the tag, so that `#Bytes@1(#0x[01])` hashes as a pickle, not as a
+`blob`, and `#EpochDay@1(42)` as a pickle, not as a `quant`.
 
 A `quant` under one of the [standard quant
 units](./quant.md#overview-and-semantics) with an `int` value is fed as the
@@ -211,7 +211,7 @@ The stream for `{ a: 1., b: 2. }` (section 7.16) is the record tag, the key
 ```
 
 The conformance suite checks the hash of every type (each type's area), of
-each standard instance tag (in the `instance` type's area), of each standard
+each standard pickle tag (in the `pickle` type's area), of each standard
 quant unit and of other `quant`s (in the `quant` type's area), and of
 every entry of the format's own fixture (`conformance/labs/hashFixture/`),
 and the reference implementation's unit tests check the byte streams of the

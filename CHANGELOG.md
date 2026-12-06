@@ -3,6 +3,15 @@ Changelog
 
 ## Unreleased
 
+* **The `instance` type is renamed `pickle`**: the type name and `.type`
+  symbol (`@pickle`), the intrinsics' method `pickle` (which a tagged
+  literal with an expression in it calls), the manual's pages
+  (`data-model/pickle.md`, `data-model/standard-pickle-tags.md`), the
+  messages, and the code (`FabricPickle`, `@this/standard-pickles`). Since
+  values of different types are ordered by the names of their types,
+  pickles now come after objects and before `quant`s in the order of all
+  values. `object` keeps its name. The entries below use the new name
+  throughout.
 * **Renamed from Fabrival to Flan**, the language having become what the
   whole project is about: the project (`projects/flan`), the implementation
   trees (`src/flan-js`, `src/flan-js-wasm`, `src/flan-rust`), the library
@@ -20,7 +29,7 @@ The first versioned release: the JavaScript reference implementation of the
 for everything below.
 
 * **FVAL**, the Fabric Value syntax: every `FabricValue` type, including
-  instances `[: :]`, primitives `[= =]`, bytes and hashes `[# #]`, holes, and
+  pickles `[: :]`, primitives `[= =]`, bytes and hashes `[# #]`, holes, and
   comments; the optional `fval1:` prefix; canonical simple-indented and
   compact output forms.
 * **Formats**: FVJ1 (the Common Fabric JSON wire format), and JSON and JSONC

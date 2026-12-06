@@ -43,7 +43,7 @@ The JSON value becomes a `FabricValue` by this mapping:
   hole marker.
 * `{"/<Tag>":<state>}`, `<Tag>` a standard type: The corresponding value, from
   its state; see the list after this one.
-* `{"/<Tag>":<state>}`, any other type tag: `instance` with that tag and the
+* `{"/<Tag>":<state>}`, any other type tag: `pickle` with that tag and the
   state, read normally, as its payload.
 
 The key of a tagged form is a [type tag](../data-model/README.md#tags) with `/`
@@ -56,10 +56,10 @@ decimal integer of at least 1 with no leading zero; a type tag always has a
 version. So `Bytes@1`, `bytes@1`, `Abc123@1234`, `core.Thing@1`, `Sys.Boop@1`,
 `sys.beep.Boop@1`, `sys_x.Boop@1`, `_@1`, and `quote@1` are type tags.
 Neither a type tag's prefixes nor its case carry meaning of their own: a type
-tag which is not a standard type reads as an `instance` like any other. The
+tag which is not a standard type reads as a `pickle` like any other. The
 escapes `/object` and `/quote` and the hole marker `/hole` are the format's
 own forms rather than types, and their names, having no version, are not type
-tags; each is read as its form, never as an instance. Any other key beginning
+tags; each is read as its form, never as a pickle. Any other key beginning
 with `/` is a reserved-form violation, a syntax error: a bare `/`, a key whose
 remainder is not a type tag (`/widget`, `/Bytes`, and `/fid1`, which have no
 version; `/sys.Boop`, which has a prefix and no version; `/Bytes@0`,
@@ -76,17 +76,17 @@ there is a `blob`; inside `/quote` nothing is a form, so `{"/object":{...}}`
 there is a record with the key `/object`, and `{"/Bytes@1":"AQ"}` there is a
 record with the key `/Bytes@1` and the string `"AQ"`. `{"/object":{}}` and
 `{"/quote":{}}` are both the empty record. The same rules apply inside the
-payload of an instance, which is read normally: `{"/Link@1":{"/x.y":1}}` is a
+payload of a pickle, which is read normally: `{"/Link@1":{"/x.y":1}}` is a
 syntax error, since `/x.y` is not a type tag, while
-`{"/Link@1":{"/object":{"/x.y":1}}}` is an instance whose payload has the key
+`{"/Link@1":{"/object":{"/x.y":1}}}` is a pickle whose payload has the key
 `/x.y`.
 
 The standard types and their states, exactly as the wire format defines them.
 Ten of them stand for a type of this data model: four of those are the forms
 of a [`quant`](../data-model/quant.md) under the [standard quant
 units](../data-model/quant.md#overview-and-semantics). The other two are the
-[standard instance tags](../data-model/standard-instance-tags.md), which read
-as an instance under the tag, its payload made from the state:
+[standard pickle tags](../data-model/standard-pickle-tags.md), which read
+as a pickle under the tag, its payload made from the state:
 
 * `Undefined@1`: The state is `null`, and nothing else. Read as `undefined`.
 * `Symbol@1`: The state is a string. Read as `symbol`.
@@ -103,20 +103,20 @@ as an instance under the tag, its payload made from the state:
   `durationNsec`, or `durationDay` respectively, with the `int` as its value.
 * `KeyPair@1`: The state is `{"algorithm":<non-empty
   string>,"publicKey":{"/Bytes@1":<base64url>},"privateKey":{"/Bytes@1":<base64url>}}`.
-  Read as `instance` under the tag, with the state, read as any instance's, as
+  Read as `pickle` under the tag, with the state, read as any pickle's, as
   its payload: a record of `algorithm` as a `string` and `publicKey` and
   `privateKey` as `blob`s.
 * `Unavailable@1`: The state is `{"reason":<string>}`, with `"errorKind"`
   exactly when the reason is `"error"` and `"message"` only then and optionally,
-  each a string; the vocabularies are those of the [standard instance
-  tag](../data-model/standard-instance-tags.md#unavailable1). Read as `instance`
-  under the tag, with the state, read as any instance's, as its payload: a
+  each a string; the vocabularies are those of the [standard pickle
+  tag](../data-model/standard-pickle-tags.md#unavailable1). Read as `pickle`
+  under the tag, with the state, read as any pickle's, as its payload: a
   record of `string`s.
 
 The state of a standard type is no level of
 [nesting](../limits.md#nesting-depth), and neither is the value read from
 one, a `quant` included. The state of a `KeyPair@1` or `Unavailable@1` is
-read as any instance's payload is, so that the instance and its record are two levels, in FVJ1 as in FVAL1,
+read as any pickle's payload is, so that the pickle and its record are two levels, in FVJ1 as in FVAL1,
 and each key of a key pair, a `Bytes@1`, is none.
 
 A state of the wrong shape (a string where an object is required, a number where
@@ -151,14 +151,14 @@ with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
 `AH8` (`00 7f`), `__8` (`ff ff`), and `_4A` (`ff 80`) are syntax errors; `AA`,
 `fw`, `_w`, and `gA` are the spellings of `0`, `127`, `-1`, and `-128`.
 
-The Fabric data model's own instance types, `Link@1`, `Map@1`, `Set@1`,
+The Fabric data model's own pickle types, `Link@1`, `Map@1`, `Set@1`,
 `Error@1`, and `Problematic@1`, are not standard types here: they read as
-instances with those tags, like any other tag, with the state read normally
+pickles with those tags, like any other tag, with the state read normally
 as the payload, and write back the same way. The rules the wire format sets
 on those types' states (such as the required `type` and `message` of an
 `Error@1`, its `name` that is `null` or absent for a name the same as the
 type, or the object a `Link@1` payload must be) are not applied: an
-`Error@1` with no `message` reads as an instance whose payload lacks that
+`Error@1` with no `message` reads as a pickle whose payload lacks that
 key, and writes back without it.
 
 ## Implementation guarantees
@@ -216,9 +216,9 @@ that specification requires, not a preference.
 * `quant` of unit `epochNsec`, `epochDay`, `durationNsec`, or `durationDay`,
   with an `int` value: `{"/EpochNsec@1":<base64url>}` and so on, the unit's tag
   and the `int` value's integer state, unpadded.
-* `instance` under `KeyPair@1` or `Unavailable@1`: `{"/<tag>":<payload>}`, as
-  for any other instance, so that each `blob` is a `Bytes@1`.
-* any other `instance`: `{"/<tag>":<payload>}`.
+* `pickle` under `KeyPair@1` or `Unavailable@1`: `{"/<tag>":<payload>}`, as
+  for any other pickle, so that each `blob` is a `Bytes@1`.
+* any other `pickle`: `{"/<tag>":<payload>}`.
 
 Object keys are written in code point order, which is UTF-8 byte order. In a
 JSON string, `"` and `\` are escaped as `\"` and `\\`; the control characters
@@ -227,17 +227,17 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 `\uxxxx` (lowercase hex); and every other character, including `/`, DEL, and
 U+2028, as itself.
 
-An instance can be written only if its tag is a type tag by the rule above and
+A pickle can be written only if its tag is a type tag by the rule above and
 is not one of the ten standard types in the second list that stand for another
 type, a hash only if its algorithm tag is in the tag syntax, and a `quant` only
 if its unit is one of the [standard quant
 units](../data-model/quant.md#overview-and-semantics) and its value is an
-`int`. An instance under a standard instance tag can be written only if its
-payload is one the [tag takes](../data-model/standard-instance-tags.md).
-Writing any other instance, hash, or `quant` (or a value containing one) is a
+`int`. A pickle under a standard pickle tag can be written only if its
+payload is one the [tag takes](../data-model/standard-pickle-tags.md).
+Writing any other pickle, hash, or `quant` (or a value containing one) is a
 [runtime error](../flan/errors.md#fvj1-encoding-errors). So `#EpochDay@1(7)`,
-an instance, is an error to write, since FVJ1's `EpochDay@1` is the form of
-`#quant[epochDay: 7]`, and FVJ1 never reads an instance under that tag. An instance FVAL1 can write,
+a pickle, is an error to write, since FVJ1's `EpochDay@1` is the form of
+`#quant[epochDay: 7]`, and FVJ1 never reads a pickle under that tag. A pickle FVAL1 can write,
 FVJ1 can too, but for those cases: `#com.example.Widget@2(1.)` is written as
 `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as `fvj1:{"/quote@1":1}`,
 a type tag rather than the escape. A tag outside the rule is an error: one with

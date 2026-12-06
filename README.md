@@ -10,7 +10,7 @@ related.
 A `FabricValue` covers everything representable in JSON, a set of additional
 types to cover further territory available in JavaScript (such as `undefined`,
 symbols, byte arrays, and arbitrary-precision integers), a "quant" type for
-a number with a unit, and a general "instance" type for type-tagged data. It has its own text syntax, the Fabric
+a number with a unit, and a general "pickle" type for type-tagged data. It has its own text syntax, the Fabric
 Value syntax (FVAL, files `.fval`), which resembles JSON and JavaScript where
 that is convenient and deliberately diverges where it isn't. The syntax, the
 canonical output forms, and the language, Flan, are all specified

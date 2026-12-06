@@ -1,32 +1,32 @@
-Standard instance tags
+Standard pickle tags
 ======================
 
 Two of the type tags that the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model defines
 name kinds of value that have no type of their own in this data model:
-`KeyPair@1` and `Unavailable@1`. These are the **standard instance tags**. A
-value under one of them is an [`instance`](instance.md) like any other: its
-`.type` is `@instance`, its parts are its `.tag` and its `.payload`, FVAL1
-reads and writes it as it does every instance, and it is equal to an instance
+`KeyPair@1` and `Unavailable@1`. These are the **standard pickle tags**. A
+value under one of them is a [`pickle`](pickle.md) like any other: its
+`.type` is `@pickle`, its parts are its `.tag` and its `.payload`, FVAL1
+reads and writes it as it does every pickle, and it is equal to a pickle
 with the same tag and an equal payload, and to nothing else. Flan gives such
-an instance no methods of its own: `it.payload[@reason]` is the reason
-of an `Unavailable@1`. It [hashes](./hashing.md) as any instance does, which
+a pickle no methods of its own: `it.payload[@reason]` is the reason
+of an `Unavailable@1`. It [hashes](./hashing.md) as any pickle does, which
 is the hash `labs` gives the value.
 
 ```
 $ fvi --write-format=compact 'it.type; it.tag; it.payload[@reason]' <<<'#Unavailable@1 { reason: "pending" }'
-@instance
+@pickle
 @Unavailable@1
 "pending"
 ```
 
 The tags are standard in [FVJ1](../formats/fvj1.md), and nowhere else: FVJ1
-reads and writes an instance under either as the state that the wire format
+reads and writes a pickle under either as the state that the wire format
 defines for its tag, and reading a state it does not define for the tag is a
 syntax error. Where a tag is standard, the payload must have the one shape
 that the tag's section below gives. FVAL1 and Flan do not check it:
-`#KeyPair@1(1)` is an instance with an `int` payload, which FVAL1 reads and
-writes as it is. Writing an instance whose payload its tag does not take as
+`#KeyPair@1(1)` is a pickle with an `int` payload, which FVAL1 reads and
+writes as it is. Writing a pickle whose payload its tag does not take as
 FVJ1 is a [runtime error](../flan/errors.md#fvj1-encoding-errors), naming the
 tag and what is wrong with the payload.
 
@@ -35,14 +35,14 @@ $ fvi --write-format=compact <<<'#KeyPair@1(1)'
 #KeyPair@1(1)
 
 $ fvi --write-format=fvj1 <<<'#KeyPair@1(1)'
-stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `int`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `int`.
 ```
 
-Only these two tags are standard instance tags: another version
+Only these two tags are standard pickle tags: another version
 (`KeyPair@2`) or the same name under a prefix (`x.KeyPair@1`) is a tag like
 any other. The temporal values of the `labs` data model, which FVJ1 writes
 under the tags `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and
-`DurationDay@1`, are not instances here but [`quant`](quant.md)s, under the
+`DurationDay@1`, are not pickles here but [`quant`](quant.md)s, under the
 [standard quant units](quant.md#overview-and-semantics); to FVAL1 and Flan,
 those four are tags like any other.
 
@@ -71,7 +71,7 @@ The payload is a [`record`](record.md) of exactly three properties:
 }
 ```
 
-Its FVJ1 state is the payload, written as any instance's is, so that each key
+Its FVJ1 state is the payload, written as any pickle's is, so that each key
 is a `Bytes@1` of its own. FVJ1 checks the payload, on reading and on
 writing; nothing else does.
 
@@ -107,7 +107,7 @@ No other property is allowed.
 #Unavailable@1 { reason: "error", errorKind: "decode", message: "Bad byte at offset 12." }
 ```
 
-Its FVJ1 state is the payload, written as any instance's is. FVJ1 checks the
+Its FVJ1 state is the payload, written as any pickle's is. FVJ1 checks the
 payload, on reading and on writing; nothing else does.
 
 ```
@@ -125,7 +125,7 @@ $ fvi --read-format=fvj1 'it.payload[@reason]' <<<'fvj1:{"/Unavailable@1":{"reas
   (`FabricKeyPair`) and 1.4.12 (`FabricUnavailable`): the kinds of value the
   two tags stand for; `3-json-encoding.md` section 3: the FVJ1 state of each,
   and the states a reader takes; and `2-hash-byte-format.md` sections 4.17
-  and 4.18: `KeyPair@1` and `Unavailable@1` hashed as instances.
+  and 4.18: `KeyPair@1` and `Unavailable@1` hashed as pickles.
 * The W3C [Web Cryptography API Level 2](https://www.w3.org/TR/webcrypto-2/)
   (First Public Working Draft, 22 April 2025), section
   [Algorithm normalization](https://www.w3.org/TR/webcrypto-2/#algorithm-normalization):

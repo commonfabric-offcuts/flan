@@ -86,7 +86,7 @@ false
 false
 ```
 
-The values inside an array, a record, or an instance are compared the same
+The values inside an array, a record, or a pickle are compared the same
 way: two of different types are not equal, so the values that contain them
 are not equal, and that is not an error; two of one type are compared by the
 method `op :==:` of the first.
@@ -175,8 +175,8 @@ two values:
 
 * If the types differ, the two values are in the order of the names of
   their types, and that decides the answer. The names in order: `array`,
-  `blob`, `boolean`, `float`, `hash`, `instance`, `int`, `iota`, `null`,
-  `object`, `quant`, `record`, `string`, `symbol`, `undefined`. So every
+  `blob`, `boolean`, `float`, `hash`, `int`, `iota`, `null`, `object`,
+  `pickle`, `quant`, `record`, `string`, `symbol`, `undefined`. So every
   `float` is before every `int`, whatever the two numbers.
 * If the types are the same, the answer is from what the method `op :<=>:`
   of the first value yields when given the second: `:<=>:` yields that
@@ -191,7 +191,7 @@ $ fvi --no-read --write-format=compact '[2. :<=>: 1, 1 :<=>: 2., [9] :<=>: "a", 
 ```
 
 The [data model](../data-model/README.md#order) states the order within
-each type. The values inside an array, a record, an instance, a `quant`, or
+each type. The values inside an array, a record, a pickle, a `quant`, or
 a `hash` are ordered the same way as any two values: two of different types
 are in the order of their types' names, which is not an error, and two of
 one type are ordered by the method `op :<=>:` of the first.
@@ -340,7 +340,7 @@ Two values of one type, type by type:
   of two types, for those values.
 * Every other type -- As the inter-type comparisons compare them, parts and
   all. So two arrays of different lengths, two records of different keys,
-  and two instances of different tags are compared, and are not equal;
+  and two pickles of different tags are compared, and are not equal;
   their parts are compared as `:==:` and `:<=>:` compare them, a `float`
   among them included; and two [objects](./object.md) are compared by
   identity and sequence number, whatever their
@@ -468,7 +468,7 @@ program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, and
-instance a level) by any of the comparisons or methods is a runtime error,
+pickle a level) by any of the comparisons or methods is a runtime error,
 when the comparison gets that far down: `Cannot compare the values: nesting
 too deep: more than 512 levels.` A comparison which is settled before that
 (by a difference above that level, say), or of a value with itself, is not

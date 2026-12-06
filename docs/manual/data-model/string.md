@@ -218,7 +218,7 @@ $ fvi --write-format=compact <<<'"\u{0}\u{7F}\u{9}\u{1}"'
 
 The indented form writes a string which has a newline in it as a
 multi-line string, wherever the string is a value: at the top level, as an
-array's element, as a record's value, or as an instance's payload. (A record
+array's element, as a record's value, or as a pickle's payload. (A record
 key and a symbol's name are always single-line strings, and so is every string
 in the compact form.)
 
@@ -275,8 +275,8 @@ is required. No format writes a `string` as a template.
 
 Flan uses the string syntax in places of its own, each time with the
 string's content as what is meant: a quoted member name after a `.`
-(`it."length"` is `it.length`), and a quoted tag of an
-[instance](instance.md#flan-syntax) or a [hash](hash.md#flan-syntax).
+(`it."length"` is `it.length`), and a quoted tag of a
+[pickle](pickle.md#flan-syntax) or a [hash](hash.md#flan-syntax).
 
 After an expression, `[start..end]` and `[start..!end]` are the
 [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls),

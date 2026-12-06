@@ -25,7 +25,7 @@ which extends FVAL1.
 FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
-spacing in numbers, `void` array holes, `#`-tagged instances, the
+spacing in numbers, `void` array holes, `#`-tagged pickles, the
 `#0x[...]` and `#base64[...]` forms of blobs and hashes, or the `#quant[...]`
 form of a `quant`),
 the divergence is by design rather than by accident.
@@ -137,7 +137,7 @@ The types fall into three groups by the way the indented form treats
 them:
 
 * **Structured** types contain other values or elements: `array`, `record`,
-  `instance`, and `blob`. In indented form these are spread across
+  `pickle`, and `blob`. In indented form these are spread across
   multiple lines, unless empty.
 * **Barely structured**: `symbol`, which has a name but no elements, and is
   written identically in both forms.
@@ -168,7 +168,7 @@ for the indented form), in which case each value's text is preceded by
 single space in indented form (`fval1: [` and then the indented lines,
 or `fval1: 1` for a scalar).
 
-A value with an instance tag outside the type tag syntax, or a hash tag or a
+A value with a pickle tag outside the type tag syntax, or a hash tag or a
 `quant` unit outside the tag syntax (see
 [tags](../../data-model/README.md#tags)), has no FVAL1 text: writing it is an error, and the [`debug` form](../debug.md)
 writes it.
@@ -206,7 +206,7 @@ document      ::= topValue*               (exactly one, where a reader asks)
 topValue      ::= "fval1:"? value
 value         ::= null | undefined | boolean | int | float | string
                 | symbol | blob | hash | quant | array | record
-                | instance
+                | pickle
 
 identifier    ::= (alpha | "_") (alpha | digit | "_")*
                                                 (at most 100 characters)
@@ -276,7 +276,7 @@ record        ::= "{" "}" | "{" property ("," property)* "}"
 property      ::= recordKey ":" value
 recordKey     ::= tag | wholeNumber | string
 
-instance      ::= "#" typeTag formPayload
+pickle      ::= "#" typeTag formPayload
 formPayload   ::= "(" value ")" | array | record
 ```
 
@@ -308,7 +308,7 @@ Where each group's productions and rules are defined:
 * [`array`](../../data-model/array.md#fval1-syntax): elements and holes.
 * [`record`](../../data-model/record.md#fval1-syntax): keys, quoting, and
   duplicates.
-* [`instance`](../../data-model/instance.md#fval1-syntax): the tag and the
+* [`pickle`](../../data-model/pickle.md#fval1-syntax): the tag and the
   payload.
 
 See also:

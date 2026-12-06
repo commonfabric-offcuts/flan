@@ -52,7 +52,7 @@ data, neither has an `iota`, and each is the same in every vat.
 
 ## Methods
 
-Besides [an instance's](../data-model/instance.md#methods):
+Besides [a pickle's](../data-model/pickle.md#methods):
 
 * `.read(<stream>, <keyword>: <value>, ...)` -- Reads the next value
   from an input stream, in the format, or `void` if the input has none

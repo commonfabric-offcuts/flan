@@ -14,16 +14,16 @@ Where writing a value as FVAL1 is an error, `debug` writes it anyway, in the
 same layout:
 
 * A tag outside its FVAL1 syntax (the
-  [type tag syntax](../data-model/README.md#tags) for an instance, the
+  [type tag syntax](../data-model/README.md#tags) for a pickle, the
   [tag syntax](../data-model/README.md#tags) for a hash and for a `quant`'s
   unit) is written as it is when it fits the unquoted syntax Flan reads in
   its place (a `.`-joined sequence of identifiers with an optional version of
   at least 1, such as `core.DataFormat` or `a.b`, and for a hash or a unit also
   a single identifier such as `fid1`), and quoted as a
   [string](../data-model/string.md) otherwise (`"Odd Tag"`, `"x-y"`, and as
-  an instance tag, `"widget"`).
+  a pickle tag, `"widget"`).
 * A [runtime value](../runtime/README.md#runtime-values), such as a data
-  format, is written as the instance it is.
+  format, is written as the pickle it is.
 * An [identity-bearing object](#identity-bearing-objects) is written in a
   form of its own.
 
@@ -54,10 +54,10 @@ $ fvi --no-read --write-format=debug:compact '[iota, iota(), { a: iota() }, iota
 [#object(iota),#iota(0),{a:#iota(1)},#iota(iota)]
 ```
 
-Flan reads neither form: an unquoted instance tag which is a single
+Flan reads neither form: an unquoted pickle tag which is a single
 identifier with no version is a
-[syntax error](../data-model/instance.md#flan-syntax), and the form writes
-an instance with such a tag quoted (`#"iota"(0)`), so the two cannot be
+[syntax error](../data-model/pickle.md#flan-syntax), and the form writes
+a pickle with such a tag quoted (`#"iota"(0)`), so the two cannot be
 confused.
 
 ## Stability

@@ -16,12 +16,12 @@ distinct types: `@abc` and `"abc"` are different values.
 
 Two symbols are [ordered](README.md#order) as their strings are.
 
-Tags and type names are symbols: the `.tag` of an [`instance`](instance.md)
+Tags and type names are symbols: the `.tag` of a [`pickle`](pickle.md)
 (its type tag) and of a [`hash`](hash.md) (its algorithm tag) is a symbol
 whose string is the tag's text, the `.type` of every value is a symbol whose
 string is the type's name (`@int`), and
 [`.hash()`](./hashing.md#methods) names its algorithm with a
-symbol. A tag is written in its own syntax after an instance's `#` and
+symbol. A tag is written in its own syntax after a pickle's `#` and
 before a hash's `:`, never as a symbol literal there.
 
 A [`record`](record.md)'s keys are symbols too. A key is written as its
@@ -105,7 +105,7 @@ $ fvi --no-read '(@sym).string; @sym.string'
 ```
 
 A symbol is what a [part](../flan/README.md#expressions) at the tag position
-of an [instance](instance.md#flan-syntax) or a [hash](hash.md#flan-syntax)
+of a [pickle](pickle.md#flan-syntax) or a [hash](hash.md#flan-syntax)
 takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 
 ## Methods

@@ -57,7 +57,7 @@ their values are equal, by the rules for those types: a `quant` with an `int`
 value is never equal to one with a `float` value, so `#quant[epochDay: 7]` and
 `#quant[epochDay: 7.]` are different values, as `7` and `7.` are; and the values
 `nan` are equal to each other, and `-0.` is not equal to `0.`, as for any
-`float`. A `quant` is not equal to a value of any other type, the instance
+`float`. A `quant` is not equal to a value of any other type, the pickle
 `#EpochDay@1(7)` included. A `quant` contains no other value: like a
 [`hash`](hash.md), it is no level of [nesting](../limits.md#nesting-depth).
 
@@ -87,11 +87,11 @@ A `quant` is written as a `#`, the word `quant`, and the unit and the value in
 brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
 
 * The word `quant` is in lowercase, and immediately follows the `#`, with no
-  whitespace or comment between, as an instance's tag follows its `#`.
+  whitespace or comment between, as a pickle's tag follows its `#`.
   `#quant` followed by anything other than a `[` (after any whitespace and
   comments) is a syntax error: `#quant(1)` is
   ``Unexpected token `(`; expected `[`.``. Any other word after a `#`
-  (`#Quant`, `#quants`, `#quant_`) is an instance's tag, except `base64`, which
+  (`#Quant`, `#quants`, `#quant_`) is a pickle's tag, except `base64`, which
   begins a [`blob`](blob.md#fval1-syntax) or [`hash`](hash.md) value in
   base64.
 * The unit is in the [tag syntax](README.md#tags), written unquoted

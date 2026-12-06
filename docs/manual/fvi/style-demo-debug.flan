@@ -3,7 +3,7 @@
     #base64["Odd Tag": AQID],
     #base64[com.example.digest: AQID]
   ],
-  instances: [
+  pickles: [
     #core.Widget { x: 1 },
     #"widget"(@sym),
     #"Odd Tag" [1, 2],

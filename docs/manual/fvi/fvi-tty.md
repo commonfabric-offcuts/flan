@@ -208,7 +208,7 @@ The output is a sequence of spans, each of one kind:
   among them), or the `*` of a `void * <N>` hole run; in FVJ1, a comma or a
   colon.
 * `delimiter`: A bracket or brace (the brackets of a blob, hash, or quant value
-  among them), or the parentheses around the payload of an instance; in FVJ1, a
+  among them), or the parentheses around the payload of a pickle; in FVJ1, a
   bracket or brace.
 * `key`: A record key, quoted or not; in FVJ1, an object key.
 * `string`: A string, quotes included. Each line of a multi-line string is a
@@ -222,7 +222,7 @@ The output is a sequence of spans, each of one kind:
 * `keyword`: A keyword of FVAL: `void`; the `#` and base that begin a blob or
   hash value, `#0x` and `#base64`; and the `#quant` that begins a quant value.
   More will come.
-* `type`: An instance's `#` and tag, a hash algorithm tag, and a quant's unit;
+* `type`: A pickle's `#` and tag, a hash algorithm tag, and a quant's unit;
   in FVJ1, a tag or escape key such as `"/Bytes@1"` or `"/hole"`, and a hash's
   `tag` state.
 * `blob`: The hex of a blob, a hash's base64url; in FVJ1, a base64url state
@@ -527,7 +527,7 @@ background added:
 | The default light palette. | The default dark palette. |
 
 A smaller companion, `style-demo-debug.flan`, is a Flan program whose value
-holds forms that FVAL1 cannot write: hashes and instances whose tags are
+holds forms that FVAL1 cannot write: hashes and pickles whose tags are
 outside the FVAL1 tag syntaxes. These are its renderings in
 [`debug`](../formats/debug.md) form, which is colored as FVAL1 is:
 `fvi --no-read --load-from=<that file> --write-format=debug`.

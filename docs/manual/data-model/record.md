@@ -148,7 +148,7 @@ spread   ::= "..." expression
   [`as`](../flan/README.md#spreads-and-as) first, the spread's own
   conversion (`intrinsics."infix as"(x, @record)`), so a spread of an array
   of `{ key, value }` pairs places their properties; one which does not
-  convert (an instance with a record payload included) is that runtime
+  convert (a pickle with a record payload included) is that runtime
   error: ``Cannot convert a value of type `int` to `record`.``
 * A record built this way may name a key more than once, by a literal key, a
   part, or a spread entry, and its entries apply in order, so the last one

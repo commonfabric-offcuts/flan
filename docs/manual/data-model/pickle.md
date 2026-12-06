@@ -1,42 +1,55 @@
-Types: `instance`
+Types: `pickle`
 =================
 
 ## Overview and semantics
 
-An `instance` is the general form for type-tagged values. It pairs a **type
+A `pickle` is the general form for type-tagged values. It pairs a **type
 tag**, which names what kind of thing the value is, with a **payload**, which
 is any value at all. It is meant to be a catch-all for data that has a type
 beyond the built-in ones, in a way which can't be mistaken for any other type.
-It corresponds to `FabricInstance` in the Common Fabric
+
+The name says what a pickle is for: pickled, that is preserved, state. A
+pickle is inert data, the counterpart to a live [object](../runtime/object.md)
+or a component of one. In the design of errors as values (not yet built), for
+example, an error is a live object, and the problem it carries, its data
+component, is a pickle. That is the intended use, not a rule: a pickle takes
+any tag and any payload, and a program may use one however it likes.
+
+The word means something else in Python, whose `pickle` module makes a pickle
+of an object as the bytes it serializes to. A Flan pickle is a value, not an
+encoding of one; its [FVAL1](../formats/fval1/README.md) text is what Python
+would call the pickle.
+
+A pickle corresponds to `FabricInstance` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model, as that
-model carries an instance between implementations: as a tag and the payload
-that encodes its state.
+model carries one between implementations: as a tag and the payload that
+encodes its state.
 
 The data model attaches no meaning to any particular tag or to the shape of
 the payload. It is up to the producer and consumer of a value to agree on
 those. The version that every type tag carries is a convention for evolving
 such agreements over time: the [tag syntax](README.md#tags) requires it, but
-gives no version a meaning. An instance tagged `Bytes@1` is an instance, not a
-[`blob`](blob.md) value, whatever its payload, and an instance's `.type` is
-`@instance`, never its tag.
+gives no version a meaning. A pickle tagged `Bytes@1` is a pickle, not a
+[`blob`](blob.md) value, whatever its payload, and a pickle's `.type` is
+`@pickle`, never its tag.
 
-Two instances are [equal](README.md#equality) when their tags are equal and
+Two pickles are [equal](README.md#equality) when their tags are equal and
 their payloads are equal.
 
-Two instances are [ordered](README.md#order) by tag, and two of one tag by
+Two pickles are [ordered](README.md#order) by tag, and two of one tag by
 payload.
 
 The [intra-type comparisons](README.md#the-intra-type-comparisons) compare
-two instances as equality and the order do, payloads and all: two instances
+two pickles as equality and the order do, payloads and all: two pickles
 of different tags are not equal, and are ordered by tag.
 
-Two tags of the `labs` data model, the [standard instance
-tags](standard-instance-tags.md) `KeyPair@1` and `Unavailable@1`, name kinds
-of value for which FVJ1 has forms of its own. An instance under one of them is
-an instance like any other, and only FVJ1 treats its tag specially, as that
+Two tags of the `labs` data model, the [standard pickle
+tags](standard-pickle-tags.md) `KeyPair@1` and `Unavailable@1`, name kinds
+of value for which FVJ1 has forms of its own. A pickle under one of them is
+a pickle like any other, and only FVJ1 treats its tag specially, as that
 page states. FVJ1's tags of the temporal values (`EpochNsec@1`, `EpochDay@1`,
 `DurationNsec@1`, and `DurationDay@1`) are its forms of a
-[`quant`](quant.md): an instance under one of them is an instance like any
+[`quant`](quant.md): a pickle under one of them is a pickle like any
 other, which FVJ1 has no form for.
 
 ### The `core.` namespace
@@ -63,11 +76,11 @@ The bare name `core` (with no `.`) has no special meaning.
 ## FVAL1 syntax
 
 ```
-instance    ::= "#" typeTag formPayload
+pickle    ::= "#" typeTag formPayload
 formPayload ::= "(" value ")" | array | record
 ```
 
-An instance is a `#`, the tag, and the payload. The payload is a value in
+A pickle is a `#`, the tag, and the payload. The payload is a value in
 parentheses, `#Tag@1(<payload>)`, which works for any payload; or, when it is
 an [`array`](array.md) or a [`record`](record.md), the array or record itself,
 written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
@@ -76,8 +89,8 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
 
 * The tag is a [type tag](README.md#tags), `(<prefix>.)*<name>@<version>`,
   written unquoted: `Donut@2`, `widget@1`, and `com.example.Widget@2`. FVAL1
-  reads an instance only if its tag is a type tag: any other tag, quoted or
-  not, is a syntax error (``Cannot use the instance tag `<tag>` in FVAL1: it
+  reads a pickle only if its tag is a type tag: any other tag, quoted or
+  not, is a syntax error (``Cannot use the pickle tag `<tag>` in FVAL1: it
   is not a valid type tag.``).
 * The tag immediately follows the `#`, with no whitespace or comment
   between, as a symbol's name follows its `@`: `# Abc@1(1)` is a syntax
@@ -91,7 +104,7 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
 * A `#` followed by a digit begins a [`blob`](blob.md) or
   [`hash`](hash.md) value in hex (`#0x[01]`), since a tag begins with a
   letter or `_`. Two words right after a `#` begin forms of their own, never
-  an instance: `base64` begins a `blob` or `hash` value in base64
+  a pickle: `base64` begins a `blob` or `hash` value in base64
   (`#base64[AQID]`), and `quant` a [`quant`](quant.md) value
   (`#quant[epochDay: 7]`).
 
@@ -108,17 +121,17 @@ Examples:
 
 ```
 $ fvi <<<'#"Odd Tag"(1)'
-stdin:1:2: Cannot use the instance tag `"Odd Tag"` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `"Odd Tag"` in FVAL1: it is not a valid type tag.
 
 $ fvi <<<'#widget(1)'
-stdin:1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type tag.
 ```
 
 ## Canonical output syntax
 
-* The type tag is written as it is. FVAL1 writes an instance only if its tag
+* The type tag is written as it is. FVAL1 writes a pickle only if its tag
   is a type tag, none of which needs quoting; writing any other is an error
-  (``Cannot write the instance tag `<tag>` as FVAL1.``), and the
+  (``Cannot write the pickle tag `<tag>` as FVAL1.``), and the
   [`debug` form](../formats/debug.md) writes it, quoted where the unquoted
   syntax does not fit.
 * The `#` and the tag are written together, followed by the payload: an
@@ -129,7 +142,7 @@ stdin:1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type
 * In indented form, a payload in parentheses follows the tag directly,
   with no space inside the parentheses; an array or record payload follows
   the tag and a single space. Either way the payload is written at the
-  instance's own level, so its lines break as they would with no instance
+  pickle's own level, so its lines break as they would with no pickle
   around it: `#Bag@1 [`, then the elements one level in, then `]` on a line
   of its own; and `#Bag@1 []` when it is empty.
 
@@ -153,15 +166,15 @@ $ fvi --write-format=compact <<<'[#Zoop@1(@boop), #Bag@1 [#Zoop@1(1)]]'
 [#Zoop@1(@boop),#Bag@1[#Zoop@1(1)]]
 
 $ fvi --no-read '#"Odd Tag"(1)'
-Cannot write the instance tag `Odd Tag` as FVAL1.
+Cannot write the pickle tag `Odd Tag` as FVAL1.
 ```
 
 ## Flan syntax
 
-Flan extends the FVAL1 syntax of an instance in its tag and its payload:
+Flan extends the FVAL1 syntax of a pickle in its tag and its payload:
 
 ```
-instance    ::= "#" (tag | part) formPayload
+pickle    ::= "#" (tag | part) formPayload
 formPayload ::= "(" expression ")" | array | record
 tag         ::= (component ".")+ component ("@" version)?
               | component "@" version
@@ -173,14 +186,14 @@ tag         ::= (component ".")+ component ("@" version)?
   (`core.DataFormat`, `a.b`), or an arbitrary double-quoted
   [`string`](string.md), whose content is the tag (including the empty
   string, and a string whose content is a type tag, which is then just that
-  tag). Such an instance is a value like any other, but FVAL1 cannot write
+  tag). Such a pickle is a value like any other, but FVAL1 cannot write
   it. The rules of the unquoted [tag syntax](README.md#tags) still apply:
   `a..b` and `Abc@0` are syntax errors in Flan too.
 * An unquoted tag of a single component needs a version, as in FVAL1: a `#`
   followed by an identifier other than `base64` and `quant` (which begin
   forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget` alone, is
   a syntax error, whatever follows it
-  (``The instance tag `widget` must be quoted: write `#"widget"`.``). Such a
+  (``The pickle tag `widget` must be quoted: write `#"widget"`.``). Such a
   tag is written quoted: `#"widget"(1)`.
 * The tag may be a [part](../flan/README.md#expressions), a parenthesized
   expression, followed by the payload in either form: `#(t)(1)` or
@@ -194,30 +207,30 @@ tag         ::= (component ".")+ component ("@" version)?
   An array or record payload written directly is a literal with value
   positions of its own, each holding an expression: `#Tag@1 [it]`,
   `#Tag@1 { size: it.length }`.
-* An instance with an expression in it (in its tag or its payload) is a call
+* A pickle with an expression in it (in its tag or its payload) is a call
   of the [intrinsics object](../runtime/intrinsics.md)'s
-  [method `instance`](#the-method-instance) with its tag and its
+  [method `pickle`](#the-method-pickle) with its tag and its
   payload: `#Tag@1(it.length)` means
-  `intrinsics.instance(@Tag@1, it.length)`, and `#(t) [1, it]` means
-  `intrinsics.instance(t, [1, it])`, but with the intrinsics object
+  `intrinsics.pickle(@Tag@1, it.length)`, and `#(t) [1, it]` means
+  `intrinsics.pickle(t, [1, it])`, but with the intrinsics object
   itself, whatever a program binds the name `intrinsics` to. So its tag is
   evaluated before its payload, and a runtime error in either is located as
-  a call's: at the whole instance.
-* A getter call or a bracket form written after an instance applies to the
-  instance, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
-  `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket form.
+  a call's: at the whole pickle.
+* A getter call or a bracket form written after a pickle applies to the
+  pickle, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
+  `#Bag@1 [1, 2][0]` is an error, since a pickle has no bracket form.
 
-### The method `instance`
+### The method `pickle`
 
-`instance` is a method of the
+`pickle` is a method of the
 [intrinsics object](../runtime/intrinsics.md), of two arguments, a tag and a
-payload, which makes the instance with that tag and that payload. The tag must be a [`symbol`](symbol.md), any symbol, whose
-string is the instance's tag; the payload may be any value. A tag of another
+payload, which makes the pickle with that tag and that payload. The tag must be a [`symbol`](symbol.md), any symbol, whose
+string is the pickle's tag; the payload may be any value. A tag of another
 type is the runtime error
-`` Instance tag must be a value of type `symbol`; got `<type>`. ``
+`` Pickle tag must be a value of type `symbol`; got `<type>`. ``
 
 ```
-$ fvi --no-read --write-format=compact 'intrinsics.instance(@Tag@1, [1, 2])'
+$ fvi --no-read --write-format=compact 'intrinsics.pickle(@Tag@1, [1, 2])'
 #Tag@1[1,2]
 ```
 
@@ -242,13 +255,13 @@ $ fvi --no-read --write-format=debug:compact '[#"widget"(1), #"Odd Tag" [1], #(@
 [#"widget"(1),#"Odd Tag"[1],#Tag@1(2)]
 
 $ fvi --no-read '#widget(1)'
-program:1:2: The instance tag `widget` must be quoted: write `#"widget"`.
+program:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 ```
 
 ## Methods
 
 Besides the [universal methods](README.md#universal-methods), under which
-an instance's `.type` is `@instance` (and notably not its tag), an instance
+a pickle's `.type` is `@pickle` (and notably not its tag), a pickle
 has:
 
 * `.tag` -- Gets the type tag, as a [`symbol`](symbol.md) whose string is the
@@ -269,14 +282,15 @@ $ fvi 'it.payload[@filled]' <<<'#Donut@2 { filled: false, coated: true }'
 false
 ```
 
-An instance has no `.length`, `.size`, or bracket form of its own; use
+A pickle has no `.length`, `.size`, or bracket form of its own; use
 `.payload` and then access the resulting value.
 
 ## References
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.4.6 and
-  2.4: `FabricInstance`, and the type tag and state an instance is encoded as;
-  and sections 2.5.1 through 2.5.3: the type tag syntax of the data model's
+  2.4: `FabricInstance` (its name for a pickle), and the type tag and state
+  a pickle is encoded as; and sections 2.5.1 through 2.5.3: the type tag
+  syntax of the data model's
   interchange formats, which FVAL1 uses as it is, and the conventions for tags
   described under [tags in interchange](README.md#tags-in-interchange).

@@ -64,8 +64,8 @@ prefers this wherever it costs little.
 
 Parsing a Flan program or expression produces an AST whose nodes are data, which
 hold their parts and do nothing themselves, so that the same tree is what any
-implementation's parser produces. Each node is a value of the data model, an
-instance in the `core.flan.ast` namespace whose tag names what it is, as the
+implementation's parser produces. Each node is a value of the data model, a
+pickle in the `core.flan.ast` namespace whose tag names what it is, as the
 manual's page on Flan AST types specifies. (In JS, each node's class also has a
 getter `kind`, a short name for its type, which the code uses to tell nodes
 apart.) The AST is the desugared form of the program, a minimal set of node
@@ -73,7 +73,7 @@ types for what it means: every form which applies to a value is the one `Call`
 it is defined as, and parentheses leave no node, so two texts which mean the
 same parse to the same nodes, told apart only by their spans. Compound literals
 are calls too, of the intrinsics object's and the values' own methods, so what a
-value in one must be (a record key, an instance tag, a hole count, a spread's
+value in one must be (a record key, a pickle tag, a hole count, a spread's
 operand) is what the method it is an argument of takes. Evaluation does not work
 on the AST directly. The language runtime first translates the AST, once, into
 internal objects, one for each node, each of a class which carries the behavior
@@ -83,7 +83,7 @@ implementation, and differ between this project's implementations as they may
 between any others; the AST is what they share.
 
 The forms which are not calls of a value's own methods (the comparison,
-arithmetic, bitwise, and coercion operators, and the instance, array, and record
+arithmetic, bitwise, and coercion operators, and the pickle, array, and record
 literals with expressions in them) are calls of the intrinsics object's
 methods, with an `Intrinsics` node as the target. The
 translation turns that node into the object itself, so evaluating it looks
@@ -436,7 +436,7 @@ FVJ1 encoding's JSON reader) sets the pattern:
   telling a hash from a `blob` takes one token of lookahead and reads no text
   twice, however long the first run. Beyond that, the parser reads tokens in
   order, with one-token lookahead (scan and rewind) in a few places, one of
-  them the check that an instance's tag begins right after its `#` (by the
+  them the check that a pickle's tag begins right after its `#` (by the
   two tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, for which any tag outside the tag syntax is a
@@ -455,19 +455,19 @@ FVJ1 encoding's JSON reader) sets the pattern:
   does not ask, and reads as fast as with no such option. If that ever cost
   FVAL1's reading measurably, Flan's compound literals would get a reader of
   their own.
-* The two standard instance tags are known in one place,
-  `StandardInstanceTag` (in `@this/standard-instances`): the fields of the
+* The two standard pickle tags are known in one place,
+  `StandardPickleTag` (in `@this/standard-pickles`): the fields of the
   record payload each takes. It describes what is wrong with a payload as a
   `StandardPayloadProblem` (in `@this/error`) rather than throwing. Its user
-  is the FVJ1 codec, which reads a state into such an instance (reporting a
+  is the FVJ1 codec, which reads a state into such a pickle (reporting a
   problem as a syntax error, in the state's own terms) and writes the
-  instance as its state, reporting a payload the tag does not take as a
+  pickle as its state, reporting a payload the tag does not take as a
   runtime error.
 * The four standard quant units are known in one place, `StandardQuantUnit`
-  (in `@this/standard-instances`): each unit, its FVJ1 tag, and the tag byte
+  (in `@this/standard-pickles`): each unit, its FVJ1 tag, and the tag byte
   of its hash stream. Its users are the FVJ1 codec, which reads a unit's
   tagged state as a `quant` and writes such a `quant` (with an `int` value) as
-  that state, and reports an instance under the tag as a runtime error; and
+  that state, and reports a pickle under the tag as a runtime error; and
   the `fid1` encoder, which feeds such a `quant` in the hash byte format's
   form of the unit's value, and any other `quant` as the format's
   unit-and-number value.
@@ -492,7 +492,7 @@ Lexical points worth knowing when writing another implementation:
   malformed number is still a token; what error it produces depends on
   where it appears (a bad value, a bad record key).
 * A word starts with a letter and may contain one `@` followed by more word
-  characters, so an instance tag with a version (`Abc@2`) is one token, and
+  characters, so a pickle tag with a version (`Abc@2`) is one token, and
   so is a record key with one; elsewhere such a word is simply not a valid
   keyword or identifier.
 * In a tag's place, a word may also be hierarchical: each `.` that a word
@@ -509,7 +509,7 @@ Lexical points worth knowing when writing another implementation:
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is
   an error at the character after the `@`.
-* An instance's `#` is a token of its own, and the tag must begin right
+* A pickle's `#` is a token of its own, and the tag must begin right
   after it, as a symbol's name must follow its `@`: `# Abc@1(1)` is an error
   just past the `#`. The token after the tag decides the payload's form: `(`
   for a payload in parentheses, `[` or `{` for an array or record written
@@ -683,8 +683,8 @@ would, and leaves to them anything it cannot decide.
   is one run of letters and digits, and its length is how far the scan went.
   A `word` token records whether its text is an identifier (`Token`'s
   `isIdentifier`), and the parser takes an identifier token as a record key,
-  an unquoted tag, or a symbol's name without testing its text (for an
-  instance tag in Flan, a syntax error without testing it). Only other
+  an unquoted tag, or a symbol's name without testing its text (for a
+  pickle tag in Flan, a syntax error without testing it). Only other
   words (dotted, versioned, with a `_`, or too long) reach `TagSyntax`.
 * **A hand scanner decides common texts.** For callers that have only a string
   (the writers' key quoting and symbols, FVJ1's tag checks, the readers' other

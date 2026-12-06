@@ -9,7 +9,7 @@ each [comparison](../flan/README.md#comparison-operators),
 [coercion operator](../flan/README.md#the-coercion-operator-as) `as`, is a
 call of one of its methods, and so is each
 [template](../flan/README.md#templates), each
-[instance literal](../data-model/instance.md#flan-syntax) with an expression
+[pickle literal](../data-model/pickle.md#flan-syntax) with an expression
 in it, and each array and record literal with an expression, a spread, or
 a `void` entry in it begins with a call of its methods that make arrays and
 records. It also has getters for the built-in classes. It is a
@@ -45,7 +45,7 @@ $ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class.name,
 
 ## Methods
 
-Each comparison, arithmetic, bitwise, and coercion method, and `instance`,
+Each comparison, arithmetic, bitwise, and coercion method, and `pickle`,
 takes two arguments, `emptyArray`
 takes one, `array` takes any number, `interpolate` takes one or more, and
 `record` takes any even number;
@@ -96,8 +96,8 @@ each argument must be a value. A call with another number of arguments is a
   `intrinsics.interpolate(["a", "b"], { value: 1 })` is `"a1b"`. A hole
   which cannot be rendered, or arguments of another shape, are a runtime
   error, about the argument at fault.
-* `.instance()` -- [Makes an instance](../data-model/instance.md#the-method-instance)
-  from a tag and a payload, which an instance literal with an expression in
+* `.pickle()` -- [Makes a pickle](../data-model/pickle.md#the-method-pickle)
+  from a tag and a payload, which a pickle literal with an expression in
   it calls.
 * `.array()` -- Makes a dense [array](../data-model/array.md) of its
   arguments, in order: `intrinsics.array(1, "a")` is `[1, "a"]`, and
@@ -128,7 +128,7 @@ of one argument: the receiver's own comparison with another value. (An
 arithmetic method calls the operand's method named with `op `.)
 
 ```
-$ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.instance(@Pair@1, [1, 2])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.pickle(@Pair@1, [1, 2])'
 true
 true
 #Pair@1[1,2]
@@ -152,7 +152,7 @@ $ fvi --no-read --write-format=compact 'intrinsics.interpolate(["a", "b", "c"], 
 
 ## The operators call it directly
 
-An operator, a template, or an instance literal with an expression in
+An operator, a template, or a pickle literal with an expression in
 it, calls the
 intrinsics object's method without looking up any variable, so what a
 program binds the name `intrinsics` to (or any other name) has no bearing
