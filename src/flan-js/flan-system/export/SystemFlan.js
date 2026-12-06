@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
-import { Environment, FlanRuntime } from '@this/flan-exec';
+import { Environment, FlanRuntime, ImportSources } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
@@ -281,7 +281,10 @@ export class SystemFlan {
     let result;
 
     try {
-      result = FlanRuntime.prepareProgram(program)
+      // A module's import resolution is the `core:` sources alone: it has
+      // no capabilities.
+      result = FlanRuntime.prepareProgram(
+        program, { sources: ImportSources.CORE })
         .evaluate(SystemFlan.#environmentOf());
     } catch (e) {
       throw FlanInternalError.systemFlan(

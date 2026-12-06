@@ -9,7 +9,7 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * ASCII letters, digits, and `_`, in any case), and the version a decimal
  * integer of at least 1 with no leading zero. The version is optional on a
  * tag with no prefix (`fid1`, `Bytes@1`, `my_hash`) and required on one with
- * a prefix (`a.b.Widget@2`, but not `core.Globals`). A hash algorithm tag is
+ * a prefix (`a.b.Widget@2`, but not `core.DataFormat`). A hash algorithm tag is
  * a tag in this syntax.
  *
  * A **type tag** is a tag that always has a version, whatever its prefixes
@@ -20,9 +20,9 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  *
  * Beside them is the broader **unquoted form**,
  * `<identifier>(.<identifier>)*(@<version>)?` with the version as in the tag
- * syntax (`core.Globals`, `a.b`), of which the tag syntax is a part. It is
+ * syntax (`core.DataFormat`, `a.b`), of which the tag syntax is a part. It is
  * what Flan reads as an unquoted hash tag, and what every grammar reads as an
- * unquoted symbol (`@core.Globals`), and so what the writers write unquoted.
+ * unquoted symbol (`@core.DataFormat`), and so what the writers write unquoted.
  *
  * An unquoted instance tag in Flan is the unquoted form less a single
  * identifier with no version (`widget`), which is left out so that `#`
@@ -252,7 +252,7 @@ export class TagSyntax {
   /**
    * Indicates whether a text may be written unquoted as an instance tag in
    * Flan, and so in the `debug` form: a text in the unquoted form with a
-   * version or with prefixes (`Tag@1`, `core.Globals`), that is, any but a
+   * version or with prefixes (`Tag@1`, `core.DataFormat`), that is, any but a
    * single identifier with no version (`widget`), which is written quoted.
    *
    * @param {string} text The text.

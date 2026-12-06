@@ -1,6 +1,6 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FreeVariables } from '@this/flan-ast';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -20,7 +20,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -66,7 +66,8 @@ const QUIET_SINK = Object.freeze({
  *
  * @returns {Vat} The vat.
  */
-const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
+const newVat = () => new Vat(
+  StandardImports.of({ stdout: QUIET_SINK, stderr: QUIET_SINK }));
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with

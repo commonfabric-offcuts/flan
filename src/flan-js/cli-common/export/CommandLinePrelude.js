@@ -37,11 +37,10 @@ export class CommandLinePrelude {
    * @returns {Map<string, BaseFabricValue>} The bindings, by name.
    */
   static bindingsOf(vat) {
-    const sources    = vat.importSources;
-    const intrinsics = vat.intrinsics;
-    const cap        = sources.recordElseNull(Vat.CAP_SOURCE, intrinsics);
-    const core       = sources.recordElseNull('core:', intrinsics);
-    const result     = new Map();
+    const sources = vat.importSources;
+    const cap     = sources.recordElseNull(Vat.CAP_SOURCE);
+    const core    = sources.recordElseNull('core:');
+    const result  = new Map();
 
     if (cap !== null) {
       for (const [name, value] of cap.entries()) {

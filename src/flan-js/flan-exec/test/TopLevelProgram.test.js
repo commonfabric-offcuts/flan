@@ -9,7 +9,6 @@ import {
   Environment, FlanRuntime, ImportSources, Vat
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricIntrinsics } from '@this/std-core';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
 import { Translator } from '#p/Translator';
@@ -29,7 +28,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -41,7 +40,7 @@ const envOf = (vat) => {
 
 /** @type {Translator} A translator with the standard parameters. */
 const TRANSLATOR =
-  new Translator(FabricIntrinsics.STANDARD, ImportSources.CORE);
+  new Translator(ImportSources.CORE);
 
 /**
  * Parses the text of a top-level program with no item, from a source named

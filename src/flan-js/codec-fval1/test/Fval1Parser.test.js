@@ -162,7 +162,7 @@ describe('parseOne()', () => {
     ${'#"Abc"(1)'}               | ${'1:2: Cannot use the instance tag `"Abc"` in FVAL1: it is not a valid type tag.'}
     ${'#"Odd Tag"(1)'}           | ${'1:2: Cannot use the instance tag `"Odd Tag"` in FVAL1: it is not a valid type tag.'}
     ${'#""(1)'}                  | ${'1:2: Cannot use the instance tag `""` in FVAL1: it is not a valid type tag.'}
-    ${'#core.Globals(1)'}        | ${'1:2: Cannot use the instance tag `core.Globals` in FVAL1: it is not a valid type tag.'}
+    ${'#core.DataFormat(1)'}        | ${'1:2: Cannot use the instance tag `core.DataFormat` in FVAL1: it is not a valid type tag.'}
     ${'#Abc(1)'}                 | ${'1:2: Cannot use the instance tag `Abc` in FVAL1: it is not a valid type tag.'}
     ${'#widget(1)'}              | ${'1:2: Cannot use the instance tag `widget` in FVAL1: it is not a valid type tag.'}
     ${'#fid1(1)'}                | ${'1:2: Cannot use the instance tag `fid1` in FVAL1: it is not a valid type tag.'}

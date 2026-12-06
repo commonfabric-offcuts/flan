@@ -101,12 +101,16 @@ override); a host that has the source turns the span into a line and column.
 ### The parameters of evaluation
 
 What a program means depends on two things besides its AST, which whatever
-prepares it for evaluation gives, as **parameters of evaluation**:
-`FlanRuntime.prepareExpression()` and `prepareTopLevelProgram()` take them as
-options, and a `Vat` holds its own (`Vat#prepareExpression()`,
-`prepareTopLevelProgram()`), which `fvi` and `flan` prepare with.
+prepares it for evaluation gives, as **parameters of evaluation**, both in
+one **import resolution** (an `ImportSources`): `FlanRuntime`'s
+`prepareExpression()`, `prepareProgram()`, and `prepareTopLevelProgram()`
+take it as their `sources` option, and a `Vat` holds its own
+(`Vat#prepareExpression()` and the like), which `fvi` and `flan` prepare
+with.
 
-* **The intrinsics** (`intrinsics`, by default `FabricIntrinsics.STANDARD`).
+* **The intrinsics** (the resolution's `intrinsics`, by default
+  `FabricIntrinsics.STANDARD`; `ImportSources#withIntrinsics()` changes
+  them, and so what `core:intrinsics` holds).
   The translation (a `Translator`, made per preparation with the parameters)
   binds them once: every `Intrinsics` node becomes a constant of the set
   given, never a lookup, so the language's meaning is not tied to scoping
@@ -121,10 +125,10 @@ options, and a `Vat` holds its own (`Vat#prepareExpression()`,
   standard one (`FabricIntrinsics#isStandard`), checked once per
   translation; otherwise the forms call the set's methods as written.
   Spreads and templates already go through the `Intrinsics` node, so they
-  follow the parameter with no shortcut to gate. A vat binds its set as
-  `intrinsics`, and `core:intrinsics` serves it to an import.
-* **The import sources** (`sources`, an `ImportSources`, by default
-  `ImportSources.CORE`, the `core:` sources alone). The translation binds
+  follow the parameter with no shortcut to gate. `core:intrinsics` serves
+  the set to an import.
+* **The import sources** (by default `ImportSources.CORE`, the `core:`
+  sources alone with the standard intrinsics). The translation binds
   each of a program's imports once, to the value its source binds, around
   the program's body: for a body which is an expression, as a `BlockExec`
   whose definitions are `VarDefExec`s of constants and whose result is the
@@ -134,10 +138,30 @@ options, and a `Vat` holds its own (`Vat#prepareExpression()`,
   then, located at the import, before anything is evaluated. The `core:` sources are
   `@this/std-builtins`' `CoreSources`, the same records for every vat (but
   for those holding the intrinsics, made per set); a vat's `cap:` is a record
-  of its capabilities, made once with the vat (or given by its maker, in
-  place of that). So a prepared program is tied to the vat whose sources it
-  was prepared with, as a program which uses that vat's objects is anyway; a
-  program prepared outside any vat has only the `core:` sources.
+  of its capabilities, made once with the vat (see below). So a prepared
+  program is tied to the vat whose resolution it was prepared with, as a
+  program which uses that vat's objects is anyway; a program prepared
+  outside any vat has only the `core:` sources.
+
+### What a host hands a vat
+
+A `Vat` is handed one thing, its host's import resolution, which depends on
+no vat: the `core:` sources, the intrinsics, and the host's capabilities as
+`cap:` (`StandardImports.of()` makes the standard one from a host's
+facilities, which `fvi` and `flan` both use; a test or an embedder may give
+any record, a mock `stdout` say). The vat makes its own resolution from it
+by adding to `cap:` what only it can make: the members which **mint
+identities** from the vat's own sequence of `iota`s. Those are `iota`
+itself, and `fileSystem`, whose opened streams take numbers from the vat's
+sequence (`[iota(), an opened stream, iota()]` are numbered 0, 1, 2). The
+rule: **an identity-minting capability is a host facility plus a vat-made
+wrapper.** The host's resolution carries the facility (for `fileSystem`,
+the file opener, `ImportSources#withFileOpener()`), the capability to act
+on the world; the vat wraps it, supplying the identities. Everything else
+in `cap:` (the streams, `exit`, `terminal`, `args`, `argv`, `env`) has a
+fixed negative sequence number or none, so it depends on no vat, and one
+host resolution can serve any number of vats, each with its own sequence.
+A host's `cap:` cannot hold `iota` or `fileSystem` itself.
 
 The command-line prelude (the names a program given on a command line has
 without importing them) is neither a parameter of evaluation nor in the

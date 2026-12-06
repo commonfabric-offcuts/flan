@@ -6,19 +6,19 @@
 #
 
 value-1.fval:
-[@Tag@1, @core.Globals, @fid1, @a.b.c@2, @"sym@0", @"Tag@1", @"a.b", @"a..b",
+[@Tag@1, @core.DataFormat, @fid1, @a.b.c@2, @"sym@0", @"Tag@1", @"a.b", @"a..b",
   @"a_b", @"a.b@01"]
 --
 
 $ fvi --write-format=compact < value-1.fval
-[@Tag@1,@core.Globals,@fid1,@a.b.c@2,@"sym@0",@Tag@1,@a.b,@"a..b",@a_b,@"a.b@01"]
+[@Tag@1,@core.DataFormat,@fid1,@a.b.c@2,@"sym@0",@Tag@1,@a.b,@"a..b",@a_b,@"a.b@01"]
 --
 
 $ fvi --write-format=compact \
   'it[0].string; it[1].string; it[3].string; it[0]; it[5]' \
   < value-1.fval
 "Tag@1"
-"core.Globals"
+"core.DataFormat"
 "a.b.c@2"
 @Tag@1
 @Tag@1

@@ -126,24 +126,24 @@ stdin:1:2: Cannot use the instance tag `"widget"` in FVAL1: it is not a valid ty
 exit 1
 
 prefixUnversioned.flan:
-#core.Globals(3)
+#core.DataFormat(3)
 --
 
 $ fvi --no-read --load-from=prefixUnversioned.flan
 --
 stderr:
-Cannot write the instance tag `core.Globals` as FVAL1.
+Cannot write the instance tag `core.DataFormat` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=prefixUnversioned.flan
-#core.Globals(3)
+#core.DataFormat(3)
 --
 
 $ fvi < prefixUnversioned.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `core.Globals` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the instance tag `core.DataFormat` in FVAL1: it is not a valid type tag.
 --
 exit 1
 

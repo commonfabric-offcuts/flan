@@ -1,6 +1,6 @@
 import { FabricBoolean, FabricIota, FabricString } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricTerminal } from '@this/std-core';
 
@@ -20,7 +20,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -149,8 +149,8 @@ describe('FabricTerminal', () => {
       .prepareExpression(FlanParser.parseExpression(text))
       .evaluateElseNull(envOf(vat));
     const { facility } = facilityOf(true, { r: 0xab, g: 0xcd, b: 0xef });
-    const withOne      = new Vat({ terminal: facility });
-    const withNone     = new Vat();
+    const withOne      = new Vat(StandardImports.of({ terminal: facility }));
+    const withNone     = new Vat(StandardImports.of());
 
     expect(run(withOne, 'terminal.isPresent')).toBe(FabricBoolean.TRUE);
     expect(run(withOne, 'terminal.queryBackground()')?.equals(

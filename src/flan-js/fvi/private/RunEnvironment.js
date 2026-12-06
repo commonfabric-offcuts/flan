@@ -1,6 +1,6 @@
 import { CommandLinePrelude, ProgramChecks } from '@this/cli-common';
 import {
-  FabricGlobals, FreeVariables, ValuePrinter, Vat
+  FreeVariables, StandardImports, ValuePrinter, Vat
 } from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
@@ -89,10 +89,11 @@ export class RunEnvironment {
   static ITEM_VARIABLE = 'it';
 
   /**
-   * Makes the run's one vat, with its exit breaker. The vat's streams print
-   * through the run's output, which does not exist until the output is open,
-   * so their print sinks reach it through `outputOf`, which is not called
-   * until something is printed.
+   * Makes the run's one vat, from the standard import resolution
+   * (`StandardImports`), with an exit breaker, and no `stdin` or
+   * `fileSystem`. The vat's streams print through the run's output, which
+   * does not exist until the output is open, so their print sinks reach it
+   * through `outputOf`, which is not called until something is printed.
    *
    * @param {() => ResultsOutput} outputOf Function that gets the run's
    *   output.
@@ -102,12 +103,13 @@ export class RunEnvironment {
    *   and for `terminal`, the facility the vat's terminal object reaches the
    *   controlling terminal through (see `@this/std-core`'s
    *   `FabricTerminal`), none if absent.
-   * @param {?FabricGlobals} [globals] The run's `globals`, whose `args`,
-   *   `argv`, and `env` the vat's `cap:` holds, or `null` (the default) for
-   *   none.
+   * @param {?{ args: Array<BaseFabricValue>, argv: Array<string>,
+   *   env: object }} [runArgs] The run's `args`, `argv`, and `env`, which
+   *   the vat's `cap:` holds (see `StandardImports.of()`), or `null` (the
+   *   default) for none.
    * @returns {Vat} The vat.
    */
-  static makeVat(outputOf, io = {}, globals = null) {
+  static makeVat(outputOf, io = {}, runArgs = null) {
     const factsOf = (/** @type {number} */ fd) => {
       const isTerminal = Boolean((fd === 1) ? io.isTTY : io.stderrIsTTY);
       const columns    = (fd === 1) ? io.columns : io.stderrColumns;
@@ -133,13 +135,13 @@ export class RunEnvironment {
       }
     });
 
-    return new Vat({
+    return new Vat(StandardImports.of({
       stdout:   sinkFor(1),
       stderr:   sinkFor(2),
       exit:     true,
       terminal: io.terminal ?? null,
-      globals
-    });
+      ...(runArgs ?? {})
+    }));
   }
 
   /**
@@ -171,16 +173,17 @@ export class RunEnvironment {
   }
 
   /**
-   * Makes the `globals` of a run: its `args`, `argv`, and `env`, which the
-   * vat's `cap:` holds.
+   * Makes the `args`, `argv`, and `env` of a run, which the vat's `cap:`
+   * holds, as {@link RunEnvironment.makeVat} takes them.
    *
    * @param {object} io The I/O environment, for its environment variables
    *   and arguments.
    * @param {Array<BaseFabricValue>} args The values of `args`.
-   * @returns {FabricGlobals} The `globals`.
+   * @returns {{ args: Array<BaseFabricValue>, argv: Array<string>,
+   *   env: object }} The `args`, `argv`, and `env`.
    */
-  static globalsOf(io, args) {
-    return FabricGlobals.from({ env: io.env ?? {}, argv: io.argv, args });
+  static runArgsOf(io, args) {
+    return { args, argv: io.argv, env: io.env ?? {} };
   }
 
   /**

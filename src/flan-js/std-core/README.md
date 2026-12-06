@@ -41,14 +41,10 @@ still open, as the host does when the program ends.
 `breakOf()` recognizes it), until that `block` finishes it.
 `FabricBreaker.makeExit()` makes a vat's exit breaker, `exit`, whose
 `break()` takes an exit status (0 to 255) and whose escape the host
-catches at the program's top (`exitStatusOf()`); `BuiltIns.make()` makes
-one only when asked (`exit: true`).
+catches at the program's top (`exitStatusOf()`);
+`BuiltIns.makeHostObjects()` makes one only when asked (`exit: true`).
 `FabricTty.RECORD` is `core:tty`: the default palettes, and the functions
 `modeOf`, `overlayPalette`, and `resolvePalette`.
-`FabricGlobals` carries the run's arguments, its raw arguments, and its
-environment variables (`args`, `argv`, and `env`) into a vat, whose `cap:`
-holds them; it is an `instance` tagged `core.Globals`, which no program sees
-whole.
 
 ## References
 

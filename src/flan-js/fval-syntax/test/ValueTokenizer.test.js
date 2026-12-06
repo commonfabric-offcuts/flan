@@ -280,7 +280,7 @@ describe('ValueTokenizer', () => {
 
   test('reads an unquoted symbol in the unquoted tag form as one token', () => {
     const names = [
-      'Tag@1', 'core.Globals', 'a.b.c@2', 'sym@1', 'sym.x@2'
+      'Tag@1', 'core.DataFormat', 'a.b.c@2', 'sym@1', 'sym.x@2'
     ];
     const texts = (text) => tokensOf(text).map((t) => t.text);
 

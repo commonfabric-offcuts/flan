@@ -1,7 +1,7 @@
 import {
-  AnsiRenderer, FabricDataFormats, FlanRuntimeError, FlanParser, FlanRuntime,
+  AnsiRenderer, FabricDataFormats, FlanParser, FlanRuntime, FlanRuntimeError,
   Fval1Parser, PrintFormat, PrintStyle, PrintTextStyle, SpanKind,
-  TextPrintSink, ValueFormatter, ValuePrinter, Vat
+  StandardImports, TextPrintSink, ValueFormatter, ValuePrinter, Vat
 } from '@this/flan';
 
 /** @typedef {import('@this/flan').Environment} Environment */
@@ -20,7 +20,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -93,7 +93,8 @@ const rendererFor = (format) => {
  */
 const printed = (text) => {
   const out     = [];
-  const vat     = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
+  const vat     = new Vat(
+    StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
   const program = FlanParser.parseEvalProgram('import { stdout } from cap:\n'
     + `import { debug } from core:dataFormats\n${text}`);
 
@@ -501,7 +502,8 @@ describe('a stream printing a string in a style', () => {
 
   test('prints nothing for options it refuses', () => {
     const out = [];
-    const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
+    const vat = new Vat(
+      StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
     const run = (text) =>
       prepare(text).evaluateElseNull(envOf(vat));
 
@@ -598,7 +600,8 @@ describe('a stream printing by a style', () => {
 
   test('prints nothing for a style it refuses', () => {
     const out = [];
-    const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
+    const vat = new Vat(
+      StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
     const run = (text) =>
       prepare(text).evaluateElseNull(envOf(vat)
         .with('debug', /** @type {import('@this/flan').FabricDataFormat} */ (

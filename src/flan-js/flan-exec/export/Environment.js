@@ -208,8 +208,7 @@ export class Environment {
 
   /**
    * Makes an environment with the given bindings, as a list of bindings
-   * such as a vat's built-in objects (`@this/std-builtins`' `BuiltIns.make()`)
-   * comes in.
+   * such as a `Map` of a vat's built-in objects comes in.
    *
    * @param {Iterable<[string, BaseFabricValue]>} bindings The bindings, each
    *   a name (any string) and its value, as a `Map` iterates them; a later

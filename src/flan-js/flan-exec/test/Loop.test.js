@@ -5,7 +5,7 @@ import {
 import {
   Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /** @typedef {import('@this/flan-exec').Environment} Environment */
@@ -24,7 +24,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -61,7 +61,8 @@ const makeSink = () => {
  * @returns {*} The result.
  */
 const run = (text, stdout = undefined) => {
-  const vat    = new Vat((stdout === undefined) ? {} : { stdout });
+  const vat    = new Vat(
+    StandardImports.of((stdout === undefined) ? {} : { stdout }));
   const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(envOf(vat));
 
@@ -144,7 +145,7 @@ describe('Loop', () => {
         Call.of(VarRef.of('k'), 'break', [Literal.of(new FabricInt(5n))])
       ]);
       const loop = Block.of([], Loop.of(body), null, 'k');
-      const vat  = new Vat({ stdout: sink });
+      const vat  = new Vat(StandardImports.of({ stdout: sink }));
       const got  = FlanRuntime.prepareExpression(loop)
         .evaluateElseNull(envOf(vat));
 

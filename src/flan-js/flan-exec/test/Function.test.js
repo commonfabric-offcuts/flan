@@ -5,7 +5,7 @@ import {
 import {
   Block, FlanAst, FreeVariables, Function, Literal, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /** @typedef {import('@this/flan-exec').Environment} Environment */
@@ -24,7 +24,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -422,13 +422,13 @@ describe('Function', () => {
 
     test('evaluates the operand once', () => {
       let count = 0;
-      const vat = new Vat({
+      const vat = new Vat(StandardImports.of({
         stdout: {
           printStr:   () => { count++; return null; },
           printValue: () => null
         },
         stderr: { printStr: () => null, printValue: () => null }
-      });
+      }));
 
       FlanRuntime.prepareExpression(FlanParser.parseExpression(
         '{ fn f(...r) => r; => f(?stdout.printStr("x"), 1) }'))

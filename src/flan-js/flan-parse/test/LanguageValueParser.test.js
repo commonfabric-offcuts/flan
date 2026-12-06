@@ -100,7 +100,7 @@ describe('LanguageValueParser', () => {
     ${'#"0x" [1]'}             | ${'0x'}
     ${'#"Abc@1" [1]'}          | ${'Abc@1'}
     ${'#"widget" [1]'}         | ${'widget'}
-    ${'#core.Globals [1]'}     | ${'core.Globals'}
+    ${'#core.DataFormat [1]'}     | ${'core.DataFormat'}
     ${'#a.b.c [1]'}            | ${'a.b.c'}
   `('reads the instance tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected = new FabricInstance(

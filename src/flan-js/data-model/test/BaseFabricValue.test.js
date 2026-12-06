@@ -9,7 +9,7 @@ import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
-import { FabricGlobals } from '@this/std-core';
+import { FabricDataFormats } from '@this/std-builtins';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
 /**
@@ -115,7 +115,7 @@ describe('BaseFabricValue', () => {
       parse('#base64 [h: AA]'), parse('#quant[u: 1]'), parse('#0x[00]'),
       parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
-      FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
+      /** @type {BaseFabricValue} */ (FabricDataFormats.forNameElseNull('json'))
     ];
 
     for (const value of samples) {
@@ -454,7 +454,8 @@ describe('BaseFabricValue', () => {
     const samples = [
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
       parse('#base64 [h: AA]'), parse('#quant[u: 1]'), parse('#0x[00]'),
-      parse('@s'), FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
+      parse('@s'),
+      /** @type {BaseFabricValue} */ (FabricDataFormats.forNameElseNull('json'))
     ];
 
     for (const value of samples) {

@@ -6,10 +6,12 @@ and the data formats. These sit above the codecs and `@this/flan-parse` (the dat
 formats read with their parsers), so that `@this/std-core`, whose object
 classes they make the built-in objects from, does not depend on the
 parsers.
-`BuiltIns` is the table of the built-in objects: `BuiltIns.make()` makes a
-vat's, by name, which its `cap:` holds, given the vat's `IotaFactory`, the
-print sinks and byte source of the streams it has, and the file opener of
-its file system, if any.
+`BuiltIns` is the table of the built-in objects, which a vat's `cap:` holds,
+of two kinds: `BuiltIns.makeHostObjects()` makes those which depend on no
+vat (the streams, `exit`, and `terminal`), given the print sinks and byte
+source of the streams there are; `BuiltIns.makeVatObjects()` makes those
+which mint identities from a vat's sequence (`iota`, and `fileSystem` if
+there is a file opener), given the vat's `IotaFactory`.
 `CoreSources` gives the `core:` import sources, each a record: `core:base`,
 the built-in classes, each the static `CLASS` of its object class (a
 `FabricClass`, from `@this/data-model`); `core:dataFormats`; `core:tty`

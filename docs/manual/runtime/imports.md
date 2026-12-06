@@ -85,10 +85,13 @@ iota.class.name' '[1, 2]'
 @Function
 ```
 
-A program embedding the `flan` library which makes a vat gives it the
-record its `cap:` is, in place of the one the vat would make: a mock
-`stdout` which collects what is printed, say, or none of the capabilities
-at all.
+A program embedding the `flan` library which makes a vat hands it an import
+resolution, which says what each source holds: `cap:` is whatever record
+the embedder gives (a mock `stdout` which collects what is printed, say, or
+none of the capabilities at all), and the vat adds to it what mints
+identities from the vat's own sequence, `iota`, and `fileSystem` if the
+embedder gives it a way to open files. The same resolution can serve any
+number of vats, each with its own `iota`s.
 
 ## Which context offers which sources
 

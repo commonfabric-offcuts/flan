@@ -27,13 +27,19 @@ shares, closures included, so that each sees what an assignment, a
 breaker's `iota` with, and a `FunctionExec` its function's (a `FuncsExec`,
 for a block's `funcs`, makes its functions with `FunctionExec`s and then
 binds them all, closing each over the environment which binds them:
-`letrec`). `Vat`
-makes its built-in objects (from `@this/std-builtins`' `BuiltIns`, the streams
-`stdout` and `stderr` among them where its constructor is given their print
-sinks, and the exit breaker `exit` where it is asked for one), which its
-`cap:` import source holds, and its global environment, which binds no
-names; and has the `IotaFactory` that gives the `iota`s made in it their
-sequence numbers. A host which asks for
+`letrec`).
+An `ImportSources` is an import resolution: what each source a program
+imports from resolves to, a record per source, with the intrinsics a
+program is prepared with (`core:intrinsics`) and the host's file opener,
+if any. It depends on no vat. `StandardImports.of()` makes the standard
+one from a host's facilities (print sinks, byte source, file opener, exit,
+terminal facility, `args`, `argv`, `env`), which `fvi` and `flan` both use.
+A `Vat` is handed only a resolution. It makes its own by adding to `cap:`
+what only it can make, the members which mint identities from its own
+sequence: `iota`, and `fileSystem` around the host's file opener (from
+`@this/std-builtins`' `BuiltIns.makeVatObjects()`); it has the
+`IotaFactory` that gives the `iota`s made in it their sequence numbers,
+and its global environment, which binds no names. A host whose `cap:` has
 `exit` catches its escape at the program's top: `Vat#exitStatusOf()` gives
 the status an escape by it carries, and `Vat#finish()` finishes it when the
 program ends.

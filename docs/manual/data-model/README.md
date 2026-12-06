@@ -395,7 +395,7 @@ alone, and treats a tag that departs from a convention like any other.
   implementation-specific name is one an implementation defines for itself,
   as Flan defines the hash algorithm tag `flan`. Anyone else defining a tag
   gives it a prefix.
-* A tag with a prefix and no version, such as `core.Globals`, is the
+* A tag with a prefix and no version, such as `core.DataFormat`, is the
   recommended form for an implementation's use of tags outside interchange.
   It is outside the interchange syntax, so it never reaches an interchange
   format.

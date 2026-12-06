@@ -6,7 +6,6 @@ import {
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
-import { FabricGlobals } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
@@ -250,17 +249,6 @@ describe('Fid1', () => {
       .toBe('12 24 09 4b 65 79 50 61 69 72 40 31 26 01 01');
     expect(stream(inst('Unavailable@1', rec({ x: str('') }))))
       .toBe('12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 01 78 24 00 00');
-  });
-
-  test('hashes a `globals` as the instance it is', () => {
-    const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [int(1n)] });
-    const twin    = new FabricInstance(sym('core.Globals'), rec({
-      args: arr(int(1n)), argv: arr(str('fvi')), env: rec({ A: str('x') })
-    }));
-
-    expect(globals.hash('fid1').equals(twin.hash('fid1'))).toBe(true);
-    expect(arr(globals).hash('fid1').equals(arr(twin).hash('fid1'))).toBe(true);
-    expect(hex(Fid1.digestOf(globals))).toBe(hex(Fid1.digestOf(twin)));
   });
 
   test('`hash()` checks the algorithm name', () => {

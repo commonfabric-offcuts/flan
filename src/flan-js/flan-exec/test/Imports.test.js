@@ -4,13 +4,11 @@ import {
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Import, Program } from '@this/flan-ast';
 import {
-  Environment, FlanRuntime, ImportSources, Vat
+  Environment, FlanRuntime, ImportSources, StandardImports, Vat
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { CoreSources, FabricDataFormats } from '@this/std-builtins';
-import {
-  FabricGlobals, FabricIntrinsics, FabricOutputStream
-} from '@this/std-core';
+import { FabricIntrinsics, FabricOutputStream } from '@this/std-core';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -74,7 +72,7 @@ describe('preparing imports', () => {
 
   test('reports before evaluating anything', () => {
     const { sink, out } = collector();
-    const vat = new Vat({ stdout: sink });
+    const vat = new Vat(StandardImports.of({ stdout: sink }));
 
     expect(() => vat.prepareProgram(parse(
       'import { stdout } from cap:\nimport { x } from core:\n'
@@ -98,7 +96,7 @@ describe('preparing imports', () => {
   test.each`
     what                       | options
     ${'an unknown option'}     | ${{ nope: 1 }}
-    ${'intrinsics not so'}     | ${{ intrinsics: 1 }}
+    ${'intrinsics, no more'}   | ${{ intrinsics: FabricIntrinsics.STANDARD }}
     ${'sources not so'}        | ${{ sources: new Map() }}
     ${'options not an object'} | ${null}
   `('rejects $what', ({ options }) => {
@@ -187,12 +185,39 @@ describe('preparing a program or an expression', () => {
 });
 
 describe('ImportSources', () => {
-  test('has the `core:` sources', () => {
+  test('has the `core:` sources, with the standard intrinsics', () => {
     const std = FabricIntrinsics.STANDARD;
 
-    expect(ImportSources.CORE.recordElseNull('core:base', std))
+    expect(ImportSources.CORE.recordElseNull('core:base'))
       .toBe(CoreSources.recordElseNull('base', std));
-    expect(ImportSources.CORE.recordElseNull('cap:', std)).toBeNull();
+    expect(ImportSources.CORE.recordElseNull('cap:')).toBeNull();
+    expect(ImportSources.CORE.intrinsics).toBe(std);
+    expect(ImportSources.CORE.fileOpener).toBeNull();
+  });
+
+  test('`withIntrinsics()` changes what `core:intrinsics` holds', () => {
+    const set     = FabricIntrinsics.STANDARD.withOverrides({});
+    const sources = ImportSources.CORE.withIntrinsics(set);
+
+    expect(sources.intrinsics).toBe(set);
+    expect(sources.recordElseNull('core:intrinsics')?.getElseNull('intrinsics'))
+      .toBe(set);
+    expect(ImportSources.CORE.intrinsics).toBe(FabricIntrinsics.STANDARD);
+    expect(() => ImportSources.CORE.withIntrinsics(/** @type {*} */ (1)))
+      .toThrow(FlanArgError);
+  });
+
+  test('`withFileOpener()` carries the host\'s file opener', () => {
+    const opener  = Object.freeze({
+      openSource: () => null, openOutput: () => null
+    });
+    const sources =
+      ImportSources.CORE.withFileOpener(/** @type {*} */ (opener));
+
+    expect(sources.fileOpener).toBe(opener);
+    expect(sources.withFileOpener(null).fileOpener).toBeNull();
+    expect(() => ImportSources.CORE.withFileOpener(/** @type {*} */ ({})))
+      .toThrow(FlanArgError);
   });
 
   test('rejects a `core:` source given', () => {
@@ -211,10 +236,9 @@ describe('ImportSources', () => {
 
   test('is immutable', () => {
     const sources = ImportSources.CORE.with('my:', new FabricRecord([]));
-    const std     = FabricIntrinsics.STANDARD;
 
-    expect(sources.recordElseNull('my:', std)).not.toBeNull();
-    expect(ImportSources.CORE.recordElseNull('my:', std)).toBeNull();
+    expect(sources.recordElseNull('my:')).not.toBeNull();
+    expect(ImportSources.CORE.recordElseNull('my:')).toBeNull();
     expect(Object.isFrozen(sources)).toBe(true);
   });
 });
@@ -222,19 +246,18 @@ describe('ImportSources', () => {
 describe('a vat\'s `cap:`', () => {
   test('holds the built-in objects it has', () => {
     const { sink } = collector();
-    const vat      = new Vat({ stdout: sink, exit: true });
+    const vat      = new Vat(StandardImports.of({ stdout: sink, exit: true }));
     const cap      = /** @type {FabricRecord} */ (vat.importSources
-      .recordElseNull(Vat.CAP_SOURCE, vat.intrinsics));
+      .recordElseNull(Vat.CAP_SOURCE));
 
     expect([...cap.keys()].sort()).toStrictEqual(
       ['exit', 'iota', 'stdout', 'terminal']);
-    expect(cap.getElseNull('stdout')).toBe(vat.builtInElseNull('stdout'));
+    expect(cap.getElseNull('stdout')).toBe(vat.capabilityElseNull('stdout'));
   });
 
-  test('holds `args`, `argv`, and `env`, given `globals`', () => {
-    const globals = FabricGlobals.from(
-      { env: { A: 'b' }, argv: ['x'], args: [new FabricInt(1n)] });
-    const vat     = new Vat({ globals });
+  test('holds `args`, `argv`, and `env`, when its host gives them', () => {
+    const vat     = new Vat(StandardImports.of(
+      { env: { A: 'b' }, argv: ['x'], args: [new FabricInt(1n)] }));
     const result  = vat.prepareProgram(parse(
       'import { args, argv, env } from cap:\n'
       + '=> [args, argv, env] :==: [[1], ["x"], { A: "b" }]'))
@@ -243,24 +266,26 @@ describe('a vat\'s `cap:`', () => {
     expect(/** @type {*} */ (result).value).toBe(true);
   });
 
-  test('is what the vat\'s maker gives, in place of its own', () => {
+  test('is what the host\'s resolution gives, plus what the vat makes', () => {
     const fake   = new FabricOutputStream(new FabricIota(-99n, 'fake'),
       collector().sink);
-    const vat    = new Vat({ cap: { stdout: fake } });
+    const vat    = new Vat(ImportSources.CORE.with(Vat.CAP_SOURCE,
+      new FabricRecord([['stdout', fake]])));
     const result = vat.prepareProgram(
       parse('import { stdout } from cap:\n=> stdout'))
       .evaluate(vat.globalEnvironment);
 
     expect(result).toBe(fake);
     expect(() => vat.prepareProgram(
-      parse('import { iota } from cap:\n=> iota')))
-      .toThrow('Cannot import `iota` from `cap:`: it has no `iota`.');
+      parse('import { stderr } from cap:\n=> stderr')))
+      .toThrow('Cannot import `stderr` from `cap:`: it has no `stderr`.');
   });
 
   test('a mock stream gets what a program prints to it', () => {
     const { sink, out } = collector();
     const mock = new FabricOutputStream(new FabricIota(-99n, 'mock'), sink);
-    const vat  = new Vat({ cap: new Map([['stdout', mock]]) });
+    const vat  = new Vat(ImportSources.CORE.with(Vat.CAP_SOURCE,
+      new FabricRecord([['stdout', mock]])));
 
     vat.prepareProgram(parse(
       'import { stdout } from cap:\nstdout.printStr("hello\\n")'))
@@ -271,13 +296,36 @@ describe('a vat\'s `cap:`', () => {
 
   test.each`
     what                     | options
-    ${'a cap not of values'} | ${{ cap: { a: 1 } }}
-    ${'a cap not an object'} | ${{ cap: 'x' }}
-    ${'globals not so'}      | ${{ globals: {} }}
-  `('rejects $what', ({ options }) => {
-    expect(() => new Vat(options)).toThrow(FlanArgError);
+    ${'args not an array'}   | ${{ args: 1 }}
+    ${'args not of values'}  | ${{ args: [1] }}
+    ${'argv not of strings'} | ${{ argv: [1] }}
+    ${'env not an object'}   | ${{ env: 'x' }}
+    ${'a bad file opener'}   | ${{ fileSystem: {} }}
+    ${'intrinsics not so'}   | ${{ intrinsics: 1 }}
+  `('`StandardImports.of()` rejects $what', ({ options }) => {
+    expect(() => StandardImports.of(options)).toThrow(FlanArgError);
+  });
+
+  test('`StandardImports.of()` takes `env` as a `Map`, keeping strings only', () => {
+    const vat    = new Vat(StandardImports.of(
+      { env: new Map([['A', 'b'], ['N', /** @type {*} */ (1)]]) }));
+    const result = vat.prepareProgram(parse(
+      'import { env } from cap:\n=> env :==: { A: "b" }'))
+      .evaluate(vat.globalEnvironment);
+
+    expect(/** @type {*} */ (result).value).toBe(true);
   });
 });
+
+/**
+ * Makes the preparation options of the `core:` sources with the given
+ * intrinsics.
+ *
+ * @param {FabricIntrinsics} intrinsics The intrinsics.
+ * @returns {{ sources: ImportSources }} The options.
+ */
+const withIntrinsics = (intrinsics) =>
+  ({ sources: ImportSources.CORE.withIntrinsics(intrinsics) });
 
 describe('the intrinsics, as a parameter', () => {
   /** @type {FabricIntrinsics} A set whose `+` subtracts. */
@@ -297,12 +345,12 @@ describe('the intrinsics, as a parameter', () => {
 
     expect(FlanRuntime.prepareProgram(block)
       .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(13n));
-    expect(FlanRuntime.prepareProgram(block, { intrinsics: MINUS })
+    expect(FlanRuntime.prepareProgram(block, withIntrinsics(MINUS))
       .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(7n));
   });
 
   test('a vat prepares with its own, which `core:intrinsics` holds', () => {
-    const vat = new Vat({ intrinsics: MINUS });
+    const vat = new Vat(StandardImports.of({ intrinsics: MINUS }));
 
     expect(vat.intrinsics).toBe(MINUS);
     expect(vat.globalEnvironment.has('intrinsics')).toBe(false);
@@ -316,7 +364,7 @@ describe('the intrinsics, as a parameter', () => {
   test('`core:intrinsics` holds the set prepared with', () => {
     const block = parse('import { intrinsics: i } from core:intrinsics\n=> i');
 
-    expect(FlanRuntime.prepareProgram(block, { intrinsics: MINUS })
+    expect(FlanRuntime.prepareProgram(block, withIntrinsics(MINUS))
       .evaluate(Environment.EMPTY)).toBe(MINUS);
     expect(FlanRuntime.prepareProgram(block)
       .evaluate(Environment.EMPTY)).toBe(FabricIntrinsics.STANDARD);
@@ -339,9 +387,9 @@ describe('the intrinsics, as a parameter', () => {
     const env   = Environment.EMPTY.with('f', fn);
     const call  = parse('const ?v = 1\n=> f(?v, 2)');
 
-    expect(FlanRuntime.prepareProgram(block, { intrinsics: SPY })
+    expect(FlanRuntime.prepareProgram(block, withIntrinsics(SPY))
       .evaluate(env)).toStrictEqual(new FabricInt(2n));
-    expect(FlanRuntime.prepareProgram(call, { intrinsics: SPY })
+    expect(FlanRuntime.prepareProgram(call, withIntrinsics(SPY))
       .evaluate(env)).toStrictEqual(new FabricInt(2n));
     expect(seen.length).toBeGreaterThan(0);
   });
@@ -361,7 +409,7 @@ describe('the intrinsics, as a parameter', () => {
       new Map([['infix -', () => new FabricString('x')]]));
 
     expect(FlanRuntime.prepareProgram(parse('=> 1 - 2'),
-      { intrinsics: set }).evaluate(Environment.EMPTY))
+      withIntrinsics(set)).evaluate(Environment.EMPTY))
       .toStrictEqual(new FabricString('x'));
     expect(Object.isFrozen(set)).toBe(true);
   });

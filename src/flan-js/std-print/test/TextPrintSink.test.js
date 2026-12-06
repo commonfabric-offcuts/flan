@@ -1,6 +1,6 @@
 import {
   FabricDataFormats, FlanArgError, FlanParser, FlanRuntime, Fval1Parser,
-  PrintFormat, TextPrintSink, ValueFormatter, Vat
+  PrintFormat, StandardImports, TextPrintSink, ValueFormatter, Vat
 } from '@this/flan';
 
 /** @typedef {import('@this/flan').Environment} Environment */
@@ -24,7 +24,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -53,10 +53,10 @@ describe('TextPrintSink', () => {
   test('writes what a program prints, in order', () => {
     const out = [];
     const err = [];
-    const vat = new Vat({
+    const vat = new Vat(StandardImports.of({
       stdout: new TextPrintSink((text) => out.push(text)),
       stderr: new TextPrintSink((text) => err.push(text))
-    });
+    }));
     const env = envOf(vat);
     const run = (text) =>
       prepare(text).evaluateElseNull(env);
@@ -74,7 +74,8 @@ describe('TextPrintSink', () => {
 
   test('writes nothing for a value its format cannot write', () => {
     const out = [];
-    const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
+    const vat = new Vat(
+      StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
     const run = (text) =>
       prepare(text).evaluateElseNull(envOf(vat));
 
@@ -85,7 +86,8 @@ describe('TextPrintSink', () => {
 
   test('writes a value as its text is made, with `incrementalWrites`', () => {
     const out = [];
-    const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
+    const vat = new Vat(
+      StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
     const run = (text) =>
       prepare(text).evaluateElseNull(envOf(vat));
 

@@ -42,7 +42,7 @@ symbolName ::= identifier ("." identifier)* ("@" version)?
   `@` and a [version](README.md#minimal-whole-numbers), a whole number of at
   least 1 with no leading zero. This is the unquoted form of a
   [tag](README.md#tags) in Flan, so a symbol whose string is a tag written
-  unquoted is written unquoted too: `@Tag@1`, `@core.Globals`, `@fid1`,
+  unquoted is written unquoted too: `@Tag@1`, `@core.DataFormat`, `@fid1`,
   `@a.b.c@2`.
 * The whole unquoted symbol is one token, with nothing between its parts. A
   `.` continues the name only when an identifier character follows it, and
@@ -65,7 +65,7 @@ Examples:
 @snake_case
 @_
 @Tag@1
-@core.Globals
+@core.DataFormat
 @"not an identifier"
 @""
 ```

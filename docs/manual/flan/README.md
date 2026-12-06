@@ -1081,7 +1081,7 @@ page.
   `fval1:` format prefix (writing one is a syntax error). The value syntax here
   is Flan's, which is FVAL1's with one extension: an instance or hash tag, or a
   `quant` unit, may be outside its FVAL1 syntax, quoted or unquoted
-  (`#"Odd Tag"(1)`, `#"widget"(1)`, `#core.Globals {}`), as the
+  (`#"Odd Tag"(1)`, `#"widget"(1)`, `#core.DataFormat {}`), as the
   [`instance`](../data-model/instance.md#flan-syntax) page describes. In FVAL1
   input, such tags are a syntax error.
 * The **value positions** of a compound literal are an array element, the
@@ -2508,7 +2508,7 @@ chapter specifies them. The additions:
 * **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1
   [tag syntax](../data-model/README.md#tags), unquoted or quoted
-  (`#core.Globals {}`, `#"widget"(1)`, `#"Odd Tag"(1)`, `#quant["a b": 1]`),
+  (`#core.DataFormat {}`, `#"widget"(1)`, `#"Odd Tag"(1)`, `#quant["a b": 1]`),
   as the [`instance`](../data-model/instance.md#flan-syntax),
   [`hash`](../data-model/hash.md#flan-syntax), and
   [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is

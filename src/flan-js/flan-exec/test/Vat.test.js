@@ -1,11 +1,15 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabricFunction, FabricInt, FabricIota } from '@this/data-model';
+import {
+  FabricFunction, FabricInt, FabricIota, FabricRecord
+} from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import {
+  Environment, FlanRuntime, ImportSources, StandardImports, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { BuiltIns } from '@this/std-builtins';
 import {
-  FabricBreaker, FabricInputStream, FabricOutputStream
+  FabricBreaker, FabricInputStream, FabricIntrinsics, FabricOutputStream
 } from '@this/std-core';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -22,7 +26,7 @@ const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
   for (const name of BuiltIns.NAMES) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -62,9 +66,9 @@ const evaluate = (vat, text) =>
 
 describe('Vat', () => {
   test('the global environment binds no names', () => {
-    const vat = new Vat({
+    const vat = new Vat(StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 }
-    });
+    }));
     const env = vat.globalEnvironment;
 
     expect(env).toBeInstanceOf(Environment);
@@ -77,37 +81,124 @@ describe('Vat', () => {
   });
 
   test('has the built-in objects, which its `cap:` holds', () => {
-    const vat = new Vat({
+    const vat = new Vat(StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 }
-    });
+    }));
     const cap = /** @type {*} */ (vat.importSources)
-      .recordElseNull(Vat.CAP_SOURCE, vat.intrinsics);
+      .recordElseNull(Vat.CAP_SOURCE);
 
-    expect(vat.builtInElseNull('iota')).toBeInstanceOf(FabricFunction);
-    expect(vat.builtInElseNull('stdout')).toBeInstanceOf(FabricOutputStream);
-    expect(vat.builtInElseNull('stderr')).toBeInstanceOf(FabricOutputStream);
-    expect(vat.builtInElseNull('stdin')).toBeInstanceOf(FabricInputStream);
-    expect(vat.builtInElseNull('nope')).toBeNull();
-    expect(cap.getElseNull('stdout')).toBe(vat.builtInElseNull('stdout'));
+    expect(vat.capabilityElseNull('iota')).toBeInstanceOf(FabricFunction);
+    expect(vat.capabilityElseNull('stdout')).toBeInstanceOf(FabricOutputStream);
+    expect(vat.capabilityElseNull('stderr')).toBeInstanceOf(FabricOutputStream);
+    expect(vat.capabilityElseNull('stdin')).toBeInstanceOf(FabricInputStream);
+    expect(vat.capabilityElseNull('nope')).toBeNull();
+    expect(cap.getElseNull('stdout')).toBe(vat.capabilityElseNull('stdout'));
   });
 
   test('a stream the vat was given no sink or source for is not there', () => {
-    const vat = new Vat({ stdout: QUIET_SINK });
+    const vat = new Vat(StandardImports.of({ stdout: QUIET_SINK }));
 
-    expect(vat.builtInElseNull('stdout')).not.toBeNull();
-    expect(vat.builtInElseNull('stderr')).toBeNull();
-    expect(vat.builtInElseNull('stdin')).toBeNull();
-    expect(new Vat().builtInElseNull('stdout')).toBeNull();
+    expect(vat.capabilityElseNull('stdout')).not.toBeNull();
+    expect(vat.capabilityElseNull('stderr')).toBeNull();
+    expect(vat.capabilityElseNull('stdin')).toBeNull();
+    expect(new Vat().capabilityElseNull('stdout')).toBeNull();
     expect(() => evaluate(vat, 'stderr.printStr("a")')).toThrow(
       'Unbound variable: `stderr`;');
   });
 
-  test('checks its options', () => {
-    expect(() => new Vat({ exit: 1 })).toThrow(FlanArgError);
-    expect(() => new Vat(null)).toThrow(FlanArgError);
-    expect(() => new Vat({ stdio: null })).toThrow(FlanArgError);
-    expect(() => new Vat({ stdout: {} })).toThrow(FlanArgError);
-    expect(() => new Vat({ stdin: {} })).toThrow(FlanArgError);
+  test('checks its import resolution', () => {
+    expect(() => new Vat(/** @type {*} */ (null))).toThrow(FlanArgError);
+    expect(() => new Vat(/** @type {*} */ ({}))).toThrow(FlanArgError);
+    expect(() => new Vat(/** @type {*} */ ({ stdout: QUIET_SINK })))
+      .toThrow(FlanArgError);
+    expect(() => StandardImports.of({ exit: /** @type {*} */ (1) }))
+      .toThrow(FlanArgError);
+    expect(() => StandardImports.of(/** @type {*} */ ({ stdio: null })))
+      .toThrow(FlanArgError);
+    expect(() => StandardImports.of({ stdout: /** @type {*} */ ({}) }))
+      .toThrow(FlanArgError);
+    expect(() => StandardImports.of({ stdin: /** @type {*} */ ({}) }))
+      .toThrow(FlanArgError);
+  });
+
+  test.each(['iota', 'fileSystem'])('refuses a host `cap:` with `%s`, which the vat makes', (name) => {
+    const imports = ImportSources.CORE.with(Vat.CAP_SOURCE,
+      new FabricRecord([[name, new FabricInt(1n)]]));
+
+    expect(() => new Vat(imports)).toThrow(FlanArgError);
+  });
+
+  test('with no host capabilities, its `cap:` holds only `iota`', () => {
+    const vat = new Vat();
+    const cap = vat.importSources.recordElseNull(Vat.CAP_SOURCE);
+
+    expect([...(/** @type {*} */ (cap)).entries()].map(([k]) => k))
+      .toStrictEqual(['iota']);
+    expect(vat.intrinsics).toBe(FabricIntrinsics.STANDARD);
+  });
+
+  test('takes whatever `cap:` its host resolution holds, such as a mock', () => {
+    const printed = [];
+    const mock    = new FabricOutputStream(new FabricIota(-2n, 'stdout'),
+      Object.freeze({
+        printStr:   (/** @type {string} */ text) => { printed.push(text); },
+        printValue: () => null
+      }));
+    const imports = ImportSources.CORE.with(Vat.CAP_SOURCE,
+      new FabricRecord([['stdout', mock]]));
+    const vat     = new Vat(imports);
+
+    vat.prepareProgram(FlanParser.parseProgram(
+      'import { stdout } from cap:\nstdout.printStr("hi")'))
+      .evaluateElseNull(vat.globalEnvironment);
+    expect(printed).toStrictEqual(['hi']);
+    expect(vat.capabilityElseNull('stdout')).toBe(mock);
+    expect(vat.capabilityElseNull('iota')).toBeInstanceOf(FabricFunction);
+  });
+
+  test('prepares with its resolution\'s intrinsics, `core:intrinsics`', () => {
+    const MINUS = FabricIntrinsics.STANDARD.withOverrides({
+      'infix +': (/** @type {*} */ a, /** @type {*} */ b) =>
+        new FabricInt(BigInt(a.value) - BigInt(b.value))
+    });
+    const vat   = new Vat(StandardImports.of({ intrinsics: MINUS }));
+
+    expect(vat.intrinsics).toBe(MINUS);
+    expect(vat.prepareExpression(FlanParser.parseExpression('5 + 2'))
+      .evaluate(vat.globalEnvironment)).toStrictEqual(new FabricInt(3n));
+    expect(vat.prepareProgram(FlanParser.parseProgram(
+      'import { intrinsics } from core:intrinsics\n=> intrinsics'))
+      .evaluate(vat.globalEnvironment)).toBe(MINUS);
+  });
+
+  test('`iota` and the streams `fileSystem` opens number from the vat\'s sequence', () => {
+    const opener = Object.freeze({
+      openSource: () => Object.freeze({ read: () => 0, close: () => null }),
+      openOutput: () => { throw new Error('nope'); }
+    });
+    const vat    = new Vat(StandardImports.of({ fileSystem: opener }));
+    const result = vat.prepareProgram(FlanParser.parseProgram(
+      'import { fileSystem, iota } from cap:\n'
+        + '=> [iota().sequence, fileSystem.openRead("x").iota.sequence,'
+        + ' iota().sequence, fileSystem.iota.sequence]'))
+      .evaluate(vat.globalEnvironment);
+
+    expect(result.equals(Fval1Parser.parseOne('[0, 1, 2, -14]'))).toBe(true);
+    expect(new Vat().capabilityElseNull('fileSystem')).toBeNull();
+  });
+
+  test('vats sharing one host resolution have their own sequences', () => {
+    const imports = StandardImports.of({ stdout: QUIET_SINK });
+    const one     = new Vat(imports);
+    const two     = new Vat(imports);
+
+    expect(evaluate(one, 'iota()').sequence).toBe(0n);
+    expect(evaluate(one, 'iota()').sequence).toBe(1n);
+    expect(evaluate(two, 'iota()').sequence).toBe(0n);
+    expect(one.capabilityElseNull('stdout'))
+      .toBe(two.capabilityElseNull('stdout'));
+    expect(one.capabilityElseNull('iota'))
+      .not.toBe(two.capabilityElseNull('iota'));
   });
 
   test('`makeIota()` counts up from 0', () => {
@@ -144,8 +235,8 @@ describe('Vat', () => {
     expect(evaluate(one, 'iota()').sequence).toBe(0n);
     expect(evaluate(one, 'iota()').sequence).toBe(1n);
     expect(evaluate(two, 'iota()').sequence).toBe(0n);
-    expect(/** @type {*} */ (one.builtInElseNull('iota'))
-      .equals(two.builtInElseNull('iota'))).toBe(false);
+    expect(/** @type {*} */ (one.capabilityElseNull('iota'))
+      .equals(two.capabilityElseNull('iota'))).toBe(false);
   });
 
   test('a function is the same object each time it is looked up', () => {
@@ -169,7 +260,7 @@ describe('the exit breaker', () => {
    *   the expression did not exit; and the vat.
    */
   const run = (text) => {
-    const vat = new Vat({ exit: true });
+    const vat = new Vat(StandardImports.of({ exit: true }));
 
     try {
       evaluate(vat, text);
@@ -186,10 +277,12 @@ describe('the exit breaker', () => {
   };
 
   test('is there only when asked for', () => {
-    expect(new Vat().builtInElseNull('exit')).toBeNull();
-    expect(new Vat({ exit: false }).builtInElseNull('exit')).toBeNull();
+    expect(new Vat().capabilityElseNull('exit')).toBeNull();
+    expect(new Vat(StandardImports.of({ exit: false }))
+      .capabilityElseNull('exit')).toBeNull();
 
-    const exit = new Vat({ exit: true }).builtInElseNull('exit');
+    const exit =
+      new Vat(StandardImports.of({ exit: true })).capabilityElseNull('exit');
 
     expect(exit).toBeInstanceOf(FabricBreaker);
 
@@ -224,7 +317,7 @@ describe('the exit breaker', () => {
   });
 
   test('an escape by another breaker, or an error, is no exit', () => {
-    const vat = new Vat({ exit: true });
+    const vat = new Vat(StandardImports.of({ exit: true }));
 
     expect(vat.exitStatusOf(new Error('x'))).toBe(null);
     expect(new Vat().exitStatusOf(new Error('x'))).toBe(null);
@@ -241,8 +334,8 @@ describe('the exit breaker', () => {
   });
 
   test('an escape by one vat\'s exit breaker is not another\'s', () => {
-    const one = new Vat({ exit: true });
-    const two = new Vat({ exit: true });
+    const one = new Vat(StandardImports.of({ exit: true }));
+    const two = new Vat(StandardImports.of({ exit: true }));
     let thrown = null;
 
     try {
@@ -267,7 +360,7 @@ describe('the exit breaker', () => {
 
 describe('an expression which produces `void`', () => {
   const sink = { printStr: () => null, printValue: () => null };
-  const env  = () => envOf(new Vat({ stdout: sink }));
+  const env  = () => envOf(new Vat(StandardImports.of({ stdout: sink })));
 
   test('`evaluateElseNull()` yields `null`, and `evaluate()` throws', () => {
     const expression = FlanParser.parseExpression('stdout.printStr("a")');
@@ -307,7 +400,8 @@ describe('an expression which produces `void`', () => {
 
 describe('a method with an optional argument', () => {
   const run = (text) => prepare(text)
-    .evaluateElseNull(envOf(new Vat({ stdout: QUIET_SINK })));
+    .evaluateElseNull(
+      envOf(new Vat(StandardImports.of({ stdout: QUIET_SINK }))));
 
   test('takes the required arguments alone, or with the optional one', () => {
     expect(run('(5)."op -"()')).toStrictEqual(new FabricInt(-5n));
@@ -328,7 +422,7 @@ describe('a method with an optional argument', () => {
 describe('a method an object lacks', () => {
   const run = (text) =>
     prepare(text).evaluate(
-      envOf(new Vat({ stdout: QUIET_SINK })));
+      envOf(new Vat(StandardImports.of({ stdout: QUIET_SINK }))));
 
   test.each`
     text               | message

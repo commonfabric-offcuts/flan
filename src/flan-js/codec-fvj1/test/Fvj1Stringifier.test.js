@@ -8,7 +8,6 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
-import { FabricGlobals } from '@this/std-core';
 import { FormatLimits } from '@this/util';
 
 /**
@@ -25,7 +24,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -107,7 +106,7 @@ describe('Fvj1Stringifier.stringify()', () => {
       ['#"widget"(1)', 'widget'], ['#"Abc"(1)', 'Abc'],
       ['#"fid1"(1)', 'fid1'], ['#"quote"(1)', 'quote'],
       ['#"object"(1)', 'object'], ['#"hole"(1)', 'hole'],
-      ['#"Abc@0"(1)', 'Abc@0'], ['#core.Globals(1)', 'core.Globals'],
+      ['#"Abc@0"(1)', 'Abc@0'], ['#core.DataFormat(1)', 'core.DataFormat'],
       ['#a.widget(1)', 'a.widget'],
       ['#sys.Boop(1)', 'sys.Boop'], ['#"sys$x.Boop@1"(1)', 'sys$x.Boop@1'],
       ['#"sys..Boop@1"(1)', 'sys..Boop@1'], ['#".Boop@1"(1)', '.Boop@1'],
@@ -218,13 +217,14 @@ describe('Fvj1Stringifier.stringify()', () => {
     expect(() => Fvj1Stringifier.stringify('x')).toThrow(FlanArgError);
   });
 
-  test('throws a runtime error writing a `globals`, by its tag, alone or inside a value', () => {
-    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+  test('throws a runtime error writing a prefixed, unversioned tag, alone or inside a value', () => {
+    const globals = new FabricInstance(new FabricSymbol('core.DataFormat'),
+      new FabricRecord([['name', new FabricSymbol('json')]]));
 
     for (const value of [globals, new FabricArray([globals])]) {
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FlanRuntimeError);
-      expect(error.message).toBe('Cannot write the instance tag `core.Globals` as FVJ1.');
+      expect(error.message).toBe('Cannot write the instance tag `core.DataFormat` as FVJ1.');
     }
   });
 });

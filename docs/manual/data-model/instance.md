@@ -52,7 +52,7 @@ use here are the standard execution environment's: the values a runtime
 provides to an evaluation, which the manual's [runtime library](../runtime)
 section describes. Such values are
 for a running evaluation, not for interchange, and their tags
-(`core.Globals`) have a prefix and no version, the form expected of such a
+(`core.DataFormat`) have a prefix and no version, the form expected of such a
 tag. That puts them outside the interchange syntax, so FVAL1 neither reads
 nor writes them, by the type tag syntax alone; the
 [`debug` form](../formats/debug.md) shows them. A `core.` tag with a version
@@ -170,7 +170,7 @@ tag         ::= (component ".")+ component ("@" version)?
 
 * The tag may be outside the type tag syntax, for values that are not for
   interchange: an unquoted tag with prefixes and no version
-  (`core.Globals`, `a.b`), or an arbitrary double-quoted
+  (`core.DataFormat`, `a.b`), or an arbitrary double-quoted
   [`string`](string.md), whose content is the tag (including the empty
   string, and a string whose content is a type tag, which is then just that
   tag). Such an instance is a value like any other, but FVAL1 cannot write
@@ -225,7 +225,7 @@ Examples, which only a program can write:
 
 ```
 #"widget"(1)
-#core.Globals { args: [], argv: [], env: {} }
+#core.DataFormat { name: @json }
 #"not an identifier" [1, 2, 3]
 #""(null)
 #(it.tag)(it.payload)

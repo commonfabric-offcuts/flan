@@ -79,11 +79,11 @@ $ fvi --write-format=compact < source-3.flan
 # a syntax error.
 #
 source-4.flan:
-[ #a.b(1), #a.b.c [1], #core.Globals { a: 1 } ]
+[ #a.b(1), #a.b.c [1], #core.DataFormat { a: 1 } ]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=source-4.flan
-[#a.b(1),#a.b.c[1],#core.Globals{a:1}]
+[#a.b(1),#a.b.c[1],#core.DataFormat{a:1}]
 --
 
 $ fvi --no-read --write-format=compact '#a.b(1).tag; #a.b.c [1].payload'

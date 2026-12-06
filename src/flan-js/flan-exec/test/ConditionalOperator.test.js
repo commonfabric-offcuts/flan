@@ -1,7 +1,7 @@
 import { FabricInt } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FlanAst, If, VarRef } from '@this/flan-ast';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /**
@@ -32,7 +32,8 @@ const makeSink = () => {
  * @returns {*} The result.
  */
 const run = (text, stdout = undefined) => {
-  const vat    = new Vat((stdout === undefined) ? {} : { stdout });
+  const vat    = new Vat(
+    StandardImports.of((stdout === undefined) ? {} : { stdout }));
   const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(vat.globalEnvironment.with('x', new FabricInt(7n)));
 

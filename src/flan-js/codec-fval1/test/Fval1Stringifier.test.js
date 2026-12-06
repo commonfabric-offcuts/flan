@@ -8,7 +8,6 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
-import { FabricGlobals } from '@this/std-core';
 import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 
 /**
@@ -25,7 +24,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -139,7 +138,7 @@ describe('stringify()', () => {
     ${'1_0'}                  | ${'"1_0"'}
     ${'a$b'}                  | ${'"a$b"'}
     ${'a.b'}                  | ${'"a.b"'}
-    ${'core.Globals'}         | ${'"core.Globals"'}
+    ${'core.DataFormat'}         | ${'"core.DataFormat"'}
     ${'a@0'}                  | ${'"a@0"'}
     ${'a@1.b'}                | ${'"a@1.b"'}
     ${'@sym'}                 | ${'"@sym"'}
@@ -488,7 +487,7 @@ describe('stringify()', () => {
     string            | expected
     ${'florp'}        | ${'@florp'}
     ${'Tag@1'}        | ${'@Tag@1'}
-    ${'core.Globals'} | ${'@core.Globals'}
+    ${'core.DataFormat'} | ${'@core.DataFormat'}
     ${'a.b.c@2'}      | ${'@a.b.c@2'}
     ${''}             | ${'@""'}
     ${'a..b'}         | ${'@"a..b"'}
@@ -528,7 +527,7 @@ describe('stringify()', () => {
 
   test.each`
     text                          | message
-    ${'#core.Globals {}'}         | ${'Cannot write the instance tag `core.Globals` as FVAL1.'}
+    ${'#core.DataFormat {}'}         | ${'Cannot write the instance tag `core.DataFormat` as FVAL1.'}
     ${'#"widget"(1)'}             | ${'Cannot write the instance tag `widget` as FVAL1.'}
     ${'#"fid1"(1)'}               | ${'Cannot write the instance tag `fid1` as FVAL1.'}
     ${'#"a.b"(1)'}                | ${'Cannot write the instance tag `a.b` as FVAL1.'}
@@ -553,10 +552,11 @@ describe('stringify()', () => {
     }
   });
 
-  test('throws a runtime error for a `globals`, alone or inside a value, by its tag', () => {
-    const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [] });
+  test('throws a runtime error for a prefixed, unversioned tag, alone or inside a value', () => {
+    const globals = new FabricInstance(new FabricSymbol('core.DataFormat'),
+      new FabricRecord([['name', new FabricSymbol('json')]]));
     const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
-    const message = 'Cannot write the instance tag `core.Globals` as FVAL1.';
+    const message = 'Cannot write the instance tag `core.DataFormat` as FVAL1.';
 
     expect(() => Fval1Stringifier.stringify(globals)).toThrow(message);
     expect(() => Fval1Stringifier.stringify(inside, Fval1Stringifier.COMPACT))

@@ -1,5 +1,5 @@
 import { FabricInt } from '@this/data-model';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /**
@@ -16,7 +16,7 @@ const DEPTH = 256;
  * @returns {*} The result value.
  */
 const run = (text) => {
-  const vat = new Vat({});
+  const vat = new Vat(StandardImports.of({}));
 
   return FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
     .evaluate(vat.globalEnvironment);

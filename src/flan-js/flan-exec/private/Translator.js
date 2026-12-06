@@ -97,12 +97,12 @@ export class Translator {
   /**
    * Constructs an instance.
    *
-   * @param {FabricIntrinsics} intrinsics The intrinsics.
-   * @param {ImportSources} sources The import sources.
+   * @param {ImportSources} sources The import resolution, which gives the
+   *   intrinsics, too.
    */
-  constructor(intrinsics, sources) {
-    this.#intrinsics = intrinsics;
-    this.#standard   = intrinsics.isStandard;
+  constructor(sources) {
+    this.#intrinsics = sources.intrinsics;
+    this.#standard   = this.#intrinsics.isStandard;
     this.#sources    = sources;
     Object.freeze(this);
   }
@@ -276,7 +276,7 @@ export class Translator {
     for (const node of program.imports) {
       const span   = Translator.#spanOf(node, path);
       const source = node.source;
-      const record = this.#sources.recordElseNull(source, this.#intrinsics);
+      const record = this.#sources.recordElseNull(source);
 
       if (record === null) {
         throw FlanRuntimeError.withSpan(

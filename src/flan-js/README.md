@@ -120,11 +120,11 @@ order, each depending only on those before it:
   `FabricFileSystem`, the file system object, which opens files as streams;
   `FabricBreaker`, the breaker a `block`, a `while`, or a function using
   `return` makes; `FabricTerminal`, the terminal object; `FabricTty`,
-  `core:tty`; and `FabricGlobals`, which carries the run's `args`, `argv`,
-  and `env` into a vat, whose `cap:` holds them.
+  `core:tty`.
 * `std-builtins/` (`@this/std-builtins`): what a vat is made with, above the
   codecs and `@this/flan-parse`: `BuiltIns`, the table of the built-in
-  objects, which makes a vat's; `CoreSources`, the `core:` import sources;
+  objects, which makes those a host makes and those a vat makes;
+  `CoreSources`, the `core:` import sources;
   and `FabricDataFormats`, the data formats (`core:dataFormats`), each a
   `FabricDataFormat`.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
@@ -156,13 +156,20 @@ order, each depending only on those before it:
   `PreparedExpression`, whose `evaluate(env)` returns a value, and throws if
   the expression produces none, and whose `evaluateElseNull(env)` returns
   `null` then, for a caller which accepts that. An `Environment` holds the
-  bindings; `Vat` has the vat's `IotaFactory` and makes the standard global
-  environment from `@this/std-builtins`' `BuiltIns`. A program evaluates in
-  environments made from `new Vat().globalEnvironment`. `new Vat({ stdout,
-  stderr })` gives the vat's streams their print sinks, where what a program
-  prints goes (`@this/std-print`'s `TextPrintSink` is one over a function that
-  takes text, which styles a printed value when the program's options ask for
-  it); a stream given none is not bound. It does not depend on `@this/flan-parse`.
+  bindings. An `ImportSources` is an import resolution, what each source a
+  program imports from resolves to (with the intrinsics, and the host's file
+  opener), depending on no vat; `StandardImports.of()` makes the standard
+  one from a host's facilities, which `fvi` and `flan` both use. A `Vat` is
+  handed only that: it makes its own resolution by adding to `cap:` what
+  mints identities from its sequence (`iota`, and `fileSystem` around the
+  file opener), and has the vat's `IotaFactory` and its global environment,
+  which binds no names. A program evaluates in environments made from
+  `vat.globalEnvironment`. `new Vat(StandardImports.of({ stdout, stderr }))`
+  gives the vat's streams their print sinks, where what a program prints
+  goes (`@this/std-print`'s `TextPrintSink` is one over a function that
+  takes text, which styles a printed value when the program's options ask
+  for it); a stream given none is not in `cap:`. It does not depend on
+  `@this/flan-parse`.
 * `flan-system/` (`@this/flan-system`): system Flan, the Flan source which is
   part of the implementation (`src/flan-system/`, beside this tree, the same
   for every implementation). `SystemFlan` loads a module the first time it

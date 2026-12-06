@@ -1,4 +1,4 @@
-import { FabricGlobals, FabricRecord, Vat } from '@this/flan';
+import { FabricRecord, StandardImports, Vat } from '@this/flan';
 
 import { CommandLinePrelude } from '#x/CommandLinePrelude';
 
@@ -11,7 +11,7 @@ import { CommandLinePrelude } from '#x/CommandLinePrelude';
  */
 function sourceOf(vat, source) {
   return /** @type {FabricRecord} */ (
-    vat.importSources.recordElseNull(source, vat.intrinsics));
+    vat.importSources.recordElseNull(source));
 }
 
 /**
@@ -26,12 +26,14 @@ function fullVat() {
     writeBytes: () => { /* Nothing to write. */ }
   };
 
-  return new Vat({
-    stdout:  sink,
-    stderr:  sink,
-    exit:    true,
-    globals: FabricGlobals.from({ env: { A: 'b' }, argv: ['x'], args: [] })
-  });
+  return new Vat(StandardImports.of({
+    stdout: sink,
+    stderr: sink,
+    exit:   true,
+    env:    { A: 'b' },
+    argv:   ['x'],
+    args:   []
+  }));
 }
 
 describe('.NAMESPACES', () => {
@@ -58,12 +60,15 @@ describe('bindingsOf()', () => {
   });
 
   test('binds only the `cap:` names the vat has', () => {
-    const bindings = CommandLinePrelude.bindingsOf(new Vat());
+    const bindings =
+      CommandLinePrelude.bindingsOf(new Vat(StandardImports.of()));
 
     expect(bindings.has('stdout')).toBe(false);
     expect(bindings.has('args')).toBe(false);
     expect(bindings.has('iota')).toBe(true);
     expect(bindings.has('terminal')).toBe(true);
+    expect(CommandLinePrelude.bindingsOf(new Vat()).has('terminal'))
+      .toBe(false);
   });
 
   test('binds each `core:` namespace, as the naked `core:` binds it', () => {

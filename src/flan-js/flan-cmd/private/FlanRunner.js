@@ -3,10 +3,10 @@ import {
   SpanLocations, StreamStyles, TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
 import {
-  FabricFileSystem, FabricGlobals, FabricString, FlanAstError,
-  FlanError, FlanRuntimeError, FlanSyntaxError, FlanAst,
-  FlanParser, Fval1Parser, FreeVariables, PrintFormat, TextPrintSink,
-  ValuePrinter, Vat
+  FabricFileSystem, FabricString, FlanAstError, FlanError,
+  FlanRuntimeError, FlanSyntaxError, FlanAst, FlanParser, Fval1Parser,
+  FreeVariables, PrintFormat, StandardImports, TextPrintSink, ValuePrinter,
+  Vat
 } from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
@@ -317,20 +317,17 @@ failed as it ran; 2 for a usage error.`;
 
     const styles    = /** @type {StreamStyles} */ (streamStyles);
     const stdout    = FlanRunner.#sinkFor(1, io, styles);
-    const globals   = FabricGlobals.from({
-      env:  io.env ?? {},
-      argv: io.argv,
-      args: rest.slice(1).map((a) => new FabricString(a))
-    });
-    const vat       = new Vat({
+    const vat       = new Vat(StandardImports.of({
       stdout,
       stderr:     FlanRunner.#sinkFor(2, io, styles),
       stdin:      FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io),
       fileSystem: FlanRunner.#fileOpenerOf(io),
       exit:       true,
       terminal:   io.terminal ?? null,
-      globals
-    });
+      args:       rest.slice(1).map((a) => new FabricString(a)),
+      argv:       io.argv,
+      env:        io.env ?? {}
+    }));
     // A program given with `--eval` (as text, not an AST) has the
     // command-line prelude around it: names it uses without importing them.
     // A program from a file, or given as an AST, has none.
@@ -374,7 +371,7 @@ failed as it ran; 2 for a usage error.`;
     // The files the program opened and left open are closed when it ends,
     // however it ends. A call of `exit.break(...)` ends it at once, with the
     // status given (and prints no value).
-    const fileSystem = vat.builtInElseNull('fileSystem');
+    const fileSystem = vat.capabilityElseNull('fileSystem');
 
     try {
       const value = prepared.evaluateElseNull(env);

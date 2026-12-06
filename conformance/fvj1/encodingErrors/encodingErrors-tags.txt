@@ -25,7 +25,7 @@ prefixUnversioned.flan:
 --
 
 globals.flan:
-#core.Globals(1)
+#core.DataFormat(1)
 --
 
 zeroVersion.flan:
@@ -83,7 +83,7 @@ exit 1
 $ fvi --no-read --write-format=fvj1 --load-from=globals.flan
 --
 stderr:
-Cannot write the instance tag `core.Globals` as FVJ1.
+Cannot write the instance tag `core.DataFormat` as FVJ1.
 --
 exit 1
 

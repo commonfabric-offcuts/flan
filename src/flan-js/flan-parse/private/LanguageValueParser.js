@@ -46,7 +46,7 @@ import { VoidItem } from '#p/VoidItem';
  * errors in FVAL1, are admitted: an instance or hash tag may be any string
  * literal (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an
  * optional version of at least 1, including those the tag syntax leaves out
- * (`core.Globals`, `a.b`), except that an unquoted instance tag that is a
+ * (`core.DataFormat`, `a.b`), except that an unquoted instance tag that is a
  * single identifier with no version (`#widget`) is a syntax error
  * (`@this/util`'s `TagSyntax.isUnquotedInstanceTag()`). And an expression
  * is admitted at each value position of a compound literal: written as it

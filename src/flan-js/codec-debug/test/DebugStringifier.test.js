@@ -5,10 +5,11 @@ import {
   FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import {
+  Environment, FlanRuntime, StandardImports, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
-import { FabricGlobals } from '@this/std-core';
 import { Base64Url } from '@this/util';
 
 /**
@@ -25,7 +26,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -56,7 +57,8 @@ const QUIET_SINK = Object.freeze({
  *
  * @returns {Vat} The vat.
  */
-const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
+const newVat = () => new Vat(
+  StandardImports.of({ stdout: QUIET_SINK, stderr: QUIET_SINK }));
 
 const compact = (value) =>
   DebugStringifier.stringify(value, DebugStringifier.COMPACT);
@@ -99,7 +101,7 @@ describe('DebugStringifier', () => {
   });
 
   test('writes a tag that fits the unquoted syntax Flan reads in its place as it is, and quotes the rest', () => {
-    expect(parsed('#core.Globals {}')).toBe('#core.Globals{}');
+    expect(parsed('#core.DataFormat {}')).toBe('#core.DataFormat{}');
     expect(parsed('#"a.b"(1)')).toBe('#a.b(1)');
     expect(parsed('#"widget"(1)')).toBe('#"widget"(1)');
     expect(parsed('#"widget@1"(1)')).toBe('#widget@1(1)');
@@ -137,8 +139,8 @@ describe('DebugStringifier', () => {
       .toBe('{"01":5,10:4,Tag@1:1,"a.b":2,a.b@1:3,"x y":6}');
     expect(DebugStringifier.stringify(value))
       .toBe(Fval1Stringifier.stringify(value));
-    expect(parsed('#core.Globals { p.q@1: 1, "p.q": 2 }'))
-      .toBe('#core.Globals{"p.q":2,p.q@1:1}');
+    expect(parsed('#core.DataFormat { p.q@1: 1, "p.q": 2 }'))
+      .toBe('#core.DataFormat{"p.q":2,p.q@1:1}');
   });
 
   test('writes an instance tag of any length or content', () => {
@@ -169,21 +171,20 @@ describe('DebugStringifier', () => {
     expect(write('a@12345678901')).toBe('#"a@12345678901"(1)');
   });
 
-  test('writes a `globals` as the instance it is, alone or inside a value', () => {
-    const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [] });
-    const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
+  test('writes an instance with a prefixed, unversioned tag as the instance it is', () => {
+    const value  = new FabricInstance(new FabricSymbol('core.DataFormat'),
+      new FabricRecord([['name', new FabricSymbol('json')]]));
+    const inside = new FabricRecord([['g', new FabricArray([value])]]);
 
-    expect(compact(globals))
-      .toBe('#core.Globals{args:[],argv:["fvi"],env:{A:"x"}}');
-    expect(compact(inside))
-      .toBe('{g:[#core.Globals{args:[],argv:["fvi"],env:{A:"x"}}]}');
-    expect(DebugStringifier.stringify(globals)).toBe(
-      '#core.Globals {\n  args: [],\n  argv: [\n    "fvi"\n  ],\n  env: {\n    A: "x"\n  }\n}');
+    expect(compact(value)).toBe('#core.DataFormat{name:@json}');
+    expect(compact(inside)).toBe('{g:[#core.DataFormat{name:@json}]}');
+    expect(DebugStringifier.stringify(value)).toBe(
+      '#core.DataFormat {\n  name: @json\n}');
   });
 
   test('has spans whose text is what stringify() writes', () => {
     const value =
-      program('[#"Odd Tag"(#base64 ["x-y": AQ]), #core.Globals(1)]');
+      program('[#"Odd Tag"(#base64 ["x-y": AQ]), #core.DataFormat(1)]');
 
     for (const format of DebugStringifier.FORMATS) {
       const spans = DebugStringifier.spans(value, format);

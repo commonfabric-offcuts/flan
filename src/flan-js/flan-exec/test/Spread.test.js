@@ -3,7 +3,6 @@ import { FlanRuntimeError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricIntrinsics } from '@this/std-core';
 
 import { Translator } from '#p/Translator';
 
@@ -23,7 +22,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -35,7 +34,7 @@ const envOf = (vat) => {
 
 /** @type {Translator} A translator with the standard parameters. */
 const TRANSLATOR =
-  new Translator(FabricIntrinsics.STANDARD, ImportSources.CORE);
+  new Translator(ImportSources.CORE);
 
 /**
  * Makes a function which evaluates the text of an expression, for a check

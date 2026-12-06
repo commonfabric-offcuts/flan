@@ -389,7 +389,7 @@ Each of these is located at the start of the offending token.
   -- In FVAL1, an instance tag outside the
   [type tag syntax](../data-model/README.md#tags): any quoted tag
   (`"Odd Tag"`, and `"Abc@1"` too), which Flan reads; or an unquoted one
-  with no version, such as `core.Globals`, which Flan reads too, or `widget`,
+  with no version, such as `core.DataFormat`, which Flan reads too, or `widget`,
   which Flan reports as the next entry states. `<tag>` is as written, quotes included. A tag malformed
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * ``The instance tag `<word>` must be quoted: write `#"<word>"`.`` -- In
@@ -1323,7 +1323,7 @@ evaluated:
 Writing a value as FVAL1 is a runtime error for a value with an instance tag
 outside the [type tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
-`core.Globals`, or one which only the quoted syntax can write; and for one with
+`core.DataFormat`, or one which only the quoted syntax can write; and for one with
 a hash tag outside the [tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
 prefix), or with a `quant` unit outside the tag syntax. The [runtime

@@ -255,7 +255,7 @@ export class FviRunner {
     // We make the arguments after the expression into values before reading
     // any input; one that does not parse is a usage error. They are the
     // vat's `cap:`'s `args`, beside `argv` and `env`.
-    const globals = RunEnvironment.globalsOf(
+    const runArgs = RunEnvironment.runArgsOf(
       io, CommandLine.argValues(options, io));
 
     // The whole run is one vat. The environment is its global environment,
@@ -270,7 +270,7 @@ export class FviRunner {
     // until the output is open, so their print sinks reach it through `late`.
     const late    = { results: /** @type {?ResultsOutput} */ (null) };
     const vat     = RunEnvironment.makeVat(
-      () => /** @type {ResultsOutput} */ (late.results), io, globals);
+      () => /** @type {ResultsOutput} */ (late.results), io, runArgs);
     const prelude = (options.loadFrom === null);
     const unbound = RunEnvironment.unboundOf(
       program, options.noRead, prelude ? vat : null);

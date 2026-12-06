@@ -716,7 +716,7 @@ export class FlanSyntaxError extends FlanError {
   /**
    * An instance type tag which FVAL1 does not admit: quoted, or unquoted but
    * outside the type tag syntax (`(<prefix>.)*<name>@<version>`), such as
-   * `widget` or `core.Globals`. Flan admits it, quoted or (with a prefix)
+   * `widget` or `core.DataFormat`. Flan admits it, quoted or (with a prefix)
    * not.
    *
    * @param {string} text The tag as written, quotes included if quoted.

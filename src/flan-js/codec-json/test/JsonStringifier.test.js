@@ -1,13 +1,13 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { JsonParser, JsonStringifier } from '@this/codec-json';
 import {
-  FabricArray, FabricFloat, FabricRecord, FabricString
+  FabricArray, FabricFloat, FabricInstance, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
-import { FabricGlobals } from '@this/std-core';
 import { FormatLimits } from '@this/util';
 
 /** @typedef {import('@this/flan-exec').Environment} Environment */
@@ -26,7 +26,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -81,8 +81,9 @@ describe('JsonStringifier.stringify()', () => {
     expect(write(literal)).toBe(text);
   });
 
-  test('throws a runtime error for a `globals`, as the instance it is, alone or inside a value', () => {
-    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+  test('throws a runtime error for a prefixed, unversioned tag, as the instance it is, alone or inside a value', () => {
+    const globals = new FabricInstance(new FabricSymbol('core.DataFormat'),
+      new FabricRecord([['name', new FabricSymbol('json')]]));
 
     for (const value of [globals, new FabricArray([globals])]) {
       for (const form of JsonStringifier.FORMS) {

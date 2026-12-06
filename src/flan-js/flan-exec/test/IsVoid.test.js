@@ -3,7 +3,7 @@ import { FlanArgError } from '@this/error';
 import {
   Call, FlanAst, FreeVariables, IsVoid, Literal, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -23,7 +23,7 @@ const envOf = (vat) => {
 
   for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
     'stdout', 'terminal']) {
-    const value = vat.builtInElseNull(name);
+    const value = vat.capabilityElseNull(name);
 
     if (value !== null) {
       env = env.with(name, value);
@@ -50,7 +50,8 @@ const QUIET_SINK = Object.freeze({
 const run = (text) => {
   const prepared = withSpanText(text,
     FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
-  const vat      = new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
+  const vat      = new Vat(
+    StandardImports.of({ stdout: QUIET_SINK, stderr: QUIET_SINK }));
   const result   = prepared.evaluateElseNull(
     envOf(vat).with('n', new FabricInt(5n)).withVoid('v'));
 
@@ -150,11 +151,11 @@ describe('IsVoid', () => {
 
     test('evaluates its operand fully', () => {
       const printed = [];
-      const vat     = new Vat({
+      const vat     = new Vat(StandardImports.of({
         stdout: { printStr: (s) => { printed.push(s); return null; },
           printValue: () => null },
         stderr: QUIET_SINK
-      });
+      }));
       const result  = FlanRuntime.prepareExpression(
         FlanParser.parseExpression('[stdout.printStr("a")?, stdout.printStr("b")?]'))
         .evaluateElseNull(envOf(vat));

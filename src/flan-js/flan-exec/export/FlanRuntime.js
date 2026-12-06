@@ -1,6 +1,5 @@
 import { FlanArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
-import { FabricIntrinsics } from '@this/std-core';
 
 import { Translator } from '#p/Translator';
 import { ImportSources } from '#x/ImportSources';
@@ -21,15 +20,13 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {{ intrinsics?: FabricIntrinsics, sources?: ImportSources }}
- *   PrepareOptions
+ * @typedef {{ sources?: ImportSources }} PrepareOptions
  * The parameters of evaluation a program or expression is prepared with:
- * `intrinsics`, the intrinsics, which every `Intrinsics` node is bound to
- * (`FabricIntrinsics.STANDARD` by default); and `sources`, the import
- * sources its imports are bound from (`ImportSources.CORE`, the `core:`
- * sources alone, by default). A vat's (`Vat#prepareExpression()`,
- * `Vat#prepareProgram()`, and `Vat#prepareTopLevelProgram()`) are its
- * own.
+ * `sources`, the import resolution its imports are bound from, whose
+ * intrinsics every `Intrinsics` node is bound to (`ImportSources.CORE`,
+ * the `core:` sources alone with the standard intrinsics, by default). A
+ * vat's (`Vat#prepareExpression()`, `Vat#prepareProgram()`, and
+ * `Vat#prepareTopLevelProgram()`) are its own.
  */
 
 /**
@@ -119,22 +116,16 @@ export class FlanRuntime {
       throw FlanArgError.mustBe('options', 'object');
     }
 
-    const {
-      intrinsics = FabricIntrinsics.STANDARD,
-      sources = ImportSources.CORE,
-      ...rest
-    } = options;
+    const { sources = ImportSources.CORE, ...rest } = options;
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
       throw FlanArgError.unknownOption('options', unknown[0]);
-    } else if (!(intrinsics instanceof FabricIntrinsics)) {
-      throw FlanArgError.mustBe('options.intrinsics', 'FabricIntrinsics');
     } else if (!(sources instanceof ImportSources)) {
       throw FlanArgError.mustBe('options.sources', 'ImportSources');
     }
 
-    return new Translator(intrinsics, sources);
+    return new Translator(sources);
   }
 
   static {
