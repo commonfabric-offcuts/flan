@@ -6,7 +6,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -44,7 +44,7 @@ const evaluateConstruction = (construction, env) =>
  * @returns {Environment} The environment.
  */
 const envOf = (bindings = {}) => {
-  let env = new Vat().globalEnvironment;
+  let env = new Vat(ImportSources.CORE).globalEnvironment;
 
   for (const [name, text] of Object.entries(bindings)) {
     env = env.with(name, Fval1Parser.parseOne(text));
@@ -919,7 +919,8 @@ describe('a record literal\'s desugaring', () => {
 
     expect(node).toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(node)).toBe(true);
-    expect(evaluateConstruction(node, new Vat().globalEnvironment)
+    const env = new Vat(ImportSources.CORE).globalEnvironment;
+    expect(evaluateConstruction(node, env)
       .equals(new FabricRecord([]))).toBe(true);
   });
 });

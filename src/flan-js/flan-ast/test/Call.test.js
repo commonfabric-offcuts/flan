@@ -1,7 +1,7 @@
 import { FabricArray, FabricInt } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { Call } from '#x/Call';
@@ -52,7 +52,7 @@ const prepare = (text) =>
  *   global environment.
  * @returns {*} The result.
  */
-const evaluate = (text, env = envOf(new Vat())) =>
+const evaluate = (text, env = envOf(new Vat(ImportSources.CORE))) =>
   prepare(text)
     .evaluate(env);
 
@@ -280,7 +280,7 @@ describe('a call, evaluated', () => {
   });
 
   test('places a spread\'s elements among the arguments, counting them first', () => {
-    const env = envOf(new Vat())
+    const env = envOf(new Vat(ImportSources.CORE))
       .with('a', /** @type {FabricArray} */ (evaluate('[2, 3]')));
 
     expect(evaluate('intrinsics."infix :==:"(...a)', env).value).toBe(false);
@@ -290,7 +290,7 @@ describe('a call, evaluated', () => {
   });
 
   test('an argument which produces `void` is an error naming its place', () => {
-    const env = envOf(new Vat());
+    const env = envOf(new Vat(ImportSources.CORE));
 
     expect(() => evaluate('[1][iota().name]', env))
       .toThrow('Cannot use an expression which produces `void` as a bracket key.');

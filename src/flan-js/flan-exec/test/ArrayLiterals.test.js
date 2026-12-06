@@ -1,6 +1,6 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FlanRuntimeError } from '@this/error';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -24,7 +24,7 @@ const prepare = (text) => withSpanText(text,
  * @returns {Environment} The environment.
  */
 const envOf = (bindings = {}) => {
-  let env = new Vat().globalEnvironment;
+  let env = new Vat(ImportSources.CORE).globalEnvironment;
 
   for (const [name, text] of Object.entries(bindings)) {
     env = env.with(name, Fval1Parser.parseOne(text));

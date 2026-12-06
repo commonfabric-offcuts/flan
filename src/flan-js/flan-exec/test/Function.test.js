@@ -5,7 +5,9 @@ import {
 import {
   Block, FlanAst, FreeVariables, Function, Literal, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import {
+  FlanRuntime, ImportSources, StandardImports, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /** @typedef {import('@this/flan-exec').Environment} Environment */
@@ -42,7 +44,7 @@ const envOf = (vat) => {
  * @returns {*} The result.
  */
 const evaluate = (text) => {
-  const vat = new Vat();
+  const vat = new Vat(ImportSources.CORE);
 
   return FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(envOf(vat));

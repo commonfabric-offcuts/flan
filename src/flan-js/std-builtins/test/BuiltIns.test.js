@@ -1,6 +1,6 @@
 import { FabricFunction, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { StandardImports, Vat } from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { BuiltIns } from '@this/std-builtins';
 import {
@@ -150,7 +150,7 @@ describe('BuiltIns', () => {
 
   test('the intrinsics object is numbered -4, and is the one every vat has', () => {
     const one = newVat().intrinsics;
-    const two = new Vat().intrinsics;
+    const two = new Vat(ImportSources.CORE).intrinsics;
 
     expect(one).toBe(FabricIntrinsics.INSTANCE);
     expect(two).toBe(one);

@@ -5,7 +5,9 @@ import {
 import {
   Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import {
+  FlanRuntime, ImportSources, StandardImports, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /** @typedef {import('@this/flan-exec').Environment} Environment */
@@ -157,7 +159,7 @@ describe('Loop', () => {
       const node = Loop.of(FlanParser.parseExpression('[1][5]'));
 
       expect(() => FlanRuntime.prepareExpression(node)
-        .evaluateElseNull(envOf(new Vat())))
+        .evaluateElseNull(envOf(new Vat(ImportSources.CORE))))
         .toThrow(FlanRuntimeError);
     });
   });

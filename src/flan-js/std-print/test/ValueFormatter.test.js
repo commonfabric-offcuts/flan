@@ -1,6 +1,6 @@
 import {
   AnsiRenderer, FabricDataFormats, FlanParser, FlanRuntime, FlanRuntimeError,
-  Fval1Parser, PrintFormat, PrintStyle, PrintTextStyle, SpanKind,
+  Fval1Parser, ImportSources, PrintFormat, PrintStyle, PrintTextStyle, SpanKind,
   StandardImports, TextPrintSink, ValueFormatter, ValuePrinter, Vat
 } from '@this/flan';
 
@@ -350,7 +350,7 @@ describe('ValuePrinter', () => {
   });
 
   test('writes what was made of a value which cannot be written, then throws', () => {
-    const vat   = new Vat();
+    const vat   = new Vat(ImportSources.CORE);
     const value = prepare('[1, iota]')
       .evaluate(envOf(vat));
 

@@ -7,7 +7,7 @@ import {
 import {
   Apply, Call, FlanAst, FreeVariables, Function, Literal, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /**
@@ -18,7 +18,7 @@ import { FlanParser } from '@this/flan-parse';
  * @returns {*} The result value, or `null`.
  */
 const run = (text) => {
-  const vat = new Vat();
+  const vat = new Vat(ImportSources.CORE);
 
   return FlanRuntime.prepareExpression(FlanParser.parseExpression(`{ ${text} }`))
     .evaluateElseNull(vat.globalEnvironment);

@@ -6,7 +6,9 @@ import {
   Block, FlanAst, FreeVariables, Literal, VarDef, VarRef,
   VarSet
 } from '@this/flan-ast';
-import { Environment, FlanRuntime, Variable, Vat } from '@this/flan-exec';
+import {
+  Environment, FlanRuntime, ImportSources, Variable, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /**
@@ -26,7 +28,7 @@ const textOf = (value) => String(value.value);
  * @returns {?string} The result's value, as text.
  */
 const run = (text) => {
-  const vat    = new Vat();
+  const vat    = new Vat(ImportSources.CORE);
   const result = FlanRuntime.prepareExpression(FlanParser.parseBlock(text))
     .evaluateElseNull(vat.globalEnvironment);
 
@@ -41,7 +43,7 @@ const run = (text) => {
  * @returns {Array<string>} The results.
  */
 const runList = (text) => {
-  const vat = new Vat();
+  const vat = new Vat(ImportSources.CORE);
   /** @type {Array<string>} */
   const results = [];
 
@@ -282,7 +284,7 @@ describe('evaluation', () => {
   });
 
   test('an AST assignment to a name with no variable fails at run time', () => {
-    const vat = new Vat();
+    const vat = new Vat(ImportSources.CORE);
     const one = Literal.of(new FabricInt(1n));
     const env = vat.globalEnvironment.with('c', new FabricInt(0n));
 
@@ -295,7 +297,7 @@ describe('evaluation', () => {
   });
 
   test('an AST optional assignment of `void` to a non-optional variable fails', () => {
-    const vat   = new Vat();
+    const vat   = new Vat(ImportSources.CORE);
     const block = Block.of(
       [VarSet.of('x', Block.of([]), null, true)], null, null, null,
       [VarDef.of('x', Literal.of(new FabricInt(1n)), null, false, true)]);

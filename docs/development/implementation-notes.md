@@ -161,7 +161,11 @@ on the world; the vat wraps it, supplying the identities. Everything else
 in `cap:` (the streams, `exit`, `terminal`, `args`, `argv`, `env`) has a
 fixed negative sequence number or none, so it depends on no vat, and one
 host resolution can serve any number of vats, each with its own sequence.
-A host's `cap:` cannot hold `iota` or `fileSystem` itself.
+A host's `cap:` cannot hold `iota` or `fileSystem` itself. A vat has no
+default resolution: `new Vat()` with none is an error (``Missing
+`imports`: a vat needs an import resolution.``), so every maker of a vat
+states what it grants; `ImportSources.CORE`, the `core:` sources alone, is
+the least, a `cap:` of `iota` only.
 
 The command-line prelude (the imports a program given on a command line
 has without writing them) is imports of the program's, in its AST.

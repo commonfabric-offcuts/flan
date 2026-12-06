@@ -5,7 +5,7 @@ import {
 import {
   Block, Call, FlanAst, FreeVariables, Literal, VarRef
 } from '@this/flan-ast';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { CoreSources } from '@this/std-builtins';
 import { FabricBreaker, FabricIntrinsics } from '@this/std-core';
@@ -42,7 +42,7 @@ const envOf = (vat) => {
  * @returns {*} The result.
  */
 const run = (text) => {
-  const vat    = new Vat();
+  const vat    = new Vat(ImportSources.CORE);
   const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(envOf(vat));
 
@@ -317,7 +317,7 @@ describe('a block with a breaker', () => {
     });
 
     test('`break` throws only what its own block catches', () => {
-      const vat = new Vat();
+      const vat = new Vat(ImportSources.CORE);
       const one = new FabricBreaker(vat.makeIota());
       const two = new FabricBreaker(vat.makeIota());
       let   thrown;

@@ -1,7 +1,7 @@
 import { FabricArray, FabricInt, FabricSymbol } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { Apply } from '#x/Apply';
@@ -139,7 +139,7 @@ describe('Apply', () => {
   });
 
   describe('evaluates', () => {
-    const env = envOf(new Vat());
+    const env = envOf(new Vat(ImportSources.CORE));
     const run = (node) =>
       () => FlanRuntime.prepareExpression(node).evaluate(env);
     const value = (text) => run(FlanParser.parseExpression(text))();

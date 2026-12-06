@@ -5,7 +5,7 @@ import {
   FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FormatLimits } from '@this/util';
@@ -372,7 +372,7 @@ describe('JsonStringifier.write()', () => {
     ${'{ a: [iota] }'}   | ${'object'}  
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
-      prepare(text).evaluate(envOf(new Vat()));
+      prepare(text).evaluate(envOf(new Vat(ImportSources.CORE)));
 
     expect(() => JsonStringifier.stringify(value))
       .toThrow(FlanRuntimeError);

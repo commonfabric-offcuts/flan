@@ -88,7 +88,7 @@ describe('spreads', () => {
 
   test('in a record literal, the record\'s properties, which must be a record', () => {
     const record = new FabricRecord([['a', new FabricInt(2n)]]);
-    const env    = envOf(new Vat())
+    const env    = envOf(new Vat(ImportSources.CORE))
       .with('x', new FabricInt(1n))
       .with('r', record);
     const run    = (text) => runner(text, env);
@@ -109,7 +109,7 @@ describe('spreads', () => {
 
   test('in a record literal, later wins, in either direction', () => {
     const value = (text) => /** @type {FabricRecord} */ (
-      runner(text, envOf(new Vat()))());
+      runner(text, envOf(new Vat(ImportSources.CORE)))());
     const aOf   = (text) => /** @type {FabricInt} */ (
       value(text).getElseNull('a')).value;
 
@@ -122,7 +122,7 @@ describe('spreads', () => {
   });
 
   test('in an array literal, the array\'s items, which must be an array or convert to one', () => {
-    const env = envOf(new Vat()).with('x', new FabricInt(1n));
+    const env = envOf(new Vat(ImportSources.CORE)).with('x', new FabricInt(1n));
     const run = (text) => runner(text, env);
 
     // In an array literal, a spread's array is an argument of the `concat`
@@ -146,7 +146,7 @@ describe('spreads', () => {
     ${'[1, 2, void * 4000000000]'}  | ${2}
   `('among arguments, has no holes: $array has one at $index', ({ array, index }) => {
     const run = runner(`intrinsics.array(...${array})`,
-      envOf(new Vat()));
+      envOf(new Vat(ImportSources.CORE)));
 
     expect(run)
       .toThrow(`Arguments must not have holes; index ${index} is a hole.`);
@@ -157,7 +157,7 @@ describe('spreads', () => {
     // literal desugars to, which keeps holes.
     const result = /** @type {FabricArray} */ (
       TRANSLATOR.translateExpression(FlanParser.parseExpression('[...[void]]'))
-        .evaluateElseNull(envOf(new Vat())));
+        .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
 
     expect(result).toBeInstanceOf(FabricArray);
     expect(result.length).toBe(1);
