@@ -1050,14 +1050,19 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {string} name The name.
    * @param {number} position Where its text starts.
-   * @param {object} location Where it is, for an error.
+   * @param {Token} token The token it starts with, whose location an error
+   *   gives (found only then, since finding it costs).
    * @returns {VarRef} The reference.
    */
-  #referenceOf(name, position, location) {
-    if (this.#declarationOf(name) !== LanguageParser.#NAMESPACE_DECLARATION) {
+  #referenceOf(name, position, token) {
+    // Most names are no namespace's, which one lookup tells, before the
+    // walk of the scopes which tells whether a nearer declaration hides one.
+    if (!this.#namespaces.has(name)
+        || (this.#declarationOf(name)
+          !== LanguageParser.#NAMESPACE_DECLARATION)) {
       return VarRef.of(name, this.#spanOf(position));
     } else if (!this._prot_peek().isPunctuation('.')) {
-      throw FlanSyntaxError.namespaceAsValue(name, location);
+      throw FlanSyntaxError.namespaceAsValue(name, token.location);
     }
 
     this._prot_next();
@@ -2981,7 +2986,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_expectPunctuation(')');
 
-    return this.#referenceOf(nameToken.value, hash.position, hash.location);
+    return this.#referenceOf(nameToken.value, hash.position, hash);
   }
 
   /**
@@ -3053,7 +3058,7 @@ export class LanguageParser extends LanguageValueParser {
           throw FlanSyntaxError.notIdentifier(token.text, token.location);
         }
 
-        return this.#referenceOf(token.text, token.position, token.location);
+        return this.#referenceOf(token.text, token.position, token);
       }
 
       case 'punctuation': {
@@ -3441,7 +3446,7 @@ export class LanguageParser extends LanguageValueParser {
       const name      = this.#parameterNameOf(nameToken);
       const keyEnd    = this._prot_stream.position;
       const varRef    =
-        this.#referenceOf(name, nameToken.position, nameToken.location);
+        this.#referenceOf(name, nameToken.position, nameToken);
       const value     = opt
         ? new OptItem(varRef, this.#spanOf(keyStart + 1))
         : varRef;
