@@ -9,6 +9,7 @@ import { FlanAstErrors } from '#p/FlanAstErrors';
 import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
+import { FreeVariables } from '#x/FreeVariables';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
 import { IgnoredResults } from '#x/IgnoredResults';
@@ -64,7 +65,8 @@ export class AstReader {
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Function',     AstReader.#type('function', 'name? params expr')],
     ['If',           AstReader.#type('if', 'test then else?')],
-    ['Import',       AstReader.#type('import', 'source bindings')],
+    ['Import',       AstReader.#type('import',
+      'source namespace? bindings?')],
     ['Intrinsics',   AstReader.#type('intrinsics', '')],
     ['IsVoid',       AstReader.#type('isVoid', 'expr')],
     ['Literal',      AstReader.#type('literal', 'value')],
@@ -652,8 +654,21 @@ export class AstReader {
             AstReader.#got(sourceValue));
         }
 
-        return Import.of(sourceValue.value,
-          AstReader.#bindings(req('bindings'), at('bindings')), span);
+        const namespace = (get('namespace') === null)
+          ? null
+          : symbol('namespace');
+
+        if ((namespace === null) && (get('bindings') === null)) {
+          throw FlanAstErrors.missingField(
+            FlanAstErrors.pathText(at('bindings').slice(0, -1)), 'Import',
+            'bindings');
+        }
+
+        const bindings = (get('bindings') === null)
+          ? []
+          : AstReader.#bindings(req('bindings'), at('bindings'));
+
+        return new Import(sourceValue.value, bindings, span, namespace);
       }
 
       case 'IsVoid': {
@@ -667,7 +682,7 @@ export class AstReader {
         const names   = new Set();
 
         for (const [i, node] of imports.entries()) {
-          for (const { name } of node.bindings) {
+          for (const name of Program.declaredNamesOf([node])) {
             if (names.has(name)) {
               throw FlanAstErrors.declaredTwice(
                 FlanAstErrors.pathText([...at('imports'), i]), name);
@@ -676,7 +691,22 @@ export class AstReader {
           }
         }
 
-        return Program.of(imports, expr('body'), span);
+        const body       = expr('body');
+        const namespaces = new Set(imports.flatMap(
+          (i) => (i.namespace === null) ? [] : [i.namespace]));
+
+        // A namespace's name is no value: nothing binds it, and a reference
+        // to it in the body is an error, as it is in a program's text.
+        if (namespaces.size !== 0) {
+          const used = FreeVariables.of(body).find((n) => namespaces.has(n));
+
+          if (used !== undefined) {
+            throw FlanAstErrors.namespaceAsValue(
+              FlanAstErrors.pathText(at('body')), used);
+          }
+        }
+
+        return Program.of(imports, body, span);
       }
 
       case 'Literal': {

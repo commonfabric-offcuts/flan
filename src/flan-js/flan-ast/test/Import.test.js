@@ -281,3 +281,78 @@ describe('reading a program\'s AST', () => {
       .toThrow('At the root: Expected an expression; got a `Program`.');
   });
 });
+
+describe('namespace imports', () => {
+  const NS_IMPORT = '#core.flan.ast.Import@1 { source: "core:base", '
+    + 'namespace: @ns, bindings: [{ key: @Function, name: @"ns.Function" }] }';
+
+  test('holds its namespace and its bindings, possibly none', () => {
+    const empty = Import.namespaceOf('core:tty', 'ns');
+    const some  = Import.namespaceOf('core:base', 'ns',
+      [{ key: 'Function', name: 'ns.Function' }]);
+
+    expect(empty.namespace).toBe('ns');
+    expect(empty.bindings).toStrictEqual([]);
+    expect(empty.payload.getElseNull('bindings')).toBeNull();
+    expect(some.bindings).toStrictEqual(
+      [{ key: 'Function', name: 'ns.Function' }]);
+    expect(Import.of('cap:', [{ key: 'a', name: 'a' }]).namespace).toBeNull();
+  });
+
+  test('is a value which reads back as itself', () => {
+    const program = Program.of(
+      [Import.namespaceOf('core:base', 'ns',
+        [{ key: 'Function', name: 'ns.Function' }])],
+      VarRef.of('ns.Function'));
+
+    expect(FlanAst.fromValue(program)).toStrictEqual(program);
+    expect(FlanAst.withoutSpans(program)).toStrictEqual(program);
+  });
+
+  test('binds its references\' names, not the namespace\'s', () => {
+    const program = Program.of(
+      [Import.namespaceOf('core:base', 'ns',
+        [{ key: 'Function', name: 'ns.Function' }])],
+      VarRef.of('ns.Function'));
+
+    expect(program.importedNames).toStrictEqual(['ns.Function']);
+    expect(FreeVariables.of(program)).toStrictEqual([]);
+  });
+
+  test('rejects a program declaring a name twice, namespaces included', () => {
+    expect(() => Program.of(
+      [Import.namespaceOf('core:base', 'a'), importOf('cap:', 'a')],
+      VarRef.of('x'))).toThrow(FlanArgError);
+    expect(() => Import.namespaceOf('core:base', /** @type {*} */ (1)))
+      .toThrow(FlanArgError);
+  });
+
+  test('reads one from data', () => {
+    const node = read('#core.flan.ast.Program@1 { imports: [' + NS_IMPORT
+      + ', #core.flan.ast.Import@1 { source: "core:tty", namespace: @t }], '
+      + 'body: #core.flan.ast.VarRef@1 { name: @"ns.Function" } }');
+
+    expect(node.imports[0].namespace).toBe('ns');
+    expect(node.imports[1].namespace).toBe('t');
+    expect(node.imports[1].bindings).toStrictEqual([]);
+  });
+
+  test.each`
+    what                        | text | message
+    ${'no bindings and no namespace'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:" }], body: #core.flan.ast.VarRef@1 { name: @x } }'} | ${'At `imports[0]`: Missing field `bindings` of an `Import`.'}
+    ${'a namespace as a value'}   | ${'#core.flan.ast.Program@1 { imports: [' + NS_IMPORT + '], body: #core.flan.ast.VarRef@1 { name: @ns } }'} | ${'At `body`: Cannot use namespace `ns` as a value; name one of its bindings, `ns.<name>`.'}
+    ${'a namespace named twice'}  | ${'#core.flan.ast.Program@1 { imports: [' + NS_IMPORT + ', ' + NS_IMPORT + '], body: #core.flan.ast.VarRef@1 { name: @x } }'} | ${'At `imports[1]`: Cannot declare `ns` twice.'}
+    ${'a namespace not a symbol'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", namespace: "ns" }], body: #core.flan.ast.VarRef@1 { name: @x } }'} | ${'At `imports[0].namespace`'}
+  `('says where $what is wrong', ({ text, message }) => {
+    expect(() => read(text)).toThrow(FlanAstError);
+    expect(() => read(text)).toThrow(message);
+  });
+
+  test('allows a reference to the namespace\'s name a nearer binding hides', () => {
+    const node = read('#core.flan.ast.Program@1 { imports: [' + NS_IMPORT
+      + '], body: #core.flan.ast.Function@1 { params: [{ name: @ns, kind: '
+      + '@required }], expr: #core.flan.ast.VarRef@1 { name: @ns } } }');
+
+    expect(node).toBeInstanceOf(Program);
+  });
+});

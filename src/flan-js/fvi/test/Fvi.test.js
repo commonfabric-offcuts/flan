@@ -1084,8 +1084,9 @@ const writeCall = (stream, value, record) => {
       `, ${key}: ${Fval1Stringifier.stringify(v, Fval1Stringifier.COMPACT)}`)
     .join('');
 
-  return `import { ${stream} } from cap:; import { ${format} } from core:dataFormats; `
-    + `${format}.write(${stream}, ${value}${keywords})`;
+  // The program is given inline, so the command-line prelude imports the
+  // stream, and `dataFormats`, the data formats' namespace.
+  return `dataFormats.${format}.write(${stream}, ${value}${keywords})`;
 };
 
 describe('results and a data format\'s `write()`', () => {
@@ -1327,7 +1328,7 @@ describe('--write-format', () => {
 });
 
 describe('`args`, `argv`, and `env`', () => {
-  const TYPES = 'import { args, argv, env } from cap:; [args.type, argv.type, env.type]';
+  const TYPES = '[args.type, argv.type, env.type]';
 
   test('are imported from `cap:` in every mode', () => {
     const files = { 'in.fval': '1 2' };
@@ -2133,7 +2134,7 @@ describe('the streams `stdout` and `stderr`', () => {
   });
 
   test('detect each stream on its own', () => {
-    const program = 'import { stderr, stdout } from cap:; import { debug } from core:dataFormats; '
+    const program = 'import { debug } from core:dataFormats; '
       + 'debug.write(stdout, 1, layout: @compact); '
       + 'debug.write(stderr, 2, layout: @compact)';
     const onlyStdout = run(['--no-read', program], {}, {},
@@ -2220,8 +2221,7 @@ describe('`exit`', () => {
 });
 
 describe('Fvi: the streams\' terminal facts', () => {
-  const PROGRAM = 'import { stderr, stdout } from cap:; '
-    + 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
+  const PROGRAM = 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
     + '${stderr.isTerminal} ${stderr.columns ?? @none}`)';
 
   test.each`
@@ -2239,30 +2239,28 @@ describe('Fvi: the streams\' terminal facts', () => {
 });
 
 describe('the command-line prelude', () => {
-  test('binds the `cap:` names and the `core:` namespaces for a program given inline', () => {
+  test('imports the `cap:` names, `intrinsics`, and the `core:` namespaces for a program given inline', () => {
     const result = run(['--no-read', '--write-format=compact',
       '[args, iota.class.name, terminal.isPresent, env.type, argv.length]; '
-        + '[base[@Function].name, dataFormats.keys().length, tty.keys().length, '
-        + 'intrinsics[@intrinsics].class.name]',
+        + '[base.Function.name, dataFormats.json.type, tty.modeOf("#ffffff"), '
+        + 'intrinsics.class.name]',
       'x']);
 
     expect(result.stderr).toBe('');
     expect(result.stdout).toBe('[["x"],@Function,false,@record,5]\n'
-      + '[@Function,7,4,@Intrinsics]\n');
+      + '[@Function,@instance,@light,@Intrinsics]\n');
   });
 
-  test('is shadowed by a program\'s own declarations and imports', () => {
-    const result = run(['--no-read', '--write-format=compact',
-      'import { iota: f } from cap:; import { args } from cap:; '
-        + 'const stdout = 1; [stdout, f.class.name, args]']);
+  test('makes its names imports, which a program may not declare again', () => {
+    const result = run(['--no-read', 'const stdout = 1; stdout']);
 
-    expect(result.stderr).toBe('');
-    expect(result.stdout).toBe('[1,@Function,[]]\n');
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe('program:1:7: Cannot declare `stdout` twice.\n');
   });
 
-  test('binds names around the program, outside `it`', () => {
+  test('may be hidden in a scope inside the program\'s', () => {
     expect(run(['--read-value=1', '--write-format=compact',
-      'const iota = it + 1; [iota, it]']).stdout).toBe('[2,1]\n');
+      '{ const iota = it + 1; => [iota, it] }']).stdout).toBe('[2,1]\n');
   });
 
   test('is not given to a program loaded with `--load-from`', () => {
@@ -2272,10 +2270,5 @@ describe('the command-line prelude', () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toBe('prog.flan:1:1-4: Unbound variable: `args`; '
       + 'import it with `import { args } from cap:`.\n');
-  });
-
-  test('leaves the AST as the program wrote it', () => {
-    expect(run(['--no-read', '--write-format=compact', 'stdout.type']).stdout)
-      .toBe('@object\n');
   });
 });

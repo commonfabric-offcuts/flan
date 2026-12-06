@@ -113,6 +113,34 @@ export class LanguageParser extends LanguageValueParser {
   #boundInside = [];
 
   /**
+   * The namespace imports in scope at the program's top (the program's own
+   * and any it is given as a prelude; see {@link #openImports}), by name:
+   * each one's source, and the bindings its references have made so far
+   * (see {@link #namespaceRefOf}), in order of first reference.
+   *
+   * @type {Map<string, { source: string,
+   *   bindings: Array<{ key: string, name: string }> }>}
+   */
+  #namespaces = new Map();
+
+  /**
+   * The names of the bindings namespace references have made (see
+   * {@link #namespaceRefOf}), which name imports.
+   *
+   * @type {Set<string>}
+   */
+  #namespaceRefs = new Set();
+
+  /**
+   * The declarations a prelude gives the program's top (see {@link
+   * #openImports}), which the top's own scope starts with, so that the
+   * program may not declare one of those names again.
+   *
+   * @type {Array<[string, string]>}
+   */
+  #preludeDeclared = [];
+
+  /**
    * @type {WeakMap<Call, string>} The prefix operators' forms this parser
    * has made (see {@link #parsePrefixRest}) and not since put in
    * parentheses, each with its operator as written, so that
@@ -316,15 +344,63 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Notes that the text is a program, whose top may begin with imports: the
    * parse of a program (`FlanParser`'s) calls this first. Without it, an
-   * `import` anywhere is a syntax error.
+   * `import` anywhere is a syntax error. A prelude, if given, is imports the
+   * program has without writing them (a command-line program's), declared
+   * at its top before anything it writes, as its own imports are: so the
+   * program may not declare their names again, and may refer to their
+   * namespaces' bindings (see {@link #importsWithRefs}).
    *
    * @param {ReadonlyArray<string>} [boundInside] The names the program binds
    *   inside its imports' scope, around its statements, which an import may
    *   not bind (none, by default).
+   * @param {ReadonlyArray<Import>} [prelude] The imports of the prelude, in
+   *   order (none, by default).
    */
-  openImports(boundInside = []) {
+  openImports(boundInside = [], prelude = []) {
     this.#importsOpen = true;
     this.#boundInside = boundInside;
+
+    for (const node of prelude) {
+      if (node.namespace === null) {
+        for (const { name } of node.bindings) {
+          this.#preludeDeclared.push(
+            [name, LanguageParser.#IMPORT_DECLARATION]);
+        }
+      } else {
+        this.#namespaces.set(node.namespace,
+          { source: node.source, bindings: [] });
+        this.#preludeDeclared.push(
+          [node.namespace, LanguageParser.#NAMESPACE_DECLARATION]);
+      }
+    }
+
+    for (const [name, kind] of this.#preludeDeclared) {
+      this.#declared.set(name, kind);
+    }
+  }
+
+  /**
+   * Gets a program's imports, as the program's parse gives them, with each
+   * namespace import made whole: with the bindings its references made (see
+   * {@link #namespaceRefOf}), which are known only once the whole program
+   * is parsed.
+   *
+   * @param {ReadonlyArray<Import>} imports The imports, the prelude's (see
+   *   {@link #openImports}) and the program's own, in order.
+   * @returns {Array<Import>} The imports, each namespace import with its
+   *   bindings.
+   */
+  importsWithRefs(imports) {
+    return imports.map((node) => {
+      const found = (node.namespace === null)
+        ? undefined
+        : this.#namespaces.get(node.namespace);
+
+      return (found === undefined)
+        ? node
+        : Import.namespaceOf(node.source, /** @type {string} */ (
+          node.namespace), found.bindings, node.span);
+    });
   }
 
   /**
@@ -498,6 +574,12 @@ export class LanguageParser extends LanguageValueParser {
 
     // A program's top: a block without braces, around which there is none.
     const atTop = (closer === null) && (this.#outerScopes.length === 1);
+
+    if (atTop) {
+      for (const [name, kind] of this.#preludeDeclared) {
+        this.#declared.set(name, kind);
+      }
+    }
 
     try {
       /** @type {Array<Import>} */
@@ -834,6 +916,10 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Import} The import.
    */
   #parseImportRest(keyword) {
+    if (!this._prot_peek().isPunctuation('{')) {
+      return this.#parseNamespaceImportRest(keyword);
+    }
+
     const open     = this._prot_expectPunctuation('{');
     const lineMode = this._prot_saveLineMode();
     /** @type {Array<{ key: string, name: string }>} */
@@ -909,6 +995,102 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses a namespace import, after its `import`: `<namespace> from
+   * <scheme>:<path>`, through its source, as {@link #parseImportRest} parses
+   * an import of names. The namespace's name is declared, from the
+   * statement after the import on, as a namespace: a reference to it is
+   * `<namespace>.<name>`, and the name alone is no value (see {@link
+   * #namespaceRefOf}). The import's bindings are those its references make,
+   * which it gets once the whole program is parsed (see {@link
+   * #importsWithRefs}).
+   *
+   * @param {Token} keyword The `import`.
+   * @returns {Import} The import, with no bindings yet.
+   */
+  #parseNamespaceImportRest(keyword) {
+    const nameToken = this._prot_next();
+    const name      = nameToken.text;
+
+    if (!LanguageParser.#isIdentifier(nameToken)) {
+      throw this._prot_mismatch(nameToken, 'an identifier');
+    } else if (LanguageParser.#isReservedWord(name)) {
+      throw FlanSyntaxError.reservedName(name, nameToken.location);
+    } else if (this.#declared.has(name) || this.#boundInside.includes(name)) {
+      throw FlanSyntaxError.redeclaration(
+        VarRef.referenceTextOf(name), nameToken.location);
+    }
+
+    const from = this._prot_next();
+
+    if ((from.kind !== 'word') || (from.text !== Import.FROM_KEYWORD)) {
+      throw this._prot_mismatch(from, `\`${Import.FROM_KEYWORD}\``);
+    }
+
+    const source = this.#parseImportSource();
+    const end    = this._prot_peek();
+
+    if ((end.kind !== 'end') && !end.isPunctuation(';')) {
+      throw this._prot_mismatch(end, 'end of statement');
+    }
+
+    this.#declared.set(name, LanguageParser.#NAMESPACE_DECLARATION);
+    this.#namespaces.set(name, { source, bindings: [] });
+
+    return Import.namespaceOf(source, name, [],
+      this.#spanOf(keyword.position));
+  }
+
+  /**
+   * Makes the reference for a name written in a program, at a `primary` or
+   * as a keyword argument's shorthand: the variable it names; or, for the
+   * name of a namespace import in scope (one no declaration nearer hides),
+   * the binding its `.<name>`, which must come next, names (see {@link
+   * #namespaceRefOf}). A namespace's name anywhere else is no value, and so
+   * a syntax error.
+   *
+   * @param {string} name The name.
+   * @param {number} position Where its text starts.
+   * @param {object} location Where it is, for an error.
+   * @returns {VarRef} The reference.
+   */
+  #referenceOf(name, position, location) {
+    if (this.#declarationOf(name) !== LanguageParser.#NAMESPACE_DECLARATION) {
+      return VarRef.of(name, this.#spanOf(position));
+    } else if (!this._prot_peek().isPunctuation('.')) {
+      throw FlanSyntaxError.namespaceAsValue(name, location);
+    }
+
+    this._prot_next();
+
+    return this.#namespaceRefOf(name, this.#parseName(), position);
+  }
+
+  /**
+   * Makes the reference `<namespace>.<key>` is: a reference to a binding of
+   * the namespace's import, of the key, under the name `<namespace>.<key>`
+   * (which only `#ident()` could write otherwise), which the import gets
+   * once the whole program is parsed (see {@link #importsWithRefs}). Each
+   * key is bound once, however many references there are to it.
+   *
+   * @param {string} namespace The namespace's name.
+   * @param {string} key The key.
+   * @param {number} position Where the reference's text starts.
+   * @returns {VarRef} The reference.
+   */
+  #namespaceRefOf(namespace, key, position) {
+    /** @type {{ bindings: Array<{ key: string, name: string }> }} */
+    const found = /** @type {*} */ (this.#namespaces.get(namespace));
+    const name  = `${namespace}.${key}`;
+
+    if (!found.bindings.some((b) => b.key === key)) {
+      found.bindings.push({ key, name });
+      this.#namespaceRefs.add(name);
+    }
+
+    return VarRef.of(name, this.#spanOf(position));
+  }
+
+  /**
    * Parses an import's source, after its `from`: `<scheme>:<path>`, three
    * tokens with nothing between them (see {@link #parseImportRest}).
    *
@@ -953,8 +1135,15 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} Whether it begins an import.
    */
   #isImportStart(first) {
-    return (first.kind === 'word') && (first.text === Import.KEYWORD)
-      && this._prot_peek().isPunctuation('{');
+    if ((first.kind !== 'word') || (first.text !== Import.KEYWORD)) {
+      return false;
+    }
+
+    const next = this._prot_peek();
+
+    // `import` is no reserved word, but a variable named `import` followed
+    // by a word is no expression, so the two begin a namespace import.
+    return next.isPunctuation('{') || (next.kind === 'word');
   }
 
   /**
@@ -1104,9 +1293,13 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {VarSet} The assignment.
    */
   #parseAssignmentRest(target, first, closer) {
-    const name = target.name;
-    const kind = this.#declarationOf(name);
-    const text = VarRef.referenceTextOf(name);
+    const name    = target.name;
+    const isNsRef = this.#namespaceRefs.has(name)
+      && (this.#declarationOf(name) === null);
+    const kind    = isNsRef
+      ? LanguageParser.#IMPORT_DECLARATION
+      : this.#declarationOf(name);
+    const text    = isNsRef ? name : VarRef.referenceTextOf(name);
 
     if ((kind !== VarDef.LET_KEYWORD)
         && (kind !== LanguageParser.#LET_OPT_DECLARATION)) {
@@ -2788,7 +2981,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_expectPunctuation(')');
 
-    return VarRef.of(nameToken.value, this.#spanOf(hash.position));
+    return this.#referenceOf(nameToken.value, hash.position, hash.location);
   }
 
   /**
@@ -2860,7 +3053,7 @@ export class LanguageParser extends LanguageValueParser {
           throw FlanSyntaxError.notIdentifier(token.text, token.location);
         }
 
-        return VarRef.of(token.text, this.#spanOf(token.position));
+        return this.#referenceOf(token.text, token.position, token.location);
       }
 
       case 'punctuation': {
@@ -3247,7 +3440,8 @@ export class LanguageParser extends LanguageValueParser {
       const nameToken = this._prot_next();
       const name      = this.#parameterNameOf(nameToken);
       const keyEnd    = this._prot_stream.position;
-      const varRef    = VarRef.of(name, this.#spanOf(nameToken.position));
+      const varRef    =
+        this.#referenceOf(name, nameToken.position, nameToken.location);
       const value     = opt
         ? new OptItem(varRef, this.#spanOf(keyStart + 1))
         : varRef;
@@ -3822,6 +4016,12 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {string} What declares a name, as {@link #declared} notes it, for
+   * a namespace import's namespace.
+   */
+  static #NAMESPACE_DECLARATION = 'namespace';
+
+  /**
+   * @type {string} What declares a name, as {@link #declared} notes it, for
    * a function's parameter.
    */
   static #PARAMETER_DECLARATION = 'parameter';
@@ -3835,6 +4035,7 @@ export class LanguageParser extends LanguageValueParser {
     [VarDef.KEYWORD,                          'const'],
     [LanguageParser.#FUNCTION_DECLARATION,    'function'],
     [LanguageParser.#IMPORT_DECLARATION,      'import'],
+    [LanguageParser.#NAMESPACE_DECLARATION,   'import'],
     [LanguageParser.#PARAMETER_DECLARATION,   'parameter'],
     [null,                                    'undeclared']
   ]);

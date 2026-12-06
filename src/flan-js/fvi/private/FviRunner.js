@@ -1,9 +1,9 @@
 import {
-  Exit, OutputBuffer, SpanLocations, StreamStyles
+  CommandLinePrelude, Exit, OutputBuffer, SpanLocations, StreamStyles
 } from '@this/cli-common';
 import {
   FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser, PrintFormat,
-  Utf8, ValuePrinter
+  Utf8, ValuePrinter, Vat
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
@@ -235,6 +235,25 @@ export class FviRunner {
    */
   static fromArgs(args, io, outputBufferSize) {
     const options = CommandLine.parse(args, io);
+
+    // We make the arguments after the expression into values first; one
+    // that does not parse is a usage error. They are the vat's `cap:`'s
+    // `args`, beside `argv` and `env`.
+    const runArgs = RunEnvironment.runArgsOf(
+      io, CommandLine.argValues(options, io));
+
+    // The whole run is one vat, made from this import resolution. Its
+    // streams print through the run's output, which does not exist until the
+    // output is open, so their print sinks reach it through `late`.
+    const late    = { results: /** @type {?ResultsOutput} */ (null) };
+    const imports = RunEnvironment.importsOf(
+      () => /** @type {ResultsOutput} */ (late.results), io, runArgs);
+
+    // A program given on the command line (not one loaded with
+    // `--load-from`) has the command-line prelude's imports, before its own.
+    const prelude = (options.loadFrom === null)
+      ? CommandLinePrelude.importsOf(imports)
+      : [];
     let   program;
 
     try {
@@ -242,7 +261,7 @@ export class FviRunner {
       // located in `program`, as an input's are in its source.
       program = FlanParser.parseTopLevelProgram(
         options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL,
-        options.noRead ? null : RunEnvironment.ITEM_VARIABLE);
+        options.noRead ? null : RunEnvironment.ITEM_VARIABLE, prelude);
     } catch (e) {
       if (e instanceof FlanError) {
         // A syntax error in the program has a location to cite, and so no
@@ -252,28 +271,13 @@ export class FviRunner {
       throw e;
     }
 
-    // We make the arguments after the expression into values before reading
-    // any input; one that does not parse is a usage error. They are the
-    // vat's `cap:`'s `args`, beside `argv` and `env`.
-    const runArgs = RunEnvironment.runArgsOf(
-      io, CommandLine.argValues(options, io));
-
-    // The whole run is one vat. The environment is its global environment,
-    // which binds no names, with the command-line prelude around a program
-    // given on the command line (not one loaded with `--load-from`); the
-    // program imports the rest of what it uses, and binds `it` to each value
+    // The environment is the vat's global environment, which binds no
+    // names: the program imports what it uses, and binds `it` to each value
     // read, as its parameter, or not at all with `--no-read`. Every variable
     // the program mentions must be one of those, which we check before
     // reading any input.
-    //
-    // The vat's streams print through the run's output, which does not exist
-    // until the output is open, so their print sinks reach it through `late`.
-    const late    = { results: /** @type {?ResultsOutput} */ (null) };
-    const vat     = RunEnvironment.makeVat(
-      () => /** @type {ResultsOutput} */ (late.results), io, runArgs);
-    const prelude = (options.loadFrom === null);
-    const unbound = RunEnvironment.unboundOf(
-      program, options.noRead, prelude ? vat : null);
+    const vat     = new Vat(imports);
+    const unbound = RunEnvironment.unboundOf(program, options.noRead);
 
     if (unbound !== null) {
       // An unbound variable is written somewhere in the program, which is
@@ -309,7 +313,7 @@ export class FviRunner {
       throw e;
     }
 
-    const runEnv = RunEnvironment.of(vat, prelude ? program : null);
+    const runEnv = RunEnvironment.of(vat);
 
     // Every check of the command line has now been made; open the output,
     // and settle what depends on it.

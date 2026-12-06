@@ -54,10 +54,10 @@ export class Program extends FabricInstance {
 
     const names = new Set();
 
-    for (const name of imports.flatMap((i) => i.bindings.map((b) => b.name))) {
+    for (const name of Program.declaredNamesOf(imports)) {
       if (names.has(name)) {
         throw FlanArgError.mustBe('imports',
-          'without two bindings of one name');
+          'without two declarations of one name');
       }
       names.add(name);
     }
@@ -97,6 +97,8 @@ export class Program extends FabricInstance {
 
   /**
    * @returns {ReadonlyArray<string>} The names the imports bind, in order.
+   * A namespace import's name is not among them, since nothing binds it (each
+   * of its references is a binding of its own).
    */
   get importedNames() {
     return this.#imports.flatMap((i) => i.bindings.map((b) => b.name));
@@ -118,6 +120,20 @@ export class Program extends FabricInstance {
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Program');
+
+  /**
+   * Gets every name some imports declare: each name a binding binds, and
+   * each namespace import's name.
+   *
+   * @param {ReadonlyArray<Import>} imports The imports.
+   * @returns {Array<string>} The names, in order.
+   */
+  static declaredNamesOf(imports) {
+    return imports.flatMap((i) => [
+      ...((i.namespace === null) ? [] : [i.namespace]),
+      ...i.bindings.map((b) => b.name)
+    ]);
+  }
 
   /**
    * Makes an instance.

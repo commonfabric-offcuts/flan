@@ -1,4 +1,5 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
+import { FreeVariables } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { ArgListExec } from '#p/ArgListExec';
@@ -287,8 +288,13 @@ export class Translator {
         const value = record.getElseNull(key);
 
         if (value === null) {
-          throw FlanRuntimeError.withSpan(
-            FlanRuntimeError.importNoName(key, source), span);
+          throw (node.namespace === null)
+            ? FlanRuntimeError.withSpan(
+              FlanRuntimeError.importNoName(key, source), span)
+            : FlanRuntimeError.withSpan(
+              FlanRuntimeError.importNoNamespaceName(node.namespace, key,
+                source),
+              Translator.#useSpanOf(program, name, path) ?? span);
         }
 
         result.push([name, value]);
@@ -707,6 +713,26 @@ export class Translator {
     }
 
     return def.expr;
+  }
+
+  /**
+   * Gets the span of the first reference, in a program's body, to a name
+   * one of its imports binds: for a namespace import's binding, where the
+   * program writes `<namespace>.<key>`, at which an error about it is best
+   * located.
+   *
+   * @param {Program} program The program.
+   * @param {string} name The name.
+   * @param {?string} path The path the program's nodes inherit, or `null`
+   *   for none.
+   * @returns {?FlanSpan} The span, or `null` if there is no such reference
+   *   (or it has no span).
+   */
+  static #useSpanOf(program, name, path) {
+    const use = FreeVariables.occurrencesOf(program.body)
+      .find((v) => v.name === name);
+
+    return (use === undefined) ? null : Translator.#spanOf(use, path);
   }
 
   /**

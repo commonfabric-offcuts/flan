@@ -41,6 +41,20 @@ export class FlanAstErrors {
   }
 
   /**
+   * A reference, in a `Program`'s body, to the name of one of its namespace
+   * imports, which is no value: nothing binds it.
+   *
+   * @param {string} path Where: the body.
+   * @param {string} name The namespace's name.
+   * @returns {FlanAstError} The error.
+   */
+  static namespaceAsValue(path, name) {
+    return FlanAstErrors.#error(path,
+      `Cannot use namespace \`${name}\` as a value; name one of its `
+        + `bindings, \`${name}.<name>\`.`);
+  }
+
+  /**
    * A field whose value is not of the form its node requires.
    *
    * @param {string} path Where: the field.

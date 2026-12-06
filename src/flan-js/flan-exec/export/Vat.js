@@ -230,6 +230,35 @@ export class Vat {
   /** @type {string} The import source of a vat's capabilities. */
   static CAP_SOURCE = StandardImports.CAP_SOURCE;
 
+  /**
+   * Gets the names a vat's `cap:` binds, for a host's import resolution,
+   * without making the vat: those of the host's `cap:`, and those the vat
+   * adds (`iota`, and `fileSystem` if the resolution has a file opener), in
+   * the order the vat's `cap:` (a record) has them.
+   *
+   * @param {ImportSources} imports The host's import resolution, as the
+   *   constructor takes it.
+   * @returns {Array<string>} The names.
+   */
+  static capNamesOf(imports) {
+    if (!(imports instanceof ImportSources)) {
+      throw FlanArgError.mustBe('imports', 'ImportSources');
+    }
+
+    const hostCap = imports.recordElseNull(Vat.CAP_SOURCE);
+    const names   = (hostCap === null) ? [] : [...hostCap.keys()];
+
+    for (const name of BuiltIns.VAT_NAMES) {
+      if ((name !== 'fileSystem') || (imports.fileOpener !== null)) {
+        names.push(name);
+      }
+    }
+
+    // A record's keys are in order (see `FabricRecord`); these are all
+    // ASCII, for which that is the code-unit order `sort()` uses.
+    return names.sort();
+  }
+
   static {
     Object.freeze(this);
   }

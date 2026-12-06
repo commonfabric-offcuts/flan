@@ -14,23 +14,29 @@ import { AstPayload } from '#p/AstPayload';
 /**
  * An import, per the manual's Flan page: `import { <name>, <key>: <name>,
  * ... } from <source>`, which binds each name to the source's binding of its
- * key, as a `const` would, `const <name> = <source>[@<key>]`. It stands only
- * in a `Program`'s `imports` (the syntax puts imports before any other
- * statement of a program, and nowhere else). Which sources there are, and
- * what each binds, is up to whatever
- * prepares the program for evaluation; a source or a key it does not have is
- * an error then, before anything is evaluated. Make one with {@link
- * Import.of}.
+ * key, as a `const` would, `const <name> = <source>[@<key>]`; or a namespace
+ * import, `import <namespace> from <source>`, each of whose references
+ * `<namespace>.<key>` is a binding of the import, of the key, under a name
+ * of its own (the parser's is `<namespace>.<key>`), so that a namespace
+ * import binds only the keys a program uses, and nothing binds the
+ * namespace's name: it is no value. An import stands only in a `Program`'s
+ * `imports` (the syntax puts imports before any other statement of a
+ * program, and nowhere else). Which sources there are, and what each binds,
+ * is up to whatever prepares the program for evaluation; a source or a key
+ * it does not have is an error then, before anything is evaluated. Make one
+ * with {@link Import.of} or {@link Import.namespaceOf}.
  *
  * A source is written `<scheme>:<path>`, the path possibly empty (a scheme
  * alone, such as `cap:`, names the root of its namespace): `core:base`,
  * `core:dataFormats`, `cap:`, and so on.
  *
  * As a value, it is the instance
- * `core.flan.ast.Import@1 { source, bindings }` (see the manual's page on
- * Flan AST types), whose `source` is a `string` and whose `bindings` is an
- * `array` of records `{ key, name }`, each a `symbol`, at least one, no
- * `name` twice.
+ * `core.flan.ast.Import@1 { source, namespace?, bindings? }` (see the
+ * manual's page on Flan AST types), whose `source` is a `string`, whose
+ * `namespace` (a namespace import's alone) is a `symbol`, and whose
+ * `bindings` is an `array` of records `{ key, name }`, each a `symbol`, no
+ * `name` twice: at least one, except for a namespace import, which has the
+ * field only if it has some.
  */
 export class Import extends FabricInstance {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -43,20 +49,31 @@ export class Import extends FabricInstance {
   #bindings;
 
   /**
+   * @type {?string} The namespace's name, or `null` if this is no namespace
+   * import.
+   */
+  #namespace;
+
+  /**
    * Constructs an instance. Use {@link Import.of} rather than calling this
    * directly.
    *
    * @param {string} source The source, `<scheme>:<path>` (see
    *   {@link Import.isSource}).
-   * @param {Array<ImportBinding>} bindings The bindings, in order, at least
-   *   one, no name twice.
+   * @param {Array<ImportBinding>} bindings The bindings, in order, no name
+   *   twice: at least one, unless this is a namespace import.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?string} [namespace] The namespace's name, for a namespace
+   *   import, or `null` (the default) for an import of names.
    */
-  constructor(source, bindings, span = null) {
+  constructor(source, bindings, span = null, namespace = null) {
     if (!Import.isSource(source)) {
       throw FlanArgError.mustBe('source',
         'a source, `<scheme>:<path>`, each an identifier or the path empty');
-    } else if (!Array.isArray(bindings) || (bindings.length === 0)
+    } else if ((namespace !== null) && (typeof namespace !== 'string')) {
+      throw FlanArgError.mustBe('namespace', 'a string, or `null`');
+    } else if (!Array.isArray(bindings)
+        || ((bindings.length === 0) && (namespace === null))
         || !bindings.every((b) => (typeof b?.key === 'string')
           && (typeof b?.name === 'string'))) {
       throw FlanArgError.mustBe('bindings',
@@ -76,18 +93,29 @@ export class Import extends FabricInstance {
       Object.freeze({ key, name })));
     const theSpan     = AstPayload.spanOf(span);
 
-    super(Import.TAG, AstPayload.payload([
-      ['bindings', AstPayload.array(theBindings.map(({ key, name }) =>
-        new FabricRecord([
+    /** @type {Array<[string, *]>} */
+    const fields = [];
+
+    if (theBindings.length !== 0) {
+      fields.push(['bindings', AstPayload.array(theBindings.map(
+        ({ key, name }) => new FabricRecord([
           ['key',  AstPayload.symbol(key)],
           ['name', AstPayload.symbol(name)]
-        ])))],
-      ['source', AstPayload.string(source)]
-    ], theSpan));
+        ])))]);
+    }
 
-    this.#source   = source;
-    this.#bindings = theBindings;
-    this.#span     = theSpan;
+    if (namespace !== null) {
+      fields.push(['namespace', AstPayload.symbol(namespace)]);
+    }
+
+    fields.push(['source', AstPayload.string(source)]);
+
+    super(Import.TAG, AstPayload.payload(fields, theSpan));
+
+    this.#source    = source;
+    this.#bindings  = theBindings;
+    this.#namespace = namespace;
+    this.#span      = theSpan;
   }
 
   //
@@ -100,6 +128,14 @@ export class Import extends FabricInstance {
    */
   get bindings() {
     return this.#bindings;
+  }
+
+  /**
+   * @returns {?string} The namespace's name, for a namespace import, or
+   * `null` for an import of names.
+   */
+  get namespace() {
+    return this.#namespace;
   }
 
   /** @returns {'import'} The kind of node this is. */
@@ -160,6 +196,20 @@ export class Import extends FabricInstance {
    */
   static of(source, bindings, span = null) {
     return new Import(source, bindings, span);
+  }
+
+  /**
+   * Makes a namespace import.
+   *
+   * @param {string} source The source, `<scheme>:<path>`.
+   * @param {string} namespace The namespace's name.
+   * @param {Array<ImportBinding>} [bindings] The bindings its references
+   *   make, in order, possibly none (the default), no name twice.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @returns {Import} The instance.
+   */
+  static namespaceOf(source, namespace, bindings = [], span = null) {
+    return new Import(source, bindings, span, namespace);
   }
 
   static {

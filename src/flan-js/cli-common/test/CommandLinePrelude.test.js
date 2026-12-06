@@ -1,126 +1,101 @@
-import { FabricRecord, StandardImports, Vat } from '@this/flan';
+import {
+  FlanParser, ImportSources, StandardImports, Vat
+} from '@this/flan';
 
 import { CommandLinePrelude } from '#x/CommandLinePrelude';
 
 /**
- * Gets a source's record from a vat, which must have it.
+ * Makes the import resolution of a command-line run, with every capability
+ * one gives (a file opener included).
  *
- * @param {Vat} vat The vat.
- * @param {string} source The source.
- * @returns {FabricRecord} The record.
+ * @returns {ImportSources} The resolution.
  */
-function sourceOf(vat, source) {
-  return /** @type {FabricRecord} */ (
-    vat.importSources.recordElseNull(source));
-}
-
-/**
- * Makes a vat with every capability a command-line run gives it.
- *
- * @returns {Vat} The vat.
- */
-function fullVat() {
+function fullImports() {
   const sink = {
     printStr:   () => { /* Nothing to print. */ },
     printValue: () => { /* Nothing to print. */ },
     writeBytes: () => { /* Nothing to write. */ }
   };
 
-  return new Vat(StandardImports.of({
-    stdout: sink,
-    stderr: sink,
-    exit:   true,
-    env:    { A: 'b' },
-    argv:   ['x'],
-    args:   []
-  }));
+  return StandardImports.of({
+    stdout:     sink,
+    stderr:     sink,
+    exit:       true,
+    env:        { A: 'b' },
+    argv:       ['x'],
+    args:       [],
+    fileSystem: { openSource: () => null, openOutput: () => null }
+  });
 }
 
 describe('.NAMESPACES', () => {
-  test('is the `core:` namespaces, by name', () => {
-    expect(CommandLinePrelude.NAMESPACES)
-      .toStrictEqual(['base', 'dataFormats', 'intrinsics', 'tty']);
+  test('is the `core:` namespaces, by name, with their sources', () => {
+    expect(CommandLinePrelude.NAMESPACES).toStrictEqual([
+      ['base', 'core:base'],
+      ['dataFormats', 'core:dataFormats'],
+      ['tty', 'core:tty']
+    ]);
+    expect(Object.isFrozen(CommandLinePrelude.NAMESPACES)).toBe(true);
   });
 });
 
-describe('bindingsOf()', () => {
-  test('binds each of the vat\'s `cap:` bindings, as `cap:` binds it', () => {
-    const vat      = fullVat();
-    const bindings = CommandLinePrelude.bindingsOf(vat);
-    const cap      = sourceOf(vat, Vat.CAP_SOURCE);
+describe('importsOf()', () => {
+  test('imports every name of the vat\'s `cap:`, `intrinsics`, then the namespaces', () => {
+    const imports = fullImports();
+    const prelude = CommandLinePrelude.importsOf(imports);
+    const vat     = new Vat(imports);
+    const cap     = vat.importSources.recordElseNull(Vat.CAP_SOURCE);
 
-    for (const [name, value] of cap.entries()) {
-      expect(bindings.get(name)).toBe(value);
+    expect(prelude.map((i) => [i.source, i.namespace])).toStrictEqual([
+      ['cap:', null],
+      ['core:intrinsics', null],
+      ['core:base', 'base'],
+      ['core:dataFormats', 'dataFormats'],
+      ['core:tty', 'tty']
+    ]);
+    expect(prelude[0].bindings.map((b) => b.name))
+      .toStrictEqual([...(cap?.keys() ?? [])]);
+    expect(prelude[0].bindings.every((b) => b.key === b.name)).toBe(true);
+    expect(prelude[1].bindings)
+      .toStrictEqual([{ key: 'intrinsics', name: 'intrinsics' }]);
+
+    for (const node of prelude) {
+      expect(node.span).toBeNull();
     }
 
-    for (const name of ['stdout', 'stderr', 'exit', 'iota', 'terminal',
-      'args', 'argv', 'env']) {
-      expect(bindings.has(name)).toBe(true);
-    }
-  });
-
-  test('binds only the `cap:` names the vat has', () => {
-    const bindings =
-      CommandLinePrelude.bindingsOf(new Vat(StandardImports.of()));
-
-    expect(bindings.has('stdout')).toBe(false);
-    expect(bindings.has('args')).toBe(false);
-    expect(bindings.has('iota')).toBe(true);
-    expect(bindings.has('terminal')).toBe(true);
-    expect(CommandLinePrelude.bindingsOf(new Vat()).has('terminal'))
-      .toBe(false);
-  });
-
-  test('binds each `core:` namespace, as the naked `core:` binds it', () => {
-    const vat      = fullVat();
-    const bindings = CommandLinePrelude.bindingsOf(vat);
-    const core     = sourceOf(vat, 'core:');
-
-    for (const name of CommandLinePrelude.NAMESPACES) {
-      const value = bindings.get(name);
-
-      expect(value).toBeInstanceOf(FabricRecord);
-      expect(value).toBe(core.getElseNull(name));
+    for (const node of prelude.slice(2)) {
+      expect(node.bindings).toStrictEqual([]);
     }
   });
 
-  test('binds nothing else', () => {
-    const vat      = fullVat();
-    const cap      = sourceOf(vat, Vat.CAP_SOURCE);
-    const expected = new Set([...cap.keys(), ...CommandLinePrelude.NAMESPACES]);
+  test('imports only the `cap:` names a vat would have', () => {
+    const names = CommandLinePrelude.importsOf(StandardImports.of())[0]
+      .bindings.map((b) => b.name);
 
-    expect(new Set(CommandLinePrelude.bindingsOf(vat).keys()))
-      .toStrictEqual(expected);
-  });
-});
-
-describe('environmentOf()', () => {
-  test('is the vat\'s global environment with the bindings', () => {
-    const vat = fullVat();
-    const env = CommandLinePrelude.environmentOf(vat);
-
-    for (const [name, value] of CommandLinePrelude.bindingsOf(vat)) {
-      expect(env.lookup(name)).toBe(value);
-    }
-
-    expect(env.iotaFactory).toBe(vat.globalEnvironment.iotaFactory);
-    expect(vat.globalEnvironment.names).toStrictEqual([]);
-  });
-});
-
-describe('environmentOf(vat, names)', () => {
-  test('binds just the given names the prelude has', () => {
-    const vat = fullVat();
-    const env = CommandLinePrelude.environmentOf(vat,
-      ['stdout', 'nope', 'tty', 'it']);
-
-    expect(env.names).toStrictEqual(['stdout', 'tty']);
-    expect(env.lookup('stdout'))
-      .toBe(CommandLinePrelude.bindingsOf(vat).get('stdout'));
+    expect(names).toStrictEqual(
+      Vat.capNamesOf(StandardImports.of()));
+    expect(names).toContain('iota');
+    expect(names).not.toContain('fileSystem');
   });
 
-  test('binds nothing given no names', () => {
-    expect(CommandLinePrelude.environmentOf(fullVat(), []).names)
-      .toStrictEqual([]);
+  test('has no `cap:` import for a resolution whose vats would have none', () => {
+    // A vat always makes `iota`, so its `cap:` is never empty: the first
+    // import is always `cap:`'s.
+    const prelude = CommandLinePrelude.importsOf(ImportSources.CORE);
+
+    expect(prelude[0].source).toBe('cap:');
+    expect(prelude[0].bindings.map((b) => b.name)).toStrictEqual(['iota']);
+  });
+
+  test('gives a parse what a command-line program has', () => {
+    const prelude = CommandLinePrelude.importsOf(fullImports());
+    const program = FlanParser.parseEvalProgram(
+      'stdout.printStr(dataFormats.json.name)', null, prelude);
+
+    expect(program.imports.map((i) => [i.source, i.bindings]))
+      .toStrictEqual([
+        ['cap:', [{ key: 'stdout', name: 'stdout' }]],
+        ['core:dataFormats', [{ key: 'json', name: 'dataFormats.json' }]]
+      ]);
   });
 });

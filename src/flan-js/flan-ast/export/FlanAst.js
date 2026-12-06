@@ -217,7 +217,8 @@ export class FlanAst {
       }
 
       case 'import': {
-        return Import.of(node.source, [...node.bindings], span);
+        return new Import(node.source, [...node.bindings], span,
+          node.namespace);
       }
 
       case 'program': {

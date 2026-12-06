@@ -414,3 +414,42 @@ describe('the intrinsics, as a parameter', () => {
     expect(Object.isFrozen(set)).toBe(true);
   });
 });
+
+describe('namespace imports, prepared', () => {
+  test('bind each name the program refers to', () => {
+    const result = FlanRuntime.prepareProgram(
+      parse('import ns from core:dataFormats\n=> [ns.json, ns.fval1, ns.json]'))
+      .evaluate(Environment.EMPTY);
+
+    const array = /** @type {*} */ (result);
+
+    expect(array.length).toBe(3);
+    expect(array.getElseNull(0)).toBe(FabricDataFormats.forNameElseNull('json'));
+    expect(array.getElseNull(1))
+      .toBe(FabricDataFormats.forNameElseNull('fval1'));
+    expect(array.getElseNull(2)).toBe(FabricDataFormats.forNameElseNull('json'));
+  });
+
+  test('report a name the source has not, at the first reference to it', () => {
+    let thrown = null;
+
+    try {
+      FlanRuntime.prepareProgram(
+        parse('import ns from core:base\nconst a = 1\n=> [ns.Nope, ns.Nope]'));
+    } catch (e) {
+      thrown = e;
+    }
+
+    expect(thrown).toBeInstanceOf(FlanRuntimeError);
+    expect(/** @type {*} */ (thrown).catalogMessage).toBe(
+      'Cannot import `ns.Nope`: `core:base` has no `Nope`.');
+    expect(/** @type {*} */ (thrown).span).toStrictEqual(
+      { path: 'test', start: 41, length: 7 });
+  });
+
+  test('of a source there is not, report it at the import', () => {
+    expect(() => FlanRuntime.prepareProgram(
+      parse('import ns from core:nope\n=> 1')))
+      .toThrow('test@0+24: Cannot import from `core:nope`: no such source.');
+  });
+});

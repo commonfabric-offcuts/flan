@@ -1,5 +1,7 @@
 import { FlanSyntaxError } from '@this/error';
-import { FlanAst, IgnoredResults, Program } from '@this/flan-ast';
+import {
+  FlanAst, FreeVariables, IgnoredResults, Import, Program
+} from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
@@ -8,7 +10,6 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').If} If */
-/** @typedef {import('@this/flan-ast').Import} Import */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
@@ -79,17 +80,21 @@ export class FlanParser {
    *   source, for error locations; `null` if it has none.
    * @param {?string} [item] The name the value the program runs against is
    *   bound to, or `null` (the default) if it runs against none.
+   * @param {ReadonlyArray<Import>} [prelude] Imports the program has without
+   *   writing them, before its own (a command-line program's prelude), or
+   *   none (the default); see {@link #parseEvalProgram}.
    * @returns {Program} The parsed program, whose body is a `Function`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid top-level program.
    */
-  static parseTopLevelProgram(source, path = null, item = null) {
+  static parseTopLevelProgram(source, path = null, item = null,
+      prelude = []) {
     const parser     = new LanguageParser(source, path);
     /** @type {Array<Import>} */
     const imports    = [];
     const statements = [];
 
-    parser.openImports((item === null) ? [] : [item]);
+    parser.openImports((item === null) ? [] : [item], prelude);
     parser.skipToStatement();
 
     for (;;) {
@@ -116,7 +121,10 @@ export class FlanParser {
     const body = parser.topLevelProgramOf(/** @type {*} */ (statements),
       FlanParser.#spanCovering(statements), item);
 
-    return FlanParser.#rooted(parser, Program.of(imports, body, span), path);
+    return FlanParser.#rooted(parser,
+      Program.of(FlanParser.#importsOf(parser, prelude, imports, body), body,
+        span),
+      path);
   }
 
   /**
@@ -145,7 +153,9 @@ export class FlanParser {
     const body   = FlanParser.#blockOf(parser, parsed);
 
     return FlanParser.#rooted(parser,
-      FlanParser.#programOf(parsed.imports, body), path);
+      FlanParser.#programOf(parser.importsWithRefs(parsed.imports),
+        parsed.imports, body),
+      path);
   }
 
   /**
@@ -179,21 +189,28 @@ export class FlanParser {
    * #parseProgram} does, but with a body which is one expression if the
    * program, after its imports, is a single statement which is an
    * expression, with no `;` and no `=>`, and a block otherwise. For `flan
-   * --eval`, which prints the expression's value, or the block's.
+   * --eval`, which prints the expression's value, or the block's. A prelude,
+   * if given, is imports the program has without writing them, as a
+   * command-line program has its context's: they are the first of the
+   * program's imports, and declared as its own are, so that the program
+   * may not declare their names again; a namespace import among them binds
+   * what the program's references to it name, as the program's own do.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {ReadonlyArray<Import>} [prelude] The prelude's imports, in
+   *   order, or none (the default).
    * @returns {Program} The parsed program, whose body is the expression or
    *   the `Block`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid program.
    */
-  static parseEvalProgram(source, path = null) {
+  static parseEvalProgram(source, path = null, prelude = []) {
     const parser = new LanguageParser(source, path);
 
-    parser.openImports();
+    parser.openImports([], prelude);
 
     const parsed = parser.parseBlockBody(null);
     const { imports, statements, result, separated } = parsed;
@@ -204,7 +221,9 @@ export class FlanParser {
       ? /** @type {FlanExpression} */ (statements[0])
       : FlanParser.#blockOf(parser, parsed);
 
-    return FlanParser.#rooted(parser, FlanParser.#programOf(imports, body),
+    return FlanParser.#rooted(parser,
+      FlanParser.#programOf(
+        FlanParser.#importsOf(parser, prelude, imports, body), imports, body),
       path);
   }
 
@@ -229,14 +248,60 @@ export class FlanParser {
   }
 
   /**
-   * Makes the program for parsed imports and a body, whose span covers both.
+   * Gets a parsed program's imports, whole (see
+   * `LanguageParser#importsWithRefs`): the prelude's, of those the program
+   * uses, and then its own. The prelude makes its names available, as
+   * imports the program does not write; of those, the program's AST has the
+   * ones the program refers to, which are the ones it has: an import of a
+   * name it never refers to binds nothing it sees.
    *
-   * @param {Array<Import>} imports The imports.
+   * @param {LanguageParser} parser The parser which parsed it.
+   * @param {ReadonlyArray<Import>} prelude The prelude's imports.
+   * @param {ReadonlyArray<Import>} imports The program's own imports.
+   * @param {FlanExpression} body The program's body.
+   * @returns {Array<Import>} The imports, in order.
+   */
+  static #importsOf(parser, prelude, imports, body) {
+    const whole = parser.importsWithRefs([...prelude, ...imports]);
+
+    if (prelude.length === 0) {
+      return whole;
+    }
+
+    const used = new Set(FreeVariables.of(body));
+    /** @type {Array<Import>} */
+    const result = [];
+
+    for (const [i, node] of whole.entries()) {
+      if (i >= prelude.length) {
+        result.push(node);
+      } else if (node.namespace !== null) {
+        if (node.bindings.length !== 0) {
+          result.push(node);
+        }
+      } else {
+        const bindings = node.bindings.filter((b) => used.has(b.name));
+
+        if (bindings.length !== 0) {
+          result.push(Import.of(node.source, [...bindings], node.span));
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Makes the program for parsed imports and a body, whose span covers the
+   * imports the text wrote and the body.
+   *
+   * @param {Array<Import>} imports The imports, a prelude's included.
+   * @param {Array<Import>} written The imports the text wrote.
    * @param {FlanExpression} body The body.
    * @returns {Program} The program.
    */
-  static #programOf(imports, body) {
-    const parts = (body.span === null) ? imports : [...imports, body];
+  static #programOf(imports, written, body) {
+    const parts = (body.span === null) ? written : [...written, body];
 
     return Program.of(imports, body,
       (parts.length === 0) ? null : FlanParser.#spanCovering(parts));

@@ -5,8 +5,7 @@ import {
 import {
   FabricFileSystem, FabricString, FlanAstError, FlanError,
   FlanRuntimeError, FlanSyntaxError, FlanAst, FlanParser, Fval1Parser,
-  FreeVariables, PrintFormat, StandardImports, TextPrintSink, ValuePrinter,
-  Vat
+  PrintFormat, StandardImports, TextPrintSink, ValuePrinter, Vat
 } from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
@@ -280,6 +279,30 @@ failed as it ran; 2 for a usage error.`;
     const { text, name }  = FlanRunner.#programOf(rest[0], evaluate, io);
     const isAst           = FlanRunner.#AST_REGEX.test(text);
 
+    // The run's one vat is made from this import resolution. Its streams
+    // print through the run's styles, which a run that only shows the
+    // program's AST does not have, and does not print through.
+    const styles  = /** @type {StreamStyles} */ (streamStyles);
+    const stdout  = FlanRunner.#sinkFor(1, io, styles);
+    const imports = StandardImports.of({
+      stdout,
+      stderr:     FlanRunner.#sinkFor(2, io, styles),
+      stdin:      FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io),
+      fileSystem: FlanRunner.#fileOpenerOf(io),
+      exit:       true,
+      terminal:   io.terminal ?? null,
+      args:       rest.slice(1).map((a) => new FabricString(a)),
+      argv:       io.argv,
+      env:        io.env ?? {}
+    });
+
+    // A program given with `--eval` (as text, not an AST) has the
+    // command-line prelude's imports, before its own. A program from a
+    // file, or given as an AST, has none.
+    const prelude = (evaluate && !isAst)
+      ? CommandLinePrelude.importsOf(imports)
+      : [];
+
     // A program's body is a block without braces; with `--eval`, it may
     // instead be one expression. Text which begins `fval1:` is instead a
     // program's AST, as FVAL1, whose root must be a `Program`.
@@ -291,7 +314,7 @@ failed as it ran; 2 for a usage error.`;
         program = FlanAst.programFromValue(Fval1Parser.parseOne(text, name));
       } else {
         program = evaluate
-          ? FlanParser.parseEvalProgram(text, name)
+          ? FlanParser.parseEvalProgram(text, name, prelude)
           : FlanParser.parseProgram(text, name);
       }
     } catch (e) {
@@ -315,25 +338,8 @@ failed as it ran; 2 for a usage error.`;
       return 0;
     }
 
-    const styles    = /** @type {StreamStyles} */ (streamStyles);
-    const stdout    = FlanRunner.#sinkFor(1, io, styles);
-    const vat       = new Vat(StandardImports.of({
-      stdout,
-      stderr:     FlanRunner.#sinkFor(2, io, styles),
-      stdin:      FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io),
-      fileSystem: FlanRunner.#fileOpenerOf(io),
-      exit:       true,
-      terminal:   io.terminal ?? null,
-      args:       rest.slice(1).map((a) => new FabricString(a)),
-      argv:       io.argv,
-      env:        io.env ?? {}
-    }));
-    // A program given with `--eval` (as text, not an AST) has the
-    // command-line prelude around it: names it uses without importing them.
-    // A program from a file, or given as an AST, has none.
-    const prelude   = evaluate && !isAst;
-    const unbound   = ProgramChecks.unboundOf(program,
-      prelude ? CommandLinePrelude.bindingsOf(vat).keys() : []);
+    const vat     = new Vat(imports);
+    const unbound = ProgramChecks.unboundOf(program, []);
 
     if (unbound !== null) {
       const location = (unbound.span === null)
@@ -345,9 +351,7 @@ failed as it ran; 2 for a usage error.`;
         : `${location}: ${unbound.message}`);
     }
 
-    const env = prelude
-      ? CommandLinePrelude.environmentOf(vat, FreeVariables.of(program))
-      : vat.globalEnvironment;
+    const env = vat.globalEnvironment;
 
     // The program is translated with the vat's intrinsics and import sources;
     // an import of a source or a name which is not there is located in the

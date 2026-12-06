@@ -405,8 +405,7 @@ describe('run()', () => {
 });
 
 describe('FlanCmd: the streams\' terminal facts', () => {
-  const PROGRAM = 'import { stderr, stdin, stdout } from cap:; '
-    + 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
+  const PROGRAM = 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
     + '${stderr.isTerminal} ${stderr.columns ?? @none} ${stdin.isTerminal}`)';
 
   test.each`
@@ -450,7 +449,7 @@ describe('FlanCmd: the streams\' terminal facts', () => {
 
 describe('FlanCmd: the terminal object', () => {
   const PROGRAM =
-    'import { stdout, terminal } from cap:; stdout.printStr(`${terminal.isPresent} ${terminal.queryBackground() ?? @none}`)';
+    'stdout.printStr(`${terminal.isPresent} ${terminal.queryBackground() ?? @none}`)';
 
   /**
    * Makes a terminal facility whose query answers as a terminal sending the
@@ -488,22 +487,24 @@ describe('FlanCmd: the terminal object', () => {
 });
 
 describe('FlanCmd: the command-line prelude', () => {
-  test('binds the `cap:` names and the `core:` namespaces with `--eval`', () => {
+  test('imports the `cap:` names, `intrinsics`, and the `core:` namespaces with `--eval`', () => {
     const result = run(['--eval',
-      'dataFormats[@fval1].write(stdout, [args, stdin.type, base[@Class].name], layout: @compact)',
+      'dataFormats.fval1.write(stdout, [args, stdin.type, base.Class.name, '
+        + 'intrinsics.class.name], layout: @compact)',
       'a']);
 
     expect(result.stderr).toBe('');
-    expect(result.stdout).toBe('[["a"],@object,@Class]\n');
+    expect(result.stdout).toBe('[["a"],@object,@Class,@Intrinsics]\n');
   });
 
-  test('is shadowed by a program\'s own declarations and imports', () => {
-    const result = run(['--eval',
-      'import { stdout: out } from cap:; const stdout = 1; '
-        + 'const dataFormats = 2; => [stdout, dataFormats, out.class.name]']);
+  test('makes its names imports, which a program may not declare again', () => {
+    for (const program of ['const stdout = 1', 'const dataFormats = 2',
+      'import { stdout } from cap:; => 1']) {
+      const result = run(['--eval', program]);
 
-    expect(result.stderr).toBe('');
-    expect(result.stdout).toBe('[\n  1,\n  2,\n  @OutputStream\n]\n');
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/Cannot declare `(stdout|dataFormats)` twice\.\n$/);
+    }
   });
 
   test('is not given to a program from a file', () => {

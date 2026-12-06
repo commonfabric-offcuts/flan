@@ -195,3 +195,129 @@ describe('imports elsewhere', () => {
         + 'before its other statements.');
   });
 });
+
+describe('namespace imports', () => {
+  test('parses one, with the bindings its references make', () => {
+    const program = FlanParser.parseProgram(
+      'import ns from core:dataFormats\n=> [ns.json, ns.fval1, ns.json]');
+    const [imp]   = program.imports;
+
+    expect(imp.namespace).toBe('ns');
+    expect(imp.source).toBe('core:dataFormats');
+    expect(imp.bindings).toStrictEqual([
+      { key: 'json', name: 'ns.json' },
+      { key: 'fval1', name: 'ns.fval1' }
+    ]);
+    expect(imp.span).toStrictEqual({ start: 0, length: 31 });
+    expect(program.importedNames).toStrictEqual(['ns.json', 'ns.fval1']);
+  });
+
+  test('parses a reference to a `VarRef` of `<namespace>.<name>`, spanning it', () => {
+    const program = FlanParser.parseEvalProgram(
+      'import ns from core:base; ns.Function');
+    const body    = /** @type {VarRef} */ (program.body);
+
+    expect(body).toBeInstanceOf(VarRef);
+    expect(body.name).toBe('ns.Function');
+    expect(body.span).toStrictEqual({ start: 26, length: 11 });
+  });
+
+  test('takes a string literal as the name after the `.`', () => {
+    const program = FlanParser.parseEvalProgram(
+      'import ns from core:base; ns."a b"');
+
+    expect(/** @type {VarRef} */ (program.body).name).toBe('ns.a b');
+  });
+
+  test('gives no bindings to a namespace no reference names', () => {
+    const [imp] = importsOf('import ns from core:tty\n=> 1');
+
+    expect(imp.namespace).toBe('ns');
+    expect(imp.bindings).toStrictEqual([]);
+  });
+
+  test('lets a nearer declaration of the name hide the namespace', () => {
+    const program = FlanParser.parseEvalProgram(
+      'import ns from core:base; fn f(ns) => ns + 1; => [f(1), ns.Function]');
+
+    expect(program.imports[0].bindings)
+      .toStrictEqual([{ key: 'Function', name: 'ns.Function' }]);
+  });
+
+  test.each`
+    text                                              | message
+    ${'import ns from core:base\n=> ns'}              | ${'2:4: Cannot use namespace `ns` as a value; name one of its bindings, `ns.<name>`.'}
+    ${'import ns from core:base\n=> [ns]'}            | ${'2:5: Cannot use namespace `ns` as a value'}
+    ${'import ns from core:base\nfn f(k: v) => v\n=> f(:ns)'} | ${'3:7: Cannot use namespace `ns` as a value'}
+    ${'import ns from core:base\n=> #ident("ns")'}   | ${'2:4: Cannot use namespace `ns` as a value'}
+    ${'import ns from core:base\nns = 1'}             | ${'2:1: Cannot use namespace `ns` as a value'}
+    ${'import ns from core:base\nns.a = 1'}           | ${'2:1: Cannot assign to import `ns.a`.'}
+    ${'import ns from core:base\nconst ns = 1\n=> 1'} | ${'2:7: Cannot declare `ns` twice.'}
+    ${'import { ns } from cap:\nimport ns from core:base\n=> 1'} | ${'2:8: Cannot declare `ns` twice.'}
+    ${'import if from core:base\n=> 1'}               | ${'1:8: Cannot declare `if`: it is a reserved word.'}
+    ${'import ns core:base\n=> 1'}                    | ${'1:11: Unexpected token `core`; expected `from`.'}
+    ${'import ns from core:base x\n=> 1'}             | ${'1:26: Unexpected token `x`; expected end of statement.'}
+    ${'1; import ns from core:base'}                  | ${'1:4: Cannot use `import` except at the top of a program'}
+  `('rejects $text', ({ text, message }) => {
+    expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
+    expect(() => FlanParser.parseProgram(text)).toThrow(message);
+  });
+
+  test('rejects one named for the value a top-level program runs against', () => {
+    expect(() => FlanParser.parseTopLevelProgram('import it from core:base; 1',
+      null, 'it')).toThrow('Cannot declare `it` twice.');
+  });
+});
+
+describe('a prelude', () => {
+  const PRELUDE = Object.freeze([
+    Import.of('cap:', [{ key: 'out', name: 'out' }, { key: 'err', name: 'err' }]),
+    Import.namespaceOf('core:dataFormats', 'formats'),
+    Import.namespaceOf('core:tty', 'tty')
+  ]);
+
+  test('makes its imports the first of the program\'s, those it refers to', () => {
+    const program = FlanParser.parseEvalProgram(
+      'import { x } from core:base; out.printStr(formats.json.name)', null,
+      PRELUDE);
+
+    expect(program.imports.map((i) => [i.source, i.bindings, i.span]))
+      .toStrictEqual([
+        ['cap:', [{ key: 'out', name: 'out' }], null],
+        ['core:dataFormats', [{ key: 'json', name: 'formats.json' }], null],
+        ['core:base', [{ key: 'x', name: 'x' }], { start: 0, length: 27 }]
+      ]);
+  });
+
+  test('gives its imports no place in the program\'s span', () => {
+    const program = FlanParser.parseEvalProgram('out', null, PRELUDE);
+
+    expect(program.span).toStrictEqual({ start: 0, length: 3 });
+  });
+
+  test('declares its names, which the program may not declare again', () => {
+    for (const [text, name] of [['const out = 1', 'out'],
+      ['import { out } from cap:; 1', 'out'], ['const formats = 1', 'formats'],
+      ['import tty from core:tty; 1', 'tty']]) {
+      expect(() => FlanParser.parseEvalProgram(text, null, PRELUDE))
+        .toThrow(`Cannot declare \`${name}\` twice.`);
+    }
+  });
+
+  test('lets a scope inside the program\'s hide a name', () => {
+    const program = FlanParser.parseEvalProgram(
+      'fn f(out) => out; f(1)', null, PRELUDE);
+
+    expect(program.imports).toStrictEqual([]);
+  });
+
+  test('is given to a top-level program, around its function', () => {
+    const program = FlanParser.parseTopLevelProgram(
+      'err.printStr(it)', null, 'it', PRELUDE);
+
+    expect(program.imports.map((i) => i.bindings))
+      .toStrictEqual([[{ key: 'err', name: 'err' }]]);
+    expect(() => FlanParser.parseTopLevelProgram('const out = it', null, 'it',
+      PRELUDE)).toThrow('Cannot declare `out` twice.');
+  });
+});

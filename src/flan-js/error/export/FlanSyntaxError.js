@@ -1042,6 +1042,22 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * The name of a namespace import (`import <namespace> from <source>`) used
+   * as a value: a namespace is no value, and its name is written only before
+   * a `.` and the name of one of its bindings.
+   *
+   * @param {string} name The namespace's name.
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static namespaceAsValue(name, location) {
+    return new FlanSyntaxError(
+      `Cannot use namespace \`${name}\` as a value; name one of its `
+        + `bindings, \`${name}.<name>\`.`,
+      location);
+  }
+
+  /**
    * An optional assignment (`<name> = ?<expr>`) to a variable not declared
    * optional (`let <name>` rather than `let ?<name>`), which may not hold
    * `void`.

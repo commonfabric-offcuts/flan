@@ -1,19 +1,17 @@
-import { Vat } from '@this/flan';
+import { Import, Vat } from '@this/flan';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').Environment} Environment */
+/** @typedef {import('@this/flan').ImportSources} ImportSources */
 
 /**
- * The command-line prelude: the names a program given on a command line
- * (`fvi '<program>'`, `flan --eval '<program>'`) gets without importing
- * them. They are every binding of the vat's `cap:`, and the `core:`
- * namespaces, each under its name (`base`, `dataFormats`, `intrinsics`, and
- * `tty`, each the record its own source is).
- *
- * The prelude is an environment around the program, not imports of the
- * program's own: the program's declarations and imports shadow its names,
- * so binding one of them is never "declared twice"; and it is not in the
- * program's AST. A program from a file (or one given as an AST) gets none.
+ * The command-line prelude: the imports a program given on a command line
+ * (`fvi '<program>'`, `flan --eval '<program>'`) has without writing them,
+ * so that a one-liner stays short. They are imports of the program's like
+ * any it writes, the first of its imports: an import of every name the
+ * vat's `cap:` binds; of `intrinsics` from `core:intrinsics`; and the
+ * namespace imports `base`, `dataFormats`, and `tty`, of `core:base`,
+ * `core:dataFormats`, and `core:tty`. So the program may not declare one of
+ * their names again, and they are in the program's AST. A program from a
+ * file (or one given as an AST) has none.
  */
 export class CommandLinePrelude {
   // @defaultConstructor
@@ -23,70 +21,44 @@ export class CommandLinePrelude {
   //
 
   /**
-   * @type {ReadonlyArray<string>} The `core:` namespaces the prelude binds,
-   * each under its name, in order.
+   * @type {ReadonlyArray<[string, string]>} The namespace imports of the
+   * prelude, in order: each one's name and source.
    */
-  static NAMESPACES = Object.freeze(['base', 'dataFormats', 'intrinsics', 'tty']);
+  static NAMESPACES = Object.freeze([
+    ['base',        'core:base'],
+    ['dataFormats', 'core:dataFormats'],
+    ['tty',         'core:tty']
+  ]);
 
   /**
-   * Gets the prelude's bindings for a vat: every binding of its `cap:`, then
-   * the {@link CommandLinePrelude.NAMESPACES}, each the record of its
-   * `core:` source.
+   * Gets the prelude's imports for a host's import resolution, as a vat
+   * made from it would have them (see `Vat.capNamesOf()`): the import of
+   * every name the vat's `cap:` binds (none, if it binds none), the import
+   * of `intrinsics`, and the {@link CommandLinePrelude.NAMESPACES}. As a
+   * parse of a program takes them (`FlanParser`'s `prelude`); none has a
+   * span, since the program does not write it.
    *
-   * @param {Vat} vat The vat.
-   * @returns {Map<string, BaseFabricValue>} The bindings, by name.
+   * @param {ImportSources} imports The host's import resolution.
+   * @returns {Array<Import>} The imports, in order.
    */
-  static bindingsOf(vat) {
-    const sources = vat.importSources;
-    const cap     = sources.recordElseNull(Vat.CAP_SOURCE);
-    const core    = sources.recordElseNull('core:');
-    const result  = new Map();
+  static importsOf(imports) {
+    const capNames = Vat.capNamesOf(imports);
+    /** @type {Array<Import>} */
+    const result   = [];
 
-    if (cap !== null) {
-      for (const [name, value] of cap.entries()) {
-        result.set(name, value);
-      }
+    if (capNames.length !== 0) {
+      result.push(Import.of(Vat.CAP_SOURCE,
+        capNames.map((name) => ({ key: name, name }))));
     }
 
-    for (const name of CommandLinePrelude.NAMESPACES) {
-      const value = core?.getElseNull(name) ?? null;
+    result.push(Import.of('core:intrinsics',
+      [{ key: 'intrinsics', name: 'intrinsics' }]));
 
-      if (value !== null) {
-        result.set(name, value);
-      }
+    for (const [name, source] of CommandLinePrelude.NAMESPACES) {
+      result.push(Import.namespaceOf(source, name));
     }
 
     return result;
-  }
-
-  /**
-   * Makes the environment a command-line program runs in: the vat's global
-   * environment, with the prelude's bindings, or just those of them a
-   * program uses. A binding a program does not use makes no difference to
-   * what it does, but costs each binding the program's evaluation makes
-   * (binding a name copies an environment's bindings), so a runner binds
-   * only the names the program mentions free.
-   *
-   * @param {Vat} vat The vat.
-   * @param {?Iterable<string>} [names] The names to bind, of those the
-   *   prelude has (others are ignored), such as `FreeVariables.of(program)`;
-   *   `null` (the default) for all of them.
-   * @returns {Environment} The environment.
-   */
-  static environmentOf(vat, names = null) {
-    const bindings = CommandLinePrelude.bindingsOf(vat);
-    const wanted   = (names === null) ? bindings.keys() : names;
-    let   env      = vat.globalEnvironment;
-
-    for (const name of wanted) {
-      const value = bindings.get(name);
-
-      if (value !== undefined) {
-        env = env.with(name, value);
-      }
-    }
-
-    return env;
   }
 
   static {

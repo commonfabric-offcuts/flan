@@ -1,10 +1,10 @@
-import { CommandLinePrelude, ProgramChecks } from '@this/cli-common';
-import {
-  FreeVariables, StandardImports, ValuePrinter, Vat
-} from '@this/flan';
+import { ProgramChecks } from '@this/cli-common';
+import { StandardImports, ValuePrinter } from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/flan').Environment} Environment */
+/** @typedef {import('@this/flan').ImportSources} ImportSources */
+/** @typedef {import('@this/flan').Vat} Vat */
 /** @typedef {import('@this/flan').PrintFormat} PrintFormat */
 /** @typedef {import('@this/flan').PrintTextStyle} PrintTextStyle */
 /** @typedef {import('@this/flan').Program} Program */
@@ -12,13 +12,12 @@ import {
 
 /**
  * The environment of a run of `fvi`. The whole run is one vat, and the
- * environment is its global environment, which binds no names, with the
- * command-line prelude (`CommandLinePrelude`) around a program given on the
- * command line, but not around one loaded with `--load-from`: the program
- * imports the rest of what it uses, and binds `it`, its parameter, to each
- * value read (and has no `it` with `--no-read`). The vat's streams print
- * through the run's output, and its exit breaker (`exit`) ends the whole
- * run.
+ * environment is its global environment, which binds no names: the program
+ * imports what it uses (a program given on the command line, rather than
+ * loaded with `--load-from`, has the command-line prelude's imports too,
+ * `CommandLinePrelude`), and binds `it`, its parameter, to each value read
+ * (and has no `it` with `--no-read`). The vat's streams print through the
+ * run's output, and its exit breaker (`exit`) ends the whole run.
  */
 export class RunEnvironment {
   /** @type {Vat} The run's one vat. */
@@ -26,9 +25,7 @@ export class RunEnvironment {
 
   /**
    * @type {Environment} The environment each evaluation starts from: the
-   * global environment of the run's one vat, with the command-line
-   * prelude's bindings of the names the program uses if it has the
-   * prelude.
+   * global environment of the run's one vat.
    */
   #base;
 
@@ -50,8 +47,7 @@ export class RunEnvironment {
 
   /**
    * @returns {Environment} The environment each evaluation starts from: the
-   * vat's global environment, with the command-line prelude's bindings of
-   * the names the program uses if it has the prelude.
+   * vat's global environment.
    */
   get base() {
     return this.#base;
@@ -89,11 +85,13 @@ export class RunEnvironment {
   static ITEM_VARIABLE = 'it';
 
   /**
-   * Makes the run's one vat, from the standard import resolution
+   * Makes the import resolution of the run's one vat, the standard one
    * (`StandardImports`), with an exit breaker, and no `stdin` or
-   * `fileSystem`. The vat's streams print through the run's output, which
-   * does not exist until the output is open, so their print sinks reach it
-   * through `outputOf`, which is not called until something is printed.
+   * `fileSystem`, from which the run makes its vat (and a program given on
+   * the command line its prelude). The vat's streams print through the run's
+   * output, which does not exist until the output is open, so their print
+   * sinks reach it through `outputOf`, which is not called until something is
+   * printed.
    *
    * @param {() => ResultsOutput} outputOf Function that gets the run's
    *   output.
@@ -107,9 +105,9 @@ export class RunEnvironment {
    *   env: object }} [runArgs] The run's `args`, `argv`, and `env`, which
    *   the vat's `cap:` holds (see `StandardImports.of()`), or `null` (the
    *   default) for none.
-   * @returns {Vat} The vat.
+   * @returns {ImportSources} The import resolution.
    */
-  static makeVat(outputOf, io = {}, runArgs = null) {
+  static importsOf(outputOf, io = {}, runArgs = null) {
     const factsOf = (/** @type {number} */ fd) => {
       const isTerminal = Boolean((fd === 1) ? io.isTTY : io.stderrIsTTY);
       const columns    = (fd === 1) ? io.columns : io.stderrColumns;
@@ -135,38 +133,32 @@ export class RunEnvironment {
       }
     });
 
-    return new Vat(StandardImports.of({
+    return StandardImports.of({
       stdout:   sinkFor(1),
       stderr:   sinkFor(2),
       exit:     true,
       terminal: io.terminal ?? null,
       ...(runArgs ?? {})
-    }));
+    });
   }
 
   /**
-   * Checks that every variable a program mentions is one the run binds:
-   * one the program imports or declares, one of the command-line prelude's
-   * if the program has it, or `it`, which the program binds itself unless
+   * Checks that every variable a program mentions is one the run binds: one
+   * the program imports (the command-line prelude's imports among them, if
+   * it has them) or declares, or `it`, which the program binds itself unless
    * there is no input. This is checked before reading any input.
    *
    * @param {Program} program The program.
    * @param {boolean} noRead Whether there is no input (`--no-read`).
-   * @param {?Vat} [prelude] The run's vat, if the program has the
-   *   command-line prelude (given on the command line), whose bindings it
-   *   gives; `null` (the default) if not (loaded with `--load-from`).
    * @returns {?{ message: string, span: ?{ path?: string, start?: number } }}
    *   The error for the first variable which is not bound (its message, and
    *   the span of where the variable is first written, or `null` if the
    *   parser gave it none), or `null` if every one is bound.
    */
-  static unboundOf(program, noRead, prelude = null) {
-    const item  = RunEnvironment.ITEM_VARIABLE;
-    const bound = (prelude === null)
-      ? []
-      : CommandLinePrelude.bindingsOf(prelude).keys();
+  static unboundOf(program, noRead) {
+    const item = RunEnvironment.ITEM_VARIABLE;
 
-    return ProgramChecks.unboundOf(program, bound, (name) =>
+    return ProgramChecks.unboundOf(program, [], (name) =>
       ((noRead && (name === item))
         ? ' (there is no input with `--no-read`)'
         : ProgramChecks.hintOf(name)));
@@ -174,7 +166,7 @@ export class RunEnvironment {
 
   /**
    * Makes the `args`, `argv`, and `env` of a run, which the vat's `cap:`
-   * holds, as {@link RunEnvironment.makeVat} takes them.
+   * holds, as {@link RunEnvironment.importsOf} takes them.
    *
    * @param {object} io The I/O environment, for its environment variables
    *   and arguments.
@@ -187,20 +179,13 @@ export class RunEnvironment {
   }
 
   /**
-   * Makes the environment of a run: the vat's global environment, with the
-   * command-line prelude's bindings of the names the program uses if it has
-   * the prelude.
+   * Makes the environment of a run: the vat's global environment.
    *
    * @param {Vat} vat The run's one vat.
-   * @param {?Program} [preludeFor] The program, if it has the command-line
-   *   prelude (given on the command line), whose free names are bound from
-   *   it; `null` (the default) if not (loaded with `--load-from`).
    * @returns {RunEnvironment} The environment.
    */
-  static of(vat, preludeFor = null) {
-    return new RunEnvironment(vat, (preludeFor === null)
-      ? vat.globalEnvironment
-      : CommandLinePrelude.environmentOf(vat, FreeVariables.of(preludeFor)));
+  static of(vat) {
+    return new RunEnvironment(vat, vat.globalEnvironment);
   }
 
   static {
