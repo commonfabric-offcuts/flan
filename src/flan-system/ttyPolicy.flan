@@ -32,12 +32,14 @@ const defaultWidth = 80
 fn isTerminal(tty, facts) => !(tty[@notTerminal] ?? false) && facts[@isTerminal]
 
 // A terminal's column count, clamped to `minWidth` through `maxWidth`.
-fn clampWidth(columns) => if (columns < minWidth) {
-  => minWidth
-} else if (columns > maxWidth) {
-  => maxWidth
-} else {
-  => columns
+fn clampWidth(columns) {
+  if (columns < minWidth) {
+    return minWidth
+  } else if (columns > maxWidth) {
+    return maxWidth
+  }
+
+  return columns
 }
 
 // The output width: the `width` option when it gives one (an `int`, or
@@ -55,7 +57,7 @@ fn widthOf(tty, facts) {
 
   const columns = facts[@columns] ?? 0
 
-  => (columns > 0) ? clampWidth(columns) : defaultWidth
+  return (columns > 0) ? clampWidth(columns) : defaultWidth
 }
 
 // Whether each result's text is written as it is made (else it is made
@@ -64,13 +66,13 @@ fn widthOf(tty, facts) {
 fn incrementalWritesOf(tty, facts) {
   const mode = tty[@incrementalWrites] ?? @auto
 
-  => if (mode == @on) {
-    => true
+  if (mode == @on) {
+    return true
   } else if (mode == @off) {
-    => false
-  } else {
-    => isTerminal(tty, facts)
+    return false
   }
+
+  return isTerminal(tty, facts)
 }
 
 // All three decisions, as a record of `isTerminal`, `width`, and

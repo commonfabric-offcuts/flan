@@ -127,7 +127,10 @@ while (i < xs.length) {
 * **A named function is a function statement,** `fn <name>(...) ...`,
   rather than `const <name> = fn (...) ...`.
 * **A body which is one expression is written with `=>`,** even when the
-  expression spans lines: `fn half(n) => n / 2`.
+  expression spans lines: `fn half(n) => n / 2`. One whose result is
+  chosen among blocks (an `if` with a `=>` in each) is a block body with a
+  `return` per case instead (see
+  [Results and early exits](#results-and-early-exits)).
 * **A keyword argument passing a variable of its own name** uses the
   shorthand: `:unit`, not `unit: unit`.
 
@@ -147,24 +150,47 @@ const unit = @cm
 
 ## Results and early exits
 
+* **A function's result is given with `return`.** Where a `=>` and a
+  `return` would end the same call with the same value, as the last
+  statement of a function's body does, write `return`: `return total`, not
+  `=> total`. Flan is functional at heart, but it aims to be familiar to
+  readers of JS, whose style is the C family's procedural one.
+* **Choosing a function's result is a `return` per case:** an `if` whose
+  block returns for each case but the last, and then a `return` of the
+  last one, as the JS code in this project does; or one `return` of a
+  [conditional](./README.md#the-conditional-operator) when the choice fits
+  on a line (`return (n > 0) ? n : 0`). Not one `if` with a `=>` in each
+  block, and not an `if` statement whose blocks end with `=>`: that `if` is
+  a statement, so its blocks' values are dropped, and the function gives
+  `void`.
+* **A body which is one expression keeps its `=>`:** `fn half(n) => n / 2`
+  has no block, so nothing here applies to it.
+* **`=>` stays where `return` would end something else,** or where there is
+  no `return`:
+  * a block's value inside an expression,
+    `const y = { const t = x * 2; => t + 1 }`: a `return` there would end
+    the whole function, not the block;
+  * an `if` used as an expression inside a larger one;
+  * a named block's value, `break k => v`;
+  * the top level of a `flan` program, of an `fvi` program, and of a
+    [system Flan module](../../../src/flan-system/README.md), whose result
+    is its last `=>`. A `return` there is a syntax error, ``Cannot use
+    `return` outside a function.``, `fvi`'s top level included, though it
+    runs as a function of `it`.
 * **A block's value is its `=>` statement,** last in the block. The
   statements before it are not the value: `{ 1 }` produces `void`.
-* **Choosing a value is one expression:** when every branch gives the value
-  and nothing else is done, write a single [`if`](./README.md#if) with a
-  `=>` in each block, or a [conditional](./README.md#the-conditional-operator)
-  when the choice fits on a line (`(n > 0) ? n : 0`).
-* **`return` is for leaving early,** ahead of more statements, not for the
-  last value of a function: that is `=>`.
 * **A `return` or a `break` has its value on the same line as the
   word:** a line break right after the word means no value, as in JS.
 
 ```
-$ flan --eval 'fn clamp(n) => if (n < 50) {
-  => 50
-} else if (n > 100) {
-  => 100
-} else {
-  => n
+$ flan --eval 'fn clamp(n) {
+  if (n < 50) {
+    return 50
+  } else if (n > 100) {
+    return 100
+  }
+
+  return n
 }
 => [clamp(7), clamp(70), clamp(700)]'
 [
@@ -180,13 +206,24 @@ $ flan --eval 'fn sizeOf(xs) {
 
   const n = xs.length
 
-  => (n > 2) ? @many : @few
+  return (n > 2) ? @many : @few
 }
 => [sizeOf([]), sizeOf([1]), sizeOf([1, 2, 3])]'
 [
   @empty,
   @few,
   @many
+]
+
+$ flan --eval 'fn twice(x) {
+  const y = { const t = x * 2; => t + 1 }
+
+  return [x, y]
+}
+=> twice(5)'
+[
+  5,
+  11
 ]
 ```
 
