@@ -26,7 +26,8 @@
  * {@link Frame} on entry and pops it on exit (`FunctionExec`), and each call
  * site records itself just before it calls (`CallExec`, `ApplyExec`), for
  * the callee to find. Constructing an error captures the chain at that
- * point ({@link #capture}).
+ * point ({@link #capture}). A host's entry into an evaluation starts from an
+ * empty chain and restores the state it found after.
  */
 export class Frames {
   // @defaultConstructor
@@ -63,30 +64,6 @@ export class Frames {
     }
 
     return result;
-  }
-
-  /**
-   * Calls a function with the state cleared, as at the top of a program, and
-   * restores it after: the host's entry into an evaluation.
-   *
-   * @template T
-   * @param {() => T} func The function.
-   * @returns {T} What it returns.
-   */
-  static fromTop(func) {
-    const state    = Frames.state;
-    const top      = state.top;
-    const callSite = state.callSite;
-
-    state.top      = null;
-    state.callSite = null;
-
-    try {
-      return func();
-    } finally {
-      state.top      = top;
-      state.callSite = callSite;
-    }
   }
 
   static {

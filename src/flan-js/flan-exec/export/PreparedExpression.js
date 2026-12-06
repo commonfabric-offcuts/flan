@@ -1,14 +1,10 @@
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
-import { Evaluation } from '#p/Evaluation';
 import { Frames } from '#p/Frames';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/**
- * @typedef {import('@this/error').FlanRuntimeError} FlanRuntimeError
- */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Translator').Translator} Translator */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
@@ -77,10 +73,14 @@ export class PreparedExpression {
    *   produces `void`.
    */
   evaluate(env) {
-    const checked = PreparedExpression.#checkEnv(env);
+    const result = this.evaluateElseNull(env);
 
-    return Frames.fromTop(() =>
-      Evaluation.valueOf(this.#exec, checked, 'a result'));
+    if (result === null) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.voidFor('a result'), this.#exec.span);
+    }
+
+    return result;
   }
 
   /**
@@ -96,7 +96,21 @@ export class PreparedExpression {
   evaluateElseNull(env) {
     const checked = PreparedExpression.#checkEnv(env);
 
-    return Frames.fromTop(() => this.#exec.evaluateElseNull(checked));
+    // The evaluation starts at the top of the program, as far as stack
+    // traces go (see `Frames`), and leaves the state as it found it.
+    const state    = Frames.state;
+    const top      = state.top;
+    const callSite = state.callSite;
+
+    state.top      = null;
+    state.callSite = null;
+
+    try {
+      return this.#exec.evaluateElseNull(checked);
+    } finally {
+      state.top      = top;
+      state.callSite = callSite;
+    }
   }
 
   //

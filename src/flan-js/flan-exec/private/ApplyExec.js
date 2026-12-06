@@ -14,6 +14,12 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
+ * @type {{ top: *, callSite: * }} The state of the chain of activations (see
+ * `Frames`), held here for a call site to record itself without a lookup.
+ */
+const FRAMES = Frames.state;
+
+/**
  * The executable form of an `Apply`: what calling a method with its arguments
  * given as one array does. The target is evaluated, then the arguments'
  * expression, which must yield an array with no holes; then the method is
@@ -128,13 +134,13 @@ export class ApplyExec {
       const keywords = this.#keywordsMap(env);
 
       if (keywords !== null) {
-        Frames.state.callSite = this.#span;
+        FRAMES.callSite = this.#span;
         return caller.invoke(receiver, args, keywords);
       }
 
       const method = caller.methodFor(receiver, args.length);
 
-      Frames.state.callSite = this.#span;
+      FRAMES.callSite = this.#span;
       return method.apply(receiver, args);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#spanFor(e));

@@ -11,6 +11,12 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
+ * @type {{ top: *, callSite: * }} The state of the chain of activations (see
+ * `Frames`), held here for a call site to record itself without a lookup.
+ */
+const FRAMES = Frames.state;
+
+/**
  * The executable form of a `Call`: what calling a method with its arguments
  * written one by one does. The target is evaluated, then each argument, left
  * to right, then each keyword argument, if any, in the order written, and
@@ -160,13 +166,13 @@ export class CallExec {
       if (this.#keywordExecs !== null) {
         const keywords = this.#keywordsMap(env);
 
-        Frames.state.callSite = this.#span;
+        FRAMES.callSite = this.#span;
         return caller.invoke(receiver, args, keywords);
       }
 
       const method = caller.methodFor(receiver, args.length);
 
-      Frames.state.callSite = this.#span;
+      FRAMES.callSite = this.#span;
       return method.apply(receiver, args);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#spanFor(e));
