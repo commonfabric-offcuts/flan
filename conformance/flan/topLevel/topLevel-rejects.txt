@@ -1,6 +1,9 @@
 #
 # Top-level programs that are syntax errors, where line breaks bear on it.
 #
+# Style departure: statements share lines, and line breaks fall where they do,
+# as each case needs.
+#
 
 value.fval:
 { a: [1, 2], b: "xy" }

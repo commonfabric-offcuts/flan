@@ -63,7 +63,7 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  '{ ...it, (it["a"].type.string): 1 }' < record.fval
+  '{ ...it, (it[@a].type.string): 1 }' < record.fval
 {a:1,b:2,int:1}
 --
 
@@ -78,14 +78,14 @@ nested.fval:
 --
 
 $ fvi --write-format=compact \
-  '{ ...it["inner"] }; { ...it["list"][0], z: 3 }; { ...(it) }' \
+  '{ ...it[@inner] }; { ...it[@list][0], z: 3 }; { ...(it) }' \
   < nested.fval
 {x:1}
 {y:2,z:3}
 {inner:{x:1},list:[{y:2}]}
 --
 
-$ fvi --write-format=compact '{ ... /* c */ it["inner"], ... { w: 4 } }' \
+$ fvi --write-format=compact '{ ... /* c */ it[@inner], ... { w: 4 } }' \
   < nested.fval
 {w:4,x:1}
 --

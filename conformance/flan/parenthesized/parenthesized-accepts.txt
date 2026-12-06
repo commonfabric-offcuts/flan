@@ -26,7 +26,7 @@ $ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < r
 2
 --
 
-$ fvi --write-format=compact '(it["a"]).length; ((it)["a"])[1]; (it["a"][0]).type; (it).type' < record.fval
+$ fvi --write-format=compact '(it[@a]).length; ((it)[@a])[1]; (it[@a][0]).type; (it).type' < record.fval
 2
 2
 @int

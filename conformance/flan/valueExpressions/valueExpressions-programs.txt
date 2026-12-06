@@ -57,14 +57,14 @@ exit 1
 
 lines.flan:
 [
-  it["list"]
+  it[@list]
     [0],
-  it["list"]
+  it[@list]
   ,
   it
   ["list"].length
 ]
-{ a: it["list"]
+{ a: it[@list]
   .length }
 --
 

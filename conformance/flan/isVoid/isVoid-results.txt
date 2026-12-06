@@ -18,7 +18,7 @@ $ fvi --no-read --write-format=compact '[1?, (void)?, null?, false?, []?, iota()
 # The operand is evaluated fully, side effects and all.
 #
 
-$ fvi --no-read --write-format=compact 'stdout.printStr("printed\n")?; const f = fn (x) { stdout.printStr("called\n"); => x }; [f(1)?, f(void ?? 2)?]'
+$ fvi --no-read --write-format=compact 'stdout.printStr("printed\n")?; fn f(x) { stdout.printStr("called\n"); return x }; [f(1)?, f(void ?? 2)?]'
 printed
 false
 called
@@ -80,11 +80,11 @@ true
 # Testing an optional parameter.
 #
 
-$ fvi --no-read --write-format=compact 'const f = fn (?x) { => if (x?) { => [@given, x] } else { => @omitted } }; [f(), f(1)]'
+$ fvi --no-read --write-format=compact 'fn f(?x) { if (x?) { return [@given, x] }; return @omitted }; [f(), f(1)]'
 [@omitted,[@given,1]]
 --
 
-$ fvi --no-read --write-format=compact 'const f = fn (?x) => while (true) { break x? }; [f(), f(1)]'
+$ fvi --no-read --write-format=compact 'fn f(?x) => while (true) { break x? }; [f(), f(1)]'
 [false,true]
 --
 

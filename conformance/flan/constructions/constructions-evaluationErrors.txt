@@ -76,6 +76,11 @@ stdin: program:1:7-10: Cannot get `.x` of a value of type `array`.
 --
 exit 1
 
+#
+# Style departure: the key is written as a string, not `@a`, since the error
+# names its type.
+#
+
 $ fvi '#T@1(it["a"])' < value.fval
 --
 stderr:

@@ -10,7 +10,7 @@
 # not an expression, so `fvi` writes no result for it.
 #
 
-$ fvi --no-read --write-format=compact 'fn sq(x) => x * x; sq(4); const y = sq(3); y; fn fact(n) { => n <= 1 ? 1 : n * fact(n - 1) }; fact(20)'
+$ fvi --no-read --write-format=compact 'fn sq(x) => x * x; sq(4); const y = sq(3); y; fn fact(n) => (n <= 1) ? 1 : n * fact(n - 1); fact(20)'
 16
 9
 2432902008176640000
@@ -21,7 +21,7 @@ $ fvi --no-read --write-format=compact 'fn sq(x) => x * x; sq(4); const y = sq(3
 # recursive.
 #
 
-$ fvi --no-read --write-format=compact 'fn isEven(n) => n == 0 ? true : isOdd(n - 1); fn isOdd(n) => n == 0 ? false : isEven(n - 1); [isEven(10), isOdd(7), isEven(3)]'
+$ fvi --no-read --write-format=compact 'fn isEven(n) => (n == 0) ? true : isOdd(n - 1); fn isOdd(n) => (n == 0) ? false : isEven(n - 1); [isEven(10), isOdd(7), isEven(3)]'
 [true,true,false]
 --
 
@@ -56,7 +56,7 @@ $ fvi --no-read --write-format=compact 'const f = @outer; { fn f() => @inner; fn
 @outer
 --
 
-$ flan --eval '{ fn ping(n) => n == 0 ? @ping : pong(n - 1); fn pong(n) => n == 0 ? @pong : ping(n - 1); => [ping(3), pong(3)] }'
+$ flan --eval '{ fn ping(n) => (n == 0) ? @ping : pong(n - 1); fn pong(n) => (n == 0) ? @pong : ping(n - 1); => [ping(3), pong(3)] }'
 [
   @pong,
   @ping
@@ -68,7 +68,7 @@ $ flan --eval '{ fn ping(n) => n == 0 ? @ping : pong(n - 1); fn pong(n) => n == 
 # new one each time the statement is evaluated, with its own environment.
 #
 
-$ fvi --no-read --write-format=compact 'const adder = fn (n) { fn add(x) => x + n; => add }; const add2 = adder(2); const add5 = adder(5); [add2(1), add5(1)]'
+$ fvi --no-read --write-format=compact 'fn adder(n) { fn add(x) => x + n; return add }; const add2 = adder(2); const add5 = adder(5); [add2(1), add5(1)]'
 [3,6]
 --
 

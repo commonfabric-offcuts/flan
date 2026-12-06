@@ -7,6 +7,9 @@
 # 0 to 255, respectively. A function's result is `void` only by an explicit
 # `?`, as in `=> ?d[k]`.
 #
+# Style departure: records are written out of key order to show that the
+# methods visit their keys in key order.
+#
 
 $ fvi --no-read --write-format=compact '[[1, 2, 3].map(fn (i, v) => v * 2), [1, void * 2, 3].map(fn (i, v) => v * 10), [].map(fn (i, v) => v)]'
 [[2,4,6],[10,void*2,30],[]]
@@ -16,7 +19,7 @@ $ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2)
 [void,2,void,4]
 --
 
-$ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 2 }; let seen = []; const m = r.map(fn (k, v) { seen = [...seen, k]; => v + 10 }); [m, seen]'
+$ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 2 }; let seen = []; const m = r.map(fn (k, v) { seen = [...seen, k]; return v + 10 }); [m, seen]'
 [{a:11,b:12,c:13},[@a,@b,@c]]
 --
 
@@ -44,11 +47,11 @@ $ fvi --no-read --write-format=compact '[[1, void, 3].map(fn (i, v) => v), { a: 
 # Escapes pass through, as with `forEach`.
 #
 
-$ fvi --no-read --write-format=compact 'block found { [5, 6, 7].map(fn (i, v) { if (v == 6) { break found => i }; => v }); => @none }'
+$ fvi --no-read --write-format=compact 'block found { [5, 6, 7].map(fn (i, v) { if (v == 6) { break found => i }; return v }); => @none }'
 1
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; while (true) { "abc".map(fn (i, c) { if (c == "b") { break }; n = n + 1; => c }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; while (true) { "abc".map(fn (i, c) { if (c == "b") { break }; n = n + 1; return c }) }; n'
 1
 --
 

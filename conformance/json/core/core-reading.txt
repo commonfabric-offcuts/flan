@@ -21,7 +21,7 @@ $ fvi --read-format=json < value-1.json
 --
 
 $ fvi --read-format=json --write-format=compact \
-  'it.type; it["a"][0].type; it["a"][1]; it["a"][2]; it["b"]; it["c"].type; it.size' \
+  'it.type; it[@a][0].type; it[@a][1]; it[@a][2]; it[@b]; it[@c].type; it.size' \
   < value-1.json
 @record
 @float

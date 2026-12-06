@@ -4,6 +4,9 @@
 # `instance`, `int`, `iota`, `null`, `object`, `quant`, `record`, `string`,
 # `symbol`, `undefined`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 #
 # A value of each type, in the order of the names, against one of every

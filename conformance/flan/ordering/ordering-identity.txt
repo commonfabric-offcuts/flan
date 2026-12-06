@@ -2,6 +2,9 @@
 # The order of identity-bearing objects: an `iota` by its sequence number,
 # and an object by its `iota`'s.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 #
 # Those a program makes count up from 0, so one made earlier is before one
@@ -9,7 +12,9 @@
 #
 
 iotas.flan:
-const a = iota(); const b = iota(); const c = iota()
+const a = iota()
+const b = iota()
+const c = iota()
 [a.sequence, b.sequence, c.sequence]
 [intrinsics."infix :<:"(a, b), intrinsics."infix :<=:"(a, b), intrinsics."infix :>:"(a, b), intrinsics."infix :>=:"(a, b)]
 [intrinsics."infix :<:"(b, a), intrinsics."infix :<=:"(b, a), intrinsics."infix :>:"(b, a), intrinsics."infix :>=:"(b, a)]

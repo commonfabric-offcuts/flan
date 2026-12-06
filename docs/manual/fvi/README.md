@@ -214,7 +214,7 @@ variant the option may not be repeated.
 
 <!-- examples: skip: reads files the page does not provide -->
 ```
-$ fvi --read-format=fval1:whole-file --read-from=config.txt 'it["port"]'
+$ fvi --read-format=fval1:whole-file --read-from=config.txt 'it[@port]'
 8080
 ```
 
@@ -392,7 +392,7 @@ $ fvi --no-read '[1, 2, 3].length'
 3
 
 $ fvi --no-read --write-format=compact '"漢字".displayWidth
-{ a: [1, 2] }["a"]'
+{ a: [1, 2] }[@a]'
 4
 [1,2]
 ```
@@ -1048,7 +1048,7 @@ Pull one field out of a value:
 
 <!-- examples: skip: reads files the page does not provide -->
 ```
-$ fvi 'it["config"]["port"]' < service.txt
+$ fvi 'it[@config][@port]' < service.txt
 8080
 ```
 
@@ -1065,7 +1065,7 @@ $ if fvi --read-format=fval1:whole-file < candidate.txt > /dev/null; then
 Check a value written inline, without a here-string:
 
 ```
-$ fvi --read-value='{ a: 1, b: [2, 3] }' 'it["b"].length'
+$ fvi --read-value='{ a: 1, b: [2, 3] }' 'it[@b].length'
 2
 ```
 

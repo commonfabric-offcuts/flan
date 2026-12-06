@@ -111,12 +111,12 @@ $ fvi --write-format=compact 'it[0]; it[0].length; it[1]; it[2]' < value-4.fval
 #
 
 blob-get.flan:
-?#0x[00ff10][0];
-?#0x[00ff10][1];
-#0x[00ff10][3] ?? @out;
-#0x[00ff10][-1] ?? @negative;
-#0x[][0] ?? @empty;
-#0x[00ff10][2]?;
+?#0x[00ff10][0]
+?#0x[00ff10][1]
+#0x[00ff10][3] ?? @out
+#0x[00ff10][-1] ?? @negative
+#0x[][0] ?? @empty
+#0x[00ff10][2]?
 #0x[00ff10][3]?
 --
 

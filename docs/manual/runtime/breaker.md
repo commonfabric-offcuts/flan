@@ -65,7 +65,7 @@ closed. Ending a run is the context's to do, so `exit` is given by it, as
 none, and the name is not bound.
 
 ```
-$ flan --eval 'fn check(n) { if (n > 2) { exit.break(4) }; => n }
+$ flan --eval 'fn check(n) { if (n > 2) { exit.break(4) }; return n }
 let i = 0
 while (true) { check(i); i = i + 1 }'; echo "status $?"
 status 4

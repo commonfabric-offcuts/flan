@@ -11,9 +11,9 @@ stdout.printStr("before\n");
 --
 
 runtime.flan:
-stdout.printStr("before\n");
-const xs = [1, 2];
-xs[5];
+stdout.printStr("before\n")
+const xs = [1, 2]
+xs[5]
 stdout.printStr("not reached\n")
 --
 

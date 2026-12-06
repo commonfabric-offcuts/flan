@@ -2,6 +2,9 @@
 # `keys()` and `forEach(f)` on records and arrays: what they visit, in what
 # order, and what escapes do through them.
 #
+# Style departure: records are written out of key order to show that the
+# methods visit their keys in key order.
+#
 
 #
 # `keys()`: a record's keys as symbols, in the order of their names (code

@@ -6,6 +6,9 @@
 # number version, which for an instance tag of a single identifier is
 # required), quoted otherwise.
 #
+# Style departure: the spacing inside brackets and braces varies, since the
+# forms of the text are what the cases show.
+#
 
 source-1.flan:
 [ #a.b.c@2(1), #x.Y@3(2), #core.Globals(3), #"a.b"(4),

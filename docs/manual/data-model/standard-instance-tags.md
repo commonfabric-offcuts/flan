@@ -9,12 +9,12 @@ value under one of them is an [`instance`](instance.md) like any other: its
 `.type` is `@instance`, its parts are its `.tag` and its `.payload`, FVAL1
 reads and writes it as it does every instance, and it is equal to an instance
 with the same tag and an equal payload, and to nothing else. Flan gives such
-an instance no methods of its own: `it.payload["reason"]` is the reason
+an instance no methods of its own: `it.payload[@reason]` is the reason
 of an `Unavailable@1`. It [hashes](./hashing.md) as any instance does, which
 is the hash `labs` gives the value.
 
 ```
-$ fvi --write-format=compact 'it.type; it.tag; it.payload["reason"]' <<<'#Unavailable@1 { reason: "pending" }'
+$ fvi --write-format=compact 'it.type; it.tag; it.payload[@reason]' <<<'#Unavailable@1 { reason: "pending" }'
 @instance
 @Unavailable@1
 "pending"
@@ -114,7 +114,7 @@ payload, on reading and on writing; nothing else does.
 $ fvi --write-format=fvj1 <<<'#Unavailable@1 { reason: "error", errorKind: "network" }'
 fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
 
-$ fvi --read-format=fvj1 'it.payload["reason"]' <<<'fvj1:{"/Unavailable@1":{"reason":"syncing"}}'
+$ fvi --read-format=fvj1 'it.payload[@reason]' <<<'fvj1:{"/Unavailable@1":{"reason":"syncing"}}'
 "syncing"
 ```
 

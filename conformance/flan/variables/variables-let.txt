@@ -52,15 +52,15 @@ $ flan --eval 'let #ident("a b") = 1; #ident("a b") = 5; => #ident("a b")'
 # assignments, and two closures share the variable.
 #
 
-$ flan --eval 'let x = 0; const get = fn () => x; x = 5; => get()'
+$ flan --eval 'let x = 0; fn get() => x; x = 5; => get()'
 5
 --
 
-$ flan --eval 'let n = 0; const inc = fn () { n = n + 1 }; const get = fn () => n; inc(); inc(); inc(); => get()'
+$ flan --eval 'let n = 0; fn inc() { n = n + 1 }; fn get() => n; inc(); inc(); inc(); => get()'
 3
 --
 
-$ flan --eval 'fn counter() { let n = 0; => fn () { n = n + 1; => n } }; const a = counter(); const b = counter(); a(); a(); => [a(), b()]'
+$ flan --eval 'fn counter() { let n = 0; return fn () { n = n + 1; return n } }; const a = counter(); const b = counter(); a(); a(); => [a(), b()]'
 [
   3,
   1

@@ -126,7 +126,7 @@ with no `style`, the string is plain, whatever the stream and the `--tty`
 option.
 
 ```
-$ fvi --no-read 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { dim: true, color: "#888" })' | cat -v
+$ fvi --no-read 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { color: "#888", dim: true })' | cat -v
 ^[[1;31mwarning: ^[[0m^[[2;38;2;136;136;136mtwo^[[0m
 ^[[2;38;2;136;136;136mlines^[[0m
 

@@ -72,7 +72,8 @@ terminal" where there is none); and the fields of [`globals`](./globals.md):
 
 ```
 $ fvi --no-read --arg-format=fval1 'import { args, iota } from cap:
-args; iota.class.name' '[1, 2]'
+args
+iota.class.name' '[1, 2]'
 [
   [
     1,

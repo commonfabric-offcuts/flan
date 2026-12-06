@@ -14,100 +14,100 @@
 
 exports.flan:
 // The module's functions, by name.
-const names = ttyPolicy().keys();
+const names = ttyPolicy().keys()
 
-core.dataFormats.fval1.write(stdout, names, layout: @compact);
+core.dataFormats.fval1.write(stdout, names, layout: @compact)
 --
 
 isTerminal.flan:
-const policy = ttyPolicy();
+const policy = ttyPolicy()
 fn show(tty, facts) {
-  const decision = policy[@isTerminal](tty, facts);
+  const decision = policy[@isTerminal](tty, facts)
 
-  core.dataFormats.fval1.write(stdout, decision, layout: @compact);
+  core.dataFormats.fval1.write(stdout, decision, layout: @compact)
 }
 // A terminal, with no options: it is one.
-show({}, { isTerminal: true });
+show({}, { isTerminal: true })
 // Not a terminal: it is not one.
-show({}, { isTerminal: false });
+show({}, { isTerminal: false })
 // A terminal, with `notTerminal` (as `--tty=none` says): it is not one.
-show({ notTerminal: true }, { isTerminal: true });
+show({ notTerminal: true }, { isTerminal: true })
 // Not a terminal, with `notTerminal`.
-show({ notTerminal: true }, { isTerminal: false });
+show({ notTerminal: true }, { isTerminal: false })
 // A terminal, with `notTerminal: false`, as when absent.
-show({ notTerminal: false }, { isTerminal: true });
+show({ notTerminal: false }, { isTerminal: true })
 --
 
 widths.flan:
-const policy = ttyPolicy();
+const policy = ttyPolicy()
 fn show(tty, facts) {
-  const decision = policy[@widthOf](tty, facts);
+  const decision = policy[@widthOf](tty, facts)
 
-  core.dataFormats.fval1.write(stdout, decision, layout: @compact);
+  core.dataFormats.fval1.write(stdout, decision, layout: @compact)
 }
 // A width given is the width, on a terminal or off one.
-show({ width: 60 }, { isTerminal: true, columns: 200 });
-show({ width: 60 }, { isTerminal: false });
+show({ width: 60 }, { columns: 200, isTerminal: true })
+show({ width: 60 }, { isTerminal: false })
 // No limit given is no limit, on a terminal too.
-show({ width: @none }, { isTerminal: true, columns: 80 });
+show({ width: @none }, { columns: 80, isTerminal: true })
 // A terminal's column count, in range.
-show({}, { isTerminal: true, columns: 120 });
-show({ width: @auto }, { isTerminal: true, columns: 120 });
+show({}, { columns: 120, isTerminal: true })
+show({ width: @auto }, { columns: 120, isTerminal: true })
 // Clamped to 50 through 10000.
-show({}, { isTerminal: true, columns: 30 });
-show({}, { isTerminal: true, columns: 50 });
-show({}, { isTerminal: true, columns: 10000 });
-show({}, { isTerminal: true, columns: 20000 });
+show({}, { columns: 30, isTerminal: true })
+show({}, { columns: 50, isTerminal: true })
+show({}, { columns: 10000, isTerminal: true })
+show({}, { columns: 20000, isTerminal: true })
 // No positive column count reported: 80.
-show({}, { isTerminal: true, columns: 0 });
-show({}, { isTerminal: true, columns: -5 });
-show({}, { isTerminal: true });
+show({}, { columns: 0, isTerminal: true })
+show({}, { columns: -5, isTerminal: true })
+show({}, { isTerminal: true })
 // Not a terminal: no limit, whatever the column count.
-show({}, { isTerminal: false, columns: 120 });
-show({}, { isTerminal: false });
+show({}, { columns: 120, isTerminal: false })
+show({}, { isTerminal: false })
 // Treated as not a terminal: no limit.
-show({ notTerminal: true }, { isTerminal: true, columns: 120 });
+show({ notTerminal: true }, { columns: 120, isTerminal: true })
 --
 
 incrementalWrites.flan:
-const policy = ttyPolicy();
+const policy = ttyPolicy()
 fn show(tty, facts) {
-  const decision = policy[@incrementalWritesOf](tty, facts);
+  const decision = policy[@incrementalWritesOf](tty, facts)
 
-  core.dataFormats.fval1.write(stdout, decision, layout: @compact);
+  core.dataFormats.fval1.write(stdout, decision, layout: @compact)
 }
 // `@on`: always, on a terminal or off one, and treated as not one.
-show({ incrementalWrites: @on }, { isTerminal: true });
-show({ incrementalWrites: @on }, { isTerminal: false });
-show({ incrementalWrites: @on, notTerminal: true }, { isTerminal: true });
+show({ incrementalWrites: @on }, { isTerminal: true })
+show({ incrementalWrites: @on }, { isTerminal: false })
+show({ incrementalWrites: @on, notTerminal: true }, { isTerminal: true })
 // `@off`: never.
-show({ incrementalWrites: @off }, { isTerminal: true });
-show({ incrementalWrites: @off }, { isTerminal: false });
+show({ incrementalWrites: @off }, { isTerminal: true })
+show({ incrementalWrites: @off }, { isTerminal: false })
 // `@auto`: exactly when the output is treated as a terminal.
-show({ incrementalWrites: @auto }, { isTerminal: true });
-show({ incrementalWrites: @auto }, { isTerminal: false });
-show({ incrementalWrites: @auto, notTerminal: true }, { isTerminal: true });
+show({ incrementalWrites: @auto }, { isTerminal: true })
+show({ incrementalWrites: @auto }, { isTerminal: false })
+show({ incrementalWrites: @auto, notTerminal: true }, { isTerminal: true })
 // Absent is `@auto`.
-show({}, { isTerminal: true });
-show({}, { isTerminal: false });
+show({}, { isTerminal: true })
+show({}, { isTerminal: false })
 --
 
 decide.flan:
-const policy = ttyPolicy();
+const policy = ttyPolicy()
 fn show(tty, facts) {
-  const decision = policy[@decide](tty, facts);
+  const decision = policy[@decide](tty, facts)
 
-  core.dataFormats.fval1.write(stdout, decision, layout: @compact);
+  core.dataFormats.fval1.write(stdout, decision, layout: @compact)
 }
 // No options, a terminal of 120 columns.
-show({}, { isTerminal: true, columns: 120 });
+show({}, { columns: 120, isTerminal: true })
 // No options, not a terminal.
-show({}, { isTerminal: false });
+show({}, { isTerminal: false })
 // What `--tty=none` gives (no limit, treated as not a terminal), on a
 // terminal.
-show({ notTerminal: true, width: @none }, { isTerminal: true, columns: 120 });
+show({ notTerminal: true, width: @none }, { columns: 120, isTerminal: true })
 // A width and `@on`, not a terminal.
-show({ width: 72, incrementalWrites: @on }, { isTerminal: false });
+show({ incrementalWrites: @on, width: 72 }, { isTerminal: false })
 --
 
 $ flan --eval "$(echo 'fn ttyPolicy() {'; cat flan-system/ttyPolicy.flan; \

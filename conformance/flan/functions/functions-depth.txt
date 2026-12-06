@@ -3,6 +3,9 @@
 # the table on the manual's page on limits. Each case recurses 256 calls
 # deep. Deeper recursion may fail, so no case tests past the guarantee.
 #
+# Style departure: each function is written in the shape the manual's table
+# gives, `=>` results included.
+#
 
 $ fvi --no-read --write-format=compact 'fn down(n) => (n == 0) ? @bottom : down(n - 1); down(256)'
 @bottom

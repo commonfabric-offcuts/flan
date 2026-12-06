@@ -6,6 +6,9 @@
 # third from `infix :==:` and `infix :!=:`, the others from `infix ==` and
 # `infix !=`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 floats.flan:
 [intrinsics."infix :==:"(nan, nan), intrinsics."infix =="(nan, nan), intrinsics."infix :!=:"(nan, nan), intrinsics."infix !="(nan, nan)]
@@ -53,7 +56,8 @@ $ fvi --no-read --write-format=compact --load-from=floats.flan
 #
 
 sameValue.flan:
-const n = nan; const z = -0.
+const n = nan
+const z = -0.
 [intrinsics."infix :==:"(n, n), intrinsics."infix =="(n, n), intrinsics."infix :!=:"(n, n), intrinsics."infix !="(n, n)]
 [intrinsics."infix :==:"(z, z), intrinsics."infix =="(z, z), intrinsics."infix :!=:"(z, z), intrinsics."infix !="(z, z)]
 [n."op :==:"(n), n."op =="(n)]

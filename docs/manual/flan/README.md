@@ -134,9 +134,10 @@ share a line.
 
 ```
 $ fvi '[1, 2, 3].length
-it["a"]; it["b"]
+it[@a]
+it[@b]
 ["c"]
-(it["a"]
+(it[@a]
   .type)' <<<'{ a: 1, b: 2 }'
 3
 1
@@ -257,7 +258,7 @@ one expression is wanted.
 * **Shadowing.** A declaration may give a name which the environment already
   binds, such as `it` or `iota`. From the next statement on, the name refers
   to the declaration's value; the declaration's own expression still sees the
-  environment's binding, so `const it = it["a"]` narrows `it` for the rest
+  environment's binding, so `const it = it[@a]` narrows `it` for the rest
   of the sequence.
 
 Flan's scoping is **lexical**: a variable refers to the binding which is in
@@ -270,16 +271,19 @@ only on where the name is written.
 A value of any type can be bound, an object included:
 
 ```
-$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length; [n, n]
+$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
+[n, n]
 const make = iota
-const first = make(); const second = make()
+const first = make()
+const second = make()
 [first.sequence, second.sequence]
-const shown = first.name ?? "(unnamed)"; shown'
+const shown = first.name ?? "(unnamed)"
+shown'
 [3,3]
 [0,1]
 "(unnamed)"
 
-$ fvi --write-format=compact 'const it = it["a"]; it; it.length' <<<'{ a: [1, 2] }'
+$ fvi --write-format=compact 'const it = it[@a]; it; it.length' <<<'{ a: [1, 2] }'
 [1,2]
 2
 
@@ -384,10 +388,11 @@ while (i <= 100) {
 
 $ flan --eval 'fn counter() {
   let n = 0
-  => fn () { n = n + 1; => n }
+  return fn () { n = n + 1; return n }
 }
 const next = counter()
-next(); next()
+next()
+next()
 => next()'
 3
 
@@ -447,7 +452,9 @@ blocks.
 
 ```
 $ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
-const n = 5; { const n = 1; => n }; n
+const n = 5
+{ const n = 1; => n }
+n
 { stdout.printStr("printed\n") }
 [{ => 1 }, { a: { => 2 } }]'
 [3,3]
@@ -735,7 +742,12 @@ the function yields `true`, as in `[1, 2, 3].filter(fn (i, v) => v != 2)`.
 
 ### Functions
 
-A **function** expression makes a new function:
+A **function** expression makes a new function. The examples in this
+section and the next bind functions with `const` and give some results with
+`=>` in a block, to show functions as the values they are; the
+[style guide](./style.md) names a function with a
+[function statement](#function-statements), and gives a result with
+`return`.
 
 ```
 fn <name>(<params>) <block>
@@ -796,24 +808,30 @@ value is required, as for any expression which produces `void`. A
 not (`f(?x)`).
 
 ```
-$ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y; add(2, 3)
-const fact = fn f(n) => n <= 1 ? 1 : n * f(n - 1); fact(10)
-const k = 10; (fn (first, ...rest) { => [first, rest, k] })(1, 2, 3)
+$ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y
+add(2, 3)
+const fact = fn f(n) => (n <= 1) ? 1 : n * f(n - 1)
+fact(10)
+const k = 10
+(fn (first, ...rest) { => [first, rest, k] })(1, 2, 3)
 add(1)'
 5
 3628800
 [1,[2,3],10]
-program:4:1-6: Function takes 2 arguments; got 1.
+program:7:1-6: Function takes 2 arguments; got 1.
 
 $ fvi --no-read --write-format=compact 'const greet = fn (name, ?greeting) => [greeting ?? "hello", name]
-greet("Flan"); greet("Flan", "hi")
-const f = fn (a, ?b, ...rest) => [a, b?, rest]; f(1); f(1, 2, 3, 4)
+greet("Flan")
+greet("Flan", "hi")
+const f = fn (a, ?b, ...rest) => [a, b?, rest]
+f(1)
+f(1, 2, 3, 4)
 greet()'
 ["hello","Flan"]
 ["hi","Flan"]
 [1,false,[]]
 [1,true,[3,4]]
-program:4:1-7: Function takes 1 or 2 arguments; got 0.
+program:7:1-7: Function takes 1 or 2 arguments; got 0.
 ```
 
 #### Keyword arguments
@@ -834,13 +852,16 @@ twice, is a syntax error.
 
 ```
 $ fvi --no-read --write-format=compact 'const box = fn (w, ?h, unit: u, label: ?l) => [w, h ?? w, u, l ?? @none]
-box(2, unit: @cm); box(2, 3, label: "door", unit: @in)
-const unit = @mm; const label = "tile"; box(1, :unit, :?label)
+box(2, unit: @cm)
+box(2, 3, label: "door", unit: @in)
+const unit = @mm
+const label = "tile"
+box(1, :unit, :?label)
 box(1)'
 [2,2,@cm,@none]
 [2,3,@in,"door"]
 [1,1,@mm,"tile"]
-program:4:1-6: Function requires the keyword argument `unit`.
+program:7:1-6: Function requires the keyword argument `unit`.
 ```
 
 Among the keyword arguments, a **keyword spread**, `...: <expression>`,
@@ -856,10 +877,13 @@ does not take itself:
 
 ```
 $ fvi --no-read --write-format=compact 'const opts = fn (x, ...: more) => [x, more]
-opts(1); opts(1, b: 2, a: 3)
+opts(1)
+opts(1, b: 2, a: 3)
 const box = fn (w, unit: u, label: ?l) => [w, u, l ?? @none]
 const wrap = fn (w, ...: rest) => box(w, unit: @cm, ...: rest)
-wrap(2); wrap(2, label: "lid"); wrap(2, unit: @in)'
+wrap(2)
+wrap(2, label: "lid")
+wrap(2, unit: @in)'
 [1,{}]
 [1,{a:3,b:2}]
 [2,@cm,@none]
@@ -885,7 +909,9 @@ call; one whose body does not makes none.
 
 ```
 $ fvi --no-read --write-format=compact 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
-sign(-5); sign(0); sign(7)
+sign(-5)
+sign(0)
+sign(7)
 (fn () { while (true) { return @fromLoop } })()
 (fn () { return })() ?? @none'
 @negative
@@ -907,7 +933,8 @@ evaluated. A call after that is the runtime error of a finished breaker.
 ```
 $ fvi --no-read --write-format=compact 'block k { const f = fn () { break k => @out }; f(); => @never }
 while (true) { const stop = fn () { break @done }; stop() }
-const late = block k { => fn () { break k => 1 } }; late()'
+const late = block k { => fn () { break k => 1 } }
+late()'
 @out
 @done
 program:3:35-46: Cannot `break`: its block has finished.
@@ -954,10 +981,11 @@ How deeply calls can nest is bounded: see [the limit on recursion
 depth](../limits.md#recursion-depth).
 
 ```
-$ fvi --no-read --write-format=compact 'fn isEven(n) => n == 0 ? true : isOdd(n - 1)
-fn isOdd(n) => n == 0 ? false : isEven(n - 1)
+$ fvi --no-read --write-format=compact 'fn isEven(n) => (n == 0) ? true : isOdd(n - 1)
+fn isOdd(n) => (n == 0) ? false : isEven(n - 1)
 [isEven(10), isOdd(10)]
-const base = 100; { fn add(x) => base + x; => add(1) }'
+const base = 100
+{ fn add(x) => base + x; => add(1) }'
 [true,false]
 101
 
@@ -1054,7 +1082,7 @@ page.
 * The **value positions** of a compound literal are an array element, the
   count of a hole run, and a record value, and each holds an expression,
   written as it stands, which ends at the `,` or the closing bracket after it:
-  `[it, it.length]`, `[void * n]`, `{ a: it["x"], n: "abc".length }`.
+  `[it, it.length]`, `[void * n]`, `{ a: it[@x], n: "abc".length }`.
   A word there is a variable, as anywhere else in an expression, and a literal
   there may be followed by a getter call or any of the other forms, which
   applies to it: `[[1, 2][0]]` is `[1]`. A literal count by itself, as in
@@ -1069,12 +1097,12 @@ page.
   form, each hold an expression (or, among arguments, a spread entry, an
   optional argument, or a keyword argument, below),
   written as it stands, which ends at the `,` or the `)` after it among
-  arguments, and at the `]` in brackets: `it.hash(it["algorithm"])`,
-  `it[it["k"]]`,
-  `it["items"][it["n"]]`, `it[[0, 1][1]]`. A word there is a
+  arguments, and at the `]` in brackets: `it.hash(it[@algorithm])`,
+  `it[it[@k]]`,
+  `it[@items][it[@n]]`, `it[[0, 1][1]]`. A word there is a
   variable, as anywhere else in an expression, so `it[a]` looks up the
-  key or index that `a` is bound to, and the key `"a"` is written as a
-  string, `it["a"]`. That is the opposite of a record literal's key
+  key or index that `a` is bound to, and the key `a` itself is written as
+  a symbol, `it[@a]`. That is the opposite of a record literal's key
   position, and for a reason: a record entry's key position holds a key,
   which a word can write, while a bracket form holds an argument of the
   method `op []`, which may be any value, as any method's argument may. A
@@ -1090,7 +1118,7 @@ page.
   any other.
 * A **spread entry** is `...` and an expression, as an element of an array
   literal or an entry of a record literal, anywhere among them and any number
-  of times: `[...it, 1, ...it]`, `{ a: 1, ...it["b"], c: 2 }`. The
+  of times: `[...it, 1, ...it]`, `{ a: 1, ...it[@b], c: 2 }`. The
   `...` is one token, three dots with nothing between them, and whitespace and
   comments may follow it. Its expression ends as an element's does. A spread
   entry stands only among an array's elements or a record's entries, an
@@ -1203,7 +1231,7 @@ page.
 * A **parenthesized expression** is `(` then a single expression (not a list of
   statements, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows the
-  `)` applies to that: `(it["a"]).length`, `((1)).type`. Inside the parentheses,
+  `)` applies to that: `(it[@a]).length`, `((1)).type`. Inside the parentheses,
   a variable is the reference it is anywhere else. Where an expression may
   begin, a `(` always opens a parenthesized expression; an instance and a
   `blob`, `hash`, or `quant` value begin with a `#`, so a lone `[` there always
@@ -1337,7 +1365,7 @@ expression operator is what may follow an expression to go on with it.
   receiver, with zero or more arguments, each an expression or an argument
   spread (see [expressions](#expressions)), whose result may be any value
   (the method decides what it accepts): `it.hash(@fid1)`,
-  `it.hash(it["algorithm"])`, `it.hash(...it["args"])`. Which
+  `it.hash(it[@algorithm])`, `it.hash(...it[@args])`. Which
   methods a value has is a matter of its type: each type's page in the
   [data model](../data-model/README.md) chapter lists the methods the type
   has, and a method the receiver's type does not have is a runtime error. A
@@ -1355,8 +1383,8 @@ expression operator is what may follow an expression to go on with it.
   looks up an element or property by key or index, as the method `op []`
   does, so `it[1]` and `it."op []"(1)` are the same method call. The
   key is one expression, as a method's argument is (see
-  [expressions](#expressions)): `it["x"]`, `it[2]`, `it[k]`, and
-  `it[it["n"]]` are all well-formed. The brackets hold exactly one, so
+  [expressions](#expressions)): `it[@x]`, `it[2]`, `it[k]`, and
+  `it[it[@n]]` are all well-formed. The brackets hold exactly one, so
   a spread argument is written in the method call: `it."op []"(...k)`.
   Which keys a value takes is a matter of its type, checked when the bracket
   form is applied: a key of the wrong type, such as the `float` in
@@ -1415,7 +1443,7 @@ expression operator is what may follow an expression to go on with it.
   has the method `op ()`, and a [function](../runtime/function.md) is such
   an object; calling anything else is a runtime error. A call
   may follow any expression, and any of the four forms may follow it:
-  `(f)(1)`, `it["f"](1)`, `f(1)(2)`, `f(1).length`. In a
+  `(f)(1)`, `it[@f](1)`, `f(1)(2)`, `f(1).length`. In a
   [top-level program](#top-level-programs) or a block, a `(` at the start
   of a line begins a new expression, as anything at the start of a line
   does, so a call's `(` is on the line of what it calls.
@@ -1544,7 +1572,8 @@ about; a `?` *before* a name marks one that may be `void`, as an
 
 ```
 $ fvi --no-read --write-format=compact '[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]
-const f = fn (?x) { => if (x?) { => x } else { => @none } }; [f(1), f()]'
+fn f(?x) { if (x?) { return x }; return @none }
+[f(1), f()]'
 printed
 [true,false,false,true]
 [1,@none]
@@ -1660,13 +1689,20 @@ true
 true
 
 $ fvi --no-read --write-format=compact 'const a = { b: [1, 2] }
-a["b"].length :==: 2; (a["b"][0] :==: 1) :!=: false; [1 :==: 1, 2:!=:2]'
+a[@b].length :==: 2
+(a[@b][0] :==: 1) :!=: false
+[1 :==: 1, 2:!=:2]'
 true
 true
 [true,false]
 
-$ fvi --no-read --write-format=compact '[1 :<: 2, 2 :<=: 2, 1 :>: 2, 1 :>=: 2]; [1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2]
-"a" :<: "b"; [1] :<: [1, 0]; 1. :<: 1; nan :<=>: nan; -0. :<=>: 0.'
+$ fvi --no-read --write-format=compact '[1 :<: 2, 2 :<=: 2, 1 :>: 2, 1 :>=: 2]
+[1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2]
+"a" :<: "b"
+[1] :<: [1, 0]
+1. :<: 1
+nan :<=>: nan
+-0. :<=>: 0.'
 [true,true,false,false]
 [@"<",@"==",@">"]
 true
@@ -1676,12 +1712,19 @@ true
 @"<"
 
 $ fvi --no-read --write-format=compact '[1 == 1, 1 != 1, "a" == "b", nan == nan, nan != nan, -0. == 0.]
-const yes = 1 == 1; yes'
+const yes = 1 == 1
+yes'
 [true,false,false,false,true,true]
 true
 
-$ fvi --no-read --write-format=compact '[1 < 2, 2 <= 2, 1 > 2, 1 >= 2]; [1 <=> 2, 2 <=> 2, 3 <=> 2]
-"a" < "b"; [1, 2] < [1, 3]; nan < 1.; nan >= 1.; (nan <=> 1.) ?? @unordered; (1. <=> 2.) ?? @unordered'
+$ fvi --no-read --write-format=compact '[1 < 2, 2 <= 2, 1 > 2, 1 >= 2]
+[1 <=> 2, 2 <=> 2, 3 <=> 2]
+"a" < "b"
+[1, 2] < [1, 3]
+nan < 1.
+nan >= 1.
+(nan <=> 1.) ?? @unordered
+(1. <=> 2.) ?? @unordered'
 [true,true,false,false]
 [@"<",@"==",@">"]
 true
@@ -1826,7 +1869,7 @@ JavaScript's, the operators do not produce an operand's value: Flan has no
 truthiness.
 
 ```
-$ fvi --no-read --write-format=compact '[true && false, 1 == 1 && 2 < 3, false || !false, false && ((1 / 0) == 1)]'
+$ fvi --no-read --write-format=compact '[true && false, (1 == 1) && (2 < 3), false || !false, false && ((1 / 0) == 1)]'
 [false,true,true,false]
 $ fvi --no-read 'true && 5'
 program:1:9: If test must be a value of type `boolean`; got `int`.
@@ -2011,7 +2054,7 @@ $ fvi --no-read --write-format=compact '[...{ b: 2, a: 1 }]'
 $ fvi --no-read --write-format=compact '{ ...[{ key: @x, value: 1 }], y: 2 }'
 {x:1,y:2}
 
-$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => i == 1 ? "B" : c) as @string'
+$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as @string'
 "aBc"
 
 $ fvi --no-read '[...5]'
@@ -2307,13 +2350,13 @@ From `fvi`, which binds the variable `it` to each value read:
 $ fvi 'it[2]' <<<'["a", "b", "c", "d"]'
 "c"
 
-$ fvi 'it["x"]' <<<'{ x: 10.2, y: 56.7 }'
+$ fvi 'it[@x]' <<<'{ x: 10.2, y: 56.7 }'
 10.2
 
-$ fvi 'it[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
+$ fvi 'it[1][@x][2]' <<<'[null, { x: [0, 10, 20] }]'
 20
 
-$ fvi 'it.payload["filled"]' <<<'#Donut@2 { filled: false, coated: true }'
+$ fvi 'it.payload[@filled]' <<<'#Donut@2 { filled: false, coated: true }'
 false
 
 $ fvi 'it.type; it.length' <<<'["a", "b"]'
@@ -2325,10 +2368,10 @@ A key or a method's argument is an expression, evaluated in the same
 environment:
 
 ```
-$ fvi 'it["items"][it["n"]]
-it[it["k"]].length
-it["data"].hash(it["algorithm"]).tag
-it["data"].hash(...[it["algorithm"]]).tag' <<<'{ algorithm: @fid1, data: [1], items: [7, 8, 9], k: "items", n: 1 }'
+$ fvi 'it[@items][it[@n]]
+it[it[@k]].length
+it[@data].hash(it[@algorithm]).tag
+it[@data].hash(...[it[@algorithm]]).tag' <<<'{ algorithm: @fid1, data: [1], items: [7, 8, 9], k: "items", n: 1 }'
 8
 3
 @fid1
@@ -2339,9 +2382,12 @@ A getter call, a bracket form, and a call are each the method call they stand
 for:
 
 ```
-$ fvi --write-format=compact 'it.length; it."get length"()
-it[1]; it."op []"(1)
-iota().sequence; iota."op ()"().sequence' <<<'["a", "b"]'
+$ fvi --write-format=compact 'it.length
+it."get length"()
+it[1]
+it."op []"(1)
+iota().sequence
+iota."op ()"().sequence' <<<'["a", "b"]'
 2
 2
 "b"
@@ -2357,7 +2403,7 @@ the variable `it` need not appear at all:
 $ fvi '[1, 2, 3].length' <<<'null'
 3
 
-$ fvi '{ a: 1 }["a"]
+$ fvi '{ a: 1 }[@a]
 "漢字".displayWidth
 it' <<<'"x"'
 1
@@ -2375,8 +2421,8 @@ $ fvi '(1).type; (-42).type' <<<'null'
 @int
 @int
 
-$ fvi '(it["a"]).length
-((it)["a"])[1]' <<<'{ a: [1, 2] }'
+$ fvi '(it[@a]).length
+((it)[@a])[1]' <<<'{ a: [1, 2] }'
 2
 2
 
@@ -2388,7 +2434,7 @@ $ fvi --no-read '(@sym).string; @sym.string'
 Expressions in a literal make it a construction, built from each value read:
 
 ```
-$ fvi '{ n: it.length, first: it[0] }' <<<'[10, 20]'
+$ fvi '{ first: it[0], n: it.length }' <<<'[10, 20]'
 {
   first: 10,
   n: 2
@@ -2405,7 +2451,7 @@ Spread entries place an array's elements, or a record's properties, among the
 literal's own:
 
 ```
-$ fvi --write-format=compact '[...it["a"], 3, ...it["a"]]' <<<'{ a: [1, void] }'
+$ fvi --write-format=compact '[...it[@a], 3, ...it[@a]]' <<<'{ a: [1, void] }'
 [1,void,3,1,void]
 
 $ fvi --write-format=compact '{ ...it, b: 3, c: void }' <<<'{ a: 1, b: 2, c: 3 }'
@@ -2426,9 +2472,9 @@ chapter specifies them. The additions:
   (`.name(arguments)`), or by one of the forms that stand for one, a
   getter call (`.name`), a bracket form (`[key]`), or a call (`(arguments)`),
   each of which picks out something about the value before it, and may
-  itself be followed by another: `[1, 2, 3].length`, `it["x"][2]`. A
+  itself be followed by another: `[1, 2, 3].length`, `it[@x][2]`. A
   method call's or a call's arguments and a bracket form's key are
-  expressions: `it["items"][it["n"]]`. FVAL1 has none of these; the
+  expressions: `it[@items][it[@n]]`. FVAL1 has none of these; the
   methods are Flan's, and each type's page lists the ones its type has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves or one of Flan's own reserved words (`const`,
@@ -2442,7 +2488,7 @@ chapter specifies them. The additions:
   binds the built-in objects: `fvi` binds `it` to the value read and
   `globals` to what the host provides.
 * **Parentheses.** `(` expression `)` is an expression, which a getter call
-  or any of the other forms may follow: `(1).type`, `(it["a"]).length`.
+  or any of the other forms may follow: `(1).type`, `(it[@a]).length`.
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
   record key may: `it."length"` is `it.length`, and a name which is not an
   identifier is written this way.
@@ -2469,7 +2515,7 @@ chapter specifies them. The additions:
   an instance's tag hold an expression only in parentheses, `{ (k): 1 }`,
   `#(t)(1)`, since a word there is the key or the tag itself; and the
   parentheses of the payload of an instance hold an expression
-  (`#Tag@1(it.length)`, `#EpochDay@1(it["day"])`). A literal with any
+  (`#Tag@1(it.length)`, `#EpochDay@1(it[@day])`). A literal with any
   expression in it other than a literal value is a **construction**, which
   builds its value each time it is evaluated. In FVAL1, a word other than the
   reserved ones is a syntax error inside a literal, nothing follows a value
@@ -2598,7 +2644,7 @@ FVAL1 rather than a part of a program.
   [hash](../data-model/hash.md#flan-syntax)'s tag.
 * An expression followed by a getter call, a method call, a bracket form, or a
   call evaluates the expression first, and the form applies to its result,
-  the receiver. So a chain is applied left to right: `it[1]["x"][2]` gets
+  the receiver. So a chain is applied left to right: `it[1][@x][2]` gets
   element 1 of `it`, then property `"x"` of that, then element 2 of that.
 * A [`void` wrangler](#the-void-wrangler) evaluates its operands left to
   right, in the environment it is evaluated in, up to the first which
@@ -2620,8 +2666,8 @@ FVAL1 rather than a part of a program.
   are evaluated after the receiver,
   left to right as written, each once, in the environment the whole
   expression is evaluated in. Nothing binds the receiver for the arguments:
-  `it["items"][it["n"]]` takes `"n"` from `it`, not from
-  `it["items"]`. Then the method is applied to the receiver with the
+  `it[@items][it[@n]]` takes `n` from `it`, not from
+  `it[@items]`. Then the method is applied to the receiver with the
   arguments' results, each argument spread's elements in its place and each
   optional argument's value, if it has one, in its place, and the number of
   those is the argument count the method checks. So an error in an

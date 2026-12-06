@@ -40,10 +40,11 @@ $ fvi --no-read --write-format=compact \
 #
 
 scope.flan:
-const first = it["a"]
+const first = it[@a]
 const second = first.length
 [first, second]
-const third = [second, it["b"]]; third
+const third = [second, it[@b]]
+third
 --
 
 $ fvi --write-format=compact --load-from=scope.flan < record.fval
@@ -65,9 +66,10 @@ multiLine.flan:
 const a = [
   1,
   2
-].length; a
+].length
+a
 const b = (
-  it["a"]
+  it[@a]
 )
 b
 --
@@ -96,7 +98,7 @@ $ fvi --write-format=compact 'const size = it.size; const mine = iota(); [size, 
 # the declaration's.
 #
 
-$ fvi --write-format=compact 'it; const it = it["a"]; it; it.length' < record.fval
+$ fvi --write-format=compact 'it; const it = it[@a]; it; it.length' < record.fval
 {a:[1,2],b:"xy"}
 [1,2]
 2
@@ -154,7 +156,7 @@ $ fvi --no-read --write-format=compact \
 [1,2,3]
 --
 
-$ fvi --no-read --write-format=compact '{ const: 1 }["const"]; @const'
+$ fvi --no-read --write-format=compact '{ const: 1 }[@const]; @const'
 1
 @const
 --

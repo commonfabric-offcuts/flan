@@ -3,6 +3,9 @@
 # as the program), a syntax error: FVAL1 has no `void` entry, so `void` where a
 # property's value is expected is the error any other word there is.
 #
+# Style departure: keys repeat in some records here, so the order of their
+# entries is what a case shows.
+#
 
 entry.flan:
 { a: 1, b: 2, a: void }
@@ -50,8 +53,8 @@ exit 1
 #
 
 program.flan:
-{ name: (it["name"]), (it["drop"]): void };
-{ a: 1, (it["drop"]): void, (it["drop"]): 3 };
+{ name: (it[@name]), (it[@drop]): void }
+{ a: 1, (it[@drop]): void, (it[@drop]): 3 }
 { x: void }.size
 --
 

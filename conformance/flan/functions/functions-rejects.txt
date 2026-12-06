@@ -134,10 +134,10 @@ program:1:43-50: Cannot `continue`: its loop has finished.
 --
 exit 1
 
-$ fvi --no-read 'const late = fn () { if (false) { return }; => #ident("break return") }; late().break(1)'
+$ fvi --no-read 'fn late() { if (false) { return }; => #ident("break return") }; late().break(1)'
 --
 stderr:
-program:1:74-88: Cannot return: its function call has finished.
+program:1:65-79: Cannot return: its function call has finished.
 --
 exit 1
 

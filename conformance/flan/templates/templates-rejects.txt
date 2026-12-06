@@ -274,14 +274,14 @@ program:1:24-31: Argument 1 of `.interpolate()` must be an array of `string`s; g
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { value: 1, other: 2 })'
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { other: 2, value: 1 })'
 --
 stderr:
 program:1:36-57: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `other`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { value: 1, name: "q" })'
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { name: "q", value: 1 })'
 --
 stderr:
 program:1:36-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a `name` of type `string`.

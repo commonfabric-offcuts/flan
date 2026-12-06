@@ -4,9 +4,13 @@
 # line is one pair, as
 # `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 iotas.flan:
-const one = iota(); const two = iota()
+const one = iota()
+const two = iota()
 [intrinsics."infix <"(one, two), intrinsics."infix <="(one, two), intrinsics."infix >"(one, two), intrinsics."infix >="(one, two), intrinsics."infix <=>"(one, two) ?? @unordered, intrinsics."infix <=>"(two, one) ?? @unordered]
 [intrinsics."infix <"(two, one), intrinsics."infix <="(two, one), intrinsics."infix >"(two, one), intrinsics."infix >="(two, one), intrinsics."infix <=>"(two, one) ?? @unordered, intrinsics."infix <=>"(one, two) ?? @unordered]
 [intrinsics."infix <"(one, one), intrinsics."infix <="(one, one), intrinsics."infix >"(one, one), intrinsics."infix >="(one, one), intrinsics."infix <=>"(one, one) ?? @unordered, intrinsics."infix <=>"(one, one) ?? @unordered]

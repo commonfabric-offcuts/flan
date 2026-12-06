@@ -2,9 +2,13 @@
 # Inter-type equality of identity-bearing objects: an `iota` is equal only to
 # itself, and so is an object. An object is not equal to its own `iota`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 iotas.flan:
-const a = iota(); const b = iota()
+const a = iota()
+const b = iota()
 [intrinsics."infix :==:"(a, a), intrinsics."infix :!=:"(a, a), intrinsics."infix :==:"(a, b), intrinsics."infix :!=:"(a, b), intrinsics."infix :==:"(b, a)]
 [intrinsics."infix :==:"(iota(), iota()), intrinsics."infix :!=:"(iota(), iota())]
 [a.sequence, b.sequence, intrinsics."infix :==:"(a.sequence, 0), intrinsics."infix :==:"(a, a.sequence)]
@@ -42,7 +46,8 @@ $ fvi --no-read --write-format=compact --load-from=builtIns.flan
 #
 
 held.flan:
-const out = stdout; const mine = iota()
+const out = stdout
+const mine = iota()
 [intrinsics."infix :==:"(out, stdout), intrinsics."infix :==:"([out], [stdout]), intrinsics."infix :==:"({ a: mine }, { a: mine }), intrinsics."infix :==:"({ a: mine }, { a: iota() })]
 [intrinsics."infix :==:"(#T@1(mine), #T@1(mine)), intrinsics."infix :!=:"(#T@1(mine), #T@1(iota())), intrinsics."infix :==:"([mine, 1], [mine, 1.])]
 --

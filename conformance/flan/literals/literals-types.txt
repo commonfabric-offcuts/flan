@@ -41,7 +41,7 @@ $ fvi --write-format=compact '[1, 2]; { a: 1 }; #T@1(2); #0x [0102]; #base64 [x:
 #
 # With getter calls and bracket forms applied.
 #
-$ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] }["a"][0]; #T@1 { x: 2 }.payload["x"]' < null.fval
+$ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] }[@a][0]; #T@1 { x: 2 }.payload[@x]' < null.fval
 3
 4
 1
@@ -76,6 +76,10 @@ $ fvi --write-format=compact '[#T@1(1)][0]; [#T@2 [2]]' < null.fval
 #T@1(1)
 [#T@2[2]]
 --
+
+#
+# Style departure: the space inside the brackets is what this case shows.
+#
 
 $ fvi --write-format=compact '[ #T@1(1)][0]' < null.fval
 #T@1(1)
@@ -117,6 +121,10 @@ exit 1
 #
 # Comments and whitespace inside a literal, as the value syntax allows.
 #
+#
+# Style departure: the spacing is what this case shows.
+#
+
 $ fvi --write-format=compact ' /* c */ [ 1 /* d */ , 2 ] .length ' < null.fval
 2
 --
@@ -124,7 +132,7 @@ $ fvi --write-format=compact ' /* c */ [ 1 /* d */ , 2 ] .length ' < null.fval
 #
 # A list mixing literals and `it`, evaluated once per value read.
 #
-$ fvi --write-format=compact '{ a: 1 }["a"]; it; "a;b".length' < two-values.fval
+$ fvi --write-format=compact '{ a: 1 }[@a]; it; "a;b".length' < two-values.fval
 1
 "a"
 3

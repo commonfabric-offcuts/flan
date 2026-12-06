@@ -50,13 +50,13 @@ exit 3
 # inside a `while`, inside a named block.
 #
 
-$ flan --eval 'fn check(n) { if (n == 2) { exit.break(7) }; => n }; block k { let i = 0; while (true) { core.dataFormats.debug.write(stdout, check(i)); i = i + 1 }; break k => void }'
+$ flan --eval 'fn check(n) { if (n == 2) { exit.break(7) }; return n }; block k { let i = 0; while (true) { core.dataFormats.debug.write(stdout, check(i)); i = i + 1 }; break k => void }'
 0
 1
 --
 exit 7
 
-$ flan --eval 'const e = exit; const f = fn () => e.break(4); [1, 2].length; f()'
+$ flan --eval 'const e = exit; fn f() => e.break(4); [1, 2].length; f()'
 --
 exit 4
 
@@ -98,7 +98,7 @@ exit 1
 # already written, and reads nothing more.
 #
 
-$ fvi 'it == 3 ? exit.break(5) : it' < four.fval
+$ fvi '(it == 3) ? exit.break(5) : it' < four.fval
 1
 2
 --

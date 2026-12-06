@@ -5,6 +5,9 @@
 # winning; a key that is not there is no error. The result is an ordinary
 # record, written as one.
 #
+# Style departure: keys repeat in some records here, so the order of their
+# entries is what a case shows.
+#
 
 $ fvi --no-read --write-format=compact '{ a: void }; { a: void, b: void }'
 {}
@@ -54,7 +57,7 @@ keys.fval:
 --
 
 $ fvi --write-format=compact \
-  '{ keep: (it["keep"]), drop: (it["drop"]), (it["name"]): void }' \
+  '{ keep: (it[@keep]), drop: (it[@drop]), (it[@name]): void }' \
   < keys.fval
 {keep:1}
 --
@@ -103,7 +106,7 @@ $ fvi --no-read --write-format=compact '{ a: [void, 1], b: void }'
 #
 
 $ fvi --no-read --write-format=compact \
-  '{ a: 1, a: void }.size; { a: 1, b: 2, a: void }["b"]; { a: void }.type'
+  '{ a: 1, a: void }.size; { a: 1, b: 2, a: void }[@b]; { a: void }.type'
 0
 2
 @record

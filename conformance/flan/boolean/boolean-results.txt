@@ -24,6 +24,11 @@ $ fvi --no-read --write-format=compact '[false && ((1 / 0) == 1), true || ((1 / 
 [false,true]
 --
 
+#
+# Style departure: the first comparison is not parenthesized, to show that `==`
+# binds tighter than `&&`.
+#
+
 $ fvi --no-read --write-format=compact 'false && stdout.printStr("never") == 1; true || (stdout.printStr("never") == 1)'
 false
 true
@@ -32,6 +37,11 @@ true
 #
 # Precedence: comparisons bind tighter than `&&`, which binds tighter than
 # `||`; a prefix operator binds tighter than all of them.
+#
+
+#
+# Style departure: the comparisons in this section are not parenthesized,
+# since precedence is what they show.
 #
 
 $ fvi --no-read --write-format=compact '[1 == 1 && 2 < 3, 1 == 2 || 2 < 3, true || false && false, (true || false) && false]'

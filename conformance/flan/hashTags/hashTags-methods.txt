@@ -13,10 +13,10 @@ value-1.flan:
 --
 
 value-1-parts.flan:
-#0x ["abc def": 00ff].tag;
-#0x ["abc def": 00ff].blob;
-#0x ["abc def": 00ff].blob.size;
-#0x ["abc def": 00ff].blob[1];
+#0x ["abc def": 00ff].tag
+#0x ["abc def": 00ff].blob
+#0x ["abc def": 00ff].blob.size
+#0x ["abc def": 00ff].blob[1]
 #0x ["abc def": 00ff]
 --
 
@@ -47,8 +47,8 @@ value-2.flan:
 --
 
 value-2-parts.flan:
-#base64 ["": AA].tag;
-#base64 ["": AA].tag.string.length;
+#base64 ["": AA].tag
+#base64 ["": AA].tag.string.length
 #base64 ["": AA].blob
 --
 

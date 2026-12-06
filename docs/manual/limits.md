@@ -268,7 +268,9 @@ some of the stack too.
 Recursion is guaranteed to **256 calls** deep, from a program's top level,
 for each of the shapes in the table below, which the conformance suite tests.
 How far a function reaches past that depends on how deeply its call is
-nested in its body, as the table shows. Past what the stack holds, the run
+nested in its body, as the table shows. The shapes are written as they are
+measured, `=>` results included, though the
+[style guide](./flan/style.md) would write some of them otherwise. Past what the stack holds, the run
 ends with the engine's own error, as for [nesting](#nesting-depth): V8's
 `RangeError: Maximum call stack size exceeded`, as a stack trace on stderr,
 and status `1`.

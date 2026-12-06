@@ -10,7 +10,7 @@ value-1.fval:
 { a: 10, b: true }
 --
 
-$ fvi --write-format=compact 'it.type; it.size; it["a"]; it["b"]' \
+$ fvi --write-format=compact 'it.type; it.size; it[@a]; it[@b]' \
   < value-1.fval
 @record
 2
@@ -18,10 +18,10 @@ $ fvi --write-format=compact 'it.type; it.size; it["a"]; it["b"]' \
 true
 --
 
-$ fvi 'it["c"]' < value-1.fval
+$ fvi 'it[@c]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-7: No such key: `c`.
+stdin: program:1:1-6: No such key: `c`.
 --
 exit 1
 
@@ -52,7 +52,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.size; it["a"]["b"][1]["c"]; it["a"].size; it["a"]["b"].length; it["10"]; it["x y"]; it["a"]' \
+  'it.type; it.size; it[@a][@b][1][@c]; it[@a].size; it[@a][@b].length; it["10"]; it["x y"]; it[@a]' \
   < value-2.fval
 @record
 3
@@ -72,13 +72,18 @@ value-3.fval:
 { 1: "one", a: 2 }
 --
 
-$ fvi --write-format=compact 'it.type; it.size; it["1"]; it["a"]' \
+$ fvi --write-format=compact 'it.type; it.size; it["1"]; it[@a]' \
   < value-3.fval
 @record
 2
 "one"
 2
 --
+
+#
+# Style departure: `it["a"]` is written as a string to show that it names the
+# same property as `it[@a]`.
+#
 
 $ fvi --write-format=compact 'it[@"1"]; it[@a]; it[@a] == it["a"]' < value-3.fval
 "one"
@@ -126,6 +131,11 @@ $ fvi --write-format=compact \
 3
 --
 
+#
+# Style departure: `it["Tag"]` is written as a string, the form this case
+# shows.
+#
+
 $ fvi 'it["Tag"]' < value-4.fval
 --
 stderr:
@@ -140,12 +150,12 @@ exit 1
 #
 
 with.flan:
-{ a: 1 }.with(@b, 2, "c", 3);
-{ a: 1, b: 2 }.with(@a, 9, @a, 10);
-{ a: 1 }.with();
-{ a: 1 }.with(@a, 1);
-{}.with("a b", [1]);
-{ a: 1 }.with(@a);
+{ a: 1 }.with(@b, 2, "c", 3)
+{ a: 1, b: 2 }.with(@a, 9, @a, 10)
+{ a: 1 }.with()
+{ a: 1 }.with(@a, 1)
+{}.with("a b", [1])
+{ a: 1 }.with(@a)
 { a: 1 }.with("b")
 --
 
@@ -186,9 +196,9 @@ exit 1
 #
 
 without.flan:
-{ a: 1, b: 2, c: 3 }.without(@a, "c");
-{ a: 1 }.without(@z);
-{ a: 1 }.without();
+{ a: 1, b: 2, c: 3 }.without(@a, "c")
+{ a: 1 }.without(@z)
+{ a: 1 }.without()
 { a: 1 }.without(@a)
 --
 
@@ -214,9 +224,9 @@ exit 1
 #
 
 overlay.flan:
-{ a: 1, b: 2 }.overlay({ b: 3, c: 4 }, { c: 5 });
-{ a: 1 }.overlay();
-{}.overlay({}, { a: 1 }, {});
+{ a: 1, b: 2 }.overlay({ b: 3, c: 4 }, { c: 5 })
+{ a: 1 }.overlay()
+{}.overlay({}, { a: 1 }, {})
 { a: { x: 1 } }.overlay({ a: { y: 2 } })
 --
 
@@ -243,14 +253,14 @@ exit 1
 #
 
 record-get.flan:
-?{ a: 1 }[@a];
-?{ a: 1 }["a"];
-?{ a: 1 }[@b];
-{ a: 1 }[@b] ?? @none;
-{ a: 1 }["b"] ?? @none;
-{}[@a] ?? @none;
-{ a: 1 }[@a]?;
-{ a: 1 }[@b]?;
+?{ a: 1 }[@a]
+?{ a: 1 }[@a]
+?{ a: 1 }[@b]
+{ a: 1 }[@b] ?? @none
+{ a: 1 }[@b] ?? @none
+{}[@a] ?? @none
+{ a: 1 }[@a]?
+{ a: 1 }[@b]?
 ?{ a: { b: 2 } }[@a][@b]
 --
 

@@ -8,6 +8,9 @@
 # input is a syntax error. Unquoted, a version of `0` is a syntax error both in
 # a program and as FVAL1 input.
 #
+# Style departure: the spacing inside brackets and braces varies, since the
+# forms of the text are what the cases show.
+#
 
 quoted.flan:
 #"J K L@7"(null)
@@ -176,9 +179,9 @@ nested.flan:
 --
 
 nested-parts.flan:
-[ #a.b.c@2(1), #"a..b"(5) ][0];
-[ #a.b.c@2(1), #"a..b"(5) ][1].tag;
-[ #a.b.c@2(1), #"a..b"(5) ][1].payload;
+[ #a.b.c@2(1), #"a..b"(5) ][0]
+[ #a.b.c@2(1), #"a..b"(5) ][1].tag
+[ #a.b.c@2(1), #"a..b"(5) ][1].payload
 [ #a.b.c@2(1), #"a..b"(5) ]
 --
 

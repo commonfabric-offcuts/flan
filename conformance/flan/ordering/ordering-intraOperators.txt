@@ -4,6 +4,10 @@
 # method named `infix ` and then the operator, with the operands as its
 # arguments.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output. Records are written out
+# of key order to show that the order makes no difference.
+#
 
 #
 # Each operator over a spread of types, with the call it is defined as
@@ -118,7 +122,8 @@ true
 --
 
 identity.flan:
-const one = iota(); const two = iota()
+const one = iota()
+const two = iota()
 [one < two, two < one, one <=> one, one <=> two, two <=> one]
 [stderr < stdout, stdout > stderr, stdout <=> stdout, stdout.iota <=> stderr.iota]
 --
@@ -164,7 +169,7 @@ true
 # Spaces around an operator are not required.
 #
 
-$ fvi --no-read --write-format=compact '1<2; 1<=1; 1>2; 2>=2; 1<=>2; "a"<"b"; @a<=>@a; [1]<[2]; { a:1 }["a"]<2; 1<-2; 1>-2; -1<=>-2'
+$ fvi --no-read --write-format=compact '1<2; 1<=1; 1>2; 2>=2; 1<=>2; "a"<"b"; @a<=>@a; [1]<[2]; { a:1 }[@a]<2; 1<-2; 1>-2; -1<=>-2'
 true
 true
 false
@@ -187,7 +192,8 @@ true
 places.flan:
 const less = 1 < 2
 const which = 1 <=> 2
-less; which
+less
+which
 [1 < 2, 2 > 1, 1 <=> 1]
 { a: 1 < 2, b: 2 <=> 1 }
 intrinsics."infix :==:"(1 < 2, 2 > 1)

@@ -49,7 +49,7 @@ $ fvi --no-read 'stdout.printStr("x", style: { background: "white" })' | quote
 "\e[47mx\e[0m"
 --
 
-$ fvi --no-read 'stdout.printStr("x", style: { bold: true, dim: true, color: "brightBlue", background: "black" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { background: "black", bold: true, color: "brightBlue", dim: true })' | quote
 "\e[1;2;94;40mx\e[0m"
 --
 
@@ -70,11 +70,11 @@ $ fvi --no-read 'stdout.printStr("x", style: { color: "#c00" })' | quote
 "\e[38;2;204;0;0mx\e[0m"
 --
 
-$ fvi --no-read 'stdout.printStr("x", style: { color: "#CC0000", background: "xterm255" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { background: "xterm255", color: "#CC0000" })' | quote
 "\e[38;2;204;0;0;48;5;255mx\e[0m"
 --
 
-$ fvi --no-read 'stdout.printStr("x", style: { color: "xterm28", background: "brightWhite" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { background: "brightWhite", color: "xterm28" })' | quote
 "\e[38;5;28;107mx\e[0m"
 --
 
@@ -138,7 +138,7 @@ $ fvi --no-read 'stdout.printStr("x", style: {})' | quote
 "x"
 --
 
-$ fvi --no-read 'stdout.printStr("x", style: { color: null, bold: null })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { bold: null, color: null })' | quote
 "x"
 --
 

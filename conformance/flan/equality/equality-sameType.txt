@@ -5,6 +5,10 @@
 # the opposite of `infix :==:` throughout, and the order of the arguments to
 # make no difference.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output. Records are written out
+# of key order to show that the order makes no difference.
+#
 
 #
 # The types with one value or two: `null`, `undefined`, and `boolean`.

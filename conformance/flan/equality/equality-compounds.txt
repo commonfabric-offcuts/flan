@@ -6,6 +6,10 @@
 # Each line is one pair, as
 # `[a :==: b, a :!=: b, b :==: a, b :!=: a]`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output. Records are written out
+# of key order to show that the order makes no difference.
+#
 
 inner.flan:
 [intrinsics."infix :==:"([1, "x"], [1, 2]), intrinsics."infix :!=:"([1, "x"], [1, 2]), intrinsics."infix :==:"([1, 2], [1, "x"]), intrinsics."infix :!=:"([1, 2], [1, "x"])]
@@ -109,7 +113,7 @@ nested.fval:
 
 nested.flan:
 [intrinsics."infix :==:"(it, [[[[1, { a: [2., "x", void] }]]], { b: #T@1 [nan, -0.] }]), intrinsics."infix :==:"(it, [[[[1, { a: [2., "x", void] }]]], { b: #T@1 [nan, 0.] }])]
-[intrinsics."infix :==:"(it, it), intrinsics."infix :!=:"(it, it), intrinsics."infix :==:"(it[0], it[1]), intrinsics."infix :==:"(it[1]["b"].payload[0], nan)]
+[intrinsics."infix :==:"(it, it), intrinsics."infix :!=:"(it, it), intrinsics."infix :==:"(it[0], it[1]), intrinsics."infix :==:"(it[1][@b].payload[0], nan)]
 --
 
 $ fvi --write-format=compact --load-from=nested.flan < nested.fval

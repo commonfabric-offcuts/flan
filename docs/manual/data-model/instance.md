@@ -265,7 +265,7 @@ $ fvi --no-read '#"widget"(1).tag'
 $ fvi 'it.tag.string' <<<'#Donut@2 { filled: false, coated: true }'
 "Donut@2"
 
-$ fvi 'it.payload["filled"]' <<<'#Donut@2 { filled: false, coated: true }'
+$ fvi 'it.payload[@filled]' <<<'#Donut@2 { filled: false, coated: true }'
 false
 ```
 

@@ -2,6 +2,9 @@
 # Coercions between arrays and the types whose elements or entries an
 # array holds, and the spreads which convert by them.
 #
+# Style departure: records are written out of key order to show the order of
+# the result.
+#
 
 #
 # Arrays, and back: `string`, `blob`, and `record` to `array`, and the exact
@@ -78,7 +81,7 @@ $ fvi --no-read --write-format=compact '{ a: 1, ...[{ key: @a, value: 9 }] }'
 {a:9}
 --
 
-$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => i == 1 ? "B" : c) as @string'
+$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as @string'
 "aBc"
 --
 

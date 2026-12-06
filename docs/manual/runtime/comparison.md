@@ -102,7 +102,10 @@ only to itself:
 
 ```
 $ fvi --no-read --write-format=compact 'const mine = iota()
-mine :==: mine; mine :==: iota(); stdout :==: stdout; stdout :==: stderr'
+mine :==: mine
+mine :==: iota()
+stdout :==: stdout
+stdout :==: stderr'
 true
 false
 true
@@ -207,7 +210,8 @@ ordered by sequence number, an object by that of its `iota`. Those made by a
 program count up from `0`, and the built-in ones have negative numbers:
 
 ```
-$ fvi --no-read --write-format=compact 'const one = iota(); const two = iota()
+$ fvi --no-read --write-format=compact 'const one = iota()
+const two = iota()
 [one :<: two, two :<: one, iota.iota :<: one]'
 [true,false,true]
 ```
@@ -384,7 +388,8 @@ Two [hashes](../data-model/hash.md) of different algorithm tags are
 unequal, and ordered by their tags.
 
 ```
-$ fvi --no-read --write-format=compact 'const one = #0x[01].hash(@sha256); const two = #0x[01].hash(@flan)
+$ fvi --no-read --write-format=compact 'const one = #0x[01].hash(@sha256)
+const two = #0x[01].hash(@flan)
 [one == two, two < one]'
 [false,true]
 ```
@@ -395,7 +400,12 @@ its `iota`, whatever its class:
 
 ```
 $ fvi --no-read --write-format=compact 'const mine = iota()
-mine == mine; mine == iota(); stdout == stdout; stdout == stderr; stderr < stdout; stdout == iota'
+mine == mine
+mine == iota()
+stdout == stdout
+stdout == stderr
+stderr < stdout
+stdout == iota'
 true
 false
 true

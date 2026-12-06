@@ -15,7 +15,7 @@ values.fval:
 }
 --
 
-$ fvi '[...it["s"]]' < values.fval
+$ fvi '[...it[@s]]' < values.fval
 [
   "a",
   "b",
@@ -23,7 +23,7 @@ $ fvi '[...it["s"]]' < values.fval
 ]
 --
 
-$ fvi '[...it["r"]]' < values.fval
+$ fvi '[...it[@r]]' < values.fval
 [
   {
     key: @a,
@@ -32,86 +32,86 @@ $ fvi '[...it["r"]]' < values.fval
 ]
 --
 
-$ fvi '[...it["b"]]' < values.fval
+$ fvi '[...it[@b]]' < values.fval
 [
   1
 ]
 --
 
-$ fvi '[...it["i"]]' < values.fval
+$ fvi '[...it[@i]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Cannot convert a value of type `instance` to `array`.
+stdin: program:1:5-10: Cannot convert a value of type `instance` to `array`.
 --
 exit 1
 
-$ fvi '[...it["n"]]' < values.fval
+$ fvi '[...it[@n]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Cannot convert a value of type `null` to `array`.
+stdin: program:1:5-10: Cannot convert a value of type `null` to `array`.
 --
 exit 1
 
-$ fvi '[...it["u"]]' < values.fval
+$ fvi '[...it[@u]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Cannot convert a value of type `undefined` to `array`.
+stdin: program:1:5-10: Cannot convert a value of type `undefined` to `array`.
 --
 exit 1
 
-$ fvi '[...it["x"]]' < values.fval
+$ fvi '[...it[@x]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Cannot convert a value of type `int` to `array`.
+stdin: program:1:5-10: Cannot convert a value of type `int` to `array`.
 --
 exit 1
 
-$ fvi '[...it["y"]]' < values.fval
+$ fvi '[...it[@y]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: Cannot convert a value of type `symbol` to `array`.
+stdin: program:1:5-10: Cannot convert a value of type `symbol` to `array`.
 --
 exit 1
 
-$ fvi '{ ...it["a"] }' < values.fval
+$ fvi '{ ...it[@a] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+stdin: program:1:6-11: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
-$ fvi '{ ...it["j"] }' < values.fval
+$ fvi '{ ...it[@j] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Cannot convert a value of type `instance` to `record`.
+stdin: program:1:6-11: Cannot convert a value of type `instance` to `record`.
 --
 exit 1
 
-$ fvi '{ ...it["s"] }' < values.fval
+$ fvi '{ ...it[@s] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Cannot convert a value of type `string` to `record`.
+stdin: program:1:6-11: Cannot convert a value of type `string` to `record`.
 --
 exit 1
 
-$ fvi '{ ...it["n"] }' < values.fval
+$ fvi '{ ...it[@n] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Cannot convert a value of type `null` to `record`.
+stdin: program:1:6-11: Cannot convert a value of type `null` to `record`.
 --
 exit 1
 
-$ fvi '{ ...it["u"] }' < values.fval
+$ fvi '{ ...it[@u] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Cannot convert a value of type `undefined` to `record`.
+stdin: program:1:6-11: Cannot convert a value of type `undefined` to `record`.
 --
 exit 1
 
-$ fvi '{ ...it["f"] }' < values.fval
+$ fvi '{ ...it[@f] }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Cannot convert a value of type `float` to `record`.
+stdin: program:1:6-11: Cannot convert a value of type `float` to `record`.
 --
 exit 1
 
@@ -144,49 +144,49 @@ exit 1
 # the first error stops the construction.
 #
 
-$ fvi '[...it["q"]]' < values.fval
+$ fvi '[...it[@q]]' < values.fval
 --
 stderr:
-stdin: program:1:5-11: No such key: `q`.
+stdin: program:1:5-10: No such key: `q`.
 --
 exit 1
 
-$ fvi '[...it["a"][1]]' < values.fval
+$ fvi '[...it[@a][1]]' < values.fval
 --
 stderr:
-stdin: program:1:5-14: Index 1 out of range (length 1).
+stdin: program:1:5-13: Index 1 out of range (length 1).
 --
 exit 1
 
-$ fvi '{ ...it["r"].x }' < values.fval
+$ fvi '{ ...it[@r].x }' < values.fval
 --
 stderr:
-stdin: program:1:6-14: Cannot get `.x` of a value of type `record`.
+stdin: program:1:6-13: Cannot get `.x` of a value of type `record`.
 --
 exit 1
 
-$ fvi '[...[(it["q"])]]' < values.fval
+$ fvi '[...[(it[@q])]]' < values.fval
 --
 stderr:
-stdin: program:1:7-13: No such key: `q`.
+stdin: program:1:7-12: No such key: `q`.
 --
 exit 1
 
-$ fvi '{ a: (it["q"]), ...it["a"] }' < values.fval
+$ fvi '{ a: (it[@q]), ...it[@a] }' < values.fval
 --
 stderr:
-stdin: program:1:7-13: No such key: `q`.
+stdin: program:1:7-12: No such key: `q`.
 --
 exit 1
 
-$ fvi '{ ...it["a"], a: (it["q"]) }' < values.fval
+$ fvi '{ ...it[@a], a: (it[@q]) }' < values.fval
 --
 stderr:
-stdin: program:1:6-12: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+stdin: program:1:6-11: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
-$ fvi '[[...it["r"]]]' < values.fval
+$ fvi '[[...it[@r]]]' < values.fval
 [
   [
     {

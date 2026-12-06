@@ -47,7 +47,7 @@ $ fvi --no-read --write-format=compact 'globals.tag.type; globals.tag.string'
 "core.Globals"
 --
 
-$ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.args' a
+$ fvi --no-read --write-format=compact 'globals.payload[@args]; globals.args' a
 ["a"]
 ["a"]
 --
@@ -213,7 +213,7 @@ $ fvi --no-read --write-format=debug:compact '1; globals' | head -c 30
 #core.Globals{args:[],argv:[
 -- no-newline
 
-$ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.payload["argv"].length' x
+$ fvi --no-read --write-format=compact 'globals.payload[@args]; globals.payload[@argv].length' x
 ["x"]
 5
 --

@@ -4,6 +4,10 @@
 # second, `@"=="` for two which are equal, and `@">"` for a first value which
 # is after the second.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output. Records are written out
+# of key order to show that the order makes no difference.
+#
 
 #
 # A result is a `symbol`.

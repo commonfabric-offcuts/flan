@@ -38,7 +38,7 @@ $ fvi --no-read --write-format=compact 'const ?n = void; const r = { a: 1 }; [[1
 # of the literal.
 #
 
-$ fvi --no-read --write-format=compact 'const f = fn (s, v) { stdout.printStr(s); => v }; [f("e\n", 1), (f("i\n", 2)): f("v\n", @x), (f("j\n", 0)): ?f("w\n", @y)]'
+$ fvi --no-read --write-format=compact 'fn f(s, v) { stdout.printStr(s); return v }; [f("e\n", 1), (f("i\n", 2)): f("v\n", @x), (f("j\n", 0)): ?f("w\n", @y)]'
 e
 i
 v
@@ -133,7 +133,7 @@ exit 2
 # bracket form, which holds one expression.
 #
 
-$ fvi --no-read --write-format=compact 'const c = true; [c ? 1 : 2, 0 == 0 ? @y : @n]'
+$ fvi --no-read --write-format=compact 'const c = true; [c ? 1 : 2, (0 == 0) ? @y : @n]'
 [1,@y]
 --
 

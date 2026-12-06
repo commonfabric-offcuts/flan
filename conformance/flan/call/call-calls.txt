@@ -50,7 +50,7 @@ $ fvi --no-read --write-format=debug:compact '[iota][0]()'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact '{ f: iota }["f"]().sequence'
+$ fvi --no-read --write-format=debug:compact '{ f: iota }[@f]().sequence'
 0
 --
 
@@ -166,10 +166,10 @@ program:1:1-10: Cannot call a value of type `instance`.
 --
 exit 1
 
-$ fvi --no-read '{ f: 1 }["f"]()'
+$ fvi --no-read '{ f: 1 }[@f]()'
 --
 stderr:
-program:1:1-15: Cannot call a value of type `int`.
+program:1:1-14: Cannot call a value of type `int`.
 --
 exit 1
 

@@ -119,6 +119,10 @@ of its own.
 * A fenced block whose first line begins with `$ ` is a command example, which
   `scripts/dev-lint --docs` runs: see "Command examples" in
   [building](./building.md#command-examples).
+* The Flan in an example follows the manual's
+  [style guide](../manual/flan/style.md). An example which departs from it
+  on purpose says why, in the prose around it or in a Flan comment (see the
+  [Flan coding guidelines](./coding-guidelines/flan.md)).
 
 ## Word choice
 

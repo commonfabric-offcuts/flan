@@ -147,7 +147,7 @@ program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 $ fvi --no-read --write-format=compact 'intrinsics.record(@a, 1, "b", 2, @a, 3)'
 {a:3,b:2}
 
-$ fvi --no-read --write-format=compact 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { value: "x", keywords: { minWidth: 3 } })'
+$ fvi --no-read --write-format=compact 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords: { minWidth: 3 }, value: "x" })'
 "a1bx  c"
 ```
 

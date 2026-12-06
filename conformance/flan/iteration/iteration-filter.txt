@@ -5,16 +5,19 @@
 # in order, with no holes, so that indices are renumbered. The result must
 # be a `boolean`: anything else, `void` included, is an error.
 #
+# Style departure: records are written out of key order to show that the
+# methods visit their keys in key order.
+#
 
 $ fvi --no-read --write-format=compact '[[1, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0), [1, void * 2, 3].filter(fn (i, v) => true), [].filter(fn (i, v) => true)]'
 [[2,4],[1,3],[]]
 --
 
-$ fvi --no-read --write-format=compact 'let seen = []; const f = [@a, void, @b, @c].filter(fn (i, v) { seen = [...seen, i]; => v != @b }); [f, seen]'
+$ fvi --no-read --write-format=compact 'let seen = []; const f = [@a, void, @b, @c].filter(fn (i, v) { seen = [...seen, i]; return v != @b }); [f, seen]'
 [[@a,@c],[0,2,3]]
 --
 
-$ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 20 }; let seen = []; const f = r.filter(fn (k, v) { seen = [...seen, k]; => v < 10 }); [f, seen]'
+$ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 20 }; let seen = []; const f = r.filter(fn (k, v) { seen = [...seen, k]; return v < 10 }); [f, seen]'
 [{a:1,c:3},[@a,@b,@c]]
 --
 
@@ -34,11 +37,11 @@ $ fvi --no-read --write-format=compact '[[1, 2].filter(fn (i, v) => true), { a: 
 # Escapes pass through, as with `forEach`.
 #
 
-$ fvi --no-read --write-format=compact 'block found { [5, 6, 7].filter(fn (i, v) { if (v == 6) { break found => i }; => true }); => @none }'
+$ fvi --no-read --write-format=compact 'block found { [5, 6, 7].filter(fn (i, v) { if (v == 6) { break found => i }; return true }); => @none }'
 1
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; while (true) { { a: 1, b: 2 }.filter(fn (k, v) { if (k == @b) { break }; n = n + 1; => true }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; while (true) { { a: 1, b: 2 }.filter(fn (k, v) { if (k == @b) { break }; n = n + 1; return true }) }; n'
 1
 --
 

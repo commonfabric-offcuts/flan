@@ -7,7 +7,7 @@
 #
 
 prog.flan:
-const n = it.length;
+const n = it.length
 [n, ...xs]
 --
 
@@ -15,7 +15,7 @@ $ flan --debug-ast prog.flan
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     span: {
-      length: 31,
+      length: 30,
       start: 0
     },
     statements: [
@@ -27,7 +27,7 @@ $ flan --debug-ast prog.flan
                 name: @xs,
                 span: {
                   length: 2,
-                  start: 28
+                  start: 27
                 }
               },
               #core.flan.ast.Literal@1 {
@@ -37,7 +37,7 @@ $ flan --debug-ast prog.flan
             name: @"infix as",
             span: {
               length: 2,
-              start: 28
+              start: 27
             },
             target: #core.flan.ast.Intrinsics@1(null)
           }
@@ -45,7 +45,7 @@ $ flan --debug-ast prog.flan
         name: @concat,
         span: {
           length: 10,
-          start: 21
+          start: 20
         },
         target: #core.flan.ast.Call@1 {
           args: [
@@ -53,14 +53,14 @@ $ flan --debug-ast prog.flan
               name: @n,
               span: {
                 length: 1,
-                start: 22
+                start: 21
               }
             }
           ],
           name: @array,
           span: {
             length: 1,
-            start: 22
+            start: 21
           },
           target: #core.flan.ast.Intrinsics@1(null)
         }
@@ -92,7 +92,7 @@ $ flan --debug-ast prog.flan
     ]
   },
   span: {
-    length: 31,
+    length: 30,
     path: "prog.flan",
     start: 0
   }

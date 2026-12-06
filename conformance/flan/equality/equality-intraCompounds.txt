@@ -6,6 +6,10 @@
 # `[-0.]` is not equal to `[0.]`. Each line is one pair, as
 # `[a == b, a != b, b == a, b != a]`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output. Records are written out
+# of key order to show that the order makes no difference.
+#
 
 arrays.flan:
 [intrinsics."infix =="([], []), intrinsics."infix !="([], []), intrinsics."infix =="([], []), intrinsics."infix !="([], [])]
@@ -18,7 +22,8 @@ arrays.flan:
 [intrinsics."infix =="([1, nan], [1, nan]), intrinsics."infix !="([1, nan], [1, nan]), intrinsics."infix =="([1, nan], [1, nan]), intrinsics."infix !="([1, nan], [1, nan])]
 [intrinsics."infix =="([-0.], [0.]), intrinsics."infix !="([-0.], [0.]), intrinsics."infix =="([0.], [-0.]), intrinsics."infix !="([0.], [-0.])]
 [intrinsics."infix =="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix !="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix =="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix !="([1.5, [2.5]], [1.5, [2.5]])]
-const a = [nan]; const b = [1, [2]]
+const a = [nan]
+const b = [1, [2]]
 [intrinsics."infix =="(a, a), intrinsics."infix !="(a, a), intrinsics."infix =="(b, b), intrinsics."infix !="(b, b), a."op =="(a), b."op =="(b)]
 --
 

@@ -67,7 +67,7 @@ $ fvi --no-read --write-format=compact 'fn f(...xs, sep: ?s) => [xs, s ?? ","]; 
 # after all the positional arguments, in the order written.
 #
 
-$ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = [...log, x]; => x }; fn f(a, ...more, k: v, j: w) => [a, more, v, w]; f(note(1), ...[note(2)], j: note(3), k: note(4)); log'
+$ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = [...log, x]; return x }; fn f(a, ...more, k: v, j: w) => [a, more, v, w]; f(note(1), ...[note(2)], j: note(3), k: note(4)); log'
 [1,[2],4,3]
 [1,2,3,4]
 --

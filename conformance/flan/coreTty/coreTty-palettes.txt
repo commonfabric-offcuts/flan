@@ -53,7 +53,7 @@ $ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: 
 {int:{color:"xterm1"},key:{color:"xterm12"}}
 --
 
-$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: { ansi16: "blue", rgb: "#5454b4" }, background: null }, key: null }, @ansi16)'
+$ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { background: null, color: { ansi16: "blue", rgb: "#5454b4" } }, key: null }, @ansi16)'
 {int:{background:null,color:"blue"},key:null}
 --
 
@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: 
 # color is taken whole, so overlaying commutes with resolving.
 #
 
-$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true }, string: { color: "green" } }, { int: { color: null, dim: true }, key: null, float: { color: "blue" } })'
+$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true }, string: { color: "green" } }, { float: { color: "blue" }, int: { color: null, dim: true }, key: null })'
 {float:{color:"blue"},int:{bold:true,dim:true},string:{color:"green"}}
 --
 

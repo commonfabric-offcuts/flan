@@ -3,14 +3,14 @@
     #base64["Odd Tag": AQID],
     #base64[com.example.digest: AQID]
   ],
-  quants: [
-    #quant["square meter": 2.5],
-    #quant[com.example.furlong: 3]
-  ],
   instances: [
     #core.Widget { x: 1 },
     #"widget"(@sym),
     #"Odd Tag" [1, 2],
     #""(null)
+  ],
+  quants: [
+    #quant["square meter": 2.5],
+    #quant[com.example.furlong: 3]
   ]
 }

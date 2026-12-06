@@ -424,13 +424,13 @@ ends reset, so that what is printed does not change the style of what
 follows it.
 
 ```
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { key: { bold: true }, int: { color: "blue" }, string: { color: "green" } })' | cat -v
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { int: { color: "blue" }, key: { bold: true }, string: { color: "green" } })' | cat -v
 {^[[1ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,true]}
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { key: { color: "red" }, int: { color: "xterm28" }, string: { color: "#a6e22e", background: "brightBlack" } })' | cat -v
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { int: { color: "xterm28" }, key: { color: "red" }, string: { background: "brightBlack", color: "#a6e22e" } })' | cat -v
 {^[[31ma^[[0m:[^[[38;5;28m1^[[0m,^[[38;2;166;226;46;100m"x"^[[0m]}
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: 1 }, width: 50, palette: { key: { color: "red" }, border: { background: "white" } })' | cat -v
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: 1 }, width: 50, palette: { border: { background: "white" }, key: { color: "red" } })' | cat -v
 ^[[47m                                                  ^[[0m
 ^[[47m ^[[0m{                                               ^[[47m ^[[0m
 ^[[47m ^[[0m  ^[[31ma^[[0m: 1                                          ^[[47m ^[[0m

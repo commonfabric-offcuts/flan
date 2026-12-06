@@ -18,7 +18,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.size; it[0]; it[1]; it[2].length; it[3].length; it[4]["a"]; it[5]' \
+  'it.size; it[0]; it[1]; it[2].length; it[3].length; it[4][@a]; it[5]' \
   < value-1.fval
 6
 1

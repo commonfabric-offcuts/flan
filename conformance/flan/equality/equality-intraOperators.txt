@@ -3,6 +3,9 @@
 # intrinsics object's method `infix ==` or `infix !=`, with the operands as
 # its arguments.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 #
 # Each operator over the types whose values the intrinsics compare, with the
@@ -117,7 +120,7 @@ true
 # With no spaces around the operator.
 #
 
-$ fvi --no-read --write-format=compact '1==1; 1!=1; "a"=="a"; @a!=@b; [1][0]==1; { a:1 }["a"]!=1'
+$ fvi --no-read --write-format=compact '1==1; 1!=1; "a"=="a"; @a!=@b; [1][0]==1; { a:1 }[@a]!=1'
 true
 false
 true
@@ -136,7 +139,8 @@ places.flan:
 [1 == 1, 1 != 1]
 { a: 1 == 1, b: 1 != 1 }
 #T@1(1 == 1)
-const a = 1 == 1; const b =1!=1
+const a = 1 == 1
+const b =1!=1
 [a, b]
 [4, 5][[1 == 1].length]
 intrinsics."infix =="(1 == 1, true)

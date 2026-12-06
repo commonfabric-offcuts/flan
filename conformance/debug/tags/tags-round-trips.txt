@@ -8,6 +8,9 @@
 # `widget`, since an unquoted instance tag that is a single identifier needs a
 # version.
 #
+# Style departure: the spacing is that of the canonical text, which is what the
+# cases show.
+#
 
 indented-1.flan:
 #"J K L@7"(null)

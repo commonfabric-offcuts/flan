@@ -45,9 +45,9 @@ to it, written the same way in the `debug` form, and with the same hash.
 Beyond an instance's `.type`, `.tag`, and `.payload`, a `globals` has a
 shortcut getter for each payload field:
 
-* `.args` -- The same as `.payload["args"]`.
-* `.argv` -- The same as `.payload["argv"]`.
-* `.env` -- The same as `.payload["env"]`.
+* `.args` -- The same as `.payload[@args]`.
+* `.argv` -- The same as `.payload[@argv]`.
+* `.env` -- The same as `.payload[@env]`.
 
 ### Output forms
 
@@ -98,7 +98,7 @@ $ fvi --no-read --write-format=compact 'globals.args' one '[2]'
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
 ["one",[2]]
 
-$ FOO=bar fvi --no-read 'globals.env["FOO"]'
+$ FOO=bar fvi --no-read 'globals.env[@FOO]'
 "bar"
 
 $ fvi --no-read 'globals.argv[1]'

@@ -109,6 +109,20 @@ bracketed by a line holding just `#` before and after its text:
 #
 ```
 
+The Flan in a case file, in its command lines and its `.flan` file sections,
+follows the manual's [style guide](../docs/manual/flan/style.md), as the
+[Flan coding guidelines](../docs/development/coding-guidelines/flan.md) say.
+A case which departs from it on purpose, because the departure is what it
+tests, says so in a comment beginning `Style departure:`, in the file's header
+when it applies to the whole file, and otherwise just above the command:
+
+```
+#
+# Style departure: the comparisons in this section are not parenthesized,
+# since precedence is what they show.
+#
+```
+
 ### File sections
 
 ```

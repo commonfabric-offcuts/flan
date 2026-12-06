@@ -7,6 +7,9 @@
 # unordered; the other four answer `true` or `false`, from the first
 # argument's method `op <=>`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 answers.flan:
 [intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2) ?? @unordered, intrinsics."infix <=>"(2, 1) ?? @unordered]

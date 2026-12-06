@@ -5,6 +5,10 @@
 # continued across lines by putting it in parentheses. Most programs here
 # are files, given with `--load-from`.
 #
+# Style departure: line breaks and `;` are placed as each case needs, since
+# they are what this file shows; some programs end lines with `;` or put
+# several statements on a line.
+#
 
 value.fval:
 { a: [1, 2], b: "xy" }
@@ -15,8 +19,8 @@ value.fval:
 #
 
 lines.flan:
-it["a"]
-it["b"]
+it[@a]
+it[@b]
 it.size
 --
 
@@ -33,7 +37,7 @@ $ fvi --write-format=compact --load-from=lines.flan < value.fval
 #
 
 newExpressions.flan:
-it["b"]
+it[@b]
 ["b"]
 it.size
 (1).type
@@ -68,7 +72,7 @@ exit 1
 #
 
 chain.flan:
-(it["b"]
+(it[@b]
   .length)
 (it
   .hash(@fid1)
@@ -144,7 +148,7 @@ it.size // The size.
    comment. */
 it /* spans
 lines */ .type
-it["a"] /* one line */ .length
+it[@a] /* one line */ .length
 
 // Trailing comment.
 --
@@ -162,8 +166,8 @@ $ fvi --write-format=compact --load-from=comments.flan < value.fval
 
 mixed.flan:
 it.size; it.type
-it["b"];
-it["a"]; it["b"].length;
+it[@b];
+it[@a]; it[@b].length;
 --
 
 $ fvi --write-format=compact --load-from=mixed.flan < value.fval

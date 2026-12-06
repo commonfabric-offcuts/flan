@@ -4,6 +4,9 @@
 # is the one method of the ordering intrinsics: there are no methods `op :<:`,
 # `op :<=:`, `op :>:`, and `op :>=:`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 $ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); (2)."op :<=>:"(1); (1)."op :<=>:"(1); (1)."op :<=>:"(2).type; (1)."op :<=>:"(2).string'
 @"<"

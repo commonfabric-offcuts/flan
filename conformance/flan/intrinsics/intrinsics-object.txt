@@ -3,6 +3,9 @@
 # standard global environment as `intrinsics`, whose methods the comparison
 # operators and instance literals with expressions in them are calls of.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 #
 # Its type, class, and `iota`, which is that of a built-in object.

@@ -60,7 +60,7 @@ of those from one of these.
 
 Besides [an instance's](../data-model/instance.md#methods):
 
-* `.defaultPalettes` -- The same as `.payload["defaultPalettes"]`: a record
+* `.defaultPalettes` -- The same as `.payload[@defaultPalettes]`: a record
   with the keys `light` and `dark`, each a palette record, `fvi`'s
   [default palettes](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
   for that color mode, colors per depth included.
@@ -99,7 +99,7 @@ Besides [an instance's](../data-model/instance.md#methods):
 $ fvi --no-read --write-format=compact 'core.tty.resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
 {int:{color:"xterm148"},key:{color:"xterm61"}}
 
-$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true } }, { int: { color: null }, key: null, float: { color: "blue" } })'
+$ fvi --no-read --write-format=compact 'core.tty.overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true } }, { float: { color: "blue" }, int: { color: null }, key: null })'
 {float:{color:"blue"},int:{bold:true}}
 
 $ fvi --no-read --write-format=compact '[core.tty.modeOf("#808080"), core.tty.modeOf("#7f7f7f"), core.tty.modeOf("brightWhite")]'

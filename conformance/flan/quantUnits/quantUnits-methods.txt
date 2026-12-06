@@ -13,10 +13,10 @@ value-1.flan:
 --
 
 value-1-parts.flan:
-#quant ["abc def": -5].type;
-#quant ["abc def": -5].unit;
-#quant ["abc def": -5].unit.string;
-#quant ["abc def": -5].value;
+#quant ["abc def": -5].type
+#quant ["abc def": -5].unit
+#quant ["abc def": -5].unit.string
+#quant ["abc def": -5].value
 #quant ["abc def": -5]
 --
 

@@ -179,7 +179,7 @@ spread   ::= "..." expression
   page on Flan AST types.
 
 ```
-$ fvi '{ n: it.length, first: it[0] }' <<<'[10, 20]'
+$ fvi '{ first: it[0], n: it.length }' <<<'[10, 20]'
 {
   first: 10,
   n: 2
@@ -276,11 +276,11 @@ from pairs as `.with()` does, starting from an empty record.
 Properties are always accessed with bracket syntax (`["key"]`), not dot syntax
 (not `.key`). The dot syntax is reserved for the methods of the type, so
 `it.size` is the count of properties even if the record happens to have a
-property named `size`; that property is `it["size"]`. A record has no
+property named `size`; that property is `it[@size]`. A record has no
 `.length`, since its properties are unordered.
 
 ```
-$ fvi 'it["x"]' <<<'{ x: 10.2, y: 56.7 }'
+$ fvi 'it[@x]' <<<'{ x: 10.2, y: 56.7 }'
 10.2
 
 $ fvi 'it.size' <<<'{ x: 10.2, y: 56.7 }'

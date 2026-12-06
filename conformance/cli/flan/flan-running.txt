@@ -6,16 +6,16 @@
 
 prog.flan:
 // Prints its arguments, and how many there are.
-const args = globals.args;
-core.dataFormats.debug.write(stdout, args, layout: @compact);
-stdout.printStr("count: ");
-core.dataFormats.debug.write(stdout, args.length);
+const args = globals.args
+core.dataFormats.debug.write(stdout, args, layout: @compact)
+stdout.printStr("count: ")
+core.dataFormats.debug.write(stdout, args.length)
 args.length
 --
 
 errout.flan:
-stdout.printStr("out\n");
-stderr.printStr("err\n");
+stdout.printStr("out\n")
+stderr.printStr("err\n")
 stdout.printStr("out again\n")
 --
 

@@ -3,6 +3,9 @@
 # never an error. Each line is one pair, as
 # `[a :==: b, a :!=: b, b :==: a, b :!=: a]`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 #
 # `int` and `float` are different types, so no `int` is equal to a `float`,

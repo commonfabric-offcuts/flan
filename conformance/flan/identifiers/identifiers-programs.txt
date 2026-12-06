@@ -106,15 +106,15 @@ program:1:1-10: Cannot get `._x` of a value of type `instance`.
 --
 exit 1
 
-$ fvi --read-value='{ a_b: 1 }' --write-format=compact 'it["a_b"]; it._'
+$ fvi --read-value='{ a_b: 1 }' --write-format=compact 'it[@a_b]; it._'
 1
 --
 stderr:
---read-value #1: program:1:12-15: Cannot get `._` of a value of type `record`.
+--read-value #1: program:1:11-14: Cannot get `._` of a value of type `record`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '{ _: @_x, a_b: #_x@1 [1] }["_"]'
+$ fvi --no-read --write-format=compact '{ _: @_x, a_b: #_x@1 [1] }[@_]'
 @_x
 --
 

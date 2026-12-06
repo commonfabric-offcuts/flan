@@ -62,7 +62,7 @@ false
 # calls, bracket forms, and calls which follow that.
 #
 
-$ fvi --write-format=compact '~it[2]["n"]; ~it.length; !(it[0]); ~(it[1])' \
+$ fvi --write-format=compact '~it[2][@n]; ~it.length; !(it[0]); ~(it[1])' \
   < values.fval
 0
 -4
@@ -71,7 +71,7 @@ false
 --
 
 $ fvi --no-read --write-format=compact \
-  '~[1, 2].length; ~"abc".length; !{ a: true }["a"]; ~iota().sequence'
+  '~[1, 2].length; ~"abc".length; !{ a: true }[@a]; ~iota().sequence'
 -3
 -4
 false
@@ -192,6 +192,11 @@ true
 true
 true
 --
+
+#
+# Style departure: the spacing varies, since accepting it is what this case
+# shows.
+#
 
 $ fvi --no-read --write-format=compact '[!true,~1]; [!true ,~1 ]; !(true)==false'
 [false,-2]

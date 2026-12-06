@@ -4,6 +4,9 @@
 # writes it, unquoted. FVAL1 itself has no quoted tags: the same text as FVAL1
 # input is a syntax error.
 #
+# Style departure: the spacing inside brackets and braces varies, since the
+# forms of the text are what the cases show.
+#
 
 source-1.flan:
 [ #a.b.c@2(1), #x.Y@3(2), #"a.b@1"(8), #"Widget@1"(9) ]

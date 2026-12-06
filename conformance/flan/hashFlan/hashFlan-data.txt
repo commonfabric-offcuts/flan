@@ -3,6 +3,9 @@
 # differs from the `fid1` digest of the same value, and which, like `fid1`,
 # depends on the value and not on its text.
 #
+# Style departure: records are written out of key order to show that the order
+# makes no difference.
+#
 
 values.fval:
 null true 1 1. "hello" @sym #0x[0102] [1, void * 2, 3] { b: 2, a: 1 }

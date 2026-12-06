@@ -7,6 +7,10 @@
 # whose comparison is a runtime error. A comparison that is settled above the
 # level past the limit is not an error.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output. Records are written out
+# of key order to show that the order makes no difference.
+#
 
 #
 # Arrays: at the limit; past it but differing above it, or one and the
@@ -18,7 +22,8 @@ const one = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[
 const same = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 const two = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[2]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 [intrinsics."infix :==:"(one, same), intrinsics."infix :!=:"(one, same), intrinsics."infix :==:"(one, two), intrinsics."infix :!=:"(one, two), one."op :==:"(same)]
-const deep = [one]; const deepSame = [same]
+const deep = [one]
+const deepSame = [same]
 [intrinsics."infix :==:"([deep, 1], [deepSame, 2, 3]), intrinsics."infix :==:"([1, deep], [2, deepSame]), intrinsics."infix :==:"([deep], [deepSame, 0]), intrinsics."infix :==:"({ a: deep }, { b: deepSame })]
 [intrinsics."infix :==:"(deep, deep), intrinsics."infix :!=:"(deep, deep), intrinsics."infix :==:"([deep], [deep])]
 "before"
@@ -33,7 +38,7 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 "before"
 --
 stderr:
-arrays.flan:9:1-39: Cannot compare the values: nesting too deep: more than 512 levels.
+arrays.flan:10:1-39: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -93,7 +98,8 @@ const one = { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k
 const same = { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: 1 } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }
 const two = { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: { k: 2 } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }
 [intrinsics."infix :==:"(one, same), intrinsics."infix :!=:"(one, same), intrinsics."infix :==:"(one, two), intrinsics."infix :!=:"(one, two), one."op :==:"(same)]
-const deep = { k: one }; const deepSame = { k: same }
+const deep = { k: one }
+const deepSame = { k: same }
 [intrinsics."infix :==:"([deep, 1], [deepSame, 2, 3]), intrinsics."infix :==:"([1, deep], [2, deepSame]), intrinsics."infix :==:"([deep], [deepSame, 0]), intrinsics."infix :==:"({ a: deep }, { b: deepSame })]
 [intrinsics."infix :==:"(deep, deep), intrinsics."infix :!=:"(deep, deep), intrinsics."infix :==:"([deep], [deep])]
 "before"
@@ -108,7 +114,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 "before"
 --
 stderr:
-records.flan:9:1-39: Cannot compare the values: nesting too deep: more than 512 levels.
+records.flan:10:1-39: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -174,7 +180,8 @@ const one = core.dataFormats.fval1.read(stdin)
 const same = core.dataFormats.fval1.read(stdin)
 const two = core.dataFormats.fval1.read(stdin)
 core.dataFormats.debug.write(stdout, [intrinsics."infix :==:"(one, same), intrinsics."infix :!=:"(one, same), intrinsics."infix :==:"(one, two), intrinsics."infix :!=:"(one, two), one."op :==:"(same)], layout: @compact)
-const deep = #T@1(one); const deepSame = #T@1(same)
+const deep = #T@1(one)
+const deepSame = #T@1(same)
 core.dataFormats.debug.write(stdout, [intrinsics."infix :==:"([deep, 1], [deepSame, 2, 3]), intrinsics."infix :==:"([1, deep], [2, deepSame]), intrinsics."infix :==:"([deep], [deepSame, 0]), intrinsics."infix :==:"({ a: deep }, { b: deepSame })], layout: @compact)
 core.dataFormats.debug.write(stdout, [intrinsics."infix :==:"(deep, deep), intrinsics."infix :!=:"(deep, deep), intrinsics."infix :==:"([deep], [deep])], layout: @compact)
 core.dataFormats.debug.write(stdout, "before", layout: @compact)
@@ -189,7 +196,7 @@ $ flan instances.flan < instances.fval
 "before"
 --
 stderr:
-instances.flan:9:38-76: Cannot compare the values: nesting too deep: more than 512 levels.
+instances.flan:10:38-76: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 

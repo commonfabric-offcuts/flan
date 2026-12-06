@@ -7,17 +7,17 @@ value.fval:
 { list: [7, 8], name: "abc" }
 --
 
-$ fvi '[it["list"][5]]' < value.fval
+$ fvi '[it[@list][5]]' < value.fval
 --
 stderr:
-stdin: program:1:2-14: Index 5 out of range (length 2).
+stdin: program:1:2-13: Index 5 out of range (length 2).
 --
 exit 1
 
-$ fvi '{ a: it["name"].payload }' < value.fval
+$ fvi '{ a: it[@name].payload }' < value.fval
 --
 stderr:
-stdin: program:1:6-23: Cannot get `.payload` of a value of type `string`.
+stdin: program:1:6-22: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 
@@ -28,17 +28,17 @@ stdin: program:1:2-10: Index 5 out of range (length 2).
 --
 exit 1
 
-$ fvi '[void * it["name"]]' < value.fval
+$ fvi '[void * it[@name]]' < value.fval
 --
 stderr:
-stdin: program:1:9-18: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
+stdin: program:1:9-17: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
 --
 exit 1
 
-$ fvi '[void * it["list"][0].type]' < value.fval
+$ fvi '[void * it[@list][0].type]' < value.fval
 --
 stderr:
-stdin: program:1:9-26: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
+stdin: program:1:9-25: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
 --
 exit 1
 
@@ -49,9 +49,9 @@ stdin: program:1:9-11: Argument 1 of `.emptyArray()` must be a value of type `in
 --
 exit 1
 
-$ fvi '[void * (it["list"][0] .type)]' < value.fval
+$ fvi '[void * (it[@list][0] .type)]' < value.fval
 --
 stderr:
-stdin: program:1:10-28: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
+stdin: program:1:10-27: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
 --
 exit 1

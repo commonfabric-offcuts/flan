@@ -16,31 +16,31 @@ value.fval:
 # Keys of the wrong type, literal and computed.
 #
 
-$ fvi 'it["items"][1.5]' < value.fval
+$ fvi 'it[@items][1.5]' < value.fval
 --
 stderr:
-stdin: program:1:1-16: Index must be an `int`; got a value of type `float`.
+stdin: program:1:1-15: Index must be an `int`; got a value of type `float`.
 --
 exit 1
 
-$ fvi 'it["items"][it["x"]]' < value.fval
+$ fvi 'it[@items][it[@x]]' < value.fval
 --
 stderr:
-stdin: program:1:1-20: Index must be an `int`; got a value of type `float`.
+stdin: program:1:1-18: Index must be an `int`; got a value of type `float`.
 --
 exit 1
 
-$ fvi 'it["items"][null]' < value.fval
+$ fvi 'it[@items][null]' < value.fval
 --
 stderr:
-stdin: program:1:1-17: Index must be an `int`; got a value of type `null`.
+stdin: program:1:1-16: Index must be an `int`; got a value of type `null`.
 --
 exit 1
 
-$ fvi 'it["items"][it["k"]]' < value.fval
+$ fvi 'it[@items][it[@k]]' < value.fval
 --
 stderr:
-stdin: program:1:1-20: Index must be an `int`; got a value of type `string`.
+stdin: program:1:1-18: Index must be an `int`; got a value of type `string`.
 --
 exit 1
 
@@ -51,24 +51,24 @@ stdin: program:1:1-5: Record key must be a `symbol` or `string`; got a value of 
 --
 exit 1
 
-$ fvi 'it[it["n"]]' < value.fval
+$ fvi 'it[it[@n]]' < value.fval
 --
 stderr:
-stdin: program:1:1-11: Record key must be a `symbol` or `string`; got a value of type `int`.
+stdin: program:1:1-10: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
-$ fvi 'it[it["k"].type]' < value.fval
+$ fvi 'it[it[@k].type]' < value.fval
 --
 stderr:
-stdin: program:1:1-16: No such key: `string`.
+stdin: program:1:1-15: No such key: `string`.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(it["k"])' < value.fval
+$ fvi 'it[@items]."op []"(it[@k])' < value.fval
 --
 stderr:
-stdin: program:1:1-28: Index must be an `int`; got a value of type `string`.
+stdin: program:1:1-26: Index must be an `int`; got a value of type `string`.
 --
 exit 1
 
@@ -78,45 +78,45 @@ exit 1
 # it is in.
 #
 
-$ fvi 'it["items"][it["items"][5]]' < value.fval
+$ fvi 'it[@items][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:13-26: Index 5 out of range (length 3).
+stdin: program:1:12-24: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it["items"].hash(it["items"][5])' < value.fval
+$ fvi 'it[@items].hash(it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:18-31: Index 5 out of range (length 3).
+stdin: program:1:17-29: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it["items"].hash(@fid1, (it["items"][5]))' < value.fval
+$ fvi 'it[@items].hash(@fid1, (it[@items][5]))' < value.fval
 --
 stderr:
-stdin: program:1:26-39: Index 5 out of range (length 3).
+stdin: program:1:25-37: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it[it[it["k"]][5]]' < value.fval
+$ fvi 'it[it[it[@k]][5]]' < value.fval
 --
 stderr:
-stdin: program:1:4-17: Index 5 out of range (length 3).
+stdin: program:1:4-16: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it[[it["items"][5]][0]]' < value.fval
+$ fvi 'it[[it[@items][5]][0]]' < value.fval
 --
 stderr:
-stdin: program:1:5-18: Index 5 out of range (length 3).
+stdin: program:1:5-17: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it.hash(it["nope"].type)' < value.fval
+$ fvi 'it.hash(it[@nope].type)' < value.fval
 --
 stderr:
-stdin: program:1:9-18: No such key: `nope`.
+stdin: program:1:9-17: No such key: `nope`.
 --
 exit 1
 
@@ -125,10 +125,10 @@ exit 1
 # construction does, within the method call's context.
 #
 
-$ fvi 'it.hash([it["items"][5]])' < value.fval
+$ fvi 'it.hash([it[@items][5]])' < value.fval
 --
 stderr:
-stdin: program:1:10-23: Index 5 out of range (length 3).
+stdin: program:1:10-22: Index 5 out of range (length 3).
 --
 exit 1
 
@@ -138,66 +138,66 @@ exit 1
 # argument count, are found after the arguments are evaluated.
 #
 
-$ fvi 'it["nope"][it["items"][5]]' < value.fval
+$ fvi 'it[@nope][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:1-10: No such key: `nope`.
+stdin: program:1:1-9: No such key: `nope`.
 --
 exit 1
 
-$ fvi 'it.f(it["items"][5], it["items"][6])' < value.fval
+$ fvi 'it.f(it[@items][5], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:6-19: Index 5 out of range (length 3).
+stdin: program:1:6-18: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it.f(it["n"], it["items"][6])' < value.fval
+$ fvi 'it.f(it[@n], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:15-28: Index 6 out of range (length 3).
+stdin: program:1:14-26: Index 6 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it.f(it["items"][5])' < value.fval
+$ fvi 'it.f(it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:6-19: Index 5 out of range (length 3).
+stdin: program:1:6-18: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it["n"][it["items"][5]]' < value.fval
+$ fvi 'it[@n][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:9-22: Index 5 out of range (length 3).
+stdin: program:1:8-20: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it.hash(@fid1, it["items"][5])' < value.fval
+$ fvi 'it.hash(@fid1, it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:16-29: Index 5 out of range (length 3).
+stdin: program:1:16-28: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it.f(it["n"])' < value.fval
+$ fvi 'it.f(it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:1-13: Cannot call `.f()` on a value of type `record`.
+stdin: program:1:1-12: Cannot call `.f()` on a value of type `record`.
 --
 exit 1
 
-$ fvi 'it["n"][it["n"]]' < value.fval
+$ fvi 'it[@n][it[@n]]' < value.fval
 --
 stderr:
-stdin: program:1:1-16: Cannot index a value of type `int`.
+stdin: program:1:1-14: Cannot index a value of type `int`.
 --
 exit 1
 
-$ fvi 'it.hash(@fid1, it["n"])' < value.fval
+$ fvi 'it.hash(@fid1, it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:1-23: Method `.hash()` takes 1 argument; got 2.
+stdin: program:1:1-22: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
@@ -212,73 +212,73 @@ exit 1
 # when it is the only argument, and otherwise the argument list.
 #
 
-$ fvi 'it["items"]."op []"(...it)' < value.fval
+$ fvi 'it[@items]."op []"(...it)' < value.fval
 --
 stderr:
-stdin: program:1:1-26: Method `."op []"()` takes 1 argument; got 4.
+stdin: program:1:1-25: Method `."op []"()` takes 1 argument; got 4.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(...it["n"])' < value.fval
+$ fvi 'it[@items]."op []"(...it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:24-30: Cannot convert a value of type `int` to `array`.
+stdin: program:1:23-28: Cannot convert a value of type `int` to `array`.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(...[void])' < value.fval
+$ fvi 'it[@items]."op []"(...[void])' < value.fval
 --
 stderr:
-stdin: program:1:24-29: Arguments must not have holes; index 0 is a hole.
+stdin: program:1:23-28: Arguments must not have holes; index 0 is a hole.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(...[1, void * 4000000000])' < value.fval
+$ fvi 'it[@items]."op []"(...[1, void * 4000000000])' < value.fval
 --
 stderr:
-stdin: program:1:24-45: Arguments must not have holes; index 1 is a hole.
+stdin: program:1:23-44: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(...[...it["items"], void])' < value.fval
+$ fvi 'it[@items]."op []"(...[...it[@items], void])' < value.fval
 --
 stderr:
-stdin: program:1:24-45: Arguments must not have holes; index 3 is a hole.
+stdin: program:1:23-43: Arguments must not have holes; index 3 is a hole.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(...[])' < value.fval
+$ fvi 'it[@items]."op []"(...[])' < value.fval
 --
 stderr:
-stdin: program:1:1-26: Method `."op []"()` takes 1 argument; got 0.
+stdin: program:1:1-25: Method `."op []"()` takes 1 argument; got 0.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(...it["items"])' < value.fval
+$ fvi 'it[@items]."op []"(...it[@items])' < value.fval
 --
 stderr:
-stdin: program:1:1-35: Method `."op []"()` takes 1 argument; got 3.
+stdin: program:1:1-33: Method `."op []"()` takes 1 argument; got 3.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(0, ...[1])' < value.fval
+$ fvi 'it[@items]."op []"(0, ...[1])' < value.fval
 --
 stderr:
-stdin: program:1:1-30: Method `."op []"()` takes 1 argument; got 2.
+stdin: program:1:1-29: Method `."op []"()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi 'it["items"].hash(...[1])' < value.fval
+$ fvi 'it[@items].hash(...[1])' < value.fval
 --
 stderr:
-stdin: program:1:21-23: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
+stdin: program:1:20-22: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
 --
 exit 1
 
-$ fvi 'it["items"]."op []"(...it["items"][5])' < value.fval
+$ fvi 'it[@items]."op []"(...it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:24-37: Index 5 out of range (length 3).
+stdin: program:1:23-35: Index 5 out of range (length 3).
 --
 exit 1
 
@@ -288,30 +288,30 @@ exit 1
 # call.
 #
 
-$ fvi 'it.f(...it["items"][5], it["items"][6])' < value.fval
+$ fvi 'it.f(...it[@items][5], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:9-22: Index 5 out of range (length 3).
+stdin: program:1:9-21: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it.f(it["items"][5], ...it["items"][6])' < value.fval
+$ fvi 'it.f(it[@items][5], ...it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:6-19: Index 5 out of range (length 3).
+stdin: program:1:6-18: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it.f(1, ...[void], it["items"][6])' < value.fval
+$ fvi 'it.f(1, ...[void], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:20-33: Index 6 out of range (length 3).
+stdin: program:1:20-32: Index 6 out of range (length 3).
 --
 exit 1
 
-$ fvi 'it.f(...it["items"])' < value.fval
+$ fvi 'it.f(...it[@items])' < value.fval
 --
 stderr:
-stdin: program:1:1-20: Cannot call `.f()` on a value of type `record`.
+stdin: program:1:1-19: Cannot call `.f()` on a value of type `record`.
 --
 exit 1

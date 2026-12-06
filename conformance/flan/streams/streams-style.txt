@@ -146,7 +146,7 @@ $ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, palette: it)' < pal
 """
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { string: { color: "red", bold: true } })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { string: { bold: true, color: "red" } })' | quote
 """
 {a:[1,\e[1;31m"x"\e[0m]}
 """
@@ -180,13 +180,13 @@ $ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, p
 """
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, "x", layout: @compact, palette: { string: { color: "brightCyan", background: "brightWhite" } })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "x", layout: @compact, palette: { string: { background: "brightWhite", color: "brightCyan" } })' | quote
 """
 \e[96;107m"x"\e[0m
 """
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, "x", layout: @compact, palette: { string: { color: "xterm0", background: "xterm255" } })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, "x", layout: @compact, palette: { string: { background: "xterm255", color: "xterm0" } })' | quote
 """
 \e[38;5;0;48;5;255m"x"\e[0m
 """
@@ -240,7 +240,7 @@ $ fvi 'core.dataFormats.debug.write(stdout, { a: [1, "x", true, @sym] }, layout:
 """
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { string: {}, int: { color: null } })' | quote
+$ fvi --no-read 'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { int: { color: null }, string: {} })' | quote
 """
 {a:[1,"x"]}
 """

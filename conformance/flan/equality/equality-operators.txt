@@ -3,6 +3,10 @@
 # intrinsics object's method `infix :==:` or `infix :!=:`, with the operands
 # as its arguments.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output. Records are written out
+# of key order to show that the order makes no difference.
+#
 
 #
 # Each operator over a spread of types, with the call it is defined as
@@ -94,7 +98,7 @@ true
 # what it was.
 #
 
-$ fvi --no-read --write-format=compact '1:==:1; 1:!=:1; "a":==:"a"; @a:==:@a; [1]:==:[1]; { a:1 }["a"]:==:1; { a:1, b:[2] }'
+$ fvi --no-read --write-format=compact '1:==:1; 1:!=:1; "a":==:"a"; @a:==:@a; [1]:==:[1]; { a:1 }[@a]:==:1; { a:1, b:[2] }'
 true
 false
 true
@@ -172,7 +176,8 @@ const none = iota()
 const found = iota().name ?? none
 found :==: none
 const other = stdout.iota.name ?? none
-other :==: none; other :!=: none
+other :==: none
+other :!=: none
 --
 
 $ fvi --no-read --write-format=compact --load-from=sentinel.flan
@@ -191,7 +196,8 @@ shadow.flan:
 1 :==: 1
 const #ident("op :==:") = 5
 const intrinsics = 6
-1 :==: 1; 1 :!=: 1
+1 :==: 1
+1 :!=: 1
 --
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan

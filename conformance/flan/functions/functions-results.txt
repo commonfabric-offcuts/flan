@@ -5,6 +5,10 @@
 # parameter to an array of the rest) and produces what the block or
 # expression produces.
 #
+# Style departure: function expressions and block results are what this file
+# shows, so its functions are bound with `const` and give their results with
+# `=>`.
+#
 
 #
 # Calls, with a block body and with a `=>` body, and an anonymous function
@@ -53,7 +57,7 @@ $ fvi --no-read --write-format=compact 'const f = fn (first, ...rest) => [first,
 # itself; the name is bound nowhere else.
 #
 
-$ fvi --no-read --write-format=compact 'const fact = fn f(n) => n <= 1 ? 1 : n * f(n - 1); fact(20); const fib = fn fib(n) { => n < 2 ? n : fib(n - 1) + fib(n - 2) }; fib(15)'
+$ fvi --no-read --write-format=compact 'const fact = fn f(n) => (n <= 1) ? 1 : n * f(n - 1); fact(20); const fib = fn fib(n) { => (n < 2) ? n : fib(n - 1) + fib(n - 2) }; fib(15)'
 2432902008176640000
 610
 --
@@ -157,7 +161,7 @@ $ fvi --no-read --write-format=compact 'const f = fn (a, ?b, ...rest) => [a, b ?
 # A recursive function with an optional accumulator.
 #
 
-$ fvi --no-read --write-format=compact 'const sum = fn s(n, ?acc) => n == 0 ? acc ?? 0 : s(n - 1, (acc ?? 0) + n); sum(10)'
+$ fvi --no-read --write-format=compact 'const sum = fn s(n, ?acc) => (n == 0) ? acc ?? 0 : s(n - 1, (acc ?? 0) + n); sum(10)'
 55
 --
 
@@ -218,7 +222,7 @@ $ fvi --no-read --write-format=compact '(fn () { const inner = fn () { return @i
 # line is a statement of its own.
 #
 
-$ fvi --no-read --write-format=compact '(fn (x) { return x > 1 ? @big : @small })(5); (fn (c) { return if (c) { => 1 } else { => 2 } })(false)'
+$ fvi --no-read --write-format=compact '(fn (x) { return (x > 1) ? @big : @small })(5); (fn (c) { return if (c) { => 1 } else { => 2 } })(false)'
 @big
 2
 --

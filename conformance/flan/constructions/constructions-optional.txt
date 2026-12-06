@@ -39,7 +39,7 @@ $ fvi --no-read --write-format=compact 'const r = { a: 1 }; [{ x: ?r[@a], y: ?r[
 # before it.
 #
 
-$ fvi --no-read --write-format=compact 'const f = fn (s, ?v) { stdout.printStr(s); => v }; [?f("a\n", 1)]; { (f("k\n", @k)): ?f("v\n") }'
+$ fvi --no-read --write-format=compact 'fn f(s, ?v) { stdout.printStr(s); return ?v }; [?f("a\n", 1)]; { (f("k\n", @k)): ?f("v\n") }'
 a
 [1]
 k

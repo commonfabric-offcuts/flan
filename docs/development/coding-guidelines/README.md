@@ -7,7 +7,8 @@ point is that _consistency_ across the codebase is important and helps with
 understanding and maintenance.
 
 This page holds the rules that apply in every language. Beside it are the
-guidelines for [JavaScript](./javascript.md) and for [Rust](./rust.md), and
+guidelines for [JavaScript](./javascript.md), for [Rust](./rust.md), and for
+[Flan](./flan.md) (the Flan in the system, the tests, and the manual), and
 the conventions for documentation are in the
 [documentation guidelines](../documentation-guidelines.md). An AI coding agent
 working on the project also follows the [agent guidance](./agent-guidance.md),

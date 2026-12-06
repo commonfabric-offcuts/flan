@@ -57,13 +57,13 @@ exit 1
 program.flan:
 [
   ...
-  it["list"]
+  it[@list]
   ,
-  ...it["list"]
+  ...it[@list]
 ]
 { ...it
   ["rec"], b: void }
-[...it["list"]].length
+[...it[@list]].length
 --
 
 input.fval:
@@ -81,7 +81,7 @@ $ fvi --write-format=compact --load-from=program.flan < input.fval
 # write as any other.
 #
 
-$ fvi --write-format=fval1 '[...it["list"], 3]; { ...it["rec"] }' \
+$ fvi --write-format=fval1 '[...it[@list], 3]; { ...it[@rec] }' \
   < input.fval
 [
   1,
@@ -94,6 +94,6 @@ $ fvi --write-format=fval1 '[...it["list"], 3]; { ...it["rec"] }' \
 }
 --
 
-$ fvi --write-format=fvj1 '[...it["list"], 3]' < input.fval
+$ fvi --write-format=fvj1 '[...it[@list], 3]' < input.fval
 fvj1:[{"/BigInt@1":"AQ"},{"/hole":1},{"/BigInt@1":"Aw"}]
 --

@@ -4,6 +4,9 @@
 # second. The results before the error are written, and nothing after it is
 # evaluated.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("abc", @abc); "after"'
 "before"

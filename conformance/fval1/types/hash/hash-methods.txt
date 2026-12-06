@@ -63,10 +63,10 @@ stdin: program:1:1-5: Cannot index a value of type `hash`.
 --
 exit 1
 
-$ fvi 'it["tag"]' < value-1.fval
+$ fvi 'it[@tag]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot index a value of type `hash`.
+stdin: program:1:1-8: Cannot index a value of type `hash`.
 --
 exit 1
 

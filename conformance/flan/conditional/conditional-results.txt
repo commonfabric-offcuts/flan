@@ -46,6 +46,11 @@ $ fvi --no-read --write-format=compact '[false ? 1 : true ? 2 : 3, false ? 1 : f
 # `?` and `:` are whole expressions too.
 #
 
+#
+# Style departure: the tests in this section are not parenthesized, since
+# precedence is what they show.
+#
+
 $ fvi --no-read --write-format=compact '[(1 + 1) > 1 ? @big : @small, 1 == 2 || 2 < 3 ? @yes : @no, true ? 1 + 2 : 3 * 4, false ? 1 + 2 : 3 * 4]'
 [@big,@yes,3,12]
 --
@@ -71,7 +76,7 @@ $ fvi --no-read --write-format=compact '[(true ? 1 : 2) + 10, ((false ? 1 : 2) =
 # block's result, and in `if`.
 #
 
-$ fvi --no-read --write-format=compact '{ k: true ? 1 : 2, j: false ? 1 : 2, (true ? @a : @b): 3 }'
+$ fvi --no-read --write-format=compact '{ j: false ? 1 : 2, k: true ? 1 : 2, (true ? @a : @b): 3 }'
 {a:3,j:2,k:1}
 --
 
@@ -79,7 +84,7 @@ $ fvi --no-read --write-format=compact '[[1, 2, 3].append(true ? 4 : 5), [true ?
 [[1,2,3,4],[1]]
 --
 
-$ fvi --no-read --write-format=compact 'const n = 3; const s = n > 2 ? @many : @few; [s, { => n == 3 ? @three : @other }, if (true) { => false ? 1 : 2 }]'
+$ fvi --no-read --write-format=compact 'const n = 3; const s = (n > 2) ? @many : @few; [s, { => (n == 3) ? @three : @other }, if (true) { => false ? 1 : 2 }]'
 [@many,@three,2]
 --
 

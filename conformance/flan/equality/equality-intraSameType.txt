@@ -5,6 +5,9 @@
 # `equality-intraCompounds.txt`). Each line is one pair, as
 # `[a == b, a != b, b == a, b != a]`.
 #
+# Style departure: lines of the program files run past 80 columns: each is a
+# row of a table of cases, one row to a line of output.
+#
 
 scalars.flan:
 [intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1), intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1)]
@@ -89,7 +92,8 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 #
 
 identity.flan:
-const one = iota(); const two = iota()
+const one = iota()
+const two = iota()
 [intrinsics."infix =="(one, one), intrinsics."infix !="(one, one), intrinsics."infix =="(one, one), intrinsics."infix !="(one, one)]
 [intrinsics."infix =="(one, two), intrinsics."infix !="(one, two), intrinsics."infix =="(two, one), intrinsics."infix !="(two, one)]
 [intrinsics."infix =="(iota(), iota()), intrinsics."infix !="(iota(), iota()), intrinsics."infix =="(iota(), iota()), intrinsics."infix !="(iota(), iota())]

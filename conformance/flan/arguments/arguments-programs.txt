@@ -26,13 +26,13 @@ exit 1
 
 lines.flan:
 it[
-  it["k"]
+  it[@k]
 ][
   it
     ["n"]
 ]
-it["items"]."op []"(
-  it["n"]
+it[@items]."op []"(
+  it[@n]
 )
 it.type
 -- no-newline

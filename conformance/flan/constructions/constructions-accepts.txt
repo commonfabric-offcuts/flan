@@ -105,7 +105,7 @@ day.fval:
 --
 
 $ fvi --write-format=compact \
-  '#EpochDay@1(it["day"]); #DurationDay@1((it["day"])); #EpochDay@1(it["reason"])' \
+  '#EpochDay@1(it[@day]); #DurationDay@1((it[@day])); #EpochDay@1(it[@reason])' \
   < day.fval
 #EpochDay@1(7)
 #DurationDay@1(7)
@@ -113,14 +113,14 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  '#Unavailable@1 { reason: (it["reason"]) }; [#EpochDay@1(it["day"])]' \
+  '#Unavailable@1 { reason: (it[@reason]) }; [#EpochDay@1(it[@day])]' \
   < day.fval
 #Unavailable@1{reason:"pending"}
 [#EpochDay@1(7)]
 --
 
 $ fvi --write-format=compact \
-  '#Unavailable@1 { reason: "error", errorKind: (it["kind"]), message: ("m") }' \
+  '#Unavailable@1 { errorKind: (it[@kind]), message: ("m"), reason: "error" }' \
   < day.fval
 #Unavailable@1{errorKind:"network",message:"m",reason:"error"}
 --
@@ -130,7 +130,7 @@ triple.fval:
 --
 
 $ fvi --write-format=compact \
-  '#EpochDay@1(it.length); #Unavailable@1 { reason: "error", errorKind: "network", message: (it[0]) }' \
+  '#EpochDay@1(it.length); #Unavailable@1 { errorKind: "network", message: (it[0]), reason: "error" }' \
   < triple.fval
 #EpochDay@1(3)
 #Unavailable@1{errorKind:"network",message:"a+",reason:"error"}
@@ -171,7 +171,7 @@ $ fvi --no-read --write-format=compact '[( /* c */ 1 /* d */ ), (  [2]  [0]  )]'
 # A construction is an expression like any other, so getter calls and bracket
 # forms apply to its value.
 #
-$ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }["a"]; #T@1((2)).payload'
+$ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }[@a]; #T@1((2)).payload'
 2
 1
 2

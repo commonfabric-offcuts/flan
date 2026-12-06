@@ -91,7 +91,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.size; it.hash(@fid1); it["b"].hash(@fid1)' < \
+  'it.size; it.hash(@fid1); it[@b].hash(@fid1)' < \
   value-2.fval
 2
 #base64[fid1:x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]

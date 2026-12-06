@@ -265,8 +265,9 @@ $ flan --eval 'fn twice(x) {
 * **No trailing comma:** it is a syntax error.
 
 ```
-$ fvi --no-read --write-format=compact 'const r = { b: 2, a: 1 }
-r[@a] + r[@b]; r'
+$ fvi --no-read --write-format=compact 'const r = { a: 1, b: 2 }
+r[@a] + r[@b]
+r'
 3
 {a:1,b:2}
 ```

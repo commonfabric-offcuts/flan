@@ -14,7 +14,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.tag; it.payload; it.payload["flavor"]' < value-1.fval
+  'it.type; it.tag; it.payload; it.payload[@flavor]' < value-1.fval
 @instance
 @Biscuit@1
 {flaky:true,flavor:"butter"}
@@ -56,10 +56,10 @@ stdin: program:1:1-5: Cannot index a value of type `instance`.
 --
 exit 1
 
-$ fvi 'it["flavor"]' < value-1.fval
+$ fvi 'it[@flavor]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-12: Cannot index a value of type `instance`.
+stdin: program:1:1-11: Cannot index a value of type `instance`.
 --
 exit 1
 
