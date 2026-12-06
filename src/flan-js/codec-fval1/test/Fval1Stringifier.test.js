@@ -1,7 +1,7 @@
 import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricFloat, FabricHash, FabricPickle, FabricInt,
+  FabricArray, FabricBlob, FabricFloat, FabricHash, FabricInt, FabricPickle,
   FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
@@ -851,16 +851,16 @@ describe('nesting depth', () => {
   const QUANT    = new FabricQuant(new FabricSymbol('x'), ONE);
   const array    = (v) => new FabricArray([v]);
   const record   = (v) => new FabricRecord([['a', v]]);
-  const pickle = (v) => new FabricPickle(TAG, v);
+  const pickle   = (v) => new FabricPickle(TAG, v);
 
   // Each row's `make` is `levels` levels.
   test.each`
     label                                | make                                | levels
     ${'arrays'}                          | ${array}                            | ${1}
     ${'records'}                         | ${record}                           | ${1}
-    ${'pickles, scalar payload'}       | ${pickle}                         | ${1}
-    ${'pickles, array payload'}        | ${(v) => pickle(array(v))}        | ${2}
-    ${'mixed'}                           | ${(v) => array(record(pickle(v)))} | ${3}
+    ${'pickles, scalar payload'}         | ${pickle}                           | ${1}
+    ${'pickles, array payload'}          | ${(v) => pickle(array(v))}          | ${2}
+    ${'mixed'}                           | ${(v) => array(record(pickle(v)))}   | ${3}
   `('$label: written at the limit, in every format, and a runtime error one level past it', ({ make, levels }) => {
     const count   = Math.floor(MAX / levels);
     const atLimit = nest(make, ONE, count);

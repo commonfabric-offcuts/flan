@@ -83,7 +83,7 @@ debug.write(stdout, "after", layout: @compact)
 
 $ flan pickles.flan < pickles.fval
 [true,true,false,false,@"<",true]
-[true,false,true,true]
+[true,false,true,false]
 "before"
 --
 stderr:

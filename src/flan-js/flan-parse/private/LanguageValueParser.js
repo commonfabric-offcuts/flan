@@ -270,7 +270,7 @@ export class LanguageValueParser extends BaseValueParser {
    *   `quantUnit`.
    */
   _impl_checkTag(tag, token, kind) {
-    if ((kind !== 'pickle') || (token.kind === 'string')) {
+    if ((kind !== 'pickle')   || (token.kind === 'string')) {
       return;
     }
 

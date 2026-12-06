@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricHash, FabricPickle, FabricInt, FabricNull, FabricQuant,
-  FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  FabricHash, FabricInt, FabricNull, FabricPickle, FabricQuant, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import { FormatLimits, StringUtil, TagSyntax } from '@this/util';

@@ -54,10 +54,10 @@ What "the same content" means for each type:
   `-0.` is not equal to `0.`. (IEEE 754's own comparison says the opposite
   of both.) Two floats are equal exactly when FVAL1 writes them the same.
 * [`hash`](hash.md) -- Equal algorithm tags, and equal payloads.
-* [`pickle`](pickle.md) -- Equal tags, and equal payloads.
 * [`int`](int.md) -- The same integer.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type's one value
   is equal to itself.
+* [`pickle`](pickle.md) -- Equal tags, and equal payloads.
 * [`quant`](quant.md) -- Equal units, and equal values. The values are equal
   as an `int` or a `float` is, so a `quant` with an `int` value is not equal
   to one with a `float` value.
@@ -118,10 +118,10 @@ Two values of one type are in the order the type defines:
 * [`float`](float.md) -- By number, from `-infinity` up to `+infinity`, with
   `-0.` before `0.`, and with `nan` after every other `float`.
 * [`hash`](hash.md) -- By algorithm tag, and for two of one tag, by payload.
-* [`pickle`](pickle.md) -- By tag, and for two of one tag, by payload.
 * [`int`](int.md) -- By number.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type has one
   value, which is equal to itself.
+* [`pickle`](pickle.md) -- By tag, and for two of one tag, by payload.
 * [`quant`](quant.md) -- By unit, and for two of one unit, by value. The
   values are in the order of any two values, so of two `quant`s of one unit,
   one with a `float` value is before one with an `int` value.
@@ -217,9 +217,9 @@ comparisons, and so are the universal methods
 * [`boolean`](boolean.md) -- `true`
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `#base64[md5: CY9rzUYh03PK3k6DJie09g]`
-* [`pickle`](pickle.md) -- `#MyType@123 { x: 876 }`
 * [`int`](int.md) -- `76543`
 * [`null`](null.md) -- `null`
+* [`pickle`](pickle.md) -- `#MyType@123 { x: 876 }`
 * [`quant`](quant.md) -- `#quant[durationNsec: 123123456]`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
 * [`string`](string.md) -- `"I am stringy!"`

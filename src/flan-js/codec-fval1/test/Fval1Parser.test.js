@@ -1,8 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash,
-  FabricPickle, FabricInt, FabricNull, FabricQuant, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined
+  FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash, FabricInt,
+  FabricNull, FabricPickle, FabricQuant, FabricRecord, FabricString,
+  FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import { FormatLimits } from '@this/util';
@@ -1065,9 +1065,9 @@ describe('nesting depth', () => {
     label                                  | open          | inner   | close   | levels
     ${'arrays'}                            | ${'['}        | ${''}   | ${']'}  | ${1}
     ${'records'}                           | ${'{a:'}      | ${'1'}  | ${'}'}  | ${1}
-    ${'pickles, payload in parentheses'} | ${'#T@1('}    | ${'1'}  | ${')'}  | ${1}
-    ${'pickles, array payload'}          | ${'#T@1['}    | ${''}   | ${']'}  | ${2}
-    ${'pickles, record payload'}         | ${'#T@1{a:'}  | ${'1'}  | ${'}'}  | ${2}
+    ${'pickles, payload in parentheses'}   | ${'#T@1('}    | ${'1'}  | ${')'}  | ${1}
+    ${'pickles, array payload'}            | ${'#T@1['}    | ${''}   | ${']'}  | ${2}
+    ${'pickles, record payload'}           | ${'#T@1{a:'}  | ${'1'}  | ${'}'}  | ${2}
     ${'arrays with holes'}                 | ${'[void,'}   | ${'1'}  | ${']'}  | ${1}
   `('$label: read at the limit, and a syntax error one level past it at its opening token, whole or in chunks', ({ open, inner, close, levels }) => {
     const atLimit = nest(open, inner, close, MAX / levels);

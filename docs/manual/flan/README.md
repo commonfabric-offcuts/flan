@@ -2986,7 +2986,7 @@ hole           ::= "void" | "void" "*" expression
 indexed        ::= (int | part) ":" (expression | "void" | "?" operand)
 property       ::= (recordKey | part) ":" (expression | "void" | "?" operand)
                  | spread
-pickle       ::= "#" (tag | part) formPayload
+pickle       ::= "#" (tag   | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
 hash           ::= "#" base "[" tag ":" byteDigits "]"
 quant          ::= "#" "quant" "[" tag ":" number "]"

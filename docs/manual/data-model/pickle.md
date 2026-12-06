@@ -174,7 +174,7 @@ Cannot write the pickle tag `Odd Tag` as FVAL1.
 Flan extends the FVAL1 syntax of a pickle in its tag and its payload:
 
 ```
-pickle    ::= "#" (tag | part) formPayload
+pickle    ::= "#" (tag   | part) formPayload
 formPayload ::= "(" expression ")" | array | record
 tag         ::= (component ".")+ component ("@" version)?
               | component "@" version

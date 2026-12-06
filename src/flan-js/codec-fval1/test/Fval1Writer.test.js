@@ -1,14 +1,14 @@
 import { Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricHash, FabricPickle, FabricInt,
-  FabricQuant, FabricRecord, FabricSymbol
+  FabricArray, FabricBlob, FabricHash, FabricInt, FabricPickle, FabricQuant,
+  FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { TextSink } from '@this/output';
 
 describe('`Fval1Writer`', () => {
   const one      = new FabricInt(1n);
-  const pickle = new FabricPickle(new FabricSymbol('Odd Tag'), one);
+  const pickle   = new FabricPickle(new FabricSymbol('Odd Tag'), one);
 
   test('writes as FVAL1 does, given only a sink', () => {
     const value = new FabricRecord([['a', new FabricArray([one])]]);

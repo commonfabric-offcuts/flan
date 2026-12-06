@@ -1,7 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricClass,
-  FabricFunction, FabricPickle, FabricInt, FabricIota, FabricObject,
-  FabricRecord, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
+  FabricInt, FabricIota, FabricObject, FabricPickle, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { IdentifierUtil, StringUtil } from '@this/util';

@@ -361,7 +361,7 @@ describe('Fvj1Stringifier nesting depth', () => {
   const array    = (v) => new FabricArray([v]);
   const record   = (v) => new FabricRecord([['a', v]]);
   const escaped  = (v) => new FabricRecord([['/a', v]]);
-  const pickle = (v) => new FabricPickle(TAG, v);
+  const pickle   = (v) => new FabricPickle(TAG, v);
   const hash     = new FabricHash(
     new FabricSymbol('fid1'), new FabricBlob(new Uint8Array([1])));
 
@@ -374,9 +374,9 @@ describe('Fvj1Stringifier nesting depth', () => {
     ${'records'}                           | ${record}                     | ${ONE}     | ${1}
     ${'records written under `/quote`'}    | ${escaped}                    | ${ONE}     | ${1}
     ${'records written under `/object`'}   | ${escaped}                    | ${hash}    | ${1}
-    ${'pickles, scalar state'}           | ${pickle}                   | ${ONE}     | ${1}
-    ${'pickles, array state'}            | ${(v) => pickle(array(v))}  | ${ONE}     | ${2}
-    ${'mixed, a hash at the bottom'}       | ${(v) => record(escaped(pickle(v)))} | ${hash}    | ${3}
+    ${'pickles, scalar state'}             | ${pickle}                     | ${ONE}     | ${1}
+    ${'pickles, array state'}              | ${(v) => pickle(array(v))}    | ${ONE}     | ${2}
+    ${'mixed, a hash at the bottom'}       | ${(v) => record(escaped(pickle(v)))}   | ${hash}    | ${3}
   `('$label: written at the limit, and a runtime error one level past it', ({ make, inner, levels }) => {
     const count   = Math.floor(MAX / levels);
     const atLimit = nest(make, inner, count);

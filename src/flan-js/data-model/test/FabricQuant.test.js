@@ -1,7 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FabricFloat, FabricPickle, FabricInt, FabricQuant, FabricString,
-  FabricSymbol
+  FabricFloat, FabricInt, FabricPickle, FabricQuant, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 

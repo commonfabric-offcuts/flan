@@ -1,4 +1,4 @@
-import { FabricPickle, FabricNull } from '@this/data-model';
+import { FabricNull, FabricPickle } from '@this/data-model';
 
 import { AstPayload } from '#p/AstPayload';
 

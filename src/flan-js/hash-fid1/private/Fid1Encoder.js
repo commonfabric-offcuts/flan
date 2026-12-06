@@ -379,7 +379,7 @@ export class Fid1Encoder {
   static #TAG_HOLE        = 0x01;
   static #TAG_ARRAY       = 0x10;
   static #TAG_RECORD      = 0x11;
-  static #TAG_PICKLE    = 0x12;
+  static #TAG_PICKLE      = 0x12;
   static #TAG_NULL        = 0x20;
   static #TAG_UNDEFINED   = 0x21;
   static #TAG_BOOLEAN     = 0x22;

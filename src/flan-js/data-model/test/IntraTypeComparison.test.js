@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricPickle,
-  FabricInt, FabricIota, FabricRecord, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricFunction, FabricInt,
+  FabricIota, FabricPickle, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricOutputStream } from '@this/std-core';
@@ -433,7 +433,7 @@ describe('compareIntraType()', () => {
       label          | wrap
       ${'arrays'}    | ${(v) => new FabricArray([v])}
       ${'records'}   | ${(v) => new FabricRecord([['a', v]])}
-      ${'pickles'} | ${(v) => new FabricPickle(tag, v)}
+      ${'pickles'}   | ${(v) => new FabricPickle(tag, v)}
     `('goes $label deep to the limit, and throws past it', ({ wrap }) => {
       const message =
         `Cannot compare the values: nesting too deep: more than ${max} levels.`;

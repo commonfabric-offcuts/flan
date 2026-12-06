@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricBoolean, FabricPickle, FabricInt, FabricRecord,
+  FabricArray, FabricBoolean, FabricInt, FabricPickle, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';

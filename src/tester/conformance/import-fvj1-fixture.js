@@ -329,7 +329,7 @@ function translatePath(path, pickleTags) {
 function probeChecksOf(entry, notes) {
   const json         = JSON.parse(entry.text.slice('fvj1:'.length));
   const lines        = [];
-  const pickleTags = new Map(); // Path prefix (JSON) -> tag.
+  const pickleTags   = new Map(); // Path prefix (JSON) -> tag.
   const holeTotals   = new Map(); // Array expression -> total holes.
   const arrayLengths = new Map(); // Array expression -> length.
 
@@ -415,7 +415,8 @@ function probeChecksOf(entry, notes) {
         break;
       }
 
-      case 'instance': // The fixture's own name for a pickle.
+      // `instance` is the fixture's own name for a pickle.
+      case 'instance':
       case 'unknown': {
         lines.push({ expr: `${expr}.type.string`, value: '"pickle"' });
         lines.push({ expr: `${expr}.tag.string`, value: stringLiteral(n) });

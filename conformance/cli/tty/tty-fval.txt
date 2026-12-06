@@ -1554,7 +1554,7 @@ pickle-first.fval:
 --
 
 $ fvi --write-format=compact --tty=@whitespace-cyan.ansi16.fval \
-    < pickle-first.fval | quote
+    < pickle-first.fval   | quote
 """
 \e[1m[\e[0m\e[94m#Tag@1\e[0m\e[1m[\e[0m\e[94m#Tag@2\e[0m\e[1m(\e[0m\e[31m1\e[0m\
 \e[1m)\e[0m\e[1m]\e[0m\e[1m]\e[0m
@@ -1562,7 +1562,7 @@ $ fvi --write-format=compact --tty=@whitespace-cyan.ansi16.fval \
 --
 
 $ fvi --write-format=indented --tty=@whitespace-cyan.ansi16.fval \
-    < pickle-first.fval | quote
+    < pickle-first.fval   | quote
 """
 \e[1m[\e[0m
   \e[94m#Tag@1\e[0m\e[46m \e[0m\e[1m[\e[0m

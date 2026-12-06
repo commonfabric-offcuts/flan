@@ -1,8 +1,8 @@
 import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricFunction, FabricHash, FabricPickle,
-  FabricInt, FabricIota, FabricRecord, FabricSymbol
+  FabricArray, FabricBlob, FabricFunction, FabricHash, FabricInt, FabricIota,
+  FabricPickle, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import {

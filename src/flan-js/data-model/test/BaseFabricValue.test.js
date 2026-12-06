@@ -1,8 +1,8 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricFunction, FabricHash, FabricPickle, FabricInt, FabricNull,
-  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  FabricFunction, FabricHash, FabricInt, FabricNull, FabricPickle, FabricQuant,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Environment, FlanRuntime } from '@this/flan-exec';
@@ -380,7 +380,7 @@ describe('BaseFabricValue', () => {
       ${'an array'}            | ${(part) => new FabricArray([int(0), part])}
       ${'an array with holes'} | ${(part) => holey(part)}
       ${'a record'}            | ${(part) => new FabricRecord([['a', int(0)], ['b', part]])}
-      ${'a pickle'}         | ${(part) => new FabricPickle(sym('T@1'), part)}
+      ${'a pickle'}            | ${(part) => new FabricPickle(sym('T@1'), part)}
       ${'a quant'}             | ${(part) => new FabricQuant(sym('u'), part)}
       ${'containers in turn'}  | ${(part) => new FabricArray([new FabricRecord([['a', new FabricPickle(sym('T@1'), part)]])])}
     `('$label calls the method of its own part, with the other\'s', ({ make }) => {
@@ -409,7 +409,7 @@ describe('BaseFabricValue', () => {
 
     test.each`
       label            | make
-      ${'a pickle'} | ${(tag) => new FabricPickle(tag, int(1))}
+      ${'a pickle'}    | ${(tag) => new FabricPickle(tag, int(1))}
       ${'a quant'}     | ${(tag) => new FabricQuant(tag, int(1))}
       ${'a hash'}      | ${(tag) => new FabricHash(tag, BLOB)}
     `('$label calls the method of its own tag or unit', ({ make }) => {
@@ -735,7 +735,7 @@ describe('equals() of deeply nested values', () => {
     label          | kinds
     ${'arrays'}    | ${['array']}
     ${'records'}   | ${['record']}
-    ${'pickles'} | ${['pickle']}
+    ${'pickles'}   | ${['pickle']}
     ${'mixed'}     | ${['array', 'record', 'pickle', 'holes']}
   `('throws for $label one level past the limit, and not at it', ({ kinds }) => {
     const MESSAGE =
@@ -812,7 +812,7 @@ describe('equals() of deeply nested values', () => {
     label          | kinds
     ${'arrays'}    | ${['array']}
     ${'records'}   | ${['record']}
-    ${'pickles'} | ${['pickle']}
+    ${'pickles'}   | ${['pickle']}
     ${'mixed'}     | ${['array', 'record', 'pickle', 'holes']}
   `('compares $label at the limit: equal, and differing only at the bottom, either way round', ({ kinds }) => {
     const one   = nest(kinds, int(1));

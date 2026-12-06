@@ -7,8 +7,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  FabricBlob, FabricHash, FabricPickle, FabricInt, FabricRecord,
-  FabricString, FabricSymbol
+  FabricBlob, FabricHash, FabricInt, FabricPickle, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { Base64Url } from '@this/util';
 

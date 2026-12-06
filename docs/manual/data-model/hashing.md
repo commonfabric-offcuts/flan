@@ -92,7 +92,7 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `symbol`       | `2a` | `.string` as a string                                        | 4.6     |
 | `array`        | `10` | each element as a complete value, in order, then `00`        | 4.12    |
 | `record`       | `11` | each entry as the key as a string and then the value as a complete value, in key order, then `00` | 4.13 |
-| `pickle`     | `12` | `.tag.string` as a string, then `.payload` as a complete value | 4.14 |
+| `pickle`       | `12` | `.tag.string` as a string, then `.payload` as a complete value | 4.14 |
 | `quant` of unit `epochNsec`, `int` value | `27` | the integer payload of `.value` | 4.9 |
 | `quant` of unit `epochDay`, `int` value | `28` | the integer payload of `.value` | 4.10 |
 | `quant` of unit `durationNsec`, `int` value | `2e` | the integer payload of `.value` | 4.20 |

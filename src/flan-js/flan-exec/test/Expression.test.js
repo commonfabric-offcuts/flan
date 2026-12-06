@@ -297,8 +297,8 @@ describe('literals', () => {
     ${'@sym'}                          | ${'symbol'}    | ${0}
     ${'[1, 2]'}                        | ${'array'}     | ${0}
     ${'{ a: 1 }'}                      | ${'record'}    | ${0}
-    ${'#T@1(2)'}                       | ${'pickle'}  | ${0}
-    ${'#EpochDay@1(7)'}                | ${'pickle'}  | ${0}
+    ${'#T@1(2)'}                       | ${'pickle'}    | ${0}
+    ${'#EpochDay@1(7)'}                | ${'pickle'}    | ${0}
     ${'#0x [0102]'}                 | ${'blob'}      | ${0}
     ${'#base64 [x: AAEC]'}          | ${'hash'}      | ${0}
     ${'[1, 2].length'}                 | ${'int'}       | ${1}

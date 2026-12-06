@@ -73,7 +73,7 @@ exit 1
 $ fvi --no-read 'intrinsics.pickle(@T@1, 1, 2)'
 --
 stderr:
-program:1:1-31: Method `.pickle()` takes 2 arguments; got 3.
+program:1:1-29: Method `.pickle()` takes 2 arguments; got 3.
 --
 exit 1
 

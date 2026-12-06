@@ -21,10 +21,10 @@
  */
 
 import {
-  Base64Url, BaseFabricValue, Flan, FabricArray, FabricBlob, FabricBoolean,
-  FabricFloat, FabricHash, FabricPickle, FabricInt, FabricNull,
-  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined,
-  Fval1Parser, Fval1Stringifier, Fvj1Parser, TwosComplement
+  Base64Url, BaseFabricValue, FabricArray, FabricBlob, FabricBoolean,
+  FabricFloat, FabricHash, FabricInt, FabricNull, FabricPickle, FabricQuant,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined, Flan, Fval1Parser,
+  Fval1Stringifier, Fvj1Parser, TwosComplement
 } from '@this/flan';
 
 // Hashing needs the algorithms registered, which `Flan.init()` does, as
@@ -372,7 +372,7 @@ function mixedValue() {
   const blob =
     new FabricBlob(Uint8Array.from({ length: 32 }, (_unused, i) => i));
   const holes    = new FabricArray.Builder();
-  const pickle = (tag, payload) =>
+  const pickle   = (tag, payload) =>
     new FabricPickle(new FabricSymbol(tag), payload);
 
   holes.addElement(new FabricInt(1n));

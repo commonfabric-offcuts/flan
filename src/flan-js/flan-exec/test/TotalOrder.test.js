@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricHash, FabricPickle,
-  FabricInt, FabricIota, FabricQuant, FabricRecord, FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBlob, FabricHash, FabricInt, FabricIota,
+  FabricPickle, FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
@@ -407,7 +407,7 @@ describe('a value with parts orders each pair of them by the left one\'s method 
     label                   | make
     ${'an array'}           | ${(part) => new FabricArray([int(0), part])}
     ${'a record'}           | ${(part) => new FabricRecord([['a', int(0)], ['b', part]])}
-    ${'a pickle'}        | ${(part) => new FabricPickle(sym('T@1'), part)}
+    ${'a pickle'}           | ${(part) => new FabricPickle(sym('T@1'), part)}
     ${'a quant'}            | ${(part) => new FabricQuant(sym('u'), part)}
     ${'containers in turn'} | ${(part) => new FabricArray([new FabricRecord([['a', new FabricPickle(sym('T@1'), part)]])])}
   `('$label calls the method of its own part, with the other\'s', ({ make }) => {
@@ -435,7 +435,7 @@ describe('a value with parts orders each pair of them by the left one\'s method 
 
   test.each`
     label            | make
-    ${'a pickle'} | ${(tag) => new FabricPickle(tag, int(1))}
+    ${'a pickle'}    | ${(tag) => new FabricPickle(tag, int(1))}
     ${'a quant'}     | ${(tag) => new FabricQuant(tag, int(1))}
     ${'a hash'}      | ${(tag) => new FabricHash(tag, new FabricBlob(new Uint8Array([1])))}
   `('$label calls the method of its own tag or unit', ({ make }) => {

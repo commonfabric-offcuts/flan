@@ -38,7 +38,7 @@ describe(`Flan source nesting to ${DEPTH} levels`, () => {
     label                    | text
     ${'parentheses'}         | ${nested('(', '1', ')')}
     ${'constructions'}       | ${nested('[(', '1', ')]')}
-    ${'pickle payloads'}   | ${nested('#T@1(', '1', ')')}
+    ${'pickle payloads'}     | ${nested('#T@1(', '1', ')')}
     ${'method calls'}        | ${nested('[0]."op []"(', '0', ')')}
     ${'bracket keys'}        | ${nested('[0][', '0', ']')}
     ${'blocks'}              | ${nested('{ => ', '1', ' }')}

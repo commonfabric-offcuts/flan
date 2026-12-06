@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricBlob, FabricHash, FabricPickle, FabricInt,
-  FabricQuant, FabricSymbol
+  FabricArray, FabricBlob, FabricHash, FabricInt, FabricPickle, FabricQuant,
+  FabricSymbol
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import { Call } from '@this/flan-ast';

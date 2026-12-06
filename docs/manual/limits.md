@@ -245,7 +245,7 @@ about 1,200 calls deep, by the shape of the function's body.
 | A value of nested arrays, written in the `debug` form | about 3,600 levels |
 | A Flan program: nested parentheses | about 1,050 levels |
 | A Flan program: nested constructions, as in `[([(...)])]` | about 520 levels |
-| A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))` | about 520 levels |
+| A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))`   | about 520 levels |
 | A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 1,050 levels |
 | A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 1,050 levels |
 | A Flan program: nested blocks, as in `{ => { => ... } }` | about 780 levels |

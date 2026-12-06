@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricPickle, FabricInt,
-  FabricNull, FabricRecord, FabricString, FabricSymbol, IotaFactory
+  BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricNull,
+  FabricPickle, FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
