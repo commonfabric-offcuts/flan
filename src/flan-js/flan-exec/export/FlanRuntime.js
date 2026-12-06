@@ -1,4 +1,5 @@
 import { FlanArgError } from '@this/error';
+import { FlanAst } from '@this/flan-ast';
 import { FabricIntrinsics } from '@this/std-core';
 
 import { Translator } from '#p/Translator';
@@ -13,6 +14,7 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
+/** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
@@ -25,8 +27,9 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
  * `intrinsics`, the intrinsics, which every `Intrinsics` node is bound to
  * (`FabricIntrinsics.STANDARD` by default); and `sources`, the import
  * sources its imports are bound from (`ImportSources.CORE`, the `core:`
- * sources alone, by default). A vat's (`Vat#prepareExpression()` and
- * `Vat#prepareTopLevelProgram()`) are its own.
+ * sources alone, by default). A vat's (`Vat#prepareExpression()`,
+ * `Vat#prepareProgram()`, and `Vat#prepareTopLevelProgram()`) are its
+ * own.
  */
 
 /**
@@ -46,7 +49,8 @@ export class FlanRuntime {
   //
 
   /**
-   * Prepares a parsed expression for evaluation.
+   * Prepares a parsed expression for evaluation. An expression has no
+   * imports (only a `Program` has).
    *
    * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
    *   |Loop|FlanFunction|IsVoid}
@@ -54,18 +58,45 @@ export class FlanRuntime {
    *   `FlanParser.parseExpression()` gives it.
    * @param {PrepareOptions} [options] The parameters of evaluation.
    * @returns {PreparedExpression} The expression, ready to evaluate.
-   * @throws {import('@this/error').FlanRuntimeError} Thrown if an import's
-   *   source or name is not there.
    */
   static prepareExpression(expression, options = {}) {
+    if (!FlanAst.isExpression(expression)) {
+      throw FlanArgError.mustBe('expression',
+        'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
+        + '|Function|IsVoid');
+    }
+
     return new PreparedExpression(expression,
       FlanRuntime.#translatorFor(options));
   }
 
   /**
-   * Prepares a parsed top-level program for running.
+   * Prepares a parsed program whose body is an expression (as `flan` runs
+   * one) for evaluation: evaluating it evaluates the body, with the
+   * program's imports bound around it.
    *
-   * @param {FlanFunction} program The program, as
+   * @param {Program} program The program, as `FlanParser.parseProgram()`
+   *   gives it.
+   * @param {PrepareOptions} [options] The parameters of evaluation.
+   * @returns {PreparedExpression} The program, ready to evaluate.
+   * @throws {import('@this/error').FlanRuntimeError} Thrown if an import's
+   *   source or name is not there.
+   */
+  static prepareProgram(program, options = {}) {
+    if (program?.kind !== 'program') {
+      throw FlanArgError.mustBe('program', 'Program');
+    }
+
+    return new PreparedExpression(program,
+      FlanRuntime.#translatorFor(options));
+  }
+
+  /**
+   * Prepares a parsed top-level program, as `fvi` runs one, for running:
+   * its body, a function, is run (see `PreparedTopLevelProgram`), with the
+   * program's imports bound around it.
+   *
+   * @param {Program} program The program, as
    *   `FlanParser.parseTopLevelProgram()` gives it.
    * @param {PrepareOptions} [options] The parameters of evaluation.
    * @returns {PreparedTopLevelProgram} The program, ready to run.

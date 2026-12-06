@@ -183,6 +183,20 @@ export class Vat {
   }
 
   /**
+   * Prepares a parsed program whose body is an expression for evaluation in
+   * this vat, with its parameters of evaluation:
+   * `FlanRuntime.prepareProgram()`, with this vat's intrinsics and import
+   * sources.
+   *
+   * @param {Parameters<typeof FlanRuntime.prepareProgram>[0]} program The
+   *   program.
+   * @returns {PreparedExpression} The program, ready to evaluate.
+   */
+  prepareProgram(program) {
+    return FlanRuntime.prepareProgram(program, this.#prepareOptions());
+  }
+
+  /**
    * Prepares a parsed top-level program for running in this vat, with its
    * parameters of evaluation: `FlanRuntime.prepareTopLevelProgram()`, with
    * this vat's intrinsics and import sources.

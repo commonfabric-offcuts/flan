@@ -5,7 +5,7 @@ import {
 import { FlanArgError, FlanAstError } from '@this/error';
 import {
   Block, FlanAst, FreeVariables, Function as FunctionNode, Import, Literal,
-  VarDef, VarRef
+  Program, VarRef
 } from '@this/flan-ast';
 
 /**
@@ -98,56 +98,93 @@ describe('Import', () => {
   });
 });
 
-describe('Block with imports', () => {
-  test('holds them, and has them first in its value', () => {
-    const imp   = importOf('cap:', 'stdout');
-    const block = Block.of([], VarRef.of('stdout'), null, null, [], [], [imp]);
+describe('Program', () => {
+  test('holds its imports and body, both in its value', () => {
+    const imp     = importOf('cap:', 'stdout');
+    const program = Program.of([imp], VarRef.of('stdout'));
 
-    expect(block.imports).toStrictEqual([imp]);
-    expect([...(/** @type {FabricRecord} */ (block.payload)).keys()])
-      .toContain('imports');
+    expect(program.kind).toBe('program');
+    expect(program.imports).toStrictEqual([imp]);
+    expect(program.importedNames).toStrictEqual(['stdout']);
+    expect(program.body).toStrictEqual(VarRef.of('stdout'));
+    expect(program.tag.string).toBe('core.flan.ast.Program@1');
+    expect([...(/** @type {FabricRecord} */ (program.payload)).keys()])
+      .toStrictEqual(['body', 'imports']);
   });
 
   test('has no `imports` field without imports', () => {
-    const block = Block.of([], Literal.of(new FabricString('x')));
+    const program = Program.of([], Literal.of(new FabricString('x')));
 
-    expect(block.imports).toStrictEqual([]);
-    expect([...(/** @type {FabricRecord} */ (block.payload)).keys()])
-      .not.toContain('imports');
+    expect(program.imports).toStrictEqual([]);
+    expect([...(/** @type {FabricRecord} */ (program.payload)).keys()])
+      .toStrictEqual(['body']);
+  });
+
+  test('takes a function as its body, as a top-level program\'s', () => {
+    const func = FunctionNode.of(null, [{ name: 'it', kind: 'required' }],
+      VarRef.of('it'));
+
+    expect(Program.of([], func).body).toBe(func);
+  });
+
+  test('is not an expression', () => {
+    expect(FlanAst.isExpression(Program.of([], VarRef.of('a')))).toBe(false);
+  });
+
+  test('rejects two imports of one name', () => {
+    expect(() => Program.of([importOf('cap:', 'a'), importOf('core:', 'a')],
+      VarRef.of('a'))).toThrow(FlanArgError);
   });
 
   test.each`
-    what                           | imports                                          | vars
-    ${'two imports of one name'}   | ${[importOf('cap:', 'a'), importOf('core:', 'a')]} | ${[]}
-    ${'an import and a variable'}  | ${[importOf('cap:', 'a')]}                       | ${[VarDef.of('a', Literal.of(new FabricString('x')))]}
-  `('rejects $what', ({ imports, vars }) => {
-    expect(() => Block.of([], null, null, null, vars, [], imports))
-      .toThrow(FlanArgError);
+    what                    | imports                  | body
+    ${'a non-import'}       | ${[VarRef.of('a')]}      | ${VarRef.of('a')}
+    ${'a non-array'}        | ${null}                  | ${VarRef.of('a')}
+    ${'no body'}            | ${[]}                    | ${null}
+    ${'a program as body'}  | ${[]}                    | ${Program.of([], VarRef.of('a'))}
+  `('rejects $what', ({ imports, body }) => {
+    expect(() => Program.of(imports, body)).toThrow(FlanArgError);
   });
 
-  test('rejects imports which are not imports', () => {
-    expect(() => Block.of([], null, null, null, [], [],
-      // @ts-expect-error: a non-import, on purpose
-      [VarRef.of('a')]))
+  test('is not taken where an expression is', () => {
+    expect(() => Block.of([], /** @type {*} */ (Program.of([], VarRef.of('a')))))
       .toThrow(FlanArgError);
   });
 
   test('keeps its imports through `withoutSpans()`', () => {
-    const block = Block.of([], VarRef.of('a'), { start: 0 }, null, [], [],
-      [Import.of('cap:', [{ key: 'a', name: 'a' }], { start: 0 })]);
-    const bare  = FlanAst.withoutSpans(block);
+    const program = Program.of(
+      [Import.of('cap:', [{ key: 'a', name: 'a' }], { start: 0 })],
+      VarRef.of('a', { start: 1 }), { start: 0 });
+    const bare    = FlanAst.withoutSpans(program);
 
+    expect(bare.span).toBeNull();
     expect(bare.imports[0].span).toBeNull();
     expect(bare.imports[0].source).toBe('cap:');
+    expect(bare.body.span).toBeNull();
+  });
+
+  test('takes a path through `withPath()`', () => {
+    const program = Program.of([], VarRef.of('a'), { start: 0, length: 1 });
+
+    expect(FlanAst.withPath(program, 'x.flan').span)
+      .toStrictEqual({ start: 0, length: 1, path: 'x.flan' });
   });
 });
 
 describe('FreeVariables with imports', () => {
-  test('counts imported names as bound in the block', () => {
-    const block = Block.of([VarRef.of('a'), VarRef.of('b')], VarRef.of('c'),
-      null, null, [], [], [importOf('cap:', 'a', 'c')]);
+  test('counts imported names as bound in the body', () => {
+    const program = Program.of([importOf('cap:', 'a', 'c')],
+      Block.of([VarRef.of('a'), VarRef.of('b')], VarRef.of('c')));
 
-    expect(FreeVariables.of(block)).toStrictEqual(['b']);
+    expect(FreeVariables.of(program)).toStrictEqual(['b']);
+  });
+
+  test('lets a function body\'s parameters hide an import', () => {
+    const program = Program.of([importOf('cap:', 'it')],
+      FunctionNode.of(null, [{ name: 'x', kind: 'required' }],
+        Block.of([VarRef.of('it'), VarRef.of('x'), VarRef.of('y')])));
+
+    expect(FreeVariables.of(program)).toStrictEqual(['y']);
   });
 
   test('gives none for an import itself', () => {
@@ -158,57 +195,89 @@ describe('FreeVariables with imports', () => {
 describe('reading an AST with imports', () => {
   const IMPORT = '#core.flan.ast.Import@1 { source: "cap:", '
     + 'bindings: [{ key: @stdout, name: @out }] }';
+  const BODY   = '#core.flan.ast.VarRef@1 { name: @out }';
 
-  test('reads imports on the root block', () => {
-    const node = read('#core.flan.ast.Block@1 { imports: [' + IMPORT + '], '
-      + 'statements: [], result: #core.flan.ast.VarRef@1 { name: @out } }');
+  test('reads a program\'s imports', () => {
+    const node = read('#core.flan.ast.Program@1 { imports: [' + IMPORT + '], '
+      + 'body: ' + BODY + ' }');
 
+    expect(node).toBeInstanceOf(Program);
     expect(node.imports[0].source).toBe('cap:');
     expect(node.imports[0].bindings).toStrictEqual(
       [{ key: 'stdout', name: 'out' }]);
+    expect(node.body).toBeInstanceOf(VarRef);
   });
 
-  test('reads imports on the block of a root function', () => {
-    const node = read('#core.flan.ast.Function@1 { params: [], '
-      + 'expr: #core.flan.ast.Block@1 { imports: [' + IMPORT + '], '
-      + 'statements: [] } }');
+  test('reads a program with a function body and no imports', () => {
+    const node = read('#core.flan.ast.Program@1 { body: '
+      + '#core.flan.ast.Function@1 { params: [], expr: ' + BODY + ' } }');
 
-    expect(node).toBeInstanceOf(FunctionNode);
-    expect(node.expr.imports.length).toBe(1);
+    expect(node.imports).toStrictEqual([]);
+    expect(node.body).toBeInstanceOf(FunctionNode);
   });
 
   test.each`
     what                       | text
-    ${'a nested block'}        | ${'#core.flan.ast.Block@1 { statements: [#core.flan.ast.Block@1 { imports: [' + IMPORT + '], statements: [] }] }'}
-    ${'a nested function'}     | ${'#core.flan.ast.Block@1 { statements: [#core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { imports: [' + IMPORT + '], statements: [] } }] }'}
-    ${'an empty `imports`'}    | ${'#core.flan.ast.Block@1 { imports: [], statements: [] }'}
-    ${'a non-import'}          | ${'#core.flan.ast.Block@1 { imports: [#core.flan.ast.VarRef@1 { name: @x }], statements: [] }'}
-    ${'a bad source'}          | ${'#core.flan.ast.Block@1 { imports: [#core.flan.ast.Import@1 { source: "cap", bindings: [{ key: @a, name: @a }] }], statements: [] }'}
-    ${'a symbol source'}       | ${'#core.flan.ast.Block@1 { imports: [#core.flan.ast.Import@1 { source: @"cap:", bindings: [{ key: @a, name: @a }] }], statements: [] }'}
-    ${'no bindings'}           | ${'#core.flan.ast.Block@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [] }], statements: [] }'}
-    ${'a binding not a record'} | ${'#core.flan.ast.Block@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [@a] }], statements: [] }'}
-    ${'a binding with no key'} | ${'#core.flan.ast.Block@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ name: @a }] }], statements: [] }'}
-    ${'a binding field more'}  | ${'#core.flan.ast.Block@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, name: @a, as: @b }] }], statements: [] }'}
-    ${'a name twice'}          | ${'#core.flan.ast.Block@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, name: @a }, { key: @b, name: @a }] }], statements: [] }'}
-    ${'an import and a var'}   | ${'#core.flan.ast.Block@1 { imports: [' + IMPORT + '], vars: [#core.flan.ast.VarDef@1 { name: @out, expr: #core.flan.ast.VarRef@1 { name: @x } }], statements: [] }'}
+    ${'a program as a statement'} | ${'#core.flan.ast.Block@1 { statements: [#core.flan.ast.Program@1 { body: ' + BODY + ' }] }'}
+    ${'a program as a body'}   | ${'#core.flan.ast.Program@1 { body: #core.flan.ast.Program@1 { body: ' + BODY + ' } }'}
+    ${'a block with imports'}  | ${'#core.flan.ast.Block@1 { imports: [' + IMPORT + '], statements: [] }'}
+    ${'no body'}               | ${'#core.flan.ast.Program@1 { imports: [' + IMPORT + '] }'}
+    ${'a statement body'}      | ${'#core.flan.ast.Program@1 { body: #core.flan.ast.VarSet@1 { name: @a, expr: ' + BODY + ' } }'}
+    ${'an empty `imports`'}    | ${'#core.flan.ast.Program@1 { imports: [], body: ' + BODY + ' }'}
+    ${'a non-import'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.VarRef@1 { name: @x }], body: ' + BODY + ' }'}
+    ${'a bad source'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap", bindings: [{ key: @a, name: @a }] }], body: ' + BODY + ' }'}
+    ${'a symbol source'}       | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: @"cap:", bindings: [{ key: @a, name: @a }] }], body: ' + BODY + ' }'}
+    ${'no bindings'}           | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [] }], body: ' + BODY + ' }'}
+    ${'a binding not a record'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [@a] }], body: ' + BODY + ' }'}
+    ${'a binding with no key'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ name: @a }] }], body: ' + BODY + ' }'}
+    ${'a binding field more'}  | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, name: @a, as: @b }] }], body: ' + BODY + ' }'}
+    ${'a name twice'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, name: @a }, { key: @b, name: @a }] }], body: ' + BODY + ' }'}
+    ${'a name in two imports'} | ${'#core.flan.ast.Program@1 { imports: [' + IMPORT + ', ' + IMPORT + '], body: ' + BODY + ' }'}
     ${'an import as a statement'} | ${'#core.flan.ast.Block@1 { statements: [' + IMPORT + '] }'}
   `('rejects $what', ({ text }) => {
     expect(() => read(text)).toThrow(FlanAstError);
   });
 
-  test('says where imports may not be', () => {
-    const text = '#core.flan.ast.Block@1 { statements: [#core.flan.ast.Block@1 '
-      + '{ imports: [' + IMPORT + '], statements: [] }] }';
-
-    expect(() => read(text)).toThrow(
-      'At `statements[0].imports`: Cannot have `imports` except in the block '
-      + 'at the top of a program.');
+  test.each`
+    what                       | text | message
+    ${'a nested program'}      | ${'#core.flan.ast.Block@1 { statements: [], result: #core.flan.ast.Program@1 { body: ' + BODY + ' } }'} | ${'At `result`: Expected an expression; got a `Program`.'}
+    ${'a block with imports'}  | ${'#core.flan.ast.Block@1 { imports: [' + IMPORT + '], statements: [] }'} | ${'At the root: Unexpected field `imports` in a `Block`.'}
+    ${'a name in two imports'} | ${'#core.flan.ast.Program@1 { imports: [' + IMPORT + ', ' + IMPORT + '], body: ' + BODY + ' }'} | ${'At `imports[1]`: Cannot declare `out` twice.'}
+  `('says where $what is wrong', ({ text, message }) => {
+    expect(() => read(text)).toThrow(message);
   });
 
   test('reads back what a node is as a value', () => {
-    const block = Block.of([], null, null, null, [], [],
-      [Import.of('core:base', [{ key: 'Function', name: 'F' }])]);
+    const program = Program.of(
+      [Import.of('core:base', [{ key: 'Function', name: 'F' }])],
+      VarRef.of('F'));
 
-    expect(FlanAst.fromValue(block)).toStrictEqual(block);
+    expect(FlanAst.fromValue(program)).toStrictEqual(program);
+  });
+});
+
+describe('reading a program\'s AST', () => {
+  const BODY = '#core.flan.ast.VarRef@1 { name: @a }';
+
+  test('reads a `Program`', () => {
+    const node = FlanAst.programFromValue(
+      Fval1Parser.parseOne('#core.flan.ast.Program@1 { body: ' + BODY + ' }'));
+
+    expect(node).toBeInstanceOf(Program);
+  });
+
+  test.each`
+    what              | text                                                  | message
+    ${'a bare block'} | ${'#core.flan.ast.Block@1 { statements: [] }'}        | ${'At the root: Expected a `Program`; got a `Block`.'}
+    ${'an expression'} | ${BODY}                                              | ${'At the root: Expected a `Program`; got a `VarRef`.'}
+  `('rejects $what', ({ text, message }) => {
+    expect(() => FlanAst.programFromValue(Fval1Parser.parseOne(text)))
+      .toThrow(message);
+  });
+
+  test('is not read as an expression', () => {
+    expect(() => FlanAst.expressionFromValue(Fval1Parser.parseOne(
+      '#core.flan.ast.Program@1 { body: ' + BODY + ' }')))
+      .toThrow('At the root: Expected an expression; got a `Program`.');
   });
 });

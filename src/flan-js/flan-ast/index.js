@@ -10,6 +10,7 @@ export { Intrinsics } from '#x/Intrinsics';
 export { IsVoid } from '#x/IsVoid';
 export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
+export { Program } from '#x/Program';
 export { VarDef } from '#x/VarDef';
 export { VarRef } from '#x/VarRef';
 export { VarSet } from '#x/VarSet';

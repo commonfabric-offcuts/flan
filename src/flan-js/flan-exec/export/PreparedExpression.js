@@ -17,15 +17,18 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
+/** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
 /**
- * A parsed expression made ready for evaluation, in any number of
- * environments: what `FlanRuntime.prepareExpression()` returns. Evaluating it
- * does what the manual's Flan page says of the expression; an expression may
+ * A parsed expression, or a program whose body is one, made ready for
+ * evaluation, in any number of environments: what
+ * `FlanRuntime.prepareExpression()` and `FlanRuntime.prepareProgram()`
+ * return. Evaluating it does what the manual's Flan page says of the
+ * expression (a program's body, with its imports bound); an expression may
  * produce `void`, which {@link #evaluateElseNull} accepts and
  * {@link #evaluate} does not.
  */
@@ -34,24 +37,25 @@ export class PreparedExpression {
   #exec;
 
   /**
-   * Constructs an instance. Use `FlanRuntime.prepareExpression()` rather than
-   * calling this directly.
+   * Constructs an instance. Use `FlanRuntime.prepareExpression()` or
+   * `FlanRuntime.prepareProgram()` rather than calling this directly.
    *
    * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
-   *   |Loop|FlanFunction|IsVoid}
-   *   expression The expression, an expression node.
+   *   |Loop|FlanFunction|IsVoid|Program}
+   *   node The expression, an expression node; or the program, a `Program`
+   *   whose body is an expression.
    * @param {Translator} translator What translates it, with the parameters
    *   of evaluation it is prepared with.
    */
-  constructor(expression, translator) {
-    if (!FlanAst.isExpression(expression)) {
-      throw FlanArgError.mustBe(
-        'expression',
-        'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
-        + '|Function|IsVoid');
+  constructor(node, translator) {
+    if (node?.kind === 'program') {
+      this.#exec = translator.translateProgram(/** @type {Program} */ (node));
+    } else if (FlanAst.isExpression(node)) {
+      this.#exec = translator.translateExpression(node);
+    } else {
+      throw FlanArgError.mustBe('node', 'an expression node, or a `Program`');
     }
 
-    this.#exec = translator.translateExpression(expression);
     Object.freeze(this);
   }
 

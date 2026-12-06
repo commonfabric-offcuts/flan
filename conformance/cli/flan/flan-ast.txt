@@ -1,7 +1,7 @@
 #
 # A program given as its AST: text which begins with the FVAL1 format prefix
-# `fval1:` is read as one FVAL1 value, a Flan AST whose root is an
-# expression, and runs as the program it was parsed from would. `fvi` writes
+# `fval1:` is read as one FVAL1 value, a Flan AST whose root is a
+# `Program`, and runs as the program it was parsed from would. `fvi` writes
 # a program's AST with `--read-format=flan-code`, so a program parsed by one
 # implementation runs in another.
 #
@@ -26,10 +26,28 @@ zz + 1
 --
 
 hand.fval1:
-fval1: #core.flan.ast.Call@1 {
-  target: #core.flan.ast.VarRef@1 { name: @stdout },
-  name: @printStr,
-  args: [ #core.flan.ast.Literal@1 { value: "hello\n" } ]
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    target: #core.flan.ast.VarRef@1 { name: @stdout },
+    name: @printStr,
+    args: [ #core.flan.ast.Literal@1 { value: "hello\n" } ]
+  }
+}
+--
+
+handImports.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @out } ]
+    }
+  ],
+  body: #core.flan.ast.Call@1 {
+    target: #core.flan.ast.VarRef@1 { name: @out },
+    name: @printStr,
+    args: [ #core.flan.ast.Literal@1 { value: "hello again\n" } ]
+  }
 }
 --
 
@@ -42,38 +60,69 @@ fval1: #core.flan.ast.Bogus@1 { value: 1 }
 --
 
 deep.fval1:
-fval1: #core.flan.ast.Block@1 {
-  statements: [
-    #core.flan.ast.Literal@1 { value: 1 },
-    #core.flan.ast.Call@1 {
-      target: #core.flan.ast.VarRef@1 { name: @f },
-      name: @"op ()",
-      args: [ #core.flan.ast.VarRef@1 { name: "x" } ]
-    }
-  ]
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.Literal@1 { value: 1 },
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @f },
+        name: @"op ()",
+        args: [ #core.flan.ast.VarRef@1 { name: "x" } ]
+      }
+    ]
+  }
 }
 --
 
 missing.fval1:
-fval1: #core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true } }
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true } }
+}
 --
 
 extra.fval1:
-fval1: #core.flan.ast.VarRef@1 { name: @x, nope: 1 }
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.VarRef@1 { name: @x, nope: 1 }
+}
 --
 
 twice.fval1:
-fval1: #core.flan.ast.Block@1 {
-  vars: [
-    #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } },
-    #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 2 } }
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    vars: [
+      #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } },
+      #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 2 } }
+    ],
+    statements: []
+  }
+}
+--
+
+importTwice.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 { source: "cap:", bindings: [ { key: @stdout, name: @a } ] },
+    #core.flan.ast.Import@1 { source: "cap:", bindings: [ { key: @stderr, name: @a } ] }
   ],
-  statements: []
+  body: #core.flan.ast.VarRef@1 { name: @a }
 }
 --
 
 root.fval1:
 fval1: #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } }
+--
+
+bareBlock.fval1:
+fval1: #core.flan.ast.Block@1 {
+  statements: [],
+  result: #core.flan.ast.Literal@1 { value: 1 }
+}
+--
+
+nested.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 } }
+}
 --
 
 syntax.fval1:
@@ -100,74 +149,86 @@ $ flan - a b c < <(fvi --read-format=flan-code --read-from=prog.flan --write-for
 #
 
 $ flan --debug-ast - < <(fvi --read-format=flan-code --read-from=sum.flan --write-format=fval1:prefixed 'it')
-#core.flan.ast.Block@1 {
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 5,
+      start: 0
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @x,
+            span: {
+              length: 1,
+              start: 0
+            }
+          },
+          #core.flan.ast.Literal@1 {
+            span: {
+              length: 1,
+              start: 4
+            },
+            value: 1
+          }
+        ],
+        name: @"infix +",
+        span: {
+          length: 5,
+          start: 0
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
+      }
+    ]
+  },
   span: {
     length: 5,
     path: "sum.flan",
     start: 0
-  },
-  statements: [
-    #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.VarRef@1 {
-          name: @x,
-          span: {
-            length: 1,
-            start: 0
-          }
-        },
-        #core.flan.ast.Literal@1 {
-          span: {
-            length: 1,
-            start: 4
-          },
-          value: 1
-        }
-      ],
-      name: @"infix +",
-      span: {
-        length: 5,
-        start: 0
-      },
-      target: #core.flan.ast.Intrinsics@1(null)
-    }
-  ]
+  }
 }
 --
 
 $ flan --debug-ast sum.flan
-#core.flan.ast.Block@1 {
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 5,
+      start: 0
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @x,
+            span: {
+              length: 1,
+              start: 0
+            }
+          },
+          #core.flan.ast.Literal@1 {
+            span: {
+              length: 1,
+              start: 4
+            },
+            value: 1
+          }
+        ],
+        name: @"infix +",
+        span: {
+          length: 5,
+          start: 0
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
+      }
+    ]
+  },
   span: {
     length: 5,
     path: "sum.flan",
     start: 0
-  },
-  statements: [
-    #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.VarRef@1 {
-          name: @x,
-          span: {
-            length: 1,
-            start: 0
-          }
-        },
-        #core.flan.ast.Literal@1 {
-          span: {
-            length: 1,
-            start: 4
-          },
-          value: 1
-        }
-      ],
-      name: @"infix +",
-      span: {
-        length: 5,
-        start: 0
-      },
-      target: #core.flan.ast.Intrinsics@1(null)
-    }
-  ]
+  }
 }
 --
 
@@ -180,14 +241,18 @@ $ flan hand.fval1
 hello
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Literal@1 { value: [1, 2] }'
+$ flan handImports.fval1
+hello again
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: [1, 2] } }'
 [
   1,
   2
 ]
 --
 
-$ flan --eval '  fval1: #core.flan.ast.Literal@1 { value: 3 }'
+$ flan --eval '  fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 3 } }'
 3
 --
 
@@ -213,8 +278,8 @@ exit 1
 
 #
 # Text which is not FVAL1 is a syntax error, located in it; a value which is
-# not a Flan AST, or whose root is not an expression, is an AST error, at the
-# program's name.
+# not a Flan AST, or whose root is not a `Program`, is an AST error, at the
+# program's name. A `Program` stands only at the root.
 #
 
 $ flan syntax.fval1
@@ -241,41 +306,62 @@ exit 1
 $ flan deep.fval1
 --
 stderr:
-deep.fval1: At `statements[1].args[0].name`: Expected a `symbol`; got a value of type `string`.
+deep.fval1: At `body.statements[1].args[0].name`: Expected a `symbol`; got a value of type `string`.
 --
 exit 1
 
 $ flan missing.fval1
 --
 stderr:
-missing.fval1: At the root: Missing field `then` of an `If`.
+missing.fval1: At `body`: Missing field `then` of an `If`.
 --
 exit 1
 
 $ flan extra.fval1
 --
 stderr:
-extra.fval1: At the root: Unexpected field `nope` in a `VarRef`.
+extra.fval1: At `body`: Unexpected field `nope` in a `VarRef`.
 --
 exit 1
 
 $ flan twice.fval1
 --
 stderr:
-twice.fval1: At `vars[1]`: Cannot declare `a` twice.
+twice.fval1: At `body.vars[1]`: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan importTwice.fval1
+--
+stderr:
+importTwice.fval1: At `imports[1]`: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan bareBlock.fval1
+--
+stderr:
+bareBlock.fval1: At the root: Expected a `Program`; got a `Block`.
+--
+exit 1
+
+$ flan nested.fval1
+--
+stderr:
+nested.fval1: At `body`: Expected an expression; got a `Program`.
 --
 exit 1
 
 $ flan root.fval1
 --
 stderr:
-root.fval1: At the root: Expected an expression; got a `VarDef`.
+root.fval1: At the root: Expected a `Program`; got a `VarDef`.
 --
 exit 1
 
 $ flan --eval 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }'
 --
 stderr:
-program: At the root: Expected an expression; got a `VarSet`.
+program: At the root: Expected a `Program`; got a `VarSet`.
 --
 exit 1

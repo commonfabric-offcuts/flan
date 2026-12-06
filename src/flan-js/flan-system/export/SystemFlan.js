@@ -265,16 +265,16 @@ export class SystemFlan {
    * @throws {FlanInternalError} Thrown if the module fails to load.
    */
   static #loadText(name, text) {
-    let block;
+    let program;
 
     try {
-      block = FlanParser.parseBlock(text, `flan-system/${name}.flan`);
+      program = FlanParser.parseProgram(text, `flan-system/${name}.flan`);
     } catch (e) {
       throw FlanInternalError.systemFlan(
         name, SystemFlan.#messageOf(e), e);
     }
 
-    const others = FreeVariables.of(block)
+    const others = FreeVariables.of(program)
       .filter((n) => (n !== SystemFlan.#INTRINSICS_NAME));
 
     if (others.length !== 0) {
@@ -287,7 +287,7 @@ export class SystemFlan {
     let result;
 
     try {
-      result = FlanRuntime.prepareExpression(block)
+      result = FlanRuntime.prepareProgram(program)
         .evaluate(SystemFlan.#environmentOf());
     } catch (e) {
       throw FlanInternalError.systemFlan(

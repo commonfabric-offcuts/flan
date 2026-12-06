@@ -12,13 +12,14 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
+/** @typedef {import('#x/Program').Program} Program */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarSet').VarSet} VarSet */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
  * @typedef {Apply|Block|Call|FlanFunction|If|Import|Intrinsics|IsVoid|Literal
- *   |Loop|VarDef|VarRef|VarSet|VoidWrangler}
+ *   |Loop|Program|VarDef|VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
@@ -31,7 +32,8 @@ import { VarRef } from '#x/VarRef';
  * function inside it binds by Flan's scoping rule (a block's variable
  * definition sees those before it; its functions, and its statements and
  * result, see all of its names; a function's parameters, and its own name, are
- * bound in its expression), applied to the text alone. Get their names with
+ * bound in its expression; a program's imports are bound in its body),
+ * applied to the text alone. Get their names with
  * {@link FreeVariables.of}, or the first occurrence of each, as a variable node
  * (with the span of where it is written, if it has one), with {@link
  * FreeVariables.occurrencesOf}; each makes an instance to gather them in.
@@ -144,6 +146,21 @@ export class FreeVariables {
         break;
       }
 
+      case 'program': {
+        // The names the imports bind are bound in the body.
+        const inner = new FreeVariables();
+        const bound = new Set(node.importedNames);
+
+        inner.#add(node.body);
+
+        for (const [name, variable] of inner.#variables) {
+          if (!bound.has(name) && !this.#variables.has(name)) {
+            this.#variables.set(name, variable);
+          }
+        }
+        break;
+      }
+
       case 'varDef': {
         this.#add(node.expr);
         break;
@@ -153,7 +170,7 @@ export class FreeVariables {
       case 'intrinsics':
       case 'literal': {
         // An import refers to no variable: it binds names, which its
-        // block's other parts see.
+        // program's body sees.
         break;
       }
 
@@ -212,12 +229,6 @@ export class FreeVariables {
         }
       }
     };
-
-    for (const i of node.imports) {
-      for (const { name } of i.bindings) {
-        declared.add(name);
-      }
-    }
 
     for (const v of node.vars) {
       addPart(v.expr);

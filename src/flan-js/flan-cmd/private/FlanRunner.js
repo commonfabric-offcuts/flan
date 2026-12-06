@@ -11,17 +11,7 @@ import {
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/flan').PrintTextStyle} PrintTextStyle */
-/** @typedef {import('@this/flan').Block} Block */
-/** @typedef {import('@this/flan').Call} Call */
-/**
- * @typedef {Block|Call|import('@this/flan').Literal
- *   |import('@this/flan').VarRef|import('@this/flan').Apply
- *   |import('@this/flan').VoidWrangler
- *   |import('@this/flan').Intrinsics|import('@this/flan').If
- *   |import('@this/flan').Loop
- *   |import('@this/flan').Function|import('@this/flan').IsVoid}
- *   FlanExpression
- */
+/** @typedef {import('@this/flan').Program} Program */
 
 /**
  * A run of `flan`: the command line read, the program read and parsed, and
@@ -290,20 +280,19 @@ failed as it ran; 2 for a usage error.`;
     const { text, name }  = FlanRunner.#programOf(rest[0], evaluate, io);
     const isAst           = FlanRunner.#AST_REGEX.test(text);
 
-    // A program is a block without braces; with `--eval`, it may instead be
-    // one expression. Text which begins `fval1:` is instead a program's
-    // AST, as FVAL1, whose root must be an expression.
-    /** @type {FlanExpression} */
+    // A program's body is a block without braces; with `--eval`, it may
+    // instead be one expression. Text which begins `fval1:` is instead a
+    // program's AST, as FVAL1, whose root must be a `Program`.
+    /** @type {Program} */
     let program;
 
     try {
       if (isAst) {
-        program = /** @type {FlanExpression} */ (FlanAst.expressionFromValue(
-          Fval1Parser.parseOne(text, name)));
+        program = FlanAst.programFromValue(Fval1Parser.parseOne(text, name));
       } else {
         program = evaluate
-          ? FlanParser.parseExpressionOrBlock(text, name)
-          : FlanParser.parseBlock(text, name);
+          ? FlanParser.parseEvalProgram(text, name)
+          : FlanParser.parseProgram(text, name);
       }
     } catch (e) {
       if (e instanceof FlanSyntaxError) {
@@ -364,7 +353,7 @@ failed as it ran; 2 for a usage error.`;
     let prepared;
 
     try {
-      prepared = vat.prepareExpression(program);
+      prepared = vat.prepareProgram(program);
     } catch (e) {
       if (e instanceof FlanRuntimeError) {
         return FlanRunner.#fail(io,
@@ -436,7 +425,7 @@ failed as it ran; 2 for a usage error.`;
    * Writes the program's AST to stdout, as FVAL1 in the default layout,
    * styled and laid out per `--tty` and what the output is.
    *
-   * @param {FlanExpression} program The program.
+   * @param {Program} program The program.
    * @param {TtyOptions} tty The tty options.
    * @param {object} io The I/O environment.
    * @param {() => ?{ r: number, g: number, b: number }} queryBackground

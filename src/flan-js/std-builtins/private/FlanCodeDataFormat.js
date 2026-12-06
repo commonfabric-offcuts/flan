@@ -10,8 +10,9 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
  * Flan code, as a data format: read-only, since nothing writes Flan source
  * from values (yet), so it has a `read` and no `write`. A read takes the
  * whole rest of the input as the text of a Flan program, a block without its
- * braces as a `flan` program file is, and gives its AST, the `Block` node the
- * text parses to, as a value, with spans whose `path` is the stream's name.
+ * braces as a `flan` program file is, and gives its AST, the `Program` node
+ * the text parses to (its imports, and its body, a `Block`), as a value,
+ * with spans whose `path` is the stream's name.
  */
 export class FlanCodeDataFormat extends FabricDataFormat {
   /**
@@ -27,7 +28,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
 
   /** @override */
   parseWhole(source, path) {
-    return FlanParser.parseBlock(source, path);
+    return FlanParser.parseProgram(source, path);
   }
 
   /**
@@ -40,7 +41,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    * @param {BaseFabricValue} text The text, a `string` or `blob`.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
    *   arguments (see `_prot_keywordArgs()`), or `null` for none.
-   * @returns {BaseFabricValue} The AST: a `Block` node.
+   * @returns {BaseFabricValue} The AST: a `Program` node.
    */
   _model_parse(text, keywords = null) {
     const args = FabricDataFormat.parseArgs(text, keywords);
@@ -53,7 +54,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    * as a Flan program, and gives its AST. The input is then at its end.
    *
    * @param {BaseFabricValue} stream The stream, an `InputStream`.
-   * @returns {BaseFabricValue} The AST: a `Block` node.
+   * @returns {BaseFabricValue} The AST: a `Program` node.
    */
   _model_read(stream) {
     const input = FabricDataFormat.inputStreamArg('read', 1, stream);
@@ -78,7 +79,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
       throw FlanArgError.mustBe('format', 'a format of series');
     },
     parseOne:  (source, path, options) =>
-      FlanParser.parseBlock(source, path, options)
+      FlanParser.parseProgram(source, path, options)
   });
 
   static {

@@ -3,7 +3,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Apply, FlanAst, FreeVariables, Function as FunctionNode, VarDef
+  Apply, FlanAst, FreeVariables, Function as FunctionNode, Program, VarDef
 } from '@this/flan-ast';
 import {
   Environment, FlanRuntime, ImportSources, Vat
@@ -111,11 +111,15 @@ describe('a top-level program', () => {
     expect(Object.isFrozen(prepared)).toBe(true);
   });
 
-  test('is a function of the emit function and the item', () => {
-    const program  = FlanParser.parseTopLevelProgram('1', 'p', 'it');
-    const noItem   = FlanParser.parseTopLevelProgram('1', 'p');
+  test('is a `Program` of a function of the emit function and item', () => {
+    const parsed   = FlanParser.parseTopLevelProgram('1', 'p', 'it');
+    const program  = /** @type {FunctionNode} */ (parsed.body);
+    const noItem   = /** @type {FunctionNode} */ (
+      FlanParser.parseTopLevelProgram('1', 'p').body);
     const [emit]   = program.params;
 
+    expect(parsed).toBeInstanceOf(Program);
+    expect(parsed.imports).toStrictEqual([]);
     expect(program).toBeInstanceOf(FunctionNode);
     expect(program.name).toBeNull();
     expect(emit).toStrictEqual({ name: FunctionNode.EMIT_NAME, kind: 'required' });
@@ -171,8 +175,9 @@ describe('a top-level program', () => {
   });
 
   test('parses expressions and declarations, in order', () => {
-    const program = FlanParser.parseTopLevelProgram(
+    const parsed  = FlanParser.parseTopLevelProgram(
       'const a = x.type; a; const b = 2\nb', 'p');
+    const program = /** @type {FunctionNode} */ (parsed.body);
     const body    = /** @type {*} */ (program.expr);
 
     expect(body.vars.map((v) => v.name)).toStrictEqual(['a']);
@@ -189,6 +194,7 @@ describe('a top-level program', () => {
     expect(first.expr.span).toStrictEqual({ start: 10, length: 6 });
     expect(first.expr.kind).toBe('call');
     expect(FlanAst.isExpression(program)).toBe(true);
+    expect(FlanAst.isExpression(parsed)).toBe(false);
   });
 
   test('emits each expression\'s result, and nothing for a declaration', () => {

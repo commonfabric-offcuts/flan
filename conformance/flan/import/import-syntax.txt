@@ -113,6 +113,33 @@ program:1:10: Cannot use `import` except at the top of a program, before its oth
 exit 2
 
 #
+# A top-level program's imports are around its function, whose parameter
+# `it` would hide an import of that name, so binding `it` is an error, as a
+# second declaration is; with `--no-read` there is no `it`, and it is not.
+#
+
+$ fvi 'import { stdout: it } from cap:; it' < /dev/null
+--
+stderr:
+program:1:18: Cannot declare `it` twice.
+--
+exit 2
+
+$ fvi --no-read 'import { Function: it } from core:base; it.name'
+@Function
+--
+
+#
+# With `flan --eval`, imports and then one expression make the expression
+# the program's body, whose value is printed, whether a line break or a `;`
+# ends the imports.
+#
+
+$ flan --eval 'import { Function } from core:base; Function.name'
+@Function
+--
+
+#
 # `import` is no reserved word: it is a variable's name anywhere else.
 #
 
@@ -132,11 +159,26 @@ program:1:35: Expected an expression.
 exit 2
 
 #
-# `--debug-ast` shows the imports, on the program's top block.
+# `--debug-ast` shows the imports, on the program's `Program` node, around
+# its body.
 #
 
 $ flan --debug-ast --eval 'import { stdout, json: j } from cap:; => 1'
-#core.flan.ast.Block@1 {
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    result: #core.flan.ast.Literal@1 {
+      span: {
+        length: 1,
+        start: 41
+      },
+      value: 1
+    },
+    span: {
+      length: 1,
+      start: 41
+    },
+    statements: []
+  },
   imports: [
     #core.flan.ast.Import@1 {
       bindings: [
@@ -156,18 +198,10 @@ $ flan --debug-ast --eval 'import { stdout, json: j } from cap:; => 1'
       }
     }
   ],
-  result: #core.flan.ast.Literal@1 {
-    span: {
-      length: 1,
-      start: 41
-    },
-    value: 1
-  },
   span: {
     length: 42,
     path: "program",
     start: 0
-  },
-  statements: []
+  }
 }
 --

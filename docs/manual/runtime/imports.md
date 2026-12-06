@@ -7,9 +7,10 @@ written `<scheme>:<path>`: `import { json } from core:dataFormats` binds
 sources there are, and what each binds, is up to the context which prepares
 the program for evaluation; each source is a `record` of its bindings, by
 name, and an import is `const <name> = <source>[@<key>]` for each name it
-imports. A source, or a name, which the context does not have is an error
-when the program is prepared, before anything is evaluated (see
-[Errors](#errors)).
+imports, bound around the program's body (in the AST, the imports are the
+[`Program`](../flan/ast.md#program) node's). A source, or a name, which the
+context does not have is an error when the program is prepared, before
+anything is evaluated (see [Errors](#errors)).
 
 There are two schemes:
 

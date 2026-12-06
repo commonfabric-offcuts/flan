@@ -292,17 +292,19 @@ describe('run()', () => {
 
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
-    expect(result.stdout).toMatch(/^#core\.flan\.ast\.Call@1 \{\n/);
+    expect(result.stdout).toMatch(
+      /^#core\.flan\.ast\.Program@1 \{\n  body: #core\.flan\.ast\.Call@1 \{\n/);
     expect(result.stdout).toContain('path: "program"');
     expect(result.stdout).not.toMatch(/^x/);
   });
 
-  test('writes a program file\'s AST as a `Block`', () => {
+  test('writes a program file\'s AST as a `Program` of a `Block`', () => {
     const files  = { 'p.flan': 'const n = 1\n=> n' };
     const result = run(['--debug-ast', 'p.flan'], { files });
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toMatch(/^#core\.flan\.ast\.Block@1 \{\n/);
+    expect(result.stdout).toMatch(
+      /^#core\.flan\.ast\.Program@1 \{\n  body: #core\.flan\.ast\.Block@1 \{\n/);
     expect(result.stdout).toContain('result: #core.flan.ast.VarRef@1');
   });
 
@@ -342,7 +344,8 @@ describe('run()', () => {
     });
 
     test('prints its value with `--eval`, whitespace before the prefix allowed', () => {
-      expect(run(['--eval', '\n fval1: #core.flan.ast.Literal@1 { value: 7 }']))
+      expect(run(['--eval', '\n fval1: #core.flan.ast.Program@1 { body: '
+        + '#core.flan.ast.Literal@1 { value: 7 } }']))
         .toEqual({ status: 0, stdout: '7\n', stderr: '' });
     });
 
@@ -365,7 +368,7 @@ describe('run()', () => {
       });
     });
 
-    test('reports a value which is not an expression AST as an AST error', () => {
+    test('reports a value which is not a program\'s AST as an AST error', () => {
       expect(run(['p.fval1'], { files: { 'p.fval1': 'fval1: [1]' } })).toEqual({
         status: 1, stdout: '',
         stderr: 'p.fval1: At the root: Expected a Flan AST node; got a value of type `array`.\n'
@@ -373,7 +376,12 @@ describe('run()', () => {
       expect(run(['--eval', 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: '
         + '#core.flan.ast.Literal@1 { value: 1 } }'])).toEqual({
         status: 1, stdout: '',
-        stderr: 'program: At the root: Expected an expression; got a `VarSet`.\n'
+        stderr: 'program: At the root: Expected a `Program`; got a `VarSet`.\n'
+      });
+      expect(run(['--eval', 'fval1: #core.flan.ast.Block@1 { statements: [], '
+        + 'result: #core.flan.ast.Literal@1 { value: 1 } }'])).toEqual({
+        status: 1, stdout: '',
+        stderr: 'program: At the root: Expected a `Program`; got a `Block`.\n'
       });
     });
   });

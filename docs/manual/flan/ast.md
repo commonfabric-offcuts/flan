@@ -100,8 +100,9 @@ one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
 `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
 `VarRef`, or a `VoidWrangler`: a node which evaluates to a value (or, for
-some, to `void`). The others are a `VarDef`, a `VarSet`, and an `Import`,
-each of which stands only in a block.
+some, to `void`). The others are a `VarDef` and a `VarSet`, each of which
+stands only in a block; an `Import`, which stands only in a `Program`; and a
+`Program`, which stands only at the root of a tree.
 
 ### Apply
 
@@ -172,14 +173,12 @@ with `name` `@"op ()"` is a call with spread arguments: `f(...xs)` calls
 
 `core.flan.ast.Block@1`: a [block](./README.md#blocks), an expression made of
 definitions and statements, evaluated in a scope of its own, which produces
-its result's value, or `void` if it has none. A program that `flan` runs is
-one, without its braces.
+its result's value, or `void` if it has none. The body of a program that
+`flan` runs is one, without its braces (see [`Program`](#program)).
 
 A block states its bindings up front, in sections evaluated before its
-statements: first its `imports`, which only the block at the top of a
-program has, each name bound to what its source binds (see
-[`Import`](#import)); then its `vars`, in order, each seeing only those before
-it; then its `funcs`, made all together, each closing over the block's scope
+statements: first its `vars`, in order, each seeing only those before it;
+then its `funcs`, made all together, each closing over the block's scope
 with all of the block's names bound, so that each can call any of them,
 itself included (`letrec`). Then its statements are evaluated in order, and
 then its result, with all of the block's names bound. Making a function from
@@ -201,13 +200,10 @@ caught. A block with no breaker makes none.
 * `breaker`: a `symbol`, the name the block's breaker is bound to, any
   name. Not present if the block has no breaker. The syntax binds it under
   the name `break <name>`; the node itself binds whatever name it holds.
-* `imports`: an `array` of `Import`s, in order. Not present if there are
-  none, and present only on the block at the top of a program: the root, or
-  the `expr` of a root `Function` (a top-level program's).
 * `vars`: an `array` of `VarDef`s, in order. Not present if there are none.
 * `funcs`: an `array` of `Function`s, in order, each with a `name`. Not
-  present if there are none. No name is bound twice among the `Import`s,
-  `VarDef`s, and `Function`s.
+  present if there are none. No name is bound twice among the `VarDef`s and
+  `Function`s.
 * `statements`: an `array` of expressions and `VarSet`s, in order, possibly
   none.
 * `result`: an expression, the expression of the block's `=>` statement. Not
@@ -323,7 +319,7 @@ name's key to. Which sources there are, and what each binds, is up to the
 context which prepares the program for evaluation (see
 [import sources](../runtime/imports.md)); an `Import` of a source or a key
 which is not there is an error when the program is prepared, before anything
-is evaluated. It stands only in a `Block`'s `imports`.
+is evaluated. It stands only in a [`Program`](#program)'s `imports`.
 
 * `source`: a `string`, the source, `<scheme>:<path>`: the scheme, an
   identifier; a `:`; and the path, an identifier or nothing.
@@ -376,6 +372,27 @@ anything.
 
 There is no syntax for a `Loop` alone: a [`while`](./README.md#while) is
 made of one, as [below](#from-text-to-nodes).
+
+### Program
+
+`core.flan.ast.Program@1`: a [program](./README.md#programs), the root of
+the AST a program parses to, and never inside another node. It is not an
+expression: nothing evaluates to a program. Its `imports` bind their names
+around its `body` (each, as a `const` would, to what its source binds; see
+[`Import`](#import)), found once, when the program is prepared for
+evaluation, before anything is evaluated; the body is a scope inside
+theirs, so a name the body binds hides an import of the same name.
+
+What the body is depends on how the program is run: the
+[`Block`](#block) a program `flan` runs is, without its braces (or, for
+`flan --eval`, a lone expression); or the [`Function`](#function) a
+[top-level program](./README.md#top-level-programs), as `fvi` runs one, is,
+which is called with each value the program runs against (so its imports are
+around the function, found once for all of the values).
+
+* `imports`: an `array` of `Import`s, in order. Not present if there are
+  none. No name is bound twice among them.
+* `body`: an expression.
 
 ### VarDef
 
@@ -450,16 +467,16 @@ above and read as their nodes:
 * Each field holds what its type says: a `symbol` for a name, an `array`
   (with no holes) of the nodes it lists, a node of a kind which may stand
   there (an expression where an expression must be, a `VarDef` in a block's
-  `vars`, a `Function` with a `name` in its `funcs`, an `Import` in its
-  `imports`), and so on.
+  `vars`, a `Function` with a `name` in its `funcs`, an `Import` in a
+  program's `imports`), and so on. A `Program` stands only at the root.
 * An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
   `mutable`, a `VarSet`'s `opt`) is absent or `true`, never `false`; and one
-  which is "not present if there are none" (a block's `imports`, `vars`, and
-  `funcs`, a `Call`'s `keywords`) is absent or non-empty. So a valid AST has one way to
-  be written, the way a parse writes it.
+  which is "not present if there are none" (a program's `imports`, a
+  block's `vars` and `funcs`, a `Call`'s `keywords`) is absent or
+  non-empty. So a valid AST has one way to be written, the way a parse
+  writes it.
 * The rules which span fields hold: no name defined twice in a block's
-  `imports`, `vars`, and `funcs`; `imports` only on the block at the top of
-  a program (the root, or a root `Function`'s `expr`); an `Import`'s
+  `vars` and `funcs`, nor in a program's `imports`; an `Import`'s
   `source` of the form `<scheme>:<path>`, and its `bindings` with no `name`
   twice; a function's parameters in their order, no name or
   keyword twice; a `Call`'s `keywords` in pairs, no keyword twice; a
@@ -476,8 +493,10 @@ lists them above, and the first problem is a
 the tree it is. A value which passes is read as nodes equal to it: an AST
 written in a format and read back is the AST it was, spans included, and is
 evaluated as the parse it came from would be. For a program to run, the root
-must be an expression; `flan` [runs](../flan-cmd/README.md#running-an-ast) a file of
-FVAL1 text which begins `fval1:` this way.
+must be a `Program` (a bare `Block`, say, is the error ``At the root:
+Expected a `Program`; got a `Block`.``); `flan`
+[runs](../flan-cmd/README.md#running-an-ast) a file of FVAL1 text which
+begins `fval1:` this way.
 
 A runtime error of a program given as an AST is located by its spans, which
 point into the source it was parsed from, if any. A host without that source
@@ -488,8 +507,15 @@ gives the location as the span's `<path>@<start>+<length>` (see
 
 Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
 
-* A [top-level program](./README.md#top-level-programs) is a `Function`
-  with no `name`, whose `params` are the `required` parameter
+* A program parses to a `Program`: its imports (below), and its body. A
+  program `flan` runs has a `Block` as its body, made as a block's are
+  (below), and with `flan --eval`, a lone expression statement (with no `;`
+  after it and no `=>`) is the body itself. A top-level program's body is a
+  `Function` (next). The `Program`'s span covers its imports and its body;
+  the body's covers its statements alone. The source's path, if it has one,
+  is in the `Program`'s span alone, and the nodes inside it inherit it.
+* A [top-level program](./README.md#top-level-programs)'s body is a
+  `Function` with no `name`, whose `params` are the `required` parameter
   `emit result`, the function it emits its results with, and, when it runs
   against a value (`fvi`'s `it`), a `required` parameter of that value's
   name; and whose `expr` is the `Block` of its statements, made as a
@@ -499,17 +525,15 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   what `f(?<expr>)` gives (see optional arguments, below). The `?` adds no
   acceptance of `void` to `<expr>`'s position; a marked statement
   (`?<operand>`) has that already. Each node made for a statement has the
-  statement's span; the `Function` and its `Block` have the program's. An
-  expression parsed by itself, not as a statement, is that expression's
-  node.
-* A program's [imports](./README.md#imports) are the `imports` of its top
-  `Block` (a top-level program's, or the `Block` a program `flan` runs is),
-  in order, each an `Import`: `import { <name>, <key>: <name> } from
-  <scheme>:<path>` gives one whose `source` is the string
+  statement's span; the `Function` and its `Block` have the span of the
+  statements. An expression parsed by itself, not as a statement, is that
+  expression's node.
+* A program's [imports](./README.md#imports) are its `Program`'s
+  `imports`, in order, each an `Import`: `import { <name>, <key>: <name> }
+  from <scheme>:<path>` gives one whose `source` is the string
   `"<scheme>:<path>"` and whose `bindings` are `{ key: @<name>, name:
   @<name> }` and `{ key: @<key>, name: @<name> }`. Its span covers it from
-  `import` through its source. The top `Block`'s span covers the imports
-  too.
+  `import` through its source.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
   declarations, whose `funcs` are the function statements right after
   those, whose `statements` are the statements after those (expressions
@@ -811,69 +835,72 @@ define.
 
 ## Example
 
-The program `const n = it.length; [n, void * (n), n.f(1)]`, as a block
-without braces (as `flan` parses a program file), parses to this AST
-(written in FVAL1, with the spans left out); its array is
+The program `const n = it.length; [n, void * (n), n.f(1)]`, as `flan`
+parses a program file (a `Program` whose body is a block without braces),
+parses to this AST (written in FVAL1, with the spans left out); its array is
 `intrinsics.array(n).concat(intrinsics.emptyArray(n)).append(n.f(1))`:
 
 ```
-#core.flan.ast.Block@1 {
-  statements: [
-    #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.Call@1 {
-          args: [
-            #core.flan.ast.Literal@1 {
-              value: 1
-            }
-          ],
-          name: @f,
-          target: #core.flan.ast.VarRef@1 {
-            name: @n
-          }
-        }
-      ],
-      name: @append,
-      target: #core.flan.ast.Call@1 {
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.Call@1 {
         args: [
           #core.flan.ast.Call@1 {
+            args: [
+              #core.flan.ast.Literal@1 {
+                value: 1
+              }
+            ],
+            name: @f,
+            target: #core.flan.ast.VarRef@1 {
+              name: @n
+            }
+          }
+        ],
+        name: @append,
+        target: #core.flan.ast.Call@1 {
+          args: [
+            #core.flan.ast.Call@1 {
+              args: [
+                #core.flan.ast.VarRef@1 {
+                  name: @n
+                }
+              ],
+              name: @emptyArray,
+              target: #core.flan.ast.Intrinsics@1(null)
+            }
+          ],
+          name: @concat,
+          target: #core.flan.ast.Call@1 {
             args: [
               #core.flan.ast.VarRef@1 {
                 name: @n
               }
             ],
-            name: @emptyArray,
+            name: @array,
             target: #core.flan.ast.Intrinsics@1(null)
           }
-        ],
-        name: @concat,
-        target: #core.flan.ast.Call@1 {
-          args: [
-            #core.flan.ast.VarRef@1 {
-              name: @n
-            }
-          ],
-          name: @array,
-          target: #core.flan.ast.Intrinsics@1(null)
         }
       }
-    }
-  ],
-  vars: [
-    #core.flan.ast.VarDef@1 {
-      expr: #core.flan.ast.Call@1 {
-        args: [],
-        name: @"get length",
-        target: #core.flan.ast.VarRef@1 {
-          name: @it
-        }
-      },
-      name: @n
-    }
-  ]
+    ],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        expr: #core.flan.ast.Call@1 {
+          args: [],
+          name: @"get length",
+          target: #core.flan.ast.VarRef@1 {
+            name: @it
+          }
+        },
+        name: @n
+      }
+    ]
+  }
 }
 ```
 
-As `fvi`'s top-level program, the same text is a `Function` of
-`emit result` and `it` whose `expr` is that `Block`, but with its statement
-an `Apply` of `op ()` on the `VarRef` of `emit result`, emitting the array.
+As `fvi`'s top-level program, the same text is a `Program` whose body is a
+`Function` of `emit result` and `it` whose `expr` is that `Block`, but with
+its statement an `Apply` of `op ()` on the `VarRef` of `emit result`,
+emitting the array.

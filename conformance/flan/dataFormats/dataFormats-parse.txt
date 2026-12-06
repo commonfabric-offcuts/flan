@@ -50,7 +50,7 @@ $ flan --eval '[core.dataFormats.string.parse("a b"), core.dataFormats.string.pa
 
 $ flan --eval 'const ast = core.dataFormats.flanCode.parse("const x = 1; => x", path: "p"); => [ast.tag, ast.payload[@span][@path]]'
 [
-  @core.flan.ast.Block@1,
+  @core.flan.ast.Program@1,
   "p"
 ]
 --

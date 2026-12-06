@@ -162,8 +162,11 @@ with a comma after the last allowed; each name is an identifier which is not
 a reserved word. An import binds its names as a `const` would: from the
 statement after it on, for the rest of the program, functions included, and
 they cannot be assigned to. No name may be bound twice: by two imports, or by
-an import and a declaration of the program's top. A name an import binds
-hides a global of the same name, as a `const` does.
+an import and a declaration of the program's top; nor, in a top-level
+program which runs against a value, may an import bind that value's name
+(`fvi`'s `it`), which would hide it. A name an import binds hides a global
+of the same name, as a `const` does. (In the [AST](./ast.md#program), the
+imports are the program's `Program` node's, around its body.)
 
 Imports come only at the **top of a program** (a
 [top-level program](#top-level-programs), or the statements of a block

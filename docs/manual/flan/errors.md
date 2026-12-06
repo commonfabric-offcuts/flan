@@ -639,15 +639,16 @@ keyword:
   whose tag is not in the `core.flan.ast` namespace.
 * ``Unknown Flan AST type `<tag>`.`` -- an instance of a tag in the
   namespace which names no type, or another version of one.
-* ``Expected an expression; got a `<type>`.`` -- a `VarDef` or a `VarSet`
-  where an expression must be, the root of a program to run included; also
-  ``Expected an expression or a `VarSet`; ...`` for a block's statement, and
-  ``Expected a `VarDef`; ...`` for one of its `vars`.
+* ``Expected an expression; got a `<type>`.`` -- a `VarDef`, a `VarSet`,
+  an `Import`, or a `Program` where an expression must be (a `Program`
+  stands only at the root); also ``Expected an expression or a `VarSet`;
+  ...`` for a block's statement, ``Expected a `VarDef`; ...`` for one of its
+  `vars`, and ``Expected an `Import`; ...`` for one of a program's
+  `imports`.
+* ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
+  `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
   block's `funcs` with no `name`.
-* ``Cannot have `imports` except in the block at the top of a program.`` --
-  a `Block` with `imports` which is neither the root nor a root
-  `Function`'s `expr`; located at its `imports`.
 * ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent;

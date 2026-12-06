@@ -89,134 +89,59 @@ $ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => i == 1 ? "B"
 #
 
 $ flan --debug-ast --eval '[...xs, ...[1]]'
-#core.flan.ast.Call@1 {
-  args: [
-    #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.VarRef@1 {
-          name: @xs,
-          span: {
-            length: 2,
-            start: 4
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @xs,
+            span: {
+              length: 2,
+              start: 4
+            }
+          },
+          #core.flan.ast.Literal@1 {
+            value: @array
           }
+        ],
+        name: @"infix as",
+        span: {
+          length: 2,
+          start: 4
         },
-        #core.flan.ast.Literal@1 {
-          value: @array
-        }
-      ],
-      name: @"infix as",
-      span: {
-        length: 2,
-        start: 4
+        target: #core.flan.ast.Intrinsics@1(null)
       },
-      target: #core.flan.ast.Intrinsics@1(null)
+      #core.flan.ast.Literal@1 {
+        span: {
+          length: 3,
+          start: 11
+        },
+        value: [
+          1
+        ]
+      }
+    ],
+    name: @concat,
+    span: {
+      length: 15,
+      start: 0
     },
-    #core.flan.ast.Literal@1 {
-      span: {
-        length: 3,
-        start: 11
-      },
-      value: [
-        1
-      ]
+    target: #core.flan.ast.Literal@1 {
+      value: []
     }
-  ],
-  name: @concat,
+  },
   span: {
     length: 15,
     path: "program",
     start: 0
-  },
-  target: #core.flan.ast.Literal@1 {
-    value: []
   }
 }
 --
 
 $ flan --debug-ast --eval '{ ...r }'
-#core.flan.ast.Call@1 {
-  args: [
-    #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.VarRef@1 {
-          name: @r,
-          span: {
-            length: 1,
-            start: 5
-          }
-        },
-        #core.flan.ast.Literal@1 {
-          value: @record
-        }
-      ],
-      name: @"infix as",
-      span: {
-        length: 1,
-        start: 5
-      },
-      target: #core.flan.ast.Intrinsics@1(null)
-    }
-  ],
-  name: @overlay,
-  span: {
-    length: 8,
-    path: "program",
-    start: 0
-  },
-  target: #core.flan.ast.Literal@1 {
-    value: {}
-  }
-}
---
-
-$ flan --debug-ast --eval 'f(...xs)'
-#core.flan.ast.Apply@1 {
-  args: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.VarRef@1 {
-        name: @xs,
-        span: {
-          length: 2,
-          start: 5
-        }
-      },
-      #core.flan.ast.Literal@1 {
-        value: @array
-      }
-    ],
-    name: @"infix as",
-    span: {
-      length: 2,
-      start: 5
-    },
-    target: #core.flan.ast.Intrinsics@1(null)
-  },
-  name: @"op ()",
-  span: {
-    length: 8,
-    path: "program",
-    start: 0
-  },
-  target: #core.flan.ast.VarRef@1 {
-    name: @f,
-    span: {
-      length: 1,
-      start: 0
-    }
-  }
-}
---
-
-$ flan --debug-ast --eval 'f(...: r)'
-#core.flan.ast.Apply@1 {
-  args: #core.flan.ast.Literal@1 {
-    span: {
-      length: 8,
-      start: 1
-    },
-    value: []
-  },
-  keywords: #core.flan.ast.Call@1 {
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
     args: [
       #core.flan.ast.Call@1 {
         args: [
@@ -224,7 +149,7 @@ $ flan --debug-ast --eval 'f(...: r)'
             name: @r,
             span: {
               length: 1,
-              start: 7
+              start: 5
             }
           },
           #core.flan.ast.Literal@1 {
@@ -234,7 +159,7 @@ $ flan --debug-ast --eval 'f(...: r)'
         name: @"infix as",
         span: {
           length: 1,
-          start: 7
+          start: 5
         },
         target: #core.flan.ast.Intrinsics@1(null)
       }
@@ -242,24 +167,123 @@ $ flan --debug-ast --eval 'f(...: r)'
     name: @overlay,
     span: {
       length: 8,
-      start: 1
+      start: 0
     },
     target: #core.flan.ast.Literal@1 {
       value: {}
     }
   },
-  name: @"op ()",
+  span: {
+    length: 8,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+$ flan --debug-ast --eval 'f(...xs)'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Apply@1 {
+    args: #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @xs,
+          span: {
+            length: 2,
+            start: 5
+          }
+        },
+        #core.flan.ast.Literal@1 {
+          value: @array
+        }
+      ],
+      name: @"infix as",
+      span: {
+        length: 2,
+        start: 5
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    },
+    name: @"op ()",
+    span: {
+      length: 8,
+      start: 0
+    },
+    target: #core.flan.ast.VarRef@1 {
+      name: @f,
+      span: {
+        length: 1,
+        start: 0
+      }
+    }
+  },
+  span: {
+    length: 8,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+$ flan --debug-ast --eval 'f(...: r)'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Apply@1 {
+    args: #core.flan.ast.Literal@1 {
+      span: {
+        length: 8,
+        start: 1
+      },
+      value: []
+    },
+    keywords: #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.Call@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @r,
+              span: {
+                length: 1,
+                start: 7
+              }
+            },
+            #core.flan.ast.Literal@1 {
+              value: @record
+            }
+          ],
+          name: @"infix as",
+          span: {
+            length: 1,
+            start: 7
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        }
+      ],
+      name: @overlay,
+      span: {
+        length: 8,
+        start: 1
+      },
+      target: #core.flan.ast.Literal@1 {
+        value: {}
+      }
+    },
+    name: @"op ()",
+    span: {
+      length: 9,
+      start: 0
+    },
+    target: #core.flan.ast.VarRef@1 {
+      name: @f,
+      span: {
+        length: 1,
+        start: 0
+      }
+    }
+  },
   span: {
     length: 9,
     path: "program",
     start: 0
-  },
-  target: #core.flan.ast.VarRef@1 {
-    name: @f,
-    span: {
-      length: 1,
-      start: 0
-    }
   }
 }
 --

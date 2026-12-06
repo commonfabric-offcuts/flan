@@ -43,9 +43,10 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
 /**
  * @typedef {{ imports: Array<Import>, statements: Array<FlanStatement>,
  * result: ?FlanExpression, separated: boolean }} ParsedBody
- * What {@link LanguageParser#parseBlockBody} parses: a block's imports (only
- * a program's top block has any), its statements, its result (`null` if it
- * has none), and whether a `;` ended any of them.
+ * What {@link LanguageParser#parseBlockBody} parses: the imports before the
+ * statements (only at a program's top, which `FlanParser` makes the
+ * program's), the statements, the result (`null` if there is none), and
+ * whether a `;` ended any of the statements or the result.
  */
 
 /**
@@ -100,6 +101,16 @@ export class LanguageParser extends LanguageValueParser {
    * @type {boolean}
    */
   #importsOpen = false;
+
+  /**
+   * The names the program binds inside its imports' scope, around its
+   * statements (the value a top-level program runs against, `it` for
+   * `fvi`), which an import may not bind, since they would hide it; from
+   * {@link #openImports}.
+   *
+   * @type {ReadonlyArray<string>}
+   */
+  #boundInside = [];
 
   /**
    * @type {WeakMap<Call, string>} The prefix operators' forms this parser
@@ -265,11 +276,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?TextSpan} span The whole block's span, or `null` for none.
    * @param {?string} [breaker] The name the whole block's breaker is bound
    *   to, or `null` (the default) for none.
-   * @param {Array<Import>} [imports] The imports, which the whole block has
-   *   (and no block nested in it), possibly none (the default).
    * @returns {Block} The block.
    */
-  blockOf(statements, result, span, breaker = null, imports = []) {
+  blockOf(statements, result, span, breaker = null) {
     /** @type {Array<VarDef>} */
     const vars  = [];
     /** @type {Array<FlanFunction>} */
@@ -291,7 +300,7 @@ export class LanguageParser extends LanguageValueParser {
 
         this.#transparentForms.add(inner);
 
-        return Block.of(body, inner, span, breaker, vars, funcs, imports);
+        return Block.of(body, inner, span, breaker, vars, funcs);
       } else if (isVar) {
         vars.push(/** @type {VarDef} */ (statement));
       } else if (isFunc) {
@@ -301,16 +310,21 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    return Block.of(body, result, span, breaker, vars, funcs, imports);
+    return Block.of(body, result, span, breaker, vars, funcs);
   }
 
   /**
    * Notes that the text is a program, whose top may begin with imports: the
    * parse of a program (`FlanParser`'s) calls this first. Without it, an
    * `import` anywhere is a syntax error.
+   *
+   * @param {ReadonlyArray<string>} [boundInside] The names the program binds
+   *   inside its imports' scope, around its statements, which an import may
+   *   not bind (none, by default).
    */
-  openImports() {
+  openImports(boundInside = []) {
     this.#importsOpen = true;
+    this.#boundInside = boundInside;
   }
 
   /**
@@ -345,11 +359,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?TextSpan} span The program's span, or `null` for none.
    * @param {?string} item The name of the parameter for the value the
    *   program runs against, or `null` for none.
-   * @param {Array<Import>} [imports] The program's imports, which its block
-   *   has, possibly none (the default).
    * @returns {FlanFunction} The function.
    */
-  topLevelProgramOf(statements, span, item, imports = []) {
+  topLevelProgramOf(statements, span, item) {
     const emit = FunctionNode.EMIT_NAME;
     const body = statements.map((statement) => {
       if ((statement.kind === 'varDef') || (statement.kind === 'varSet')
@@ -372,8 +384,7 @@ export class LanguageParser extends LanguageValueParser {
       params.push({ name: item, kind: 'required' });
     }
 
-    return FunctionNode.of(null, params,
-      this.blockOf(body, null, span, null, imports),
+    return FunctionNode.of(null, params, this.blockOf(body, null, span),
       span);
   }
 
@@ -521,9 +532,10 @@ export class LanguageParser extends LanguageValueParser {
             throw FlanSyntaxError.importNotAtTop(first.location);
           }
 
+          // An import's `;` is not counted in `separated`, which tells
+          // whether the statements after the imports were separated.
           imports.push(this.#parseImportRest(first));
-          separated =
-            (this._prot_consumePunctuation(';') !== null) || separated;
+          this._prot_consumePunctuation(';');
           continue;
         } else if (atTop) {
           this.#importsOpen = false;
@@ -855,6 +867,7 @@ export class LanguageParser extends LanguageValueParser {
       if (LanguageParser.#isReservedWord(name)) {
         throw FlanSyntaxError.reservedName(name, nameToken.location);
       } else if (this.#declared.has(name)
+          || this.#boundInside.includes(name)
           || declared.some(([n]) => n === name)) {
         throw FlanSyntaxError.redeclaration(
           VarRef.referenceTextOf(name), nameToken.location);
@@ -3485,7 +3498,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if (blockResult !== node.result) {
         result = Block.of([...node.statements], blockResult, node.span,
-          node.breaker, [...node.vars], [...node.funcs], [...node.imports]);
+          node.breaker, [...node.vars], [...node.funcs]);
       }
     }
 
