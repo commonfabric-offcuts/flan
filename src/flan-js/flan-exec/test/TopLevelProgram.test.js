@@ -93,7 +93,8 @@ const evaluateDeclaration = (declaration, env) =>
  *
  * @returns {Environment} The environment.
  */
-const env = () => envOf(new Vat()).with('x', new FabricInt(7n));
+const env = () =>
+  envOf(new Vat(ImportSources.CORE)).with('x', new FabricInt(7n));
 
 /**
  * Runs a top-level program with no item, and gives each result it emits as
@@ -166,7 +167,8 @@ describe('a top-level program', () => {
     const results  = [];
     const runner   = prepared.runnerFor((r) => { results.push(r); });
     const env1     = env();
-    const env2     = envOf(new Vat()).with('x', new FabricInt(8n));
+    const env2     =
+      envOf(new Vat(ImportSources.CORE)).with('x', new FabricInt(8n));
     const values   = () => results.map((r) => r.getElseNull(0).value);
 
     runner(env1, new FabricInt(1n));
@@ -191,7 +193,7 @@ describe('a top-level program', () => {
   });
 
   test('takes no `iota` sequence number of its own', () => {
-    const vat = new Vat();
+    const vat = new Vat(ImportSources.CORE);
 
     resultsOf(prepareTopLevelProgram('1'), envOf(vat));
     expect(vat.makeIota().sequence).toBe(0n);
@@ -284,7 +286,7 @@ describe('a top-level program', () => {
   });
 
   test('evaluates a statement when its turn comes, and each once', () => {
-    const vat      = new Vat();
+    const vat      = new Vat(ImportSources.CORE);
     const program  = FlanParser.parseTopLevelProgram(
       'const a = iota(); a.sequence; iota().sequence');
     const prepared = FlanRuntime.prepareTopLevelProgram(program);

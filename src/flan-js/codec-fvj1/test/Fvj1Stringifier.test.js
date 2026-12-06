@@ -5,7 +5,7 @@ import {
   FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FormatLimits } from '@this/util';
@@ -459,7 +459,7 @@ describe('Fvj1Stringifier.write()', () => {
     ${'#T@1(iota())'}    | ${'iota'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
-      prepare(text).evaluate(envOf(new Vat()));
+      prepare(text).evaluate(envOf(new Vat(ImportSources.CORE)));
 
     expect(() => Fvj1Stringifier.stringify(value))
       .toThrow(FlanRuntimeError);

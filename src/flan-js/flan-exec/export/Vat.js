@@ -65,15 +65,19 @@ export class Vat {
    * Constructs an instance, with nothing yet made in it but what it adds to
    * its host's import resolution.
    *
-   * @param {ImportSources} [imports] The host's import resolution, which
-   *   depends on no vat (as `StandardImports.of()` makes one).
-   *   `ImportSources.CORE` (the default) is the `core:` sources alone,
-   *   with the standard intrinsics and no capabilities of the host's, so
-   *   that the vat's `cap:` holds only `iota`. The host's `cap:` cannot
-   *   hold `iota` or `fileSystem`, which the vat makes.
+   * @param {ImportSources} imports The host's import resolution, which
+   *   depends on no vat (as `StandardImports.of()` makes one). There is no
+   *   default: a vat can resolve only what it is handed. For the least,
+   *   `ImportSources.CORE` is the `core:` sources alone, with the standard
+   *   intrinsics and no capabilities of the host's, so that the vat's
+   *   `cap:` holds only `iota`. The host's `cap:` cannot hold `iota` or
+   *   `fileSystem`, which the vat makes.
    */
-  constructor(imports = ImportSources.CORE) {
-    if (!(imports instanceof ImportSources)) {
+  constructor(imports) {
+    if (imports === undefined) {
+      throw FlanArgError.missing('imports',
+        'a vat needs an import resolution');
+    } else if (!(imports instanceof ImportSources)) {
       throw FlanArgError.mustBe('imports', 'ImportSources');
     }
 

@@ -5,7 +5,9 @@ import {
 import {
   Block, FlanAst, FreeVariables, Literal, VarDef, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import {
+  FlanRuntime, ImportSources, StandardImports, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /** @typedef {import('@this/flan-exec').Environment} Environment */
@@ -256,10 +258,10 @@ describe('Block', () => {
     test('keeps the literal meanings in arrays and records', () => {
       const arr = /** @type {*} */ (
         FlanRuntime.prepareExpression(FlanParser.parseExpression('[void, 1]'))
-          .evaluateElseNull(envOf(new Vat())));
+          .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
       const rec = /** @type {*} */ (
         FlanRuntime.prepareExpression(FlanParser.parseExpression('{ a: void }'))
-          .evaluateElseNull(envOf(new Vat())));
+          .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
 
       expect(arr.length).toBe(2);
       expect(arr.getElseNull(0)).toBeNull();

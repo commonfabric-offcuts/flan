@@ -1,6 +1,6 @@
 import { FabricInt } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { ArgListExec } from '#p/ArgListExec';
@@ -14,7 +14,7 @@ import { LiteralExec } from '#p/LiteralExec';
  * @returns {*} The result value, or `null`.
  */
 const run = (text) => {
-  const vat = new Vat();
+  const vat = new Vat(ImportSources.CORE);
 
   return FlanRuntime.prepareExpression(
     FlanParser.parseExpression(`{ ${text} }`, 'program'))

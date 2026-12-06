@@ -34,7 +34,8 @@ program is prepared with (`core:intrinsics`) and the host's file opener,
 if any. It depends on no vat. `StandardImports.of()` makes the standard
 one from a host's facilities (print sinks, byte source, file opener, exit,
 terminal facility, `args`, `argv`, `env`), which `fvi` and `flan` both use.
-A `Vat` is handed only a resolution. It makes its own by adding to `cap:`
+A `Vat` is handed only a resolution, with no default (`ImportSources.CORE`,
+the `core:` sources alone, is the least). It makes its own by adding to `cap:`
 what only it can make, the members which mint identities from its own
 sequence: `iota`, and `fileSystem` around the host's file opener (from
 `@this/std-builtins`' `BuiltIns.makeVatObjects()`); it has the

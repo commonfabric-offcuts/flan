@@ -3,7 +3,9 @@ import { FlanArgError } from '@this/error';
 import {
   Call, FlanAst, FreeVariables, IsVoid, Literal, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import {
+  FlanRuntime, ImportSources, StandardImports, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -101,7 +103,7 @@ describe('IsVoid', () => {
     test('evaluates to whether its expression produces `void`', () => {
       const evaluate = (/** @type {*} */ expr) =>
         FlanRuntime.prepareExpression(IsVoid.of(expr))
-          .evaluateElseNull(envOf(new Vat()));
+          .evaluateElseNull(envOf(new Vat(ImportSources.CORE)));
 
       expect(evaluate(Literal.of(new FabricInt(1n)))).toBe(FabricBoolean.FALSE);
       expect(evaluate(FlanParser.parseExpression('void')))

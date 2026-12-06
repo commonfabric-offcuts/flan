@@ -101,13 +101,18 @@ describe('Vat', () => {
     expect(vat.capabilityElseNull('stdout')).not.toBeNull();
     expect(vat.capabilityElseNull('stderr')).toBeNull();
     expect(vat.capabilityElseNull('stdin')).toBeNull();
-    expect(new Vat().capabilityElseNull('stdout')).toBeNull();
+    expect(new Vat(ImportSources.CORE).capabilityElseNull('stdout')).toBeNull();
     expect(() => evaluate(vat, 'stderr.printStr("a")')).toThrow(
       'Unbound variable: `stderr`;');
   });
 
   test('checks its import resolution', () => {
-    expect(() => new Vat(/** @type {*} */ (null))).toThrow(FlanArgError);
+    expect(() => new (/** @type {*} */ (Vat))()).toThrow(
+      'Missing `imports`: a vat needs an import resolution.');
+    expect(() => new Vat(/** @type {*} */ (undefined))).toThrow(
+      'Missing `imports`: a vat needs an import resolution.');
+    expect(() => new Vat(/** @type {*} */ (null))).toThrow(
+      '`imports` must be of type `ImportSources`.');
     expect(() => new Vat(/** @type {*} */ ({}))).toThrow(FlanArgError);
     expect(() => new Vat(/** @type {*} */ ({ stdout: QUIET_SINK })))
       .toThrow(FlanArgError);
@@ -129,7 +134,7 @@ describe('Vat', () => {
   });
 
   test('with no host capabilities, its `cap:` holds only `iota`', () => {
-    const vat = new Vat();
+    const vat = new Vat(ImportSources.CORE);
     const cap = vat.importSources.recordElseNull(Vat.CAP_SOURCE);
 
     expect([...(/** @type {*} */ (cap)).entries()].map(([k]) => k))
@@ -184,7 +189,8 @@ describe('Vat', () => {
       .evaluate(vat.globalEnvironment);
 
     expect(result.equals(Fval1Parser.parseOne('[0, 1, 2, -14]'))).toBe(true);
-    expect(new Vat().capabilityElseNull('fileSystem')).toBeNull();
+    expect(new Vat(ImportSources.CORE).capabilityElseNull('fileSystem'))
+      .toBeNull();
   });
 
   test('vats sharing one host resolution have their own sequences', () => {
@@ -202,7 +208,7 @@ describe('Vat', () => {
   });
 
   test('`makeIota()` counts up from 0', () => {
-    const vat = new Vat();
+    const vat = new Vat(ImportSources.CORE);
 
     expect(vat.makeIota()).toBeInstanceOf(FabricIota);
     expect(vat.makeIota().sequence).toBe(1n);
@@ -210,7 +216,7 @@ describe('Vat', () => {
   });
 
   test('a call of `iota` makes the vat\'s next `iota`', () => {
-    const vat = new Vat();
+    const vat = new Vat(ImportSources.CORE);
 
     expect(evaluate(vat, 'iota()').sequence).toBe(0n);
     expect(vat.makeIota().sequence).toBe(1n);
@@ -218,7 +224,7 @@ describe('Vat', () => {
   });
 
   test('the count goes on from one evaluation to the next', () => {
-    const vat        = new Vat();
+    const vat        = new Vat(ImportSources.CORE);
     const expression = FlanParser.parseExpression('[iota().sequence, iota().sequence]');
     const env        = envOf(vat);
 
@@ -229,8 +235,8 @@ describe('Vat', () => {
   });
 
   test('each vat has its own count and its own functions', () => {
-    const one = new Vat();
-    const two = new Vat();
+    const one = new Vat(ImportSources.CORE);
+    const two = new Vat(ImportSources.CORE);
 
     expect(evaluate(one, 'iota()').sequence).toBe(0n);
     expect(evaluate(one, 'iota()').sequence).toBe(1n);
@@ -240,7 +246,7 @@ describe('Vat', () => {
   });
 
   test('a function is the same object each time it is looked up', () => {
-    const vat = new Vat();
+    const vat = new Vat(ImportSources.CORE);
 
     expect(evaluate(vat, 'iota').equals(evaluate(vat, 'iota'))).toBe(true);
     expect(evaluate(vat, 'iota.iota').equals(evaluate(vat, 'iota.iota')))
@@ -277,7 +283,7 @@ describe('the exit breaker', () => {
   };
 
   test('is there only when asked for', () => {
-    expect(new Vat().capabilityElseNull('exit')).toBeNull();
+    expect(new Vat(ImportSources.CORE).capabilityElseNull('exit')).toBeNull();
     expect(new Vat(StandardImports.of({ exit: false }))
       .capabilityElseNull('exit')).toBeNull();
 
@@ -320,7 +326,7 @@ describe('the exit breaker', () => {
     const vat = new Vat(StandardImports.of({ exit: true }));
 
     expect(vat.exitStatusOf(new Error('x'))).toBe(null);
-    expect(new Vat().exitStatusOf(new Error('x'))).toBe(null);
+    expect(new Vat(ImportSources.CORE).exitStatusOf(new Error('x'))).toBe(null);
 
     let thrown = null;
 
@@ -354,7 +360,7 @@ describe('the exit breaker', () => {
     vat.finish();
     expect(() => evaluate(vat, 'exit.break(1)')).toThrow(
       'Cannot exit: the program has finished.');
-    new Vat().finish();
+    new Vat(ImportSources.CORE).finish();
   });
 });
 
@@ -444,14 +450,14 @@ describe('a method an object lacks', () => {
     ${'thing()'}     | ${'`thing()`: Cannot call an object which has no method `op ()`.'}
   `('is reported of an object with no name: $text', ({ text, message }) => {
     const thing = new FabricOutputStream(new FabricIota(0n), QUIET_SINK);
-    const env   = envOf(new Vat()).with('thing', thing);
+    const env   = envOf(new Vat(ImportSources.CORE)).with('thing', thing);
 
     expect(() => prepare(text).evaluate(env))
       .toThrow(message);
   });
 
   test('an `iota` which a vat makes has no name', () => {
-    const vat = new Vat();
+    const vat = new Vat(ImportSources.CORE);
 
     expect(vat.makeIota().name).toBeNull();
     expect(prepare('iota().name')

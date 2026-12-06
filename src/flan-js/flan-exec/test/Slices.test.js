@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { Call } from '@this/flan-ast';
-import { FlanRuntime, Vat } from '@this/flan-exec';
+import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -18,7 +18,7 @@ import { withSpanText } from 'flan-tester/unit/spanText.js';
  */
 const run = (text) => withSpanText(text,
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')))
-  .evaluate(new Vat().globalEnvironment);
+  .evaluate(new Vat(ImportSources.CORE).globalEnvironment);
 
 /**
  * Evaluates an expression and gives its value as compact FVAL1 text.

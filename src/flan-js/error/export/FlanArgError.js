@@ -179,6 +179,18 @@ export class FlanArgError extends FlanError {
   }
 
   /**
+   * A required argument which was not passed (or was passed as `undefined`).
+   *
+   * @param {string} argName The argument.
+   * @param {string} reason Why it is required, as a clause to follow the
+   *   colon, e.g. "a vat needs an import resolution".
+   * @returns {FlanArgError} The error.
+   */
+  static missing(argName, reason) {
+    return new FlanArgError(`Missing \`${argName}\`: ${reason}.`);
+  }
+
+  /**
    * An argument which must be non-empty but is empty.
    *
    * @param {string} argName The argument.

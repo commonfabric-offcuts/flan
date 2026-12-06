@@ -116,7 +116,8 @@ iota.class.name' '[1, 2]'
 ```
 
 A program embedding the `flan` library which makes a vat hands it an import
-resolution, which says what each source holds: `cap:` is whatever record
+resolution, which says what each source holds, and must: a vat has no
+default, so it can resolve only what it is handed. `cap:` is whatever record
 the embedder gives (a mock `stdout` which collects what is printed, say, or
 none of the capabilities at all), and the vat adds to it what mints
 identities from the vat's own sequence, `iota`, and `fileSystem` if the

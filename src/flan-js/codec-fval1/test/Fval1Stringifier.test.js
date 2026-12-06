@@ -5,7 +5,7 @@ import {
   FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
+import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { Base64Url, FormatLimits, StringUtil } from '@this/util';
@@ -971,7 +971,7 @@ describe('write()', () => {
     ${'#T@1(iota())'}    | ${'iota'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
-      prepare(text).evaluate(envOf(new Vat()));
+      prepare(text).evaluate(envOf(new Vat(ImportSources.CORE)));
 
     for (const format of Fval1Stringifier.FORMATS) {
       expect(() => Fval1Stringifier.stringify(value, format))

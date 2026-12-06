@@ -20,6 +20,8 @@ describe('FlanArgError', () => {
       .toBe('`Sha256` is not initialized; await `Flan.init()` first.');
     expect(FlanArgError.unboundName('x').message)
       .toBe('No binding for the name `x`.');
+    expect(FlanArgError.missing('imports', 'a vat needs an import resolution')
+      .message).toBe('Missing `imports`: a vat needs an import resolution.');
   });
 
   test('describes odd values without throwing', () => {
