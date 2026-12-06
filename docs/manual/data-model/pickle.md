@@ -10,8 +10,8 @@ beyond the built-in ones, in a way which can't be mistaken for any other type.
 
 The name says what a pickle is for: pickled, that is preserved, state. A
 pickle is inert data, the counterpart to a live [object](../runtime/object.md)
-or a component of one. In the design of errors as values (not yet built), for
-example, an error is a live object, and the problem it carries, its data
+or a component of one. In [errors as values](../flan/README.md#errors-as-values-try-and-throw),
+for example, an error is a live object, and the problem it carries, its data
 component, is a pickle. That is the intended use, not a rule: a pickle takes
 any tag and any payload, and a program may use one however it likes.
 

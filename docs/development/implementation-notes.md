@@ -226,6 +226,9 @@ changes no existing number or case:
 * Then the functions of the import source `core:tty`, shared by every vat
   as the classes are: `modeOf` (`-19`), `overlayPalette` (`-20`), and
   `resolvePalette` (`-21`).
+* Then the built-in class `Error` (`-22`), and the functions of the import
+  source `core:errors`, shared by every vat: `messageOf` (`-23`) and
+  `locationOf` (`-24`).
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS
@@ -345,6 +348,46 @@ the element, the key, or the operand. So a message carries no knowledge of
 the sugar, and the AST stays the plain desugared form; where the location
 alone would not make a problem clear, the remedy is a better span, not a
 message about syntax.
+
+## Errors as values
+
+How the JS implementation carries errors a program can catch (see the
+manual's `try` and `throw`; stage 1 of BL-116).
+
+* **An error** is an object of `FabricError` (`std-core`), the class
+  `Error`: its `problem` (a pickle), `cause`, and stack. Out of a program's
+  evaluation, in JS, an error travels as a `FlanRuntimeError` which carries
+  it (`value`), with the problem's message and the span of the stack's first
+  frame: so a host reports an uncaught error as any runtime error, and the
+  carrier is made once per error (`FabricError#carrier`), so that throwing
+  one again throws the same JS error.
+* **The stack** is captured when an error is made, from a chain of
+  activations (`flan-exec`'s `Frames`): each call of a Flan function pushes a
+  small frame record (its name, its call site, its caller) on entry and pops
+  it on exit, in a `try`/`finally` in the function's body; and each call
+  site (`CallExec`, `ApplyExec`) records its span just before it calls, for
+  the callee to take as its call site. The pop restores the call site too,
+  for a native method which calls a Flan function more than once (`map`'s
+  callback has `map`'s call as its call site each time). Capture walks the
+  chain, copying each frame's span and name; the `stack` value is made from
+  those on first read. A chain ends at a frame the host called (no call
+  site). Host entries (`PreparedExpression`, a top-level program's run) start
+  from an empty chain and restore what they found. The cost on every call is
+  one small object, a few stores, and the `try`/`finally`; measured, the
+  recursion depth of the deepest shape fell by about 2% (365 to 359 calls),
+  and the simplest's by about 6% (1203 to 1125).
+* **A system problem** is a `FlanRuntimeError` made by
+  `FlanRuntimeError.ofProblem(name, facts)`, whose message the problem
+  catalog (`error`'s `ProblemCatalog`) renders: the one place its wording
+  lives, which `core:errors`' `messageOf()` renders through too. Such an
+  error becomes an `Error` (`flan-exec`'s `ErrorValues.carrierOf()`) on its
+  way out of the Flan function it arose in, or at the `try` it reaches first,
+  whichever comes first, its stack captured there, so that its first frame
+  is where it arose. One left at the top of a program, uncaught, stays as it
+  was raised, with the same message.
+* **`try`** (`TryExec`) catches only a JS error which carries an `Error` (or
+  a system problem, which it makes one of): breakers' signals and every
+  other error pass through, and its `finally` runs in a JS `finally`.
 
 ## Whole writes
 

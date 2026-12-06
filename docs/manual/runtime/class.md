@@ -25,6 +25,7 @@ the system's namespaces for general use:
 * `Breaker` -- [Breakers](./breaker.md).
 * `FileSystem` -- The [file system](./file-system.md).
 * `Terminal` -- The [terminal object](./terminal.md).
+* `Error` -- [Errors](./error.md).
 
 The superclass of each class but `Base` is `Base`.
 

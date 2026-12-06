@@ -850,7 +850,7 @@ $ flan --eval 'fn f() { throw #a@1(1) }; => try { => f() } catch (e) { => e.stac
     span: {
       length: 3,
       path: "program",
-      start: 41
+      start: 38
     }
   }
 ]

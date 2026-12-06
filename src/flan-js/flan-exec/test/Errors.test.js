@@ -1,0 +1,254 @@
+import {
+  FabricInt, FabricPickle, FabricRecord, FabricSymbol
+} from '@this/data-model';
+import {
+  FlanArgError, FlanAstError, FlanRuntimeError, FlanSyntaxError
+} from '@this/error';
+import {
+  Block, FlanAst, FreeVariables, IgnoredResults, Literal, Throw, Try
+} from '@this/flan-ast';
+import {
+  FlanRuntime, ImportSources, StandardImports, Vat
+} from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { FabricError } from '@this/std-core';
+
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment with `stdout` and the intrinsics bound, as a program
+ * would import them.
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => vat.globalEnvironment
+  .with('intrinsics', vat.intrinsics)
+  .with('iota', /** @type {*} */ (vat.capabilityElseNull('iota')));
+
+/**
+ * Evaluates a program's text (as `flan --eval` would, without the
+ * prelude), giving its Fabric value, or `null` for `void`.
+ *
+ * @param {string} text The text.
+ * @returns {*} The value.
+ */
+const run = (text) => {
+  const vat     = new Vat(StandardImports.of({}));
+  const program = FlanParser.parseEvalProgram(text, 'program');
+
+  return FlanRuntime.prepareProgram(program).evaluateElseNull(envOf(vat));
+};
+
+/**
+ * Gets the error a function throws.
+ *
+ * @param {function(): *} fn The function.
+ * @returns {*} The error.
+ */
+const thrown = (fn) => {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+
+  throw new Error('Did not throw.');
+};
+
+const ONE = Literal.of(new FabricInt(1n));
+
+describe('the AST nodes', () => {
+  test('`Try` holds its parts, and is its pickle', () => {
+    const node = Try.of(Block.of([], ONE), 'e', Block.of([], ONE),
+      Block.of([ONE]));
+
+    expect(node.kind).toBe('try');
+    expect(node.catchName).toBe('e');
+    expect(node.tag.string).toBe('core.flan.ast.Try@1');
+    expect([.../** @type {*} */ (node.payload).keys()])
+      .toEqual(['body', 'catchName', 'finally', 'handler']);
+    expect(FlanAst.isExpression(node)).toBe(true);
+  });
+
+  test('`Try` needs a handler or a `finally`, a name only with a handler',
+    () => {
+      expect(() => Try.of(ONE, null, null, null)).toThrow(FlanArgError);
+      expect(() => Try.of(ONE, 'e', null, ONE)).toThrow(FlanArgError);
+      expect(Try.of(ONE, null, null, ONE).handler).toBeNull();
+    });
+
+  test('`Throw` holds its parts, and is its pickle', () => {
+    const plain  = Throw.of(ONE);
+    const braced = Throw.of(ONE, Literal.of(new FabricRecord([])));
+
+    expect(plain.kind).toBe('throw');
+    expect(plain.keywords).toBeNull();
+    expect([.../** @type {*} */ (plain.payload).keys()]).toEqual(['problem']);
+    expect([.../** @type {*} */ (braced.payload).keys()])
+      .toEqual(['keywords', 'problem']);
+  });
+
+  test('both survive `withoutSpans()` and a trip through data', () => {
+    const node = FlanParser.parseExpression(
+      '(try { => throw { #a@1(1), stack: [] } } catch (e) { => e } '
+      + 'finally { 1 })');
+    const bare = FlanAst.withoutSpans(node);
+    const read = FlanAst.expressionFromValue(bare);
+
+    expect(read.kind).toBe('try');
+    expect(FlanAst.withoutSpans(read)).toEqual(bare);
+  });
+
+  test('a `Try` from data needs a handler or a `finally`', () => {
+    const bad = new FabricPickle(Try.TAG, new FabricRecord([['body', ONE]]));
+
+    expect(() => FlanAst.expressionFromValue(bad)).toThrow(FlanAstError);
+  });
+
+  test('the catch name is bound in the handler only', () => {
+    const node = FlanParser.parseExpression(
+      '(try { => e } catch (e) { => [e, x] })');
+
+    expect([...FreeVariables.of(node)].sort()).toEqual(['e', 'x']);
+
+    const inHandlerOnly = FlanParser.parseExpression(
+      '(try { => 1 } catch (e) { => e })');
+
+    expect([...FreeVariables.of(inHandlerOnly)]).toEqual([]);
+  });
+
+  test('a `finally`\'s stated result goes nowhere', () => {
+    const node = Try.of(ONE, null, null, Block.of([], ONE));
+    const found = IgnoredResults.firstOf(node);
+
+    expect(found?.construct).toBe('finally');
+    expect(found && IgnoredResults.messageOf(found)).toBe(
+      'Cannot use a `=>` statement in the `finally` of a `try`, whose value '
+      + 'is never used.');
+  });
+});
+
+describe('parsing', () => {
+  test.each`
+    text                                         | message
+    ${'try { => 1 }'}                            | ${/must be followed by a `catch`/}
+    ${'catch { 1 }'}                             | ${/Cannot use `catch` except after/}
+    ${'throw'}                                   | ${/must be followed by what it throws/}
+    ${'throw { cause: 1 }'}                      | ${/must begin with its problem/}
+    ${'throw { #a@1(1), #b@1(1) }'}              | ${/holds one problem/}
+    ${'throw { #a@1(1), nope: 1 }'}              | ${/Cannot use `nope` in a `throw`/}
+    ${'1 + throw #a@1(1)'}                       | ${/Cannot use a `throw` as an operand/}
+    ${'try { 1 } catch (e) { e = 2 }'}           | ${/Cannot assign to parameter `e`/}
+  `('rejects $text', ({ text, message }) => {
+    const error = thrown(() => FlanParser.parseEvalProgram(text, 'program'));
+
+    expect(error).toBeInstanceOf(FlanSyntaxError);
+    expect(error.message).toMatch(message);
+  });
+
+  test('`try`, `catch`, `finally`, and `throw` are reserved', () => {
+    for (const word of ['try', 'catch', 'finally', 'throw']) {
+      expect(() => FlanParser.parseEvalProgram(`const ${word} = 1`, 'p'))
+        .toThrow(FlanSyntaxError);
+    }
+  });
+});
+
+describe('evaluation', () => {
+  test('a `catch` catches a thrown pickle as an `Error`', () => {
+    const result = run('try { throw #a@1(1) } catch (e) { => e }');
+
+    expect(result).toBeInstanceOf(FabricError);
+    expect(result.problem.tag).toEqual(new FabricSymbol('a@1'));
+  });
+
+  test('a `catch` catches an index out of range, as its problem', () => {
+    const result = run('try { => [1][5] } catch (e) { => e.problem }');
+
+    expect(result.tag.string).toBe('core.problem.IndexOutOfRange@1');
+  });
+
+  test('other runtime errors pass through', () => {
+    expect(() => run('try { => 1 + "a" } catch (e) { => 0 }'))
+      .toThrow(FlanRuntimeError);
+  });
+
+  test('breakers pass through, and `finally` runs on each way out', () => {
+    expect(run('block k { => try { break k => 7 } catch (e) { => 0 } }')
+      .value).toBe(7n);
+    expect(run('fn f() { try { return 1 } catch (e) { return 2 } }\n=> f()')
+      .value).toBe(1n);
+    expect(run('let n = 0\ntry { n = 1 } finally { n += 10 }\n=> n').value)
+      .toBe(11n);
+    expect(run('let n = 0\nblock k { try { break k => void } finally '
+      + '{ n += 10 } }\n=> n').value).toBe(10n);
+    expect(run('let n = 0\ntry { try { throw #a@1(1) } finally { n += 10 } } '
+      + 'catch { n += 1 }\n=> n').value).toBe(11n);
+  });
+
+  test('an `Error` thrown again is the same error', () => {
+    const result = run('const e1 = try { throw #a@1(1) } catch (e) { => e }\n'
+      + '=> try { throw e1 } catch (e) { => e :==: e1 }');
+
+    expect(result.value).toBe(true);
+  });
+
+  test('the braced form gives the cause and stack', () => {
+    const result = run('const c = try { throw #a@1(1) } catch (e) { => e }\n'
+      + '=> try { throw { #b@1(2), stack: [], cause: c } } '
+      + 'catch (e) { => [e.cause :==: c, e.stack.length] }');
+
+    expect(result.getElseNull(0).value).toBe(true);
+    expect(result.getElseNull(1).value).toBe(0n);
+  });
+
+  test('the stack has a frame per call, with names and call sites', () => {
+    const text = 'fn f(i) { return [1][i] }\nfn g() { return f(5) }\n'
+      + '=> try { => g() } catch (e) { => e.stack }';
+    const stack = run(text);
+    const frames = [0, 1, 2].map((i) => stack.getElseNull(i));
+    const startOf = (/** @type {*} */ f) =>
+      f.getElseNull('span').getElseNull('start').value;
+
+    expect(stack.length).toBe(3);
+    expect(frames.map((f) => f.getElseNull('name')?.string ?? null))
+      .toEqual(['f', 'g', null]);
+    expect(frames.map(startOf)).toEqual([17n, 42n, 61n]);
+  });
+
+  test('an uncaught `Error` reaches the host as its carrier', () => {
+    const error = thrown(() => run('throw #my.Oops@1(1)'));
+
+    expect(error).toBeInstanceOf(FlanRuntimeError);
+    expect(error.value).toBeInstanceOf(FabricError);
+    expect(error.catalogMessage).toBe('#my.Oops@1(1)');
+    expect(error.span).toEqual({ path: 'program', start: 0, length: 19 });
+  });
+
+  test('a vat with only `core:` still has errors', () => {
+    const vat = new Vat(ImportSources.CORE);
+    const program = FlanParser.parseEvalProgram(
+      'try { throw #a@1(1) } catch (e) { => 1 }', 'program');
+
+    expect(FlanRuntime.prepareProgram(program)
+      .evaluateElseNull(vat.globalEnvironment).value).toBe(1n);
+  });
+
+  test('a `throw` of neither an `Error` nor a pickle is an error', () => {
+    expect(() => run('throw 5')).toThrow(
+      /Cannot throw a value of type `int`: a `throw` takes an `Error`/);
+    expect(() => run('throw { 5 }')).toThrow(
+      /the problem of a braced `throw` must be a pickle/);
+  });
+
+  test('a `Throw` with another keyword (from data) is an error', () => {
+    const node = Throw.of(Literal.of(FlanParser.parseExpression('#a@1(1)')
+      .value), Literal.of(new FabricRecord([['nope', new FabricInt(1n)]])));
+
+    expect(() => FlanRuntime.prepareExpression(node)
+      .evaluateElseNull(new Vat(ImportSources.CORE).globalEnvironment))
+      .toThrow(/Cannot use keyword `nope` in a `throw`/);
+  });
+});

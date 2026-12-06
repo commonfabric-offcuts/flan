@@ -251,6 +251,22 @@ $ flan --eval 'fn twice(x) {
 * **`const ?<name>` and `let ?<name>`** mark a variable which may hold
   `void`; a plain `const` is the default.
 
+## Errors
+
+These rules are provisional, as errors as values are new.
+
+* **Tag a problem under a prefix of your own,** as tags are generally
+  (`#myTool.problem.BadInput@1 { ... }`), never `core.`, and give it the
+  facts a reader needs as its payload's fields, not a message: the message
+  is for whoever renders the problem.
+* **Throw a pickle; keep `cause` and `stack` out of it.** A new error's
+  cause and stack go in the braced form, `throw { <problem>, :cause }`.
+* **Catch narrowly:** a `try` around the one call which may fail, and a
+  handler which looks at `e.problem` and throws `e` again when it is not one
+  it handles.
+* **Use `finally` to undo what the body did,** not to give a value: its value
+  goes nowhere.
+
 ## Records and arrays
 
 * **A record's property is read with a symbol key,** `r[@name]`: a record's

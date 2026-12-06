@@ -99,8 +99,8 @@ Each type's payload has exactly the fields listed, and `span` if the node has
 one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
 `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
-`VarRef`, or a `VoidWrangler`: a node which evaluates to a value (or, for
-some, to `void`). The others are a `VarDef` and a `VarSet`, each of which
+`Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node which evaluates to
+a value (or, for some, to `void`, and for a `Throw`, to nothing). The others are a `VarDef` and a `VarSet`, each of which
 stands only in a block; an `Import`, which stands only in a `Program`; and a
 `Program`, which stands only at the root of a tree.
 
@@ -407,6 +407,39 @@ around the function, found once for all of the values).
   none. No name is bound twice among them.
 * `body`: an expression.
 
+### Throw
+
+`core.flan.ast.Throw@1`: a [`throw`](./README.md#errors-as-values-try-and-throw),
+which evaluates its `problem`, then its `keywords`, if any, and throws an
+error, never producing a value. With no `keywords`, an `Error` is thrown as
+it is, and a pickle as the problem of a new `Error`, its stack captured at
+the `throw`; with them (the braced form), the problem must be a pickle, and
+the record's `cause` (an `Error`) and `stack` (an `array`) give the new
+`Error`'s, any other key being a runtime error.
+
+* `problem`: an expression, the problem, or the error to throw again.
+* `keywords`: an expression which produces the `record` of the keyword
+  arguments, as an `Apply`'s `keywords` does. Not present for `throw <x>`;
+  present, and an empty record for none, for the braced form.
+
+### Try
+
+`core.flan.ast.Try@1`: a [`try`](./README.md#errors-as-values-try-and-throw),
+which evaluates its `body` and produces what it produces; if the body throws
+an `Error` and there is a `handler`, which evaluates the handler instead,
+with the error bound to `catchName`, if there is one, and produces what the
+handler produces. The `finally` expression, if there is one, is evaluated on
+every way out, and what it produces goes nowhere. Breakers pass through.
+
+* `body`: an expression.
+* `catchName`: a `symbol`, the name the caught error is bound to in the
+  handler. Not present for a `catch` with no name, or with no `handler`.
+* `handler`: an expression. Not present if there is no `catch`.
+* `finally`: an expression. Not present if there is no `finally`. A `Try`
+  has a `handler`, a `finally`, or both.
+
+The syntax gives a `Block` as each part, but each may be any expression.
+
 ### VarDef
 
 `core.flan.ast.VarDef@1`: a declaration, a
@@ -495,7 +528,8 @@ above and read as their nodes:
   `namespace`; no reference, in a `Program`'s `body`, to one of its
   namespace imports' names, which are no values (``At `body`: Cannot use
   namespace `<name>` as a value; ...``); a function's parameters in their order, no name or
-  keyword twice; a `Call`'s `keywords` in pairs, no keyword twice; a
+  keyword twice; a `Try`'s `handler` or `finally`, and its `catchName`
+  only with a `handler`; a `Call`'s `keywords` in pairs, no keyword twice; a
   `VoidWrangler`'s two or more operands; and no `object` or `iota` in a
   `Literal`'s value, at any depth, since those have identity and are never
   data written as itself. A literal's value is otherwise not looked into: an
@@ -609,6 +643,13 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `funcs`.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
+* A `try` is a `Try`, its `body` its first block, its `handler` the
+  `catch`'s block, with `catchName` the name in its parentheses, and its
+  `finally` the `finally`'s block. `throw <x>` is a `Throw` whose `problem`
+  is `<x>`; `throw { <problem>, <keyword arguments> }` is one whose
+  `problem` is `<problem>` and whose `keywords` is the expression a call's
+  keyword arguments are, the record of them (as an `Apply`'s, below), a
+  `Literal` of an empty record if there are none.
 * `block <name> { ... }` is a `Block` whose `breaker` is `break <name>`.
   `break <name> => void` and `break <name> => <expression>` are a `Call` of
   `break` on the `VarRef` of `break <name>`, with no argument or with the

@@ -1,0 +1,59 @@
+Runtime library: errors
+=======================
+
+An error, in a program, is an object of the class `Error`, which
+[`core:base`](./imports.md#core) holds: what a
+[`throw`](../flan/README.md#errors-as-values-try-and-throw) throws and a
+`catch` catches. An error carries three things:
+
+* `problem`: a [pickle](../data-model/pickle.md), what went wrong. It is the
+  error's data, and the part a program usually inspects: the system's
+  problems are tagged `core.problem.<Name>@1`, their payloads records of the
+  facts (`core.problem.IndexOutOfRange@1 { index: 5, length: 1 }`); a
+  program's own may be tagged however it likes.
+* `stack`: an `array` of frames, the calls which were being evaluated where
+  the error was made, from the innermost out, each a record `{ span, name? }`:
+  the [span](../flan/ast.md#spans) of what was being evaluated in the frame
+  (in the first, where the error arose; in each later one, the call of the
+  frame inside it), and the name of the function the frame is a call of, as
+  a symbol, absent at the top of the program and for an anonymous function.
+  Empty if the error was made with `stack: []`.
+* `cause`: the error this one wraps, if it was made with one, else
+  [`void`](../flan/README.md#producing-void).
+
+```
+$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => [e.problem, e.stack.length, e.cause ?? @none] }'
+[#core.problem.IndexOutOfRange@1{index:5,length:1},1,@none]
+```
+
+## The value
+
+An error is an [identity-bearing object](./README.md#identity-bearing-objects):
+equal only to itself, and not writable in FVAL1 or the other data formats,
+though its `problem` and `stack` are plain data, which are. Throwing an error
+again (`throw e`) throws the same object, its stack unchanged. Its class is
+`Error`, whose sequence number is `-22`; each error's `iota` is made by the
+vat it is made in, when it is made.
+
+## How errors are made
+
+* By a `throw` of a pickle, or the braced `throw { <problem>, cause: <c>,
+  stack: <s> }`, which captures the stack at the `throw` unless given one.
+* By the system, for its own errors which a program can catch. For now (the
+  first stage of errors as values), that is one: an index out of range,
+  `core.problem.IndexOutOfRange@1 { index, length }`. Its stack is
+  captured as it leaves the function it arose in, or at the `try` it
+  reaches first, so its first frame is where it arose.
+
+Making an error, with its stack, takes time in proportion to how deep the
+calls are; throwing one already made does not.
+
+## Getters
+
+* `.problem`: the problem, a pickle.
+* `.stack`: the frames, an `array` of records. It is made the first time it
+  is read, and is the same value each time after.
+* `.cause`: the error this one wraps, or `void`.
+
+And those every object has (see [objects](./object.md)): `.class`, which is
+`Error`, and `.iota`.

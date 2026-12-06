@@ -33,13 +33,14 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](./class.md), each by name: `Base`, `Breaker`, `Class`, `FileSystem`, `Function`, `InputStream`, `Intrinsics`, `OutputStream`, and `Terminal` |
+| `core:base`        | The built-in [classes](./class.md), each by name: `Base`, `Breaker`, `Class`, `Error`, `FileSystem`, `Function`, `InputStream`, `Intrinsics`, `OutputStream`, and `Terminal` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
+| `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` |
 | `core:intrinsics`  | `intrinsics`: the [intrinsics](./intrinsics.md) the program is prepared with |
 
 The naked scheme, `core:`, binds those namespaces, each under its name
-(`base`, `dataFormats`, `tty`, and `intrinsics`), each the record its own
+(`base`, `dataFormats`, `errors`, `tty`, and `intrinsics`), each the record its own
 source is, and nothing else. It may later be split up.
 
 ```
@@ -90,8 +91,9 @@ A `.` after a namespace's name is part of the reference, so it is neither a
 record's property nor a method call: `formats.json.write(...)` calls the
 method `write` of the binding `formats.json`.
 
-The functions of `core:tty` are [built-in objects](./README.md#vats) of
-their own, shared by every vat, as the classes are.
+The functions of `core:errors` and `core:tty` are
+[built-in objects](./README.md#vats) of their own, shared by every vat, as the
+classes are.
 
 ## `cap:`
 

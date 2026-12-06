@@ -42,6 +42,7 @@ objects there are, each by name in [`core:base`](./imports.md#core):
 * `Breaker` -- A [breaker](./breaker.md).
 * `FileSystem` -- The [file system](./file-system.md).
 * `Terminal` -- The [terminal object](./terminal.md).
+* `Error` -- An [error](./error.md).
 * `Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.

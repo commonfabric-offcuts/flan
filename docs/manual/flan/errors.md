@@ -538,11 +538,14 @@ Each of these is located at the start of the offending token.
   ``Cannot use a `=>` statement in a block whose value is not used.``;
   ``Cannot use a `=>` statement in `block <name>`, whose value is not
   used.``; ``Cannot use a `=>` statement in the block of a `while`, whose
-  value is never used.`` -- A `=>` statement which gives the value of an
-  expression whose value is not used (see
-  [blocks](./README.md#blocks)): an `if`, a block, or a named `block` which
-  is a statement (or inside one, as an `if`'s blocks are), or the block of
-  a `while`. Where the expression is the last statement of a function's
+  value is never used.``; ``Cannot use a `=>` statement in a `try` whose
+  value is not used.``; ``Cannot use a `=>` statement in the `finally` of a
+  `try`, whose value is never used.`` -- A `=>` statement which gives the
+  value of an expression whose value is not used (see
+  [blocks](./README.md#blocks)): an `if`, a `try`, a block, or a named
+  `block` which is a statement (or inside one, as an `if`'s blocks and a
+  `try`'s body and handler are), the block of a `while`, or a `try`'s
+  `finally`. Where the expression is the last statement of a function's
   body, which has no `=>` of its own, the message ends ``; to give the
   function's result, use `return`.`` in place of its `.`. Located at the
   value after the `=>`.
@@ -585,6 +588,29 @@ Each of these is located at the start of the offending token.
   it, followed by what ends the `break`, the message instead ends ``; to
   break the block `<name>`, write `break <name> => <value>` or `break <name>
   => void`.``
+* ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
+  same line.`` -- The word `catch` or `finally` (`<word>`) anywhere but
+  after a [`try`](./README.md#errors-as-values-try-and-throw)'s block (and,
+  for `finally`, its `catch`'s block, if any), on the same line as its `}`.
+  Located at the word.
+* ``A `try` must be followed by a `catch`, a `finally`, or both.`` -- A
+  `try` whose block has neither after it. Located at the `try`.
+* ``Cannot use a `try` as an operand without parentheses.``; ``Cannot use a
+  `throw` as an operand without parentheses.`` -- As for an `if`, above.
+* ``A `throw` must be followed by what it throws.`` -- A `throw` followed by
+  what ends it, or by `void`. Located at the `throw`.
+* ``A braced `throw` must begin with its problem.`` -- A braced
+  [`throw`](./README.md#errors-as-values-try-and-throw), `throw { ... }`,
+  which is empty, or whose first item is a keyword argument, a spread, or a
+  `?`-marked value. Located at the `throw`.
+* ``A braced `throw` holds one problem, then any keyword arguments.`` -- A
+  braced `throw` with a second item which is not a keyword argument.
+  Located at the `throw`.
+* ``Cannot use `<key>` in a `throw`: it takes the keyword arguments `cause`
+  and `stack`, each at most once.`` -- A braced `throw`'s keyword argument
+  other than `cause` and `stack`, or a keyword spread (`<key>` `...:`).
+  Located at the keyword. (One given twice is the general ``Cannot give the
+  keyword argument `<key>` twice.``)
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](./README.md#functions) around it, in its body. Located at the
   word.
@@ -936,7 +962,10 @@ evaluated:
   the two are equal). Located at the end.
 * `Index <index> out of range (length <length>).` -- An `int` index on an
   array, string, or `blob` which is negative or not less than the length.
-  `<index>` and `<length>` are plain decimal. (A bracket form in a position
+  `<index>` and `<length>` are plain decimal. This is the system problem
+  `core.problem.IndexOutOfRange@1 { index, length }`, which a program can
+  [catch](./README.md#errors-as-values-try-and-throw) (the first converted to
+  one). (A bracket form in a position
   which [accepts `void`](./README.md#producing-void) produces `void` for it
   instead, as it does for the two errors after the next.)
 * `Cannot get index <index>: it is a hole.` -- An in-range array index at
@@ -1333,6 +1362,40 @@ evaluated:
   loop has finished.`` (whatever loop form made them); and for the
   [exit breaker](../runtime/breaker.md#the-exit-breaker)'s, `exit`,
   ``Cannot exit: the program has finished.``
+
+### Errors as values
+
+These are the runtime errors of [`try` and
+`throw`](./README.md#errors-as-values-try-and-throw), each located at the
+`throw` unless said otherwise:
+
+* ``Cannot throw <value>: a `throw` takes an `Error` or a pickle.`` -- A
+  `throw <x>` whose value is neither. `<value>` is ``a value of type
+  `<type>` `` or, for an object, ``an object of class `<class>` ``. Located
+  at the value.
+* ``Cannot throw <value>: the problem of a braced `throw` must be a
+  pickle.`` -- A braced `throw` whose problem is not a pickle (an `Error`
+  included). Located at the problem.
+* ``Cannot use an expression which produces `void` as the problem of a
+  `throw`.`` -- Located at the problem.
+* ``The `cause` of a `throw` must be an `Error`; got <value>.``; ``The
+  `stack` of a `throw` must be an `array`; got <value>.`` -- A braced
+  `throw`'s keyword argument of the wrong kind.
+* ``Cannot use keyword `<key>` in a `throw`: it takes only `cause` and
+  `stack`.`` -- A `Throw` whose `keywords` record has another key, which
+  only an AST built by other means than parsing can give it.
+
+An uncaught `Error` itself is reported as a runtime error is, at the span of
+its stack's first frame (with no location if its stack is empty), and with
+its problem's message: the catalog's for a system problem (above, so far
+only `Index <index> out of range (length <length>).`) and the compact
+`debug` form of any other pickle (`#my.Oops@1{x:1}`).
+
+**What can be caught** (the first stage of errors as values): every `Error`
+a `throw` throws, and the system's errors converted to problems so far,
+which is one, `Index <index> out of range (length <length>).` Every other
+runtime error in this catalog passes through a `catch`, as do a program's
+own syntax and AST errors, which arise before it runs.
 
 ### FVAL1 encoding errors
 

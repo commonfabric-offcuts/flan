@@ -1,0 +1,47 @@
+Runtime library: rendering errors
+=================================
+
+`core:errors` holds the functions which render the parts of an
+[error](./error.md) as text, as a host reports an uncaught one:
+
+* `messageOf(<problem>)`: a problem's message, a `string`. For a system
+  problem (tagged `core.problem.<Name>@1`, one the errors catalog has), the
+  catalog's message, from its facts; for any other pickle, and for a system
+  problem whose payload lacks a fact, its compact `debug` form. Given an
+  `Error`, its problem's message.
+* `locationOf(<span>, <text>?)`: where a span is, a `string`. With the
+  source text, by lines and columns, `<path>:<line>:<column>`, then
+  `-<column>` (or `-<line>:<column>`) for the span's last character if it is
+  longer than one; without it, by code points, `<path>@<start>+<length>`.
+  The span is a record of a `string` `path` and `int`s `start` and `length`,
+  any of which may be absent; the path is left out where there is none, and
+  with no `start`, the location is the path alone, or `void` if there is
+  none either.
+
+```
+$ fvi --no-read --write-format=compact 'import { locationOf, messageOf } from core:errors
+try { => [1][5] } catch (e) { => [messageOf(e), locationOf(e.stack[0].span), locationOf(e.stack[0].span, "try { => [1][5] }")] }'
+["Index 5 out of range (length 1).","program@9+6","program:1:10-15"]
+```
+
+An uncaught error is reported, by `fvi` and `flan`, as `<location>:
+<message>`, with these for its stack's first frame and its problem.
+
+## The value
+
+`core:errors` is a [`record`](../data-model/record.md), the same in every
+vat, whose values are [functions](./function.md), built-in objects shared by
+every vat: `messageOf` (sequence number `-23`) and `locationOf` (`-24`).
+
+The errors catalog, the one place each system problem's message is worded,
+is the [errors page](../flan/errors.md#runtime-errors); for now, its one
+problem is `IndexOutOfRange`.
+
+## Errors
+
+A wrong argument is a runtime error, located at the argument:
+
+```
+$ fvi --no-read 'import { messageOf } from core:errors; messageOf(1)'
+program:1:40-51: Argument 1 of `messageOf()` must be a value of type `pickle`; got `int`.
+```
