@@ -293,7 +293,8 @@ describe('namespace imports', () => {
 
     expect(empty.namespace).toBe('ns');
     expect(empty.bindings).toStrictEqual([]);
-    expect(empty.payload.getElseNull('bindings')).toBeNull();
+    expect(/** @type {FabricRecord} */ (empty.payload).getElseNull('bindings'))
+      .toBeNull();
     expect(some.bindings).toStrictEqual(
       [{ key: 'Function', name: 'ns.Function' }]);
     expect(Import.of('cap:', [{ key: 'a', name: 'a' }]).namespace).toBeNull();
