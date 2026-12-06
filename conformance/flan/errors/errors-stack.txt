@@ -1,0 +1,155 @@
+#
+# An error's stack (stage 1 of errors as values): captured where the error
+# is constructed, as frames from the innermost out, each a record `{ span,
+# name? }`: the span of what was being evaluated in the frame (the first,
+# where the error arose; each later one, the call of the frame inside it),
+# and the name of the function the frame is a call of, absent at the top of
+# the program and for an anonymous function.
+#
+
+$ fvi --no-read --write-format=compact 'try { throw #a@1(1) } catch (e) { => e.stack }'
+[{span:{length:13,path:"program",start:6}}]
+--
+
+inFunctions.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
+
+fn f(i) {
+  return [1][i]
+}
+
+fn g() {
+  return f(5)
+}
+
+fval1.write(stdout, try { => g() } catch (e) { => e.stack })
+--
+
+$ flan inFunctions.flan
+[
+  {
+    name: @f,
+    span: {
+      length: 6,
+      path: "inFunctions.flan",
+      start: 87
+    }
+  },
+  {
+    name: @g,
+    span: {
+      length: 4,
+      path: "inFunctions.flan",
+      start: 115
+    }
+  },
+  {
+    span: {
+      length: 3,
+      path: "inFunctions.flan",
+      start: 152
+    }
+  }
+]
+--
+
+anonymous.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
+
+fn f() {
+  throw #a@1(1)
+}
+
+const h = fn () { return f() }
+
+fval1.write(stdout, try { => h() } catch (e) { => e.stack })
+--
+
+$ flan anonymous.flan
+[
+  {
+    name: @f,
+    span: {
+      length: 13,
+      path: "anonymous.flan",
+      start: 79
+    }
+  },
+  {
+    span: {
+      length: 3,
+      path: "anonymous.flan",
+      start: 121
+    }
+  },
+  {
+    span: {
+      length: 3,
+      path: "anonymous.flan",
+      start: 157
+    }
+  }
+]
+--
+
+#
+# A function a method calls (here `map`'s) has the method call as its call
+# site.
+#
+
+viaMethod.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
+
+fn f(x, i_unused) {
+  throw #a@1(x)
+}
+
+fval1.write(stdout, try { => [1, 2].map(f) } catch (e) { => e.stack })
+--
+
+$ flan viaMethod.flan
+[
+  {
+    name: @f,
+    span: {
+      length: 13,
+      path: "viaMethod.flan",
+      start: 90
+    }
+  },
+  {
+    span: {
+      length: 13,
+      path: "viaMethod.flan",
+      start: 136
+    }
+  }
+]
+--
+
+#
+# An uncaught index error inside functions is reported where it arose, as
+# before.
+#
+
+uncaught.flan:
+fn f(i) {
+  return [1][i]
+}
+
+fn g() {
+  return f(5)
+}
+
+g()
+--
+
+$ flan uncaught.flan
+--
+stderr:
+uncaught.flan:2:10-15: Index 5 out of range (length 1).
+--
+exit 1

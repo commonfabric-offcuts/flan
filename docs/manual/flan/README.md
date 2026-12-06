@@ -520,19 +520,23 @@ program:2:19: Cannot use a `=>` statement in an `if` whose value is not used; to
 ### Keyword forms
 
 The expressions which begin with a reserved word, `if` and `else`, `block`,
-`while`, and `fn`, and the escapes that `break` (named or not),
-`continue`, and `return` make, follow three rules together:
+`while`, `fn`, and `try` (with `catch` and `finally`), and the escapes that
+`break` (named or not), `continue`, `return`, and `throw` make, follow three
+rules together:
 
 * **A `{` is a block.** A `{` after the word and what goes with it
   (`if (<test>)`, `else`, `block <name>`, `while (<condition>)`,
-  `fn <name>(<params>)`) always begins a block, never a record: `if (c) {}`
+  `fn <name>(<params>)`, `try`, `catch (<name>)`, `finally`) always begins a
+  block, never a record (and after `throw`, a `{` always begins the braced
+  form of [`throw`](#errors-as-values-try-and-throw)): `if (c) {}`
   is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
   block. A block is required there, but for `fn`, which takes `=>` and an
   expression in its place as well.
 * **One line.** Where a line break ends a statement (in a top-level program or
   a block, outside every delimiter), it ends these forms too, so a `{` of
   theirs, and an `else`, must be on the same line as what comes before them:
-  `} else {`, not `else` at the start of a line. Inside parentheses,
+  `} else {` and `} catch (e) {`, not `else` or `catch` at the start of a
+  line. Inside parentheses,
   brackets, or a call's arguments, line breaks are whitespace, and the parts
   of such a form may be on separate lines.
 * **Not an operand.** Such a form ends the expression it begins: nothing may
@@ -767,6 +771,109 @@ Its companion [`map`](../data-model/README.md#methods) makes a value of the
 same type from the function's results, as in `[1, 2, 3].map(fn (i, v) =>
 v * 2)`, and `filter` keeps the entries of a record or an array for which
 the function yields `true`, as in `[1, 2, 3].filter(fn (i, v) => v != 2)`.
+
+### Errors as values: `try` and `throw`
+
+A program may catch an error and carry on, and raise one of its own. An
+error is an object of the class `Error` (in [`core:base`](../runtime/error.md)),
+carrying three things: its **problem**, a [pickle](../data-model/pickle.md)
+saying what went wrong (the error's data: the system's problems are tagged
+`core.problem.<Name>@1`, and a program's own may be tagged however it
+likes); its **stack**, the frames which were being evaluated where the
+error was made; and its **cause**, the error it wraps, if any.
+
+```
+try { <body> } catch (<name>) { <handler> } finally { <block> }
+throw <error-or-problem>
+throw { <problem>, cause: <error>, stack: <frames> }
+```
+
+* **`try` is an expression.** It evaluates its body and produces what the
+  body produces, value or `void`. If the body throws an `Error`, and there is
+  a `catch`, the handler is evaluated instead, with the error bound to the
+  name in parentheses (which may be left out, `catch { ... }`), and the `try`
+  produces what the handler produces. The name is in scope in the handler
+  only, and, as a parameter is, cannot be assigned. A `try` passes `void`
+  through, as an `if` does, and a `=>` in its body or handler whose value
+  goes nowhere is an error, as in an `if`'s blocks.
+* **`finally`** is evaluated on every way out of the `try`: when the body
+  (or the handler) finishes, when it throws, and when a breaker (`return`,
+  `break`, `continue`, `exit`) leaves through it. Its value goes nowhere, so
+  a `=>` in it is always an error. A `try` has a `catch`, a `finally`, or
+  both.
+* **Breakers pass through.** A `catch` catches errors only: `return`,
+  `break`, `continue`, a named block's breaker, and `exit` go through a
+  `try` uncaught (its `finally`, if any, running on the way).
+* **`throw x`** throws: an `Error` again as it is (the same error, its stack
+  unchanged); and a pickle as the problem of a new `Error`, whose stack is
+  captured at the `throw`. Anything else is a runtime error.
+* **`throw { <problem>, ... }`**, the braced form (after `throw`, a `{`
+  always begins it), makes a new `Error` from a problem, which must be a
+  pickle, and the keyword arguments `cause` (an `Error`) and `stack` (an
+  `array` of frames, `[]` for none, in place of the stack captured at the
+  `throw`), each optional, in either order, in any form a call's keyword
+  arguments take (`:cause`, `cause: ?c`). They are evaluated in the order
+  written, the problem first. A `cause` or a `stack` does not belong in a
+  problem; these are where they go.
+* **A `throw` produces no value**, as `return` does not: it is an escape,
+  and it may stand wherever one may.
+
+```
+$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => e.problem }'
+#core.problem.IndexOutOfRange@1{index:5,length:1}
+
+$ fvi --no-read --write-format=compact 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => [e.problem, e.cause ?? @none] }'
+[#my.Oops@1{x:1},@none]
+```
+
+**The stack** is captured when an error is made, as JS does it: the frames
+from the innermost out, each a record `{ span, name? }`, the span of what
+was being evaluated in the frame (in the first, where the error arose; in
+each later one, the call of the frame inside it) and the name of the
+function the frame is a call of, as a symbol (absent at the top of the
+program and for an anonymous function). Making an error, with its stack,
+takes time in proportion to the depth of the calls; throwing an error
+already made does not.
+
+```
+$ flan --eval 'fn f() { throw #a@1(1) }; => try { => f() } catch (e) { => e.stack }'
+[
+  {
+    name: @f,
+    span: {
+      length: 13,
+      path: "program",
+      start: 9
+    }
+  },
+  {
+    span: {
+      length: 3,
+      path: "program",
+      start: 41
+    }
+  }
+]
+```
+
+**An uncaught error** is reported as any runtime error is (see
+[Errors](#errors)): at the span of the first frame of its stack (without a
+location if the stack is empty), with its problem's message, which is the
+errors catalog's for a system problem and the compact `debug` form of any
+other pickle. [`core:errors`](../runtime/errors.md) has the functions which
+render these, `messageOf()` and `locationOf()`.
+
+```
+$ fvi --no-read 'throw #my.Oops@1 { x: 1 }'
+program:1:1-25: #my.Oops@1{x:1}
+```
+
+**What a `catch` catches, for now:** this is the first stage of errors as
+values. A `catch` catches every `Error` a `throw` throws, and of the
+system's own errors only those converted to problems so far, which is one:
+an index out of range (`core.problem.IndexOutOfRange@1 { index, length }`).
+Every other runtime error passes through a `try` uncaught, as it did before,
+and so do a program's own syntax errors, which arise before it runs.
 
 ### Functions
 
@@ -2876,7 +2983,8 @@ results emitted before it stand, and no statement after it is evaluated.
 An error in a declaration's expression names the declaration's value, as
 ``In `const` value `<text>`: ...``.
 The exact text of every runtime error is specified in the
-[errors](./errors.md#runtime-errors) page.
+[errors](./errors.md#runtime-errors) page. A program can catch some of
+them, and raise its own, with [`try` and `throw`](#errors-as-values-try-and-throw).
 
 ## Grammar
 
@@ -2915,7 +3023,7 @@ functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" result)
 result         ::= expression | "?" operand
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
-                 | functionExpr
+                 | functionExpr | tryExpr | throwExpr
 operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
                  | sum | bitwise | coercion
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
@@ -2925,6 +3033,9 @@ whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" (result | "void")? | "continue"
                  | "return" (result | "void")?
 functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" result)
+tryExpr        ::= "try" block ("catch" ("(" identifier ")")? block)?
+                   ("finally" block)?
+throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
 params         ::= positionals ("," keywordParam)* ("," keywordRest)?
                  | keywordParam ("," keywordParam)* ("," keywordRest)?
                  | keywordRest
@@ -3126,10 +3237,12 @@ after its required ones; the same goes for a
 nothing else (with nothing after it in the statement, and not in
 parentheses), and is that rather than an `expression`.
 A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
-`else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, or
-`return`, nor a
+`else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return`,
+`try`, `catch`, `finally`, or `throw`, nor a
 word the value syntax reserves, in an expression and as a `declaration`'s
-name alike.
+name alike. A `tryExpr` has a `catch`, a `finally`, or both. In a
+`throwExpr`'s braced form, the `keywordArg`s are `cause` and `stack`, each at
+most once, and no keyword spread.
 In the other form of a `variable`, the `ident` directly follows the `#`.
 A `statement` which begins with a `variable` followed by an `=` or a
 `compoundOp` is an `assignment`; an `=` or a `compoundOp` anywhere else is

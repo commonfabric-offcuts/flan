@@ -1,0 +1,252 @@
+#
+# `throw` (stage 1 of errors as values). `throw <x>`: an `Error` is thrown
+# again as is; a pickle becomes the problem of a new `Error`, whose stack is
+# captured at the `throw`. The braced form, `throw { <problem>, cause: <c>,
+# stack: <s> }`, takes a pickle as its problem, then the keyword arguments
+# `cause` (an `Error`) and `stack` (an `array`, empty for none), each
+# optional, in either order. A `throw` produces no value.
+#
+
+$ fvi --no-read --write-format=compact 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => [e.problem, e.cause ?? @none, e.stack.length] }'
+[#my.Oops@1{x:1},@none,1]
+--
+
+$ fvi --no-read --write-format=compact 'try { throw { #my.Oops@1(1) } } catch (e) { => e.problem }'
+#my.Oops@1(1)
+--
+
+$ fvi --no-read --write-format=compact 'try { throw { #my.Oops@1(1), stack: [] } } catch (e) { => e.stack }'
+[]
+--
+
+$ fvi --no-read --write-format=compact 'try { throw { #my.Oops@1(1), stack: [{ span: { start: 3 } }] } } catch (e) { => e.stack }'
+[{span:{start:3}}]
+--
+
+$ fvi --no-read --write-format=compact 'const e1 = try { throw #a@1(1) } catch (e) { => e }; try { throw { #b@1(2), stack: [], cause: e1 } } catch (e) { => [e.problem, e.cause.problem, e.stack] }'
+[#b@1(2),#a@1(1),[]]
+--
+
+$ fvi --no-read --write-format=compact 'const ?c = void; try { throw { #b@1(2), cause: ?c } } catch (e) { => e.cause ?? @none }'
+@none
+--
+
+$ fvi --no-read --write-format=compact 'const cause = try { throw #a@1(1) } catch (e) { => e }; try { throw { #b@1(2), :cause } } catch (e) { => e.cause.problem }'
+#a@1(1)
+--
+
+#
+# Evaluation follows the text: the problem, then the keyword arguments in
+# the order written.
+#
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x); return x }; try { throw { say(#p@1(1)), stack: say([]) } } catch (e) { => e.problem }'
+#p@1(1)
+[]
+#p@1(1)
+--
+
+#
+# An uncaught `Error` is reported as a runtime error is: at the first frame
+# of its stack, with its problem's message, a system problem's from the
+# catalog and any other pickle's in compact `debug` form; with no stack,
+# without a location.
+#
+
+$ fvi --no-read 'throw #my.Oops@1 { x: 1 }'
+--
+stderr:
+program:1:1-25: #my.Oops@1{x:1}
+--
+exit 1
+
+uncaught.flan:
+fn f() {
+  throw #my.Oops@1(1)
+}
+
+f()
+--
+
+$ flan uncaught.flan
+--
+stderr:
+uncaught.flan:2:3-21: #my.Oops@1(1)
+--
+exit 1
+
+$ fvi --no-read 'throw { #my.Oops@1(1), stack: [] }'
+--
+stderr:
+#my.Oops@1(1)
+--
+exit 1
+
+$ fvi --no-read 'const e1 = try { => [1][5] } catch (e) { => e }; throw e1'
+--
+stderr:
+program:1:21-26: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# What a `throw` takes, and its keyword arguments: runtime errors, at the
+# value.
+#
+
+$ fvi --no-read 'throw 5'
+--
+stderr:
+program:1:7: Cannot throw a value of type `int`: a `throw` takes an `Error` or a pickle.
+--
+exit 1
+
+$ fvi --no-read 'throw { 5 }'
+--
+stderr:
+program:1:9: Cannot throw a value of type `int`: the problem of a braced `throw` must be a pickle.
+--
+exit 1
+
+$ fvi --no-read 'const e1 = try { throw #a@1(1) } catch (e) { => e }; throw { e1 }'
+--
+stderr:
+program:1:62-63: Cannot throw an object of class `Error`: the problem of a braced `throw` must be a pickle.
+--
+exit 1
+
+$ fvi --no-read 'throw void'
+--
+stderr:
+program:1:1: A `throw` must be followed by what it throws.
+--
+exit 2
+
+$ fvi --no-read 'throw { #a@1(1), cause: 5 }'
+--
+stderr:
+program:1:1-27: The `cause` of a `throw` must be an `Error`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read 'throw { #a@1(1), stack: 5 }'
+--
+stderr:
+program:1:1-27: The `stack` of a `throw` must be an `array`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read 'throw stdout'
+--
+stderr:
+program:1:7-12: Cannot throw an object of class `OutputStream`: a `throw` takes an `Error` or a pickle.
+--
+exit 1
+
+#
+# Syntax errors: a `throw` with nothing after it; a braced `throw` which
+# does not begin with its problem, or has two; a keyword argument other than
+# `cause` and `stack`, one given twice, or a keyword spread.
+#
+
+$ fvi --no-read 'throw'
+--
+stderr:
+program:1:1: A `throw` must be followed by what it throws.
+--
+exit 2
+
+$ fvi --no-read 'throw { cause: 1 }'
+--
+stderr:
+program:1:1: A braced `throw` must begin with its problem.
+--
+exit 2
+
+$ fvi --no-read 'throw { #a@1(1), #b@1(2) }'
+--
+stderr:
+program:1:1: A braced `throw` holds one problem, then any keyword arguments.
+--
+exit 2
+
+$ fvi --no-read 'throw { #a@1(1), foo: 2 }'
+--
+stderr:
+program:1:18: Cannot use `foo` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 2
+
+$ fvi --no-read 'throw { #a@1(1), stack: [], stack: [] }'
+--
+stderr:
+program:1:29: Cannot give the keyword argument `stack` twice.
+--
+exit 2
+
+$ fvi --no-read 'throw { #a@1(1), ...: {} }'
+--
+stderr:
+program:1:18: Cannot use `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 2
+
+#
+# The AST: a `Throw` node; the braced form's keyword arguments are a record
+# expression, empty if there are none.
+#
+
+$ flan --debug-ast --eval 'throw #a@1(1)'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Throw@1 {
+    problem: #core.flan.ast.Literal@1 {
+      span: {
+        length: 7,
+        start: 6
+      },
+      value: #a@1(1)
+    },
+    span: {
+      length: 13,
+      start: 0
+    }
+  },
+  span: {
+    length: 13,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+$ flan --debug-ast --eval 'throw { #a@1(1), stack: [] }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Throw@1 {
+    keywords: #core.flan.ast.Literal@1 {
+      span: {
+        length: 28,
+        start: 0
+      },
+      value: {
+        stack: []
+      }
+    },
+    problem: #core.flan.ast.Literal@1 {
+      span: {
+        length: 7,
+        start: 8
+      },
+      value: #a@1(1)
+    },
+    span: {
+      length: 28,
+      start: 0
+    }
+  },
+  span: {
+    length: 28,
+    path: "program",
+    start: 0
+  }
+}
+--

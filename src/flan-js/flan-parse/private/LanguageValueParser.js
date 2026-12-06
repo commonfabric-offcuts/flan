@@ -26,7 +26,8 @@ import { VoidItem } from '#p/VoidItem';
  *   |import('@this/flan-ast').Block
  *   |import('@this/flan-ast').If
  *   |import('@this/flan-ast').Loop|import('@this/flan-ast').Function
- *   |import('@this/flan-ast').IsVoid}
+ *   |import('@this/flan-ast').IsVoid|import('@this/flan-ast').Try
+ *   |import('@this/flan-ast').Throw}
  *   FlanExpression
  * An expression node.
  */

@@ -165,7 +165,7 @@ export class FabricError extends FabricObject {
   /** @override */
   static CLASS_NAME = 'Error';
 
-  /** @override */
+  /** @type {FabricClass} The class of these objects, `Error`. */
   static CLASS = FabricClass.define('Error', -22n);
 
   /**

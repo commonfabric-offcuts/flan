@@ -14,9 +14,9 @@ import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
+import { MethodCaller } from '#p/MethodCaller';
 import { ThrowExec } from '#p/ThrowExec';
 import { TryExec } from '#p/TryExec';
-import { MethodCaller } from '#p/MethodCaller';
 import { VarDefExec } from '#p/VarDefExec';
 import { VarRefExec } from '#p/VarRefExec';
 import { VarSetExec } from '#p/VarSetExec';
@@ -38,6 +38,8 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Loop} Loop */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
+/** @typedef {import('@this/flan-ast').Throw} Throw */
+/** @typedef {import('@this/flan-ast').Try} Try */
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VarSet} VarSet */
@@ -51,7 +53,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|IsVoid}
+ *   |Loop|FlanFunction|IsVoid|Try|Throw}
  *   FlanExpression
  * An expression node.
  */

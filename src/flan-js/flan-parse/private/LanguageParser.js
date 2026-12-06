@@ -29,7 +29,7 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|IsVoid}
+ *   |Loop|FlanFunction|IsVoid|Try|Throw}
  *   FlanExpression
  * An expression node.
  */
@@ -3068,7 +3068,8 @@ export class LanguageParser extends LanguageValueParser {
     const node = Try.of(body, catchName, handler, finallyExpr,
       this.#spanOf(keyword.position));
 
-    this.#bareForms.set(node, { word: Try.KEYWORD, location: keyword.location });
+    this.#bareForms.set(node,
+      { word: Try.KEYWORD, location: keyword.location });
     this.#transparentForms.add(node);
 
     return node;

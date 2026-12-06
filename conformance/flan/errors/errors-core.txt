@@ -1,0 +1,57 @@
+#
+# `core:errors` (stage 1 of errors as values): `messageOf(<problem>)`, a
+# problem's message (the catalog's for a system problem, the compact `debug`
+# form for any other pickle; given an `Error`, its problem's); and
+# `locationOf(<span>, <text>?)`, where a span is, as hosts report it: by
+# lines and columns with the source text, by code points without it. And
+# `Error`, the class, in `core:base`.
+#
+
+$ fvi --no-read --write-format=compact 'import { errors } from core:; errors.keys()'
+[@locationOf,@messageOf]
+--
+
+$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; [messageOf(#core.problem.IndexOutOfRange@1 { index: 5, length: 1 }), messageOf(#my.Oops@1 { x: 1 })]'
+["Index 5 out of range (length 1).","#my.Oops@1{x:1}"]
+--
+
+$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; try { => [1][5] } catch (e) { => messageOf(e) }'
+"Index 5 out of range (length 1)."
+--
+
+$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; messageOf(#core.problem.IndexOutOfRange@1 { index: 5 })'
+"#core.problem.IndexOutOfRange@1{index:5}"
+--
+
+$ fvi --no-read --write-format=compact 'import { locationOf } from core:errors; [locationOf({ path: "p", start: 3, length: 4 }), locationOf({ start: 3 }), locationOf({ path: "p" }), locationOf({ path: "p", start: 2, length: 5 }, "a\nbcdef\ng")]'
+["p@3+4","@3","p","p:2:1-5"]
+--
+
+$ fvi --no-read --write-format=compact 'import { locationOf } from core:errors; locationOf({}) ?? @none'
+@none
+--
+
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; [Error.name, try { throw #a@1(1) } catch (e) { => e.class :==: Error }]'
+[@Error,true]
+--
+
+$ fvi --no-read 'import { messageOf } from core:errors; messageOf(1)'
+--
+stderr:
+program:1:40-51: Argument 1 of `messageOf()` must be a value of type `pickle`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'import { locationOf } from core:errors; locationOf({ start: -1 })'
+--
+stderr:
+program:1:41-65: Argument 1 of `locationOf()` must be a span record: `start` must be an `int`, not negative.
+--
+exit 1
+
+$ fvi --no-read 'import { locationOf } from core:errors; locationOf({}, 1)'
+--
+stderr:
+program:1:41-57: Argument 2 of `locationOf()` must be a value of type `string`; got `int`.
+--
+exit 1

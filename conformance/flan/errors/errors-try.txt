@@ -1,0 +1,236 @@
+#
+# `try`, `catch`, and `finally` (stage 1 of errors as values): a `try` is an
+# expression, producing its body's value, or its handler's if the body
+# throws an `Error`; a `catch` binds the error to its name, if it has one;
+# a `finally` block is evaluated on every way out, its value going nowhere.
+# In stage 1, what a `catch` catches is an `Error` a `throw` throws, and the
+# one system problem converted so far, an index out of range.
+#
+
+$ fvi --no-read --write-format=compact 'try { => 1 } catch (e) { => 2 }'
+1
+--
+
+$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => 2 }'
+2
+--
+
+$ fvi --no-read --write-format=compact 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => e.problem }'
+#my.Oops@1{x:1}
+--
+
+$ fvi --no-read --write-format=compact 'try { throw #my.Oops@1(1) } catch { => @caught }'
+@caught
+--
+
+$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => [e.type, e.problem] }'
+[@object,#core.problem.IndexOutOfRange@1{index:5,length:1}]
+--
+
+#
+# A `try` passes `void` through as an `if` does: a body or handler which
+# produces `void` makes the `try` produce `void`.
+#
+
+$ fvi --no-read --write-format=compact '(try { 1 } catch (e) { => 2 }) ?? @none'
+@none
+--
+
+$ fvi --no-read 'try { 1 } catch (e) { => 2 } ?? @none'
+--
+stderr:
+program:1:30: Cannot use a `try` as an operand without parentheses.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact '(try { throw #a@1(1) } catch (e) { 1 }) ?? @none'
+@none
+--
+
+#
+# A `catch` without a binding, a `finally` without a `catch`, and all three.
+# The `finally` runs whether the body finishes, throws, or is broken out of;
+# and when the handler throws, after the handler.
+#
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { => 1 } finally { say(@fin) }'
+@fin
+1
+--
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { => [1][5] } catch (e) { say(@handled); => 2 } finally { say(@fin) }'
+@handled
+@fin
+2
+--
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { throw #a@1(1) } finally { say(@fin) }'
+@fin
+--
+stderr:
+program:1:57-69: #a@1(1)
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { [1][5] } catch (e) { say(@handled); [2][9] } finally { say(@fin) }'
+@handled
+@fin
+--
+stderr:
+program:1:93-98: Index 9 out of range (length 1).
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; fn f() { try { return 1 } finally { say(@fin) } }; f()'
+@fin
+1
+--
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; block k { => try { break k => 7 } catch (e) { => 0 } finally { say(@fin) } }'
+@fin
+7
+--
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; let n = 0; while (n < 3) { try { n += 1; continue } finally { say(n) } }; n'
+1
+2
+3
+3
+--
+
+#
+# Breakers pass through a `catch`: `return`, `break`, `continue`, a named
+# block's breaker, and `exit`, whose `finally` blocks still run.
+#
+
+$ fvi --no-read --write-format=compact 'fn f() { try { return 1 } catch (e) { return 2 } }; f()'
+1
+--
+
+$ fvi --no-read --write-format=compact 'let n = 0; while (true) { try { n += 1; break } catch (e) { n = 100 } }; n'
+1
+--
+
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { exit.break(3) } catch (e) { say(@caught) } finally { say(@fin) }'
+@fin
+--
+exit 3
+
+#
+# What a `catch` does not catch in stage 1: the other runtime errors, which
+# pass through as they did.
+#
+
+$ fvi --no-read --write-format=compact 'try { 1 + "a" } catch (e) { => @caught }'
+--
+stderr:
+program:1:7-13: Cannot add values of different types: `int`, `string`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'try { => {}[@nope] } catch (e) { => @caught }'
+--
+stderr:
+program:1:10-18: No such key: `nope`.
+--
+exit 1
+
+#
+# An error the handler catches is a value it may keep, throw again (the
+# same error, the same stack), or wrap as a new error's cause.
+#
+
+$ fvi --no-read --write-format=compact 'const e1 = try { throw #a@1(1) } catch (e) { => e }; const e2 = try { throw e1 } catch (e) { => e }; [e1 :==: e2, e1.stack :==: e2.stack]'
+[true,true]
+--
+
+$ fvi --no-read --write-format=compact 'const e1 = try { => [1][5] } catch (e) { => e }; try { throw { #my.Wrapped@1(@outer), cause: e1 } } catch (e) { => [e.problem, e.cause.problem] }'
+[#my.Wrapped@1(@outer),#core.problem.IndexOutOfRange@1{index:5,length:1}]
+--
+
+#
+# The catch name is in scope in the handler only, and cannot be assigned.
+# A function's own `return` goes through a `try` in it.
+#
+
+$ fvi --no-read 'try { throw #a@1(1) } catch (e) { e = 1 }'
+--
+stderr:
+program:1:35: Cannot assign to parameter `e`.
+--
+exit 2
+
+$ fvi --no-read 'try { throw #a@1(1) } catch (e) { 1 }; e'
+--
+stderr:
+program:1:40: Unbound variable: `e`.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact 'fn f(x) { try { return [x][1] } catch (e) { return e.problem } }; f(@a)'
+#core.problem.IndexOutOfRange@1{index:1,length:1}
+--
+
+#
+# The AST: a `Try` node.
+#
+
+$ flan --debug-ast --eval 'try { => 1 } catch (e) { => 2 } finally { 3 }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Try@1 {
+    body: #core.flan.ast.Block@1 {
+      result: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 9
+        },
+        value: 1
+      },
+      span: {
+        length: 8,
+        start: 4
+      },
+      statements: []
+    },
+    catchName: @e,
+    finally: #core.flan.ast.Block@1 {
+      span: {
+        length: 5,
+        start: 40
+      },
+      statements: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 42
+          },
+          value: 3
+        }
+      ]
+    },
+    handler: #core.flan.ast.Block@1 {
+      result: #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 28
+        },
+        value: 2
+      },
+      span: {
+        length: 8,
+        start: 23
+      },
+      statements: []
+    },
+    span: {
+      length: 45,
+      start: 0
+    }
+  },
+  span: {
+    length: 45,
+    path: "program",
+    start: 0
+  }
+}
+--

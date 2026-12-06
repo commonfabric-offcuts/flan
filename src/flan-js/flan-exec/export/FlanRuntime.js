@@ -16,6 +16,8 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
+/** @typedef {import('@this/flan-ast').Throw} Throw */
+/** @typedef {import('@this/flan-ast').Try} Try */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
@@ -50,7 +52,7 @@ export class FlanRuntime {
    * imports (only a `Program` has).
    *
    * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
-   *   |Loop|FlanFunction|IsVoid}
+   *   |Loop|FlanFunction|IsVoid|Try|Throw}
    *   expression The expression, an expression node, as
    *   `FlanParser.parseExpression()` gives it.
    * @param {PrepareOptions} [options] The parameters of evaluation.
