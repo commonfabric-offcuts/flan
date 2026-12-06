@@ -18,29 +18,25 @@
 // one these functions were written for.
 
 // The narrowest width a terminal's column count is taken as.
-const minWidth = 50;
+const minWidth = 50
 
 // The widest width a terminal's column count is taken as.
-const maxWidth = 10000;
+const maxWidth = 10000
 
 // The width of a terminal which reports no column count.
-const defaultWidth = 80;
+const defaultWidth = 80
 
 // Whether the output is treated as a terminal: it is one, unless the options
 // say to treat it as not one. Everything here which depends on the output
 // being a terminal goes by this.
-fn isTerminal(tty, facts) {
-  => !(tty[@notTerminal] ?? false) && facts[@isTerminal]
-}
+fn isTerminal(tty, facts) => !(tty[@notTerminal] ?? false) && facts[@isTerminal]
 
 // A terminal's column count, clamped to `minWidth` through `maxWidth`.
-fn clampWidth(columns) {
-  if (columns < minWidth) {
-    return minWidth;
-  } else if (columns > maxWidth) {
-    return maxWidth;
-  }
-
+fn clampWidth(columns) => if (columns < minWidth) {
+  => minWidth
+} else if (columns > maxWidth) {
+  => maxWidth
+} else {
   => columns
 }
 
@@ -48,15 +44,16 @@ fn clampWidth(columns) {
 // `@none` for no limit). Otherwise, for a terminal, its column count when it
 // reports a positive one, clamped, else `defaultWidth`. Otherwise, `@none`.
 fn widthOf(tty, facts) {
-  const width = tty[@width] ?? @auto;
+  const width = tty[@width] ?? @auto
 
+  // `:!=:`, not `!=`: `width` may be an `int` or a symbol.
   if (width :!=: @auto) {
-    return width;
+    return width
   } else if (!isTerminal(tty, facts)) {
-    return @none;
+    return @none
   }
 
-  const columns = facts[@columns] ?? 0;
+  const columns = facts[@columns] ?? 0
 
   => (columns > 0) ? clampWidth(columns) : defaultWidth
 }
@@ -65,25 +62,23 @@ fn widthOf(tty, facts) {
 // whole, and then written): `@on` always, `@off` never, and `@auto` exactly
 // when the output is treated as a terminal.
 fn incrementalWritesOf(tty, facts) {
-  const mode = tty[@incrementalWrites] ?? @auto;
+  const mode = tty[@incrementalWrites] ?? @auto
 
-  if (mode :==: @on) {
-    return true;
-  } else if (mode :==: @off) {
-    return false;
+  => if (mode == @on) {
+    => true
+  } else if (mode == @off) {
+    => false
+  } else {
+    => isTerminal(tty, facts)
   }
-
-  => isTerminal(tty, facts)
 }
 
 // All three decisions, as a record of `isTerminal`, `width`, and
 // `incrementalWrites`.
-fn decide(tty, facts) {
-  => {
-    incrementalWrites: incrementalWritesOf(tty, facts),
-    isTerminal:        isTerminal(tty, facts),
-    width:             widthOf(tty, facts)
-  }
+fn decide(tty, facts) => {
+  incrementalWrites: incrementalWritesOf(tty, facts),
+  isTerminal:        isTerminal(tty, facts),
+  width:             widthOf(tty, facts)
 }
 
 => {
