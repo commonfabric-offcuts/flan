@@ -2,7 +2,7 @@
 # Intra-type order for two compound values of one type: as the inter-type
 # order has it, parts and all, whatever their lengths, keys, or tags, so two
 # such values are never unordered. Arrays go index by index, records key by
-# key in key order, and an instance by tag and then payload. Each line is one
+# key in key order, and a pickle by tag and then payload. Each line is one
 # pair, as `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`, with
 # `@unordered` where the quaternary compare would produce `void`.
 #
@@ -122,7 +122,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 [true,true,false,false,@"<",@">"]
 --
 
-instances.flan:
+pickles.flan:
 import { intrinsics } from core:intrinsics
 
 [intrinsics."infix <"(#T@1(1), #T@1(2)), intrinsics."infix <="(#T@1(1), #T@1(2)), intrinsics."infix >"(#T@1(1), #T@1(2)), intrinsics."infix >="(#T@1(1), #T@1(2)), intrinsics."infix <=>"(#T@1(1), #T@1(2)) ?? @unordered, intrinsics."infix <=>"(#T@1(2), #T@1(1)) ?? @unordered]
@@ -134,7 +134,7 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix <"([#T@1(2)], [#T@1(1)]), intrinsics."infix <="([#T@1(2)], [#T@1(1)]), intrinsics."infix >"([#T@1(2)], [#T@1(1)]), intrinsics."infix >="([#T@1(2)], [#T@1(1)]), intrinsics."infix <=>"([#T@1(2)], [#T@1(1)]) ?? @unordered, intrinsics."infix <=>"([#T@1(1)], [#T@1(2)]) ?? @unordered]
 --
 
-$ fvi --no-read --write-format=compact --load-from=instances.flan
+$ fvi --no-read --write-format=compact --load-from=pickles.flan
 [true,true,false,false,@"<",@">"]
 [false,true,false,true,@"==",@"=="]
 [true,true,false,false,@"<",@">"]

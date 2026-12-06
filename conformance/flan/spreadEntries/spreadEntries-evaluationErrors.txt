@@ -3,8 +3,8 @@
 # and one in a record a `record`, and converts a value of another type by
 # `as` (a `string`, `blob`, or `record` spreads into an array; an array of
 # `{ key, value }` pairs into a record). A value which does not convert is
-# the conversion's runtime error, located at the spread's operand. An
-# instance is not its payload, so an instance with an array or record payload
+# the conversion's runtime error, located at the spread's operand. A
+# pickle is not its payload, so a pickle with an array or record payload
 # does not convert.
 #
 
@@ -41,7 +41,7 @@ $ fvi '[...it[@b]]' < values.fval
 $ fvi '[...it[@i]]' < values.fval
 --
 stderr:
-stdin: program:1:5-10: Cannot convert a value of type `instance` to `array`.
+stdin: program:1:5-10: Cannot convert a value of type `pickle` to `array`.
 --
 exit 1
 
@@ -83,7 +83,7 @@ exit 1
 $ fvi '{ ...it[@j] }' < values.fval
 --
 stderr:
-stdin: program:1:6-11: Cannot convert a value of type `instance` to `record`.
+stdin: program:1:6-11: Cannot convert a value of type `pickle` to `record`.
 --
 exit 1
 

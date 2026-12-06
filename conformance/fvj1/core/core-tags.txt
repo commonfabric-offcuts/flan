@@ -1,5 +1,5 @@
 #
-# Instance tags FVJ1 carries: any type tag, `(<prefix>.)*<name>@<version>`,
+# Pickle tags FVJ1 carries: any type tag, `(<prefix>.)*<name>@<version>`,
 # each component an ASCII letter and then letters and digits in any case. A
 # special form's name with a version is a type tag like any other; the special
 # forms' own names stay the special forms when read.
@@ -56,7 +56,7 @@ $ fvi --read-format=fvj1 --write-format=compact < quoteVersioned.fvj1
 --
 
 #
-# The special forms, read as such, beside instances whose tags merely start
+# The special forms, read as such, beside pickles whose tags merely start
 # like one or are one with a version.
 #
 special.fvj1:

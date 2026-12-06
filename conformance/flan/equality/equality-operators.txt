@@ -113,7 +113,7 @@ true
 --
 
 #
-# Wherever an expression is: an array element, a record value, an instance's
+# Wherever an expression is: an array element, a record value, a pickle's
 # payload, an argument, a bracket form's key in parentheses or not, a
 # spread's operand, and a `const` declaration's value.
 #

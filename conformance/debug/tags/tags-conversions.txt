@@ -3,7 +3,7 @@
 # written in Flan, which reads such tags, and loaded as programs), and the
 # `debug` output each produces: unquoted where the tag fits the unquoted syntax
 # Flan reads in its place (identifiers joined by `.`, with an optional whole
-# number version, which for an instance tag of a single identifier is
+# number version, which for a pickle tag of a single identifier is
 # required), quoted otherwise.
 #
 # Style departure: the spacing inside brackets and braces varies, since the

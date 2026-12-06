@@ -1,5 +1,5 @@
 #
-# Canonical round trips of `instance` values: the compact and indented forms are
+# Canonical round trips of `pickle` values: the compact and indented forms are
 # each other's output.
 #
 
@@ -273,8 +273,8 @@ $ fvi --write-format=compact < compact-13.fval
 -- < compact-13.fval
 
 #
-# A payload in parentheses is written at the instance's own level, so
-# its lines break as they would with no instance around it.
+# A payload in parentheses is written at the pickle's own level, so
+# its lines break as they would with no pickle around it.
 #
 indented-14.fval:
 #Outer@1(#Inner@1 {
@@ -325,7 +325,7 @@ $ fvi --write-format=compact < compact-15.fval
 -- < compact-15.fval
 
 #
-# Where an instance comes first in an array, the compact form writes its
+# Where a pickle comes first in an array, the compact form writes its
 # `#` right after the `[`.
 #
 indented-16.fval:

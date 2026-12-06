@@ -10,7 +10,7 @@ fvj1:{"/Problematic@1":{"error":"boom","state":"state-data","tag":"Example@1"}}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
-"instance"
+"pickle"
 "Problematic@1"
 --
 

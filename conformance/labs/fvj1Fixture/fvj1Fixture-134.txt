@@ -10,7 +10,7 @@ fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
-"instance"
+"pickle"
 "Error@1"
 --
 

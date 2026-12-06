@@ -1,5 +1,5 @@
 #
-# Instance tags at the tag size limits, read and written, and one past each
+# Pickle tags at the tag size limits, read and written, and one past each
 # limit, a syntax error.
 #
 # The tag size limits: at most ten components (the prefixes and the name
@@ -21,7 +21,7 @@ $ fvi 'it[0].tag; it[1].tag' < value-1.fval
 --
 
 #
-# An instance tag of 100 characters and a version.
+# A pickle tag of 100 characters and a version.
 #
 
 value-2.txt: values
@@ -69,7 +69,7 @@ stdin:1:2: Invalid tag version: `a@12345678901`.
 exit 1
 
 #
-# An instance tag of 101 characters and a version.
+# A pickle tag of 101 characters and a version.
 #
 
 reject-3.txt: values

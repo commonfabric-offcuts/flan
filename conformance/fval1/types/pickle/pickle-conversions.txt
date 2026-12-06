@@ -1,5 +1,5 @@
 #
-# Non-canonical `instance` texts and the canonical output each produces.
+# Non-canonical `pickle` texts and the canonical output each produces.
 #
 
 source-1.fval:
@@ -12,8 +12,8 @@ $ fvi --write-format=compact < source-1.fval
 
 #
 # Hierarchical tags: prefixes and a name joined by `.`, with the version that
-# every instance tag has only on the last. (A tag outside the type tag syntax,
-# or a quoted one, is not FVAL1: see `flan/instanceTags/`.)
+# every pickle tag has only on the last. (A tag outside the type tag syntax,
+# or a quoted one, is not FVAL1: see `flan/pickleTags/`.)
 #
 source-2.fval:
 [ #a.b.c@2(1), #x.Y@3(2), #a.b@1(8), #Widget@1(9) ]

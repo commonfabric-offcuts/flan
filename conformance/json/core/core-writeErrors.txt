@@ -56,14 +56,14 @@ exit 1
 $ fvi --write-format=json --read-value='#T@1(null)'
 --
 stderr:
---read-value #1: Cannot write a value of type `instance` as JSON.
+--read-value #1: Cannot write a value of type `pickle` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='#EpochDay@1(7)'
 --
 stderr:
---read-value #1: Cannot write a value of type `instance` as JSON.
+--read-value #1: Cannot write a value of type `pickle` as JSON.
 --
 exit 1
 

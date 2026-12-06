@@ -1,7 +1,7 @@
 #
 # Values of different types are in the order of the names of their types,
 # whatever the values: `array`, `blob`, `boolean`, `float`, `hash`,
-# `instance`, `int`, `iota`, `null`, `object`, `quant`, `record`, `string`,
+# `pickle`, `int`, `iota`, `null`, `object`, `quant`, `record`, `string`,
 # `symbol`, `undefined`.
 #
 # Style departure: lines of the program files run past 80 columns: each is a

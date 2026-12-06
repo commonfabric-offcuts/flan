@@ -12,7 +12,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.length; it[0].type.string; it[0].tag.string' < value.fvj1
 "array"
 1
-"instance"
+"pickle"
 "hole@1"
 --
 

@@ -1,6 +1,6 @@
 #
 # Canonical round trips of values with `_` in an identifier: record keys,
-# symbols, instance tags, hash tags, and `quant` units, the `_` leading,
+# symbols, pickle tags, hash tags, and `quant` units, the `_` leading,
 # trailing, doubled, and alone, written unquoted: the compact and indented forms
 # are each other's output. A word the value syntax reserves is a key or symbol
 # name like any other with `_` before or after it, and an identifier of 100

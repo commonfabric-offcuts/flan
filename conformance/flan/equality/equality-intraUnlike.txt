@@ -1,7 +1,7 @@
 #
 # Intra-type equality for two values of one type which differ in more than
 # their parts' values: arrays of different lengths, records of different key
-# sets, instances of different tags, and objects of different classes are
+# sets, pickles of different tags, and objects of different classes are
 # compared, and are not equal, from the intrinsics `infix ==` and `infix !=`
 # and from the method `op ==` alike. Two `quant`s of different units, or of
 # one unit with an `int` and a `float`, are an error. (Values of different

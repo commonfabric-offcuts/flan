@@ -160,7 +160,7 @@ stdin: program:1:9-16: Argument 1 of `.hash()` must be a value of type `symbol`;
 exit 1
 
 #
-# On a `instance` receiver: #Donut@2 { filled: false }
+# On a `pickle` receiver: #Donut@2 { filled: false }
 #
 
 value-4.fval:
@@ -176,7 +176,7 @@ $ fvi --write-format=compact \
 $ fvi 'it.hash(#T@1(1))' < value-4.fval
 --
 stderr:
-stdin: program:1:9-15: Argument 1 of `.hash()` must be a value of type `symbol`; got `instance`.
+stdin: program:1:9-15: Argument 1 of `.hash()` must be a value of type `symbol`; got `pickle`.
 --
 exit 1
 

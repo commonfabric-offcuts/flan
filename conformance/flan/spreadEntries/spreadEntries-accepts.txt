@@ -91,7 +91,7 @@ $ fvi --write-format=compact '{ ... /* c */ it[@inner], ... { w: 4 } }' \
 --
 
 #
-# Nested records, records in arrays, and an instance's record payload, written
+# Nested records, records in arrays, and a pickle's record payload, written
 # directly or in parentheses.
 #
 
@@ -198,7 +198,7 @@ $ fvi --write-format=compact \
 --
 
 #
-# Nested arrays, and an instance's array payload.
+# Nested arrays, and a pickle's array payload.
 #
 
 $ fvi --write-format=compact \

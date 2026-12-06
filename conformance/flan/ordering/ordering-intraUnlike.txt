@@ -3,7 +3,7 @@
 # values. Two of different types, and two `quant`s of different units or of
 # one unit with an `int` and a `float`, are an error, from each of the five
 # intrinsics and from the method `op <=>` alike. Arrays of different lengths,
-# records of different key sets, instances of different tags, and objects of
+# records of different key sets, pickles of different tags, and objects of
 # different classes are ordered as the inter-type order has it. The results
 # before an error are written, and nothing after it is evaluated.
 #

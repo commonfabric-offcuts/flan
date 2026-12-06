@@ -151,6 +151,6 @@ exit 1
 $ flan --eval 'import { debug } from core:dataFormats; debug.parse("1")'
 --
 stderr:
-program:1:41-56: Cannot call `.parse()` on a value of type `instance`.
+program:1:41-56: Cannot call `.parse()` on a value of type `pickle`.
 --
 exit 1

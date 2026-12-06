@@ -298,10 +298,10 @@ $ fvi --no-read --write-format=compact --load-from=record.flan
 --
 
 #
-# `instance`: equal tags and equal payloads.
+# `pickle`: equal tags and equal payloads.
 #
 
-instance.flan:
+pickle.flan:
 import { intrinsics } from core:intrinsics
 
 [intrinsics."infix :==:"(#T@1(1), #T@1(1)), intrinsics."infix :!=:"(#T@1(1), #T@1(1)), intrinsics."infix :==:"(#T@1(1), #T@1(1)), intrinsics."infix :!=:"(#T@1(1), #T@1(1))]
@@ -312,7 +312,7 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix :==:"(#a.T@1(1), #b.T@1(1)), intrinsics."infix :!=:"(#a.T@1(1), #b.T@1(1)), intrinsics."infix :==:"(#b.T@1(1), #a.T@1(1)), intrinsics."infix :!=:"(#b.T@1(1), #a.T@1(1))]
 --
 
-$ fvi --no-read --write-format=compact --load-from=instance.flan
+$ fvi --no-read --write-format=compact --load-from=pickle.flan
 [true,false,true,false]
 [false,true,false,true]
 [false,true,false,true]

@@ -4,8 +4,8 @@
 # loaded as a program (Flan reads such tags; FVAL1 does not), evaluates to the
 # same value. A tag that fits the unquoted syntax Flan reads in its place
 # (`core.DataFormat`, `a.b`) is written as it is; any other is quoted: `Abc@0`,
-# since a version of `0` is not in that syntax, and, as an instance tag,
-# `widget`, since an unquoted instance tag that is a single identifier needs a
+# since a version of `0` is not in that syntax, and, as a pickle tag,
+# `widget`, since an unquoted pickle tag that is a single identifier needs a
 # version.
 #
 # Style departure: the spacing is that of the canonical text, which is what the
@@ -218,7 +218,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-10.flan
 -- < compact-10.flan
 
 #
-# Where an instance comes first in an array, the compact form writes its
+# Where a pickle comes first in an array, the compact form writes its
 # `#` right after the `[`, as FVAL1 does.
 #
 indented-11.flan:

@@ -11,7 +11,7 @@ fvj1:{"/Link@1":{"id":"of:fid1:aaa"}}
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
   value.fvj1
-"instance"
+"pickle"
 "Link@1"
 "record"
 1

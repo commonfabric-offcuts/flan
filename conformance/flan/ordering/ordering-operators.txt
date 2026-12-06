@@ -126,7 +126,7 @@ true
 --
 
 #
-# Wherever an expression is: an array element, a record value, an instance's
+# Wherever an expression is: an array element, a record value, a pickle's
 # payload, an argument, a bracket form's key, a spread's operand, the
 # alternative of a `void` wrangler in parentheses, and a `const`
 # declaration's value.

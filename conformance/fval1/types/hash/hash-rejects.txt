@@ -166,7 +166,7 @@ exit 1
 
 #
 # The tag: in the tag syntax, unquoted, and followed by a `:`. A quoted tag is
-# outside the FVAL1 tag syntax, as an instance's is.
+# outside the FVAL1 tag syntax, as a pickle's is.
 #
 
 reject-15.fval:

@@ -10,7 +10,7 @@ fvj1:{"/a_b@1":1}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
-"instance"
+"pickle"
 "a_b@1"
 --
 

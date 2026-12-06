@@ -1,5 +1,5 @@
 #
-# Values with `_` in an instance tag, a hash's algorithm tag, a record key, or a
+# Values with `_` in a pickle tag, a hash's algorithm tag, a record key, or a
 # symbol's string, written as FVJ1 and read back: a tag component in FVJ1 is an
 # identifier, as in FVAL1, so `_` may lead, trail, double, or stand alone.
 #

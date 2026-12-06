@@ -1,6 +1,6 @@
 #
 # Intra-type equality for two compound values of one type: arrays, records,
-# and instances, each equal as the inter-type equality has it, parts and
+# and pickles, each equal as the inter-type equality has it, parts and
 # all, whatever their lengths, keys, or tags. So a `float` inside compares
 # as the inter-type comparisons compare it: `[nan]` is equal to `[nan]`, and
 # `[-0.]` is not equal to `[0.]`. Each line is one pair, as
@@ -97,7 +97,7 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 [true,false,true,false]
 --
 
-instances.flan:
+pickles.flan:
 import { intrinsics } from core:intrinsics
 
 [intrinsics."infix =="(#T@1(1), #T@1(1)), intrinsics."infix !="(#T@1(1), #T@1(1)), intrinsics."infix =="(#T@1(1), #T@1(1)), intrinsics."infix !="(#T@1(1), #T@1(1))]
@@ -109,7 +109,7 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix =="([#T@1(1)], [#T@1(2)]), intrinsics."infix !="([#T@1(1)], [#T@1(2)]), intrinsics."infix =="([#T@1(2)], [#T@1(1)]), intrinsics."infix !="([#T@1(2)], [#T@1(1)])]
 --
 
-$ fvi --no-read --write-format=compact --load-from=instances.flan
+$ fvi --no-read --write-format=compact --load-from=pickles.flan
 [true,false,true,false]
 [false,true,false,true]
 [true,false,true,false]

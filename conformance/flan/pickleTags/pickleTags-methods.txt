@@ -1,5 +1,5 @@
 #
-# Methods on instances with tags beyond FVAL1, in programs, where they are
+# Methods on pickles with tags beyond FVAL1, in programs, where they are
 # quoted: `.tag` is the symbol of the string's content whether or not it fits
 # the type tag syntax, with a version or without. The same texts as FVAL1 input
 # are syntax errors.
@@ -22,7 +22,7 @@ value-1-parts.flan:
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
-@instance
+@pickle
 @Abc
 @array
 2
@@ -32,7 +32,7 @@ $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 $ fvi --read-format=fval1:whole-file < value-1.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `"Abc"` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `"Abc"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -51,7 +51,7 @@ value-2-parts.flan:
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
-@instance
+@pickle
 @""
 1
 --
@@ -59,7 +59,7 @@ $ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
 $ fvi --read-format=fval1:whole-file < value-2.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `""` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `""` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -79,7 +79,7 @@ value-3-parts.flan:
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-3-parts.flan
-@instance
+@pickle
 @widget
 "widget"
 null
@@ -88,6 +88,6 @@ null
 $ fvi --read-format=fval1:whole-file < value-3.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `"widget"` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `"widget"` in FVAL1: it is not a valid type tag.
 --
 exit 1

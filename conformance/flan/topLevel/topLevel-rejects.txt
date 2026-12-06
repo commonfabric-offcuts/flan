@@ -67,27 +67,27 @@ trailingDotComment.flan:1:37: Expected an identifier or a string.
 --
 exit 2
 
-instancePayload.flan:
+picklePayload.flan:
 #T@1
   (1)
 --
 
-$ fvi --load-from=instancePayload.flan < value.fval
+$ fvi --load-from=picklePayload.flan < value.fval
 --
 stderr:
-instancePayload.flan:1:5: Expected `(`, `[`, or `{`.
+picklePayload.flan:1:5: Expected `(`, `[`, or `{`.
 --
 exit 2
 
-instancePartTag.flan:
+picklePartTag.flan:
 #(@T@1)
   (1)
 --
 
-$ fvi --load-from=instancePartTag.flan < value.fval
+$ fvi --load-from=picklePartTag.flan < value.fval
 --
 stderr:
-instancePartTag.flan:1:8: Expected `(`, `[`, or `{`.
+picklePartTag.flan:1:8: Expected `(`, `[`, or `{`.
 --
 exit 2
 

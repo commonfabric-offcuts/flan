@@ -116,7 +116,7 @@ exit 2
 
 #
 # Places that are not among the elements or entries: a record's key or value,
-# a hole count, an instance's tag or its payload in parentheses, the inside of
+# a hole count, a pickle's tag or its payload in parentheses, the inside of
 # a `blob`, `hash`, or `quant` value, a part, a method argument, a bracket key,
 # after an expression, and an expression of its own.
 #

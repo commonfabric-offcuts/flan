@@ -49,7 +49,7 @@ $ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] 
 --
 
 #
-# After an instance's payload, a getter call applies to the instance, whichever
+# After a pickle's payload, a getter call applies to the pickle, whichever
 # form the payload takes.
 #
 $ fvi --write-format=compact \
@@ -64,12 +64,12 @@ $ fvi --write-format=compact \
 $ fvi --write-format=compact '#T@1 [1, 2][0]' < null.fval
 --
 stderr:
-stdin: program:1:1-14: Cannot index a value of type `instance`.
+stdin: program:1:1-14: Cannot index a value of type `pickle`.
 --
 exit 1
 
 #
-# As in FVAL1, an array literal's `[` and an instance's `#` may touch, with
+# As in FVAL1, an array literal's `[` and a pickle's `#` may touch, with
 # or without whitespace between.
 #
 $ fvi --write-format=compact '[#T@1(1)][0]; [#T@2 [2]]' < null.fval

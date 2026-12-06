@@ -10,7 +10,7 @@ $ fvi --no-read --write-format=debug:compact 'import { dataFormats: d } from cor
 --
 
 $ fvi --no-read --write-format=debug:compact 'import { fval1 } from core:dataFormats; [fval1.type, fval1.tag, fval1.payload]'
-[@instance,@core.DataFormat,{name:@fval1}]
+[@pickle,@core.DataFormat,{name:@fval1}]
 --
 
 $ fvi --no-read --write-format=compact 'import { json } from core:dataFormats; json == #core.DataFormat { name: @json }'
@@ -31,21 +31,21 @@ exit 2
 $ flan --eval 'import { debug } from core:dataFormats; debug.read(stdin)' < /dev/null
 --
 stderr:
-program:1:41-57: Cannot call `.read()` on a value of type `instance`.
+program:1:41-57: Cannot call `.read()` on a value of type `pickle`.
 --
 exit 1
 
 $ flan --eval 'import { string } from core:dataFormats; string.write(stdout, "x")'
 --
 stderr:
-program:1:42-66: Cannot call `.write()` on a value of type `instance`.
+program:1:42-66: Cannot call `.write()` on a value of type `pickle`.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.write(stdout, 1)'
 --
 stderr:
-program:1:44-68: Cannot call `.write()` on a value of type `instance`.
+program:1:44-68: Cannot call `.write()` on a value of type `pickle`.
 --
 exit 1
 

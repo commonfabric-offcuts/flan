@@ -12,7 +12,7 @@ fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a"}}
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
   value.fvj1
-"instance"
+"pickle"
 "RegExp@1"
 "record"
 3

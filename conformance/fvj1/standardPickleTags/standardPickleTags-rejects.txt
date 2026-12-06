@@ -1,5 +1,5 @@
 #
-# FVJ1 states of the standard instance tags that are syntax errors: a
+# FVJ1 states of the standard pickle tags that are syntax errors: a
 # `KeyPair@1` or `Unavailable@1` state that is not an object, with a property
 # missing, extra, or of the wrong kind (a key that is not a `Bytes@1`), with an
 # empty `algorithm`, or with an `Unavailable@1` reason or kind outside its

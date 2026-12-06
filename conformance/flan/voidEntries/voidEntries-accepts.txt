@@ -64,7 +64,7 @@ $ fvi --write-format=compact \
 
 #
 # Nesting: a record with a `void` entry inside an array, a record, a part,
-# or an instance's payload, in either of its forms. A
+# or a pickle's payload, in either of its forms. A
 # construction at any depth makes the literals around it constructions too,
 # so the outer record here may repeat a key, as with a part.
 #

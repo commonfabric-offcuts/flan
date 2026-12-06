@@ -292,7 +292,7 @@ exit 1
 $ fvi --no-read '-#T@1(1)'
 --
 stderr:
-program:1:1-8: Cannot call `."op -"()` on a value of type `instance`.
+program:1:1-8: Cannot call `."op -"()` on a value of type `pickle`.
 --
 exit 1
 

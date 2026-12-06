@@ -3,8 +3,8 @@
 # reads and writes (the floor the formats guarantee; see the manual's
 # `limits.md`): it is written as FVJ1, read back, and written again as
 # either format. Its levels are, over and over, an array (with a hole), a
-# record whose key FVJ1 escapes with `/object`, a record, and an instance;
-# the deepest is an instance whose payload is a `hash`. Its JSON is deeper
+# record whose key FVJ1 escapes with `/object`, a record, and a pickle;
+# the deepest is a pickle whose payload is a `hash`. Its JSON is deeper
 # than the value, by the escapes and the hash's tagged form.
 #
 

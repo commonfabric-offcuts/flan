@@ -1,6 +1,6 @@
 #
 # Flan source nesting is guaranteed to 256 levels, through every form
-# that nests in a program: parentheses, constructions, an instance's
+# that nests in a program: parentheses, constructions, a pickle's
 # parenthesized payload, method calls, bracket keys, blocks, `if`, and the
 # operators. Each program nests one form 256 levels deep. Deeper nesting
 # may fail, so no case tests past the guarantee.
@@ -22,11 +22,11 @@ $ fvi --no-read --write-format=compact --load-from=constructions.flan
 1
 --
 
-instance-payloads.flan:
+pickle-payloads.flan:
 #T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(#T@1(1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))).tag
 --
 
-$ fvi --no-read --write-format=compact --load-from=instance-payloads.flan
+$ fvi --no-read --write-format=compact --load-from=pickle-payloads.flan
 @T@1
 --
 

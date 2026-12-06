@@ -19,8 +19,8 @@ The top level groups the areas by what their cases are mostly about:
   Every input here is FVAL1 or an error in it; nothing of Flan beyond FVAL1
   appears, not even as an error case.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
-  `fvj1/encodingErrors/`, `fvj1/standardInstanceTags/`, the states of the
-  standard instance tags, and `fvj1/quant/`, the states of the standard quant
+  `fvj1/encodingErrors/`, `fvj1/standardPickleTags/`, the states of the
+  standard pickle tags, and `fvj1/quant/`, the states of the standard quant
   units).
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
 * `debug/` holds the areas for the `debug` output form: values that are an error
@@ -43,7 +43,7 @@ The top level groups the areas by what their cases are mostly about:
   (`flan/voidBracket/`),
   the `flan` hash algorithm (`flan/hashFlan/`), and constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
-  such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`,
+  such as quoted and unversioned tags (`flan/pickleTags/`, `flan/hashTags/`,
   `flan/quantUnits/`)
   and expression text (`flan/expressionInput/`). Such a text appears both as a
   program, evaluated successfully, and as FVAL1 input, a syntax error.
@@ -400,10 +400,10 @@ converter writes:
     one for `value<array>[i + k - 1]`, each expecting the reference
     implementation's error and exit 1, and the array gets `.size` expecting
     its length minus its holes.
-  * `{"instance": "T"}` and `{"unknown": "T"}` both become `.type.string`
-    expecting `"instance"` and `.tag.string` expecting `"T"`, since an
-    instance of a `labs` type and an unknown tag are the same thing here.
-    The fields the fixture probes under an instance map onto the instance's
+  * `{"pickle": "T"}` and `{"unknown": "T"}` both become `.type.string`
+    expecting `"pickle"` and `.tag.string` expecting `"T"`, since a
+    pickle of a `labs` type and an unknown tag are the same thing here.
+    The fields the fixture probes under a pickle map onto the pickle's
     payload: a `Link@1`'s `payload` is the payload; an unknown tag's `state`
     is the payload; a `Problematic@1`'s `tag`, `state`, and `error`, a
     `KeyPair@1`'s `algorithm`, `publicKey`, and `privateKey`, and an
@@ -434,7 +434,7 @@ page](../docs/manual/formats/fvj1.md#implementation-guarantees) states for that
 measure. Also skipped, and listed by the converter: entries with `patches` or
 `reencode`, which describe a symbol with no registry key, a value this language
 does not have; and a `refused` entry that `fvi` reads without an error, if its
-top-level tag is a `labs` instance type, an unknown tag here. Also skipped, and
+top-level tag is a `labs` pickle type, an unknown tag here. Also skipped, and
 listed as `AHEAD-OF-SPEC` with its reason: an entry on the converter's
 ahead-of-spec allowance, a list of `refused` entries, by name, that `fvi`
 deliberately reads without an error, because it implements a rule before the
@@ -444,7 +444,7 @@ does not mark `refused`, or that `fvi` reports an error for after all, is a
 finding. Any other `refused` entry that `fvi` reads without an error is a
 finding, and the converter exits with status 1. The re-encode step is likewise
 checked at generation time: where the reference implementation writes a
-different text and the top-level tag is a `labs` instance type (whose state the
+different text and the top-level tag is a `labs` pickle type (whose state the
 format normalizes, writing `null` for an `Error@1` name the text omits), the
 re-encode command is left out with a note; any other difference is a finding.
 
@@ -465,9 +465,9 @@ the same fixture copy.
 
 Skipped, and listed by the converter: entries with `patches` (a symbol with no
 registry key, which this language does not have), an entry that relies on a
-standard tag being unregistered in the fixture's decoder (an instance tagged
+standard tag being unregistered in the fixture's decoder (a pickle tagged
 `Bytes@1`, which this project's FVJ1 reader always reads as `blob`; the
-value-syntax form of that case is in the `instance` area instead), and an entry
+value-syntax form of that case is in the `pickle` area instead), and an entry
 whose text is an error here by design (a value nested past this project's stated
 guarantee for depth). An entry marked as a divergence of the `labs`
 implementation keeps its own `hash`, the format's outcome; an `equals` note

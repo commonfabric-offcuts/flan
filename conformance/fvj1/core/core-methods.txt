@@ -1,9 +1,9 @@
 #
-# FVJ1 texts read and probed: instances, standard types, holes, and nesting.
+# FVJ1 texts read and probed: pickles, standard types, holes, and nesting.
 #
 
 #
-# An FVJ1 instance of an unknown tag with a record state.
+# An FVJ1 pickle of an unknown tag with a record state.
 #
 
 value-1.fvj1:
@@ -13,7 +13,7 @@ fvj1:{"/Donut@2":{"coated":true,"filled":false,"n":{"/BigInt@1":"AQ"}}}
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string; it.payload[@n]; it.payload[@n].type.string; it.payload[@coated]; it.payload.size' \
   < value-1.fvj1
-"instance"
+"pickle"
 "Donut@2"
 1
 "int"

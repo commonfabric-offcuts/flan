@@ -1,11 +1,11 @@
 #
-# Writing a value as FVJ1 fails when a tag in it cannot be carried: an instance
+# Writing a value as FVJ1 fails when a tag in it cannot be carried: a pickle
 # tag outside the type tag syntax (which always requires a version), or a
 # standard type; or a hash tag outside the tag syntax. The special forms' names
 # (`hole`, `object`, `quote`) have no version, so they are not type tags and are
 # an error like any other unversioned tag. A tag outside its syntax is not
 # FVAL1, so those values come from Flan programs (`.flan`), which read such
-# tags (an instance tag that is a single identifier with no version, quoted).
+# tags (a pickle tag that is a single identifier with no version, quoted).
 #
 
 notTag.flan:
@@ -55,63 +55,63 @@ hashPrefixUnversioned.flan:
 $ fvi --no-read --write-format=fvj1 --load-from=notTag.flan
 --
 stderr:
-Cannot write the instance tag `x y` as FVJ1.
+Cannot write the pickle tag `x y` as FVJ1.
 --
 exit 1
 
 $ fvi --write-format=fvj1 < standardType.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Bytes@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
+stdin: Cannot write a pickle tagged `Bytes@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 --load-from=unversioned.flan
 --
 stderr:
-Cannot write the instance tag `widget` as FVJ1.
+Cannot write the pickle tag `widget` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 --load-from=prefixUnversioned.flan
 --
 stderr:
-Cannot write the instance tag `a.widget` as FVJ1.
+Cannot write the pickle tag `a.widget` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 --load-from=globals.flan
 --
 stderr:
-Cannot write the instance tag `core.DataFormat` as FVJ1.
+Cannot write the pickle tag `core.DataFormat` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 --load-from=zeroVersion.flan
 --
 stderr:
-Cannot write the instance tag `Abc@0` as FVJ1.
+Cannot write the pickle tag `Abc@0` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 --load-from=quote.flan
 --
 stderr:
-Cannot write the instance tag `quote` as FVJ1.
+Cannot write the pickle tag `quote` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 --load-from=object.flan
 --
 stderr:
-Cannot write the instance tag `object` as FVJ1.
+Cannot write the pickle tag `object` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 --load-from=hole.flan
 --
 stderr:
-Cannot write the instance tag `hole` as FVJ1.
+Cannot write the pickle tag `hole` as FVJ1.
 --
 exit 1
 

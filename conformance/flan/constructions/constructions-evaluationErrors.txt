@@ -1,6 +1,6 @@
 #
 # Runtime errors in constructions: an expression whose result is not of a
-# type its place takes (record key, instance tag, hole count), an argument of
+# type its place takes (record key, pickle tag, hole count), an argument of
 # the method the literal desugars to, and an error inside an expression's own
 # evaluation, each located at the expression.
 #
@@ -26,14 +26,14 @@ exit 1
 $ fvi --no-read '#("Abc@1")(1)'
 --
 stderr:
-program:1:1-13: Instance tag must be a value of type `symbol`; got `string`.
+program:1:1-13: Pickle tag must be a value of type `symbol`; got `string`.
 --
 exit 1
 
 $ fvi --no-read '#(1)(1)'
 --
 stderr:
-program:1:1-7: Instance tag must be a value of type `symbol`; got `int`.
+program:1:1-7: Pickle tag must be a value of type `symbol`; got `int`.
 --
 exit 1
 
@@ -137,7 +137,7 @@ program:1:3-4: Unbound variable: `it` (there is no input with `--no-read`).
 exit 2
 
 #
-# The same goes for a variable in an instance's payload in parentheses,
+# The same goes for a variable in a pickle's payload in parentheses,
 # which is an expression.
 #
 $ fvi --no-read '#T@1(x)'

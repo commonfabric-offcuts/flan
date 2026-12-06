@@ -103,7 +103,7 @@ exit 1
 $ fvi --no-read '#t@1(1)._x'
 --
 stderr:
-program:1:1-10: Cannot get `._x` of a value of type `instance`.
+program:1:1-10: Cannot get `._x` of a value of type `pickle`.
 --
 exit 1
 
@@ -125,8 +125,8 @@ $ fvi --no-read --write-format=compact '#quant[a_b: 1].unit; #base64[_: AQ].tag'
 --
 
 #
-# A `#` followed by an identifier is no form Flan has, `_` or not: neither an
-# instance (its tag is written quoted) nor, when the word only begins with
+# A `#` followed by an identifier is no form Flan has, `_` or not: neither a
+# pickle (its tag is written quoted) nor, when the word only begins with
 # `base64` or `quant`, a `blob`, `hash`, or `quant` value. The `debug` form
 # writes such a tag quoted, and one with a prefix as it is.
 #
@@ -134,42 +134,42 @@ $ fvi --no-read --write-format=compact '#quant[a_b: 1].unit; #base64[_: AQ].tag'
 $ fvi --no-read '#_x(1)'
 --
 stderr:
-program:1:2: The instance tag `_x` must be quoted: write `#"_x"`.
+program:1:2: The pickle tag `_x` must be quoted: write `#"_x"`.
 --
 exit 2
 
 $ fvi --no-read '#_ [1]'
 --
 stderr:
-program:1:2: The instance tag `_` must be quoted: write `#"_"`.
+program:1:2: The pickle tag `_` must be quoted: write `#"_"`.
 --
 exit 2
 
 $ fvi --no-read '#a_b(1)'
 --
 stderr:
-program:1:2: The instance tag `a_b` must be quoted: write `#"a_b"`.
+program:1:2: The pickle tag `a_b` must be quoted: write `#"a_b"`.
 --
 exit 2
 
 $ fvi --no-read '#base64_x[AQ]'
 --
 stderr:
-program:1:2: The instance tag `base64_x` must be quoted: write `#"base64_x"`.
+program:1:2: The pickle tag `base64_x` must be quoted: write `#"base64_x"`.
 --
 exit 2
 
 $ fvi --no-read '#base64_[AQ]'
 --
 stderr:
-program:1:2: The instance tag `base64_` must be quoted: write `#"base64_"`.
+program:1:2: The pickle tag `base64_` must be quoted: write `#"base64_"`.
 --
 exit 2
 
 $ fvi --no-read '#quant_[si: 1]'
 --
 stderr:
-program:1:2: The instance tag `quant_` must be quoted: write `#"quant_"`.
+program:1:2: The pickle tag `quant_` must be quoted: write `#"quant_"`.
 --
 exit 2
 

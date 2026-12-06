@@ -3,7 +3,7 @@
 # reads and writes (the floor the formats guarantee; see the manual's
 # `limits.md`), so every implementation reads it and writes it back. Its
 # levels are, over and over, an array (with a hole), a record whose key
-# FVJ1 escapes, a record, and an instance; the deepest is an instance whose
+# FVJ1 escapes, a record, and a pickle; the deepest is a pickle whose
 # payload is a `hash`, which is no level.
 #
 

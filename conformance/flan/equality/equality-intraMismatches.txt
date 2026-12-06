@@ -76,7 +76,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({ a: 1 }
 "before"
 --
 stderr:
-program:1:11-56: Cannot compare values of different types: `record`, `instance`.
+program:1:11-56: Cannot compare values of different types: `record`, `pickle`.
 --
 exit 1
 
@@ -100,7 +100,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[e
 "before"
 --
 stderr:
-program:1:11-68: Cannot compare values of different types: `quant`, `instance`.
+program:1:11-68: Cannot compare values of different types: `quant`, `pickle`.
 --
 exit 1
 

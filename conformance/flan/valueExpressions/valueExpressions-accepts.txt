@@ -88,7 +88,7 @@ $ fvi --write-format=compact \
 --
 
 #
-# Instances: an array or record payload written directly is a literal like any
+# Pickles: an array or record payload written directly is a literal like any
 # other, so its elements and values are expressions too.
 #
 

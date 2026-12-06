@@ -1,6 +1,6 @@
 #
-# Instances under the standard instance tags whose payload is not one the tag
-# takes, which FVAL1 reads as it does any instance: writing one as FVJ1, which
+# Pickles under the standard pickle tags whose payload is not one the tag
+# takes, which FVAL1 reads as it does any pickle: writing one as FVJ1, which
 # has only the tag's state for it, is a runtime error naming the tag and what is
 # wrong with the payload, at any depth.
 #
@@ -12,7 +12,7 @@ refusal-1.fval:
 $ fvi --write-format=fvj1 < refusal-1.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `blob`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `blob`.
 --
 exit 1
 
@@ -23,7 +23,7 @@ refusal-2.fval:
 $ fvi --write-format=fvj1 < refusal-2.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: missing property `privateKey`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: missing property `privateKey`.
 --
 exit 1
 
@@ -34,7 +34,7 @@ refusal-3.fval:
 $ fvi --write-format=fvj1 < refusal-3.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: unexpected property `comment`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: unexpected property `comment`.
 --
 exit 1
 
@@ -45,7 +45,7 @@ refusal-4.fval:
 $ fvi --write-format=fvj1 < refusal-4.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: `algorithm` must be a value of type `string`; got `symbol`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: `algorithm` must be a value of type `string`; got `symbol`.
 --
 exit 1
 
@@ -56,7 +56,7 @@ refusal-5.fval:
 $ fvi --write-format=fvj1 < refusal-5.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: `publicKey` must be a value of type `blob`; got `string`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: `publicKey` must be a value of type `blob`; got `string`.
 --
 exit 1
 
@@ -67,7 +67,7 @@ refusal-6.fval:
 $ fvi --write-format=fvj1 < refusal-6.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: `algorithm` must be non-empty.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: `algorithm` must be non-empty.
 --
 exit 1
 
@@ -78,7 +78,7 @@ refusal-7.fval:
 $ fvi --write-format=fvj1 < refusal-7.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: expected a value of type `record`; got `string`.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: expected a value of type `record`; got `string`.
 --
 exit 1
 
@@ -89,7 +89,7 @@ refusal-8.fval:
 $ fvi --write-format=fvj1 < refusal-8.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: missing property `reason`.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: missing property `reason`.
 --
 exit 1
 
@@ -100,7 +100,7 @@ refusal-9.fval:
 $ fvi --write-format=fvj1 < refusal-9.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unknown unavailable reason: `later`.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: Unknown unavailable reason: `later`.
 --
 exit 1
 
@@ -111,7 +111,7 @@ refusal-10.fval:
 $ fvi --write-format=fvj1 < refusal-10.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable reason `error` requires an error kind.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: Unavailable reason `error` requires an error kind.
 --
 exit 1
 
@@ -122,7 +122,7 @@ refusal-11.fval:
 $ fvi --write-format=fvj1 < refusal-11.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unknown unavailable error kind: `oops`.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: Unknown unavailable error kind: `oops`.
 --
 exit 1
 
@@ -133,7 +133,7 @@ refusal-12.fval:
 $ fvi --write-format=fvj1 < refusal-12.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable reason `pending` does not take an error kind.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: Unavailable reason `pending` does not take an error kind.
 --
 exit 1
 
@@ -144,7 +144,7 @@ refusal-13.fval:
 $ fvi --write-format=fvj1 < refusal-13.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable reason `syncing` does not take a message.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: Unavailable reason `syncing` does not take a message.
 --
 exit 1
 
@@ -155,7 +155,7 @@ refusal-14.fval:
 $ fvi --write-format=fvj1 < refusal-14.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: `message` must be a value of type `string`; got `null`.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: `message` must be a value of type `string`; got `null`.
 --
 exit 1
 
@@ -166,6 +166,6 @@ refusal-15.fval:
 $ fvi --write-format=fvj1 < refusal-15.fval
 --
 stderr:
-stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `undefined`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `undefined`.
 --
 exit 1

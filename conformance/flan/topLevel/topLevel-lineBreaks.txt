@@ -87,7 +87,7 @@ $ fvi --write-format=compact --load-from=chain.flan < value.fval
 
 #
 # Inside every kind of delimiter a line break is whitespace: a bracket form's
-# key, a parenthesized expression, an array, a record, a part, an instance's
+# key, a parenthesized expression, an array, a record, a part, a pickle's
 # payload, and a method's arguments.
 #
 

@@ -11,7 +11,7 @@ fvj1:{"/Unavailable@1":{"errorKind":"network","message":"A network request faile
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
-"instance"
+"pickle"
 "Unavailable@1"
 --
 

@@ -136,13 +136,13 @@ $ fvi --no-read --load-from=accept-1.flan
 $ fvi --no-read '#Quant[x: 1]'
 --
 stderr:
-program:1:2: The instance tag `Quant` must be quoted: write `#"Quant"`.
+program:1:2: The pickle tag `Quant` must be quoted: write `#"Quant"`.
 --
 exit 2
 
 $ fvi --no-read '#quants(1)'
 --
 stderr:
-program:1:2: The instance tag `quants` must be quoted: write `#"quants"`.
+program:1:2: The pickle tag `quants` must be quoted: write `#"quants"`.
 --
 exit 2

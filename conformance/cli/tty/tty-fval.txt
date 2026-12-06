@@ -1545,16 +1545,16 @@ AQID\e[0m\e[1m]\e[0m
 --
 
 #
-# An instance's `#` and tag are one piece of the type kind. In compact form,
-# an array whose first element is an instance has no whitespace piece after
+# A pickle's `#` and tag are one piece of the type kind. In compact form,
+# an array whose first element is a pickle has no whitespace piece after
 # its `[`.
 #
-instance-first.fval:
+pickle-first.fval:
 [#Tag@1 [#Tag@2(1)]]
 --
 
 $ fvi --write-format=compact --tty=@whitespace-cyan.ansi16.fval \
-    < instance-first.fval | quote
+    < pickle-first.fval | quote
 """
 \e[1m[\e[0m\e[94m#Tag@1\e[0m\e[1m[\e[0m\e[94m#Tag@2\e[0m\e[1m(\e[0m\e[31m1\e[0m\
 \e[1m)\e[0m\e[1m]\e[0m\e[1m]\e[0m
@@ -1562,7 +1562,7 @@ $ fvi --write-format=compact --tty=@whitespace-cyan.ansi16.fval \
 --
 
 $ fvi --write-format=indented --tty=@whitespace-cyan.ansi16.fval \
-    < instance-first.fval | quote
+    < pickle-first.fval | quote
 """
 \e[1m[\e[0m
   \e[94m#Tag@1\e[0m\e[46m \e[0m\e[1m[\e[0m

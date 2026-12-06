@@ -126,7 +126,7 @@ $ fvi --no-read --write-format=compact \
 
 #
 # Wherever an expression is: an array element, a record value, a hole count,
-# an instance's payload, an argument, a bracket form's key, a spread's
+# a pickle's payload, an argument, a bracket form's key, a spread's
 # operand, and inside parentheses.
 #
 

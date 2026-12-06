@@ -52,7 +52,7 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < units.fval
 #
 # Equality: equal `quant`s have equal hashes, and a `quant` with an `int` is
 # not equal to one with the equal `float`, as `7` is not `7.`, nor to one
-# with another unit, nor to the instance `#EpochDay@1(7)`.
+# with another unit, nor to the pickle `#EpochDay@1(7)`.
 #
 
 equality.fval:

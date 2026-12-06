@@ -134,7 +134,7 @@ false
 --
 
 #
-# Wherever an expression is: an array element, a record value, an instance's
+# Wherever an expression is: an array element, a record value, a pickle's
 # payload, an argument, a bracket form's key in parentheses or not, and a
 # `const` declaration's value, whose `=` is not part of the operator.
 #
@@ -214,7 +214,7 @@ true
 # The errors of the intrinsics, as the operators give them: two types, and
 # two `quant`s of different units or of one unit with an `int` and a
 # `float`. Two arrays of different lengths or with elements of different
-# types, two records of different key sets, two instances of different tags,
+# types, two records of different key sets, two pickles of different tags,
 # and two objects of different classes are compared, as the inter-type
 # operators compare them.
 #

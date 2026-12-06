@@ -10,7 +10,7 @@ fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
-"instance"
+"pickle"
 "Error@1"
 --
 

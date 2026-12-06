@@ -56,14 +56,14 @@ exit 2
 $ fvi --no-read '#Base64[AQID]'
 --
 stderr:
-program:1:2: The instance tag `Base64` must be quoted: write `#"Base64"`.
+program:1:2: The pickle tag `Base64` must be quoted: write `#"Base64"`.
 --
 exit 2
 
 $ fvi --no-read '#base64s(1)'
 --
 stderr:
-program:1:2: The instance tag `base64s` must be quoted: write `#"base64s"`.
+program:1:2: The pickle tag `base64s` must be quoted: write `#"base64s"`.
 --
 exit 2
 

@@ -143,13 +143,13 @@ exit 1
 #
 $ fvi --no-read --incremental-writes=on --write-format=compact \
   '[1, #"Odd Tag"(2), 3]' 2>&1
-[1,Cannot write the instance tag `Odd Tag` as FVAL1.
+[1,Cannot write the pickle tag `Odd Tag` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --incremental-writes=on --write-format=fvj1 \
   '[1, #"Odd Tag"(2), 3]' 2>&1
-fvj1:[{"/BigInt@1":"AQ"},Cannot write the instance tag `Odd Tag` as FVJ1.
+fvj1:[{"/BigInt@1":"AQ"},Cannot write the pickle tag `Odd Tag` as FVJ1.
 --
 exit 1
 

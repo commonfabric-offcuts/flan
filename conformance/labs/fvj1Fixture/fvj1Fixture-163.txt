@@ -10,7 +10,7 @@ fvj1:{"/Example@1":"other-data"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
-"instance"
+"pickle"
 "Example@1"
 --
 

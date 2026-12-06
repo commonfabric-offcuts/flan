@@ -1,9 +1,9 @@
 #
-# FVJ1 states of the standard instance tags, read as the instances they stand
+# FVJ1 states of the standard pickle tags, read as the pickles they stand
 # for and written back: the state of a `KeyPair@1` or `Unavailable@1` is read
-# as any instance's payload is, a key as a `blob`. Written as FVJ1, each
-# instance is its tag's state again, in the canonical text; written as FVAL1,
-# it is an instance like any other. Another version of a tag, or the same name
+# as any pickle's payload is, a key as a `blob`. Written as FVJ1, each
+# pickle is its tag's state again, in the canonical text; written as FVAL1,
+# it is a pickle like any other. Another version of a tag, or the same name
 # under a prefix, is a tag like any other.
 #
 
@@ -19,8 +19,8 @@ $ fvi --read-format=fvj1 --write-format=fvj1 < state-1.fvj1
 -- < state-1.fvj1
 
 #
-# A `KeyPair@1` or `Unavailable@1` state is an object, read and written as an
-# instance's payload is, each key of a key pair a `Bytes@1` of its own.
+# A `KeyPair@1` or `Unavailable@1` state is an object, read and written as a
+# pickle's payload is, each key of a key pair a `Bytes@1` of its own.
 #
 
 state-2.fvj1:

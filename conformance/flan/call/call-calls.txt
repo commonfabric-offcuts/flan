@@ -166,7 +166,7 @@ exit 1
 $ fvi --no-read '#T@1(1)(2)'
 --
 stderr:
-program:1:1-10: Cannot call a value of type `instance`.
+program:1:1-10: Cannot call a value of type `pickle`.
 --
 exit 1
 

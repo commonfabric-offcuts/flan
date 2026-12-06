@@ -1,11 +1,11 @@
 #
 # Programs in which a `#` is followed by an identifier, an unquoted tag of a
 # single component with no version, whatever comes after it: Flan has no such
-# form, and such an instance tag is written quoted, as
-# `instanceTags-refusals.txt` shows. (With a prefix, or with a version, an
-# unquoted tag is an instance tag, as `instanceTags-conversions.txt` shows.)
+# form, and such a pickle tag is written quoted, as
+# `pickleTags-refusals.txt` shows. (With a prefix, or with a version, an
+# unquoted tag is a pickle tag, as `pickleTags-conversions.txt` shows.)
 # The error is located at the tag. As FVAL1 input, the same text is the FVAL1
-# error for an instance tag outside the type tag syntax.
+# error for a pickle tag outside the type tag syntax.
 #
 
 reject-1.flan:
@@ -15,14 +15,14 @@ reject-1.flan:
 $ fvi --no-read --load-from=reject-1.flan
 --
 stderr:
-reject-1.flan:1:2: The instance tag `Foo` must be quoted: write `#"Foo"`.
+reject-1.flan:1:2: The pickle tag `Foo` must be quoted: write `#"Foo"`.
 --
 exit 2
 
 $ fvi --read-format=fval1:whole-file < reject-1.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `Foo` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -33,14 +33,14 @@ reject-2.flan:
 $ fvi --no-read --load-from=reject-2.flan
 --
 stderr:
-reject-2.flan:1:2: The instance tag `x1` must be quoted: write `#"x1"`.
+reject-2.flan:1:2: The pickle tag `x1` must be quoted: write `#"x1"`.
 --
 exit 2
 
 $ fvi --read-format=fval1:whole-file < reject-2.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `x1` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `x1` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -51,14 +51,14 @@ reject-3.flan:
 $ fvi --no-read --load-from=reject-3.flan
 --
 stderr:
-reject-3.flan:1:2: The instance tag `Foo` must be quoted: write `#"Foo"`.
+reject-3.flan:1:2: The pickle tag `Foo` must be quoted: write `#"Foo"`.
 --
 exit 2
 
 $ fvi --read-format=fval1:whole-file < reject-3.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `Foo` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -69,14 +69,14 @@ reject-4.flan:
 $ fvi --no-read --load-from=reject-4.flan
 --
 stderr:
-reject-4.flan:1:2: The instance tag `Foo` must be quoted: write `#"Foo"`.
+reject-4.flan:1:2: The pickle tag `Foo` must be quoted: write `#"Foo"`.
 --
 exit 2
 
 $ fvi --read-format=fval1:whole-file < reject-4.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `Foo` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -87,14 +87,14 @@ reject-5.flan:
 $ fvi --no-read --load-from=reject-5.flan
 --
 stderr:
-reject-5.flan:1:2: The instance tag `Foo` must be quoted: write `#"Foo"`.
+reject-5.flan:1:2: The pickle tag `Foo` must be quoted: write `#"Foo"`.
 --
 exit 2
 
 $ fvi --read-format=fval1:whole-file < reject-5.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `Foo` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -105,14 +105,14 @@ reject-6.flan:
 $ fvi --no-read --load-from=reject-6.flan
 --
 stderr:
-reject-6.flan:1:2: The instance tag `foo` must be quoted: write `#"foo"`.
+reject-6.flan:1:2: The pickle tag `foo` must be quoted: write `#"foo"`.
 --
 exit 2
 
 $ fvi --read-format=fval1:whole-file < reject-6.flan
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `foo` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -123,13 +123,13 @@ reject-7.flan:
 $ fvi --no-read --load-from=reject-7.flan
 --
 stderr:
-reject-7.flan:1:7: The instance tag `widget` must be quoted: write `#"widget"`.
+reject-7.flan:1:7: The pickle tag `widget` must be quoted: write `#"widget"`.
 --
 exit 2
 
 $ fvi --read-format=fval1:whole-file < reject-7.flan
 --
 stderr:
-stdin:1:7: Cannot use the instance tag `widget` in FVAL1: it is not a valid type tag.
+stdin:1:7: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type tag.
 --
 exit 1

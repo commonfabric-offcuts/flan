@@ -1,6 +1,6 @@
 #
 # Hashes whose algorithm tags fall outside the tag syntax, which hash tags share
-# with instance tags: quoted tags, and unversioned tags with a prefix. Flan
+# with pickle tags: quoted tags, and unversioned tags with a prefix. Flan
 # reads each as a program, which evaluates fine; writing the result as FVAL1 is
 # an error, and the `debug` form writes it. The same text as FVAL1 input is a
 # syntax error.

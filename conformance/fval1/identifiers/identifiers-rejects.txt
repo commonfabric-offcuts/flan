@@ -4,7 +4,7 @@
 # variable, as `flan/identifiers/` shows); a number token with `_` at its end,
 # or right after its sign, is not a valid number; an identifier of more than
 # 100 characters, `_` counted like any other character, is not a key, a symbol
-# name, or a tag component; and an instance tag with no version is outside the
+# name, or a tag component; and a pickle tag with no version is outside the
 # type tag syntax, `#_x` and `#base64_x` as much as `#widget`.
 #
 
@@ -257,7 +257,7 @@ reject-23.fval:
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `_x` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `_x` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -268,7 +268,7 @@ reject-24.fval:
 $ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `_` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `_` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -279,7 +279,7 @@ reject-25.fval:
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `a_b` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `a_b` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -290,7 +290,7 @@ reject-26.fval:
 $ fvi --read-format=fval1:whole-file < reject-26.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `base64_x` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `base64_x` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -301,7 +301,7 @@ reject-27.fval:
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `base64_` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `base64_` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -312,7 +312,7 @@ reject-28.fval:
 $ fvi --read-format=fval1:whole-file < reject-28.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `quant_` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `quant_` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -323,6 +323,6 @@ reject-29.fval:
 $ fvi --read-format=fval1:whole-file < reject-29.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `_x.y` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `_x.y` in FVAL1: it is not a valid type tag.
 --
 exit 1

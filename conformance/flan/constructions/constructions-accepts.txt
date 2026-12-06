@@ -1,7 +1,7 @@
 #
 # Constructions: a parenthesized expression at each value position of a
 # compound literal (array element, hole count, record key and value,
-# instance tag and payload), nesting, and duplicate record keys (the later
+# pickle tag and payload), nesting, and duplicate record keys (the later
 # wins in a construction), each as a `--no-read` program.
 #
 
@@ -56,8 +56,8 @@ $ fvi --no-read --write-format=compact '#(@T@1) [(1)]; #Abc@1((2))'
 --
 
 #
-# The parentheses of an instance's payload hold an expression: one which is
-# a plain literal is that value, and any other makes the instance a
+# The parentheses of a pickle's payload hold an expression: one which is
+# a plain literal is that value, and any other makes the pickle a
 # construction. (A parenthesized expression inside them is one like any
 # other.) An array or record payload written directly is a compound literal
 # with its own value positions. A part in the tag's place is followed by the
@@ -94,10 +94,10 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# An instance under one of the standard instance tags, or under any other tag,
-# is constructed as any instance is: the parentheses of its payload hold an
+# A pickle under one of the standard pickle tags, or under any other tag,
+# is constructed as any pickle is: the parentheses of its payload hold an
 # expression, and a record payload written directly has value positions of its
-# own, so a computed count or reason makes such an instance. A construction
+# own, so a computed count or reason makes such a pickle. A construction
 # takes the payload as it comes, whether or not it is one the tag takes.
 #
 day.fval:

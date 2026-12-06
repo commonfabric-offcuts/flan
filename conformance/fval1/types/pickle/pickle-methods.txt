@@ -1,9 +1,9 @@
 #
-# Methods on `instance` values.
+# Methods on `pickle` values.
 #
 
 #
-# An instance with a record payload.
+# A pickle with a record payload.
 #
 
 value-1.fval:
@@ -15,7 +15,7 @@ value-1.fval:
 
 $ fvi --write-format=compact \
   'it.type; it.tag; it.payload; it.payload[@flavor]' < value-1.fval
-@instance
+@pickle
 @Biscuit@1
 {flaky:true,flavor:"butter"}
 "butter"
@@ -31,35 +31,35 @@ $ fvi --write-format=compact \
 $ fvi it.size < value-1.fval
 --
 stderr:
-stdin: program:1:1-7: Cannot get `.size` of a value of type `instance`.
+stdin: program:1:1-7: Cannot get `.size` of a value of type `pickle`.
 --
 exit 1
 
 $ fvi it.length < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot get `.length` of a value of type `instance`.
+stdin: program:1:1-9: Cannot get `.length` of a value of type `pickle`.
 --
 exit 1
 
 $ fvi it.string < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot get `.string` of a value of type `instance`.
+stdin: program:1:1-9: Cannot get `.string` of a value of type `pickle`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-5: Cannot index a value of type `instance`.
+stdin: program:1:1-5: Cannot index a value of type `pickle`.
 --
 exit 1
 
 $ fvi 'it[@flavor]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-11: Cannot index a value of type `instance`.
+stdin: program:1:1-11: Cannot index a value of type `pickle`.
 --
 exit 1
 
@@ -68,7 +68,7 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 --
 
 #
-# An instance with a null payload.
+# A pickle with a null payload.
 #
 
 value-2.fval:
@@ -91,7 +91,7 @@ value-3.fval:
 $ fvi --write-format=compact \
   'it.type; it.tag; it.payload.type; it.payload.length; it.payload[1]' \
   < value-3.fval
-@instance
+@pickle
 @Abc@1
 @array
 2
@@ -126,7 +126,7 @@ value-5.fval:
 
 $ fvi --write-format=compact \
   'it.type; it.tag; it.hash(@fid1)' < value-5.fval
-@instance
+@pickle
 @Bytes@1
 #base64[fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg]
 --

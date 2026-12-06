@@ -1,6 +1,6 @@
 #
 # Inter-type equality of compound values: the values inside an array, a
-# record, or an instance compare as the intrinsic compares them, so two of
+# record, or a pickle compare as the intrinsic compares them, so two of
 # different types at a position make the values unequal, however far down,
 # and are never an error. (The limit on depth is in `equality-limit.txt`.)
 # Each line is one pair, as
@@ -66,7 +66,7 @@ $ fvi --no-read --write-format=compact --load-from=parts.flan
 --
 
 #
-# Deep values, sixty levels of arrays, records, and instances: equal ones,
+# Deep values, sixty levels of arrays, records, and pickles: equal ones,
 # ones which differ at the bottom, ones whose bottom values are of different
 # types, and ones of different depths.
 #

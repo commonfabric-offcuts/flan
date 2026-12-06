@@ -1,7 +1,7 @@
 #
 # Intra-type equality for two values of one type, type by type, for the
 # types whose values have no parts (`float` and `quant` are in
-# `equality-intraFloats.txt`, and arrays, records, instances, and hashes in
+# `equality-intraFloats.txt`, and arrays, records, pickles, and hashes in
 # `equality-intraCompounds.txt`). Each line is one pair, as
 # `[a == b, a != b, b == a, b != a]`.
 #

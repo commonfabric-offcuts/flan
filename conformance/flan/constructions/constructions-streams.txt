@@ -12,7 +12,7 @@ values.fval:
 $ fvi --write-format=compact '{ n: (it.type), v: (it) }' < values.fval
 {n:@array,v:[1,2]}
 {n:@string,v:"abc"}
-{n:@instance,v:#T@1(null)}
+{n:@pickle,v:#T@1(null)}
 --
 
 $ fvi --write-format=compact '[(it), void * (2)][0]; { (it.type.string): 1 }' < values.fval
@@ -21,7 +21,7 @@ $ fvi --write-format=compact '[(it), void * (2)][0]; { (it.type.string): 1 }' < 
 "abc"
 {string:1}
 #T@1(null)
-{instance:1}
+{pickle:1}
 --
 
 lengths.fval:

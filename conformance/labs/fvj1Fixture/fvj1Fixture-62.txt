@@ -21,7 +21,7 @@ fvj1:{"/Bytes@1":"_w"}
 $ fvi --read-format=fvj1 --write-format=compact \
   'it["link"].type.string; it["link"].tag.string; it["link"].payload.type.string; it["link"].payload.size' \
   < value.fvj1
-"instance"
+"pickle"
 "Link@1"
 "record"
 3

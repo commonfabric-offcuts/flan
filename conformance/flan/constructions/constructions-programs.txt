@@ -2,7 +2,7 @@
 # Each value position of a compound literal takes a parenthesized expression in
 # a program, and the same text fed as FVAL1 input (rather than as the program)
 # is a syntax error, the one a `(` has at that position in FVAL1. The
-# parentheses of the payload of an instance hold an expression themselves, so
+# parentheses of the payload of a pickle hold an expression themselves, so
 # in FVAL1 such a text is a syntax error where the expression stops being a
 # value.
 #
@@ -67,30 +67,30 @@ stdin:1:6: Unexpected token `(`; expected a value.
 --
 exit 1
 
-instanceTag.flan:
+pickleTag.flan:
 #(@T@1)(1)
 -- no-newline
 
-$ fvi --no-read --write-format=compact --load-from=instanceTag.flan
+$ fvi --no-read --write-format=compact --load-from=pickleTag.flan
 #T@1(1)
 --
 
-$ fvi --read-format=fval1:whole-file < instanceTag.flan
+$ fvi --read-format=fval1:whole-file < pickleTag.flan
 --
 stderr:
 stdin:1:2: Unexpected token `(`; expected a tag.
 --
 exit 1
 
-instancePayload.flan:
+picklePayload.flan:
 #T@1(1 .type)
 -- no-newline
 
-$ fvi --no-read --write-format=compact --load-from=instancePayload.flan
+$ fvi --no-read --write-format=compact --load-from=picklePayload.flan
 #T@1(@int)
 --
 
-$ fvi --read-format=fval1:whole-file < instancePayload.flan
+$ fvi --read-format=fval1:whole-file < picklePayload.flan
 --
 stderr:
 stdin:1:8: Unexpected token `.`; expected `)`.

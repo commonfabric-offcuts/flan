@@ -17,8 +17,8 @@ $ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); (2)."op :<=>:"(1); (1
 --
 
 #
-# On values of every type. The values inside an array, a record, or an
-# instance may be of different types.
+# On values of every type. The values inside an array, a record, or a
+# pickle may be of different types.
 #
 
 types.flan:

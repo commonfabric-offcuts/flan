@@ -438,7 +438,7 @@ exit 1
 #
 # The word `base64` begins a value in base64 only in lowercase, right after
 # the `#`, and with a `[` after it (after any whitespace and comments). Any
-# other word after a `#` is an instance's tag.
+# other word after a `#` is a pickle's tag.
 #
 
 reject-38.fval:
@@ -448,7 +448,7 @@ reject-38.fval:
 $ fvi --read-format=fval1:whole-file < reject-38.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `Base64` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `Base64` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -481,7 +481,7 @@ reject-41.fval:
 $ fvi --read-format=fval1:whole-file < reject-41.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `base64s` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `base64s` in FVAL1: it is not a valid type tag.
 --
 exit 1
 

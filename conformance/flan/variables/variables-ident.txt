@@ -300,7 +300,7 @@ exit 2
 #
 # `ident` is the form's word only as the whole of what directly follows the
 # `#`: other words there are as they were, and with more of a tag after it,
-# `ident` is an instance's tag.
+# `ident` is a pickle's tag.
 #
 
 $ fvi --no-read '# ident("it")'
@@ -313,14 +313,14 @@ exit 2
 $ fvi --no-read '#idents("it")'
 --
 stderr:
-program:1:2: The instance tag `idents` must be quoted: write `#"idents"`.
+program:1:2: The pickle tag `idents` must be quoted: write `#"idents"`.
 --
 exit 2
 
 $ fvi --no-read '#varref("it")'
 --
 stderr:
-program:1:2: The instance tag `varref` must be quoted: write `#"varref"`.
+program:1:2: The pickle tag `varref` must be quoted: write `#"varref"`.
 --
 exit 2
 
@@ -330,13 +330,13 @@ $ fvi --no-read --write-format=debug:compact '#ident@1("it"); #ident.x@1("it")'
 --
 
 #
-# The form is Flan's: as a value read in FVAL1, it is an instance with an
+# The form is Flan's: as a value read in FVAL1, it is a pickle with an
 # unquoted tag which is not a type tag.
 #
 
 $ fvi < ident.fval
 --
 stderr:
-stdin:1:2: Cannot use the instance tag `ident` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `ident` in FVAL1: it is not a valid type tag.
 --
 exit 1
