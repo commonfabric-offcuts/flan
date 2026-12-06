@@ -159,8 +159,8 @@ export class FviRunner {
    * call of `exit.break(...)` ends the run at once, with the status it
    * gives.
    *
-   * @param {Environment} env The environment: the standard global
-   *   environment, with `globals` bound.
+   * @param {Environment} env The environment: the vat's global
+   *   environment.
    * @param {?BaseFabricValue} item The value read, which the program's `it`
    *   is bound to, or `null` with `--no-read`.
    * @param {?string} sourceName The name of the value's source, for errors,
@@ -253,25 +253,23 @@ export class FviRunner {
     }
 
     // We make the arguments after the expression into values before reading
-    // any input; one that does not parse is a usage error. They are part of
-    // `globals`, which the vat's `cap:` holds the fields of.
+    // any input; one that does not parse is a usage error. They are the
+    // vat's `cap:`'s `args`, beside `argv` and `env`.
     const globals = RunEnvironment.globalsOf(
       io, CommandLine.argValues(options, io));
 
-    // The whole run is one vat. The environment is its standard global
-    // environment, in which we always bind `globals`; the program binds
+    // The whole run is one vat. The environment is its global environment,
+    // which binds no names; the program imports what it uses, and binds
     // `it` to each value read, as its parameter, or not at all with
     // `--no-read`. Every variable the program mentions must be one of
-    // those (or one it imports), which we check before reading any input.
+    // those, which we check before reading any input.
     //
     // The vat's streams print through the run's output, which does not exist
     // until the output is open, so their print sinks reach it through `late`.
-    const late      = { results: /** @type {?ResultsOutput} */ (null) };
-    const vat       = RunEnvironment.makeVat(
+    const late    = { results: /** @type {?ResultsOutput} */ (null) };
+    const vat     = RunEnvironment.makeVat(
       () => /** @type {ResultsOutput} */ (late.results), io, globals);
-    const globalEnv = vat.globalEnvironment;
-    const unbound   =
-      RunEnvironment.unboundOf(program, globalEnv, options.noRead);
+    const unbound = RunEnvironment.unboundOf(program, options.noRead);
 
     if (unbound !== null) {
       // An unbound variable is written somewhere in the program, which is
@@ -307,7 +305,7 @@ export class FviRunner {
       throw e;
     }
 
-    const runEnv = RunEnvironment.withGlobals(vat, globals);
+    const runEnv = RunEnvironment.of(vat);
 
     // Every check of the command line has now been made; open the output,
     // and settle what depends on it.

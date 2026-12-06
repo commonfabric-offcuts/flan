@@ -296,7 +296,7 @@ program:1:1-8: Cannot call `."op -"()` on a value of type `instance`.
 --
 exit 1
 
-$ fvi --no-read '-stdout'
+$ fvi --no-read 'import { stdout } from cap:; -stdout'
 --
 stderr:
 program:1:1-7: Cannot call `."op -"()` on `stdout`: it has no such method.
@@ -331,7 +331,7 @@ program:1:1-9: Cannot call `."op -"()` on a value of type `symbol`.
 --
 exit 1
 
-$ fvi --no-read '-iota().name'
+$ fvi --no-read 'import { iota } from cap:; -iota().name'
 --
 stderr:
 program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.

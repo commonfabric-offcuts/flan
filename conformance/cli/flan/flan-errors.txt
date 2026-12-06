@@ -11,6 +11,8 @@ stdout.printStr("before\n");
 --
 
 runtime.flan:
+import { stdout } from cap:
+
 stdout.printStr("before\n")
 const xs = [1, 2]
 xs[5]
@@ -18,7 +20,7 @@ stdout.printStr("not reached\n")
 --
 
 unbound.flan:
-core.dataFormats.debug.write(stdout, zz)
+import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, zz)
 --
 
 $ flan syntax.flan

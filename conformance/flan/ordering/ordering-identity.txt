@@ -12,6 +12,9 @@
 #
 
 iotas.flan:
+import { iota } from cap:
+import { intrinsics } from core:intrinsics
+
 const a = iota()
 const b = iota()
 const c = iota()
@@ -37,6 +40,9 @@ $ fvi --no-read --write-format=compact --load-from=iotas.flan
 #
 
 builtIns.flan:
+import { iota, stderr, stdout } from cap:
+import { intrinsics } from core:intrinsics
+
 [iota.iota.sequence, stdout.iota.sequence, stderr.iota.sequence, intrinsics.iota.sequence]
 [intrinsics."infix :<:"(intrinsics.iota, stderr.iota), intrinsics."infix :<:"(stderr.iota, stdout.iota), intrinsics."infix :<:"(stdout.iota, iota.iota), intrinsics."infix :<:"(iota.iota, iota())]
 [intrinsics."infix :<:"(intrinsics, stderr), intrinsics."infix :<:"(stderr, stdout), intrinsics."infix :<:"(stdout, iota)]

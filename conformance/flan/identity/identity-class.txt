@@ -11,7 +11,7 @@
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.class.name; intrinsics.class.name; stdout.class.name; stderr.class.name'
+  'import { iota, stderr, stdout } from cap:; import { intrinsics } from core:intrinsics; iota.class.name; intrinsics.class.name; stdout.class.name; stderr.class.name'
 @Function
 @Intrinsics
 @OutputStream
@@ -24,14 +24,14 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.class.type; stdout."get class"() == core.OutputStream; iota."get class"() == core.Function'
+  'import { iota, stdout } from cap:; import { Function, OutputStream } from core:base; iota.class.type; stdout."get class"() == OutputStream; iota."get class"() == Function'
 @object
 true
 true
 --
 
 $ fvi --no-read --write-format=debug:compact \
-  '[iota.class, stdout.class, intrinsics.class, core.Class]'
+  'import { iota, stdout } from cap:; import { Class } from core:base; import { intrinsics } from core:intrinsics; [iota.class, stdout.class, intrinsics.class, Class]'
 [#object(Function),#object(OutputStream),#object(Intrinsics),#object(Class)]
 --
 
@@ -42,7 +42,7 @@ $ fvi --no-read --write-format=debug:compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  '[iota.class :==: intrinsics.class, iota.class :==: stdout.class, stdout.class :==: stderr.class]; [iota.type, stdout.type]'
+  'import { iota, stderr, stdout } from cap:; import { intrinsics } from core:intrinsics; [iota.class :==: intrinsics.class, iota.class :==: stdout.class, stdout.class :==: stderr.class]; [iota.type, stdout.type]'
 [false,false,true]
 [@object,@object]
 --
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'const out = stdout; const f = iota; [out.class == core.OutputStream, f.class == core.Function]'
+  'import { iota, stdout } from cap:; import { Function, OutputStream } from core:base; const out = stdout; const f = iota; [out.class == OutputStream, f.class == Function]'
 [true,true]
 --
 
@@ -62,7 +62,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdout.class.class == core.Class; core.Class.class == core.Class; core.Class.class.class.name; core.Function.superclass == core.Base; core.Class.superclass == core.Base; core.Base.superclass ?? @none'
+  'import { stdout } from cap:; import { Base, Class, Function } from core:base; stdout.class.class == Class; Class.class == Class; Class.class.class.name; Function.superclass == Base; Class.superclass == Base; Base.superclass ?? @none'
 true
 true
 @Class
@@ -83,7 +83,7 @@ $ fvi --no-read --write-format=compact \
 [false,false,false,false]
 --
 
-$ fvi --no-read 'core.Base.isInstance()'
+$ fvi --no-read 'import { Base } from core:base; Base.isInstance()'
 --
 stderr:
 program:1:1-22: Method `.isInstance()` takes 1 argument; got 0.
@@ -96,7 +96,7 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  '[core.Base == core.Base, core.Base == core.Class, core.Base :==: core.Base, core.Base :<: core.Class, core.Base > core.Class]'
+  'import { Base, Class } from core:base; [Base == Base, Base == Class, Base :==: Base, Base :<: Class, Base > Class]'
 [true,false,true,false,true]
 --
 
@@ -104,7 +104,7 @@ $ fvi --no-read --write-format=compact \
 # A class is not data, so it cannot be written in an interchange format.
 #
 
-$ fvi --no-read 'stdout.class'
+$ fvi --no-read 'import { stdout } from cap:; stdout.class'
 --
 stderr:
 Cannot write a value of type `object` as FVAL1.
@@ -164,14 +164,14 @@ program:1:1-17: Cannot get `.class` of a value of type `symbol`.
 --
 exit 1
 
-$ fvi --no-read 'iota.iota.class'
+$ fvi --no-read 'import { iota } from cap:; iota.iota.class'
 --
 stderr:
 program:1:1-15: Cannot get `.class` of a value of type `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota().class'
+$ fvi --no-read 'import { iota } from cap:; iota().class'
 --
 stderr:
 program:1:1-12: Cannot get `.class` of a value of type `iota`.
@@ -182,14 +182,14 @@ exit 1
 # The getter takes no arguments.
 #
 
-$ fvi --no-read 'iota."get class"(1)'
+$ fvi --no-read 'import { iota } from cap:; iota."get class"(1)'
 --
 stderr:
 program:1:1-19: Method `."get class"()` takes 0 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'stdout.class()'
+$ fvi --no-read 'import { stdout } from cap:; stdout.class()'
 --
 stderr:
 program:1:1-14: Cannot call `.class()` on `stdout`: it has no such method.

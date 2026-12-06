@@ -21,27 +21,27 @@ series.fval:
 # but the string's own.
 #
 
-$ fvi --no-read 'stdout.printStr("hello\n")'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("hello\n")'
 hello
 --
 
-$ fvi --no-read 'stdout.printStr("no newline")' | quote
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("no newline")' | quote
 "no newline"
 --
 
-$ fvi --no-read 'stdout.printStr("")' | quote
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("")' | quote
 ""
 --
 
-$ fvi --no-read 'stdout.printStr("a \"quoted\" word, a tab\t, and \u{1f600}\n")'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("a \"quoted\" word, a tab\t, and \u{1f600}\n")'
 a "quoted" word, a tab	, and 😀
 --
 
-$ fvi --no-read 'stdout.printStr("a"); stdout.printStr("b"); stdout.printStr("c\n")'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("a"); stdout.printStr("b"); stdout.printStr("c\n")'
 abc
 --
 
-$ fvi --no-read 'stderr.printStr("to stderr\n")'
+$ fvi --no-read 'import { stderr } from cap:; stderr.printStr("to stderr\n")'
 --
 stderr:
 to stderr
@@ -53,7 +53,7 @@ to stderr
 # results is.
 #
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }])'
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, { a: "x" }])'
 [
   1,
   {
@@ -62,7 +62,7 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }])'
 ]
 --
 
-$ fvi --no-read --write-format=json:compact 'core.dataFormats.debug.write(stdout, [1, { a: "x" }])'
+$ fvi --no-read --write-format=json:compact 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, { a: "x" }])'
 [
   1,
   {
@@ -71,20 +71,20 @@ $ fvi --no-read --write-format=json:compact 'core.dataFormats.debug.write(stdout
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, "a\nb")'
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, "a\nb")'
 """
 a
 b
 -"""
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, iota); core.dataFormats.debug.write(stdout, stdout); core.dataFormats.debug.write(stdout, iota())'
+$ fvi --no-read 'import { iota, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, iota); debug.write(stdout, stdout); debug.write(stdout, iota())'
 #object(iota)
 #object(stdout)
 #iota(0)
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stderr, { a: 1 })'
+$ fvi --no-read 'import { stderr } from cap:; import { debug } from core:dataFormats; debug.write(stderr, { a: 1 })'
 --
 stderr:
 {
@@ -96,7 +96,7 @@ stderr:
 # The options: `format`, `layout`, and `prefixed`.
 #
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }])'
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, { a: "x" }])'
 [
   1,
   {
@@ -105,11 +105,11 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }])'
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], layout: @compact)'
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, { a: "x" }], layout: @compact)'
 [1,{a:"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], layout: @indented)'
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, { a: "x" }], layout: @indented)'
 [
   1,
   {
@@ -118,7 +118,7 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, { a: "x" }], layout: @
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }])'
+$ fvi --no-read 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, [1, { a: "x" }])'
 [
   1,
   {
@@ -127,15 +127,15 @@ $ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }])'
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], layout: @compact)'
+$ fvi --no-read 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, [1, { a: "x" }], layout: @compact)'
 [1,{a:"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], layout: @compact, prefixed: true)'
+$ fvi --no-read 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, [1, { a: "x" }], layout: @compact, prefixed: true)'
 fval1:[1,{a:"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, { a: "x" }], prefixed: true)'
+$ fvi --no-read 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, [1, { a: "x" }], prefixed: true)'
 fval1: [
   1,
   {
@@ -144,11 +144,11 @@ fval1: [
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.fvj1.write(stdout, [1, { a: "x" }])'
+$ fvi --no-read 'import { stdout } from cap:; import { fvj1 } from core:dataFormats; fvj1.write(stdout, [1, { a: "x" }])'
 fvj1:[{"/BigInt@1":"AQ"},{"a":"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, { a: "x" }])'
+$ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, { a: "x" }])'
 [
   1.5,
   {
@@ -157,20 +157,20 @@ $ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, { a: "x" }])'
 ]
 --
 
-$ fvi --no-read 'core.dataFormats.json.write(stdout, [1.5, { a: "x" }], layout: @compact)'
+$ fvi --no-read 'import { stdout } from cap:; import { json } from core:dataFormats; json.write(stdout, [1.5, { a: "x" }], layout: @compact)'
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], layout: @compact)'
+$ fvi --no-read 'import { stdout } from cap:; import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.5, { a: "x" }], layout: @compact)'
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.jsonc.write(stdout, [1.5, { a: "x" }], layout: @compact, prefixed: true)'
+$ fvi --no-read 'import { stdout } from cap:; import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.5, { a: "x" }], layout: @compact, prefixed: true)'
 // -*- jsonc -*-
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, iota], layout: @compact)'
+$ fvi --no-read 'import { iota, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, iota], layout: @compact)'
 [1,#object(iota)]
 --
 
@@ -178,7 +178,7 @@ $ fvi --no-read 'core.dataFormats.debug.write(stdout, [1, iota], layout: @compac
 # The options are a value like any other: here, from the value read.
 #
 
-$ fvi --read-value='{ layout: @compact }' 'core.dataFormats.fval1.write(stdout, [1, "x"], it)'
+$ fvi --read-value='{ layout: @compact }' 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, [1, "x"], it)'
 --
 stderr:
 --read-value #1: program:1:1-50: Method `.write()` takes 2 arguments; got 3.
@@ -192,13 +192,13 @@ exit 1
 # made.
 #
 
-$ fvi --write-format=compact 'stdout.printStr("before\n"); it; stdout.printStr("after\n")' < one.fval
+$ fvi --write-format=compact 'import { stdout } from cap:; stdout.printStr("before\n"); it; stdout.printStr("after\n")' < one.fval
 before
 1
 after
 --
 
-$ fvi --write-format=compact --incremental-writes=off 'stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
+$ fvi --write-format=compact --incremental-writes=off 'import { stdout } from cap:; stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
 <1
 >
 <"two"
@@ -207,7 +207,7 @@ $ fvi --write-format=compact --incremental-writes=off 'stdout.printStr("<"); it;
 >
 --
 
-$ fvi --write-format=compact --incremental-writes=on 'stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
+$ fvi --write-format=compact --incremental-writes=on 'import { stdout } from cap:; stdout.printStr("<"); it; stdout.printStr(">\n")' < series.fval
 <1
 >
 <"two"
@@ -216,7 +216,7 @@ $ fvi --write-format=compact --incremental-writes=on 'stdout.printStr("<"); it; 
 >
 --
 
-$ fvi --write-format=compact 'core.dataFormats.fval1.write(stdout, it, layout: @compact); it.type' < series.fval
+$ fvi --write-format=compact 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, it, layout: @compact); it.type' < series.fval
 1
 @int
 "two"
@@ -225,13 +225,13 @@ $ fvi --write-format=compact 'core.dataFormats.fval1.write(stdout, it, layout: @
 @array
 --
 
-$ fvi 'stdout.printStr("only this\n")' < series.fval
+$ fvi 'import { stdout } from cap:; stdout.printStr("only this\n")' < series.fval
 only this
 only this
 only this
 --
 
-$ fvi --write-format=jsonc:compact,prefixed --no-read 'stdout.printStr("printed\n"); 1.5'
+$ fvi --write-format=jsonc:compact,prefixed --no-read 'import { stdout } from cap:; stdout.printStr("printed\n"); 1.5'
 printed
 // -*- jsonc -*-
 1.5
@@ -242,7 +242,7 @@ printed
 # (`2>&1`), the order is the order of printing.
 #
 
-$ fvi --no-read --write-format=compact 'stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2'
+$ fvi --no-read --write-format=compact 'import { stderr, stdout } from cap:; stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2'
 out 1
 1
 2
@@ -252,7 +252,7 @@ err 1
 err 2
 --
 
-$ fvi --no-read --write-format=compact 'stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2' 2>&1
+$ fvi --no-read --write-format=compact 'import { stderr, stdout } from cap:; stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2' 2>&1
 out 1
 err 1
 1
@@ -260,7 +260,7 @@ err 2
 2
 --
 
-$ fvi --no-read --write-format=compact --incremental-writes=on 'stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2' 2>&1
+$ fvi --no-read --write-format=compact --incremental-writes=on 'import { stderr, stdout } from cap:; stdout.printStr("out 1\n"); stderr.printStr("err 1\n"); 1; stderr.printStr("err 2\n"); 2' 2>&1
 out 1
 err 1
 1
@@ -272,7 +272,7 @@ err 2
 # What was printed before an error is written before the error's message.
 #
 
-$ fvi --no-read --write-format=compact 'stdout.printStr("printed\n"); 1; [1][5]' 2>&1
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; stdout.printStr("printed\n"); 1; [1][5]' 2>&1
 printed
 1
 program:1:34-39: Index 5 out of range (length 1).
@@ -283,7 +283,7 @@ exit 1
 # `stdout` is the standard output even when the results go to a file.
 #
 
-$ fvi --no-read --write-format=compact --write-to=out.txt 'stdout.printStr("printed\n"); 1; core.dataFormats.debug.write(stdout, 2); 3' && cat out.txt
+$ fvi --no-read --write-format=compact --write-to=out.txt 'import { stdout } from cap:; import { debug } from core:dataFormats; stdout.printStr("printed\n"); 1; debug.write(stdout, 2); 3' && cat out.txt
 printed
 2
 1
@@ -296,18 +296,18 @@ printed
 # it.
 #
 
-$ fvi --no-read --write-format=compact 'stdout.type; stderr.type; stdout.iota.sequence; stderr.iota.sequence'
+$ fvi --no-read --write-format=compact 'import { stderr, stdout } from cap:; stdout.type; stderr.type; stdout.iota.sequence; stderr.iota.sequence'
 @object
 @object
 -2
 -3
 --
 
-$ fvi --no-read --write-format=debug:compact '[stdout, stderr, stdout.iota]'
+$ fvi --no-read --write-format=debug:compact 'import { stderr, stdout } from cap:; [stdout, stderr, stdout.iota]'
 [#object(stdout),#object(stderr),#iota(stdout)]
 --
 
-$ fvi --no-read --write-format=compact 'stdout.hash(@flan); stderr.hash(@flan); stdout.iota.hash(@flan); [stdout].hash(@flan)'
+$ fvi --no-read --write-format=compact 'import { stderr, stdout } from cap:; stdout.hash(@flan); stderr.hash(@flan); stdout.iota.hash(@flan); [stdout].hash(@flan)'
 #base64[flan:GO003OQvXPnu5nfeIlymSTKtJH4GPrpKp87ddBY89qs]
 #base64[flan:97BaDPe-aBuzxF-_5cSzg5TasPJLUsBMgUPjNC73hm8]
 #base64[flan:Po8d9Y34Hu9KPNrEZZjOPe7J3nLnyAIr40f1AEFMZtQ]

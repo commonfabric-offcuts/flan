@@ -1,14 +1,15 @@
 import { BaseFabricValue, FabricRecord, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { BuiltIns } from '@this/std-builtins';
-import { FabricBreaker, FabricGlobals } from '@this/std-core';
+import {
+  FabricBreaker, FabricGlobals, FabricIntrinsics
+} from '@this/std-core';
 
 import { Environment } from '#x/Environment';
 import { FlanRuntime } from '#x/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
-/** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /** @typedef {import('@this/std-core').FabricOutputStream} FabricOutputStream */
 /**
  * @typedef {import('#x/PreparedExpression').PreparedExpression}
@@ -23,28 +24,33 @@ import { ImportSources } from '#x/ImportSources';
 /**
  * A vat, per the manual's runtime chapter: the place where identity-bearing
  * objects are made, with one thread of control. It has the maker of the
- * `iota`s made in it by evaluation (an {@link IotaFactory}), and it makes
- * the standard global environment, in which its built-in objects are bound
- * (`@this/std-builtins`' `BuiltIns`). Expressions that are to share identities
- * are evaluated in environments made from one vat's
- * {@link Vat#globalEnvironment}; an object of one vat means nothing in
- * another.
+ * `iota`s made in it by evaluation (an {@link IotaFactory}), and its own
+ * built-in objects (`@this/std-builtins`' `BuiltIns`). Expressions that are
+ * to share identities are evaluated in environments made from one vat's
+ * {@link Vat#globalEnvironment}, which binds no names (a program imports
+ * what it uses); an object of one vat means nothing in another.
  *
  * A vat also holds the parameters of evaluation its programs are prepared
  * with ({@link #prepareExpression}, {@link #prepareTopLevelProgram}): its
  * intrinsics; and its import sources, the `core:` sources and `cap:`, the
  * vat's capabilities, by name. Its `cap:` is made from its built-in objects
  * (those of `stdin`, `stdout`, `stderr`, `fileSystem`, `exit`, `iota`, and
- * `terminal` it has) and, if it is given the evaluation's `globals`, their
- * `args`, `argv`, and `env`; or it is the record the vat's maker gives, in
- * place of all of that (a mock of the capabilities, say).
+ * `terminal` it has) and, if it is given the run's `globals`, their `args`,
+ * `argv`, and `env`; or it is the record the vat's maker gives, in place of
+ * all of that (a mock of the capabilities, say).
  */
 export class Vat {
   /** @type {IotaFactory} The maker of this vat's `iota`s. */
   #iotaFactory = new IotaFactory();
 
-  /** @type {Environment} The standard global environment. */
+  /**
+   * @type {Environment} The global environment, which binds no names: the
+   * root of the environments evaluation in this vat makes.
+   */
   #globalEnvironment;
+
+  /** @type {Map<string, BaseFabricValue>} The built-in objects, by name. */
+  #builtIns;
 
   /** @type {?FabricBreaker} The exit breaker, if the vat has one. */
   #exit;
@@ -66,17 +72,17 @@ export class Vat {
    *   `FabricInputStream`); and `fileSystem`, the file opener the file
    *   system of that name opens files with (see `FabricFileSystem`). Each
    *   is `null` (the default) if the vat has no such object, in which case
-   *   the name is not bound. And `exit`: whether the vat has an exit breaker,
-   *   bound to `exit` (`false` by default); a host which asks for one must
+   *   its `cap:` lacks the name. And `exit`: whether the vat has an exit
+   *   breaker, `exit` (`false` by default); a host which asks for one must
    *   catch its escape at a program's top, with {@link #exitStatusOf}. And
    *   `terminal`: the facility the terminal object reaches the controlling
    *   terminal through (see `FabricTerminal`), `null` (the default) for
    *   none; the vat has a terminal object either way, which without one
    *   answers as "no terminal." And `intrinsics`: the intrinsics its
-   *   programs are prepared with, bound as `intrinsics`
-   *   (`FabricIntrinsics.STANDARD` by default). And `globals`: the
-   *   evaluation's `globals` value (`@this/std-core`'s `FabricGlobals`),
-   *   whose `args`, `argv`, and `env` its `cap:` holds, or `null` (the
+   *   programs are prepared with, which `core:intrinsics` serves
+   *   (`FabricIntrinsics.STANDARD` by default). And `globals`: the run's
+   *   `args`, `argv`, and `env`, as `@this/std-core`'s `FabricGlobals`,
+   *   which its `cap:` holds, or `null` (the
    *   default) for none. And `cap`: what its `cap:` import source binds, a
    *   `record`, or a `Map` or plain object of values by name, in place of
    *   what the vat makes it from; `null` (the default) for that.
@@ -86,23 +92,27 @@ export class Vat {
       throw FlanArgError.mustBe('options', 'object');
     }
 
-    const { cap = null, globals = null, ...streams } = options;
+    const {
+      cap = null, globals = null, intrinsics = FabricIntrinsics.STANDARD,
+      ...streams
+    } = options;
 
     if ((globals !== null) && !(globals instanceof FabricGlobals)) {
       throw FlanArgError.mustBe('options.globals', 'FabricGlobals|null');
+    } else if (!(intrinsics instanceof FabricIntrinsics)) {
+      throw FlanArgError.mustBe('options.intrinsics', 'FabricIntrinsics');
     }
 
-    const bindings = BuiltIns.make(this.#iotaFactory, streams);
+    const builtIns = BuiltIns.make(this.#iotaFactory, streams);
 
+    this.#builtIns          = builtIns;
     this.#globalEnvironment =
-      Environment.fromBindings(bindings, this.#iotaFactory);
-    this.#intrinsics = /** @type {FabricIntrinsics} */ (
-      bindings.get(Vat.#INTRINSICS_NAME));
-    this.#importSources = ImportSources.CORE.with(Vat.CAP_SOURCE,
-      (cap === null) ? Vat.#capOf(bindings, globals) : Vat.#recordOf(cap));
+      Environment.fromBindings(new Map(), this.#iotaFactory);
+    this.#intrinsics        = intrinsics;
+    this.#importSources     = ImportSources.CORE.with(Vat.CAP_SOURCE,
+      (cap === null) ? Vat.#capOf(builtIns, globals) : Vat.#recordOf(cap));
 
-    const exit =
-      this.#globalEnvironment.lookupElseNull(FabricBreaker.EXIT_NAME);
+    const exit = builtIns.get(FabricBreaker.EXIT_NAME) ?? null;
 
     this.#exit = (exit instanceof FabricBreaker) ? exit : null;
     Object.freeze(this);
@@ -113,8 +123,8 @@ export class Vat {
   //
 
   /**
-   * @returns {Environment} The standard global environment: the bindings of
-   * this vat's built-in objects, each under its name.
+   * @returns {Environment} The global environment, which binds no names:
+   * the root of the environments evaluation in this vat makes.
    */
   get globalEnvironment() {
     return this.#globalEnvironment;
@@ -134,6 +144,17 @@ export class Vat {
    */
   get intrinsics() {
     return this.#intrinsics;
+  }
+
+  /**
+   * Gets one of this vat's built-in objects, by name.
+   *
+   * @param {string} name The name (`stdout`, `fileSystem`, and so on).
+   * @returns {?BaseFabricValue} The object, or `null` if the vat has none of
+   *   that name.
+   */
+  builtInElseNull(name) {
+    return this.#builtIns.get(name) ?? null;
   }
 
   /**
@@ -238,9 +259,6 @@ export class Vat {
    * a vat's `cap:` holds, when it is given `globals`.
    */
   static #GLOBALS_NAMES = Object.freeze(['args', 'argv', 'env']);
-
-  /** @type {string} The name the intrinsics are bound under. */
-  static #INTRINSICS_NAME = 'intrinsics';
 
   /**
    * Makes a vat's `cap:` from its built-in objects and its `globals`.

@@ -65,13 +65,13 @@ exit 2
 # is the value.
 #
 
-$ fvi --no-read --arg-format=flan-code --write-format=compact 'globals.args' '=> 1' 'x y'
+$ fvi --no-read --arg-format=flan-code --write-format=compact 'import { args } from cap:; args' '=> 1' 'x y'
 --
 stderr:
 argument #2:1:3: Unexpected token `y`; expected an expression operator or end of statement.
 --
 exit 2
 
-$ fvi --no-read --arg-format=flan-code --write-format=compact 'globals.args[0].tag' '=> 1'
+$ fvi --no-read --arg-format=flan-code --write-format=compact 'import { args } from cap:; args[0].tag' '=> 1'
 @core.flan.ast.Program@1
 --

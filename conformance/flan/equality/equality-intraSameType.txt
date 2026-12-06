@@ -10,6 +10,8 @@
 #
 
 scalars.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1), intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1)]
 [intrinsics."infix =="(1, 2), intrinsics."infix !="(1, 2), intrinsics."infix =="(2, 1), intrinsics."infix !="(2, 1)]
 [intrinsics."infix =="(0, -0), intrinsics."infix !="(0, -0), intrinsics."infix =="(-0, 0), intrinsics."infix !="(-0, 0)]
@@ -40,6 +42,8 @@ $ fvi --no-read --write-format=compact --load-from=scalars.flan
 --
 
 strings.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="("", ""), intrinsics."infix !="("", ""), intrinsics."infix =="("", ""), intrinsics."infix !="("", "")]
 [intrinsics."infix =="("a", "a"), intrinsics."infix !="("a", "a"), intrinsics."infix =="("a", "a"), intrinsics."infix !="("a", "a")]
 [intrinsics."infix =="("a", "A"), intrinsics."infix !="("a", "A"), intrinsics."infix =="("A", "a"), intrinsics."infix !="("A", "a")]
@@ -58,6 +62,8 @@ $ fvi --no-read --write-format=compact --load-from=strings.flan
 --
 
 blobsAndHashes.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="(#0x[], #0x[]), intrinsics."infix !="(#0x[], #0x[]), intrinsics."infix =="(#0x[], #0x[]), intrinsics."infix !="(#0x[], #0x[])]
 [intrinsics."infix =="(#0x[01 02], #0x[01 02]), intrinsics."infix !="(#0x[01 02], #0x[01 02]), intrinsics."infix =="(#0x[01 02], #0x[01 02]), intrinsics."infix !="(#0x[01 02], #0x[01 02])]
 [intrinsics."infix =="(#0x[01 02], #0x[02 01]), intrinsics."infix !="(#0x[01 02], #0x[02 01]), intrinsics."infix =="(#0x[02 01], #0x[01 02]), intrinsics."infix !="(#0x[02 01], #0x[01 02])]
@@ -76,6 +82,8 @@ $ fvi --no-read --write-format=compact --load-from=blobsAndHashes.flan
 --
 
 quants.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="(#quant[u: 1], #quant[u: 1]), intrinsics."infix !="(#quant[u: 1], #quant[u: 1]), intrinsics."infix =="(#quant[u: 1], #quant[u: 1]), intrinsics."infix !="(#quant[u: 1], #quant[u: 1])]
 [intrinsics."infix =="(#quant[u: 1], #quant[u: 2]), intrinsics."infix !="(#quant[u: 1], #quant[u: 2]), intrinsics."infix =="(#quant[u: 2], #quant[u: 1]), intrinsics."infix !="(#quant[u: 2], #quant[u: 1])]
 [intrinsics."infix =="(#quant[u: 1.5], #quant[u: 1.5]), intrinsics."infix !="(#quant[u: 1.5], #quant[u: 1.5]), intrinsics."infix =="(#quant[u: 1.5], #quant[u: 1.5]), intrinsics."infix !="(#quant[u: 1.5], #quant[u: 1.5])]
@@ -92,6 +100,9 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 #
 
 identity.flan:
+import { iota, stderr, stdout } from cap:
+import { intrinsics } from core:intrinsics
+
 const one = iota()
 const two = iota()
 [intrinsics."infix =="(one, one), intrinsics."infix !="(one, one), intrinsics."infix =="(one, one), intrinsics."infix !="(one, one)]
@@ -120,14 +131,14 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 # compared this way.
 #
 
-$ fvi --no-read 'intrinsics."infix =="(iota, iota.iota)'
+$ fvi --no-read 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix =="(iota, iota.iota)'
 --
 stderr:
 program:1:1-38: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."infix !="(stdout.iota, stdout)'
+$ fvi --no-read 'import { stdout } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix !="(stdout.iota, stdout)'
 --
 stderr:
 program:1:1-42: Cannot compare values of different types: `iota`, `object`.

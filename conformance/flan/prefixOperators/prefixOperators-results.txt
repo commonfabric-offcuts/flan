@@ -71,7 +71,7 @@ false
 --
 
 $ fvi --no-read --write-format=compact \
-  '~[1, 2].length; ~"abc".length; !{ a: true }[@a]; ~iota().sequence'
+  'import { iota } from cap:; ~[1, 2].length; ~"abc".length; !{ a: true }[@a]; ~iota().sequence'
 -3
 -4
 false
@@ -98,7 +98,7 @@ true
 --
 
 $ fvi --no-read --write-format=compact \
-  '(!true) ?? 1; iota().name ?? !true; !(iota().name ?? true)'
+  'import { iota } from cap:; (!true) ?? 1; iota().name ?? !true; !(iota().name ?? true)'
 false
 false
 false
@@ -149,7 +149,7 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '[...[!true]]; [10, 20][~-2]; iota(...[]).sequence; [1, 2][~ -1]'
+  'import { iota } from cap:; [...[!true]]; [10, 20][~-2]; iota(...[]).sequence; [1, 2][~ -1]'
 [false]
 20
 0

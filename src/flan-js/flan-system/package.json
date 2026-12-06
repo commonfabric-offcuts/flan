@@ -17,7 +17,6 @@
     "@this/error": "*",
     "@this/flan-ast": "*",
     "@this/flan-exec": "*",
-    "@this/flan-parse": "*",
-    "@this/std-core": "*"
+    "@this/flan-parse": "*"
   }
 }

@@ -1,4 +1,4 @@
-import { FreeVariables, VarRef } from '@this/flan';
+import { FlanRuntimeError, FreeVariables, VarRef } from '@this/flan';
 
 /**
  * What the command-line tools check of a program before running it: that
@@ -20,14 +20,14 @@ export class ProgramChecks {
    *   program: a `Program`, or an expression.
    * @param {Iterable<string>} bound The names the run binds.
    * @param {(name: string) => string} [hintOf] Function that gives text to
-   *   add to the message for a name, just before its final period (`''`,
-   *   the default, for none).
+   *   add to the message for a name, just before its final period (`''` for
+   *   none). By default, {@link ProgramChecks.hintOf}.
    * @returns {?{ message: string, span: ?{ path?: string, start?: number,
    *   length?: number } }} The error for the first variable which is not
    *   bound (its message, and the span of where it is first written, or
    *   `null` if the parser gave it none), or `null` if every one is bound.
    */
-  static unboundOf(program, bound, hintOf = () => '') {
+  static unboundOf(program, bound, hintOf = ProgramChecks.hintOf) {
     const names = new Set(bound);
 
     for (const variable of FreeVariables.occurrencesOf(program)) {
@@ -42,6 +42,19 @@ export class ProgramChecks {
     }
 
     return null;
+  }
+
+  /**
+   * Gets the text an unbound variable's error adds for a name, just before
+   * its final period: for a name which was once bound in every program's
+   * global environment, how to import it (as the runtime's error for an
+   * unbound variable says), and otherwise nothing.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text, possibly empty.
+   */
+  static hintOf(name) {
+    return FlanRuntimeError.importHintOf(name);
   }
 
   static {

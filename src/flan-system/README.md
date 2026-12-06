@@ -14,12 +14,11 @@ rather than in either. Each file is one **module**, `<name>.flan`.
 
 A module is a Flan program as `flan` runs one (a block without its braces),
 whose result, its `=>` statement, is a record of functions: the module's
-exports, by name. A module names nothing from outside itself but the
-intrinsics and what it imports: it uses none of the global environment (no
-`stdout`, `core`, `env`, `terminal`, or the like), and may import only from
-the `core:` sources (`import { tty } from core:`, say), never from `cap:`, so
-its functions are pure functions of their arguments, and a module needs no
-capabilities. Loading a module which names anything else, or imports from
+exports, by name. A module names nothing from outside itself but what it
+imports (a program's global environment binds no names), and may import
+only from the `core:` sources (`import { tty } from core:`, say), never from
+`cap:`, so its functions are pure functions of their arguments, and a module
+needs no capabilities. Loading a module which names anything else, or imports from
 another source, is an error.
 
 This format is a stepping stone. Programs can `import`, but no source serves

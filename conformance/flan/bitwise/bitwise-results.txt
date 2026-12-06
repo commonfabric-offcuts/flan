@@ -41,6 +41,6 @@ $ fvi --no-read --write-format=compact '[true&&false, true||false, (6&3)==2, (1<
 [false,true,true,true]
 --
 
-$ fvi --no-read --write-format=compact '[(5)."op &"(3), intrinsics."infix |"(4, 1), (2)."op <<"(3)]'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [(5)."op &"(3), intrinsics."infix |"(4, 1), (2)."op <<"(3)]'
 [1,5,16]
 --

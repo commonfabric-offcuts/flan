@@ -15,36 +15,36 @@ series.fval:
 # results.
 #
 
-$ fvi --no-read 'stdout.printStr("")' | quote
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("")' | quote
 ""
 --
 
-$ fvi --no-read --write-format=json 'stdout.printStr("")' | quote
+$ fvi --no-read --write-format=json 'import { stdout } from cap:; stdout.printStr("")' | quote
 ""
 --
 
-$ fvi --no-read --write-format=fvj1 'stdout.printStr("")' | quote
+$ fvi --no-read --write-format=fvj1 'import { stdout } from cap:; stdout.printStr("")' | quote
 ""
 --
 
-$ fvi --no-read --write-format=jsonc:prefixed 'stdout.printStr("")' | quote
+$ fvi --no-read --write-format=jsonc:prefixed 'import { stdout } from cap:; stdout.printStr("")' | quote
 ""
 --
 
-$ fvi --no-read --write-format=debug 'stdout.printStr("")' | quote
+$ fvi --no-read --write-format=debug 'import { stdout } from cap:; stdout.printStr("")' | quote
 ""
 --
 
-$ fvi --no-read --write-format=compact '1; stdout.printStr(""); 2; stdout.printStr("")'
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; 1; stdout.printStr(""); 2; stdout.printStr("")'
 1
 2
 --
 
-$ fvi --write-format=compact 'stdout.printStr("")' < series.fval | quote
+$ fvi --write-format=compact 'import { stdout } from cap:; stdout.printStr("")' < series.fval | quote
 ""
 --
 
-$ fvi --no-read --write-format=compact --incremental-writes=on '1; stdout.printStr(""); 2'
+$ fvi --no-read --write-format=compact --incremental-writes=on 'import { stdout } from cap:; 1; stdout.printStr(""); 2'
 1
 2
 --
@@ -53,7 +53,7 @@ $ fvi --no-read --write-format=compact --incremental-writes=on '1; stdout.printS
 # In parentheses, an expression produces what it produces.
 #
 
-$ fvi --no-read --write-format=compact '(stdout.printStr("")); ((stdout.printStr(""))); 3'
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; (stdout.printStr("")); ((stdout.printStr(""))); 3'
 3
 --
 
@@ -61,126 +61,126 @@ $ fvi --no-read --write-format=compact '(stdout.printStr("")); ((stdout.printStr
 # Where a value is required.
 #
 
-$ fvi --no-read 'stdout.printStr("").type'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("").type'
 --
 stderr:
 program:1:1-24: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printStr("").hash(@flan)'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("").hash(@flan)'
 --
 stderr:
 program:1:1-31: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printStr("")[0]'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("")[0]'
 --
 stderr:
 program:1:1-22: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printStr("")()'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("")()'
 --
 stderr:
 program:1:1-21: Cannot use an expression which produces `void` as the receiver of a call.
 --
 exit 1
 
-$ fvi --no-read '(stdout.printStr("")).type'
+$ fvi --no-read 'import { stdout } from cap:; (stdout.printStr("")).type'
 --
 stderr:
 program:1:1-26: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
-$ fvi --no-read '[1].hash(stdout.printStr(""))'
+$ fvi --no-read 'import { stdout } from cap:; [1].hash(stdout.printStr(""))'
 --
 stderr:
 program:1:10-28: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'iota(stdout.printStr(""))'
+$ fvi --no-read 'import { iota, stdout } from cap:; iota(stdout.printStr(""))'
 --
 stderr:
 program:1:6-24: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 
-$ fvi --no-read '[1][stdout.printStr("")]'
+$ fvi --no-read 'import { stdout } from cap:; [1][stdout.printStr("")]'
 --
 stderr:
 program:1:5-23: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
-$ fvi --no-read '[1, stdout.printStr("")]'
+$ fvi --no-read 'import { stdout } from cap:; [1, stdout.printStr("")]'
 --
 stderr:
 program:1:5-23: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '[void * (stdout.printStr(""))]'
+$ fvi --no-read 'import { stdout } from cap:; [void * (stdout.printStr(""))]'
 --
 stderr:
 program:1:10-28: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '[...stdout.printStr("")]'
+$ fvi --no-read 'import { stdout } from cap:; [...stdout.printStr("")]'
 --
 stderr:
 program:1:5-23: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '{ a: stdout.printStr("") }'
+$ fvi --no-read 'import { stdout } from cap:; { a: stdout.printStr("") }'
 --
 stderr:
 program:1:6-24: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '{ (stdout.printStr("")): 1 }'
+$ fvi --no-read 'import { stdout } from cap:; { (stdout.printStr("")): 1 }'
 --
 stderr:
 program:1:4-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '{ ...stdout.printStr("") }'
+$ fvi --no-read 'import { stdout } from cap:; { ...stdout.printStr("") }'
 --
 stderr:
 program:1:6-24: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '#T@1(stdout.printStr(""))'
+$ fvi --no-read 'import { stdout } from cap:; #T@1(stdout.printStr(""))'
 --
 stderr:
 program:1:6-24: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '#(stdout.printStr(""))(1)'
+$ fvi --no-read 'import { stdout } from cap:; #(stdout.printStr(""))(1)'
 --
 stderr:
 program:1:3-21: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'core.dataFormats.debug.write(stdout, ...stdout.printStr(""))'
+$ fvi --no-read 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, ...stdout.printStr(""))'
 --
 stderr:
 program:1:41-59: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'stdout.printStr(stdout.printStr(""))'
+$ fvi --no-read 'import { stdout } from cap:; stdout.printStr(stdout.printStr(""))'
 --
 stderr:
 program:1:17-35: Cannot use an expression which produces `void` as a method argument.

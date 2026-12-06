@@ -12,11 +12,11 @@
 #
 
 $ fvi --no-read --write-format=compact \
-  '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics.iota.sequence < 0]'
+  'import { intrinsics } from core:intrinsics; [intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics.iota.sequence < 0]'
 [@object,@Intrinsics,"intrinsics",true]
 --
 
-$ fvi --no-read --write-format=debug:compact 'intrinsics; intrinsics.iota'
+$ fvi --no-read --write-format=debug:compact 'import { intrinsics } from core:intrinsics; intrinsics; intrinsics.iota'
 #object(intrinsics)
 #iota(intrinsics)
 --
@@ -27,6 +27,8 @@ $ fvi --no-read --write-format=debug:compact 'intrinsics; intrinsics.iota'
 #
 
 methods.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix :==:"(1, 1), intrinsics."infix :!=:"(1, 1), intrinsics."infix :<=>:"("b", "a")]
 [intrinsics."infix =="(1, 1), intrinsics."infix <"(1, 2), intrinsics."infix <=>"(nan, nan) ?? @unordered]
 intrinsics.instance(@Pair@1, [1, 2])
@@ -43,7 +45,7 @@ $ fvi --no-read --write-format=compact --load-from=methods.flan
 #
 
 $ fvi --no-read --write-format=compact \
-  '[intrinsics :==: intrinsics, intrinsics == intrinsics, intrinsics <=> intrinsics, intrinsics :==: iota]'
+  'import { iota } from cap:; import { intrinsics } from core:intrinsics; [intrinsics :==: intrinsics, intrinsics == intrinsics, intrinsics <=> intrinsics, intrinsics :==: iota]'
 [true,true,@"==",false]
 --
 
@@ -60,28 +62,28 @@ $ fvi --no-read --write-format=compact 'const intrinsics = 5; [intrinsics, 1 :<:
 # A method's argument count; and a method it does not have.
 #
 
-$ fvi --no-read 'intrinsics."infix =="(1)'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1)'
 --
 stderr:
 program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.instance(@T@1, 1, 2)'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.instance(@T@1, 1, 2)'
 --
 stderr:
 program:1:1-31: Method `.instance()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."op =="(1, 2)'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."op =="(1, 2)'
 --
 stderr:
 program:1:1-24: Method `."op =="()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.nope()'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.nope()'
 --
 stderr:
 program:1:1-17: Cannot call `.nope()` on `intrinsics`: it has no such method.

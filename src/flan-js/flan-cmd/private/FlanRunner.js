@@ -64,8 +64,8 @@ Usage: flan [<option> ...] [--] <program-path> [<arg> ...]
 Reads the Flan program at <program-path> (\`-\` for stdin), or with \`--eval\`
 takes <program> as the program's text, and runs it. A program which begins
 \`fval1:\` is the program's AST, as FVAL1. The arguments after the
-program are \`globals.args\`, as strings. Options come before the program;
-everything after it is an argument.
+program are \`args\` (from \`cap:\`), as strings. Options come before the
+program; everything after it is an argument.
 
 Options:
   --eval                    Take the program's text in place of its path,
@@ -331,9 +331,7 @@ failed as it ran; 2 for a usage error.`;
       terminal:   io.terminal ?? null,
       globals
     });
-    const globalEnv = vat.globalEnvironment;
-    const unbound   =
-      ProgramChecks.unboundOf(program, [...globalEnv.names, 'globals']);
+    const unbound   = ProgramChecks.unboundOf(program, []);
 
     if (unbound !== null) {
       const location = (unbound.span === null)
@@ -345,7 +343,7 @@ failed as it ran; 2 for a usage error.`;
         : `${location}: ${unbound.message}`);
     }
 
-    const env = globalEnv.with('globals', globals);
+    const env = vat.globalEnvironment;
 
     // The program is translated with the vat's intrinsics and import sources;
     // an import of a source or a name which is not there is located in the
@@ -369,7 +367,7 @@ failed as it ran; 2 for a usage error.`;
     // The files the program opened and left open are closed when it ends,
     // however it ends. A call of `exit.break(...)` ends it at once, with the
     // status given (and prints no value).
-    const fileSystem = globalEnv.lookupElseNull('fileSystem');
+    const fileSystem = vat.builtInElseNull('fileSystem');
 
     try {
       const value = prepared.evaluateElseNull(env);

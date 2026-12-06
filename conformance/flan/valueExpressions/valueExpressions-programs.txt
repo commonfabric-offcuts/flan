@@ -5,7 +5,7 @@
 #
 
 element.flan:
-[globals.args, "abc".length]
+import { args } from cap:; [args, "abc".length]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=element.flan

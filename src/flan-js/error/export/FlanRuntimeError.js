@@ -281,6 +281,30 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * Rewords an error about an argument of a method as the same error about
+   * an argument of a function of the same name: for a built-in function
+   * which checks its arguments with the method argument errors' factories
+   * (which word the call as `.<name>()`), so that its errors word the call
+   * as `<name>()`, as a call of the function is written. Any other error is
+   * returned as is.
+   *
+   * @param {*} error The error.
+   * @param {string} name The function's name, which is the method's.
+   * @returns {*} The error to throw.
+   */
+  static forFunction(error, name) {
+    if (!(error instanceof FlanRuntimeError)
+        || (error.arg === null) || (error.arg.method !== name)) {
+      return error;
+    }
+
+    const message = error.catalogMessage
+      .replace(`\`.${name}()\``, `\`${name}()\``);
+
+    return new FlanRuntimeError(message, { cause: error });
+  }
+
+  /**
    * A template's call of the intrinsic `interpolate` with a count of pieces
    * which is not one more than its count of holes: possible only in an AST
    * made otherwise than by parsing.
@@ -646,7 +670,8 @@ export class FlanRuntimeError extends FlanError {
   /**
    * An instance whose tag does not fit the type tag syntax
    * (`(<prefix>.)*<name>@<version>`), and so cannot be written as FVAL1. A
-   * runtime value, such as `globals` (tagged `core.Globals`), gets this error.
+   * runtime value, such as a data format (tagged `core.DataFormat`), gets
+   * this error.
    *
    * @param {string} tag The tag.
    * @returns {FlanRuntimeError} The error.
@@ -1513,7 +1538,45 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unboundVariable(reference) {
-    return new FlanRuntimeError(`Unbound variable: \`${reference}\`.`);
+    const hint = FlanRuntimeError.importHintOf(reference);
+
+    return new FlanRuntimeError(`Unbound variable: \`${reference}\`${hint}.`);
+  }
+
+  /**
+   * Gets the hint an unbound variable's error gives for a name which was
+   * once bound in every program's global environment, and is now imported:
+   * how to import it, to add to the message just before its final period.
+   *
+   * @param {string} name The name.
+   * @returns {string} The hint, beginning with `; `, or `''` for a name
+   *   which is not one of those.
+   */
+  static importHintOf(name) {
+    switch (name) {
+      case 'args': case 'argv': case 'env': case 'exit': case 'fileSystem':
+      case 'iota': case 'stderr': case 'stdin': case 'stdout':
+      case 'terminal': {
+        return `; import it with \`import { ${name} } from cap:\``;
+      }
+
+      case 'intrinsics': {
+        return '; import it with `import { intrinsics } from core:intrinsics`';
+      }
+
+      case 'core': {
+        return '; import what is used from a `core:` source, such as'
+          + ' `import { json } from core:dataFormats`';
+      }
+
+      case 'globals': {
+        return '; import `args`, `argv`, or `env` from `cap:`';
+      }
+
+      default: {
+        return '';
+      }
+    }
   }
 
   /**

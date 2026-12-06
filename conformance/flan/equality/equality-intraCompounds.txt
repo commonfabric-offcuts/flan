@@ -12,6 +12,8 @@
 #
 
 arrays.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="([], []), intrinsics."infix !="([], []), intrinsics."infix =="([], []), intrinsics."infix !="([], [])]
 [intrinsics."infix =="([1, 2], [1, 2]), intrinsics."infix !="([1, 2], [1, 2]), intrinsics."infix =="([1, 2], [1, 2]), intrinsics."infix !="([1, 2], [1, 2])]
 [intrinsics."infix =="([1, 2], [1, 3]), intrinsics."infix !="([1, 2], [1, 3]), intrinsics."infix =="([1, 3], [1, 2]), intrinsics."infix !="([1, 3], [1, 2])]
@@ -46,6 +48,8 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 #
 
 holes.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="([void], [void]), intrinsics."infix !="([void], [void]), intrinsics."infix =="([void], [void]), intrinsics."infix !="([void], [void])]
 [intrinsics."infix =="([void, 1], [void, 1]), intrinsics."infix !="([void, 1], [void, 1]), intrinsics."infix =="([void, 1], [void, 1]), intrinsics."infix !="([void, 1], [void, 1])]
 [intrinsics."infix =="([void, 1], [0, 1]), intrinsics."infix !="([void, 1], [0, 1]), intrinsics."infix =="([0, 1], [void, 1]), intrinsics."infix !="([0, 1], [void, 1])]
@@ -68,6 +72,8 @@ $ fvi --no-read --write-format=compact --load-from=holes.flan
 --
 
 records.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="({}, {}), intrinsics."infix !="({}, {}), intrinsics."infix =="({}, {}), intrinsics."infix !="({}, {})]
 [intrinsics."infix =="({ a: 1 }, { a: 1 }), intrinsics."infix !="({ a: 1 }, { a: 1 }), intrinsics."infix =="({ a: 1 }, { a: 1 }), intrinsics."infix !="({ a: 1 }, { a: 1 })]
 [intrinsics."infix =="({ a: 1 }, { a: 2 }), intrinsics."infix !="({ a: 1 }, { a: 2 }), intrinsics."infix =="({ a: 2 }, { a: 1 }), intrinsics."infix !="({ a: 2 }, { a: 1 })]
@@ -92,6 +98,8 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 --
 
 instances.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="(#T@1(1), #T@1(1)), intrinsics."infix !="(#T@1(1), #T@1(1)), intrinsics."infix =="(#T@1(1), #T@1(1)), intrinsics."infix !="(#T@1(1), #T@1(1))]
 [intrinsics."infix =="(#T@1(1), #T@1(2)), intrinsics."infix !="(#T@1(1), #T@1(2)), intrinsics."infix =="(#T@1(2), #T@1(1)), intrinsics."infix !="(#T@1(2), #T@1(1))]
 [intrinsics."infix =="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix !="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix =="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix !="(#T@1[1, 2], #T@1[1, 2])]
@@ -116,6 +124,8 @@ $ fvi --no-read --write-format=compact --load-from=instances.flan
 #
 
 hashes.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), intrinsics."infix !="(#0x[h: 01], #0x[h: 01]), intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), intrinsics."infix !="(#0x[h: 01], #0x[h: 01])]
 [intrinsics."infix =="(#0x[h: 01], #0x[h: 02]), intrinsics."infix !="(#0x[h: 01], #0x[h: 02]), intrinsics."infix =="(#0x[h: 02], #0x[h: 01]), intrinsics."infix !="(#0x[h: 02], #0x[h: 01])]
 [intrinsics."infix =="(#0x[h: 01], #0x[g: 01]), intrinsics."infix !="(#0x[h: 01], #0x[g: 01]), intrinsics."infix =="(#0x[g: 01], #0x[h: 01]), intrinsics."infix !="(#0x[g: 01], #0x[h: 01])]

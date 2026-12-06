@@ -5,7 +5,7 @@
 # facts are readable on a closed stream.
 #
 
-$ fvi --no-read '[stdout.isTerminal, stdout.columns ?? @none, stderr.isTerminal, stderr.columns ?? @none]'
+$ fvi --no-read 'import { stderr, stdout } from cap:; [stdout.isTerminal, stdout.columns ?? @none, stderr.isTerminal, stderr.columns ?? @none]'
 [
   false,
   @none,
@@ -18,18 +18,18 @@ $ fvi --no-read '[stdout.isTerminal, stdout.columns ?? @none, stderr.isTerminal,
 # `isTerminal` is a `boolean`; `columns` off a terminal produces `void`.
 #
 
-$ fvi --no-read 'stdout.isTerminal.type'
+$ fvi --no-read 'import { stdout } from cap:; stdout.isTerminal.type'
 @boolean
 --
 
-$ fvi --no-read '[stdout.columns]'
+$ fvi --no-read 'import { stdout } from cap:; [stdout.columns]'
 --
 stderr:
 program:1:2-15: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'stderr.close(); [stderr.isTerminal, stderr.columns ?? @none]'
+$ fvi --no-read 'import { stderr } from cap:; stderr.close(); [stderr.isTerminal, stderr.columns ?? @none]'
 [
   false,
   @none
@@ -40,14 +40,14 @@ $ fvi --no-read 'stderr.close(); [stderr.isTerminal, stderr.columns ?? @none]'
 # They are getters, not methods.
 #
 
-$ fvi --no-read 'stdout.isTerminal()'
+$ fvi --no-read 'import { stdout } from cap:; stdout.isTerminal()'
 --
 stderr:
 program:1:1-19: Cannot call `.isTerminal()` on `stdout`: it has no such method.
 --
 exit 1
 
-$ fvi --no-read 'stdout.columns()'
+$ fvi --no-read 'import { stdout } from cap:; stdout.columns()'
 --
 stderr:
 program:1:1-16: Cannot call `.columns()` on `stdout`: it has no such method.

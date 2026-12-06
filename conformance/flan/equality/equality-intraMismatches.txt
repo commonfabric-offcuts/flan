@@ -8,7 +8,7 @@
 # row of a table of cases, one row to a line of output.
 #
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("abc", @abc); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="("abc", @abc); "after"'
 "before"
 --
 stderr:
@@ -16,7 +16,7 @@ program:1:11-44: Cannot compare values of different types: `string`, `symbol`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(@abc, "abc"); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix !="(@abc, "abc"); "after"'
 "before"
 --
 stderr:
@@ -24,7 +24,7 @@ program:1:11-44: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("1", 1); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="("1", 1); "after"'
 "before"
 --
 stderr:
@@ -32,7 +32,7 @@ program:1:11-39: Cannot compare values of different types: `string`, `int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(null, undefined); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix !="(null, undefined); "after"'
 "before"
 --
 stderr:
@@ -40,7 +40,7 @@ program:1:11-48: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(null, false); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(null, false); "after"'
 "before"
 --
 stderr:
@@ -48,7 +48,7 @@ program:1:11-44: Cannot compare values of different types: `null`, `boolean`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(0, false); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix !="(0, false); "after"'
 "before"
 --
 stderr:
@@ -56,7 +56,7 @@ program:1:11-41: Cannot compare values of different types: `int`, `boolean`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("", []); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="("", []); "after"'
 "before"
 --
 stderr:
@@ -64,7 +64,7 @@ program:1:11-39: Cannot compare values of different types: `string`, `array`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="([], {}); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix !="([], {}); "after"'
 "before"
 --
 stderr:
@@ -72,7 +72,7 @@ program:1:11-39: Cannot compare values of different types: `array`, `record`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({ a: 1 }, #T@1 { a: 1 }); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="({ a: 1 }, #T@1 { a: 1 }); "after"'
 "before"
 --
 stderr:
@@ -80,7 +80,7 @@ program:1:11-56: Cannot compare values of different types: `record`, `instance`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[u: 1], 1); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix !="(#quant[u: 1], 1); "after"'
 "before"
 --
 stderr:
@@ -88,7 +88,7 @@ program:1:11-48: Cannot compare values of different types: `quant`, `int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#0x[01], #base64 [h: AQ]); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(#0x[01], #base64 [h: AQ]); "after"'
 "before"
 --
 stderr:
@@ -96,7 +96,7 @@ program:1:11-57: Cannot compare values of different types: `blob`, `hash`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[epochDay: 7], #EpochDay@1(7)); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix !="(#quant[epochDay: 7], #EpochDay@1(7)); "after"'
 "before"
 --
 stderr:
@@ -104,7 +104,7 @@ program:1:11-68: Cannot compare values of different types: `quant`, `instance`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota(), 0); "after"'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(iota(), 0); "after"'
 "before"
 --
 stderr:
@@ -112,7 +112,7 @@ program:1:11-42: Cannot compare values of different types: `iota`, `int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(stdout, "stdout"); "after"'
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; import { intrinsics } from core:intrinsics; "before"; intrinsics."infix !="(stdout, "stdout"); "after"'
 "before"
 --
 stderr:
@@ -120,7 +120,7 @@ program:1:11-49: Cannot compare values of different types: `object`, `string`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota, iota.iota); "after"'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(iota, iota.iota); "after"'
 "before"
 --
 stderr:
@@ -133,6 +133,8 @@ exit 1
 #
 
 interType.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix :==:"("abc", @abc), intrinsics."infix :!=:"("abc", @abc)]
 [intrinsics."infix :==:"(@abc, "abc"), intrinsics."infix :!=:"(@abc, "abc")]
 [intrinsics."infix :==:"("1", 1), intrinsics."infix :!=:"("1", 1)]

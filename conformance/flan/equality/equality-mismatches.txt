@@ -13,6 +13,8 @@
 #
 
 numbers.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix :==:"(1, 1.), intrinsics."infix :!=:"(1, 1.), intrinsics."infix :==:"(1., 1), intrinsics."infix :!=:"(1., 1)]
 [intrinsics."infix :==:"(0, 0.), intrinsics."infix :!=:"(0, 0.), intrinsics."infix :==:"(0., 0), intrinsics."infix :!=:"(0., 0)]
 [intrinsics."infix :==:"(0, -0.), intrinsics."infix :!=:"(0, -0.), intrinsics."infix :==:"(-0., 0), intrinsics."infix :!=:"(-0., 0)]
@@ -33,6 +35,8 @@ $ fvi --no-read --write-format=compact --load-from=numbers.flan
 #
 
 alike.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix :==:"("abc", @abc), intrinsics."infix :!=:"("abc", @abc), intrinsics."infix :==:"(@abc, "abc"), intrinsics."infix :!=:"(@abc, "abc")]
 [intrinsics."infix :==:"("1", 1), intrinsics."infix :!=:"("1", 1), intrinsics."infix :==:"(1, "1"), intrinsics."infix :!=:"(1, "1")]
 [intrinsics."infix :==:"(null, undefined), intrinsics."infix :!=:"(null, undefined), intrinsics."infix :==:"(undefined, null), intrinsics."infix :!=:"(undefined, null)]
@@ -79,6 +83,9 @@ $ fvi --no-read --write-format=compact --load-from=alike.flan
 #
 
 everyEq.flan:
+import { iota } from cap:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix :==:"([1], [1]), intrinsics."infix :==:"([1], #0x[01]), intrinsics."infix :==:"([1], true), intrinsics."infix :==:"([1], 1.), intrinsics."infix :==:"([1], #base64[h: AQ]), intrinsics."infix :==:"([1], #T@1(1)), intrinsics."infix :==:"([1], 1), intrinsics."infix :==:"([1], null), intrinsics."infix :==:"([1], #quant[u: 1]), intrinsics."infix :==:"([1], { a: 1 }), intrinsics."infix :==:"([1], "1"), intrinsics."infix :==:"([1], @a), intrinsics."infix :==:"([1], undefined), intrinsics."infix :==:"([1], iota), intrinsics."infix :==:"([1], iota.iota)]
 [intrinsics."infix :==:"(#0x[01], [1]), intrinsics."infix :==:"(#0x[01], #0x[01]), intrinsics."infix :==:"(#0x[01], true), intrinsics."infix :==:"(#0x[01], 1.), intrinsics."infix :==:"(#0x[01], #base64[h: AQ]), intrinsics."infix :==:"(#0x[01], #T@1(1)), intrinsics."infix :==:"(#0x[01], 1), intrinsics."infix :==:"(#0x[01], null), intrinsics."infix :==:"(#0x[01], #quant[u: 1]), intrinsics."infix :==:"(#0x[01], { a: 1 }), intrinsics."infix :==:"(#0x[01], "1"), intrinsics."infix :==:"(#0x[01], @a), intrinsics."infix :==:"(#0x[01], undefined), intrinsics."infix :==:"(#0x[01], iota), intrinsics."infix :==:"(#0x[01], iota.iota)]
 [intrinsics."infix :==:"(true, [1]), intrinsics."infix :==:"(true, #0x[01]), intrinsics."infix :==:"(true, true), intrinsics."infix :==:"(true, 1.), intrinsics."infix :==:"(true, #base64[h: AQ]), intrinsics."infix :==:"(true, #T@1(1)), intrinsics."infix :==:"(true, 1), intrinsics."infix :==:"(true, null), intrinsics."infix :==:"(true, #quant[u: 1]), intrinsics."infix :==:"(true, { a: 1 }), intrinsics."infix :==:"(true, "1"), intrinsics."infix :==:"(true, @a), intrinsics."infix :==:"(true, undefined), intrinsics."infix :==:"(true, iota), intrinsics."infix :==:"(true, iota.iota)]
@@ -119,6 +126,9 @@ $ fvi --no-read --write-format=compact --load-from=everyEq.flan
 #
 
 everyNe.flan:
+import { iota } from cap:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix :!=:"([1], [1]), intrinsics."infix :!=:"([1], #0x[01]), intrinsics."infix :!=:"([1], true), intrinsics."infix :!=:"([1], 1.), intrinsics."infix :!=:"([1], #base64[h: AQ]), intrinsics."infix :!=:"([1], #T@1(1)), intrinsics."infix :!=:"([1], 1), intrinsics."infix :!=:"([1], null), intrinsics."infix :!=:"([1], #quant[u: 1]), intrinsics."infix :!=:"([1], { a: 1 }), intrinsics."infix :!=:"([1], "1"), intrinsics."infix :!=:"([1], @a), intrinsics."infix :!=:"([1], undefined), intrinsics."infix :!=:"([1], iota), intrinsics."infix :!=:"([1], iota.iota)]
 [intrinsics."infix :!=:"(#0x[01], [1]), intrinsics."infix :!=:"(#0x[01], #0x[01]), intrinsics."infix :!=:"(#0x[01], true), intrinsics."infix :!=:"(#0x[01], 1.), intrinsics."infix :!=:"(#0x[01], #base64[h: AQ]), intrinsics."infix :!=:"(#0x[01], #T@1(1)), intrinsics."infix :!=:"(#0x[01], 1), intrinsics."infix :!=:"(#0x[01], null), intrinsics."infix :!=:"(#0x[01], #quant[u: 1]), intrinsics."infix :!=:"(#0x[01], { a: 1 }), intrinsics."infix :!=:"(#0x[01], "1"), intrinsics."infix :!=:"(#0x[01], @a), intrinsics."infix :!=:"(#0x[01], undefined), intrinsics."infix :!=:"(#0x[01], iota), intrinsics."infix :!=:"(#0x[01], iota.iota)]
 [intrinsics."infix :!=:"(true, [1]), intrinsics."infix :!=:"(true, #0x[01]), intrinsics."infix :!=:"(true, true), intrinsics."infix :!=:"(true, 1.), intrinsics."infix :!=:"(true, #base64[h: AQ]), intrinsics."infix :!=:"(true, #T@1(1)), intrinsics."infix :!=:"(true, 1), intrinsics."infix :!=:"(true, null), intrinsics."infix :!=:"(true, #quant[u: 1]), intrinsics."infix :!=:"(true, { a: 1 }), intrinsics."infix :!=:"(true, "1"), intrinsics."infix :!=:"(true, @a), intrinsics."infix :!=:"(true, undefined), intrinsics."infix :!=:"(true, iota), intrinsics."infix :!=:"(true, iota.iota)]

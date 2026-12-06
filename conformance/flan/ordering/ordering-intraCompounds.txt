@@ -12,6 +12,8 @@
 #
 
 arrays.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix <"([], []), intrinsics."infix <="([], []), intrinsics."infix >"([], []), intrinsics."infix >="([], []), intrinsics."infix <=>"([], []) ?? @unordered, intrinsics."infix <=>"([], []) ?? @unordered]
 [intrinsics."infix <"([1], [2]), intrinsics."infix <="([1], [2]), intrinsics."infix >"([1], [2]), intrinsics."infix >="([1], [2]), intrinsics."infix <=>"([1], [2]) ?? @unordered, intrinsics."infix <=>"([2], [1]) ?? @unordered]
 [intrinsics."infix <"([1, 2], [1, 2]), intrinsics."infix <="([1, 2], [1, 2]), intrinsics."infix >"([1, 2], [1, 2]), intrinsics."infix >="([1, 2], [1, 2]), intrinsics."infix <=>"([1, 2], [1, 2]) ?? @unordered, intrinsics."infix <=>"([1, 2], [1, 2]) ?? @unordered]
@@ -39,6 +41,8 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 #
 
 unordered.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix <"([nan], [nan]), intrinsics."infix <="([nan], [nan]), intrinsics."infix >"([nan], [nan]), intrinsics."infix >="([nan], [nan]), intrinsics."infix <=>"([nan], [nan]) ?? @unordered, intrinsics."infix <=>"([nan], [nan]) ?? @unordered]
 [intrinsics."infix <"([nan], [1.]), intrinsics."infix <="([nan], [1.]), intrinsics."infix >"([nan], [1.]), intrinsics."infix >="([nan], [1.]), intrinsics."infix <=>"([nan], [1.]) ?? @unordered, intrinsics."infix <=>"([1.], [nan]) ?? @unordered]
 [intrinsics."infix <"([1, nan], [2, nan]), intrinsics."infix <="([1, nan], [2, nan]), intrinsics."infix >"([1, nan], [2, nan]), intrinsics."infix >="([1, nan], [2, nan]), intrinsics."infix <=>"([1, nan], [2, nan]) ?? @unordered, intrinsics."infix <=>"([2, nan], [1, nan]) ?? @unordered]
@@ -73,6 +77,8 @@ $ fvi --no-read --write-format=compact --load-from=unordered.flan
 #
 
 holes.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix <"([void], [void]), intrinsics."infix <="([void], [void]), intrinsics."infix >"([void], [void]), intrinsics."infix >="([void], [void]), intrinsics."infix <=>"([void], [void]) ?? @unordered, intrinsics."infix <=>"([void], [void]) ?? @unordered]
 [intrinsics."infix <"([void], [0]), intrinsics."infix <="([void], [0]), intrinsics."infix >"([void], [0]), intrinsics."infix >="([void], [0]), intrinsics."infix <=>"([void], [0]) ?? @unordered, intrinsics."infix <=>"([0], [void]) ?? @unordered]
 [intrinsics."infix <"([void], [undefined]), intrinsics."infix <="([void], [undefined]), intrinsics."infix >"([void], [undefined]), intrinsics."infix >="([void], [undefined]), intrinsics."infix <=>"([void], [undefined]) ?? @unordered, intrinsics."infix <=>"([undefined], [void]) ?? @unordered]
@@ -95,6 +101,8 @@ $ fvi --no-read --write-format=compact --load-from=holes.flan
 --
 
 records.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix <"({}, {}), intrinsics."infix <="({}, {}), intrinsics."infix >"({}, {}), intrinsics."infix >="({}, {}), intrinsics."infix <=>"({}, {}) ?? @unordered, intrinsics."infix <=>"({}, {}) ?? @unordered]
 [intrinsics."infix <"({ a: 1 }, { a: 2 }), intrinsics."infix <="({ a: 1 }, { a: 2 }), intrinsics."infix >"({ a: 1 }, { a: 2 }), intrinsics."infix >="({ a: 1 }, { a: 2 }), intrinsics."infix <=>"({ a: 1 }, { a: 2 }) ?? @unordered, intrinsics."infix <=>"({ a: 2 }, { a: 1 }) ?? @unordered]
 [intrinsics."infix <"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix <="({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix >"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix >="({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix <=>"({ a: 1, b: 2 }, { b: 2, a: 1 }) ?? @unordered, intrinsics."infix <=>"({ b: 2, a: 1 }, { a: 1, b: 2 }) ?? @unordered]
@@ -115,6 +123,8 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 --
 
 instances.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix <"(#T@1(1), #T@1(2)), intrinsics."infix <="(#T@1(1), #T@1(2)), intrinsics."infix >"(#T@1(1), #T@1(2)), intrinsics."infix >="(#T@1(1), #T@1(2)), intrinsics."infix <=>"(#T@1(1), #T@1(2)) ?? @unordered, intrinsics."infix <=>"(#T@1(2), #T@1(1)) ?? @unordered]
 [intrinsics."infix <"(#T@1(1), #T@1(1)), intrinsics."infix <="(#T@1(1), #T@1(1)), intrinsics."infix >"(#T@1(1), #T@1(1)), intrinsics."infix >="(#T@1(1), #T@1(1)), intrinsics."infix <=>"(#T@1(1), #T@1(1)) ?? @unordered, intrinsics."infix <=>"(#T@1(1), #T@1(1)) ?? @unordered]
 [intrinsics."infix <"(#T@1[1, 2], #T@1[1, 3]), intrinsics."infix <="(#T@1[1, 2], #T@1[1, 3]), intrinsics."infix >"(#T@1[1, 2], #T@1[1, 3]), intrinsics."infix >="(#T@1[1, 2], #T@1[1, 3]), intrinsics."infix <=>"(#T@1[1, 2], #T@1[1, 3]) ?? @unordered, intrinsics."infix <=>"(#T@1[1, 3], #T@1[1, 2]) ?? @unordered]

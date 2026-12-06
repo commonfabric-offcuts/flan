@@ -10,12 +10,15 @@ value.fval:
 
 prog.flan:
 // The type of each value, then the arguments.
+
+import { args } from cap:
+
 it.type
-globals.args
+args
 --
 
 literal.flan:
-[1, 2, 3].length; globals.args
+import { args } from cap:; [1, 2, 3].length; args
 --
 
 #

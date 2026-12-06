@@ -12,7 +12,7 @@ $ fvi --no-read --write-format=compact '`$quote{"a\"b"} | $quote{"tab\there"} | 
 --
 
 $ fvi --no-read --write-format=compact \
-  '`$fval1{[1, "x", @y]}|$fvj1{[1, 2.5]}|$json{{ a: [1.5, null] }}|$jsonc{[true]}|$debug{[void, iota()]}`'
+  'import { iota } from cap:; `$fval1{[1, "x", @y]}|$fvj1{[1, 2.5]}|$json{{ a: [1.5, null] }}|$jsonc{[true]}|$debug{[void, iota()]}`'
 "[1,\"x\",@y]|fvj1:[{\"/BigInt@1\":\"AQ\"},2.5]|{\"a\":[1.5,null]}|[true]|[void,#iota(0)]"
 --
 
@@ -168,7 +168,7 @@ program:1:4-11: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
-$ fvi --no-read '`a $json{iota()} b`'
+$ fvi --no-read 'import { iota } from cap:; `a $json{iota()} b`'
 --
 stderr:
 program:1:4-16: Cannot write a value of type `iota` as JSON.

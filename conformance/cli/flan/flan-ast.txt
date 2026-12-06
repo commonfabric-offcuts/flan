@@ -7,9 +7,12 @@
 #
 
 prog.flan:
+import { args, stdout } from cap:
+import { debug } from core:dataFormats
+
 fn sq(x) => x * x
-const n = globals.args.length
-core.dataFormats.debug.write(stdout, [n, sq(7)])
+const n = args.length
+debug.write(stdout, [n, sq(7)])
 --
 
 sum.flan:

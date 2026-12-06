@@ -59,7 +59,7 @@ $ flan --eval 'fn f() => 1; const x = 1; fn g() => f() + x; => g()'
 # only from there on.
 #
 
-$ flan --eval 'let n = 1; n = n + 1; const m = n * 10; stdout.printStr("hi\n"); fn get() => m + n; => get()'
+$ flan --eval 'import { stdout } from cap:; let n = 1; n = n + 1; const m = n * 10; stdout.printStr("hi\n"); fn get() => m + n; => get()'
 hi
 22
 --

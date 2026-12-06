@@ -22,6 +22,8 @@ $ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); (2)."op :<=>:"(1); (1
 #
 
 types.flan:
+import { iota, stdout } from cap:
+
 [[1]."op :<=>:"([1, 0]), { a: 1 }."op :<=>:"({ a: 1 }), #T@1(1)."op :<=>:"(#T@1(2)), "b"."op :<=>:"("a"), @a."op :<=>:"(@a)]
 [nan."op :<=>:"(nan), nan."op :<=>:"(infinity), (-0.)."op :<=>:"(0.), #0x[00]."op :<=>:"(#0x[01]), #0x[h: 00]."op :<=>:"(#0x[g: 00])]
 [null."op :<=>:"(null), undefined."op :<=>:"(undefined), false."op :<=>:"(true), #quant[m: 1.]."op :<=>:"(#quant[m: 1])]
@@ -42,6 +44,8 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 #
 
 agrees.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix :==:"((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), intrinsics."infix :==:"(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
 [intrinsics."infix :==:"((-0.)."op :<=>:"(0.), @"=="), (-0.)."op :==:"(0.), intrinsics."infix :==:"([1, void]."op :<=>:"([1, void]), @"=="), [1, void]."op :==:"([1, void])]
 --
@@ -91,14 +95,14 @@ program:1:1-26: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
-$ fvi --no-read 'iota."op :<=>:"(iota.iota)'
+$ fvi --no-read 'import { iota } from cap:; iota."op :<=>:"(iota.iota)'
 --
 stderr:
 program:1:1-26: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota.iota."op :<=>:"(iota)'
+$ fvi --no-read 'import { iota } from cap:; iota.iota."op :<=>:"(iota)'
 --
 stderr:
 program:1:1-26: Cannot compare values of different types: `iota`, `object`.
@@ -169,7 +173,7 @@ program:1:1-20: Method `."op :<=>:"()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '(1)."op :<=>:"(iota().name)'
+$ fvi --no-read 'import { iota } from cap:; (1)."op :<=>:"(iota().name)'
 --
 stderr:
 program:1:16-26: Cannot use an expression which produces `void` as a method argument.

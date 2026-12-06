@@ -17,7 +17,7 @@ records.fval:
 {a: 1} {b: 2} {a: 3}
 --
 
-$ fvi --write-format=compact --read-from=ints.fval 'it; stdout.printStr("-\n"); it * 10'
+$ fvi --write-format=compact --read-from=ints.fval 'import { stdout } from cap:; it; stdout.printStr("-\n"); it * 10'
 1
 -
 10
@@ -31,7 +31,7 @@ $ fvi --write-format=compact --read-from=ints.fval 'it; stdout.printStr("-\n"); 
 # assignments emit nothing either, and are in scope for what follows.
 #
 
-$ fvi --write-format=compact --read-from=ints.fval 'const a = it + 1; let b = a; b = b * 2; fn f() => b; iota().name; f()'
+$ fvi --write-format=compact --read-from=ints.fval 'import { iota } from cap:; const a = it + 1; let b = a; b = b * 2; fn f() => b; iota().name; f()'
 4
 6
 --

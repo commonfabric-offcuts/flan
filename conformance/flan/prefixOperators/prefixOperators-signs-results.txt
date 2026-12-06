@@ -159,7 +159,7 @@ true
 -1
 --
 
-$ fvi --no-read --write-format=compact 'iota().name ?? -5; -(iota().name ?? 5)'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().name ?? -5; -(iota().name ?? 5)'
 -5
 -5
 --

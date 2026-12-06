@@ -30,7 +30,7 @@ earlier text
 # its path.
 #
 
-$ flan --eval '[fileSystem.type, fileSystem.class.name, fileSystem.class == core.FileSystem, fileSystem.iota.sequence, core.FileSystem.iota.sequence]'
+$ flan --eval 'import { fileSystem } from cap:; import { FileSystem } from core:base; [fileSystem.type, fileSystem.class.name, fileSystem.class == FileSystem, fileSystem.iota.sequence, FileSystem.iota.sequence]'
 [
   @object,
   @FileSystem,
@@ -40,7 +40,7 @@ $ flan --eval '[fileSystem.type, fileSystem.class.name, fileSystem.class == core
 ]
 --
 
-$ flan --eval 'const s = fileSystem.openRead("notes.txt"); => [s.class.name, s.iota.sequence, s.iota.name]'
+$ flan --eval 'import { fileSystem } from cap:; const s = fileSystem.openRead("notes.txt"); => [s.class.name, s.iota.sequence, s.iota.name]'
 [
   @InputStream,
   0,
@@ -52,11 +52,11 @@ $ flan --eval 'const s = fileSystem.openRead("notes.txt"); => [s.class.name, s.i
 # `openRead()` gives an input stream with all of `stdin`'s methods.
 #
 
-$ flan --eval 'fileSystem.openRead("notes.txt").readAll().length'
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openRead("notes.txt").readAll().length'
 8
 --
 
-$ flan --eval 'const s = fileSystem.openRead("values.fval"); => [core.dataFormats.fval1.read(s), core.dataFormats.fval1.read(s), core.dataFormats.fval1.read(s) ?? @end]'
+$ flan --eval 'import { fileSystem } from cap:; import { fval1 } from core:dataFormats; const s = fileSystem.openRead("values.fval"); => [fval1.read(s), fval1.read(s), fval1.read(s) ?? @end]'
 [
   [
     1,
@@ -75,18 +75,18 @@ $ flan --eval 'const s = fileSystem.openRead("values.fval"); => [core.dataFormat
 # shell command line beyond the in-process run's (which writes no files).
 #
 
-$ flan --eval 'const o = fileSystem.openWrite("emptied.txt"); o.printStr("new\n"); o.close()' \
+$ flan --eval 'import { fileSystem } from cap:; const o = fileSystem.openWrite("emptied.txt"); o.printStr("new\n"); o.close()' \
   && cat emptied.txt
 new
 --
 
-$ flan --eval 'const o = fileSystem.openWrite("appended.txt", append: true); o.printStr("more\n"); o.close()' \
+$ flan --eval 'import { fileSystem } from cap:; const o = fileSystem.openWrite("appended.txt", append: true); o.printStr("more\n"); o.close()' \
   && cat appended.txt
 earlier text
 more
 --
 
-$ flan --eval 'const o = fileSystem.openWrite("made.txt"); core.dataFormats.debug.write(o, [1, "x"]); o.writeBytes(#0x[41420a]); o.close()' \
+$ flan --eval 'import { fileSystem } from cap:; import { debug } from core:dataFormats; const o = fileSystem.openWrite("made.txt"); debug.write(o, [1, "x"]); o.writeBytes(#0x[41420a]); o.close()' \
   && cat made.txt
 [
   1,
@@ -100,14 +100,14 @@ AB
 # with what it wrote in them.
 #
 
-$ flan --eval 'const o = fileSystem.openWrite("exited.txt"); o.printStr("kept\n"); exit.break(2)'; \
+$ flan --eval 'import { exit, fileSystem } from cap:; const o = fileSystem.openWrite("exited.txt"); o.printStr("kept\n"); exit.break(2)'; \
   echo "status $?"; cat exited.txt
 status 2
 kept
 --
 
-$ flan --eval 'const o = fileSystem.openWrite("loop.txt"); o.printStr("there\n"); o.close()' \
-  && flan --eval 'fileSystem.openRead("loop.txt").readAll()'
+$ flan --eval 'import { fileSystem } from cap:; const o = fileSystem.openWrite("loop.txt"); o.printStr("there\n"); o.close()' \
+  && flan --eval 'import { fileSystem } from cap:; fileSystem.openRead("loop.txt").readAll()'
 #0x[74686572 650a]
 --
 
@@ -116,7 +116,7 @@ $ flan --eval 'const o = fileSystem.openWrite("loop.txt"); o.printStr("there\n")
 # to it.
 #
 
-$ flan --eval 'fileSystem.openWrite("open.txt").printStr("left open\n")' \
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite("open.txt").printStr("left open\n")' \
   && cat open.txt
 left open
 --
@@ -126,21 +126,21 @@ left open
 # host's error code.
 #
 
-$ flan --eval 'fileSystem.openRead("absent.txt")'
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openRead("absent.txt")'
 --
 stderr:
 program:1:1-33: Cannot open file: ENOENT.
 --
 exit 1
 
-$ flan --eval 'fileSystem.openWrite("no-such-dir/x.txt")'
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite("no-such-dir/x.txt")'
 --
 stderr:
 program:1:1-41: Cannot open file: ENOENT.
 --
 exit 1
 
-$ flan --eval 'fileSystem.openWrite(".")'
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite(".")'
 --
 stderr:
 program:1:1-25: Cannot open file: EISDIR.
@@ -152,21 +152,21 @@ exit 1
 # a `boolean`.
 #
 
-$ flan --eval 'fileSystem.openRead(@notes)'
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openRead(@notes)'
 --
 stderr:
 program:1:21-26: Argument 1 of `.openRead()` must be a value of type `string`; got `symbol`.
 --
 exit 1
 
-$ flan --eval 'fileSystem.openWrite("w.txt", append: 1)'
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite("w.txt", append: 1)'
 --
 stderr:
 program:1:1-40: Keyword argument `append` must be a value of type `boolean`; got `int`.
 --
 exit 1
 
-$ flan --eval 'fileSystem.openWrite("w.txt", truncate: true)'
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openWrite("w.txt", truncate: true)'
 --
 stderr:
 program:1:1-45: Method `.openWrite()` takes no keyword argument `truncate`.
@@ -178,14 +178,14 @@ exit 1
 # standard streams close too.
 #
 
-$ flan --eval 'const s = fileSystem.openRead("notes.txt"); s.close(); s.close(); s.readByte()'
+$ flan --eval 'import { fileSystem } from cap:; const s = fileSystem.openRead("notes.txt"); s.close(); s.close(); s.readByte()'
 --
 stderr:
 program:1:67-78: Cannot read from `notes.txt`: it is closed.
 --
 exit 1
 
-$ flan --eval 'stdout.printStr("before\n"); stdout.close(); stdout.printStr("after\n")'
+$ flan --eval 'import { stdout } from cap:; stdout.printStr("before\n"); stdout.close(); stdout.printStr("after\n")'
 before
 --
 stderr:
@@ -193,7 +193,7 @@ program:1:46-71: Cannot write to `stdout`: it is closed.
 --
 exit 1
 
-$ flan --eval 'stdout.writeBytes(#0x[6869206279746573210a])'
+$ flan --eval 'import { stdout } from cap:; stdout.writeBytes(#0x[6869206279746573210a])'
 hi bytes!
 --
 
@@ -202,11 +202,11 @@ hi bytes!
 # a file to write runs only through the shell, as every such case does.)
 #
 
-$ flan --eval 'fileSystem.openRead("notes.txt").isTerminal'
+$ flan --eval 'import { fileSystem } from cap:; fileSystem.openRead("notes.txt").isTerminal'
 false
 --
 
-$ flan --eval 'const o = fileSystem.openWrite("out.txt"); => [o.isTerminal, o.columns ?? @none]' \
+$ flan --eval 'import { fileSystem } from cap:; const o = fileSystem.openWrite("out.txt"); => [o.isTerminal, o.columns ?? @none]' \
   && cat out.txt
 [
   false,

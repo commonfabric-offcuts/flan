@@ -10,10 +10,10 @@ import { StringUtil, TagSyntax } from '@this/util';
  * wherever FVAL1 can write the value, in the same two forms (compact and simple
  * indented, never prefixed), and differs only in the tags FVAL1 cannot carry: a
  * tag that still fits the unquoted syntax Flan reads in its place
- * (`core.Globals`, `a.b`) is written as it is, and any other (`Odd Tag`, `x-y`,
+ * (`core.DataFormat`, `a.b`) is written as it is, and any other (`Odd Tag`, `x-y`,
  * and an instance tag that is a single identifier with no version, such as
- * `widget`) is quoted as a string. So a runtime value such as `globals` is
- * written as the instance it is, in text Flan reads back.
+ * `widget`) is quoted as a string. So a runtime value such as a data format
+ * is written as the instance it is, in text Flan reads back.
  *
  * The layout is FVAL1's own: we write with `@this/codec-fval1`'s
  * `Fval1Writer`, given our own way of writing a tag and no limit on nesting

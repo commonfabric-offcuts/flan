@@ -10,10 +10,10 @@ import { FabricGlobals, ValuePrinter, Vat } from '@this/flan';
 
 /**
  * The environment of a run of `fvi`. The whole run is one vat, and the
- * environment is its standard global environment, in which `globals` is always
- * bound; the program binds `it`, its parameter, to each value read (and has no
- * `it` with `--no-read`). The vat's streams print through the run's output, and
- * its exit breaker (`exit`) ends the whole run.
+ * environment is its global environment, which binds no names: the program
+ * imports what it uses, and binds `it`, its parameter, to each value read
+ * (and has no `it` with `--no-read`). The vat's streams print through the
+ * run's output, and its exit breaker (`exit`) ends the whole run.
  */
 export class RunEnvironment {
   /** @type {Vat} The run's one vat. */
@@ -21,13 +21,12 @@ export class RunEnvironment {
 
   /**
    * @type {Environment} The environment each evaluation starts from: the
-   * standard global environment of the run's one vat, with `globals` bound.
+   * global environment of the run's one vat.
    */
   #base;
 
   /**
-   * Constructs an instance. Use {@link RunEnvironment.withGlobals}, which
-   * makes one.
+   * Constructs an instance. Use {@link RunEnvironment.of}, which makes one.
    *
    * @param {Vat} vat The run's one vat.
    * @param {Environment} base The environment each evaluation starts from.
@@ -44,7 +43,7 @@ export class RunEnvironment {
 
   /**
    * @returns {Environment} The environment each evaluation starts from: the
-   * standard global environment, with `globals` bound.
+   * vat's global environment.
    */
   get base() {
     return this.#base;
@@ -136,35 +135,34 @@ export class RunEnvironment {
   }
 
   /**
-   * Checks that every variable a program mentions is one the run binds: one
-   * of the standard global environment's, `globals`, or `it`, which the
-   * program binds itself unless there is no input. This is checked before
-   * reading any input.
+   * Checks that every variable a program mentions is one the run binds:
+   * one the program imports or declares, or `it`, which the program binds
+   * itself unless there is no input. This is checked before reading any
+   * input.
    *
    * @param {Program} program The program.
-   * @param {Environment} globalEnv The standard global environment.
    * @param {boolean} noRead Whether there is no input (`--no-read`).
    * @returns {?{ message: string, span: ?{ path?: string, start?: number } }}
    *   The error for the first variable which is not bound (its message, and
    *   the span of where the variable is first written, or `null` if the
    *   parser gave it none), or `null` if every one is bound.
    */
-  static unboundOf(program, globalEnv, noRead) {
-    const item  = RunEnvironment.ITEM_VARIABLE;
-    const bound = [...globalEnv.names, 'globals'];
+  static unboundOf(program, noRead) {
+    const item = RunEnvironment.ITEM_VARIABLE;
 
-    return ProgramChecks.unboundOf(program, bound, (name) =>
+    return ProgramChecks.unboundOf(program, [], (name) =>
       ((noRead && (name === item))
         ? ' (there is no input with `--no-read`)'
-        : ''));
+        : ProgramChecks.hintOf(name)));
   }
 
   /**
-   * Makes the `globals` of a run.
+   * Makes the `globals` of a run: its `args`, `argv`, and `env`, which the
+   * vat's `cap:` holds.
    *
    * @param {object} io The I/O environment, for its environment variables
    *   and arguments.
-   * @param {Array<BaseFabricValue>} args The values of `globals.args`.
+   * @param {Array<BaseFabricValue>} args The values of `args`.
    * @returns {FabricGlobals} The `globals`.
    */
   static globalsOf(io, args) {
@@ -172,17 +170,13 @@ export class RunEnvironment {
   }
 
   /**
-   * Makes the environment of a run: the vat's standard global environment
-   * with `globals` bound.
+   * Makes the environment of a run: the vat's global environment.
    *
    * @param {Vat} vat The run's one vat.
-   * @param {FabricGlobals} globals The run's `globals` (see
-   *   {@link RunEnvironment.globalsOf}).
    * @returns {RunEnvironment} The environment.
    */
-  static withGlobals(vat, globals) {
-    return new RunEnvironment(vat,
-      vat.globalEnvironment.with('globals', globals));
+  static of(vat) {
+    return new RunEnvironment(vat, vat.globalEnvironment);
   }
 
   static {

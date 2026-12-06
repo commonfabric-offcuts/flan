@@ -1,14 +1,10 @@
-import {
-  FabricClass, FabricFunction, FabricIota, FabricRecord
-} from '@this/data-model';
+import { FabricClass, FabricFunction, FabricRecord } from '@this/data-model';
 import {
   FabricBreaker, FabricFileSystem, FabricInputStream, FabricIntrinsics,
   FabricOutputStream, FabricTerminal, FabricTty
 } from '@this/std-core';
 
 import { FabricDataFormats } from '#x/FabricDataFormats';
-
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
  * The `core:` import sources, per the manual's runtime chapter: the system's
@@ -52,24 +48,13 @@ export class CoreSources {
   ]);
 
   /** @type {FabricRecord} `core:dataFormats`: the data formats, by name. */
-  static #DATA_FORMATS =
-    /** @type {FabricRecord} */ (FabricDataFormats.INSTANCE.payload);
+  static #DATA_FORMATS = FabricDataFormats.RECORD;
 
   /**
    * @type {FabricRecord} `core:tty`: the default palettes, and the functions
-   * on palettes, each calling the method of `core.tty` of its name. Each
-   * function is a built-in object, shared by every vat, with a sequence
-   * number of its own (see "Built-in objects' sequence numbers" in the
-   * implementation notes).
+   * on palettes.
    */
-  static #TTY = new FabricRecord([
-    ['defaultPalettes',
-      /** @type {FabricRecord} */ (FabricTty.INSTANCE.payload)
-        .getElseNull('defaultPalettes')],
-    ['modeOf', CoreSources.#ttyFunction('modeOf', -19n, 1)],
-    ['overlayPalette', CoreSources.#ttyFunction('overlayPalette', -20n, 2)],
-    ['resolvePalette', CoreSources.#ttyFunction('resolvePalette', -21n, 2)]
-  ]);
+  static #TTY = FabricTty.RECORD;
 
   /**
    * @type {WeakMap<FabricIntrinsics, Map<string, FabricRecord>>} The records
@@ -140,23 +125,6 @@ export class CoreSources {
     }
 
     return result;
-  }
-
-  /**
-   * Makes the function of `core:tty` for a method of `core.tty`.
-   *
-   * @param {string} name The method's name, which is the function's.
-   * @param {bigint} sequence The function's `iota`'s sequence number.
-   * @param {number} arity How many arguments it takes.
-   * @returns {FabricFunction} The function.
-   */
-  static #ttyFunction(name, sequence, arity) {
-    const tty    = /** @type {*} */ (FabricTty.INSTANCE);
-    const method = tty[`_model_${name}`];
-
-    return new FabricFunction(new FabricIota(sequence, name), arity,
-      (/** @type {Array<BaseFabricValue>} */ ...args) =>
-        method.apply(tty, args));
   }
 
   static {

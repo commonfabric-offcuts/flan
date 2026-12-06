@@ -13,14 +13,14 @@
 # arguments.
 #
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix =="(1, 1); intrinsics."infix !="(1, 1); intrinsics."infix =="(1, 1).type; intrinsics."infix !="("a", "b").type'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1, 1); intrinsics."infix !="(1, 1); intrinsics."infix =="(1, 1).type; intrinsics."infix !="("a", "b").type'
 true
 false
 @boolean
 @boolean
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix =="("a", "a"); intrinsics."infix =="(...[2, 2]); intrinsics."infix !="(...[2], 3)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="("a", "a"); intrinsics."infix =="(...[2, 2]); intrinsics."infix !="(...[2], 3)'
 true
 true
 true
@@ -32,7 +32,7 @@ true
 #
 
 opposite.flan:
-intrinsics."infix !="(intrinsics."infix =="(1, 2), intrinsics."infix !="(1, 2)); intrinsics."infix !="(intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1)); intrinsics."infix =="(intrinsics."infix =="(1, 1), true); intrinsics."infix =="(intrinsics."infix !="("a", "b"), true); intrinsics."infix !="(intrinsics."infix =="(nan, nan), intrinsics."infix !="(nan, nan))
+import { intrinsics } from core:intrinsics; intrinsics."infix !="(intrinsics."infix =="(1, 2), intrinsics."infix !="(1, 2)); intrinsics."infix !="(intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1)); intrinsics."infix =="(intrinsics."infix =="(1, 1), true); intrinsics."infix =="(intrinsics."infix !="("a", "b"), true); intrinsics."infix !="(intrinsics."infix =="(nan, nan), intrinsics."infix !="(nan, nan))
 --
 
 $ fvi --no-read --write-format=compact --load-from=opposite.flan
@@ -47,35 +47,35 @@ true
 # The methods take two arguments.
 #
 
-$ fvi --no-read 'intrinsics."infix =="()'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="()'
 --
 stderr:
 program:1:1-23: Method `."infix =="()` takes 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."infix =="(1)'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1)'
 --
 stderr:
 program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."infix =="(1, 2, 3)'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1, 2, 3)'
 --
 stderr:
 program:1:1-30: Method `."infix =="()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."infix !="(1)'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(1)'
 --
 stderr:
 program:1:1-24: Method `."infix !="()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."infix !="(...[1, 2, 3, 4])'
+$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(...[1, 2, 3, 4])'
 --
 stderr:
 program:1:1-38: Method `."infix !="()` takes 2 arguments; got 4.
@@ -86,14 +86,14 @@ exit 1
 # An argument which produces `void` is an error, in either place.
 #
 
-$ fvi --no-read 'intrinsics."infix =="(iota().name, 1)'
+$ fvi --no-read 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix =="(iota().name, 1)'
 --
 stderr:
 program:1:23-33: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."infix !="(1, iota().name)'
+$ fvi --no-read 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix !="(1, iota().name)'
 --
 stderr:
 program:1:26-36: Cannot use an expression which produces `void` as a method argument.
@@ -106,6 +106,8 @@ exit 1
 #
 
 methods.flan:
+import { iota, stderr, stdout } from cap:
+
 [(1)."op =="(1), (1)."op =="(2)]
 ["a"."op =="("a"), "a"."op =="("b")]
 [null."op =="(null), undefined."op =="(undefined), true."op =="(false), @a."op =="(@a)]
@@ -150,7 +152,7 @@ program:1:1-15: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read 'iota."op =="(iota.iota)'
+$ fvi --no-read 'import { iota } from cap:; iota."op =="(iota.iota)'
 --
 stderr:
 program:1:1-23: Cannot compare values of different types: `object`, `iota`.
@@ -175,7 +177,7 @@ program:1:1-17: Method `."op =="()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '(1)."op =="(iota().name)'
+$ fvi --no-read 'import { iota } from cap:; (1)."op =="(iota().name)'
 --
 stderr:
 program:1:13-23: Cannot use an expression which produces `void` as a method argument.

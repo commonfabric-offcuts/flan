@@ -14,7 +14,7 @@ series.fval:
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.type; iota.iota.type; iota.iota.name; iota.iota.sequence'
+  'import { iota } from cap:; iota.type; iota.iota.type; iota.iota.name; iota.iota.sequence'
 @object
 @iota
 "iota"
@@ -29,26 +29,26 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdout.iota.name; stderr.iota.name; iota().name; iota().sequence'
+  'import { iota, stderr, stdout } from cap:; stdout.iota.name; stderr.iota.name; iota().name; iota().sequence'
 "stdout"
 "stderr"
 1
 --
 
 $ fvi --no-read --write-format=compact \
-  'iota.iota."get name"(); iota()."get name"(); iota.iota.name.length'
+  'import { iota } from cap:; iota.iota."get name"(); iota()."get name"(); iota.iota.name.length'
 "iota"
 4
 --
 
-$ fvi --no-read 'iota().name.type'
+$ fvi --no-read 'import { iota } from cap:; iota().name.type'
 --
 stderr:
 program:1:1-16: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
-$ fvi --no-read '[iota().name]'
+$ fvi --no-read 'import { iota } from cap:; [iota().name]'
 --
 stderr:
 program:1:2-12: Cannot use an expression which produces `void` as a method argument.
@@ -61,7 +61,7 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota().type; iota().sequence; [iota().sequence, iota().sequence]'
+  'import { iota } from cap:; iota().type; iota().sequence; [iota().sequence, iota().sequence]'
 @iota
 1
 [2,3]
@@ -72,7 +72,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.iota.name; iota.iota.sequence; iota().sequence; iota.iota.sequence; iota().sequence'
+  'import { iota } from cap:; iota.iota.name; iota.iota.sequence; iota().sequence; iota.iota.sequence; iota().sequence'
 "iota"
 -1
 0
@@ -84,7 +84,7 @@ $ fvi --no-read --write-format=compact \
 # The run is one vat: the count goes on from one input value to the next.
 #
 
-$ fvi --write-format=compact '[it, iota().sequence]; iota().sequence' \
+$ fvi --write-format=compact 'import { iota } from cap:; [it, iota().sequence]; iota().sequence' \
   < series.fval
 ["a",0]
 1
@@ -98,7 +98,7 @@ $ fvi --write-format=compact '[it, iota().sequence]; iota().sequence' \
 # Each run counts from 0.
 #
 
-$ fvi --no-read --write-format=compact 'iota().sequence'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().sequence'
 0
 --
 
@@ -106,49 +106,49 @@ $ fvi --no-read --write-format=compact 'iota().sequence'
 # The getters the two types do not have.
 #
 
-$ fvi --no-read 'iota().iota'
+$ fvi --no-read 'import { iota } from cap:; iota().iota'
 --
 stderr:
 program:1:1-11: Cannot get `.iota` of a value of type `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota().name()'
+$ fvi --no-read 'import { iota } from cap:; iota().name()'
 --
 stderr:
 program:1:1-13: Cannot call `.name()` on a value of type `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota()[0]'
+$ fvi --no-read 'import { iota } from cap:; iota()[0]'
 --
 stderr:
 program:1:1-9: Cannot index a value of type `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota.sequence'
+$ fvi --no-read 'import { iota } from cap:; iota.sequence'
 --
 stderr:
 program:1:1-13: Cannot get `.sequence` of `iota`: it has no such getter.
 --
 exit 1
 
-$ fvi --no-read 'iota.length'
+$ fvi --no-read 'import { iota } from cap:; iota.length'
 --
 stderr:
 program:1:1-11: Cannot get `.length` of `iota`: it has no such getter.
 --
 exit 1
 
-$ fvi --no-read 'iota[0]'
+$ fvi --no-read 'import { iota } from cap:; iota[0]'
 --
 stderr:
 program:1:1-7: Cannot index `iota`: it has no method `op []`.
 --
 exit 1
 
-$ fvi --no-read 'iota.name()'
+$ fvi --no-read 'import { iota } from cap:; iota.name()'
 --
 stderr:
 program:1:1-11: Cannot call `.name()` on `iota`: it has no such method.

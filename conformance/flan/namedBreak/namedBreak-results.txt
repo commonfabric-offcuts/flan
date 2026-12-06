@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact 'block k { break k => 1; => 2 }; block k 
 # What comes after the `break` is not evaluated.
 #
 
-$ flan --eval 'block k { stdout.printStr("a\n"); break k => void; stdout.printStr("b\n") }'
+$ flan --eval 'import { stdout } from cap:; block k { stdout.printStr("a\n"); break k => void; stdout.printStr("b\n") }'
 a
 --
 
@@ -65,7 +65,7 @@ $ fvi --no-read --write-format=compact 'block k { while (true) { break k => @blo
 # of class `Breaker`, passed and called with its method `break`.
 #
 
-$ fvi --no-read --write-format=compact 'block k { => [(breaker k).class == core.Breaker, breaker k.class.name, core.Breaker.superclass == core.Base] }'
+$ fvi --no-read --write-format=compact 'import { Base, Breaker } from core:base; block k { => [(breaker k).class == Breaker, breaker k.class.name, Breaker.superclass == Base] }'
 [true,@Breaker,true]
 --
 
@@ -79,7 +79,7 @@ $ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@
 # number.
 #
 
-$ fvi --no-read --write-format=compact 'block k { => [iota().sequence, (breaker k).iota.sequence] }; iota().sequence; core.Breaker.iota.sequence'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Breaker } from core:base; block k { => [iota().sequence, (breaker k).iota.sequence] }; iota().sequence; Breaker.iota.sequence'
 [1,0]
 2
 -12
@@ -103,8 +103,11 @@ $ flan --eval 'block done { break done => @early; => @late }'
 --
 
 find.flan:
+import { stdout } from cap:
+import { debug } from core:dataFormats
+
 const items = [3, 1, 4, 1, 5]
-core.dataFormats.debug.write(stdout, block found {
+debug.write(stdout, block found {
   if (items[2] == 4) { break found => 2 }
   => void
 })
@@ -150,7 +153,10 @@ $ fvi --no-read --write-format=compact '[(block k { break k => void; => 1 }) ?? 
 --
 
 prog.flan:
-core.dataFormats.debug.write(stdout, (block k {
+import { stdout } from cap:
+import { debug } from core:dataFormats
+
+debug.write(stdout, (block k {
   break k => void
   5
 }) ?? @none)

@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact '[false && ((1 / 0) == 1), true || ((1 / 
 # binds tighter than `&&`.
 #
 
-$ fvi --no-read --write-format=compact 'false && stdout.printStr("never") == 1; true || (stdout.printStr("never") == 1)'
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; false && stdout.printStr("never") == 1; true || (stdout.printStr("never") == 1)'
 false
 true
 --

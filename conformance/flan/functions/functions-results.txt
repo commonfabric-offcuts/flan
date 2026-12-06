@@ -84,7 +84,7 @@ $ fvi --no-read --write-format=compact 'const twice = fn (f, x) => f(f(x)); twic
 # named after the function, taking the next sequence number.
 #
 
-$ fvi --no-read --write-format=compact '(fn f() => 1).class == core.Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; iota().sequence'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Function } from core:base; (fn f() => 1).class == Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; iota().sequence'
 true
 "g"
 @unnamed
@@ -129,7 +129,7 @@ nums.fval:
 1 2 3
 --
 
-$ flan --eval 'while (true) { const v = core.dataFormats.fval1.read(stdin) ?? (break); const skip = fn () { continue }; if (v == 2) { skip() }; core.dataFormats.debug.write(stdout, v) }' < nums.fval
+$ flan --eval 'import { stdin, stdout } from cap:; import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? (break); const skip = fn () { continue }; if (v == 2) { skip() }; debug.write(stdout, v) }' < nums.fval
 1
 3
 --
@@ -228,10 +228,13 @@ $ fvi --no-read --write-format=compact '(fn (x) { return (x > 1) ? @big : @small
 --
 
 returnsVoid.flan:
+import { stdout } from cap:
+import { debug } from core:dataFormats
+
 (fn () {
   return
-  core.dataFormats.debug.write(stdout, @unreached)
-})() ?? core.dataFormats.debug.write(stdout, @none)
+  debug.write(stdout, @unreached)
+})() ?? debug.write(stdout, @none)
 --
 
 $ flan returnsVoid.flan
@@ -243,7 +246,7 @@ $ flan returnsVoid.flan
 # call; one whose body does takes one per call (for its breaker).
 #
 
-$ flan --eval 'const f = fn () => 1; const g = fn () { return 1 }; const a = iota().sequence; f(); f(); const b = iota().sequence; g(); g(); const c = iota().sequence; => [b - a, c - b]'
+$ flan --eval 'import { iota } from cap:; const f = fn () => 1; const g = fn () { return 1 }; const a = iota().sequence; f(); f(); const b = iota().sequence; g(); g(); const c = iota().sequence; => [b - a, c - b]'
 [
   1,
   3

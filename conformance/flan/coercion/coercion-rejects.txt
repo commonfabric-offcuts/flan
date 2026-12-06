@@ -53,14 +53,14 @@ program:1:1-12: Cannot convert a value of type `int` to `string`.
 --
 exit 1
 
-$ fvi --no-read '5 as core.Function'
+$ fvi --no-read 'import { Function } from core:base; 5 as Function'
 --
 stderr:
 program:1:1-18: Cannot convert a value of type `int` to class `Function`.
 --
 exit 1
 
-$ fvi --no-read 'stdout as @int'
+$ fvi --no-read 'import { stdout } from cap:; stdout as @int'
 --
 stderr:
 program:1:1-14: Cannot convert an object of class `OutputStream` to `int`.
@@ -74,7 +74,7 @@ program:1:6: The type of an `as` must be a type's `symbol` or a class; got a val
 --
 exit 1
 
-$ fvi --no-read '5 as stdout'
+$ fvi --no-read 'import { stdout } from cap:; 5 as stdout'
 --
 stderr:
 program:1:6-11: The type of an `as` must be a type's `symbol` or a class; got an object of class `OutputStream`.

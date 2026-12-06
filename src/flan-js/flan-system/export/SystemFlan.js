@@ -6,7 +6,6 @@ import { FlanArgError, FlanInternalError } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
 import { Environment, FlanRuntime } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricIntrinsics } from '@this/std-core';
 
 import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
 
@@ -15,10 +14,10 @@ import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
  * the same for every implementation (`src/flan-system/`, whose `README.md`
  * gives the module format), which the build embeds in this package. A
  * module is loaded the first time it is asked for, once per process: its
- * text parsed, checked to name nothing but the intrinsics and what it
- * imports (from the `core:` sources only, the default when preparing outside
- * a vat, so no `cap:`), and evaluated in the system modules' own vat, which
- * has no capabilities, giving the record
+ * text parsed, checked to name nothing but what it imports (from the
+ * `core:` sources only, the default when preparing outside a vat, so no
+ * `cap:`), and evaluated in the system modules' own vat, which has no
+ * capabilities, giving the record
  * of its functions. {@link SystemFlan.call} calls one of them from
  * JavaScript, with plain JS values in and out.
  *
@@ -37,16 +36,13 @@ export class SystemFlan {
   // Static members
   //
 
-  /** @type {string} The one name a module may use from outside itself. */
-  static #INTRINSICS_NAME = 'intrinsics';
-
   /** @type {Map<string, FabricRecord>} The modules loaded so far, by name. */
   static #modules = new Map();
 
   /**
    * @type {?Environment} The environment modules are evaluated in, made
-   * when the first one is loaded: the intrinsics alone, in the system
-   * modules' vat.
+   * when the first one is loaded: an empty one, in the system modules'
+   * vat.
    */
   static #environment = null;
 
@@ -255,7 +251,7 @@ export class SystemFlan {
 
   /**
    * Loads a module from its text: parses it, checks that it names nothing
-   * but the intrinsics and what it imports, prepares it (with the `core:`
+   * but what it imports, prepares it (with the `core:`
    * import sources alone, so that an import from any other is an error),
    * evaluates it, and checks that its result is a record of functions.
    *
@@ -274,14 +270,12 @@ export class SystemFlan {
         name, SystemFlan.#messageOf(e), e);
     }
 
-    const others = FreeVariables.of(program)
-      .filter((n) => (n !== SystemFlan.#INTRINSICS_NAME));
+    const others = FreeVariables.of(program);
 
     if (others.length !== 0) {
       throw FlanInternalError.systemFlan(name,
         `It names \`${others[0]}\`; a module may name nothing from outside`
-        + ` itself but \`${SystemFlan.#INTRINSICS_NAME}\` and what it`
-        + ' imports.');
+        + ' itself but what it imports.');
     }
 
     let result;
@@ -311,9 +305,8 @@ export class SystemFlan {
    */
   static #environmentOf() {
     if (SystemFlan.#environment === null) {
-      SystemFlan.#environment = Environment.fromBindings(
-        [[SystemFlan.#INTRINSICS_NAME, FabricIntrinsics.INSTANCE]],
-        new IotaFactory());
+      SystemFlan.#environment =
+        Environment.fromBindings([], new IotaFactory());
     }
 
     return SystemFlan.#environment;

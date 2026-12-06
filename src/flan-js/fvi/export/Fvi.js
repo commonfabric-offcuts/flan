@@ -34,12 +34,12 @@ export class Fvi {
    * @param {object} io The I/O environment: `version` (string, for
    *   `--version`); `argv` (the raw arguments of the invocation as the host
    *   presents them, the program first and then `args`, for
-   *   `globals.argv`); `isTTY` (whether stdout is a terminal); `columns`
+   *   `argv` in `cap:`); `isTTY` (whether stdout is a terminal); `columns`
    *   (the terminal's width, or `null`); `stderrIsTTY` and `stderrColumns`
    *   (the same of stderr; both optional, for no terminal); these facts
    *   are also what the program's `stdout` and `stderr` give as
    *   `isTerminal` and `columns`; `env` (the
-   *   environment variables, for color detection and `globals.env`);
+   *   environment variables, for color detection and `env` in `cap:`);
    *   `queryBackground()` (asks the terminal for its background color,
    *   returning `{ r, g, b }` or `null`; called at most once, and only for
    *   colored output to a terminal); `terminal` (optional: the

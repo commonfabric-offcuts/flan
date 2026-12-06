@@ -1,11 +1,9 @@
 import { FabricFunction, FabricIota } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import {
-  FabricBreaker, FabricFileSystem, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream, FabricTerminal
+  FabricBreaker, FabricFileSystem, FabricInputStream, FabricOutputStream,
+  FabricTerminal
 } from '@this/std-core';
-
-import { FabricCore } from '#x/FabricCore';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -17,20 +15,18 @@ import { FabricCore } from '#x/FabricCore';
 
 /**
  * @typedef {{ stdout: ?PrintSink, stderr: ?PrintSink, stdin: ?ByteSource,
- * fileSystem: ?FileOpener, exit: boolean, terminal: ?TerminalFacility,
- * intrinsics: FabricIntrinsics }}
+ * fileSystem: ?FileOpener, exit: boolean, terminal: ?TerminalFacility }}
  * TypeStreams What a vat's host supplies, by name: the print sinks of its
  * output streams, the byte source of its input stream, and the file opener
  * of its file system, each `null` if the vat has no such object; whether
  * the vat has an exit breaker, which only a host that catches its escape
- * gives it; the facility its terminal object reaches the controlling
+ * gives it; and the facility its terminal object reaches the controlling
  * terminal through, `null` for none (the vat has a terminal object either
- * way); and the intrinsics its evaluations are prepared with.
+ * way).
  */
 /**
  * @typedef {{ stdout?: ?PrintSink, stderr?: ?PrintSink, stdin?: ?ByteSource,
- * fileSystem?: ?FileOpener, exit?: boolean, terminal?: ?TerminalFacility,
- * intrinsics?: FabricIntrinsics }}
+ * fileSystem?: ?FileOpener, exit?: boolean, terminal?: ?TerminalFacility }}
  * TypeStreamOptions What {@link BuiltIns.make} is given, each optional.
  */
 /**
@@ -43,27 +39,25 @@ import { FabricCore } from '#x/FabricCore';
  */
 
 /**
- * The built-in objects, per the manual's runtime chapter: the function
- * `iota`, the output streams `stdout` and `stderr`, the intrinsics object
- * (`FabricIntrinsics`), whose methods the comparison, arithmetic, and
- * bitwise operators and the computed instance, array, and record literals
- * parse to calls of, the input stream `stdin`, and
- * the file system `fileSystem` (`FabricFileSystem`), the exit breaker
- * `exit` (`FabricBreaker.makeExit`), the terminal object `terminal`
- * (`FabricTerminal`), which every vat has; and `core`
- * (`FabricCore`), the system's things for general use, which is data and so
- * has no `iota`. Each vat makes its own, as the bindings of its standard
- * global environment ({@link BuiltIns.make}), but for the intrinsics object,
- * which is the one every vat shares.
+ * A vat's own built-in objects, per the manual's runtime chapter: the
+ * function `iota`, the output streams `stdout` and `stderr`, the input
+ * stream `stdin`, the file system `fileSystem` (`FabricFileSystem`), the
+ * exit breaker `exit` (`FabricBreaker.makeExit`), and the terminal object
+ * `terminal` (`FabricTerminal`), which every vat has. Each vat makes its own
+ * ({@link BuiltIns.make}); they are what its `cap:` import source holds
+ * (with the run's `args`, `argv`, and `env`). No name is bound in a
+ * program's global environment, which is empty: a program imports what it
+ * uses.
  *
  * The `iota` of a built-in object has a negative sequence number, fixed per
  * object whether or not the vat has the object (a stream or file system it
  * has no sink, source, or opener for), as the convention among this
  * project's implementations has it (see "Built-in objects' sequence
  * numbers" in `docs/development/implementation-notes.md`): `-1` through
- * `-5` for the first five, then `-14` for `fileSystem`, after the built-in
- * classes' numbers, `-15` for `exit`, and `-18` for `terminal`, after the
- * `Terminal` class's.
+ * `-3` for the first three, `-5` for `stdin` (`-4` is the intrinsics
+ * object's, which every vat shares), then `-14` for `fileSystem`, after the
+ * built-in classes' numbers, `-15` for `exit`, and `-18` for `terminal`,
+ * after the `Terminal` class's.
  */
 export class BuiltIns {
   //
@@ -104,17 +98,6 @@ export class BuiltIns {
           ? null
           : new FabricOutputStream(iota, streams.stderr);
       }
-    }),
-    Object.freeze({
-      name:     FabricIntrinsics.NAME,
-      sequence: FabricIntrinsics.SEQUENCE,
-      // The vat's intrinsics, by default the one shared standard set, whose
-      // `iota` has this place's sequence number
-      // (`FabricIntrinsics.SEQUENCE`), and so stands in for the one made
-      // here.
-      make: (/** @type {IotaFactory} */ iotaFactory_unused,
-          /** @type {FabricIota} */ iota_unused,
-          /** @type {TypeStreams} */ streams) => streams.intrinsics
     }),
     Object.freeze({
       name:     'stdin',
@@ -170,11 +153,10 @@ export class BuiltIns {
   static NAMES = Object.freeze(BuiltIns.#TABLE.map(({ name }) => name));
 
   /**
-   * Makes the built-in objects of a vat, as the bindings of its standard
-   * global environment: each object under its name, in the order of
-   * {@link BuiltIns.NAMES}, then `core` (`FabricCore`). A stream is
-   * made only if it is given its print sink or byte source; with none, the
-   * vat has no such stream, and its name is not bound.
+   * Makes the built-in objects of a vat: each object under its name, in the
+   * order of {@link BuiltIns.NAMES}. A stream is made only if it is given
+   * its print sink or byte source; with none, the vat has no such stream,
+   * and its name is absent.
    *
    * @param {IotaFactory} iotaFactory The vat's maker of `iota`s, which the
    *   function `iota`, and the file system for the streams it opens, make
@@ -191,10 +173,8 @@ export class BuiltIns {
    *   `FabricBreaker#exitStatusOf()`); and `terminal`, the facility the
    *   terminal object reaches the controlling terminal through (see
    *   `FabricTerminal`), `null` (the default) for none, in which case the
-   *   terminal object answers as "no terminal."; and `intrinsics`, the
-   *   intrinsics the vat's evaluations are prepared with, bound as
-   *   `intrinsics` (`FabricIntrinsics.STANDARD` by default).
-   * @returns {Map<string, BaseFabricValue>} The bindings.
+   *   terminal object answers as "no terminal."
+   * @returns {Map<string, BaseFabricValue>} The objects, by name.
    */
   static make(iotaFactory, streams = {}) {
     if ((streams === null) || (typeof streams !== 'object')) {
@@ -203,8 +183,7 @@ export class BuiltIns {
 
     const {
       stdout = null, stderr = null, stdin = null, fileSystem = null,
-      exit = false, terminal = null, intrinsics = FabricIntrinsics.STANDARD,
-      ...rest
+      exit = false, terminal = null, ...rest
     } = /** @type {TypeStreamOptions} */ (streams);
     const unknown = Object.keys(rest);
 
@@ -212,12 +191,10 @@ export class BuiltIns {
       throw FlanArgError.unknownOption('streams', unknown[0]);
     } else if (typeof exit !== 'boolean') {
       throw FlanArgError.mustBe('streams.exit', 'boolean');
-    } else if (!(intrinsics instanceof FabricIntrinsics)) {
-      throw FlanArgError.mustBe('streams.intrinsics', 'FabricIntrinsics');
     }
 
     const allStreams = Object.freeze(
-      { stdout, stderr, stdin, fileSystem, exit, terminal, intrinsics });
+      { stdout, stderr, stdin, fileSystem, exit, terminal });
     const result     = new Map();
 
     for (const { name, sequence, make } of BuiltIns.#TABLE) {
@@ -228,8 +205,6 @@ export class BuiltIns {
         result.set(name, value);
       }
     }
-
-    result.set('core', FabricCore.INSTANCE);
 
     return result;
   }

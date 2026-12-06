@@ -12,6 +12,8 @@
 #
 
 answers.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2) ?? @unordered, intrinsics."infix <=>"(2, 1) ?? @unordered]
 [intrinsics."infix <"(2, 2), intrinsics."infix <="(2, 2), intrinsics."infix >"(2, 2), intrinsics."infix >="(2, 2), intrinsics."infix <=>"(2, 2) ?? @unordered, intrinsics."infix <=>"(2, 2) ?? @unordered]
 [intrinsics."infix <"(3, 2), intrinsics."infix <="(3, 2), intrinsics."infix >"(3, 2), intrinsics."infix >="(3, 2), intrinsics."infix <=>"(3, 2) ?? @unordered, intrinsics."infix <=>"(2, 3) ?? @unordered]
@@ -32,33 +34,33 @@ $ fvi --no-read --write-format=compact --load-from=answers.flan
 # and which is an error where a value is needed.
 #
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(nan, 1.)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(nan, 1.)'
 --
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <=>"(nan, 1.); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix <=>"(nan, 1.); "after"'
 "before"
 "after"
 --
 
-$ fvi --no-read --write-format=compact '[intrinsics."infix <=>"(nan, 1.)]'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [intrinsics."infix <=>"(nan, 1.)]'
 --
 stderr:
 program:1:2-32: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'const c = intrinsics."infix <=>"(nan, 1.); c'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; const c = intrinsics."infix <=>"(nan, 1.); c'
 --
 stderr:
 program:1:11-41: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(nan, 1.) ?? "unordered"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(nan, 1.) ?? "unordered"'
 "unordered"
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1., 2.) ?? "unordered"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(1., 2.) ?? "unordered"'
 @"<"
 --
 
@@ -66,56 +68,56 @@ $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1., 2.) ?? "unord
 # Arity, and arguments which produce `void`.
 #
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <"(1)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <"(1)'
 --
 stderr:
 program:1:1-23: Method `."infix <"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <="(1)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <="(1)'
 --
 stderr:
 program:1:1-24: Method `."infix <="()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix >"(1)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix >"(1)'
 --
 stderr:
 program:1:1-23: Method `."infix >"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix >="(1)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix >="(1)'
 --
 stderr:
 program:1:1-24: Method `."infix >="()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(1)'
 --
 stderr:
 program:1:1-25: Method `."infix <=>"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <"(1, 2, 3)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <"(1, 2, 3)'
 --
 stderr:
 program:1:1-29: Method `."infix <"()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <"()'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <"()'
 --
 stderr:
 program:1:1-22: Method `."infix <"()` takes 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(iota().name, 1)'
+$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(iota().name, 1)'
 --
 stderr:
 program:1:24-34: Cannot use an expression which produces `void` as a method argument.
@@ -176,7 +178,7 @@ program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '[intrinsics."infix <"(1, 2), intrinsics."infix <"("b", "a")]'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [intrinsics."infix <"(1, 2), intrinsics."infix <"("b", "a")]'
 [true,false]
 --
 

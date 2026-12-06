@@ -28,8 +28,8 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * the second);
  * `instance`, which an instance with an expression in it parses to a call
  * of; `array` and `emptyArray`, which make arrays; and `record`, which makes
- * records. A Flan AST's `Intrinsics` node evaluates to it, and the standard
- * global environment binds it as `intrinsics`.
+ * records. A Flan AST's `Intrinsics` node evaluates to it, and the import
+ * source `core:intrinsics` holds it, as `intrinsics`.
  *
  * The intrinsics are a parameter of evaluation, which whatever prepares a
  * program for evaluation gives (a vat, by default the standard set): the

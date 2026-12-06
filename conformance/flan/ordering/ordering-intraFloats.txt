@@ -11,6 +11,8 @@
 #
 
 floats.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix <"(1.5, 2.5), intrinsics."infix <="(1.5, 2.5), intrinsics."infix >"(1.5, 2.5), intrinsics."infix >="(1.5, 2.5), intrinsics."infix <=>"(1.5, 2.5) ?? @unordered, intrinsics."infix <=>"(2.5, 1.5) ?? @unordered]
 [intrinsics."infix <"(2.5, 1.5), intrinsics."infix <="(2.5, 1.5), intrinsics."infix >"(2.5, 1.5), intrinsics."infix >="(2.5, 1.5), intrinsics."infix <=>"(2.5, 1.5) ?? @unordered, intrinsics."infix <=>"(1.5, 2.5) ?? @unordered]
 [intrinsics."infix <"(1.5, 1.5), intrinsics."infix <="(1.5, 1.5), intrinsics."infix >"(1.5, 1.5), intrinsics."infix >="(1.5, 1.5), intrinsics."infix <=>"(1.5, 1.5) ?? @unordered, intrinsics."infix <=>"(1.5, 1.5) ?? @unordered]
@@ -56,6 +58,8 @@ $ fvi --no-read --write-format=compact --load-from=floats.flan
 #
 
 quants.flan:
+import { intrinsics } from core:intrinsics
+
 [intrinsics."infix <"(#quant[m: 1], #quant[m: 2]), intrinsics."infix <="(#quant[m: 1], #quant[m: 2]), intrinsics."infix >"(#quant[m: 1], #quant[m: 2]), intrinsics."infix >="(#quant[m: 1], #quant[m: 2]), intrinsics."infix <=>"(#quant[m: 1], #quant[m: 2]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2], #quant[m: 1]) ?? @unordered]
 [intrinsics."infix <"(#quant[m: 2], #quant[m: 2]), intrinsics."infix <="(#quant[m: 2], #quant[m: 2]), intrinsics."infix >"(#quant[m: 2], #quant[m: 2]), intrinsics."infix >="(#quant[m: 2], #quant[m: 2]), intrinsics."infix <=>"(#quant[m: 2], #quant[m: 2]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2], #quant[m: 2]) ?? @unordered]
 [intrinsics."infix <"(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix <="(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix >"(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix >="(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix <=>"(#quant[m: 1.5], #quant[m: 2.5]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2.5], #quant[m: 1.5]) ?? @unordered]

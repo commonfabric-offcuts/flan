@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact '[true ? 1 : [][9], false ? (1 / 0) : 2]'
 [1,2]
 --
 
-$ fvi --no-read --write-format=compact 'true ? 1 : stdout.printStr("never")'
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; true ? 1 : stdout.printStr("never")'
 1
 --
 
@@ -102,10 +102,13 @@ $ fvi --no-read --write-format=compact '{ true ? 1 : 2; => 3 }'
 #
 
 multi.flan:
+import { stdout } from cap:
+import { debug } from core:dataFormats
+
 const x = (true
   ? @one
   : @two)
-core.dataFormats.debug.write(stdout, x)
+debug.write(stdout, x)
 --
 
 $ flan multi.flan

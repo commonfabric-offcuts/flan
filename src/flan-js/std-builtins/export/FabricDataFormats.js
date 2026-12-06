@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { Fvj1Parser } from '@this/codec-fvj1';
 import { JsonParser, JsoncParser } from '@this/codec-json';
-import { FabricInstance, FabricRecord, FabricSymbol } from '@this/data-model';
+import { FabricRecord } from '@this/data-model';
 
 import { DebugDataFormat } from '#p/DebugDataFormat';
 import { FlanCodeDataFormat } from '#p/FlanCodeDataFormat';
@@ -11,62 +11,14 @@ import { ValueDataFormat } from '#p/ValueDataFormat';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /**
- * The runtime library's `core.dataFormats`: the data formats (see
- * {@link FabricDataFormat}), by name. It is an `instance` tagged
- * {@link FabricDataFormats.TAG}, in the `core.` namespace, whose payload is
- * a record of the formats by name; the getter call of each name
- * (`core.dataFormats.fval1` and so on) is a shortcut to that payload field.
- * Like `core`, it is a runtime value, not a type of its own: data, with no
- * `iota`. The one instance, {@link FabricDataFormats.INSTANCE}, is shared by
- * every vat.
+ * The data formats (see {@link FabricDataFormat}), by name: what the import
+ * source `core:dataFormats` holds ({@link FabricDataFormats.RECORD}), and how
+ * tools that read and write outside a program find the format an option
+ * names ({@link FabricDataFormats.forNameElseNull}). The formats are shared
+ * by every vat.
  */
-export class FabricDataFormats extends FabricInstance {
-  /**
-   * Constructs the instance. Only {@link FabricDataFormats.INSTANCE} is made.
-   */
-  constructor() {
-    super(FabricDataFormats.TAG, new FabricRecord(
-      FabricDataFormats.#FORMATS.map((f) => [f.formatName, f])));
-  }
-
-  //
-  // Instance members
-  //
-
-  /** @returns {FabricDataFormat} The model method `get debug`. */
-  ['_model_get debug']() {
-    return FabricDataFormats.#DEBUG;
-  }
-
-  /** @returns {FabricDataFormat} The model method `get flanCode`. */
-  ['_model_get flanCode']() {
-    return FabricDataFormats.#FLAN_CODE;
-  }
-
-  /** @returns {FabricDataFormat} The model method `get fval1`. */
-  ['_model_get fval1']() {
-    return FabricDataFormats.#FVAL1;
-  }
-
-  /** @returns {FabricDataFormat} The model method `get fvj1`. */
-  ['_model_get fvj1']() {
-    return FabricDataFormats.#FVJ1;
-  }
-
-  /** @returns {FabricDataFormat} The model method `get json`. */
-  ['_model_get json']() {
-    return FabricDataFormats.#JSON;
-  }
-
-  /** @returns {FabricDataFormat} The model method `get jsonc`. */
-  ['_model_get jsonc']() {
-    return FabricDataFormats.#JSONC;
-  }
-
-  /** @returns {FabricDataFormat} The model method `get string`. */
-  ['_model_get string']() {
-    return FabricDataFormats.#STRING;
-  }
+export class FabricDataFormats {
+  // @defaultConstructor
 
   //
   // Static members
@@ -102,13 +54,11 @@ export class FabricDataFormats extends FabricInstance {
   ]);
 
   /**
-   * @type {FabricSymbol} The tag, `@core.DataFormats`: in the `core.`
-   * namespace, with no version, since it is not for interchange.
+   * @type {FabricRecord} The formats, by name, in name order: what
+   * `core:dataFormats` holds.
    */
-  static TAG = new FabricSymbol('core.DataFormats');
-
-  /** @type {FabricDataFormats} The one instance. */
-  static INSTANCE = new FabricDataFormats();
+  static RECORD = new FabricRecord(
+    FabricDataFormats.#FORMATS.map((f) => [f.formatName, f]));
 
   /**
    * Gets a format by name, as tools that read and write outside a program
@@ -124,7 +74,6 @@ export class FabricDataFormats extends FabricInstance {
   }
 
   static {
-    // Deliberately not registered: this is an `instance`, not a type.
     Object.freeze(this);
   }
 }
