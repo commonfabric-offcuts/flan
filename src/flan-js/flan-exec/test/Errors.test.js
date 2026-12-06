@@ -67,7 +67,9 @@ describe('the AST nodes', () => {
     expect(node.kind).toBe('try');
     expect(node.catchName).toBe('e');
     expect(node.tag.string).toBe('core.flan.ast.Try@1');
-    expect([.../** @type {*} */ (node.payload).keys()])
+    const keysOf = (/** @type {*} */ n) => [...n.payload.keys()];
+
+    expect(keysOf(node))
       .toEqual(['body', 'catchName', 'finally', 'handler']);
     expect(FlanAst.isExpression(node)).toBe(true);
   });
@@ -85,8 +87,10 @@ describe('the AST nodes', () => {
 
     expect(plain.kind).toBe('throw');
     expect(plain.keywords).toBeNull();
-    expect([.../** @type {*} */ (plain.payload).keys()]).toEqual(['problem']);
-    expect([.../** @type {*} */ (braced.payload).keys()])
+    const keysOf = (/** @type {*} */ n) => [...n.payload.keys()];
+
+    expect(keysOf(plain)).toEqual(['problem']);
+    expect(keysOf(braced))
       .toEqual(['keywords', 'problem']);
   });
 
@@ -232,8 +236,10 @@ describe('evaluation', () => {
     const program = FlanParser.parseEvalProgram(
       'try { throw #a@1(1) } catch (e) { => 1 }', 'program');
 
-    expect(FlanRuntime.prepareProgram(program)
-      .evaluateElseNull(vat.globalEnvironment).value).toBe(1n);
+    const result = /** @type {*} */ (FlanRuntime.prepareProgram(program)
+      .evaluateElseNull(vat.globalEnvironment));
+
+    expect(result.value).toBe(1n);
   });
 
   test('a `throw` of neither an `Error` nor a pickle is an error', () => {
@@ -244,8 +250,9 @@ describe('evaluation', () => {
   });
 
   test('a `Throw` with another keyword (from data) is an error', () => {
-    const node = Throw.of(Literal.of(FlanParser.parseExpression('#a@1(1)')
-      .value), Literal.of(new FabricRecord([['nope', new FabricInt(1n)]])));
+    const problem = /** @type {*} */ (FlanParser.parseExpression('#a@1(1)'));
+    const node    = Throw.of(Literal.of(problem.value),
+      Literal.of(new FabricRecord([['nope', new FabricInt(1n)]])));
 
     expect(() => FlanRuntime.prepareExpression(node)
       .evaluateElseNull(new Vat(ImportSources.CORE).globalEnvironment))

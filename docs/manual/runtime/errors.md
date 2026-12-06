@@ -20,8 +20,9 @@ Runtime library: rendering errors
 
 ```
 $ fvi --no-read --write-format=compact 'import { locationOf, messageOf } from core:errors
-try { => [1][5] } catch (e) { => [messageOf(e), locationOf(e.stack[0].span), locationOf(e.stack[0].span, "try { => [1][5] }")] }'
-["Index 5 out of range (length 1).","program@9+6","program:1:10-15"]
+const e = try { => [1][5] } catch (e) { => e }
+[messageOf(e), locationOf(e.stack[0][@span]), locationOf({ start: 3, length: 3 }, "ab\ncdef")]'
+["Index 5 out of range (length 1).","program@69+6","2:1-3"]
 ```
 
 An uncaught error is reported, by `fvi` and `flan`, as `<location>:

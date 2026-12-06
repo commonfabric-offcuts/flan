@@ -21,8 +21,8 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('base');
 
     expect([...record.keys()].sort()).toStrictEqual([
-      'Base', 'Breaker', 'Class', 'FileSystem', 'Function', 'InputStream',
-      'Intrinsics', 'OutputStream', 'Terminal'
+      'Base', 'Breaker', 'Class', 'Error', 'FileSystem', 'Function',
+      'InputStream', 'Intrinsics', 'OutputStream', 'Terminal'
     ]);
     expect([...record.values()].every((v) => v instanceof FabricClass))
       .toBe(true);
@@ -68,11 +68,17 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('');
 
     expect([...record.keys()].sort()).toStrictEqual(
-      ['base', 'dataFormats', 'intrinsics', 'tty']);
+      ['base', 'dataFormats', 'errors', 'intrinsics', 'tty']);
 
     for (const name of record.keys()) {
       expect(record.getElseNull(name)).toBe(recordOf(name));
     }
+  });
+
+  test('`core:errors` holds `locationOf` and `messageOf`', () => {
+    const record = recordOf('errors');
+
+    expect([...record.keys()]).toStrictEqual(['locationOf', 'messageOf']);
   });
 
   test('has no other sources', () => {

@@ -118,7 +118,7 @@ describe('FabricErrors', () => {
   const functionOf = (/** @type {string} */ name) =>
     /** @type {FabricFunction} */ (FabricErrors.RECORD.getElseNull(name));
   const call = (/** @type {string} */ name, ...args) =>
-    functionOf(name).call(args);
+    /** @type {*} */ (functionOf(name).call(args));
 
   test('holds `messageOf` and `locationOf`, with their numbers', () => {
     expect([...FabricErrors.RECORD.keys()])
