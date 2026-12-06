@@ -1,7 +1,38 @@
 import {
-  FlanArgError, FlanParser, FlanRuntime, Fval1Parser, PrintFormat,
-  TextPrintSink, ValueFormatter, Vat
+  FabricDataFormats, FlanArgError, FlanParser, FlanRuntime, Fval1Parser,
+  PrintFormat, TextPrintSink, ValueFormatter, Vat
 } from '@this/flan';
+
+/** @typedef {import('@this/flan').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects,
+ * its intrinsics, and the data formats bound under their names, as a
+ * program would import them (from `cap:`, `core:intrinsics`, and
+ * `core:dataFormats`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const [name, format] of FabricDataFormats.RECORD.entries()) {
+    env = env.with(name, format);
+  }
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
 
 /**
  * Parses the text of an expression and prepares it for evaluation.
@@ -26,15 +57,15 @@ describe('TextPrintSink', () => {
       stdout: new TextPrintSink((text) => out.push(text)),
       stderr: new TextPrintSink((text) => err.push(text))
     });
-    const env = vat.globalEnvironment;
+    const env = envOf(vat);
     const run = (text) =>
       prepare(text).evaluateElseNull(env);
 
     run('stdout.printStr("a")');
-    run('core.dataFormats.debug.write(stdout, [1, "x"])');
-    run('core.dataFormats.json.write(stderr, [1.5, "x"], layout: @compact)');
-    run('core.dataFormats.debug.write(stdout, iota)');
-    run('core.dataFormats.jsonc.write(stdout, 1.5, prefixed: true)');
+    run('debug.write(stdout, [1, "x"])');
+    run('json.write(stderr, [1.5, "x"], layout: @compact)');
+    run('debug.write(stdout, iota)');
+    run('jsonc.write(stdout, 1.5, prefixed: true)');
 
     expect(out.join('')).toBe(
       'a[\n  1,\n  "x"\n]\n#object(iota)\n// -*- jsonc -*-\n1.5\n');
@@ -45,9 +76,9 @@ describe('TextPrintSink', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
-      prepare(text).evaluateElseNull(vat.globalEnvironment);
+      prepare(text).evaluateElseNull(envOf(vat));
 
-    expect(() => run('core.dataFormats.fval1.write(stdout, iota)')).toThrow(
+    expect(() => run('fval1.write(stdout, iota)')).toThrow(
       'Cannot write a value of type `object` as FVAL1.');
     expect(out).toStrictEqual([]);
   });
@@ -56,18 +87,18 @@ describe('TextPrintSink', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
-      prepare(text).evaluateElseNull(vat.globalEnvironment);
+      prepare(text).evaluateElseNull(envOf(vat));
 
-    run('core.dataFormats.fval1.write(stdout, [1, "x"], layout: @compact, incrementalWrites: true)');
+    run('fval1.write(stdout, [1, "x"], layout: @compact, incrementalWrites: true)');
     expect(out.join('')).toBe('[1,"x"]\n');
 
     out.length = 0;
-    expect(() => run('core.dataFormats.fval1.write(stdout, [1, iota], layout: @compact, incrementalWrites: true)'))
+    expect(() => run('fval1.write(stdout, [1, iota], layout: @compact, incrementalWrites: true)'))
       .toThrow('Cannot write a value of type `object` as FVAL1.');
     expect(out.join('')).toBe('[1,');
 
     out.length = 0;
-    expect(() => run('core.dataFormats.fval1.write(stdout, [1, iota], layout: @compact, incrementalWrites: false)'))
+    expect(() => run('fval1.write(stdout, [1, iota], layout: @compact, incrementalWrites: false)'))
       .toThrow('Cannot write a value of type `object` as FVAL1.');
     expect(out).toStrictEqual([]);
   });

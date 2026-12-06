@@ -11,6 +11,32 @@ import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 /**
  * Parses the text of an expression and prepares it for evaluation.
  *
@@ -947,7 +973,7 @@ describe('write()', () => {
     ${'#T@1(iota())'}    | ${'iota'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
-      prepare(text).evaluate(new Vat().globalEnvironment);
+      prepare(text).evaluate(envOf(new Vat()));
 
     for (const format of Fval1Stringifier.FORMATS) {
       expect(() => Fval1Stringifier.stringify(value, format))

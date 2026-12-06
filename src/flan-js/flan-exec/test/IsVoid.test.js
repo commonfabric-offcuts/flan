@@ -7,6 +7,32 @@ import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
   printStr:   () => null,
@@ -26,7 +52,7 @@ const run = (text) => {
     FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
   const vat      = new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
   const result   = prepared.evaluateElseNull(
-    vat.globalEnvironment.with('n', new FabricInt(5n)).withVoid('v'));
+    envOf(vat).with('n', new FabricInt(5n)).withVoid('v'));
 
   return (result === null) ? null : /** @type {*} */ (result).value;
 };
@@ -74,7 +100,7 @@ describe('IsVoid', () => {
     test('evaluates to whether its expression produces `void`', () => {
       const evaluate = (/** @type {*} */ expr) =>
         FlanRuntime.prepareExpression(IsVoid.of(expr))
-          .evaluateElseNull(new Vat().globalEnvironment);
+          .evaluateElseNull(envOf(new Vat()));
 
       expect(evaluate(Literal.of(new FabricInt(1n)))).toBe(FabricBoolean.FALSE);
       expect(evaluate(FlanParser.parseExpression('void')))
@@ -131,7 +157,7 @@ describe('IsVoid', () => {
       });
       const result  = FlanRuntime.prepareExpression(
         FlanParser.parseExpression('[stdout.printStr("a")?, stdout.printStr("b")?]'))
-        .evaluateElseNull(vat.globalEnvironment);
+        .evaluateElseNull(envOf(vat));
 
       expect(printed).toEqual(['a', 'b']);
       expect(/** @type {*} */ (result).getElseNull(0))

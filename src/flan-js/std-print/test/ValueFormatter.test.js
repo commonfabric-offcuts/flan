@@ -1,8 +1,34 @@
 import {
-  AnsiRenderer, FlanRuntimeError, FlanParser, FlanRuntime, Fval1Parser,
-  PrintFormat, PrintStyle, PrintTextStyle, SpanKind, TextPrintSink,
-  ValueFormatter, ValuePrinter, Vat
+  AnsiRenderer, FabricDataFormats, FlanRuntimeError, FlanParser, FlanRuntime,
+  Fval1Parser, PrintFormat, PrintStyle, PrintTextStyle, SpanKind,
+  TextPrintSink, ValueFormatter, ValuePrinter, Vat
 } from '@this/flan';
+
+/** @typedef {import('@this/flan').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
 
 /**
  * Parses the text of an expression and prepares it for evaluation.
@@ -66,10 +92,12 @@ const rendererFor = (format) => {
  * @returns {string} What it printed.
  */
 const printed = (text) => {
-  const out = [];
-  const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
+  const out     = [];
+  const vat     = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
+  const program = FlanParser.parseEvalProgram('import { stdout } from cap:\n'
+    + `import { debug } from core:dataFormats\n${text}`);
 
-  prepare(text).evaluateElseNull(vat.globalEnvironment);
+  vat.prepareProgram(program).evaluateElseNull(vat.globalEnvironment);
 
   return out.join('');
 };
@@ -323,7 +351,7 @@ describe('ValuePrinter', () => {
   test('writes what was made of a value which cannot be written, then throws', () => {
     const vat   = new Vat();
     const value = prepare('[1, iota]')
-      .evaluate(vat.globalEnvironment);
+      .evaluate(envOf(vat));
 
     // Plain text goes on as it is made; a rendering, a whole line at a time.
     /** @type {Array<[PrintFormat, string]>} */
@@ -475,7 +503,7 @@ describe('a stream printing a string in a style', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
-      prepare(text).evaluateElseNull(vat.globalEnvironment);
+      prepare(text).evaluateElseNull(envOf(vat));
 
     expect(() => run('stdout.printStr("x", color: @rgb)'))
       .toThrow('Method `.printStr()` takes no keyword argument `color`.');
@@ -496,30 +524,30 @@ describe('a stream printing by a style', () => {
   const STYLE = `palette: ${PALETTE}`;
 
   test('prints plain text with no palette, and by an empty one', () => {
-    expect(printed('core.dataFormats.debug.write(stdout, [1], layout: @compact)'))
+    expect(printed('debug.write(stdout, [1], layout: @compact)'))
       .toBe('[1]\n');
     expect(printed(
-      'core.dataFormats.debug.write(stdout, [1], layout: @compact, palette: {}, width: 80)'))
+      'debug.write(stdout, [1], layout: @compact, palette: {}, width: 80)'))
       .toBe('[1]\n');
   });
 
   test('prints a styled value, each span reset, and then a newline', () => {
     expect(printed(
-      `core.dataFormats.debug.write(stdout, [1, "x"], layout: @compact, ${STYLE})`))
+      `debug.write(stdout, [1, "x"], layout: @compact, ${STYLE})`))
       .toBe('[\x1b[34m1\x1b[0m,\x1b[32m"x"\x1b[0m]\n');
   });
 
   test('prints each color in the form the palette gives it in', () => {
     const by = (color) => {
       return printed(
-        `core.dataFormats.debug.write(stdout, "x", layout: @compact, palette: { string: { color: "${color}" } })`);
+        `debug.write(stdout, "x", layout: @compact, palette: { string: { color: "${color}" } })`);
     };
 
     expect(by('green')).toBe('\x1b[32m"x"\x1b[0m\n');
     expect(by('xterm2')).toBe('\x1b[38;5;2m"x"\x1b[0m\n');
     expect(by('#00cd00')).toBe('\x1b[38;2;0;205;0m"x"\x1b[0m\n');
     expect(printed(
-      'core.dataFormats.debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: {'
+      'debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: {'
       + ' key: { color: "red" }, int: { color: "xterm28" },'
       + ' string: { color: "#a6e22e", background: "brightBlack" } })'))
       .toBe('{\x1b[31ma\x1b[0m:[\x1b[38;5;28m1\x1b[0m,'
@@ -529,7 +557,7 @@ describe('a stream printing by a style', () => {
   test('styles only what the palette names', () => {
     const at = (palette) => {
       return printed(
-        `core.dataFormats.debug.write(stdout, [1, "x"], layout: @compact, palette: ${palette})`);
+        `debug.write(stdout, [1, "x"], layout: @compact, palette: ${palette})`);
     };
 
     expect(at('{ int: { color: "red" } }')).toBe('[\x1b[31m1\x1b[0m,"x"]\n');
@@ -541,23 +569,23 @@ describe('a stream printing by a style', () => {
   test('wraps plain text at a width, with no escape sequence', () => {
     const long = `"${'x'.repeat(100)}"`;
     const text =
-      printed(`core.dataFormats.debug.write(stdout, ${long}, layout: @compact, width: 50)`);
+      printed(`debug.write(stdout, ${long}, layout: @compact, width: 50)`);
 
     expect(text.split('\n')).toHaveLength(4);
     expect(text).not.toContain('\x1b');
     expect(text.endsWith('"\n')).toBe(true);
     expect(printed(
-      `core.dataFormats.debug.write(stdout, ${long}, layout: @compact, width: @none)`))
+      `debug.write(stdout, ${long}, layout: @compact, width: @none)`))
       .toBe(`${long}\n`);
     expect(printed(
-      `core.dataFormats.debug.write(stdout, ${long}, layout: @compact, palette: {}, width: 50)`))
+      `debug.write(stdout, ${long}, layout: @compact, palette: {}, width: 50)`))
       .toBe(text);
   });
 
   test('wraps at a width, and not without one', () => {
     const long    = `"${'x'.repeat(100)}"`;
     const options = `layout: @compact, ${STYLE}`;
-    const write   = 'core.dataFormats.debug.write';
+    const write   = 'debug.write';
     const narrow  = printed(`${write}(stdout, ${long}, ${options}, width: 50)`);
     const wide    = printed(`${write}(stdout, ${long}, ${options})`);
     const none    =
@@ -572,19 +600,20 @@ describe('a stream printing by a style', () => {
     const out = [];
     const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
-      prepare(text).evaluateElseNull(vat.globalEnvironment);
+      prepare(text).evaluateElseNull(envOf(vat)
+        .with('debug', FabricDataFormats.forNameElseNull('debug')));
 
-    expect(() => run('core.dataFormats.debug.write(stdout, 1, color: @rgb, palette: {})'))
+    expect(() => run('debug.write(stdout, 1, color: @rgb, palette: {})'))
       .toThrow('Method `.write()` takes no keyword argument `color`.');
-    expect(() => run('core.dataFormats.debug.write(stdout, 1, color: @none)'))
+    expect(() => run('debug.write(stdout, 1, color: @none)'))
       .toThrow('Method `.write()` takes no keyword argument `color`.');
     expect(() => run(
-      'core.dataFormats.debug.write(stdout, 1, palette: { int: { color: { rgb: "#c00" } } })'))
+      'debug.write(stdout, 1, palette: { int: { color: { rgb: "#c00" } } })'))
       .toThrow('Invalid color: must be one color, as a string');
     expect(() => run(
-      'core.dataFormats.debug.write(stdout, 1, palette: {}, width: 12)'))
+      'debug.write(stdout, 1, palette: {}, width: 12)'))
       .toThrow(FlanRuntimeError);
-    expect(() => run('core.dataFormats.debug.write(stdout, 1, width: 12)'))
+    expect(() => run('debug.write(stdout, 1, width: 12)'))
       .toThrow(FlanRuntimeError);
     expect(out).toStrictEqual([]);
   });

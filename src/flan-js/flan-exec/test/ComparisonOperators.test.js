@@ -5,6 +5,32 @@ import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 /**
  * Parses the text of an expression, from a source named `test`, and prepares
  * it for evaluation; a runtime error from it says, in its message, what text
@@ -52,7 +78,7 @@ const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
  * @returns {*} The result, or `null` for `void`.
  */
 const run = (text) => prepare(text).evaluateElseNull(
-  newVat().globalEnvironment.with('x', new FabricInt(7n)));
+  envOf(newVat()).with('x', new FabricInt(7n)));
 
 /**
  * Evaluates a program in a new vat's standard global environment.
@@ -64,7 +90,7 @@ const runProgram = (text) => {
   /** @type {Array<*>} */
   const results = [];
 
-  prepareTopLevelProgram(text).run(newVat().globalEnvironment,
+  prepareTopLevelProgram(text).run(envOf(newVat()),
     (v) => { results.push(/** @type {*} */ (v).value); });
 
   return results;
@@ -112,7 +138,7 @@ describe('the comparison operators', () => {
   });
 
   test('call the intrinsics object\'s method, with the two operands', () => {
-    const env = newVat().globalEnvironment;
+    const env = envOf(newVat());
 
     expect(prepare('1 :==: [2, 3].length')
       .evaluate(env.with('op :==:', env.lookup('iota'))))
@@ -228,7 +254,7 @@ describe('the comparison operators', () => {
 
     expect(FreeVariables.of(parsed)).toStrictEqual(['x']);
     expect(FlanRuntime.prepareExpression(parsed).evaluate(
-      newVat().globalEnvironment.with('x', new FabricInt(7n))))
+      envOf(newVat()).with('x', new FabricInt(7n))))
       .toBe(FabricBoolean.from(false));
   });
 });
@@ -288,7 +314,7 @@ describe('the ordering operators', () => {
       expect(FreeVariables.of(written)).toStrictEqual(['intrinsics', 'x']);
       expect(FreeVariables.of(sugared)).toStrictEqual(['x']);
 
-      const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
+      const env = envOf(newVat()).with('x', new FabricInt(7n));
 
       expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
         .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
@@ -360,7 +386,7 @@ describe('the ordering operators', () => {
   test('read the same from text delivered a character at a time', () => {
     const text   = '[x :<=>: 7, x:<:8, x :>=: 8, x :<=: 7, x :>: 7]';
     const chunks = [...text][Symbol.iterator]();
-    const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
+    const env    = envOf(newVat()).with('x', new FabricInt(7n));
     const result = prepare(chunks).evaluate(env);
 
     expect(result.equals(
@@ -417,7 +443,7 @@ describe('the intra-type equality operators', () => {
     expect(FreeVariables.of(written)).toStrictEqual(['intrinsics', 'x']);
     expect(FreeVariables.of(sugared)).toStrictEqual(['x']);
 
-    const env = newVat().globalEnvironment.with('x', new FabricInt(7n));
+    const env = envOf(newVat()).with('x', new FabricInt(7n));
 
     expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
       .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
@@ -506,7 +532,7 @@ describe('the intra-type equality operators', () => {
   test('read the same from text delivered a character at a time', () => {
     const text   = '[x == 7, x!=7, x == 8, x != 8]';
     const chunks = [...text][Symbol.iterator]();
-    const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
+    const env    = envOf(newVat()).with('x', new FabricInt(7n));
     const result = prepare(chunks).evaluate(env);
 
     expect(result.equals(
@@ -596,7 +622,7 @@ describe('the intra-type ordering operators', () => {
       expect(FreeVariables.of(written)).toStrictEqual(['intrinsics', 'x']);
       expect(FreeVariables.of(sugared)).toStrictEqual(['x']);
 
-      const env = newVat().globalEnvironment.with('x', newVat().makeIota());
+      const env = envOf(newVat()).with('x', newVat().makeIota());
 
       expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
         .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
@@ -672,7 +698,7 @@ describe('the intra-type ordering operators', () => {
   test('read the same from text delivered a character at a time', () => {
     const text   = '[x < 8, x<=7, x > 7, x>=8, x <=> 7, x<=>8]';
     const chunks = [...text][Symbol.iterator]();
-    const env    = newVat().globalEnvironment.with('x', new FabricInt(7n));
+    const env    = envOf(newVat()).with('x', new FabricInt(7n));
     const result = prepare(chunks).evaluate(env);
 
     expect(result.equals(

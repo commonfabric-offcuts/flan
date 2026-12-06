@@ -10,6 +10,29 @@ import {
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
 /**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of BuiltIns.NAMES) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
+/**
  * Parses the text of an expression, from a source named `test`, and prepares
  * it for evaluation; a runtime error from it says, in its message, what text
  * its span covers (see `withSpanText()`).
@@ -35,37 +58,48 @@ const QUIET_SINK = Object.freeze({
  * @returns {*} The result.
  */
 const evaluate = (vat, text) =>
-  prepare(text).evaluate(vat.globalEnvironment);
+  prepare(text).evaluate(envOf(vat));
 
 describe('Vat', () => {
-  test('the standard global environment binds the built-in objects', () => {
+  test('the global environment binds no names', () => {
     const vat = new Vat({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 }
     });
     const env = vat.globalEnvironment;
 
     expect(env).toBeInstanceOf(Environment);
-    expect(env.names).toStrictEqual(
-      [...BuiltIns.NAMES.filter(
-        (name) => (name !== 'fileSystem') && (name !== 'exit')), 'core']
-        .sort());
-    expect(env.lookup('iota')).toBeInstanceOf(FabricFunction);
-    expect(env.lookup('stdout')).toBeInstanceOf(FabricOutputStream);
-    expect(env.lookup('stderr')).toBeInstanceOf(FabricOutputStream);
-    expect(env.lookup('stdin')).toBeInstanceOf(FabricInputStream);
+    expect(env.names).toStrictEqual([]);
     expect(vat.globalEnvironment).toBe(env);
     expect(Object.isFrozen(vat)).toBe(true);
+    expect(() => prepare('stdout').evaluate(env)).toThrow(
+      'Unbound variable: `stdout`; import it with'
+        + ' `import { stdout } from cap:`.');
   });
 
-  test('a stream the vat was given no sink or source for is not bound', () => {
+  test('has the built-in objects, which its `cap:` holds', () => {
+    const vat = new Vat({
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 }
+    });
+    const cap = /** @type {*} */ (vat.importSources)
+      .recordElseNull(Vat.CAP_SOURCE, vat.intrinsics);
+
+    expect(vat.builtInElseNull('iota')).toBeInstanceOf(FabricFunction);
+    expect(vat.builtInElseNull('stdout')).toBeInstanceOf(FabricOutputStream);
+    expect(vat.builtInElseNull('stderr')).toBeInstanceOf(FabricOutputStream);
+    expect(vat.builtInElseNull('stdin')).toBeInstanceOf(FabricInputStream);
+    expect(vat.builtInElseNull('nope')).toBeNull();
+    expect(cap.getElseNull('stdout')).toBe(vat.builtInElseNull('stdout'));
+  });
+
+  test('a stream the vat was given no sink or source for is not there', () => {
     const vat = new Vat({ stdout: QUIET_SINK });
 
-    expect(vat.globalEnvironment.has('stdout')).toBe(true);
-    expect(vat.globalEnvironment.has('stderr')).toBe(false);
-    expect(vat.globalEnvironment.has('stdin')).toBe(false);
-    expect(new Vat().globalEnvironment.has('stdout')).toBe(false);
+    expect(vat.builtInElseNull('stdout')).not.toBeNull();
+    expect(vat.builtInElseNull('stderr')).toBeNull();
+    expect(vat.builtInElseNull('stdin')).toBeNull();
+    expect(new Vat().builtInElseNull('stdout')).toBeNull();
     expect(() => evaluate(vat, 'stderr.printStr("a")')).toThrow(
-      'Unbound variable: `stderr`.');
+      'Unbound variable: `stderr`;');
   });
 
   test('checks its options', () => {
@@ -95,7 +129,7 @@ describe('Vat', () => {
   test('the count goes on from one evaluation to the next', () => {
     const vat        = new Vat();
     const expression = FlanParser.parseExpression('[iota().sequence, iota().sequence]');
-    const env        = vat.globalEnvironment;
+    const env        = envOf(vat);
 
     expect(FlanRuntime.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[0, 1]')))
       .toBe(true);
@@ -110,8 +144,8 @@ describe('Vat', () => {
     expect(evaluate(one, 'iota()').sequence).toBe(0n);
     expect(evaluate(one, 'iota()').sequence).toBe(1n);
     expect(evaluate(two, 'iota()').sequence).toBe(0n);
-    expect(one.globalEnvironment.lookup('iota')
-      .equals(two.globalEnvironment.lookup('iota'))).toBe(false);
+    expect(/** @type {*} */ (one.builtInElseNull('iota'))
+      .equals(two.builtInElseNull('iota'))).toBe(false);
   });
 
   test('a function is the same object each time it is looked up', () => {
@@ -151,12 +185,11 @@ describe('the exit breaker', () => {
     }
   };
 
-  test('is bound only when asked for', () => {
-    expect(new Vat().globalEnvironment.has('exit')).toBe(false);
-    expect(new Vat({ exit: false }).globalEnvironment.has('exit'))
-      .toBe(false);
+  test('is there only when asked for', () => {
+    expect(new Vat().builtInElseNull('exit')).toBeNull();
+    expect(new Vat({ exit: false }).builtInElseNull('exit')).toBeNull();
 
-    const exit = new Vat({ exit: true }).globalEnvironment.lookup('exit');
+    const exit = new Vat({ exit: true }).builtInElseNull('exit');
 
     expect(exit).toBeInstanceOf(FabricBreaker);
 
@@ -234,7 +267,7 @@ describe('the exit breaker', () => {
 
 describe('an expression which produces `void`', () => {
   const sink = { printStr: () => null, printValue: () => null };
-  const env  = () => new Vat({ stdout: sink }).globalEnvironment;
+  const env  = () => envOf(new Vat({ stdout: sink }));
 
   test('`evaluateElseNull()` yields `null`, and `evaluate()` throws', () => {
     const expression = FlanParser.parseExpression('stdout.printStr("a")');
@@ -274,7 +307,7 @@ describe('an expression which produces `void`', () => {
 
 describe('a method with an optional argument', () => {
   const run = (text) => prepare(text)
-    .evaluateElseNull(new Vat({ stdout: QUIET_SINK }).globalEnvironment);
+    .evaluateElseNull(envOf(new Vat({ stdout: QUIET_SINK })));
 
   test('takes the required arguments alone, or with the optional one', () => {
     expect(run('(5)."op -"()')).toStrictEqual(new FabricInt(-5n));
@@ -295,7 +328,7 @@ describe('a method with an optional argument', () => {
 describe('a method an object lacks', () => {
   const run = (text) =>
     prepare(text).evaluate(
-      new Vat({ stdout: QUIET_SINK }).globalEnvironment);
+      envOf(new Vat({ stdout: QUIET_SINK })));
 
   test.each`
     text               | message
@@ -317,7 +350,7 @@ describe('a method an object lacks', () => {
     ${'thing()'}     | ${'`thing()`: Cannot call an object which has no method `op ()`.'}
   `('is reported of an object with no name: $text', ({ text, message }) => {
     const thing = new FabricOutputStream(new FabricIota(0n), QUIET_SINK);
-    const env   = new Vat().globalEnvironment.with('thing', thing);
+    const env   = envOf(new Vat()).with('thing', thing);
 
     expect(() => prepare(text).evaluate(env))
       .toThrow(message);
@@ -328,6 +361,6 @@ describe('a method an object lacks', () => {
 
     expect(vat.makeIota().name).toBeNull();
     expect(prepare('iota().name')
-      .evaluateElseNull(vat.globalEnvironment)).toBeNull();
+      .evaluateElseNull(envOf(vat))).toBeNull();
   });
 });

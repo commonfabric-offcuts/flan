@@ -11,6 +11,32 @@ import { Literal } from '#x/Literal';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 describe('Apply', () => {
   test('holds its target, its method name, and its arguments\' expression', () => {
     const target = VarRef.of('f');
@@ -113,7 +139,7 @@ describe('Apply', () => {
   });
 
   describe('evaluates', () => {
-    const env = new Vat().globalEnvironment;
+    const env = envOf(new Vat());
     const run = (node) =>
       () => FlanRuntime.prepareExpression(node).evaluate(env);
     const value = (text) => run(FlanParser.parseExpression(text))();

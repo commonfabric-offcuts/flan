@@ -142,18 +142,18 @@ describe('variables', () => {
   });
 
   test('binds the standard global environment, with and without input', () => {
-    expect(run(['--no-read', '--write-format=debug:compact', 'iota; iota()']))
+    expect(run(['--no-read', '--write-format=debug:compact', 'import { iota } from cap:; iota; iota()']))
       .toStrictEqual({
         status: 0, stdout: '#object(iota)\n#iota(0)\n', stderr: ''
       });
     expect(run(['--read-from=in.fval', '--write-format=compact',
-      '[it, iota().sequence]'], { 'in.fval': '7' }))
+      'import { iota } from cap:; [it, iota().sequence]'], { 'in.fval': '7' }))
       .toStrictEqual({ status: 0, stdout: '[7,0]\n', stderr: '' });
   });
 
   test('is one vat for the whole run: the count goes on across input values', () => {
     const result = run(['--read-from=in.fval', '--write-format=compact',
-      '[it, iota().sequence]; iota().sequence'], { 'in.fval': '"a" "b" "c"' });
+      'import { iota } from cap:; [it, iota().sequence]; iota().sequence'], { 'in.fval': '"a" "b" "c"' });
 
     expect(result).toStrictEqual({
       status: 0,
@@ -163,14 +163,14 @@ describe('variables', () => {
   });
 
   test('reports a result which is not data as the output format does', () => {
-    expect(run(['--no-read', 'iota()'])).toStrictEqual({
+    expect(run(['--no-read', 'import { iota } from cap:; iota()'])).toStrictEqual({
       status: 1,
       stdout: '',
       stderr: 'Cannot write a value of type `iota` as FVAL1.\n'
     });
-    expect(run(['--no-read', '--write-format=fvj1', '[iota]']).stderr)
+    expect(run(['--no-read', '--write-format=fvj1', 'import { iota } from cap:; [iota]']).stderr)
       .toBe('Cannot write a value of type `object` as FVJ1.\n');
-    expect(run(['--no-read', '--write-format=json', 'iota']).stderr)
+    expect(run(['--no-read', '--write-format=json', 'import { iota } from cap:; iota']).stderr)
       .toBe('Cannot write a value of type `object` as JSON.\n');
   });
 
@@ -1074,7 +1074,7 @@ describe('the output width', () => {
  * @param {string} stream The stream's name.
  * @param {string} value The value's text.
  * @param {import('@this/flan').FabricRecord} record The options.
- * @returns {string} The program text.
+ * @returns {string} The program text, which imports what it uses.
  */
 const writeCall = (stream, value, record) => {
   const format   = /** @type {*} */ (record.getElseNull('format')).string;
@@ -1084,7 +1084,8 @@ const writeCall = (stream, value, record) => {
       `, ${key}: ${Fval1Stringifier.stringify(v, Fval1Stringifier.COMPACT)}`)
     .join('');
 
-  return `core.dataFormats.${format}.write(${stream}, ${value}${keywords})`;
+  return `import { ${stream} } from cap:; import { ${format} } from core:dataFormats; `
+    + `${format}.write(${stream}, ${value}${keywords})`;
 };
 
 describe('results and a data format\'s `write()`', () => {
@@ -1237,9 +1238,10 @@ describe('results and a data format\'s `write()`', () => {
     const args = ['--no-read', '--tty=none', '--write-format=fval1'];
 
     for (const mode of ['on', 'off']) {
-      const result  = run([...args, `--incremental-writes=${mode}`, '[1, iota]']);
+      const result  = run([...args, `--incremental-writes=${mode}`, 'import { iota } from cap:; [1, iota]']);
       const printed = run([...args, `--incremental-writes=${otherMode(mode)}`,
-        'core.dataFormats.fval1.write(stdout, [1, iota], '
+        'import { iota, stdout } from cap:; import { fval1 } from core:dataFormats; '
+        + 'fval1.write(stdout, [1, iota], '
         + `incrementalWrites: ${mode === 'on'})`]);
 
       expect(result.status).toBe(1);
@@ -1250,12 +1252,13 @@ describe('results and a data format\'s `write()`', () => {
 
     // With no `incrementalWrites`, a printed value is made whole.
     expect(run([...args, '--incremental-writes=on',
-      'core.dataFormats.fval1.write(stdout, [1, iota])']).stdout).toBe('');
+      'import { iota, stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, [1, iota])']).stdout).toBe('');
 
     // And it is the same to `stderr`, which is not where the results go.
     for (const incremental of [false, true]) {
       const printed = run([...args,
-        'core.dataFormats.fval1.write(stderr, [1, iota], '
+        'import { iota, stderr } from cap:; import { fval1 } from core:dataFormats; '
+        + 'fval1.write(stderr, [1, iota], '
         + `incrementalWrites: ${incremental})`]);
 
       expect(printed.stderr.startsWith('[\n  1,\n  ')).toBe(incremental);
@@ -1323,75 +1326,82 @@ describe('--write-format', () => {
   });
 });
 
-describe('globals', () => {
-  test('is bound in every mode, as an instance tagged `core.Globals`', () => {
+describe('`args`, `argv`, and `env`', () => {
+  const TYPES = 'import { args, argv, env } from cap:; [args.type, argv.type, env.type]';
+
+  test('are imported from `cap:` in every mode', () => {
     const files = { 'in.fval': '1 2' };
 
-    expect(run(['--read-from=in.fval', 'globals.type'], files).stdout)
-      .toBe('@instance\n@instance\n');
-    expect(run(['--read-from=in.fval', '--read-format=fval1:whole-file', 'globals.type'],
-      { 'in.fval': '1' }).stdout).toBe('@instance\n');
-    expect(run(['--read-value=1', 'globals.type']).stdout).toBe('@instance\n');
-    expect(run(['--no-read', '--write-format=compact', 'globals.type; globals.tag; globals.payload.type'])
-      .stdout).toBe('@instance\n@core.Globals\n@record\n');
-    expect(run(['--no-read', 'globals.tag.string']).stdout)
-      .toBe('"core.Globals"\n');
-    expect(run(['--no-read', '--write-format=compact', 'globals.payload["args"]', 'x']).stdout)
+    expect(run(['--read-from=in.fval', '--write-format=compact', TYPES], files).stdout)
+      .toBe('[@array,@array,@record]\n[@array,@array,@record]\n');
+    expect(run(['--read-from=in.fval', '--read-format=fval1:whole-file', '--write-format=compact', TYPES],
+      { 'in.fval': '1' }).stdout).toBe('[@array,@array,@record]\n');
+    expect(run(['--read-value=1', '--write-format=compact', TYPES]).stdout)
+      .toBe('[@array,@array,@record]\n');
+    expect(run(['--no-read', '--write-format=compact', 'import { args } from cap:; args', 'x']).stdout)
       .toBe('["x"]\n');
   });
 
-  test('has `.argv` as the host gave it, the program first', () => {
-    const args   = ['--no-read', '--write-format=compact', 'globals.argv', 'x'];
+  test('are not bound without an import', () => {
+    const result = run(['--no-read', 'globals']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe('program:1:1-7: Unbound variable: `globals`;'
+      + ' import `args`, `argv`, or `env` from `cap:`.\n');
+  });
+
+  test('has `argv` as the host gave it, the program first', () => {
+    const args   = ['--no-read', '--write-format=compact', 'import { argv } from cap:; argv', 'x'];
     const result = run(args);
 
     expect(result).toStrictEqual(
-      { status: 0, stdout: '["fvi","--no-read","--write-format=compact","globals.argv","x"]\n', stderr: '' });
+      { status: 0, stdout: '["fvi","--no-read","--write-format=compact","import { argv } from cap:; argv","x"]\n', stderr: '' });
   });
 
-  test('has `.env` as a record of the environment variables', () => {
+  test('has `env` as a record of the environment variables', () => {
     const result = run(
-      ['--no-read', '--write-format=compact', 'globals.env; globals.env["B"]'], {},
+      ['--no-read', '--write-format=compact', 'import { env } from cap:; env; env["B"]'], {},
       { B: 'bee', A: 'ay' });
 
     expect(result.stdout).toBe('{A:"ay",B:"bee"}\n"bee"\n');
-    expect(run(['--no-read', 'globals.env.type']).stdout).toBe('@record\n');
+    expect(run(['--no-read', 'import { env } from cap:; env.type']).stdout).toBe('@record\n');
   });
 
-  test('has `.args`: the arguments after the expression, options included', () => {
-    expect(run(['--no-read', '--write-format=compact', 'globals.args']).stdout).toBe('[]\n');
-    expect(run(['--no-read', '--write-format=compact', 'globals.args', 'a', '--b', '-', '1'])
+  test('has `args`: the arguments after the expression, options included', () => {
+    expect(run(['--no-read', '--write-format=compact', 'import { args } from cap:; args']).stdout).toBe('[]\n');
+    expect(run(['--no-read', '--write-format=compact', 'import { args } from cap:; args', 'a', '--b', '-', '1'])
       .stdout).toBe('["a","--b","-","1"]\n');
-    expect(run(['--no-read', '--write-format=compact', '--', 'globals.args', '--no-read'])
+    expect(run(['--no-read', '--write-format=compact', '--', 'import { args } from cap:; args', '--no-read'])
       .stdout).toBe('["--no-read"]\n');
-    expect(run(['--write-format=compact', '--read-value=1', 'globals.args; it', 'a']).stdout)
+    expect(run(['--write-format=compact', '--read-value=1', 'import { args } from cap:; args; it', 'a']).stdout)
       .toBe('["a"]\n1\n');
   });
 
-  test('has no `.args` without an expression argument', () => {
+  test('has no `args` without an expression argument', () => {
     expect(run(['--read-value=[1]', '--write-format=compact']).stdout).toBe('[1]\n');
   });
 
   test('translates the arguments per `--arg-format`', () => {
     const compact = (...args) =>
-      run(['--no-read', '--write-format=compact', ...args, 'globals.args', '1', '[2]', 'fval1: "x"']);
+      run(['--no-read', '--write-format=compact', ...args, 'import { args } from cap:; args', '1', '[2]', 'fval1: "x"']);
 
     expect(compact().stdout).toBe('["1","[2]","fval1: \\"x\\""]\n');
     expect(compact('--arg-format=string').stdout).toBe('["1","[2]","fval1: \\"x\\""]\n');
     expect(compact('--arg-format=fval1').stdout).toBe('[1,[2],"x"]\n');
-    expect(run(['--no-read', '--write-format=compact', '--arg-format=json', 'globals.args', '1', '[2]', '"x"'])
+    expect(run(['--no-read', '--write-format=compact', '--arg-format=json', 'import { args } from cap:; args', '1', '[2]', '"x"'])
       .stdout).toBe('[1.,[2.],"x"]\n');
-    expect(run(['--no-read', '--write-format=compact', '--arg-format=jsonc', 'globals.args', '1 // c'])
+    expect(run(['--no-read', '--write-format=compact', '--arg-format=jsonc', 'import { args } from cap:; args', '1 // c'])
       .stdout).toBe('[1.]\n');
-    expect(run(['--no-read', '--write-format=compact', '--arg-format=fvj1', 'globals.args', 'fvj1:{"/BigInt@1":"AQ"}'])
+    expect(run(['--no-read', '--write-format=compact', '--arg-format=fvj1', 'import { args } from cap:; args', 'fvj1:{"/BigInt@1":"AQ"}'])
       .stdout).toBe('[1]\n');
   });
 
   test('is a usage error for an argument that does not parse, naming its position', () => {
     for (const [args, message] of [
-      [['--arg-format=fval1', 'globals.args', '1', 'x'], 'argument #2:1:1: Unexpected word: `x`.'],
-      [['--arg-format=fval1', 'globals.args', '1 2'], 'argument #1:1:3: Unexpected token `2` after the value.'],
-      [['--arg-format=json', 'globals.args', '[1,]'], 'argument #1:1:4: Unexpected token `]`; expected a value.'],
-      [['--arg-format=json', 'globals.args', '1 // c'], 'argument #1:1:3: Unexpected character: `/`.']
+      [['--arg-format=fval1', 'import { args } from cap:; args', '1', 'x'], 'argument #2:1:1: Unexpected word: `x`.'],
+      [['--arg-format=fval1', 'import { args } from cap:; args', '1 2'], 'argument #1:1:3: Unexpected token `2` after the value.'],
+      [['--arg-format=json', 'import { args } from cap:; args', '[1,]'], 'argument #1:1:4: Unexpected token `]`; expected a value.'],
+      [['--arg-format=json', 'import { args } from cap:; args', '1 // c'], 'argument #1:1:3: Unexpected character: `/`.']
     ]) {
       const result = run(['--no-read', ...args]);
       expect(result.status).toBe(2);
@@ -1408,33 +1418,35 @@ describe('globals', () => {
       ['--arg-format=fval1:compact', '`--arg-format` takes no variants: `fval1:compact`.'],
       ['--arg-format=string:multi', '`--arg-format` takes no variants: `string:multi`.']
     ]) {
-      const result = run(['--no-read', arg, 'globals.args', '1']);
+      const result = run(['--no-read', arg, 'import { args } from cap:; args', '1']);
       expect(result.status).toBe(2);
       expect(result.stderr).toBe(`fvi: ${message}\nTry \`fvi --help\`.\n`);
     }
   });
 
   test('accepts `--arg-format` with no arguments', () => {
-    expect(run(['--no-read', '--arg-format=json', '--write-format=compact', 'globals.args']))
+    expect(run(['--no-read', '--arg-format=json', '--write-format=compact', 'import { args } from cap:; args']))
       .toStrictEqual({ status: 0, stdout: '[]\n', stderr: '' });
   });
 
-  test('writes as an instance in `debug`, and exits with status 1 for FVAL1 and FVJ1 (its tag) and JSON', () => {
-    const written = run(['--no-read', '--write-format=debug:compact', 'globals'], {}, { A: 'x' });
+  test('writes a runtime value as an instance in `debug`, and exits with status 1 for FVAL1 and FVJ1 (its tag) and JSON', () => {
+    const json    = 'import { json } from core:dataFormats; json';
+    const written = run(['--no-read', '--write-format=debug:compact', json]);
 
     expect(written).toStrictEqual({
       status: 0,
-      stdout: '#core.Globals{args:[],argv:["fvi","--no-read","--write-format=debug:compact","globals"],env:{A:"x"}}\n',
+      stdout: '#core.DataFormat{name:@json}\n',
       stderr: ''
     });
 
     for (const [format, message] of [
-      ['fval1', 'Cannot write the instance tag `core.Globals` as FVAL1.'],
-      ['fvj1', 'Cannot write the instance tag `core.Globals` as FVJ1.'],
+      ['fval1', 'Cannot write the instance tag `core.DataFormat` as FVAL1.'],
+      ['fvj1', 'Cannot write the instance tag `core.DataFormat` as FVJ1.'],
       ['json', 'Cannot write a value of type `instance` as JSON.'],
       ['jsonc', 'Cannot write a value of type `instance` as JSON.']
     ]) {
-      const result = run(['--no-read', `--write-format=${format}`, '1.; globals']);
+      const result = run(['--no-read', `--write-format=${format}`,
+        'import { json } from core:dataFormats; 1.; json']);
       expect(result.status).toBe(1);
       expect(result.stdout).not.toBe('');
       expect(result.stderr).toBe(`${message}\n`);
@@ -1442,22 +1454,17 @@ describe('globals', () => {
   });
 
   test('writes the same text in color in `debug` as without', () => {
+    const json   = 'import { json } from core:dataFormats; json';
     const plain  = run(['--no-read', '--write-format=debug',
-      '--tty={ color: @none   }', 'globals']);
+      '--tty={ color: @none   }', json]);
     const styled = run(['--no-read', '--write-format=debug',
-      '--tty={ color: @ansi16 }', 'globals']);
+      '--tty={ color: @ansi16 }', json]);
 
     expect(plain.status).toBe(0);
     expect(styled.status).toBe(0);
     expect(styled.stdout).not.toBe(plain.stdout);
     expect(styled.stdout.replaceAll('\x1b', '').replace(/\[[0-9;]*m/g, ''))
-      .toBe(plain.stdout.replace('@none   ', '@ansi16 '));
-  });
-
-  test('hashes, as an instance', () => {
-    const result = run(['--no-read', 'globals.hash(@fid1).type']);
-
-    expect(result).toStrictEqual({ status: 0, stdout: '@hash\n', stderr: '' });
+      .toBe(plain.stdout);
   });
 
   test('requires `io.argv`', () => {
@@ -1505,7 +1512,7 @@ describe('--load-from', () => {
 
   test('loads the program from a file, every non-option argument an arg', () => {
     const files = {
-      'prog.flan': 'it.type;\nglobals.args\n',
+      'prog.flan': 'import { args } from cap:\nit.type\nargs\n',
       'in.fval':  '[1]'
     };
 
@@ -1520,7 +1527,7 @@ describe('--load-from', () => {
   });
 
   test('takes options after it, up to the first non-option', () => {
-    const files = { 'prog.flan': 'globals.args' };
+    const files = { 'prog.flan': 'import { args } from cap:; args' };
 
     expect(run(['--no-read', '--load-from=prog.flan', '--write-format=compact',
       'x', '--write-format=json'], files))
@@ -1529,7 +1536,7 @@ describe('--load-from', () => {
   });
 
   test('satisfies `--no-read`, and combines with `--read-value` and `--arg-format`', () => {
-    const prog = { 'prog.flan': 'it; globals.args' };
+    const prog = { 'prog.flan': 'import { args } from cap:; it; args' };
 
     expect(run(['--no-read', '--load-from=lit.flan',
       '--write-format=debug:compact'], { 'lit.flan': '#"Odd Tag"(1)' }))
@@ -1538,7 +1545,7 @@ describe('--load-from', () => {
       '--write-format=compact', '[2]'], prog))
       .toStrictEqual({ status: 0, stdout: '1\n[[2]]\n', stderr: '' });
     expect(run(['--no-read', '--load-from=prog.flan'], prog))
-      .toStrictEqual(located('prog.flan:1:1-2: Unbound variable: `it` '
+      .toStrictEqual(located('prog.flan:1:28-29: Unbound variable: `it` '
         + '(there is no input with `--no-read`).'));
   });
 
@@ -2066,16 +2073,16 @@ describe('--write-to and --append-to', () => {
 
 describe('the streams `stdout` and `stderr`', () => {
   test('are bound, with `--no-read` as without', () => {
-    expect(run(['--no-read', '--write-format=compact', 'stdout.type']))
+    expect(run(['--no-read', '--write-format=compact', 'import { stdout } from cap:; stdout.type']))
       .toStrictEqual({ status: 0, stdout: '@object\n', stderr: '' });
-    expect(run(['--read-value=1', '--write-format=compact', 'stderr.type']))
+    expect(run(['--read-value=1', '--write-format=compact', 'import { stderr } from cap:; stderr.type']))
       .toStrictEqual({ status: 0, stdout: '@object\n', stderr: '' });
   });
 
   test('print among the results, and write nothing for the calls', () => {
     const result = run(['--no-read', '--write-format=compact',
-      'stdout.printStr("a\\n"); 1; stderr.printStr("e\\n"); '
-        + 'core.dataFormats.debug.write(stdout, [2]); 3']);
+      'import { stderr, stdout } from cap:; import { debug } from core:dataFormats; '
+        + 'stdout.printStr("a\\n"); 1; stderr.printStr("e\\n"); debug.write(stdout, [2]); 3']);
 
     expect(result).toStrictEqual(
       { status: 0, stdout: 'a\n1\n[\n  2\n]\n3\n', stderr: 'e\n' });
@@ -2084,7 +2091,7 @@ describe('the streams `stdout` and `stderr`', () => {
   test('writes nothing at all for a program which produces `void`', () => {
     for (const format of ['fval1', 'fvj1', 'json', 'jsonc:prefixed', 'debug']) {
       expect(run(['--no-read', `--write-format=${format}`,
-        'stdout.printStr("")']))
+        'import { stdout } from cap:; stdout.printStr("")']))
         .toStrictEqual({ status: 0, stdout: '', stderr: '' });
     }
   });
@@ -2093,9 +2100,10 @@ describe('the streams `stdout` and `stderr`', () => {
     const args = ['--no-read', '--write-format=compact',
       '--tty={ color: @ansi16 }'];
     const result = run([...args,
-      'core.dataFormats.debug.write(stdout, "x", layout: @compact); '
+      'import { stderr, stdout } from cap:; import { debug } from core:dataFormats; '
+        + 'debug.write(stdout, "x", layout: @compact); '
         + 'stdout.printStr("y\\n"); '
-        + 'core.dataFormats.debug.write(stderr, "z", layout: @compact); "r"']);
+        + 'debug.write(stderr, "z", layout: @compact); "r"']);
 
     expect(result.status).toBe(0);
     // A string is styled; `printStr` is never.
@@ -2111,8 +2119,9 @@ describe('the streams `stdout` and `stderr`', () => {
       '--tty={ color: @ansi16, width: 50 }'];
     const long = `[${Array(20).fill('1000').join(', ')}]`;
     const result = run([...args,
-      `core.dataFormats.debug.write(stdout, ${long}, layout: @compact, palette: {}); `
-        + `core.dataFormats.debug.write(stderr, ${long}, layout: @compact, width: @none)`]);
+      'import { stderr, stdout } from cap:; import { debug } from core:dataFormats; '
+        + `debug.write(stdout, ${long}, layout: @compact, palette: {}); `
+        + `debug.write(stderr, ${long}, layout: @compact, width: @none)`]);
 
     expect(result.status).toBe(0);
     // An empty palette styles nothing; the width is still `--tty`'s.
@@ -2124,8 +2133,9 @@ describe('the streams `stdout` and `stderr`', () => {
   });
 
   test('detect each stream on its own', () => {
-    const program = 'core.dataFormats.debug.write(stdout, 1, layout: @compact); '
-      + 'core.dataFormats.debug.write(stderr, 2, layout: @compact)';
+    const program = 'import { stderr, stdout } from cap:; import { debug } from core:dataFormats; '
+      + 'debug.write(stdout, 1, layout: @compact); '
+      + 'debug.write(stderr, 2, layout: @compact)';
     const onlyStdout = run(['--no-read', program], {}, {},
       { isTTY: true, columns: 80, stderrIsTTY: false });
     const onlyStderr = run(['--no-read', program],
@@ -2139,8 +2149,9 @@ describe('the streams `stdout` and `stderr`', () => {
 
   test('style neither stream with `--tty=none`, terminals or not', () => {
     const result = run(['--no-read', '--tty=none',
-      'core.dataFormats.debug.write(stdout, 1, layout: @compact); '
-        + 'core.dataFormats.debug.write(stderr, 2, layout: @compact)'], {}, {},
+      'import { stderr, stdout } from cap:; import { debug } from core:dataFormats; '
+        + 'debug.write(stdout, 1, layout: @compact); '
+        + 'debug.write(stderr, 2, layout: @compact)'], {}, {},
     { isTTY: true, columns: 80, stderrIsTTY: true, stderrColumns: 80 });
 
     expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '2\n' });
@@ -2156,7 +2167,7 @@ describe('the streams `stdout` and `stderr`', () => {
       }
     };
     const result = run(['--no-read',
-      'core.dataFormats.debug.write(stdout, 1); core.dataFormats.debug.write(stderr, 2); 3'], {}, {}, terminal);
+      'import { stderr, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, 1); debug.write(stderr, 2); 3'], {}, {}, terminal);
 
     expect(result.status).toBe(0);
     expect(asked).toBe(1);
@@ -2179,7 +2190,7 @@ describe('the streams `stdout` and `stderr`', () => {
   test('leave out a `border` a stream has no width to draw', () => {
     const result = run(['--no-read',
       '--tty={ color: @ansi16, paletteOverrides: { border: { background: "white" } } }',
-      'core.dataFormats.debug.write(stderr, 1, layout: @compact)'], {}, {},
+      'import { stderr } from cap:; import { debug } from core:dataFormats; debug.write(stderr, 1, layout: @compact)'], {}, {},
     { isTTY: true, columns: 60, stderrIsTTY: false });
 
     expect(result.status).toBe(0);
@@ -2190,26 +2201,27 @@ describe('the streams `stdout` and `stderr`', () => {
 
 describe('`exit`', () => {
   test('`exit.break()` ends the run with its status, after the results before it', () => {
-    expect(run(['--read-from=in.fval', 'it == 3 ? exit.break(5) : it'],
+    expect(run(['--read-from=in.fval', 'import { exit } from cap:; it == 3 ? exit.break(5) : it'],
       { 'in.fval': '1 2 3 4' }))
       .toStrictEqual({ status: 5, stdout: '1\n2\n', stderr: '' });
-    expect(run(['--no-read', 'exit.break()']))
+    expect(run(['--no-read', 'import { exit } from cap:; exit.break()']))
       .toStrictEqual({ status: 0, stdout: '', stderr: '' });
-    expect(run(['--no-read', '1; exit.break(2); 3']))
+    expect(run(['--no-read', 'import { exit } from cap:; 1; exit.break(2); 3']))
       .toStrictEqual({ status: 2, stdout: '1\n', stderr: '' });
   });
 
   test('a bad status is a value error, with status 1', () => {
-    expect(run(['--no-read', 'exit.break(-2)'])).toStrictEqual({
+    expect(run(['--no-read', 'import { exit } from cap:; exit.break(-2)'])).toStrictEqual({
       status: 1,
       stdout: '',
-      stderr: 'program:1:12-13: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
+      stderr: 'program:1:39-40: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
     });
   });
 });
 
 describe('Fvi: the streams\' terminal facts', () => {
-  const PROGRAM = 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
+  const PROGRAM = 'import { stderr, stdout } from cap:; '
+    + 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
     + '${stderr.isTerminal} ${stderr.columns ?? @none}`)';
 
   test.each`

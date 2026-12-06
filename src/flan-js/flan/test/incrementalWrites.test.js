@@ -3,7 +3,7 @@
  * does made whole, two ways. First, every command of the conformance suite
  * that the in-process run recognizes, run with `--incremental-writes=off` and
  * with `--incremental-writes=on` put ahead of its own arguments (except those
- * that write `globals.argv`, which shows the arguments themselves): the two
+ * that import `argv`, which shows the arguments themselves): the two
  * agree on the status and on stderr, and on stdout when the command succeeds;
  * when it fails, what `off` wrote is the start of what `on` wrote. Second,
  * seeded random
@@ -276,7 +276,7 @@ describe('the conformance suite, written whole and as it is made', () => {
       // `flan` has no `--incremental-writes`, and nothing it writes is a
       // result.
       if ((recognized === null) || (recognized.tool !== 'fvi')
-          || command.text.includes('globals.argv')) {
+          || /import \{[^}]*\bargv\b[^}]*\} from cap:/.test(command.text)) {
         continue;
       }
 

@@ -94,7 +94,7 @@ function run(args, opts = {}) {
 describe('run()', () => {
   test('runs a program from a file, with its arguments as strings', () => {
     const files = {
-      'p.flan': 'core.dataFormats.debug.write(stdout, globals.args, layout: @compact)'
+      'p.flan': 'import { args, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, args, layout: @compact)'
     };
 
     expect(run(['p.flan', 'a', '--b'], { files }))
@@ -102,21 +102,21 @@ describe('run()', () => {
   });
 
   test('runs a program from stdin, for `-`', () => {
-    expect(run(['-'], { stdin: 'stdout.printStr("hi\\n")' }))
+    expect(run(['-'], { stdin: 'import { stdout } from cap:; stdout.printStr("hi\\n")' }))
       .toEqual({ status: 0, stdout: 'hi\n', stderr: '' });
   });
 
   test('binds `stdin` to stdin, reading it as the program asks', () => {
-    expect(run(['--eval', '[stdin.readByte(), stdin.readAll().length]'],
+    expect(run(['--eval', 'import { stdin } from cap:; [stdin.readByte(), stdin.readAll().length]'],
       { stdin: 'hey' }).stdout).toBe('[\n  104,\n  2\n]\n');
-    expect(run(['--eval', 'stdin.readByte() ?? @end']).stdout)
+    expect(run(['--eval', 'import { stdin } from cap:; stdin.readByte() ?? @end']).stdout)
       .toBe('@end\n');
   });
 
   test('reads values from `stdin`, locating its syntax errors in stdin', () => {
-    expect(run(['--eval', '[core.dataFormats.fval1.read(stdin), stdin.readByte()]'],
+    expect(run(['--eval', 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), stdin.readByte()]'],
       { stdin: '[1]\n' }).stdout).toBe('[\n  [\n    1\n  ],\n  10\n]\n');
-    expect(run(['--eval', '[core.dataFormats.fval1.read(stdin), core.dataFormats.fval1.read(stdin)]'],
+    expect(run(['--eval', 'import { stdin } from cap:; import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'],
       { stdin: '1\n ]' }))
       .toEqual({ status: 1, stdout: '', stderr: 'stdin:2:2: Unmatched `]`.\n' });
   });
@@ -124,11 +124,11 @@ describe('run()', () => {
   test('reports a failed read of `stdin` as a runtime error, located at the read', () => {
     const stdinError = new Error('EIO');
 
-    expect(run(['--eval', '1; stdin.readAll()'], { stdin: 'x', stdinError }))
+    expect(run(['--eval', 'import { stdin } from cap:; 1; stdin.readAll()'], { stdin: 'x', stdinError }))
       .toEqual({
         status: 1,
         stdout: '',
-        stderr: 'program:1:4-18: Cannot read from `stdin`: EIO.\n'
+        stderr: 'program:1:32-46: Cannot read from `stdin`: EIO.\n'
       });
   });
 
@@ -139,12 +139,12 @@ describe('run()', () => {
 
   test('has `stdin` at its end for a program read from stdin', () => {
     expect(run(['-'], {
-      stdin: 'core.dataFormats.debug.write(stdout, stdin.readAll().length)'
+      stdin: 'import { stdin, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, stdin.readAll().length)'
     })).toEqual({ status: 0, stdout: '0\n', stderr: '' });
   });
 
   test('takes the text with `--eval`, `-` being text', () => {
-    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, [1, 2].length)']))
+    expect(run(['--eval', 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)']))
       .toEqual({ status: 0, stdout: '2\n', stderr: '' });
     expect(run(['--eval', '-']).stderr)
       .toBe('program:1:2: Expected an expression.\n');
@@ -187,7 +187,7 @@ describe('run()', () => {
   test('prints nothing with `--eval` for a last `const` or `void`', () => {
     expect(run(['--eval', '1; const n = 2']))
       .toEqual({ status: 0, stdout: '', stderr: '' });
-    expect(run(['--eval', 'stdout.printStr("x")']))
+    expect(run(['--eval', 'import { stdout } from cap:; stdout.printStr("x")']))
       .toEqual({ status: 0, stdout: 'x', stderr: '' });
   });
 
@@ -197,46 +197,46 @@ describe('run()', () => {
   });
 
   test('takes everything after the program as arguments', () => {
-    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.args.length)',
+    expect(run(['--eval', 'import { args, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, args.length)',
       '--eval', '--tty=x']).stdout).toBe('2\n');
   });
 
   test('passes `argv` and `env` in `globals`', () => {
-    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.env, layout: @compact)'])
+    expect(run(['--eval', 'import { env, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, env, layout: @compact)'])
       .stdout).toBe('{HOME:"/h"}\n');
-    expect(run(['--eval', 'core.dataFormats.debug.write(stdout, globals.argv.length)', 'x'])
+    expect(run(['--eval', 'import { argv, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, argv.length)', 'x'])
       .stdout).toBe('4\n');
   });
 
   test('writes stdout before what goes to stderr after it', () => {
     const result =
-      run(['--eval', 'stdout.printStr("a"); stderr.printStr("b")']);
+      run(['--eval', 'import { stderr, stdout } from cap:; stdout.printStr("a"); stderr.printStr("b")']);
 
     expect(result).toEqual({ status: 0, stdout: 'a', stderr: 'b' });
   });
 
   test('locates a runtime error and exits with status 1', () => {
-    expect(run(['--eval', 'stdout.printStr("x\\n"); [1][3]'])).toEqual({
+    expect(run(['--eval', 'import { stdout } from cap:; stdout.printStr("x\\n"); [1][3]'])).toEqual({
       status: 1,
       stdout: 'x\n',
-      stderr: 'program:1:25-30: Index 3 out of range (length 1).\n'
+      stderr: 'program:1:54-59: Index 3 out of range (length 1).\n'
     });
   });
 
   test.each([
-    [['--eval', 'stdout.printStr("a\\n"); exit.break(3); stdout.printStr("b")'], 3, 'a\n'],
-    [['--eval', 'exit.break()'], 0, ''],
-    [['--eval', '{ exit.break(255); => 1 }'], 255, ''],
-    [['--eval', 'fn f() { while (true) { exit.break(2) } }; f()'], 2, '']
+    [['--eval', 'import { exit, stdout } from cap:; stdout.printStr("a\\n"); exit.break(3); stdout.printStr("b")'], 3, 'a\n'],
+    [['--eval', 'import { exit } from cap:; exit.break()'], 0, ''],
+    [['--eval', 'import { exit } from cap:; { exit.break(255); => 1 }'], 255, ''],
+    [['--eval', 'import { exit } from cap:; fn f() { while (true) { exit.break(2) } }; f()'], 2, '']
   ])('`exit.break()` ends the program with its status: %j', (args, status, stdout) => {
     expect(run(args)).toEqual({ status, stdout, stderr: '' });
   });
 
   test('a bad exit status is a runtime error, with status 1', () => {
-    expect(run(['--eval', 'exit.break(300)'])).toEqual({
+    expect(run(['--eval', 'import { exit } from cap:; exit.break(300)'])).toEqual({
       status: 1,
       stdout: '',
-      stderr: 'program:1:12-14: Argument 1 of `.break()` must be from 0 to 255; got `300`.\n'
+      stderr: 'program:1:39-41: Argument 1 of `.break()` must be from 0 to 255; got `300`.\n'
     });
   });
 
@@ -247,8 +247,8 @@ describe('run()', () => {
   });
 
   test('locates an unbound variable before running anything', () => {
-    expect(run(['--eval', 'stdout.printStr("x"); zz'])).toEqual({
-      status: 1, stdout: '', stderr: 'program:1:23-24: Unbound variable: `zz`.\n'
+    expect(run(['--eval', 'import { stdout } from cap:; stdout.printStr("x"); zz'])).toEqual({
+      status: 1, stdout: '', stderr: 'program:1:52-53: Unbound variable: `zz`.\n'
     });
   });
 
@@ -288,7 +288,7 @@ describe('run()', () => {
   });
 
   test('writes the AST with `--debug-ast`, running nothing', () => {
-    const result = run(['--debug-ast', '--eval', 'stdout.printStr("x")']);
+    const result = run(['--debug-ast', '--eval', 'import { stdout } from cap:; stdout.printStr("x")']);
 
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
@@ -324,9 +324,10 @@ describe('run()', () => {
     };
 
     test('runs as the program it was parsed from', () => {
-      const text  = 'fn sq(x) => x * x\n'
-        + 'core.dataFormats.debug.write(stdout, [globals.args, sq(5)], '
-        + 'layout: @compact)';
+      const text  = 'import { args, stdout } from cap:\n'
+        + 'import { debug } from core:dataFormats\n'
+        + 'fn sq(x) => x * x\n'
+        + 'debug.write(stdout, [args, sq(5)], layout: @compact)';
       const files = { 'p.fval1': astOf(text, 'p.flan') };
 
       expect(run(['p.fval1', 'a'], { files }))
@@ -404,7 +405,8 @@ describe('run()', () => {
 });
 
 describe('FlanCmd: the streams\' terminal facts', () => {
-  const PROGRAM = 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
+  const PROGRAM = 'import { stderr, stdin, stdout } from cap:; '
+    + 'stdout.printStr(`${stdout.isTerminal} ${stdout.columns ?? @none} '
     + '${stderr.isTerminal} ${stderr.columns ?? @none} ${stdin.isTerminal}`)';
 
   test.each`
@@ -436,7 +438,8 @@ describe('FlanCmd: the streams\' terminal facts', () => {
     };
 
     const status = FlanCmd.run(['--eval',
-      'const r = fileSystem.openRead("x"); const w = fileSystem.openWrite("y"); '
+      'import { fileSystem, stdout } from cap:; '
+        + 'const r = fileSystem.openRead("x"); const w = fileSystem.openWrite("y"); '
         + 'stdout.printStr(`${r.isTerminal} ${w.isTerminal} ${w.columns ?? @none}`)'],
     io);
 
@@ -447,7 +450,7 @@ describe('FlanCmd: the streams\' terminal facts', () => {
 
 describe('FlanCmd: the terminal object', () => {
   const PROGRAM =
-    'stdout.printStr(`${terminal.isPresent} ${terminal.queryBackground() ?? @none}`)';
+    'import { stdout, terminal } from cap:; stdout.printStr(`${terminal.isPresent} ${terminal.queryBackground() ?? @none}`)';
 
   /**
    * Makes a terminal facility whose query answers as a terminal sending the

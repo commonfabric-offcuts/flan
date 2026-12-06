@@ -96,14 +96,16 @@ describe('SystemFlan._testing_loadText()', () => {
     ${'a failure as it runs'}         | ${'const a = 1 / 0;\n=> {}\n'}
     ${'an import from `cap:`'}        | ${'import { stdout } from cap:\n=> {}\n'}
     ${'an import of nothing there'}   | ${'import { nope } from core:base\n=> {}\n'}
+    ${'the intrinsics, not imported'} | ${'fn f(a) => intrinsics."infix +"(a, 1);\n=> { f: f }\n'}
   `('reports $what as a bug', ({ text }) => {
     expect(() => SystemFlan._testing_loadText('bad', text))
       .toThrow(FlanInternalError);
   });
 
-  test('allows the intrinsics', () => {
+  test('allows the intrinsics, imported', () => {
     const module = SystemFlan._testing_loadText('ok',
-      'fn add(a, b) => intrinsics."infix +"(a, b);\n=> { add: add }\n');
+      'import { intrinsics } from core:intrinsics\n'
+      + 'fn add(a, b) => intrinsics."infix +"(a, b);\n=> { add: add }\n');
 
     expect(module.getElseNull('add')).toBeInstanceOf(FabricFunction);
   });

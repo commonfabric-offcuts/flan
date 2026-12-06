@@ -228,8 +228,7 @@ describe('a vat\'s `cap:`', () => {
 
     expect([...cap.keys()].sort()).toStrictEqual(
       ['exit', 'iota', 'stdout', 'terminal']);
-    expect(cap.getElseNull('stdout'))
-      .toBe(vat.globalEnvironment.lookup('stdout'));
+    expect(cap.getElseNull('stdout')).toBe(vat.builtInElseNull('stdout'));
   });
 
   test('holds `args`, `argv`, and `env`, given `globals`', () => {
@@ -302,11 +301,14 @@ describe('the intrinsics, as a parameter', () => {
       .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(7n));
   });
 
-  test('a vat prepares with its own, and binds it as `intrinsics`', () => {
+  test('a vat prepares with its own, which `core:intrinsics` holds', () => {
     const vat = new Vat({ intrinsics: MINUS });
 
     expect(vat.intrinsics).toBe(MINUS);
-    expect(vat.globalEnvironment.lookup('intrinsics')).toBe(MINUS);
+    expect(vat.globalEnvironment.has('intrinsics')).toBe(false);
+    expect(vat.prepareProgram(parse(
+      'import { intrinsics } from core:intrinsics\n=> intrinsics'))
+      .evaluate(vat.globalEnvironment)).toBe(MINUS);
     expect(vat.prepareProgram(parse('=> 10 + 3'))
       .evaluate(vat.globalEnvironment)).toStrictEqual(new FabricInt(7n));
   });

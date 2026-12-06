@@ -11,6 +11,32 @@ import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { Base64Url } from '@this/util';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 /**
  * Parses the text of an expression and prepares it for evaluation.
  *
@@ -240,7 +266,7 @@ describe('DebugStringifier.write()', () => {
   test('writes an `iota` by its sequence number and a function by its name', () => {
     // Each in a vat of its own, so that every count starts at 0.
     const result = (text) =>
-      prepare(text).evaluate(newVat().globalEnvironment);
+      prepare(text).evaluate(envOf(newVat()));
 
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(result('iota()'), format))

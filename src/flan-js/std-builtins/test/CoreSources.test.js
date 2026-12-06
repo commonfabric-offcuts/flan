@@ -32,6 +32,7 @@ describe('CoreSources.recordElseNull()', () => {
   test('`core:dataFormats` holds the data formats', () => {
     const record = recordOf('dataFormats');
 
+    expect(record).toBe(FabricDataFormats.RECORD);
     expect(record.getElseNull('json'))
       .toBe(FabricDataFormats.forNameElseNull('json'));
     expect([...record.keys()]).toContain('flanCode');
@@ -43,13 +44,15 @@ describe('CoreSources.recordElseNull()', () => {
 
     expect([...record.keys()].sort()).toStrictEqual(
       ['defaultPalettes', 'modeOf', 'overlayPalette', 'resolvePalette']);
-    expect(record.getElseNull('defaultPalettes')).toStrictEqual(
-      /** @type {FabricRecord} */ (FabricTty.INSTANCE.payload)
-        .getElseNull('defaultPalettes'));
+    expect(record).toBe(FabricTty.RECORD);
+    expect(/** @type {FabricRecord} */ (record.getElseNull('defaultPalettes'))
+      .keys()).toContain('light');
     expect(modeOf).toBeInstanceOf(FabricFunction);
     expect(modeOf.iota.sequence).toBe(-19n);
     expect(modeOf.call([new FabricString('#000000')]))
       .toStrictEqual(new FabricSymbol('dark'));
+    expect(() => modeOf.call([new FabricString('nope')]))
+      .toThrow('Argument 1 of `modeOf()` must be a color: ');
   });
 
   test('`core:intrinsics` holds the intrinsics given', () => {

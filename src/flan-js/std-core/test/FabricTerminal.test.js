@@ -4,6 +4,32 @@ import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricTerminal } from '@this/std-core';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 /**
  * Makes a terminal facility which records how often it is asked each thing.
  *
@@ -121,7 +147,7 @@ describe('FabricTerminal', () => {
   test('is `terminal` in a vat, given or not given a facility', () => {
     const run = (vat, text) => FlanRuntime
       .prepareExpression(FlanParser.parseExpression(text))
-      .evaluateElseNull(vat.globalEnvironment);
+      .evaluateElseNull(envOf(vat));
     const { facility } = facilityOf(true, { r: 0xab, g: 0xcd, b: 0xef });
     const withOne      = new Vat({ terminal: facility });
     const withNone     = new Vat();
@@ -131,7 +157,7 @@ describe('FabricTerminal', () => {
       FabricString.from('#abcdef'))).toBe(true);
     expect(run(withNone, 'terminal.isPresent')).toBe(FabricBoolean.FALSE);
     expect(run(withNone, 'terminal.queryBackground()')).toBeNull();
-    expect(run(withNone, 'terminal.class == core.Terminal'))
+    expect(run(withNone, 'terminal.class == intrinsics.Terminal'))
       .toBe(FabricBoolean.TRUE);
   });
 });

@@ -4,6 +4,32 @@ import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 /**
  * Parses the text of an expression, from a source named `test`, and prepares
  * it for evaluation; a runtime error from it says, in its message, what text
@@ -50,7 +76,7 @@ const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
  * @returns {*} The result, or `null` for `void`.
  */
 const run = (text) => prepare(text).evaluateElseNull(
-  newVat().globalEnvironment
+  envOf(newVat())
     .with('t', FabricBoolean.TRUE)
     .with('n', new FabricInt(5n)));
 
@@ -64,7 +90,7 @@ const runProgram = (text) => {
   /** @type {Array<*>} */
   const results = [];
 
-  prepareTopLevelProgram(text).run(newVat().globalEnvironment,
+  prepareTopLevelProgram(text).run(envOf(newVat()),
     (v) => { results.push(/** @type {*} */ (v).value); });
 
   return results;

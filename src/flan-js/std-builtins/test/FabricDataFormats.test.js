@@ -3,32 +3,23 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
-import {
-  FabricCore, FabricDataFormat, FabricDataFormats
-} from '@this/std-builtins';
+import { FabricDataFormat, FabricDataFormats } from '@this/std-builtins';
 
 /**
- * Gets a format by name, as the getter call of the name does.
+ * Gets a format by name, as `core:dataFormats` holds it.
  *
  * @param {string} name The name.
  * @returns {*} The format.
  */
-const getter = (name) =>
-  /** @type {*} */ (FabricDataFormats.INSTANCE)[`_model_get ${name}`]();
+const getter = (name) => FabricDataFormats.RECORD.getElseNull(name);
 
 describe('FabricDataFormats', () => {
-  test('is `core.dataFormats`, an instance tagged `core.DataFormats`', () => {
-    const core = /** @type {*} */ (FabricCore.INSTANCE);
-
-    expect(core['_model_get dataFormats']()).toBe(FabricDataFormats.INSTANCE);
-    expect(FabricDataFormats.INSTANCE).toBeInstanceOf(FabricInstance);
-    expect(FabricDataFormats.INSTANCE.tag)
-      .toStrictEqual(new FabricSymbol('core.DataFormats'));
+  test('`RECORD` is `core:dataFormats`, a record', () => {
+    expect(FabricDataFormats.RECORD).toBeInstanceOf(FabricRecord);
   });
 
-  test('holds each format by name, in its payload and by its getter', () => {
-    const payload =
-      /** @type {FabricRecord} */ (FabricDataFormats.INSTANCE.payload);
+  test('holds each format by name', () => {
+    const payload = FabricDataFormats.RECORD;
     const names   =
       ['debug', 'flanCode', 'fval1', 'fvj1', 'json', 'jsonc', 'string'];
 

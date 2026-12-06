@@ -15,6 +15,32 @@ import { withSpanText } from 'flan-tester/unit/spanText.js';
 import { Translator } from '#p/Translator';
 import { VarDefExec } from '#p/VarDefExec';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 /** @type {Translator} A translator with the standard parameters. */
 const TRANSLATOR =
   new Translator(FabricIntrinsics.STANDARD, ImportSources.CORE);
@@ -70,7 +96,7 @@ const evaluateDeclaration = (declaration, env) =>
  *
  * @returns {Environment} The environment.
  */
-const env = () => new Vat().globalEnvironment.with('x', new FabricInt(7n));
+const env = () => envOf(new Vat()).with('x', new FabricInt(7n));
 
 /**
  * Runs a top-level program with no item, and gives each result it emits as
@@ -143,7 +169,7 @@ describe('a top-level program', () => {
     const results  = [];
     const runner   = prepared.runnerFor((r) => { results.push(r); });
     const env1     = env();
-    const env2     = new Vat().globalEnvironment.with('x', new FabricInt(8n));
+    const env2     = envOf(new Vat()).with('x', new FabricInt(8n));
     const values   = () => results.map((r) => r.getElseNull(0).value);
 
     runner(env1, new FabricInt(1n));
@@ -170,7 +196,7 @@ describe('a top-level program', () => {
   test('takes no `iota` sequence number of its own', () => {
     const vat = new Vat();
 
-    resultsOf(prepareTopLevelProgram('1'), vat.globalEnvironment);
+    resultsOf(prepareTopLevelProgram('1'), envOf(vat));
     expect(vat.makeIota().sequence).toBe(0n);
   });
 
@@ -271,14 +297,14 @@ describe('a top-level program', () => {
     expect(vat.makeIota().sequence).toBe(0n);
 
     // Each result is emitted before the statement after it is evaluated.
-    prepared.run(vat.globalEnvironment, (r) => {
+    prepared.run(envOf(vat), (r) => {
       seen.push(/** @type {*} */ (r).value, vat.makeIota().sequence);
     });
 
     expect(seen).toStrictEqual([1n, 2n, 3n, 4n]);
 
     // Each run of the program evaluates its declarations again.
-    expect(resultsOf(prepared, vat.globalEnvironment)
+    expect(resultsOf(prepared, envOf(vat))
       .map((r) => /** @type {*} */ (r).value)).toStrictEqual([5n, 6n]);
   });
 

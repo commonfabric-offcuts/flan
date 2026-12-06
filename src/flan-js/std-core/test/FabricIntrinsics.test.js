@@ -7,6 +7,32 @@ import { FlanParser } from '@this/flan-parse';
 import { FabricIntrinsics } from '@this/std-core';
 import { StringUtil } from '@this/util';
 
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
+
 /**
  * Parses the text of an expression and prepares it for evaluation.
  *
@@ -38,7 +64,7 @@ const newVat = () => new Vat({ stdout: QUIET_SINK, stderr: QUIET_SINK });
  * @returns {*} The result.
  */
 const evaluate = (vat, text) =>
-  prepare(text).evaluate(vat.globalEnvironment);
+  prepare(text).evaluate(envOf(vat));
 
 /**
  * Gets one of the intrinsics object's methods, bound to it.
@@ -118,7 +144,7 @@ describe('FabricIntrinsics', () => {
     /** @type {Array<*>} */
     const results = [];
 
-    program.run(vat.globalEnvironment, (r) => { results.push(r); });
+    program.run(envOf(vat), (r) => { results.push(r); });
 
     const [result] = results;
 
@@ -256,7 +282,7 @@ describe('FabricIntrinsics', () => {
         .toBe('none');
       expect(evaluate(vat, '(5.)."op as"(@float) ?? @none').string)
         .toBe('none');
-      expect(evaluate(vat, '(5)."op as"(core.Function) ?? @none').string)
+      expect(evaluate(vat, '(5)."op as"(intrinsics.Function) ?? @none').string)
         .toBe('none');
     });
   });
@@ -567,10 +593,10 @@ describe('FabricIntrinsics', () => {
 
     const func = /** @type {*} */ (
       prepare(`intrinsics."infix <=>"(${a}, ${b})`)
-        .evaluateElseNull(vat.globalEnvironment));
+        .evaluateElseNull(envOf(vat)));
     const meth = /** @type {*} */ (
       prepare(`(${a})."op <=>"(${b})`)
-        .evaluateElseNull(vat.globalEnvironment));
+        .evaluateElseNull(envOf(vat)));
 
     expect((func === null) ? null : func.string).toBe(want);
     expect((meth === null) ? null : meth.string).toBe(want);

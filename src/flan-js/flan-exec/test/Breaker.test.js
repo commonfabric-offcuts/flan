@@ -7,8 +7,34 @@ import {
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricCore } from '@this/std-builtins';
-import { FabricBreaker } from '@this/std-core';
+import { CoreSources } from '@this/std-builtins';
+import { FabricBreaker, FabricIntrinsics } from '@this/std-core';
+
+/** @typedef {import('@this/flan-exec').Environment} Environment */
+
+/**
+ * Gets the environment the expressions here are evaluated in: a vat's
+ * global environment, which binds no names, with the vat's built-in objects
+ * and its intrinsics bound under their names, as a program would import
+ * them (from `cap:` and `core:intrinsics`).
+ *
+ * @param {Vat} vat The vat.
+ * @returns {Environment} The environment.
+ */
+const envOf = (vat) => {
+  let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
+
+  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+    'stdout', 'terminal']) {
+    const value = vat.builtInElseNull(name);
+
+    if (value !== null) {
+      env = env.with(name, value);
+    }
+  }
+
+  return env;
+};
 
 /**
  * Evaluates an expression in a new vat's standard global environment,
@@ -20,7 +46,7 @@ import { FabricBreaker } from '@this/std-core';
 const run = (text) => {
   const vat    = new Vat();
   const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
-    .evaluateElseNull(vat.globalEnvironment);
+    .evaluateElseNull(envOf(vat));
 
   return (result === null) ? null : /** @type {*} */ (result).value;
 };
@@ -287,8 +313,8 @@ describe('a block with a breaker', () => {
     test('is of class `Breaker`, under `Base`', () => {
       expect(FabricBreaker.CLASS.name).toBe('Breaker');
       expect(FabricBreaker.CLASS.iota.sequence).toBe(-12n);
-      expect(/** @type {*} */ (FabricCore.INSTANCE.payload)
-        .getElseNull('Breaker'))
+      expect(/** @type {*} */ (CoreSources.recordElseNull(
+        'base', FabricIntrinsics.STANDARD)).getElseNull('Breaker'))
         .toBe(FabricBreaker.CLASS);
     });
 
