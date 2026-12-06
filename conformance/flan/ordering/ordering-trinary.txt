@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact --load-from=object.flan
 # A call written out, and with spread arguments.
 #
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix :<=>:"(1, 2); intrinsics."infix :<=>:"("b", "a"); intrinsics."infix :<=>:"(...[2, 2]); intrinsics."infix :<=>:"(...[2], 3)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :<=>:"(1, 2); intrinsics."infix :<=>:"("b", "a"); intrinsics."infix :<=>:"(...[2, 2]); intrinsics."infix :<=>:"(...[2], 3)'
 @"<"
 @">"
 @"=="
@@ -130,24 +130,24 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 # which calls the method has colons, without which it is a syntax error.
 #
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :<=>:"(1)'
+$ fvi --no-read 'intrinsics."infix :<=>:"(1)'
 --
 stderr:
-program:1:45-71: Method `."infix :<=>:"()` takes 2 arguments; got 1.
+program:1:1-27: Method `."infix :<=>:"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :<=>:"(1, 2, 3)'
+$ fvi --no-read 'intrinsics."infix :<=>:"(1, 2, 3)'
 --
 stderr:
-program:1:45-77: Method `."infix :<=>:"()` takes 2 arguments; got 3.
+program:1:1-33: Method `."infix :<=>:"()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :<=>:"(1, iota().name)'
+$ fvi --no-read 'intrinsics."infix :<=>:"(1, iota().name)'
 --
 stderr:
-program:1:73-83: Cannot use an expression which produces `void` as a method argument.
+program:1:29-39: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

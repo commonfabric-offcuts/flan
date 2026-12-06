@@ -48,27 +48,27 @@ $ fvi --no-read --write-format=compact --load-from=objects.flan
 [true,false,true,true]
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(stdout, iota)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="(stdout, iota)'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <"(stdout, iota)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <"(stdout, iota)'
 true
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(stdout, iota)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(stdout, iota)'
 @"<"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(iota, stderr)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="(iota, stderr)'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <"(iota, stderr)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <"(iota, stderr)'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(iota, stderr)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(iota, stderr)'
 @">"
 --
 

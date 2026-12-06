@@ -1,11 +1,12 @@
 #
-# The command-line prelude: the names a program given on the command line
-# (`fvi '<program>'`, `flan --eval '<program>'`) has without importing them.
-# They are every name `cap:` binds, and the `core:` namespaces under their
-# names (`base`, `dataFormats`, `intrinsics`, and `tty`, each the record its
-# source is). The prelude is an environment around the program, which the
-# program's own declarations and imports shadow, and is not in the AST. A
-# program from a file, or given as an AST, has none.
+# The command-line prelude: the imports a program given on the command line
+# (`fvi '<program>'`, `flan --eval '<program>'`) has without writing them,
+# the first of its imports. They are every name `cap:` binds; `intrinsics`,
+# the intrinsics object, from `core:intrinsics`; and the namespace imports
+# `base`, `dataFormats`, and `tty`, of `core:base`, `core:dataFormats`, and
+# `core:tty`. Being imports, their names may not be declared or imported
+# again, and those the program uses are in its AST. A program from a file,
+# or given as an AST, has none.
 #
 
 unimported.flan:
@@ -55,26 +56,48 @@ $ flan --eval '[stdin.type, stdout.type, stderr.type, fileSystem.type, exit.type
 --
 
 #
-# Each `core:` namespace, the same record as its source, in both tools.
+# `intrinsics` is the intrinsics object itself, as `core:intrinsics` binds
+# it; and each namespace's bindings are its source's, in both tools.
 #
-$ fvi --no-read --write-format=compact 'import { base: b, dataFormats: d, intrinsics: i, tty: t } from core:; [base :==: b, dataFormats :==: d, intrinsics :==: i, tty :==: t]'
-[true,true,true,true]
+$ fvi --no-read --write-format=compact 'import { intrinsics: i } from core:intrinsics; [intrinsics :==: i, intrinsics.class.name]'
+[true,@Intrinsics]
 --
 
-$ flan --eval 'import { base: b, dataFormats: d, intrinsics: i, tty: t } from core:; => [base :==: b, dataFormats :==: d, intrinsics :==: i, tty :==: t]'
+$ fvi --no-read --write-format=compact 'import { Function } from core:base; import { json } from core:dataFormats; import { modeOf } from core:tty; [base.Function :==: Function, dataFormats.json :==: json, tty.modeOf :==: modeOf]'
+[true,true,true]
+--
+
+$ flan --eval 'import { Function } from core:base; import { json } from core:dataFormats; import { modeOf } from core:tty; => [base.Function :==: Function, dataFormats.json :==: json, tty.modeOf :==: modeOf]'
 [
-  true,
   true,
   true,
   true
 ]
 --
 
-$ fvi --no-read --write-format=compact 'dataFormats[@json].write(stdout, [1.5], layout: @compact); base[@Function].name; tty[@modeOf]("#000000")'
+$ fvi --no-read --write-format=compact 'dataFormats.json.write(stdout, [1.5], layout: @compact); base.Function.name; tty.modeOf("#000000")'
 [1.5]
 @Function
 @dark
 --
+
+#
+# A namespace is no value: its name is written only before a `.` and the
+# name of one of its bindings, which must be one its source has.
+#
+$ fvi --no-read 'dataFormats'
+--
+stderr:
+program:1:1: Cannot use namespace `dataFormats` as a value; name one of its bindings, `dataFormats.<name>`.
+--
+exit 2
+
+$ fvi --no-read 'dataFormats.yaml'
+--
+stderr:
+program:1:1-16: Cannot import `dataFormats.yaml`: `core:dataFormats` has no `yaml`.
+--
+exit 2
 
 #
 # Not the formats themselves, nor other names.
@@ -94,48 +117,105 @@ program:1:1-4: Unbound variable: `core`; import what is used from a `core:` sour
 exit 2
 
 #
-# A program's own declarations and imports shadow the prelude's names.
+# The prelude's names are the program's imports: declaring or importing one
+# of them again is an error, as it is for any import.
 #
-$ fvi --no-read --write-format=compact 'const stdout = 1; const dataFormats = @mine; [stdout, dataFormats]'
-[1,@mine]
---
-
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; import { iota: f } from cap:; [stdout.type, f.type]'
-[@object,@object]
---
-
-$ fvi --read-value=1 --write-format=compact 'const iota = it + 1; [iota, it]'
-[2,1]
---
-
-$ flan --eval 'const stdout = 1; import { tty } from core:; => [stdout, tty.keys().length]'
+$ fvi --no-read 'const stdout = 1; stdout'
 --
 stderr:
-program:1:19: Cannot use `import` except at the top of a program, before its other statements.
+program:1:7: Cannot declare `stdout` twice.
+--
+exit 2
+
+$ fvi --no-read 'const dataFormats = @mine; dataFormats'
+--
+stderr:
+program:1:7: Cannot declare `dataFormats` twice.
+--
+exit 2
+
+$ fvi --no-read 'import { stdout } from cap:; stdout'
+--
+stderr:
+program:1:10: Cannot declare `stdout` twice.
+--
+exit 2
+
+$ flan --eval 'import { tty } from core:; => 1'
+--
+stderr:
+program:1:10: Cannot declare `tty` twice.
 --
 exit 1
 
-$ flan --eval 'import { tty } from core:; const stdout = 1; => [stdout, tty.keys().length]'
-[
-  1,
-  4
-]
+#
+# A scope inside the program's may bind one of the names, as it may any
+# import's.
+#
+$ fvi --no-read --write-format=compact 'fn f(stdout, dataFormats) => [stdout, dataFormats]; f(1, 2)'
+[1,2]
 --
 
 #
-# Not in the AST: it shows what the program wrote.
+# In the AST: the prelude's imports the program uses, before its own, with
+# no span (the program does not write them).
 #
-$ flan --debug-ast --eval 'stdout'
+$ flan --debug-ast --eval 'stdout.printStr(dataFormats.json.name)'
 #core.flan.ast.Program@1 {
-  body: #core.flan.ast.VarRef@1 {
-    name: @stdout,
+  body: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.Call@1 {
+        args: [],
+        name: @"get name",
+        span: {
+          length: 21,
+          start: 16
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @dataFormats.json,
+          span: {
+            length: 16,
+            start: 16
+          }
+        }
+      }
+    ],
+    name: @printStr,
     span: {
-      length: 6,
+      length: 38,
       start: 0
+    },
+    target: #core.flan.ast.VarRef@1 {
+      name: @stdout,
+      span: {
+        length: 6,
+        start: 0
+      }
     }
   },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @stdout,
+          name: @stdout
+        }
+      ],
+      source: "cap:"
+    },
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @json,
+          name: @dataFormats.json
+        }
+      ],
+      namespace: @dataFormats,
+      source: "core:dataFormats"
+    }
+  ],
   span: {
-    length: 6,
+    length: 38,
     path: "program",
     start: 0
   }

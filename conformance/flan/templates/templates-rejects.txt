@@ -253,44 +253,44 @@ exit 1
 # The intrinsic rejects arguments which no template makes.
 #
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.interpolate(["a"], { value: 1 })'
+$ fvi --no-read 'intrinsics.interpolate(["a"], { value: 1 })'
 --
 stderr:
-program:1:68-72: Method `.interpolate()` needs one more piece than holes; got 1 and 1.
+program:1:24-28: Method `.interpolate()` needs one more piece than holes; got 1 and 1.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.interpolate("a")'
+$ fvi --no-read 'intrinsics.interpolate("a")'
 --
 stderr:
-program:1:68-70: Argument 1 of `.interpolate()` must be a value of type `array`; got `string`.
+program:1:24-26: Argument 1 of `.interpolate()` must be a value of type `array`; got `string`.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.interpolate(["a", 1], { value: 1 })'
+$ fvi --no-read 'intrinsics.interpolate(["a", 1], { value: 1 })'
 --
 stderr:
-program:1:68-75: Argument 1 of `.interpolate()` must be an array of `string`s; got a value of type `int` at index 1.
+program:1:24-31: Argument 1 of `.interpolate()` must be an array of `string`s; got a value of type `int` at index 1.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.interpolate(["a", "b"], { other: 2, value: 1 })'
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { other: 2, value: 1 })'
 --
 stderr:
-program:1:80-101: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `other`.
+program:1:36-57: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `other`.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.interpolate(["a", "b"], { name: "q", value: 1 })'
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { name: "q", value: 1 })'
 --
 stderr:
-program:1:80-102: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a `name` of type `string`.
+program:1:36-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a `name` of type `string`.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics.interpolate(["a", "b"], 5)'
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], 5)'
 --
 stderr:
-program:1:80: Argument 2 of `.interpolate()` must be a value of type `record`; got `int`.
+program:1:36: Argument 2 of `.interpolate()` must be a value of type `record`; got `int`.
 --
 exit 1

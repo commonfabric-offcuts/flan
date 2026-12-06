@@ -13,14 +13,14 @@
 # arguments.
 #
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(1, 1); intrinsics."infix :!=:"(1, 1); intrinsics."infix :==:"(1, 1).type; intrinsics."infix :!=:"("a", 1).type'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"(1, 1); intrinsics."infix :!=:"(1, 1); intrinsics."infix :==:"(1, 1).type; intrinsics."infix :!=:"("a", 1).type'
 true
 false
 @boolean
 @boolean
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"([1], [1]); intrinsics."infix :==:"(...[2, 2]); intrinsics."infix :!=:"(...[2], 3)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"([1], [1]); intrinsics."infix :==:"(...[2, 2]); intrinsics."infix :!=:"(...[2], 3)'
 true
 true
 true
@@ -46,38 +46,38 @@ true
 # The methods take two arguments.
 #
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"()'
+$ fvi --no-read 'intrinsics."infix :==:"()'
 --
 stderr:
-program:1:45-69: Method `."infix :==:"()` takes 2 arguments; got 0.
+program:1:1-25: Method `."infix :==:"()` takes 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(1)'
+$ fvi --no-read 'intrinsics."infix :==:"(1)'
 --
 stderr:
-program:1:45-70: Method `."infix :==:"()` takes 2 arguments; got 1.
+program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(1, 2, 3)'
+$ fvi --no-read 'intrinsics."infix :==:"(1, 2, 3)'
 --
 stderr:
-program:1:45-76: Method `."infix :==:"()` takes 2 arguments; got 3.
+program:1:1-32: Method `."infix :==:"()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :!=:"(1)'
+$ fvi --no-read 'intrinsics."infix :!=:"(1)'
 --
 stderr:
-program:1:45-70: Method `."infix :!=:"()` takes 2 arguments; got 1.
+program:1:1-26: Method `."infix :!=:"()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :!=:"(...[1, 2, 3, 4])'
+$ fvi --no-read 'intrinsics."infix :!=:"(...[1, 2, 3, 4])'
 --
 stderr:
-program:1:45-84: Method `."infix :!=:"()` takes 2 arguments; got 4.
+program:1:1-40: Method `."infix :!=:"()` takes 2 arguments; got 4.
 --
 exit 1
 
@@ -85,17 +85,17 @@ exit 1
 # Each argument must be a value.
 #
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(iota().name, 1)'
+$ fvi --no-read 'intrinsics."infix :==:"(iota().name, 1)'
 --
 stderr:
-program:1:69-79: Cannot use an expression which produces `void` as a method argument.
+program:1:25-35: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix :!=:"(1, stdout.printStr(""))'
+$ fvi --no-read 'intrinsics."infix :!=:"(1, stdout.printStr(""))'
 --
 stderr:
-program:1:72-90: Cannot use an expression which produces `void` as a method argument.
+program:1:28-46: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

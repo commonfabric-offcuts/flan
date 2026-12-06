@@ -9,83 +9,83 @@
 # are written, and nothing after it is evaluated.
 #
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="([1], [1, 2]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="([1], [1, 2]); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="([], [void]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="([], [void]); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="([1, 2, 3], [1, 2]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="([1, 2, 3], [1, 2]); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="({}, { a: 1 }); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({}, { a: 1 }); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="({ a: 1 }, { b: 1 }); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({ a: 1 }, { b: 1 }); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="({ a: 1, c: 2 }, { a: 1, b: 2, c: 3 }); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({ a: 1, c: 2 }, { a: 1, b: 2, c: 3 }); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(#T@1(1), #U@1(1)); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#T@1(1), #U@1(1)); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(#T@1(1), #T@2(1)); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#T@1(1), #T@2(1)); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(#quant[m: 1.], #quant[s: 1.]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#quant[m: 1.], #quant[s: 1.]); "after"'
 "before"
 --
 stderr:
-program:1:55-105: Cannot compare quants of different units: `m`, `s`.
+program:1:11-61: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(#quant[m: 1], #quant[m: 1.]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#quant[m: 1], #quant[m: 1.]); "after"'
 "before"
 --
 stderr:
-program:1:55-104: Cannot compare values of different types: `int`, `float`.
+program:1:11-60: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(stdout, iota); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(stdout, iota); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(iota, stderr); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota, stderr); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="([1, 2], [1])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="([1, 2], [1])'
 true
 --
 
@@ -93,7 +93,7 @@ $ fvi --no-read --write-format=compact '([1])."op =="([1, 2])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="([1, 2], [1, 2, 3])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="([1, 2], [1, 2, 3])'
 true
 --
 
@@ -101,7 +101,7 @@ $ fvi --no-read --write-format=compact '([1, 2, 3])."op =="([1, 2])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="({ b: 1 }, { a: 1 })'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="({ b: 1 }, { a: 1 })'
 true
 --
 
@@ -109,7 +109,7 @@ $ fvi --no-read --write-format=compact '({ a: 1 })."op =="({ b: 1 })'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(#U@1(1), #T@1(1))'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="(#U@1(1), #T@1(1))'
 true
 --
 
@@ -117,10 +117,10 @@ $ fvi --no-read --write-format=compact '(#T@1(1))."op =="(#U@1(1))'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(#quant[s: 1.], #quant[m: 1.])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="(#quant[s: 1.], #quant[m: 1.])'
 --
 stderr:
-program:1:45-95: Cannot compare quants of different units: `s`, `m`.
+program:1:1-51: Cannot compare quants of different units: `s`, `m`.
 --
 exit 1
 
@@ -131,10 +131,10 @@ program:1:1-38: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(#quant[m: 1.], #quant[m: 1])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="(#quant[m: 1.], #quant[m: 1])'
 --
 stderr:
-program:1:45-94: Cannot compare values of different types: `float`, `int`.
+program:1:1-50: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 
@@ -145,7 +145,7 @@ program:1:1-37: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(iota, stdout)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="(iota, stdout)'
 true
 --
 
@@ -153,7 +153,7 @@ $ fvi --no-read --write-format=compact '(stdout)."op =="(iota)'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(stderr, iota)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="(stderr, iota)'
 true
 --
 
@@ -167,59 +167,59 @@ false
 # depth, a `quant` part included.
 #
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="([1], [1.])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([1], [1.])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="([1, "x"], [2, 5])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([1, "x"], [2, 5])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="([nan, "x"], [nan, 5])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([nan, "x"], [nan, 5])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="([1, [2]], [2, [2, 3]])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([1, [2]], [2, [2, 3]])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="([void, 1], [0, 1.])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([void, 1], [0, 1.])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="({ a: 1, b: "x" }, { a: 2, b: 5 })'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="({ a: 1, b: "x" }, { a: 2, b: 5 })'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="({ a: { b: 1 } }, { a: { c: 1 } })'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="({ a: { b: 1 } }, { a: { c: 1 } })'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(#T@1(1), #T@1(1.))'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="(#T@1(1), #T@1(1.))'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(#T@1[1], #T@1{ a: 1 })'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="(#T@1[1], #T@1{ a: 1 })'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="([#T@1(1)], [#U@1(1)])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([#T@1(1)], [#U@1(1)])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="([#quant[m: 1.]], [#quant[s: 2.]])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([#quant[m: 1.]], [#quant[s: 2.]])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="({ a: [stdout] }, { a: [iota] })'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="({ a: [stdout] }, { a: [iota] })'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="([1, "x"], [2, 5])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="([1, "x"], [2, 5])'
 true
 --
 
@@ -227,7 +227,7 @@ $ fvi --no-read --write-format=compact '([1, "x"])."op =="([2, 5])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="([nan, "x"], [nan, 5])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="([nan, "x"], [nan, 5])'
 true
 --
 
@@ -235,7 +235,7 @@ $ fvi --no-read --write-format=compact '([nan, "x"])."op =="([nan, 5])'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="([1, [2]], [2, [2, 3]])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="([1, [2]], [2, [2, 3]])'
 true
 --
 

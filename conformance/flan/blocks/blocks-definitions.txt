@@ -11,7 +11,7 @@
 # and `let`s before it.
 #
 
-$ flan --eval 'const base = 10; fn isEven(n) => (n == 0) ? true : isOdd(n - 1); fn isOdd(n) => (n == 0) ? false : isEven(n - 1); => [isEven(base), isOdd(base)]'
+$ flan --eval 'const start = 10; fn isEven(n) => (n == 0) ? true : isOdd(n - 1); fn isOdd(n) => (n == 0) ? false : isEven(n - 1); => [isEven(start), isOdd(start)]'
 [
   true,
   false

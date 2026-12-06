@@ -135,7 +135,7 @@ $ fvi --no-read --write-format=compact --load-from=places.flan
 [true,false]
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix :==:"(1 :==: 1, true); [4, 5][[1 :==: 1].length]'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"(1 :==: 1, true); [4, 5][[1 :==: 1].length]'
 true
 5
 --

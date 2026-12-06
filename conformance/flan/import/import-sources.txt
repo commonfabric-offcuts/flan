@@ -37,7 +37,7 @@ $ flan --eval 'import { Base, Breaker, Class, FileSystem, InputStream, Intrinsic
 # `core:dataFormats`: the data formats.
 #
 
-$ flan --eval 'import { json, fval1 } from core:dataFormats; import { stdout } from cap:; json.write(stdout, { a: [true, null] }); fval1.write(stdout, @x)'
+$ flan --eval 'import { json, fval1 } from core:dataFormats; json.write(stdout, { a: [true, null] }); fval1.write(stdout, @x)'
 {
   "a": [
     true,
@@ -106,7 +106,7 @@ $ flan --eval 'import { intrinsics: i } from core:intrinsics; => [i, i."infix +"
 # source is, and nothing else.
 #
 
-$ flan --eval 'import { base, dataFormats, intrinsics: ns, tty } from core:; import { json } from core:dataFormats; => [base[@Function], dataFormats[@json] :==: json, ns[@intrinsics], tty[@modeOf]("#fff")]'
+$ flan --eval 'import { base: b, dataFormats: d, intrinsics: ns, tty: t } from core:; import { json } from core:dataFormats; => [b[@Function], d[@json] :==: json, ns[@intrinsics], t[@modeOf]("#fff")]'
 [
   #object(Function),
   true,
@@ -115,7 +115,7 @@ $ flan --eval 'import { base, dataFormats, intrinsics: ns, tty } from core:; imp
 ]
 --
 
-$ flan --eval 'import { dataFormats } from core:; import { json } from core:dataFormats; => dataFormats[@json] :==: json'
+$ flan --eval 'import { dataFormats: d } from core:; import { json } from core:dataFormats; => d[@json] :==: json'
 true
 --
 
@@ -130,7 +130,7 @@ exit 1
 # `cap:`: the vat's capabilities.
 #
 
-$ flan --eval 'import { stdout, stderr, iota, terminal, exit, fileSystem } from cap:; stdout.printStr("out\n"); stderr.printStr("err\n"); => [iota.class, terminal.isPresent, exit.class, fileSystem.class]'
+$ flan --eval 'import { stdout: out, stderr: err, iota: i, terminal: t, exit: x, fileSystem: fs } from cap:; out.printStr("out\n"); err.printStr("err\n"); => [i.class, t.isPresent, x.class, fs.class]'
 out
 [
   #object(Function),
@@ -143,18 +143,18 @@ stderr:
 err
 --
 
-$ fvi --no-read --write-format=compact 'import { args, argv, env } from cap:; [args, argv.length > 0, env.keys().length >= 0]' 1 '"a"'
+$ fvi --no-read --write-format=compact 'import { args: a, argv: av, env: e } from cap:; [a, av.length > 0, e.keys().length >= 0]' 1 '"a"'
 [["1","\"a\""],true,true]
 --
 
-$ flan --eval 'import { args } from cap:; => args' x y
+$ flan --eval 'import { args: a } from cap:; => a' x y
 [
   "x",
   "y"
 ]
 --
 
-$ flan --eval 'import { stdin } from cap:; => stdin.class' < pair.fval
+$ flan --eval 'import { stdin: input } from cap:; => input.class' < pair.fval
 #object(InputStream)
 --
 
@@ -182,48 +182,52 @@ exit 1
 # may be bound twice.
 #
 
-$ flan --eval 'import { json } from core:dataFormats; import { stdout } from cap:; fn show(x) { json.write(stdout, x) }; show(["x", false])'
+$ flan --eval 'import { json } from core:dataFormats; fn show(x) { json.write(stdout, x) }; show(["x", false])'
 [
   "x",
   false
 ]
 --
 
-$ flan --eval 'import { stdout } from cap:; stdout = 1'
+$ flan --eval 'stdout = 1'
 --
 stderr:
-program:1:30: Cannot assign to import `stdout`.
+program:1:1: Cannot assign to import `stdout`.
 --
 exit 1
 
-$ flan --eval 'import { stdout } from cap:; const stdout = 1'
+$ flan --eval 'const stdout = 1'
 --
 stderr:
-program:1:36: Cannot declare `stdout` twice.
+program:1:7: Cannot declare `stdout` twice.
 --
 exit 1
 
-$ flan --eval 'import { stdout, stdout } from cap:; => 1'
+$ flan --eval 'import { stdout: out, stderr: out } from cap:; => 1'
 --
 stderr:
-program:1:18: Cannot declare `stdout` twice.
+program:1:31: Cannot declare `out` twice.
 --
 exit 1
 
-$ flan --eval 'import { stdout } from cap:; import { stderr: stdout } from cap:; => 1'
+$ flan --eval 'import { stdout: out } from cap:; import { stderr: out } from cap:; => 1'
 --
 stderr:
-program:1:47: Cannot declare `stdout` twice.
+program:1:52: Cannot declare `out` twice.
 --
 exit 1
 
 #
-# An import's binding hides a global of the same name, as a `const` does.
+# A command-line program's prelude imports `stdout`, so the program may not
+# import that name again, renamed from something else or not.
 #
 
 $ flan --eval 'import { Function: stdout } from core:base; => stdout'
-#object(Function)
 --
+stderr:
+program:1:20: Cannot declare `stdout` twice.
+--
+exit 1
 
 #
 # `fvi` programs import as `flan` programs do, before their other
@@ -234,7 +238,7 @@ $ fvi --no-read 'import { Function } from core:base; Function.name'
 @Function
 --
 
-$ fvi 'import { fval1 } from core:dataFormats; import { stdout } from cap:; fval1.write(stdout, it, layout: @compact)' < pair.fval
+$ fvi 'import { fval1 } from core:dataFormats; fval1.write(stdout, it, layout: @compact)' < pair.fval
 [1,2]
 --
 
@@ -244,10 +248,10 @@ $ fvi 'import { fval1 } from core:dataFormats; import { stdout } from cap:; fval
 # is read), located at the import.
 #
 
-$ flan --eval 'import { stdout } from cap:; import { nope } from core:base; stdout.printStr("never\n")'
+$ flan --eval 'import { nope } from core:base; stdout.printStr("never\n")'
 --
 stderr:
-program:1:30-59: Cannot import `nope` from `core:base`: it has no `nope`.
+program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 1
 

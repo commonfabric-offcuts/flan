@@ -163,19 +163,19 @@ exit 2
 # its body.
 #
 
-$ flan --debug-ast --eval 'import { stdout, json: j } from cap:; => 1'
+$ flan --debug-ast --eval 'import { stdout: out, json: j } from cap:; => 1'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     result: #core.flan.ast.Literal@1 {
       span: {
         length: 1,
-        start: 41
+        start: 46
       },
       value: 1
     },
     span: {
       length: 1,
-      start: 41
+      start: 46
     },
     statements: []
   },
@@ -184,7 +184,7 @@ $ flan --debug-ast --eval 'import { stdout, json: j } from cap:; => 1'
       bindings: [
         {
           key: @stdout,
-          name: @stdout
+          name: @out
         },
         {
           key: @json,
@@ -193,13 +193,227 @@ $ flan --debug-ast --eval 'import { stdout, json: j } from cap:; => 1'
       ],
       source: "cap:",
       span: {
-        length: 36,
+        length: 41,
         start: 0
       }
     }
   ],
   span: {
-    length: 42,
+    length: 47,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+#
+# A namespace import, `import <namespace> from <source>`: the namespace's
+# name is written only before a `.` and the name of one of the source's
+# bindings, `<namespace>.<name>`, which is a reference to that binding,
+# found when the program is prepared. The name alone is no value.
+#
+
+ns.flan:
+import base from core:base
+import fmts from core:dataFormats
+import { stdout } from cap:
+
+fmts.fval1.write(stdout, [base.Function.name, fmts.json :==: fmts.json], layout: @compact)
+--
+
+$ flan ns.flan
+[@Function,true]
+--
+
+$ flan --eval 'import fmts from core:dataFormats; => [fmts.fval1 :==: dataFormats.fval1, fmts."json" :==: fmts.json]'
+[
+  true,
+  true
+]
+--
+
+$ flan --eval 'import fmts from core:dataFormats; fn show(x) { fmts.json.write(stdout, x) }; show([1.5])'
+[
+  1.5
+]
+--
+
+$ flan --eval 'import fmts from core:dataFormats; => fmts'
+--
+stderr:
+program:1:39: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:dataFormats; => [fmts]'
+--
+stderr:
+program:1:40: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:dataFormats; fn f(fmts: v) => v; => f(:fmts)'
+--
+stderr:
+program:1:62: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:dataFormats; => fmts.yaml'
+--
+stderr:
+program:1:39-47: Cannot import `fmts.yaml`: `core:dataFormats` has no `yaml`.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:dataFormats; fmts.json = 1'
+--
+stderr:
+program:1:36: Cannot assign to import `fmts.json`.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:dataFormats; const fmts = 1'
+--
+stderr:
+program:1:42: Cannot declare `fmts` twice.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:dataFormats; import fmts from core:tty; => 1'
+--
+stderr:
+program:1:43: Cannot declare `fmts` twice.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:nope; => 1'
+--
+stderr:
+program:1:1-26: Cannot import from `core:nope`: no such source.
+--
+exit 1
+
+$ flan --eval 'import if from core:base; => 1'
+--
+stderr:
+program:1:8: Cannot declare `if`: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'import fmts core:dataFormats; => 1'
+--
+stderr:
+program:1:13: Unexpected token `core`; expected `from`.
+--
+exit 1
+
+$ flan --eval 'const x = 1; import fmts from core:dataFormats; => 1'
+--
+stderr:
+program:1:14: Cannot use `import` except at the top of a program, before its other statements.
+--
+exit 1
+
+$ fvi 'import it from core:base; 1' < /dev/null
+--
+stderr:
+program:1:8: Cannot declare `it` twice.
+--
+exit 2
+
+#
+# A nearer declaration of the namespace's name hides it, as for any name:
+# there, the name is a value of its own.
+#
+
+$ flan --eval 'import fmts from core:dataFormats; fn f(fmts) => fmts + 1; => [f(1), fmts.json :==: dataFormats.json]'
+[
+  2,
+  true
+]
+--
+
+$ flan --eval 'import fmts from core:dataFormats; => { const fmts = @mine; => fmts }'
+@mine
+--
+
+#
+# `--debug-ast` shows a namespace import with the bindings its references
+# make, each under the name `<namespace>.<name>`, once however many
+# references there are; and none for a namespace no reference names.
+#
+
+$ flan --debug-ast --eval 'import fmts from core:dataFormats; import unused from core:tty; => [fmts.json, fmts.json, fmts.fval1]'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    result: #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @fmts.json,
+          span: {
+            length: 9,
+            start: 68
+          }
+        },
+        #core.flan.ast.VarRef@1 {
+          name: @fmts.json,
+          span: {
+            length: 9,
+            start: 79
+          }
+        },
+        #core.flan.ast.VarRef@1 {
+          name: @fmts.fval1,
+          span: {
+            length: 10,
+            start: 90
+          }
+        }
+      ],
+      name: @array,
+      span: {
+        length: 34,
+        start: 67
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    },
+    span: {
+      length: 34,
+      start: 67
+    },
+    statements: []
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @json,
+          name: @fmts.json
+        },
+        {
+          key: @fval1,
+          name: @fmts.fval1
+        }
+      ],
+      namespace: @fmts,
+      source: "core:dataFormats",
+      span: {
+        length: 33,
+        start: 0
+      }
+    },
+    #core.flan.ast.Import@1 {
+      namespace: @unused,
+      source: "core:tty",
+      span: {
+        length: 27,
+        start: 35
+      }
+    }
+  ],
+  span: {
+    length: 101,
     path: "program",
     start: 0
   }

@@ -333,7 +333,7 @@ exit 1
 # value has a method `op !=`.
 #
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; (1 != 2); intrinsics."infix !="(1, 2); (1)."op =="(2)'
+$ fvi --no-read --write-format=compact '(1 != 2); intrinsics."infix !="(1, 2); (1)."op =="(2)'
 true
 true
 false

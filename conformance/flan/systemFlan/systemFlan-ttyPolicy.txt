@@ -8,7 +8,9 @@
 # `compose.txt` makes of the module and a driver: the imports of both
 # first, as a program's imports must be, then the module's text wrapped in a
 # function, `ttyPolicy()`, whose result is the module's record, then the
-# rest of the driver. These commands run only through the shell.
+# rest of the driver. (Being given with `--eval`, the program has the
+# command-line prelude, so the drivers do not import `stdout`.) These
+# commands run only through the shell.
 #
 # Each driver prints one line per row, the row's decision, in the order of
 # its comments.
@@ -27,7 +29,6 @@ grep -v '^import ' "$1"
 --
 
 exports.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 // The module's functions, by name.
 const names = ttyPolicy().keys()
@@ -36,7 +37,6 @@ fval1.write(stdout, names, layout: @compact)
 --
 
 isTerminal.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
@@ -57,7 +57,6 @@ show({ notTerminal: false }, { isTerminal: true })
 --
 
 widths.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
@@ -90,7 +89,6 @@ show({ notTerminal: true }, { columns: 120, isTerminal: true })
 --
 
 incrementalWrites.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
@@ -115,7 +113,6 @@ show({}, { isTerminal: false })
 --
 
 depths.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
@@ -157,7 +154,6 @@ show({}, { isTerminal: true })
 --
 
 modes.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {
@@ -201,7 +197,6 @@ show(
 --
 
 decide.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
 fn show(tty, facts) {

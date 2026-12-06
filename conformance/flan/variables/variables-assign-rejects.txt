@@ -1,8 +1,8 @@
 #
 # Only a `let`'s variable may be assigned, and only where a `let` before
 # the assignment (in its block or one around it) declares it. Anything else
-# is a syntax error: a `const`, a parameter, a function's name, or a name
-# no `let` declares (a name bound by the environment included).
+# is a syntax error: a `const`, a parameter, a function's name, an import
+# (the command-line prelude's included), or a name no `let` declares.
 #
 
 $ flan --eval 'const c = 1; c = 2'
@@ -43,7 +43,7 @@ exit 1
 $ fvi --no-read 'stdout = 1'
 --
 stderr:
-program:1:1: Cannot assign to undeclared variable `stdout`.
+program:1:1: Cannot assign to import `stdout`.
 --
 exit 2
 

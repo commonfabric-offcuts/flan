@@ -5,7 +5,7 @@
 # goes. A direction a format does not go is a method it does not have.
 #
 
-$ fvi --no-read --write-format=debug:compact 'dataFormats'
+$ fvi --no-read --write-format=debug:compact 'import { dataFormats: d } from core:; d'
 {debug:#core.DataFormat{name:@debug},flanCode:#core.DataFormat{name:@flanCode},fval1:#core.DataFormat{name:@fval1},fvj1:#core.DataFormat{name:@fvj1},json:#core.DataFormat{name:@json},jsonc:#core.DataFormat{name:@jsonc},string:#core.DataFormat{name:@string}}
 --
 

@@ -111,34 +111,34 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 # intrinsics, and an error to the intra-type ones, whatever their numbers.
 #
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [intrinsics."infix :==:"(1, 1.), intrinsics."infix :!=:"(1, 1.)]'
+$ fvi --no-read --write-format=compact '[intrinsics."infix :==:"(1, 1.), intrinsics."infix :!=:"(1, 1.)]'
 [false,true]
 --
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(1, 1.)'
+$ fvi --no-read 'intrinsics."infix =="(1, 1.)'
 --
 stderr:
-program:1:45-72: Cannot compare values of different types: `int`, `float`.
+program:1:1-28: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(1., 1)'
+$ fvi --no-read 'intrinsics."infix !="(1., 1)'
 --
 stderr:
-program:1:45-72: Cannot compare values of different types: `float`, `int`.
+program:1:1-28: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(0, -0.)'
+$ fvi --no-read 'intrinsics."infix =="(0, -0.)'
 --
 stderr:
-program:1:45-73: Cannot compare values of different types: `int`, `float`.
+program:1:1-29: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(nan, 0)'
+$ fvi --no-read 'intrinsics."infix =="(nan, 0)'
 --
 stderr:
-program:1:45-73: Cannot compare values of different types: `float`, `int`.
+program:1:1-29: Cannot compare values of different types: `float`, `int`.
 --
 exit 1

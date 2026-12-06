@@ -50,7 +50,7 @@ $ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [ter
 [@object,true,@Terminal,"terminal",-18]
 --
 
-$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; import { intrinsics } from core:intrinsics; [Terminal.iota.sequence, intrinsics.Terminal == Terminal, terminal == terminal]'
+$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [Terminal.iota.sequence, intrinsics.Terminal == Terminal, terminal == terminal]'
 [-17,true,true]
 --
 

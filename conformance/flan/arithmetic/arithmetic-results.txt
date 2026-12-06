@@ -64,7 +64,7 @@ $ fvi --no-read --write-format=compact '[(5)."op +"(3), (5)."op -"(3), (5)."op *
 [8,2,15,1,-5]
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [intrinsics."infix +"(1, 2), intrinsics."infix /"(9, 2)]'
+$ fvi --no-read --write-format=compact '[intrinsics."infix +"(1, 2), intrinsics."infix /"(9, 2)]'
 [3,4]
 --
 
@@ -103,7 +103,7 @@ $ fvi --no-read --write-format=compact '[(-2) ** 3, -(2 ** 2), 2 ** 64, (2)."op 
 [-8,-4,18446744073709551616,32]
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix **"(3, 4)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix **"(3, 4)'
 81
 --
 
@@ -168,6 +168,6 @@ $ fvi --no-read --write-format=compact '[1. % 0., (1. / 0.) % 2., 3. % (1. / 0.)
 [nan,nan,3.,nan]
 --
 
-$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; [intrinsics."infix %"(9, 4), (9)."op %"(4), (9.5)."op %"(4.)]'
+$ fvi --no-read --write-format=compact '[intrinsics."infix %"(9, 4), (9)."op %"(4), (9.5)."op %"(4.)]'
 [1,1,1.5]
 --
