@@ -2,9 +2,11 @@
 ================
 
 Flan's parsing, into the AST of `@this/flan-ast`. `FlanParser` parses Flan text:
-`parseTopLevelProgram()` for a top-level program, `parseExpression()` for one
-expression, `parseBlock()` for a block without its braces (a program `flan`
-runs), and `parseExpressionOrBlock()` for either (`flan --eval`'s text), by the
+`parseTopLevelProgram()` for a top-level program, `parseProgram()` for a
+program `flan` runs (a block without its braces), and `parseEvalProgram()` for
+`flan --eval`'s text (one expression, or else a block), each giving a `Program`
+of the program's imports and its body; and `parseExpression()` for one
+expression and `parseBlock()` for a block without its braces, by the
 private `LanguageParser`, which extends `LanguageValueParser` and builds every
 node through its factory. The syntax is the method call (`.name(args)`, with
 `name` an identifier or a string and each argument an expression) plus the forms

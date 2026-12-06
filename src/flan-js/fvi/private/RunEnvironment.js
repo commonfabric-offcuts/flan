@@ -5,7 +5,7 @@ import { FabricGlobals, ValuePrinter, Vat } from '@this/flan';
 /** @typedef {import('@this/flan').Environment} Environment */
 /** @typedef {import('@this/flan').PrintFormat} PrintFormat */
 /** @typedef {import('@this/flan').PrintTextStyle} PrintTextStyle */
-/** @typedef {import('@this/flan').Function} FlanFunction */
+/** @typedef {import('@this/flan').Program} Program */
 /** @typedef {import('#p/ResultsOutput').ResultsOutput} ResultsOutput */
 
 /**
@@ -141,7 +141,7 @@ export class RunEnvironment {
    * program binds itself unless there is no input. This is checked before
    * reading any input.
    *
-   * @param {FlanFunction} program The program.
+   * @param {Program} program The program.
    * @param {Environment} globalEnv The standard global environment.
    * @param {boolean} noRead Whether there is no input (`--no-read`).
    * @returns {?{ message: string, span: ?{ path?: string, start?: number } }}

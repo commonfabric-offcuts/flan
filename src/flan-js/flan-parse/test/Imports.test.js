@@ -1,18 +1,19 @@
 import { FlanSyntaxError } from '@this/error';
-import { Block, Function as FunctionNode, Import } from '@this/flan-ast';
+import {
+  Block, Function as FunctionNode, Import, Program, VarRef
+} from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { chunkySource } from 'flan-tester/unit/chunkySource.js';
 
 /**
- * Gets the imports of a parsed block's top.
+ * Gets the imports of a parsed program, as `flan` runs one.
  *
  * @param {string} text The text, a block without braces.
  * @returns {ReadonlyArray<Import>} The imports.
  */
-const importsOf = (text) =>
-  /** @type {Block} */ (FlanParser.parseBlock(text)).imports;
+const importsOf = (text) => FlanParser.parseProgram(text).imports;
 
-describe('imports in a block without braces', () => {
+describe('imports in a program as `flan` runs one', () => {
   test('parses one, its source and names', () => {
     const [imp] = importsOf('import { a, b: c } from core:base\n=> a');
 
@@ -37,30 +38,39 @@ describe('imports in a block without braces', () => {
   });
 
   test('takes a source with no path at the end of a line as whole', () => {
-    const block = /** @type {Block} */ (
-      FlanParser.parseBlock('import { a } from cap:\nb\n=> a'));
+    const program = FlanParser.parseProgram('import { a } from cap:\nb\n=> a');
 
-    expect(block.imports[0].source).toBe('cap:');
-    expect(block.statements.length).toBe(1);
+    expect(program.imports[0].source).toBe('cap:');
+    expect(/** @type {Block} */ (program.body).statements.length).toBe(1);
   });
 
-  test('puts the imports on the outermost block, not a nested one', () => {
-    const block = /** @type {Block} */ (FlanParser.parseBlock(
-      'import { a } from cap:\nb\nconst c = 1\n=> c'));
+  test('gives a `Program`, its imports around its body, a block', () => {
+    const program = FlanParser.parseProgram(
+      'import { a } from cap:\nb\nconst c = 1\n=> c');
 
-    expect(block.imports.length).toBe(1);
+    expect(program).toBeInstanceOf(Program);
+    expect(program.imports.length).toBe(1);
+    expect(program.span).toStrictEqual({ start: 0, length: 41 });
 
-    const inner = /** @type {Block} */ (block.result);
+    const body = /** @type {Block} */ (program.body);
 
-    expect(inner.vars.length).toBe(1);
-    expect(inner.imports.length).toBe(0);
+    expect(body).toBeInstanceOf(Block);
+    expect(body.span).toStrictEqual({ start: 23, length: 18 });
+    expect(/** @type {Block} */ (body.result).vars.length).toBe(1);
+  });
+
+  test('gives a `Program` with no imports for a program with none', () => {
+    const program = FlanParser.parseProgram('=> 1');
+
+    expect(program.imports).toStrictEqual([]);
+    expect(program.body).toBeInstanceOf(Block);
   });
 
   test('works from a chunked source', () => {
-    const block = /** @type {Block} */ (FlanParser.parseBlock(
-      chunkySource('import { aaa } from core:base\n=> aaa')));
+    const program = FlanParser.parseProgram(
+      chunkySource('import { aaa } from core:base\n=> aaa'));
 
-    expect(block.imports[0].source).toBe('core:base');
+    expect(program.imports[0].source).toBe('core:base');
   });
 
   test.each`
@@ -81,28 +91,57 @@ describe('imports in a block without braces', () => {
     ${'import { a } from cap: x\n=> 1'}          | ${'1:24: Unexpected token `x`; expected end of statement.'}
     ${'import { a } from cap:x y\n=> 1'}         | ${'1:25: Unexpected token `y`; expected end of statement.'}
   `('rejects $text', ({ text, message }) => {
-    expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
-    expect(() => FlanParser.parseBlock(text)).toThrow(message);
+    expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
+    expect(() => FlanParser.parseProgram(text)).toThrow(message);
   });
 
   test('takes `import` as a name, not followed by `{`', () => {
-    const block = /** @type {Block} */ (
-      FlanParser.parseBlock('const import = 1\n=> import'));
+    const program = FlanParser.parseProgram('const import = 1\n=> import');
 
-    expect(block.imports.length).toBe(0);
-    expect(block.vars[0].name).toBe('import');
+    expect(program.imports.length).toBe(0);
+    expect(/** @type {Block} */ (program.body).vars[0].name).toBe('import');
+  });
+
+  test('gives the root\'s path to the program, which its body inherits', () => {
+    const program = FlanParser.parseProgram('import { a } from cap:\n=> a',
+      'some/file.flan');
+
+    expect(program.span?.path).toBe('some/file.flan');
+    expect(program.body.span?.path).toBeUndefined();
   });
 });
 
 describe('imports in a top-level program', () => {
-  test('parses them onto the program\'s block', () => {
-    const program = /** @type {FunctionNode} */ (FlanParser
-      .parseTopLevelProgram('import { a } from cap:; import { b } from core:\na',
-        null, 'it'));
-    const block   = /** @type {Block} */ (program.expr);
+  test('parses them onto the program, around its function', () => {
+    const program = FlanParser.parseTopLevelProgram(
+      'import { a } from cap:; import { b } from core:\na', null, 'it');
+    const func    = /** @type {FunctionNode} */ (program.body);
 
-    expect(block.imports.map((i) => i.source)).toStrictEqual(['cap:', 'core:']);
-    expect(block.statements.length).toBe(1);
+    expect(program).toBeInstanceOf(Program);
+    expect(program.imports.map((i) => i.source))
+      .toStrictEqual(['cap:', 'core:']);
+    expect(func).toBeInstanceOf(FunctionNode);
+    expect(/** @type {Block} */ (func.expr).statements.length).toBe(1);
+  });
+
+  test('gives a `Program` with no imports for a program with none', () => {
+    const program = FlanParser.parseTopLevelProgram('1', null, 'it');
+
+    expect(program.imports).toStrictEqual([]);
+    expect(program.body).toBeInstanceOf(FunctionNode);
+  });
+
+  test('rejects an import of the name of the value it runs against', () => {
+    expect(() => FlanParser.parseTopLevelProgram(
+      'import { stdout: it } from cap:\nit', null, 'it'))
+      .toThrow('1:18: Cannot declare `it` twice.');
+  });
+
+  test('allows an import of that name when it runs against none', () => {
+    const program = FlanParser.parseTopLevelProgram(
+      'import { stdout: it } from cap:\nit', null, null);
+
+    expect(program.importedNames).toStrictEqual(['it']);
   });
 
   test('rejects one after a statement', () => {
@@ -125,11 +164,29 @@ describe('imports in a top-level program', () => {
 });
 
 describe('imports elsewhere', () => {
-  test('makes a program of an import and an expression a block', () => {
-    const root = FlanParser.parseExpressionOrBlock('import { a } from cap:\na');
+  test('gives `--eval`\'s imports-and-expression program that body', () => {
+    const program = FlanParser.parseEvalProgram('import { a } from cap:\na');
 
-    expect(root).toBeInstanceOf(Block);
-    expect(/** @type {Block} */ (root).imports.length).toBe(1);
+    expect(program.imports.length).toBe(1);
+    expect(program.body).toBeInstanceOf(VarRef);
+  });
+
+  test('does not count an import\'s `;` as separating statements', () => {
+    const program = FlanParser.parseEvalProgram('import { a } from cap:; a');
+
+    expect(program.body).toBeInstanceOf(VarRef);
+  });
+
+  test('gives `--eval`\'s program of statements a block body', () => {
+    const program = FlanParser.parseEvalProgram('import { a } from cap:\na; a');
+
+    expect(program.body).toBeInstanceOf(Block);
+  });
+
+  test('rejects one in a block without braces alone', () => {
+    expect(() => FlanParser.parseBlock('import { a } from cap:\n=> a'))
+      .toThrow('1:1: Cannot use `import` except at the top of a program, '
+        + 'before its other statements.');
   });
 
   test('rejects one in a lone expression', () => {

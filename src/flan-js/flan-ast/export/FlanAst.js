@@ -11,6 +11,7 @@ import { Import } from '#x/Import';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
+import { Program } from '#x/Program';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -43,7 +44,7 @@ export class FlanAst {
   /**
    * Reads a value as an expression AST: as {@link FlanAst.fromValue} does,
    * with the further rule that the root must be an expression (not a
-   * `VarDef` nor a `VarSet`), as the root of a program to evaluate must.
+   * `VarDef`, a `VarSet`, an `Import`, nor a `Program`).
    *
    * @param {import('@this/data-model').BaseFabricValue} value The value.
    * @returns {FlanNode} The tree, as typed nodes; an expression node.
@@ -52,6 +53,21 @@ export class FlanAst {
    */
   static expressionFromValue(value) {
     return AstReader.readExpression(value);
+  }
+
+  /**
+   * Reads a value as a program's AST: as {@link FlanAst.fromValue} does,
+   * with the further rule that the root must be a `Program`, as a program to
+   * run must be.
+   *
+   * @param {import('@this/data-model').BaseFabricValue} value The value.
+   * @returns {import('#x/Program').Program} The tree, as typed nodes.
+   * @throws {import('@this/error').FlanAstError} Thrown if the value is
+   *   not a Flan AST, or its root is not a `Program`.
+   */
+  static programFromValue(value) {
+    return /** @type {import('#x/Program').Program} */ (
+      AstReader.readProgram(value));
   }
 
   /**
@@ -155,8 +171,7 @@ export class FlanAst {
         return Block.of(/** @type {*} */ (mapAll(node.statements)),
           (node.result === null) ? null : /** @type {*} */ (map(node.result)),
           span, node.breaker, /** @type {*} */ (mapAll(node.vars)),
-          /** @type {*} */ (mapAll(node.funcs)),
-          /** @type {*} */ (mapAll(node.imports)));
+          /** @type {*} */ (mapAll(node.funcs)));
       }
 
       case 'call': {
@@ -203,6 +218,11 @@ export class FlanAst {
 
       case 'import': {
         return Import.of(node.source, [...node.bindings], span);
+      }
+
+      case 'program': {
+        return Program.of(/** @type {*} */ (mapAll(node.imports)),
+          /** @type {*} */ (map(node.body)), span);
       }
 
       case 'intrinsics': {

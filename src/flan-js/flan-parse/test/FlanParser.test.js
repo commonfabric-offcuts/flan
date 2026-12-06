@@ -2,7 +2,7 @@ import { FabricArray, FabricInt, FabricString } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
   Apply, Call, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
-  VarDef
+  Program, VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { StringUtil } from '@this/util';
@@ -61,9 +61,11 @@ describe('FlanParser', () => {
 
   describe('parseTopLevelProgram()', () => {
     test('parses a program, declarations included, to a function', () => {
-      const program = FlanParser.parseTopLevelProgram('const a = 1; a\nx');
+      const parsed  = FlanParser.parseTopLevelProgram('const a = 1; a\nx');
+      const program = /** @type {FunctionNode} */ (parsed.body);
       const body    = /** @type {*} */ (program.expr);
 
+      expect(parsed).toBeInstanceOf(Program);
       expect(program).toBeInstanceOf(FunctionNode);
       expect(program.params.map((p) => p.name))
         .toStrictEqual([FunctionNode.EMIT_NAME]);
@@ -71,13 +73,14 @@ describe('FlanParser', () => {
       expect(body.vars[0]).toBeInstanceOf(VarDef);
       expect(body.statements).toHaveLength(2);
       expect(body.statements[0]).toBeInstanceOf(Apply);
-      expect(FreeVariables.of(program)).toStrictEqual(['x']);
+      expect(FreeVariables.of(parsed)).toStrictEqual(['x']);
     });
 
     test('binds the item, if it is given a name for it', () => {
       const program = FlanParser.parseTopLevelProgram('it.length', null, 'it');
 
-      expect(program.params.map((p) => p.name))
+      expect(/** @type {FunctionNode} */ (program.body).params
+        .map((p) => p.name))
         .toStrictEqual([FunctionNode.EMIT_NAME, 'it']);
       expect(FreeVariables.of(program)).toStrictEqual([]);
       expect(FreeVariables.of(FlanParser.parseTopLevelProgram('it.length')))
@@ -157,7 +160,7 @@ describe('FlanParser', () => {
     test('keeps line mode as it was, after a hole', () => {
       const program = FlanParser.parseTopLevelProgram(
         '`${`${1}`\n.length}`\n(`${2}`\n.length)\n`a`');
-      const body    = /** @type {*} */ (program.expr);
+      const body    = /** @type {*} */ (program.body).expr;
 
       expect(body.statements).toHaveLength(3);
       expect(/** @type {Call} */

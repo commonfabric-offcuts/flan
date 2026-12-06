@@ -70,91 +70,97 @@ hi
 #
 
 $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
-#core.flan.ast.Block@1 {
-  result: #core.flan.ast.Block@1 {
-    funcs: [
-      #core.flan.ast.Function@1 {
-        expr: #core.flan.ast.VarRef@1 {
-          name: @a,
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    result: #core.flan.ast.Block@1 {
+      funcs: [
+        #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.VarRef@1 {
+            name: @a,
+            span: {
+              length: 1,
+              start: 29
+            }
+          },
+          name: @g,
+          params: [],
+          span: {
+            length: 11,
+            start: 19
+          }
+        }
+      ],
+      result: #core.flan.ast.Call@1 {
+        args: [],
+        name: @"op ()",
+        span: {
+          length: 3,
+          start: 35
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @g,
           span: {
             length: 1,
-            start: 29
+            start: 35
           }
-        },
-        name: @g,
-        params: [],
+        }
+      },
+      span: {
+        length: 19,
+        start: 19
+      },
+      statements: []
+    },
+    span: {
+      length: 38,
+      start: 0
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @a,
+            span: {
+              length: 1,
+              start: 15
+            }
+          }
+        ],
+        name: @"op ()",
         span: {
-          length: 11,
-          start: 19
+          length: 4,
+          start: 13
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @f,
+          span: {
+            length: 1,
+            start: 13
+          }
         }
       }
     ],
-    result: #core.flan.ast.Call@1 {
-      args: [],
-      name: @"op ()",
-      span: {
-        length: 3,
-        start: 35
-      },
-      target: #core.flan.ast.VarRef@1 {
-        name: @g,
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 10
+          },
+          value: 1
+        },
+        name: @a,
         span: {
-          length: 1,
-          start: 35
+          length: 11,
+          start: 0
         }
       }
-    },
-    span: {
-      length: 19,
-      start: 19
-    },
-    statements: []
+    ]
   },
   span: {
     length: 38,
     path: "program",
     start: 0
-  },
-  statements: [
-    #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.VarRef@1 {
-          name: @a,
-          span: {
-            length: 1,
-            start: 15
-          }
-        }
-      ],
-      name: @"op ()",
-      span: {
-        length: 4,
-        start: 13
-      },
-      target: #core.flan.ast.VarRef@1 {
-        name: @f,
-        span: {
-          length: 1,
-          start: 13
-        }
-      }
-    }
-  ],
-  vars: [
-    #core.flan.ast.VarDef@1 {
-      expr: #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 10
-        },
-        value: 1
-      },
-      name: @a,
-      span: {
-        length: 11,
-        start: 0
-      }
-    }
-  ]
+  }
 }
 --

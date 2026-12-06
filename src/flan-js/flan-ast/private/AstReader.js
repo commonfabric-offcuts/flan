@@ -16,6 +16,7 @@ import { Intrinsics } from '#x/Intrinsics';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
+import { Program } from '#x/Program';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -28,10 +29,11 @@ import { VoidWrangler } from '#x/VoidWrangler';
 
 /**
  * @typedef {'any'|'expression'|'statement'|'varDef'|'namedFunction'
- *   |'import'} Want
- * What may stand at a place in a tree: any node; an expression; an
- * expression or a `VarSet` (a block's statement); a `VarDef`; a `Function`
- * with a `name` (a block's `funcs`); or an `Import` (a block's `imports`).
+ *   |'import'|'program'} Want
+ * What may stand at a place in a tree: any node (at the root alone); an
+ * expression; an expression or a `VarSet` (a block's statement); a
+ * `VarDef`; a `Function` with a `name` (a block's `funcs`); an `Import` (a
+ * program's `imports`); or a `Program` (the root of a program to run).
  */
 
 /**
@@ -57,7 +59,7 @@ export class AstReader {
   static #TYPES = new Map([
     ['Apply',        AstReader.#type('apply', 'target name args keywords?')],
     ['Block',        AstReader.#type('block',
-      'breaker? imports? vars? funcs? statements result?')],
+      'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Function',     AstReader.#type('function', 'name? params expr')],
     ['If',           AstReader.#type('if', 'test then else?')],
@@ -66,6 +68,7 @@ export class AstReader {
     ['IsVoid',       AstReader.#type('isVoid', 'expr')],
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
+    ['Program',      AstReader.#type('program', 'imports? body')],
     ['VarDef',       AstReader.#type('varDef', 'name expr mutable? opt?')],
     ['VarRef',       AstReader.#type('varRef', 'name')],
     ['VarSet',       AstReader.#type('varSet', 'name expr opt?')],
@@ -103,7 +106,7 @@ export class AstReader {
    *   not a Flan AST.
    */
   static read(value) {
-    return AstReader.#node(value, [], 'any', true);
+    return AstReader.#node(value, [], 'any');
   }
 
   /**
@@ -115,7 +118,19 @@ export class AstReader {
    *   not a Flan AST, or its root is not an expression.
    */
   static readExpression(value) {
-    return AstReader.#node(value, [], 'expression', true);
+    return AstReader.#node(value, [], 'expression');
+  }
+
+  /**
+   * Reads a value as a Flan AST whose root is a `Program`.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {FlanNode} The tree, as typed nodes.
+   * @throws {import('@this/error').FlanAstError} Thrown if the value is
+   *   not a Flan AST, or its root is not a `Program`.
+   */
+  static readProgram(value) {
+    return AstReader.#node(value, [], 'program');
   }
 
   /**
@@ -378,12 +393,9 @@ export class AstReader {
    * @param {BaseFabricValue} value The value.
    * @param {Array<string|number>} path Where.
    * @param {Want} want What may stand there.
-   * @param {boolean} [atTop] Whether the node is at the top of a program,
-   *   where a `Block` may have `imports`: the root, or the root `Function`'s
-   *   `expr` (`false` by default).
    * @returns {FlanNode} The node.
    */
-  static #node(value, path, want, atTop = false) {
+  static #node(value, path, want) {
     const pathText = FlanAstErrors.pathText(path);
 
     if (!(value instanceof FabricInstance)) {
@@ -439,7 +451,7 @@ export class AstReader {
     const span   = AstReader.#span(get('span'), at('span'));
 
     try {
-      return AstReader.#build(typeName, get, at, span, path, atTop);
+      return AstReader.#build(typeName, get, at, span);
     } catch (e) {
       // A rule the reading above did not check, which the node's own
       // constructor did: reported at the node, with the constructor's words.
@@ -493,6 +505,13 @@ export class AstReader {
         break;
       }
 
+      case 'program': {
+        if (kind !== 'program') {
+          throw FlanAstErrors.wrongKind(pathText, 'a `Program`', typeName);
+        }
+        break;
+      }
+
       case 'namedFunction': {
         const payload = value.payload;
 
@@ -520,12 +539,9 @@ export class AstReader {
    * @param {(name: string) => ?BaseFabricValue} get Gets a field.
    * @param {(name: string) => Array<string|number>} at Gets a field's path.
    * @param {?FlanSpan} span The span.
-   * @param {Array<string|number>} path Where the node is.
-   * @param {boolean} atTop Whether the node is at the top of a program (see
-   *   {@link #node}).
    * @returns {FlanNode} The node.
    */
-  static #build(typeName, get, at, span, path, atTop) {
+  static #build(typeName, get, at, span) {
     const req = (/** @type {string} */ name) =>
       /** @type {BaseFabricValue} */ (get(name));
     const expr = (/** @type {string} */ name) =>
@@ -549,15 +565,6 @@ export class AstReader {
 
       case 'Block': {
         const breaker    = (get('breaker') === null) ? null : symbol('breaker');
-        const imports    = AstReader.#nodes(get('imports'), at('imports'),
-          'import', 'a non-empty `array` of `Import`s (or no such field)',
-          true);
-
-        if ((imports.length !== 0) && !atTop) {
-          throw FlanAstErrors.importsNotAtTop(
-            FlanAstErrors.pathText(at('imports')));
-        }
-
         const vars       = AstReader.#nodes(get('vars'), at('vars'), 'varDef',
           'a non-empty `array` of `VarDef`s (or no such field)', true);
         const funcs      = AstReader.#nodes(get('funcs'), at('funcs'),
@@ -565,8 +572,6 @@ export class AstReader {
           'a non-empty `array` of named `Function`s (or no such field)', true);
         const names      = new Set();
         const defs       = [
-          ...imports.flatMap((n, i) => n.bindings.map((b) =>
-            [b.name, [...at('imports'), i]])),
           ...vars.map((n, i) => [n.name, [...at('vars'), i]]),
           ...funcs.map((n, i) => [n.name, [...at('funcs'), i]])
         ];
@@ -584,8 +589,7 @@ export class AstReader {
           'an `array` of expressions and `VarSet`s', false);
         const result     = optExpr('result');
 
-        return Block.of(statements, result, span, breaker, vars, funcs,
-          imports);
+        return Block.of(statements, result, span, breaker, vars, funcs);
       }
 
       case 'Call': {
@@ -604,11 +608,8 @@ export class AstReader {
       case 'Function': {
         const name   = (get('name') === null) ? null : symbol('name');
         const params = AstReader.#params(req('params'), at('params'));
-        // A program's top-level function's block is the program's top.
-        const body   = /** @type {*} */ (AstReader.#node(
-          req('expr'), at('expr'), 'expression', atTop && (path.length === 0)));
 
-        return Function.of(name, params, body, span);
+        return Function.of(name, params, expr('expr'), span);
       }
 
       case 'If': {
@@ -636,6 +637,25 @@ export class AstReader {
 
       case 'IsVoid': {
         return IsVoid.of(expr('expr'), span);
+      }
+
+      case 'Program': {
+        const imports = AstReader.#nodes(get('imports'), at('imports'),
+          'import', 'a non-empty `array` of `Import`s (or no such field)',
+          true);
+        const names   = new Set();
+
+        for (const [i, node] of imports.entries()) {
+          for (const { name } of node.bindings) {
+            if (names.has(name)) {
+              throw FlanAstErrors.declaredTwice(
+                FlanAstErrors.pathText([...at('imports'), i]), name);
+            }
+            names.add(name);
+          }
+        }
+
+        return Program.of(imports, expr('body'), span);
       }
 
       case 'Literal': {
@@ -685,8 +705,8 @@ export class AstReader {
 
       default: {
         // Not reached: every type in `#TYPES` has a case.
-        throw FlanAstErrors.unknownType(FlanAstErrors.pathText(path),
-          typeName);
+        throw FlanAstErrors.unknownType(
+          FlanAstErrors.pathText(at('').slice(0, -1)), typeName);
       }
     }
   }

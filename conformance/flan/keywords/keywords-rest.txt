@@ -81,79 +81,85 @@ $ fvi --no-read 'core.dataFormats.fval1.write(stdout, [1, 2], ...: { layout: @co
 #
 
 $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
-#core.flan.ast.Apply@1 {
-  args: #core.flan.ast.Literal@1 {
-    span: {
-      length: 14,
-      start: 18
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Apply@1 {
+    args: #core.flan.ast.Literal@1 {
+      span: {
+        length: 14,
+        start: 18
+      },
+      value: []
     },
-    value: []
-  },
-  keywords: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.VarRef@1 {
-            name: @s,
-            span: {
-              length: 1,
-              start: 24
+    keywords: #core.flan.ast.Call@1 {
+      args: [
+        #core.flan.ast.Call@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @s,
+              span: {
+                length: 1,
+                start: 24
+              }
+            },
+            #core.flan.ast.Literal@1 {
+              value: @record
             }
+          ],
+          name: @"infix as",
+          span: {
+            length: 1,
+            start: 24
           },
-          #core.flan.ast.Literal@1 {
-            value: @record
+          target: #core.flan.ast.Intrinsics@1(null)
+        },
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 4,
+            start: 27
+          },
+          value: {
+            k: 1
           }
-        ],
-        name: @"infix as",
+        }
+      ],
+      name: @overlay,
+      span: {
+        length: 14,
+        start: 18
+      },
+      target: #core.flan.ast.Literal@1 {
+        value: {}
+      }
+    },
+    name: @"op ()",
+    span: {
+      length: 32,
+      start: 0
+    },
+    target: #core.flan.ast.Function@1 {
+      expr: #core.flan.ast.VarRef@1 {
+        name: @r,
         span: {
           length: 1,
-          start: 24
-        },
-        target: #core.flan.ast.Intrinsics@1(null)
-      },
-      #core.flan.ast.Literal@1 {
-        span: {
-          length: 4,
-          start: 27
-        },
-        value: {
-          k: 1
+          start: 16
         }
+      },
+      params: [
+        {
+          kind: @keywordRest,
+          name: @r
+        }
+      ],
+      span: {
+        length: 16,
+        start: 1
       }
-    ],
-    name: @overlay,
-    span: {
-      length: 14,
-      start: 18
-    },
-    target: #core.flan.ast.Literal@1 {
-      value: {}
     }
   },
-  name: @"op ()",
   span: {
     length: 32,
     path: "program",
     start: 0
-  },
-  target: #core.flan.ast.Function@1 {
-    expr: #core.flan.ast.VarRef@1 {
-      name: @r,
-      span: {
-        length: 1,
-        start: 16
-      }
-    },
-    params: [
-      {
-        kind: @keywordRest,
-        name: @r
-      }
-    ],
-    span: {
-      length: 16,
-      start: 1
-    }
   }
 }
 --

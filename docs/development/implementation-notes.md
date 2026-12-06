@@ -125,10 +125,13 @@ options, and a `Vat` holds its own (`Vat#prepareExpression()`,
   `intrinsics`, and `core:intrinsics` serves it to an import.
 * **The import sources** (`sources`, an `ImportSources`, by default
   `ImportSources.CORE`, the `core:` sources alone). The translation binds
-  each of a program's imports once, to the value its source binds (each a
-  `VarDefExec` of a constant, before the block's other definitions), and an
-  import of a source or a name which is not there throws then, located at
-  the import, before anything is evaluated. The `core:` sources are
+  each of a program's imports once, to the value its source binds, around
+  the program's body: for a body which is an expression, as a `BlockExec`
+  whose definitions are `VarDefExec`s of constants and whose result is the
+  body; for a top-level program, as bindings the runner adds to each
+  environment it runs in (once per environment), outside the function's
+  parameters. An import of a source or a name which is not there throws
+  then, located at the import, before anything is evaluated. The `core:` sources are
   `@this/std-builtins`' `CoreSources`, the same records for every vat (but
   for those holding the intrinsics, made per set); a vat's `cap:` is a record
   of its capabilities, made once with the vat (or given by its maker, in
@@ -210,9 +213,11 @@ In JS:
   it into its copy of the source the same way, and `check-deps.js` takes a
   `#generated/` import as the build's.
 * **Loading.** `SystemFlan.module(name)` loads a module the first time it is
-  asked for, once per process: it parses the text as a block
-  (`FlanParser.parseBlock()`), checks that its free variables are just
-  `intrinsics` (`FreeVariables.of()`), and evaluates it in an environment of
+  asked for, once per process: it parses the text as a program, as `flan`
+  runs one (`FlanParser.parseProgram()`), checks that its free variables
+  are just `intrinsics` (`FreeVariables.of()`, which counts what it imports
+  as bound), and evaluates it (`FlanRuntime.prepareProgram()`) in an
+  environment of
   the intrinsics alone, with an `IotaFactory` of its own: the system modules'
   vat, which has no capabilities. Its result must be a record of functions.
   What a module makes stays in that vat: the tools call its functions and

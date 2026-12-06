@@ -2,8 +2,9 @@
 # `core.dataFormats.flanCode`: Flan code, read as its AST. `read(<stream>)`
 # takes no options and reads the whole rest of the input as a program (a
 # block without its braces, as a `flan` program file is), producing the
-# `Block` node it parses to, whose spans count from where the read starts and
-# carry the stream's name as their `path`. It has no `write`.
+# `Program` node it parses to (its imports, and its body, a `Block`), whose
+# spans count from where the read starts and whose root's span carries the
+# stream's name as its `path`. It has no `write`.
 #
 
 prog.flan:
@@ -17,64 +18,70 @@ x + ]
 --
 
 $ flan --eval 'core.dataFormats.flanCode.read(stdin)' < prog.flan
-#core.flan.ast.Block@1 {
-  result: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 19
-        },
-        value: [
-          2
-        ]
-      }
-    ],
-    name: @concat,
-    span: {
-      length: 6,
-      start: 15
-    },
-    target: #core.flan.ast.Call@1 {
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    result: #core.flan.ast.Call@1 {
       args: [
-        #core.flan.ast.VarRef@1 {
-          name: @x,
+        #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 16
-          }
+            start: 19
+          },
+          value: [
+            2
+          ]
         }
       ],
-      name: @array,
+      name: @concat,
       span: {
-        length: 1,
-        start: 16
+        length: 6,
+        start: 15
       },
-      target: #core.flan.ast.Intrinsics@1(null)
-    }
+      target: #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @x,
+            span: {
+              length: 1,
+              start: 16
+            }
+          }
+        ],
+        name: @array,
+        span: {
+          length: 1,
+          start: 16
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
+      }
+    },
+    span: {
+      length: 21,
+      start: 0
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 10
+          },
+          value: 1
+        },
+        name: @x,
+        span: {
+          length: 11,
+          start: 0
+        }
+      }
+    ]
   },
   span: {
     length: 21,
     path: "stdin",
     start: 0
-  },
-  statements: [],
-  vars: [
-    #core.flan.ast.VarDef@1 {
-      expr: #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 10
-        },
-        value: 1
-      },
-      name: @x,
-      span: {
-        length: 11,
-        start: 0
-      }
-    }
-  ]
+  }
 }
 --
 
@@ -119,7 +126,7 @@ exit 1
 $ printf '1 => 2' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataFormats.flanCode.read(stdin).tag, stdin.readByte() ?? @end]'
 [
   1,
-  @core.flan.ast.Block@1,
+  @core.flan.ast.Program@1,
   @end
 ]
 --
@@ -129,64 +136,70 @@ $ printf '1 => 2' | flan --eval '[core.dataFormats.fval1.read(stdin), core.dataF
 #
 
 $ flan --eval 'core.dataFormats.flanCode.read(stdin)' < prog.flan
-#core.flan.ast.Block@1 {
-  result: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 19
-        },
-        value: [
-          2
-        ]
-      }
-    ],
-    name: @concat,
-    span: {
-      length: 6,
-      start: 15
-    },
-    target: #core.flan.ast.Call@1 {
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    result: #core.flan.ast.Call@1 {
       args: [
-        #core.flan.ast.VarRef@1 {
-          name: @x,
+        #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 16
-          }
+            start: 19
+          },
+          value: [
+            2
+          ]
         }
       ],
-      name: @array,
+      name: @concat,
       span: {
-        length: 1,
-        start: 16
+        length: 6,
+        start: 15
       },
-      target: #core.flan.ast.Intrinsics@1(null)
-    }
+      target: #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @x,
+            span: {
+              length: 1,
+              start: 16
+            }
+          }
+        ],
+        name: @array,
+        span: {
+          length: 1,
+          start: 16
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
+      }
+    },
+    span: {
+      length: 21,
+      start: 0
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 10
+          },
+          value: 1
+        },
+        name: @x,
+        span: {
+          length: 11,
+          start: 0
+        }
+      }
+    ]
   },
   span: {
     length: 21,
     path: "stdin",
     start: 0
-  },
-  statements: [],
-  vars: [
-    #core.flan.ast.VarDef@1 {
-      expr: #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 10
-        },
-        value: 1
-      },
-      name: @x,
-      span: {
-        length: 11,
-        start: 0
-      }
-    }
-  ]
+  }
 }
 --
 

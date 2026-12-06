@@ -29,6 +29,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Import} Import */
+/** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
@@ -137,14 +138,13 @@ export class Translator {
       }
 
       case 'block': {
-        const imports = this.#translateImports(node.imports, inner);
         const result  = (node.result === null)
           ? null
           : this.translateExpression(node.result, inner);
-        const onlyResult = (imports.length === 0) && (node.vars.length === 0)
+        const onlyResult = (node.vars.length === 0)
           && (node.funcs.length === 0) && (node.statements.length === 0)
           && (result !== null);
-        const vars    = [...imports, ...this.#translateVars(node.vars, inner)];
+        const vars    = this.#translateVars(node.vars, inner);
 
         if (node.breaker === null) {
           return new BlockExec(vars,
@@ -231,6 +231,71 @@ export class Translator {
         throw Translator.#unexpected(node);
       }
     }
+  }
+
+  /**
+   * Translates a program whose body is an expression: the body, in the
+   * scope of the program's imports (see {@link #importBindingsOf}), each
+   * bound as a `const` of its value would bind it.
+   *
+   * @param {Program} program The program.
+   * @returns {ExpressionExec} Its translation.
+   * @throws {FlanRuntimeError} Thrown if a source is not one of the import
+   *   sources, or does not bind a key.
+   */
+  translateProgram(program) {
+    const span     = Translator.#spanOf(program, null);
+    const path     = span?.path ?? null;
+    const bindings = this.importBindingsOf(program);
+    const body     = this.translateExpression(program.body, path);
+
+    if (bindings.length === 0) {
+      return body;
+    }
+
+    return new BlockExec(
+      bindings.map(([name, value]) => new VarDefExec(name,
+        new LiteralExec(value, span), span, false, false)),
+      null, [], body, span);
+  }
+
+  /**
+   * Finds the bindings of a program's imports: each name each binds, with
+   * the value its source binds its key to, found here, once.
+   *
+   * @param {Program} program The program.
+   * @returns {Array<[string, BaseFabricValue]>} The bindings, in order.
+   * @throws {FlanRuntimeError} Thrown if a source is not one of the import
+   *   sources, or does not bind a key.
+   */
+  importBindingsOf(program) {
+    const path = program.span?.path ?? null;
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const result = [];
+
+    for (const node of program.imports) {
+      const span   = Translator.#spanOf(node, path);
+      const source = node.source;
+      const record = this.#sources.recordElseNull(source, this.#intrinsics);
+
+      if (record === null) {
+        throw FlanRuntimeError.withSpan(
+          FlanRuntimeError.importNoSource(source), span);
+      }
+
+      for (const { key, name } of node.bindings) {
+        const value = record.getElseNull(key);
+
+        if (value === null) {
+          throw FlanRuntimeError.withSpan(
+            FlanRuntimeError.importNoName(key, source), span);
+        }
+
+        result.push([name, value]);
+      }
+    }
+
+    return result;
   }
 
   /**
@@ -509,47 +574,6 @@ export class Translator {
   }
 
   /**
-   * Translates a block's `imports`: each name each binds is bound to the
-   * value its source binds its key to, as a `const` of that value would bind
-   * it, found here, once.
-   *
-   * @param {ReadonlyArray<Import>} imports The imports.
-   * @param {?string} path The path their spans inherit, or `null` for none.
-   * @returns {Array<VarDefExec>} Their translations.
-   * @throws {FlanRuntimeError} Thrown if a source is not one of the import
-   *   sources, or does not bind a key.
-   */
-  #translateImports(imports, path) {
-    /** @type {Array<VarDefExec>} */
-    const result = [];
-
-    for (const node of imports) {
-      const span   = Translator.#spanOf(node, path);
-      const source = node.source;
-      const record = this.#sources.recordElseNull(source, this.#intrinsics);
-
-      if (record === null) {
-        throw FlanRuntimeError.withSpan(
-          FlanRuntimeError.importNoSource(source), span);
-      }
-
-      for (const { key, name } of node.bindings) {
-        const value = record.getElseNull(key);
-
-        if (value === null) {
-          throw FlanRuntimeError.withSpan(
-            FlanRuntimeError.importNoName(key, source), span);
-        }
-
-        result.push(new VarDefExec(name, new LiteralExec(value, span), span,
-          false, false));
-      }
-    }
-
-    return result;
-  }
-
-  /**
    * Translates a block's `vars`.
    *
    * @param {ReadonlyArray<VarDef>} vars The variable definitions.
@@ -658,8 +682,7 @@ export class Translator {
   static #optOperandOf(block) {
     const { result, vars } = block;
 
-    if ((block.breaker !== null) || (block.imports.length !== 0)
-        || (block.funcs.length !== 0)
+    if ((block.breaker !== null) || (block.funcs.length !== 0)
         || (block.statements.length !== 0) || (vars.length !== 1)
         || (result === null) || (result.kind !== 'if')) {
       return null;

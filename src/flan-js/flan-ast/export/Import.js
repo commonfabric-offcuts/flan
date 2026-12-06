@@ -15,9 +15,9 @@ import { AstPayload } from '#p/AstPayload';
  * An import, per the manual's Flan page: `import { <name>, <key>: <name>,
  * ... } from <source>`, which binds each name to the source's binding of its
  * key, as a `const` would, `const <name> = <source>[@<key>]`. It stands only
- * in a block's `imports`, and only in the block of a program's top (the
- * syntax puts imports before any other statement of a program, and nowhere
- * else). Which sources there are, and what each binds, is up to whatever
+ * in a `Program`'s `imports` (the syntax puts imports before any other
+ * statement of a program, and nowhere else). Which sources there are, and
+ * what each binds, is up to whatever
  * prepares the program for evaluation; a source or a key it does not have is
  * an error then, before anything is evaluated. Make one with {@link
  * Import.of}.

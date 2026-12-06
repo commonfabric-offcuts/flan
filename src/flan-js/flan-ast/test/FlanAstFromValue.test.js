@@ -109,12 +109,23 @@ describe('FlanAst.fromValue()', () => {
       expect(Fval1Stringifier.stringify(read)).toBe(asText);
     });
 
-    test('a top-level program, a `Function`', () => {
-      const ast  = FlanParser.parseTopLevelProgram('const a = 1; a; ?a', 'p', 'it');
+    test('a top-level program, a `Program` of a `Function`', () => {
+      const ast  = FlanParser.parseTopLevelProgram(
+        'import { Base } from core:base\nconst a = 1; a; ?a', 'p', 'it');
       const read = FlanAst.fromValue(Fval1Parser.parseOne(
         Fval1Stringifier.stringify(ast)));
 
-      expect(read.kind).toBe('function');
+      expect(read.kind).toBe('program');
+      expect(/** @type {*} */ (read).body.kind).toBe('function');
+      expect(read.equals(ast)).toBe(true);
+    });
+
+    test('a program as `flan` runs one, a `Program` of a `Block`', () => {
+      const ast  = FlanParser.parseProgram(
+        'import { Base } from core:base\n=> Base', 'p');
+      const read = FlanAst.programFromValue(Fval1Parser.parseOne(
+        Fval1Stringifier.stringify(ast)));
+
       expect(read.equals(ast)).toBe(true);
     });
 

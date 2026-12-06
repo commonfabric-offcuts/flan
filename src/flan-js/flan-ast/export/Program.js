@@ -1,0 +1,137 @@
+import { FabricInstance } from '@this/data-model';
+import { FlanArgError } from '@this/error';
+
+import { AstPayload } from '#p/AstPayload';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+
+/** @typedef {import('#x/Call').FlanExpression} FlanExpression */
+/** @typedef {import('#x/Import').Import} Import */
+
+/**
+ * A program, per the manual's Flan page: what a parse of a whole program
+ * gives, the root of its tree and never inside one. It has the program's
+ * imports, and its body, the expression the program evaluates: the block a
+ * `flan` program is (or, for `flan --eval`, possibly a lone expression),
+ * or the function a top-level program, as `fvi` runs one, is. The imports
+ * bind their names around the body, each as a `const` would, `const <name>
+ * = <source>[@<key>]`, found once, when the program is prepared; the body
+ * is a scope inside theirs. Which sources there are, and what each binds,
+ * is up to whatever prepares the program; a source or a key it does not
+ * have is an error then, before anything is evaluated. A program is not an
+ * expression: nothing evaluates to one. Make one with {@link Program.of}.
+ *
+ * As a value, it is the instance `core.flan.ast.Program@1 { imports, body
+ * }`, `imports` only if not empty (see the manual's page on Flan AST
+ * types).
+ */
+export class Program extends FabricInstance {
+  /** @type {?FlanSpan} The span, or `null` for none. */
+  #span;
+
+  /** @type {ReadonlyArray<Import>} The imports, in order. */
+  #imports;
+
+  /** @type {FlanExpression} The body. */
+  #body;
+
+  /**
+   * Constructs an instance. Use {@link Program.of} (or `FlanParser`) rather
+   * than calling this directly.
+   *
+   * @param {Array<Import>} imports The imports, in order, possibly none. No
+   *   name may be bound by two of them.
+   * @param {FlanExpression} body The body, an expression.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   */
+  constructor(imports, body, span = null) {
+    if (!Array.isArray(imports)
+        || !imports.every((i) => i?.kind === 'import')) {
+      throw FlanArgError.mustBe('imports', 'Array<Import>');
+    } else if (!AstPayload.isExpression(body)) {
+      throw FlanArgError.mustBe('body', AstPayload.EXPRESSION_TYPES);
+    }
+
+    const names = new Set();
+
+    for (const name of imports.flatMap((i) => i.bindings.map((b) => b.name))) {
+      if (names.has(name)) {
+        throw FlanArgError.mustBe('imports',
+          'without two bindings of one name');
+      }
+      names.add(name);
+    }
+
+    const theImports = Object.freeze([...imports]);
+    const theSpan    = AstPayload.spanOf(span);
+
+    /** @type {Array<[string, *]>} */
+    const fields = [];
+
+    if (theImports.length !== 0) {
+      fields.push(['imports', AstPayload.array(theImports)]);
+    }
+
+    fields.push(['body', body]);
+
+    super(Program.TAG, AstPayload.payload(fields, theSpan));
+
+    this.#imports = theImports;
+    this.#body    = body;
+    this.#span    = theSpan;
+  }
+
+  //
+  // Instance members
+  //
+
+  /** @returns {FlanExpression} The body. */
+  get body() {
+    return this.#body;
+  }
+
+  /** @returns {ReadonlyArray<Import>} The imports, in order. */
+  get imports() {
+    return this.#imports;
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} The names the imports bind, in order.
+   */
+  get importedNames() {
+    return this.#imports.flatMap((i) => i.bindings.map((b) => b.name));
+  }
+
+  /** @returns {'program'} The kind of node this is. */
+  get kind() {
+    return 'program';
+  }
+
+  /** @returns {?FlanSpan} The span, or `null` for none. */
+  get span() {
+    return this.#span;
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
+  static TAG = AstPayload.tag('Program');
+
+  /**
+   * Makes an instance.
+   *
+   * @param {Array<Import>} imports The imports, in order, possibly none.
+   * @param {FlanExpression} body The body, an expression.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @returns {Program} The instance.
+   */
+  static of(imports, body, span = null) {
+    return new Program(imports, body, span);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

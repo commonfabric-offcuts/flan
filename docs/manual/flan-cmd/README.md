@@ -190,8 +190,9 @@ stdin:2:5: Unexpected token `]`; expected a value.
 
 A program given as its AST (text which begins `fval1:`, from a file, stdin,
 or `--eval`) is read as one FVAL1 value, which must be a
-[Flan AST](../flan/ast.md#asts-from-data) whose root is an expression, as a
-parse's is, and then runs as the program it was parsed from would,
+[Flan AST](../flan/ast.md#asts-from-data) whose root is a
+[`Program`](../flan/ast.md#program), as a parse's is, and then runs as the
+program it was parsed from would,
 `--debug-ast` included. So a program can be parsed once, by any
 implementation, and run by another: `fvi` writes a program's AST with
 `--read-format=flan-code`, and `flan` runs it.
@@ -202,13 +203,14 @@ $ printf 'fn sq(x) => x * x\ncore.dataFormats.debug.write(stdout, sq(7))\n' | fv
 ```
 
 Text which is not valid FVAL1 is a syntax error, located in it as any FVAL1
-text's is. A value which is not a Flan AST, or whose root is not an
-expression, is an [AST error](../flan/errors.md#flan-ast-errors), reported
-as `<path>: <message>`, the path being the program's name:
+text's is. A value which is not a Flan AST, or whose root is not a
+`Program` (a bare `Block` or expression included), is an
+[AST error](../flan/errors.md#flan-ast-errors), reported as `<path>:
+<message>`, the path being the program's name:
 
 ```
-$ flan --eval 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }'
-program: At the root: Expected an expression; got a `VarSet`.
+$ flan --eval 'fval1: #core.flan.ast.Literal@1 { value: 1 }'
+program: At the root: Expected a `Program`; got a `Literal`.
 ```
 
 The AST's spans point into the source it was parsed from, which `flan` does
@@ -225,15 +227,22 @@ stdin@3+6: Index 5 out of range (length 1).
 ## Writing the AST
 
 With `--debug-ast`, `flan` parses the program and writes its AST, the
-[Flan AST types](../flan/ast.md) value parsing produces, as one FVAL1 value
-in the [indented form](../formats/fval1/README.md#output-forms), with
-spans (the root's naming the program), and runs nothing. A program that does
-not parse is reported as when running it.
+[Flan AST types](../flan/ast.md) value parsing produces (a
+[`Program`](../flan/ast.md#program)), as one FVAL1 value in the
+[indented form](../formats/fval1/README.md#output-forms), with spans (the
+root's naming the program), and runs nothing. A program that does not parse
+is reported as when running it.
 
 ```
 $ flan --debug-ast --eval 'x'
-#core.flan.ast.VarRef@1 {
-  name: @x,
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.VarRef@1 {
+    name: @x,
+    span: {
+      length: 1,
+      start: 0
+    }
+  },
   span: {
     length: 1,
     path: "program",

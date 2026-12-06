@@ -11,6 +11,7 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Translator').Translator} Translator */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
+/** @typedef {import('@this/flan-ast').Program} Program */
 
 /**
  * What the emit function throws when the handler of a result fails, so that
@@ -47,15 +48,24 @@ class EmitSignal {
 /**
  * A parsed top-level program made ready to run, in any number of
  * environments: what `FlanRuntime.prepareTopLevelProgram()` returns. The
- * program is a function (see `FlanParser.parseTopLevelProgram()`) of the
- * function to emit its results with and, if it has a second parameter, of
- * the value it runs against; {@link #run} runs it as a call of it would,
+ * program's body is a function (see `FlanParser.parseTopLevelProgram()`) of
+ * the function to emit its results with and, if it has a second parameter,
+ * of the value it runs against; {@link #run} runs it as a call of it would,
  * given a handler for the results, without making a function of it (so
- * that it takes no `iota` sequence number).
+ * that it takes no `iota` sequence number), with the program's imports
+ * bound around it.
  */
 export class PreparedTopLevelProgram {
-  /** @type {ExpressionExec} The program's body, translated. */
+  /**
+   * @type {ExpressionExec} The body of the program's function, translated.
+   */
   #body;
+
+  /**
+   * @type {ReadonlyArray<[string, BaseFabricValue]>} The bindings of the
+   * program's imports, in order.
+   */
+  #imports;
 
   /**
    * @type {?string} The name of the parameter for the value the program
@@ -67,26 +77,31 @@ export class PreparedTopLevelProgram {
    * Constructs an instance. Use `FlanRuntime.prepareTopLevelProgram()`
    * rather than calling this directly.
    *
-   * @param {FlanFunction} program The program: a `Function` whose parameters
-   *   are one or two `required` ones, the first named
-   *   `Function.EMIT_NAME`.
+   * @param {Program} program The program: a `Program` whose body is a
+   *   `Function` whose parameters are one or two `required` ones, the first
+   *   named `Function.EMIT_NAME`.
    * @param {Translator} translator What translates it, with the parameters
    *   of evaluation it is prepared with.
    */
   constructor(program, translator) {
-    const params = (program?.kind === 'function') ? program.params : [];
+    const func   = (program?.kind === 'program') ? program.body : null;
+    const params = (func?.kind === 'function') ? func.params : [];
 
     if ((params.length < 1) || (params.length > 2)
         || (params[0].name !== FunctionNode.EMIT_NAME)
         || params.some((p) => p.kind !== 'required')) {
       throw FlanArgError.mustBe('program',
-        'a top-level program (a `Function` of the emit function and an '
-        + 'optional item)');
+        'a top-level program (a `Program` whose body is a `Function` of the '
+        + 'emit function and an optional item)');
     }
 
-    this.#item = (params.length === 2) ? params[1].name : null;
-    this.#body = translator.translateExpression(
-      program.expr, program.span?.path ?? null);
+    const theFunc = /** @type {FlanFunction} */ (func);
+    const path    = program.span?.path ?? null;
+
+    this.#imports = Object.freeze(translator.importBindingsOf(program));
+    this.#item    = (params.length === 2) ? params[1].name : null;
+    this.#body    = translator.translateExpression(theFunc.expr,
+      theFunc.span?.path ?? path);
     Object.freeze(this);
   }
 
@@ -159,13 +174,15 @@ export class PreparedTopLevelProgram {
         return null;
       }, false, 1);
     const body     = this.#body;
+    const imports  = this.#imports;
     const itemName = this.#item;
 
-    // The environment last run in, and it with the emit function bound: a
-    // runner is usually run many times in one environment (once per value
-    // read, by `fvi`), and binding a name copies the environment's bindings,
-    // so the emit function's binding is made once per environment, not once
-    // per run.
+    // The environment last run in, and it with the imports and then the
+    // emit function bound (the imports around the program's function, its
+    // parameters inside them): a runner is usually run many times in one
+    // environment (once per value read, by `fvi`), and binding a name copies
+    // the environment's bindings, so those bindings are made once per
+    // environment, not once per run.
     /** @type {?Environment} */
     let lastEnv  = null;
     /** @type {?Environment} */
@@ -180,8 +197,14 @@ export class PreparedTopLevelProgram {
       }
 
       if (env !== lastEnv) {
+        let outer = env;
+
+        for (const [name, value] of imports) {
+          outer = outer.with(name, value);
+        }
+
         lastEnv  = env;
-        withEmit = env.with(FunctionNode.EMIT_NAME, emit);
+        withEmit = outer.with(FunctionNode.EMIT_NAME, emit);
       }
 
       let inner = /** @type {Environment} */ (withEmit);

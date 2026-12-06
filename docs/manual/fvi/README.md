@@ -296,14 +296,15 @@ $ find . -name '*.txt' -print0 | fvi --read-format=string:null-terminated
 `--read-format=flan-code` reads the whole input (of one source, as
 `whole-file` reads) as the text of a Flan program, a block without its
 braces as a [`flan` program file](../flan-cmd/README.md) is, and makes its
-[AST](../flan/ast.md) the one value to process: the `Block` node the text
-parses to, with spans whose `path` is the source's name. A program which is
-not well-formed is a syntax error in the input, located there.
+[AST](../flan/ast.md) the one value to process: the `Program` node the
+text parses to (its imports, and its body, a `Block`), with spans whose
+`path` is the source's name. A program which is not well-formed is a syntax
+error in the input, located there.
 
 ```
 $ printf 'const x = 1
 => x' | fvi --read-format=flan-code 'it.tag'
-@core.flan.ast.Block@1
+@core.flan.ast.Program@1
 
 $ printf 'x y' | fvi --read-format=flan-code
 stdin:1:3: Unexpected token `y`; expected an expression operator or end of statement.

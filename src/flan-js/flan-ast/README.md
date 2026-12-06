@@ -9,9 +9,13 @@ or expression is a tree of nodes which are data and do nothing, each with a
 for one which may bind it to `void`, which an optional argument desugars
 to; an assignment is a `VarSet`, with the `name` of a `let`'s variable, the
 `expr` whose value it is given, and `opt` for one which may give it `void`.
-A top-level program (`fvi`'s) is a `Function` of the function it emits its
-results with (`Function.EMIT_NAME`) and, if it runs against a value, that
-value. An expression is one of:
+A parsed program is a `Program`, the root of its tree: its `imports`
+(`Import`s, each binding names to what a source binds, `<scheme>:<path>`),
+around its `body`, an expression: a `Block` (a program `flan` runs), or a
+lone expression (`flan --eval`'s), or, for a top-level program (`fvi`'s), a
+`Function` of the function it emits its results with (`Function.EMIT_NAME`)
+and, if it runs against a value, that value. A `Program` is not an
+expression. An expression is one of:
 
 * `Block`: definitions and statements in a scope of their own: its `vars`
   (`VarDef`s, each seeing those before it), then its `funcs` (named
@@ -76,7 +80,7 @@ value against the types (each node's tag and fields, their forms, and the
 rules which span fields) and rebuilds it as typed nodes equal to it, so that
 an AST written in a format and read back runs as the parse it came from.
 `FlanAst.expressionFromValue()` does the same, requiring an expression at
-the root. The first problem is a `FlanAstError` (from `@this/error`)
+the root, and `FlanAst.programFromValue()` requiring a `Program`. The first problem is a `FlanAstError` (from `@this/error`)
 whose message says where in the tree it is; its factories are here, in the
 private `FlanAstErrors`, beside the code which finds the problems.
 

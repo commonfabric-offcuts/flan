@@ -1,4 +1,4 @@
-import { FlanAst } from '@this/flan-ast';
+import { FlanAst, Program } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
@@ -20,12 +20,13 @@ import { LanguageParser } from '#p/LanguageParser';
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction|IsVoid} FlanExpression An expression node.
  */
-/** @typedef {FlanExpression} ParseRoot What a parse can produce. */
+/** @typedef {FlanExpression|Program} ParseRoot What a parse can produce. */
 
 /**
- * The parsing of Flan text, per the manual's Flan page: a top-level program,
- * as `fvi` runs one; a block without braces, as `flan` runs one; or the text
- * of one expression. Each method
+ * The parsing of Flan text, per the manual's Flan page: a program, as `fvi`
+ * runs one (a top-level program) or as `flan` does (a block without braces),
+ * each a `Program`, with its imports and its body; a block without braces
+ * alone; or the text of one expression. Each method
  * parses one text; a syntax error in it throws a `FlanSyntaxError`,
  * located in the text. Every node of the result has a span (see the
  * manual's page on Flan AST types); the source's path, if it has one, is in
@@ -59,16 +60,17 @@ export class FlanParser {
 
   /**
    * Parses the text of a top-level program, as `fvi` runs one, per the
-   * manual's Flan page: one or more statements, each an expression, a
-   * declaration, or an assignment, each ended by a `;` or by a line break
-   * outside every delimiter and comment, with a single `;` allowed at the
-   * end. Line breaks between statements are whitespace. An empty program, an
-   * empty element, a second declaration of a name, and a `=>` statement are
-   * syntax errors. The program is a function (see
-   * `LanguageParser#topLevelProgramOf`): of the function to emit its results
-   * with, and of the value it runs against, if it has one, under the given
-   * name; each expression statement emits its value, unless it produces
-   * `void`.
+   * manual's Flan page: its imports, if it has any, and then one or more
+   * statements, each an expression, a declaration, or an assignment, each
+   * ended by a `;` or by a line break outside every delimiter and comment,
+   * with a single `;` allowed at the end. Line breaks between statements are
+   * whitespace. An empty program, an empty element, a second declaration of
+   * a name, and a `=>` statement are syntax errors, and so is an import of
+   * the name the value the program runs against is bound to. The program's
+   * body is a function (see `LanguageParser#topLevelProgramOf`): of the
+   * function to emit its results with, and of the value it runs against, if
+   * it has one, under the given name; each expression statement emits its
+   * value, unless it produces `void`. Its imports are around the function.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
@@ -76,7 +78,7 @@ export class FlanParser {
    *   source, for error locations; `null` if it has none.
    * @param {?string} [item] The name the value the program runs against is
    *   bound to, or `null` (the default) if it runs against none.
-   * @returns {FlanFunction} The parsed program.
+   * @returns {Program} The parsed program, whose body is a `Function`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid top-level program.
    */
@@ -86,7 +88,7 @@ export class FlanParser {
     const imports    = [];
     const statements = [];
 
-    parser.openImports();
+    parser.openImports((item === null) ? [] : [item]);
     parser.skipToStatement();
 
     for (;;) {
@@ -109,19 +111,17 @@ export class FlanParser {
       parser.parseStatement();
     }
 
-    return FlanParser.#rooted(
-      parser.topLevelProgramOf(/** @type {*} */ (statements),
-        FlanParser.#spanCovering([...imports, ...statements]), item, imports),
-      path);
+    const span = FlanParser.#spanCovering([...imports, ...statements]);
+    const body = parser.topLevelProgramOf(/** @type {*} */ (statements),
+      FlanParser.#spanCovering(statements), item);
+
+    return FlanParser.#rooted(Program.of(imports, body, span), path);
   }
 
   /**
-   * Parses the text of a block without its braces, per the manual's Flan
-   * page: statements, ended as a top-level program's are, and optionally a
-   * final `=>` statement, whose expression is the block's result. A program
-   * that `flan` runs is one. An empty text, an empty element, a second
-   * declaration of a name, and a `=>` statement anywhere but last are syntax
-   * errors.
+   * Parses the text of a program as `flan` runs one, per the manual's Flan
+   * page: its imports, if it has any, and then a block without its braces
+   * (see {@link #parseBlock}), the program's body.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
@@ -130,6 +130,38 @@ export class FlanParser {
    * @param {{ origin?: object }} [options] The read options; see
    *   `CharStream.optionsFrom()`: `origin`, the line and column the text
    *   starts at, as an input stream gives it for text after earlier reads.
+   * @returns {Program} The parsed program, whose body is a `Block`.
+   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
+   *   valid program.
+   */
+  static parseProgram(source, path = null, options = {}) {
+    const parser = new LanguageParser(source, path, options);
+
+    parser.openImports();
+
+    const parsed = parser.parseBlockBody(null);
+
+    const body   = FlanParser.#blockOf(parser, parsed);
+
+    return FlanParser.#rooted(FlanParser.#programOf(parsed.imports, body),
+      path);
+  }
+
+  /**
+   * Parses the text of a block without its braces, per the manual's Flan
+   * page: statements, ended as a top-level program's are, and optionally a
+   * final `=>` statement, whose expression is the block's result. A
+   * program's body is one (see {@link #parseProgram}), but the text here is
+   * the block alone, so an `import` in it is a syntax error. An empty text,
+   * an empty element, a second declaration of a name, and a `=>` statement
+   * anywhere but last are syntax errors too.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @param {{ origin?: object }} [options] The read options; see
+   *   `CharStream.optionsFrom()`.
    * @returns {Block} The parsed block.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid block.
@@ -137,44 +169,41 @@ export class FlanParser {
   static parseBlock(source, path = null, options = {}) {
     const parser = new LanguageParser(source, path, options);
 
-    parser.openImports();
-
     return FlanParser.#rooted(
       FlanParser.#blockOf(parser, parser.parseBlockBody(null)), path);
   }
 
   /**
-   * Parses text which is either one expression or a block without its
-   * braces (see {@link #parseBlock}): one expression if it is a single
-   * statement which is an expression, with no `;` and no `=>`, and a block
-   * otherwise. For `flan --eval`, which prints the expression's value, or the
-   * block's.
+   * Parses the text of a program as `flan --eval` runs one: as {@link
+   * #parseProgram} does, but with a body which is one expression if the
+   * program, after its imports, is a single statement which is an
+   * expression, with no `;` and no `=>`, and a block otherwise. For `flan
+   * --eval`, which prints the expression's value, or the block's.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @returns {FlanExpression} The parsed expression, which is a `Block` if
-   *   the text is a block.
-   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is
-   *   neither.
+   * @returns {Program} The parsed program, whose body is the expression or
+   *   the `Block`.
+   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
+   *   valid program.
    */
-  static parseExpressionOrBlock(source, path = null) {
+  static parseEvalProgram(source, path = null) {
     const parser = new LanguageParser(source, path);
 
     parser.openImports();
 
-    const body   = parser.parseBlockBody(null);
-    const { imports, statements, result, separated } = body;
+    const parsed = parser.parseBlockBody(null);
+    const { imports, statements, result, separated } = parsed;
 
-    const root = ((result === null) && !separated && (statements.length === 1)
-        && (imports.length === 0)
+    const body = ((result === null) && !separated && (statements.length === 1)
         && FlanAst.isExpression(statements[0])
         && !parser.isFunctionStatement(statements[0]))
       ? /** @type {FlanExpression} */ (statements[0])
-      : FlanParser.#blockOf(parser, body);
+      : FlanParser.#blockOf(parser, parsed);
 
-    return FlanParser.#rooted(root, path);
+    return FlanParser.#rooted(FlanParser.#programOf(imports, body), path);
   }
 
   /**
@@ -182,21 +211,33 @@ export class FlanParser {
    * statements and result.
    *
    * @param {LanguageParser} parser The parser which parsed it.
-   * @param {{ imports: Array<Import>, statements: Array<*>,
-   *   result: ?FlanExpression }} body The parsed imports, statements, and
-   *   result.
+   * @param {{ statements: Array<*>, result: ?FlanExpression }} body The
+   *   parsed statements and result.
    * @returns {Block} The block.
    */
-  static #blockOf(parser, { imports, statements, result }) {
-    const parts = [...imports, ...statements];
+  static #blockOf(parser, { statements, result }) {
+    const parts = [...statements];
 
     if (result !== null) {
       parts.push(result);
     }
 
     return parser.blockOf(statements, result,
-      (parts.length === 0) ? null : FlanParser.#spanCovering(parts), null,
-      imports);
+      (parts.length === 0) ? null : FlanParser.#spanCovering(parts));
+  }
+
+  /**
+   * Makes the program for parsed imports and a body, whose span covers both.
+   *
+   * @param {Array<Import>} imports The imports.
+   * @param {FlanExpression} body The body.
+   * @returns {Program} The program.
+   */
+  static #programOf(imports, body) {
+    const parts = (body.span === null) ? imports : [...imports, body];
+
+    return Program.of(imports, body,
+      (parts.length === 0) ? null : FlanParser.#spanCovering(parts));
   }
 
   /**

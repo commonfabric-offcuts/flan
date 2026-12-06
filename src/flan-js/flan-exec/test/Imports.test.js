@@ -2,6 +2,7 @@ import {
   FabricFunction, FabricInt, FabricIota, FabricRecord, FabricString
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { Import, Program } from '@this/flan-ast';
 import {
   Environment, FlanRuntime, ImportSources, Vat
 } from '@this/flan-exec';
@@ -14,12 +15,12 @@ import {
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
- * Parses a block without braces, from a source named `test`.
+ * Parses a program as `flan` runs one, from a source named `test`.
  *
  * @param {string} text The text.
- * @returns {*} The block.
+ * @returns {*} The program.
  */
-const parse = (text) => FlanParser.parseBlock(text, 'test');
+const parse = (text) => FlanParser.parseProgram(text, 'test');
 
 /**
  * Makes a print sink which collects what is printed to it.
@@ -42,7 +43,7 @@ const collector = () => {
 
 describe('preparing imports', () => {
   test('binds a `core:` source\'s values, outside any vat', () => {
-    const result = FlanRuntime.prepareExpression(
+    const result = FlanRuntime.prepareProgram(
       parse('import { json: j } from core:dataFormats\n=> j'))
       .evaluate(Environment.EMPTY);
 
@@ -50,7 +51,7 @@ describe('preparing imports', () => {
   });
 
   test('has only the `core:` sources outside a vat', () => {
-    expect(() => FlanRuntime.prepareExpression(
+    expect(() => FlanRuntime.prepareProgram(
       parse('import { stdout } from cap:\n=> stdout')))
       .toThrow('test@0+27: Cannot import from `cap:`: no such source.');
   });
@@ -59,7 +60,7 @@ describe('preparing imports', () => {
     let thrown = null;
 
     try {
-      FlanRuntime.prepareExpression(parse('import { x } from core:base\n=> x'));
+      FlanRuntime.prepareProgram(parse('import { x } from core:base\n=> x'));
     } catch (e) {
       thrown = e;
     }
@@ -75,7 +76,7 @@ describe('preparing imports', () => {
     const { sink, out } = collector();
     const vat = new Vat({ stdout: sink });
 
-    expect(() => vat.prepareExpression(parse(
+    expect(() => vat.prepareProgram(parse(
       'import { stdout } from cap:\nimport { x } from core:\n'
       + 'stdout.printStr("hi")')))
       .toThrow(FlanRuntimeError);
@@ -85,7 +86,7 @@ describe('preparing imports', () => {
   test('takes given sources, besides the `core:` ones', () => {
     const sources = ImportSources.CORE.with('my:thing',
       new FabricRecord([['n', new FabricInt(7n)]]));
-    const result  = FlanRuntime.prepareExpression(
+    const result  = FlanRuntime.prepareProgram(
       parse('import { n } from my:thing\nimport { Base } from core:base\n'
         + '=> [n, Base]'),
       { sources })
@@ -101,8 +102,87 @@ describe('preparing imports', () => {
     ${'sources not so'}        | ${{ sources: new Map() }}
     ${'options not an object'} | ${null}
   `('rejects $what', ({ options }) => {
-    expect(() => FlanRuntime.prepareExpression(parse('=> 1'), options))
+    expect(() => FlanRuntime.prepareProgram(parse('=> 1'), options))
       .toThrow(FlanArgError);
+  });
+});
+
+describe('imports of a top-level program', () => {
+  /**
+   * Runs a top-level program (as `fvi` runs one) against each given value,
+   * and collects what it emits.
+   *
+   * @param {*} program The program.
+   * @param {Array<BaseFabricValue>} items The values.
+   * @returns {Array<BaseFabricValue>} The results.
+   */
+  const runAll = (program, items) => {
+    /** @type {Array<BaseFabricValue>} */
+    const results = [];
+    const runner  = FlanRuntime.prepareTopLevelProgram(program)
+      .runnerFor((v) => results.push(v));
+
+    for (const item of items) {
+      runner(Environment.EMPTY, item);
+    }
+
+    return results;
+  };
+
+  test('binds them around the program\'s function, for every value', () => {
+    const program = FlanParser.parseTopLevelProgram(
+      'import { Base } from core:base\n[it, Base]', 'test', 'it');
+    const results = runAll(program, [new FabricInt(1n), new FabricInt(2n)]);
+
+    expect(results.map((r) => /** @type {*} */ (r).length))
+      .toStrictEqual([2, 2]);
+  });
+
+  test('lets the function\'s parameter hide an import of its name', () => {
+    const program = Program.of(
+      [Import.of('core:base', [{ key: 'Base', name: 'it' }])],
+      /** @type {*} */ (FlanParser.parseTopLevelProgram('it', 'test', 'it')
+        .body));
+
+    expect(runAll(program, [new FabricInt(5n)]))
+      .toStrictEqual([new FabricInt(5n)]);
+  });
+
+  test('reports an import a source has not, when prepared', () => {
+    expect(() => FlanRuntime.prepareTopLevelProgram(
+      FlanParser.parseTopLevelProgram('import { x } from core:base\n1',
+        'test', 'it')))
+      .toThrow('test@0+27: Cannot import `x` from `core:base`: it has no `x`.');
+  });
+
+  test.each`
+    what                  | node
+    ${'a bare function'}  | ${FlanParser.parseTopLevelProgram('1', null, 'it').body}
+    ${'a block program'}  | ${FlanParser.parseProgram('=> 1')}
+  `('rejects $what', ({ node }) => {
+    expect(() => FlanRuntime.prepareTopLevelProgram(node))
+      .toThrow(FlanArgError);
+  });
+});
+
+describe('preparing a program or an expression', () => {
+  test('`prepareExpression()` rejects a `Program`', () => {
+    expect(() => FlanRuntime.prepareExpression(
+      /** @type {*} */ (FlanParser.parseProgram('=> 1'))))
+      .toThrow(FlanArgError);
+  });
+
+  test('`prepareProgram()` rejects an expression', () => {
+    expect(() => FlanRuntime.prepareProgram(
+      /** @type {*} */ (FlanParser.parseExpression('1'))))
+      .toThrow(FlanArgError);
+  });
+
+  test('`prepareProgram()` takes a lone expression body', () => {
+    expect(FlanRuntime.prepareProgram(
+      FlanParser.parseEvalProgram('import { json } from core:dataFormats\njson'))
+      .evaluate(Environment.EMPTY))
+      .toBe(FabricDataFormats.forNameElseNull('json'));
   });
 });
 
@@ -156,7 +236,7 @@ describe('a vat\'s `cap:`', () => {
     const globals = FabricGlobals.from(
       { env: { A: 'b' }, argv: ['x'], args: [new FabricInt(1n)] });
     const vat     = new Vat({ globals });
-    const result  = vat.prepareExpression(parse(
+    const result  = vat.prepareProgram(parse(
       'import { args, argv, env } from cap:\n'
       + '=> [args, argv, env] :==: [[1], ["x"], { A: "b" }]'))
       .evaluate(vat.globalEnvironment);
@@ -168,12 +248,12 @@ describe('a vat\'s `cap:`', () => {
     const fake   = new FabricOutputStream(new FabricIota(-99n, 'fake'),
       collector().sink);
     const vat    = new Vat({ cap: { stdout: fake } });
-    const result = vat.prepareExpression(
+    const result = vat.prepareProgram(
       parse('import { stdout } from cap:\n=> stdout'))
       .evaluate(vat.globalEnvironment);
 
     expect(result).toBe(fake);
-    expect(() => vat.prepareExpression(
+    expect(() => vat.prepareProgram(
       parse('import { iota } from cap:\n=> iota')))
       .toThrow('Cannot import `iota` from `cap:`: it has no `iota`.');
   });
@@ -183,7 +263,7 @@ describe('a vat\'s `cap:`', () => {
     const mock = new FabricOutputStream(new FabricIota(-99n, 'mock'), sink);
     const vat  = new Vat({ cap: new Map([['stdout', mock]]) });
 
-    vat.prepareExpression(parse(
+    vat.prepareProgram(parse(
       'import { stdout } from cap:\nstdout.printStr("hello\\n")'))
       .evaluateElseNull(vat.globalEnvironment);
 
@@ -216,9 +296,9 @@ describe('the intrinsics, as a parameter', () => {
   test('the translation uses the set it is given', () => {
     const block = parse('=> 10 + 3');
 
-    expect(FlanRuntime.prepareExpression(block)
+    expect(FlanRuntime.prepareProgram(block)
       .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(13n));
-    expect(FlanRuntime.prepareExpression(block, { intrinsics: MINUS })
+    expect(FlanRuntime.prepareProgram(block, { intrinsics: MINUS })
       .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(7n));
   });
 
@@ -227,16 +307,16 @@ describe('the intrinsics, as a parameter', () => {
 
     expect(vat.intrinsics).toBe(MINUS);
     expect(vat.globalEnvironment.lookup('intrinsics')).toBe(MINUS);
-    expect(vat.prepareExpression(parse('=> 10 + 3'))
+    expect(vat.prepareProgram(parse('=> 10 + 3'))
       .evaluate(vat.globalEnvironment)).toStrictEqual(new FabricInt(7n));
   });
 
   test('`core:intrinsics` holds the set prepared with', () => {
     const block = parse('import { intrinsics: i } from core:intrinsics\n=> i');
 
-    expect(FlanRuntime.prepareExpression(block, { intrinsics: MINUS })
+    expect(FlanRuntime.prepareProgram(block, { intrinsics: MINUS })
       .evaluate(Environment.EMPTY)).toBe(MINUS);
-    expect(FlanRuntime.prepareExpression(block)
+    expect(FlanRuntime.prepareProgram(block)
       .evaluate(Environment.EMPTY)).toBe(FabricIntrinsics.STANDARD);
   });
 
@@ -257,9 +337,9 @@ describe('the intrinsics, as a parameter', () => {
     const env   = Environment.EMPTY.with('f', fn);
     const call  = parse('const ?v = 1\n=> f(?v, 2)');
 
-    expect(FlanRuntime.prepareExpression(block, { intrinsics: SPY })
+    expect(FlanRuntime.prepareProgram(block, { intrinsics: SPY })
       .evaluate(env)).toStrictEqual(new FabricInt(2n));
-    expect(FlanRuntime.prepareExpression(call, { intrinsics: SPY })
+    expect(FlanRuntime.prepareProgram(call, { intrinsics: SPY })
       .evaluate(env)).toStrictEqual(new FabricInt(2n));
     expect(seen.length).toBeGreaterThan(0);
   });
@@ -278,7 +358,7 @@ describe('the intrinsics, as a parameter', () => {
     const set = FabricIntrinsics.STANDARD.withOverrides(
       new Map([['infix -', () => new FabricString('x')]]));
 
-    expect(FlanRuntime.prepareExpression(parse('=> 1 - 2'),
+    expect(FlanRuntime.prepareProgram(parse('=> 1 - 2'),
       { intrinsics: set }).evaluate(Environment.EMPTY))
       .toStrictEqual(new FabricString('x'));
     expect(Object.isFrozen(set)).toBe(true);
