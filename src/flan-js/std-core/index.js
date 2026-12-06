@@ -1,8 +1,4 @@
-export { BuiltIns } from '#x/BuiltIns';
 export { FabricBreaker } from '#x/FabricBreaker';
-export { FabricCore } from '#x/FabricCore';
-export { FabricDataFormat } from '#x/FabricDataFormat';
-export { FabricDataFormats } from '#x/FabricDataFormats';
 export { FabricFileSystem } from '#x/FabricFileSystem';
 export { FabricGlobals } from '#x/FabricGlobals';
 export { FabricInputStream } from '#x/FabricInputStream';
@@ -10,3 +6,9 @@ export { FabricIntrinsics } from '#x/FabricIntrinsics';
 export { FabricOutputStream } from '#x/FabricOutputStream';
 export { FabricTerminal } from '#x/FabricTerminal';
 export { FabricTty } from '#x/FabricTty';
+
+/** @typedef {import('#x/FabricFileSystem').FileOpener} FileOpener */
+/** @typedef {import('#x/FabricInputStream').ByteSource} ByteSource */
+/** @typedef {import('#x/FabricInputStream').StreamParser} StreamParser */
+/** @typedef {import('#x/FabricOutputStream').PrintSink} PrintSink */
+/** @typedef {import('#x/FabricTerminal').TerminalFacility} TerminalFacility */

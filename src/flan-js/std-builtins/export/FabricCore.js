@@ -1,15 +1,12 @@
 import {
   FabricClass, FabricFunction, FabricInstance, FabricRecord, FabricSymbol
 } from '@this/data-model';
+import {
+  FabricBreaker, FabricFileSystem, FabricInputStream, FabricIntrinsics,
+  FabricOutputStream, FabricTerminal, FabricTty
+} from '@this/std-core';
 
-import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricDataFormats } from '#x/FabricDataFormats';
-import { FabricFileSystem } from '#x/FabricFileSystem';
-import { FabricInputStream } from '#x/FabricInputStream';
-import { FabricIntrinsics } from '#x/FabricIntrinsics';
-import { FabricOutputStream } from '#x/FabricOutputStream';
-import { FabricTerminal } from '#x/FabricTerminal';
-import { FabricTty } from '#x/FabricTty';
 
 /**
  * The runtime library's `core`: the system's namespace for general use, as

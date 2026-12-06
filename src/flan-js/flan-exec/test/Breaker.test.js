@@ -7,7 +7,8 @@ import {
 } from '@this/flan-ast';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricCore, FabricBreaker } from '@this/std-core';
+import { FabricCore } from '@this/std-builtins';
+import { FabricBreaker } from '@this/std-core';
 
 /**
  * Evaluates an expression in a new vat's standard global environment,

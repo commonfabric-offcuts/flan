@@ -1,12 +1,11 @@
 @this/std-core
 ==============
 
-The runtime library's built-in objects, streams, the file system, the
-intrinsics object, and `globals`. `BuiltIns` is the table of the built-in
-objects: `BuiltIns.make()` makes a vat's, as the bindings of its standard
-global environment, given the vat's `IotaFactory`, the print sinks and byte
-source of the streams it has, and the file opener of its file system, if
-any.
+The runtime library's streams, the file system, the intrinsics object,
+the breakers, the terminal object, `core.tty`, and `globals`: the object
+classes of the built-in objects, which `@this/std-builtins` makes a vat's
+from (with `core` and the data formats, which need the parsers and so are
+not here).
 `FabricIntrinsics` is the intrinsics object, whose methods the comparison,
 arithmetic, bitwise, and coercion (`as`) operators and the instance, array, and record
 literals with expressions in them call (each `infix <operator>` method, and
@@ -30,17 +29,6 @@ a data format reads the next value from the same bytes, taking only the
 bytes of the text it consumed, with each parser's `parseNext()` saying how
 much that was, and the line and column the stream has counted over the
 bytes before as the parser's `origin` read option.
-`FabricDataFormats` is `core.dataFormats`, an `instance` tagged
-`core.DataFormats` (not a type of its own) holding the data formats by name,
-each a `FabricDataFormat`, an `instance` tagged `core.DataFormat` whose
-`read()` takes an input stream (FVAL1, FVJ1, JSON, and JSON with comments
-through the codecs' parsers; `string`, text split into strings; and
-`flanCode`, the rest of the input as a Flan program, read as its AST through
-`@this/flan-parse`) and
-whose `write()` takes an output stream (the same value formats, and the
-`debug` form), each as the format goes;
-`FabricDataFormats.forNameElseNull()` is how `fvi` finds the parser it reads
-its input with, so that the two read in the same formats.
 Both streams' `close()` makes later reads or writes errors.
 `FabricFileSystem` is the file system, of class `FileSystem`, a capability
 the host hands a program as `fileSystem`: its `openRead()` and `openWrite()`
@@ -57,13 +45,7 @@ catches at the program's top (`exitStatusOf()`); `BuiltIns.make()` binds
 one only when asked (`exit: true`).
 `FabricGlobals` is the `globals` value: an `instance` tagged `core.Globals`
 (not a type of its own) holding the evaluation's arguments, its raw
-arguments, and its environment variables. `FabricCore` is the standard
-global `core`, the system's namespace for general use: an `instance` tagged
-`core.Core` whose getters (`core.Function` and so on) give the built-in
-classes, each the static `CLASS` of its object class (a `FabricClass`, from
-`@this/data-model`); the intrinsics object has the same getters, for the
-forms parsing generates. `BuiltIns.make()` binds `core` after the built-in
-objects; being data, it has no `iota`.
+arguments, and its environment variables.
 
 ## References
 

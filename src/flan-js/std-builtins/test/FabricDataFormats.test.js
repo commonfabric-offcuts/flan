@@ -5,7 +5,7 @@ import {
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import {
   FabricCore, FabricDataFormat, FabricDataFormats
-} from '@this/std-core';
+} from '@this/std-builtins';
 
 /**
  * Gets a format by name, as the getter call of the name does.

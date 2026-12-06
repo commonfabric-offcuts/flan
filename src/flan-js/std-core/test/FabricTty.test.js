@@ -3,7 +3,8 @@ import {
   FabricInstance, FabricInt, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
-import { FabricCore, FabricTty } from '@this/std-core';
+import { FabricCore } from '@this/std-builtins';
+import { FabricTty } from '@this/std-core';
 import { DefaultPalette, DepthColor } from '@this/std-tty';
 
 const parse = (text) => Fval1Parser.parseOne(text);

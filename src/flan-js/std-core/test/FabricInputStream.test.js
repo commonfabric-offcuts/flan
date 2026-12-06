@@ -4,7 +4,8 @@ import {
   FabricObject, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FabricDataFormats, FabricInputStream } from '@this/std-core';
+import { FabricDataFormats } from '@this/std-builtins';
+import { FabricInputStream } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
 /**

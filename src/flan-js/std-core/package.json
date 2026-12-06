@@ -12,11 +12,8 @@
   },
   "dependencies": {
     "@this/codec-fval1": "*",
-    "@this/codec-fvj1": "*",
-    "@this/codec-json": "*",
     "@this/data-model": "*",
     "@this/error": "*",
-    "@this/flan-parse": "*",
     "@this/std-print": "*",
     "@this/std-tty": "*",
     "@this/text-width": "*",

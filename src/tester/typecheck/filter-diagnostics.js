@@ -75,6 +75,7 @@ const ARG_REGEX =
 const VALUE_CLASS_DIRS = [
   'flan-js/data-model/export',
   'flan-js/flan-ast/export',
+  'flan-js/std-builtins/export',
   'flan-js/std-core/export'
 ];
 

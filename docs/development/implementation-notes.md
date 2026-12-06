@@ -124,7 +124,7 @@ changes no existing number or case:
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS
-the built-in objects' numbers are `@this/std-core`'s `BuiltIns` table, in
+the built-in objects' numbers are `@this/std-builtins`' `BuiltIns` table, in
 the order of `BuiltIns.NAMES`; each class's is fixed where it is made:
 `FabricClass.BASE` and `FabricClass.CLASS` in `@this/data-model`, and each
 object class's static `CLASS`, from `FabricClass.define()`. The standard

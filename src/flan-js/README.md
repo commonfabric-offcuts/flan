@@ -109,9 +109,8 @@ order, each depending only on those before it:
   text to a function, styled where the program's options ask (by a
   `ValuePrinter` for a value, and by `ValueFormatter` for a string with a
   `PrintTextStyle`).
-* `std-core/` (`@this/std-core`): the runtime library's built-in objects,
-  streams, the intrinsics object, and `globals`: `BuiltIns`, the table of the
-  built-in objects, which makes a vat's; `FabricIntrinsics`, the intrinsics
+* `std-core/` (`@this/std-core`): the runtime library's object classes,
+  streams, the intrinsics object, and `globals`: `FabricIntrinsics`, the intrinsics
   object, whose methods the comparison, arithmetic, and bitwise operators
   and the computed instance, array, and record literals call;
   `FabricOutputStream`, the output stream object, a place to print to (such
@@ -120,10 +119,15 @@ order, each depending only on those before it:
   bytes from (such as the standard input) through its byte source;
   `FabricFileSystem`, the file system object, which opens files as streams;
   `FabricBreaker`, the breaker a `block`, a `while`, or a function using
-  `return` makes; `FabricCore`, the `core` namespace; and `FabricGlobals`,
-  the `globals` value, an `instance` tagged `core.Globals`
-  (not a type of its own) holding the evaluation's arguments and environment
-  variables.
+  `return` makes; `FabricTerminal`, the terminal object; `FabricTty`,
+  `core.tty`; and `FabricGlobals`, the `globals` value, an `instance` tagged
+  `core.Globals` (not a type of its own) holding the evaluation's arguments
+  and environment variables.
+* `std-builtins/` (`@this/std-builtins`): what a vat is made with, above the
+  codecs and `@this/flan-parse`: `BuiltIns`, the table of the built-in
+  objects, which makes a vat's; `FabricCore`, the `core` namespace; and
+  `FabricDataFormats`, the data formats (`core.dataFormats`), each a
+  `FabricDataFormat`.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
   does nothing, each node a value (an instance tagged
   `core.flan.ast.<ClassName>@1`). `Block` (whose `vars` are declarations,
@@ -150,7 +154,7 @@ order, each depending only on those before it:
   the expression produces none, and whose `evaluateElseNull(env)` returns
   `null` then, for a caller which accepts that. An `Environment` holds the
   bindings; `Vat` has the vat's `IotaFactory` and makes the standard global
-  environment from `@this/std-core`'s `BuiltIns`. A program evaluates in
+  environment from `@this/std-builtins`' `BuiltIns`. A program evaluates in
   environments made from `new Vat().globalEnvironment`. `new Vat({ stdout,
   stderr })` gives the vat's streams their print sinks, where what a program
   prints goes (`@this/std-print`'s `TextPrintSink` is one over a function that

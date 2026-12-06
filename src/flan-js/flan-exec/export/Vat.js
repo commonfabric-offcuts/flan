@@ -1,5 +1,6 @@
 import { IotaFactory } from '@this/data-model';
-import { BuiltIns, FabricBreaker } from '@this/std-core';
+import { BuiltIns } from '@this/std-builtins';
+import { FabricBreaker } from '@this/std-core';
 
 import { Environment } from '#x/Environment';
 
@@ -11,7 +12,7 @@ import { Environment } from '#x/Environment';
  * objects are made, with one thread of control. It has the maker of the
  * `iota`s made in it by evaluation (an {@link IotaFactory}), and it makes
  * the standard global environment, in which its built-in objects are bound
- * (`@this/std-core`'s `BuiltIns`). Expressions that are to share identities
+ * (`@this/std-builtins`' `BuiltIns`). Expressions that are to share identities
  * are evaluated in environments made from one vat's
  * {@link Vat#globalEnvironment}; an object of one vat means nothing in
  * another.

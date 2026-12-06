@@ -30,7 +30,7 @@ binds them all, closing each over the environment which binds them:
 `letrec`). `Vat`
 makes the
 standard global environment (the bindings of the built-in objects, from
-`@this/std-core`'s `BuiltIns`, the streams `stdout` and `stderr` among them
+`@this/std-builtins`' `BuiltIns`, the streams `stdout` and `stderr` among them
 where its constructor is given their print sinks, and the exit breaker
 `exit` where it is asked for one), of itself, and has the `IotaFactory` that
 gives the `iota`s made in it their sequence numbers. A host which asks for

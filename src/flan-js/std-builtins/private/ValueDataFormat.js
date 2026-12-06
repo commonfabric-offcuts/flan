@@ -2,7 +2,7 @@ import { ReadOptions } from '#p/ReadOptions';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#x/FabricInputStream').StreamParser} StreamParser */
+/** @typedef {import('@this/std-core').StreamParser} StreamParser */
 
 /**
  * A value format, as a data format: FVAL1, FVJ1, JSON, or JSON with

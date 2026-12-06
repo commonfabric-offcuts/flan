@@ -2,9 +2,10 @@ import { FabricFunction, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { BuiltIns, FabricCore } from '@this/std-builtins';
 import {
-  BuiltIns, FabricBreaker, FabricCore, FabricFileSystem, FabricInputStream,
-  FabricIntrinsics, FabricOutputStream, FabricTerminal
+  FabricBreaker, FabricFileSystem, FabricInputStream, FabricIntrinsics,
+  FabricOutputStream, FabricTerminal
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 

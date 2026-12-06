@@ -1,21 +1,19 @@
 import { FabricFunction, FabricIota } from '@this/data-model';
 import { FlanArgError } from '@this/error';
+import {
+  FabricBreaker, FabricFileSystem, FabricInputStream, FabricIntrinsics,
+  FabricOutputStream, FabricTerminal
+} from '@this/std-core';
 
-import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricCore } from '#x/FabricCore';
-import { FabricFileSystem } from '#x/FabricFileSystem';
-import { FabricInputStream } from '#x/FabricInputStream';
-import { FabricIntrinsics } from '#x/FabricIntrinsics';
-import { FabricOutputStream } from '#x/FabricOutputStream';
-import { FabricTerminal } from '#x/FabricTerminal';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
-/** @typedef {import('#x/FabricFileSystem').FileOpener} FileOpener */
-/** @typedef {import('#x/FabricInputStream').ByteSource} ByteSource */
+/** @typedef {import('@this/std-core').FileOpener} FileOpener */
+/** @typedef {import('@this/std-core').ByteSource} ByteSource */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
-/** @typedef {import('#x/FabricOutputStream').PrintSink} PrintSink */
-/** @typedef {import('#x/FabricTerminal').TerminalFacility} TerminalFacility */
+/** @typedef {import('@this/std-core').PrintSink} PrintSink */
+/** @typedef {import('@this/std-core').TerminalFacility} TerminalFacility */
 
 /**
  * @typedef {{ stdout: ?PrintSink, stderr: ?PrintSink, stdin: ?ByteSource,
@@ -165,7 +163,6 @@ export class BuiltIns {
    * order of their sequence numbers, `-1` first, highest to lowest.
    */
   static NAMES = Object.freeze(BuiltIns.#TABLE.map(({ name }) => name));
-
 
   /**
    * Makes the built-in objects of a vat, as the bindings of its standard

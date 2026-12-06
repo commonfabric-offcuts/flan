@@ -3,8 +3,9 @@ import { FabricFunction, FabricInt, FabricIota } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { Environment, FlanRuntime, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { BuiltIns } from '@this/std-builtins';
 import {
-  BuiltIns, FabricBreaker, FabricInputStream, FabricOutputStream
+  FabricBreaker, FabricInputStream, FabricOutputStream
 } from '@this/std-core';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 

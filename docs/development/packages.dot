@@ -33,6 +33,7 @@ digraph packages {
   "output";
   "sha256";
   "standard-instances";
+  "std-builtins";
   "std-core";
   "std-print";
   "std-tty";
@@ -56,7 +57,7 @@ digraph packages {
   "flan" -> "hash-sha256";
   "flan-ast" -> "fval-syntax";
   "flan-cmd" -> "cli-node";
-  "flan-exec" -> "std-core";
+  "flan-exec" -> "std-builtins";
   "flan-parse" -> "flan-ast";
   "flan-system" -> "flan-exec";
   "fval-syntax" -> "data-model";
@@ -72,7 +73,8 @@ digraph packages {
   "output" -> "util";
   "sha256" -> "error";
   "standard-instances" -> "error";
-  "std-core" -> "flan-parse";
+  "std-builtins" -> "flan-parse";
+  "std-builtins" -> "std-core";
   "std-core" -> "std-print";
   "std-print" -> "codec-debug";
   "std-print" -> "codec-fvj1";

@@ -3,14 +3,12 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FabricInputStream, FabricOutputStream } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 import { Utf8Decoder } from '@this/util';
 
-import { FabricInputStream } from '#x/FabricInputStream';
-import { FabricOutputStream } from '#x/FabricOutputStream';
-
 /** @typedef {import('@this/error').FlanSyntaxError} FlanSyntaxError */
-/** @typedef {import('#x/FabricInputStream').StreamParser} StreamParser */
+/** @typedef {import('@this/std-core').StreamParser} StreamParser */
 
 /**
  * A data format, per the manual's runtime chapter: one of the formats a
