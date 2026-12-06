@@ -38,7 +38,7 @@ $ fvi --no-read --write-format=compact 'const ?n = void; const r = { a: 1 }; [[1
 # of the literal.
 #
 
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; fn f(s, v) { stdout.printStr(s); return v }; [f("e\n", 1), (f("i\n", 2)): f("v\n", @x), (f("j\n", 0)): ?f("w\n", @y)]'
+$ fvi --no-read --write-format=compact 'fn f(s, v) { stdout.printStr(s); return v }; [f("e\n", 1), (f("i\n", 2)): f("v\n", @x), (f("j\n", 0)): ?f("w\n", @y)]'
 e
 i
 v

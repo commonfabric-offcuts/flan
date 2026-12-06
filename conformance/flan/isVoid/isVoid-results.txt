@@ -10,7 +10,7 @@
 # nothing, produce none.
 #
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; [1?, (void)?, null?, false?, []?, iota().name?, stdout.iota.name?]'
+$ fvi --no-read --write-format=compact '[1?, (void)?, null?, false?, []?, iota().name?, stdout.iota.name?]'
 [true,false,true,true,true,false,true]
 --
 
@@ -18,7 +18,7 @@ $ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; [1?, 
 # The operand is evaluated fully, side effects and all.
 #
 
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; stdout.printStr("printed\n")?; fn f(x) { stdout.printStr("called\n"); return x }; [f(1)?, f(void ?? 2)?]'
+$ fvi --no-read --write-format=compact 'stdout.printStr("printed\n")?; fn f(x) { stdout.printStr("called\n"); return x }; [f(1)?, f(void ?? 2)?]'
 printed
 false
 called

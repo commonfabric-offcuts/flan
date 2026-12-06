@@ -46,7 +46,7 @@ exit 2
 # Only the first non-option argument is the expression; the rest, options
 # included, are `args`, from `cap:` (see `cli/runArgs/`).
 #
-$ fvi --write-format=compact 'import { args } from cap:; it; args' value --no-read < value.fval
+$ fvi --write-format=compact 'it; args' value --no-read < value.fval
 1
 ["value","--no-read"]
 --

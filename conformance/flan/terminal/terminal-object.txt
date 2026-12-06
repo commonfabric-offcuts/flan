@@ -5,11 +5,11 @@
 # `void`, without asking anything; whether there is one is never an error.
 #
 
-$ fvi --no-read --write-format=compact 'import { terminal } from cap:; [terminal.isPresent, terminal.queryBackground() ?? @none]'
+$ fvi --no-read --write-format=compact '[terminal.isPresent, terminal.queryBackground() ?? @none]'
 [false,@none]
 --
 
-$ flan --eval 'import { terminal } from cap:; => [terminal.isPresent, terminal.queryBackground() ?? @none]'
+$ flan --eval '=> [terminal.isPresent, terminal.queryBackground() ?? @none]'
 [
   false,
   @none
@@ -21,14 +21,14 @@ $ flan --eval 'import { terminal } from cap:; => [terminal.isPresent, terminal.q
 # `queryBackground()` with no answer produces `void`.
 #
 
-$ fvi --no-read --write-format=compact 'import { terminal } from cap:; [terminal.isPresent.type, terminal.isPresent == terminal.isPresent]'
+$ fvi --no-read --write-format=compact '[terminal.isPresent.type, terminal.isPresent == terminal.isPresent]'
 [@boolean,true]
 --
 
-$ fvi --no-read 'import { terminal } from cap:; [terminal.queryBackground()]'
+$ fvi --no-read '[terminal.queryBackground()]'
 --
 stderr:
-program:1:33-58: Cannot use an expression which produces `void` as a method argument.
+program:1:2-27: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -37,7 +37,7 @@ exit 1
 # judgment is `core:tty`'s `modeOf()`'s.
 #
 
-$ fvi --no-read 'import { terminal } from cap:; import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#000000")'
+$ fvi --no-read 'import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#000000")'
 @dark
 --
 
@@ -46,15 +46,15 @@ $ fvi --no-read 'import { terminal } from cap:; import { modeOf } from core:tty;
 # negative sequence number), named `terminal`.
 #
 
-$ fvi --no-read --write-format=compact 'import { terminal } from cap:; import { Terminal } from core:base; [terminal.type, terminal.class == Terminal, Terminal.name, terminal.iota.name, terminal.iota.sequence]'
+$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [terminal.type, terminal.class == Terminal, Terminal.name, terminal.iota.name, terminal.iota.sequence]'
 [@object,true,@Terminal,"terminal",-18]
 --
 
-$ fvi --no-read --write-format=compact 'import { terminal } from cap:; import { Terminal } from core:base; import { intrinsics } from core:intrinsics; [Terminal.iota.sequence, intrinsics.Terminal == Terminal, terminal == terminal]'
+$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; import { intrinsics } from core:intrinsics; [Terminal.iota.sequence, intrinsics.Terminal == Terminal, terminal == terminal]'
 [-17,true,true]
 --
 
-$ fvi --no-read --write-format=debug 'import { terminal } from cap:; terminal'
+$ fvi --no-read --write-format=debug 'terminal'
 #object(terminal)
 --
 
@@ -63,16 +63,16 @@ $ fvi --no-read --write-format=debug 'import { terminal } from cap:; terminal'
 # method.
 #
 
-$ fvi --no-read 'import { terminal } from cap:; terminal.queryBackground(1)'
+$ fvi --no-read 'terminal.queryBackground(1)'
 --
 stderr:
-program:1:32-58: Method `.queryBackground()` takes 0 arguments; got 1.
+program:1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'import { terminal } from cap:; terminal.isPresent()'
+$ fvi --no-read 'terminal.isPresent()'
 --
 stderr:
-program:1:32-51: Cannot call `.isPresent()` on `terminal`: it has no such method.
+program:1:1-20: Cannot call `.isPresent()` on `terminal`: it has no such method.
 --
 exit 1

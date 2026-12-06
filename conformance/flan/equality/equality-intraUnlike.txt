@@ -73,13 +73,13 @@ program:1:55-104: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(stdout, iota); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(stdout, iota); "after"'
 "before"
 false
 "after"
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stderr } from cap:; import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(iota, stderr); "after"'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; "before"; intrinsics."infix =="(iota, stderr); "after"'
 "before"
 false
 "after"
@@ -145,19 +145,19 @@ program:1:1-37: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix !="(iota, stdout)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(iota, stdout)'
 true
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; (stdout)."op =="(iota)'
+$ fvi --no-read --write-format=compact '(stdout)."op =="(iota)'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stderr } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix !="(stderr, iota)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix !="(stderr, iota)'
 true
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stderr } from cap:; (iota)."op =="(stderr)'
+$ fvi --no-read --write-format=compact '(iota)."op =="(stderr)'
 false
 --
 
@@ -211,7 +211,7 @@ $ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsi
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix =="({ a: [stdout] }, { a: [iota] })'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="({ a: [stdout] }, { a: [iota] })'
 false
 --
 

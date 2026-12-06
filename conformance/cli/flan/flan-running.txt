@@ -69,15 +69,15 @@ err
 # `--eval` takes the program's text in place of its path.
 #
 
-$ flan --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)'
+$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)'
 2
 --
 
-$ flan --eval 'import { args, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, args, layout: @compact)' x y
+$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, args, layout: @compact)' x y
 ["x","y"]
 --
 
-$ flan --eval -- 'import { stdout } from cap:; stdout.printStr("dashes\n")'
+$ flan --eval -- 'stdout.printStr("dashes\n")'
 dashes
 --
 
@@ -114,7 +114,7 @@ $ flan --eval '{ const n = 2; => n }'
 2
 --
 
-$ flan --eval 'import { stdout } from cap:; => stdout.printStr("no value\n")'
+$ flan --eval '=> stdout.printStr("no value\n")'
 no value
 --
 
@@ -141,7 +141,7 @@ program:1:10: Cannot use a `=>` statement except as the last of a block.
 --
 exit 1
 
-$ flan --eval 'import { stdout } from cap:; stdout.printStr("printed\n")'
+$ flan --eval 'stdout.printStr("printed\n")'
 printed
 --
 
@@ -163,14 +163,14 @@ $ flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote
 # as the program says.
 #
 
-$ flan --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, "x"], layout: @compact)' | quote
+$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1, "x"], layout: @compact)' | quote
 """
 [1,"x"]
 """
 --
 
 $ flan --tty='{ color: @ansi16 }' \
-  --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, "x"], layout: @compact); stdout.printStr("s\n")' \
+  --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1, "x"], layout: @compact); stdout.printStr("s\n")' \
   | quote
 """
 [\e[34m1\e[0m,\e[32m"x"\e[0m]
@@ -179,14 +179,14 @@ s
 --
 
 $ flan --tty='{ color: @ansi16 }' \
-  --eval 'import { stderr } from cap:; import { debug } from core:dataFormats; debug.write(stderr, [1, "x"], layout: @compact)' 2>&1 | quote
+  --eval 'import { debug } from core:dataFormats; debug.write(stderr, [1, "x"], layout: @compact)' 2>&1 | quote
 """
 [\e[34m1\e[0m,\e[32m"x"\e[0m]
 """
 --
 
 $ flan --tty='{ color: @ansi16, width: 50 }' \
-  --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", palette: {})' \
+  --eval 'import { debug } from core:dataFormats; debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", palette: {})' \
   | quote
 """
 "012345678901234567890123456789012345678901234567\\
@@ -195,7 +195,7 @@ $ flan --tty='{ color: @ansi16, width: 50 }' \
 --
 
 $ flan --tty='{ color: @ansi16, width: 50 }' \
-  --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", width: @none)' \
+  --eval 'import { debug } from core:dataFormats; debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", width: @none)' \
   | quote
 """
 \e[32m\
@@ -203,6 +203,6 @@ $ flan --tty='{ color: @ansi16, width: 50 }' \
 """
 --
 
-$ flan --tty=none --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, [1, "x"], layout: @compact)'
+$ flan --tty=none --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1, "x"], layout: @compact)'
 [1,"x"]
 --

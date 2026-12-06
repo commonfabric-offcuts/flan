@@ -9,13 +9,13 @@
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { iota } from cap:; iota().hash(@flan); iota().hash(@flan); iota().hash(@flan)'
+  'iota().hash(@flan); iota().hash(@flan); iota().hash(@flan)'
 #base64[flan:eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
 #base64[flan:sIMUb1NRXqo9fDIA2RI7mqPM1LJaIi96yifG81wGFAc]
 #base64[flan:yF3T--1KzacMGs8XvjuHuEy0CtAKy4cCCN2lj1UEpHw]
 --
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().hash(@flan)'
+$ fvi --no-read --write-format=compact 'iota().hash(@flan)'
 #base64[flan:eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
 --
 
@@ -26,7 +26,7 @@ $ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().hash(@
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { iota } from cap:; iota.hash(@flan); iota.iota.hash(@flan); iota.hash(@flan); iota.iota.hash(@flan)'
+  'iota.hash(@flan); iota.iota.hash(@flan); iota.hash(@flan); iota.iota.hash(@flan)'
 #base64[flan:HwEC3EK56Ck966U6-3v_FSZW3k849hUzInQv_miktqI]
 #base64[flan:tVwSOD23Pr0B8kKuLsE03cOAtNgcbBOXCN22hfGDh9M]
 #base64[flan:HwEC3EK56Ck966U6-3v_FSZW3k849hUzInQv_miktqI]
@@ -37,7 +37,7 @@ $ fvi --no-read --write-format=compact \
 # An `iota` does not hash as its sequence number does.
 #
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().hash(@flan); (0).hash(@flan)'
+$ fvi --no-read --write-format=compact 'iota().hash(@flan); (0).hash(@flan)'
 #base64[flan:eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
 #base64[flan:qT9YdHw_qwHHaOhBCZCi5CPqsAK6l05FSeblDDzYC7w]
 --
@@ -47,13 +47,13 @@ $ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().hash(@
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { iota } from cap:; [iota()].hash(@flan); [1, { a: iota }, #T@1(iota())].hash(@flan)'
+  '[iota()].hash(@flan); [1, { a: iota }, #T@1(iota())].hash(@flan)'
 #base64[flan:Kqa6ExmY_V45sftoxVoTLRmTLytIxyaVD_QdsfWOGIQ]
 #base64[flan:ir8tuAAg3EZV8TNfJCpmTLqqOeDWsOafQtYSoChXrU0]
 --
 
 $ fvi --no-read --write-format=compact \
-  'import { iota } from cap:; { a: [iota(), iota()] }.hash(@flan); { a: [iota(), iota()] }.hash(@flan)'
+  '{ a: [iota(), iota()] }.hash(@flan); { a: [iota(), iota()] }.hash(@flan)'
 #base64[flan:zoDtxmork5AbHvQXsI2FnNqMrXThtLFCvSUGsbvr7iQ]
 #base64[flan:eVI8Qhu5PlcBb6S661OO-SjcLnc_zrNBZ2f-UaT6Blg]
 --
@@ -62,15 +62,15 @@ $ fvi --no-read --write-format=compact \
 # The result is data: it is written as FVAL1, and takes `fid1`.
 #
 
-$ fvi --no-read 'import { iota } from cap:; iota().hash(@flan)'
+$ fvi --no-read 'iota().hash(@flan)'
 #base64[flan: eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
 --
 
-$ fvi --no-read --write-format=fvj1 'import { iota } from cap:; iota().hash(@flan)'
+$ fvi --no-read --write-format=fvj1 'iota().hash(@flan)'
 fvj1:{"/Hash@1":{"hash":"eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE","tag":"flan"}}
 --
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().hash(@flan).hash(@fid1)'
+$ fvi --no-read --write-format=compact 'iota().hash(@flan).hash(@fid1)'
 #base64[fid1:Hlzm3LkjYIViphRArB4WTRSp-q02jbop_rfNYW3tOgw]
 --
 
@@ -82,7 +82,7 @@ series.fval:
 1 2
 --
 
-$ fvi --write-format=compact 'import { iota } from cap:; [it, iota()].hash(@flan)' < series.fval
+$ fvi --write-format=compact '[it, iota()].hash(@flan)' < series.fval
 #base64[flan:fYzHZ4RzH83oXjSmAzkQURQ3M66QgE3vnQzfYzVYbzc]
 #base64[flan:X4z4NgRk5-wQmhqldvFFnOLLVPHfkVk6zOc1Z3s1uaU]
 --

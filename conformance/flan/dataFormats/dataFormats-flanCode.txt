@@ -17,7 +17,7 @@ const x = 1
 x + ]
 --
 
-$ flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdin)' < prog.flan
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)' < prog.flan
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     result: #core.flan.ast.Call@1 {
@@ -85,7 +85,7 @@ $ flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFor
 }
 --
 
-$ flan --eval 'import { fileSystem } from cap:; import { flanCode } from core:dataFormats; flanCode.read(fileSystem.openRead("prog.flan")) == flanCode.read(fileSystem.openRead("prog.flan"))'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(fileSystem.openRead("prog.flan")) == flanCode.read(fileSystem.openRead("prog.flan"))'
 true
 --
 
@@ -93,7 +93,7 @@ true
 # An empty program is a syntax error, as an empty `flan` program file is.
 #
 
-$ printf '' | flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdin)'
+$ printf '' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)'
 --
 stderr:
 stdin:1:1: Expected an expression.
@@ -104,14 +104,14 @@ exit 1
 # A syntax error is located in the input as a whole, across earlier reads.
 #
 
-$ flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdin)' < bad.flan
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)' < bad.flan
 --
 stderr:
 stdin:2:5: Unmatched `]`.
 --
 exit 1
 
-$ flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; stdin.readBytes(12); => flanCode.read(stdin)' < bad.flan
+$ flan --eval 'import { flanCode } from core:dataFormats; stdin.readBytes(12); => flanCode.read(stdin)' < bad.flan
 --
 stderr:
 stdin:2:5: Unmatched `]`.
@@ -123,7 +123,7 @@ exit 1
 # position.
 #
 
-$ printf '1 => 2' | flan --eval 'import { stdin } from cap:; import { flanCode, fval1 } from core:dataFormats; [fval1.read(stdin), flanCode.read(stdin).tag, stdin.readByte() ?? @end]'
+$ printf '1 => 2' | flan --eval 'import { flanCode, fval1 } from core:dataFormats; [fval1.read(stdin), flanCode.read(stdin).tag, stdin.readByte() ?? @end]'
 [
   1,
   @core.flan.ast.Program@1,
@@ -135,7 +135,7 @@ $ printf '1 => 2' | flan --eval 'import { stdin } from cap:; import { flanCode, 
 # No options, and an input stream only.
 #
 
-$ flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdin)' < prog.flan
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)' < prog.flan
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     result: #core.flan.ast.Call@1 {
@@ -203,10 +203,10 @@ $ flan --eval 'import { stdin } from cap:; import { flanCode } from core:dataFor
 }
 --
 
-$ flan --eval 'import { stdout } from cap:; import { flanCode } from core:dataFormats; flanCode.read(stdout)'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdout)'
 --
 stderr:
-program:1:87-92: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
+program:1:58-63: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
 --
 exit 1
 
@@ -214,7 +214,7 @@ exit 1
 # A file opened through the file system: the path is the file's.
 #
 
-$ flan --eval 'import { fileSystem } from cap:; import { flanCode } from core:dataFormats; flanCode.read(fileSystem.openRead("prog.flan")).payload[@span]'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(fileSystem.openRead("prog.flan")).payload[@span]'
 {
   length: 21,
   path: "prog.flan",

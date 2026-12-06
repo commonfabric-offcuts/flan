@@ -5,7 +5,7 @@
 # goes. A direction a format does not go is a method it does not have.
 #
 
-$ fvi --no-read --write-format=debug:compact 'import { dataFormats } from core:; dataFormats'
+$ fvi --no-read --write-format=debug:compact 'dataFormats'
 {debug:#core.DataFormat{name:@debug},flanCode:#core.DataFormat{name:@flanCode},fval1:#core.DataFormat{name:@fval1},fvj1:#core.DataFormat{name:@fvj1},json:#core.DataFormat{name:@json},jsonc:#core.DataFormat{name:@jsonc},string:#core.DataFormat{name:@string}}
 --
 
@@ -28,24 +28,24 @@ exit 2
 # The directions: `debug` writes only; `string` and `flanCode` read only.
 #
 
-$ flan --eval 'import { stdin } from cap:; import { debug } from core:dataFormats; debug.read(stdin)' < /dev/null
+$ flan --eval 'import { debug } from core:dataFormats; debug.read(stdin)' < /dev/null
 --
 stderr:
-program:1:69-85: Cannot call `.read()` on a value of type `instance`.
+program:1:41-57: Cannot call `.read()` on a value of type `instance`.
 --
 exit 1
 
-$ flan --eval 'import { stdout } from cap:; import { string } from core:dataFormats; string.write(stdout, "x")'
+$ flan --eval 'import { string } from core:dataFormats; string.write(stdout, "x")'
 --
 stderr:
-program:1:71-95: Cannot call `.write()` on a value of type `instance`.
+program:1:42-66: Cannot call `.write()` on a value of type `instance`.
 --
 exit 1
 
-$ flan --eval 'import { stdout } from cap:; import { flanCode } from core:dataFormats; flanCode.write(stdout, 1)'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.write(stdout, 1)'
 --
 stderr:
-program:1:73-97: Cannot call `.write()` on a value of type `instance`.
+program:1:44-68: Cannot call `.write()` on a value of type `instance`.
 --
 exit 1
 
@@ -53,10 +53,10 @@ exit 1
 # The stream: `read` takes an input stream, and `write` an output stream.
 #
 
-$ flan --eval 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdout)'
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdout)'
 --
 stderr:
-program:1:81-86: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
+program:1:52-57: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
 --
 exit 1
 
@@ -67,17 +67,17 @@ program:1:52: Argument 1 of `.read()` must be an object of class `InputStream`; 
 --
 exit 1
 
-$ flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdin, 1)' < /dev/null
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdin, 1)' < /dev/null
 --
 stderr:
-program:1:81-85: Argument 1 of `.write()` must be an object of class `OutputStream`; got an object of class `InputStream`.
+program:1:53-57: Argument 1 of `.write()` must be an object of class `OutputStream`; got an object of class `InputStream`.
 --
 exit 1
 
-$ flan --eval 'import { iota } from cap:; import { json } from core:dataFormats; json.write(iota, 1)'
+$ flan --eval 'import { json } from core:dataFormats; json.write(iota, 1)'
 --
 stderr:
-program:1:78-81: Argument 1 of `.write()` must be an object of class `OutputStream`; got an object of class `Function`.
+program:1:51-54: Argument 1 of `.write()` must be an object of class `OutputStream`; got an object of class `Function`.
 --
 exit 1
 
@@ -86,17 +86,17 @@ exit 1
 # `format` key.
 #
 
-$ flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, format: @json)' < /dev/null
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, format: @json)' < /dev/null
 --
 stderr:
-program:1:69-100: Method `.read()` takes no keyword argument `format`.
+program:1:41-72: Method `.read()` takes no keyword argument `format`.
 --
 exit 1
 
-$ flan --eval 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, 1, format: @json)'
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, format: @json)'
 --
 stderr:
-program:1:70-106: Method `.write()` takes no keyword argument `format`.
+program:1:41-77: Method `.write()` takes no keyword argument `format`.
 --
 exit 1
 
@@ -104,14 +104,14 @@ exit 1
 # Every format which reads, reading what every format which writes wrote.
 #
 
-$ printf '[1, "x"]' | flan --eval 'import { stdin, stdout } from cap:; import { debug, fval1 } from core:dataFormats; debug.write(stdout, fval1.read(stdin, toEnd: true))'
+$ printf '[1, "x"]' | flan --eval 'import { debug, fval1 } from core:dataFormats; debug.write(stdout, fval1.read(stdin, toEnd: true))'
 [
   1,
   "x"
 ]
 --
 
-$ printf '{"a": [1.5, true]}' | flan --eval 'import { stdin } from cap:; import { json } from core:dataFormats; => [json.read(stdin), json.read(stdin) ?? @end]'
+$ printf '{"a": [1.5, true]}' | flan --eval 'import { json } from core:dataFormats; => [json.read(stdin), json.read(stdin) ?? @end]'
 [
   {
     a: [
@@ -123,20 +123,20 @@ $ printf '{"a": [1.5, true]}' | flan --eval 'import { stdin } from cap:; import 
 ]
 --
 
-$ printf '/* c */ [1.5]' | flan --eval 'import { stdin } from cap:; import { jsonc } from core:dataFormats; jsonc.read(stdin)'
+$ printf '/* c */ [1.5]' | flan --eval 'import { jsonc } from core:dataFormats; jsonc.read(stdin)'
 [
   1.5
 ]
 --
 
-$ printf 'fvj1:{"/Symbol@1":"s"} fvj1:1' | flan --eval 'import { stdin } from cap:; import { fvj1 } from core:dataFormats; [fvj1.read(stdin), fvj1.read(stdin)]'
+$ printf 'fvj1:{"/Symbol@1":"s"} fvj1:1' | flan --eval 'import { fvj1 } from core:dataFormats; [fvj1.read(stdin), fvj1.read(stdin)]'
 [
   @s,
   1.
 ]
 --
 
-$ flan --eval 'import { iota, stdout } from cap:; import { debug, fval1, fvj1, json, jsonc } from core:dataFormats; fval1.write(stdout, [1, @s], prefixed: true); fvj1.write(stdout, [1, @s]); json.write(stdout, [1.5], layout: @compact); jsonc.write(stdout, [1.5], layout: @compact, prefixed: true); debug.write(stdout, [1, iota], layout: @compact)'
+$ flan --eval 'import { debug, fval1, fvj1, json, jsonc } from core:dataFormats; fval1.write(stdout, [1, @s], prefixed: true); fvj1.write(stdout, [1, @s]); json.write(stdout, [1.5], layout: @compact); jsonc.write(stdout, [1.5], layout: @compact, prefixed: true); debug.write(stdout, [1, iota], layout: @compact)'
 fval1: [
   1,
   @s

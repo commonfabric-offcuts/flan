@@ -316,17 +316,17 @@ program:1:1-7: Cannot call `."op !"()` on a value of type `array`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; !stdout'
+$ fvi --no-read '!stdout'
 --
 stderr:
-program:1:30-36: Cannot call `."op !"()` on `stdout`: it has no such method.
+program:1:1-7: Cannot call `."op !"()` on `stdout`: it has no such method.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; ~iota'
+$ fvi --no-read '~iota'
 --
 stderr:
-program:1:28-32: Cannot call `."op ~"()` on `iota`: it has no such method.
+program:1:1-5: Cannot call `."op ~"()` on `iota`: it has no such method.
 --
 exit 1
 
@@ -434,24 +434,24 @@ exit 1
 # An operand which produces `void` has no receiver for the method call.
 #
 
-$ fvi --no-read 'import { stdout } from cap:; !stdout.printStr("")'
+$ fvi --no-read '!stdout.printStr("")'
 --
 stderr:
-program:1:30-49: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:1-20: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; ~iota().name'
+$ fvi --no-read '~iota().name'
 --
 stderr:
-program:1:28-39: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; (!iota().name) ?? true'
+$ fvi --no-read '(!iota().name) ?? true'
 --
 stderr:
-program:1:29-40: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:2-13: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
@@ -502,7 +502,7 @@ program:1:22: Cannot mix `!` with `??` without parentheses.
 --
 exit 2
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; (!true) ?? 1; !(iota().name ?? true); iota().name ?? !true; iota().name ?? (!true) ?? 1; (true."op !"()) ?? 1; true."op !"() ?? 1'
+$ fvi --no-read --write-format=compact '(!true) ?? 1; !(iota().name ?? true); iota().name ?? !true; iota().name ?? (!true) ?? 1; (true."op !"()) ?? 1; true."op !"() ?? 1'
 false
 false
 false

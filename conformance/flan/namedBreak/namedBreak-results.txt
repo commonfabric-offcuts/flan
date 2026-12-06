@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact 'block k { break k => 1; => 2 }; block k 
 # What comes after the `break` is not evaluated.
 #
 
-$ flan --eval 'import { stdout } from cap:; block k { stdout.printStr("a\n"); break k => void; stdout.printStr("b\n") }'
+$ flan --eval 'block k { stdout.printStr("a\n"); break k => void; stdout.printStr("b\n") }'
 a
 --
 
@@ -79,7 +79,7 @@ $ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@
 # number.
 #
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { Breaker } from core:base; block k { => [iota().sequence, (breaker k).iota.sequence] }; iota().sequence; Breaker.iota.sequence'
+$ fvi --no-read --write-format=compact 'import { Breaker } from core:base; block k { => [iota().sequence, (breaker k).iota.sequence] }; iota().sequence; Breaker.iota.sequence'
 [1,0]
 2
 -12

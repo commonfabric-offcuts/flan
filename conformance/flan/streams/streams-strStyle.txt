@@ -11,19 +11,19 @@
 # the `--tty` option says.
 #
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("hello\n")' | quote
+$ fvi --no-read 'stdout.printStr("hello\n")' | quote
 """
 hello
 """
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("hello\n")' | quote
+$ fvi --no-read 'stdout.printStr("hello\n")' | quote
 """
 hello
 """
 --
 
-$ fvi --no-read --tty='{ color: @ansi16 }' 'import { stdout } from cap:; stdout.printStr("hello\n")' | quote
+$ fvi --no-read --tty='{ color: @ansi16 }' 'stdout.printStr("hello\n")' | quote
 """
 hello
 """
@@ -33,23 +33,23 @@ hello
 # Each property of a style, and all of them.
 #
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { bold: true })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { bold: true })' | quote
 "\e[1mx\e[0m"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { dim: true })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { dim: true })' | quote
 "\e[2mx\e[0m"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { color: "red" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { color: "red" })' | quote
 "\e[31mx\e[0m"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { background: "white" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { background: "white" })' | quote
 "\e[47mx\e[0m"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { background: "black", bold: true, color: "brightBlue", dim: true })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { background: "black", bold: true, color: "brightBlue", dim: true })' | quote
 "\e[1;2;94;40mx\e[0m"
 --
 
@@ -58,33 +58,33 @@ $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { back
 # forms in one style.
 #
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { color: "brightCyan" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { color: "brightCyan" })' | quote
 "\e[96mx\e[0m"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { color: "xterm160" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { color: "xterm160" })' | quote
 "\e[38;5;160mx\e[0m"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { color: "#c00" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { color: "#c00" })' | quote
 "\e[38;2;204;0;0mx\e[0m"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { background: "xterm255", color: "#CC0000" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { background: "xterm255", color: "#CC0000" })' | quote
 "\e[38;2;204;0;0;48;5;255mx\e[0m"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { background: "brightWhite", color: "xterm28" })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { background: "brightWhite", color: "xterm28" })' | quote
 "\e[38;5;28;107mx\e[0m"
 --
 
 $ fvi --no-read --tty='{ color: @none }' \
-  'import { stdout } from cap:; stdout.printStr("x", style: { color: "red" })' | quote
+  'stdout.printStr("x", style: { color: "red" })' | quote
 "\e[31mx\e[0m"
 --
 
 $ fvi --no-read --tty='{ color: @rgb }' \
-  'import { stdout } from cap:; stdout.printStr("x", style: { color: "red" })' | quote
+  'stdout.printStr("x", style: { color: "red" })' | quote
 "\e[31mx\e[0m"
 --
 
@@ -94,14 +94,14 @@ $ fvi --no-read --tty='{ color: @rgb }' \
 # at the end, and nothing is wrapped or padded, whatever the length.
 #
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("one\ntwo\n", style: { color: "red" })' | quote
+$ fvi --no-read 'stdout.printStr("one\ntwo\n", style: { color: "red" })' | quote
 """
 \e[31mone\e[0m
 \e[31mtwo\e[0m
 """
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("one\n\nthree", style: { background: "white" })' | quote
+$ fvi --no-read 'stdout.printStr("one\n\nthree", style: { background: "white" })' | quote
 """
 \e[47mone\e[0m
 
@@ -109,7 +109,7 @@ $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("one\n\nthree", st
 -"""
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("\n\n", style: { bold: true })' | quote
+$ fvi --no-read 'stdout.printStr("\n\n", style: { bold: true })' | quote
 """
 
 
@@ -117,7 +117,7 @@ $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("\n\n", style: { b
 --
 
 $ fvi --no-read --tty='{ width: 50 }' \
-  'import { stdout } from cap:; stdout.printStr("0123456789012345678901234567890123456789012345678901234567890123456789", style: { background: "white" })' \
+  'stdout.printStr("0123456789012345678901234567890123456789012345678901234567890123456789", style: { background: "white" })' \
   | quote
 """
 \e[47m\
@@ -125,7 +125,7 @@ $ fvi --no-read --tty='{ width: 50 }' \
 -"""
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("a\tb \u{3042, 1f600}", style: { bold: true })' | quote
+$ fvi --no-read 'stdout.printStr("a\tb \u{3042, 1f600}", style: { bold: true })' | quote
 "\e[1ma\tb あ😀\e[0m"
 --
 
@@ -134,15 +134,15 @@ $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("a\tb \u{3042, 1f6
 # at all.
 #
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: {})' | quote
+$ fvi --no-read 'stdout.printStr("x", style: {})' | quote
 "x"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { bold: null, color: null })' | quote
+$ fvi --no-read 'stdout.printStr("x", style: { bold: null, color: null })' | quote
 "x"
 --
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("", style: { bold: true })' | quote
+$ fvi --no-read 'stdout.printStr("", style: { bold: true })' | quote
 ""
 --
 
@@ -151,14 +151,14 @@ $ fvi --no-read 'import { stdout } from cap:; stdout.printStr("", style: { bold:
 # own options, and each ends reset.
 #
 
-$ fvi --no-read 'import { stderr } from cap:; stderr.printStr("warning\n", style: { color: "yellow" })' 2>&1 | quote
+$ fvi --no-read 'stderr.printStr("warning\n", style: { color: "yellow" })' 2>&1 | quote
 """
 \e[33mwarning\e[0m
 """
 --
 
 $ fvi --no-read --write-format=compact --tty='{ color: @ansi16 }' \
-  'import { stdout } from cap:; import { debug } from core:dataFormats; stdout.printStr("note: ", style: { dim: true }); stdout.printStr("plain\n"); "result"; debug.write(stdout, "printed", layout: @compact, palette: { string: { color: "red" } })' \
+  'import { debug } from core:dataFormats; stdout.printStr("note: ", style: { dim: true }); stdout.printStr("plain\n"); "result"; debug.write(stdout, "printed", layout: @compact, palette: { string: { color: "red" } })' \
   | quote
 """
 \e[2mnote: \e[0mplain
@@ -172,101 +172,101 @@ $ fvi --no-read --write-format=compact --tty='{ color: @ansi16 }' \
 # giving one per depth.
 #
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", color: @ansi16, style: { bold: true })'
+$ fvi --no-read 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
 --
 stderr:
-program:1:30-88: Method `.printStr()` takes no keyword argument `color`.
+program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", color: @none)'
+$ fvi --no-read 'stdout.printStr("x", color: @none)'
 --
 stderr:
-program:1:30-63: Method `.printStr()` takes no keyword argument `color`.
+program:1:1-34: Method `.printStr()` takes no keyword argument `color`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", "bold")'
+$ fvi --no-read 'stdout.printStr("x", "bold")'
 --
 stderr:
-program:1:30-57: Method `.printStr()` takes 1 argument; got 2.
+program:1:1-28: Method `.printStr()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", florp: 1)'
+$ fvi --no-read 'stdout.printStr("x", florp: 1)'
 --
 stderr:
-program:1:30-59: Method `.printStr()` takes no keyword argument `florp`.
+program:1:1-30: Method `.printStr()` takes no keyword argument `florp`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", width: 80)'
+$ fvi --no-read 'stdout.printStr("x", width: 80)'
 --
 stderr:
-program:1:30-60: Method `.printStr()` takes no keyword argument `width`.
+program:1:1-31: Method `.printStr()` takes no keyword argument `width`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: {}, palette: {})'
+$ fvi --no-read 'stdout.printStr("x", style: {}, palette: {})'
 --
 stderr:
-program:1:30-73: Method `.printStr()` takes no keyword argument `palette`.
+program:1:1-44: Method `.printStr()` takes no keyword argument `palette`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: "bold")'
+$ fvi --no-read 'stdout.printStr("x", style: "bold")'
 --
 stderr:
-program:1:30-64: Keyword argument `style` must be a value of type `record`; got `string`.
+program:1:1-35: Keyword argument `style` must be a value of type `record`; got `string`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: null)'
+$ fvi --no-read 'stdout.printStr("x", style: null)'
 --
 stderr:
-program:1:30-62: Keyword argument `style` must be a value of type `record`; got `null`.
+program:1:1-33: Keyword argument `style` must be a value of type `record`; got `null`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { florp: 1 })'
+$ fvi --no-read 'stdout.printStr("x", style: { florp: 1 })'
 --
 stderr:
-program:1:30-70: Print option `style` must be a style record: `style` has unrecognized option `florp`.
+program:1:1-41: Print option `style` must be a style record: `style` has unrecognized option `florp`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { bold: "yes" })'
+$ fvi --no-read 'stdout.printStr("x", style: { bold: "yes" })'
 --
 stderr:
-program:1:30-73: Print option `style` must be a style record: `bold` must be of type `boolean` or `null`.
+program:1:1-44: Print option `style` must be a style record: `bold` must be of type `boolean` or `null`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { color: "reddish" })'
+$ fvi --no-read 'stdout.printStr("x", style: { color: "reddish" })'
 --
 stderr:
-program:1:30-78: Print option `style` must be a style record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:1-49: Print option `style` must be a style record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { color: "#12" })'
+$ fvi --no-read 'stdout.printStr("x", style: { color: "#12" })'
 --
 stderr:
-program:1:30-74: Print option `style` must be a style record: Invalid color: `"#12"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+program:1:1-45: Print option `style` must be a style record: Invalid color: `"#12"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { color: { ansi16: "red", rgb: "#c00" } })'
+$ fvi --no-read 'stdout.printStr("x", style: { color: { ansi16: "red", rgb: "#c00" } })'
 --
 stderr:
-program:1:30-99: Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of type `record`.
+program:1:1-70: Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of type `record`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("x", style: { background: { rgb: "#c00" } })'
+$ fvi --no-read 'stdout.printStr("x", style: { background: { rgb: "#c00" } })'
 --
 stderr:
-program:1:30-89: Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of type `record`.
+program:1:1-60: Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of type `record`.
 --
 exit 1
 
@@ -275,17 +275,17 @@ exit 1
 # surrogate is refused with or without a style.
 #
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("before\n"); stdout.printStr("x", style: { florp: 1 }); stdout.printStr("after\n")'
+$ fvi --no-read 'stdout.printStr("before\n"); stdout.printStr("x", style: { florp: 1 }); stdout.printStr("after\n")'
 before
 --
 stderr:
-program:1:59-99: Print option `style` must be a style record: `style` has unrecognized option `florp`.
+program:1:30-70: Print option `style` must be a style record: `style` has unrecognized option `florp`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("a\u{d800}b", style: { bold: true })'
+$ fvi --no-read 'stdout.printStr("a\u{d800}b", style: { bold: true })'
 --
 stderr:
-program:1:30-81: Cannot print a string with an unpaired surrogate.
+program:1:1-52: Cannot print a string with an unpaired surrogate.
 --
 exit 1

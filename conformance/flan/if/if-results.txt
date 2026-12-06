@@ -51,7 +51,7 @@ $ fvi --no-read --write-format=compact 'if (false) { [1][5] } else { => @ok }; i
 @ok
 --
 
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; if (true) { stdout.printStr("then\n") } else { stdout.printStr("else\n") }; if (false) { stdout.printStr("never\n") }; 1'
+$ fvi --no-read --write-format=compact 'if (true) { stdout.printStr("then\n") } else { stdout.printStr("else\n") }; if (false) { stdout.printStr("never\n") }; 1'
 then
 1
 --

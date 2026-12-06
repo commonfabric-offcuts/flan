@@ -48,34 +48,34 @@ $ fvi --no-read --write-format=compact --load-from=objects.flan
 [true,false,true,true]
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix =="(stdout, iota)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(stdout, iota)'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix <"(stdout, iota)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <"(stdout, iota)'
 true
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(stdout, iota)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(stdout, iota)'
 @"<"
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stderr } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix =="(iota, stderr)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix =="(iota, stderr)'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stderr } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix <"(iota, stderr)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <"(iota, stderr)'
 false
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stderr } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(iota, stderr)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(iota, stderr)'
 @">"
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; stdout."op <=>"(iota)'
+$ fvi --no-read --write-format=compact 'stdout."op <=>"(iota)'
 @"<"
 --
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; [stdout.class.name, iota.class.name, stdout :<=>: iota, stdout :==: iota]'
+$ fvi --no-read --write-format=compact '[stdout.class.name, iota.class.name, stdout :<=>: iota, stdout :==: iota]'
 [@OutputStream,@Function,@"<",false]
 --

@@ -125,10 +125,10 @@ program:1:1-5: Index 5 out of range (length 0).
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; [stdout.printStr("")][0]?'
+$ fvi --no-read '[stdout.printStr("")][0]?'
 --
 stderr:
-program:1:31-49: Cannot use an expression which produces `void` as a method argument.
+program:1:2-20: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

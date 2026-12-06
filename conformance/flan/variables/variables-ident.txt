@@ -47,7 +47,7 @@ $ fvi --write-format=compact '#ident("it")' < series.fval
 # With each form applied to it, and in each position an expression has.
 #
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; #ident("iota")().sequence; #ident("iota").iota.name; #ident("stdout").iota.sequence'
+$ fvi --no-read --write-format=compact '#ident("iota")().sequence; #ident("iota").iota.name; #ident("stdout").iota.sequence'
 0
 "iota"
 -2
@@ -73,7 +73,7 @@ stdin: program:1:30-59: No such key: `two`.
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr(#ident("stdout").iota.name)'
+$ fvi --no-read 'stdout.printStr(#ident("stdout").iota.name)'
 stdout
 -- no-newline
 
@@ -108,7 +108,7 @@ $ fvi --write-format=compact --load-from=spellings.flan < array.fval
 # either spelling, and a reference may be a declaration's value.
 #
 
-$ fvi --no-read --write-format=compact 'import { iota, stdout } from cap:; #ident("iota")().name ?? #ident("stdout").iota.name'
+$ fvi --no-read --write-format=compact '#ident("iota")().name ?? #ident("stdout").iota.name'
 "stdout"
 --
 
@@ -136,10 +136,10 @@ program:1:1-11: Unbound variable: `x`.
 --
 exit 2
 
-$ fvi --no-read 'import { stdout } from cap:; stdout.printStr("not printed"); #ident("two words")(1, 2)'
+$ fvi --no-read 'stdout.printStr("not printed"); #ident("two words")(1, 2)'
 --
 stderr:
-program:1:62-80: Unbound variable: `#ident("two words")`.
+program:1:33-51: Unbound variable: `#ident("two words")`.
 --
 exit 2
 

@@ -123,7 +123,7 @@ $ fvi --read-format=string:newline-separated --write-format=compact < mixed-endi
 #
 # Printing each string as it was read gives back the input.
 #
-$ fvi --read-format=string:newline-terminated 'import { stdout } from cap:; stdout.printStr(it)' < mixed-endings.txt | fvi --read-format=string:whole-file --write-format=compact
+$ fvi --read-format=string:newline-terminated 'stdout.printStr(it)' < mixed-endings.txt | fvi --read-format=string:whole-file --write-format=compact
 "x\ny\rz\r\nq\n"
 --
 

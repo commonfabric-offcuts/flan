@@ -22,7 +22,7 @@ $ fvi --no-read --write-format=compact '[5 as @int, 1.5 as @float, "x" as @strin
 [5,1.5,"x",[1]]
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { stdout } from cap:; import { Base, OutputStream } from core:base; [stdout as OutputStream, stdout as Base, stdout as @object]'
+$ fvi --no-read --write-format=debug:compact 'import { Base, OutputStream } from core:base; [stdout as OutputStream, stdout as Base, stdout as @object]'
 [#object(stdout),#object(stdout),#object(stdout)]
 --
 

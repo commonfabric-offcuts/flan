@@ -4,93 +4,93 @@
 # is a runtime error.
 #
 
-$ fvi --no-read 'import { iota } from cap:; iota()'
+$ fvi --no-read 'iota()'
 --
 stderr:
 Cannot write a value of type `iota` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota'
+$ fvi --no-read 'iota'
 --
 stderr:
 Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; [1, { a: iota() }]'
+$ fvi --no-read --write-format=compact '[1, { a: iota() }]'
 --
 stderr:
 Cannot write a value of type `iota` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=prefixed 'import { iota } from cap:; #T@1(iota)'
+$ fvi --no-read --write-format=prefixed '#T@1(iota)'
 --
 stderr:
 Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 'import { iota } from cap:; iota()'
+$ fvi --no-read --write-format=fvj1 'iota()'
 --
 stderr:
 Cannot write a value of type `iota` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 'import { iota } from cap:; [iota]'
+$ fvi --no-read --write-format=fvj1 '[iota]'
 --
 stderr:
 Cannot write a value of type `object` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=json 'import { iota } from cap:; iota()'
+$ fvi --no-read --write-format=json 'iota()'
 --
 stderr:
 Cannot write a value of type `iota` as JSON.
 --
 exit 1
 
-$ fvi --no-read --write-format=json 'import { iota } from cap:; { a: iota }'
+$ fvi --no-read --write-format=json '{ a: iota }'
 --
 stderr:
 Cannot write a value of type `object` as JSON.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota().hash(@fid1)'
+$ fvi --no-read 'iota().hash(@fid1)'
 --
 stderr:
-program:1:28-45: Cannot hash a value of type `iota` with `fid1`.
+program:1:1-18: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota.hash(@fid1)'
+$ fvi --no-read 'iota.hash(@fid1)'
 --
 stderr:
-program:1:28-43: Cannot hash a value of type `object` with `fid1`.
+program:1:1-16: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; [1, { a: [iota()] }].hash(@fid1)'
+$ fvi --no-read '[1, { a: [iota()] }].hash(@fid1)'
 --
 stderr:
-program:1:28-59: Cannot hash a value of type `iota` with `fid1`.
+program:1:1-32: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; #T@1(iota).hash(@fid1)'
+$ fvi --no-read '#T@1(iota).hash(@fid1)'
 --
 stderr:
-program:1:28-49: Cannot hash a value of type `object` with `fid1`.
+program:1:1-22: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota().hash(@sha256)'
+$ fvi --no-read 'iota().hash(@sha256)'
 --
 stderr:
-program:1:28-47: Cannot hash a value of type `iota` with `sha256`.
+program:1:1-20: Cannot hash a value of type `iota` with `sha256`.
 --
 exit 1

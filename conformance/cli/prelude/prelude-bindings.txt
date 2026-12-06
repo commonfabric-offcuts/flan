@@ -1,0 +1,181 @@
+#
+# The command-line prelude: the names a program given on the command line
+# (`fvi '<program>'`, `flan --eval '<program>'`) has without importing them.
+# They are every name `cap:` binds, and the `core:` namespaces under their
+# names (`base`, `dataFormats`, `intrinsics`, and `tty`, each the record its
+# source is). The prelude is an environment around the program, which the
+# program's own declarations and imports shadow, and is not in the AST. A
+# program from a file, or given as an AST, has none.
+#
+
+unimported.flan:
+stdout.type
+--
+
+imported.flan:
+import { stdout } from cap:
+stdout.type
+--
+
+ast.fval1:
+fval1:#core.flan.ast.Program@1 {
+  body: #core.flan.ast.VarRef@1 { name: @stdout }
+}
+--
+
+#
+# Each `cap:` name, in both tools: those of them the context has (`fvi` has
+# no `stdin` or `fileSystem`).
+#
+$ fvi --no-read --write-format=compact '[stdout.type, stderr.type, exit.type, iota.type, terminal.type]; [args.type, argv.type, env.type]'
+[@object,@object,@object,@object,@object]
+[@array,@array,@record]
+--
+
+$ fvi --no-read 'fileSystem'
+--
+stderr:
+program:1:1-10: Unbound variable: `fileSystem`; import it with `import { fileSystem } from cap:`.
+--
+exit 2
+
+$ flan --eval '[stdin.type, stdout.type, stderr.type, fileSystem.type, exit.type, iota.type, terminal.type, args.type, argv.type, env.type]' < unimported.flan
+[
+  @object,
+  @object,
+  @object,
+  @object,
+  @object,
+  @object,
+  @object,
+  @array,
+  @array,
+  @record
+]
+--
+
+#
+# Each `core:` namespace, the same record as its source, in both tools.
+#
+$ fvi --no-read --write-format=compact 'import { base: b, dataFormats: d, intrinsics: i, tty: t } from core:; [base :==: b, dataFormats :==: d, intrinsics :==: i, tty :==: t]'
+[true,true,true,true]
+--
+
+$ flan --eval 'import { base: b, dataFormats: d, intrinsics: i, tty: t } from core:; => [base :==: b, dataFormats :==: d, intrinsics :==: i, tty :==: t]'
+[
+  true,
+  true,
+  true,
+  true
+]
+--
+
+$ fvi --no-read --write-format=compact 'dataFormats[@json].write(stdout, [1.5], layout: @compact); base[@Function].name; tty[@modeOf]("#000000")'
+[1.5]
+@Function
+@dark
+--
+
+#
+# Not the formats themselves, nor other names.
+#
+$ fvi --no-read 'json'
+--
+stderr:
+program:1:1-4: Unbound variable: `json`.
+--
+exit 2
+
+$ fvi --no-read 'core'
+--
+stderr:
+program:1:1-4: Unbound variable: `core`; import what is used from a `core:` source, such as `import { json } from core:dataFormats`.
+--
+exit 2
+
+#
+# A program's own declarations and imports shadow the prelude's names.
+#
+$ fvi --no-read --write-format=compact 'const stdout = 1; const dataFormats = @mine; [stdout, dataFormats]'
+[1,@mine]
+--
+
+$ fvi --no-read --write-format=compact 'import { stdout } from cap:; import { iota: f } from cap:; [stdout.type, f.type]'
+[@object,@object]
+--
+
+$ fvi --read-value=1 --write-format=compact 'const iota = it + 1; [iota, it]'
+[2,1]
+--
+
+$ flan --eval 'const stdout = 1; import { tty } from core:; => [stdout, tty.keys().length]'
+--
+stderr:
+program:1:19: Cannot use `import` except at the top of a program, before its other statements.
+--
+exit 1
+
+$ flan --eval 'import { tty } from core:; const stdout = 1; => [stdout, tty.keys().length]'
+[
+  1,
+  4
+]
+--
+
+#
+# Not in the AST: it shows what the program wrote.
+#
+$ flan --debug-ast --eval 'stdout'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.VarRef@1 {
+    name: @stdout,
+    span: {
+      length: 6,
+      start: 0
+    }
+  },
+  span: {
+    length: 6,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+#
+# A program from a file has no prelude; it imports what it uses.
+#
+$ fvi --no-read --load-from=unimported.flan
+--
+stderr:
+unimported.flan:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+--
+exit 2
+
+$ fvi --no-read --load-from=imported.flan
+@object
+--
+
+$ flan unimported.flan
+--
+stderr:
+unimported.flan:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+--
+exit 1
+
+$ flan - < unimported.flan
+--
+stderr:
+stdin:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+--
+exit 1
+
+#
+# Nor does a program given as an AST.
+#
+$ flan --eval "$(cat ast.fval1)"
+--
+stderr:
+flan: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+--
+exit 1

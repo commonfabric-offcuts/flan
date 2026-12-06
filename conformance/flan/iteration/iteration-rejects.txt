@@ -24,10 +24,10 @@ program:1:13: Argument 1 of `.forEach()` must be an object of class `Function`; 
 --
 exit 1
 
-$ fvi --no-read 'import { stdout } from cap:; { a: 1 }.forEach(stdout)'
+$ fvi --no-read '{ a: 1 }.forEach(stdout)'
 --
 stderr:
-program:1:47-52: Argument 1 of `.forEach()` must be an object of class `Function`; got an object of class `OutputStream`.
+program:1:18-23: Argument 1 of `.forEach()` must be an object of class `Function`; got an object of class `OutputStream`.
 --
 exit 1
 

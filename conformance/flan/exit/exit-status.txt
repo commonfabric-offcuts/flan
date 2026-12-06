@@ -9,7 +9,7 @@ four.fval:
 1 2 3 4
 --
 
-$ flan --eval 'import { exit } from cap:; import { Breaker } from core:base; [exit.type, exit.class == Breaker, exit.iota.sequence]'
+$ flan --eval 'import { Breaker } from core:base; [exit.type, exit.class == Breaker, exit.iota.sequence]'
 [
   @object,
   true,
@@ -17,23 +17,23 @@ $ flan --eval 'import { exit } from cap:; import { Breaker } from core:base; [ex
 ]
 --
 
-$ flan --eval 'import { exit, stdout } from cap:; stdout.printStr("before\n"); exit.break(); stdout.printStr("after\n")'
+$ flan --eval 'stdout.printStr("before\n"); exit.break(); stdout.printStr("after\n")'
 before
 --
 
-$ flan --eval 'import { exit } from cap:; exit.break(0)'
+$ flan --eval 'exit.break(0)'
 --
 
-$ flan --eval 'import { exit, stdout } from cap:; stdout.printStr("before\n"); exit.break(1)'
+$ flan --eval 'stdout.printStr("before\n"); exit.break(1)'
 before
 --
 exit 1
 
-$ flan --eval 'import { exit } from cap:; exit.break(2)'
+$ flan --eval 'exit.break(2)'
 --
 exit 2
 
-$ flan --eval 'import { exit } from cap:; exit.break(255)'
+$ flan --eval 'exit.break(255)'
 --
 exit 255
 
@@ -41,7 +41,7 @@ exit 255
 # With `--eval`, a program which exits prints no value.
 #
 
-$ flan --eval 'import { exit } from cap:; { exit.break(3); => 1 }'
+$ flan --eval '{ exit.break(3); => 1 }'
 --
 exit 3
 
@@ -50,13 +50,13 @@ exit 3
 # inside a `while`, inside a named block.
 #
 
-$ flan --eval 'import { exit, stdout } from cap:; import { debug } from core:dataFormats; fn check(n) { if (n == 2) { exit.break(7) }; return n }; block k { let i = 0; while (true) { debug.write(stdout, check(i)); i = i + 1 }; break k => void }'
+$ flan --eval 'import { debug } from core:dataFormats; fn check(n) { if (n == 2) { exit.break(7) }; return n }; block k { let i = 0; while (true) { debug.write(stdout, check(i)); i = i + 1 }; break k => void }'
 0
 1
 --
 exit 7
 
-$ flan --eval 'import { exit } from cap:; const e = exit; fn f() => e.break(4); [1, 2].length; f()'
+$ flan --eval 'const e = exit; fn f() => e.break(4); [1, 2].length; f()'
 --
 exit 4
 
@@ -65,31 +65,31 @@ exit 4
 # the argument, and ends nothing by itself.
 #
 
-$ flan --eval 'import { exit } from cap:; exit.break(256)'
+$ flan --eval 'exit.break(256)'
 --
 stderr:
-program:1:39-41: Argument 1 of `.break()` must be from 0 to 255; got `256`.
+program:1:12-14: Argument 1 of `.break()` must be from 0 to 255; got `256`.
 --
 exit 1
 
-$ flan --eval 'import { exit } from cap:; exit.break(-1)'
+$ flan --eval 'exit.break(-1)'
 --
 stderr:
-program:1:39-40: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
+program:1:12-13: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
 --
 exit 1
 
-$ flan --eval 'import { exit } from cap:; exit.break("x")'
+$ flan --eval 'exit.break("x")'
 --
 stderr:
-program:1:39-41: Argument 1 of `.break()` must be a value of type `int`; got `string`.
+program:1:12-14: Argument 1 of `.break()` must be a value of type `int`; got `string`.
 --
 exit 1
 
-$ flan --eval 'import { exit } from cap:; exit.break(1.0)'
+$ flan --eval 'exit.break(1.0)'
 --
 stderr:
-program:1:39-41: Argument 1 of `.break()` must be a value of type `int`; got `float`.
+program:1:12-14: Argument 1 of `.break()` must be a value of type `int`; got `float`.
 --
 exit 1
 
@@ -98,11 +98,11 @@ exit 1
 # already written, and reads nothing more.
 #
 
-$ fvi 'import { exit } from cap:; (it == 3) ? exit.break(5) : it' < four.fval
+$ fvi '(it == 3) ? exit.break(5) : it' < four.fval
 1
 2
 --
 exit 5
 
-$ fvi --no-read 'import { exit } from cap:; exit.break()'
+$ fvi --no-read 'exit.break()'
 --

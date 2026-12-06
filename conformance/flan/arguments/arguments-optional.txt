@@ -27,7 +27,7 @@ $ fvi --no-read --write-format=compact 'fn f(...r) => r; const r = { a: 1 }; [f(
 # after the `?`. It is evaluated once, side effects and all.
 #
 
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; fn f(...r) => r; [f(? (void ?? 1)), f(?[1, 2][0], ?-1)]; f(?stdout.printStr("printed\n"), 1)'
+$ fvi --no-read --write-format=compact 'fn f(...r) => r; [f(? (void ?? 1)), f(?[1, 2][0], ?-1)]; f(?stdout.printStr("printed\n"), 1)'
 [[1],[1,-1]]
 printed
 [1]

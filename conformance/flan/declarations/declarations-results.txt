@@ -58,7 +58,7 @@ $ fvi --write-format=compact --load-from=scope.flan < record.fval
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { iota } from cap:; const a = iota().name ?? iota().name ?? "none"; a'
+  'const a = iota().name ?? iota().name ?? "none"; a'
 "none"
 --
 
@@ -85,7 +85,7 @@ $ fvi --write-format=compact --load-from=multiLine.flan < record.fval
 # `iota`s goes on from one value to the next.
 #
 
-$ fvi --write-format=compact 'import { iota } from cap:; const size = it.size; const mine = iota(); [size, mine.sequence]' \
+$ fvi --write-format=compact 'const size = it.size; const mine = iota(); [size, mine.sequence]' \
   < series.fval
 [2,0]
 [2,1]
@@ -93,9 +93,10 @@ $ fvi --write-format=compact 'import { iota } from cap:; const size = it.size; c
 --
 
 #
-# Shadowing: a declaration may give a name which the environment binds (`it`,
-# or an import, in an inner block). Its own expression sees the
-# environment's binding; the statements after it, the declaration's.
+# Shadowing: a declaration may give a name which the environment binds (`it`;
+# a name of the command-line prelude; or an import, in an inner block). Its
+# own expression sees the environment's binding; the statements after it,
+# the declaration's.
 #
 
 $ fvi --write-format=compact 'it; const it = it[@a]; it; it.length' < record.fval
@@ -105,7 +106,7 @@ $ fvi --write-format=compact 'it; const it = it[@a]; it; it.length' < record.fva
 --
 
 $ fvi --no-read --write-format=debug:compact \
-  'import { stderr, stdout } from cap:; stdout; { const stdout = stderr; => stdout }; stdout'
+  'stdout; { const stdout = stderr; => stdout }; stdout'
 #object(stdout)
 #object(stderr)
 #object(stdout)
@@ -121,12 +122,12 @@ $ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < 
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { iota } from cap:; const make = iota; const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'
+  'const make = iota; const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'
 [0,1,0]
 --
 
 $ fvi --no-read --write-format=compact \
-  'import { stdout } from cap:; const out = stdout; out.printStr("printed\n"); const f = out.iota; f.name'
+  'const out = stdout; out.printStr("printed\n"); const f = out.iota; f.name'
 printed
 "stdout"
 --
@@ -137,7 +138,7 @@ printed
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { stdout } from cap:; 1; const a = [stdout.printStr("between\n") ?? 2]; 3; a'
+  '1; const a = [stdout.printStr("between\n") ?? 2]; 3; a'
 1
 between
 3

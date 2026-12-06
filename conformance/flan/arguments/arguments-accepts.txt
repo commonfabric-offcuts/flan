@@ -52,7 +52,7 @@ $ fvi --write-format=compact \
 # form of a key.
 #
 
-$ fvi --write-format=compact 'import { args } from cap:; it[args[0]]; it["k"]' items \
+$ fvi --write-format=compact 'it[args[0]]; it["k"]' items \
   < value.fval
 [7,8,9]
 "items"

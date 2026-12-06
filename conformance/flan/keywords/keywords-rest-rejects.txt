@@ -85,9 +85,9 @@ exit 1
 # A method which takes a set of keywords rejects others a spread gives.
 #
 
-$ flan --eval 'import { stdout } from cap:; import { fval1 } from core:dataFormats; fval1.write(stdout, [1], ...: { bogus: 1 })'
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, [1], ...: { bogus: 1 })'
 --
 stderr:
-program:1:70-112: Method `.write()` takes no keyword argument `bogus`.
+program:1:41-83: Method `.write()` takes no keyword argument `bogus`.
 --
 exit 1

@@ -137,7 +137,7 @@ exit 1
 # block's value is the `const`'s, and the `if` statement's blocks have none.
 #
 
-$ flan --eval 'import { stdout } from cap:; import { debug } from core:dataFormats; if (true) { const a = { => 1 }; debug.write(stdout, a) }; => 3'
+$ flan --eval 'import { debug } from core:dataFormats; if (true) { const a = { => 1 }; debug.write(stdout, a) }; => 3'
 1
 3
 --

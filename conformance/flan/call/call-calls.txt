@@ -12,27 +12,27 @@ value.fval:
 # The forms of a call, each the same call.
 #
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota()'
+$ fvi --no-read --write-format=debug:compact 'iota()'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota ( )'
+$ fvi --no-read --write-format=debug:compact 'iota ( )'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; (iota)()'
+$ fvi --no-read --write-format=debug:compact '(iota)()'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota."op ()"()'
+$ fvi --no-read --write-format=debug:compact 'iota."op ()"()'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota(...[])'
+$ fvi --no-read --write-format=debug:compact 'iota(...[])'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota(...[], ...[])'
+$ fvi --no-read --write-format=debug:compact 'iota(...[], ...[])'
 #iota(0)
 --
 
@@ -41,16 +41,16 @@ $ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota(..
 # calls apply to a call.
 #
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota().sequence; iota().type'
+$ fvi --no-read --write-format=debug:compact 'iota().sequence; iota().type'
 0
 @iota
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; [iota][0]()'
+$ fvi --no-read --write-format=debug:compact '[iota][0]()'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; { f: iota }[@f]().sequence'
+$ fvi --no-read --write-format=debug:compact '{ f: iota }[@f]().sequence'
 0
 --
 
@@ -59,7 +59,7 @@ $ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; { f: io
 #
 
 $ fvi --no-read --write-format=debug:compact \
-  'import { iota } from cap:; [iota(), { a: iota(), b: [iota()] }, #T@1(iota())]'
+  '[iota(), { a: iota(), b: [iota()] }, #T@1(iota())]'
 [#iota(0),{a:#iota(1),b:[#iota(2)]},#T@1(#iota(3))]
 --
 
@@ -96,38 +96,38 @@ $ fvi --no-read --write-format=debug:compact --load-from=inBrackets.flan
 # The arguments are counted by the function: `iota` takes none.
 #
 
-$ fvi --no-read 'import { iota } from cap:; iota(1)'
+$ fvi --no-read 'iota(1)'
 --
 stderr:
-program:1:28-34: Function `iota` takes 0 arguments; got 1.
+program:1:1-7: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota( 1, 2 )'
+$ fvi --no-read 'iota( 1, 2 )'
 --
 stderr:
-program:1:28-39: Function `iota` takes 0 arguments; got 2.
+program:1:1-12: Function `iota` takes 0 arguments; got 2.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota(...[1, 2, 3])'
+$ fvi --no-read 'iota(...[1, 2, 3])'
 --
 stderr:
-program:1:28-45: Function `iota` takes 0 arguments; got 3.
+program:1:1-18: Function `iota` takes 0 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota."op ()"(1)'
+$ fvi --no-read 'iota."op ()"(1)'
 --
 stderr:
-program:1:28-42: Function `iota` takes 0 arguments; got 1.
+program:1:1-15: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
-$ fvi 'import { iota } from cap:; iota(...it, 4)' < value.fval
+$ fvi 'iota(...it, 4)' < value.fval
 --
 stderr:
-stdin: program:1:28-41: Function `iota` takes 0 arguments; got 4.
+stdin: program:1:1-14: Function `iota` takes 0 arguments; got 4.
 --
 exit 1
 
@@ -156,10 +156,10 @@ program:1:1-6: Cannot call a value of type `string`.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota()()'
+$ fvi --no-read 'iota()()'
 --
 stderr:
-program:1:28-35: Cannot call a value of type `iota`.
+program:1:1-8: Cannot call a value of type `iota`.
 --
 exit 1
 
@@ -196,45 +196,45 @@ stdin: program:1:4-8: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'import { iota } from cap:; iota((it[5]), 1)' < value.fval
+$ fvi 'iota((it[5]), 1)' < value.fval
 --
 stderr:
-stdin: program:1:34-38: Index 5 out of range (length 3).
+stdin: program:1:7-11: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'import { iota } from cap:; iota([it[5]])' < value.fval
+$ fvi 'iota([it[5]])' < value.fval
 --
 stderr:
-stdin: program:1:34-38: Index 5 out of range (length 3).
+stdin: program:1:7-11: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'import { iota } from cap:; iota(...it[5])' < value.fval
+$ fvi 'iota(...it[5])' < value.fval
 --
 stderr:
-stdin: program:1:36-40: Index 5 out of range (length 3).
+stdin: program:1:9-13: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'import { iota } from cap:; iota(...1)' < value.fval
+$ fvi 'iota(...1)' < value.fval
 --
 stderr:
-stdin: program:1:36: Cannot convert a value of type `int` to `array`.
+stdin: program:1:9: Cannot convert a value of type `int` to `array`.
 --
 exit 1
 
-$ fvi 'import { iota } from cap:; iota(...[1, void])' < value.fval
+$ fvi 'iota(...[1, void])' < value.fval
 --
 stderr:
-stdin: program:1:36-44: Arguments must not have holes; index 1 is a hole.
+stdin: program:1:9-17: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
-$ fvi 'import { iota } from cap:; iota(iota(1))' < value.fval
+$ fvi 'iota(iota(1))' < value.fval
 --
 stderr:
-stdin: program:1:33-39: Function `iota` takes 0 arguments; got 1.
+stdin: program:1:6-12: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
@@ -245,32 +245,32 @@ exit 1
 # method `apply`.
 #
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota(...[])'
+$ fvi --no-read --write-format=debug:compact 'iota(...[])'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { iota } from cap:; iota(...[]).type; iota(...[[]][0]).sequence'
+$ fvi --no-read --write-format=debug:compact 'iota(...[]).type; iota(...[[]][0]).sequence'
 @iota
 1
 --
 
-$ fvi 'import { iota } from cap:; iota(...it)' < value.fval
+$ fvi 'iota(...it)' < value.fval
 --
 stderr:
-stdin: program:1:28-38: Function `iota` takes 0 arguments; got 3.
+stdin: program:1:1-11: Function `iota` takes 0 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota(...[1, void])'
+$ fvi --no-read 'iota(...[1, void])'
 --
 stderr:
-program:1:36-44: Arguments must not have holes; index 1 is a hole.
+program:1:9-17: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
-$ fvi --no-read 'import { iota } from cap:; iota.apply([])'
+$ fvi --no-read 'iota.apply([])'
 --
 stderr:
-program:1:28-41: Cannot call `.apply()` on `iota`: it has no such method.
+program:1:1-14: Cannot call `.apply()` on `iota`: it has no such method.
 --
 exit 1

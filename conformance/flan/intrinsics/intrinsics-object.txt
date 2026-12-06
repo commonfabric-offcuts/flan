@@ -45,7 +45,7 @@ $ fvi --no-read --write-format=compact --load-from=methods.flan
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { iota } from cap:; import { intrinsics } from core:intrinsics; [intrinsics :==: intrinsics, intrinsics == intrinsics, intrinsics <=> intrinsics, intrinsics :==: iota]'
+  'import { intrinsics } from core:intrinsics; [intrinsics :==: intrinsics, intrinsics == intrinsics, intrinsics <=> intrinsics, intrinsics :==: iota]'
 [true,true,@"==",false]
 --
 

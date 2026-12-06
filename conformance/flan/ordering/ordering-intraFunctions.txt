@@ -117,10 +117,10 @@ program:1:45-66: Method `."infix <"()` takes 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(iota().name, 1)'
+$ fvi --no-read --write-format=compact 'import { intrinsics } from core:intrinsics; intrinsics."infix <=>"(iota().name, 1)'
 --
 stderr:
-program:1:95-105: Cannot use an expression which produces `void` as a method argument.
+program:1:68-78: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

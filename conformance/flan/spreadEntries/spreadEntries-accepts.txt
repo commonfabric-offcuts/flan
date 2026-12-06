@@ -219,7 +219,7 @@ $ fvi --write-format=compact \
 #Pair@1[1,2,3]
 --
 
-$ fvi --no-read --write-format=compact 'import { args } from cap:; [...args]; [1, ...args]'
+$ fvi --no-read --write-format=compact '[...args]; [1, ...args]'
 []
 [1]
 --

@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact 'block done { const xs = [1, 2, 3]; while
 # produces `void`.
 #
 
-$ fvi --no-read --write-format=compact 'import { stdout } from cap:; while (false) { stdout.printStr("never\n") }; (while (false) {}) ?? @none'
+$ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }; (while (false) {}) ?? @none'
 @none
 --
 
@@ -36,7 +36,7 @@ $ fvi --no-read --write-format=compact 'while (true) { break }; while (true) { b
 # What comes after a `break` or `continue` in the block is not evaluated.
 #
 
-$ flan --eval 'import { stdout } from cap:; while (true) { stdout.printStr("a\n"); break; stdout.printStr("b\n") }'
+$ flan --eval 'while (true) { stdout.printStr("a\n"); break; stdout.printStr("b\n") }'
 a
 --
 
@@ -49,7 +49,7 @@ values.fval:
 1 2 3 4 5
 --
 
-$ flan --eval 'import { stdin, stdout } from cap:; import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? (break); if (v == 3) { continue }; debug.write(stdout, v) }' < values.fval
+$ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? (break); if (v == 3) { continue }; debug.write(stdout, v) }' < values.fval
 1
 2
 4
@@ -61,7 +61,7 @@ $ flan --eval 'import { stdin, stdout } from cap:; import { debug, fval1 } from 
 # the shape a program reading its input takes.
 #
 
-$ flan --eval 'import { stdin, stdout } from cap:; import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? @end; if (v :==: @end) { break }; debug.write(stdout, [v, v]) }' < values.fval
+$ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? @end; if (v :==: @end) { break }; debug.write(stdout, [v, v]) }' < values.fval
 [
   1,
   1
@@ -131,7 +131,7 @@ $ fvi --no-read --write-format=compact '(while (true) { break 5 }).type; const n
 # new breaker and so takes the next `iota` sequence number.
 #
 
-$ fvi --no-read --write-format=compact 'import { iota } from cap:; iota().sequence; block done { while (true) { break done => void } }; iota().sequence'
+$ fvi --no-read --write-format=compact 'iota().sequence; block done { while (true) { break done => void } }; iota().sequence'
 0
 4
 --
