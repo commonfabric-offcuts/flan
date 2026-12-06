@@ -259,17 +259,21 @@ export class FviRunner {
       io, CommandLine.argValues(options, io));
 
     // The whole run is one vat. The environment is its global environment,
-    // which binds no names; the program imports what it uses, and binds
-    // `it` to each value read, as its parameter, or not at all with
-    // `--no-read`. Every variable the program mentions must be one of
-    // those, which we check before reading any input.
+    // which binds no names, with the command-line prelude around a program
+    // given on the command line (not one loaded with `--load-from`); the
+    // program imports the rest of what it uses, and binds `it` to each value
+    // read, as its parameter, or not at all with `--no-read`. Every variable
+    // the program mentions must be one of those, which we check before
+    // reading any input.
     //
     // The vat's streams print through the run's output, which does not exist
     // until the output is open, so their print sinks reach it through `late`.
     const late    = { results: /** @type {?ResultsOutput} */ (null) };
     const vat     = RunEnvironment.makeVat(
       () => /** @type {ResultsOutput} */ (late.results), io, globals);
-    const unbound = RunEnvironment.unboundOf(program, options.noRead);
+    const prelude = (options.loadFrom === null);
+    const unbound = RunEnvironment.unboundOf(
+      program, options.noRead, prelude ? vat : null);
 
     if (unbound !== null) {
       // An unbound variable is written somewhere in the program, which is
@@ -305,7 +309,7 @@ export class FviRunner {
       throw e;
     }
 
-    const runEnv = RunEnvironment.of(vat);
+    const runEnv = RunEnvironment.of(vat, prelude);
 
     // Every check of the command line has now been made; open the output,
     // and settle what depends on it.

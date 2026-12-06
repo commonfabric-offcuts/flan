@@ -3,7 +3,7 @@
  * does made whole, two ways. First, every command of the conformance suite
  * that the in-process run recognizes, run with `--incremental-writes=off` and
  * with `--incremental-writes=on` put ahead of its own arguments (except those
- * that import `argv`, which shows the arguments themselves): the two
+ * that use `argv`, which shows the arguments themselves): the two
  * agree on the status and on stderr, and on stdout when the command succeeds;
  * when it fails, what `off` wrote is the start of what `on` wrote. Second,
  * seeded random
@@ -274,9 +274,10 @@ describe('the conformance suite, written whole and as it is made', () => {
       const recognized = CommandLine.recognize(command.text);
 
       // `flan` has no `--incremental-writes`, and nothing it writes is a
-      // result.
+      // result. A command which uses `argv` (from the command-line prelude,
+      // or imported) shows the arguments themselves.
       if ((recognized === null) || (recognized.tool !== 'fvi')
-          || /import \{[^}]*\bargv\b[^}]*\} from cap:/.test(command.text)) {
+          || /\bargv\b/.test(command.text)) {
         continue;
       }
 

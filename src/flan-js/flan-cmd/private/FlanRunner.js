@@ -1,6 +1,6 @@
 import {
-  CliTool, Exit, OutputBuffer, ProgramChecks, SpanLocations, StreamStyles,
-  TextInput, TtyOptions, WriteFormat
+  CliTool, CommandLinePrelude, Exit, OutputBuffer, ProgramChecks,
+  SpanLocations, StreamStyles, TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
 import {
   FabricFileSystem, FabricGlobals, FabricString, FlanAstError,
@@ -331,7 +331,12 @@ failed as it ran; 2 for a usage error.`;
       terminal:   io.terminal ?? null,
       globals
     });
-    const unbound   = ProgramChecks.unboundOf(program, []);
+    // A program given with `--eval` (as text, not an AST) has the
+    // command-line prelude around it: names it uses without importing them.
+    // A program from a file, or given as an AST, has none.
+    const prelude   = evaluate && !isAst;
+    const unbound   = ProgramChecks.unboundOf(program,
+      prelude ? CommandLinePrelude.bindingsOf(vat).keys() : []);
 
     if (unbound !== null) {
       const location = (unbound.span === null)
@@ -343,7 +348,9 @@ failed as it ran; 2 for a usage error.`;
         : `${location}: ${unbound.message}`);
     }
 
-    const env = vat.globalEnvironment;
+    const env = prelude
+      ? CommandLinePrelude.environmentOf(vat)
+      : vat.globalEnvironment;
 
     // The program is translated with the vat's intrinsics and import sources;
     // an import of a source or a name which is not there is located in the
