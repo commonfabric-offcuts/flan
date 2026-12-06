@@ -601,7 +601,8 @@ describe('a stream printing by a style', () => {
     const vat = new Vat({ stdout: new TextPrintSink((t) => out.push(t)) });
     const run = (text) =>
       prepare(text).evaluateElseNull(envOf(vat)
-        .with('debug', FabricDataFormats.forNameElseNull('debug')));
+        .with('debug', /** @type {import('@this/flan').FabricDataFormat} */ (
+          FabricDataFormats.forNameElseNull('debug'))));
 
     expect(() => run('debug.write(stdout, 1, color: @rgb, palette: {})'))
       .toThrow('Method `.write()` takes no keyword argument `color`.');

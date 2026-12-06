@@ -10,8 +10,6 @@ import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
-
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
  * global environment, which binds no names, with the vat's built-in objects

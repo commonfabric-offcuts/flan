@@ -34,7 +34,7 @@ exit 1
 
 #
 # With no answer, a program falls back as it likes; the light-or-dark
-# judgment is `core.tty.modeOf()`'s.
+# judgment is `core:tty`'s `modeOf()`'s.
 #
 
 $ fvi --no-read 'import { terminal } from cap:; import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#000000")'

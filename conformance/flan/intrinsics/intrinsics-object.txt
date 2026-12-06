@@ -1,6 +1,6 @@
 #
-# The intrinsics object: an `object` of class `Intrinsics`, bound in the
-# standard global environment as `intrinsics`, whose methods the comparison
+# The intrinsics object: an `object` of class `Intrinsics`, which
+# `core:intrinsics` holds as `intrinsics`, whose methods the comparison
 # operators and instance literals with expressions in them are calls of.
 #
 # Style departure: lines of the program files run past 80 columns: each is a

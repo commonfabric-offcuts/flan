@@ -31,7 +31,8 @@ describe('FabricTty', () => {
   });
 
   test('holds `defaultPalettes`', () => {
-    const palettes = FabricTty.RECORD.getElseNull('defaultPalettes');
+    const palettes = /** @type {FabricRecord} */ (
+      FabricTty.RECORD.getElseNull('defaultPalettes'));
 
     expect(palettes).toBeInstanceOf(FabricRecord);
     expect([...palettes.keys()].sort()).toStrictEqual(['dark', 'light']);
@@ -42,7 +43,7 @@ describe('FabricTty', () => {
 
 describe('FabricTty `resolvePalette`', () => {
   test.each(DepthColor.DEPTHS)('resolves as `DepthColor` does, at `%s`', (depth) => {
-    const got = call('resolvePalette', 
+    const got = call('resolvePalette',
       DefaultPalette.LIGHT, new FabricSymbol(depth));
 
     expect(got.equals(DepthColor.resolvePalette(DefaultPalette.LIGHT, depth)))
@@ -64,7 +65,7 @@ describe('FabricTty `resolvePalette`', () => {
 
 describe('FabricTty `overlayPalette`', () => {
   test('lays one palette record over another', () => {
-    const got = call('overlayPalette', 
+    const got = call('overlayPalette',
       parse('{ int: { color: "red", bold: true }, key: { dim: true } }'),
       parse('{ int: { color: null }, key: null, string: { color: "blue" } }'));
 

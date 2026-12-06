@@ -10,8 +10,6 @@ import { FlanParser } from '@this/flan-parse';
 import { CoreSources } from '@this/std-builtins';
 import { FabricBreaker, FabricIntrinsics } from '@this/std-core';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
-
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
  * global environment, which binds no names, with the vat's built-in objects

@@ -48,7 +48,7 @@ to stderr
 --
 
 #
-# `core.dataFormats.debug.write` writes a value and a newline: in the
+# `debug.write` (from `core:dataFormats`) writes a value and a newline: in the
 # `debug` form, indented, with no options, whatever the write format of the
 # results is.
 #

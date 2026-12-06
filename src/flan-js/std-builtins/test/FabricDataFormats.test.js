@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricBlob, FabricInstance, FabricInt, FabricRecord,
-  FabricString, FabricSymbol
+  FabricArray, FabricBlob, FabricInt, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FabricDataFormat, FabricDataFormats } from '@this/std-builtins';

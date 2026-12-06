@@ -84,7 +84,8 @@ dashes
 #
 # With `--eval`, the program is one expression, or else a block without its
 # braces. The program's value, if it has one, is printed to `stdout` as
-# `core.dataFormats.debug.write(stdout, <value>)` prints with no options: the
+# `debug.write(stdout, <value>)` (from `core:dataFormats`) prints with no
+# options: the
 # expression's, or the block's `=>` statement's. A block with no `=>` statement
 # prints nothing, whatever its statements produce.
 #

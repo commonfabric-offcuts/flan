@@ -140,7 +140,7 @@ fval1: #core.flan.ast.Literal@1 { value: [1, }
 
 #
 # The whole pipeline: Flan source, its AST written by `fvi`, and `flan`
-# running that AST, with the arguments after the program as `globals.args`.
+# running that AST, with the arguments after the program as `args`.
 # (Each command here begins with `flan`, so that an implementation without
 # `flan` skips it.)
 #

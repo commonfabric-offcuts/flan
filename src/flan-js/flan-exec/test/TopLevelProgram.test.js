@@ -15,8 +15,6 @@ import { withSpanText } from 'flan-tester/unit/spanText.js';
 import { Translator } from '#p/Translator';
 import { VarDefExec } from '#p/VarDefExec';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
-
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
  * global environment, which binds no names, with the vat's built-in objects

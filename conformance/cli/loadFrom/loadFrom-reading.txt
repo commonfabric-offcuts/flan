@@ -1,7 +1,7 @@
 #
 # `--load-from=<path>`: the program (the top-level program) comes from a file,
 # so no argument is taken as the expressions, and every non-option argument is
-# one of `globals.args`.
+# one of `args`.
 #
 
 value.fval:

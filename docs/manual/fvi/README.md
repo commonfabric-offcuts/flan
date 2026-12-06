@@ -547,9 +547,7 @@ suffix `.flan` by convention; `fvi` does not check it.
 ```
 $ cat prog.flan
 // The type of each value, then the arguments.
-
 import { args } from cap:
-
 it.type
 args
 

@@ -125,9 +125,9 @@ program:1:29-45: Method `.readByte()` takes 0 arguments; got 1.
 exit 1
 
 #
-# `core.dataFormats.fval1.read(stdin)` reads the next value, one per call,
-# and `void` at the end. Whitespace and comments before a value are skipped,
-# and values need no delimiting beyond what the syntax requires.
+# `fval1.read(stdin)` (from `core:dataFormats`) reads the next value, one
+# per call, and `void` at the end. Whitespace and comments before a value are
+# skipped, and values need no delimiting beyond what the syntax requires.
 #
 
 series.fval:
@@ -479,7 +479,7 @@ exit 1
 # The options must be a record, with only the keys above, `split` a symbol
 # and `toEnd` a boolean, and `split` only with `string` and not with `toEnd:
 # true`. The format is the data format whose `read` is called, so `format`
-# is no option, and a format `core.dataFormats` lacks is no getter.
+# is no option, and a format `core:dataFormats` lacks cannot be imported.
 #
 
 $ flan --eval 'import { stdin } from cap:; import { fval1 } from core:dataFormats; fval1.read(stdin, 1)' < empty.txt

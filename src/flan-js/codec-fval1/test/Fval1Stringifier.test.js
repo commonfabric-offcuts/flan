@@ -11,8 +11,6 @@ import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FabricGlobals } from '@this/std-core';
 import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
-
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
  * global environment, which binds no names, with the vat's built-in objects

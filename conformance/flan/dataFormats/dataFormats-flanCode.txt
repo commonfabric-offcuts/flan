@@ -1,10 +1,10 @@
 #
-# `core.dataFormats.flanCode`: Flan code, read as its AST. `read(<stream>)`
-# takes no options and reads the whole rest of the input as a program (a
-# block without its braces, as a `flan` program file is), producing the
-# `Program` node it parses to (its imports, and its body, a `Block`), whose
-# spans count from where the read starts and whose root's span carries the
-# stream's name as its `path`. It has no `write`.
+# `flanCode` (from `core:dataFormats`): Flan code, read as its AST.
+# `read(<stream>)` takes no options and reads the whole rest of the input as
+# a program (a block without its braces, as a `flan` program file is),
+# producing the `Program` node it parses to (its imports, and its body, a
+# `Block`), whose spans count from where the read starts and whose root's
+# span carries the stream's name as its `path`. It has no `write`.
 #
 
 prog.flan:

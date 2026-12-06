@@ -1554,8 +1554,15 @@ export class FlanRuntimeError extends FlanError {
    */
   static importHintOf(name) {
     switch (name) {
-      case 'args': case 'argv': case 'env': case 'exit': case 'fileSystem':
-      case 'iota': case 'stderr': case 'stdin': case 'stdout':
+      case 'args':
+      case 'argv':
+      case 'env':
+      case 'exit':
+      case 'fileSystem':
+      case 'iota':
+      case 'stderr':
+      case 'stdin':
+      case 'stdout':
       case 'terminal': {
         return `; import it with \`import { ${name} } from cap:\``;
       }
