@@ -3,6 +3,7 @@ export { Block } from '#x/Block';
 export { Call } from '#x/Call';
 export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
+export { IgnoredResults } from '#x/IgnoredResults';
 export { Function } from '#x/Function';
 export { If } from '#x/If';
 export { Import } from '#x/Import';

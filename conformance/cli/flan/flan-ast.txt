@@ -365,3 +365,16 @@ stderr:
 program: At the root: Expected a `Program`; got a `VarSet`.
 --
 exit 1
+
+#
+# A stated result which goes nowhere is an AST error, as the same program's
+# text is a syntax error: here a `Block`'s `result` in an `If` whose value
+# is not used.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [#core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true }, then: #core.flan.ast.Block@1 { statements: [], result: #core.flan.ast.Literal@1 { value: 1 } } }] } }'
+--
+stderr:
+program: At `body.statements[0].then.result`: Cannot use a `=>` statement in an `if` whose value is not used.
+--
+exit 1

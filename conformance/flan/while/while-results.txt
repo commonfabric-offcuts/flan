@@ -89,8 +89,8 @@ $ flan --eval 'while (true) { const v = core.dataFormats.fval1.read(stdin) ?? @e
 # `while`, and ends only that one.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { while (true) { break @inner }; break @outer }; [while (true) { while (true) { break }; break 2 }]'
-@outer
+$ fvi --no-read --write-format=compact 'while (true) { const inner = while (true) { break @inner }; break [inner, @outer] }; [while (true) { while (true) { break }; break 2 }]'
+[@inner,@outer]
 [2]
 --
 

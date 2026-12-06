@@ -143,16 +143,19 @@ describe('while', () => {
 
     expect(node).toBeInstanceOf(Block);
     expect(node.breaker).toBe('break break');
-    expect(node.statements).toEqual([]);
+    expect(node.result).toBeNull();
+    expect(node.statements.length).toBe(1);
 
-    const loop = /** @type {Loop} */ (node.result);
+    const loop = /** @type {Loop} */ (node.statements[0]);
     expect(loop).toBeInstanceOf(Loop);
 
     const inner = /** @type {Block} */ (loop.expr);
     expect(inner).toBeInstanceOf(Block);
     expect(inner.breaker).toBe('break continue');
+    expect(inner.result).toBeNull();
+    expect(inner.statements.length).toBe(1);
 
-    const test1 = /** @type {If} */ (inner.result);
+    const test1 = /** @type {If} */ (inner.statements[0]);
     expect(test1).toBeInstanceOf(If);
     expect(/** @type {VarRef} */ (test1.test).name).toBe('c');
 
@@ -167,7 +170,8 @@ describe('while', () => {
       'while (c) { continue; break 2 }');
     const body = /** @type {Block} */ (
       /** @type {If} */ (/** @type {Block} */ (
-        /** @type {Loop} */ (/** @type {Block} */ (node).result).expr).result)
+        /** @type {Loop} */ (/** @type {Block} */ (node).statements[0]).expr)
+        .statements[0])
         .then);
     const [cont, brk] = /** @type {Array<Call>} */ (body.statements);
 
@@ -190,7 +194,8 @@ describe('while', () => {
     expect(run('while (true) { break void ?? 4 }')).toBe(4n);
 
     const node = /** @type {*} */ (FlanParser.parseExpression(
-      'while (true) { break void }')).result.expr.result.then.statements[0];
+      'while (true) { break void }')).statements[0].expr.statements[0].then
+      .statements[0];
 
     expect(node.args).toEqual([]);
   });
@@ -204,7 +209,8 @@ describe('while', () => {
   });
 
   test('inner `break` ends only the inner `while`', () => {
-    expect(run('while (true) { while (true) { break 1 }; break 2 }'))
+    expect(run('while (true) { const i = while (true) { break 1 }; '
+      + 'break i + 1 }'))
       .toBe(2n);
   });
 

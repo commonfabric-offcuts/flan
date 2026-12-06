@@ -486,6 +486,17 @@ above and read as their nodes:
   AST held in one is data.
 * A span, where there is one, is a `record` of a `string` `path` and
   non-negative `int`s `start` and `length`, each optional, and nothing else.
+* No stated result goes nowhere, as for a program's text (see
+  [blocks](./README.md#blocks)): a `Block`'s `result`, or a `Call` (or an
+  `Apply`) of `break` with an argument on the `VarRef` of a breaker, which
+  gives the value of a `Block` or an `If` whose value is discarded. A
+  value is discarded where it is an element of a `Block`'s `statements`, or
+  a `Loop`'s `expr`, and so are the values of an `If`'s `then` and `else`
+  where the `If`'s is. A breaker's `VarRef` refers to the innermost `Block`
+  around it which binds that `breaker`, through any `Function`s between them,
+  unless a declaration, a parameter, or an import of the name is nearer. This
+  is checked once the tree has passed the rules above, and the first such
+  result found, depth first, is the error.
 
 The nodes are checked depth first, each node's fields in the order its type
 lists them above, and the first problem is a
@@ -577,20 +588,23 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `break <name> => void` and `break <name> => <expression>` are a `Call` of
   `break` on the `VarRef` of `break <name>`, with no argument or with the
   expression as its one argument; `breaker <name>` is that `VarRef`.
-* `while (<condition>) <block>` is a `Block` with no statements whose
-  `breaker` is `break break` and whose `result` is a `Loop`, whose `expr`
-  is a `Block` with no statements whose `breaker` is `break continue` and
-  whose `result` is an `If` with the condition as its `test`, the block as
-  `then`, and as `else` a `Call` of `break` on the `VarRef` of
+* `while (<condition>) <block>` is a `Block` with no `result` whose
+  `breaker` is `break break` and whose one statement is a `Loop`, whose
+  `expr` is a `Block` with no `result` whose `breaker` is `break continue`
+  and whose one statement is an `If` with the condition as its `test`, the
+  block as `then`, and as `else` a `Call` of `break` on the `VarRef` of
   `break break` with no argument:
 
   ```
-  Block { breaker: @"break break", statements: [], result: Loop { expr:
-    Block { breaker: @"break continue", statements: [], result:
+  Block { breaker: @"break break", statements: [Loop { expr:
+    Block { breaker: @"break continue", statements: [
       If { test: <condition>, then: <block>,
         else: Call { target: VarRef @"break break", name: @break,
-          args: [] } } } } }
+          args: [] } }] }] }
   ```
+
+  The `while`'s value is the outer `Block`'s, which only a `break` gives,
+  and the value of its block is never used.
 
   `break` (or `break void`), `break <expression>`, and `continue` are the
   `Call`s that `break break => void`, `break break => <expression>`, and

@@ -28,6 +28,19 @@ export class FlanAstErrors {
   }
 
   /**
+   * A stated result which goes nowhere, as the analysis `IgnoredResults`
+   * finds it (which composes the message, by the construct).
+   *
+   * @param {string} path Where: the result's node.
+   * @param {string} message The message, as `IgnoredResults.messageOf()`
+   *   composes it.
+   * @returns {FlanAstError} The error.
+   */
+  static resultNotUsed(path, message) {
+    return FlanAstErrors.#error(path, message);
+  }
+
+  /**
    * A field whose value is not of the form its node requires.
    *
    * @param {string} path Where: the field.

@@ -245,6 +245,20 @@ export class LanguageValueParser extends BaseValueParser {
   //
 
   /**
+   * Gets the location (path, line, and column) where a node made from this
+   * parser's text starts, from its span, as a syntax error found after the
+   * parse is located.
+   *
+   * @param {TextSpan} span The node's span.
+   * @returns {{ path: ?string, line: ?number, column: ?number,
+   *   valueIndex: ?number }} The location.
+   */
+  locationOfSpan(span) {
+    return this._prot_stream.locationAt(
+      this.#sourceText.positionOf(span.start));
+  }
+
+  /**
    * Admits every tag the base class reads, except an unquoted instance tag
    * outside what `TagSyntax.isUnquotedInstanceTag()` admits (a single
    * identifier with no version), for which it throws a syntax error.
@@ -739,6 +753,7 @@ export class LanguageValueParser extends BaseValueParser {
   _prot_spanOf(start, end = this._prot_stream.position) {
     return this.#sourceText.spanOf(start, end);
   }
+
 
   /**
    * Gets the expression a spread's operand stands for: its value converted to

@@ -1421,8 +1421,8 @@ describe('bracket forms where `void` is accepted', () => {
     ${'fn f() => value[k]'}                       | ${['op []']}
     ${'fn f() { return ?value[k] }'}              | ${['op ?[]']}
     ${'fn f() { return value[k] }'}               | ${['op []']}
-    ${'block b { break b => ?value[k] }'}         | ${['op ?[]']}
-    ${'while (c) { break ?value[k] }'}            | ${['op ?[]']}
+    ${'=> block b { break b => ?value[k] }'}      | ${['op ?[]']}
+    ${'=> while (c) { break ?value[k] }'}         | ${['op ?[]']}
   `('parses the block `$text` with bracket methods $methods',
     ({ text, methods }) => {
       expect(bracketMethods(FlanParser.parseBlock(text))).toEqual(methods);

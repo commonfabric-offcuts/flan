@@ -113,7 +113,7 @@ describe('a block with a breaker', () => {
       expect(() => FlanParser.parseExpression('block k { break k => 1 }'))
         .not.toThrow();
       expect(run('block k { while (true) { break k => 1 } }')).toBe(1n);
-      expect(run('block k { while (true) { break 2 }; => 3 }'))
+      expect(run('block k { while (true) { break }; => 3 }'))
         .toBe(3n);
     });
 
@@ -125,7 +125,8 @@ describe('a block with a breaker', () => {
           + '`k`, write `break k => <value>` or `break k => void`.');
 
       const node = /** @type {*} */ (FlanParser.parseExpression(
-        'while (true) { break k }')).result.expr.result.then.statements[0];
+        'while (true) { break k }')).statements[0].expr.statements[0].then
+        .statements[0];
 
       expect(node.target.name).toBe('break break');
       expect(node.args[0]).toBeInstanceOf(VarRef);

@@ -227,10 +227,10 @@ describe('FlanParser', () => {
       // where a long number is not converted; as a block's first statement
       // it is then converted, with its checks.
       FabricInt._testing_withMaxBits(8, () => {
-        const block = FlanParser.parseBlock('{ 255 == 1\n=> 5 }', 'f');
+        const block = FlanParser.parseBlock('{ 255 == 1\n5 }', 'f');
 
         expect(block).toBeDefined();
-        expect(() => FlanParser.parseBlock('{ 99999999999 == 1\n=> 5 }', 'f'))
+        expect(() => FlanParser.parseBlock('{ 99999999999 == 1\n5 }', 'f'))
           .toThrow('f:1:3: `int` too large: more than 8 bits.');
       });
     });

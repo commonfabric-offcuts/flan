@@ -2596,8 +2596,8 @@ export class LanguageParser extends LanguageValueParser {
     const span    = this.#spanOf(keyword.position);
     const exitEsc = Call.of(VarRef.of(breakName), Block.BREAK_METHOD, []);
     const test    = If.of(cond, body, exitEsc, span);
-    const loop    = Loop.of(Block.of([], test, span, continueName), span);
-    const node    = Block.of([], loop, span, breakName);
+    const loop    = Loop.of(Block.of([test], null, span, continueName), span);
+    const node    = Block.of([loop], null, span, breakName);
 
     this.#bareForms.set(node,
       { word: Loop.WHILE_KEYWORD, location: keyword.location });

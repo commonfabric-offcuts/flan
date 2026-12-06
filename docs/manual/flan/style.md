@@ -160,9 +160,9 @@ const unit = @cm
   last one, as the JS code in this project does; or one `return` of a
   [conditional](./README.md#the-conditional-operator) when the choice fits
   on a line (`return (n > 0) ? n : 0`). Not one `if` with a `=>` in each
-  block, and not an `if` statement whose blocks end with `=>`: that `if` is
-  a statement, so its blocks' values are dropped, and the function gives
-  `void`.
+  block: an `if` statement whose blocks end with `=>` would give its value
+  to nothing, which is a
+  [syntax error](./README.md#blocks).
 * **A body which is one expression keeps its `=>`:** `fn half(n) => n / 2`
   has no block, so nothing here applies to it.
 * **`=>` stays where `return` would end something else,** or where there is

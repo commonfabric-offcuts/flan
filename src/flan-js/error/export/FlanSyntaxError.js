@@ -459,6 +459,21 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A stated result which goes nowhere: a `=>` statement, or a `break` with a
+   * value, which gives the value of a construct whose value is discarded,
+   * as the AST analysis `IgnoredResults` finds it (which composes the
+   * message, by the construct; see the manual's errors page).
+   *
+   * @param {string} message The message, as `IgnoredResults.messageOf()`
+   *   composes it.
+   * @param {object} location Where the result's value (or the `break`) is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static resultNotUsed(message, location) {
+    return new FlanSyntaxError(message, location);
+  }
+
+  /**
    * A `=>` statement outside every block: in a top-level program, whose
    * statements produce their values one by one and which has no result.
    *

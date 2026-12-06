@@ -1,0 +1,503 @@
+import { FlanArgError, FlanInternalError } from '@this/error';
+
+import { Block } from '#x/Block';
+import { Loop } from '#x/Loop';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/Block').Block} BlockNode */
+/** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
+
+/**
+ * @typedef {'if'|'while'|'block'|'namedBlock'} IgnoredConstruct
+ * The construct whose value a stated result would give, as an error message
+ * names it: an `if`; the block of a `while`; a block written bare; or a named
+ * `block`.
+ */
+
+/**
+ * @typedef {{
+ *   kind:           'result'|'break',
+ *   construct:      IgnoredConstruct,
+ *   name:           ?string,
+ *   lastInFunction: boolean,
+ *   path:           ReadonlyArray<string|number>,
+ *   span:           ?FlanSpan
+ * }} IgnoredResult
+ * A stated result which goes nowhere: `kind`, whether it is a block's result
+ * (a `=>`) or a call of a breaker with a value (a `break` with one);
+ * `construct`, what it would give the value of; `name`, the named block's
+ * name, for a `namedBlock`, else `null`; `lastInFunction`, whether the
+ * construct is the last statement of a function's body, a body with no
+ * result of its own (where `return` is what gives the function's result);
+ * `path`, the steps from the root to the result's node (fields and array
+ * indexes, as an AST error's path is written); and `span`, the span of the
+ * result's node, or of the nearest node around it with one, or `null`.
+ */
+
+/**
+ * @typedef {{
+ *   name:   string,
+ *   entry:  ?{ discarded: boolean, construct: IgnoredConstruct,
+ *             name: ?string },
+ *   parent: ?Scope
+ * }} Scope
+ * A link of the chain of names in scope, as far as breakers go: a breaker
+ * bound by a block (`entry`, whether that block's value is discarded, and
+ * how to name it), or any other binding of the name (`entry` `null`), which
+ * hides a breaker of the name around it.
+ */
+
+/**
+ * @typedef {null|{ construct: ?IgnoredConstruct, lastInFunction: boolean }}
+ *   Discard
+ * Whether a node's value is discarded, and if so, by what: `null` for a value
+ * which is used; else `construct`, the construct which a stated result in the
+ * node would give the value of (for an `if`'s blocks, the `if`, or the
+ * `while` a desugared `if` is the body of), or `null` when the node is a
+ * statement and names itself; and `lastInFunction`, as
+ * {@link IgnoredResult} has it.
+ */
+
+/**
+ * The analysis of stated results which go nowhere, judged from the tree
+ * alone, as the manual's Flan page describes it (its section "Blocks"): a
+ * block's result (`=>`), or a breaker call with a value (`break <name> =>
+ * <value>`, a loop's `break <value>`), which gives the value of a construct
+ * whose value is discarded. A value is discarded where it is a statement of
+ * a block (not its result), or the block of a `Loop`; and so is the value of
+ * the blocks of an `if` whose value is discarded. Everywhere else (a result,
+ * an argument, a variable's value, a function's expression, a `Program`'s
+ * body, a test), the value is used. A top-level program's statements are
+ * arguments of its emit function in the tree, so their values are used; a
+ * `while`'s block, the `then` of the `if` inside its `Loop`, is discarded
+ * always.
+ *
+ * Breakers are found by Flan's scoping: a call `#ident("break <name>")
+ * .break(...)` refers to the innermost block which binds the breaker
+ * `break <name>` around it, in the text, through any functions between them,
+ * unless a declaration, a parameter, or an import of that name is nearer.
+ * A call with no argument (`break`, `continue`, `break <name> => void`)
+ * states no result.
+ */
+export class IgnoredResults {
+  // @defaultConstructor
+
+  //
+  // Static members
+  //
+
+  /** @type {string} The breaker name a `while`'s outer block binds. */
+  static #BREAK_BREAK = Block.breakerNameOf(Loop.BREAK_KEYWORD);
+
+  /** @type {string} The breaker name a `while`'s inner block binds. */
+  static #BREAK_CONTINUE = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
+
+  /**
+   * Finds the first stated result in a tree (a program's, an expression's,
+   * or any node's) which goes nowhere, depth first in each node's field
+   * order, as the class header describes them.
+   *
+   * @param {FlanNode} node The root.
+   * @returns {?IgnoredResult} The first, or `null` if there is none.
+   */
+  static firstOf(node) {
+    if (typeof node?.kind !== 'string') {
+      throw FlanArgError.mustBe('node', 'a node of a parsed program');
+    }
+
+    return IgnoredResults.#visit(node, null, [], null, null);
+  }
+
+  /**
+   * Composes the message for an ignored result, without its location, as the
+   * manual's errors page catalogs it.
+   *
+   * @param {IgnoredResult} found The ignored result.
+   * @returns {string} The message.
+   */
+  static messageOf(found) {
+    const { construct, kind, lastInFunction, name } = found;
+    let   text;
+
+    if (kind === 'result') {
+      switch (construct) {
+        case 'if': {
+          text = 'Cannot use a `=>` statement in an `if` whose value is not '
+            + 'used';
+          break;
+        }
+
+        case 'while': {
+          text = 'Cannot use a `=>` statement in the block of a `while`, '
+            + 'whose value is never used';
+          break;
+        }
+
+        case 'namedBlock': {
+          text = `Cannot use a \`=>\` statement in \`block ${name}\`, whose `
+            + 'value is not used';
+          break;
+        }
+
+        default: {
+          text = 'Cannot use a `=>` statement in a block whose value is not '
+            + 'used';
+          break;
+        }
+      }
+    } else {
+      switch (construct) {
+        case 'while': {
+          text = 'Cannot `break` with a value out of a `while` whose value '
+            + 'is not used';
+          break;
+        }
+
+        case 'namedBlock': {
+          text = `Cannot \`break ${name}\` with a value out of `
+            + `\`block ${name}\`, whose value is not used`;
+          break;
+        }
+
+        default: {
+          text = 'Cannot break with a value out of a block whose value is '
+            + 'not used';
+          break;
+        }
+      }
+    }
+
+    return lastInFunction
+      ? `${text}; to give the function's result, use \`return\`.`
+      : `${text}.`;
+  }
+
+  /**
+   * Looks up the innermost binding of a name, as far as breakers go.
+   *
+   * @param {?Scope} scope The scope.
+   * @param {string} name The name.
+   * @returns {?Scope} Its link, or `null` if it is not bound.
+   */
+  static #lookup(scope, name) {
+    for (let at = scope; at !== null; at = at.parent) {
+      if (at.name === name) {
+        return at;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Gets how a stated result in a block names the construct it would give
+   * the value of, from the block's breaker, when the block is a statement.
+   *
+   * @param {?string} breaker The block's breaker name, or `null`.
+   * @returns {{ construct: IgnoredConstruct, name: ?string }} The naming.
+   */
+  static #namingOf(breaker) {
+    if (breaker === IgnoredResults.#BREAK_BREAK) {
+      return { construct: 'while', name: null };
+    } else if ((breaker !== null)
+        && (breaker !== IgnoredResults.#BREAK_CONTINUE)
+        && breaker.startsWith(Block.breakerNameOf(''))) {
+      const name = breaker.slice(Block.breakerNameOf('').length);
+
+      // `break return` is a function's, and no `block` can be named it.
+      if (name !== 'return') {
+        return { construct: 'namedBlock', name };
+      }
+    }
+
+    return { construct: 'block', name: null };
+  }
+
+  /**
+   * Visits the nodes of a list, each with the same discarding.
+   *
+   * @param {ReadonlyArray<FlanNode>} nodes The nodes.
+   * @param {Discard} discard How their values are discarded.
+   * @param {ReadonlyArray<string|number>} path The list's path.
+   * @param {?Scope} scope The scope.
+   * @param {?FlanSpan} span The nearest span around.
+   * @returns {?IgnoredResult} The first found, or `null`.
+   */
+  static #visitAll(nodes, discard, path, scope, span) {
+    for (let i = 0; i < nodes.length; i++) {
+      const found =
+        IgnoredResults.#visit(nodes[i], discard, [...path, i], scope, span);
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Visits a node: finds the first stated result in it which goes nowhere.
+   *
+   * @param {FlanNode} node The node.
+   * @param {Discard} discard Whether its value is discarded, and by what.
+   * @param {ReadonlyArray<string|number>} path Its path from the root.
+   * @param {?Scope} scope The names in scope around it.
+   * @param {?FlanSpan} outerSpan The nearest span around it.
+   * @returns {?IgnoredResult} The first found, or `null`.
+   */
+  static #visit(node, discard, path, scope, outerSpan) {
+    const span  = node.span ?? outerSpan;
+    const visit = (/** @type {FlanNode} */ n, /** @type {Discard} */ d,
+        /** @type {Array<string|number>} */ steps, s = scope) =>
+      IgnoredResults.#visit(n, d, [...path, ...steps], s, span);
+
+    switch (node.kind) {
+      case 'apply': {
+        return IgnoredResults.#breakIn(node, true, path, scope, span)
+          ?? visit(node.target, null, ['target'])
+          ?? visit(node.args, null, ['args'])
+          ?? ((node.keywords === null)
+            ? null
+            : visit(node.keywords, null, ['keywords']));
+      }
+
+      case 'block': {
+        return IgnoredResults.#visitBlock(node, discard, path, scope, span);
+      }
+
+      case 'call': {
+        const found =
+          IgnoredResults.#breakIn(node, node.args.length !== 0, path, scope,
+            span)
+          ?? visit(node.target, null, ['target'])
+          ?? (node.argsAreLiterals
+            ? null
+            : IgnoredResults.#visitAll(node.args, null, [...path, 'args'],
+              scope, span));
+
+        if (found !== null) {
+          return found;
+        }
+
+        const { keywords } = node;
+
+        if (keywords !== null) {
+          // The keyword arguments' expressions, the odd elements.
+          for (let i = 1; i < keywords.length; i += 2) {
+            const kwFound =
+              visit(/** @type {*} */ (keywords[i]), null, ['keywords', i]);
+
+            if (kwFound !== null) {
+              return kwFound;
+            }
+          }
+        }
+
+        return null;
+      }
+
+      case 'function': {
+        // The parameters and the function's own name hide breakers of those
+        // names.
+        let inner = scope;
+
+        if (node.name !== null) {
+          inner = { name: node.name, entry: null, parent: inner };
+        }
+
+        for (const p of node.params) {
+          inner = { name: p.name, entry: null, parent: inner };
+        }
+
+        const { expr } = node;
+
+        return (expr.kind === 'block')
+          ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (expr), null,
+            [...path, 'expr'], inner, expr.span ?? span, true)
+          : visit(expr, null, ['expr'], inner);
+      }
+
+      case 'if': {
+        // An `if` whose value is discarded discards its blocks' values, which
+        // a stated result in them would give as the `if`'s.
+        const branch = (discard === null)
+          ? null
+          : {
+            construct:      discard.construct ?? 'if',
+            lastInFunction: discard.lastInFunction
+          };
+
+        return visit(node.test, null, ['test'])
+          ?? visit(node.then, branch, ['then'])
+          ?? ((node.else === null) ? null : visit(node.else, branch, ['else']));
+      }
+
+      case 'isVoid':
+      case 'varDef':
+      case 'varSet': {
+        return visit(node.expr, null, ['expr']);
+      }
+
+      case 'loop': {
+        // A loop's block is evaluated time and again, and its value each time
+        // goes nowhere.
+        return visit(node.expr, { construct: null, lastInFunction: false },
+          ['expr']);
+      }
+
+      case 'program': {
+        let inner = scope;
+
+        for (const name of node.importedNames) {
+          inner = { name, entry: null, parent: inner };
+        }
+
+        return visit(node.body, null, ['body'], inner);
+      }
+
+      case 'voidWrangler': {
+        return IgnoredResults.#visitAll(node.operands, null,
+          [...path, 'operands'], scope, span);
+      }
+
+      case 'import':
+      case 'intrinsics':
+      case 'literal':
+      case 'varRef': {
+        return null;
+      }
+
+      default: {
+        throw FlanInternalError.unexpectedNodeKind(
+          /** @type {{ kind: string }} */ (node).kind);
+      }
+    }
+  }
+
+  /**
+   * Checks whether a call is a breaker call with a value (one which gives the
+   * breaker's block a value) whose block's value is discarded.
+   *
+   * @param {import('#x/Call').Call|import('#x/Apply').Apply} node The call.
+   * @param {boolean} hasValue Whether it passes a value.
+   * @param {ReadonlyArray<string|number>} path Its path from the root.
+   * @param {?Scope} scope The names in scope around it.
+   * @param {?FlanSpan} span Its span, or the nearest around it.
+   * @returns {?IgnoredResult} The finding, or `null`.
+   */
+  static #breakIn(node, hasValue, path, scope, span) {
+    const { target } = node;
+
+    if (!hasValue || (node.name !== Block.BREAK_METHOD)
+        || (target.kind !== 'varRef')) {
+      return null;
+    }
+
+    const entry = IgnoredResults.#lookup(scope, target.name)?.entry ?? null;
+
+    if ((entry === null) || !entry.discarded) {
+      return null;
+    }
+
+    return Object.freeze({
+      kind:           'break',
+      construct:      entry.construct,
+      name:           entry.name,
+      lastInFunction: false,
+      path:           Object.freeze([...path]),
+      span
+    });
+  }
+
+  /**
+   * Visits a block: its result, when its value is discarded, is a stated
+   * result which goes nowhere; its statements' values are discarded; and its
+   * breaker, if any, is bound for what is in it.
+   *
+   * @param {BlockNode} node The block.
+   * @param {Discard} discard Whether its value is discarded, and by what.
+   * @param {ReadonlyArray<string|number>} path Its path from the root.
+   * @param {?Scope} scope The names in scope around it.
+   * @param {?FlanSpan} span Its span, or the nearest around it.
+   * @param {boolean} [isFunctionBody] Whether it is a function's body.
+   * @returns {?IgnoredResult} The first found, or `null`.
+   */
+  static #visitBlock(node, discard, path, scope, span, isFunctionBody = false) {
+    const { breaker, funcs, result, statements, vars } = node;
+    const naming = IgnoredResults.#namingOf(breaker);
+
+    if ((discard !== null) && (result !== null)) {
+      const named = (discard.construct === null)
+        ? naming
+        : { construct: discard.construct, name: null };
+
+      return Object.freeze({
+        kind:           'result',
+        construct:      named.construct,
+        name:           named.name,
+        lastInFunction: discard.lastInFunction,
+        path:           Object.freeze([...path, 'result']),
+        span:           result.span ?? span
+      });
+    }
+
+    let inner = scope;
+
+    if (breaker !== null) {
+      inner = {
+        name:   breaker,
+        entry:  { discarded: discard !== null, ...naming },
+        parent: inner
+      };
+    }
+
+    for (const v of vars) {
+      inner = { name: v.name, entry: null, parent: inner };
+    }
+
+    for (const f of funcs) {
+      inner = { name: /** @type {string} */ (f.name), entry: null,
+        parent: inner };
+    }
+
+    const found =
+      IgnoredResults.#visitAll(vars, null, [...path, 'vars'], inner, span)
+      ?? IgnoredResults.#visitAll(funcs, null, [...path, 'funcs'], inner,
+        span);
+
+    if (found !== null) {
+      return found;
+    }
+
+    // A `while`'s inner block's statement is the `if` whose `then` is the
+    // `while`'s block, which a stated result in it would give as the
+    // `while`'s.
+    const statementConstruct =
+      (breaker === IgnoredResults.#BREAK_CONTINUE) ? 'while' : null;
+    const lastIndex = statements.length - 1;
+
+    for (let i = 0; i <= lastIndex; i++) {
+      const statement = statements[i];
+      const isLast    = (i === lastIndex) && (result === null);
+      const stFound   = IgnoredResults.#visit(statement,
+        {
+          construct:      ((statement.kind === 'if') ? statementConstruct : null),
+          lastInFunction: isFunctionBody && isLast
+        },
+        [...path, 'statements', i], inner, span);
+
+      if (stFound !== null) {
+        return stFound;
+      }
+    }
+
+    return (result === null)
+      ? null
+      : IgnoredResults.#visit(result, null, [...path, 'result'], inner, span);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

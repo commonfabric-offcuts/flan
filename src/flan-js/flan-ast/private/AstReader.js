@@ -11,6 +11,7 @@ import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
+import { IgnoredResults } from '#x/IgnoredResults';
 import { Import } from '#x/Import';
 import { Intrinsics } from '#x/Intrinsics';
 import { IsVoid } from '#x/IsVoid';
@@ -106,7 +107,7 @@ export class AstReader {
    *   not a Flan AST.
    */
   static read(value) {
-    return AstReader.#node(value, [], 'any');
+    return AstReader.#checked(AstReader.#node(value, [], 'any'));
   }
 
   /**
@@ -118,7 +119,7 @@ export class AstReader {
    *   not a Flan AST, or its root is not an expression.
    */
   static readExpression(value) {
-    return AstReader.#node(value, [], 'expression');
+    return AstReader.#checked(AstReader.#node(value, [], 'expression'));
   }
 
   /**
@@ -130,7 +131,27 @@ export class AstReader {
    *   not a Flan AST, or its root is not a `Program`.
    */
   static readProgram(value) {
-    return AstReader.#node(value, [], 'program');
+    return AstReader.#checked(AstReader.#node(value, [], 'program'));
+  }
+
+  /**
+   * Checks a tree read whole: that no stated result in it goes nowhere (see
+   * {@link IgnoredResults}), as a program's text is checked when parsed.
+   *
+   * @param {FlanNode} root The tree's root.
+   * @returns {FlanNode} The root.
+   * @throws {import('@this/error').FlanAstError} Thrown if a stated result
+   *   goes nowhere.
+   */
+  static #checked(root) {
+    const found = IgnoredResults.firstOf(root);
+
+    if (found !== null) {
+      throw FlanAstErrors.resultNotUsed(FlanAstErrors.pathText(found.path),
+        IgnoredResults.messageOf(found));
+    }
+
+    return root;
   }
 
   /**

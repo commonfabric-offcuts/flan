@@ -463,6 +463,27 @@ $ fvi --no-read '1; => 2'
 program:1:4: Cannot use a `=>` statement outside a block.
 ```
 
+**A stated result must be used.** A `=>` statement, or a `break` with a
+value (named or a loop's), which gives the value of an expression whose
+value is not used is a syntax error, since it can only be a mistake. A
+value is not used where the expression is a statement of a block (not its
+result); and then neither are the values of an [`if`](#if)'s blocks, nor of
+a block inside such a statement, and the block of a [`while`](#while) is
+never used. So `if (c) { => 1 }`, `{ => 1 }`, and `block k { break k => 1 }`
+as statements, and `=>` in a `while`'s block anywhere, are errors, while
+`const v = if (c) { => 1 } else { => 2 }` and `=> block k { break k => 1 }`
+are not, nor is a `break` or `continue` with no value. A
+[top-level program](#top-level-programs)'s statements are not this kind
+of statement: it emits their values.
+
+```
+$ flan --eval 'fn sign(n) {
+  if (n < 0) { => @neg } else { => @pos }
+}
+=> sign(1)'
+program:2:19: Cannot use a `=>` statement in an `if` whose value is not used; to give the function's result, use `return`.
+```
+
 ### Keyword forms
 
 The expressions which begin with a reserved word, `if` and `else`, `block`,

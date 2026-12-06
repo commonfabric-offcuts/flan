@@ -532,6 +532,23 @@ Each of these is located at the start of the offending token.
   for a block without braces). Located at what follows.
 * ``Cannot use a `=>` statement outside a block.`` -- A `=>` statement in a
   top-level program, which has no result. Located at the `=>`.
+* ``Cannot use a `=>` statement in an `if` whose value is not used.``;
+  ``Cannot use a `=>` statement in a block whose value is not used.``;
+  ``Cannot use a `=>` statement in `block <name>`, whose value is not
+  used.``; ``Cannot use a `=>` statement in the block of a `while`, whose
+  value is never used.`` -- A `=>` statement which gives the value of an
+  expression whose value is not used (see
+  [blocks](./README.md#blocks)): an `if`, a block, or a named `block` which
+  is a statement (or inside one, as an `if`'s blocks are), or the block of
+  a `while`. Where the expression is the last statement of a function's
+  body, which has no `=>` of its own, the message ends ``; to give the
+  function's result, use `return`.`` in place of its `.`. Located at the
+  value after the `=>`.
+* ``Cannot `break` with a value out of a `while` whose value is not
+  used.``; ``Cannot `break <name>` with a value out of `block <name>`,
+  whose value is not used.`` -- A `break` with a value whose `while` or
+  named `block` is a statement, whose value is not used. Located at the
+  `break`.
 * ``Cannot use `import` except at the top of a program, before its other
   statements.`` -- An [import](./README.md#imports) after another statement
   of a program, inside a block or a function, or in text which is not a
@@ -684,6 +701,11 @@ keyword:
 * ``A `Literal` cannot hold a value of type `<type>`.`` -- a literal whose
   value is, or holds at any depth, an `object` or an `iota`, which have
   identity and so are never data written as itself; located at that value.
+* A stated result which goes nowhere (see
+  [ASTs from data](./ast.md#asts-from-data)), with the message the syntax
+  error for the same program's text has (``Cannot use a `=>` statement in
+  an `if` whose value is not used.`` and the rest, above); located at the
+  `Block`'s `result`, or at the `Call` or `Apply` of `break`.
 
 ## JSON syntax errors
 

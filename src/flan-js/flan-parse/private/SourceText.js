@@ -74,6 +74,28 @@ export class SourceText {
   }
 
   /**
+   * Gets the position of a code point, the inverse of a span's counting:
+   * the position, in UTF-16 code units, at which the text's code point of a
+   * given index starts.
+   *
+   * @param {number} index The code point's index.
+   * @returns {number} The position.
+   */
+  positionOf(index) {
+    this.#scanTo(this.#text.length);
+
+    // Each pair end before the position adds one code unit beyond the count.
+    const ends = this.#pairEnds;
+    let   k    = 0;
+
+    while ((k < ends.length) && (ends[k] <= index + k)) {
+      k++;
+    }
+
+    return index + k;
+  }
+
+  /**
    * Counts the code points before a position.
    *
    * @param {number} position The position, in UTF-16 code units.

@@ -1,4 +1,5 @@
-import { FlanAst, Program } from '@this/flan-ast';
+import { FlanSyntaxError } from '@this/error';
+import { FlanAst, IgnoredResults, Program } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
@@ -54,7 +55,7 @@ export class FlanParser {
   static parseExpression(source, path = null) {
     const parser = new LanguageParser(source, path);
 
-    return FlanParser.#rooted(
+    return FlanParser.#rooted(parser,
       parser.expressionOf(parser.parseExpression(false)), path);
   }
 
@@ -115,7 +116,7 @@ export class FlanParser {
     const body = parser.topLevelProgramOf(/** @type {*} */ (statements),
       FlanParser.#spanCovering(statements), item);
 
-    return FlanParser.#rooted(Program.of(imports, body, span), path);
+    return FlanParser.#rooted(parser, Program.of(imports, body, span), path);
   }
 
   /**
@@ -143,8 +144,8 @@ export class FlanParser {
 
     const body   = FlanParser.#blockOf(parser, parsed);
 
-    return FlanParser.#rooted(FlanParser.#programOf(parsed.imports, body),
-      path);
+    return FlanParser.#rooted(parser,
+      FlanParser.#programOf(parsed.imports, body), path);
   }
 
   /**
@@ -169,7 +170,7 @@ export class FlanParser {
   static parseBlock(source, path = null, options = {}) {
     const parser = new LanguageParser(source, path, options);
 
-    return FlanParser.#rooted(
+    return FlanParser.#rooted(parser,
       FlanParser.#blockOf(parser, parser.parseBlockBody(null)), path);
   }
 
@@ -203,7 +204,8 @@ export class FlanParser {
       ? /** @type {FlanExpression} */ (statements[0])
       : FlanParser.#blockOf(parser, parsed);
 
-    return FlanParser.#rooted(FlanParser.#programOf(imports, body), path);
+    return FlanParser.#rooted(parser, FlanParser.#programOf(imports, body),
+      path);
   }
 
   /**
@@ -241,15 +243,31 @@ export class FlanParser {
   }
 
   /**
-   * Gives the root of a parse the source's path, if there is one, which the
-   * nodes inside it inherit.
+   * Finishes the root of a parse: checks that no stated result in it goes
+   * nowhere (see `IgnoredResults`), which is a syntax error located where
+   * the result is; and gives it the source's path, if there is one, which
+   * the nodes inside it inherit.
    *
    * @template {ParseRoot} T
+   * @param {LanguageParser} parser The parser which made it.
    * @param {T} root The root.
    * @param {?string} path The path, or `null` for none.
    * @returns {T} The root, with the path in its span if there is one.
+   * @throws {FlanSyntaxError} Thrown if a stated result goes nowhere.
    */
-  static #rooted(root, path) {
+  static #rooted(parser, root, path) {
+    const found = IgnoredResults.firstOf(/** @type {*} */ (root));
+
+    if (found !== null) {
+      const start    = found.span?.start ?? null;
+      const location = (start === null)
+        ? { path, line: null, column: null }
+        : parser.locationOfSpan({ start, length: found.span?.length ?? 0 });
+
+      throw FlanSyntaxError.resultNotUsed(IgnoredResults.messageOf(found),
+        location);
+    }
+
     return (path === null) ? root : FlanAst.withPath(root, path);
   }
 
