@@ -17,6 +17,27 @@ describe('FlanSyntaxError', () => {
     expect(() => Fval1Parser.parseOne('[1')).toThrow('1:3: Expected `,` or `]`.');
   });
 
+  test('has its message without the location', () => {
+    const error = FlanSyntaxError.expected('a value', { path: 'p', line: 2, column: 5 });
+
+    expect(error.catalogMessage).toBe('Expected a value.');
+    expect(error.format).toBeNull();
+  });
+
+  test('`withFormat()` gives the same error with the format', () => {
+    const error  = FlanSyntaxError.expected('a value',
+      { path: 'p', line: 2, column: 5, valueIndex: 0 });
+    const result = FlanSyntaxError.withFormat(error, 'json');
+
+    expect(result).toBeInstanceOf(FlanSyntaxError);
+    expect(result.format).toBe('json');
+    expect(result.message).toBe(error.message);
+    expect(result.catalogMessage).toBe(error.catalogMessage);
+    expect([result.path, result.line, result.column, result.valueIndex])
+      .toEqual(['p', 2, 5, 0]);
+    expect(FlanSyntaxError.withFormat(result, 'fval1')).toBe(result);
+  });
+
   test('factories carry the location and prefix the message with it', () => {
     const error = FlanSyntaxError.expected('`]`', { line: 3, column: 7 });
 

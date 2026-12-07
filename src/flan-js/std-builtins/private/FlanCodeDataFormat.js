@@ -44,9 +44,11 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    * @returns {BaseFabricValue} The AST: a `Program` node.
    */
   _model_parse(text, keywords = null) {
-    const args = FabricDataFormat.parseArgs(text, keywords);
+    return this._prot_inFormat(() => {
+      const args = FabricDataFormat.parseArgs(text, keywords);
 
-    return this.parseWhole(args.text, args.path);
+      return this.parseWhole(args.text, args.path);
+    });
   }
 
   /**
@@ -59,7 +61,8 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   _model_read(stream) {
     const input = FabricDataFormat.inputStreamArg('read', 1, stream);
 
-    return input.readWhole(FlanCodeDataFormat.#PARSER);
+    return this._prot_inFormat(
+      () => input.readWhole(FlanCodeDataFormat.#PARSER));
   }
 
   //

@@ -1,7 +1,8 @@
 #
 # The system's errors converted to problems so far (those of values and
-# calls; of arithmetic, comparison, conversion, and templates; and of the data
-# formats' writing, hashing, options, streams, and files): each is
+# calls; of arithmetic, comparison, conversion, and templates; of the data
+# formats' writing, hashing, options, streams, and files; and the syntax
+# errors a call raises as the program runs): each is
 # an `Error` a `catch` catches, whose problem is `core.problem.<Name>@1`, its
 # payload the facts its message is made from (see the errors catalog), and
 # whose message, from `core:errors`' `messageOf`, is the text the error
@@ -353,3 +354,84 @@ $ fvi --no-read --write-format=compact 'try { => "x".hash("fid1") } catch (e) { 
 $ fvi --no-read --write-format=compact 'try { => tty.overlayPalette(1, {}) } catch (e) { => [e.problem, errors.messageOf(e)] }'
 [#core.problem.ArgWrongType@1{callee:@function,expected:[@record],index:1,name:@overlayPalette,type:@int},"Argument 1 of `overlayPalette()` must be a value of type `record`; got `int`."]
 --
+
+#
+# A syntax error which a call raises as the program runs, as a data
+# format's `parse` or `read` does: the problem `NotWellFormed`, of the
+# format, the syntax error's message, and where in the text it is; its
+# message is the syntax error's, with that location.
+#
+
+syntax.flan:
+import { messageOf } from core:errors
+import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
+
+fn caught(thunk) {
+  return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+}
+
+caught(fn () => fval1.parse("["))
+caught(fn () => fval1.parse("1\n["))
+caught(fn () => fval1.parse("[", path: "in.txt"))
+caught(fn () => fvj1.parse("[1]"))
+caught(fn () => json.parse("[1,]"))
+caught(fn () => jsonc.parse("/* x"))
+caught(fn () => flanCode.parse("1 +"))
+caught(fn () => string.parse(#0x[ff]))
+--
+
+$ fvi --no-read --write-format=compact --load-from=syntax.flan
+[#core.problem.NotWellFormed@1{column:2,format:@fval1,line:1,message:"Expected a value.",path:"text"},"text:1:2: Expected a value."]
+[#core.problem.NotWellFormed@1{column:1,format:@fval1,line:2,message:"Unexpected token `[` after the value.",path:"text"},"text:2:1: Unexpected token `[` after the value."]
+[#core.problem.NotWellFormed@1{column:2,format:@fval1,line:1,message:"Expected a value.",path:"in.txt"},"in.txt:1:2: Expected a value."]
+[#core.problem.NotWellFormed@1{column:1,format:@fvj1,line:1,message:"Expected the `fvj1:` prefix.",path:"text"},"text:1:1: Expected the `fvj1:` prefix."]
+[#core.problem.NotWellFormed@1{column:4,format:@json,line:1,message:"Unexpected token `]`; expected a value.",path:"text"},"text:1:4: Unexpected token `]`; expected a value."]
+[#core.problem.NotWellFormed@1{column:1,format:@jsonc,line:1,message:"Unterminated block comment.",path:"text"},"text:1:1: Unterminated block comment."]
+[#core.problem.NotWellFormed@1{column:4,format:@flanCode,line:1,message:"Expected an expression.",path:"text"},"text:1:4: Expected an expression."]
+[#core.problem.NotWellFormed@1{column:1,format:@string,line:1,message:"Invalid UTF-8 byte sequence at byte 0.",path:"text"},"text:1:1: Invalid UTF-8 byte sequence at byte 0."]
+--
+
+bad.txt: values
+"1 ["
+--
+
+readSyntax.flan:
+import { stdin, stdout } from cap:
+import { messageOf } from core:errors
+import { fval1, json } from core:dataFormats
+
+fn show(thunk) {
+  const result = try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+
+  fval1.write(stdout, result, layout: @compact)
+}
+
+show(fn () => json.read(stdin))
+show(fn () => json.read(stdin))
+--
+
+$ flan readSyntax.flan < bad.txt
+1.
+[#core.problem.NotWellFormed@1{column:4,format:@json,line:1,message:"Expected a value.",path:"stdin"},"stdin:1:4: Expected a value."]
+--
+
+$ fvi --no-read --write-format=compact 'try { => dataFormats.flanCode.parse("if") } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+[#core.problem.NotWellFormed@1{column:3,format:@flanCode,line:1,message:"Expected `(`.",path:"text"},"program@9+32"]
+--
+
+# Uncaught, in a function or not, it is reported as it always was: by its
+# own message, which says where in the text it is.
+
+$ fvi --no-read 'fn f() => dataFormats.fval1.parse("["); f()'
+--
+stderr:
+text:1:2: Expected a value.
+--
+exit 1
+
+$ fvi --no-read 'dataFormats.fval1.parse("[")'
+--
+stderr:
+text:1:2: Expected a value.
+--
+exit 1

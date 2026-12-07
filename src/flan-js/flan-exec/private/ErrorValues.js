@@ -2,7 +2,7 @@ import {
   FabricArray, FabricBoolean, FabricInt, FabricPickle, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanRuntimeError, ProblemCatalog } from '@this/error';
+import { FlanRuntimeError, FlanSyntaxError, ProblemCatalog } from '@this/error';
 import { FabricError } from '@this/std-core';
 
 import { Frames } from '#p/Frames';
@@ -15,7 +15,10 @@ import { Frames } from '#p/Frames';
  * manual's errors as values): a runtime error which is a catalogued problem
  * becomes an `Error`, its problem the pickle of the problem's facts and its
  * stack captured where it is made, which is in the function the problem
- * arose in (on the way out of it) or at the `try` it reaches first.
+ * arose in (on the way out of it) or at the `try` it reaches first. So does
+ * a syntax error raised as the program runs (a data format's `parse` or
+ * `read`), as the problem `NotWellFormed`, its first frame the call which
+ * raised it.
  */
 export class ErrorValues {
   // @defaultConstructor
@@ -37,8 +40,12 @@ export class ErrorValues {
    * @returns {*} The error to throw on.
    */
   static carrierOf(error, iotaFactory) {
-    if (!(error instanceof FlanRuntimeError) || (error.value !== null)
-        || (error.problem === null) || (iotaFactory === null)) {
+    if (iotaFactory === null) {
+      return error;
+    } else if (error instanceof FlanSyntaxError) {
+      return ErrorValues.#syntaxCarrierOf(error, iotaFactory);
+    } else if (!(error instanceof FlanRuntimeError) || (error.value !== null)
+        || (error.problem === null)) {
       return error;
     }
 
@@ -79,6 +86,30 @@ export class ErrorValues {
 
     return new FabricPickle(new FabricSymbol(ProblemCatalog.tagOf(name)),
       new FabricRecord(/** @type {*} */ (fields)));
+  }
+
+  /**
+   * Gets the carrier of a new `Error` for a syntax error raised as the
+   * program runs: its problem `NotWellFormed`, of the syntax error's facts,
+   * and its stack's first frame the call which raised it (the call site the
+   * innermost activation recorded last).
+   *
+   * @param {FlanSyntaxError} error The syntax error.
+   * @param {IotaFactory} iotaFactory The factory of the vat's identities.
+   * @returns {FlanRuntimeError} The carrier.
+   */
+  static #syntaxCarrierOf(error, iotaFactory) {
+    const problem = ErrorValues.problemValueOf('NotWellFormed', {
+      format:  error.format,
+      message: error.catalogMessage,
+      path:    error.path,
+      line:    error.line,
+      column:  error.column
+    });
+    const value   = new FabricError(iotaFactory.makeIota(), problem, null,
+      Frames.capture(Frames.state.callSite));
+
+    return value.carrier;
   }
 
   /**

@@ -47,10 +47,12 @@ vat it is made in, when it is made.
   different types, an `as` that cannot convert, and so on); and those of
   options, streams and files, the data formats' writing, and hashing (a
   value JSON cannot write, a closed stream, a file which cannot be opened,
-  and so on; the [errors catalog](../flan/errors.md#runtime-errors) names
-  each one's problem). Its
-  stack is captured as it leaves the function it arose in, or at the `try`
-  it reaches first, so its first frame is where it arose.
+  and so on); and a syntax error which a call raises as the program runs, as
+  a data format's `parse` or `read` does (`core.problem.NotWellFormed@1`;
+  the [errors catalog](../flan/errors.md#runtime-errors) names each one's
+  problem). Its stack is captured as it leaves the function it arose in, or
+  at the `try` it reaches first, so its first frame is where it arose (for a
+  syntax error, the call which raised it).
 
 Making an error, with its stack, takes time in proportion to how deep the
 calls are; throwing one already made does not.

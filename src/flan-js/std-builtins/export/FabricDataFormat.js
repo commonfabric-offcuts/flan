@@ -2,12 +2,11 @@ import {
   BaseFabricValue, FabricBlob, FabricObject, FabricPickle, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FabricInputStream, FabricOutputStream } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 import { Utf8Decoder } from '@this/util';
 
-/** @typedef {import('@this/error').FlanSyntaxError} FlanSyntaxError */
 /** @typedef {import('@this/std-core').StreamParser} StreamParser */
 
 /**
@@ -80,6 +79,26 @@ export class FabricDataFormat extends FabricPickle {
    */
   parseWhole(source_unused, path_unused) {
     throw FlanArgError.mustBe('format', 'a format which parses text');
+  }
+
+  /**
+   * Does the work of one of this format's methods, as a program calls it:
+   * a syntax error the work raises is given this format's name (see
+   * `FlanSyntaxError.withFormat()`), so that a program which catches it
+   * knows the format it is about.
+   *
+   * @template T
+   * @param {() => T} work The work.
+   * @returns {T} What the work gives.
+   */
+  _prot_inFormat(work) {
+    try {
+      return work();
+    } catch (e) {
+      throw (e instanceof FlanSyntaxError)
+        ? FlanSyntaxError.withFormat(e, this.#name)
+        : e;
+    }
   }
 
   //

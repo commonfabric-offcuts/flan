@@ -394,12 +394,24 @@ manual's `try` and `throw`).
   value. A name fact is the bare name; a template writes a method's or a
   getter's name as Flan does after a `.` (`@this/text-syntax`'s
   `IdentifierUtil.nameTextOf()`, below the error classes for that reason),
-  quoted when it is not an identifier. The errors re-attributed to an argument (`forArg()`) or reworded
-  for a built-in function (`forFunction()`, which makes the problem's
-  `callee` `@function`) keep their problems.
+  quoted when it is not an identifier. The errors re-attributed to an
+  argument (`forArg()`) or reworded for a built-in function (`forFunction()`,
+  which makes the problem's `callee` `@function`) keep their problems.
+* **A syntax error raised as a program runs** (a data format's `parse` or
+  `read`) stays a `FlanSyntaxError`, its message composed as every syntax
+  error's is. The data format adds its name on the way out
+  (`FabricDataFormat#_prot_inFormat()`, `FlanSyntaxError.withFormat()`), and
+  `ErrorValues.carrierOf()` makes it an `Error` at the same points as a
+  system problem, of the problem `NotWellFormed` (the format, the message
+  without its location, and the path, line, and column), its first frame the
+  call site the innermost activation recorded last, which is the call that
+  raised it. The catalog marks `NotWellFormed` as carrying its own location
+  (`ProblemCatalog.isSelfLocated()`), so the carrier has no span, and a host
+  reports it uncaught by its message alone, as it did before.
 * **`try`** (`TryExec`) catches only a JS error which carries an `Error` (or
-  a system problem, which it makes one of): breakers' signals and every
-  other error pass through, and its `finally` runs in a JS `finally`.
+  a system problem, or a syntax error raised as the program runs, which it
+  makes one of): breakers' signals and every other error pass through, and
+  its `finally` runs in a JS `finally`.
 
 ## Whole writes
 

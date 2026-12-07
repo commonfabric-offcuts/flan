@@ -38,8 +38,11 @@ The errors catalog, the one place each system problem's message is worded,
 is the [errors page](../flan/errors.md#runtime-errors): each converted
 entry there names its problem, `core.problem.<Name>@1`, and its payload's
 fields. For now those are the errors of values and calls; those of
-arithmetic, comparison, conversion and coercion, and templates; and those of
-options, streams and files, the data formats' writing, and hashing.
+arithmetic, comparison, conversion and coercion, and templates; those of
+options, streams and files, the data formats' writing, and hashing; and a
+syntax error a call raises as the program runs, `NotWellFormed`, whose
+message is the syntax error's own, location and all (see [syntax
+errors](../flan/errors.md#syntax-errors)).
 
 ## Errors
 

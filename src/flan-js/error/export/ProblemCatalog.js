@@ -76,6 +76,12 @@ export class ProblemCatalog {
   static #TEMPLATES = ProblemCatalog.#makeTemplates();
 
   /**
+   * @type {Set<string>} The problems whose messages carry their own
+   * locations (see {@link #isSelfLocated}).
+   */
+  static #SELF_LOCATED = new Set(['NotWellFormed']);
+
+  /**
    * Gets the fields of a problem's payload, in order, by its name.
    *
    * @param {string} name The problem's name.
@@ -166,6 +172,19 @@ export class ProblemCatalog {
     }
 
     return template.render(Object.freeze(normal));
+  }
+
+  /**
+   * Indicates whether a problem's message carries its own location, as a
+   * syntax error's does (the line and column in the text it is about), so
+   * that an error with the problem is reported by its message alone, not at
+   * a place in the program.
+   *
+   * @param {string} name The problem's name.
+   * @returns {boolean} `true` if it does.
+   */
+  static isSelfLocated(name) {
+    return ProblemCatalog.#SELF_LOCATED.has(name);
   }
 
   /**
@@ -477,6 +496,16 @@ export class ProblemCatalog {
 
       ['NotSliceable', 'type:symbol',
         (f) => `Cannot slice a value of type \`${f.type}\`.`],
+
+      // A syntax error a data format raised: its message carries its own
+      // location in the text (see `FlanSyntaxError`), so the message is
+      // the one the syntax error has.
+      ['NotWellFormed',
+        'format?:symbol message:string path?:string line?:int column?:int',
+        (f) => (f.line === null)
+          ? f.message
+          : `${(f.path === null) ? '' : `${f.path}:`}${f.line}:${f.column}:`
+            + ` ${f.message}`],
 
       ['ObjectLacksMethod', 'form:symbol object?:symbol name?:symbol',
         (f) => {

@@ -29,9 +29,13 @@ export class StringDataFormat extends FabricDataFormat {
    * @returns {FabricString} The string.
    */
   _model_parse(text, keywords = null) {
-    const args = FabricDataFormat.parseArgs(text, keywords);
+    return this._prot_inFormat(() => {
+      const args = FabricDataFormat.parseArgs(text, keywords);
 
-    return (text instanceof FabricString) ? text : new FabricString(args.text);
+      return (text instanceof FabricString)
+        ? text
+        : new FabricString(args.text);
+    });
   }
 
   /**
@@ -50,9 +54,9 @@ export class StringDataFormat extends FabricDataFormat {
     const read  = ReadOptions.fromOptions(
       FabricDataFormat.keywordsRecord(keywords), this.formatName, 'keyword');
 
-    return read.toEnd
+    return this._prot_inFormat(() => (read.toEnd
       ? new FabricString(input.readRestText())
-      : input.readSplit(read.newline, read.terminated);
+      : input.readSplit(read.newline, read.terminated)));
   }
 
   static {

@@ -31,8 +31,9 @@ import { FlanArgError, FlanRuntimeError, ProblemCatalog } from '@this/error';
  *
  * Out of a program's evaluation, in JS, an error is carried by a
  * `FlanRuntimeError` ({@link #carrier}), made once per error, with the
- * problem's message and the span of the stack's first frame, so that a host
- * reports an uncaught error as it does any runtime error.
+ * problem's message and the span of the stack's first frame (none, for a
+ * problem whose message carries its own location), so that a host reports
+ * an uncaught error as it does any runtime error.
  */
 export class FabricError extends FabricObject {
   /** @type {FabricPickle} The problem. */
@@ -94,8 +95,15 @@ export class FabricError extends FabricObject {
    */
   get carrier() {
     if (this.#carrier === null) {
+      // A problem whose message carries its own location (a syntax error's)
+      // is reported by its message alone.
+      const name = ProblemCatalog.nameOfTag(this.#problem.tag.string);
+      const span = ((name !== null) && ProblemCatalog.isSelfLocated(name))
+        ? null
+        : this.#firstSpan();
+
       this.#carrier = FlanRuntimeError.carrying(
-        FabricError.messageOf(this.#problem), this.#firstSpan(), this);
+        FabricError.messageOf(this.#problem), span, this);
     }
 
     return this.#carrier;

@@ -215,6 +215,48 @@ describe('evaluation', () => {
     expect(result.tag.string).toBe('core.problem.UnboundVariable@1');
   });
 
+  test('a `catch` catches a syntax error a data format raises', () => {
+    const result = run('import { fval1 } from core:dataFormats\n'
+      + 'try { => fval1.parse("1\\n[") } catch (e) { => e.problem }');
+    const payload = result.payload;
+
+    expect(result.tag.string).toBe('core.problem.NotWellFormed@1');
+    expect([...payload.keys()])
+      .toEqual(['column', 'format', 'line', 'message', 'path']);
+    expect(payload.getElseNull('format')).toEqual(new FabricSymbol('fval1'));
+    expect(payload.getElseNull('line').value).toBe(2n);
+    expect(payload.getElseNull('column').value).toBe(1n);
+    expect(payload.getElseNull('path').value).toBe('text');
+    expect(payload.getElseNull('message').value)
+      .toBe('Unexpected token `[` after the value.');
+  });
+
+  test('a caught syntax error\'s first frame is the call which raised it',
+    () => {
+      const result = run('import { fval1 } from core:dataFormats\n'
+        + 'try { => fval1.parse("[") } catch (e) { => e.stack }');
+      const span   = result.getElseNull(0).getElseNull('span');
+
+      expect(span.getElseNull('start').value).toBe(48n);
+      expect(span.getElseNull('length').value).toBe(16n);
+    });
+
+  test('a syntax error out of a function is reported by its own message',
+    () => {
+      const error = thrown(() => run('import { fval1 } from core:dataFormats'
+        + '\nfn f() => fval1.parse("[")\nf()'));
+
+      expect(error).toBeInstanceOf(FlanRuntimeError);
+      expect(error.value).toBeInstanceOf(FabricError);
+      expect(error.span).toBeNull();
+      expect(error.message).toBe('text:1:2: Expected a value.');
+    });
+
+  test('a syntax error not in a function or a `try` stays as it was', () => {
+    expect(() => run('import { fval1 } from core:dataFormats\n'
+      + 'fval1.parse("[")')).toThrow(FlanSyntaxError);
+  });
+
   test('a problem\'s value renders as its error\'s message', () => {
     const errors = [
       FlanRuntimeError.methodArgType('m', 1, ['symbol', 'string'], 'int'),
@@ -257,10 +299,11 @@ describe('evaluation', () => {
         .toBe('#core.problem.NoSuchKey@1{key:1}');
     });
 
-  test('other runtime errors pass through', () => {
-    expect(() => run('import { fval1 } from core:dataFormats\n'
-      + 'try { => fval1.parse("[") } catch (e) { => 0 }'))
-      .toThrow(FlanSyntaxError);
+  test('an error past a limit passes through', () => {
+    expect(() => run('fn deep(n) { let a = []; let i = 0; while (i < n) '
+      + '{ a = [a]; i += 1 }; return a }\n'
+      + '=> try { => deep(600) :==: deep(600) } catch (e) { => 0 }'))
+      .toThrow(/nesting too deep/);
   });
 
   test('breakers pass through, and `finally` runs on each way out', () => {
