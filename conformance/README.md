@@ -30,7 +30,8 @@ The top level groups the areas by what their cases are mostly about:
   for everything else (`debug/core/`).
 * `flan/` holds the areas for Flan: the language itself, such as the
   method calls in general (`flan/method/`), calls (`flan/call/`),
-  identity-bearing objects (`flan/identity/`), the streams and their
+  identity-bearing objects (`flan/identity/`), every value's class and the
+  class tree (`flan/classes/`), the streams and their
   printing (`flan/streams/`), terminal palettes, `core.tty`
   (`flan/coreTty/`), the system Flan modules' functions
   (`flan/systemFlan/`), expressions which produce `void`

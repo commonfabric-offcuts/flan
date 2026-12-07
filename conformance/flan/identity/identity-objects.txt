@@ -103,15 +103,16 @@ $ fvi --no-read --write-format=compact 'iota().sequence'
 --
 
 #
-# The getters the two types do not have.
+# An `iota`'s `iota` is itself: an `iota` is its own identity.
 #
 
-$ fvi --no-read 'iota().iota'
+$ fvi --no-read --write-format=compact 'const i = iota(); [i.iota == i, iota.iota.iota == iota.iota]'
+[true,true]
 --
-stderr:
-program:1:1-11: Cannot get `.iota` of a value of type `iota`.
---
-exit 1
+
+#
+# The getters the two types do not have.
+#
 
 $ fvi --no-read 'iota().name()'
 --
