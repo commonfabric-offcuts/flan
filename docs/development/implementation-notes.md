@@ -352,7 +352,7 @@ message about syntax.
 ## Errors as values
 
 How the JS implementation carries errors a program can catch (see the
-manual's `try` and `throw`; stage 1 of BL-116).
+manual's `try` and `throw`).
 
 * **An error** is an object of `FabricError` (`std-core`), the class
   `Error`: its `problem` (a pickle), `cause`, and stack. Out of a program's
@@ -385,6 +385,15 @@ manual's `try` and `throw`; stage 1 of BL-116).
   whichever comes first, its stack captured there, so that its first frame
   is where it arose. One left at the top of a program, uncaught, stays as it
   was raised, with the same message.
+* **A problem's facts** are plain JS values, typed by the catalog: each of a
+  problem's payload fields has a kind (`int`, `symbol`, `string`,
+  `symbols`, or `boolean`) and may be optional. `ErrorValues.problemValueOf()`
+  makes the payload from the facts by those kinds (leaving an absent one
+  out), and `FabricError.messageOf()` reads them back the same way, so a
+  problem renders the same from the error the runtime raised and from its
+  value. The errors re-attributed to an argument (`forArg()`) or reworded
+  for a built-in function (`forFunction()`, which makes the problem's
+  `callee` `@function`) keep their problems.
 * **`try`** (`TryExec`) catches only a JS error which carries an `Error` (or
   a system problem, which it makes one of): breakers' signals and every
   other error pass through, and its `finally` runs in a JS `finally`.

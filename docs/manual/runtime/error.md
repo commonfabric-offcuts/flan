@@ -39,11 +39,13 @@ vat it is made in, when it is made.
 
 * By a `throw` of a pickle, or the braced `throw { <problem>, cause: <c>,
   stack: <s> }`, which captures the stack at the `throw` unless given one.
-* By the system, for its own errors which a program can catch. For now (the
-  first stage of errors as values), that is one: an index out of range,
-  `core.problem.IndexOutOfRange@1 { index, length }`. Its stack is
-  captured as it leaves the function it arose in, or at the `try` it
-  reaches first, so its first frame is where it arose.
+* By the system, for its own errors which a program can catch. For now,
+  those are the errors of values and calls (an index out of range,
+  `core.problem.IndexOutOfRange@1 { index, length }`, a missing key, a
+  wrong argument, and so on; the [errors
+  catalog](../flan/errors.md#runtime-errors) names each one's problem). Its
+  stack is captured as it leaves the function it arose in, or at the `try`
+  it reaches first, so its first frame is where it arose.
 
 Making an error, with its stack, takes time in proportion to how deep the
 calls are; throwing one already made does not.

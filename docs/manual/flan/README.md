@@ -868,12 +868,15 @@ $ fvi --no-read 'throw #my.Oops@1 { x: 1 }'
 program:1:1-25: #my.Oops@1{x:1}
 ```
 
-**What a `catch` catches, for now:** this is the first stage of errors as
-values. A `catch` catches every `Error` a `throw` throws, and of the
-system's own errors only those converted to problems so far, which is one:
-an index out of range (`core.problem.IndexOutOfRange@1 { index, length }`).
-Every other runtime error passes through a `try` uncaught, as it did before,
-and so do a program's own syntax errors, which arise before it runs.
+**What a `catch` catches, for now:** a `catch` catches every `Error` a
+`throw` throws, and of the system's own errors those converted to problems
+so far: the errors of values and calls, such as an index out of range
+(`core.problem.IndexOutOfRange@1 { index, length }`), a missing key, a
+method or getter a value lacks, a wrong argument or count of arguments, and
+`void` where a value is needed (the [errors catalog](./errors.md#runtime-errors)
+names each one's problem). Every other runtime error passes through a `try`
+uncaught, as it did before, and so do a program's own syntax errors, which
+arise before it runs.
 
 ### Functions
 

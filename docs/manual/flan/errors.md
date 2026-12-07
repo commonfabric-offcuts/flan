@@ -898,6 +898,10 @@ unbound variable:
   what is used from a `core:` source, such as `import { json } from
   core:dataFormats` ``; and for `globals`, ``; import `args`, `argv`, or
   `env` from `cap:` ``.
+  Its problem is `core.problem.UnboundVariable@1 { reference }`, `reference` a
+  string. A program can catch it where it arises as the program runs (from an
+  AST made otherwise than by parsing); one found before the program runs is
+  not catchable by the program.
 
 Three runtime errors are found when a program is prepared, before any of it
 is evaluated: an [import](./README.md#imports) of what is not there. Each is
@@ -928,6 +932,8 @@ evaluated:
   to a variable not declared optional, is
   ``Cannot use an expression which produces `void` as the value of a
   variable not declared with `?`.``
+  Its problem is `core.problem.NotAVariable@1 { reference }`, `reference` a
+  string.
 
 ### Runtime error catalog
 
@@ -940,51 +946,64 @@ evaluated:
   entry below instead.) In this and the method entries, `<name>` is written
   as an identifier when it is one and as a string literal otherwise:
   `."op []"`.
+  Its problem is `core.problem.TypeLacksGetter@1 { name, type }`.
 * `Cannot index a value of type `<type>`.` -- A bracket form on a value
   whose type does not take one: the method `op []` is not one of its methods,
   reported in words for the bracket form. (The same method call written
   `."op []"(key)` reports the method entry below instead.)
+  Its problem is `core.problem.NotIndexable@1 { type }`.
 * `Index must be an `int`; got a value of type `<keyType>`.` -- A
   bracket form on an array, string, or `blob` whose key is not an `int`.
+  Its problem is `core.problem.IndexNotInt@1 { type }`.
 * `Cannot slice a value of type `<type>`.` -- A
   [slice form](./README.md#getter-calls-method-calls-bracket-forms-and-calls),
   or a call of the method `op [..]` or `op [..!]`, on a value whose type has
   no such method (one which is not an array, a string, or a `blob`).
+  Its problem is `core.problem.NotSliceable@1 { type }`.
 * ``Slice start must be an `int`; got a value of type `<type>`.``,
   ``Slice end must be an `int`; got a value of type `<type>`.`` -- A slice
   of an array, string, or `blob` whose start or end is not an `int`.
   Located at that bound.
+  Its problem is `core.problem.SliceBoundNotInt@1 { bound, type }`, `bound`
+  `@start` or `@end`.
 * ``Slice start must not be negative; got `<start>`.`` -- A slice whose
   start is less than `0`. Located at the start.
+  Its problem is `core.problem.SliceStartNegative@1 { start }`.
 * ``Slice end must not be less than its start (`<start>`); got `<end>`.``
   -- A slice whose end is less than its start, with either separator (so
   an inclusive slice is never empty, and an exclusive one is empty where
   the two are equal). Located at the end.
+  Its problem is `core.problem.SliceEndBeforeStart@1 { start, end }`.
 * `Index <index> out of range (length <length>).` -- An `int` index on an
   array, string, or `blob` which is negative or not less than the length.
   `<index>` and `<length>` are plain decimal. This is the system problem
   `core.problem.IndexOutOfRange@1 { index, length }`, which a program can
-  [catch](./README.md#errors-as-values-try-and-throw) (the first converted to
-  one). (A bracket form in a position
+  [catch](./README.md#errors-as-values-try-and-throw). (A bracket form in a
+  position
   which [accepts `void`](./README.md#producing-void) produces `void` for it
   instead, as it does for the two errors after the next.)
 * `Cannot get index <index>: it is a hole.` -- An in-range array index at
   which the array has a hole.
+  Its problem is `core.problem.IndexIsHole@1 { index }`.
 * `Record key must be a `symbol` or `string`; got a value of type
   `<keyType>`.` -- A bracket form on a record whose key is neither a symbol
   nor a string. (A record's keys are symbols; a string names the key of the
   same name.)
+  Its problem is `core.problem.RecordKeyWrongType@1 { type }`.
 * `No such key: `<key>`.` -- A key not present in the record. `<key>` is the
   key's name.
+  Its problem is `core.problem.NoSuchKey@1 { key }`.
 * `Cannot call `.<name>()` on a value of type `<type>`.` -- A method call
   whose `<name>` is not a method the value's type has. (A method exists only
   as a type's method, under its whole name: a method call with the name from
   a getter call, such as `.length()`, is this error, since the type's method is
   `get length`.)
+  Its problem is `core.problem.TypeLacksMethod@1 { name, type }`.
 * `Cannot call a value of type `<type>`.` -- A call of a value whose
   type cannot be called: the method `op ()` is not one of its methods,
   reported in words for a call. (The same method call written
   `."op ()"(...)` reports the method entry above instead.)
+  Its problem is `core.problem.NotCallable@1 { type }`.
 * When the receiver is an [`object`](../runtime/object.md), a method it
   lacks is reported of the object, by its name, and not of its type, since
   which methods an object has is a matter of the object:
@@ -995,6 +1014,10 @@ evaluated:
   object which is not a function). An object with no name is not named:
   `` Cannot call an object which has no method `op ()`. ``, and likewise
   for the others.
+  Their problem is `core.problem.ObjectLacksMethod@1 { form, object?, name?
+  }`: `form` is `@getter`, `@method`, `@bracket`, `@call`, or `@slice`;
+  `object` is the object's name, absent for an object with none; and `name` is
+  the getter's or method's, absent for a bracket form and a call.
 * `` Cannot use an expression which produces `void` as <use>. `` -- An
   expression which [produces `void`](./README.md#producing-void) where a value
   is required. `<use>` says what the value was for: `the receiver of a getter
@@ -1009,6 +1032,7 @@ evaluated:
   values and spreads' operands are method arguments: see
   [`intrinsics`](../runtime/intrinsics.md), [arrays](./ast.md#arrays), and
   [records](./ast.md#records).)
+  Its problem is `core.problem.VoidUsed@1 { use }`, `use` a string.
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry:
@@ -1021,19 +1045,29 @@ evaluated:
   arguments; got <actual>.` when it has one optional parameter, and
   `... takes <least> through <most> arguments ...` when it has more, as
   `` Function `f` takes 1 through 3 arguments; got 4. ``
+  Its problem is `core.problem.ArgCount@1 { callee, name?, least, most?,
+  actual }`, `callee` `@function`, `name` absent for a function with none,
+  `least` and `most` the same for an exact count, and `most` absent for "at
+  least".
 * ``Function `<name>` takes no keyword argument `<keyword>`.`` -- A call of a
   [function](../runtime/function.md) with a [keyword
   argument](./README.md#keyword-arguments) it has no keyword parameter for,
   and no keyword rest parameter (`Function takes ...` for a function with
   no name). Located at the call.
+  Its problem is `core.problem.KeywordUnknown@1 { callee, name?, key }`,
+  `callee` `@function`.
 * ``Function `<name>` requires the keyword argument `<keyword>`.`` -- A call
   of a function without the keyword argument one of its required keyword
   parameters takes (`Function requires ...` for a function with no name).
   Located at the call.
+  Its problem is `core.problem.KeywordMissing@1 { callee, name?, key }`,
+  `callee` `@function`.
 * ``Method `.<name>()` takes no keyword argument `<keyword>`.`` -- A method
   call with a keyword argument the method does not take, as
   `` Method `.concat()` takes no keyword argument `k`. `` Located at the
   call.
+  Its problem is `core.problem.KeywordUnknown@1 { callee, name?, key }`,
+  `callee` `@method`.
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
@@ -1041,6 +1075,8 @@ evaluated:
   `` Method `."get length"()` takes 0 arguments; got 1. `` A method with an
   optional argument says `takes <least> or <most> arguments`, as
   `` Method `.break()` takes 0 or 1 arguments; got 2. ``
+  Its problem is `core.problem.ArgCount@1 { callee, name?, least, most?,
+  actual }`, `callee` `@method`, as for a function.
 * `Method `.<name>()` takes an even number of arguments; got <actual>.` -- A
   call of a method which takes its arguments in pairs, the intrinsics
   object's `.record()`, with an odd number of them: `intrinsics.record(@a)`
@@ -1049,6 +1085,8 @@ evaluated:
   `.with()`, says `takes one argument or an even number of them`, as
   `` Method `.with()` takes one argument or an even number of them; got
   3. ``
+  Its problem is `core.problem.ArgsUnpaired@1 { callee, name, actual, single
+  }`, `single` whether the method also takes one argument alone.
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
   `<actual>`.` -- A method argument of the wrong type. `<index>` is the
   argument's position, counting from 1. `.hash()` expects a `symbol`, so
@@ -1056,6 +1094,8 @@ evaluated:
   type `symbol`; got `string`. `` Where an argument may be of more than one
   type, `<expected>` lists them, joined by `or`: a record key given to
   `.with()` is ``must be a value of type `symbol` or `string` ``.
+  Its problem is `core.problem.ArgWrongType@1 { callee, name, index, expected,
+  got }`, `expected` an array of the type names.
 * `Argument <index> of `.<name>()` must be an object of class `<class>`; got
   <what>.` -- A method argument which must be an object of a class, but is
   not: `<what>` is `` a value of type `<type>` `` or, for an object of
@@ -1065,10 +1105,13 @@ evaluated:
   a value of type `int`. `` (A function which does not take two arguments
   is the function's own count error, `Function takes ...`, at the call of
   `forEach`.)
+  Its problem is `core.problem.ArgWrongClass@1 { callee, name, index, class,
+  gotType, gotClass? }`, `gotClass` absent for a value which is not an object.
 * `Argument <index> of `.<name>()` must not be negative; got `<value>`.` --
   A method argument which is a count, of an `int` less than 0. `<value>` is
   the argument in plain decimal: `intrinsics.emptyArray(-1)` is
   `` Argument 1 of `.emptyArray()` must not be negative; got `-1`. ``
+  Its problem is `core.problem.ArgNegative@1 { callee, name, index, value }`.
 * `Argument <index> of `.<name>()` must be from <least> to <most>; got
   `<value>`.` -- A method argument which is an `int` outside the range the
   method takes. `<value>` is the argument in plain decimal:
@@ -1076,6 +1119,8 @@ evaluated:
   `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``, and so
   is a byte to search a `blob` for: `#0x[01].locate(256)` is
   `` Argument 1 of `.locate()` must be from 0 to 255; got `256`. ``
+  Its problem is `core.problem.ArgOutOfRange@1 { callee, name, index, least,
+  most, value }`.
 * `Argument <index> of `.<name>()` must be <expected>; got <what>.` -- A
   method argument of the right type which is not a value the method takes
   in that place. A string's search methods take a one-code-point string as
@@ -1087,6 +1132,9 @@ evaluated:
   `resolvePalette()` must be one of three symbols, so `resolvePalette({},
   @none)` is `` Argument 2 of `resolvePalette()` must be `@ansi16`,
   `@xterm256`, or `@rgb`; got `@none`. ``
+  Its problem is `core.problem.ArgWrongValue@1 { callee, name, index,
+  expected, got }`, `expected` and `got` strings, the phrases the message
+  reads.
 * `Argument <index> of `.<name>()` must be <expected>: <problem>` -- A
   method argument of the right type which is not well-formed as what the
   method takes, where what is wrong with it is a sentence of its own,
@@ -1097,11 +1145,15 @@ evaluated:
   and `overlayPalette({}, { bogus: {} })` is `` Argument 2 of
   `overlayPalette()` must be a palette record: Unknown span kind:
   `bogus`. ``
+  Its problem is `core.problem.ArgNotWellFormed@1 { callee, name, index,
+  expected, why }`, `expected` and `why` strings, `why` the sentence
+  `<problem>`.
 * `Argument <index> of `.<name>()` must not have holes; index <hole> is a
   hole.` -- An array argument with a hole where the method takes only
   elements, as the run an array's `.locateSeq()` and its kin look for:
   `[1, 2].locateSeq([1, void])` is `` Argument 1 of `.locateSeq()` must
   not have holes; index 1 is a hole. ``
+  Its problem is `core.problem.ArgHasHole@1 { callee, name, index, hole }`.
 * `The result of the function given to `.<name>()` must be <expected>; got
   <what>.` -- A result of the function given to a method, which is not what
   the method needs of it, located at the method's call. `<what>` is
@@ -1114,6 +1166,8 @@ evaluated:
   array's `.map()` take any result, `void` included.) A `.filter()` needs a
   `boolean`: `[1].filter(fn (i, v) => 1)` is `` The result of the function
   given to `.filter()` must be a `boolean`; got `int`. ``
+  Its problem is `core.problem.GivenFunctionResult@1 { method, expected, got
+  }`, `expected` and `got` strings, the phrases the message reads.
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hash(@md5)` reports
@@ -1149,6 +1203,9 @@ evaluated:
   An [`if`](./README.md#if)'s test which produces a value other than a
   `boolean` reports `If test`, at the test: `if (1) { => 2 }` reports
   `` If test must be a value of type `boolean`; got `int`. ``
+  Its problem is `core.problem.PartWrongType@1 { part, expected, got }`,
+  `part` a string (`arguments`, say) and `expected` an array of the type
+  names.
 * ``Cannot <verb> values of different types: `<type>`, `<type>`.`` -- An
   [arithmetic operator](./README.md#arithmetic-operators) (`+`, `-`, `*`,
   `/`, `%`, or `**`, which call the intrinsics object's methods of those
@@ -1240,6 +1297,7 @@ evaluated:
   arguments (here the spread's operand, `[1, void * 3]`), and
   `it.f(0, ...[1, void])` reports index 2, located at the argument list,
   `(0, ...[1, void])`.
+  Its problem is `core.problem.ArgsHaveHole@1 { index }`.
 * The messages of a [stream](../runtime/streams.md)'s methods and a
   [data format](../runtime/data-formats.md)'s `write`:
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
@@ -1362,6 +1420,9 @@ evaluated:
   loop has finished.`` (whatever loop form made them); and for the
   [exit breaker](../runtime/breaker.md#the-exit-breaker)'s, `exit`,
   ``Cannot exit: the program has finished.``
+  Its problem is `core.problem.BreakerFinished@1 { breaker? }`, `breaker` the
+  name the breaker is bound to (`@"break return"`, `@exit`, `@"break k"`, and
+  so on), absent if it has none.
 
 ### Errors as values
 
@@ -1387,15 +1448,34 @@ These are the runtime errors of [`try` and
 
 An uncaught `Error` itself is reported as a runtime error is, at the span of
 its stack's first frame (with no location if its stack is empty), and with
-its problem's message: the catalog's for a system problem (above, so far
-only `Index <index> out of range (length <length>).`) and the compact
-`debug` form of any other pickle (`#my.Oops@1{x:1}`).
+its problem's message: the catalog's for a system problem (an entry above
+which names its problem) and the compact `debug` form of any other pickle
+(`#my.Oops@1{x:1}`).
 
-**What can be caught** (the first stage of errors as values): every `Error`
-a `throw` throws, and the system's errors converted to problems so far,
-which is one, `Index <index> out of range (length <length>).` Every other
-runtime error in this catalog passes through a `catch`, as do a program's
-own syntax and AST errors, which arise before it runs.
+**What can be caught**, for now: every `Error` a `throw` throws, and the
+system's errors converted to problems so far, which are the entries above
+that name their problem (`Its problem is …`): the errors of values and
+calls, such as indexing, keys, slices, method and function arguments and
+their counts, keyword arguments, `void` where a value is needed, getters
+and methods a value lacks, unbound and non-variable names, and finished
+breakers. Every other runtime error in this catalog passes through a
+`catch`, as do a program's own syntax and AST errors and the errors found
+when a program is prepared (an unbound variable `fvi` finds first, an
+import of what is not there), which arise before it runs.
+
+**A system problem's payload** is a record of the facts its message is made
+from, each a Flan value by what it is: a name (of a type, a class, a
+method, a function, a key, an object, or a breaker), or a word from a small
+fixed set, is a `symbol`; a count, an index, a position, or a bound is an
+`int`; words or a phrase the message reads as is (what an argument must
+be, say), and a reference as a program writes it, are a `string`; a list
+of names is an `array` of `symbol`s; and a yes or no is a `boolean`. A
+field written with a `?` (`name?`) may be absent. The problems about one
+argument of a call share their first fields, `{ callee, name, index, ... }`:
+`callee` is `@method` for a method call and `@function` for a call of a
+built-in function (whose messages word the call as `` `<name>()` `` rather
+than `` `.<name>()` ``), `name` is the method's or function's name, and
+`index` the argument's position, counting from 1.
 
 ### FVAL1 encoding errors
 
