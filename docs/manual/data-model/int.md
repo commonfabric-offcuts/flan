@@ -102,6 +102,9 @@ $ fvi --no-read '(1).type; (-42).type'
 
 ## Methods
 
+These are the methods of the [class](../runtime/class.md) `Int`, which every
+value of type `int` is of; `Int` is under `Value`.
+
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@int`, an `int` has:
 

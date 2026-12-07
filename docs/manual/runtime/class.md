@@ -1,23 +1,57 @@
 Runtime library: classes
 ========================
 
-A **class** is the [object](./object.md) that `.class` yields: every object
-is of a class, which says what the object does. A class is itself an
-object, so it has an [`iota`](./iota.md), is
+A **class** is the [object](./object.md) that `.class` yields: every value
+is of a class, which says what the value does, as its methods. A class is
+itself an object, so it has an [`iota`](./iota.md), is
 [equal](../data-model/README.md#equality) only to itself, and is of a class,
 `Class`, the class of classes, which is its own class.
 
-Values which are not objects (`int`, `string`, `record`, and the other data
-types) have no class; `.type` names what they are.
+A value's class and its [type](../data-model/README.md) answer different
+questions. `.type`, a [`symbol`](../data-model/symbol.md), says what a value
+is as data, which is what the formats and the comparisons go by; `.class`
+says what it does. Each data type's values are of one class, `Int` for
+`int`s and so on, and an `iota` is of the class `Iota`; every
+[object](./object.md) has the type `object`, whatever its class.
 
-## The classes there are
+## The class tree
 
-Each class is reached by name in [`core:base`](./imports.md#core), one of
-the system's namespaces for general use:
+```
+Base
+├── Value     Array, Blob, Boolean, Float, Hash, Int, Null,
+│             Pickle, Quant, Record, String, Symbol, Undefined
+└── Object    Breaker, Class, Error, FileSystem, Function, InputStream,
+              Intrinsics, Iota, OutputStream, Terminal
+```
 
 * `Base` -- The root: every class is under it, and it has no
   superclass.
+* `Value` -- The values without identity, which are
+  [compared](./comparison.md) by their contents: the classes of the data
+  types are under it. `Value` means "compared by contents", not "pure
+  data": a record holding [`stdout`](./streams.md) is a `Value`, of the
+  class `Record`, though it contains an identity-bearing object. (A test for
+  a value with no identity anywhere in it is to come with the evaluator of
+  programs in a vat of their own.)
+* `Object` -- The [identity-bearing](./README.md#identity-bearing-objects)
+  values: `Iota`, and the classes of objects.
+
+`Value` and `Object` are abstract: no value's class is either of them.
+
+The classes under `Value`, one per data type, each its type's name
+capitalized:
+
+* `Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Null`,
+  `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined` -- The
+  classes of the values of [those types](../data-model/README.md). Every
+  [pickle](../data-model/pickle.md) is of the class `Pickle`, whatever its
+  tag. These classes are closed: what their values do is fixed by the data
+  model, so no class is under them, and none can be.
+
+The classes under `Object`:
+
 * `Class` -- The class of classes.
+* `Iota` -- [`iota`s](./iota.md).
 * `Function` -- [Functions](./function.md).
 * `OutputStream` -- [Output streams](./streams.md).
 * `InputStream` -- [Input streams](./streams.md#input-streams).
@@ -27,26 +61,34 @@ the system's namespaces for general use:
 * `Terminal` -- The [terminal object](./terminal.md).
 * `Error` -- [Errors](./error.md).
 
-The superclass of each class but `Base` is `Base`.
-
-The classes are built-in objects: each has a name, and its `iota` a
-negative sequence number, as every built-in object's has (see
+Each class is reached by name in [`core:base`](./imports.md#core), one of
+the system's namespaces for general use. The classes are built-in objects:
+each has a name, and its `iota` a negative sequence number, as every
+built-in object's has (see
 [identity-bearing objects](./README.md#identity-bearing-objects)). They are
 the same in every [vat](./README.md#vats).
 
 ## Methods
 
+Every value has `.class`, one of the
+[universal methods](../data-model/README.md#universal-methods): the value's
+class.
+
+```
+$ fvi --no-read --write-format=debug:compact '[(1).class, "a".class, {}.class, #t@1(1).class, iota().class, stdout.class]'
+[#object(Int),#object(String),#object(Record),#object(Pickle),#object(Iota),#object(OutputStream)]
+```
+
 A class has what every object has, and:
 
 * `.name` -- The class's name, a [`symbol`](../data-model/symbol.md):
-  `@Function`, `@Class`, and so on.
+  `@Function`, `@Int`, and so on.
 * `.superclass` -- The class's superclass, or `void` for `Base`.
-* `.isInstance(<value>)` -- Whether the value is an object whose class is
-  this class or a class under it, a [`boolean`](../data-model/boolean.md).
-  A value which is not an object is an instance of no class.
+* `.isInstance(<value>)` -- Whether the value's class is this class or a
+  class under it, a [`boolean`](../data-model/boolean.md).
 
 ```
-$ fvi --no-read --write-format=compact 'import { Base, Class, Function } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Base'
+$ fvi --no-read --write-format=compact 'import { Base, Class, Function, Object } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Object'
 true
 @Function
 true
@@ -54,11 +96,9 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'import { Base, Class, Function } from core:base; Base.isInstance(stdout); Function.isInstance(stdout); Class.isInstance(Function); Base.isInstance(1)'
-true
-false
-true
-false
+$ fvi --no-read --write-format=compact 'import { Base, Class, Function, Int, Object, Value } from core:base; [Base.isInstance(stdout), Function.isInstance(stdout), Class.isInstance(Function)]; [Int.isInstance(1), Value.isInstance(1), Base.isInstance(1), Object.isInstance(1)]'
+[true,false,true]
+[true,true,true,false]
 ```
 
 Classes are compared as objects are: two classes are of the one class,
@@ -69,9 +109,9 @@ compare them, equal only when they are the same class.
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes a
 class as it writes any object, by its name. The interchange formats do not
-write one.
+write one, and a value's written form never mentions its class.
 
 ```
-$ fvi --no-read --write-format=debug:compact 'import { Base } from core:base; [stdout.class, Base]'
-[#object(OutputStream),#object(Base)]
+$ fvi --no-read --write-format=debug:compact 'import { Base } from core:base; [stdout.class, Base, (1).class]'
+[#object(OutputStream),#object(Base),#object(Int)]
 ```

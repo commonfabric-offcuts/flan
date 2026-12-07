@@ -110,6 +110,9 @@ takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 
 ## Methods
 
+These are the methods of the [class](../runtime/class.md) `Symbol`, which
+every value of type `symbol` is of; `Symbol` is under `Value`.
+
 Besides the [universal methods](README.md#universal-methods), under which
 a symbol's `.type` is `@symbol`, a symbol has:
 

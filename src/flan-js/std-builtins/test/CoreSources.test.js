@@ -23,12 +23,18 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('base');
 
     expect([...record.keys()].sort()).toStrictEqual([
-      'Base', 'Breaker', 'Class', 'Error', 'FileSystem', 'Function',
-      'InputStream', 'Intrinsics', 'OutputStream', 'Terminal'
+      'Array', 'Base', 'Blob', 'Boolean', 'Breaker', 'Class', 'Error',
+      'FileSystem', 'Float', 'Function', 'Hash', 'InputStream', 'Int',
+      'Intrinsics', 'Iota', 'Null', 'Object', 'OutputStream', 'Pickle',
+      'Quant', 'Record', 'String', 'Symbol', 'Terminal', 'Undefined', 'Value'
     ]);
     expect([...record.values()].every((v) => v instanceof FabricClass))
       .toBe(true);
     expect(record.getElseNull('Base')).toBe(FabricClass.BASE);
+    expect(record.getElseNull('Value')).toBe(FabricClass.VALUE);
+    expect(record.getElseNull('Object')).toBe(FabricClass.OBJECT);
+    expect(record.getElseNull('Int'))
+      .toBe(FabricClass.typeClassForNameElseNull('Int'));
   });
 
   test('`core:dataFormats` holds the data formats', () => {

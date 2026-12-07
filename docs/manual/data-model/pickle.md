@@ -260,6 +260,9 @@ program:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 
 ## Methods
 
+These are the methods of the [class](../runtime/class.md) `Pickle`, which
+every pickle is of, whatever its tag; `Pickle` is under `Value`.
+
 Besides the [universal methods](README.md#universal-methods), under which
 a pickle's `.type` is `@pickle` (and notably not its tag), a pickle
 has:

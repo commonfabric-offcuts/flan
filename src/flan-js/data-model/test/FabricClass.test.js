@@ -1,6 +1,7 @@
 import {
-  FabricBoolean, FabricClass, FabricFunction, FabricInt, FabricIota,
-  FabricObject, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
+  FabricInt, FabricIota, FabricNull, FabricObject, FabricPickle,
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
@@ -26,7 +27,7 @@ describe('FabricClass', () => {
     const cls = FabricClass.CLASS;
 
     expect(cls.classNameString).toBe('Class');
-    expect(cls.superclass).toBe(FabricClass.BASE);
+    expect(cls.superclass).toBe(FabricClass.OBJECT);
     expect(cls['_model_get class']()).toBe(cls);
     expect(FabricClass.BASE['_model_get class']()).toBe(cls);
     expect(FabricFunction.CLASS['_model_get class']()).toBe(cls);
@@ -34,11 +35,83 @@ describe('FabricClass', () => {
     expect(cls.iota.sequence).toBe(-7n);
   });
 
-  test('`define()` makes a class whose superclass is `Base`', () => {
+  test('`Value` and `Object` are under `Base`, numbered -25 and -26', () => {
+    const { BASE, OBJECT, VALUE } = FabricClass;
+
+    expect(VALUE.classNameString).toBe('Value');
+    expect(VALUE.superclass).toBe(BASE);
+    expect(VALUE.iota.sequence).toBe(-25n);
+    expect(OBJECT.classNameString).toBe('Object');
+    expect(OBJECT.superclass).toBe(BASE);
+    expect(OBJECT.iota.sequence).toBe(-26n);
+  });
+
+  test.each`
+  typeName       | className      | sequence
+  ${'array'}     | ${'Array'}     | ${-27n}
+  ${'blob'}      | ${'Blob'}      | ${-28n}
+  ${'boolean'}   | ${'Boolean'}   | ${-29n}
+  ${'float'}     | ${'Float'}     | ${-30n}
+  ${'hash'}      | ${'Hash'}      | ${-31n}
+  ${'int'}       | ${'Int'}       | ${-32n}
+  ${'null'}      | ${'Null'}      | ${-33n}
+  ${'pickle'}    | ${'Pickle'}    | ${-34n}
+  ${'quant'}     | ${'Quant'}     | ${-35n}
+  ${'record'}    | ${'Record'}    | ${-36n}
+  ${'string'}    | ${'String'}    | ${-37n}
+  ${'symbol'}    | ${'Symbol'}    | ${-38n}
+  ${'undefined'} | ${'Undefined'} | ${-39n}
+  ${'iota'}      | ${'Iota'}      | ${-40n}
+  `('the class of a `$typeName` is `$className`, numbered $sequence', ({ typeName, className, sequence }) => {
+    const cls = /** @type {FabricClass} */ (
+      FabricClass.typeClassForNameElseNull(className));
+
+    expect(cls).toBeInstanceOf(FabricClass);
+    expect(cls.classNameString).toBe(className);
+    expect(cls.iota.sequence).toBe(sequence);
+    expect(cls.superclass).toBe(
+      (typeName === 'iota') ? FabricClass.OBJECT : FabricClass.VALUE);
+    expect(BaseFabricValue.typeClassOf(typeName)).toBe(cls);
+  });
+
+  test('every value has a class, `get class`', () => {
+    const intClass = FabricClass.typeClassForNameElseNull('Int');
+    const iota     = new FabricIota(5n);
+
+    expect(new FabricInt(1n)['_model_get class']()).toBe(intClass);
+    expect(FabricClass.classOf(new FabricInt(1n))).toBe(intClass);
+    expect(new FabricString('a')['_model_get class']())
+      .toBe(FabricClass.typeClassForNameElseNull('String'));
+    expect(new FabricArray([])['_model_get class']())
+      .toBe(FabricClass.typeClassForNameElseNull('Array'));
+    expect(new FabricRecord([])['_model_get class']())
+      .toBe(FabricClass.typeClassForNameElseNull('Record'));
+    expect(FabricNull.INSTANCE['_model_get class']())
+      .toBe(FabricClass.typeClassForNameElseNull('Null'));
+    expect(iota['_model_get class']())
+      .toBe(FabricClass.typeClassForNameElseNull('Iota'));
+    expect(aFunction['_model_get class']()).toBe(FabricFunction.CLASS);
+  });
+
+  test('every pickle is of the class `Pickle`, whatever its tag', () => {
+    const pickleClass = FabricClass.typeClassForNameElseNull('Pickle');
+    const one = new FabricPickle(new FabricSymbol('a'), new FabricInt(1n));
+    const two = new FabricPickle(new FabricSymbol('b'), new FabricRecord([]));
+
+    expect(one['_model_get class']()).toBe(pickleClass);
+    expect(two['_model_get class']()).toBe(pickleClass);
+  });
+
+  test('`typeClassForNameElseNull()` is `null` for no such class', () => {
+    expect(FabricClass.typeClassForNameElseNull('Function')).toBeNull();
+    expect(FabricClass.typeClassForNameElseNull('Nope')).toBeNull();
+  });
+
+  test('`define()` makes a class whose superclass is `Object`', () => {
     const cls = FabricClass.define('Thing', -99n);
 
     expect(cls.classNameString).toBe('Thing');
-    expect(cls.superclass).toBe(FabricClass.BASE);
+    expect(cls.superclass).toBe(FabricClass.OBJECT);
     expect(cls.iota.sequence).toBe(-99n);
     expect(cls.iota.name).toBe('Thing');
   });
@@ -66,17 +139,37 @@ describe('FabricClass', () => {
     expect(fnClass.isInstance(CLASS)).toBe(false);
   });
 
-  test('`isInstance()` is false for a value which is not an object', () => {
-    expect(FabricClass.BASE.isInstance(new FabricInt(1n))).toBe(false);
+  test('`isInstance()` covers values which are not objects', () => {
+    const { BASE, OBJECT, VALUE } = FabricClass;
+    const intClass  = FabricClass.typeClassForNameElseNull('Int');
+    const iotaClass = FabricClass.typeClassForNameElseNull('Iota');
+    const one       = new FabricInt(1n);
+    const iota      = new FabricIota(5n);
+
+    expect(intClass?.isInstance(one)).toBe(true);
+    expect(VALUE.isInstance(one)).toBe(true);
+    expect(BASE.isInstance(one)).toBe(true);
+    expect(OBJECT.isInstance(one)).toBe(false);
     expect(FabricFunction.CLASS.isInstance(new FabricSymbol('Function')))
       .toBe(false);
+    expect(iotaClass?.isInstance(iota)).toBe(true);
+    expect(OBJECT.isInstance(iota)).toBe(true);
+    expect(VALUE.isInstance(iota)).toBe(false);
+    expect(OBJECT.isInstance(aFunction)).toBe(true);
+    expect(VALUE.isInstance(aFunction)).toBe(false);
   });
 
   test('`_model_isInstance()` gives a `boolean`', () => {
     expect(FabricClass.BASE._model_isInstance(aFunction))
       .toBe(FabricBoolean.TRUE);
-    expect(FabricClass.BASE._model_isInstance(new FabricInt(1n)))
+    expect(FabricClass.OBJECT._model_isInstance(new FabricInt(1n)))
       .toBe(FabricBoolean.FALSE);
+  });
+
+  test('an `iota`\'s `iota` is itself', () => {
+    const iota = new FabricIota(5n);
+
+    expect(iota['_model_get iota']()).toBe(iota);
   });
 
   test('a class is equal only to itself, and ordered by its `iota`', () => {

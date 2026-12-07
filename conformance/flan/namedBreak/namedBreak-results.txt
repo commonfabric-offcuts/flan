@@ -65,7 +65,7 @@ $ fvi --no-read --write-format=compact 'block k { while (true) { break k => @blo
 # of class `Breaker`, passed and called with its method `break`.
 #
 
-$ fvi --no-read --write-format=compact 'import { Base, Breaker } from core:base; block k { => [(breaker k).class == Breaker, breaker k.class.name, Breaker.superclass == Base] }'
+$ fvi --no-read --write-format=compact 'import { Breaker, Object } from core:base; block k { => [(breaker k).class == Breaker, breaker k.class.name, Breaker.superclass == Object] }'
 [true,@Breaker,true]
 --
 

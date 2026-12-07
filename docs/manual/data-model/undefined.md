@@ -38,6 +38,9 @@ Flan adds nothing to the FVAL1 syntax of `undefined`.
 
 ## Methods
 
+`undefined` is of the [class](../runtime/class.md) `Undefined`, which is under
+`Value`.
+
 `undefined` has only the [universal methods](README.md#universal-methods),
 under which its `.type` is `@undefined`.
 

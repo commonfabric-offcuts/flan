@@ -85,6 +85,14 @@ export class FabricIota extends BaseFabricValue {
   }
 
   /**
+   * @returns {FabricIota} The model method `get iota`: this `iota` itself,
+   * since an `iota` is its own identity.
+   */
+  ['_model_get iota']() {
+    return this;
+  }
+
+  /**
    * @returns {?FabricString} The model method `get name`: the name, or
    * `null`, which is to say `void`, if there is none. It is made through the
    * base class, since `FabricString` depends (through `FabricFunction`,

@@ -57,30 +57,32 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# A class's class is `Class`, which is its own class. Every class but `Base`
-# has `Base` as its superclass; `Base` has none.
+# A class's class is `Class`, which is its own class. The classes of objects
+# (`Class` included) are under `Object`; `Object` and `Value` are under
+# `Base`, which has no superclass.
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Base, Class, Function } from core:base; stdout.class.class == Class; Class.class == Class; Class.class.class.name; Function.superclass == Base; Class.superclass == Base; Base.superclass ?? @none'
+  'import { Base, Class, Function, Object, Value } from core:base; stdout.class.class == Class; Class.class == Class; Class.class.class.name; Function.superclass == Object; Class.superclass == Object; [Object.superclass == Base, Value.superclass == Base]; Base.superclass ?? @none'
 true
 true
 @Class
 true
 true
+[true,true]
 @none
 --
 
 #
-# `isInstance()` says whether a value is an object of the class or of a class
-# under it. A value which is not an object is an instance of no class.
+# `isInstance()` says whether a value's class is the class or a class under
+# it. Every value has a class, so `Base` holds of every value.
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Base, Class, Function, InputStream, OutputStream } from core:base; import { json } from core:dataFormats; [Function.isInstance(iota), Function.isInstance(stdout), OutputStream.isInstance(stderr), InputStream.isInstance(stdout)]; [Base.isInstance(iota), Base.isInstance(intrinsics), Base.isInstance(Base), Class.isInstance(Base), Class.isInstance(iota)]; [Base.isInstance(1), Base.isInstance(iota.iota), Base.isInstance(json), Function.isInstance(@Function)]'
+  'import { Base, Class, Function, InputStream, OutputStream, Symbol } from core:base; import { json } from core:dataFormats; [Function.isInstance(iota), Function.isInstance(stdout), OutputStream.isInstance(stderr), InputStream.isInstance(stdout)]; [Base.isInstance(iota), Base.isInstance(intrinsics), Base.isInstance(Base), Class.isInstance(Base), Class.isInstance(iota)]; [Base.isInstance(1), Base.isInstance(iota.iota), Base.isInstance(json), Function.isInstance(@Function), Symbol.isInstance(@Function)]'
 [true,false,true,false]
 [true,true,true,true,false]
-[false,false,false,false]
+[true,true,true,false,true]
 --
 
 $ fvi --no-read 'import { Base } from core:base; Base.isInstance()'
@@ -130,51 +132,14 @@ program:1:1-37: Cannot import `NoSuchClass` from `core:base`: it has no `NoSuchC
 exit 2
 
 #
-# Only an object has a class: a value of any other type has no such getter,
-# an `iota` (an object's or one a call makes) included.
+# Every value has a class, not only an object: a data type's values are of
+# its class, and an `iota` (an object's or one a call makes) is of `Iota`.
+# (`classes.txt` in `flan/classes/` covers every type.)
 #
 
-$ fvi --no-read '(1).class'
+$ fvi --no-read --write-format=debug:compact '[(1).class, "x".class, [1].class, (@Function).class, iota.iota.class, iota().class]'
+[#object(Int),#object(String),#object(Array),#object(Symbol),#object(Iota),#object(Iota)]
 --
-stderr:
-program:1:1-9: Cannot get `.class` of a value of type `int`.
---
-exit 1
-
-$ fvi --no-read '"x".class'
---
-stderr:
-program:1:1-9: Cannot get `.class` of a value of type `string`.
---
-exit 1
-
-$ fvi --no-read '[1].class'
---
-stderr:
-program:1:1-9: Cannot get `.class` of a value of type `array`.
---
-exit 1
-
-$ fvi --no-read '(@Function).class'
---
-stderr:
-program:1:1-17: Cannot get `.class` of a value of type `symbol`.
---
-exit 1
-
-$ fvi --no-read 'iota.iota.class'
---
-stderr:
-program:1:1-15: Cannot get `.class` of a value of type `iota`.
---
-exit 1
-
-$ fvi --no-read 'iota().class'
---
-stderr:
-program:1:1-12: Cannot get `.class` of a value of type `iota`.
---
-exit 1
 
 #
 # The getter takes no arguments.

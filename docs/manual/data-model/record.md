@@ -204,6 +204,9 @@ $ fvi --write-format=compact '{ ...it, a: void }; { a: 3, ...it }' <<<'{ a: 1, b
 
 ## Methods
 
+These are the methods of the [class](../runtime/class.md) `Record`, which
+every value of type `record` is of; `Record` is under `Value`.
+
 Besides the [universal methods](README.md#universal-methods), under which
 a record's `.type` is `@record`, a record has:
 

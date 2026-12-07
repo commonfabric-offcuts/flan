@@ -183,6 +183,9 @@ $ fvi --write-format=compact '[it[1..2], it[1..!2], it[2..], it[..!1], [void, 1,
 
 ## Methods
 
+These are the methods of the [class](../runtime/class.md) `Array`, which every
+value of type `array` is of; `Array` is under `Value`.
+
 Besides the [universal methods](README.md#universal-methods), under which
 an array's `.type` is `@array`, an array has:
 

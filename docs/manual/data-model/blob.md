@@ -129,6 +129,9 @@ $ fvi --no-read --write-format=compact '[#0x[01020304][1..2], #0x[01020304][..!1
 
 ## Methods
 
+These are the methods of the [class](../runtime/class.md) `Blob`, which every
+value of type `blob` is of; `Blob` is under `Value`.
+
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@blob`, a `blob` has:
 

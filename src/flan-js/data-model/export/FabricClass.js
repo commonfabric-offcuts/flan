@@ -9,16 +9,22 @@ import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A class, per the manual's runtime chapter: an object which is the class of
- * other objects, which `.class` yields. Its own class is `Class`, the class
- * of classes, which is its own class. Every class but `Base`, the root, has a
- * superclass.
+ * values, which `.class` yields; every value has one. Its own class is
+ * `Class`, the class of classes, which is its own class. Every class but
+ * `Base`, the root, has a superclass. Under `Base` are the two abstract
+ * classes `Value` (the classes of the data types, whose values are compared
+ * by their contents) and `Object` (the classes of identity-bearing values:
+ * `Iota` and the object classes).
  *
  * The built-in classes are made once and shared by every vat, as the
  * intrinsics object is: each has a fixed negative sequence number, after
  * those of the built-in objects (see "Built-in objects' sequence numbers" in
  * `docs/development/implementation-notes.md`). A class of objects is made
  * with {@link FabricClass.define} by the JS class of its objects, as that
- * class's static `CLASS`.
+ * class's static `CLASS`. The class of each data type's values, and of
+ * `iota`s, is made here, and registered with `BaseFabricValue` by type name
+ * (whose `get class` finds it there), since this module cannot import every
+ * value class.
  */
 export class FabricClass extends FabricObject {
   /** @type {string} The class's name. */
@@ -57,18 +63,13 @@ export class FabricClass extends FabricObject {
   }
 
   /**
-   * Indicates whether a value is an instance of this class: whether it is an
-   * object whose class is this one or a subclass of it. A value which is not
-   * an object has no class, and is an instance of none.
+   * Indicates whether a value is an instance of this class: whether its
+   * class is this one or a class under it.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {boolean} The answer.
    */
   isInstance(value) {
-    if (!(value instanceof FabricObject)) {
-      return false;
-    }
-
     /** @type {?FabricClass} */
     let cls = FabricClass.classOf(value);
 
@@ -119,25 +120,95 @@ export class FabricClass extends FabricObject {
   /** @type {FabricClass} The root class, `Base`. */
   static BASE = new FabricClass(new FabricIota(-6n, 'Base'), 'Base', null);
 
-  /** @type {FabricClass} The class of classes, `Class`. */
-  static CLASS =
-    new FabricClass(new FabricIota(-7n, 'Class'), 'Class', FabricClass.BASE);
+  /**
+   * @type {FabricClass} The abstract class of the values without identity,
+   * `Value`, whose classes are the data types'.
+   */
+  static VALUE =
+    new FabricClass(new FabricIota(-25n, 'Value'), 'Value', FabricClass.BASE);
 
   /**
-   * Gets the class of an object: its JS class's static `CLASS`.
-   *
-   * @param {FabricObject} object The object.
-   * @returns {FabricClass} Its class.
+   * @type {FabricClass} The abstract class of the identity-bearing values,
+   * `Object`.
    */
-  static classOf(object) {
-    const cls = /** @type {{ CLASS?: FabricClass }} */ (object.constructor);
+  static OBJECT = new FabricClass(
+    new FabricIota(-26n, 'Object'), 'Object', FabricClass.BASE);
 
-    return /** @type {FabricClass} */ (cls.CLASS);
+  /** @type {FabricClass} The class of classes, `Class`. */
+  static CLASS = new FabricClass(
+    new FabricIota(-7n, 'Class'), 'Class', FabricClass.OBJECT);
+
+  /**
+   * @type {ReadonlyArray<[string, string, bigint]>} The classes of the
+   * values which are not objects: for each, the type name, the class's name,
+   * and its sequence number. All but `Iota` are under `Value`; `Iota` is
+   * under `Object`.
+   */
+  static #TYPE_CLASSES = Object.freeze([
+    ['array',     'Array',     -27n],
+    ['blob',      'Blob',      -28n],
+    ['boolean',   'Boolean',   -29n],
+    ['float',     'Float',     -30n],
+    ['hash',      'Hash',      -31n],
+    ['int',       'Int',       -32n],
+    ['null',      'Null',      -33n],
+    ['pickle',    'Pickle',    -34n],
+    ['quant',     'Quant',     -35n],
+    ['record',    'Record',    -36n],
+    ['string',    'String',    -37n],
+    ['symbol',    'Symbol',    -38n],
+    ['undefined', 'Undefined', -39n],
+    ['iota',      'Iota',      -40n]
+  ]);
+
+  /**
+   * @type {Map<string, FabricClass>} The classes of the values which are not
+   * objects, by class name.
+   */
+  static #typeClassesByName = new Map();
+
+  /**
+   * @returns {Array<FabricClass>} The classes of the values which are not
+   * objects (the data types' and `Iota`), in the order of their sequence
+   * numbers.
+   */
+  static get TYPE_CLASSES() {
+    return [...FabricClass.#typeClassesByName.values()];
   }
 
   /**
-   * Makes a built-in class whose superclass is `Base`, for the JS class of
-   * its objects to hold as its static `CLASS`.
+   * Gets the class of a value: an object's, its JS class's static `CLASS`;
+   * any other value's, the class registered for its type.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {FabricClass} Its class.
+   */
+  static classOf(value) {
+    if (value instanceof FabricObject) {
+      const cls = /** @type {{ CLASS?: FabricClass }} */ (value.constructor);
+
+      return /** @type {FabricClass} */ (cls.CLASS);
+    }
+
+    return /** @type {FabricClass} */ (
+      FabricClass.typeClassOf(value.typeName));
+  }
+
+  /**
+   * Gets one of the classes of the values which are not objects, by its
+   * name.
+   *
+   * @param {string} className The class's name (`Int`, `Iota`, and so on).
+   * @returns {?FabricClass} The class, or `null` if there is none of the
+   *   name.
+   */
+  static typeClassForNameElseNull(className) {
+    return FabricClass.#typeClassesByName.get(className) ?? null;
+  }
+
+  /**
+   * Makes a built-in class whose superclass is `Object`, for the JS class
+   * of its objects to hold as its static `CLASS`.
    *
    * @param {string} className The class's name.
    * @param {bigint} sequence The fixed sequence number of its `iota`.
@@ -151,10 +222,20 @@ export class FabricClass extends FabricObject {
     }
 
     return new FabricClass(
-      new FabricIota(sequence, className), className, FabricClass.BASE);
+      new FabricIota(sequence, className), className, FabricClass.OBJECT);
   }
 
   static {
+    for (const [typeName, className, sequence] of FabricClass.#TYPE_CLASSES) {
+      const superclass =
+        (typeName === 'iota') ? FabricClass.OBJECT : FabricClass.VALUE;
+      const cls = new FabricClass(
+        new FabricIota(sequence, className), className, superclass);
+
+      FabricClass.#typeClassesByName.set(className, cls);
+      this._prot_registerTypeClass(typeName, cls);
+    }
+
     Object.freeze(this);
   }
 }
