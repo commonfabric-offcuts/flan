@@ -1,12 +1,13 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricInt, FabricRecord, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricArray, FabricBlob, FabricInt, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
 import { Coercion } from '#p/Coercion';
 
+const cls   = (t) => BaseFabricValue.typeClassOf(t);
 const sym   = (s) => new FabricSymbol(s);
 const value = (text) => Fval1Parser.parseOne(text);
 
@@ -40,7 +41,7 @@ describe('coerce()', () => {
   test('a value already of the type is itself', () => {
     const array = value('[1, 2]');
 
-    expect(Coercion.coerce(array, sym('array'))).toBe(array);
+    expect(Coercion.coerce(array, cls('array'))).toBe(array);
   });
 
   test.each`
@@ -57,27 +58,27 @@ describe('coerce()', () => {
     ${'[]'}                   | ${'blob'}   | ${'#0x[]'}
     ${'[{ key: @a, value: [1] }, { value: 2, key: @b }]'} | ${'record'} | ${'{a:[1],b:2}'}
     ${'[]'}                   | ${'record'} | ${'{}'}
-  `('$from as @$type is $expected', ({ from, type, expected }) => {
-    expectValue(Coercion.coerce(value(from), sym(type)), expected);
+  `('$from as the class of $type is $expected', ({ from, type, expected }) => {
+    expectValue(Coercion.coerce(value(from), cls(type)), expected);
   });
 
   test('a lone surrogate is one code point, both ways', () => {
     const lone   = new FabricString('x\udc00y');
     const array  = /** @type {FabricArray} */ (
-      Coercion.coerce(lone, sym('array')));
+      Coercion.coerce(lone, cls('array')));
     const middle = /** @type {FabricString} */ (array.getElseNull(1));
 
     expect(array.length).toBe(3);
     expect(middle.value).toBe('\udc00');
     expect(/** @type {FabricString} */ (
-      Coercion.coerce(array, sym('string'))).value).toBe('x\udc00y');
+      Coercion.coerce(array, cls('string'))).value).toBe('x\udc00y');
   });
 
   test('round trips', () => {
     for (const fval of ['"héllo 😀"', '#0x[00017f80ff]', '{ a: 1, "b c": [2] }']) {
       const original = value(fval);
-      const array    = Coercion.coerce(original, sym('array'));
-      const back     = Coercion.coerce(array, sym(original.typeName));
+      const array    = Coercion.coerce(original, cls('array'));
+      const back     = Coercion.coerce(array, cls(original.typeName));
 
       expect(back.equals(original)).toBe(true);
     }
@@ -98,22 +99,23 @@ describe('coerce()', () => {
     ${'[{ k: @a, value: 1 }]'}             | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'[{ key: "a", value: 1 }]'}          | ${'record'} | ${'Cannot convert an `array` to `record`: the `key` of element 0 is not a `symbol`.'}
     ${'[{ key: @a, value: 1 }, { key: @b, value: 2 }, { key: @a, value: 3 }]'} | ${'record'} | ${'Cannot convert an `array` to `record`: elements 0 and 2 have the same `key`.'}
-    ${'5'}                                 | ${'array'}  | ${'Cannot convert a value of type `int` to `array`.'}
-    ${'{ a: 1 }'}                          | ${'string'} | ${'Cannot convert a value of type `record` to `string`.'}
-    ${'"ab"'}                              | ${'blob'}   | ${'Cannot convert a value of type `string` to `blob`.'}
-  `('$from as @$type fails with: $message', ({ from, type, message }) => {
-    const error = thrownBy(() => Coercion.coerce(value(from), sym(type)));
+    ${'5'}                                 | ${'array'}  | ${'Cannot convert a value of type `int` to class `Array`.'}
+    ${'{ a: 1 }'}                          | ${'string'} | ${'Cannot convert a value of type `record` to class `String`.'}
+    ${'"ab"'}                              | ${'blob'}   | ${'Cannot convert a value of type `string` to class `Blob`.'}
+  `('$from as the class of $type fails with: $message', ({ from, type, message }) => {
+    const error = thrownBy(() => Coercion.coerce(value(from), cls(type)));
 
     expect(error).toBeInstanceOf(FlanRuntimeError);
     expect(error.message).toBe(message);
   });
 
   test('each side answers only for its own targets', () => {
-    expect(new FabricString('a')['_model_op as'](sym('blob'))).toBeNull();
-    expect(new FabricBlob(new Uint8Array([1]))['_model_op as'](sym('string')))
+    expect(new FabricString('a')['_model_op as'](cls('blob'))).toBeNull();
+    expect(new FabricBlob(new Uint8Array([1]))['_model_op as'](cls('string')))
       .toBeNull();
-    expect(new FabricRecord([])['_model_op as'](sym('string'))).toBeNull();
-    expect(new FabricArray([])['_model_op as'](sym('int'))).toBeNull();
+    expect(new FabricRecord([])['_model_op as'](cls('string'))).toBeNull();
+    expect(new FabricArray([])['_model_op as'](cls('int'))).toBeNull();
+    expect(new FabricArray([])['_model_op as'](sym('string'))).toBeNull();
     expect(new FabricArray([])['_model_op as'](new FabricInt(1n))).toBeNull();
   });
 });

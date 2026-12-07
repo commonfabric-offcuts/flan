@@ -121,7 +121,7 @@ export class VarRef extends FabricPickle {
       && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)
       && (name !== Loop.CONTINUE_KEYWORD) && (name !== Function.KEYWORD)
       && (name !== Function.RETURN_KEYWORD)
-      && (name !== Intrinsics.AS_KEYWORD)
+      && !Intrinsics.WORD_OPERATORS.includes(name)
       && !BaseValueParser.RESERVED_WORDS.includes(name);
 
     if (isBare) {

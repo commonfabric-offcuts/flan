@@ -117,6 +117,18 @@ class Thing extends FabricObject {
   static CLASS = THING_CLASS;
 }
 
+/** @type {FabricClass} The class `Int`. */
+const INT_CLASS = /** @type {FabricClass} */ (
+  FabricClass.typeClassForNameElseNull('Int'));
+
+/** @type {FabricClass} The class `Float`. */
+const FLOAT_CLASS = /** @type {FabricClass} */ (
+  FabricClass.typeClassForNameElseNull('Float'));
+
+/** @type {FabricClass} The class `Array`. */
+const ARRAY_CLASS = /** @type {FabricClass} */ (
+  FabricClass.typeClassForNameElseNull('Array'));
+
 /** An `int`, the lesser of two. */
 const ONE = new FabricInt(1n);
 
@@ -209,8 +221,8 @@ describe('FabricIntrinsics', () => {
     ${new FabricFloat(-4)}       | ${'int'}   | ${new FabricInt(-4n)}
     ${new FabricFloat(-0)}       | ${'int'}   | ${new FabricInt(0n)}
     ${new FabricInt(2n ** 53n)}  | ${'float'} | ${new FabricFloat(2 ** 53)}
-    `('converts `$from` to `$type` exactly', ({ from, type, expected }) => {
-      const result = as(from, new FabricSymbol(type));
+    `('converts `$from` to the class of `$type` exactly', ({ from, type, expected }) => {
+      const result = as(from, BaseFabricValue.typeClassOf(type));
 
       expect(result.typeName).toBe(type);
       expect(result.equals(expected)).toBe(true);
@@ -220,18 +232,17 @@ describe('FabricIntrinsics', () => {
       const five  = new FabricInt(5n);
       const thing = new Thing(new FabricIota(-902n, 'it'));
 
-      expect(as(five, new FabricSymbol('int'))).toBe(five);
+      expect(as(five, INT_CLASS)).toBe(five);
       expect(as(thing, THING_CLASS)).toBe(thing);
       expect(as(thing, FabricClass.BASE)).toBe(thing);
-      expect(as(thing, new FabricSymbol('object'))).toBe(thing);
     });
 
     test('an inexact conversion is the value\'s side\'s error', () => {
-      expect(() => as(new FabricFloat(1.5), new FabricSymbol('int')))
+      expect(() => as(new FabricFloat(1.5), INT_CLASS))
         .toThrow('Cannot convert a `float` to `int`: it is not integral.');
-      expect(() => as(new FabricFloat(NaN), new FabricSymbol('int')))
+      expect(() => as(new FabricFloat(NaN), INT_CLASS))
         .toThrow('Cannot convert a `float` to `int`: it is not finite.');
-      expect(() => as(new FabricInt((2n ** 53n) + 1n), new FabricSymbol('float')))
+      expect(() => as(new FabricInt((2n ** 53n) + 1n), FLOAT_CLASS))
         .toThrow('Cannot convert an `int` to `float`: it is too large to be exact.');
     });
 
@@ -245,10 +256,10 @@ describe('FabricIntrinsics', () => {
     test('with no answer from either side, it is an error naming both', () => {
       expect(() => as(FabricBoolean.TRUE, THING_CLASS))
         .toThrow('Cannot convert a value of type `boolean` to class `Thing`.');
-      expect(() => as(new FabricString('5'), new FabricSymbol('int')))
-        .toThrow('Cannot convert a value of type `string` to `int`.');
-      expect(() => as(new Thing(new FabricIota(-903n, 'x')), new FabricSymbol('int')))
-        .toThrow('Cannot convert an object of class `Thing` to `int`.');
+      expect(() => as(new FabricString('5'), INT_CLASS))
+        .toThrow('Cannot convert a value of type `string` to class `Int`.');
+      expect(() => as(new Thing(new FabricIota(-903n, 'x')), INT_CLASS))
+        .toThrow('Cannot convert an object of class `Thing` to class `Int`.');
     });
 
     test('an answer not of the target is an error', () => {
@@ -257,21 +268,29 @@ describe('FabricIntrinsics', () => {
           + ' a value of type `string`.');
     });
 
-    test('the target must be a type\'s `symbol` or a class', () => {
+    test('the target must be a class, not a `symbol`', () => {
       expect(() => as(ONE, TWO)).toThrow(
-        'The type of an `as` must be a type\'s `symbol` or a class; got a'
-          + ' value of type `int`.');
-      expect(() => as(ONE, new FabricSymbol('nope')))
-        .toThrow('Unknown type: `nope`.');
+        'The target of an `as` must be a class; got a value of type `int`.');
+      expect(() => as(ONE, new FabricSymbol('float'))).toThrow(
+        'Cannot use `as` with the symbol `@float`: write `as Float`.');
+      expect(() => as(ONE, new FabricSymbol('object'))).toThrow(
+        'Cannot use `as` with the symbol `@object`: write `as Object`.');
+      expect(() => as(ONE, new FabricSymbol('nope'))).toThrow(
+        'Cannot use `as` with the symbol `@nope`: `as` takes a class.');
+    });
+
+    test('a data type\'s class stands for its type', () => {
+      expect(as(ONE, FLOAT_CLASS).equals(new FabricFloat(1))).toBe(true);
+      expect(as(new FabricString('ab'), ARRAY_CLASS).typeName).toBe('array');
     });
 
     test('the operator `as` is a call of it, in a cluster of its own', () => {
       const vat = newVat();
 
-      expect(evaluate(vat, '4.0 as @int').value).toBe(4n);
-      expect(evaluate(vat, '(5 as @float) + 1.5').value).toBe(6.5);
-      expect(evaluate(vat, '4.0 as @int as @float').value).toBe(4);
-      expect(() => prepare('5 as @int + 1'))
+      expect(evaluate(vat, '4.0 as (0).class').value).toBe(4n);
+      expect(evaluate(vat, '(5 as (0.).class) + 1.5').value).toBe(6.5);
+      expect(evaluate(vat, '4.0 as (0).class as (0.).class').value).toBe(4);
+      expect(() => prepare('5 as x + 1'))
         .toThrow('Cannot mix `as` with `+` without parentheses.');
       expect(() => prepare('[as]')).toThrow('Unexpected word: `as`.');
     });
@@ -279,9 +298,11 @@ describe('FabricIntrinsics', () => {
     test('the numbers\' `op as` gives no answer for another type', () => {
       const vat = newVat();
 
-      expect(evaluate(vat, '(5)."op as"(@string) ?? @none').string)
+      expect(evaluate(vat, '(5)."op as"("".class) ?? @none').string)
         .toBe('none');
-      expect(evaluate(vat, '(5.)."op as"(@float) ?? @none').string)
+      expect(evaluate(vat, '(5.)."op as"((0.).class) ?? @none').string)
+        .toBe('none');
+      expect(evaluate(vat, '(5)."op as"(@float) ?? @none').string)
         .toBe('none');
       expect(evaluate(vat, '(5)."op as"(intrinsics.Function) ?? @none').string)
         .toBe('none');
@@ -799,6 +820,42 @@ describe('FabricIntrinsics', () => {
     expect(() => evaluate(vat, 'intrinsics.record(1, 2)')).toThrow(
       'Argument 1 of `.record()` must be a value of type `symbol` or `string`;'
         + ' got `int`.');
+  });
+
+  describe('the instance-test method `infix instanceof`', () => {
+    const instanceOf = methodOf('infix instanceof');
+
+    test('asks the class, for any value', () => {
+      expect(instanceOf(ONE, INT_CLASS)).toBe(FabricBoolean.TRUE);
+      expect(instanceOf(ONE, FabricClass.VALUE)).toBe(FabricBoolean.TRUE);
+      expect(instanceOf(ONE, FabricClass.OBJECT)).toBe(FabricBoolean.FALSE);
+      expect(instanceOf(new FabricFloat(1), INT_CLASS))
+        .toBe(FabricBoolean.FALSE);
+      expect(instanceOf(INT_CLASS, FabricClass.CLASS)).toBe(FabricBoolean.TRUE);
+    });
+
+    test('the right-hand side must be a class', () => {
+      expect(() => instanceOf(ONE, TWO)).toThrow(
+        'Cannot use `instanceof` with a value of type `int`: it is not a'
+          + ' class.');
+    });
+
+    test('the operator `instanceof` is a call of it, among the comparisons', () => {
+      const vat = newVat();
+
+      expect(evaluate(vat, '1 instanceof (0).class').value).toBe(true);
+      expect(evaluate(vat, '"a" instanceof (0).class').value).toBe(false);
+      expect(evaluate(vat, '(1 instanceof (0).class) && true').value)
+        .toBe(true);
+      expect(() => prepare('x instanceof y == true'))
+        .toThrow('Cannot chain comparison operators.');
+      expect(() => prepare('!x instanceof y'))
+        .toThrow('Cannot mix `!` with `instanceof` without parentheses.');
+      expect(() => prepare('-x instanceof y'))
+        .toThrow('Cannot mix `-` with `instanceof` without parentheses.');
+      expect(() => prepare('[instanceof]'))
+        .toThrow('Unexpected word: `instanceof`.');
+    });
   });
 
   describe('the method `interpolate`', () => {

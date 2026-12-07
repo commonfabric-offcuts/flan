@@ -24,11 +24,13 @@ describe('Flan AST nodes as values', () => {
     const one = `#${T}.Literal@1{value:1}`;
     const I   = `#${T}.Intrinsics@1(null)`;
 
-    // A spread's operand `x`, converted as the spread's syntax converts it.
-    const spreadOf = (type) => `#${T}.Call@1{args:[${x},`
-      + `#${T}.Literal@1{value:@${type}}],name:@"infix as",target:${I}}`;
-    const xa = spreadOf('array');
-    const xr = spreadOf('record');
+    // A spread's operand `x`, converted as the spread's syntax converts it,
+    // to the class the intrinsics object's getter gives.
+    const spreadOf = (className) => `#${T}.Call@1{args:[${x},`
+      + `#${T}.Call@1{args:[],name:@"get ${className}",target:${I}}],`
+      + `name:@"infix as",target:${I}}`;
+    const xa = spreadOf('Array');
+    const xr = spreadOf('Record');
 
     // The block an optional argument, element, or value of `x` is.
     const opt      = `#${T}.VarRef@1{name:@"opt value"}`;
@@ -338,10 +340,10 @@ describe('Flan AST nodes as values', () => {
         'block: it.f(1, (it), ...it[2])', 'apply: it.f(1, (it), ...it[2])',
         'varRef: it', 'call: (1, (it), ...it[2])', 'call: 1, (it)',
         'literal: 1', 'varRef: it',
-        // The spread's conversion, `intrinsics."infix as"(it[2], @array)`,
-        // at its operand.
+        // The spread's conversion,
+        // `intrinsics."infix as"(it[2], intrinsics.Array)`, at its operand.
         'call: it[2]', 'intrinsics', 'call: it[2]', 'varRef: it',
-        'literal: 2', 'literal'
+        'literal: 2', 'call', 'intrinsics'
       ]],
       ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
         'block: const x = [1, (it), void * 2, { a: void, b: it.c }]; '

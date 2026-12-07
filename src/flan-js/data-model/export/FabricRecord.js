@@ -303,7 +303,7 @@ export class FabricRecord extends BaseFabricValue {
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
    */
   ['_model_op as'](type) {
-    if (!((type instanceof FabricSymbol) && (type.string === 'array'))) {
+    if (BaseFabricValue.typeNameOfClassElseNull(type) !== 'array') {
       return null;
     }
 

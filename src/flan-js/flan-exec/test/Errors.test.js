@@ -194,9 +194,11 @@ describe('evaluation', () => {
     ${'2 ** -1'}                      | ${'NegativeExponent'}
     ${'1 + "a"'}                      | ${'OperandTypesDiffer'}
     ${'1 < 1.'}                       | ${'ComparedTypesDiffer'}
-    ${'"a" as @int'}                  | ${'NotConvertible'}
-    ${'1.5 as @int'}                  | ${'NotConvertibleExactly'}
-    ${'1 as @nope'}                   | ${'AsUnknownType'}
+    ${'"a" as (0).class'}             | ${'NotConvertible'}
+    ${'1.5 as (0).class'}             | ${'NotConvertibleExactly'}
+    ${'1 as @int'}                    | ${'AsSymbolTarget'}
+    ${'1 as 2'}                       | ${'AsTargetNotClass'}
+    ${'1 instanceof 2'}               | ${'NotAClass'}
     ${'`$nope{1}`'}                   | ${'TemplateUnknownDirective'}
     ${'"x".hash(@nope)'}              | ${'HashAlgorithmUnknown'}
   `('a `catch` catches $text as `$name`', ({ text, name }) => {

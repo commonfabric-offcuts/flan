@@ -178,9 +178,11 @@ describe('a `new` of what makes no instance', () => {
     const object = thrown(() => run('new iota()'));
 
     expect(data.problem).toEqual(
-      { name: 'NotAClass', facts: { type: 'int', class: null } });
+      { name: 'NotAClass',
+        facts: { type: 'int', class: null, operator: 'new' } });
     expect(object.problem).toEqual(
-      { name: 'NotAClass', facts: { type: 'object', class: 'Function' } });
+      { name: 'NotAClass',
+        facts: { type: 'object', class: 'Function', operator: 'new' } });
     expect(object.message).toMatch(
       /Cannot use `new` with an object of class `Function`/);
   });

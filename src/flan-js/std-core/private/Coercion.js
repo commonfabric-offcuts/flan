@@ -16,52 +16,52 @@ export class Coercion {
   //
 
   /**
-   * Converts a value to a type or class, as `value as type` does. `type` is
-   * a type's `symbol` (`@int`) or a class (a `Class` object). The protocol,
-   * in order:
+   * Converts a value to a class, as `value as cls` does. The target is a
+   * class (a `Class` object): a data type's class (`Float`, `Array`) means
+   * that type, and any other class its instances. The protocol, in order:
    *
-   * 1. A value already of `type` (of that type, or an instance of that
-   *    class or a subclass of it) is the result itself.
+   * 1. A value which is already an instance of the class (of it or a class
+   *    under it) is the result itself.
    * 2. The value's own side: its method `op as`, if its type has one, with
-   *    `type`. A result other than `void` is the answer; `void` is no
+   *    the class. A result other than `void` is the answer; `void` is no
    *    answer.
-   * 3. The target's side, for a class: its method `op as from`, if it has
-   *    one, with the value. Again, `void` is no answer.
+   * 3. The target's side: the class's method `op as from`, if it has one,
+   *    with the value. Again, `void` is no answer.
    * 4. With no answer, an error naming both.
    *
-   * An answer which is not of `type` is an error. A conversion which a side
-   * has but cannot make (a `float` which is not integral, to `int`) is that
-   * side's error.
+   * An answer which is not an instance of the class is an error. A
+   * conversion which a side has but cannot make (a `float` which is not
+   * integral, to `Int`) is that side's error. A `symbol` as the target
+   * (`as @float`, the form before classes) is an error, which names the
+   * class to write instead.
    *
    * @param {BaseFabricValue} value The value to convert.
-   * @param {BaseFabricValue} type What to convert it to.
+   * @param {BaseFabricValue} cls What to convert it to.
    * @returns {BaseFabricValue} The converted value.
-   * @throws {FlanRuntimeError} Thrown if `type` is neither a type's
-   *   `symbol` nor a class, if neither side converts the value, or if a side's
-   *   answer is not of `type`.
+   * @throws {FlanRuntimeError} Thrown if `cls` is not a class, if neither
+   *   side converts the value, or if a side's answer is not an instance of
+   *   the class.
    */
-  static coerce(value, type) {
-    const target = Coercion.#targetOf(type);
+  static coerce(value, cls) {
+    const target = Coercion.#targetOf(cls);
 
-    if (target.holds(value)) {
+    if (target.isInstance(value)) {
       return value;
     }
 
     const answer =
-      Coercion.#answerElseNull(value, 'op as', type)
-      ?? ((type instanceof FabricClass)
-        ? Coercion.#answerElseNull(type, 'op as from', value)
-        : null);
+      Coercion.#answerElseNull(value, 'op as', target)
+      ?? Coercion.#answerElseNull(target, 'op as from', value);
 
     if (answer === null) {
       throw FlanRuntimeError.cannotConvert(
-        value.typeName, Coercion.#classNameElseNull(value), target.type,
-        target.class);
+        value.typeName, Coercion.#classNameElseNull(value),
+        target.classNameString);
     }
 
-    if (!target.holds(answer.result)) {
+    if (!target.isInstance(answer.result)) {
       throw FlanRuntimeError.coercionWrongResult(
-        answer.method, target.type, target.class, answer.result.typeName,
+        answer.method, target.classNameString, answer.result.typeName,
         Coercion.#classNameElseNull(answer.result));
     }
 
@@ -102,39 +102,43 @@ export class Coercion {
   }
 
   /**
-   * Gets what a coercion converts to, from its right-hand side: a test for
-   * whether a value is already of it, and, for a message, the type's name
-   * or the class's (the other `null`).
+   * Gets what a coercion converts to, from its right-hand side, which must
+   * be a class.
    *
-   * @param {BaseFabricValue} type The right-hand side.
-   * @returns {{ holds: (v: BaseFabricValue) => boolean, type: ?string,
-   *   class: ?string }} The target.
-   * @throws {FlanRuntimeError} Thrown if `type` is neither a type's
-   *   `symbol` nor a class.
+   * @param {BaseFabricValue} cls The right-hand side.
+   * @returns {FabricClass} The class.
+   * @throws {FlanRuntimeError} Thrown if `cls` is not a class: a `symbol`,
+   *   with the hint of the class of the type it names, if any, or anything
+   *   else.
    */
-  static #targetOf(type) {
-    if (type instanceof FabricClass) {
-      return {
-        holds: (v) => type.isInstance(v),
-        type:  null,
-        class: type.classNameString
-      };
-    } else if (type instanceof FabricSymbol) {
-      const name = type.string;
+  static #targetOf(cls) {
+    if (cls instanceof FabricClass) {
+      return cls;
+    } else if (cls instanceof FabricSymbol) {
+      const name = cls.string;
+      const className = BaseFabricValue.typeNames.includes(name)
+        ? Coercion.#classNameOfType(name)
+        : null;
 
-      if (!BaseFabricValue.typeNames.includes(name)) {
-        throw FlanRuntimeError.coercionUnknownType(name);
-      }
-
-      return {
-        holds: (v) => v.typeName === name,
-        type:  name,
-        class: null
-      };
+      throw FlanRuntimeError.coercionSymbolTarget(name, className);
     }
 
-    throw FlanRuntimeError.coercionTypeWanted(
-      type.typeName, Coercion.#classNameElseNull(type));
+    throw FlanRuntimeError.coercionTargetNotClass(
+      cls.typeName, Coercion.#classNameElseNull(cls));
+  }
+
+  /**
+   * Gets the name of the class a type's values are instances of: `Object`
+   * for the type `object`, and for any other type, its own class.
+   *
+   * @param {string} typeName The type name.
+   * @returns {string} The class's name.
+   */
+  static #classNameOfType(typeName) {
+    return (typeName === 'object')
+      ? FabricClass.OBJECT.classNameString
+      : /** @type {FabricClass} */ (BaseFabricValue.typeClassOf(typeName))
+        .classNameString;
   }
 
   static {

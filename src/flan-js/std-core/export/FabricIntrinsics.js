@@ -460,20 +460,47 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `infix as`, which the coercion operator calls (`x as T` is
-   * `intrinsics."infix as"(x, T)`), and so do the spreads, to convert their
-   * values (`[...x]` converts with `intrinsics."infix as"(x, @array)`): the
-   * value converted to a type or class, by the coercion protocol (see
-   * `Coercion.coerce()`).
+   * The method `infix as`, which the coercion operator calls (`x as C` is
+   * `intrinsics."infix as"(x, C)`), and so do the spreads, to convert their
+   * values (`[...x]` converts with
+   * `intrinsics."infix as"(x, intrinsics.Array)`): the value converted to a
+   * class, by the coercion protocol (see `Coercion.coerce()`).
    *
    * @param {BaseFabricValue} value The value to convert.
-   * @param {BaseFabricValue} type What to convert it to: a type's `symbol`
-   *   (`@int`) or a class.
+   * @param {BaseFabricValue} type What to convert it to: a class.
    * @returns {BaseFabricValue} The converted value.
    * @throws {FlanRuntimeError} Thrown if the value cannot be converted.
    */
   ['_model_infix as'](value, type) {
     return Coercion.coerce(value, type);
+  }
+
+  /**
+   * The method `infix instanceof`, which the instance-test operator calls
+   * (`x instanceof C` is `intrinsics."infix instanceof"(x, C)`): whether the
+   * value is an instance of the class, as the class's own method
+   * `op instanceof from` says. Any value may be tested; the right-hand side
+   * must be a class.
+   *
+   * @param {BaseFabricValue} value The value to test.
+   * @param {BaseFabricValue} cls The class.
+   * @returns {FabricBoolean} The answer.
+   * @throws {FlanRuntimeError} Thrown if `cls` is not a class.
+   */
+  ['_model_infix instanceof'](value, cls) {
+    if (!(cls instanceof FabricClass)) {
+      throw FlanRuntimeError.forArg(
+        FlanRuntimeError.notAClass(cls.typeName,
+          (cls instanceof FabricObject) ? cls.className : null,
+          'instanceof'),
+        'infix instanceof', 2);
+    }
+
+    // The class's side, by its model method (as `Coercion` reaches a
+    // class's `op as from`).
+    const method = `_model_${FabricIntrinsics.#INSTANCEOF_FROM}`;
+
+    return /** @type {*} */ (cls)[method](value);
   }
 
   /**
@@ -570,6 +597,14 @@ export class FabricIntrinsics extends FabricObject {
     return FabricIntrinsics.#EMPTY_RECORD.withPairs(args, 'record');
   }
 
+  /**
+   * @returns {FabricClass} The model method `get Array`: the class of
+   * arrays, which the spreads convert to (see the parser's spreads).
+   */
+  ['_model_get Array']() {
+    return /** @type {FabricClass} */ (BaseFabricValue.typeClassOf('array'));
+  }
+
   /** @returns {FabricClass} The model method `get Base`: the root class. */
   ['_model_get Base']() {
     return FabricClass.BASE;
@@ -632,6 +667,14 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * @returns {FabricClass} The model method `get Record`: the class of
+   * records, which the record spread converts to (see the parser's spreads).
+   */
+  ['_model_get Record']() {
+    return /** @type {FabricClass} */ (BaseFabricValue.typeClassOf('record'));
+  }
+
+  /**
    * @returns {FabricClass} The model method `get Terminal`: the class of
    * the terminal object.
    */
@@ -645,6 +688,12 @@ export class FabricIntrinsics extends FabricObject {
 
   /** @override */
   static CLASS_NAME = 'Intrinsics';
+
+  /**
+   * @type {string} The name of a class's method which `infix instanceof`
+   * calls.
+   */
+  static #INSTANCEOF_FROM = 'op instanceof from';
 
   /** @type {FabricClass} The class of these objects, `Intrinsics`. */
   static CLASS = FabricClass.define('Intrinsics', -11n);

@@ -1,7 +1,6 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `float`: an IEEE 754 64-bit floating-point number,
@@ -193,20 +192,20 @@ export class FabricFloat extends BaseFabricValue {
 
   /**
    * The model method `op as`, which the coercion operator `as` calls (see the
-   * intrinsics object's `infix as`): given the type `symbol` `@int`, this
-   * value as an `int`, exactly, so only a finite, integral value converts
-   * (a lossy conversion is spelled out, as `x.round() as int`); and given
+   * intrinsics object's `infix as`): given the class `Int`, this value as an
+   * `int`, exactly, so only a finite, integral value converts (a lossy
+   * conversion is spelled out, as `x.round() as Int`); and given
    * anything else, `void`, which is no answer (the coercion goes on to the
    * target's side).
    *
    * @param {BaseFabricValue} type What to convert to.
    * @returns {?BaseFabricValue} The `int`, or `null` (`void`) for no
    *   answer.
-   * @throws {FlanRuntimeError} Thrown if the type is `@int` and this
+   * @throws {FlanRuntimeError} Thrown if the class is `Int` and this
    *   value is not finite or not integral.
    */
   ['_model_op as'](type) {
-    if (!((type instanceof FabricSymbol) && (type.string === 'int'))) {
+    if (BaseFabricValue.typeNameOfClassElseNull(type) !== 'int') {
       return null;
     }
 

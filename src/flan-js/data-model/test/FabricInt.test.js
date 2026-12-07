@@ -1,5 +1,6 @@
 import {
-  BaseFabricValue, FabricFloat, FabricInt, FabricString, FabricSymbol
+  BaseFabricValue, FabricClass, FabricFloat, FabricInt, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 
@@ -330,7 +331,7 @@ describe('FabricInt', () => {
   });
 
   describe('the model method `op as`', () => {
-    const FLOAT = new FabricSymbol('float');
+    const FLOAT = FabricClass.typeClassForNameElseNull('Float');
 
     test.each`
     value             | expected
@@ -359,8 +360,9 @@ describe('FabricInt', () => {
     test('gives no answer (`null`) for any other type', () => {
       const int = /** @type {*} */ (new FabricInt(1n));
 
-      expect(int['_model_op as'](new FabricSymbol('int'))).toBe(null);
-      expect(int['_model_op as'](new FabricSymbol('string'))).toBe(null);
+      expect(int['_model_op as'](FabricClass.typeClassForNameElseNull('Int'))).toBe(null);
+      expect(int['_model_op as'](FabricClass.typeClassForNameElseNull('String'))).toBe(null);
+      expect(int['_model_op as'](new FabricSymbol('float'))).toBe(null);
       expect(int['_model_op as'](new FabricFloat(1))).toBe(null);
     });
   });

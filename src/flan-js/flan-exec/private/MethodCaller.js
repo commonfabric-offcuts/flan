@@ -215,7 +215,7 @@ export class MethodCaller {
       // Only a class has `op new` (see `FabricClass`), so this is a `new`
       // of something which is not a class.
       return FlanRuntimeError.notAClass(typeName,
-        (value instanceof FabricObject) ? value.className : null);
+        (value instanceof FabricObject) ? value.className : null, 'new');
     }
     const name     = (form === 'getter')
       ? this.#name.slice(Call.GETTER_PREFIX.length)

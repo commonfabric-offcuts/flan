@@ -5,7 +5,6 @@ import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
-import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `blob`: an ordered sequence of bytes. The
@@ -477,7 +476,7 @@ export class FabricBlob extends BaseFabricValue {
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
    */
   ['_model_op as'](type) {
-    if (!((type instanceof FabricSymbol) && (type.string === 'array'))) {
+    if (BaseFabricValue.typeNameOfClassElseNull(type) !== 'array') {
       return null;
     }
 

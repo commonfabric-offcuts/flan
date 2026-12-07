@@ -1043,7 +1043,7 @@ describe('calls', () => {
     ${'pair(1, (value[5]))'} | ${'`value[5]`: Index 5 out of range (length 3).'}
     ${'pair(q, 1)'}         | ${'`q`: Unbound variable: `q`.'}
     ${'pair([value[5]], 1)'} | ${'`value[5]`: Index 5 out of range (length 3).'}
-    ${'pair(...1)'}         | ${'`1`: Cannot convert a value of type `int` to `array`.'}
+    ${'pair(...1)'}         | ${'`1`: Cannot convert a value of type `int` to class `Array`.'}
     ${'pair(...[1, void])'} | ${'`[1, void]`: Arguments must not have holes; index 1 is a hole.'}
     ${'pair(1, 2).pair'}    | ${'`pair(1, 2).pair`: Cannot get `.pair` of a value of type `array`.'}
     ${'pair.length'}        | ${'`pair.length`: Cannot get `.length` of `pair`: it has no such getter.'}
@@ -1254,9 +1254,9 @@ describe('arguments and keys', () => {
 
     test.each`
       text                              | message
-      ${'arr.f(...s)'}                  | ${'`s`: Cannot convert a value of type `symbol` to `array`.'}
+      ${'arr.f(...s)'}                  | ${'`s`: Cannot convert a value of type `symbol` to class `Array`.'}
       ${'arr.hash(...r)'}               | ${'`arr.hash(...r)`: Method `.hash()` takes 1 argument; got 2.'}
-      ${'arr.f(...i)'}                  | ${'`i`: Cannot convert a value of type `int` to `array`.'}
+      ${'arr.f(...i)'}                  | ${'`i`: Cannot convert a value of type `int` to class `Array`.'}
       ${'arr.f(...[void])'}             | ${'`[void]`: Arguments must not have holes; index 0 is a hole.'}
       ${'arr.f(1, ...[1, void * 9])'}   | ${'`(1, ...[1, void * 9])`: Arguments must not have holes; index 2 is a hole.'}
       ${'arr.f(...[...arr, void])'}     | ${'`[...arr, void]`: Arguments must not have holes; index 3 is a hole.'}
@@ -1275,7 +1275,7 @@ describe('arguments and keys', () => {
       ${'arr.f(...arr[5], arr[6])'}       | ${'`arr[5]`:'}
       ${'arr.f(arr[5], ...arr[6])'}       | ${'`arr[5]`:'}
       ${'arr.f(1, ...[void], arr[6])'}    | ${'`arr[6]`: Index 6 out of range (length 3).'}
-      ${'arr.f(...i, ...[void])'}         | ${'`i`: Cannot convert a value of type `int` to `array`.'}
+      ${'arr.f(...i, ...[void])'}         | ${'`i`: Cannot convert a value of type `int` to class `Array`.'}
       ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of type `array`.'}
       ${'(1).hash(...[1, void])'}    | ${'`[1, void]`: Arguments must not have holes; index 1 is a hole.'}
     `('arguments are evaluated in order, then checked, before the call: $text', ({ text, message }) => {

@@ -1,4 +1,4 @@
-import { FabricArray, FabricInt, FabricSymbol } from '@this/data-model';
+import { FabricArray, FabricInt } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
 import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
@@ -94,9 +94,10 @@ describe('Apply', () => {
       FlanAst.withoutSpans(FlanParser.parseExpression(text));
 
     test('with just a spread, its conversion is the arguments', () => {
-      // `intrinsics."infix as"(xs, @array)`: the spread's own conversion.
+      // `intrinsics."infix as"(xs, intrinsics.Array)`: the spread's own
+      // conversion.
       const asArray = Call.of(Intrinsics.of(), Intrinsics.AS_METHOD,
-        [VarRef.of('xs'), Literal.of(new FabricSymbol('array'))]);
+        [VarRef.of('xs'), Call.of(Intrinsics.of(), 'get Array', [])]);
 
       expect(parse('f(...xs)').equals(
         Apply.of(VarRef.of('f'), 'op ()', asArray))).toBe(true);

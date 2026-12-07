@@ -75,9 +75,9 @@ describe('array literals with expressions in them', () => {
 
   test.each`
     text                         | message
-    ${'[...n]'}                  | ${'`n`: Cannot convert a value of type `int` to `array`.'}
-    ${'[1, ...n]'}               | ${'`n`: Cannot convert a value of type `int` to `array`.'}
-    ${'[(n), ...x, ...n]'}       | ${'`n`: Cannot convert a value of type `int` to `array`.'}
+    ${'[...n]'}                  | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
+    ${'[1, ...n]'}               | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
+    ${'[(n), ...x, ...n]'}       | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
     ${'[void * (s)]'}            | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
     ${'[1, void * ([-1][0])]'}   | ${'`[-1][0]`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
   `('$text fails with: $message', ({ text, message }) => {

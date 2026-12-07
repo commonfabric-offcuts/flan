@@ -759,7 +759,8 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Gets the expression a spread's operand stands for: its value converted to
    * the spread's type (`array` or `record`) by the intrinsics object's
-   * `infix as` (`intrinsics."infix as"(x, @array)`), as `x as @array` would,
+   * `infix as`, with that type's class from the intrinsics object
+   * (`intrinsics."infix as"(x, intrinsics.Array)`), as `x as Array` would,
    * so that the conversion a spread implies belongs to the syntax, and an
    * evaluation's intrinsics govern it; methods which take the converted
    * value (`concat`, `overlay`, a call's arguments) do not convert. An
@@ -779,9 +780,12 @@ export class LanguageValueParser extends BaseValueParser {
       return expression;
     }
 
+    const className = LanguageValueParser.#SPREAD_CLASSES.get(type);
+    const target    = Call.of(Intrinsics.of(),
+      `${Call.GETTER_PREFIX}${className}`, []);
+
     return Call.of(Intrinsics.of(), Intrinsics.AS_METHOD,
-      [expression, Literal.of(new FabricSymbol(type))],
-      expression.span ?? span);
+      [expression, target], expression.span ?? span);
   }
 
   /**
@@ -1273,6 +1277,13 @@ export class LanguageValueParser extends BaseValueParser {
   //
   // Static members
   //
+
+  /**
+   * @type {ReadonlyMap<string, string>} The name of the class each type a
+   * spread converts to has (`array`, `record`), as the intrinsics object's
+   * getter of it is named (see {@link #_prot_spreadOf}).
+   */
+  static #SPREAD_CLASSES = new Map([['array', 'Array'], ['record', 'Record']]);
 
   /**
    * @type {Set<string>} The type names of the numbers, whose

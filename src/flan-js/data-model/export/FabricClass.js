@@ -129,12 +129,16 @@ export class FabricClass extends FabricObject {
   }
 
   /**
-   * The model method `isInstance`.
+   * The model method `op instanceof from`, the class's side of the
+   * instance-test operator (`x instanceof C` is
+   * `intrinsics."infix instanceof"(x, C)`, which calls this on `C`): whether
+   * the value is an instance of this class, that is, whether its class is
+   * this one or a class under it.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {FabricBoolean} Whether it is an instance of this class.
+   * @returns {FabricBoolean} The answer.
    */
-  _model_isInstance(value) {
+  ['_model_op instanceof from'](value) {
     return FabricBoolean.from(this.isInstance(value));
   }
 

@@ -343,21 +343,18 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A coercion, `x as T`, of a value to a type or class which neither the
-   * value's side nor the target's side converts it to.
+   * A coercion, `x as C`, of a value to a class which neither the value's
+   * side nor the target's side converts it to.
    *
    * @param {string} typeName The value's type name.
    * @param {?string} className The name of the value's class, if it is an
    *   object, else `null`.
-   * @param {?string} toType The type name it was to be converted to, or
-   *   `null` if it was to be converted to a class.
-   * @param {?string} toClass The name of the class it was to be converted
-   *   to, or `null` if it was to be converted to a type.
+   * @param {string} toClass The name of the class it was to be converted to.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotConvert(typeName, className, toType, toClass) {
+  static cannotConvert(typeName, className, toClass) {
     return FlanRuntimeError.ofProblem('NotConvertible',
-      { type: typeName, class: className, toType, toClass });
+      { type: typeName, class: className, toClass });
   }
 
   /**
@@ -378,8 +375,25 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * The right-hand side of a coercion, `x as T`, which is neither a type's
-   * `symbol` nor a class.
+   * The right-hand side of a coercion, `x as C`, which is a `symbol`: `as`
+   * takes a class, and a symbol naming a type gets the hint of that type's
+   * class.
+   *
+   * @param {string} name The symbol's name.
+   * @param {?string} className The name of the class of the type the symbol
+   *   names, or `null` if it names none.
+   * @returns {FlanRuntimeError} The error, about the coercion method's
+   *   second argument.
+   */
+  static coercionSymbolTarget(name, className) {
+    return FlanRuntimeError.ofProblem('AsSymbolTarget',
+      { symbol: name, class: className },
+      { method: 'infix as', index: 2 });
+  }
+
+  /**
+   * The right-hand side of a coercion, `x as C`, which is not a class (nor
+   * a `symbol`, which has its own error).
    *
    * @param {string} typeName The type name of what was given.
    * @param {?string} className The name of its class, if it is an object,
@@ -387,22 +401,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error, about the coercion method's
    *   second argument.
    */
-  static coercionTypeWanted(typeName, className) {
-    return FlanRuntimeError.ofProblem('AsTargetNotType',
+  static coercionTargetNotClass(typeName, className) {
+    return FlanRuntimeError.ofProblem('AsTargetNotClass',
       { type: typeName, class: className },
-      { method: 'infix as', index: 2 });
-  }
-
-  /**
-   * The right-hand side of a coercion, `x as T`, which is a `symbol` naming
-   * no type.
-   *
-   * @param {string} name The symbol's name.
-   * @returns {FlanRuntimeError} The error, about the coercion method's
-   *   second argument.
-   */
-  static coercionUnknownType(name) {
-    return FlanRuntimeError.ofProblem('AsUnknownType', { type: name },
       { method: 'infix as', index: 2 });
   }
 
@@ -535,24 +536,21 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A coercion, `x as T`, whose converting method (a value's `op as`, or a
-   * class's `op as from`) produced a value which is not of the target type.
+   * A coercion, `x as C`, whose converting method (a value's `op as`, or a
+   * class's `op as from`) produced a value which is not an instance of the
+   * target class.
    *
    * @param {string} methodName The method's bare name (`op as` or
    *   `op as from`).
-   * @param {?string} toType The type name it was to convert to, or `null`
-   *   if it was to convert to a class.
-   * @param {?string} toClass The name of the class it was to convert to,
-   *   or `null` if it was to convert to a type.
+   * @param {string} toClass The name of the class it was to convert to.
    * @param {string} typeName The type name of what the method produced.
    * @param {?string} className The name of its class, if it is an object,
    *   else `null`.
    * @returns {FlanRuntimeError} The error.
    */
-  static coercionWrongResult(methodName, toType, toClass, typeName,
-      className) {
+  static coercionWrongResult(methodName, toClass, typeName, className) {
     return FlanRuntimeError.ofProblem('AsWrongResult', {
-      method: methodName, toType, toClass, type: typeName, class: className
+      method: methodName, toClass, type: typeName, class: className
     });
   }
 
@@ -1460,17 +1458,19 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A `new` (`new <class>(<args>)`, a call of the method `op new`) of a
-   * value which is not a class.
+   * A value which is not a class where an operator wants one: a `new`
+   * (`new <class>(<args>)`, a call of the method `op new`) of it, or the
+   * right of an `instanceof`.
    *
    * @param {string} typeName The value's type name.
    * @param {?string} className The value's class's name, if it is an
    *   object, or `null` if not.
+   * @param {string} operator The operator: `new` or `instanceof`.
    * @returns {FlanRuntimeError} The error.
    */
-  static notAClass(typeName, className) {
+  static notAClass(typeName, className, operator) {
     return FlanRuntimeError.ofProblem('NotAClass',
-      { type: typeName, class: className });
+      { type: typeName, class: className, operator });
   }
 
   /**

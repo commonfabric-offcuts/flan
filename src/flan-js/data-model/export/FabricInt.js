@@ -2,7 +2,6 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricFloat } from '#x/FabricFloat';
-import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `int`: a whole number of arbitrary size, held
@@ -279,19 +278,19 @@ export class FabricInt extends BaseFabricValue {
 
   /**
    * The model method `op as`, which the coercion operator `as` calls (see the
-   * intrinsics object's `infix as`): given the type `symbol` `@float`, this
-   * value as a `float`, exactly, so only a value which a `float` holds
+   * intrinsics object's `infix as`): given the class `Float`, this value as a
+   * `float`, exactly, so only a value which a `float` holds
    * exactly converts; and given anything else, `void`, which is no answer
    * (the coercion goes on to the target's side).
    *
    * @param {BaseFabricValue} type What to convert to.
    * @returns {?FabricFloat} The `float`, or `null` (`void`) for no answer.
-   * @throws {FlanRuntimeError} Thrown if the type is `@float` and this
+   * @throws {FlanRuntimeError} Thrown if the class is `Float` and this
    *   value is too large for a `float` to hold it exactly.
    */
   ['_model_op as'](type) {
-    if (!((type instanceof FabricSymbol)
-        && (type.string === FabricFloat.TYPE_NAME))) {
+    if (BaseFabricValue.typeNameOfClassElseNull(type)
+        !== FabricFloat.TYPE_NAME) {
       return null;
     }
 

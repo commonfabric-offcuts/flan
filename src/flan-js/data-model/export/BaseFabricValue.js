@@ -772,6 +772,13 @@ export class BaseFabricValue {
   static #typeClasses = new Map();
 
   /**
+   * @type {Map<BaseFabricValue, string>} The type name of each type's class
+   * (the reverse of {@link #typeClasses}), for the classes of the types
+   * whose values are not objects.
+   */
+  static #typeNamesByClass = new Map();
+
+  /**
    * @type {number} How many containers' comparisons for equality or for
    * order are under way, each a part of the one before.
    */
@@ -948,6 +955,19 @@ export class BaseFabricValue {
   }
 
   /**
+   * Gets the type a class stands for, if it is the class of a type whose
+   * values are not objects (as registered with `_prot_registerTypeClass()`):
+   * so a data type's class (`Int`) gives its type's name (`int`). This is how
+   * the data types' `op as` methods read a class target.
+   *
+   * @param {*} cls The class, or any value.
+   * @returns {?string} The type name, or `null` if `cls` is no such class.
+   */
+  static typeNameOfClassElseNull(cls) {
+    return BaseFabricValue.#typeNamesByClass.get(cls) ?? null;
+  }
+
+  /**
    * Gets the class (a `FabricClass`) of the values of a type which are not
    * objects, as registered with `_prot_registerTypeClass()`.
    *
@@ -1054,6 +1074,7 @@ export class BaseFabricValue {
     }
 
     BaseFabricValue.#typeClasses.set(typeName, cls);
+    BaseFabricValue.#typeNamesByClass.set(cls, typeName);
   }
 
   /**

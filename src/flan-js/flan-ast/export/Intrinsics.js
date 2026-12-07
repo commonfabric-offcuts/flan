@@ -57,6 +57,25 @@ export class Intrinsics extends FabricPickle {
   static AS_METHOD = 'infix as';
 
   /**
+   * @type {string} The word of the instance-test operator, `x instanceof C`,
+   * which parses to a call of the intrinsics object's method
+   * `infix instanceof`. It is reserved.
+   */
+  static INSTANCEOF_KEYWORD = 'instanceof';
+
+  /**
+   * @type {string} The name of the method on the intrinsics object which the
+   * instance-test operator calls.
+   */
+  static INSTANCEOF_METHOD = 'infix instanceof';
+
+  /**
+   * @type {ReadonlyArray<string>} The binary operators written as words:
+   * `as` and `instanceof`. Each is reserved, and none can begin an operand.
+   */
+  static WORD_OPERATORS = Object.freeze(['as', 'instanceof']);
+
+  /**
    * @type {string} The name of the method on the intrinsics object which a
    * template calls, with its literal pieces and the records of its holes.
    */

@@ -159,11 +159,16 @@ describe('FabricClass', () => {
     expect(VALUE.isInstance(aFunction)).toBe(false);
   });
 
-  test('`_model_isInstance()` gives a `boolean`', () => {
-    expect(FabricClass.BASE._model_isInstance(aFunction))
+  test('`op instanceof from` gives a `boolean`', () => {
+    expect(FabricClass.BASE['_model_op instanceof from'](aFunction))
       .toBe(FabricBoolean.TRUE);
-    expect(FabricClass.OBJECT._model_isInstance(new FabricInt(1n)))
+    expect(FabricClass.OBJECT['_model_op instanceof from'](new FabricInt(1n)))
       .toBe(FabricBoolean.FALSE);
+  });
+
+  test('has no method `isInstance` (`op instanceof from` replaces it)', () => {
+    expect(/** @type {*} */ (FabricClass.BASE)._model_isInstance)
+      .toBeUndefined();
   });
 
   test('an `iota`\'s `iota` is itself', () => {

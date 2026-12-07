@@ -690,7 +690,7 @@ describe('spread entries', () => {
     expect(() => run('[... /* c */ x [5] /* d */ ]', { x: '[1]' }))
       .toThrow('`x [5]`: Index 5 out of range (length 1).');
     expect(() => run('{ ...x }', { x: '1' }))
-      .toThrow('`x`: Cannot convert a value of type `int` to `record`.');
+      .toThrow('`x`: Cannot convert a value of type `int` to class `Record`.');
   });
 
   describe('in records', () => {
@@ -794,24 +794,24 @@ describe('spread entries', () => {
 
   test.each`
     text                                     | message
-    ${'[...n]'}                              | ${'`n`: Cannot convert a value of type `int` to `array`.'}
-    ${'[...#Abc@1 [1]]'}                     | ${'`#Abc@1 [1]`: Cannot convert a value of type `pickle` to `array`.'}
-    ${'[...null]'}                           | ${'`null`: Cannot convert a value of type `null` to `array`.'}
-    ${'[...undefined]'}                      | ${'`undefined`: Cannot convert a value of type `undefined` to `array`.'}
-    ${'[....5]'}                             | ${'`.5`: Cannot convert a value of type `float` to `array`.'}
+    ${'[...n]'}                              | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
+    ${'[...#Abc@1 [1]]'}                     | ${'`#Abc@1 [1]`: Cannot convert a value of type `pickle` to class `Array`.'}
+    ${'[...null]'}                           | ${'`null`: Cannot convert a value of type `null` to class `Array`.'}
+    ${'[...undefined]'}                      | ${'`undefined`: Cannot convert a value of type `undefined` to class `Array`.'}
+    ${'[....5]'}                             | ${'`.5`: Cannot convert a value of type `float` to class `Array`.'}
     ${'{ ...a }'}                            | ${'`a`: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
-    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Cannot convert a value of type `pickle` to `record`.'}
-    ${'{ ...null }'}                         | ${'`null`: Cannot convert a value of type `null` to `record`.'}
-    ${'{ ...undefined }'}                    | ${'`undefined`: Cannot convert a value of type `undefined` to `record`.'}
-    ${'{ ..."x" }'}                          | ${'`"x"`: Cannot convert a value of type `string` to `record`.'}
+    ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Cannot convert a value of type `pickle` to class `Record`.'}
+    ${'{ ...null }'}                         | ${'`null`: Cannot convert a value of type `null` to class `Record`.'}
+    ${'{ ...undefined }'}                    | ${'`undefined`: Cannot convert a value of type `undefined` to class `Record`.'}
+    ${'{ ..."x" }'}                          | ${'`"x"`: Cannot convert a value of type `string` to class `Record`.'}
     ${'[...q]'}                              | ${'`q`: Unbound variable: `q`.'}
     ${'[...a[1]]'}                           | ${'`a[1]`: Cannot get index 1: it is a hole.'}
     ${'{ ...r["x"] }'}                       | ${'`r["x"]`: No such key: `x`.'}
-    ${'{ ...v["items"][0].type }'}           | ${'`v["items"][0].type`: Cannot convert a value of type `symbol` to `record`.'}
+    ${'{ ...v["items"][0].type }'}           | ${'`v["items"][0].type`: Cannot convert a value of type `symbol` to class `Record`.'}
     ${'[...[(a[1])]]'}                       | ${'`a[1]`: Cannot get index 1: it is a hole.'}
-    ${'[[...n]]'}                            | ${'`n`: Cannot convert a value of type `int` to `array`.'}
-    ${'[1, ...n]'}                           | ${'`n`: Cannot convert a value of type `int` to `array`.'}
-    ${'[1, ...a, ...n]'}                     | ${'`n`: Cannot convert a value of type `int` to `array`.'}
+    ${'[[...n]]'}                            | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
+    ${'[1, ...n]'}                           | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
+    ${'[1, ...a, ...n]'}                     | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
     ${'{ x: (1 .x), ...a }'}                 | ${'`1 .x`: Cannot get `.x` of a value of type `int`.'}
     ${'{ ...a, x: (1 .x) }'}                 | ${'`a`: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'[...b, ...b]'}                        | ${'`[...b, ...b]`: Array too long: more than 4294967295 elements.'}

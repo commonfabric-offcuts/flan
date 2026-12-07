@@ -282,14 +282,10 @@ export class ProblemCatalog {
     const method  = (n) => IdentifierUtil.nameTextOf(n);
 
     // A value a message names but does not show: by its class if it is an
-    // object, else by its type. And what a conversion was to make: a class,
-    // or else a type.
+    // object, else by its type.
     const value  = (f) => (f.class === null)
       ? `a value of type \`${f.type}\``
       : `an object of class \`${f.class}\``;
-    const target = (f) => (f.toClass === null)
-      ? `\`${f.toType}\``
-      : `class \`${f.toClass}\``;
 
     // A type named with its article, as a message names a value of it.
     const aType = (t) => `${/^[aeiou]/.test(t) ? 'an' : 'a'} \`${t}\``;
@@ -374,18 +370,19 @@ export class ProblemCatalog {
       ['ArrayTooLong', 'max:int',
         (f) => `Array too long: more than ${f.max} elements.`],
 
-      ['AsTargetNotType', 'type:symbol class?:symbol',
-        (f) => 'The type of an `as` must be a type\'s `symbol` or a class;'
-          + ` got ${value(f)}.`],
+      ['AsSymbolTarget', 'symbol:symbol class?:symbol',
+        (f) => `Cannot use \`as\` with the symbol \`@${method(f.symbol)}\`: `
+          + ((f.class === null)
+            ? '`as` takes a class.'
+            : `write \`as ${f.class}\`.`)],
 
-      ['AsUnknownType', 'type:symbol',
-        (f) => `Unknown type: \`${f.type}\`.`],
+      ['AsTargetNotClass', 'type:symbol class?:symbol',
+        (f) => `The target of an \`as\` must be a class; got ${value(f)}.`],
 
       ['AsWrongResult',
-        'method:symbol toType?:symbol toClass?:symbol type:symbol'
-          + ' class?:symbol',
-        (f) => `The method \`${method(f.method)}\` converting to ${target(f)}`
-          + ` produced ${value(f)}.`],
+        'method:symbol toClass:symbol type:symbol class?:symbol',
+        (f) => `The method \`${method(f.method)}\` converting to class`
+          + ` \`${f.toClass}\` produced ${value(f)}.`],
 
       ['BorderWithoutWidth', '',
         () => 'Cannot use a `border` palette entry without a print option'
@@ -508,8 +505,9 @@ export class ProblemCatalog {
         (f) => `Cannot assign to \`${f.reference}\`: it is not a \`let\``
           + ' variable.'],
 
-      ['NotAClass', 'type:symbol class?:symbol',
-        (f) => `Cannot use \`new\` with ${value(f)}: it is not a class.`],
+      ['NotAClass', 'type:symbol class?:symbol operator:symbol',
+        (f) => `Cannot use \`${f.operator}\` with ${value(f)}: it is not a`
+          + ' class.'],
 
       ['NotCallable', 'type:symbol',
         (f) => `Cannot call a value of type \`${f.type}\`.`],
@@ -518,9 +516,8 @@ export class ProblemCatalog {
         (f) => `Cannot make an instance of class \`${f.class}\` with`
           + ' `new`.'],
 
-      ['NotConvertible',
-        'type:symbol class?:symbol toType?:symbol toClass?:symbol',
-        (f) => `Cannot convert ${value(f)} to ${target(f)}.`],
+      ['NotConvertible', 'type:symbol class?:symbol toClass:symbol',
+        (f) => `Cannot convert ${value(f)} to class \`${f.toClass}\`.`],
 
       ['NotConvertibleExactly', 'type:symbol toType:symbol why:string',
         (f) => `Cannot convert ${aType(f.type)} to \`${f.toType}\`:`

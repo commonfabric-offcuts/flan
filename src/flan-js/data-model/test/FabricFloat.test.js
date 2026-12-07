@@ -1,4 +1,6 @@
-import { FabricFloat, FabricInt, FabricSymbol } from '@this/data-model';
+import {
+  FabricClass, FabricFloat, FabricInt, FabricSymbol
+} from '@this/data-model';
 
 describe('FabricFloat', () => {
   describe('the model method `op +`', () => {
@@ -133,7 +135,7 @@ describe('FabricFloat', () => {
   });
 
   describe('the model method `op as`', () => {
-    const INT = new FabricSymbol('int');
+    const INT = FabricClass.typeClassForNameElseNull('Int');
 
     test.each`
     value     | expected
@@ -161,8 +163,9 @@ describe('FabricFloat', () => {
     test('gives no answer (`null`) for any other type', () => {
       const float = /** @type {*} */ (new FabricFloat(1));
 
-      expect(float['_model_op as'](new FabricSymbol('float'))).toBe(null);
-      expect(float['_model_op as'](new FabricSymbol('string'))).toBe(null);
+      expect(float['_model_op as'](FabricClass.typeClassForNameElseNull('Float'))).toBe(null);
+      expect(float['_model_op as'](FabricClass.typeClassForNameElseNull('String'))).toBe(null);
+      expect(float['_model_op as'](new FabricSymbol('int'))).toBe(null);
       expect(float['_model_op as'](new FabricInt(1n))).toBe(null);
     });
   });

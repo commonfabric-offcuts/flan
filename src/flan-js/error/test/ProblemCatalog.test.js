@@ -157,9 +157,10 @@ const ARITHMETIC_AND_CONVERSION = [
   [() => FlanRuntimeError.cannotCompareUnits('m', 's'),
     'ComparedUnitsDiffer',
     'Cannot compare quants of different units: `m`, `s`.'],
-  [() => FlanRuntimeError.cannotConvert('string', null, 'int', null),
-    'NotConvertible', 'Cannot convert a value of type `string` to `int`.'],
-  [() => FlanRuntimeError.cannotConvert('object', 'A', null, 'B'),
+  [() => FlanRuntimeError.cannotConvert('string', null, 'Int'),
+    'NotConvertible',
+    'Cannot convert a value of type `string` to class `Int`.'],
+  [() => FlanRuntimeError.cannotConvert('object', 'A', 'B'),
     'NotConvertible',
     'Cannot convert an object of class `A` to class `B`.'],
   [
@@ -174,21 +175,27 @@ const ARITHMETIC_AND_CONVERSION = [
     'NotConvertibleExactly',
     'Cannot convert an `int` to `float`: it is too large to be exact.'
   ],
-  [() => FlanRuntimeError.coercionTypeWanted('int', null),
-    'AsTargetNotType',
-    'The type of an `as` must be a type\'s `symbol` or a class; got a value'
-      + ' of type `int`.'],
-  [() => FlanRuntimeError.coercionUnknownType('nope'), 'AsUnknownType',
-    'Unknown type: `nope`.'],
+  [() => FlanRuntimeError.coercionTargetNotClass('int', null),
+    'AsTargetNotClass',
+    'The target of an `as` must be a class; got a value of type `int`.'],
+  [() => FlanRuntimeError.coercionSymbolTarget('float', 'Float'),
+    'AsSymbolTarget',
+    'Cannot use `as` with the symbol `@float`: write `as Float`.'],
+  [() => FlanRuntimeError.coercionSymbolTarget('nope', null),
+    'AsSymbolTarget',
+    'Cannot use `as` with the symbol `@nope`: `as` takes a class.'],
+  [() => FlanRuntimeError.coercionSymbolTarget('a b', null),
+    'AsSymbolTarget',
+    'Cannot use `as` with the symbol `@"a b"`: `as` takes a class.'],
   [
-    () => FlanRuntimeError.coercionWrongResult('op as', 'int', null,
-      'string', null),
+    () => FlanRuntimeError.coercionWrongResult('op as', 'Int', 'string',
+      null),
     'AsWrongResult',
-    'The method `"op as"` converting to `int` produced a value of type'
+    'The method `"op as"` converting to class `Int` produced a value of type'
       + ' `string`.'
   ],
   [
-    () => FlanRuntimeError.coercionWrongResult('op as from', null, 'A',
+    () => FlanRuntimeError.coercionWrongResult('op as from', 'A',
       'object', 'B'),
     'AsWrongResult',
     'The method `"op as from"` converting to class `A` produced an object'
@@ -340,7 +347,7 @@ describe('the errors of arithmetic, conversion, and templates', () => {
   test('a template\'s problem keeps the argument it is about', () => {
     expect(FlanRuntimeError.templateUnknownDirective('nope', 3).arg)
       .toEqual({ method: 'interpolate', index: 3 });
-    expect(FlanRuntimeError.coercionUnknownType('nope').arg)
+    expect(FlanRuntimeError.coercionSymbolTarget('nope', null).arg)
       .toEqual({ method: 'infix as', index: 2 });
   });
 

@@ -1727,6 +1727,17 @@ export class LanguageParser extends LanguageValueParser {
       } else if ((cluster === 'comparison') && (ops.length !== 0)
         && (operators.get(ops[ops.length - 1])?.cluster === 'comparison')) {
         throw FlanSyntaxError.chainedComparisons(location);
+      } else if (operand.operator === Intrinsics.INSTANCEOF_KEYWORD) {
+        // A prefix operator's form as the left of `instanceof` must be in
+        // parentheses: `!x instanceof C` would be `(!x) instanceof C`, a test
+        // of a `boolean`, where `!(x instanceof C)` is what was most likely
+        // meant. So we take it as mixing the two operators.
+        const prefixOp = this.#prefixForms.get(/** @type {*} */ (operand.node));
+
+        if (prefixOp !== undefined) {
+          throw FlanSyntaxError.mixedOperators(
+            prefixOp, operand.operator, location);
+        }
       }
 
       ops.push(operand.operator);
@@ -3309,9 +3320,10 @@ export class LanguageParser extends LanguageValueParser {
           // `void` as an expression produces `void`: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
         } else if (LanguageValueParser.RESERVED_WORDS.includes(token.text)
-            || (token.text === Intrinsics.AS_KEYWORD)) {
-          // A word the value syntax reads (`true` and the rest), or the
-          // operator `as`, which is no operand.
+            || Intrinsics.WORD_OPERATORS.includes(token.text)) {
+          // A word the value syntax reads (`true` and the rest), or one of
+          // the operators written as words (`as`, `instanceof`), which are no
+          // operand.
           break;
         } else if (!LanguageParser.#isIdentifier(token)) {
           throw FlanSyntaxError.notIdentifier(token.text, token.location);
@@ -4224,6 +4236,8 @@ export class LanguageParser extends LanguageValueParser {
     ['>',                   { cluster: 'comparison', methodName: 'infix >' }],
     ['>=',                  { cluster: 'comparison', methodName: 'infix >=' }],
     ['<=>',                 { cluster: 'comparison', methodName: 'infix <=>' }],
+    [Intrinsics.INSTANCEOF_KEYWORD,
+      { cluster: 'comparison', methodName: Intrinsics.INSTANCEOF_METHOD }],
     ['&&',                  { cluster: 'boolean', methodName: null }],
     ['||',                  { cluster: 'boolean', methodName: null }],
     ['+',          { cluster: 'arithmetic', methodName: 'infix +', level: 1 }],
@@ -4441,9 +4455,9 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       case 'word': {
-        // `as` is the one word which is a binary operator, and so cannot
+        // The binary operators written as words (`as`, `instanceof`) cannot
         // begin an operand.
-        return token.text !== Intrinsics.AS_KEYWORD;
+        return !Intrinsics.WORD_OPERATORS.includes(token.text);
       }
 
       default: {
@@ -4478,8 +4492,8 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       case 'word': {
-        // The one binary operator written as a word, `as`.
-        return token.text === Intrinsics.AS_KEYWORD;
+        // The binary operators written as words, `as` and `instanceof`.
+        return Intrinsics.WORD_OPERATORS.includes(token.text);
       }
 
       default: {
@@ -4543,7 +4557,8 @@ export class LanguageParser extends LanguageValueParser {
       || (word === FunctionNode.RETURN_KEYWORD)
       || (word === Try.KEYWORD) || (word === Try.CATCH_KEYWORD)
       || (word === Try.FINALLY_KEYWORD) || (word === Throw.KEYWORD)
-      || (word === Call.NEW_KEYWORD) || (word === Intrinsics.AS_KEYWORD)
+      || (word === Call.NEW_KEYWORD)
+      || Intrinsics.WORD_OPERATORS.includes(word)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 
