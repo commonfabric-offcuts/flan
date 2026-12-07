@@ -6,17 +6,21 @@ import {
 } from '@this/std-core';
 
 import { FabricDataFormats } from '#x/FabricDataFormats';
+import { FabricImplementation } from '#x/FabricImplementation';
 
 /**
  * The `core:` import sources, per the manual's runtime chapter: the system's
  * namespaces, which hold only values that are the same in every vat (so
  * that they can be shared across vats), each a `record` of its bindings by
  * name. `core:base` holds the built-in classes; `core:dataFormats`, the data
- * formats; `core:tty`, the terminal palettes and the functions on them; and
- * `core:intrinsics`, the intrinsics object an evaluation is prepared with,
- * as `intrinsics`. The naked scheme, `core:`, holds those namespaces, each
- * the record its own source is, by name (`base`, `dataFormats`,
- * `intrinsics`, `tty`), and nothing else.
+ * formats; `core:errors`, the functions on errors' parts;
+ * `core:implementation`, what the implementation says of itself (its build
+ * and its limits); `core:tty`, the terminal palettes and the functions on
+ * them; and `core:intrinsics`, the intrinsics object an evaluation is
+ * prepared with, as `intrinsics`. The naked scheme, `core:`, holds those
+ * namespaces, each the record its own source is, by name (`base`,
+ * `dataFormats`, `errors`, `implementation`, `intrinsics`, `tty`), and
+ * nothing else.
  *
  * The records are made once, but for those which hold the intrinsics, which
  * are a parameter of evaluation: those are made for each set of intrinsics
@@ -52,12 +56,19 @@ export class CoreSources {
   /** @type {FabricRecord} `core:dataFormats`: the data formats, by name. */
   static #DATA_FORMATS = FabricDataFormats.RECORD;
 
+  /** @type {FabricRecord} `core:errors`: the functions on errors' parts. */
+  static #ERRORS = FabricErrors.RECORD;
+
+  /**
+   * @type {FabricRecord} `core:implementation`: the implementation's build
+   * and limits.
+   */
+  static #IMPLEMENTATION = FabricImplementation.RECORD;
+
   /**
    * @type {FabricRecord} `core:tty`: the default palettes, and the functions
    * on palettes.
    */
-  static #ERRORS = FabricErrors.RECORD;
-
   static #TTY = FabricTty.RECORD;
 
   /**
@@ -91,6 +102,10 @@ export class CoreSources {
         return CoreSources.#ERRORS;
       }
 
+      case 'implementation': {
+        return CoreSources.#IMPLEMENTATION;
+      }
+
       case 'tty': {
         return CoreSources.#TTY;
       }
@@ -122,11 +137,12 @@ export class CoreSources {
       result = new Map([
         ['intrinsics', ofIntrinsics],
         ['', new FabricRecord([
-          ['base',        CoreSources.#BASE],
-          ['dataFormats', CoreSources.#DATA_FORMATS],
-          ['errors',      CoreSources.#ERRORS],
-          ['intrinsics',  ofIntrinsics],
-          ['tty',         CoreSources.#TTY]
+          ['base',           CoreSources.#BASE],
+          ['dataFormats',    CoreSources.#DATA_FORMATS],
+          ['errors',         CoreSources.#ERRORS],
+          ['implementation', CoreSources.#IMPLEMENTATION],
+          ['intrinsics',     ofIntrinsics],
+          ['tty',            CoreSources.#TTY]
         ])]
       ]);
 

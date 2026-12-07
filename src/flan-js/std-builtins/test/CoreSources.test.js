@@ -1,7 +1,9 @@
 import {
   FabricClass, FabricFunction, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { CoreSources, FabricDataFormats } from '@this/std-builtins';
+import {
+  CoreSources, FabricDataFormats, FabricImplementation
+} from '@this/std-builtins';
 import { FabricIntrinsics, FabricTty } from '@this/std-core';
 
 const STD = FabricIntrinsics.STANDARD;
@@ -68,7 +70,8 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('');
 
     expect([...record.keys()].sort()).toStrictEqual(
-      ['base', 'dataFormats', 'errors', 'intrinsics', 'tty']);
+      ['base', 'dataFormats', 'errors', 'implementation', 'intrinsics',
+        'tty']);
 
     for (const name of record.keys()) {
       expect(record.getElseNull(name)).toBe(recordOf(name));
@@ -79,6 +82,13 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('errors');
 
     expect([...record.keys()]).toStrictEqual(['locationOf', 'messageOf']);
+  });
+
+  test('`core:implementation` holds `build` and `limits`', () => {
+    const record = recordOf('implementation');
+
+    expect([...record.keys()]).toStrictEqual(['build', 'limits']);
+    expect(record).toBe(FabricImplementation.RECORD);
   });
 
   test('has no other sources', () => {
