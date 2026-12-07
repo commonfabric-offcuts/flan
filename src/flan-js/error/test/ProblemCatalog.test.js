@@ -14,13 +14,13 @@ describe('ProblemCatalog', () => {
 
   test('normalizes an `int` fact, whether a `number` or a `bigint`', () => {
     expect(ProblemCatalog.messageOf('ArgCount', {
-      callee: 'method', name: 'm', least: 1, most: 1n, actual: 2
+      callee: 'method', name: 'm', min: 1, max: 1n, actual: 2
     })).toBe('Method `.m()` takes 1 argument; got 2.');
   });
 
   test('writes a method\'s or a getter\'s bare name as Flan does', () => {
     expect(ProblemCatalog.messageOf('ArgCount', {
-      callee: 'method', name: 'get length', least: 0, most: 0, actual: 1
+      callee: 'method', name: 'get length', min: 0, max: 0, actual: 1
     })).toBe('Method `."get length"()` takes 0 arguments; got 1.');
     expect(ProblemCatalog.messageOf('TypeLacksGetter',
       { name: 'a b', type: 'int' }))
@@ -48,7 +48,7 @@ describe('ProblemCatalog', () => {
     const optional = ProblemCatalog.fieldsOf('ArgCount')
       ?.filter((f) => f.optional).map((f) => f.name);
 
-    expect(optional).toEqual(['name', 'most']);
+    expect(optional).toEqual(['name', 'max']);
   });
 
   test('gives the fields of a problem\'s payload', () => {

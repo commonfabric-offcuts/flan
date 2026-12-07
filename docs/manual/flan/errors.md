@@ -1045,9 +1045,9 @@ evaluated:
   arguments; got <actual>.` when it has one optional parameter, and
   `... takes <least> through <most> arguments ...` when it has more, as
   `` Function `f` takes 1 through 3 arguments; got 4. ``
-  Its problem is `core.problem.ArgCount@1 { callee, name?, least, most?,
+  Its problem is `core.problem.ArgCount@1 { callee, name?, min, max?,
   actual }`, `callee` `@function`, `name` absent for a function with none,
-  `least` and `most` the same for an exact count, and `most` absent for "at
+  `min` and `max` the same for an exact count, and `max` absent for "at
   least".
 * ``Function `<name>` takes no keyword argument `<keyword>`.`` -- A call of a
   [function](../runtime/function.md) with a [keyword
@@ -1075,7 +1075,7 @@ evaluated:
   `` Method `."get length"()` takes 0 arguments; got 1. `` A method with an
   optional argument says `takes <least> or <most> arguments`, as
   `` Method `.break()` takes 0 or 1 arguments; got 2. ``
-  Its problem is `core.problem.ArgCount@1 { callee, name?, least, most?,
+  Its problem is `core.problem.ArgCount@1 { callee, name?, min, max?,
   actual }`, `callee` `@method`, as for a function.
 * `Method `.<name>()` takes an even number of arguments; got <actual>.` -- A
   call of a method which takes its arguments in pairs, the intrinsics
@@ -1119,8 +1119,8 @@ evaluated:
   `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``, and so
   is a byte to search a `blob` for: `#0x[01].locate(256)` is
   `` Argument 1 of `.locate()` must be from 0 to 255; got `256`. ``
-  Its problem is `core.problem.ArgOutOfRange@1 { callee, name, index, least,
-  most, value }`.
+  Its problem is `core.problem.ArgOutOfRange@1 { callee, name, index, min,
+  max, value }`.
 * `Argument <index> of `.<name>()` must be <expected>; got <what>.` -- A
   method argument of the right type which is not a value the method takes
   in that place. A string's search methods take a one-code-point string as

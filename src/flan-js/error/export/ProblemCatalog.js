@@ -247,18 +247,18 @@ export class ProblemCatalog {
 
     /** @type {Array<[string, string, (f: *) => string]>} */
     const entries = [
-      ['ArgCount', 'callee:symbol name?:symbol least:int most?:int actual:int',
+      ['ArgCount', 'callee:symbol name?:symbol min:int max?:int actual:int',
         (f) => {
-          if (f.most === null) {
-            return `${subject(f)} takes at least ${f.least} ${noun(f.least)};`
+          if (f.max === null) {
+            return `${subject(f)} takes at least ${f.min} ${noun(f.min)};`
               + ` got ${f.actual}.`;
-          } else if (f.most === f.least) {
-            return `${subject(f)} takes ${f.least} ${noun(f.least)}; got`
+          } else if (f.max === f.min) {
+            return `${subject(f)} takes ${f.min} ${noun(f.min)}; got`
               + ` ${f.actual}.`;
           } else {
-            const range = (f.most === (f.least + 1n))
-              ? `${f.least} or ${f.most}`
-              : `${f.least} through ${f.most}`;
+            const range = (f.max === (f.min + 1n))
+              ? `${f.min} or ${f.max}`
+              : `${f.min} through ${f.max}`;
 
             return `${subject(f)} takes ${range} arguments; got ${f.actual}.`;
           }
@@ -276,9 +276,9 @@ export class ProblemCatalog {
         (f) => `Argument ${f.index} of ${call(f)} must be ${f.expected}:`
           + ` ${f.why}`],
 
-      ['ArgOutOfRange', `${argFields} least:int most:int value:int`,
-        (f) => `Argument ${f.index} of ${call(f)} must be from ${f.least} to`
-          + ` ${f.most}; got \`${f.value}\`.`],
+      ['ArgOutOfRange', `${argFields} min:int max:int value:int`,
+        (f) => `Argument ${f.index} of ${call(f)} must be from ${f.min} to`
+          + ` ${f.max}; got \`${f.value}\`.`],
 
       ['ArgWrongClass',
         `${argFields} class:symbol gotType:symbol gotClass?:symbol`,

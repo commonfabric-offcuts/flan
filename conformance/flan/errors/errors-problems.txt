@@ -57,11 +57,11 @@ $ fvi --no-read --write-format=compact --load-from=values.flan
 [#core.problem.ArgWrongType@1{callee:@method,expected:[@symbol],got:@string,index:1,name:@hash},"Argument 1 of `.hash()` must be a value of type `symbol`; got `string`."]
 [#core.problem.ArgWrongClass@1{callee:@method,class:@Function,gotType:@int,index:1,name:@forEach},"Argument 1 of `.forEach()` must be an object of class `Function`; got a value of type `int`."]
 [#core.problem.ArgNegative@1{callee:@method,index:1,name:@emptyArray,value:-1},"Argument 1 of `.emptyArray()` must not be negative; got `-1`."]
-[#core.problem.ArgOutOfRange@1{callee:@method,index:1,least:0,most:255,name:@locate,value:256},"Argument 1 of `.locate()` must be from 0 to 255; got `256`."]
+[#core.problem.ArgOutOfRange@1{callee:@method,index:1,max:255,min:0,name:@locate,value:256},"Argument 1 of `.locate()` must be from 0 to 255; got `256`."]
 [#core.problem.ArgWrongValue@1{callee:@method,expected:"a one-code-point `string`",got:"a `string` of 2 code points",index:1,name:@startsWith},"Argument 1 of `.startsWith()` must be a one-code-point `string`; got a `string` of 2 code points."]
 [#core.problem.ArgNotWellFormed@1{callee:@function,expected:"a color",index:1,name:@modeOf,why:"Invalid color: `\"nope\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."},"Argument 1 of `modeOf()` must be a color: Invalid color: `\"nope\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."]
 [#core.problem.ArgHasHole@1{callee:@method,hole:1,index:1,name:@locateSeq},"Argument 1 of `.locateSeq()` must not have holes; index 1 is a hole."]
-[#core.problem.ArgCount@1{actual:1,callee:@method,least:0,most:0,name:@"get length"},"Method `.\"get length\"()` takes 0 arguments; got 1."]
+[#core.problem.ArgCount@1{actual:1,callee:@method,max:0,min:0,name:@"get length"},"Method `.\"get length\"()` takes 0 arguments; got 1."]
 [#core.problem.ArgsUnpaired@1{actual:1,callee:@method,name:@record,single:false},"Method `.record()` takes an even number of arguments; got 1."]
 [#core.problem.KeywordUnknown@1{callee:@method,key:@k,name:@concat},"Method `.concat()` takes no keyword argument `k`."]
 [#core.problem.NotCallable@1{type:@int},"Cannot call a value of type `int`."]
@@ -115,10 +115,10 @@ caught(fn () => { const b = block k { => #ident("break k") }; => b.break() })
 --
 
 $ fvi --no-read --write-format=compact --load-from=calls.flan
-[#core.problem.ArgCount@1{actual:0,callee:@function,least:1,most:1,name:@one},"Function `one` takes 1 argument; got 0."]
-[#core.problem.ArgCount@1{actual:0,callee:@function,least:1,most:1},"Function takes 1 argument; got 0."]
-[#core.problem.ArgCount@1{actual:0,callee:@function,least:1,name:@atLeast},"Function `atLeast` takes at least 1 argument; got 0."]
-[#core.problem.ArgCount@1{actual:4,callee:@function,least:1,most:3,name:@opts},"Function `opts` takes 1 through 3 arguments; got 4."]
+[#core.problem.ArgCount@1{actual:0,callee:@function,max:1,min:1,name:@one},"Function `one` takes 1 argument; got 0."]
+[#core.problem.ArgCount@1{actual:0,callee:@function,max:1,min:1},"Function takes 1 argument; got 0."]
+[#core.problem.ArgCount@1{actual:0,callee:@function,min:1,name:@atLeast},"Function `atLeast` takes at least 1 argument; got 0."]
+[#core.problem.ArgCount@1{actual:4,callee:@function,max:3,min:1,name:@opts},"Function `opts` takes 1 through 3 arguments; got 4."]
 [#core.problem.KeywordUnknown@1{callee:@function,key:@k,name:@one},"Function `one` takes no keyword argument `k`."]
 [#core.problem.KeywordMissing@1{callee:@function,key:@k,name:@kw},"Function `kw` requires the keyword argument `k`."]
 [#core.problem.ArgsHaveHole@1{index:1},"Arguments must not have holes; index 1 is a hole."]
@@ -144,7 +144,7 @@ $ fvi --no-read --write-format=compact 'try { => stdout."a\"b"() } catch (e) { =
 --
 
 $ fvi --no-read --write-format=compact 'try { => (1)."op -"(1, 2) } catch (e) { => [e.problem, errors.messageOf(e)] }'
-[#core.problem.ArgCount@1{actual:2,callee:@method,least:0,most:1,name:@"op -"},"Method `.\"op -\"()` takes 0 or 1 arguments; got 2."]
+[#core.problem.ArgCount@1{actual:2,callee:@method,max:1,min:0,name:@"op -"},"Method `.\"op -\"()` takes 0 or 1 arguments; got 2."]
 --
 
 $ fvi --no-read --write-format=compact '(1)."a\tb"()'

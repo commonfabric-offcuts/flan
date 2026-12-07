@@ -918,7 +918,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static functionArgCount(name, expected, actual) {
     return FlanRuntimeError.ofProblem('ArgCount', {
-      callee: 'function', name, least: expected, most: expected, actual
+      callee: 'function', name, min: expected, max: expected, actual
     });
   }
 
@@ -959,7 +959,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static functionArgCountAtLeast(name, least, actual) {
     return FlanRuntimeError.ofProblem('ArgCount',
-      { callee: 'function', name, least, most: null, actual });
+      { callee: 'function', name, min: least, max: null, actual });
   }
 
   /**
@@ -974,7 +974,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static functionArgCountRange(name, least, most, actual) {
     return FlanRuntimeError.ofProblem('ArgCount',
-      { callee: 'function', name, least, most, actual });
+      { callee: 'function', name, min: least, max: most, actual });
   }
 
   /**
@@ -1001,7 +1001,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgCount(name, expected, actual) {
     return FlanRuntimeError.ofProblem('ArgCount', {
-      callee: 'method', name, least: expected, most: expected, actual
+      callee: 'method', name, min: expected, max: expected, actual
     });
   }
 
@@ -1043,7 +1043,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgCountRange(name, least, most, actual) {
     return FlanRuntimeError.ofProblem('ArgCount',
-      { callee: 'method', name, least, most, actual });
+      { callee: 'method', name, min: least, max: most, actual });
   }
 
   /**
@@ -1383,7 +1383,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgRange(name, index, least, most, value) {
     return FlanRuntimeError.ofProblem('ArgOutOfRange',
-      { callee: 'method', name, index, least, most, value },
+      { callee: 'method', name, index, min: least, max: most, value },
       { method: name, index });
   }
 
