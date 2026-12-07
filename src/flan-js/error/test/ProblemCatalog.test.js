@@ -46,6 +46,7 @@ describe('ProblemCatalog', () => {
 
 // The factories of the errors of values and calls, each called once, with
 // the problem each makes.
+/** @type {Array<[() => FlanRuntimeError, string]>} */
 const VALUES_AND_CALLS = [
   [() => FlanRuntimeError.indexIsHole(2n), 'IndexIsHole'],
   [() => FlanRuntimeError.indexNotInt('string'), 'IndexNotInt'],
@@ -112,10 +113,11 @@ const VALUES_AND_CALLS = [
 describe('the errors of values and calls', () => {
   test.each(VALUES_AND_CALLS)('%# is a problem the catalog renders',
     (make, name) => {
-      const error = make();
+      const error   = make();
+      const problem = /** @type {*} */ (error.problem);
 
-      expect(error.problem?.name).toBe(name);
-      expect(ProblemCatalog.messageOf(name, error.problem.facts))
+      expect(problem?.name).toBe(name);
+      expect(ProblemCatalog.messageOf(name, problem.facts))
         .toBe(error.catalogMessage);
     });
 

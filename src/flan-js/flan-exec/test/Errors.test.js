@@ -220,7 +220,7 @@ describe('evaluation', () => {
     ];
 
     for (const error of errors) {
-      const { name, facts } = error.problem;
+      const { name, facts } = /** @type {*} */ (error.problem);
       const value = ErrorValues.problemValueOf(name, facts);
 
       expect(FabricError.messageOf(value)).toBe(error.catalogMessage);
@@ -228,12 +228,13 @@ describe('evaluation', () => {
   });
 
   test('a problem\'s value leaves an absent fact out', () => {
-    const { name, facts } = FlanRuntimeError.functionArgCount(null, 1, 2)
-      .problem;
-    const value = ErrorValues.problemValueOf(name, facts);
+    const { name, facts } = /** @type {*} */ (
+      FlanRuntimeError.functionArgCount(null, 1, 2).problem);
+    const payload = /** @type {FabricRecord} */
+      (ErrorValues.problemValueOf(name, facts).payload);
 
-    expect(value.payload.getElseNull('name')).toBeNull();
-    expect(value.payload.getElseNull('callee'))
+    expect(payload.getElseNull('name')).toBeNull();
+    expect(payload.getElseNull('callee'))
       .toEqual(new FabricSymbol('function'));
   });
 
