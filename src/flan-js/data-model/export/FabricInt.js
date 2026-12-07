@@ -171,7 +171,7 @@ export class FabricInt extends BaseFabricValue {
     const base     = this.#value;
 
     if (exponent < 0n) {
-      throw FlanRuntimeError.negativeExponent(`${exponent}`);
+      throw FlanRuntimeError.negativeExponent(exponent);
     } else if (exponent === 0n) {
       return new FabricInt(1n);
     } else if ((base === 0n) || (base === 1n)) {
@@ -300,7 +300,8 @@ export class FabricInt extends BaseFabricValue {
 
     if (!(Number.isFinite(result) && (BigInt(result) === value))) {
       throw FlanRuntimeError.cannotConvertExactly(
-        'an `int`', FabricFloat.TYPE_NAME, 'it is too large to be exact');
+        FabricInt.TYPE_NAME, FabricFloat.TYPE_NAME,
+        'it is too large to be exact');
     }
 
     return new FabricFloat(result);

@@ -1,5 +1,6 @@
 #
-# The system's errors of values and calls, converted to problems: each is
+# The system's errors converted to problems so far (those of values and
+# calls, and of arithmetic, comparison, conversion, and templates): each is
 # an `Error` a `catch` catches, whose problem is `core.problem.<Name>@1`, its
 # payload the facts its message is made from (see the errors catalog), and
 # whose message, from `core:errors`' `messageOf`, is the text the error
@@ -123,6 +124,74 @@ $ fvi --no-read --write-format=compact --load-from=calls.flan
 [#core.problem.KeywordMissing@1{callee:@function,key:@k,name:@kw},"Function `kw` requires the keyword argument `k`."]
 [#core.problem.ArgsHaveHole@1{index:1},"Arguments must not have holes; index 1 is a hole."]
 [#core.problem.BreakerFinished@1{breaker:@"break k"},"Cannot `break`: its block has finished."]
+--
+
+#
+# The errors of arithmetic, comparison, conversion and coercion, and
+# templates, converted to problems the same way.
+#
+
+arith.flan:
+import { messageOf } from core:errors
+import { intrinsics } from core:intrinsics
+import { stdout } from cap:
+import base from core:base
+
+fn caught(thunk) {
+  return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+}
+
+caught(fn () => 1 / 0)
+caught(fn () => 2 ** -1)
+caught(fn () => 1 + "a")
+caught(fn () => 5 % 2.)
+caught(fn () => 1 < 1.)
+caught(fn () => #quant[m: 1] < #quant[s: 1])
+caught(fn () => "a" as @int)
+caught(fn () => stdout as @int)
+caught(fn () => 1 as base.Function)
+caught(fn () => 1.5 as @int)
+caught(fn () => [1, void] as @string)
+caught(fn () => 1 as 5)
+caught(fn () => 1 as @nope)
+caught(fn () => `${1, florp: 1}`)
+caught(fn () => `$nope{1}`)
+caught(fn () => `${1, minWidth: 5, maxWidth: 2}`)
+caught(fn () => `$quote{1}`)
+caught(fn () => intrinsics.interpolate(["a"], {}))
+--
+
+$ fvi --no-read --write-format=compact --load-from=arith.flan
+[#core.problem.DivisionByZero@1{},"Division by zero."]
+[#core.problem.NegativeExponent@1{exponent:-1},"Exponent must not be negative; got `-1`."]
+[#core.problem.OperandTypesDiffer@1{first:@int,second:@string,verb:"add"},"Cannot add values of different types: `int`, `string`."]
+[#core.problem.OperandTypesDiffer@1{first:@int,second:@float,verb:"take the remainder of"},"Cannot take the remainder of values of different types: `int`, `float`."]
+[#core.problem.ComparedTypesDiffer@1{first:@int,second:@float},"Cannot compare values of different types: `int`, `float`."]
+[#core.problem.ComparedUnitsDiffer@1{first:@m,second:@s},"Cannot compare quants of different units: `m`, `s`."]
+[#core.problem.NotConvertible@1{toType:@int,type:@string},"Cannot convert a value of type `string` to `int`."]
+[#core.problem.NotConvertible@1{class:@OutputStream,toType:@int,type:@object},"Cannot convert an object of class `OutputStream` to `int`."]
+[#core.problem.NotConvertible@1{toClass:@Function,type:@int},"Cannot convert a value of type `int` to class `Function`."]
+[#core.problem.NotConvertibleExactly@1{toType:@int,type:@float,why:"it is not integral"},"Cannot convert a `float` to `int`: it is not integral."]
+[#core.problem.NotConvertibleExactly@1{toType:@string,type:@array,why:"element 0 is not a one-code-point `string`"},"Cannot convert an `array` to `string`: element 0 is not a one-code-point `string`."]
+[#core.problem.AsTargetNotType@1{type:@int},"The type of an `as` must be a type's `symbol` or a class; got a value of type `int`."]
+[#core.problem.AsUnknownType@1{type:@nope},"Unknown type: `nope`."]
+[#core.problem.TemplateKeywordUnknown@1{key:@florp},"A template hole without a directive takes no keyword argument `florp`."]
+[#core.problem.TemplateUnknownDirective@1{directive:@nope},"Unknown template directive: `nope`."]
+[#core.problem.TemplateMaxBelowMin@1{max:2,min:5},"Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."]
+[#core.problem.TemplateQuoteNotString@1{type:@int},"Template directive `quote` needs a `string`; got a value of type `int`."]
+[#core.problem.TemplateHoleCount@1{holes:1,pieces:1},"Method `.interpolate()` needs one more piece than holes; got 1 and 1."]
+--
+
+$ fvi --no-read --write-format=compact 'try { => 1 + "a" } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+[#core.problem.OperandTypesDiffer@1{first:@int,second:@string,verb:"add"},"program@9+7"]
+--
+
+$ fvi --no-read --write-format=compact 'try { => 1 as @nope } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+[#core.problem.AsUnknownType@1{type:@nope},"program@14+5"]
+--
+
+$ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+[#core.problem.TemplateUnknownDirective@1{directive:@nope},"program@10+8"]
 --
 
 #

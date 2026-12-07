@@ -136,6 +136,104 @@ const VALUES_AND_CALLS = [
     'BreakerFinished']
 ];
 
+// The factories of the errors of arithmetic, comparison, conversion and
+// coercion, and templates, each called once, with the problem each makes
+// and its message, exactly.
+/** @type {Array<[() => FlanRuntimeError, string, string]>} */
+const ARITHMETIC_AND_CONVERSION = [
+  [() => FlanRuntimeError.divisionByZero(), 'DivisionByZero',
+    'Division by zero.'],
+  [() => FlanRuntimeError.negativeExponent(-2n), 'NegativeExponent',
+    'Exponent must not be negative; got `-2`.'],
+  [() => FlanRuntimeError.cannotCombineTypes('add', 'int', 'string'),
+    'OperandTypesDiffer',
+    'Cannot add values of different types: `int`, `string`.'],
+  [() => FlanRuntimeError.cannotCompareTypes('int', 'float'),
+    'ComparedTypesDiffer',
+    'Cannot compare values of different types: `int`, `float`.'],
+  [() => FlanRuntimeError.cannotCompareUnits('m', 's'),
+    'ComparedUnitsDiffer',
+    'Cannot compare quants of different units: `m`, `s`.'],
+  [() => FlanRuntimeError.cannotConvert('string', null, 'int', null),
+    'NotConvertible', 'Cannot convert a value of type `string` to `int`.'],
+  [() => FlanRuntimeError.cannotConvert('object', 'A', null, 'B'),
+    'NotConvertible',
+    'Cannot convert an object of class `A` to class `B`.'],
+  [
+    () => FlanRuntimeError.cannotConvertExactly('float', 'int',
+      'it is not integral'),
+    'NotConvertibleExactly',
+    'Cannot convert a `float` to `int`: it is not integral.'
+  ],
+  [
+    () => FlanRuntimeError.cannotConvertExactly('int', 'float',
+      'it is too large to be exact'),
+    'NotConvertibleExactly',
+    'Cannot convert an `int` to `float`: it is too large to be exact.'
+  ],
+  [() => FlanRuntimeError.coercionTypeWanted('int', null),
+    'AsTargetNotType',
+    'The type of an `as` must be a type\'s `symbol` or a class; got a value'
+      + ' of type `int`.'],
+  [() => FlanRuntimeError.coercionUnknownType('nope'), 'AsUnknownType',
+    'Unknown type: `nope`.'],
+  [
+    () => FlanRuntimeError.coercionWrongResult('op as', 'int', null,
+      'string', null),
+    'AsWrongResult',
+    'The method `"op as"` converting to `int` produced a value of type'
+      + ' `string`.'
+  ],
+  [
+    () => FlanRuntimeError.coercionWrongResult('op as from', null, 'A',
+      'object', 'B'),
+    'AsWrongResult',
+    'The method `"op as from"` converting to class `A` produced an object'
+      + ' of class `B`.'
+  ],
+  [() => FlanRuntimeError.templateHoleCount(1, 1), 'TemplateHoleCount',
+    'Method `.interpolate()` needs one more piece than holes; got 1 and 1.'],
+  [() => FlanRuntimeError.templateKeyword(null, 'k', 2),
+    'TemplateKeywordUnknown',
+    'A template hole without a directive takes no keyword argument `k`.'],
+  [() => FlanRuntimeError.templateKeyword('quote', 'k', 2),
+    'TemplateKeywordUnknown',
+    'Template directive `quote` takes no keyword argument `k`.'],
+  [() => FlanRuntimeError.templateMaxBelowMin(2n, 5n, 2),
+    'TemplateMaxBelowMin',
+    'Keyword argument `maxWidth` must not be less than `minWidth` (`5`);'
+      + ' got `2`.'],
+  [() => FlanRuntimeError.templateQuoteNotString('object', 'C', 2),
+    'TemplateQuoteNotString',
+    'Template directive `quote` needs a `string`; got an object of class'
+      + ' `C`.'],
+  [() => FlanRuntimeError.templateUnknownDirective('nope', 2),
+    'TemplateUnknownDirective', 'Unknown template directive: `nope`.']
+];
+
+describe('the errors of arithmetic, conversion, and templates', () => {
+  test.each(ARITHMETIC_AND_CONVERSION)('%# is a problem the catalog renders',
+    (make, name, message) => {
+      const error   = make();
+      const problem = /** @type {*} */ (error.problem);
+
+      expect(problem?.name).toBe(name);
+      expect(error.catalogMessage).toBe(message);
+      expect(ProblemCatalog.messageOf(name, problem.facts)).toBe(message);
+    });
+
+  test('a template\'s problem keeps the argument it is about', () => {
+    expect(FlanRuntimeError.templateUnknownDirective('nope', 3).arg)
+      .toEqual({ method: 'interpolate', index: 3 });
+    expect(FlanRuntimeError.coercionUnknownType('nope').arg)
+      .toEqual({ method: 'infix as', index: 2 });
+  });
+
+  test('a problem may have no fields', () => {
+    expect(ProblemCatalog.fieldsOf('DivisionByZero')).toEqual([]);
+  });
+});
+
 describe('the errors of values and calls', () => {
   test.each(VALUES_AND_CALLS)('%# is a problem the catalog renders',
     (make, name) => {

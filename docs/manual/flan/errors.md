@@ -1221,11 +1221,16 @@ evaluated:
   `float`.`` A first operand whose type has no such method reports the
   error of a method call of a method its type does not have: `"a" + 1`
   reports ``Cannot call `."op +"()` on a value of type `string`.``
+  Its problem is `core.problem.OperandTypesDiffer@1 { verb, first,
+  second }`, `verb` a string (`take the remainder of`, say) and `first`
+  and `second` the two type names.
 * `Division by zero.` -- The arithmetic operator `/` or `%`, or the method
   `op /` or `op %`, of an `int` with a divisor of zero: `1 / 0`.
+  Its problem is `core.problem.DivisionByZero@1 {}`, with no fields.
 * ``Exponent must not be negative; got `<exponent>`.`` -- The arithmetic
   operator `**`, or the method `op **`, of an `int` with a negative
   exponent, whose power an `int` cannot hold: `2 ** -1`.
+  Its problem is `core.problem.NegativeExponent@1 { exponent }`.
 * ``` `int` too large: more than <max> bits. ``` -- An arithmetic operator,
   or its method, whose result's magnitude has more bits than an `int` can
   here (see [limits](../limits.md)), as a literal too large is a syntax
@@ -1240,26 +1245,40 @@ evaluated:
   `<value>` is ``a value of type `<type>` `` or ``an object of class
   `<class>` ``, and `<target>` is ``` `<type>` ``` or ``class `<class>` ``:
   ``Cannot convert a value of type `string` to `int`.``
+  Its problem is `core.problem.NotConvertible@1 { type, class?, toType?,
+  toClass? }`: the value's type name, and its class's name if it is an
+  object; and one of `toType`, the target type's name, and `toClass`, the
+  target class's name.
 * ``Cannot convert a `float` to `int`: it is not integral.``,
   ``…: it is not finite.``, and ``Cannot convert an `int` to `float`: it is
   too large to be exact.`` -- A coercion between `int` and `float` which is
   not exact: a `float` which is not integral, or is `nan` or an infinity, to
   `int`; or an `int` which a `float` does not hold exactly, to `float`.
+  Its problem is `core.problem.NotConvertibleExactly@1 { type, toType,
+  why }`, `why` a string (`it is not integral`, say).
 * ``Cannot convert an `array` to `<type>`: <why>.`` -- An array which
   `as` converts to a `string`, a `blob`, or a `record`, one of whose
   elements does not fit, `<why>` saying which and how, counting from `0`:
   ``element 1 is a hole``, ``element 0 is not a one-code-point `string` ``,
   ``element 2 is not an `int` from 0 to 255``, ``element 0 is not a
   `{ key, value }` record``, ``the `key` of element 1 is not a `symbol` ``,
-  or ``elements 0 and 3 have the same `key` ``.
+  or ``elements 0 and 3 have the same `key` ``. Its problem is
+  `core.problem.NotConvertibleExactly@1 { type, toType, why }`, as for
+  numbers, `type` `@array`.
 * ``The type of an `as` must be a type's `symbol` or a class; got
   <value>.`` -- A coercion whose right-hand side is neither a type's
   `symbol` (`@int`) nor a class: `5 as 7`. Located at the right-hand side.
+  Its problem is `core.problem.AsTargetNotType@1 { type, class? }`, the
+  right-hand side's type name, and its class's name if it is an object.
 * ``Unknown type: `<name>`.`` -- A coercion whose right-hand side is a
   `symbol` naming no type: `5 as @nope`. Located at the right-hand side.
+  Its problem is `core.problem.AsUnknownType@1 { type }`.
 * ``The method `"<method>"` converting to <target> produced <value>.`` -- A
   coercion whose converting method (a value's `op as`, a class's
   `op as from`) answered with a value not of the target.
+  Its problem is `core.problem.AsWrongResult@1 { method, toType?, toClass?,
+  type, class? }`: the method's bare name (`@"op as"`), the target (as
+  for ``Cannot convert``), and the answer's type name and class.
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
   [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
   (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics
@@ -1275,12 +1294,14 @@ evaluated:
   The method `op :<=>:` reports the same for an argument which is not of
   the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering comparisons
   order values of any two types.)
+  Its problem is `core.problem.ComparedTypesDiffer@1 { first, second }`.
 * ``Cannot compare quants of different units: `<unit>`, `<unit>`.`` -- An
   intra-type comparison of two [`quant`](../data-model/quant.md)s whose
   units differ, the first value's unit named first. So
   `#quant[m: 1.] == #quant[s: 1.]` reports ``Cannot compare quants of
   different units: `m`, `s`.`` Two of one unit whose values are an `int`
   and a `float` report the error of two types, above, for those values.
+  Its problem is `core.problem.ComparedUnitsDiffer@1 { first, second }`.
 
 * `Cannot compare the values: nesting too deep: more than 512 levels.` --
   A comparison, of either set, or the method `op :==:`, `op :<=>:`,
@@ -1403,7 +1424,12 @@ evaluated:
   hole; a template whose whole text would pass it is the same error,
   located at the template. A hole's value which produces
   `void`, where the hole does not ask for that, is the error of a method
-  argument which produces `void`, located at the value.
+  argument which produces `void`, located at the value. The problems:
+  `core.problem.TemplateUnknownDirective@1 { directive }`,
+  `core.problem.TemplateKeywordUnknown@1 { directive?, key }` (`directive`
+  absent for a hole without one),
+  `core.problem.TemplateQuoteNotString@1 { type, class? }`, and
+  `core.problem.TemplateMaxBelowMin@1 { min, max }`.
 * `` Method `.interpolate()` needs one more piece than holes; got <pieces>
   and <holes>. `` -- A call of the intrinsics object's method
   `interpolate` with a count of pieces (its first argument's elements)
@@ -1411,6 +1437,7 @@ evaluated:
   which no template makes. Located at the first argument. Its other
   arguments' shapes are checked as any method's are, with ``Argument
   <index> of `.interpolate()` must be <what>; got <what it is>.``
+  Its problem is `core.problem.TemplateHoleCount@1 { pieces, holes }`.
 * ``Cannot `break`: its block has finished.`` -- A call of a
   [breaker](../runtime/breaker.md)'s method `break` once the `block` which
   made it has finished. Located at the call. The wording follows only the
@@ -1453,15 +1480,18 @@ which names its problem) and the compact `debug` form of any other pickle
 (`#my.Oops@1{x:1}`).
 
 **What can be caught**, for now: every `Error` a `throw` throws, and the
-system's errors converted to problems so far, which are the entries above
-that name their problem (`Its problem is …`): the errors of values and
-calls, such as indexing, keys, slices, method and function arguments and
-their counts, keyword arguments, `void` where a value is needed, getters
-and methods a value lacks, unbound and non-variable names, and finished
-breakers. Every other runtime error in this catalog passes through a
-`catch`, as do a program's own syntax and AST errors and the errors found
-when a program is prepared (an unbound variable `fvi` finds first, an
-import of what is not there), which arise before it runs.
+system's errors converted to problems so far, which are the entries above that
+name their problem (`Its problem is …`): the errors of values and calls, such
+as indexing, keys, slices, method and function arguments and their counts,
+keyword arguments, `void` where a value is needed, getters and methods a value
+lacks, unbound and non-variable names, and finished breakers; and the errors
+of arithmetic (operands of different types, division by zero, a negative
+exponent), of comparison (values of different types, `quant`s of different
+units), of conversion and coercion (`as`, and spreads), and of templates'
+holes. Every other runtime error in this catalog passes through a `catch`, as
+do a program's own syntax and AST errors and the errors found when a program
+is prepared (an unbound variable `fvi` finds first, an import of what is not
+there), which arise before it runs.
 
 **A system problem's payload** is a record of the facts its message is made
 from, each a Flan value by what it is: a name (of a type, a class, a

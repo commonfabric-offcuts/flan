@@ -190,6 +190,14 @@ describe('evaluation', () => {
     ${'(fn (a) => a)()'}              | ${'ArgCount'}
     ${'(fn () => 1)(k: 1)'}           | ${'KeywordUnknown'}
     ${'[1].hash(iota().name)'}        | ${'VoidUsed'}
+    ${'1 / 0'}                        | ${'DivisionByZero'}
+    ${'2 ** -1'}                      | ${'NegativeExponent'}
+    ${'1 + "a"'}                      | ${'OperandTypesDiffer'}
+    ${'1 < 1.'}                       | ${'ComparedTypesDiffer'}
+    ${'"a" as @int'}                  | ${'NotConvertible'}
+    ${'1.5 as @int'}                  | ${'NotConvertibleExactly'}
+    ${'1 as @nope'}                   | ${'AsUnknownType'}
+    ${'`$nope{1}`'}                   | ${'TemplateUnknownDirective'}
   `('a `catch` catches $text as `$name`', ({ text, name }) => {
     const result = run(`try { => ${text} } catch (e) { => e.problem }`);
 
@@ -249,7 +257,7 @@ describe('evaluation', () => {
     });
 
   test('other runtime errors pass through', () => {
-    expect(() => run('try { => 1 + "a" } catch (e) { => 0 }'))
+    expect(() => run('try { => "x".hash(@nope) } catch (e) { => 0 }'))
       .toThrow(FlanRuntimeError);
   });
 

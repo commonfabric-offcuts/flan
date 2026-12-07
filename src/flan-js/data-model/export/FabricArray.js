@@ -1367,7 +1367,8 @@ export class FabricArray extends BaseFabricValue {
    * @returns {FlanRuntimeError} The error.
    */
   static #notConvertible(target, why) {
-    return FlanRuntimeError.cannotConvertExactly('an `array`', target, why);
+    return FlanRuntimeError.cannotConvertExactly(
+      FabricArray.TYPE_NAME, target, why);
   }
 
   /**

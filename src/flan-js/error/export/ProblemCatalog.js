@@ -54,8 +54,9 @@ import { IdentifierUtil } from '@this/text-syntax';
  * `core:errors`' `messageOf()` renders a problem value here too, so the two
  * cannot differ.
  *
- * The errors of values and calls are converted, as is `IndexOutOfRange`;
- * the others are still composed by their factories.
+ * The errors of values and calls are converted, as are those of
+ * arithmetic, comparison, conversion and coercion, and templates; the others
+ * are still composed by their factories.
  */
 export class ProblemCatalog {
   // @defaultConstructor
@@ -237,6 +238,19 @@ export class ProblemCatalog {
   static #makeTemplates() {
     const call    = (f) => ProblemCatalog.#callOf(f);
     const method  = (n) => IdentifierUtil.nameTextOf(n);
+
+    // A value a message names but does not show: by its class if it is an
+    // object, else by its type. And what a conversion was to make: a class,
+    // or else a type.
+    const value  = (f) => (f.class === null)
+      ? `a value of type \`${f.type}\``
+      : `an object of class \`${f.class}\``;
+    const target = (f) => (f.toClass === null)
+      ? `\`${f.toType}\``
+      : `class \`${f.toClass}\``;
+
+    // A type named with its article, as a message names a value of it.
+    const aType = (t) => `${/^[aeiou]/.test(t) ? 'an' : 'a'} \`${t}\``;
     const subject = (f) => ProblemCatalog.#subjectOf(f);
     const types   = (names) => names.map((t) => `\`${t}\``).join(' or ');
     const noun    = (n) => (n === 1n) ? 'argument' : 'arguments';
@@ -311,6 +325,19 @@ export class ProblemCatalog {
           return `${subject(f)} takes ${takes}; got ${f.actual}.`;
         }],
 
+      ['AsTargetNotType', 'type:symbol class?:symbol',
+        (f) => 'The type of an `as` must be a type\'s `symbol` or a class;'
+          + ` got ${value(f)}.`],
+
+      ['AsUnknownType', 'type:symbol',
+        (f) => `Unknown type: \`${f.type}\`.`],
+
+      ['AsWrongResult',
+        'method:symbol toType?:symbol toClass?:symbol type:symbol'
+          + ' class?:symbol',
+        (f) => `The method \`${method(f.method)}\` converting to ${target(f)}`
+          + ` produced ${value(f)}.`],
+
       ['BreakerFinished', 'breaker?:symbol',
         (f) => {
           switch (f.breaker) {
@@ -336,6 +363,17 @@ export class ProblemCatalog {
           }
         }],
 
+      ['ComparedTypesDiffer', 'first:symbol second:symbol',
+        (f) => 'Cannot compare values of different types:'
+          + ` \`${f.first}\`, \`${f.second}\`.`],
+
+      ['ComparedUnitsDiffer', 'first:symbol second:symbol',
+        (f) => 'Cannot compare quants of different units:'
+          + ` \`${f.first}\`, \`${f.second}\`.`],
+
+      ['DivisionByZero', '',
+        () => 'Division by zero.'],
+
       ['GivenFunctionResult', 'method:symbol expected:string got:string',
         (f) => 'The result of the function given to'
           + ` \`.${method(f.method)}()\` must be ${f.expected}; got`
@@ -356,6 +394,9 @@ export class ProblemCatalog {
       ['KeywordUnknown', 'callee:symbol name?:symbol key:symbol',
         (f) => `${subject(f)} takes no keyword argument \`${f.key}\`.`],
 
+      ['NegativeExponent', 'exponent:int',
+        (f) => `Exponent must not be negative; got \`${f.exponent}\`.`],
+
       ['NoSuchKey', 'key:symbol',
         (f) => `No such key: \`${f.key}\`.`],
 
@@ -365,6 +406,14 @@ export class ProblemCatalog {
 
       ['NotCallable', 'type:symbol',
         (f) => `Cannot call a value of type \`${f.type}\`.`],
+
+      ['NotConvertible',
+        'type:symbol class?:symbol toType?:symbol toClass?:symbol',
+        (f) => `Cannot convert ${value(f)} to ${target(f)}.`],
+
+      ['NotConvertibleExactly', 'type:symbol toType:symbol why:string',
+        (f) => `Cannot convert ${aType(f.type)} to \`${f.toType}\`:`
+          + ` ${f.why}.`],
 
       ['NotIndexable', 'type:symbol',
         (f) => `Cannot index a value of type \`${f.type}\`.`],
@@ -406,6 +455,10 @@ export class ProblemCatalog {
           }
         }],
 
+      ['OperandTypesDiffer', 'verb:string first:symbol second:symbol',
+        (f) => `Cannot ${f.verb} values of different types: \`${f.first}\`,`
+          + ` \`${f.second}\`.`],
+
       ['PartWrongType', 'part:string expected:symbols got:symbol',
         (f) => {
           const part = f.part[0].toUpperCase() + f.part.slice(1);
@@ -429,6 +482,30 @@ export class ProblemCatalog {
       ['SliceStartNegative', 'start:int',
         (f) => `Slice start must not be negative; got \`${f.start}\`.`],
 
+      ['TemplateHoleCount', 'pieces:int holes:int',
+        (f) => 'Method `.interpolate()` needs one more piece than holes; got'
+          + ` ${f.pieces} and ${f.holes}.`],
+
+      ['TemplateKeywordUnknown', 'directive?:symbol key:symbol',
+        (f) => {
+          const what = (f.directive === null)
+            ? 'A template hole without a directive'
+            : `Template directive \`${f.directive}\``;
+
+          return `${what} takes no keyword argument \`${f.key}\`.`;
+        }],
+
+      ['TemplateMaxBelowMin', 'min:int max:int',
+        (f) => 'Keyword argument `maxWidth` must not be less than `minWidth`'
+          + ` (\`${f.min}\`); got \`${f.max}\`.`],
+
+      ['TemplateQuoteNotString', 'type:symbol class?:symbol',
+        (f) => `Template directive \`quote\` needs a \`string\`; got`
+          + ` ${value(f)}.`],
+
+      ['TemplateUnknownDirective', 'directive:symbol',
+        (f) => `Unknown template directive: \`${f.directive}\`.`],
+
       ['TypeLacksGetter', 'name:symbol type:symbol',
         (f) => `Cannot get \`.${method(f.name)}\` of a value of type`
           + ` \`${f.type}\`.`],
@@ -449,8 +526,9 @@ export class ProblemCatalog {
     return new Map(entries.map(([name, fields, render]) => [
       name,
       Object.freeze({
-        fields: Object.freeze(
-          fields.split(' ').map((s) => ProblemCatalog.#fieldOf(s))),
+        fields: Object.freeze(fields.split(' ')
+          .filter((s) => s !== '')
+          .map((s) => ProblemCatalog.#fieldOf(s))),
         render
       })
     ]));

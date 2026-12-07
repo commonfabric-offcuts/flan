@@ -55,12 +55,13 @@ export class Coercion {
 
     if (answer === null) {
       throw FlanRuntimeError.cannotConvert(
-        value.typeName, Coercion.#classNameElseNull(value), target.text);
+        value.typeName, Coercion.#classNameElseNull(value), target.type,
+        target.class);
     }
 
     if (!target.holds(answer.result)) {
       throw FlanRuntimeError.coercionWrongResult(
-        `\`"${answer.method}"\``, target.text, answer.result.typeName,
+        answer.method, target.type, target.class, answer.result.typeName,
         Coercion.#classNameElseNull(answer.result));
     }
 
@@ -102,11 +103,12 @@ export class Coercion {
 
   /**
    * Gets what a coercion converts to, from its right-hand side: a test for
-   * whether a value is already of it, and its text for a message.
+   * whether a value is already of it, and, for a message, the type's name
+   * or the class's (the other `null`).
    *
    * @param {BaseFabricValue} type The right-hand side.
-   * @returns {{ holds: (v: BaseFabricValue) => boolean, text: string }} The
-   *   target.
+   * @returns {{ holds: (v: BaseFabricValue) => boolean, type: ?string,
+   *   class: ?string }} The target.
    * @throws {FlanRuntimeError} Thrown if `type` is neither a type's
    *   `symbol` nor a class.
    */
@@ -114,7 +116,8 @@ export class Coercion {
     if (type instanceof FabricClass) {
       return {
         holds: (v) => type.isInstance(v),
-        text:  `class \`${type.classNameString}\``
+        type:  null,
+        class: type.classNameString
       };
     } else if (type instanceof FabricSymbol) {
       const name = type.string;
@@ -125,7 +128,8 @@ export class Coercion {
 
       return {
         holds: (v) => v.typeName === name,
-        text:  `\`${name}\``
+        type:  name,
+        class: null
       };
     }
 

@@ -37,7 +37,8 @@ every vat: `messageOf` (sequence number `-23`) and `locationOf` (`-24`).
 The errors catalog, the one place each system problem's message is worded,
 is the [errors page](../flan/errors.md#runtime-errors): each converted
 entry there names its problem, `core.problem.<Name>@1`, and its payload's
-fields. For now those are the errors of values and calls.
+fields. For now those are the errors of values and calls, and those of
+arithmetic, comparison, conversion and coercion, and templates.
 
 ## Errors
 

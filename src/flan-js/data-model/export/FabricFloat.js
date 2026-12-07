@@ -214,10 +214,10 @@ export class FabricFloat extends BaseFabricValue {
 
     if (!Number.isFinite(value)) {
       throw FlanRuntimeError.cannotConvertExactly(
-        'a `float`', 'int', 'it is not finite');
+        FabricFloat.TYPE_NAME, 'int', 'it is not finite');
     } else if (!Number.isInteger(value)) {
       throw FlanRuntimeError.cannotConvertExactly(
-        'a `float`', 'int', 'it is not integral');
+        FabricFloat.TYPE_NAME, 'int', 'it is not integral');
     }
 
     // `FabricInt` imports this class, so this one makes its result by the

@@ -338,8 +338,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotCombineTypes(verb, first, second) {
-    return new FlanRuntimeError(
-      `Cannot ${verb} values of different types: \`${first}\`, \`${second}\`.`);
+    return FlanRuntimeError.ofProblem('OperandTypesDiffer',
+      { verb, first, second });
   }
 
   /**
@@ -349,14 +349,15 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} typeName The value's type name.
    * @param {?string} className The name of the value's class, if it is an
    *   object, else `null`.
-   * @param {string} target What it was to be converted to, as the message
-   *   names it: a type name, or `class <name>`, with its backticks.
+   * @param {?string} toType The type name it was to be converted to, or
+   *   `null` if it was to be converted to a class.
+   * @param {?string} toClass The name of the class it was to be converted
+   *   to, or `null` if it was to be converted to a type.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotConvert(typeName, className, target) {
-    return new FlanRuntimeError(
-      `Cannot convert ${FlanRuntimeError.#describeValue(typeName, className)}`
-      + ` to ${target}.`);
+  static cannotConvert(typeName, className, toType, toClass) {
+    return FlanRuntimeError.ofProblem('NotConvertible',
+      { type: typeName, class: className, toType, toClass });
   }
 
   /**
@@ -364,17 +365,16 @@ export class FlanRuntimeError extends FlanError {
    * cannot be converted by exactly (as a `float` which is not integral cannot
    * be an `int`).
    *
-   * @param {string} what The value, as the message names it, with its
-   *   backticks: `a \`float\``, `an \`int\``. The value itself is not
-   *   shown, since an `int` may be enormous.
+   * @param {string} typeName The value's type name. (The value itself is
+   *   not shown, since an `int` may be enormous.)
    * @param {string} target The type it was to be converted to.
    * @param {string} why Why not, as a clause: `it is not integral`, and so
    *   on.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotConvertExactly(what, target, why) {
-    return new FlanRuntimeError(
-      `Cannot convert ${what} to \`${target}\`: ${why}.`);
+  static cannotConvertExactly(typeName, target, why) {
+    return FlanRuntimeError.ofProblem('NotConvertibleExactly',
+      { type: typeName, toType: target, why });
   }
 
   /**
@@ -388,10 +388,9 @@ export class FlanRuntimeError extends FlanError {
    *   second argument.
    */
   static coercionTypeWanted(typeName, className) {
-    return new FlanRuntimeError(
-      'The type of an `as` must be a type\'s `symbol` or a class; got'
-      + ` ${FlanRuntimeError.#describeValue(typeName, className)}.`,
-      { arg: { method: 'infix as', index: 2 } });
+    return FlanRuntimeError.ofProblem('AsTargetNotType',
+      { type: typeName, class: className },
+      { method: 'infix as', index: 2 });
   }
 
   /**
@@ -403,9 +402,8 @@ export class FlanRuntimeError extends FlanError {
    *   second argument.
    */
   static coercionUnknownType(name) {
-    return new FlanRuntimeError(
-      `Unknown type: \`${name}\`.`,
-      { arg: { method: 'infix as', index: 2 } });
+    return FlanRuntimeError.ofProblem('AsUnknownType', { type: name },
+      { method: 'infix as', index: 2 });
   }
 
   /**
@@ -475,10 +473,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error, about the first argument.
    */
   static templateHoleCount(pieceCount, holeCount) {
-    return new FlanRuntimeError(
-      `Method \`.${FlanRuntimeError.#INTERPOLATE}()\` needs one more piece`
-      + ` than holes; got ${pieceCount} and ${holeCount}.`,
-      { arg: { method: FlanRuntimeError.#INTERPOLATE, index: 1 } });
+    return FlanRuntimeError.ofProblem('TemplateHoleCount',
+      { pieces: pieceCount, holes: holeCount },
+      { method: FlanRuntimeError.#INTERPOLATE, index: 1 });
   }
 
   /**
@@ -491,13 +488,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error, about that argument.
    */
   static templateKeyword(directive, key, index) {
-    const what = (directive === null)
-      ? 'A template hole without a directive'
-      : `Template directive \`${directive}\``;
-
-    return new FlanRuntimeError(
-      `${what} takes no keyword argument \`${key}\`.`,
-      { arg: { method: FlanRuntimeError.#INTERPOLATE, index } });
+    return FlanRuntimeError.ofProblem('TemplateKeywordUnknown',
+      { directive, key },
+      { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
   /**
@@ -509,10 +502,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error, about that argument.
    */
   static templateMaxBelowMin(max, min, index) {
-    return new FlanRuntimeError(
-      `Keyword argument \`maxWidth\` must not be less than \`minWidth\``
-      + ` (\`${min}\`); got \`${max}\`.`,
-      { arg: { method: FlanRuntimeError.#INTERPOLATE, index } });
+    return FlanRuntimeError.ofProblem('TemplateMaxBelowMin', { min, max },
+      { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
   /**
@@ -526,10 +517,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error, about that argument.
    */
   static templateQuoteNotString(typeName, className, index) {
-    return new FlanRuntimeError(
-      'Template directive `quote` needs a `string`; got'
-      + ` ${FlanRuntimeError.#describeValue(typeName, className)}.`,
-      { arg: { method: FlanRuntimeError.#INTERPOLATE, index } });
+    return FlanRuntimeError.ofProblem('TemplateQuoteNotString',
+      { type: typeName, class: className },
+      { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
   /**
@@ -540,28 +530,30 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error, about that argument.
    */
   static templateUnknownDirective(name, index) {
-    return new FlanRuntimeError(
-      `Unknown template directive: \`${name}\`.`,
-      { arg: { method: FlanRuntimeError.#INTERPOLATE, index } });
+    return FlanRuntimeError.ofProblem('TemplateUnknownDirective',
+      { directive: name }, { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
   /**
    * A coercion, `x as T`, whose converting method (a value's `op as`, or a
    * class's `op as from`) produced a value which is not of the target type.
    *
-   * @param {string} methodName The method, as written in Flan with its
-   *   backticks.
-   * @param {string} target What it was to convert to, as the message names
-   *   it, with its backticks.
+   * @param {string} methodName The method's bare name (`op as` or
+   *   `op as from`).
+   * @param {?string} toType The type name it was to convert to, or `null`
+   *   if it was to convert to a class.
+   * @param {?string} toClass The name of the class it was to convert to,
+   *   or `null` if it was to convert to a type.
    * @param {string} typeName The type name of what the method produced.
    * @param {?string} className The name of its class, if it is an object,
    *   else `null`.
    * @returns {FlanRuntimeError} The error.
    */
-  static coercionWrongResult(methodName, target, typeName, className) {
-    return new FlanRuntimeError(
-      `The method ${methodName} converting to ${target} produced`
-      + ` ${FlanRuntimeError.#describeValue(typeName, className)}.`);
+  static coercionWrongResult(methodName, toType, toClass, typeName,
+      className) {
+    return FlanRuntimeError.ofProblem('AsWrongResult', {
+      method: methodName, toType, toClass, type: typeName, class: className
+    });
   }
 
   /**
@@ -570,19 +562,18 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static divisionByZero() {
-    return new FlanRuntimeError('Division by zero.');
+    return FlanRuntimeError.ofProblem('DivisionByZero', {});
   }
 
   /**
    * An exponentiation of an `int` whose exponent is negative, whose result
    * an `int` cannot hold.
    *
-   * @param {string} exponent The exponent, as it is written.
+   * @param {bigint} exponent The exponent.
    * @returns {FlanRuntimeError} The error.
    */
   static negativeExponent(exponent) {
-    return new FlanRuntimeError(
-      `Exponent must not be negative; got \`${exponent}\`.`);
+    return FlanRuntimeError.ofProblem('NegativeExponent', { exponent });
   }
 
   /**
@@ -605,8 +596,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotCompareTypes(first, second) {
-    return new FlanRuntimeError(
-      `Cannot compare values of different types: \`${first}\`, \`${second}\`.`);
+    return FlanRuntimeError.ofProblem('ComparedTypesDiffer', { first, second });
   }
 
   /**
@@ -617,8 +607,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotCompareUnits(first, second) {
-    return new FlanRuntimeError(
-      `Cannot compare quants of different units: \`${first}\`, \`${second}\`.`);
+    return FlanRuntimeError.ofProblem('ComparedUnitsDiffer', { first, second });
   }
 
   /**

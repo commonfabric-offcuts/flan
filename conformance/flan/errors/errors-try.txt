@@ -121,10 +121,10 @@ exit 3
 # to problems (see the errors catalog), which pass through as they did.
 #
 
-$ fvi --no-read --write-format=compact 'try { 1 + "a" } catch (e) { => @caught }'
+$ fvi --no-read --write-format=compact 'try { "x".hash(@nope) } catch (e) { => @caught }'
 --
 stderr:
-program:1:7-13: Cannot add values of different types: `int`, `string`.
+program:1:7-21: Unknown hash algorithm: `nope`.
 --
 exit 1
 

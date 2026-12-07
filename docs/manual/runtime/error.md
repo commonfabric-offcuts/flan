@@ -42,7 +42,9 @@ vat it is made in, when it is made.
 * By the system, for its own errors which a program can catch. For now,
   those are the errors of values and calls (an index out of range,
   `core.problem.IndexOutOfRange@1 { index, length }`, a missing key, a
-  wrong argument, and so on; the [errors
+  wrong argument, and so on), and those of arithmetic, comparison,
+  conversion and coercion, and templates (division by zero, operands of
+  different types, an `as` that cannot convert, and so on; the [errors
   catalog](../flan/errors.md#runtime-errors) names each one's problem). Its
   stack is captured as it leaves the function it arose in, or at the `try`
   it reaches first, so its first frame is where it arose.
