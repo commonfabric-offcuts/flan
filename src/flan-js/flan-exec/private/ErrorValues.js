@@ -1,13 +1,18 @@
 import {
-  FabricArray, FabricBoolean, FabricInt, FabricPickle, FabricRecord,
-  FabricString, FabricSymbol
+  FabricArray, FabricBoolean, FabricClass, FabricInt, FabricObject,
+  FabricPickle, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanRuntimeError, FlanSyntaxError, ProblemCatalog } from '@this/error';
+import {
+  FlanArgError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+} from '@this/error';
+import { Call } from '@this/flan-ast';
 import { FabricError } from '@this/std-core';
 
 import { Frames } from '#p/Frames';
 
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('@this/error').ProblemCatalog} Catalog */
 
 /**
@@ -20,6 +25,10 @@ import { Frames } from '#p/Frames';
  * `read`), as the problem `NotWellFormed`, its first frame the call which
  * raised it. An error which ends the run (see {@link #endsRun}) becomes
  * no `Error`: it passes through every `try`.
+ *
+ * It is also where an `Error` is made on purpose ({@link #makeError}): by
+ * `new Error(...)` (the class's `op new`, registered with `FabricClass`
+ * here), and by a `throw` of a pickle, which is the same construction.
  */
 export class ErrorValues {
   // @defaultConstructor
@@ -27,6 +36,25 @@ export class ErrorValues {
   //
   // Static members
   //
+
+  /**
+   * Makes an `Error`: the one construction which `new Error(...)` and a
+   * `throw` of a pickle share. With no stack given, the stack is captured
+   * here, its first frame the given site (the `new` or the `throw`).
+   *
+   * @param {FabricPickle} problem The problem.
+   * @param {?FabricError} cause The cause, or `null` for none.
+   * @param {?FabricArray} stack The stack to give it, or `null` to capture
+   *   one.
+   * @param {?FlanSpan} site The span of the construction, for the first
+   *   frame of a captured stack.
+   * @param {IotaFactory} iotaFactory The factory of the vat's identities.
+   * @returns {FabricError} The error.
+   */
+  static makeError(problem, cause, stack, site, iotaFactory) {
+    return new FabricError(iotaFactory.makeIota(), problem, cause,
+      stack ?? Frames.capture(site));
+  }
 
   /**
    * Gets the error to throw on, for an error caught on its way out of a
@@ -167,7 +195,79 @@ export class ErrorValues {
     }
   }
 
+  /**
+   * Constructs an `Error`, as the class's `op new` (`new Error(problem,
+   * cause: c, stack: s)`): its one argument, the problem, a pickle; the
+   * keyword arguments `cause`, an `Error`, and `stack`, an `array` (`[]` for
+   * none), each optional. The stack is captured at the `new` unless one is
+   * given, as a `throw` of a pickle does.
+   *
+   * @param {Array<BaseFabricValue>} args The positional arguments.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments.
+   * @returns {FabricError} The error.
+   */
+  static #constructError(args, keywords) {
+    const method = Call.NEW_METHOD;
+
+    if (args.length !== 1) {
+      throw FlanRuntimeError.methodArgCount(method, 1, args.length);
+    }
+
+    const problem = args[0];
+
+    if (!(problem instanceof FabricPickle)) {
+      throw FlanRuntimeError.methodArgType(
+        method, 1, 'pickle', problem.typeName);
+    }
+
+    let cause = null;
+    let stack = null;
+
+    for (const [key, value] of keywords) {
+      if (key === 'cause') {
+        if (!(value instanceof FabricError)) {
+          throw FlanRuntimeError.optionWrongValue(key, 'an `Error`',
+            ErrorValues.#describe(value), 'keyword');
+        }
+        cause = value;
+      } else if (key === 'stack') {
+        if (!(value instanceof FabricArray)) {
+          throw FlanRuntimeError.optionType(
+            key, ['array'], value.typeName, 'keyword');
+        }
+        stack = value;
+      } else {
+        throw FlanRuntimeError.methodNoKeyword(method, key);
+      }
+    }
+
+    const iotaFactory = Frames.iotaFactoryElseNull();
+
+    if (iotaFactory === null) {
+      throw FlanArgError.mustBe('the evaluation', 'one of a vat');
+    }
+
+    return ErrorValues.makeError(problem, cause, stack,
+      Frames.state.callSite, iotaFactory);
+  }
+
+  /**
+   * Describes a value as a message says what it got: its type, or the class
+   * of an object.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {string} The description.
+   */
+  static #describe(value) {
+    return (value instanceof FabricObject)
+      ? `an object of class \`${value.className}\``
+      : `a value of type \`${value.typeName}\``;
+  }
+
   static {
+    FabricClass.registerConstructor(FabricError.CLASS,
+      (args, keywords) => ErrorValues.#constructError(args, keywords));
     Object.freeze(this);
   }
 }

@@ -98,18 +98,21 @@ export class PreparedExpression {
 
     // The evaluation starts at the top of the program, as far as stack
     // traces go (see `Frames`), and leaves the state as it found it.
-    const state    = Frames.state;
-    const top      = state.top;
-    const callSite = state.callSite;
+    const state       = Frames.state;
+    const top         = state.top;
+    const callSite    = state.callSite;
+    const iotaFactory = state.iotaFactory;
 
-    state.top      = null;
-    state.callSite = null;
+    state.top         = null;
+    state.callSite    = null;
+    state.iotaFactory = checked.iotaFactory;
 
     try {
       return this.#exec.evaluateElseNull(checked);
     } finally {
-      state.top      = top;
-      state.callSite = callSite;
+      state.top         = top;
+      state.callSite    = callSite;
+      state.iotaFactory = iotaFactory;
     }
   }
 

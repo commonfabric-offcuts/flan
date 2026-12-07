@@ -1,4 +1,4 @@
-import { BaseFabricValue } from '@this/data-model';
+import { BaseFabricValue, FabricObject } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
 
@@ -20,7 +20,7 @@ export class MethodCaller {
 
   /**
    * @type {string} The form the method name is the sugar for: `getter`,
-   * `bracket`, `slice`, `call`, or `method`.
+   * `bracket`, `slice`, `call`, `new`, or `method`.
    */
   #form;
 
@@ -210,6 +210,13 @@ export class MethodCaller {
   #missingMethod(value) {
     const typeName = value.typeName;
     const form     = this.#form;
+
+    if (form === 'new') {
+      // Only a class has `op new` (see `FabricClass`), so this is a `new`
+      // of something which is not a class.
+      return FlanRuntimeError.notAClass(typeName,
+        (value instanceof FabricObject) ? value.className : null);
+    }
     const name     = (form === 'getter')
       ? this.#name.slice(Call.GETTER_PREFIX.length)
       : this.#name;
@@ -260,6 +267,7 @@ export class MethodCaller {
    * arguments is called in an error message.
    */
   static #ARG_NAMES = Object.freeze({
+    new:     'method argument',
     getter:  'method argument',
     bracket: 'bracket key',
     slice:   'slice bound',
@@ -272,6 +280,7 @@ export class MethodCaller {
    * error message.
    */
   static #FORM_NAMES = Object.freeze({
+    new:     'method call',
     getter:  'getter call',
     bracket: 'bracket form',
     slice:   'slice form',
@@ -289,7 +298,8 @@ export class MethodCaller {
   /**
    * Gets the form a method name is the sugar for: `bracket` for `op []` and
    * `op ?[]`, `slice` for `op [..]` and `op [..!]`, `call` for `op ()`,
-   * `getter` for a name beginning `get `, and `method` for any other.
+   * `new` for `op new`, `getter` for a name beginning `get `, and `method`
+   * for any other.
    *
    * @param {string} name The method name.
    * @returns {string} The form.
@@ -302,6 +312,8 @@ export class MethodCaller {
       return 'slice';
     } else if (name === Call.CALL_METHOD) {
       return 'call';
+    } else if (name === Call.NEW_METHOD) {
+      return 'new';
     } else if (name.startsWith(Call.GETTER_PREFIX)) {
       return 'getter';
     }

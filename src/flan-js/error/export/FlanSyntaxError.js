@@ -626,6 +626,48 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A `new` with no class after it: neither a name (perhaps a namespace's,
+   * `ns.name`) nor a parenthesized expression.
+   *
+   * @param {object} location Where the `new` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static newNoClass(location) {
+    return new FlanSyntaxError(
+      'A `new` must be followed by a class, as a name or in parentheses, '
+      + 'and its arguments: `new <class>(<args>)`.',
+      location);
+  }
+
+  /**
+   * A `new` whose class goes on past a name (a getter call, a method call,
+   * or the bracket form) before its arguments: such a class is written in
+   * parentheses.
+   *
+   * @param {object} location Where the `new` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static newClassForm(location) {
+    return new FlanSyntaxError(
+      'A `new`\'s class must be a name or be in parentheses: write '
+      + '`new (<class>)(<args>)`.',
+      location);
+  }
+
+  /**
+   * A `new` whose class has no argument list after it.
+   *
+   * @param {object} location Where the `new` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static newNoArgs(location) {
+    return new FlanSyntaxError(
+      'A `new` must give its class\'s arguments in parentheses, even none: '
+      + '`new <class>(<args>)`.',
+      location);
+  }
+
+  /**
    * A `throw` with no value after it.
    *
    * @param {object} location Where the `throw` is.

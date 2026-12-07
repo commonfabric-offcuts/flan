@@ -180,4 +180,58 @@ describe('FabricClass', () => {
     expect(BASE.compare(CLASS)).toBe(1);
     expect(CLASS.compare(BASE)).toBe(-1);
   });
+
+  test('`op new` of a class with no constructor is not constructable', () => {
+    const int   = /** @type {FabricClass} */ (
+      FabricClass.typeClassForNameElseNull('Int'));
+    /** @type {*} */
+    let error = null;
+
+    try {
+      int['_model_op new']();
+    } catch (e) {
+      error = e;
+    }
+
+    expect(error.problem).toEqual(
+      { name: 'NotConstructable', facts: { class: 'Int' } });
+    expect(BaseFabricValue.isVariadic(int['_model_op new'])).toBe(true);
+    expect(BaseFabricValue.keywordArgsOf(int['_model_op new'])).toBeNull();
+  });
+
+  test('`op new` calls a registered constructor, keywords apart', () => {
+    const cls   = FabricClass.define('TestNewable', -999n);
+    const calls = [];
+
+    FabricClass.registerConstructor(cls, (args, keywords) => {
+      calls.push([args, keywords]);
+      return FabricNull.INSTANCE;
+    });
+
+    const one = new FabricInt(1n);
+    const kws = new Map([['k', one]]);
+
+    expect(cls['_model_op new'](one)).toBe(FabricNull.INSTANCE);
+    expect(cls['_model_op new'](one, kws)).toBe(FabricNull.INSTANCE);
+    expect(calls[0][0]).toEqual([one]);
+    expect(calls[0][1].size).toBe(0);
+    expect(calls[1][0]).toEqual([one]);
+    expect(calls[1][1]).toBe(kws);
+  });
+
+  test('`registerConstructor()` checks its arguments, once per class', () => {
+    const cls = FabricClass.define('TestNewableTwice', -998n);
+
+    expect(() => FabricClass.registerConstructor(
+      /** @type {*} */ (1), () => FabricNull.INSTANCE))
+      .toThrow(FlanArgError);
+    expect(() => FabricClass.registerConstructor(cls, /** @type {*} */ (1)))
+      .toThrow(FlanArgError);
+
+    const construct = () => FabricNull.INSTANCE;
+
+    FabricClass.registerConstructor(cls, construct);
+    expect(() => FabricClass.registerConstructor(cls, construct))
+      .toThrow(FlanArgError);
+  });
 });

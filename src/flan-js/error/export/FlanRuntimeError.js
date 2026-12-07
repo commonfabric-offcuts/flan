@@ -1460,6 +1460,34 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A `new` (`new <class>(<args>)`, a call of the method `op new`) of a
+   * value which is not a class.
+   *
+   * @param {string} typeName The value's type name.
+   * @param {?string} className The value's class's name, if it is an
+   *   object, or `null` if not.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static notAClass(typeName, className) {
+    return FlanRuntimeError.ofProblem('NotAClass',
+      { type: typeName, class: className });
+  }
+
+  /**
+   * A `new` (`new <class>(<args>)`, a call of the class's method `op new`)
+   * of a class which makes no instances that way: an abstract class
+   * (`Base`, `Value`, `Object`), the class of a data type, or a class of
+   * objects which only the system makes.
+   *
+   * @param {string} className The class's name.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static notConstructable(className) {
+    return FlanRuntimeError.ofProblem('NotConstructable',
+      { class: className });
+  }
+
+  /**
    * A call of a value whose type does not have the method `op ()`.
    *
    * @param {string} typeName The value's type name.

@@ -223,6 +223,15 @@ export class Call extends FabricPickle {
   static CALL_METHOD = 'op ()';
 
   /**
+   * @type {string} The name of the method which `new <class>(<args>)` calls
+   * on the class: a class's own method, which makes an instance of it.
+   */
+  static NEW_METHOD = 'op new';
+
+  /** @type {string} The word which begins construction, `new`. */
+  static NEW_KEYWORD = 'new';
+
+  /**
    * @type {string} What the name of the method which a getter call calls
    * begins with, before the getter call's own name.
    */

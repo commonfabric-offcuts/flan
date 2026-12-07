@@ -508,8 +508,15 @@ export class ProblemCatalog {
         (f) => `Cannot assign to \`${f.reference}\`: it is not a \`let\``
           + ' variable.'],
 
+      ['NotAClass', 'type:symbol class?:symbol',
+        (f) => `Cannot use \`new\` with ${value(f)}: it is not a class.`],
+
       ['NotCallable', 'type:symbol',
         (f) => `Cannot call a value of type \`${f.type}\`.`],
+
+      ['NotConstructable', 'class:symbol',
+        (f) => `Cannot make an instance of class \`${f.class}\` with`
+          + ' `new`.'],
 
       ['NotConvertible',
         'type:symbol class?:symbol toType?:symbol toClass?:symbol',

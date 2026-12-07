@@ -1516,50 +1516,76 @@ export class LanguageParser extends LanguageValueParser {
           commaEnds, inList && (this.#nesting === this.#statementNesting));
       }
 
-      // Keyword arguments come after all the positional ones. A call whose
-      // shape is known as written (no spread, no optional argument, and no
-      // optional keyword argument) is a `Call`, with its keyword arguments
-      // as pairs; any other is an `Apply`, whose arguments and keyword
-      // arguments are each one expression, decided as it runs.
-      const keywords   = /** @type {Array<KeywordItem>} */ (
-        args.filter((arg) => (arg instanceof KeywordItem)));
-      const count      = args.length - keywords.length;
-      const positional = args.slice(0, count);
-      const isStatic   =
-        !positional.some((arg) =>
-          (arg instanceof SpreadItem) || (arg instanceof OptItem))
-        && !keywords.some((kw) =>
-          (kw.key === null) || (kw.value instanceof OptItem));
-
-      if (isStatic) {
-        node = Call.of(node, name, /** @type {*} */ (positional),
-          this.#spanOf(start),
-          (keywords.length === 0)
-            ? null
-            : keywords.flatMap((kw) => [
-              /** @type {string} */ (kw.key),
-              /** @type {FlanExpression} */ (kw.value)
-            ]));
-      } else if (keywords.length !== 0) {
-        const span = this.#spanOf(argsStart);
-
-        node = Apply.of(node, name,
-          (count === 0)
-            ? Literal.of(new FabricArray([]), span)
-            : this.#argsNodeOf(positional, argSpans.slice(0, count), span),
-          this.#spanOf(start),
-          this.#keywordsNodeOf(keywords, span));
-      } else {
-        node = Apply.of(node, name,
-          this.#argsNodeOf(args, argSpans, this.#spanOf(argsStart)),
-          this.#spanOf(start));
-      }
+      node = this.#callNodeOf(node, name, args, argSpans, argsStart, start);
       bare = false;
 
       if (name === Call.BRACKET_METHOD) {
         this.#bracketForms.add(node);
       }
     }
+  }
+
+  /**
+   * Makes the node for a call of a method on a target, from its arguments
+   * as written (see {@link #parseArgs}): a `Call` if its shape is known as
+   * written, and otherwise an `Apply`.
+   *
+   * @param {FlanExpression} target The target.
+   * @param {string} name The method's name.
+   * @param {Array<FlanExpression|SpreadItem|OptItem|KeywordItem>} args The
+   *   arguments, as written.
+   * @param {Array<?TextSpan>} argSpans The arguments' spans.
+   * @param {?number} argsStart Where the argument list starts, or `null` if
+   *   it has none (a getter call or the bracket form).
+   * @param {?number} start Where the call's text starts.
+   * @returns {Call|Apply} The node.
+   */
+  #callNodeOf(target, name, args, argSpans, argsStart, start) {
+    // Keyword arguments come after all the positional ones. A call whose
+    // shape is known as written (no spread, no optional argument, and no
+    // optional keyword argument) is a `Call`, with its keyword arguments
+    // as pairs; any other is an `Apply`, whose arguments and keyword
+    // arguments are each one expression, decided as it runs.
+    const keywords   = /** @type {Array<KeywordItem>} */ (
+      args.filter((arg) => (arg instanceof KeywordItem)));
+    const count      = args.length - keywords.length;
+    const positional = args.slice(0, count);
+    const isStatic   =
+      !positional.some((arg) =>
+        (arg instanceof SpreadItem) || (arg instanceof OptItem))
+      && !keywords.some((kw) =>
+        (kw.key === null) || (kw.value instanceof OptItem));
+
+    if (isStatic) {
+      return Call.of(target, name, /** @type {*} */ (positional),
+        this.#spanOf(start),
+        (keywords.length === 0)
+          ? null
+          : keywords.flatMap((kw) => [
+            /** @type {string} */ (kw.key),
+            /** @type {FlanExpression} */ (kw.value)
+          ]));
+    }
+
+    const argsSpan = this.#spanOf(argsStart);
+
+    if (keywords.length !== 0) {
+      return Apply.of(target, name,
+        (count === 0)
+          ? Literal.of(new FabricArray([]), argsSpan)
+          : this.#argsNodeOf(
+            /** @type {Array<FlanExpression|SpreadItem|OptItem>} */
+            (positional), argSpans.slice(0, count), argsSpan),
+        this.#spanOf(start),
+        this.#keywordsNodeOf(keywords, argsSpan));
+    }
+
+    // With no keyword arguments, the arguments are all positional.
+    return Apply.of(target, name,
+      this.#argsNodeOf(
+        /** @type {Array<FlanExpression|SpreadItem|OptItem>} */ (args),
+        argSpans, argsSpan),
+      this.#spanOf(start));
   }
 
   /**
@@ -2897,6 +2923,50 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses the rest of a `new`, after the word, per the manual's Flan page:
+   * `new <class>(<args>)`, which is a call of the class's method `op new`
+   * with the arguments (see `Call.NEW_METHOD`). The class is a name (a
+   * variable's, or a namespace's binding, `ns.name`) or a parenthesized
+   * expression; anything else, such as a member chain, is written in
+   * parentheses. The argument list is required, and takes what any call's
+   * does. What follows the `)` goes on with the call's value, as after any
+   * call: `new X(a).y` is `(new X(a)).y`.
+   *
+   * @param {Token} keyword The word `new`, just read.
+   * @returns {Call|Apply} The call of `op new`.
+   */
+  #parseNewRest(keyword) {
+    const token = this._prot_next();
+    let   target;
+
+    if ((token.kind === 'word') && LanguageParser.#isIdentifier(token)
+        && !LanguageParser.#isReservedWord(token.text)
+        && (this._prot_consumeFormatPrefix(token) === null)) {
+      target = this.#referenceOf(token.text, token.position, token);
+    } else if (token.isPunctuation('(')) {
+      target = this._impl_parseExpression();
+      this._prot_expectPunctuation(')');
+    } else {
+      throw FlanSyntaxError.newNoClass(keyword.location);
+    }
+
+    const open = this._prot_consumePunctuation('(');
+
+    if (open === null) {
+      const next = this._prot_peek();
+
+      throw (next.isPunctuation('.') || next.isPunctuation('['))
+        ? FlanSyntaxError.newClassForm(keyword.location)
+        : FlanSyntaxError.newNoArgs(keyword.location);
+    }
+
+    const { args, spans } = this.#parseArgs();
+
+    return this.#callNodeOf(target, Call.NEW_METHOD, args, spans,
+      open.position, keyword.position);
+  }
+
+  /**
    * Parses the rest of a `throw`, after the word, per the manual's Flan
    * page. After `throw`, a `{` always begins the braced form, `throw {
    * <problem>, cause: <c>, stack: <s> }`: its problem first, an
@@ -3233,6 +3303,8 @@ export class LanguageParser extends LanguageValueParser {
           throw FlanSyntaxError.catchWithoutTry(token.text, token.location);
         } else if (token.text === Throw.KEYWORD) {
           return this.#parseThrowRest(token, inList, closer, commaEnds);
+        } else if (token.text === Call.NEW_KEYWORD) {
+          return this.#parseNewRest(token);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces `void`: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
@@ -4471,7 +4543,7 @@ export class LanguageParser extends LanguageValueParser {
       || (word === FunctionNode.RETURN_KEYWORD)
       || (word === Try.KEYWORD) || (word === Try.CATCH_KEYWORD)
       || (word === Try.FINALLY_KEYWORD) || (word === Throw.KEYWORD)
-      || (word === Intrinsics.AS_KEYWORD)
+      || (word === Call.NEW_KEYWORD) || (word === Intrinsics.AS_KEYWORD)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }
 

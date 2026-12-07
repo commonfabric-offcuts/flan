@@ -203,7 +203,7 @@ export class FunctionExec {
       const caller   = state.top;
       const callSite = state.callSite;
 
-      state.top = { name, callSite, caller };
+      state.top = { name, callSite, caller, iotaFactory };
 
       try {
         return expr.evaluateElseNull(callEnv);

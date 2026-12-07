@@ -4,8 +4,8 @@ import {
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricError } from '@this/std-core';
 
+import { ErrorValues } from '#p/ErrorValues';
 import { Evaluation } from '#p/Evaluation';
-import { Frames } from '#p/Frames';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#x/Environment').Environment} Environment */
@@ -17,7 +17,10 @@ import { Frames } from '#p/Frames';
  * evaluate its problem and then its keyword arguments, if any, and throw: an
  * `Error` as is (with no keyword arguments), or a new `Error` with the
  * pickle as its problem, the keyword arguments' `cause` and `stack`, and,
- * with no `stack` given, the stack captured here.
+ * with no `stack` given, the stack captured here. The new `Error` is made by
+ * the construction `new Error(...)` makes it with
+ * (`ErrorValues.makeError()`), so a `throw` of a pickle is, by definition,
+ * a `throw` of `new Error(...)`.
  */
 export class ThrowExec {
   /** @type {ExpressionExec} The problem (or error). */
@@ -128,8 +131,7 @@ export class ThrowExec {
       throw FlanArgError.mustBe('env', 'an environment of a vat');
     }
 
-    return new FabricError(iotaFactory.makeIota(), value, cause,
-      stack ?? Frames.capture(this.#span));
+    return ErrorValues.makeError(value, cause, stack, this.#span, iotaFactory);
   }
 
   //

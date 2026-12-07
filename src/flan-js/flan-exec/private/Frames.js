@@ -1,15 +1,19 @@
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
  * @typedef {{
- *   name:     ?string,
- *   callSite: ?FlanSpan,
- *   caller:   ?Frame
+ *   name:        ?string,
+ *   callSite:    ?FlanSpan,
+ *   caller:      ?Frame,
+ *   iotaFactory: ?IotaFactory
  * }} Frame
  * The activation of a call of a Flan function, as far as a stack trace goes:
  * the function's `name`, or `null` if it has none; the `callSite`, the span
  * of the call which made it (in its caller), or `null` if the host made it;
- * and the `caller`'s activation, or `null` at the top of the program.
+ * the `caller`'s activation, or `null` at the top of the program; and the
+ * factory of the identities of the vat the function belongs to, for what is
+ * constructed in it (see {@link Frames.iotaFactoryElseNull}).
  */
 
 /**
@@ -37,11 +41,28 @@ export class Frames {
   //
 
   /**
-   * @type {{ top: ?Frame, callSite: ?FlanSpan }} The state: the innermost
-   * activation, or `null` at the top of the program; and the span of the
-   * call being made, which the callee takes as its call site.
+   * @type {{ top: ?Frame, callSite: ?FlanSpan, iotaFactory: ?IotaFactory }}
+   * The state: the innermost activation, or `null` at the top of the
+   * program; the span of the call being made, which the callee takes as its
+   * call site; and the factory of the identities of the vat whose program
+   * the host is evaluating, set by the host's entry, or `null` outside one.
    */
-  static state = Object.seal({ top: null, callSite: null });
+  static state = Object.seal({ top: null, callSite: null, iotaFactory: null });
+
+  /**
+   * Gets the factory of the identities of the vat being evaluated in: the
+   * innermost activation's, or at the top of a program the one the host's
+   * entry set. This is what a native method which makes an object (a
+   * class's `op new`) makes its identity with.
+   *
+   * @returns {?IotaFactory} The factory, or `null` if no vat's program is
+   *   being evaluated.
+   */
+  static iotaFactoryElseNull() {
+    const state = Frames.state;
+
+    return state.top?.iotaFactory ?? state.iotaFactory;
+  }
 
   /**
    * Captures the stack: the frames from the innermost out, the first with

@@ -1,4 +1,4 @@
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricIota } from '#x/FabricIota';
@@ -101,6 +101,34 @@ export class FabricClass extends FabricObject {
   }
 
   /**
+   * The model method `op new`, which `new <class>(<args>)` calls: makes an
+   * instance of this class from the arguments, by the constructor registered
+   * for it ({@link FabricClass.registerConstructor}). A class with none
+   * (an abstract class, a data type's class, or a class of objects which
+   * only the system makes) is not constructable, which is an error. It
+   * takes any arguments and any keyword arguments, which the constructor
+   * checks.
+   *
+   * @param {...*} args The positional arguments, and then, if there are
+   *   any keyword arguments, a map of them (see
+   *   `BaseFabricValue.keywordArgsOf()`).
+   * @returns {BaseFabricValue} The new instance.
+   */
+  ['_model_op new'](...args) {
+    const construct = FabricClass.#constructors.get(this);
+
+    if (construct === undefined) {
+      throw FlanRuntimeError.notConstructable(this.#className);
+    }
+
+    const keywords = (args.at(-1) instanceof Map)
+      ? /** @type {ReadonlyMap<string, BaseFabricValue>} */ (args.pop())
+      : FabricClass.#NO_KEYWORDS;
+
+    return construct(args, keywords);
+  }
+
+  /**
    * The model method `isInstance`.
    *
    * @param {BaseFabricValue} value The value.
@@ -116,6 +144,16 @@ export class FabricClass extends FabricObject {
 
   /** @override */
   static CLASS_NAME = 'Class';
+
+  /**
+   * @type {Map<FabricClass, (args: Array<BaseFabricValue>,
+   *   keywords: ReadonlyMap<string, BaseFabricValue>) => BaseFabricValue>}
+   * The constructors of the constructable classes, by class.
+   */
+  static #constructors = new Map();
+
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
 
   /** @type {FabricClass} The root class, `Base`. */
   static BASE = new FabricClass(new FabricIota(-6n, 'Base'), 'Base', null);
@@ -207,6 +245,31 @@ export class FabricClass extends FabricObject {
   }
 
   /**
+   * Registers the constructor of a class, which its `op new` calls (see
+   * `['_model_op new']`) with the positional arguments and a map of the
+   * keyword arguments. The language runtime registers the constructors of
+   * the built-in classes which have one (`Error`), since constructing needs
+   * the state of the evaluation (the vat's identities, the stack), which this
+   * package does not hold. A class's constructor is registered once.
+   *
+   * @param {FabricClass} cls The class.
+   * @param {(args: Array<BaseFabricValue>,
+   *   keywords: ReadonlyMap<string, BaseFabricValue>) => BaseFabricValue}
+   *   construct The constructor.
+   */
+  static registerConstructor(cls, construct) {
+    if (!(cls instanceof FabricClass)) {
+      throw FlanArgError.mustBe('cls', 'FabricClass');
+    } else if (typeof construct !== 'function') {
+      throw FlanArgError.mustBe('construct', 'function');
+    } else if (FabricClass.#constructors.has(cls)) {
+      throw FlanArgError.mustBe('cls', 'a class with no constructor yet');
+    }
+
+    FabricClass.#constructors.set(cls, construct);
+  }
+
+  /**
    * Makes a built-in class whose superclass is `Object`, for the JS class
    * of its objects to hold as its static `CLASS`.
    *
@@ -236,6 +299,8 @@ export class FabricClass extends FabricObject {
       this._prot_registerTypeClass(typeName, cls);
     }
 
+    this._prot_variadic('op new');
+    this._prot_keywordArgs('op new', null);
     Object.freeze(this);
   }
 }
