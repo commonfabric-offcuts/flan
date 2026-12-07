@@ -1,5 +1,6 @@
 import {
-  FlanRuntimeError, ProblemCatalog, SpanText, StandardPayloadProblem
+  FlanRuntimeError, FlanSyntaxError, ProblemCatalog, SpanText,
+  StandardPayloadProblem
 } from '@this/error';
 
 describe('ProblemCatalog', () => {
@@ -364,6 +365,42 @@ describe('the errors of formats, hashing, options, and I/O', () => {
       .toEqual({ format: 'fval1', kind: 'hash', tag: 'x' });
     expect(FlanRuntimeError.streamClosed(null, true).problem?.facts)
       .toEqual({ object: null, kind: 'input' });
+  });
+});
+
+describe('syntax errors, as a problem', () => {
+  test('`NotWellFormed` renders as the syntax error\'s message', () => {
+    const cases = [
+      FlanSyntaxError.expected('a value',
+        { path: 'text', line: 1, column: 2 }),
+      FlanSyntaxError.expected('a value', { line: 3, column: 4 }),
+      FlanSyntaxError.expected('a value', { line: null, column: null })
+    ];
+
+    for (const error of cases) {
+      const facts = {
+        format:  'fval1',
+        message: error.catalogMessage,
+        path:    error.path,
+        line:    error.line,
+        column:  error.column
+      };
+
+      expect(ProblemCatalog.messageOf('NotWellFormed', facts))
+        .toBe(error.message);
+    }
+  });
+
+  test('`NotWellFormed`\'s message carries its own location', () => {
+    expect(ProblemCatalog.isSelfLocated('NotWellFormed')).toBe(true);
+    expect(ProblemCatalog.isSelfLocated('IndexOutOfRange')).toBe(false);
+  });
+
+  test('`NotWellFormed`\'s fields', () => {
+    expect(ProblemCatalog.fieldsOf('NotWellFormed')?.map(
+      (f) => `${f.name}${f.optional ? '?' : ''}:${f.kind}`))
+      .toEqual(['format?:symbol', 'message:string', 'path?:string',
+        'line?:int', 'column?:int']);
   });
 });
 

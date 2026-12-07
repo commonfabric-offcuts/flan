@@ -22,6 +22,12 @@ import { FlanError } from '#x/FlanError';
  * the value being read, which is the count of values read before it (so
  * always `0` when reading exactly one value); an error from anywhere else
  * carries `null`.
+ *
+ * A syntax error raised by a data format a program calls (its `parse` or
+ * `read`) also says which format it is of ({@link #format}), as the format
+ * adds it ({@link FlanSyntaxError.withFormat}); a program can catch such an
+ * error, as the problem `core.problem.NotWellFormed@1` (see the manual's
+ * errors as values).
  */
 export class FlanSyntaxError extends FlanError {
   /** @type {?string} The path (or other designation) of the source, if any. */
@@ -39,6 +45,15 @@ export class FlanSyntaxError extends FlanError {
    */
   #valueIndex;
 
+  /** @type {string} The message, without the location. */
+  #catalogMessage;
+
+  /**
+   * @type {?string} The name of the data format whose text it is about, if
+   * a data format raised it for a program, else `null`.
+   */
+  #format = null;
+
   /**
    * Constructs an instance.
    *
@@ -55,19 +70,37 @@ export class FlanSyntaxError extends FlanError {
     super((line === null)
       ? message
       : `${(path === null) ? '' : `${path}:`}${line}:${column}: ${message}`);
-    this.#path       = path;
-    this.#line       = line;
-    this.#column     = column;
-    this.#valueIndex = valueIndex;
+    this.#path           = path;
+    this.#line           = line;
+    this.#column         = column;
+    this.#valueIndex     = valueIndex;
+    this.#catalogMessage = message;
   }
 
   //
   // Instance members
   //
 
+  /**
+   * @returns {string} The message, without the location: the text the
+   * manual's catalog gives.
+   */
+  get catalogMessage() {
+    return this.#catalogMessage;
+  }
+
   /** @returns {?number} The 1-based column number, or `null`. */
   get column() {
     return this.#column;
+  }
+
+  /**
+   * @returns {?string} The name of the data format whose text this is about,
+   * if a data format raised it for a program (see {@link #withFormat}),
+   * else `null`.
+   */
+  get format() {
+    return this.#format;
   }
 
   /** @returns {?number} The 1-based line number, or `null`. */
@@ -1609,6 +1642,32 @@ export class FlanSyntaxError extends FlanError {
   static jsonNegativeZero(location) {
     return new FlanSyntaxError(
       'Negative zero must be written as `SpecialNumber@1`.', location);
+  }
+
+  /**
+   * Gets the same error, as the data format whose text it is about raises
+   * it: with the format's name ({@link #format}), and otherwise the same.
+   * An error which already has a format is given back as it is.
+   *
+   * @param {FlanSyntaxError} error The error.
+   * @param {string} format The format's name.
+   * @returns {FlanSyntaxError} The error with the format.
+   */
+  static withFormat(error, format) {
+    if (error.#format !== null) {
+      return error;
+    }
+
+    const result = new FlanSyntaxError(error.#catalogMessage, {
+      path:       error.#path,
+      line:       error.#line,
+      column:     error.#column,
+      valueIndex: error.#valueIndex
+    });
+
+    result.#format = format;
+
+    return result;
   }
 
   /**

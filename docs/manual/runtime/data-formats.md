@@ -257,6 +257,22 @@ $ flan --eval 'import { json } from core:dataFormats; json.parse("[1,", path: "s
 settings:1:4: Expected a value.
 ```
 
+A syntax error which `parse` or `read` raises is one a program can catch, as
+the problem `core.problem.NotWellFormed@1`, with the format's name, the
+error's message, and where in the text it is (see [syntax
+errors](../flan/errors.md#syntax-errors)):
+
+```
+$ flan --eval 'import { json } from core:dataFormats; try { => json.parse("[1,", path: "settings") } catch (e) { => e.problem }'
+#core.problem.NotWellFormed@1 {
+  column: 4,
+  format: @json,
+  line: 1,
+  message: "Expected a value.",
+  path: "settings"
+}
+```
+
 ### The print keyword arguments
 
 The keyword arguments of `write`, each optional, are these, and the

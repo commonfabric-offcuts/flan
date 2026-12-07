@@ -878,12 +878,13 @@ and coercion, and templates, such as division by zero
 (`core.problem.DivisionByZero@1 {}`) and operands of different types; and
 the errors of options, streams and files, the data formats' writing, and
 hashing, such as a value JSON cannot write
-(`core.problem.TypeNotWritable@1 { format, type }`) (the [errors
-catalog](./errors.md#runtime-errors) names each one's problem). Every other
-runtime error passes through a `try` uncaught, as it did before (the
-implementation's limits, say), and so does a syntax error which a call raises
-as the program runs (`parse` of text a format cannot parse), and a program's
-own syntax errors, which arise before it runs.
+(`core.problem.TypeNotWritable@1 { format, type }`); and a syntax error which
+a call raises as the program runs, as a data format's `parse` or `read` does
+(`core.problem.NotWellFormed@1 { format?, message, path?, line?, column? }`)
+(the [errors catalog](./errors.md#runtime-errors) names each one's problem).
+Every other runtime error passes through a `try` uncaught, as it did before
+(the implementation's limits, say), and so do a program's own syntax errors,
+which arise before it runs.
 
 ### Functions
 

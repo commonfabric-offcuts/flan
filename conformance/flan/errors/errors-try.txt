@@ -117,15 +117,15 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 exit 3
 
 #
-# What a `catch` does not catch yet: the errors not yet converted to
-# problems (see the errors catalog), such as a syntax error which a call
-# raises as the program runs, which pass through as they did.
+# What a `catch` does not catch: an error past one of the implementation's
+# limits (see the errors catalog), such as comparing values nested more than
+# 512 levels, which passes through.
 #
 
-$ fvi --no-read --write-format=compact 'try { dataFormats.fval1.parse("[") } catch (e) { => @caught }'
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; try { => deep(600) :==: deep(600) } catch (e) { => @caught }'
 --
 stderr:
-text:1:2: Expected a value.
+program:1:93-116: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 

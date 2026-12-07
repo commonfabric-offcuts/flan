@@ -47,9 +47,11 @@ export class ValueDataFormat extends FabricDataFormat {
    * @returns {BaseFabricValue} The value.
    */
   _model_parse(text, keywords = null) {
-    const args = FabricDataFormat.parseArgs(text, keywords);
+    return this._prot_inFormat(() => {
+      const args = FabricDataFormat.parseArgs(text, keywords);
 
-    return this.parseWhole(args.text, args.path);
+      return this.parseWhole(args.text, args.path);
+    });
   }
 
   /**
@@ -68,9 +70,9 @@ export class ValueDataFormat extends FabricDataFormat {
     const read  = ReadOptions.fromOptions(
       FabricDataFormat.keywordsRecord(keywords), this.formatName, 'keyword');
 
-    return read.toEnd
+    return this._prot_inFormat(() => (read.toEnd
       ? input.readWhole(this.#parser)
-      : input.readNext(this.#parser);
+      : input.readNext(this.#parser)));
   }
 
   /**

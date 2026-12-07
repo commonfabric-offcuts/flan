@@ -43,6 +43,22 @@ with that name and a colon instead: `<path>:<line>:<column>: <message>`. The
 location (path if any, line, and column) is also available to a program as
 data, apart from the message.
 
+A syntax error which a data format raises as a program runs (its `parse` or
+`read`, see [data formats](../runtime/data-formats.md)) is an
+[`Error`](./README.md#errors-as-values-try-and-throw) a `catch` catches. Its
+problem is `core.problem.NotWellFormed@1 { format?, message, path?, line?,
+column? }`: `format` the format's name (`@fval1`, `@flanCode`, ...), `message`
+the text from the catalog below, and `path`, `line`, and `column` where in the
+text it is, as the message gives them (each absent where the message has no
+such part). Its message is the syntax error's, location and all, and it is
+reported uncaught by that message alone, as it always was, not at a place in
+the program; its stack's first frame is the call which raised it.
+
+```
+$ fvi --no-read --write-format=compact 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem }'
+#core.problem.NotWellFormed@1{column:2,format:@fval1,line:1,message:"Expected a value.",path:"text"}
+```
+
 ### Tokens
 
 Text is read as a sequence of **tokens**, and a syntax error is about a token
@@ -1502,14 +1518,15 @@ a value lacks, unbound and non-variable names, and finished breakers; the
 errors of arithmetic (operands of different types, division by zero, a
 negative exponent), of comparison (values of different types, `quant`s of
 different units), of conversion and coercion (`as`, and spreads), and of
-templates' holes; and the errors of options, of streams and files, of the
-data formats' writing (the encoding errors below), and of hashing. Every other
-runtime error in this catalog (the implementation's limits, say) passes
-through a `catch`, as does a syntax error which a call raises as the program
-runs (`parse` of text a format cannot parse), a program's own syntax and AST
-errors, and the errors found when a program is prepared (an unbound variable
-`fvi` finds first, an import of what is not there), which arise before it
-runs.
+templates' holes; the errors of options, of streams and files, of the
+data formats' writing (the encoding errors below), and of hashing; and a
+syntax error which a call raises as the program runs, as a data format's
+`parse` or `read` does (the problem `NotWellFormed`, see [syntax
+errors](#syntax-errors)). Every other runtime error in this catalog (the
+implementation's limits, say) passes through a `catch`, as do a program's own
+syntax and AST errors, and the errors found when a program is prepared (an
+unbound variable `fvi` finds first, an import of what is not there), which
+arise before it runs.
 
 **A system problem's payload** is a record of the facts its message is made
 from, each a Flan value by what it is: a name (of a type, a class, a method, a
