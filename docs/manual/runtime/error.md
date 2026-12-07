@@ -37,8 +37,17 @@ vat it is made in, when it is made.
 
 ## How errors are made
 
+* By [`new Error(<problem>, cause: <c>, stack: <s>)`](../flan/README.md#construction-new),
+  the class's `op new`: `problem` a pickle, `cause` an `Error`, and `stack`
+  an `array` (`[]` for none), the keyword arguments each optional. It
+  captures the stack at the `new` unless given one, its first frame the
+  `new` itself. A wrong argument is a catchable error, as any method's is.
 * By a `throw` of a pickle, or the braced `throw { <problem>, cause: <c>,
-  stack: <s> }`, which captures the stack at the `throw` unless given one.
+  stack: <s> }`, which is the same construction: `throw <pickle>` is
+  `throw new Error(<pickle>)` made at the `throw`, and the braced form is
+  `throw new Error(<problem>, cause: <c>, stack: <s>)`, so its stack is
+  captured at the `throw` unless given one. An `Error` made with `new` and
+  thrown later keeps the stack of its `new`.
 * By the system, for its own errors which a program can catch: the
   errors of values and calls (an index out of range,
   `core.problem.IndexOutOfRange@1 { index, length }`, a missing key, a

@@ -3,6 +3,14 @@ Changelog
 
 ## Unreleased
 
+* **`new <class>(<arguments>)` makes an instance of a class**: it is a call
+  of the class's own method `op new` with the arguments. `Error` makes an
+  error, `new Error(problem, cause: c, stack: s)`, its stack captured at the
+  `new` unless given one, the same construction a `throw` of a pickle makes
+  (so a braced `throw` is `throw new Error(...)`). Every other class makes no
+  instance this way (`core.problem.NotConstructable@1`), and a `new` of a
+  value which is not a class is an error too (`core.problem.NotAClass@1`).
+  `new` is a reserved word.
 * **The spaces per level of the indented layout are settable**: `fvi`'s
   `--write-format` takes the variant `indent=<n>` (1 through 16; 2 when not
   given), the first variant with a value, and a data format's `write` takes

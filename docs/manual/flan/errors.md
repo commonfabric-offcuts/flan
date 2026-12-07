@@ -615,6 +615,18 @@ Each of these is located at the start of the offending token.
   `throw` as an operand without parentheses.`` -- As for an `if`, above.
 * ``A `throw` must be followed by what it throws.`` -- A `throw` followed by
   what ends it, or by `void`. Located at the `throw`.
+* ``A `new` must be followed by a class, as a name or in parentheses, and
+  its arguments: `new <class>(<args>)`.`` -- A
+  [`new`](./README.md#construction-new) followed by neither a name (a
+  variable's, or a namespace's binding, `ns.name`) nor a parenthesized
+  expression. Located at the `new`.
+* ``A `new`'s class must be a name or be in parentheses: write `new
+  (<class>)(<args>)`.`` -- A `new` whose class goes on with a getter call, a
+  method call, or a bracket form before its arguments (`new a.b(1)`).
+  Located at the `new`.
+* ``A `new` must give its class's arguments in parentheses, even none:
+  `new <class>(<args>)`.`` -- A `new` whose class has no argument list after
+  it (`new Error`). Located at the `new`.
 * ``A braced `throw` must begin with its problem.`` -- A braced
   [`throw`](./README.md#errors-as-values-try-and-throw), `throw { ... }`,
   which is empty, or whose first item is a keyword argument, a spread, or a
@@ -1020,6 +1032,22 @@ evaluated:
   reported in words for a call. (The same method call written
   `."op ()"(...)` reports the method entry above instead.)
   Its problem is `core.problem.NotCallable@1 { type }`.
+* ``Cannot use `new` with <value>: it is not a class.`` -- A
+  [`new`](./README.md#construction-new) of a value which is not a
+  [class](../runtime/class.md), so has no method `op new`: `<value>` is ``a
+  value of type `<type>` `` or, for an object, ``an object of class
+  `<class>` ``. (The same method call written `."op new"(...)` reports this
+  too.) Its problem is `core.problem.NotAClass@1 { type, class? }`.
+* ``Cannot make an instance of class `<class>` with `new`.`` -- A `new` of a
+  class which makes no instances that way (see
+  [construction](../runtime/class.md#construction)): an abstract class
+  (`Base`, `Value`, `Object`), a data type's class, or a class of objects
+  only the system makes. Its problem is
+  `core.problem.NotConstructable@1 { class }`. A class which does make
+  instances checks its arguments as any method does: `new Error(...)`'s are
+  the method `op new`'s, reported as ``Argument 1 of `."op new"()` ...``,
+  ``Method `."op new"()` takes 1 argument; got 0.``, and the keyword
+  arguments' errors.
 * When the receiver is an [`object`](../runtime/object.md), a method it
   lacks is reported of the object, by its name, and not of its type, since
   which methods an object has is a matter of the object:

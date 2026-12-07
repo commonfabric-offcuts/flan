@@ -261,6 +261,9 @@ These rules are provisional, as errors as values are new.
   is for whoever renders the problem.
 * **Throw a pickle; keep `cause` and `stack` out of it.** A new error's
   cause and stack go in the braced form, `throw { <problem>, :cause }`.
+* **Make an error with `new` only to keep or pass it before it is thrown**
+  (`new Error(<problem>, :cause)`): an error to throw at once is a `throw`
+  of its problem, whose stack then starts at the `throw`.
 * **Catch narrowly:** a `try` around the one call which may fail, and a
   handler which looks at `e.problem` and throws `e` again when it is not one
   it handles.

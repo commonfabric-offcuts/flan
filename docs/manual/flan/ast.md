@@ -244,6 +244,7 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | `t[a..]`, `t[a..!]` | `@"op [..]"`, `@"op [..!]"` | `a`           |
 | `t[..b]`, `t[..!b]` | `@"op [..]"`, `@"op [..!]"` | `0`, `b`      |
 | `t(a, b)`       | `@"op ()"`         | `a`, `b`            |
+| `new t(a, b)`   | `@"op new"`        | `a`, `b`            |
 | `t.m(a, b)`     | `@m`               | `a`, `b`            |
 | `!t`, `~t`      | `@"op !"`, `@"op ~"` | none              |
 | `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
@@ -650,6 +651,10 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `problem` is `<problem>` and whose `keywords` is the expression a call's
   keyword arguments are, the record of them (as an `Apply`'s, below), a
   `Literal` of an empty record if there are none.
+* `new <class>(<arguments>)` is the call of the class's method `op new`
+  with the arguments, as `<class>."op new"(<arguments>)` is: a `Call` (or
+  an `Apply`, as any call's arguments decide) whose `target` is the class
+  and whose `name` is `@"op new"`. No node is a construction's own.
 * `block <name> { ... }` is a `Block` whose `breaker` is `break <name>`.
   `break <name> => void` and `break <name> => <expression>` are a `Call` of
   `break` on the `VarRef` of `break <name>`, with no argument or with the

@@ -385,6 +385,21 @@ manual's `try` and `throw`).
   one small object, a few stores, and the `try`/`finally`; measured, the
   recursion depth of the deepest shape fell by about 2% (365 to 359 calls),
   and the simplest's by about 6% (1203 to 1125).
+* **Construction** (`new C(args)`, the class's method `op new`) is
+  `FabricClass`'s member `_model_op new`, which takes any arguments and
+  keyword arguments and calls the constructor registered for the class
+  (`FabricClass.registerConstructor()`), or fails as not constructable when
+  there is none. A constructor needs the state of the evaluation (the vat's
+  identities, the stack), which `data-model` does not hold, so the language
+  runtime registers the built-in ones: `ErrorValues` registers `Error`'s,
+  which makes the error by `ErrorValues.makeError()`, the construction a
+  `throw` of a pickle makes it by too. The vat being evaluated in is in the
+  dynamic state beside the chain of activations: each frame records its
+  function's vat's identity factory, and a host's entry sets the one for the
+  top of the program (`Frames.state.iotaFactory`, restored after), so
+  `Frames.iotaFactoryElseNull()` gives the one a native method constructs
+  with. A `new` of a value which is not a class reaches `MethodCaller`'s
+  report of a missing method, which words it for `new` (the form `new`).
 * **A system problem** is a `FlanRuntimeError` made by
   `FlanRuntimeError.ofProblem(name, facts)`, whose message the problem
   catalog (`error`'s `ProblemCatalog`) renders: the one place its wording

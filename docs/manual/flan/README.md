@@ -825,6 +825,12 @@ throw { <problem>, cause: <error>, stack: <frames> }
   arguments take (`:cause`, `cause: ?c`). They are evaluated in the order
   written, the problem first. A `cause` or a `stack` does not belong in a
   problem; these are where they go.
+* **Both are construction**, the same as
+  [`new Error(<problem>, cause: <c>, stack: <s>)`](#construction-new):
+  `throw <pickle>` is `throw new Error(<pickle>)`, and the braced form is
+  `throw new Error(<problem>, <keyword arguments>)`, each made at the
+  `throw`. An error made with `new` may be kept or passed, and thrown later,
+  with the stack of its `new`.
 * **A `throw` produces no value**, as `return` does not: it is an escape,
   and it may stand wherever one may.
 
@@ -1446,6 +1452,9 @@ gives:
   of the method `op ?[]`.
 * The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
   `op ()` with the same arguments.
+* The construction `new C(x, y)` is defined as `C."op new"(x, y)`: a call of
+  the class's own method `op new` with the same arguments (see
+  [`new`](#construction-new)).
 
 A [comparison](#comparison-operators),
 [arithmetic](#arithmetic-operators), [bitwise](#bitwise-operators), or
@@ -1610,6 +1619,45 @@ expression operator is what may follow an expression to go on with it.
   is not an identifier, such as `op []` or `get length`, is written. It
   reaches only Flan's methods, never anything of the implementation's:
   `it."constructor"` is as much an error as `it.constructor`.
+
+### Construction: `new`
+
+`new <class>(<arguments>)` makes an instance of a class. It is a call of the
+class's own method `op new` with the arguments, and stands for
+`<class>."op new"(<arguments>)`, so `new Error(p)` and `Error."op new"(p)`
+are the same method call. A [class](../runtime/class.md) is an object, and
+`op new` is one of its methods, as a class's other methods are its own (its
+static methods, in other languages' words).
+
+* **The class** is a name, a variable's or a namespace's binding
+  (`new Error(p)` after an import of `Error`, or `new base.Error(p)`), or a
+  parenthesized expression (`new (it[@cls])(p)`). A class reached any other
+  way, such as by a getter call or the bracket form, is written in
+  parentheses: `new a.b(1)` is a syntax error, since it would otherwise be
+  unclear whether the `.b` belongs to the class or to what is made.
+* **The arguments** are required, in parentheses even when there are none
+  (`new X()`), and are any call's: expressions, argument spreads, optional
+  arguments, and keyword arguments.
+* **What follows** the `)` goes on with the new instance, as after any call:
+  `new Error(p).problem` is `(new Error(p)).problem`.
+* `new` is a reserved word.
+
+Which classes make instances, and of what arguments, is a matter of the class
+(see [construction](../runtime/class.md#construction)); today the one is
+[`Error`](../runtime/error.md). A `new` of a class which makes none (the
+abstract classes, the classes of the data types, and the classes of objects
+only the system makes) is a runtime error, and so is a `new` of a value
+which is not a class.
+
+```
+$ flan --eval 'new base.Error(#my.Oops@1 { x: 1 }).problem'
+#my.Oops@1 {
+  x: 1
+}
+
+$ flan --eval 'new base.Int(1)'
+program:1:1-15: Cannot make an instance of class `Int` with `new`.
+```
 
 ### The `void` wrangler
 
@@ -3085,12 +3133,15 @@ coercion       ::= operand ("as" operand)+
 operand        ::= prefixOp operand | postfixed | postfixed "?"
 prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
+                 | newExpr
                  | postfixed "." name
                  | postfixed "." name "(" arguments? ")"
                  | postfixed "[" key "]"
                  | postfixed "[" key? (".." | "..!") key "]"
                  | postfixed "[" key (".." | "..!") "]"
                  | postfixed "(" arguments? ")"
+newExpr        ::= "new" (variable | namespaceRef | "(" expression ")")
+                   "(" arguments? ")"
 primary        ::= variable | namespaceRef | literal | template
                  | "(" expression ")" | block
                  | "breaker" identifier
@@ -3260,7 +3311,7 @@ nothing else (with nothing after it in the statement, and not in
 parentheses), and is that rather than an `expression`.
 A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
 `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return`,
-`try`, `catch`, `finally`, or `throw`, nor a
+`try`, `catch`, `finally`, `throw`, or `new`, nor a
 word the value syntax reserves, in an expression and as a `declaration`'s
 name alike. A `tryExpr` has a `catch`, a `finally`, or both. In a
 `throwExpr`'s braced form, the `keywordArg`s are `cause` and `stack`, each at

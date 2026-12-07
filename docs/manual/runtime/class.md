@@ -101,6 +101,36 @@ $ fvi --no-read --write-format=compact 'import { Base, Class, Function, Int, Obj
 [true,true,true,false]
 ```
 
+## Construction
+
+A class's own methods are the class object's methods, as `.name` and
+`.isInstance()` are; there is no separate kind of method for a class.
+Among them, every class has `op new`, which
+[`new <class>(<arguments>)`](../flan/README.md#construction-new) calls to make
+an instance: `new C(a)` is `C."op new"(a)`, a method call like any other,
+which may be written out.
+
+* `Error` makes an error from a problem, with an optional cause and stack:
+  `new Error(problem, cause: c, stack: s)` (see [`Error`](./error.md#how-errors-are-made)).
+* Every other class makes no instance this way, and its `op new` is an
+  error, ``Cannot make an instance of class `<class>` with `new`.``:
+  `Base`, `Value`, and `Object`, which are abstract; the classes of the data
+  types, whose values are written as literals or made by their methods; and
+  the classes of objects which only the system makes (`Function`,
+  `OutputStream`, `Iota`, `Class`, and the rest).
+* A `new` of a value which is not a class is an error too, ``Cannot use
+  `new` with <value>: it is not a class.``
+
+Each is a catchable [problem](../flan/errors.md#runtime-errors),
+`core.problem.NotConstructable@1 { class }` and
+`core.problem.NotAClass@1 { type, class? }`.
+
+```
+$ fvi --no-read --write-format=compact 'import { Error, Int } from core:base; [new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem]; try { new Int(1) } catch (e) { => e.problem }'
+[#my.P@1(1),#my.P@1(2)]
+#core.problem.NotConstructable@1{class:@Int}
+```
+
 Classes are compared as objects are: two classes are of the one class,
 `Class`, so the [intra-type comparisons](./comparison.md#the-intra-type-comparisons)
 compare them, equal only when they are the same class.
