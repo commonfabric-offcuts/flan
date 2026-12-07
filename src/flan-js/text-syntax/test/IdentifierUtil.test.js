@@ -1,4 +1,4 @@
-import { IdentifierUtil } from '@this/util';
+import { IdentifierUtil } from '@this/text-syntax';
 
 describe('isIdentifier()', () => {
   test.each`
@@ -33,5 +33,22 @@ describe('isIdentifier()', () => {
     ${'_'.repeat(101)} | ${false}
   `('returns $expected for $string', ({ string, expected }) => {
     expect(IdentifierUtil.isIdentifier(string)).toBe(expected);
+  });
+});
+
+describe('nameTextOf()', () => {
+  test.each`
+    name          | expected
+    ${'length'}   | ${'length'}
+    ${'_x'}       | ${'_x'}
+    ${'get length'} | ${'"get length"'}
+    ${'op +'}     | ${'"op +"'}
+    ${'1a'}       | ${'"1a"'}
+    ${''}         | ${'""'}
+    ${'a"b'}      | ${'"a\\"b"'}
+    ${'a\tb'}     | ${'"a\\tb"'}
+    ${'\x01\x02'} | ${'"\\u{1,2}"'}
+  `('$name', ({ name, expected }) => {
+    expect(IdentifierUtil.nameTextOf(name)).toBe(expected);
   });
 });

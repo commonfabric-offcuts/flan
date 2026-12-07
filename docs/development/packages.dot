@@ -37,6 +37,7 @@ digraph packages {
   "std-core";
   "std-print";
   "std-tty";
+  "text-syntax";
   "text-width";
   "util";
 
@@ -52,6 +53,7 @@ digraph packages {
   "codec-json" -> "output";
   "data-model" -> "text-width";
   "data-model" -> "util";
+  "error" -> "text-syntax";
   "flan" -> "flan-system";
   "flan" -> "hash-flan";
   "flan" -> "hash-sha256";

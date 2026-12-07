@@ -18,6 +18,7 @@
     "@this/flan-ast": "*",
     "@this/fval-syntax": "*",
     "@this/lexer": "*",
+    "@this/text-syntax": "*",
     "@this/util": "*"
   }
 }

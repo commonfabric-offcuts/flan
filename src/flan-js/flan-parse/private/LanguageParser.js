@@ -8,7 +8,7 @@ import {
   Intrinsics, IsVoid, Literal, Loop, Throw, Try, VarDef, VarRef, VarSet,
   VoidWrangler
 } from '@this/flan-ast';
-import { IdentifierUtil } from '@this/util';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { KeywordItem } from '#p/KeywordItem';
 import { LanguageValueParser } from '#p/LanguageValueParser';

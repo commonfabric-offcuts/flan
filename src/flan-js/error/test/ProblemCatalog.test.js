@@ -18,6 +18,32 @@ describe('ProblemCatalog', () => {
     })).toBe('Method `.m()` takes 1 argument; got 2.');
   });
 
+  test('writes a method\'s or a getter\'s bare name as Flan does', () => {
+    expect(ProblemCatalog.messageOf('ArgCount', {
+      callee: 'method', name: 'get length', least: 0, most: 0, actual: 1
+    })).toBe('Method `."get length"()` takes 0 arguments; got 1.');
+    expect(ProblemCatalog.messageOf('TypeLacksGetter',
+      { name: 'a b', type: 'int' }))
+      .toBe('Cannot get `."a b"` of a value of type `int`.');
+    expect(ProblemCatalog.messageOf('TypeLacksMethod',
+      { name: 'a\tb', type: 'int' }))
+      .toBe('Cannot call `."a\\tb"()` on a value of type `int`.');
+    expect(ProblemCatalog.messageOf('ObjectLacksMethod',
+      { form: 'method', object: 'stdout', name: 'op +' }))
+      .toBe('Cannot call `."op +"()` on `stdout`: it has no such method.');
+    expect(ProblemCatalog.messageOf('ObjectLacksMethod',
+      { form: 'slice', object: 'stdout', name: 'op [..]' }))
+      .toBe('Cannot slice `stdout`: it has no method `op [..]`.');
+    expect(ProblemCatalog.messageOf('ArgWrongType', {
+      callee: 'method', name: 'op +', index: 1, expected: ['int'],
+      got: 'string'
+    })).toBe('Argument 1 of `."op +"()` must be a value of type `int`; got'
+      + ' `string`.');
+    expect(ProblemCatalog.messageOf('KeywordUnknown',
+      { callee: 'function', name: 'a b', key: 'k' }))
+      .toBe('Function `a b` takes no keyword argument `k`.');
+  });
+
   test('marks the fields which may be absent', () => {
     const optional = ProblemCatalog.fieldsOf('ArgCount')
       ?.filter((f) => f.optional).map((f) => f.name);

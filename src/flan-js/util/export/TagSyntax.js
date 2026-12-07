@@ -1,4 +1,4 @@
-import { IdentifierUtil } from '#x/IdentifierUtil';
+import { IdentifierUtil } from '@this/text-syntax';
 
 /** @typedef {(text: string) => boolean} TypeTextTest A syntax's test. */
 

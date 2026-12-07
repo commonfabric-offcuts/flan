@@ -1,78 +1,11 @@
 import { FlanRuntimeError } from '@this/error';
+import { StringEscapes } from '@this/text-syntax';
 
 /** Utilities for plain JS strings. */
 export class StringUtil {
   //
   // Static members
   //
-
-  /**
-   * @type {Map<string, string>} The escapes with forms of their own, by the
-   * character they stand for.
-   */
-  static #ESCAPES = new Map([
-    ['"', '\\"'], ['\\', '\\\\'], ['\n', '\\n'], ['\r', '\\r'],
-    ['\t', '\\t'], ['\x1b', '\\e']
-  ]);
-
-  /**
-   * @type {RegExp} Matcher for each character that {@link #escapeContent}
-   * might escape: a quote, a backslash, a control character, or an unpaired
-   * surrogate (which, under the `u` flag, is a character of its own and
-   * category `Cs`; a paired one is part of its code point). Category `Cc`
-   * also covers the C1 controls, `U+0080` through `U+009F`, which are
-   * written as themselves.
-   */
-  static #NEEDS_ESCAPE = /["\\\p{Cc}\p{Cs}]/u;
-
-  /**
-   * @type {RegExp} Matcher for what {@link #escapeContent} replaces, global:
-   * each run of the characters of {@link #NEEDS_ESCAPE}, so that a run of
-   * those written as `\u{...}` is within one match. (One class, which the
-   * engine scans for as fast as for a single character of it; an alternation
-   * of a single character and a run scans at half the speed.)
-   */
-  static #NEEDS_ESCAPE_ALL = /["\\\p{Cc}\p{Cs}]+/gu;
-
-  /**
-   * @type {RegExp} Matcher for each character that {@link #escapeLine} might
-   * escape: those of {@link #NEEDS_ESCAPE}, less the quote.
-   */
-  static #LINE_NEEDS_ESCAPE = /[\\\p{Cc}\p{Cs}]/u;
-
-  /**
-   * @type {RegExp} Matcher for what {@link #escapeLine} replaces: those of
-   * {@link #NEEDS_ESCAPE_ALL}, less the quote.
-   */
-  static #LINE_NEEDS_ESCAPE_ALL = /[\\\p{Cc}\p{Cs}]+/gu;
-
-  /**
-   * @type {(slice: string) => string} The escaper of a string or a slice of
-   * one for {@link #escapeContent}, compact.
-   */
-  static #CONTENT_ESCAPER =
-    StringUtil.#escaperOf(StringUtil.#NEEDS_ESCAPE_ALL, ',');
-
-  /**
-   * @type {(slice: string) => string} The escaper of a string or a slice of
-   * one for {@link #escapeContent}, spaced.
-   */
-  static #CONTENT_ESCAPER_SPACED =
-    StringUtil.#escaperOf(StringUtil.#NEEDS_ESCAPE_ALL, ', ');
-
-  /**
-   * @type {(slice: string) => string} The escaper of a line or a slice of one
-   * for {@link #escapeLine}, compact.
-   */
-  static #LINE_ESCAPER =
-    StringUtil.#escaperOf(StringUtil.#LINE_NEEDS_ESCAPE_ALL, ',');
-
-  /**
-   * @type {(slice: string) => string} The escaper of a line or a slice of one
-   * for {@link #escapeLine}, spaced.
-   */
-  static #LINE_ESCAPER_SPACED =
-    StringUtil.#escaperOf(StringUtil.#LINE_NEEDS_ESCAPE_ALL, ', ');
 
   /**
    * @type {number} The value of {@link #MAX_LENGTH}, which a unit test may
@@ -149,13 +82,13 @@ export class StringUtil {
   static escapeContent(string, spaced = false) {
     // Most strings have nothing to escape, and checking first is the
     // cheaper way to find that out.
-    if (!StringUtil.#NEEDS_ESCAPE.test(string)) {
+    if (!StringEscapes.needsContentEscape(string)) {
       return string;
     }
 
     const escaper = spaced
-      ? StringUtil.#CONTENT_ESCAPER_SPACED
-      : StringUtil.#CONTENT_ESCAPER;
+      ? StringEscapes.CONTENT_ESCAPER_SPACED
+      : StringEscapes.CONTENT_ESCAPER;
 
     return StringUtil.escapeSlices(string, escaper);
   }
@@ -170,12 +103,12 @@ export class StringUtil {
    * @returns {string} The escaped content.
    */
   static escapeLine(line, spaced = false) {
-    if (!StringUtil.#LINE_NEEDS_ESCAPE.test(line)) {
+    if (!StringEscapes.needsLineEscape(line)) {
       return line;
     }
 
     return StringUtil.escapeSlices(line,
-      spaced ? StringUtil.#LINE_ESCAPER_SPACED : StringUtil.#LINE_ESCAPER);
+      spaced ? StringEscapes.LINE_ESCAPER_SPACED : StringEscapes.LINE_ESCAPER);
   }
 
   /**
@@ -250,80 +183,6 @@ export class StringUtil {
   }
 
   /**
-   * Makes an escaper for {@link #escapeSlices}, which replaces each match of
-   * the given regex (see {@link #escapedRunOf}).
-   *
-   * @param {RegExp} regex The regex, global, which matches a run of
-   *   characters to escape: quotes (for a single-line string), backslashes,
-   *   control characters, and unpaired surrogates.
-   * @param {string} separator What goes between the code points of a
-   *   `\u{...}` escape: `,` or `, `.
-   * @returns {(slice: string) => string} The escaper.
-   */
-  static #escaperOf(regex, separator) {
-    const escapeOf = (/** @type {string} */ match) => {
-      return StringUtil.#ESCAPES.get(match)
-        ?? StringUtil.#escapedRunOf(match, separator);
-    };
-
-    return (slice) => slice.replace(regex, escapeOf);
-  }
-
-  /**
-   * Escapes a run of characters to escape, each a single code unit (a
-   * quote, a backslash, a control character, or an unpaired surrogate): a
-   * character of {@link #ESCAPES} as its escape, a C1 control as itself, and
-   * each run of the others in one `\u{...}` escape.
-   *
-   * @param {string} run The run.
-   * @param {string} separator What goes between the code points of a
-   *   `\u{...}` escape: `,` or `, `.
-   * @returns {string} The escaped text.
-   */
-  static #escapedRunOf(run, separator) {
-    // The pieces are gathered and joined once, and a stretch of one
-    // character with a form of its own (a long run of newlines, say) is one
-    // piece: adding to the result a character at a time would hold every
-    // addition until the text is flattened, many times the text's size.
-    const pieces = [];
-    let   start  = 0;
-
-    for (let i = 0; i < run.length;) {
-      const ch    = run[i];
-      const named = StringUtil.#ESCAPES.get(ch);
-      const unit  = ch.charCodeAt(0);
-
-      if ((named === undefined) && ((unit < 0x80) || (unit > 0x9f))) {
-        i++;
-        continue;
-      }
-
-      if (start < i) {
-        pieces.push(
-          StringUtil.#unicodeEscapeOf(run.slice(start, i), separator));
-      }
-
-      let end = i + 1;
-
-      while ((end < run.length) && (run[end] === ch)) {
-        end++;
-      }
-
-      const escaped = named ?? ch;
-
-      pieces.push(((end - i) === 1) ? escaped : escaped.repeat(end - i));
-      i     = end;
-      start = end;
-    }
-
-    if (start < run.length) {
-      pieces.push(StringUtil.#unicodeEscapeOf(run.slice(start), separator));
-    }
-
-    return (pieces.length === 1) ? pieces[0] : pieces.join('');
-  }
-
-  /**
    * {@link #escapeSlices} for a string longer than a slice.
    *
    * @param {string} string The string.
@@ -345,14 +204,15 @@ export class StringUtil {
       }
 
       if ((end < string.length)
-          && StringUtil.#isUnicodeEscaped(string.charCodeAt(end - 1))
-          && StringUtil.#isUnicodeEscaped(string.charCodeAt(end))) {
+          && StringEscapes.isUnicodeEscaped(string.charCodeAt(end - 1))
+          && StringEscapes.isUnicodeEscaped(string.charCodeAt(end))) {
         // End the slice before the run that the end would cut, if the run
         // begins in the slice.
         let runStart = end - 1;
 
         while ((runStart > at)
-            && StringUtil.#isUnicodeEscaped(string.charCodeAt(runStart - 1))) {
+            && StringEscapes.isUnicodeEscaped(
+              string.charCodeAt(runStart - 1))) {
           runStart--;
         }
 
@@ -384,45 +244,6 @@ export class StringUtil {
    */
   static #isHighSurrogate(unit) {
     return (unit >= 0xd800) && (unit <= 0xdbff);
-  }
-
-  /**
-   * Indicates whether a UTF-16 code unit is one which {@link #escapeContent}
-   * writes in a `\u{...}` escape, or a surrogate (which it writes so only if
-   * unpaired): an ASCII control character other than those of
-   * {@link #ESCAPES}, or `U+D800` through `U+DFFF`.
-   *
-   * @param {number} unit The code unit.
-   * @returns {boolean} `true` iff so.
-   */
-  static #isUnicodeEscaped(unit) {
-    if (unit < 0x20) {
-      return (unit !== 0x09) && (unit !== 0x0a) && (unit !== 0x0d)
-        && (unit !== 0x1b);
-    }
-
-    return (unit === 0x7f) || ((unit >= 0xd800) && (unit <= 0xdfff));
-  }
-
-  /**
-   * Makes the `\u{...}` escape of a run of characters, each a single code
-   * unit (a control character or an unpaired surrogate), in minimal lower
-   * case hex.
-   *
-   * @param {string} run The run.
-   * @param {string} separator What goes between the code points: `,` or
-   *   `, `.
-   * @returns {string} The escape.
-   */
-  static #unicodeEscapeOf(run, separator) {
-    // Gathered and joined once, for the reason given in `#escapedRunOf`.
-    const codes = [];
-
-    for (let i = 0; i < run.length; i++) {
-      codes.push(run.charCodeAt(i).toString(16));
-    }
-
-    return `\\u{${codes.join(separator)}}`;
   }
 
   static {

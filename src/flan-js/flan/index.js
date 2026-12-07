@@ -21,4 +21,5 @@ export * from '@this/std-builtins';
 export * from '@this/std-core';
 export * from '@this/std-print';
 export * from '@this/std-tty';
+export * from '@this/text-syntax';
 export * from '@this/util';

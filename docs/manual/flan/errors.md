@@ -1470,7 +1470,10 @@ fixed set, is a `symbol`; a count, an index, a position, or a bound is an
 `int`; words or a phrase the message reads as is (what an argument must
 be, say), and a reference as a program writes it, are a `string`; a list
 of names is an `array` of `symbol`s; and a yes or no is a `boolean`. A
-field written with a `?` (`name?`) may be absent. The problems about one
+field written with a `?` (`name?`) may be absent. A name is the bare name:
+a method's or a getter's name which is not an identifier is
+`@"get length"`, say, where its message writes it as a call in Flan does,
+`` `."get length"()` ``. The problems about one
 argument of a call share their first fields, `{ callee, name, index, ... }`:
 `callee` is `@method` for a method call and `@function` for a call of a
 built-in function (whose messages word the call as `` `<name>()` `` rather

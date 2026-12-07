@@ -11,5 +11,7 @@
     "#x/*": "./export/*.js"
   },
 
-  "dependencies": {}
+  "dependencies": {
+    "@this/text-syntax": "*"
+  }
 }

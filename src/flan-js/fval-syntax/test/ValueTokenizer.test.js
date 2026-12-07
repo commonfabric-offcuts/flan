@@ -1,6 +1,6 @@
 import { FlanSyntaxError } from '@this/error';
 import { CharStream, Token } from '@this/lexer';
-import { IdentifierUtil } from '@this/util';
+import { IdentifierUtil } from '@this/text-syntax';
 import { chunkySource } from 'flan-tester/unit/chunkySource.js';
 
 import { ValueTokenizer } from '#x/ValueTokenizer';

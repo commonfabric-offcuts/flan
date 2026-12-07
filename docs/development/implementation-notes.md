@@ -391,7 +391,10 @@ manual's `try` and `throw`).
   makes the payload from the facts by those kinds (leaving an absent one
   out), and `FabricError.messageOf()` reads them back the same way, so a
   problem renders the same from the error the runtime raised and from its
-  value. The errors re-attributed to an argument (`forArg()`) or reworded
+  value. A name fact is the bare name; a template writes a method's or a
+  getter's name as Flan does after a `.` (`@this/text-syntax`'s
+  `IdentifierUtil.nameTextOf()`, below the error classes for that reason),
+  quoted when it is not an identifier. The errors re-attributed to an argument (`forArg()`) or reworded
   for a built-in function (`forFunction()`, which makes the problem's
   `callee` `@function`) keep their problems.
 * **`try`** (`TryExec`) catches only a JS error which carries an `Error` (or

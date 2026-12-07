@@ -3,7 +3,6 @@ import {
   FabricInt, FabricIota, FabricObject, FabricPickle, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { Coercion } from '#p/Coercion';
 import { TemplateRenderer } from '#p/TemplateRenderer';
@@ -687,21 +686,18 @@ export class FabricIntrinsics extends FabricObject {
   static #callBinary(target, name, arg) {
     const method = /** @type {*} */ (target)[`_model_${name}`];
 
-    // An error names the method as a method call in Flan writes it (as the
-    // runtime's own errors for a method call do): as the string literal
-    // that denotes it, since no `op ` name is an identifier.
-    const nameText = IdentifierUtil.isIdentifier(name)
-      ? name
-      : `"${StringUtil.escapeContent(name)}"`;
-
+    // An error names the method by its bare name, which its message writes
+    // as a method call in Flan does (as the runtime's own errors for a method
+    // call do): as the string literal that denotes it, since no `op ` name is
+    // an identifier.
     if (typeof method !== 'function') {
-      throw FlanRuntimeError.unsupportedMethod(nameText, target.typeName);
+      throw FlanRuntimeError.unsupportedMethod(name, target.typeName);
     }
 
     const most = method.length + BaseFabricValue.optArgsOf(method);
 
     if (most < 1) {
-      throw FlanRuntimeError.methodArgCount(nameText, most, 1);
+      throw FlanRuntimeError.methodArgCount(name, most, 1);
     }
 
     return method.call(target, arg);

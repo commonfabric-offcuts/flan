@@ -980,7 +980,8 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A method called with a keyword argument which it does not take.
    *
-   * @param {string} name The method's name, as written (without the dot).
+   * @param {string} name The method's bare name (without the dot, and not
+   *   quoted; the message quotes it if it is not an identifier).
    * @param {string} key The keyword.
    * @returns {FlanRuntimeError} The error.
    */
@@ -992,7 +993,8 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A method called with the wrong number of arguments.
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} expected How many arguments it takes.
    * @param {number} actual How many it was given.
    * @returns {FlanRuntimeError} The error.
@@ -1032,7 +1034,8 @@ export class FlanRuntimeError extends FlanError {
    * A method which takes a range of argument counts, called with a count
    * outside it.
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} least The fewest arguments it takes.
    * @param {number} most The most arguments it takes, more than `least`.
    * @param {number} actual How many it was given.
@@ -1317,7 +1320,8 @@ export class FlanRuntimeError extends FlanError {
    * A method argument which is not an object of the class the method needs
    * (as a data format's `read` and `write` need a stream).
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} index Which argument (1-based).
    * @param {string} className The name of the class it must be of.
    * @param {string} actualTypeName The type the argument has.
@@ -1337,7 +1341,8 @@ export class FlanRuntimeError extends FlanError {
    * A result of the function given to a method (as to `map`) which is not
    * what the method needs of it.
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {string} expected What the result must be, in words with their
    *   article, such as ``an `int` from 0 to 255``.
    * @param {string} got What it was instead, in words, such as `` `void` ``
@@ -1353,7 +1358,8 @@ export class FlanRuntimeError extends FlanError {
    * A method argument which is an integer less than 0, where the method
    * takes a count or an index.
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} index The argument's position, 1-based.
    * @param {bigint} value The argument's value.
    * @returns {FlanRuntimeError} The error.
@@ -1367,7 +1373,8 @@ export class FlanRuntimeError extends FlanError {
    * A method argument which is an integer outside the range the method
    * takes (as an exit status must be from 0 to 255).
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} index The argument's position, 1-based.
    * @param {bigint} least The least value it may have.
    * @param {bigint} most The greatest value it may have.
@@ -1384,7 +1391,8 @@ export class FlanRuntimeError extends FlanError {
    * A method argument, an array, which has a hole where the method takes
    * only elements (as a sequence to search for).
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} index The argument's position, 1-based.
    * @param {number} holeIndex The index of the argument's first hole.
    * @returns {FlanRuntimeError} The error.
@@ -1400,7 +1408,8 @@ export class FlanRuntimeError extends FlanError {
    * takes in that place, such as a `string` of more than one code point
    * where one code point is wanted.
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} index The argument's position, 1-based.
    * @param {string} expected What the argument must be, as it reads after
    *   "must be" (e.g. ``a one-code-point `string` ``).
@@ -1420,7 +1429,8 @@ export class FlanRuntimeError extends FlanError {
    * a color: the counterpart of {@link FlanRuntimeError.optionValue}
    * with a `:` for an argument.
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} index The argument's position, 1-based.
    * @param {string} expected What the argument must be, as it reads after
    *   "must be" (e.g. `a palette record`).
@@ -1437,7 +1447,8 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A method argument of the wrong type.
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} index The argument's position, 1-based.
    * @param {string|Array<string>} expectedTypeNames The type the argument
    *   must have, or the types it may have, given joined by `or`.
@@ -1458,7 +1469,8 @@ export class FlanRuntimeError extends FlanError {
    * A method which takes its arguments in pairs, called with an odd number of
    * them (other than one, for a method which also takes one alone).
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {number} actual How many arguments it was given.
    * @param {boolean} [single] Whether the method also takes one argument
    *   alone. Default `false`.
@@ -1499,9 +1511,10 @@ export class FlanRuntimeError extends FlanError {
    *   `slice`, or `call`.
    * @param {?string} objectName The object's name, or `null` if it has
    *   none.
-   * @param {?string} name For a getter call and a method call, the name as
-   *   written, as a message writes it; for a slice form, the method's name
-   *   (`op [..]` or `op [..!]`); otherwise `null`.
+   * @param {?string} name For a getter call and a method call, the bare
+   *   name in it (the message quotes it if it is not an identifier); for a
+   *   slice form, the method's name (`op [..]` or `op [..!]`); otherwise
+   *   `null`.
    * @returns {FlanRuntimeError} The error.
    */
   static objectLacksMethod(kind, objectName, name) {
@@ -1619,7 +1632,8 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A getter call whose getter the value's type does not have.
    *
-   * @param {string} name The name in the getter call, without the dot.
+   * @param {string} name The bare name in the getter call, without the dot
+   *   (the message quotes it if it is not an identifier).
    * @param {string} typeName The value's type name.
    * @returns {FlanRuntimeError} The error.
    */
@@ -1631,7 +1645,8 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A method which the value's type does not have.
    *
-   * @param {string} name The method name, without the dot.
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
    * @param {string} typeName The value's type name.
    * @returns {FlanRuntimeError} The error.
    */

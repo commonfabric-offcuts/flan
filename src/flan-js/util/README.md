@@ -2,24 +2,25 @@
 ==========
 
 General utilities with no knowledge of `FabricValue`s: base64url and hex
-coding of bytes, minimal two's-complement coding of `bigint`s, identifier and
-tag syntax, code point string comparison, strict UTF-8 (`Utf8`, and
-`Utf8Decoder` for input in chunks), and the limits this implementation sets
-on the formats it reads (`FormatLimits`). Where the host has `TextDecoder`,
-`Utf8Decoder` decodes with it, in its `fatal` mode, and runs its own scan only
-to locate a problem; without it, the scan does everything. `Utf8.encode()`
-encodes text as UTF-8 generalized to WTF-8: where the host has `TextEncoder`,
-it encodes text with no unpaired surrogate through it (private
-`HostUtf8Encoder`, which checks with `String.prototype.isWellFormed()` where
-the host has that), and otherwise through a loop over code units in plain
-ECMAScript (`PortableUtf8Encoder`), with exactly the same results; that loop
-is also `Utf8.encodeInto()`, which encodes short text into a byte array the
-caller has, as the `fid1` hash does its short strings. Likewise, where the
-host has the `Uint8Array` base64 and hex methods (`Uint8Array.fromBase64()`
-and the rest), `Base64Url`, `Hex`, and `TwosComplement` convert all but small
-values through them (private `HostByteCodec`), and otherwise through
-table-driven loops in plain ECMAScript (`PortableByteCodec`), with exactly the
-same results.
+coding of bytes, minimal two's-complement coding of `bigint`s, tag syntax
+(over `@this/text-syntax`'s identifier syntax), string escaping (over its
+escapes, a slice at a time), code point string comparison, strict UTF-8
+(`Utf8`, and `Utf8Decoder` for input in chunks), and the limits this
+implementation sets on the formats it reads (`FormatLimits`). Where the host
+has `TextDecoder`, `Utf8Decoder` decodes with it, in its `fatal` mode, and
+runs its own scan only to locate a problem; without it, the scan does
+everything. `Utf8.encode()` encodes text as UTF-8 generalized to WTF-8: where
+the host has `TextEncoder`, it encodes text with no unpaired surrogate through
+it (private `HostUtf8Encoder`, which checks with
+`String.prototype.isWellFormed()` where the host has that), and otherwise
+through a loop over code units in plain ECMAScript (`PortableUtf8Encoder`),
+with exactly the same results; that loop is also `Utf8.encodeInto()`, which
+encodes short text into a byte array the caller has, as the `fid1` hash does
+its short strings. Likewise, where the host has the `Uint8Array` base64 and
+hex methods (`Uint8Array.fromBase64()` and the rest), `Base64Url`, `Hex`, and
+`TwosComplement` convert all but small values through them (private
+`HostByteCodec`), and otherwise through table-driven loops in plain ECMAScript
+(`PortableByteCodec`), with exactly the same results.
 
 ## References
 

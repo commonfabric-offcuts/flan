@@ -1,4 +1,5 @@
-import { IdentifierUtil, TagSyntax } from '@this/util';
+import { IdentifierUtil } from '@this/text-syntax';
+import { TagSyntax } from '@this/util';
 
 // Texts at and past the size limits.
 const name  = (n) => 'a'.repeat(n);

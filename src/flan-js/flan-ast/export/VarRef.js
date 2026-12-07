@@ -1,7 +1,8 @@
 import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { BaseValueParser } from '@this/fval-syntax';
-import { IdentifierUtil, StringUtil } from '@this/util';
+import { IdentifierUtil } from '@this/text-syntax';
+import { StringUtil } from '@this/util';
 
 import { AstPayload } from '#p/AstPayload';
 import { Block } from '#x/Block';

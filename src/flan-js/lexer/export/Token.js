@@ -80,7 +80,7 @@ export class Token {
 
   /**
    * @returns {boolean} Whether the text is known to be an identifier
-   * (`@this/util`'s `IdentifierUtil`: an ASCII letter or `_`, then ASCII
+   * (`@this/text-syntax`'s `IdentifierUtil`: an ASCII letter or `_`, then ASCII
    * letters, digits, and `_`, of at most `IdentifierUtil.MAX_LENGTH`
    * characters in all). `true` only if it is one; a tokenizer sets it where
    * its scan of the token showed it, which `@this/fval-syntax`'s value

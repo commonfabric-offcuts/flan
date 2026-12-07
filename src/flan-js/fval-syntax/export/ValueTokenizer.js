@@ -1,7 +1,8 @@
 import { FabricInt } from '@this/data-model';
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
-import { IdentifierUtil, TagSyntax } from '@this/util';
+import { IdentifierUtil } from '@this/text-syntax';
+import { TagSyntax } from '@this/util';
 
 import { AsciiCodes } from '#p/AsciiCodes';
 import { StringTokenizer } from '#p/StringTokenizer';

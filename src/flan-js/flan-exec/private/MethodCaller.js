@@ -1,7 +1,6 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
-import { IdentifierUtil, StringUtil } from '@this/util';
 
 /**
  * The calling of one named method, as both a `Call` and an `Apply` do it,
@@ -94,7 +93,7 @@ export class MethodCaller {
       const opt   = BaseFabricValue.optArgsOf(method);
 
       if ((count < arity) || (count > (arity + opt))) {
-        const name = MethodCaller.#nameText(this.#name);
+        const name = this.#name;
 
         throw (opt === 0)
           ? FlanRuntimeError.methodArgCount(name, arity, count)
@@ -198,7 +197,7 @@ export class MethodCaller {
       : this.#name;
 
     return FlanRuntimeError.methodNoKeyword(
-      MethodCaller.#nameText(name), key);
+      name, key);
   }
 
   /**
@@ -217,16 +216,11 @@ export class MethodCaller {
 
     if (typeName === 'object') {
       // Which methods an object has is a matter of the object, not of its
-      // type, so we name the object and the method it lacks: as written for
-      // a getter call or a method call, and as the method's own name for a
-      // slice form (`op [..]` or `op [..!]`).
-      let lacked = null;
-
-      if ((form === 'getter') || (form === 'method')) {
-        lacked = MethodCaller.#nameText(name);
-      } else if (form === 'slice') {
-        lacked = name;
-      }
+      // type, so we name the object and the method it lacks (the catalog
+      // writes the name: as a getter call or a method call writes it, and as
+      // the method's own name for a slice form, `op [..]` or `op [..!]`).
+      // The bracket and call forms name no method.
+      const lacked = ((form === 'bracket') || (form === 'call')) ? null : name;
 
       return FlanRuntimeError.objectLacksMethod(
         form, /** @type {*} */ (value).name, lacked);
@@ -235,7 +229,7 @@ export class MethodCaller {
     switch (form) {
       case 'getter': {
         return FlanRuntimeError.unsupportedGetter(
-          MethodCaller.#nameText(name), typeName);
+          name, typeName);
       }
 
       case 'bracket': {
@@ -252,7 +246,7 @@ export class MethodCaller {
 
       default: {
         return FlanRuntimeError.unsupportedMethod(
-          MethodCaller.#nameText(name), typeName);
+          name, typeName);
       }
     }
   }
@@ -313,20 +307,6 @@ export class MethodCaller {
     }
 
     return 'method';
-  }
-
-  /**
-   * Gets the text of a method name, or of the name in a getter call, as an
-   * error message writes it: as is for an identifier, otherwise as the string
-   * literal that denotes it.
-   *
-   * @param {string} name The name.
-   * @returns {string} The text.
-   */
-  static #nameText(name) {
-    return IdentifierUtil.isIdentifier(name)
-      ? name
-      : `"${StringUtil.escapeContent(name)}"`;
   }
 
   static {

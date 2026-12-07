@@ -1,3 +1,5 @@
+import { IdentifierUtil } from '@this/text-syntax';
+
 /**
  * @typedef {{ name: string, facts: Readonly<Record<string, *>> }} Problem
  * A problem the system raises, as the errors catalog names it: its `name`,
@@ -15,7 +17,10 @@
  *   a position, or a bound.
  * * `symbol`: a `symbol`; as a fact, its text. A name: of a type, a class,
  *   a method, a function, a key, an object, or a breaker; or a word from a
- *   small fixed set (`callee`'s `method` or `function`, say).
+ *   small fixed set (`callee`'s `method` or `function`, say). A name is the
+ *   bare name: a template which writes a method's or a getter's name after
+ *   a `.` writes it as Flan does (`IdentifierUtil.nameTextOf()`), quoted if
+ *   it is not an identifier (`."get length"`).
  * * `string`: a `string`; as a fact, its text. Words, a phrase which a
  *   message reads as is (what an argument must be, say), or a reference as
  *   a program writes it.
@@ -204,7 +209,7 @@ export class ProblemCatalog {
   static #callOf(facts) {
     return (facts.callee === 'function')
       ? `\`${facts.name}()\``
-      : `\`.${facts.name}()\``;
+      : `\`.${IdentifierUtil.nameTextOf(facts.name)}()\``;
   }
 
   /**
@@ -231,6 +236,7 @@ export class ProblemCatalog {
    */
   static #makeTemplates() {
     const call    = (f) => ProblemCatalog.#callOf(f);
+    const method  = (n) => IdentifierUtil.nameTextOf(n);
     const subject = (f) => ProblemCatalog.#subjectOf(f);
     const types   = (names) => names.map((t) => `\`${t}\``).join(' or ');
     const noun    = (n) => (n === 1n) ? 'argument' : 'arguments';
@@ -331,8 +337,9 @@ export class ProblemCatalog {
         }],
 
       ['GivenFunctionResult', 'method:symbol expected:string got:string',
-        (f) => `The result of the function given to \`.${f.method}()\` must`
-          + ` be ${f.expected}; got ${f.got}.`],
+        (f) => 'The result of the function given to'
+          + ` \`.${method(f.method)}()\` must be ${f.expected}; got`
+          + ` ${f.got}.`],
 
       ['IndexIsHole', 'index:int',
         (f) => `Cannot get index ${f.index}: it is a hole.`],
@@ -375,8 +382,8 @@ export class ProblemCatalog {
 
           switch (f.form) {
             case 'getter': {
-              return `Cannot get \`.${f.name}\` of ${object}${lacks} no such`
-                + ' getter.';
+              return `Cannot get \`.${method(f.name)}\` of ${object}${lacks} no`
+                + ' such getter.';
             }
 
             case 'bracket': {
@@ -393,8 +400,8 @@ export class ProblemCatalog {
             }
 
             default: {
-              return `Cannot call \`.${f.name}()\` on ${object}${lacks} no`
-                + ' such method.';
+              return `Cannot call \`.${method(f.name)}()\` on ${object}${lacks}`
+                + ' no such method.';
             }
           }
         }],
@@ -423,10 +430,11 @@ export class ProblemCatalog {
         (f) => `Slice start must not be negative; got \`${f.start}\`.`],
 
       ['TypeLacksGetter', 'name:symbol type:symbol',
-        (f) => `Cannot get \`.${f.name}\` of a value of type \`${f.type}\`.`],
+        (f) => `Cannot get \`.${method(f.name)}\` of a value of type`
+          + ` \`${f.type}\`.`],
 
       ['TypeLacksMethod', 'name:symbol type:symbol',
-        (f) => `Cannot call \`.${f.name}()\` on a value of type`
+        (f) => `Cannot call \`.${method(f.name)}()\` on a value of type`
           + ` \`${f.type}\`.`],
 
       ['UnboundVariable', 'reference:string',
@@ -462,7 +470,7 @@ export class ProblemCatalog {
       return (facts.name === null) ? 'Function' : `Function \`${facts.name}\``;
     }
 
-    return `Method \`.${facts.name}()\``;
+    return `Method \`.${IdentifierUtil.nameTextOf(facts.name)}()\``;
   }
 
   static {

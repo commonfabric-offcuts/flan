@@ -1,0 +1,55 @@
+import { StringEscapes } from '@this/text-syntax';
+
+describe('content escapers', () => {
+  test.each`
+    string           | compact              | spaced
+    ${'abc'}         | ${'abc'}             | ${'abc'}
+    ${'a"b\\c'}      | ${'a\\"b\\\\c'}      | ${'a\\"b\\\\c'}
+    ${'\n\r\t\x1b'}  | ${'\\n\\r\\t\\e'}    | ${'\\n\\r\\t\\e'}
+    ${'\x01\x02\x7f'} | ${'\\u{1,2,7f}'}    | ${'\\u{1, 2, 7f}'}
+    ${'\ud800x'}     | ${'\\u{d800}x'}      | ${'\\u{d800}x'}
+    ${'\x85'}        | ${'\x85'}            | ${'\x85'}
+  `('escapes $string', ({ string, compact, spaced }) => {
+    expect(StringEscapes.CONTENT_ESCAPER(string)).toBe(compact);
+    expect(StringEscapes.CONTENT_ESCAPER_SPACED(string)).toBe(spaced);
+  });
+});
+
+describe('line escapers', () => {
+  test('leave a quote literal', () => {
+    expect(StringEscapes.LINE_ESCAPER('a"b\\c\x01')).toBe('a"b\\\\c\\u{1}');
+    expect(StringEscapes.LINE_ESCAPER_SPACED('\x01\x02')).toBe('\\u{1, 2}');
+  });
+});
+
+describe('needsContentEscape() and needsLineEscape()', () => {
+  test.each`
+    string     | content  | line
+    ${'abc'}   | ${false} | ${false}
+    ${'a"b'}   | ${true}  | ${false}
+    ${'a\\b'}  | ${true}  | ${true}
+    ${'a\nb'}  | ${true}  | ${true}
+    ${'\udc00'} | ${true} | ${true}
+  `('$string', ({ string, content, line }) => {
+    expect(StringEscapes.needsContentEscape(string)).toBe(content);
+    expect(StringEscapes.needsLineEscape(string)).toBe(line);
+  });
+});
+
+describe('isUnicodeEscaped()', () => {
+  test.each`
+    unit      | expected
+    ${0x00}   | ${true}
+    ${0x09}   | ${false}
+    ${0x0a}   | ${false}
+    ${0x1b}   | ${false}
+    ${0x1f}   | ${true}
+    ${0x20}   | ${false}
+    ${0x7f}   | ${true}
+    ${0x85}   | ${false}
+    ${0xd800} | ${true}
+    ${0xdfff} | ${true}
+  `('$unit', ({ unit, expected }) => {
+    expect(StringEscapes.isUnicodeEscaped(unit)).toBe(expected);
+  });
+});
