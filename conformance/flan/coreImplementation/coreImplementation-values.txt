@@ -1,0 +1,34 @@
+#
+# `core:implementation`: what the implementation says of itself. `build`
+# holds its `name` and `version` (both strings), and `limits` its limits,
+# each an `int`: the figures it checks against (past which the run ends,
+# see errors-try.txt), and the guarantees for recursion and source nesting.
+# The figures are this implementation's (the JavaScript one), as the
+# manual's limits page states them; the version is shown only by its type,
+# since it changes from build to build.
+#
+
+$ fvi --no-read --write-format=compact 'import { implementation: i } from core:; [i.type, i.keys()]'
+[@record,[@build,@limits]]
+--
+
+$ fvi --no-read --write-format=compact 'import { build } from core:implementation; [build.keys(), build[@name], build[@version].type]'
+[[@name,@version],"flan-js",@string]
+--
+
+$ fvi --no-read --write-format=compact 'import { limits } from core:implementation; limits'
+{arrayLength:4294967295,comparisonDepth:512,intBits:536870912,nestingDepth:512,recursionDepth:256,sourceNestingDepth:256,stringLength:536870888}
+--
+
+# The figures are those the limits' errors name.
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; deep(implementation.limits[@comparisonDepth] + 1) :==: deep(600)'
+--
+stderr:
+program:1:84-147: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+# The namespace is the same record the source is.
+$ fvi --no-read --write-format=compact 'import { implementation: i } from core:; [implementation.build :==: i[@build], implementation.limits :==: i[@limits]]'
+[true,true]
+--

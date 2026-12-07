@@ -8,7 +8,8 @@
 # `out/flan-js/node_modules/@this/` (beside a generated top-level
 # `package.json` and the install of its external dependencies), embeds the
 # system Flan modules (`src/flan-system/`) in the built `@this/flan-system`
-# package (its `generated/sources.js`), generates the
+# package (its `generated/sources.js`), writes the build's name and version
+# into the built `@this/std-builtins` (its `generated/build.js`), generates the
 # `out/flan-js/bin/fvi.js` and `flan.js` runners, copies `src/tester` to
 # `out/tester`, and generates the module of conformance cases
 # (`out/tester/conformance/generated/files.js`).
@@ -112,6 +113,13 @@ if (( doJs )); then
     node "${outDir}/tester/build/generate-flan-system.js" \
         "${srcDir}/flan-system" \
         "${outDir}/flan-js/node_modules/${umbrellaName}/flan-system/generated/sources.js" \
+    || exit "$?"
+
+    # What the build says of itself (`core:implementation`'s `build`), in
+    # the package which serves it.
+    node "${outDir}/tester/build/generate-build-info.js" \
+        flan-js "${srcDir}/flan-js/flan/package.json" \
+        "${outDir}/flan-js/node_modules/${umbrellaName}/std-builtins/generated/build.js" \
     || exit "$?"
 
     # The `fvi` and `flan` runners: each CLI lives in its package (`fvi` in

@@ -204,7 +204,8 @@ line is a whole import, and the next line a statement of its own.
 Which sources there are, and what each binds, is up to the context which
 prepares the program (see [import sources](../runtime/imports.md)): `fvi`
 and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
-`core:tty`, `core:intrinsics`, and `core:` itself, which hold only values
+`core:errors`, `core:implementation`, `core:tty`, `core:intrinsics`, and
+`core:` itself, which hold only values
 that are the same everywhere; and `cap:`, the program's capabilities
 (`stdout`, `stdin`, `fileSystem`, and the like). An import of a source the
 context does not offer, or of a name its source does not bind, is an error
@@ -213,7 +214,8 @@ given on a command line (`fvi '...'`, `flan --eval '...'`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude):
 imports it has without writing them, the first of its imports, of the names
 of `cap:`, of `intrinsics`, and of the namespaces `base`, `dataFormats`,
-`errors`, and `tty`; their names are declared as any import's are.
+`errors`, `implementation`, and `tty`; their names are declared as any
+import's are.
 
 ```
 $ flan --eval 'import { json } from core:dataFormats
@@ -804,6 +806,14 @@ throw { <problem>, cause: <error>, stack: <frames> }
 * **Breakers pass through.** A `catch` catches errors only: `return`,
   `break`, `continue`, a named block's breaker, and `exit` go through a
   `try` uncaught (its `finally`, if any, running on the way).
+* **An error past a limit ends the run.** A value or text past one of the
+  implementation's [limits](../limits.md) (an `int` too large, text or an
+  array too long, values nested too deep to compare or write, text nested
+  too deep to read) is outside what is promised, so no `try` catches it:
+  it passes through every `catch`, and while its `finally` runs on the
+  way, a `finally` cannot stop it (a `return`, `break`, `exit`, or `throw`
+  in it is dropped). The limits themselves are values a program can read:
+  `core:implementation`'s [`limits`](../runtime/implementation.md).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
   captured at the `throw`. Anything else is a runtime error.
@@ -868,7 +878,7 @@ $ fvi --no-read 'throw #my.Oops@1 { x: 1 }'
 program:1:1-25: #my.Oops@1{x:1}
 ```
 
-**What a `catch` catches, for now:** a `catch` catches every `Error` a `throw`
+**What a `catch` catches:** a `catch` catches every `Error` a `throw`
 throws, and of the system's own errors those converted to problems so far: the
 errors of values and calls, such as an index out of range
 (`core.problem.IndexOutOfRange@1 { index, length }`), a missing key, a method
@@ -882,9 +892,9 @@ hashing, such as a value JSON cannot write
 a call raises as the program runs, as a data format's `parse` or `read` does
 (`core.problem.NotWellFormed@1 { format?, message, path?, line?, column? }`)
 (the [errors catalog](./errors.md#runtime-errors) names each one's problem).
-Every other runtime error passes through a `try` uncaught, as it did before
-(the implementation's limits, say), and so do a program's own syntax errors,
-which arise before it runs.
+The errors past the implementation's limits pass through every `try`, by
+design (above), and so do a program's own syntax errors, which arise before
+it runs.
 
 ### Functions
 

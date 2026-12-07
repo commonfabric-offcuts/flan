@@ -38,6 +38,26 @@ describe('FlanSyntaxError', () => {
     expect(FlanSyntaxError.withFormat(result, 'fval1')).toBe(result);
   });
 
+  test.each([
+    [(l) => FlanSyntaxError.arrayTooLong(9, l)],
+    [(l) => FlanSyntaxError.intTooLarge(9, l)],
+    [(l) => FlanSyntaxError.nestingTooDeep(9, l)],
+    [(l) => FlanSyntaxError.payloadTooLong(9, l)],
+    [(l) => FlanSyntaxError.tokenTooLong(9, l)]
+  ])('%# is past a limit, so ends the run, with a format too', (make) => {
+    const error = make({ line: 1, column: 2 });
+
+    expect(error.endsRun).toBe(true);
+    expect(FlanSyntaxError.withFormat(error, 'json').endsRun).toBe(true);
+  });
+
+  test('other syntax errors do not end the run', () => {
+    const error = FlanSyntaxError.expected('a value', { line: 1, column: 2 });
+
+    expect(error.endsRun).toBe(false);
+    expect(FlanSyntaxError.withFormat(error, 'json').endsRun).toBe(false);
+  });
+
   test('factories carry the location and prefix the message with it', () => {
     const error = FlanSyntaxError.expected('`]`', { line: 3, column: 7 });
 

@@ -39,8 +39,8 @@ vat it is made in, when it is made.
 
 * By a `throw` of a pickle, or the braced `throw { <problem>, cause: <c>,
   stack: <s> }`, which captures the stack at the `throw` unless given one.
-* By the system, for its own errors which a program can catch. For now,
-  those are the errors of values and calls (an index out of range,
+* By the system, for its own errors which a program can catch: the
+  errors of values and calls (an index out of range,
   `core.problem.IndexOutOfRange@1 { index, length }`, a missing key, a
   wrong argument, and so on), and those of arithmetic, comparison,
   conversion and coercion, and templates (division by zero, operands of
@@ -53,6 +53,9 @@ vat it is made in, when it is made.
   problem). Its stack is captured as it leaves the function it arose in, or
   at the `try` it reaches first, so its first frame is where it arose (for a
   syntax error, the call which raised it).
+* Never for an error past one of the implementation's limits: that ends the
+  run, and no `Error` is made of it (see [errors past the
+  limits](../flan/errors.md#errors-past-the-limits)).
 
 Making an error, with its stack, takes time in proportion to how deep the
 calls are; throwing one already made does not.

@@ -54,10 +54,10 @@ import { IdentifierUtil } from '@this/text-syntax';
  * `core:errors`' `messageOf()` renders a problem value here too, so the two
  * cannot differ.
  *
- * The errors of values and calls are converted, as are those of
- * arithmetic, comparison, conversion and coercion, templates, I/O, the data
- * formats, options, and hashing; the others are still composed by their
- * factories.
+ * Every runtime error the system raises is converted, those past this
+ * implementation's limits included, which end the run (see {@link
+ * #endsRun}); the errors of `throw`, of imports, and of the program's own
+ * syntax are still composed by their factories.
  */
 export class ProblemCatalog {
   // @defaultConstructor
@@ -80,6 +80,15 @@ export class ProblemCatalog {
    * locations (see {@link #isSelfLocated}).
    */
   static #SELF_LOCATED = new Set(['NotWellFormed']);
+
+  /**
+   * @type {Set<string>} The problems which end the run, past one of this
+   * implementation's limits (see {@link #endsRun}).
+   */
+  static #ENDS_RUN = new Set([
+    'ArrayTooLong', 'ComparedTooDeep', 'IntTooLarge', 'TextTooLong',
+    'WrittenTooDeep', 'WrittenTooLong'
+  ]);
 
   /**
    * Gets the fields of a problem's payload, in order, by its name.
@@ -172,6 +181,19 @@ export class ProblemCatalog {
     }
 
     return template.render(Object.freeze(normal));
+  }
+
+  /**
+   * Indicates whether a problem ends the run: it says a value or text is
+   * past one of this implementation's limits, which is outside the
+   * contract, so a `try` in the vat which raised it does not catch it (see
+   * the manual's errors as values, "What can be caught").
+   *
+   * @param {string} name The problem's name.
+   * @returns {boolean} `true` if it does.
+   */
+  static endsRun(name) {
+    return ProblemCatalog.#ENDS_RUN.has(name);
   }
 
   /**
@@ -349,6 +371,9 @@ export class ProblemCatalog {
           return `${subject(f)} takes ${takes}; got ${f.actual}.`;
         }],
 
+      ['ArrayTooLong', 'max:int',
+        (f) => `Array too long: more than ${f.max} elements.`],
+
       ['AsTargetNotType', 'type:symbol class?:symbol',
         (f) => 'The type of an `as` must be a type\'s `symbol` or a class;'
           + ` got ${value(f)}.`],
@@ -393,6 +418,10 @@ export class ProblemCatalog {
 
       ['ColorUnknown', 'subject:symbol name:symbol',
         (f) => `Unknown ${optWord(f)}color: \`${f.name}\`.`],
+
+      ['ComparedTooDeep', 'max:int',
+        (f) => 'Cannot compare the values: nesting too deep: more than'
+          + ` ${f.max} levels.`],
 
       ['ComparedTypesDiffer', 'first:symbol second:symbol',
         (f) => 'Cannot compare values of different types:'
@@ -444,6 +473,9 @@ export class ProblemCatalog {
 
       ['HashAlgorithmUnknown', 'algorithm:symbol',
         (f) => `Unknown hash algorithm: \`${f.algorithm}\`.`],
+
+      ['IntTooLarge', 'max:int',
+        (f) => `\`int\` too large: more than ${f.max} bits.`],
 
       ['IndexIsHole', 'index:int',
         (f) => `Cannot get index ${f.index}: it is a hole.`],
@@ -658,6 +690,9 @@ export class ProblemCatalog {
       ['TemplateUnknownDirective', 'directive:symbol',
         (f) => `Unknown template directive: \`${f.directive}\`.`],
 
+      ['TextTooLong', 'max:int',
+        (f) => `Text too long: more than ${f.max} UTF-16 code units.`],
+
       ['TypeLacksGetter', 'name:symbol type:symbol',
         (f) => `Cannot get \`.${method(f.name)}\` of a value of type`
           + ` \`${f.type}\`.`],
@@ -681,7 +716,15 @@ export class ProblemCatalog {
           + ` ${f.use}.`],
 
       ['WidthUnknown', 'subject:symbol name:symbol',
-        (f) => `Unknown ${optWord(f)}width: \`${f.name}\`.`]
+        (f) => `Unknown ${optWord(f)}width: \`${f.name}\`.`],
+
+      ['WrittenTooDeep', 'max:int',
+        (f) => 'Cannot write the value: nesting too deep: more than'
+          + ` ${f.max} levels.`],
+
+      ['WrittenTooLong', 'max:int',
+        (f) => 'Cannot write the value: its text would be more than'
+          + ` ${f.max} UTF-16 code units.`]
     ];
 
     return new Map(entries.map(([name, fields, render]) => [

@@ -25,10 +25,11 @@ export class CommandLinePrelude {
    * prelude, in order: each one's name and source.
    */
   static NAMESPACES = Object.freeze([
-    ['base',        'core:base'],
-    ['dataFormats', 'core:dataFormats'],
-    ['errors',      'core:errors'],
-    ['tty',         'core:tty']
+    ['base',           'core:base'],
+    ['dataFormats',    'core:dataFormats'],
+    ['errors',         'core:errors'],
+    ['implementation', 'core:implementation'],
+    ['tty',            'core:tty']
   ]);
 
   /**

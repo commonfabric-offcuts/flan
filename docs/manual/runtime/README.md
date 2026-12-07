@@ -35,6 +35,9 @@ Contents:
   of the class `Error`.
 * [Rendering errors](./errors.md): `core:errors`, the functions which render
   an error's problem and location as text.
+* [The implementation](./implementation.md): `core:implementation`, the
+  build (its name and version) and the limits of the implementation running
+  a program.
 * [The file system](./file-system.md): the object through which a program
   opens files, as streams.
 * [The terminal](./terminal.md): the object through which a program reaches
@@ -104,7 +107,7 @@ names beside the imports, as `fvi` binds `it`. A program given on a command
 line has the
 [command-line prelude](./imports.md#the-command-line-prelude): imports of
 the names of `cap:`, of `intrinsics`, and of the `core:` namespaces `base`,
-`dataFormats`, `errors`, and `tty`, which it has without writing them. A program
+`dataFormats`, `errors`, `implementation`, and `tty`, which it has without writing them. A program
 binds names of its own with
 [`const` declarations](../flan/README.md#const-declarations).
 
@@ -133,7 +136,8 @@ name, as opposed to the intrinsics object, which is for the calls that
 parsing generates), are the [`core:` import sources](./imports.md#core):
 `core:base` holds the built-in [classes](./class.md), each by name;
 `core:dataFormats` the [data formats](./data-formats.md); `core:errors` the
-functions which [render errors](./errors.md); and `core:tty` the
+functions which [render errors](./errors.md); `core:implementation` what [the
+implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
 ```

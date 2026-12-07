@@ -88,6 +88,12 @@ node "${srcDir}/tester/build/generate-flan-system.js" \
     > /dev/null \
 || exit "$?"
 
+# The build's name and version, written as `scripts/dev-build` writes them.
+node "${srcDir}/tester/build/generate-build-info.js" \
+    flan-js "${srcDir}/flan-js/flan/package.json" \
+    "${copyDir}/flan-js/std-builtins/generated/build.js" \
+|| exit "$?"
+
 # The conformance module that `scripts/dev-build` generates for the tests.
 mkdir -p "${copyDir}/tester/conformance/generated" || exit "$?"
 cat > "${copyDir}/tester/conformance/generated/files.d.ts" << 'EOD'

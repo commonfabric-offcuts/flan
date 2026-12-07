@@ -349,6 +349,42 @@ describe('the errors of arithmetic, conversion, and templates', () => {
   });
 });
 
+describe('the errors past the limits', () => {
+  test.each([
+    [() => FlanRuntimeError.arrayTooLong(4294967295), 'ArrayTooLong',
+      'Array too long: more than 4294967295 elements.'],
+    [() => FlanRuntimeError.cannotCompareTooDeep(512), 'ComparedTooDeep',
+      'Cannot compare the values: nesting too deep: more than 512 levels.'],
+    [() => FlanRuntimeError.cannotWriteTooDeep(512), 'WrittenTooDeep',
+      'Cannot write the value: nesting too deep: more than 512 levels.'],
+    [() => FlanRuntimeError.cannotWriteTooLong(99), 'WrittenTooLong',
+      'Cannot write the value: its text would be more than 99 UTF-16 code'
+        + ' units.'],
+    [() => FlanRuntimeError.intTooLarge(536870912), 'IntTooLarge',
+      '`int` too large: more than 536870912 bits.'],
+    [() => FlanRuntimeError.textTooLong(99), 'TextTooLong',
+      'Text too long: more than 99 UTF-16 code units.']
+  ])('%# is a problem the catalog renders, which ends the run',
+    (make, name, message) => {
+      const error   = make();
+      const problem = /** @type {*} */ (error.problem);
+
+      expect(problem?.name).toBe(name);
+      expect(error.catalogMessage).toBe(message);
+      expect(ProblemCatalog.messageOf(name, problem.facts)).toBe(message);
+      expect(ProblemCatalog.fieldsOf(name)).toEqual(
+        [{ name: 'max', kind: 'int', optional: false }]);
+      expect(ProblemCatalog.endsRun(name)).toBe(true);
+    });
+
+  test('no other problem ends the run', () => {
+    for (const name of ['IndexOutOfRange', 'DivisionByZero', 'NotWellFormed',
+      'NoSuchKey', 'TypeNotWritable']) {
+      expect(ProblemCatalog.endsRun(name)).toBe(false);
+    }
+  });
+});
+
 describe('the errors of formats, hashing, options, and I/O', () => {
   test.each(IO_FORMATS_AND_OPTIONS)('%# is a problem the catalog renders',
     (make, name, message) => {

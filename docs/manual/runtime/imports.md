@@ -36,11 +36,12 @@ The `core:` sources, each a namespace:
 | `core:base`        | The built-in [classes](./class.md), each by name: `Base`, `Breaker`, `Class`, `Error`, `FileSystem`, `Function`, `InputStream`, `Intrinsics`, `OutputStream`, and `Terminal` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
+| `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |
 | `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` |
 | `core:intrinsics`  | `intrinsics`: the [intrinsics](./intrinsics.md) the program is prepared with |
 
 The naked scheme, `core:`, binds those namespaces, each under its name
-(`base`, `dataFormats`, `errors`, `tty`, and `intrinsics`), each the record its own
+(`base`, `dataFormats`, `errors`, `implementation`, `tty`, and `intrinsics`), each the record its own
 source is, and nothing else. It may later be split up.
 
 ```
@@ -169,10 +170,11 @@ without writing them, so that a one-liner stays short. They are:
   `env` (those of them the context has; `fvi` has no `stdin`, say);
 * `import { intrinsics } from core:intrinsics`, the intrinsics object
   itself;
-* the namespace imports `base`, `dataFormats`, `errors`, and `tty`, of
-  `core:base`, `core:dataFormats`, `core:errors`, and `core:tty`: so a
-  one-liner writes `dataFormats.json` and `errors.messageOf(e)`, and not
-  `json`, which it imports if it wants it so.
+* the namespace imports `base`, `dataFormats`, `errors`, `implementation`,
+  and `tty`, of `core:base`, `core:dataFormats`, `core:errors`,
+  `core:implementation`, and `core:tty`: so a one-liner writes
+  `dataFormats.json` and `errors.messageOf(e)`, and not `json`, which it
+  imports if it wants it so.
 
 ```
 $ fvi --no-read --write-format=compact '[args.type, iota.class.name, intrinsics.class.name]'

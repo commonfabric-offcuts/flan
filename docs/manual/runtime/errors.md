@@ -37,12 +37,15 @@ every vat: `messageOf` (sequence number `-23`) and `locationOf` (`-24`).
 The errors catalog, the one place each system problem's message is worded,
 is the [errors page](../flan/errors.md#runtime-errors): each converted
 entry there names its problem, `core.problem.<Name>@1`, and its payload's
-fields. For now those are the errors of values and calls; those of
-arithmetic, comparison, conversion and coercion, and templates; those of
-options, streams and files, the data formats' writing, and hashing; and a
-syntax error a call raises as the program runs, `NotWellFormed`, whose
-message is the syntax error's own, location and all (see [syntax
-errors](../flan/errors.md#syntax-errors)).
+fields. Those are the errors of values and calls; those of arithmetic,
+comparison, conversion and coercion, and templates; those of options,
+streams and files, the data formats' writing, and hashing; a syntax error a
+call raises as the program runs, `NotWellFormed`, whose message is the
+syntax error's own, location and all (see [syntax
+errors](../flan/errors.md#syntax-errors)); and the errors past the
+implementation's limits, which no `catch` catches, but whose problems
+`messageOf()` renders all the same (see [errors past the
+limits](../flan/errors.md#errors-past-the-limits)).
 
 ## Errors
 

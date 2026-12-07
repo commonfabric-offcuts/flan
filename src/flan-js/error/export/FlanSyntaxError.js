@@ -55,6 +55,12 @@ export class FlanSyntaxError extends FlanError {
   #format = null;
 
   /**
+   * @type {boolean} Whether it ends the run, being about text past one of
+   * this implementation's limits (see {@link #endsRun}).
+   */
+  #endsRun = false;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} message The message, without any location information.
@@ -92,6 +98,18 @@ export class FlanSyntaxError extends FlanError {
   /** @returns {?number} The 1-based column number, or `null`. */
   get column() {
     return this.#column;
+  }
+
+  /**
+   * @returns {boolean} Whether this ends the run: it is about text past one
+   * of this implementation's limits (an `int`, an array, a token, or a
+   * payload too long or large, or nesting too deep), which is outside the
+   * contract, so a `try` does not catch it even when a data format a
+   * program calls raises it (see the manual's errors as values, "What can
+   * be caught").
+   */
+  get endsRun() {
+    return this.#endsRun;
   }
 
   /**
@@ -217,7 +235,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static arrayTooLong(max, location) {
-    return new FlanSyntaxError(`Array too long: more than ${max} elements.`, location);
+    return FlanSyntaxError.#pastLimit(`Array too long: more than ${max} elements.`, location);
   }
 
   /**
@@ -229,7 +247,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static intTooLarge(max, location) {
-    return new FlanSyntaxError(`\`int\` too large: more than ${max} bits.`, location);
+    return FlanSyntaxError.#pastLimit(`\`int\` too large: more than ${max} bits.`, location);
   }
 
   /**
@@ -241,7 +259,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static nestingTooDeep(max, location) {
-    return new FlanSyntaxError(`Nesting too deep: more than ${max} levels.`, location);
+    return FlanSyntaxError.#pastLimit(`Nesting too deep: more than ${max} levels.`, location);
   }
 
   /**
@@ -255,7 +273,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static payloadTooLong(max, location) {
-    return new FlanSyntaxError(`Payload too long: more than ${max} digits.`, location);
+    return FlanSyntaxError.#pastLimit(`Payload too long: more than ${max} digits.`, location);
   }
 
   /**
@@ -267,7 +285,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static tokenTooLong(max, location) {
-    return new FlanSyntaxError(`Token too long: more than ${max} UTF-16 code units.`, location);
+    return FlanSyntaxError.#pastLimit(`Token too long: more than ${max} UTF-16 code units.`, location);
   }
 
   /**
@@ -1665,7 +1683,24 @@ export class FlanSyntaxError extends FlanError {
       valueIndex: error.#valueIndex
     });
 
-    result.#format = format;
+    result.#format  = format;
+    result.#endsRun = error.#endsRun;
+
+    return result;
+  }
+
+  /**
+   * Constructs an error about text past one of this implementation's
+   * limits, which ends the run (see {@link #endsRun}).
+   *
+   * @param {string} message The message, without any location information.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static #pastLimit(message, location) {
+    const result = new FlanSyntaxError(message, location);
+
+    result.#endsRun = true;
 
     return result;
   }

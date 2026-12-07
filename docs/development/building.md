@@ -645,7 +645,12 @@ The build also embeds the system Flan modules (`src/flan-system/*.flan`) in
 the built `@this/flan-system` package, as `generated/sources.js`
 (`src/tester/build/generate-flan-system.js`), so every build carries them;
 the file is never in the source tree. See "System Flan" in the
-[implementation notes](./implementation-notes.md#system-flan).
+[implementation notes](./implementation-notes.md#system-flan). In the same
+way it writes the build's name (`flan-js`) and version (the umbrella
+package's, `src/flan-js/flan/package.json`) into the built
+`@this/std-builtins` package, as `generated/build.js`
+(`src/tester/build/generate-build-info.js`), which `core:implementation`'s
+`build` record holds.
 
 Rust: builds the workspace in `src/flan-rust` natively and for
 `wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (as the
