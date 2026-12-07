@@ -172,7 +172,8 @@ has without writing them) is imports of the program's, in its AST.
 `@this/cli-common`'s `CommandLinePrelude.importsOf()` makes them from the
 host's import resolution, before any vat: an import of each name a vat's
 `cap:` would bind (`Vat.capNamesOf()`), of `intrinsics`, and the namespace
-imports `base`, `dataFormats`, `errors`, and `tty`, with no spans. `fvi` and `flan`
+imports `base`, `dataFormats`, `errors`, `implementation`, and `tty`, with no
+spans. `fvi` and `flan`
 make their resolution first, then parse a command-line program with them
 as its `prelude` (`FlanParser.parseTopLevelProgram()`,
 `parseEvalProgram()`), then make the vat from the same resolution. The
@@ -408,10 +409,19 @@ manual's `try` and `throw`).
   raised it. The catalog marks `NotWellFormed` as carrying its own location
   (`ProblemCatalog.isSelfLocated()`), so the carrier has no span, and a host
   reports it uncaught by its message alone, as it did before.
+* **An error past a limit** ends the run: the catalog marks its problems
+  (`ProblemCatalog.endsRun()`: `ArrayTooLong`, `ComparedTooDeep`,
+  `IntTooLarge`, `TextTooLong`, `WrittenTooDeep`, `WrittenTooLong`), and the
+  syntax errors past a limit carry `FlanSyntaxError#endsRun` (set by their
+  factories, kept by `withFormat()`). `ErrorValues.endsRun()` tells them, and
+  `carrierOf()` makes no `Error` of one, so it passes through every `try`.
 * **`try`** (`TryExec`) catches only a JS error which carries an `Error` (or
   a system problem, or a syntax error raised as the program runs, which it
-  makes one of): breakers' signals and every other error pass through, and
-  its `finally` runs in a JS `finally`.
+  makes one of): breakers' signals and every other error pass through. Its
+  `finally` runs after the body (and the handler), whatever they did; when
+  an error which ends the run is passing, whatever the `finally` throws (an
+  error, or a breaker's signal) is dropped, so that it cannot stop the
+  error.
 
 ## Whole writes
 

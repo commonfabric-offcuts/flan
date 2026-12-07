@@ -128,11 +128,17 @@ on a 16 GiB macOS host, where Node's default heap limit is about 4 GiB. Node
 sizes that limit from the host's memory, and the stack figures depend on the
 code, so the figures are approximate and hold only for such a host.
 
+A program can read these figures as values: `core:implementation`'s
+[`limits`](./runtime/implementation.md) holds each limit below which the
+implementation checks (the very figure it checks against), and the guarantees
+for source nesting and recursion.
+
 What is guaranteed is that input and output within these bounds are handled.
 Past a bound, where the size is known before the work is done, the value or text
 is an error of its own, as each entry below states; so are text nested past the
 limit on nesting, a value nested too deep to write, and values nested too deep
-to compare. Otherwise the engine's
+to compare. Each such error ends the run: no `try` catches it (see [errors past
+the limits](./flan/errors.md#errors-past-the-limits)). Otherwise the engine's
 own error may surface, as the engine reports it, and how it looks is not part of
 what is promised: past the other bounds on nesting depth, or where the engine
 reaches a bound of its own first (as the entries below say), `fvi` ends with the

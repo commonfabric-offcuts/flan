@@ -1253,7 +1253,9 @@ evaluated:
 * ``` `int` too large: more than <max> bits. ``` -- An arithmetic operator,
   or its method, whose result's magnitude has more bits than an `int` can
   here (see [limits](../limits.md)), as a literal too large is a syntax
-  error with the same text.
+  error with the same text. Its problem is `core.problem.IntTooLarge@1 {
+  max }`, and it ends the run (see [errors past the
+  limits](#errors-past-the-limits)).
 * ``Cannot convert <value> to <target>.`` -- The
   [coercion operator](./README.md#the-coercion-operator-as) `as` (or the
   intrinsics object's method `infix as`), when neither the value's method
@@ -1327,7 +1329,9 @@ evaluated:
   `op ==`, or `op <=>`, on two values whose comparison goes more
   than 512 levels down, each array, record, and pickle a level: an
   implementation
-  [limit](../limits.md#nesting-depth).
+  [limit](../limits.md#nesting-depth). Its problem is
+  `core.problem.ComparedTooDeep@1 { max }`, and it ends the run (see
+  [errors past the limits](#errors-past-the-limits)).
 * `Arguments must not have holes; index <index> is a hole.` -- The
   arguments of a call with an argument spread, made into one array (see
   [Flan AST types](./ast.md#apply)), where that array has a hole, which no
@@ -1508,10 +1512,11 @@ its problem's message: the catalog's for a system problem (an entry above
 which names its problem) and the compact `debug` form of any other pickle
 (`#my.Oops@1{x:1}`).
 
-**What can be caught**, for now: every `Error` a `throw` throws, and the
-system's errors converted to problems so far, which are the entries above that
+**What can be caught**: every `Error` a `throw` throws, and the
+system's errors converted to problems, which are the entries above that
 name their problem (`Its problem is …`), or which [the problems of options and
-I/O](#the-problems-of-options-and-io) list: the errors of values and calls,
+I/O](#the-problems-of-options-and-io) list, except those [past the
+limits](#errors-past-the-limits): the errors of values and calls,
 such as indexing, keys, slices, method and function arguments and their
 counts, keyword arguments, `void` where a value is needed, getters and methods
 a value lacks, unbound and non-variable names, and finished breakers; the
@@ -1522,11 +1527,18 @@ templates' holes; the errors of options, of streams and files, of the
 data formats' writing (the encoding errors below), and of hashing; and a
 syntax error which a call raises as the program runs, as a data format's
 `parse` or `read` does (the problem `NotWellFormed`, see [syntax
-errors](#syntax-errors)). Every other runtime error in this catalog (the
-implementation's limits, say) passes through a `catch`, as do a program's own
-syntax and AST errors, and the errors found when a program is prepared (an
-unbound variable `fvi` finds first, an import of what is not there), which
-arise before it runs.
+errors](#syntax-errors)). The errors past the implementation's limits pass
+through every `catch`, by design (see [errors past the
+limits](#errors-past-the-limits)), as do a program's own syntax and AST
+errors, and the errors found when a program is prepared (an unbound variable
+`fvi` finds first, an import of what is not there), which arise before it
+runs.
+
+A problem's name for why something failed, and the direction for errors no
+`catch` in a vat can catch (below), follow E's broken references: in E, a
+reference which breaks (when its vat fails, say) carries a *problem* saying
+why (`Ref.optProblem()`), and `whenBroken` reactors elsewhere observe it (see
+the manual's [references](../README.md#references)).
 
 **A system problem's payload** is a record of the facts its message is made
 from, each a Flan value by what it is: a name (of a type, a class, a method, a
@@ -1550,6 +1562,47 @@ about one argument of a call share their first fields, `{ callee, name, index,
 a built-in function (whose messages word the call as `` `<name>()` `` rather
 than `` `.<name>()` ``), `name` is the method's or function's name, and
 `index` the argument's position, counting from 1.
+
+### Errors past the limits
+
+An error which says a value or text is past one of the implementation's
+[limits](../limits.md) **ends the run**: what is past a stated limit is
+outside what is promised, and a program which could catch such an error could
+make its behavior turn on where one implementation's limits fall. So no `try`
+in the vat which raised it catches it, and no `Error` is made of it: it passes
+through every `catch`, and while each `finally` on its way runs, a `finally`
+cannot stop it (what a `finally` throws then, an error or a breaker's signal
+from a `return`, a `break`, or `exit`, is dropped, and the error goes on).
+Uncaught, each is reported as before. Not catchable, then, and ending the run;
+in the future, the plan is that such an error, which ends its vat, can be
+caught from a different vat with access to that one (one which made it, say),
+the problem crossing between them as data.
+
+The runtime errors past the limits, with their problems (each `{ max }`, the
+limit, an `int`), which `core:errors`' `messageOf()` renders as it does any
+system problem's:
+
+* `` `int` too large: more than <max> bits. `` --
+  `core.problem.IntTooLarge@1`.
+* `Text too long: more than <max> UTF-16 code units.` --
+  `core.problem.TextTooLong@1`.
+* `Array too long: more than <max> elements.` --
+  `core.problem.ArrayTooLong@1`.
+* `Cannot compare the values: nesting too deep: more than <max> levels.` --
+  `core.problem.ComparedTooDeep@1`.
+* `Cannot write the value: nesting too deep: more than <max> levels.` --
+  `core.problem.WrittenTooDeep@1`.
+* `Cannot write the value: its text would be more than <max> UTF-16 code
+  units.` -- `core.problem.WrittenTooLong@1`.
+
+The syntax errors past the limits end the run the same way, when a data
+format a program calls raises one: `` `int` too large ``, `Array too long`,
+`Nesting too deep`, `Payload too long`, and `Token too long` (see the [syntax
+error catalog](#syntax-error-catalog)). So does the engine's own failure past
+a bound of its own (its stack, its heap), as it did before.
+
+The limits themselves are values a program can read, in
+[`core:implementation`](../runtime/implementation.md)'s `limits`.
 
 ### The problems of options and I/O
 
