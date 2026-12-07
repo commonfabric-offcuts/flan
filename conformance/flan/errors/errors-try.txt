@@ -1,10 +1,10 @@
 #
-# `try`, `catch`, and `finally` (stage 1 of errors as values): a `try` is an
+# `try`, `catch`, and `finally` (errors as values): a `try` is an
 # expression, producing its body's value, or its handler's if the body
 # throws an `Error`; a `catch` binds the error to its name, if it has one;
 # a `finally` block is evaluated on every way out, its value going nowhere.
-# In stage 1, what a `catch` catches is an `Error` a `throw` throws, and the
-# one system problem converted so far, an index out of range.
+# What a `catch` catches is an `Error` a `throw` throws, and the system's
+# errors converted to problems so far (see errors-problems.txt).
 #
 
 $ fvi --no-read --write-format=compact 'try { => 1 } catch (e) { => 2 }'
@@ -117,8 +117,8 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 exit 3
 
 #
-# What a `catch` does not catch in stage 1: the other runtime errors, which
-# pass through as they did.
+# What a `catch` does not catch yet: the runtime errors not yet converted
+# to problems (see the errors catalog), which pass through as they did.
 #
 
 $ fvi --no-read --write-format=compact 'try { 1 + "a" } catch (e) { => @caught }'
@@ -128,12 +128,10 @@ program:1:7-13: Cannot add values of different types: `int`, `string`.
 --
 exit 1
 
+# A converted one is caught.
 $ fvi --no-read --write-format=compact 'try { => {}[@nope] } catch (e) { => @caught }'
+@caught
 --
-stderr:
-program:1:10-18: No such key: `nope`.
---
-exit 1
 
 #
 # An error the handler catches is a value it may keep, throw again (the

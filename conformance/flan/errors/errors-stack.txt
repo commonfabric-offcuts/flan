@@ -1,5 +1,5 @@
 #
-# An error's stack (stage 1 of errors as values): captured where the error
+# An error's stack (errors as values): captured where the error
 # is constructed, as frames from the innermost out, each a record `{ span,
 # name? }`: the span of what was being evaluated in the frame (the first,
 # where the error arose; each later one, the call of the frame inside it),

@@ -1,5 +1,5 @@
 #
-# `throw` (stage 1 of errors as values). `throw <x>`: an `Error` is thrown
+# `throw` (errors as values). `throw <x>`: an `Error` is thrown
 # again as is; a pickle becomes the problem of a new `Error`, whose stack is
 # captured at the `throw`. The braced form, `throw { <problem>, cause: <c>,
 # stack: <s> }`, takes a pickle as its problem, then the keyword arguments

@@ -1,5 +1,5 @@
 #
-# `core:errors` (stage 1 of errors as values): `messageOf(<problem>)`, a
+# `core:errors` (errors as values): `messageOf(<problem>)`, a
 # problem's message (the catalog's for a system problem, the compact `debug`
 # form for any other pickle; given an `Error`, its problem's); and
 # `locationOf(<span>, <text>?)`, where a span is, as hosts report it: by
