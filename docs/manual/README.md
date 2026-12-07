@@ -45,3 +45,24 @@ Contents:
 * [`flan` library](./library.md)
 * [Limits](./limits.md): the limits of the data model and formats, and
   those of this implementation, collected in one place.
+
+## References
+
+Flan, and the runtime around it, draws on the E language and the
+object-capability model it embodies:
+
+* The E language (erights.org), a language for secure distributed
+  computing: the [vat](./runtime/README.md#vats), a single thread of control
+  together with the objects it hosts; and named exits, which Flan's
+  [named blocks and `break`](./flan/README.md#named-blocks-and-break)
+  follow (both cited where they are described).
+* The object-capability model, as set out in Mark S. Miller's PhD thesis,
+  [_Robust Composition: Towards a Unified Approach to Access Control and
+  Concurrency
+  Control_](https://papers.agoric.com/papers/robust-composition/abstract)
+  (Johns Hopkins University, 2006), which also presents E: authority comes
+  only from the capabilities a program is given, so a program can act on the
+  world only through what it imports from [`cap:`](./runtime/imports.md#cap),
+  and a vat can resolve only the imports it is handed.
+* The motto above, "Death before confusion!", comes from the same
+  community.

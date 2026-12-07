@@ -126,6 +126,10 @@ identities from the vat's own sequence, `iota`, and `fileSystem` if the
 embedder gives it a way to open files. The same resolution can serve any
 number of vats, each with its own `iota`s.
 
+Authority this way, only from what a program is handed, is the
+object-capability model's (see the manual's
+[references](../README.md#references)).
+
 ## Which context offers which sources
 
 * **`fvi` and `flan`** programs may import from every `core:` source and from
