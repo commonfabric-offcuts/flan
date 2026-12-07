@@ -687,7 +687,7 @@ export class FlanRuntimeError extends FlanError {
       : expectedTypeNames;
 
     return FlanRuntimeError.ofProblem('PartWrongType',
-      { part: partName, expected, got: actualTypeName });
+      { part: partName, expected, type: actualTypeName });
   }
 
   /**
@@ -1321,8 +1321,8 @@ export class FlanRuntimeError extends FlanError {
   static methodArgClass(
       name, index, className, actualTypeName, actualClassName) {
     return FlanRuntimeError.ofProblem('ArgWrongClass', {
-      callee: 'method', name, index, class: className,
-      gotType: actualTypeName, gotClass: actualClassName
+      callee: 'method', name, index, expectedClass: className,
+      type: actualTypeName, class: actualClassName
     }, { method: name, index });
   }
 
@@ -1340,7 +1340,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodFunctionResult(name, expected, got) {
     return FlanRuntimeError.ofProblem('GivenFunctionResult',
-      { method: name, expected, got });
+      { method: name, expected, actual: got });
   }
 
   /**
@@ -1407,7 +1407,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgValue(name, index, expected, got) {
     return FlanRuntimeError.ofProblem('ArgWrongValue',
-      { callee: 'method', name, index, expected, got },
+      { callee: 'method', name, index, expected, actual: got },
       { method: name, index });
   }
 
@@ -1450,7 +1450,7 @@ export class FlanRuntimeError extends FlanError {
       : expectedTypeNames;
 
     return FlanRuntimeError.ofProblem('ArgWrongType',
-      { callee: 'method', name, index, expected, got: actualTypeName },
+      { callee: 'method', name, index, expected, type: actualTypeName },
       { method: name, index });
   }
 

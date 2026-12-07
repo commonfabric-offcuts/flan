@@ -55,11 +55,11 @@ $ fvi --no-read --write-format=compact --load-from=values.flan
 [#core.problem.SliceBoundNotInt@1{bound:@start,type:@symbol},"Slice start must be an `int`; got a value of type `symbol`."]
 [#core.problem.SliceStartNegative@1{start:-1},"Slice start must not be negative; got `-1`."]
 [#core.problem.SliceEndBeforeStart@1{end:0,start:1},"Slice end must not be less than its start (`1`); got `0`."]
-[#core.problem.ArgWrongType@1{callee:@method,expected:[@symbol],got:@string,index:1,name:@hash},"Argument 1 of `.hash()` must be a value of type `symbol`; got `string`."]
-[#core.problem.ArgWrongClass@1{callee:@method,class:@Function,gotType:@int,index:1,name:@forEach},"Argument 1 of `.forEach()` must be an object of class `Function`; got a value of type `int`."]
+[#core.problem.ArgWrongType@1{callee:@method,expected:[@symbol],index:1,name:@hash,type:@string},"Argument 1 of `.hash()` must be a value of type `symbol`; got `string`."]
+[#core.problem.ArgWrongClass@1{callee:@method,expectedClass:@Function,index:1,name:@forEach,type:@int},"Argument 1 of `.forEach()` must be an object of class `Function`; got a value of type `int`."]
 [#core.problem.ArgNegative@1{callee:@method,index:1,name:@emptyArray,value:-1},"Argument 1 of `.emptyArray()` must not be negative; got `-1`."]
 [#core.problem.ArgOutOfRange@1{callee:@method,index:1,max:255,min:0,name:@locate,value:256},"Argument 1 of `.locate()` must be from 0 to 255; got `256`."]
-[#core.problem.ArgWrongValue@1{callee:@method,expected:"a one-code-point `string`",got:"a `string` of 2 code points",index:1,name:@startsWith},"Argument 1 of `.startsWith()` must be a one-code-point `string`; got a `string` of 2 code points."]
+[#core.problem.ArgWrongValue@1{actual:"a `string` of 2 code points",callee:@method,expected:"a one-code-point `string`",index:1,name:@startsWith},"Argument 1 of `.startsWith()` must be a one-code-point `string`; got a `string` of 2 code points."]
 [#core.problem.ArgNotWellFormed@1{callee:@function,expected:"a color",index:1,name:@modeOf,why:"Invalid color: `\"nope\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."},"Argument 1 of `modeOf()` must be a color: Invalid color: `\"nope\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."]
 [#core.problem.ArgHasHole@1{callee:@method,hole:1,index:1,name:@locateSeq},"Argument 1 of `.locateSeq()` must not have holes; index 1 is a hole."]
 [#core.problem.ArgCount@1{actual:1,callee:@method,max:0,min:0,name:@"get length"},"Method `.\"get length\"()` takes 0 arguments; got 1."]
@@ -70,7 +70,7 @@ $ fvi --no-read --write-format=compact --load-from=values.flan
 [#core.problem.TypeLacksMethod@1{name:@bogus,type:@int},"Cannot call `.bogus()` on a value of type `int`."]
 [#core.problem.ObjectLacksMethod@1{form:@getter,name:@bogus,object:@stdout},"Cannot get `.bogus` of `stdout`: it has no such getter."]
 [#core.problem.ObjectLacksMethod@1{form:@method,name:@bogus,object:@stdout},"Cannot call `.bogus()` on `stdout`: it has no such method."]
-[#core.problem.GivenFunctionResult@1{expected:"a `boolean`",got:"`int`",method:@filter},"The result of the function given to `.filter()` must be a `boolean`; got `int`."]
+[#core.problem.GivenFunctionResult@1{actual:"`int`",expected:"a `boolean`",method:@filter},"The result of the function given to `.filter()` must be a `boolean`; got `int`."]
 --
 
 #
@@ -240,7 +240,7 @@ program:1:1-9: No such key: `nope`.
 exit 1
 
 $ fvi --no-read --write-format=compact 'try { => "x".hash("fid1") } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
-[#core.problem.ArgWrongType@1{callee:@method,expected:[@symbol],got:@string,index:1,name:@hash},"program@18+6"]
+[#core.problem.ArgWrongType@1{callee:@method,expected:[@symbol],index:1,name:@hash,type:@string},"program@18+6"]
 --
 
 #
@@ -249,5 +249,5 @@ $ fvi --no-read --write-format=compact 'try { => "x".hash("fid1") } catch (e) { 
 #
 
 $ fvi --no-read --write-format=compact 'try { => tty.overlayPalette(1, {}) } catch (e) { => [e.problem, errors.messageOf(e)] }'
-[#core.problem.ArgWrongType@1{callee:@function,expected:[@record],got:@int,index:1,name:@overlayPalette},"Argument 1 of `overlayPalette()` must be a value of type `record`; got `int`."]
+[#core.problem.ArgWrongType@1{callee:@function,expected:[@record],index:1,name:@overlayPalette,type:@int},"Argument 1 of `overlayPalette()` must be a value of type `record`; got `int`."]
 --

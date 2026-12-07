@@ -1095,7 +1095,7 @@ evaluated:
   type, `<expected>` lists them, joined by `or`: a record key given to
   `.with()` is ``must be a value of type `symbol` or `string` ``.
   Its problem is `core.problem.ArgWrongType@1 { callee, name, index, expected,
-  got }`, `expected` an array of the type names.
+  type }`, `expected` an array of the type names.
 * `Argument <index> of `.<name>()` must be an object of class `<class>`; got
   <what>.` -- A method argument which must be an object of a class, but is
   not: `<what>` is `` a value of type `<type>` `` or, for an object of
@@ -1105,8 +1105,9 @@ evaluated:
   a value of type `int`. `` (A function which does not take two arguments
   is the function's own count error, `Function takes ...`, at the call of
   `forEach`.)
-  Its problem is `core.problem.ArgWrongClass@1 { callee, name, index, class,
-  gotType, gotClass? }`, `gotClass` absent for a value which is not an object.
+  Its problem is `core.problem.ArgWrongClass@1 { callee, name, index,
+  expectedClass, type, class? }`, `class` absent for a value which is not an
+  object.
 * `Argument <index> of `.<name>()` must not be negative; got `<value>`.` --
   A method argument which is a count, of an `int` less than 0. `<value>` is
   the argument in plain decimal: `intrinsics.emptyArray(-1)` is
@@ -1133,8 +1134,8 @@ evaluated:
   @none)` is `` Argument 2 of `resolvePalette()` must be `@ansi16`,
   `@xterm256`, or `@rgb`; got `@none`. ``
   Its problem is `core.problem.ArgWrongValue@1 { callee, name, index,
-  expected, got }`, `expected` and `got` strings, the phrases the message
-  reads.
+  expected, actual }`, `expected` and `actual` strings, the phrases the
+  message reads.
 * `Argument <index> of `.<name>()` must be <expected>: <problem>` -- A
   method argument of the right type which is not well-formed as what the
   method takes, where what is wrong with it is a sentence of its own,
@@ -1166,8 +1167,8 @@ evaluated:
   array's `.map()` take any result, `void` included.) A `.filter()` needs a
   `boolean`: `[1].filter(fn (i, v) => 1)` is `` The result of the function
   given to `.filter()` must be a `boolean`; got `int`. ``
-  Its problem is `core.problem.GivenFunctionResult@1 { method, expected, got
-  }`, `expected` and `got` strings, the phrases the message reads.
+  Its problem is `core.problem.GivenFunctionResult@1 { method, expected,
+  actual }`, `expected` and `actual` strings, the phrases the message reads.
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hash(@md5)` reports
@@ -1203,7 +1204,7 @@ evaluated:
   An [`if`](./README.md#if)'s test which produces a value other than a
   `boolean` reports `If test`, at the test: `if (1) { => 2 }` reports
   `` If test must be a value of type `boolean`; got `int`. ``
-  Its problem is `core.problem.PartWrongType@1 { part, expected, got }`,
+  Its problem is `core.problem.PartWrongType@1 { part, expected, type }`,
   `part` a string (`arguments`, say) and `expected` an array of the type
   names.
 * ``Cannot <verb> values of different types: `<type>`, `<type>`.`` -- An
@@ -1503,7 +1504,12 @@ of names is an `array` of `symbol`s; and a yes or no is a `boolean`. A
 field written with a `?` (`name?`) may be absent. A name is the bare name:
 a method's or a getter's name which is not an identifier is
 `@"get length"`, say, where its message writes it as a call in Flan does,
-`` `."get length"()` ``. The problems about one
+`` `."get length"()` ``. A value the problem is about is described by its
+`type` and, for an object, its `class` (absent otherwise); what was wanted
+instead is `expected` (or `expectedClass` for a class), and a phrase saying
+what was given instead, where the message reads one, is `actual`. A
+conversion's target, being neither, is `toType` and `toClass`. The problems
+about one
 argument of a call share their first fields, `{ callee, name, index, ... }`:
 `callee` is `@method` for a method call and `@function` for a call of a
 built-in function (whose messages word the call as `` `<name>()` `` rather

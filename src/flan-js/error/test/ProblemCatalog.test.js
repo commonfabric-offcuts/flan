@@ -36,7 +36,7 @@ describe('ProblemCatalog', () => {
       .toBe('Cannot slice `stdout`: it has no method `op [..]`.');
     expect(ProblemCatalog.messageOf('ArgWrongType', {
       callee: 'method', name: 'op +', index: 1, expected: ['int'],
-      got: 'string'
+      type: 'string'
     })).toBe('Argument 1 of `."op +"()` must be a value of type `int`; got'
       + ' `string`.');
     expect(ProblemCatalog.messageOf('KeywordUnknown',

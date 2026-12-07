@@ -295,23 +295,17 @@ export class ProblemCatalog {
           + ` ${f.max}; got \`${f.value}\`.`],
 
       ['ArgWrongClass',
-        `${argFields} class:symbol gotType:symbol gotClass?:symbol`,
-        (f) => {
-          const got = (f.gotClass === null)
-            ? `a value of type \`${f.gotType}\``
-            : `an object of class \`${f.gotClass}\``;
+        `${argFields} expectedClass:symbol type:symbol class?:symbol`,
+        (f) => `Argument ${f.index} of ${call(f)} must be an object of`
+          + ` class \`${f.expectedClass}\`; got ${value(f)}.`],
 
-          return `Argument ${f.index} of ${call(f)} must be an object of`
-            + ` class \`${f.class}\`; got ${got}.`;
-        }],
-
-      ['ArgWrongType', `${argFields} expected:symbols got:symbol`,
+      ['ArgWrongType', `${argFields} expected:symbols type:symbol`,
         (f) => `Argument ${f.index} of ${call(f)} must be a value of type`
-          + ` ${types(f.expected)}; got \`${f.got}\`.`],
+          + ` ${types(f.expected)}; got \`${f.type}\`.`],
 
-      ['ArgWrongValue', `${argFields} expected:string got:string`,
+      ['ArgWrongValue', `${argFields} expected:string actual:string`,
         (f) => `Argument ${f.index} of ${call(f)} must be ${f.expected}; got`
-          + ` ${f.got}.`],
+          + ` ${f.actual}.`],
 
       ['ArgsHaveHole', 'index:int',
         (f) => `Arguments must not have holes; index ${f.index} is a hole.`],
@@ -374,10 +368,10 @@ export class ProblemCatalog {
       ['DivisionByZero', '',
         () => 'Division by zero.'],
 
-      ['GivenFunctionResult', 'method:symbol expected:string got:string',
+      ['GivenFunctionResult', 'method:symbol expected:string actual:string',
         (f) => 'The result of the function given to'
           + ` \`.${method(f.method)}()\` must be ${f.expected}; got`
-          + ` ${f.got}.`],
+          + ` ${f.actual}.`],
 
       ['IndexIsHole', 'index:int',
         (f) => `Cannot get index ${f.index}: it is a hole.`],
@@ -459,12 +453,12 @@ export class ProblemCatalog {
         (f) => `Cannot ${f.verb} values of different types: \`${f.first}\`,`
           + ` \`${f.second}\`.`],
 
-      ['PartWrongType', 'part:string expected:symbols got:symbol',
+      ['PartWrongType', 'part:string expected:symbols type:symbol',
         (f) => {
           const part = f.part[0].toUpperCase() + f.part.slice(1);
 
           return `${part} must be a value of type ${types(f.expected)}; got`
-            + ` \`${f.got}\`.`;
+            + ` \`${f.type}\`.`;
         }],
 
       ['RecordKeyWrongType', 'type:symbol',
