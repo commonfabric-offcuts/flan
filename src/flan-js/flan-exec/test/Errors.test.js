@@ -1,5 +1,5 @@
 import {
-  FabricInt, FabricPickle, FabricRecord, FabricSymbol
+  FabricInt, FabricPickle, FabricRecord, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import {
   FlanArgError, FlanAstError, FlanRuntimeError, FlanSyntaxError
@@ -305,6 +305,41 @@ describe('evaluation', () => {
       + '=> try { => deep(600) :==: deep(600) } catch (e) { => 0 }'))
       .toThrow(/nesting too deep/);
   });
+
+  test('an error past a limit is no `Error` and ends the run', () => {
+    const error = FlanRuntimeError.intTooLarge(536870912);
+
+    expect(ErrorValues.endsRun(error)).toBe(true);
+    expect(ErrorValues.carrierOf(error, new IotaFactory())).toBe(error);
+    expect(ErrorValues.endsRun(FlanRuntimeError.divisionByZero()))
+      .toBe(false);
+  });
+
+  test('a syntax error past a limit, raised by a data format, passes through',
+    () => {
+      const json = 'import { json } from core:dataFormats\n';
+
+      expect(() => run(`${json}let s = ""\nlet i = 0\n`
+        + 'while (i < 600) { s = `${s}[`; i += 1 }\n'
+        + '=> try { => json.parse(s) } catch (e) { => 0 }'))
+        .toThrow(/Nesting too deep/);
+      expect(run(`${json}=> try { => json.parse("[") } catch (e) { => 0 }`)
+        .value).toBe(0n);
+    });
+
+  test('`finally` runs as an error past a limit passes, but cannot stop it',
+    () => {
+      const deep = 'fn deep(n) { let a = []; let i = 0; while (i < n) '
+        + '{ a = [a]; i += 1 }; return a }\n';
+
+      expect(() => run(`${deep}=> block k { => try { => deep(600) :==: `
+        + 'deep(600) } finally { break k => 1 } }')).toThrow(/nesting too deep/);
+      expect(() => run(`${deep}fn f() { return try { => deep(600) :==: `
+        + 'deep(600) } finally { return 1 } }\n=> f()'))
+        .toThrow(/nesting too deep/);
+      expect(() => run(`${deep}=> try { => deep(600) :==: deep(600) } `
+        + 'finally { throw #a@1(1) }')).toThrow(/nesting too deep/);
+    });
 
   test('breakers pass through, and `finally` runs on each way out', () => {
     expect(run('block k { => try { break k => 7 } catch (e) { => 0 } }')

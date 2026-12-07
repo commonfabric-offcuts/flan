@@ -18,7 +18,8 @@ import { Frames } from '#p/Frames';
  * arose in (on the way out of it) or at the `try` it reaches first. So does
  * a syntax error raised as the program runs (a data format's `parse` or
  * `read`), as the problem `NotWellFormed`, its first frame the call which
- * raised it.
+ * raised it. An error which ends the run (see {@link #endsRun}) becomes
+ * no `Error`: it passes through every `try`.
  */
 export class ErrorValues {
   // @defaultConstructor
@@ -40,7 +41,7 @@ export class ErrorValues {
    * @returns {*} The error to throw on.
    */
   static carrierOf(error, iotaFactory) {
-    if (iotaFactory === null) {
+    if ((iotaFactory === null) || ErrorValues.endsRun(error)) {
       return error;
     } else if (error instanceof FlanSyntaxError) {
       return ErrorValues.#syntaxCarrierOf(error, iotaFactory);
@@ -55,6 +56,28 @@ export class ErrorValues {
       Frames.capture(error.span));
 
     return value.carrier;
+  }
+
+  /**
+   * Indicates whether an error ends the run: a runtime error whose problem
+   * the catalog says does (see `ProblemCatalog.endsRun()`), or a syntax
+   * error about text past one of the implementation's limits. Such an error
+   * is past a stated limit, outside the contract, so no `try` in the vat
+   * catches it, and no `Error` is made of it.
+   *
+   * @param {*} error The error.
+   * @returns {boolean} `true` if it ends the run.
+   */
+  static endsRun(error) {
+    if (error instanceof FlanRuntimeError) {
+      const problem = error.problem;
+
+      return (problem !== null) && ProblemCatalog.endsRun(problem.name);
+    } else if (error instanceof FlanSyntaxError) {
+      return error.endsRun;
+    } else {
+      return false;
+    }
   }
 
   /**

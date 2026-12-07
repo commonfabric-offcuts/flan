@@ -325,7 +325,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static arrayTooLong(max) {
-    return new FlanRuntimeError(`Array too long: more than ${max} elements.`);
+    return FlanRuntimeError.ofProblem('ArrayTooLong', { max });
   }
 
   /**
@@ -585,7 +585,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static intTooLarge(max) {
-    return new FlanRuntimeError(`\`int\` too large: more than ${max} bits.`);
+    return FlanRuntimeError.ofProblem('IntTooLarge', { max });
   }
 
   /**
@@ -618,8 +618,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotCompareTooDeep(max) {
-    return new FlanRuntimeError(
-      `Cannot compare the values: nesting too deep: more than ${max} levels.`);
+    return FlanRuntimeError.ofProblem('ComparedTooDeep', { max });
   }
 
   /**
@@ -630,8 +629,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotWriteTooDeep(max) {
-    return new FlanRuntimeError(
-      `Cannot write the value: nesting too deep: more than ${max} levels.`);
+    return FlanRuntimeError.ofProblem('WrittenTooDeep', { max });
   }
 
   /**
@@ -642,8 +640,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotWriteTooLong(max) {
-    return new FlanRuntimeError(
-      `Cannot write the value: its text would be more than ${max} UTF-16 code units.`);
+    return FlanRuntimeError.ofProblem('WrittenTooLong', { max });
   }
 
   /**
@@ -655,7 +652,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static textTooLong(max) {
-    return new FlanRuntimeError(`Text too long: more than ${max} UTF-16 code units.`);
+    return FlanRuntimeError.ofProblem('TextTooLong', { max });
   }
 
   /**

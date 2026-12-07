@@ -119,7 +119,7 @@ exit 3
 #
 # What a `catch` does not catch: an error past one of the implementation's
 # limits (see the errors catalog), such as comparing values nested more than
-# 512 levels, which passes through.
+# 512 levels, which passes through every `catch`, ending the run.
 #
 
 $ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; try { => deep(600) :==: deep(600) } catch (e) { => @caught }'
@@ -128,6 +128,43 @@ stderr:
 program:1:93-116: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
+
+# A `finally` runs as it passes, but cannot stop it: a `break`, a `return`,
+# or a `throw` in the `finally` is dropped, and the error goes on.
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn say(x) { dataFormats.fval1.write(stdout, x) }; block k { => try { => deep(600) :==: deep(600) } finally { say(@fin); break k => @stopped } }'
+@fin
+--
+stderr:
+program:1:156-179: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn f() { return try { => deep(600) :==: deep(600) } finally { return @stopped } }; f()'
+--
+stderr:
+program:1:109-132: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; try { => try { => deep(600) :==: deep(600) } finally { throw #my.Oops@1(1) } } catch (e) { => @caught }'
+--
+stderr:
+program:1:102-125: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+# A syntax error past a limit, raised by a data format a program calls,
+# ends the run too, where another syntax error is caught.
+$ fvi --no-read --write-format=compact 'let s = ""; let i = 0; while (i < 600) { s = `${s}[`; i += 1 }; try { => dataFormats.json.parse(s) } catch (e) { => @caught }'
+--
+stderr:
+text:1:513: Nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'try { => dataFormats.json.parse("[") } catch (e) { => @caught }'
+@caught
+--
 
 # A converted one is caught.
 $ fvi --no-read --write-format=compact 'try { => {}[@nope] } catch (e) { => @caught }'
