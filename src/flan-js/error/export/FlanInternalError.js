@@ -37,6 +37,27 @@ export class FlanInternalError extends FlanError {
   }
 
   /**
+   * A second class registering as the class of a type's values already
+   * registered.
+   *
+   * @param {string} typeName The type name.
+   * @returns {FlanInternalError} The error.
+   */
+  static duplicateTypeClass(typeName) {
+    return new FlanInternalError(`Duplicate registration of the class of type \`${typeName}\`.`);
+  }
+
+  /**
+   * A type whose values' class was looked up but never registered.
+   *
+   * @param {string} typeName The type name.
+   * @returns {FlanInternalError} The error.
+   */
+  static missingTypeClass(typeName) {
+    return new FlanInternalError(`Missing registration of the class of type \`${typeName}\`.`);
+  }
+
+  /**
    * A value class registering without a `TYPE_NAME`.
    *
    * @param {string} className The class.

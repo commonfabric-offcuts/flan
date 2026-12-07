@@ -40,7 +40,8 @@ import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
  *   `['_model_op ()']()`, which a call calls), since how many a call takes is
  *   a matter of the value called, and the intrinsics object's `array`. This
  *   base class
- *   defines only `['_model_get type']()`, `_model_hash()`,
+ *   defines only `['_model_get type']()`, `['_model_get class']()`,
+ *   `_model_hash()`,
  *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
  *   and `['_model_op <=>']()`, the methods every value has. The runtime is
  *   the one reader of these members on a value other than `this`, which the
@@ -327,6 +328,16 @@ export class BaseFabricValue {
     }
 
     return hasher.hash(this);
+  }
+
+  /**
+   * @returns {BaseFabricValue} The model method `get class`: this value's
+   * class, a `FabricClass`, the one registered for its type (see
+   * `_prot_registerTypeClass()`). `FabricObject` overrides this, an object's
+   * class being its own JS class's `CLASS`.
+   */
+  ['_model_get class']() {
+    return BaseFabricValue.typeClassOf(this.typeName);
   }
 
   /**
@@ -754,6 +765,13 @@ export class BaseFabricValue {
   static #classes = new Map();
 
   /**
+   * @type {Map<string, BaseFabricValue>} The class of each type's values
+   * (a `FabricClass`), by type name, for the types whose values are not
+   * objects: registered by `FabricClass`, which this module does not import.
+   */
+  static #typeClasses = new Map();
+
+  /**
    * @type {number} How many containers' comparisons for equality or for
    * order are under way, each a part of the one before.
    */
@@ -930,6 +948,25 @@ export class BaseFabricValue {
   }
 
   /**
+   * Gets the class (a `FabricClass`) of the values of a type which are not
+   * objects, as registered with `_prot_registerTypeClass()`.
+   *
+   * @param {string} typeName The type name.
+   * @returns {BaseFabricValue} The class.
+   * @throws {FlanInternalError} Thrown if no class is registered for the
+   *   type.
+   */
+  static typeClassOf(typeName) {
+    const result = BaseFabricValue.#typeClasses.get(typeName);
+
+    if (result === undefined) {
+      throw FlanInternalError.missingTypeClass(typeName);
+    }
+
+    return result;
+  }
+
+  /**
    * Declares that a method of the calling class (`this`) takes keyword
    * arguments (see {@link BaseFabricValue.keywordArgsOf} for how they
    * are passed), all of them optional: the ones named, of which the runtime
@@ -1001,6 +1038,22 @@ export class BaseFabricValue {
     }
 
     BaseFabricValue.#variadicMethods.add(method);
+  }
+
+  /**
+   * Registers the class (a `FabricClass`) of the values of a type which are
+   * not objects. `FabricClass` calls this from its static block, once per
+   * such type.
+   *
+   * @param {string} typeName The type name.
+   * @param {BaseFabricValue} cls The class.
+   */
+  static _prot_registerTypeClass(typeName, cls) {
+    if (BaseFabricValue.#typeClasses.has(typeName)) {
+      throw FlanInternalError.duplicateTypeClass(typeName);
+    }
+
+    BaseFabricValue.#typeClasses.set(typeName, cls);
   }
 
   /**

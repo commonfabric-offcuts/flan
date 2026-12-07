@@ -37,8 +37,9 @@ export class CoreSources {
   static SCHEME = 'core';
 
   /**
-   * @type {FabricRecord} `core:base`: the built-in classes, by name, each
-   * the static `CLASS` of its object class.
+   * @type {FabricRecord} `core:base`: the built-in classes, by name: `Base`,
+   * `Value`, `Object`, the class of each data type's values and of
+   * `iota`s, and each object class's static `CLASS`.
    */
   static #BASE = new FabricRecord([
     ['Base',         FabricClass.BASE],
@@ -49,8 +50,11 @@ export class CoreSources {
     ['Function',     FabricFunction.CLASS],
     ['InputStream',  FabricInputStream.CLASS],
     ['Intrinsics',   FabricIntrinsics.CLASS],
+    ['Object',       FabricClass.OBJECT],
     ['OutputStream', FabricOutputStream.CLASS],
-    ['Terminal',     FabricTerminal.CLASS]
+    ['Terminal',     FabricTerminal.CLASS],
+    ['Value',        FabricClass.VALUE],
+    ...FabricClass.TYPE_CLASSES.map((cls) => [cls.classNameString, cls])
   ]);
 
   /** @type {FabricRecord} `core:dataFormats`: the data formats, by name. */
