@@ -117,14 +117,15 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 exit 3
 
 #
-# What a `catch` does not catch yet: the runtime errors not yet converted
-# to problems (see the errors catalog), which pass through as they did.
+# What a `catch` does not catch yet: the errors not yet converted to
+# problems (see the errors catalog), such as a syntax error which a call
+# raises as the program runs, which pass through as they did.
 #
 
-$ fvi --no-read --write-format=compact 'try { "x".hash(@nope) } catch (e) { => @caught }'
+$ fvi --no-read --write-format=compact 'try { dataFormats.fval1.parse("[") } catch (e) { => @caught }'
 --
 stderr:
-program:1:7-21: Unknown hash algorithm: `nope`.
+text:1:2: Expected a value.
 --
 exit 1
 

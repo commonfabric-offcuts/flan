@@ -1,4 +1,6 @@
-import { FlanRuntimeError, ProblemCatalog, SpanText } from '@this/error';
+import {
+  FlanRuntimeError, ProblemCatalog, SpanText, StandardPayloadProblem
+} from '@this/error';
 
 describe('ProblemCatalog', () => {
   test('renders `IndexOutOfRange` from its facts', () => {
@@ -211,6 +213,118 @@ const ARITHMETIC_AND_CONVERSION = [
     'TemplateUnknownDirective', 'Unknown template directive: `nope`.']
 ];
 
+// The factories of the errors of the data formats' writing, hashing,
+// options, streams, files, and reading, each called once, with the problem
+// each makes and its message, exactly.
+/** @type {Array<[() => FlanRuntimeError, string, string]>} */
+const IO_FORMATS_AND_OPTIONS = [
+  [
+    () => FlanRuntimeError.fvj1BadPayload(
+      StandardPayloadProblem.missingProperty('KeyPair@1', 'algorithm')),
+    'Fvj1PayloadInvalid',
+    'Cannot write a pickle tagged `KeyPair@1` as FVJ1: missing property'
+      + ' `algorithm`.'
+  ],
+  [() => FlanRuntimeError.fvj1TagIsStandardType('Bytes@1'),
+    'Fvj1TagIsStandardType',
+    'Cannot write a pickle tagged `Bytes@1` as FVJ1: the tag conflicts with'
+      + ' an FVJ1 standard type.'],
+  [() => FlanRuntimeError.fvj1TagIsQuantForm('EpochDay@1', 'epochDay'),
+    'Fvj1TagIsQuantForm',
+    'Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1\'s'
+      + ' form of a `quant`, written `#quant[epochDay: <int>]`.'],
+  [() => FlanRuntimeError.fvj1QuantUnitNotEncodable('m', ['a', 'b', 'c']),
+    'Fvj1QuantUnitUnsupported',
+    'Cannot write a `quant` with the unit `m` as FVJ1: FVJ1 has a form only'
+      + ' for `a`, `b`, and `c`.'],
+  [() => FlanRuntimeError.fvj1QuantValueNotInt('epochDay', 'float'),
+    'Fvj1QuantValueNotInt',
+    'Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a'
+      + ' value of type `int`; got `float`.'],
+  [() => FlanRuntimeError.fvj1TagNotEncodable('x'), 'TagNotWritable',
+    'Cannot write the pickle tag `x` as FVJ1.'],
+  [() => FlanRuntimeError.fvj1HashTagNotEncodable('x'), 'TagNotWritable',
+    'Cannot write the hash tag `x` as FVJ1.'],
+  [() => FlanRuntimeError.fval1HashTagNotWritable('x'), 'TagNotWritable',
+    'Cannot write the hash tag `x` as FVAL1.'],
+  [() => FlanRuntimeError.fval1PickleTagNotWritable('x'), 'TagNotWritable',
+    'Cannot write the pickle tag `x` as FVAL1.'],
+  [() => FlanRuntimeError.fval1QuantUnitNotWritable('a b'),
+    'QuantUnitNotWritable', 'Cannot write the quant unit `a b` as FVAL1.'],
+  [() => FlanRuntimeError.fval1CannotWriteType('iota'), 'TypeNotWritable',
+    'Cannot write a value of type `iota` as FVAL1.'],
+  [() => FlanRuntimeError.fvj1CannotWriteType('iota'), 'TypeNotWritable',
+    'Cannot write a value of type `iota` as FVJ1.'],
+  [() => FlanRuntimeError.jsonCannotWriteType('int'), 'TypeNotWritable',
+    'Cannot write a value of type `int` as JSON.'],
+  [() => FlanRuntimeError.jsonCannotWriteFloat('nan'),
+    'JsonFloatNotWritable', 'Cannot write the float `nan` as JSON.'],
+  [() => FlanRuntimeError.jsonCannotWriteHoles(), 'JsonHolesNotWritable',
+    'Cannot write an array with holes as JSON.'],
+  [() => FlanRuntimeError.cannotHashType('string', 'sha256'), 'NotHashable',
+    'Cannot hash a value of type `string` with `sha256`.'],
+  [() => FlanRuntimeError.unknownHashAlgorithm('md5'),
+    'HashAlgorithmUnknown', 'Unknown hash algorithm: `md5`.'],
+  [() => FlanRuntimeError.cannotPrintUnpairedSurrogate(),
+    'UnpairedSurrogateNotPrintable',
+    'Cannot print a string with an unpaired surrogate.'],
+  [() => FlanRuntimeError.inputReadFailed('stdin', 'EIO'),
+    'StreamReadFailed', 'Cannot read from `stdin`: EIO.'],
+  [() => FlanRuntimeError.inputReadFailed(null, 'EIO'),
+    'StreamReadFailed', 'Cannot read from an input stream: EIO.'],
+  [() => FlanRuntimeError.streamClosed('stdin', true), 'StreamClosed',
+    'Cannot read from `stdin`: it is closed.'],
+  [() => FlanRuntimeError.streamClosed(null, false), 'StreamClosed',
+    'Cannot write to an output stream: it is closed.'],
+  [() => FlanRuntimeError.cannotRead('EIO'), 'ReadFailed',
+    'Cannot read: EIO.'],
+  [() => FlanRuntimeError.cannotOpenFile('ENOENT'), 'FileOpenFailed',
+    'Cannot open file: ENOENT.'],
+  [() => FlanRuntimeError.cannotOpenFile(), 'FileOpenFailed',
+    'Cannot open file.'],
+  [() => FlanRuntimeError.optionNotForFormat('prefixed', 'json', 'keyword'),
+    'OptionNotForFormat',
+    'Cannot use the keyword argument `prefixed` with the format `json`.'],
+  [() => FlanRuntimeError.optionNotForFormat('layout', 'json', 'print'),
+    'OptionNotForFormat',
+    'Cannot use the print option `layout` with the format `json`.'],
+  [() => FlanRuntimeError.optionWithOption('split', 'toEnd: true', 'keyword'),
+    'OptionExcluded',
+    'Cannot use the keyword argument `split` with `toEnd: true`.'],
+  [() => FlanRuntimeError.optionType('width', ['int', 'symbol'], 'string',
+    'tty'),
+  'OptionWrongType',
+  'The tty option `width` must be a value of type `int` or `symbol`; got'
+    + ' `string`.'],
+  [() => FlanRuntimeError.optionWrongValue('width', 'an integer', '5',
+    'print'),
+  'OptionWrongValue', 'Print option `width` must be an integer; got 5.'],
+  [() => FlanRuntimeError.optionNotWellFormed('palette', 'a palette record',
+    'Invalid color.', 'print'),
+  'OptionNotWellFormed',
+  'Print option `palette` must be a palette record: Invalid color.'],
+  [() => FlanRuntimeError.optionNegative('from', -1n, 'keyword'),
+    'OptionNegative',
+    'Keyword argument `from` must not be negative; got `-1`.'],
+  [() => FlanRuntimeError.printBorderNeedsWidth(), 'BorderWithoutWidth',
+    'Cannot use a `border` palette entry without a print option `width` of'
+      + ' a number of columns.'],
+  [() => FlanRuntimeError.unknownPrintColor('nope', 'print'), 'ColorUnknown',
+    'Unknown print color: `nope`.'],
+  [() => FlanRuntimeError.unknownPrintWidth('nope', 'keyword'),
+    'WidthUnknown', 'Unknown width: `nope`.'],
+  [() => FlanRuntimeError.unknownPrintFormat('nope'), 'PrintFormatUnknown',
+    'Unknown print format: `nope`.'],
+  [() => FlanRuntimeError.unknownPrintLayout('nope'), 'PrintLayoutUnknown',
+    'Unknown print layout: `nope`.'],
+  [() => FlanRuntimeError.unknownOption('nope', 'print'), 'OptionUnknown',
+    'Unknown print option: `nope`.'],
+  [() => FlanRuntimeError.unknownOption('nope', 'keyword'), 'OptionUnknown',
+    'Unknown keyword argument: `nope`.'],
+  [() => FlanRuntimeError.unknownReadSplit('nope'), 'ReadSplitUnknown',
+    'Unknown read split: `nope`.']
+];
+
 describe('the errors of arithmetic, conversion, and templates', () => {
   test.each(ARITHMETIC_AND_CONVERSION)('%# is a problem the catalog renders',
     (make, name, message) => {
@@ -231,6 +345,25 @@ describe('the errors of arithmetic, conversion, and templates', () => {
 
   test('a problem may have no fields', () => {
     expect(ProblemCatalog.fieldsOf('DivisionByZero')).toEqual([]);
+  });
+});
+
+describe('the errors of formats, hashing, options, and I/O', () => {
+  test.each(IO_FORMATS_AND_OPTIONS)('%# is a problem the catalog renders',
+    (make, name, message) => {
+      const error   = make();
+      const problem = /** @type {*} */ (error.problem);
+
+      expect(problem?.name).toBe(name);
+      expect(error.catalogMessage).toBe(message);
+      expect(ProblemCatalog.messageOf(name, problem.facts)).toBe(message);
+    });
+
+  test('a format, a tag, and a unit are facts of their own', () => {
+    expect(FlanRuntimeError.fval1HashTagNotWritable('x').problem?.facts)
+      .toEqual({ format: 'fval1', kind: 'hash', tag: 'x' });
+    expect(FlanRuntimeError.streamClosed(null, true).problem?.facts)
+      .toEqual({ object: null, kind: 'input' });
   });
 });
 

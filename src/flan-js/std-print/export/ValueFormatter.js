@@ -70,8 +70,8 @@ export class ValueFormatter {
       spanStyle = Palette.styleFromValue(style.style);
     } catch (e) {
       if (e instanceof FlanArgError) {
-        throw FlanRuntimeError.optionValue(
-          'style', 'a style record', e.message, ':', 'print');
+        throw FlanRuntimeError.optionNotWellFormed(
+          'style', 'a style record', e.message, 'print');
       }
       throw e;
     }
@@ -122,10 +122,10 @@ export class ValueFormatter {
 
     if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
-      throw FlanRuntimeError.optionValue('width',
+      throw FlanRuntimeError.optionWrongValue('width',
         `an integer from ${AnsiRenderer.MIN_WIDTH} through`
         + ` ${AnsiRenderer.MAX_WIDTH}, or \`@none\``,
-        `got ${width}.`, ';', 'print');
+        String(width), 'print');
     } else if (style === null) {
       // An empty palette makes every span bare.
       return (width === AnsiRenderer.UNLIMITED_WIDTH)
@@ -139,8 +139,8 @@ export class ValueFormatter {
       palette = Palette.fromValue(style.palette);
     } catch (e) {
       if (e instanceof FlanArgError) {
-        throw FlanRuntimeError.optionValue(
-          'palette', 'a palette record', e.message, ':', 'print');
+        throw FlanRuntimeError.optionNotWellFormed(
+          'palette', 'a palette record', e.message, 'print');
       }
       throw e;
     }

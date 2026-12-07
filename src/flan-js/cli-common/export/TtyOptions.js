@@ -585,8 +585,8 @@ export class TtyOptions {
             parts.paletteOverrides = PaletteOverride.fromValue(member);
           } catch (e) {
             if (e instanceof FlanArgError) {
-              throw FlanRuntimeError.optionValue(
-                key, 'a palette record or a per-mode record', e.message, ':',
+              throw FlanRuntimeError.optionNotWellFormed(
+                key, 'a palette record or a per-mode record', e.message,
                 subject);
             }
             throw e;
@@ -714,10 +714,10 @@ export class TtyOptions {
 
     if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
-      throw FlanRuntimeError.optionValue(key,
+      throw FlanRuntimeError.optionWrongValue(key,
         `an integer from ${AnsiRenderer.MIN_WIDTH} through`
         + ` ${AnsiRenderer.MAX_WIDTH}, \`@none\`, or \`@auto\``,
-        `got ${width}.`, ';', subject);
+        String(width), subject);
     }
 
     return width;

@@ -44,8 +44,11 @@ vat it is made in, when it is made.
   `core.problem.IndexOutOfRange@1 { index, length }`, a missing key, a
   wrong argument, and so on), and those of arithmetic, comparison,
   conversion and coercion, and templates (division by zero, operands of
-  different types, an `as` that cannot convert, and so on; the [errors
-  catalog](../flan/errors.md#runtime-errors) names each one's problem). Its
+  different types, an `as` that cannot convert, and so on); and those of
+  options, streams and files, the data formats' writing, and hashing (a
+  value JSON cannot write, a closed stream, a file which cannot be opened,
+  and so on; the [errors catalog](../flan/errors.md#runtime-errors) names
+  each one's problem). Its
   stack is captured as it leaves the function it arose in, or at the `try`
   it reaches first, so its first frame is where it arose.
 

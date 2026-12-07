@@ -55,8 +55,9 @@ import { IdentifierUtil } from '@this/text-syntax';
  * cannot differ.
  *
  * The errors of values and calls are converted, as are those of
- * arithmetic, comparison, conversion and coercion, and templates; the others
- * are still composed by their factories.
+ * arithmetic, comparison, conversion and coercion, templates, I/O, the data
+ * formats, options, and hashing; the others are still composed by their
+ * factories.
  */
 export class ProblemCatalog {
   // @defaultConstructor
@@ -255,6 +256,16 @@ export class ProblemCatalog {
     const types   = (names) => names.map((t) => `\`${t}\``).join(' or ');
     const noun    = (n) => (n === 1n) ? 'argument' : 'arguments';
 
+    // What an option message says of its option: its start (`Print
+    // option`), its noun (`print option`), and the word for what the options
+    // are of (`print `), by the problem's `subject`.
+    const optStart = (f) => ProblemCatalog.#optionStart(f.subject);
+    const optNoun  = (f) => ProblemCatalog.#optionNoun(f.subject);
+    const optWord  = (f) => ProblemCatalog.#subjectWord(f.subject);
+
+    // A data format's name as a message writes it (`FVAL1`, `JSON`).
+    const fmt = (f) => f.format.toUpperCase();
+
     // Every argument problem's fields begin with these: the call, and which
     // of its arguments the problem is about.
     const argFields = 'callee:symbol name:symbol index:int';
@@ -332,6 +343,10 @@ export class ProblemCatalog {
         (f) => `The method \`${method(f.method)}\` converting to ${target(f)}`
           + ` produced ${value(f)}.`],
 
+      ['BorderWithoutWidth', '',
+        () => 'Cannot use a `border` palette entry without a print option'
+          + ' `width` of a number of columns.'],
+
       ['BreakerFinished', 'breaker?:symbol',
         (f) => {
           switch (f.breaker) {
@@ -357,6 +372,9 @@ export class ProblemCatalog {
           }
         }],
 
+      ['ColorUnknown', 'subject:symbol name:symbol',
+        (f) => `Unknown ${optWord(f)}color: \`${f.name}\`.`],
+
       ['ComparedTypesDiffer', 'first:symbol second:symbol',
         (f) => 'Cannot compare values of different types:'
           + ` \`${f.first}\`, \`${f.second}\`.`],
@@ -368,10 +386,45 @@ export class ProblemCatalog {
       ['DivisionByZero', '',
         () => 'Division by zero.'],
 
+      ['FileOpenFailed', 'why?:string',
+        (f) => (f.why === null)
+          ? 'Cannot open file.'
+          : `Cannot open file: ${f.why}.`],
+
+      ['Fvj1PayloadInvalid', 'tag:symbol detail:string',
+        (f) => `Cannot write a pickle tagged \`${f.tag}\` as FVJ1:`
+          + ` ${f.detail}`],
+
+      ['Fvj1QuantUnitUnsupported', 'unit:symbol units:symbols',
+        (f) => {
+          const quoted = f.units.map((u) => `\`${u}\``);
+          const list   = `${quoted.slice(0, -1).join(', ')}, and`
+            + ` ${quoted.at(-1)}`;
+
+          return `Cannot write a \`quant\` with the unit \`${f.unit}\` as`
+            + ` FVJ1: FVJ1 has a form only for ${list}.`;
+        }],
+
+      ['Fvj1QuantValueNotInt', 'unit:symbol type:symbol',
+        (f) => `Cannot write a \`quant\` with the unit \`${f.unit}\` as FVJ1:`
+          + ` expected a value of type \`int\`; got \`${f.type}\`.`],
+
+      ['Fvj1TagIsQuantForm', 'tag:symbol unit:symbol',
+        (f) => `Cannot write a pickle tagged \`${f.tag}\` as FVJ1: the tag is`
+          + ` FVJ1's form of a \`quant\`, written \`#quant[${f.unit}:`
+          + ' <int>]`.'],
+
+      ['Fvj1TagIsStandardType', 'tag:symbol',
+        (f) => `Cannot write a pickle tagged \`${f.tag}\` as FVJ1: the tag`
+          + ' conflicts with an FVJ1 standard type.'],
+
       ['GivenFunctionResult', 'method:symbol expected:string actual:string',
         (f) => 'The result of the function given to'
           + ` \`.${method(f.method)}()\` must be ${f.expected}; got`
           + ` ${f.actual}.`],
+
+      ['HashAlgorithmUnknown', 'algorithm:symbol',
+        (f) => `Unknown hash algorithm: \`${f.algorithm}\`.`],
 
       ['IndexIsHole', 'index:int',
         (f) => `Cannot get index ${f.index}: it is a hole.`],
@@ -381,6 +434,12 @@ export class ProblemCatalog {
 
       ['IndexOutOfRange', 'index:int length:int',
         (f) => `Index ${f.index} out of range (length ${f.length}).`],
+
+      ['JsonFloatNotWritable', 'text:string',
+        (f) => `Cannot write the float \`${f.text}\` as JSON.`],
+
+      ['JsonHolesNotWritable', '',
+        () => 'Cannot write an array with holes as JSON.'],
 
       ['KeywordMissing', 'callee:symbol name?:symbol key:symbol',
         (f) => `${subject(f)} requires the keyword argument \`${f.key}\`.`],
@@ -408,6 +467,10 @@ export class ProblemCatalog {
       ['NotConvertibleExactly', 'type:symbol toType:symbol why:string',
         (f) => `Cannot convert ${aType(f.type)} to \`${f.toType}\`:`
           + ` ${f.why}.`],
+
+      ['NotHashable', 'type:symbol algorithm:symbol',
+        (f) => `Cannot hash a value of type \`${f.type}\` with`
+          + ` \`${f.algorithm}\`.`],
 
       ['NotIndexable', 'type:symbol',
         (f) => `Cannot index a value of type \`${f.type}\`.`],
@@ -453,6 +516,35 @@ export class ProblemCatalog {
         (f) => `Cannot ${f.verb} values of different types: \`${f.first}\`,`
           + ` \`${f.second}\`.`],
 
+      ['OptionExcluded', 'subject:symbol key:symbol other:string',
+        (f) => `Cannot use the ${optNoun(f)} \`${f.key}\` with`
+          + ` \`${f.other}\`.`],
+
+      ['OptionNegative', 'subject:symbol key:symbol value:int',
+        (f) => `${optStart(f)} \`${f.key}\` must not be negative; got`
+          + ` \`${f.value}\`.`],
+
+      ['OptionNotForFormat', 'subject:symbol key:symbol format:symbol',
+        (f) => `Cannot use the ${optNoun(f)} \`${f.key}\` with the format`
+          + ` \`${f.format}\`.`],
+
+      ['OptionNotWellFormed',
+        'subject:symbol key:symbol expected:string why:string',
+        (f) => `${optStart(f)} \`${f.key}\` must be ${f.expected}: ${f.why}`],
+
+      ['OptionUnknown', 'subject:symbol key:symbol',
+        (f) => `Unknown ${optNoun(f)}: \`${f.key}\`.`],
+
+      ['OptionWrongType',
+        'subject:symbol key:symbol expected:symbols type:symbol',
+        (f) => `${optStart(f)} \`${f.key}\` must be a value of type`
+          + ` ${types(f.expected)}; got \`${f.type}\`.`],
+
+      ['OptionWrongValue',
+        'subject:symbol key:symbol expected:string actual:string',
+        (f) => `${optStart(f)} \`${f.key}\` must be ${f.expected}; got`
+          + ` ${f.actual}.`],
+
       ['PartWrongType', 'part:string expected:symbols type:symbol',
         (f) => {
           const part = f.part[0].toUpperCase() + f.part.slice(1);
@@ -460,6 +552,21 @@ export class ProblemCatalog {
           return `${part} must be a value of type ${types(f.expected)}; got`
             + ` \`${f.type}\`.`;
         }],
+
+      ['PrintFormatUnknown', 'name:symbol',
+        (f) => `Unknown print format: \`${f.name}\`.`],
+
+      ['PrintLayoutUnknown', 'name:symbol',
+        (f) => `Unknown print layout: \`${f.name}\`.`],
+
+      ['QuantUnitNotWritable', 'format:symbol unit:symbol',
+        (f) => `Cannot write the quant unit \`${f.unit}\` as ${fmt(f)}.`],
+
+      ['ReadFailed', 'why:string',
+        (f) => `Cannot read: ${f.why}.`],
+
+      ['ReadSplitUnknown', 'name:symbol',
+        (f) => `Unknown read split: \`${f.name}\`.`],
 
       ['RecordKeyWrongType', 'type:symbol',
         (f) => 'Record key must be a `symbol` or `string`; got a value of'
@@ -475,6 +582,28 @@ export class ProblemCatalog {
 
       ['SliceStartNegative', 'start:int',
         (f) => `Slice start must not be negative; got \`${f.start}\`.`],
+
+      ['StreamClosed', 'object?:symbol kind:symbol',
+        (f) => {
+          const input  = (f.kind === 'input');
+          const kind   = input ? 'an input stream' : 'an output stream';
+          const stream = (f.object === null) ? kind : `\`${f.object}\``;
+
+          return `Cannot ${input ? 'read from' : 'write to'} ${stream}: it is`
+            + ' closed.';
+        }],
+
+      ['StreamReadFailed', 'object?:symbol why:string',
+        (f) => {
+          const stream = (f.object === null)
+            ? 'an input stream'
+            : `\`${f.object}\``;
+
+          return `Cannot read from ${stream}: ${f.why}.`;
+        }],
+
+      ['TagNotWritable', 'format:symbol kind:symbol tag:symbol',
+        (f) => `Cannot write the ${f.kind} tag \`${f.tag}\` as ${fmt(f)}.`],
 
       ['TemplateHoleCount', 'pieces:int holes:int',
         (f) => 'Method `.interpolate()` needs one more piece than holes; got'
@@ -508,13 +637,22 @@ export class ProblemCatalog {
         (f) => `Cannot call \`.${method(f.name)}()\` on a value of type`
           + ` \`${f.type}\`.`],
 
+      ['TypeNotWritable', 'format:symbol type:symbol',
+        (f) => `Cannot write a value of type \`${f.type}\` as ${fmt(f)}.`],
+
       ['UnboundVariable', 'reference:string',
         (f) => `Unbound variable: \`${f.reference}\``
           + `${ProblemCatalog.importHintOf(f.reference)}.`],
 
+      ['UnpairedSurrogateNotPrintable', '',
+        () => 'Cannot print a string with an unpaired surrogate.'],
+
       ['VoidUsed', 'use:string',
         (f) => `Cannot use an expression which produces \`void\` as`
-          + ` ${f.use}.`]
+          + ` ${f.use}.`],
+
+      ['WidthUnknown', 'subject:symbol name:symbol',
+        (f) => `Unknown ${optWord(f)}width: \`${f.name}\`.`]
     ];
 
     return new Map(entries.map(([name, fields, render]) => [
@@ -526,6 +664,55 @@ export class ProblemCatalog {
         render
       })
     ]));
+  }
+
+  /**
+   * Gets the start of a message about one option of an options record:
+   * `Print option` for print options, `Keyword argument` for a method's
+   * keyword arguments; for another subject, `The <subject> option`, the
+   * subject being a name which is written as it is.
+   *
+   * @param {string} subject What the options are of.
+   * @returns {string} The start of the message.
+   */
+  static #optionStart(subject) {
+    switch (subject) {
+      case 'keyword': {
+        return 'Keyword argument';
+      }
+
+      case 'print': {
+        return 'Print option';
+      }
+
+      default: {
+        return `The ${subject} option`;
+      }
+    }
+  }
+
+  /**
+   * Gets what an option is called, after "the", for what the options are of
+   * (see a problem's `subject`): `keyword argument` for
+   * a method's keyword arguments, and otherwise `<subject> option`.
+   *
+   * @param {string} subject What the options are of.
+   * @returns {string} The noun phrase.
+   */
+  static #optionNoun(subject) {
+    return (subject === 'keyword') ? 'keyword argument' : `${subject} option`;
+  }
+
+  /**
+   * Gets the word naming what the options are of, as it reads before a noun
+   * such as "color", with a space after it; or nothing for a method's keyword
+   * arguments, which are not named so.
+   *
+   * @param {string} subject What the options are of.
+   * @returns {string} The word and a space, or the empty string.
+   */
+  static #subjectWord(subject) {
+    return (subject === 'keyword') ? '' : `${subject} `;
   }
 
   /**

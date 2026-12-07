@@ -1173,11 +1173,13 @@ evaluated:
   symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hash(@md5)` reports
   `` Unknown hash algorithm: `md5`. ``
+  Its problem is `core.problem.HashAlgorithmUnknown@1 { algorithm }`.
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hash()` on a
   value the algorithm is not defined for, as `sha256` is defined only for
   `blob`, and `fid1` only for data: `<type>` is then the type of the
   [identity-bearing object](../runtime/README.md#identity-bearing-objects)
   the walk reached, which may be inside the value hashed.
+  Its problem is `core.problem.NotHashable@1 { type, algorithm }`.
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
   of a construct whose result is of the wrong type. An `Apply` built
   otherwise than by parsing whose `args` is not an `array` reports
@@ -1347,7 +1349,9 @@ evaluated:
   a number of columns. `` A first argument of `write` which is not an output
   stream is `` Argument 1 of `.write()` must be an object of class
   `OutputStream`; got <what>. `` A value which the format cannot write is
-  that format's encoding error, below, located at the method call.
+  that format's encoding error, below, located at the method call. Each of
+  these has a problem, listed under [the problems of options and
+  I/O](#the-problems-of-options-and-io).
 * The messages of a [data format](../runtime/data-formats.md)'s `read` and
   an [input stream](../runtime/streams.md#input-streams)'s methods: for a
   first argument of `read` which is not an input stream, `` Argument 1 of
@@ -1373,6 +1377,9 @@ evaluated:
   which `read` cannot read in its format is the format's syntax error,
   located in the input as a whole and named by the stream's name, as
   `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
+  Each runtime error here has a problem, listed under [the problems of
+  options and I/O](#the-problems-of-options-and-io); a syntax error does not
+  yet.
 * The messages of a [data format](../runtime/data-formats.md)'s `parse`:
   for a first argument which is neither a `string` nor a `blob`,
   `` Argument 1 of `.parse()` must be a value of type `string` or `blob`;
@@ -1392,6 +1399,9 @@ evaluated:
   name) -- A read of an input stream, or a print or write to an output
   stream, which the program has [closed](../runtime/streams.md#methods).
   Located at the method call.
+  Its problem is `core.problem.StreamClosed@1 { object?, kind }`, `object`
+  the stream's name (absent for one with none) and `kind` `@input` or
+  `@output`.
 * The messages of the [file system](../runtime/file-system.md)'s methods:
   `Cannot open file: <code>.` for a file which cannot be opened, with the
   host's error code alone, such as `ENOENT` (or `Cannot open file.` if the
@@ -1399,7 +1409,9 @@ evaluated:
   the runtime's `` Method `.openWrite()` takes no keyword argument
   `<key>`. `` for any other,
   `` Keyword argument `append` must be a value of type `boolean`; got
-  `<actual>`. `` Each is located at the method call.
+  `<actual>`. `` Each is located at the method call. Each has a problem,
+  listed under [the problems of options and
+  I/O](#the-problems-of-options-and-io).
 * For the keyword argument `from` of the search methods of the array-like
   types (`locate` and its kin), `` Keyword argument `from` must be a value
   of type `int`; got `<actual>`. `` and, for a negative one, `` Keyword
@@ -1482,39 +1494,95 @@ which names its problem) and the compact `debug` form of any other pickle
 
 **What can be caught**, for now: every `Error` a `throw` throws, and the
 system's errors converted to problems so far, which are the entries above that
-name their problem (`Its problem is …`): the errors of values and calls, such
-as indexing, keys, slices, method and function arguments and their counts,
-keyword arguments, `void` where a value is needed, getters and methods a value
-lacks, unbound and non-variable names, and finished breakers; and the errors
-of arithmetic (operands of different types, division by zero, a negative
-exponent), of comparison (values of different types, `quant`s of different
-units), of conversion and coercion (`as`, and spreads), and of templates'
-holes. Every other runtime error in this catalog passes through a `catch`, as
-do a program's own syntax and AST errors and the errors found when a program
-is prepared (an unbound variable `fvi` finds first, an import of what is not
-there), which arise before it runs.
+name their problem (`Its problem is …`), or which [the problems of options and
+I/O](#the-problems-of-options-and-io) list: the errors of values and calls,
+such as indexing, keys, slices, method and function arguments and their
+counts, keyword arguments, `void` where a value is needed, getters and methods
+a value lacks, unbound and non-variable names, and finished breakers; the
+errors of arithmetic (operands of different types, division by zero, a
+negative exponent), of comparison (values of different types, `quant`s of
+different units), of conversion and coercion (`as`, and spreads), and of
+templates' holes; and the errors of options, of streams and files, of the
+data formats' writing (the encoding errors below), and of hashing. Every other
+runtime error in this catalog (the implementation's limits, say) passes
+through a `catch`, as does a syntax error which a call raises as the program
+runs (`parse` of text a format cannot parse), a program's own syntax and AST
+errors, and the errors found when a program is prepared (an unbound variable
+`fvi` finds first, an import of what is not there), which arise before it
+runs.
 
 **A system problem's payload** is a record of the facts its message is made
-from, each a Flan value by what it is: a name (of a type, a class, a
-method, a function, a key, an object, or a breaker), or a word from a small
-fixed set, is a `symbol`; a count, an index, a position, or a bound is an
-`int`; words or a phrase the message reads as is (what an argument must
-be, say), and a reference as a program writes it, are a `string`; a list
-of names is an `array` of `symbol`s; and a yes or no is a `boolean`. A
-field written with a `?` (`name?`) may be absent. A name is the bare name:
-a method's or a getter's name which is not an identifier is
-`@"get length"`, say, where its message writes it as a call in Flan does,
-`` `."get length"()` ``. A value the problem is about is described by its
-`type` and, for an object, its `class` (absent otherwise); what was wanted
-instead is `expected` (or `expectedClass` for a class), and a phrase saying
-what was given instead, where the message reads one, is `actual`. A
-conversion's target, being neither, is `toType` and `toClass`. The problems
-about one
-argument of a call share their first fields, `{ callee, name, index, ... }`:
-`callee` is `@method` for a method call and `@function` for a call of a
-built-in function (whose messages word the call as `` `<name>()` `` rather
+from, each a Flan value by what it is: a name (of a type, a class, a method, a
+function, a key, an object, or a breaker), or a word from a small fixed set,
+is a `symbol`; a count, an index, a position, or a bound is an `int`; words or
+a phrase the message reads as is (what an argument must be, say), and a
+reference as a program writes it, are a `string`; a list of names is an
+`array` of `symbol`s; and a yes or no is a `boolean`. A field written with a
+`?` (`name?`) may be absent. A name is the bare name: a method's or a getter's
+name which is not an identifier is `@"get length"`, say, where its message
+writes it as a call in Flan does, `` `."get length"()` ``. A value the problem
+is about is described by its `type` and, for an object, its `class` (absent
+otherwise); what was wanted instead is `expected` (or `expectedClass` for a
+class), and a phrase saying what was given instead, where the message reads
+one, is `actual`. A conversion's target, being neither, is `toType` and
+`toClass`. A data format is named by its name as a `symbol` (`format:
+@fval1`), a pickle's or a hash's tag and a `quant`'s unit are `symbol`s, and a
+host's error code is a `string` (`why`), its wording the host's. The problems
+about one argument of a call share their first fields, `{ callee, name, index,
+... }`: `callee` is `@method` for a method call and `@function` for a call of
+a built-in function (whose messages word the call as `` `<name>()` `` rather
 than `` `.<name>()` ``), `name` is the method's or function's name, and
 `index` the argument's position, counting from 1.
+
+### The problems of options and I/O
+
+The problems of the errors of options (print options, `--tty`, and keyword
+arguments), of streams and files, and of reading, which the entries above
+state in groups. The field `subject` says what the options are of, as the
+message words it: `@print` (`Print option`), `@keyword` (`Keyword
+argument`), or another name (`@tty`, `The tty option`). The field `why`
+holds what a host said went wrong, its error code alone (`EIO`, `ENOENT`):
+its wording is the host's, not the catalog's.
+
+* `` <Option> `<key>` must be a value of type `<expected>`; got
+  `<actual>`. `` -- `core.problem.OptionWrongType@1 { subject, key,
+  expected, type }`, `expected` an array of the type names.
+* `` <Option> `<key>` must be <expected>; got <actual>. `` --
+  `core.problem.OptionWrongValue@1 { subject, key, expected, actual }`,
+  `expected` and `actual` strings, the phrases the message reads.
+* `` <Option> `<key>` must be <expected>: <problem> `` --
+  `core.problem.OptionNotWellFormed@1 { subject, key, expected, why }`,
+  `expected` and `why` strings.
+* `` <Option> `<key>` must not be negative; got `<value>`. `` --
+  `core.problem.OptionNegative@1 { subject, key, value }`.
+* `` Cannot use the <option> `<key>` with the format `<format>`. `` --
+  `core.problem.OptionNotForFormat@1 { subject, key, format }`.
+* `` Cannot use the <option> `<key>` with `<other>`. `` --
+  `core.problem.OptionExcluded@1 { subject, key, other }`, `other` a string,
+  the other option as the message writes it (`toEnd: true`).
+* `` Unknown <option>: `<key>`. `` --
+  `core.problem.OptionUnknown@1 { subject, key }`.
+* `` Unknown <subject> color: `<name>`. `` and `` Unknown <subject> width:
+  `<name>`. `` -- `core.problem.ColorUnknown@1 { subject, name }` and
+  `core.problem.WidthUnknown@1 { subject, name }`.
+* `` Unknown print format: `<name>`. ``, `` Unknown print layout:
+  `<name>`. ``, and `` Unknown read split: `<name>`. `` --
+  `core.problem.PrintFormatUnknown@1 { name }`,
+  `core.problem.PrintLayoutUnknown@1 { name }`, and
+  `core.problem.ReadSplitUnknown@1 { name }`.
+* `` Cannot use a `border` palette entry without a print option `width` of
+  a number of columns. `` -- `core.problem.BorderWithoutWidth@1 {}`.
+* `Cannot print a string with an unpaired surrogate.` --
+  `core.problem.UnpairedSurrogateNotPrintable@1 {}`.
+* `` Cannot read from `<stream>`: <problem>. `` --
+  `core.problem.StreamReadFailed@1 { object?, why }`, `object` the stream's
+  name (absent for one with none).
+* `Cannot open file: <code>.` and `Cannot open file.` --
+  `core.problem.FileOpenFailed@1 { why? }`, `why` absent when the host gave
+  no code.
+* `Cannot read: <problem>.` -- A tool's own input failing, which the tool
+  names before the message (see [In `fvi`](#in-fvi)):
+  `core.problem.ReadFailed@1 { why }`.
 
 ### FVAL1 encoding errors
 
@@ -1531,11 +1599,19 @@ location only when it comes from a method call, such as a data format's
 `write`:
 
 * `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag.
+  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
+  `format: @fval1` and `kind: @pickle`.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
+  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
+  `format: @fval1` and `kind: @hash`.
 * `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit.
+  Its problem is `core.problem.QuantUnitNotWritable@1 { format, unit }`, with
+  `format: @fval1`.
 * `` Cannot write a value of type `<type>` as FVAL1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects),
   which is not data: `<type>` is `iota` or `object`.
+  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
+  `format: @fval1`.
 
 ### FVJ1 encoding errors
 
@@ -1547,34 +1623,47 @@ message has a location only when it comes from a method call:
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
   of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
   this way, and so are the [runtime library](../runtime)'s values.
+  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
+  `format: @fvj1` and `kind: @pickle`.
 * `` Cannot write a value of type `<type>` as FVJ1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects),
   as for FVAL1 above.
+  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
+  `format: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
   `Bytes@1`, `Hash@1`, `SpecialNumber@1`, `Symbol@1`, and `Undefined@1`),
   which read back as a value of that type rather than as a pickle.
+  Its problem is `core.problem.Fvj1TagIsStandardType@1 { tag }`.
 * `` Cannot write a pickle tagged `<tag>` as FVJ1: <problem> `` -- The tag
   is one of the [standard pickle
   tags](../data-model/standard-pickle-tags.md), whose pickles FVJ1 writes
   as the tag's state, and the payload is not one the tag takes. `<problem>`
   is one of the [payload problems](#payload-problems).
+  Its problem is `core.problem.Fvj1PayloadInvalid@1 { tag, detail }`,
+  `detail` a string, the payload problem as the message reads it.
 * `` Cannot write a pickle tagged `<tag>` as FVJ1: the tag is FVJ1's form of
   a `quant`, written `#quant[<unit>: <int>]`. `` -- The tag is FVJ1's tag of
   one of the [standard quant units](../data-model/quant.md#overview-and-semantics)
   (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`),
   which reads back as a `quant` rather than as a pickle. `<unit>` is the
   unit whose tag it is.
+  Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag, unit }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
   outside the [tag syntax](../data-model/README.md#tags), as for
   FVAL1 above.
+  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
+  `format: @fvj1` and `kind: @hash`.
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only
   for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`. `` -- A
   `quant` whose unit is not one of the standard quant units.
+  Its problem is `core.problem.Fvj1QuantUnitUnsupported@1 { unit, units }`,
+  `units` an array of the standard units.
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: expected a value of
   type `int`; got `float`. `` -- A `quant` under one of the standard quant
   units whose value is a `float`.
+  Its problem is `core.problem.Fvj1QuantValueNotInt@1 { unit, type }`.
 
 #### Payload problems
 
@@ -1609,9 +1698,14 @@ has a location only when it comes from a method call:
   form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
   `hash`, `pickle` (the [runtime library](../runtime)'s values
   included), `iota`, and `object`.
+  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
+  `format: @json`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
+  Its problem is `core.problem.JsonFloatNotWritable@1 { text }`, `text` a
+  string, the float as Flan writes it.
 * `Cannot write an array with holes as JSON.`
+  Its problem is `core.problem.JsonHolesNotWritable@1 {}`.
 
 ## In `fvi`
 

@@ -1,6 +1,7 @@
 #
 # The system's errors converted to problems so far (those of values and
-# calls, and of arithmetic, comparison, conversion, and templates): each is
+# calls; of arithmetic, comparison, conversion, and templates; and of the data
+# formats' writing, hashing, options, streams, and files): each is
 # an `Error` a `catch` catches, whose problem is `core.problem.<Name>@1`, its
 # payload the facts its message is made from (see the errors catalog), and
 # whose message, from `core:errors`' `messageOf`, is the text the error
@@ -192,6 +193,107 @@ $ fvi --no-read --write-format=compact 'try { => 1 as @nope } catch (e) { => [e.
 
 $ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
 [#core.problem.TemplateUnknownDirective@1{directive:@nope},"program@10+8"]
+--
+
+#
+# The errors of the data formats' writing, hashing, and options, converted to
+# problems the same way. A format's name is a `symbol`, as is a tag or a
+# unit; an option problem's `subject` says what the options are of.
+#
+
+io.flan:
+import { messageOf } from core:errors
+import { fval1, fvj1, json } from core:dataFormats
+import { iota, stdout } from cap:
+
+fn caught(thunk) {
+  return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+}
+
+caught(fn () => json.write(stdout, 1))
+caught(fn () => fval1.write(stdout, iota()))
+caught(fn () => fvj1.write(stdout, iota()))
+caught(fn () => fval1.write(stdout, json))
+caught(fn () => fvj1.write(stdout, json))
+caught(fn () => fval1.write(stdout, #quant["a b": 1]))
+caught(fn () => fvj1.write(stdout, #Bytes@1(1)))
+caught(fn () => fvj1.write(stdout, #EpochDay@1(1)))
+caught(fn () => fvj1.write(stdout, #KeyPair@1(1)))
+caught(fn () => fvj1.write(stdout, #quant[m: 1]))
+caught(fn () => fvj1.write(stdout, #quant[epochDay: 1.]))
+caught(fn () => json.write(stdout, nan))
+caught(fn () => json.write(stdout, [1., void]))
+caught(fn () => "x".hash(@sha256))
+caught(fn () => "x".hash(@nope))
+caught(fn () => fval1.write(stdout, 1, layout: @nope))
+caught(fn () => fval1.write(stdout, 1, layout: 1))
+caught(fn () => fval1.write(stdout, 1, width: 5))
+caught(fn () => fval1.write(stdout, 1, width: @nope))
+caught(fn () => json.write(stdout, 1., prefixed: true))
+caught(fn () => stdout.printStr("\u{d800}"))
+--
+
+$ fvi --no-read --write-format=compact --load-from=io.flan
+[#core.problem.TypeNotWritable@1{format:@json,type:@int},"Cannot write a value of type `int` as JSON."]
+[#core.problem.TypeNotWritable@1{format:@fval1,type:@iota},"Cannot write a value of type `iota` as FVAL1."]
+[#core.problem.TypeNotWritable@1{format:@fvj1,type:@iota},"Cannot write a value of type `iota` as FVJ1."]
+[#core.problem.TagNotWritable@1{format:@fval1,kind:@pickle,tag:@core.DataFormat},"Cannot write the pickle tag `core.DataFormat` as FVAL1."]
+[#core.problem.TagNotWritable@1{format:@fvj1,kind:@pickle,tag:@core.DataFormat},"Cannot write the pickle tag `core.DataFormat` as FVJ1."]
+[#core.problem.QuantUnitNotWritable@1{format:@fval1,unit:@"a b"},"Cannot write the quant unit `a b` as FVAL1."]
+[#core.problem.Fvj1TagIsStandardType@1{tag:@Bytes@1},"Cannot write a pickle tagged `Bytes@1` as FVJ1: the tag conflicts with an FVJ1 standard type."]
+[#core.problem.Fvj1TagIsQuantForm@1{tag:@EpochDay@1,unit:@epochDay},"Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochDay: <int>]`."]
+[#core.problem.Fvj1PayloadInvalid@1{detail:"expected a value of type `record`; got `int`.",tag:@KeyPair@1},"Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `int`."]
+[#core.problem.Fvj1QuantUnitUnsupported@1{unit:@m,units:[@epochNsec,@epochDay,@durationNsec,@durationDay]},"Cannot write a `quant` with the unit `m` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`."]
+[#core.problem.Fvj1QuantValueNotInt@1{type:@float,unit:@epochDay},"Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`."]
+[#core.problem.JsonFloatNotWritable@1{text:"nan"},"Cannot write the float `nan` as JSON."]
+[#core.problem.JsonHolesNotWritable@1{},"Cannot write an array with holes as JSON."]
+[#core.problem.NotHashable@1{algorithm:@sha256,type:@string},"Cannot hash a value of type `string` with `sha256`."]
+[#core.problem.HashAlgorithmUnknown@1{algorithm:@nope},"Unknown hash algorithm: `nope`."]
+[#core.problem.PrintLayoutUnknown@1{name:@nope},"Unknown print layout: `nope`."]
+[#core.problem.OptionWrongType@1{expected:[@symbol],key:@layout,subject:@keyword,type:@int},"Keyword argument `layout` must be a value of type `symbol`; got `int`."]
+[#core.problem.OptionWrongValue@1{actual:"5",expected:"an integer from 50 through 10000, or `@none`",key:@width,subject:@print},"Print option `width` must be an integer from 50 through 10000, or `@none`; got 5."]
+[#core.problem.WidthUnknown@1{name:@nope,subject:@keyword},"Unknown width: `nope`."]
+[#core.problem.OptionNotForFormat@1{format:@json,key:@prefixed,subject:@keyword},"Cannot use the keyword argument `prefixed` with the format `json`."]
+[#core.problem.UnpairedSurrogateNotPrintable@1{},"Cannot print a string with an unpaired surrogate."]
+--
+
+#
+# The errors of streams and files, and of reading: a closed stream, a file
+# which cannot be opened (its `why` the host's error code), and the read
+# keyword arguments.
+#
+
+empty.txt: values
+""
+--
+
+read.flan:
+import { fileSystem, stdin, stdout } from cap:
+import { messageOf } from core:errors
+import { fval1, string } from core:dataFormats
+
+fn show(thunk) {
+  const result = try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+
+  fval1.write(stdout, result, layout: @compact)
+}
+
+show(fn () => string.read(stdin, split: @nope))
+show(fn () => string.read(stdin, split: @newlineTerminated, toEnd: true))
+show(fn () => fileSystem.openRead("no/such/file.txt"))
+stdin.close()
+show(fn () => string.read(stdin))
+--
+
+$ flan read.flan < empty.txt
+[#core.problem.ReadSplitUnknown@1{name:@nope},"Unknown read split: `nope`."]
+[#core.problem.OptionExcluded@1{key:@split,other:"toEnd: true",subject:@keyword},"Cannot use the keyword argument `split` with `toEnd: true`."]
+[#core.problem.FileOpenFailed@1{why:"ENOENT"},"Cannot open file: ENOENT."]
+[#core.problem.StreamClosed@1{kind:@input,object:@stdin},"Cannot read from `stdin`: it is closed."]
+--
+
+$ fvi --no-read --write-format=compact 'try { => dataFormats.json.write(stdout, 1) } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+[#core.problem.TypeNotWritable@1{format:@json,type:@int},"program@9+33"]
 --
 
 #

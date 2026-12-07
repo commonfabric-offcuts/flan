@@ -875,10 +875,15 @@ errors of values and calls, such as an index out of range
 or getter a value lacks, a wrong argument or count of arguments, and `void`
 where a value is needed; and the errors of arithmetic, comparison, conversion
 and coercion, and templates, such as division by zero
-(`core.problem.DivisionByZero@1 {}`) and operands of different types (the
-[errors catalog](./errors.md#runtime-errors) names each one's problem). Every
-other runtime error passes through a `try` uncaught, as it did before, and so
-do a program's own syntax errors, which arise before it runs.
+(`core.problem.DivisionByZero@1 {}`) and operands of different types; and
+the errors of options, streams and files, the data formats' writing, and
+hashing, such as a value JSON cannot write
+(`core.problem.TypeNotWritable@1 { format, type }`) (the [errors
+catalog](./errors.md#runtime-errors) names each one's problem). Every other
+runtime error passes through a `try` uncaught, as it did before (the
+implementation's limits, say), and so does a syntax error which a call raises
+as the program runs (`parse` of text a format cannot parse), and a program's
+own syntax errors, which arise before it runs.
 
 ### Functions
 

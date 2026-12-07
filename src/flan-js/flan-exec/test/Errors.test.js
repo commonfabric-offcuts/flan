@@ -198,6 +198,7 @@ describe('evaluation', () => {
     ${'1.5 as @int'}                  | ${'NotConvertibleExactly'}
     ${'1 as @nope'}                   | ${'AsUnknownType'}
     ${'`$nope{1}`'}                   | ${'TemplateUnknownDirective'}
+    ${'"x".hash(@nope)'}              | ${'HashAlgorithmUnknown'}
   `('a `catch` catches $text as `$name`', ({ text, name }) => {
     const result = run(`try { => ${text} } catch (e) { => e.problem }`);
 
@@ -257,8 +258,9 @@ describe('evaluation', () => {
     });
 
   test('other runtime errors pass through', () => {
-    expect(() => run('try { => "x".hash(@nope) } catch (e) { => 0 }'))
-      .toThrow(FlanRuntimeError);
+    expect(() => run('import { fval1 } from core:dataFormats\n'
+      + 'try { => fval1.parse("[") } catch (e) { => 0 }'))
+      .toThrow(FlanSyntaxError);
   });
 
   test('breakers pass through, and `finally` runs on each way out', () => {

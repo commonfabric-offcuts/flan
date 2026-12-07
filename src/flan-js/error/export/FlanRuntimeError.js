@@ -698,9 +698,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1BadPayload(problem) {
-    return new FlanRuntimeError(
-      `Cannot write a pickle tagged \`${problem.tag}\` as FVJ1: `
-        + problem.detail);
+    return FlanRuntimeError.ofProblem('Fvj1PayloadInvalid',
+      { tag: problem.tag, detail: problem.detail });
   }
 
   /**
@@ -712,9 +711,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1TagIsStandardType(tag) {
-    return new FlanRuntimeError(
-      `Cannot write a pickle tagged \`${tag}\` as FVJ1: the tag conflicts`
-        + ' with an FVJ1 standard type.');
+    return FlanRuntimeError.ofProblem('Fvj1TagIsStandardType', { tag });
   }
 
   /**
@@ -727,9 +724,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1TagIsQuantForm(tag, unit) {
-    return new FlanRuntimeError(
-      `Cannot write a pickle tagged \`${tag}\` as FVJ1: the tag is FVJ1's`
-        + ` form of a \`quant\`, written \`#quant[${unit}: <int>]\`.`);
+    return FlanRuntimeError.ofProblem('Fvj1TagIsQuantForm', { tag, unit });
   }
 
   /**
@@ -741,12 +736,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1QuantUnitNotEncodable(unit, units) {
-    const quoted = units.map((u) => `\`${u}\``);
-    const list   = `${quoted.slice(0, -1).join(', ')}, and ${quoted.at(-1)}`;
-
-    return new FlanRuntimeError(
-      `Cannot write a \`quant\` with the unit \`${unit}\` as FVJ1: FVJ1 has`
-        + ` a form only for ${list}.`);
+    return FlanRuntimeError.ofProblem('Fvj1QuantUnitUnsupported',
+      { unit, units });
   }
 
   /**
@@ -758,9 +749,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1QuantValueNotInt(unit, typeName) {
-    return new FlanRuntimeError(
-      `Cannot write a \`quant\` with the unit \`${unit}\` as FVJ1: expected`
-        + ` a value of type \`int\`; got \`${typeName}\`.`);
+    return FlanRuntimeError.ofProblem('Fvj1QuantValueNotInt',
+      { unit, type: typeName });
   }
 
   /**
@@ -771,8 +761,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1TagNotEncodable(tag) {
-    return new FlanRuntimeError(
-      `Cannot write the pickle tag \`${tag}\` as FVJ1.`);
+    return FlanRuntimeError.ofProblem('TagNotWritable',
+      { format: 'fvj1', kind: 'pickle', tag });
   }
 
   /**
@@ -784,8 +774,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1HashTagNotEncodable(tag) {
-    return new FlanRuntimeError(
-      `Cannot write the hash tag \`${tag}\` as FVJ1.`);
+    return FlanRuntimeError.ofProblem('TagNotWritable',
+      { format: 'fvj1', kind: 'hash', tag });
   }
 
   /**
@@ -797,8 +787,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fval1HashTagNotWritable(tag) {
-    return new FlanRuntimeError(
-      `Cannot write the hash tag \`${tag}\` as FVAL1.`);
+    return FlanRuntimeError.ofProblem('TagNotWritable',
+      { format: 'fval1', kind: 'hash', tag });
   }
 
   /**
@@ -810,8 +800,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fval1QuantUnitNotWritable(unit) {
-    return new FlanRuntimeError(
-      `Cannot write the quant unit \`${unit}\` as FVAL1.`);
+    return FlanRuntimeError.ofProblem('QuantUnitNotWritable',
+      { format: 'fval1', unit });
   }
 
   /**
@@ -824,8 +814,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fval1PickleTagNotWritable(tag) {
-    return new FlanRuntimeError(
-      `Cannot write the pickle tag \`${tag}\` as FVAL1.`);
+    return FlanRuntimeError.ofProblem('TagNotWritable',
+      { format: 'fval1', kind: 'pickle', tag });
   }
 
   /**
@@ -835,8 +825,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fval1CannotWriteType(typeName) {
-    return new FlanRuntimeError(
-      `Cannot write a value of type \`${typeName}\` as FVAL1.`);
+    return FlanRuntimeError.ofProblem('TypeNotWritable',
+      { format: 'fval1', type: typeName });
   }
 
   /**
@@ -846,8 +836,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static fvj1CannotWriteType(typeName) {
-    return new FlanRuntimeError(
-      `Cannot write a value of type \`${typeName}\` as FVJ1.`);
+    return FlanRuntimeError.ofProblem('TypeNotWritable',
+      { format: 'fvj1', type: typeName });
   }
 
   /**
@@ -860,8 +850,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotHashType(typeName, name) {
-    return new FlanRuntimeError(
-      `Cannot hash a value of type \`${typeName}\` with \`${name}\`.`);
+    return FlanRuntimeError.ofProblem('NotHashable',
+      { type: typeName, algorithm: name });
   }
 
   /**
@@ -872,8 +862,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static jsonCannotWriteType(typeName) {
-    return new FlanRuntimeError(
-      `Cannot write a value of type \`${typeName}\` as JSON.`);
+    return FlanRuntimeError.ofProblem('TypeNotWritable',
+      { format: 'json', type: typeName });
   }
 
   /**
@@ -884,8 +874,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static jsonCannotWriteFloat(text) {
-    return new FlanRuntimeError(
-      `Cannot write the float \`${text}\` as JSON.`);
+    return FlanRuntimeError.ofProblem('JsonFloatNotWritable', { text });
   }
 
   /**
@@ -894,7 +883,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static jsonCannotWriteHoles() {
-    return new FlanRuntimeError('Cannot write an array with holes as JSON.');
+    return FlanRuntimeError.ofProblem('JsonHolesNotWritable', {});
   }
 
   /**
@@ -1041,8 +1030,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotPrintUnpairedSurrogate() {
-    return new FlanRuntimeError(
-      'Cannot print a string with an unpaired surrogate.');
+    return FlanRuntimeError.ofProblem('UnpairedSurrogateNotPrintable', {});
   }
 
   /**
@@ -1055,11 +1043,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static inputReadFailed(objectName, problem) {
-    const stream = (objectName === null)
-      ? 'an input stream'
-      : `\`${objectName}\``;
-
-    return new FlanRuntimeError(`Cannot read from ${stream}: ${problem}.`);
+    return FlanRuntimeError.ofProblem('StreamReadFailed',
+      { object: objectName, why: problem });
   }
 
   /**
@@ -1072,12 +1057,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static streamClosed(objectName, input) {
-    const kind   = input ? 'an input stream' : 'an output stream';
-    const stream = (objectName === null) ? kind : `\`${objectName}\``;
-    const verb   = input ? 'read from' : 'write to';
-
-    return new FlanRuntimeError(
-      `Cannot ${verb} ${stream}: it is closed.`);
+    return FlanRuntimeError.ofProblem('StreamClosed',
+      { object: objectName, kind: input ? 'input' : 'output' });
   }
 
   /**
@@ -1090,7 +1071,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotRead(problem) {
-    return new FlanRuntimeError(`Cannot read: ${problem}.`);
+    return FlanRuntimeError.ofProblem('ReadFailed', { why: problem });
   }
 
   /**
@@ -1102,9 +1083,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static cannotOpenFile(problem = null) {
-    return new FlanRuntimeError((problem === null)
-      ? 'Cannot open file.'
-      : `Cannot open file: ${problem}.`);
+    return FlanRuntimeError.ofProblem('FileOpenFailed', { why: problem });
   }
 
   /**
@@ -1118,9 +1097,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static optionNotForFormat(key, format, subject) {
-    return new FlanRuntimeError(
-      `Cannot use the ${FlanRuntimeError.#optionNoun(subject)}`
-      + ` \`${key}\` with the format \`${format}\`.`);
+    return FlanRuntimeError.ofProblem('OptionNotForFormat',
+      { subject, key, format });
   }
 
   /**
@@ -1135,9 +1113,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static optionWithOption(key, other, subject) {
-    return new FlanRuntimeError(
-      `Cannot use the ${FlanRuntimeError.#optionNoun(subject)}`
-      + ` \`${key}\` with \`${other}\`.`);
+    return FlanRuntimeError.ofProblem('OptionExcluded',
+      { subject, key, other });
   }
 
   /**
@@ -1157,32 +1134,45 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static optionType(key, expectedTypeNames, actualTypeName, subject) {
-    const expected = expectedTypeNames.map((n) => `\`${n}\``).join(' or ');
-
-    return new FlanRuntimeError(
-      `${FlanRuntimeError.#optionStart(subject)} \`${key}\` must`
-      + ` be a value of type ${expected}; got \`${actualTypeName}\`.`);
+    return FlanRuntimeError.ofProblem('OptionWrongType',
+      { subject, key, expected: expectedTypeNames, type: actualTypeName });
   }
 
   /**
    * An option whose value is of the right type and is not one the option
-   * takes: a width out of range, or a palette record which is not
-   * well-formed.
+   * takes, such as a width out of range: the counterpart of
+   * {@link FlanRuntimeError.methodArgValue} for an option.
    *
    * @param {string} key The option's key.
    * @param {string} expected What the value must be, as it reads after
    *   "must be".
-   * @param {string} problem What is wrong with the value given, as it reads
-   *   after a semicolon or a colon: `got 12` or a palette's problem.
-   * @param {string} joiner What joins the two: `;` or `:`.
+   * @param {string} actual What it is, as it reads after "got".
    * @param {string} subject What the options are of (see
    *   {@link FlanRuntimeError.optionType}).
    * @returns {FlanRuntimeError} The error.
    */
-  static optionValue(key, expected, problem, joiner, subject) {
-    return new FlanRuntimeError(
-      `${FlanRuntimeError.#optionStart(subject)} \`${key}\` must`
-      + ` be ${expected}${joiner} ${problem}`);
+  static optionWrongValue(key, expected, actual, subject) {
+    return FlanRuntimeError.ofProblem('OptionWrongValue',
+      { subject, key, expected, actual });
+  }
+
+  /**
+   * An option whose value is of the right type and is not well-formed as
+   * what the option takes, where what is wrong with it is a sentence of its
+   * own, such as a palette record which is not one: the counterpart of
+   * {@link FlanRuntimeError.methodArgProblem} for an option.
+   *
+   * @param {string} key The option's key.
+   * @param {string} expected What the value must be, as it reads after
+   *   "must be".
+   * @param {string} why What is wrong with it, as a sentence of its own.
+   * @param {string} subject What the options are of (see
+   *   {@link FlanRuntimeError.optionType}).
+   * @returns {FlanRuntimeError} The error.
+   */
+  static optionNotWellFormed(key, expected, why, subject) {
+    return FlanRuntimeError.ofProblem('OptionNotWellFormed',
+      { subject, key, expected, why });
   }
 
   /**
@@ -1198,9 +1188,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static optionNegative(key, value, subject) {
-    return new FlanRuntimeError(
-      `${FlanRuntimeError.#optionStart(subject)} \`${key}\` must not`
-      + ` be negative; got \`${value}\`.`);
+    return FlanRuntimeError.ofProblem('OptionNegative',
+      { subject, key, value });
   }
 
   /**
@@ -1210,9 +1199,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static printBorderNeedsWidth() {
-    return new FlanRuntimeError(
-      'Cannot use a `border` palette entry without a print option `width`'
-      + ' of a number of columns.');
+    return FlanRuntimeError.ofProblem('BorderWithoutWidth', {});
   }
 
   /**
@@ -1225,9 +1212,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unknownPrintColor(name, subject) {
-    return new FlanRuntimeError(
-      `Unknown ${FlanRuntimeError.#subjectWord(subject)}color:`
-      + ` \`${name}\`.`);
+    return FlanRuntimeError.ofProblem('ColorUnknown', { subject, name });
   }
 
   /**
@@ -1239,9 +1224,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unknownPrintWidth(name, subject) {
-    return new FlanRuntimeError(
-      `Unknown ${FlanRuntimeError.#subjectWord(subject)}width:`
-      + ` \`${name}\`.`);
+    return FlanRuntimeError.ofProblem('WidthUnknown', { subject, name });
   }
 
   /**
@@ -1251,7 +1234,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unknownPrintFormat(name) {
-    return new FlanRuntimeError(`Unknown print format: \`${name}\`.`);
+    return FlanRuntimeError.ofProblem('PrintFormatUnknown', { name });
   }
 
   /**
@@ -1261,7 +1244,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unknownPrintLayout(name) {
-    return new FlanRuntimeError(`Unknown print layout: \`${name}\`.`);
+    return FlanRuntimeError.ofProblem('PrintLayoutUnknown', { name });
   }
 
   /**
@@ -1274,8 +1257,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unknownOption(key, subject) {
-    return new FlanRuntimeError(
-      `Unknown ${FlanRuntimeError.#optionNoun(subject)}: \`${key}\`.`);
+    return FlanRuntimeError.ofProblem('OptionUnknown', { subject, key });
   }
 
   /**
@@ -1286,7 +1268,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unknownReadSplit(name) {
-    return new FlanRuntimeError(`Unknown read split: \`${name}\`.`);
+    return FlanRuntimeError.ofProblem('ReadSplitUnknown', { name });
   }
 
   /**
@@ -1415,7 +1397,7 @@ export class FlanRuntimeError extends FlanError {
    * A method argument of the right type which is not well-formed as what
    * the method takes in that place, where what is wrong with it is a
    * problem of its own, such as a palette record with a color which is not
-   * a color: the counterpart of {@link FlanRuntimeError.optionValue}
+   * a color: the counterpart of {@link FlanRuntimeError.optionNotWellFormed}
    * with a `:` for an argument.
    *
    * @param {string} name The method's bare name, without the dot (the
@@ -1589,7 +1571,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unknownHashAlgorithm(name) {
-    return new FlanRuntimeError(`Unknown hash algorithm: \`${name}\`.`);
+    return FlanRuntimeError.ofProblem('HashAlgorithmUnknown',
+      { algorithm: name });
   }
 
   /**
@@ -1704,55 +1687,6 @@ export class FlanRuntimeError extends FlanError {
     const where = `${path ?? ''}@${start}`;
 
     return (length > 0) ? `${where}+${length}` : where;
-  }
-
-  /**
-   * Gets the start of a message about one option of an options record:
-   * `Print option` for print options, `Keyword argument` for a method's
-   * keyword arguments; for another subject, `The <subject> option`, the
-   * subject being a name which is written as it is.
-   *
-   * @param {string} subject What the options are of.
-   * @returns {string} The start of the message.
-   */
-  static #optionStart(subject) {
-    switch (subject) {
-      case 'keyword': {
-        return 'Keyword argument';
-      }
-
-      case 'print': {
-        return 'Print option';
-      }
-
-      default: {
-        return `The ${subject} option`;
-      }
-    }
-  }
-
-  /**
-   * Gets what an option is called, after "the", for what the options are of
-   * (see {@link FlanRuntimeError.optionType}): `keyword argument` for
-   * a method's keyword arguments, and otherwise `<subject> option`.
-   *
-   * @param {string} subject What the options are of.
-   * @returns {string} The noun phrase.
-   */
-  static #optionNoun(subject) {
-    return (subject === 'keyword') ? 'keyword argument' : `${subject} option`;
-  }
-
-  /**
-   * Gets the word naming what the options are of, as it reads before a noun
-   * such as "color", with a space after it; or nothing for a method's keyword
-   * arguments, which are not named so.
-   *
-   * @param {string} subject What the options are of.
-   * @returns {string} The word and a space, or the empty string.
-   */
-  static #subjectWord(subject) {
-    return (subject === 'keyword') ? '' : `${subject} `;
   }
 
 
