@@ -157,8 +157,8 @@ alike (see [nesting depth](#nesting-depth)). For Flan programs it states
 source nesting to 256 levels, through every form that nests (see the same
 section), which the conformance suite tests and which is met with about twice
 that to spare; and recursion to 256 calls deep (see [recursion
-depth](#recursion-depth)), which the shapes tested reach from about 440 to
-about 1,200 calls deep, by the shape of the function's body.
+depth](#recursion-depth)), which the shapes tested reach from about 360 to
+about 1,140 calls deep, by the shape of the function's body.
 
 ### Nesting depth
 
@@ -269,22 +269,22 @@ Recursion is guaranteed to **256 calls** deep, from a program's top level,
 for each of the shapes in the table below, which the conformance suite tests.
 How far a function reaches past that depends on how deeply its call is
 nested in its body, as the table shows. The shapes are written as they are
-measured, `=>` results included, though the
-[style guide](./flan/style.md) would write some of them otherwise. Past what the stack holds, the run
-ends with the engine's own error, as for [nesting](#nesting-depth): V8's
+measured, `=>` results included, though the [style guide](./flan/style.md)
+would write some of them otherwise. Past what the stack holds, the run ends
+with the engine's own error, as for [nesting](#nesting-depth): V8's
 `RangeError: Maximum call stack size exceeded`, as a stack trace on stderr,
 and status `1`.
 
 | Recursion | Deepest that works |
 |-----------|--------------------|
-| `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,200 calls |
-| Two functions calling each other, as above | about 1,200 calls |
-| `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 950 calls |
-| `fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }` | about 790 calls |
-| `fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }` | about 780 calls |
-| `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }` | about 670 calls |
-| `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 590 calls |
-| `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 440 calls |
+| `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,140 calls |
+| Two functions calling each other, as above | about 1,140 calls |
+| `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 920 calls |
+| `fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }` | about 770 calls |
+| `fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }` | about 750 calls |
+| `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }` | about 650 calls |
+| `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 570 calls |
+| `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 360 calls |
 
 The figures are for the binary, called from the program's top level; only
 the 256 calls above are promised.

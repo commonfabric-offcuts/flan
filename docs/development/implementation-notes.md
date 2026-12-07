@@ -172,7 +172,7 @@ has without writing them) is imports of the program's, in its AST.
 `@this/cli-common`'s `CommandLinePrelude.importsOf()` makes them from the
 host's import resolution, before any vat: an import of each name a vat's
 `cap:` would bind (`Vat.capNamesOf()`), of `intrinsics`, and the namespace
-imports `base`, `dataFormats`, and `tty`, with no spans. `fvi` and `flan`
+imports `base`, `dataFormats`, `errors`, and `tty`, with no spans. `fvi` and `flan`
 make their resolution first, then parse a command-line program with them
 as its `prelude` (`FlanParser.parseTopLevelProgram()`,
 `parseEvalProgram()`), then make the vat from the same resolution. The

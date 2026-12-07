@@ -57,7 +57,7 @@ A program given with `--eval` (as text, not an AST) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude):
 imports it has without writing them, the first of its imports, of every
 name `cap:` binds, of `intrinsics`, and of the namespaces `base`,
-`dataFormats`, and `tty` (so `dataFormats.json`); their names are declared
+`dataFormats`, `errors`, and `tty` (so `dataFormats.json`); their names are declared
 as any import's are. A program from a file (or `-`, stdin), or given as an
 AST, has no prelude.
 

@@ -3,10 +3,10 @@
 # (`fvi '<program>'`, `flan --eval '<program>'`) has without writing them,
 # the first of its imports. They are every name `cap:` binds; `intrinsics`,
 # the intrinsics object, from `core:intrinsics`; and the namespace imports
-# `base`, `dataFormats`, and `tty`, of `core:base`, `core:dataFormats`, and
-# `core:tty`. Being imports, their names may not be declared or imported
-# again, and those the program uses are in its AST. A program from a file,
-# or given as an AST, has none.
+# `base`, `dataFormats`, `errors`, and `tty`, of `core:base`,
+# `core:dataFormats`, `core:errors`, and `core:tty`. Being imports, their
+# names may not be declared or imported again, and those the program uses
+# are in its AST. A program from a file, or given as an AST, has none.
 #
 
 unimported.flan:
@@ -63,12 +63,13 @@ $ fvi --no-read --write-format=compact 'import { intrinsics: i } from core:intri
 [true,@Intrinsics]
 --
 
-$ fvi --no-read --write-format=compact 'import { Function } from core:base; import { json } from core:dataFormats; import { modeOf } from core:tty; [base.Function :==: Function, dataFormats.json :==: json, tty.modeOf :==: modeOf]'
-[true,true,true]
+$ fvi --no-read --write-format=compact 'import { Function } from core:base; import { json } from core:dataFormats; import { messageOf } from core:errors; import { modeOf } from core:tty; [base.Function :==: Function, dataFormats.json :==: json, errors.messageOf :==: messageOf, tty.modeOf :==: modeOf]'
+[true,true,true,true]
 --
 
-$ flan --eval 'import { Function } from core:base; import { json } from core:dataFormats; import { modeOf } from core:tty; => [base.Function :==: Function, dataFormats.json :==: json, tty.modeOf :==: modeOf]'
+$ flan --eval 'import { Function } from core:base; import { json } from core:dataFormats; import { messageOf } from core:errors; import { modeOf } from core:tty; => [base.Function :==: Function, dataFormats.json :==: json, errors.messageOf :==: messageOf, tty.modeOf :==: modeOf]'
 [
+  true,
   true,
   true,
   true
@@ -79,6 +80,17 @@ $ fvi --no-read --write-format=compact 'dataFormats.json.write(stdout, [1.5], la
 [1.5]
 @Function
 @dark
+--
+
+$ fvi --no-read --write-format=compact 'try { [1][5] } catch (e) { => [errors.messageOf(e), errors.locationOf(e.stack[0][@span])] }'
+["Index 5 out of range (length 1).","program@6+6"]
+--
+
+$ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@locationOf], errors.messageOf(#core.problem.IndexOutOfRange@1 { index: 2, length: 0 })]'
+[
+  true,
+  "Index 2 out of range (length 0)."
+]
 --
 
 #
@@ -133,6 +145,13 @@ stderr:
 program:1:7: Cannot declare `dataFormats` twice.
 --
 exit 2
+
+$ flan --eval 'const errors = []; => errors'
+--
+stderr:
+program:1:7: Cannot declare `errors` twice.
+--
+exit 1
 
 $ fvi --no-read 'import { stdout } from cap:; stdout'
 --

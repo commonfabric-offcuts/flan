@@ -212,8 +212,8 @@ when the program is prepared, before any of it is evaluated. A program
 given on a command line (`fvi '...'`, `flan --eval '...'`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude):
 imports it has without writing them, the first of its imports, of the names
-of `cap:`, of `intrinsics`, and of the namespaces `base`, `dataFormats`, and
-`tty`; their names are declared as any import's are.
+of `cap:`, of `intrinsics`, and of the namespaces `base`, `dataFormats`,
+`errors`, and `tty`; their names are declared as any import's are.
 
 ```
 $ flan --eval 'import { json } from core:dataFormats

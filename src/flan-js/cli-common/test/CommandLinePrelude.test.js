@@ -33,6 +33,7 @@ describe('.NAMESPACES', () => {
     expect(CommandLinePrelude.NAMESPACES).toStrictEqual([
       ['base', 'core:base'],
       ['dataFormats', 'core:dataFormats'],
+      ['errors', 'core:errors'],
       ['tty', 'core:tty']
     ]);
     expect(Object.isFrozen(CommandLinePrelude.NAMESPACES)).toBe(true);
@@ -51,6 +52,7 @@ describe('importsOf()', () => {
       ['core:intrinsics', null],
       ['core:base', 'base'],
       ['core:dataFormats', 'dataFormats'],
+      ['core:errors', 'errors'],
       ['core:tty', 'tty']
     ]);
     expect(prelude[0].bindings.map((b) => b.name))

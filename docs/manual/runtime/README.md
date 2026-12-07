@@ -104,7 +104,7 @@ names beside the imports, as `fvi` binds `it`. A program given on a command
 line has the
 [command-line prelude](./imports.md#the-command-line-prelude): imports of
 the names of `cap:`, of `intrinsics`, and of the `core:` namespaces `base`,
-`dataFormats`, and `tty`, which it has without writing them. A program
+`dataFormats`, `errors`, and `tty`, which it has without writing them. A program
 binds names of its own with
 [`const` declarations](../flan/README.md#const-declarations).
 

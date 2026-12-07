@@ -165,9 +165,10 @@ without writing them, so that a one-liner stays short. They are:
   `env` (those of them the context has; `fvi` has no `stdin`, say);
 * `import { intrinsics } from core:intrinsics`, the intrinsics object
   itself;
-* the namespace imports `base`, `dataFormats`, and `tty`, of `core:base`,
-  `core:dataFormats`, and `core:tty`: so a one-liner writes
-  `dataFormats.json`, and not `json`, which it imports if it wants it so.
+* the namespace imports `base`, `dataFormats`, `errors`, and `tty`, of
+  `core:base`, `core:dataFormats`, `core:errors`, and `core:tty`: so a
+  one-liner writes `dataFormats.json` and `errors.messageOf(e)`, and not
+  `json`, which it imports if it wants it so.
 
 ```
 $ fvi --no-read --write-format=compact '[args.type, iota.class.name, intrinsics.class.name]'

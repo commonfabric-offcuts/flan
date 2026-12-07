@@ -474,7 +474,7 @@ A program given on the command line (not loaded with `--load-from`) has
 the [command-line prelude](../runtime/imports.md#the-command-line-prelude):
 imports it has without writing them, the first of its imports, of every
 name `cap:` binds, of `intrinsics`, and of the namespaces `base`,
-`dataFormats`, and `tty` (so `dataFormats.json`); their names are declared
+`dataFormats`, `errors`, and `tty` (so `dataFormats.json`); their names are declared
 as any import's are, so the program may not declare them again. A program
 loaded with `--load-from` has no prelude.
 

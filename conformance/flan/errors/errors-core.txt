@@ -7,7 +7,7 @@
 # `Error`, the class, in `core:base`.
 #
 
-$ fvi --no-read --write-format=compact 'import { errors } from core:; errors.keys()'
+$ fvi --no-read --write-format=compact 'import { errors: errs } from core:; errs.keys()'
 [@locationOf,@messageOf]
 --
 

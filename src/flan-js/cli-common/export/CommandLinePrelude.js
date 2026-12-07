@@ -8,10 +8,10 @@ import { Import, Vat } from '@this/flan';
  * so that a one-liner stays short. They are imports of the program's like
  * any it writes, the first of its imports: an import of every name the
  * vat's `cap:` binds; of `intrinsics` from `core:intrinsics`; and the
- * namespace imports `base`, `dataFormats`, and `tty`, of `core:base`,
- * `core:dataFormats`, and `core:tty`. So the program may not declare one of
- * their names again, and they are in the program's AST. A program from a
- * file (or one given as an AST) has none.
+ * namespace imports `base`, `dataFormats`, `errors`, and `tty`, of
+ * `core:base`, `core:dataFormats`, `core:errors`, and `core:tty`. So the
+ * program may not declare one of their names again, and they are in the
+ * program's AST. A program from a file (or one given as an AST) has none.
  */
 export class CommandLinePrelude {
   // @defaultConstructor
@@ -27,6 +27,7 @@ export class CommandLinePrelude {
   static NAMESPACES = Object.freeze([
     ['base',        'core:base'],
     ['dataFormats', 'core:dataFormats'],
+    ['errors',      'core:errors'],
     ['tty',         'core:tty']
   ]);
 
