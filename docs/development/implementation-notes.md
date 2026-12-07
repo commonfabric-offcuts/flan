@@ -230,6 +230,12 @@ changes no existing number or case:
 * Then the built-in class `Error` (`-22`), and the functions of the import
   source `core:errors`, shared by every vat: `messageOf` (`-23`) and
   `locationOf` (`-24`).
+* Then the built-in classes that make every value's class: `Value`
+  (`-25`) and `Object` (`-26`), then the data types' classes, in the order
+  of their types' names: `Array` (`-27`), `Blob` (`-28`), `Boolean`
+  (`-29`), `Float` (`-30`), `Hash` (`-31`), `Int` (`-32`), `Null` (`-33`),
+  `Pickle` (`-34`), `Quant` (`-35`), `Record` (`-36`), `String` (`-37`),
+  `Symbol` (`-38`), `Undefined` (`-39`), and `Iota` (`-40`).
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS
@@ -237,8 +243,10 @@ the built-in objects' numbers are `@this/std-builtins`' `BuiltIns` table, in
 the order of `BuiltIns.NAMES` (but for the intrinsics object's, which is
 `FabricIntrinsics.SEQUENCE`), and the `core:tty` functions' are fixed in
 `@this/std-core`'s `FabricTty`; each class's is fixed where it is made:
-`FabricClass.BASE` and `FabricClass.CLASS` in `@this/data-model`, and each
-object class's static `CLASS`, from `FabricClass.define()`. The `core:`
+`FabricClass.BASE`, `VALUE`, `OBJECT`, and `CLASS`, and the classes of the
+data types and of `iota`s (`FabricClass`'s table of them, which registers
+each with `BaseFabricValue` for `get class`), in `@this/data-model`, and
+each object class's static `CLASS`, from `FabricClass.define()`. The `core:`
 sources are records, data, and have no numbers.
 
 ## System Flan

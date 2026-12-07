@@ -33,7 +33,7 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](./class.md), each by name: `Base`, `Breaker`, `Class`, `Error`, `FileSystem`, `Function`, `InputStream`, `Intrinsics`, `OutputStream`, and `Terminal` |
+| `core:base`        | The built-in [classes](./class.md), each by name: `Base`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `Error`, `FileSystem`, `Function`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, and `Terminal` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |

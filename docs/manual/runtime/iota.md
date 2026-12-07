@@ -21,6 +21,11 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
 
 ## Methods
 
+An `iota` is of the [class](./class.md) `Iota`, which is under `Object`,
+and has the [universal methods](../data-model/README.md#universal-methods)
+and these:
+
+* `.iota` -- The `iota` itself: an `iota` is its own identity.
 * `.sequence` -- The sequence number, an [`int`](../data-model/int.md): `0`
   or more for an `iota` a program made, counting up in the order they were
   made in the [vat](./README.md#vats), and negative for the `iota` of a
@@ -51,7 +56,12 @@ $ fvi --no-read --write-format=compact 'const mine = iota()
 [0,"(unnamed)",0]
 ```
 
-An `iota` has no `.iota`: it is its own identity.
+An `iota`'s `.iota` is itself: it is its own identity.
+
+```
+$ fvi --no-read --write-format=compact 'const mine = iota(); [mine.iota == mine, iota.iota.iota == iota.iota]'
+[true,true]
+```
 
 ## The function `iota`
 

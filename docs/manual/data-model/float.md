@@ -161,6 +161,9 @@ $ fvi --no-read '(1.5).type; (-0.).type'
 
 ## Methods
 
+These are the methods of the [class](../runtime/class.md) `Float`, which every
+value of type `float` is of; `Float` is under `Value`.
+
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@float`, a `float` has:
 

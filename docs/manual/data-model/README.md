@@ -176,8 +176,7 @@ arrays of different lengths, two records of different keys, and two
 pickles of different tags are compared, not an error: `[1, 2]` is not
 equal to `[1, 2, 3]`, and is before it. Two
 [`object`](../runtime/object.md)s are of one type whatever their classes,
-and are compared by identity and sequence number. (That may change if types
-and classes are ever unified.)
+and are compared by identity and sequence number.
 
 The two types compared their own way:
 
@@ -534,7 +533,7 @@ first, and `forEach` always produces `void`.
 
 ### Universal methods
 
-Every type has these six:
+Every type has these seven:
 
 * `.type` -- The method `get type`: the name of the value's type, as a
   [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
@@ -544,6 +543,12 @@ Every type has these six:
   for an [`iota`](../runtime/iota.md) and `@object` for an
   [object](../runtime/object.md). `.type.string` gets the name as a string.
   The type of a pickle is `@pickle` and not its tag.
+* `.class` -- The method `get class`: the value's
+  [class](../runtime/class.md), which says what it does, as its methods:
+  for a value of a data type, its type's class (`Int` for an `int`, and so
+  on; `Pickle` for every pickle, whatever its tag), and for an `iota`,
+  `Iota`. A value's class and its type answer different questions: `.type`
+  is what the value is as data, and `.class` what it does.
 * `.hash(<algorithm>)` -- The value's hash under the named algorithm, the
   method `hash`, whose one argument is a `symbol` naming an algorithm
   (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.

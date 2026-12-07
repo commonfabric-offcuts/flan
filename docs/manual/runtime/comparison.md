@@ -344,8 +344,7 @@ Two values of one type, type by type:
   their parts are compared as `:==:` and `:<=>:` compare them, a `float`
   among them included; and two [objects](./object.md) are compared by
   identity and sequence number, whatever their
-  [classes](./object.md#the-value). (That last may change if types and
-  classes are ever unified.)
+  [classes](./object.md#the-value).
 
 ```
 $ fvi --no-read --write-format=compact '[[1, 2] == [1, 2, 3], [1, 2] == [], [] == [], [1, "x"] == [2, 5]]

@@ -290,6 +290,9 @@ $ fvi --no-read --write-format=compact '["abcdef"[1..3], "abcdef"[..!2], "a\u{1f
 
 ## Methods
 
+These are the methods of the [class](../runtime/class.md) `String`, which
+every value of type `string` is of; `String` is under `Value`.
+
 Besides the [universal methods](README.md#universal-methods), under which
 a string's `.type` is `@string`, a string has:
 

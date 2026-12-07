@@ -20,8 +20,8 @@ Contents:
 * [`iota`](./iota.md): the type of the least thing that has identity, and the
   function `iota`, which makes one.
 * [`object`](./object.md): the type of a thing which has an `iota`.
-* [Classes](./class.md): the objects `.class` yields, which say what an
-  object does; and `core:base`, where a program finds them.
+* [Classes](./class.md): the objects `.class` yields, which say what a
+  value does; and `core:base`, where a program finds them.
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.

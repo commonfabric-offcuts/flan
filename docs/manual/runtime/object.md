@@ -26,14 +26,14 @@ are, which is by sequence number.
 
 The [intra-type comparisons](../data-model/README.md#the-intra-type-comparisons)
 compare two objects the same way, whatever their classes: an object is of
-type `object` whatever its class. (That may change if types and classes are
-ever unified.)
+type `object` whatever its class.
 
-Every object is of a **class**, and an object's class is not its type: a
-[function](./function.md) and a [stream](./streams.md) are both of type
-`object`, and `.type` does not tell them apart; [`.class`](#methods) does.
-A class is itself an object (see [classes](./class.md)). The classes of
-objects there are, each by name in [`core:base`](./imports.md#core):
+Every object is of a **class**, as every value is, and an object's class is
+not its type: a [function](./function.md) and a [stream](./streams.md) are
+both of type `object`, and `.type` does not tell them apart;
+[`.class`](#methods) does. A class is itself an object (see
+[classes](./class.md)). The classes of objects are under `Object`, and are
+these, each by name in [`core:base`](./imports.md#core):
 
 * `Function` -- A [function](./function.md).
 * `OutputStream` -- An [output stream](./streams.md).
@@ -59,7 +59,9 @@ messages.
 
 ## Methods
 
-* `.class` -- The object's [class](./class.md), itself an object.
+* `.class` -- The object's [class](./class.md), itself an object (as
+  for any value: `.class` is one of the
+  [universal methods](../data-model/README.md#universal-methods)).
 * `.iota` -- The object's [`iota`](./iota.md), which is its identity:
   `.iota.sequence` is the object's sequence number, and `.iota.name` its
   name.
