@@ -33,7 +33,8 @@ export class DebugDataFormat extends FabricDataFormat {
 
   static {
     this._prot_keywordArgs('write',
-      ['layout', 'prefixed', 'incrementalWrites', 'palette', 'width']);
+      ['layout', 'indent', 'prefixed', 'incrementalWrites', 'palette',
+        'width']);
     Object.freeze(this);
   }
 }

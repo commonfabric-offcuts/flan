@@ -41,8 +41,8 @@ export class TemplateRenderer {
    * which means nothing for text made whole.
    */
   static #FORMAT_KEYWORDS = new Set([
-    PrintFormat.KEY_LAYOUT, PrintFormat.KEY_PREFIXED, 'palette',
-    PrintFormat.KEY_WIDTH
+    PrintFormat.KEY_LAYOUT, PrintFormat.KEY_INDENT, PrintFormat.KEY_PREFIXED,
+    'palette', PrintFormat.KEY_WIDTH
   ]);
 
   /** @type {Set<string>} The keys a hole's record may have. */
@@ -293,7 +293,8 @@ export class TemplateRenderer {
 
   /**
    * Prints a value in a format to text, compact unless the options give a
-   * layout (or the format has only one).
+   * layout (or the format has only one), or give an `indent`, which asks for
+   * the indented layout.
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format.
@@ -305,7 +306,8 @@ export class TemplateRenderer {
     const all = [...options];
 
     if ((format !== PrintFormat.FVJ1)
-        && !options.some(([key]) => key === PrintFormat.KEY_LAYOUT)) {
+        && !options.some(([key]) => (key === PrintFormat.KEY_LAYOUT)
+          || (key === PrintFormat.KEY_INDENT))) {
       all.push([PrintFormat.KEY_LAYOUT, new FabricSymbol(PrintFormat.COMPACT)]);
     }
 

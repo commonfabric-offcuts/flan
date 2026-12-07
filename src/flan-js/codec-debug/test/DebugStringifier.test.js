@@ -292,4 +292,21 @@ describe('DebugStringifier.write()', () => {
       ['type', '#iota'], ['delimiter', '('], ['int', '0'], ['delimiter', ')']
     ]);
   });
+
+  describe('indent', () => {
+    const value = Fval1Parser.parseOne('[[1], @a]');
+
+    test('indents by the number given, 2 by default', () => {
+      expect(DebugStringifier.DEFAULT_INDENT).toBe(2);
+      expect(DebugStringifier.stringify(value, 'indented', 4))
+        .toBe('[\n    [\n        1\n    ],\n    @a\n]');
+      expect(DebugStringifier.stringify(value))
+        .toBe(DebugStringifier.stringify(value, 'indented', 2));
+
+      const out = new TextSink();
+
+      DebugStringifier.write(value, 'indented', out, 1);
+      expect(out.text).toBe('[\n [\n  1\n ],\n @a\n]');
+    });
+  });
 });

@@ -95,6 +95,60 @@ describe('WriteFormat', () => {
     expect(() => WriteFormat.parse(text)).toThrow(message);
   });
 
+  test.each`
+    text                              | format     | indent
+    ${'fval1'}                        | ${'fval1'} | ${null}
+    ${'fval1:indent=4'}               | ${'fval1'} | ${4}
+    ${'indent=1'}                     | ${'fval1'} | ${1}
+    ${'indent=16'}                    | ${'fval1'} | ${16}
+    ${'fval1:indented,indent=3'}      | ${'fval1'} | ${3}
+    ${'fval1:indent=3,prefixed'}      | ${'fval1'} | ${3}
+    ${'json:indent=02'}               | ${'json'}  | ${2}
+    ${'jsonc:prefixed,indent=8'}      | ${'jsonc'} | ${8}
+    ${'debug:indent=5'}               | ${'debug'} | ${5}
+  `('parses the indent of `$text`', ({ text, format, indent }) => {
+    const wf = WriteFormat.parse(text);
+
+    expect(wf.format).toBe(format);
+    expect(wf.indent).toBe(indent);
+    expect(wf.indented).toBe(true);
+  });
+
+  test.each`
+    text                              | message
+    ${'fval1:compact,indent=4'}       | ${'`--write-format` cannot combine `indent` with `compact`.'}
+    ${'indent=4,compact'}             | ${'`--write-format` cannot combine `indent` with `compact`.'}
+    ${'fvj1:indent=4'}                | ${'`fvj1` takes no `--write-format` variants.'}
+    ${'fval1:indent=0'}               | ${'`--write-format` variant `indent` must be an integer from 1 through 16; got `0`.'}
+    ${'fval1:indent=17'}              | ${'`--write-format` variant `indent` must be an integer from 1 through 16; got `17`.'}
+    ${'fval1:indent=-1'}              | ${'`--write-format` variant `indent` must be an integer from 1 through 16; got `-1`.'}
+    ${'fval1:indent=1.5'}             | ${'`--write-format` variant `indent` must be an integer from 1 through 16; got `1.5`.'}
+    ${'fval1:indent=0x4'}             | ${'`--write-format` variant `indent` must be an integer from 1 through 16; got `0x4`.'}
+    ${'fval1:indent='}                | ${'`--write-format` variant `indent` must be an integer from 1 through 16; got ``.'}
+    ${'fval1:indent'}                 | ${'`--write-format` variant `indent` takes a value: write `indent=<value>`.'}
+    ${'indent'}                       | ${'`--write-format` variant `indent` takes a value: write `indent=<value>`.'}
+    ${'fval1:indent=2,indent=4'}      | ${'`--write-format` repeats `indent`.'}
+    ${'fval1:compact=1'}              | ${'`--write-format` variant `compact` takes no value: `compact=1`.'}
+    ${'fval1:tight=1'}                | ${'Unknown write-format variant: `tight`.'}
+    ${'fvj1,indented,indent=4'}       | ${'`--write-format` takes a colon between a format and its variants: write `fvj1:indented,indent=4`.'}
+  `('throws an argument error for `$text`', ({ text, message }) => {
+    expect(() => WriteFormat.parse(text)).toThrow(FlanArgError);
+    expect(() => WriteFormat.parse(text)).toThrow(message);
+  });
+
+  test('holds an indent only with the indented form, in range', () => {
+    expect(new WriteFormat('fval1', true, false, 4).indent).toBe(4);
+    expect(new WriteFormat('fval1', true, false).indent).toBeNull();
+    expect(() => new WriteFormat('fval1', false, false, 4))
+      .toThrow(FlanArgError);
+    expect(() => new WriteFormat('fval1', true, false, 0))
+      .toThrow(FlanArgError);
+    expect(() => new WriteFormat('fval1', true, false, 17))
+      .toThrow(FlanArgError);
+    expect(() => new WriteFormat('fval1', true, false, 2.5))
+      .toThrow(FlanArgError);
+  });
+
   test('takes a variant\'s name before a colon as an unknown format', () => {
     expect(() => WriteFormat.parse('compact:prefixed'))
       .toThrow(FlanArgError);

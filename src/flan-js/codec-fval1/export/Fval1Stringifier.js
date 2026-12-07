@@ -48,6 +48,12 @@ export class Fval1Stringifier {
     Fval1Stringifier.COMPACT_PREFIXED, Fval1Stringifier.INDENTED_PREFIXED
   ]);
 
+  /**
+   * @type {number} The number of spaces per level of the indented form, when
+   * the caller gives none.
+   */
+  static DEFAULT_INDENT = Fval1Writer.DEFAULT_INDENT;
+
   /** @type {string} The format prefix, written only by a prefixed format. */
   static #PREFIX = 'fval1:';
 
@@ -57,14 +63,18 @@ export class Fval1Stringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #INDENTED}.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link Fval1Stringifier.DEFAULT_INDENT}.
    * @returns {string} The text, with no trailing newline.
    * @throws {FlanRuntimeError} Thrown if the value has a tag outside its
    *   syntax.
    */
-  static stringify(value, format = Fval1Stringifier.INDENTED) {
+  static stringify(value, format = Fval1Stringifier.INDENTED,
+      indent = Fval1Stringifier.DEFAULT_INDENT) {
     const out = new TextSink();
 
-    Fval1Stringifier.#write(value, format, out);
+    Fval1Stringifier.#write(value, format, out, indent);
     return out.text;
   }
 
@@ -75,14 +85,18 @@ export class Fval1Stringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #INDENTED}.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link Fval1Stringifier.DEFAULT_INDENT}.
    * @returns {ReadonlyArray<Span>} The spans.
    * @throws {FlanRuntimeError} Thrown if the value has a tag outside its
    *   syntax.
    */
-  static spans(value, format = Fval1Stringifier.INDENTED) {
+  static spans(value, format = Fval1Stringifier.INDENTED,
+      indent = Fval1Stringifier.DEFAULT_INDENT) {
     const out = new SpanSink();
 
-    Fval1Stringifier.#write(value, format, out);
+    Fval1Stringifier.#write(value, format, out, indent);
     return out.spans;
   }
 
@@ -97,15 +111,19 @@ export class Fval1Stringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link Fval1Stringifier.DEFAULT_INDENT}.
    * @throws {FlanRuntimeError} Thrown if the value has a tag outside its
    *   syntax, or nests too deep.
    */
-  static write(value, format, out) {
+  static write(value, format, out,
+      indent = Fval1Stringifier.DEFAULT_INDENT) {
     if (typeof out?.emit !== 'function') {
       throw FlanArgError.mustBe('out', 'IntfOutputSink');
     }
 
-    Fval1Stringifier.#write(value, format, out);
+    Fval1Stringifier.#write(value, format, out, indent);
   }
 
   /**
@@ -114,11 +132,13 @@ export class Fval1Stringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} indent The number of spaces per level of the indented
+   *   form.
    * @throws {FlanArgError} Thrown if the format is not one of
    *   {@link #FORMATS}, after checking that the value is one, as the writer
    *   does for every format.
    */
-  static #write(value, format, out) {
+  static #write(value, format, out, indent) {
     switch (format) {
       case Fval1Stringifier.COMPACT: {
         new Fval1Writer(out).writeCompact(value);
@@ -126,7 +146,7 @@ export class Fval1Stringifier {
       }
 
       case Fval1Stringifier.INDENTED: {
-        new Fval1Writer(out).writeIndented(value);
+        new Fval1Writer(out).writeIndented(value, indent);
         return;
       }
 
@@ -139,7 +159,7 @@ export class Fval1Stringifier {
       case Fval1Stringifier.INDENTED_PREFIXED: {
         out.emit(SpanKind.PREFIX, Fval1Stringifier.#PREFIX);
         out.emit(SpanKind.WHITESPACE, ' ');
-        new Fval1Writer(out).writeIndented(value);
+        new Fval1Writer(out).writeIndented(value, indent);
         return;
       }
     }

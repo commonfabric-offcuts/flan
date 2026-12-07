@@ -379,4 +379,34 @@ describe('JsonStringifier.write()', () => {
     expect(() => JsonStringifier.stringify(value))
       .toThrow(`Cannot write a value of type \`${type}\` as JSON.`);
   });
+
+  describe('indent', () => {
+    const value = Fval1Parser.parseOne('{ a: [1., "x"] }');
+
+    test.each`
+      indent | text
+      ${1}   | ${'{\n "a": [\n  1,\n  "x"\n ]\n}'}
+      ${3}   | ${'{\n   "a": [\n      1,\n      "x"\n   ]\n}'}
+    `('indents by $indent', ({ indent, text }) => {
+      expect(JsonStringifier.stringify(value, 'indented', indent)).toBe(text);
+      expect(JsonStringifier.spans(value, 'indented', indent)
+        .map((s) => s.text).join('')).toBe(text);
+
+      const out = new TextSink();
+
+      JsonStringifier.write(value, 'indented', out, indent);
+      expect(out.text).toBe(text);
+    });
+
+    test('defaults to 2', () => {
+      expect(JsonStringifier.DEFAULT_INDENT).toBe(2);
+      expect(JsonStringifier.stringify(value))
+        .toBe(JsonStringifier.stringify(value, 'indented', 2));
+    });
+
+    test.each([0, 2.5])('refuses %p', (indent) => {
+      expect(() => JsonStringifier.stringify(value, 'indented', indent))
+        .toThrow(FlanArgError);
+    });
+  });
 });

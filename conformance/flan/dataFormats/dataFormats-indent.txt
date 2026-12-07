@@ -1,0 +1,141 @@
+#
+# The `indent` keyword argument of a data format's `write()`: the number of
+# spaces per level of the indented layout, an `int` from 1 through 16 (2 when
+# not given). It goes with the indented layout: with `layout: @compact`, and
+# for `fvj1`, which has no layout, it is an error. In a template's
+# data-format directive, whose layout is compact unless given, `indent` asks
+# for the indented layout.
+#
+
+$ flan --eval 'dataFormats.fval1.write(stdout, { a: [1, @s] }, indent: 4)'
+{
+    a: [
+        1,
+        @s
+    ]
+}
+--
+
+$ flan --eval 'dataFormats.fval1.write(stdout, [[1]], indent: 1, prefixed: true)'
+fval1: [
+ [
+  1
+ ]
+]
+--
+
+$ flan --eval 'dataFormats.json.write(stdout, { a: [1.5] }, indent: 3)'
+{
+   "a": [
+      1.5
+   ]
+}
+--
+
+$ flan --eval 'dataFormats.debug.write(stdout, [[iota]], indent: 4)'
+[
+    [
+        #object(iota)
+    ]
+]
+--
+
+#
+# A multi-line string is indented by the level's spaces, as anything else.
+#
+
+file.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
+
+fval1.write(stdout, ["""
+one
+two
+"""], indent: 3)
+--
+
+$ flan file.flan
+[
+   """
+      one
+      two
+      """
+]
+--
+
+#
+# In a template.
+#
+
+$ flan --eval '`$fval1{[[1]], indent: 4}`'
+"""
+[
+    [
+        1
+    ]
+]
+-"""
+--
+
+$ flan --eval '`$fval1{[[1]], indent: 4, layout: @indented}` :==: `$fval1{[[1]], indent: 4}`'
+true
+--
+
+#
+# The errors.
+#
+
+$ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 0)'
+--
+stderr:
+program:1:1-45: Keyword argument `indent` must be an integer from 1 through 16; got 0.
+--
+exit 1
+
+$ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 17)'
+--
+stderr:
+program:1:1-46: Keyword argument `indent` must be an integer from 1 through 16; got 17.
+--
+exit 1
+
+$ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 4.)'
+--
+stderr:
+program:1:1-46: Keyword argument `indent` must be a value of type `int`; got `float`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.fval1.write(stdout, 1, layout: @compact, indent: 4)'
+--
+stderr:
+program:1:1-63: Cannot use the keyword argument `indent` with `layout: @compact`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.fvj1.write(stdout, 1, indent: 4)'
+--
+stderr:
+program:1:1-44: Cannot use the keyword argument `indent` with the format `fvj1`.
+--
+exit 1
+
+$ flan --eval '`$fval1{1, indent: 4, layout: @compact}`'
+--
+stderr:
+program:1:2-39: Cannot use the keyword argument `indent` with `layout: @compact`.
+--
+exit 1
+
+#
+# Caught, the problem says the same.
+#
+
+$ flan --eval 'try { dataFormats.fval1.write(stdout, 1, indent: 0) } catch (e) { => e.problem }'
+#core.problem.OptionWrongValue@1 {
+  actual: "0",
+  expected: "an integer from 1 through 16",
+  key: @indent,
+  subject: @keyword
+}
+--

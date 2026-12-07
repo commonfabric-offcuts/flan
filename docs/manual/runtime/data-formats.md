@@ -281,6 +281,8 @@ among them: it is the format whose `write` is called.
 
 * `layout`: A symbol: `@compact` or `@indented`. Without it:
   `@indented`.
+* `indent`: An `int` from 1 through 16: the number of spaces per level of
+  the indented layout. Without it: `2`.
 * `prefixed`: A boolean: whether to write the format's prefix. Without it:
   `false`.
 * `incrementalWrites`: A boolean: whether to write the text as it is made.
@@ -291,6 +293,10 @@ In detail:
 * **`layout`** is `@indented` for the indented layout, a member
   to a line, or `@compact` for the compact one, with no whitespace. FVJ1 has
   one layout, so `layout` with `fvj1` is an error.
+* **`indent`** is the number of spaces each level of the indented layout is
+  indented by, a multi-line string's lines included. The compact layout and
+  FVJ1 have no indentation, so `indent` with `layout: @compact`, or with
+  `fvj1`, is an error, as is one out of range.
 * **`prefixed`**, when `true`, writes `fval1:` before an FVAL1 value, and the
   JSONC prefix, `// -*- jsonc -*-`, on a line of its own before a `jsonc`
   value, each time one is printed.
@@ -316,7 +322,7 @@ In detail:
 The defaults are these, and not those of `fvi`'s `--write-format` option,
 which concerns the results `fvi` writes and not what a program prints.
 
-A keyword which is neither one of these three nor a
+A keyword which is neither one of these four nor a
 [style keyword argument](#the-style-keyword-arguments) (`format` included)
 is the runtime error of a keyword the method does not take; a value of the
 wrong type, or a symbol which names no layout, is a
@@ -331,6 +337,7 @@ of the option is the symbol of the same name: `compact` is `@compact`.
 | `fval1:compact`              | `fval1`  | `layout: @compact`                   |
 | `fval1:prefixed`             | `fval1`  | `prefixed: true`                     |
 | `fval1:compact,prefixed`     | `fval1`  | `layout: @compact, prefixed: true`   |
+| `fval1:indent=4`             | `fval1`  | `indent: 4`                          |
 | `fvj1`                       | `fvj1`   | none                                 |
 | `json`                       | `json`   | none                                 |
 | `json:compact`               | `json`   | `layout: @compact`                   |
@@ -345,6 +352,17 @@ $ fvi --no-read 'import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.
 
 $ fvi --no-read 'import { fvj1 } from core:dataFormats; fvj1.write(stdout, 1, layout: @compact)'
 program:1:40-78: Cannot use the keyword argument `layout` with the format `fvj1`.
+
+$ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, 2] }, indent: 4)'
+{
+    a: [
+        1,
+        2
+    ]
+}
+
+$ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, layout: @compact, indent: 4)'
+program:1:41-91: Cannot use the keyword argument `indent` with `layout: @compact`.
 
 $ fvi --no-read 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
 program:1:40-85: Cannot write a value of type `int` as JSON.

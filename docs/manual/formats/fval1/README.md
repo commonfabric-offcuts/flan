@@ -130,8 +130,11 @@ output syntax".
   are represented with the opening indicator ending the line it started on,
   followed by each element starting a new line, and finally the closing
   indicator on its own line. Each layer of structure nesting increases the
-  indentation by the defined indentation amount (which is fixed at two spaces,
-  as of this writing).
+  indentation by the indentation amount: two spaces, unless the writer is
+  given another (`fvi`'s `--write-format=fval1:indent=<n>`, or the `indent`
+  keyword argument of a data format's
+  [`write`](../../runtime/data-formats.md#the-print-keyword-arguments)).
+  The amount does not change what the text reads as.
 
 The types fall into three groups by the way the indented form treats
 them:

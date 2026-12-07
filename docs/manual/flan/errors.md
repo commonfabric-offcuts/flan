@@ -1348,8 +1348,14 @@ evaluated:
   `core:dataFormats`),
   `` Keyword argument `<key>` must be a value of type `<expected>`; got
   `<actual>`. `` (`<expected>` is one type, or two joined by "or"),
-  `` Unknown print layout: `<name>`. ``, and
-  `` Cannot use the keyword argument `<key>` with the format `<format>`. ``;
+  `` Unknown print layout: `<name>`. ``,
+  `` Cannot use the keyword argument `<key>` with the format `<format>`. ``
+  (`layout` or `indent` with `fvj1`, which has no layout; `prefixed` with a
+  format which has no prefix),
+  `` Keyword argument `indent` must be an integer from 1 through 16; got
+  <n>. ``, and
+  `` Cannot use the keyword argument `indent` with `layout: @compact`. ``
+  (the compact layout has no indentation);
   and for the
   [style keyword arguments](../runtime/data-formats.md#the-style-keyword-arguments),
   `` Unknown width: `<name>`. ``; and, checked as the value is printed (and

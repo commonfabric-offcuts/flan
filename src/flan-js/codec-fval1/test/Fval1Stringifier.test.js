@@ -980,4 +980,50 @@ describe('write()', () => {
         .toThrow(`Cannot write a value of type \`${type}\` as FVAL1.`);
     }
   });
+
+  describe('indent', () => {
+    const value = Fval1Parser.parseOne('{ a: [1, "x"], b: #0x[01] }');
+
+    test.each`
+      indent | text
+      ${1}   | ${'{\n a: [\n  1,\n  "x"\n ],\n b: #0x[01]\n}'}
+      ${2}   | ${'{\n  a: [\n    1,\n    "x"\n  ],\n  b: #0x[01]\n}'}
+      ${4}   | ${'{\n    a: [\n        1,\n        "x"\n    ],\n    b: #0x[01]\n}'}
+    `('indents by $indent', ({ indent, text }) => {
+      expect(Fval1Stringifier.stringify(value, 'indented', indent))
+        .toBe(text);
+      expect(Fval1Stringifier.spans(value, 'indented', indent)
+        .map((s) => s.text).join('')).toBe(text);
+
+      const out = new TextSink();
+
+      Fval1Stringifier.write(value, 'indented', out, indent);
+      expect(out.text).toBe(text);
+    });
+
+    test('defaults to 2, and is the same with the prefix', () => {
+      expect(Fval1Stringifier.DEFAULT_INDENT).toBe(2);
+      expect(Fval1Stringifier.stringify(value, 'indented'))
+        .toBe(Fval1Stringifier.stringify(value, 'indented', 2));
+      expect(Fval1Stringifier.stringify(value, 'indented:prefixed', 3))
+        .toBe(`fval1: ${Fval1Stringifier.stringify(value, 'indented', 3)}`);
+    });
+
+    test('indents a multi-line string by the level', () => {
+      const multi = Fval1Parser.parseOne('["""\none\ntwo\n"""]');
+
+      expect(Fval1Stringifier.stringify(multi, 'indented', 3))
+        .toBe('[\n   """\n      one\n      two\n      """\n]');
+    });
+
+    test('means nothing to the compact form', () => {
+      expect(Fval1Stringifier.stringify(value, 'compact', 7))
+        .toBe(Fval1Stringifier.stringify(value, 'compact'));
+    });
+
+    test.each([0, -1, 1.5, NaN])('refuses %p', (indent) => {
+      expect(() => Fval1Stringifier.stringify(value, 'indented', indent))
+        .toThrow(FlanArgError);
+    });
+  });
 });

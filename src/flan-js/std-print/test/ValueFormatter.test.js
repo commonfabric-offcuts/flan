@@ -622,3 +622,28 @@ describe('a stream printing by a style', () => {
     expect(out).toStrictEqual([]);
   });
 });
+
+describe('ValueFormatter, indent', () => {
+  const value = Fval1Parser.parseOne('[[1]]');
+
+  test.each`
+    name       | indent | text
+    ${'fval1'} | ${3}   | ${'[\n   [\n      1\n   ]\n]'}
+    ${'debug'} | ${1}   | ${'[\n [\n  1\n ]\n]'}
+    ${'json'}  | ${4}   | ${'[\n    [\n        1.5\n    ]\n]'}
+  `('writes $name by the format\'s indent, $indent', ({ name, indent, text }) => {
+    const v = (name === 'json') ? Fval1Parser.parseOne('[[1.5]]') : value;
+    const format = new PrintFormat(name, true, false, null, Infinity, false,
+      [], indent);
+
+    expect(ValueFormatter.textOf(v, format)).toBe(text);
+    expect(ValueFormatter.spansOf(v, format).map((s) => s.text).join(''))
+      .toBe(text);
+  });
+
+  test('takes a format with no `indent` as indented by 2', () => {
+    expect(ValueFormatter.textOf(value,
+      { format: 'fval1', indented: true, prefixed: false }))
+      .toBe('[\n  [\n    1\n  ]\n]');
+  });
+});

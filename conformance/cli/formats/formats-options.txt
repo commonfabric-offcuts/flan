@@ -12,6 +12,10 @@ float.fval:
 { a: [1., "x"] }
 --
 
+nested.fval:
+[[1]]
+--
+
 #
 # `--read-format=fval1` is the default, spelled out.
 #
@@ -240,6 +244,174 @@ $ fvi --read-format=whole-file < value.fval
 --
 stderr:
 fvi: `whole-file` is a variant, not a format: write `fval1:whole-file`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# `indent=<n>`, a variant with a value: the spaces per level of the indented
+# layout, 1 through 16 (2 when not given). It goes with the indented layout,
+# which it implies, so alone it means `fval1:indent=<n>`.
+#
+
+$ fvi --write-format=fval1:indent=4 < value.fval
+{
+    a: [
+        1,
+        2
+    ]
+}
+--
+
+$ fvi --write-format=indent=1 < value.fval
+{
+ a: [
+  1,
+  2
+ ]
+}
+--
+
+$ fvi --write-format=fval1:prefixed,indented,indent=3 < value.fval
+fval1: {
+   a: [
+      1,
+      2
+   ]
+}
+--
+
+$ fvi --write-format=json:indent=4 < float.fval
+{
+    "a": [
+        1,
+        "x"
+    ]
+}
+--
+
+$ fvi --write-format=jsonc:prefixed,indent=1 < float.fval
+// -*- jsonc -*-
+{
+ "a": [
+  1,
+  "x"
+ ]
+}
+--
+
+$ fvi --write-format=debug:indent=4 < value.fval
+{
+    a: [
+        1,
+        2
+    ]
+}
+--
+
+$ fvi --write-format=fval1:indent=16 < nested.fval
+[
+                [
+                                1
+                ]
+]
+--
+
+#
+# The errors of `indent`: with `compact`; for `fvj1`, which has no layout;
+# out of range or not a decimal integer; written without a value; repeated.
+# And a value given to a variant which takes none.
+#
+
+$ fvi --write-format=fval1:compact,indent=4 < value.fval
+--
+stderr:
+fvi: `--write-format` cannot combine `indent` with `compact`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fvj1:indent=4 < value.fval
+--
+stderr:
+fvi: `fvj1` takes no `--write-format` variants.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:indent=0 < value.fval
+--
+stderr:
+fvi: `--write-format` variant `indent` must be an integer from 1 through 16; got `0`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:indent=17 < value.fval
+--
+stderr:
+fvi: `--write-format` variant `indent` must be an integer from 1 through 16; got `17`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:indent=+4 < value.fval
+--
+stderr:
+fvi: `--write-format` variant `indent` must be an integer from 1 through 16; got `+4`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:indent < value.fval
+--
+stderr:
+fvi: `--write-format` variant `indent` takes a value: write `indent=<value>`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:indent=2,indent=4 < value.fval
+--
+stderr:
+fvi: `--write-format` repeats `indent`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:compact=1 < value.fval
+--
+stderr:
+fvi: `--write-format` variant `compact` takes no value: `compact=1`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file=1 < value.fval
+--
+stderr:
+fvi: `--read-format` variant `whole-file` takes no value: `whole-file=1`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:indent=4 < value.fval
+--
+stderr:
+fvi: Unknown read-format variant: `indent`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# A comma after a format name: the message gives the form with a colon,
+# variants with values included.
+#
+
+$ fvi --no-read --write-format=fvj1,indented,indent=4 1
+--
+stderr:
+fvi: `--write-format` takes a colon between a format and its variants: write `fvj1:indented,indent=4`.
 Try `fvi --help`.
 --
 exit 2

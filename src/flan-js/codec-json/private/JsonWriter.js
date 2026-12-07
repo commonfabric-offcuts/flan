@@ -1,5 +1,5 @@
 import { FabricArray } from '@this/data-model';
-import { FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
 import { FormatLimits } from '@this/util';
 
@@ -18,6 +18,12 @@ import { JsonText } from '#x/JsonText';
 export class JsonWriter {
   /** @type {IntfOutputSink} Where to write. */
   #out;
+
+  /**
+   * @type {string} One level of indentation of the indented form, as set by
+   * {@link #writeIndented}.
+   */
+  #indentUnit = '';
 
   /**
    * Constructs an instance, the state of one write.
@@ -46,9 +52,17 @@ export class JsonWriter {
    * Writes a value in the indented form, its first line placed by the caller.
    *
    * @param {BaseFabricValue} value The value.
+   * @param {number} [indent] The number of spaces per level of
+   *   indentation, a positive integer. Default
+   *   {@link JsonWriter.DEFAULT_INDENT}.
    * @throws {FlanRuntimeError} Thrown if the value has no JSON form.
    */
-  writeIndented(value) {
+  writeIndented(value, indent = JsonWriter.DEFAULT_INDENT) {
+    if (!(Number.isSafeInteger(indent) && (indent >= 1))) {
+      throw FlanArgError.mustBe('indent', 'positive integer');
+    }
+
+    this.#indentUnit = ' '.repeat(indent);
     this.#indented(value, '', FormatLimits.MAX_DEPTH);
   }
 
@@ -159,7 +173,7 @@ export class JsonWriter {
         JsonWriter.#checkLevels(levels);
 
         const items = value.items();
-        const inner = indent + JsonWriter.#INDENT;
+        const inner = indent + this.#indentUnit;
         out.emit(SpanKind.DELIMITER, '[');
         while (items.next()) {
           if (items.index !== 0) {
@@ -179,7 +193,7 @@ export class JsonWriter {
       case 'record': {
         JsonWriter.#checkLevels(levels);
 
-        const inner = indent + JsonWriter.#INDENT;
+        const inner = indent + this.#indentUnit;
         let   first = true;
         out.emit(SpanKind.DELIMITER, '{');
         for (const key of value.keys()) {
@@ -211,8 +225,11 @@ export class JsonWriter {
   // Static members
   //
 
-  /** @type {string} One level of indentation. */
-  static #INDENT = '  ';
+  /**
+   * @type {number} The number of spaces per level of indentation of the
+   * indented form, when the caller gives none.
+   */
+  static DEFAULT_INDENT = 2;
 
   /**
    * Checks that an array or object may open where the given number of levels

@@ -71,9 +71,9 @@ Output:
 * `--write-format=<format>[:<variants>]`: How results are written. The
   formats are `fval1` (the default), `fvj1`, `json`, `jsonc`, and `debug`;
   the variants, comma-separated, are `indented` (the default for every
-  format but `fvj1`), `compact`, and `prefixed`. Variants alone mean `fval1:`
-  and those variants, so `compact` is `fval1:compact`. See
-  [Output](#output).
+  format but `fvj1`), `compact`, `prefixed`, and `indent=<n>`, the spaces per
+  level of the indented form. Variants alone mean `fval1:` and those
+  variants, so `compact` is `fval1:compact`. See [Output](#output).
 * `--write-to=<path>`: Write the results to this file instead of stdout,
   emptying it first; `-` means stdout, and is the default. Cannot be repeated,
   or combined with `--append-to`. See [Writing to a file](#writing-to-a-file).
@@ -591,17 +591,25 @@ The form is selected with `--write-format=<format>[:<variants>]`:
 * `<format>` is `fval1` (FVAL, the default), `fvj1`, `json`, `jsonc`, or
   [`debug`](../formats/debug.md).
 * `<variants>` is a comma-separated list drawn from `indented`,
-  `compact`, and `prefixed`. The first two are mutually exclusive, and
-  `indented` is what a format without variants gets. `prefixed`
-  precedes each FVAL value with `fval1:`, and each `jsonc` value with the
-  JSONC prefix, on a line of its own; neither `json` nor `debug` takes it,
-  and `fvj1` (which always carries its own prefix) takes no variants at all.
+  `compact`, `prefixed`, and `indent=<n>`. The first two are mutually
+  exclusive, and `indented` is what a format without variants gets.
+  `prefixed` precedes each FVAL value with `fval1:`, and each `jsonc` value
+  with the JSONC prefix, on a line of its own; neither `json` nor `debug`
+  takes it, and `fvj1` (which always carries its own prefix) takes no
+  variants at all. `indent=<n>` is the number of spaces per level of the
+  indented form, an integer from 1 through 16, written in decimal digits
+  (2 when not given); it goes with `indented`, and is an error with
+  `compact`. It is the one variant with a value, written after an `=`.
 * A list of variants with no format means `fval1:` and that list: `compact`
   is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`.
 
 An unknown format or variant, an empty or repeated variant, both indentation
-variants, variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
-error.
+variants, `indent` with `compact`, an `indent` out of range or not a
+decimal integer, a variant with a value it does not take (or without the one
+it takes), variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
+error. A comma in place of the colon after a format name is one too, and the
+message gives the form with the colon: `--write-format=fvj1,indented` is
+refused with a suggestion of `fvj1:indented`.
 
 A result FVAL1 cannot write, a value with a pickle tag outside the
 [type tag syntax](../data-model/README.md#tags) (such as a data format,
@@ -616,7 +624,8 @@ Also selectable with `--write-format=indented` (that is,
 `fval1:indented`). Unstructured values
 take one line, except that a string with a newline in it is written as a
 [multi-line string](../data-model/string.md#canonical-output-syntax);
-structured values are spread across lines with two-space indentation.
+structured values are spread across lines with two-space indentation, or
+the `indent=<n>` variant's number of spaces.
 
 ```
 $ fvi <<<'undefined'
@@ -647,6 +656,22 @@ $ fvi <<<'#Donut@2 { filled: false, coated: true }'
 #Donut@2 {
   coated: true,
   filled: false
+}
+
+$ fvi --write-format=indent=4 <<<'{ a: [1, 2] }'
+{
+    a: [
+        1,
+        2
+    ]
+}
+
+$ fvi --write-format=json:indent=1 <<<'{ a: [1., "x"] }'
+{
+ "a": [
+  1,
+  "x"
+ ]
 }
 ```
 

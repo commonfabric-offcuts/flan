@@ -279,7 +279,7 @@ export class TtyOptions {
 
     this.checkStyling(facts);
 
-    const { format, indented, prefixed } = writeFormat;
+    const { format, indent, indented, prefixed } = writeFormat;
     const { width, palette } = this.stylingFor(facts);
     /** @type {Array<[string, BaseFabricValue]>} */
     const entries = [
@@ -293,6 +293,10 @@ export class TtyOptions {
       entries.push([PrintFormat.KEY_LAYOUT, new FabricSymbol(indented
         ? PrintFormat.INDENTED
         : PrintFormat.COMPACT)]);
+    }
+
+    if (indent !== null) {
+      entries.push([PrintFormat.KEY_INDENT, FabricInt.from(indent)]);
     }
 
     if (prefixed) {

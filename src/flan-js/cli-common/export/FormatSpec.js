@@ -3,10 +3,13 @@ import { FlanArgError } from '@this/flan';
 /**
  * The shared grammar of the `--read-format` and `--write-format` option
  * values: `<format>[:<variants>]`, where `<variants>` is a comma-separated
- * list. This parses the shape and the vocabulary, reporting an unknown
- * format or variant, an empty or repeated variant, and (when the option
- * allows it) a variant list standing alone for the default format; what the
- * variants mean, and which combine, is each option's own business.
+ * list. A variant is a name alone, or, for a variant which takes a value, a
+ * name and its value, `<name>=<value>`. This parses the shape and the
+ * vocabulary, reporting an unknown format or variant, an empty or repeated
+ * variant, a value given to a variant which takes none, a variant which
+ * takes one written without it, and (when the option allows it) a variant
+ * list standing alone for the default format; what the variants mean, which
+ * combine, and which values they take is each option's own business.
  */
 export class FormatSpec {
   /** @type {string} The format. */
@@ -19,14 +22,23 @@ export class FormatSpec {
   #variants;
 
   /**
+   * @type {ReadonlyMap<string, string>} The values of the variants which
+   * take one, by name, each as written after its `=`.
+   */
+  #values;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} format The format.
-   * @param {Array<string>} variants The variants.
+   * @param {Array<string>} variants The variants, by name.
+   * @param {Map<string, string>} [values] The values of the variants which
+   *   take one, by name.
    */
-  constructor(format, variants) {
+  constructor(format, variants, values = new Map()) {
     this.#format   = format;
     this.#variants = Object.freeze([...variants]);
+    this.#values   = new Map(values);
     Object.freeze(this);
   }
 
@@ -44,7 +56,10 @@ export class FormatSpec {
     return this.#variants.length !== 0;
   }
 
-  /** @returns {ReadonlyArray<string>} The variants, in order, each once. */
+  /**
+   * @returns {ReadonlyArray<string>} The variants, by name, in order, each
+   * once.
+   */
   get variants() {
     return this.#variants;
   }
@@ -57,6 +72,17 @@ export class FormatSpec {
    */
   has(variant) {
     return this.#variants.includes(variant);
+  }
+
+  /**
+   * Gets the value written for a variant which takes one.
+   *
+   * @param {string} variant The variant's name.
+   * @returns {?string} Its value as written, or `null` if it was not
+   *   written.
+   */
+  valueElseNull(variant) {
+    return this.#values.get(variant) ?? null;
   }
 
   //
@@ -73,14 +99,19 @@ export class FormatSpec {
    * @param {string} config.kind `read` or `write`, for messages.
    * @param {ReadonlyArray<string>} config.formats The format names; the
    *   first is the default.
-   * @param {ReadonlyArray<string>} config.variants The variant names.
+   * @param {ReadonlyArray<string>} config.variants The names of the variants
+   *   which are written alone.
+   * @param {ReadonlyArray<string>} [config.valued] The names of the variants
+   *   which take a value, `<name>=<value>`.
    * @param {boolean} config.variantsAlone Whether a variant list with no
    *   format means the default format and that list.
    * @returns {FormatSpec} The parsed value.
    * @throws {FlanArgError} Thrown if the value is malformed, with
    *   the message to report.
    */
-  static parse(text, { option, kind, formats, variants, variantsAlone }) {
+  static parse(text, {
+    option, kind, formats, variants, valued = [], variantsAlone
+  }) {
     if (typeof text !== 'string') {
       throw FlanArgError.mustBe('text', 'string');
     }
@@ -108,7 +139,8 @@ export class FormatSpec {
       } else if (variantsAlone) {
         format      = formats[0];
         variantText = text;
-      } else if (variants.includes(text)) {
+      } else if (variants.includes(text)
+          || valued.includes(FormatSpec.#nameOf(text))) {
         throw problem(`\`${text}\` is a variant, not a format: write \`${formats[0]}:${text}\`.`);
       } else {
         throw unknownFormat(text);
@@ -122,24 +154,56 @@ export class FormatSpec {
       }
     }
 
-    const seen = [];
+    const seen   = [];
+    const values = new Map();
 
     if (variantText !== null) {
       for (const variant of variantText.split(',')) {
+        const name     = FormatSpec.#nameOf(variant);
+        const hasValue = (name !== variant);
+
         if (variant === '') {
           throw problem(`\`${option}\` has an empty variant: \`${text}\`.`);
-        } else if (!variants.includes(variant)) {
+        } else if (variants.includes(name)) {
+          if (hasValue) {
+            throw problem(`\`${option}\` variant \`${name}\` takes no value: \`${variant}\`.`);
+          }
+        } else if (valued.includes(name)) {
+          if (!hasValue) {
+            throw problem(`\`${option}\` variant \`${name}\` takes a value: write \`${name}=<value>\`.`);
+          }
+        } else {
           throw (colonAt === -1)
             ? unknownFormat(variant)
-            : problem(`Unknown ${kind}-format variant: \`${variant}\`.`);
-        } else if (seen.includes(variant)) {
-          throw problem(`\`${option}\` repeats \`${variant}\`.`);
+            : problem(`Unknown ${kind}-format variant: \`${name}\`.`);
         }
-        seen.push(variant);
+
+        if (seen.includes(name)) {
+          throw problem(`\`${option}\` repeats \`${name}\`.`);
+        }
+
+        seen.push(name);
+
+        if (hasValue) {
+          values.set(name, variant.slice(name.length + 1));
+        }
       }
     }
 
-    return new FormatSpec(format, seen);
+    return new FormatSpec(format, seen, values);
+  }
+
+  /**
+   * Gets the name of a variant as written: the text before its `=`, if it
+   * has one, else the whole of it.
+   *
+   * @param {string} variant The variant as written.
+   * @returns {string} Its name.
+   */
+  static #nameOf(variant) {
+    const equalsAt = variant.indexOf('=');
+
+    return (equalsAt === -1) ? variant : variant.slice(0, equalsAt);
   }
 
   static {

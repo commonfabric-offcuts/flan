@@ -3,6 +3,12 @@ Changelog
 
 ## Unreleased
 
+* **The spaces per level of the indented layout are settable**: `fvi`'s
+  `--write-format` takes the variant `indent=<n>` (1 through 16; 2 when not
+  given), the first variant with a value, and a data format's `write` takes
+  the keyword argument `indent:`, as does a template's data-format
+  directive. It goes with the indented layout: with the compact one, or for
+  FVJ1, it is an error.
 * **The `instance` type is renamed `pickle`**: the type name and `.type`
   symbol (`@pickle`), the intrinsics' method `pickle` (which a tagged
   literal with an expression in it calls), the manual's pages

@@ -182,7 +182,8 @@ describe('FabricOutputStream', () => {
       .toBe(0);
     expect(BaseFabricValue.keywordArgsOf(dataFormat('debug')._model_write))
       .toStrictEqual(
-        ['layout', 'prefixed', 'incrementalWrites', 'palette', 'width']);
+        ['layout', 'indent', 'prefixed', 'incrementalWrites', 'palette',
+          'width']);
     expect(stream._model_printStr).toHaveLength(1);
     expect(BaseFabricValue.keywordArgsOf(stream._model_printStr))
       .toStrictEqual(['style']);

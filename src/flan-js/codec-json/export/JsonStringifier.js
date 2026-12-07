@@ -54,18 +54,28 @@ export class JsonStringifier {
   static JSONC_PREFIX = '// -*- jsonc -*-';
 
   /**
+   * @type {number} The number of spaces per level of the indented form, when
+   * the caller gives none.
+   */
+  static DEFAULT_INDENT = JsonWriter.DEFAULT_INDENT;
+
+  /**
    * Converts a value to JSON text.
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [form] The form, one of {@link #FORMS}. Default
    *   {@link #INDENTED}.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link JsonStringifier.DEFAULT_INDENT}.
    * @returns {string} The text, with no trailing newline.
    * @throws {FlanRuntimeError} Thrown if the value has no JSON form.
    */
-  static stringify(value, form = JsonStringifier.INDENTED) {
+  static stringify(value, form = JsonStringifier.INDENTED,
+      indent = JsonStringifier.DEFAULT_INDENT) {
     const out = new TextSink();
 
-    JsonStringifier.#write(value, form, out);
+    JsonStringifier.#write(value, form, out, indent);
     return out.text;
   }
 
@@ -76,13 +86,17 @@ export class JsonStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} [form] The form, one of {@link #FORMS}. Default
    *   {@link #INDENTED}.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link JsonStringifier.DEFAULT_INDENT}.
    * @returns {ReadonlyArray<Span>} The spans.
    * @throws {FlanRuntimeError} Thrown if the value has no JSON form.
    */
-  static spans(value, form = JsonStringifier.INDENTED) {
+  static spans(value, form = JsonStringifier.INDENTED,
+      indent = JsonStringifier.DEFAULT_INDENT) {
     const out = new SpanSink();
 
-    JsonStringifier.#write(value, form, out);
+    JsonStringifier.#write(value, form, out, indent);
     return out.spans;
   }
 
@@ -109,14 +123,18 @@ export class JsonStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} form The form, one of {@link #FORMS}.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link JsonStringifier.DEFAULT_INDENT}.
    * @throws {FlanRuntimeError} Thrown if the value has no JSON form.
    */
-  static write(value, form, out) {
+  static write(value, form, out,
+      indent = JsonStringifier.DEFAULT_INDENT) {
     if (typeof out?.emit !== 'function') {
       throw FlanArgError.mustBe('out', 'IntfOutputSink');
     }
 
-    JsonStringifier.#write(value, form, out);
+    JsonStringifier.#write(value, form, out, indent);
   }
 
   /**
@@ -125,14 +143,16 @@ export class JsonStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} form The form, one of {@link #FORMS}.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} indent The number of spaces per level of the indented
+   *   form.
    * @throws {FlanRuntimeError} Thrown if the value has no JSON form.
    */
-  static #write(value, form, out) {
+  static #write(value, form, out, indent) {
     BaseFabricValue.mustBeValue(value);
 
     switch (form) {
       case JsonStringifier.INDENTED: {
-        new JsonWriter(out).writeIndented(value);
+        new JsonWriter(out).writeIndented(value, indent);
         return;
       }
 

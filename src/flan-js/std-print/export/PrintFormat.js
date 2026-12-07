@@ -5,7 +5,8 @@ import { PrintStyle } from '#x/PrintStyle';
 
 /**
  * How a value is printed, per the manual's page on streams: a format, a
- * layout, whether the output has the format's prefix, the width it is laid
+ * layout (and, for the indented one, the number of spaces per level),
+ * whether the output has the format's prefix, the width it is laid
  * out to, if any, how it is styled, if it is, and whether its text is written
  * as it is made. This is what the options
  * record of a data format's `write()` comes to, and what the
@@ -26,6 +27,12 @@ export class PrintFormat {
 
   /** @type {boolean} Whether the output has the format's prefix. */
   #prefixed;
+
+  /**
+   * @type {number} The number of spaces per level of the indented layout.
+   * It means nothing for the compact one.
+   */
+  #indent;
 
   /** @type {?PrintStyle} How the output is styled, or `null` for plain. */
   #style;
@@ -65,10 +72,13 @@ export class PrintFormat {
    *   options did not give, of {@link PrintStyle.KEY_PALETTE} and
    *   {@link PrintFormat.KEY_WIDTH}, which a host may fill in
    *   ({@link #withDefaults}).
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   layout, {@link PrintFormat.MIN_INDENT} through
+   *   {@link PrintFormat.MAX_INDENT}.
    */
   constructor(format, indented, prefixed, style = null,
       width = PrintFormat.UNLIMITED_WIDTH, incrementalWrites = false,
-      unspecified = []) {
+      unspecified = [], indent = PrintFormat.DEFAULT_INDENT) {
     if (!PrintFormat.FORMATS.includes(format)) {
       throw FlanArgError.mustBeOneOf('format', PrintFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
@@ -92,6 +102,10 @@ export class PrintFormat {
         || !unspecified.every((k) => PrintFormat.#STYLE_KEYS.includes(k))) {
       throw FlanArgError.mustBe(
         'unspecified', 'array of style option keys');
+    } else if (!(Number.isSafeInteger(indent)
+        && (indent >= PrintFormat.MIN_INDENT)
+        && (indent <= PrintFormat.MAX_INDENT))) {
+      throw FlanArgError.mustBe('indent', 'integer in range');
     }
 
     this.#format   = format;
@@ -99,6 +113,7 @@ export class PrintFormat {
     this.#prefixed = prefixed;
     this.#style    = style;
     this.#width    = width;
+    this.#indent   = indent;
 
     this.#incrementalWrites = incrementalWrites;
     this.#unspecified       = Object.freeze([...unspecified]);
@@ -120,6 +135,14 @@ export class PrintFormat {
    */
   get incrementalWrites() {
     return this.#incrementalWrites;
+  }
+
+  /**
+   * @returns {number} The number of spaces per level of the indented
+   * layout.
+   */
+  get indent() {
+    return this.#indent;
   }
 
   /** @returns {boolean} Whether the layout is the indented one. */
@@ -181,7 +204,7 @@ export class PrintFormat {
     }
 
     return new PrintFormat(this.#format, this.#indented, this.#prefixed,
-      newStyle, newWidth, this.#incrementalWrites);
+      newStyle, newWidth, this.#incrementalWrites, [], this.#indent);
   }
 
   //
@@ -233,6 +256,25 @@ export class PrintFormat {
   static KEY_PREFIXED = 'prefixed';
 
   /**
+   * @type {string} Options key: the number of spaces per level of the
+   * indented layout, an `int`. The name is that of the `indent` variant of
+   * `fvi`'s `--write-format`.
+   */
+  static KEY_INDENT = 'indent';
+
+  /**
+   * @type {number} The number of spaces per level of the indented layout
+   * when the options do not give it.
+   */
+  static DEFAULT_INDENT = 2;
+
+  /** @type {number} The least `indent` the options take. */
+  static MIN_INDENT = 1;
+
+  /** @type {number} The most `indent` the options take. */
+  static MAX_INDENT = 16;
+
+  /**
    * @type {string} Options key: whether to write the text as it is made, a
    * boolean. The name is that of `fvi`'s `--incremental-writes`, in camel
    * case.
@@ -281,7 +323,10 @@ export class PrintFormat {
    * a record which may name it, as `fvi`'s `--tty` and `--write-format`
    * options come to. Every key is optional: with no `format` (where it may
    * be given), the format is `debug`; with no `layout`, the layout is the
-   * indented one (and `fvj1` has none); with no `prefixed`, there is no
+   * indented one (and `fvj1` has none); with no `indent`, the indented
+   * layout has {@link PrintFormat.DEFAULT_INDENT} spaces per level (and
+   * `indent` is an error with the compact layout, and for `fvj1`, which have
+   * no indentation); with no `prefixed`, there is no
    * prefix (and only `fval1` and `jsonc` take `prefixed`: for the others it
    * is an error, whatever its value, as `layout` is for `fvj1`); with no
    * `incrementalWrites`, the text is made whole and then written; with no
@@ -315,6 +360,8 @@ export class PrintFormat {
     let   layout = null;
     /** @type {?boolean} As given, or `null` if not. */
     let prefixed = null;
+    /** @type {?number} As given, or `null` if not. */
+    let indent = null;
     let incrementalWrites = false;
 
     // As given: `undefined` for a key the record lacks.
@@ -363,6 +410,11 @@ export class PrintFormat {
           break;
         }
 
+        case PrintFormat.KEY_INDENT: {
+          indent = PrintFormat.#indentOption(key, value, subject);
+          break;
+        }
+
         case PrintFormat.KEY_INCREMENTAL_WRITES: {
           if (value.typeName !== 'boolean') {
             throw FlanRuntimeError.optionType(
@@ -400,6 +452,12 @@ export class PrintFormat {
     } else if ((prefixed !== null) && !PrintFormat.#takesPrefix(name)) {
       throw FlanRuntimeError.optionNotForFormat(
         PrintFormat.KEY_PREFIXED, name, subject);
+    } else if ((indent !== null) && (name === PrintFormat.FVJ1)) {
+      throw FlanRuntimeError.optionNotForFormat(
+        PrintFormat.KEY_INDENT, name, subject);
+    } else if ((indent !== null) && (layout === PrintFormat.COMPACT)) {
+      throw FlanRuntimeError.optionWithOption(PrintFormat.KEY_INDENT,
+        `${PrintFormat.KEY_LAYOUT}: @${PrintFormat.COMPACT}`, subject);
     }
 
     const indented = (name !== PrintFormat.FVJ1)
@@ -414,7 +472,7 @@ export class PrintFormat {
     ];
 
     return new PrintFormat(name, indented, prefixed ?? false, style, width,
-      incrementalWrites, unspecified);
+      incrementalWrites, unspecified, indent ?? PrintFormat.DEFAULT_INDENT);
   }
 
   /**
@@ -475,6 +533,36 @@ export class PrintFormat {
           key, ['int', 'symbol'], value.typeName, subject);
       }
     }
+  }
+
+  /**
+   * Gets the number which the `indent` option gives: an `int` from
+   * {@link PrintFormat.MIN_INDENT} through {@link PrintFormat.MAX_INDENT}.
+   *
+   * @param {string} key The option's key.
+   * @param {*} value The option's value.
+   * @param {string} subject What the options are of, for the error (see
+   *   `FlanRuntimeError.optionType()`).
+   * @returns {number} The number.
+   * @throws {FlanRuntimeError} Thrown if the value is not such an `int`.
+   */
+  static #indentOption(key, value, subject) {
+    if (value.typeName !== 'int') {
+      throw FlanRuntimeError.optionType(
+        key, ['int'], value.typeName, subject);
+    }
+
+    const indent = value.value;
+
+    if ((indent < PrintFormat.MIN_INDENT)
+        || (indent > PrintFormat.MAX_INDENT)) {
+      throw FlanRuntimeError.optionWrongValue(key,
+        `an integer from ${PrintFormat.MIN_INDENT} through`
+        + ` ${PrintFormat.MAX_INDENT}`,
+        String(indent), subject);
+    }
+
+    return Number(indent);
   }
 
   /**

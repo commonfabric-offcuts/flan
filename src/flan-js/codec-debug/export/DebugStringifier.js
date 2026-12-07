@@ -32,6 +32,12 @@ export class DebugStringifier {
   /** @type {string} Format name: indented form, FVAL1's. */
   static INDENTED = Fval1Stringifier.INDENTED;
 
+  /**
+   * @type {number} The number of spaces per level of the indented form, when
+   * the caller gives none.
+   */
+  static DEFAULT_INDENT = Fval1Writer.DEFAULT_INDENT;
+
   /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS = Object.freeze([
     DebugStringifier.COMPACT, DebugStringifier.INDENTED
@@ -43,12 +49,16 @@ export class DebugStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #INDENTED}.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link DebugStringifier.DEFAULT_INDENT}.
    * @returns {string} The text, with no trailing newline.
    */
-  static stringify(value, format = DebugStringifier.INDENTED) {
+  static stringify(value, format = DebugStringifier.INDENTED,
+      indent = DebugStringifier.DEFAULT_INDENT) {
     const out = new TextSink();
 
-    DebugStringifier.#write(value, format, out);
+    DebugStringifier.#write(value, format, out, indent);
     return out.text;
   }
 
@@ -59,12 +69,16 @@ export class DebugStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #INDENTED}.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link DebugStringifier.DEFAULT_INDENT}.
    * @returns {ReadonlyArray<Span>} The spans.
    */
-  static spans(value, format = DebugStringifier.INDENTED) {
+  static spans(value, format = DebugStringifier.INDENTED,
+      indent = DebugStringifier.DEFAULT_INDENT) {
     const out = new SpanSink();
 
-    DebugStringifier.#write(value, format, out);
+    DebugStringifier.#write(value, format, out, indent);
     return out.spans;
   }
 
@@ -79,13 +93,17 @@ export class DebugStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} [indent] The number of spaces per level of the indented
+   *   form, a positive integer. Default
+   *   {@link DebugStringifier.DEFAULT_INDENT}.
    */
-  static write(value, format, out) {
+  static write(value, format, out,
+      indent = DebugStringifier.DEFAULT_INDENT) {
     if (typeof out?.emit !== 'function') {
       throw FlanArgError.mustBe('out', 'IntfOutputSink');
     }
 
-    DebugStringifier.#write(value, format, out);
+    DebugStringifier.#write(value, format, out, indent);
   }
 
   /**
@@ -94,10 +112,12 @@ export class DebugStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} indent The number of spaces per level of the indented
+   *   form.
    * @throws {FlanArgError} Thrown if the format is not one of
    *   {@link #FORMATS}.
    */
-  static #write(value, format, out) {
+  static #write(value, format, out, indent) {
     if (!DebugStringifier.FORMATS.includes(format)) {
       throw FlanArgError.unknownFormat(format);
     }
@@ -108,7 +128,7 @@ export class DebugStringifier {
     if (format === DebugStringifier.COMPACT) {
       writer.writeCompact(value);
     } else {
-      writer.writeIndented(value);
+      writer.writeIndented(value, indent);
     }
   }
 

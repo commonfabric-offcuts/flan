@@ -12,9 +12,11 @@ import { PrintFormat } from '#x/PrintFormat';
 /** @typedef {import('#x/PrintTextStyle').PrintTextStyle} PrintTextStyle */
 /** @typedef {import('@this/output').IntfOutputSink} IntfOutputSink */
 /**
- * @typedef {{ format: string, indented: boolean, prefixed: boolean }}
- * TypeFormat What says how a value is written: a `PrintFormat`, or anything
- * with its three properties.
+ * @typedef {{ format: string, indented: boolean, prefixed: boolean,
+ *   indent?: number }} TypeFormat
+ * What says how a value is written: a `PrintFormat`, or anything with its
+ * properties; with no `indent`, the indented layout has
+ * `PrintFormat.DEFAULT_INDENT` spaces per level.
  */
 
 /**
@@ -162,6 +164,7 @@ export class ValueFormatter {
    */
   static spansOf(value, format) {
     const { indented, prefixed } = format;
+    const indent = format.indent ?? PrintFormat.DEFAULT_INDENT;
 
     switch (format.format) {
       case PrintFormat.FVJ1: {
@@ -171,7 +174,8 @@ export class ValueFormatter {
       case PrintFormat.JSON:
       case PrintFormat.JSONC: {
         const spans = JsonStringifier.spans(value,
-          indented ? JsonStringifier.INDENTED : JsonStringifier.COMPACT);
+          indented ? JsonStringifier.INDENTED : JsonStringifier.COMPACT,
+          indent);
 
         return prefixed
           ? Object.freeze([
@@ -185,12 +189,12 @@ export class ValueFormatter {
       case PrintFormat.DEBUG: {
         return DebugStringifier.spans(value, indented
           ? Fval1Stringifier.INDENTED
-          : Fval1Stringifier.COMPACT);
+          : Fval1Stringifier.COMPACT, indent);
       }
 
       default: {
         return Fval1Stringifier.spans(
-          value, ValueFormatter.#fvalFormatName(indented, prefixed));
+          value, ValueFormatter.#fvalFormatName(indented, prefixed), indent);
       }
     }
   }
@@ -204,6 +208,7 @@ export class ValueFormatter {
    */
   static textOf(value, format) {
     const { indented, prefixed } = format;
+    const indent = format.indent ?? PrintFormat.DEFAULT_INDENT;
 
     switch (format.format) {
       case PrintFormat.FVJ1: {
@@ -213,7 +218,8 @@ export class ValueFormatter {
       case PrintFormat.JSON:
       case PrintFormat.JSONC: {
         const text = JsonStringifier.stringify(value,
-          indented ? JsonStringifier.INDENTED : JsonStringifier.COMPACT);
+          indented ? JsonStringifier.INDENTED : JsonStringifier.COMPACT,
+          indent);
 
         return prefixed ? `${JsonStringifier.JSONC_PREFIX}\n${text}` : text;
       }
@@ -221,12 +227,12 @@ export class ValueFormatter {
       case PrintFormat.DEBUG: {
         return DebugStringifier.stringify(value, indented
           ? Fval1Stringifier.INDENTED
-          : Fval1Stringifier.COMPACT);
+          : Fval1Stringifier.COMPACT, indent);
       }
 
       default: {
         return Fval1Stringifier.stringify(
-          value, ValueFormatter.#fvalFormatName(indented, prefixed));
+          value, ValueFormatter.#fvalFormatName(indented, prefixed), indent);
       }
     }
   }
@@ -240,6 +246,7 @@ export class ValueFormatter {
    */
   static writeTo(out, value, format) {
     const { indented, prefixed } = format;
+    const indent = format.indent ?? PrintFormat.DEFAULT_INDENT;
 
     switch (format.format) {
       case PrintFormat.FVJ1: {
@@ -258,20 +265,20 @@ export class ValueFormatter {
 
         JsonStringifier.write(value,
           indented ? JsonStringifier.INDENTED : JsonStringifier.COMPACT,
-          out);
+          out, indent);
         return;
       }
 
       case PrintFormat.DEBUG: {
         DebugStringifier.write(value, indented
           ? Fval1Stringifier.INDENTED
-          : Fval1Stringifier.COMPACT, out);
+          : Fval1Stringifier.COMPACT, out, indent);
         return;
       }
 
       default: {
-        Fval1Stringifier.write(
-          value, ValueFormatter.#fvalFormatName(indented, prefixed), out);
+        Fval1Stringifier.write(value,
+          ValueFormatter.#fvalFormatName(indented, prefixed), out, indent);
       }
     }
   }

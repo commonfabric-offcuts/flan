@@ -94,7 +94,8 @@ export class ValueDataFormat extends FabricDataFormat {
     this._prot_keywordArgs('parse', ['path']);
     this._prot_keywordArgs('read', ['toEnd']);
     this._prot_keywordArgs('write',
-      ['layout', 'prefixed', 'incrementalWrites', 'palette', 'width']);
+      ['layout', 'indent', 'prefixed', 'incrementalWrites', 'palette',
+        'width']);
     Object.freeze(this);
   }
 }

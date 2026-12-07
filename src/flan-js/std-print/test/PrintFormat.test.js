@@ -235,6 +235,42 @@ describe('PrintFormat', () => {
     expect(result.indented).toBe(indented);
   });
 
+  test.each`
+    text                                          | indent
+    ${'{}'}                                       | ${2}
+    ${'{ indent: 4 }'}                            | ${4}
+    ${'{ indent: 1, layout: @indented }'}         | ${1}
+    ${'{ format: @json, indent: 16 }'}            | ${16}
+  `('reads the indent of $text', ({ text, indent }) => {
+    expect(from(text).indent).toBe(indent);
+  });
+
+  test.each`
+    text                                          | message
+    ${'{ indent: 0 }'}                            | ${'Print option `indent` must be an integer from 1 through 16; got 0.'}
+    ${'{ indent: 17 }'}                           | ${'Print option `indent` must be an integer from 1 through 16; got 17.'}
+    ${'{ indent: 4. }'}                           | ${'Print option `indent` must be a value of type `int`; got `float`.'}
+    ${'{ indent: 4, layout: @compact }'}          | ${'Cannot use the print option `indent` with `layout: @compact`.'}
+    ${'{ format: @fvj1, indent: 4 }'}             | ${'Cannot use the print option `indent` with the format `fvj1`.'}
+  `('refuses $text', ({ text, message }) => {
+    expect(() => from(text)).toThrow(FlanRuntimeError);
+    expect(() => from(text)).toThrow(message);
+  });
+
+  test('keeps its indent through `withDefaults()`', () => {
+    const format = from('{ indent: 4 }');
+
+    expect(format.withDefaults(null, 60).indent).toBe(4);
+  });
+
+  test('checks its indent', () => {
+    expect(new PrintFormat('fval1', true, false).indent).toBe(2);
+    expect(() => new PrintFormat('fval1', true, false, null, Infinity,
+      false, [], 0)).toThrow(FlanArgError);
+    expect(() => new PrintFormat('fval1', true, false, null, Infinity,
+      false, [], 17)).toThrow(FlanArgError);
+  });
+
   test('with a format given, refuses a `format` option', () => {
     expect(() => PrintFormat.fromOptions(
       Fval1Parser.parseOne('{ format: @fval1 }'), 'fval1', 'print'))

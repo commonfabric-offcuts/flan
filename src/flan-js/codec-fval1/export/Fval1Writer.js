@@ -1,5 +1,5 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FlanInternalError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
 import {
   Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
@@ -51,6 +51,12 @@ export class Fval1Writer {
    * error.
    */
   #writesIdentity;
+
+  /**
+   * @type {string} One level of indentation of the indented form, as set by
+   * {@link #writeIndented}.
+   */
+  #indentUnit = '';
 
   /**
    * Constructs an instance, the state of one write. By default it writes as
@@ -105,12 +111,21 @@ export class Fval1Writer {
    * caller.
    *
    * @param {BaseFabricValue} value The value.
+   * @param {number} [indent] The number of spaces per level of
+   *   indentation, a positive integer. Default
+   *   {@link Fval1Writer.DEFAULT_INDENT}.
    * @throws {FlanRuntimeError} Thrown if the value has a tag that the
    *   writer's tag function throws for, nests deeper than its limit, or holds
    *   a value which this writer does not write.
    */
-  writeIndented(value) {
+  writeIndented(value, indent = Fval1Writer.DEFAULT_INDENT) {
     BaseFabricValue.mustBeValue(value);
+
+    if (!(Number.isSafeInteger(indent) && (indent >= 1))) {
+      throw FlanArgError.mustBe('indent', 'positive integer');
+    }
+
+    this.#indentUnit = ' '.repeat(indent);
 
     const multiLine = Fval1Writer.#multiLineTextOf(value);
 
@@ -237,7 +252,7 @@ export class Fval1Writer {
         Fval1Writer.#checkLevels(levels);
 
         const items = value.items();
-        const inner = indent + Fval1Writer.#INDENT;
+        const inner = indent + this.#indentUnit;
         out.emit(SpanKind.DELIMITER, '[');
         while (items.next()) {
           if (items.index !== 0) {
@@ -283,7 +298,7 @@ export class Fval1Writer {
       case 'record': {
         Fval1Writer.#checkLevels(levels);
 
-        const inner = indent + Fval1Writer.#INDENT;
+        const inner = indent + this.#indentUnit;
         let   first = true;
         out.emit(SpanKind.DELIMITER, '{');
         for (const key of value.keys()) {
@@ -310,7 +325,7 @@ export class Fval1Writer {
         if (multiLine === null) {
           this.#atom(value, true);
         } else {
-          this.#multiLineString(multiLine, indent + Fval1Writer.#INDENT);
+          this.#multiLineString(multiLine, indent + this.#indentUnit);
         }
         break;
       }
@@ -390,7 +405,7 @@ export class Fval1Writer {
     // The encoder only reads the buffer, and does not keep it.
     const payload = Base64Url.encode(hash.blob._unsafe_borrowBuffer());
     const perLine = Fval1Writer.#HASH_CHARS_PER_LINE;
-    const inner   = indent + Fval1Writer.#INDENT;
+    const inner   = indent + this.#indentUnit;
 
     out.emit(SpanKind.KEYWORD, Fval1Writer.#BASE64_MARKER);
     out.emit(SpanKind.DELIMITER, '[');
@@ -648,7 +663,7 @@ export class Fval1Writer {
     } else {
       // Whole lines, no more of them than a string can hold the digits of
       // (as it can a line's, unless the limit is lowered below that).
-      const inner = indent + Fval1Writer.#INDENT;
+      const inner = indent + this.#indentUnit;
       const slice = perLine * Math.max(1, Math.min(
         Fval1Writer.#LINES_PER_SLICE,
         Math.floor(StringUtil.MAX_LENGTH / (perLine * 2))));
@@ -683,8 +698,11 @@ export class Fval1Writer {
    */
   static #MIN_MULTI_LINE_QUOTES = 3;
 
-  /** @type {string} One level of indentation. */
-  static #INDENT = '  ';
+  /**
+   * @type {number} The number of spaces per level of indentation of the
+   * indented form, when the caller gives none.
+   */
+  static DEFAULT_INDENT = 2;
 
   /**
    * @type {string} The `#` and base with which a `blob` value is written,

@@ -2377,12 +2377,13 @@ const greeting = ```
     escapes included; a value of another type is an error.
   * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`, the names of the
     [data formats](../runtime/data-formats.md), render the value as that
-    format's `write` writes it, compact unless the hole gives a `layout`.
-    Such a hole takes that `write`'s keyword arguments, `layout`,
-    `prefixed`, `palette`, and `width` (but `incrementalWrites`, which
-    means nothing for text made whole), with the same meanings and errors:
-    `$fval1{x, layout: @indented}`. A value the format cannot write is
-    that format's error.
+    format's `write` writes it, compact unless the hole gives a `layout`,
+    or an `indent`, which asks for the indented layout. Such a hole takes
+    that `write`'s keyword arguments, `layout`, `indent`, `prefixed`,
+    `palette`, and `width` (but `incrementalWrites`, which means nothing for
+    text made whole), with the same meanings and errors:
+    `$fval1{x, layout: @indented}`, or `$fval1{x, indent: 4}`. A value the
+    format cannot write is that format's error.
 
   A hole without a name renders a `string` as its content, where
   `$debug{...}` renders it quoted. Any other name is an error, and names

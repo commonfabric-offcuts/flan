@@ -109,7 +109,8 @@ surrogate as `\uxxxx` (lowercase hex); and every other character, including
 `/`, DEL, and U+2028, as itself. This is the same escaping FVJ1 writes.
 
 The text is, by default, an indented form in the vein of FVAL1's [simple
-indented form](./fval1/README.md#output-forms): two-space indentation, one
+indented form](./fval1/README.md#output-forms): two-space indentation
+(or the `indent=<n>` variant's number of spaces), one
 element or member per line, an opening bracket on the line that introduces it, a
 closing bracket on a line of its own, an empty array or object as `[]` or `{}`,
 and a member as `"key": value`. The `compact` variant
