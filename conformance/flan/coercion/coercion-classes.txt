@@ -1,0 +1,81 @@
+#
+# `as` with a class as its target: since every value has a class, a value
+# which is an instance of the class (its own class, or a class it is under)
+# is itself, a data value as much as an object. A class target does not
+# convert between the data types: `1 as Float` is an error, where
+# `1 as @float` converts, since the data types' `op as` takes a type's
+# `symbol`.
+#
+
+#
+# Each data type's value, as its own class, is itself.
+#
+
+$ fvi --no-read --write-format=compact 'import { Array, Blob, Boolean, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined } from core:base; [[1, 2] as Array, #0x[01] as Blob, true as Boolean, 1.5 as Float, #0x[01].hash(@sha256) as Hash, 1 as Int, null as Null, #t@1(1) as Pickle, #quant[m: 1] as Quant, { a: 1 } as Record, "s" as String, @s as Symbol, undefined as Undefined]'
+[[1,2],#0x[01],true,1.5,#base64[sha256:S_USLzRFVMU73i67jNK349FgCtYxw4Wl18ziPHeFRZo],1,null,#t@1(1),#quant[m:1],{a:1},"s",@s,undefined]
+--
+
+#
+# A data value as `Value` or `Base`, which every one is under, is itself.
+#
+
+$ fvi --no-read --write-format=compact 'import { Base, Value } from core:base; [1 as Value, "x" as Value, [1] as Base, { a: [1] } as Value]'
+[1,"x",[1],{a:[1]}]
+--
+
+#
+# An `iota` is an instance of `Iota`, `Object`, and `Base`; so is an object
+# of `Object` and `Base`.
+#
+
+$ fvi --no-read --write-format=debug:compact 'import { Base, Iota, Object } from core:base; const i = iota(); [i as Iota, i as Object, i as Base, stdout as Object]'
+[#iota(0),#iota(0),#iota(0),#object(stdout)]
+--
+
+#
+# A value which is not an instance of the class is not converted: a data
+# value is no `Object`, nor of another data type's class; an object is no
+# `Value`, nor an `Iota`.
+#
+
+$ fvi --no-read 'import { Object } from core:base; 1 as Object'
+--
+stderr:
+program:1:35-45: Cannot convert a value of type `int` to class `Object`.
+--
+exit 1
+
+$ fvi --no-read 'import { Iota } from core:base; 1 as Iota'
+--
+stderr:
+program:1:33-41: Cannot convert a value of type `int` to class `Iota`.
+--
+exit 1
+
+$ fvi --no-read 'import { Float } from core:base; 1 as Float'
+--
+stderr:
+program:1:34-43: Cannot convert a value of type `int` to class `Float`.
+--
+exit 1
+
+$ fvi --no-read 'import { Int } from core:base; 1.5 as Int'
+--
+stderr:
+program:1:32-41: Cannot convert a value of type `float` to class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'import { Value } from core:base; stdout as Value'
+--
+stderr:
+program:1:34-48: Cannot convert an object of class `OutputStream` to class `Value`.
+--
+exit 1
+
+$ fvi --no-read 'import { Iota } from core:base; stdout as Iota'
+--
+stderr:
+program:1:33-46: Cannot convert an object of class `OutputStream` to class `Iota`.
+--
+exit 1

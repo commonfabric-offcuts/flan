@@ -1,0 +1,222 @@
+#
+# `new <class>(<arguments>)` makes an instance of a class: it is a call of
+# the class's own method `op new` with the arguments. `Error` makes an error
+# from a problem, with optional `cause` and `stack`; every other class makes
+# no instance this way, and a `new` of a value which is not a class is an
+# error too.
+#
+
+#
+# `new Error(...)`: the problem, and a cause and a stack, each optional.
+#
+
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; const e = new Error(#my.P@1 { x: 1 }); [e.problem, e.cause ?? @none, Error.isInstance(e), e.class == Error]'
+[#my.P@1{x:1},@none,true,true]
+--
+
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; const c = new Error(#my.C@1(1)); const e = new Error(#my.P@1(2), cause: c); [e.problem, e.cause.problem, e.cause == c]'
+[#my.P@1(2),#my.C@1(1),true]
+--
+
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; [new Error(#my.P@1(1), stack: []).stack, new Error(#my.P@1(1), stack: [{ name: @x }]).stack]'
+[[],[{name:@x}]]
+--
+
+# The keyword arguments may be given with `?`, and the arguments spread.
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; let ?c; const e = new Error(#my.P@1(1), cause: ?c); [e.cause ?? @none, new Error(...[#my.P@1(2)]).problem]'
+[@none,#my.P@1(2)]
+--
+
+# `new` goes on with what follows its `)`, as any call does; the class may be
+# a namespace's binding, or in parentheses.
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; [new Error(#my.P@1(1)).problem, new base.Error(#my.P@1(2)).problem, new (base.Error)(#my.P@1(3)).problem]'
+[#my.P@1(1),#my.P@1(2),#my.P@1(3)]
+--
+
+# `new C(a)` is the method call `C."op new"(a)`.
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; Error."op new"(#my.P@1(1)).problem'
+#my.P@1(1)
+--
+
+#
+# The stack is captured at the `new`, its first frame the `new` itself; an
+# error made with `new` and thrown later keeps that stack.
+#
+
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; fn make() { return new Error(#my.P@1(1)) }; const e = make(); [e.stack[0][@name], e.stack[0][@span][@start], e.stack[1][@span][@start]]'
+[@make,52,87]
+--
+
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; const e = new Error(#my.P@1(1)); try { throw e } catch (x) { => [x == e, x.stack[0][@span][@start]] }'
+[true,43]
+--
+
+#
+# A `throw` of a pickle, and the braced `throw`, make the same `Error` that
+# `new` does, its stack captured at the `throw`.
+#
+
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; const c = new Error(#my.C@1(0)); const a = try { throw { #my.P@1(1), cause: c, stack: [] } } catch (e) { => e }; const b = new Error(#my.P@1(1), cause: c, stack: []); [a.problem == b.problem, a.cause == b.cause, a.stack == b.stack, a.class == b.class]'
+[true,true,true,true]
+--
+
+#
+# A wrong argument to `Error`'s `op new` is an error, as any method's is,
+# and a catchable one.
+#
+
+$ fvi --no-read 'import { Error } from core:base; new Error(1)'
+--
+stderr:
+program:1:44: Argument 1 of `."op new"()` must be a value of type `pickle`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'import { Error } from core:base; new Error()'
+--
+stderr:
+program:1:34-44: Method `."op new"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read 'import { Error } from core:base; new Error(#p@1(1), cause: 3)'
+--
+stderr:
+program:1:34-61: Keyword argument `cause` must be an `Error`; got a value of type `int`.
+--
+exit 1
+
+$ fvi --no-read 'import { Error } from core:base; new Error(#p@1(1), stack: 3)'
+--
+stderr:
+program:1:34-61: Keyword argument `stack` must be a value of type `array`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'import { Error } from core:base; new Error(#p@1(1), what: 3)'
+--
+stderr:
+program:1:34-60: Method `."op new"()` takes no keyword argument `what`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; try { new Error(1) } catch (e) { => e.problem }'
+#core.problem.ArgWrongType@1{callee:@method,expected:[@pickle],index:1,name:@"op new",type:@int}
+--
+
+#
+# Every other class makes no instance with `new`: the abstract classes, the
+# classes of the data types, and the classes of objects only the system
+# makes. A `new` of a value which is not a class is an error too.
+#
+
+$ fvi --no-read --write-format=compact 'import { Base, Class, Function, Int, Iota, Object, OutputStream, Pickle, Record, Value } from core:base; [Base, Value, Object, Int, Record, Pickle, Function, OutputStream, Iota, Class].map(fn (i, c) => try { new (c)() } catch (e) { => e.problem })'
+[#core.problem.NotConstructable@1{class:@Base},#core.problem.NotConstructable@1{class:@Value},#core.problem.NotConstructable@1{class:@Object},#core.problem.NotConstructable@1{class:@Int},#core.problem.NotConstructable@1{class:@Record},#core.problem.NotConstructable@1{class:@Pickle},#core.problem.NotConstructable@1{class:@Function},#core.problem.NotConstructable@1{class:@OutputStream},#core.problem.NotConstructable@1{class:@Iota},#core.problem.NotConstructable@1{class:@Class}]
+--
+
+$ fvi --no-read 'import { Int } from core:base; new Int(1)'
+--
+stderr:
+program:1:32-41: Cannot make an instance of class `Int` with `new`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '[(5), stdout, { a: 1 }].map(fn (i, v) => try { new (v)() } catch (e) { => e.problem })'
+[#core.problem.NotAClass@1{type:@int},#core.problem.NotAClass@1{class:@OutputStream,type:@object},#core.problem.NotAClass@1{type:@record}]
+--
+
+$ fvi --no-read 'new stdout()'
+--
+stderr:
+program:1:1-12: Cannot use `new` with an object of class `OutputStream`: it is not a class.
+--
+exit 1
+
+#
+# Syntax: the class is a name or in parentheses, and the arguments are
+# required; `new` is a reserved word.
+#
+
+$ fvi --no-read 'new'
+--
+stderr:
+program:1:1: A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.
+--
+exit 2
+
+$ fvi --no-read 'new 5()'
+--
+stderr:
+program:1:1: A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.
+--
+exit 2
+
+$ fvi --no-read 'new base.Error'
+--
+stderr:
+program:1:1: A `new` must give its class's arguments in parentheses, even none: `new <class>(<args>)`.
+--
+exit 2
+
+$ fvi --no-read 'const r = { c: 1 }; new r[@c](1)'
+--
+stderr:
+program:1:21: A `new`'s class must be a name or be in parentheses: write `new (<class>)(<args>)`.
+--
+exit 2
+
+$ fvi --no-read 'const new = 1'
+--
+stderr:
+program:1:7: Cannot declare `new`: it is a reserved word.
+--
+exit 2
+
+#
+# The AST: a `new` is a `Call` of `op new` on the class.
+#
+
+$ flan --debug-ast --eval 'new base.Error(#p@1(1))'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.Literal@1 {
+        span: {
+          length: 7,
+          start: 15
+        },
+        value: #p@1(1)
+      }
+    ],
+    name: @"op new",
+    span: {
+      length: 23,
+      start: 0
+    },
+    target: #core.flan.ast.VarRef@1 {
+      name: @base.Error,
+      span: {
+        length: 10,
+        start: 4
+      }
+    }
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Error,
+          name: @base.Error
+        }
+      ],
+      namespace: @base,
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 23,
+    path: "program",
+    start: 0
+  }
+}
+--
