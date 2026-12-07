@@ -164,9 +164,9 @@ types: `int`, `float`.``), as is a result too large for an `int` (see
   one infinitely many leading one bits; the complement inverts every bit,
   and so `~n` is `-n - 1`. `~5` is `-6`, `~-6` is `5`, `~0` is `-1`, and
   `~-1` is `0`.
-* `<value> as @float` -- The method `op as`, of one argument, which the
+* `<value> as Float` -- The method `op as`, of one argument, which the
   [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
-  calls: given `@float`, the value as a `float`, exactly, so `5 as @float`
+  calls: given the class `Float`, the value as a `float`, exactly, so `5 as Float`
   is `5.`. A value which a `float` cannot hold exactly is a runtime error
   (``Cannot convert an `int` to `float`: it is too large to be exact.``):
   every `int` from `-(2 ** 53)` through `2 ** 53` converts, and beyond them
@@ -183,7 +183,7 @@ $ fvi --no-read --write-format=compact '[~5, ~-6, ~0, ~-1, ~0xff]; ~~18446744073
 18446744073709551616
 -6
 
-$ fvi --no-read --write-format=compact '[5 as @float, -9007199254740992 as @float, (5)."op as"(@string) ?? @none]'
+$ fvi --no-read --write-format=compact '[5 as base.Float, -9007199254740992 as base.Float, (5)."op as"(base.String) ?? @none]'
 [5.,-9007199254740992.,@none]
 ```
 

@@ -74,21 +74,22 @@ true
 --
 
 #
-# `isInstance()` says whether a value's class is the class or a class under
-# it. Every value has a class, so `Base` holds of every value.
+# `instanceof` (the class's method `op instanceof from`) says whether a
+# value's class is the class or a class under it. Every value has a class,
+# so `Base` holds of every value.
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Base, Class, Function, InputStream, OutputStream, Symbol } from core:base; import { json } from core:dataFormats; [Function.isInstance(iota), Function.isInstance(stdout), OutputStream.isInstance(stderr), InputStream.isInstance(stdout)]; [Base.isInstance(iota), Base.isInstance(intrinsics), Base.isInstance(Base), Class.isInstance(Base), Class.isInstance(iota)]; [Base.isInstance(1), Base.isInstance(iota.iota), Base.isInstance(json), Function.isInstance(@Function), Symbol.isInstance(@Function)]'
+  'import { Base, Class, Function, InputStream, OutputStream, Symbol } from core:base; import { json } from core:dataFormats; [iota instanceof Function, stdout instanceof Function, stderr instanceof OutputStream, stdout instanceof InputStream]; [iota instanceof Base, intrinsics instanceof Base, Base instanceof Base, Base instanceof Class, iota instanceof Class]; [1 instanceof Base, iota.iota instanceof Base, json instanceof Base, @Function instanceof Function, @Function instanceof Symbol]'
 [true,false,true,false]
 [true,true,true,true,false]
 [true,true,true,false,true]
 --
 
-$ fvi --no-read 'import { Base } from core:base; Base.isInstance()'
+$ fvi --no-read 'import { Base } from core:base; Base."op instanceof from"()'
 --
 stderr:
-program:1:33-49: Method `.isInstance()` takes 1 argument; got 0.
+program:1:33-59: Method `."op instanceof from"()` takes 1 argument; got 0.
 --
 exit 1
 

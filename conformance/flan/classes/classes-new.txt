@@ -10,7 +10,7 @@
 # `new Error(...)`: the problem, and a cause and a stack, each optional.
 #
 
-$ fvi --no-read --write-format=compact 'import { Error } from core:base; const e = new Error(#my.P@1 { x: 1 }); [e.problem, e.cause ?? @none, Error.isInstance(e), e.class == Error]'
+$ fvi --no-read --write-format=compact 'import { Error } from core:base; const e = new Error(#my.P@1 { x: 1 }); [e.problem, e.cause ?? @none, e instanceof Error, e.class == Error]'
 [#my.P@1{x:1},@none,true,true]
 --
 
@@ -122,7 +122,7 @@ program:1:32-41: Cannot make an instance of class `Int` with `new`.
 exit 1
 
 $ fvi --no-read --write-format=compact '[(5), stdout, { a: 1 }].map(fn (i, v) => try { new (v)() } catch (e) { => e.problem })'
-[#core.problem.NotAClass@1{type:@int},#core.problem.NotAClass@1{class:@OutputStream,type:@object},#core.problem.NotAClass@1{type:@record}]
+[#core.problem.NotAClass@1{operator:@new,type:@int},#core.problem.NotAClass@1{class:@OutputStream,operator:@new,type:@object},#core.problem.NotAClass@1{operator:@new,type:@record}]
 --
 
 $ fvi --no-read 'new stdout()'

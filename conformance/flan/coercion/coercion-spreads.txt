@@ -11,19 +11,19 @@
 # reverses.
 #
 
-$ fvi --no-read --write-format=compact '["a😀b" as @array, "" as @array, #0x[01ff] as @array, { b: 2, a: 1 } as @array]'
+$ fvi --no-read --write-format=compact '["a😀b" as base.Array, "" as base.Array, #0x[01ff] as base.Array, { b: 2, a: 1 } as base.Array]'
 [["a","😀","b"],[],[1,255],[{key:@a,value:1},{key:@b,value:2}]]
 --
 
-$ fvi --no-read --write-format=compact '[["a", "😀"] as @string, [] as @string, [0, 255] as @blob, [{ key: @a, value: [1] }, { value: 2, key: @b }] as @record, [] as @record]'
+$ fvi --no-read --write-format=compact '[["a", "😀"] as base.String, [] as base.String, [0, 255] as base.Blob, [{ key: @a, value: [1] }, { value: 2, key: @b }] as base.Record, [] as base.Record]'
 ["a😀","",#0x[00ff],{a:[1],b:2},{}]
 --
 
-$ fvi --no-read --write-format=compact '[("x\u{dc00}y" as @array).length, (("x\u{dc00}y" as @array) as @string) == "x\u{dc00}y"]'
+$ fvi --no-read --write-format=compact '[("x\u{dc00}y" as base.Array).length, (("x\u{dc00}y" as base.Array) as base.String) == "x\u{dc00}y"]'
 [3,true]
 --
 
-$ fvi --no-read --write-format=compact '["héllo", #0x[007f80], { a: 1, "b c": [2] }].map(fn (i, v) => ((v as @array) as v.type) == v)'
+$ fvi --no-read --write-format=compact '["héllo", #0x[007f80], { a: 1, "b c": [2] }].map(fn (i, v) => ((v as base.Array) as v.class) == v)'
 [true,true,true]
 --
 
@@ -81,7 +81,7 @@ $ fvi --no-read --write-format=compact '{ a: 1, ...[{ key: @a, value: 9 }] }'
 {a:9}
 --
 
-$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as @string'
+$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as base.String'
 "aBc"
 --
 
@@ -104,8 +104,10 @@ $ flan --debug-ast --eval '[...xs, ...[1]]'
               start: 4
             }
           },
-          #core.flan.ast.Literal@1 {
-            value: @array
+          #core.flan.ast.Call@1 {
+            args: [],
+            name: @"get Array",
+            target: #core.flan.ast.Intrinsics@1(null)
           }
         ],
         name: @"infix as",
@@ -155,8 +157,10 @@ $ flan --debug-ast --eval '{ ...r }'
               start: 5
             }
           },
-          #core.flan.ast.Literal@1 {
-            value: @record
+          #core.flan.ast.Call@1 {
+            args: [],
+            name: @"get Record",
+            target: #core.flan.ast.Intrinsics@1(null)
           }
         ],
         name: @"infix as",
@@ -196,8 +200,10 @@ $ flan --debug-ast --eval 'f(...xs)'
             start: 5
           }
         },
-        #core.flan.ast.Literal@1 {
-          value: @array
+        #core.flan.ast.Call@1 {
+          args: [],
+          name: @"get Array",
+          target: #core.flan.ast.Intrinsics@1(null)
         }
       ],
       name: @"infix as",
@@ -249,8 +255,10 @@ $ flan --debug-ast --eval 'f(...: r)'
                 start: 7
               }
             },
-            #core.flan.ast.Literal@1 {
-              value: @record
+            #core.flan.ast.Call@1 {
+              args: [],
+              name: @"get Record",
+              target: #core.flan.ast.Intrinsics@1(null)
             }
           ],
           name: @"infix as",

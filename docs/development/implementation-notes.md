@@ -473,7 +473,7 @@ takes arrays, `overlay` takes records, and a call's arguments and keyword
 arguments must already be an array and a record; anything else is the
 method's (or the node's) type error. Coercion which syntax implies is the
 syntax's, and desugars through the intrinsics: a spread `...x` is
-`intrinsics."infix as"(x, @array)` (or `@record`) before the method takes
+`intrinsics."infix as"(x, intrinsics.Array)` (or `intrinsics.Record`) before the method takes
 it, as `x as T` is `intrinsics."infix as"(x, T)`. So an evaluation's
 intrinsics govern every coercion its program's syntax implies, and a
 method means the same however it is reached.

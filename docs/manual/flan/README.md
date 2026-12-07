@@ -256,8 +256,8 @@ one expression is wanted.
   `void`, the keyword values (`true`, `false`, `null`, `undefined`,
   `infinity`, `nan`), and the words of Flan's statements and keyword forms
   (`const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`,
-  `continue`, `fn`, `return`), and the operator word `as`, name no
-  variable. Or it is written
+  `continue`, `fn`, `return`), and the operator words `as` and
+  `instanceof`, name no variable. Or it is written
   [`#ident("<name>")`](#expressions), which declares any name at all, those
   included: `const #ident("a b") = 1` and `const #ident("void") = 2`, each
   then referred to by the same form.
@@ -1464,8 +1464,9 @@ transformation too, as a call of a method of the
 `intrinsics` here, though the transformation reaches the object without
 looking up any variable): `a :==: b` is defined as
 `intrinsics."infix :==:"(a, b)`, `a + b` as `intrinsics."infix +"(a, b)`,
-`x as T` as `intrinsics."infix as"(x, T)`, and each of the others likewise, its method named `infix`, one space, and
-the operator. An arithmetic or bitwise operator's method calls the first
+`x as C` as `intrinsics."infix as"(x, C)`, `x instanceof C` as
+`intrinsics."infix instanceof"(x, C)`, and each of the others likewise, its
+method named `infix`, one space, and the operator. An arithmetic or bitwise operator's method calls the first
 operand's method of the same operator (`op +`, `op **`, `op &`, and so on)
 with the second; a comparison's compares the two as its section describes.
 
@@ -1521,7 +1522,7 @@ is the **compound-value access operator**, and the `(...)` of a call is the
 [comparison](#comparison-operators), [boolean](#boolean-operators),
 [arithmetic](#arithmetic-operators), [bitwise](#bitwise-operators), and
 [coercion](#the-coercion-operator-as) operators: `:==:`, `==`, `&&`, `+`,
-`&`, `as`, and the rest), the `?` of the
+`&`, `as`, `instanceof`, and the rest), the `?` of the
 [conditional operator](#the-conditional-operator), and the `?` of the
 [presence test](#the--operator) are the **expression operators**: an
 expression operator is what may follow an expression to go on with it.
@@ -2170,29 +2171,33 @@ program:1:7: Cannot mix `&` with `==` without parentheses.
 ### The coercion operator `as`
 
 The **coercion operator** `as`, written between two expressions as
-`x as T`, converts a value to a type or a class: `T` is a type's `symbol`
-(`@int`, `@float`, and so on, as `.type` gives it) or a class (a `Class`
-object, such as `OutputStream`). It is defined, as an arithmetic
-operator is, as a call of a method of the intrinsics object:
-`x as T` is `intrinsics."infix as"(x, T)`, which works by this protocol:
+`x as C`, converts a value to a [class](../runtime/class.md): `C` is a class
+(a `Class` object), such as `Float` or `OutputStream`, which a program
+reaches through [`core:base`](../runtime/imports.md) (so a one-liner,
+with the command-line prelude, writes `x as base.Float`). A data type's
+class stands for its type: `x as Float` converts to a `float`. It is
+defined, as an arithmetic operator is, as a call of a method of the
+intrinsics object: `x as C` is `intrinsics."infix as"(x, C)`, which works by
+this protocol:
 
-1. A value already of `T` (of that type, or an object of that class or of a
-   subclass of it) is the result itself: `5 as @int` is `5`.
+1. A value which is already an instance of `C` (of it or a class under it)
+   is the result itself: `5 as Int` is `5`.
 2. Otherwise the value's own side converts it: its method `op as`, if its
-   type has one, called with `T`. A result other than `void` is the answer;
+   type has one, called with `C`. A result other than `void` is the answer;
    `void` is no answer.
-3. Otherwise, for a class, the target's side: the class's method
-   `op as from`, if it has one, called with the value. Again, `void` is no
-   answer.
+3. Otherwise the target's side: the class's method `op as from`, if it has
+   one, called with the value. Again, `void` is no answer.
 4. With no answer from either side, it is a runtime error naming both
-   (``Cannot convert a value of type `string` to `int`.``).
+   (``Cannot convert a value of type `string` to class `Int`.``).
 
-An answer which is not of `T` is a runtime error, as is a `T` which is
-neither a type's `symbol` nor a class, or a `symbol` naming no type. A side
-which has a conversion but cannot make it for this value says why, in its
-own error. The built-in conversions are between `int` and `float`, both
+An answer which is not an instance of `C` is a runtime error, as is a `C`
+which is not a class. A `symbol` (`x as @float`, the form `as` took before
+every value had a class) is a runtime error which names the class to write
+instead (``Cannot use `as` with the symbol `@float`: write `as Float`.``). A
+side which has a conversion but cannot make it for this value says why, in
+its own error. The built-in conversions are between `int` and `float`, both
 exact: a `float` converts to an `int` only if it is finite and integral
-(so a lossy conversion is spelled out, as `x.round() as @int`), and an
+(so a lossy conversion is spelled out, as `x.round() as Int`), and an
 `int` converts to a `float` only if a `float` holds it exactly (see the
 [`int`](../data-model/int.md) and [`float`](../data-model/float.md)
 pages), and between arrays and the types whose elements or entries an
@@ -2200,31 +2205,31 @@ array can hold (see [spreads and `as`](#spreads-and-as)). Converting between
 text and numbers is not coercion, and `as` does not do it.
 
 `as` is its own cluster of operators (see
-[operator clusters](#operator-clusters)), so `x as @int + 1` is a syntax
-error, written `(x as @int) + 1`; a chain of `as` joins from the left
-(`x as @int as @float` is `(x as @int) as @float`). The word `as` is
+[operator clusters](#operator-clusters)), so `x as Int + 1` is a syntax
+error, written `(x as Int) + 1`; a chain of `as` joins from the left
+(`x as Int as Float` is `(x as Int) as Float`). The word `as` is
 reserved, and is no operand.
 
 ```
-$ fvi --no-read --write-format=compact '[5 as @float, 4.0 as @int, 1.5 as @float, (2 as @float) / 4.0]'
+$ fvi --no-read --write-format=compact '[5 as base.Float, 4.0 as base.Int, 1.5 as base.Float, (2 as base.Float) / 4.0]'
 [5.,4,1.5,0.5]
 
-$ fvi --no-read '1.5 as @int'
-program:1:1-11: Cannot convert a `float` to `int`: it is not integral.
+$ fvi --no-read '1.5 as base.Int'
+program:1:1-15: Cannot convert a `float` to `int`: it is not integral.
 
-$ fvi --no-read '"5" as @int'
-program:1:1-11: Cannot convert a value of type `string` to `int`.
+$ fvi --no-read '"5" as base.Int'
+program:1:1-15: Cannot convert a value of type `string` to class `Int`.
 ```
 
 #### Spreads and `as`
 
 A spread converts by `as`. An array literal's spread and an argument
 spread take an `array` as it is, and convert a value of any other type to
-one, as `value as @array` would; a record literal's spread and a keyword
+one, as `value as Array` would; a record literal's spread and a keyword
 spread take a `record` as it is, and convert anything else to one, as
-`value as @record` would. The conversion is the spread's own: a spread
+`value as Record` would. The conversion is the spread's own: a spread
 `...x` desugars to a call of the intrinsics object's `infix as`,
-`intrinsics."infix as"(x, @array)` (or `@record`), whose result is what the
+`intrinsics."infix as"(x, intrinsics.Array)` (or `intrinsics.Record`), whose result is what the
 desugaring's `concat`, `overlay`, or call takes (see
 [the AST page](./ast.md#from-text-to-nodes)), so the conversion is governed
 by the intrinsics, as the operators are. A spread of a literal array (or,
@@ -2234,18 +2239,18 @@ takes records, and anything else is their argument's type error. A value
 which does not convert is the conversion's runtime error, located at the
 spread's expression. The built-in conversions these use are:
 
-* `string as @array`: the string's code points, each a one-code-point
+* `string as Array`: the string's code points, each a one-code-point
   `string`, as `[i]` and `forEach` give them (a lone surrogate is one).
-* `blob as @array`: the blob's bytes, each an `int`.
-* `record as @array`: the record's properties, in key order, each a record
+* `blob as Array`: the blob's bytes, each an `int`.
+* `record as Array`: the record's properties, in key order, each a record
   `{ key: <symbol>, value: <value> }`.
 
 And back, each exact, an element which does not fit (a hole included)
 being a runtime error that says which and why:
 
-* `array as @string`: every element a one-code-point `string`, joined.
-* `array as @blob`: every element an `int` from 0 through 255.
-* `array as @record`: every element a record of exactly the two properties
+* `array as String`: every element a one-code-point `string`, joined.
+* `array as Blob`: every element an `int` from 0 through 255.
+* `array as Record`: every element a record of exactly the two properties
   `key`, a `symbol`, and `value`, no two elements with the same key.
 
 ```
@@ -2258,11 +2263,44 @@ $ fvi --no-read --write-format=compact '[...{ b: 2, a: 1 }]'
 $ fvi --no-read --write-format=compact '{ ...[{ key: @x, value: 1 }], y: 2 }'
 {x:1,y:2}
 
-$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as @string'
+$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as base.String'
 "aBc"
 
 $ fvi --no-read '[...5]'
-program:1:5: Cannot convert a value of type `int` to `array`.
+program:1:5: Cannot convert a value of type `int` to class `Array`.
+```
+
+### The instance-test operator `instanceof`
+
+The **instance-test operator** `instanceof`, written between two expressions
+as `x instanceof C`, says whether a value is an instance of a
+[class](../runtime/class.md): whether its class is `C` or a class under it,
+a [`boolean`](../data-model/boolean.md). Every value has a class, so any
+value may be tested: `1 instanceof Int`, `1 instanceof Value`, and
+`1 instanceof Base` are `true`, and `1 instanceof Object` is `false`. It is
+defined, as `as` is, as a call of a method of the intrinsics object:
+`x instanceof C` is `intrinsics."infix instanceof"(x, C)`, which calls the
+class's own method `op instanceof from` with the value, the class being
+the side which answers (as a class's `op as from` is `as`'s other side).
+A `C` which is not a class is a runtime error
+(``Cannot use `instanceof` with a value of type `int`: it is not a
+class.``), located at `C`.
+
+`instanceof` is a [comparison operator](#comparison-operators) in its
+cluster: comparisons do not chain, so `x instanceof C == true` is a syntax
+error, written `(x instanceof C) == true`; and a comparison is an operand of
+`&&` and `||` as it stands. A [prefix operator](#prefix-operators)'s form as
+its left operand must be in parentheses: `!x instanceof C` would be
+`(!x) instanceof C`, a test of a `boolean`, where `!(x instanceof C)` is
+what was most likely meant, so it is a syntax error, as mixing operators is.
+The word `instanceof` is reserved, and is no operand.
+
+```
+$ fvi --no-read --write-format=compact '[1 instanceof base.Int, 1 instanceof base.Value, 1 instanceof base.Object, stdout instanceof base.Object]'
+[true,true,false,true]
+
+$ fvi --no-read '!true instanceof base.Boolean'
+program:1:7: Cannot mix `!` with `instanceof` without parentheses.
 ```
 
 ### Prefix operators
@@ -2539,7 +2577,7 @@ parentheses. Within a cluster, from the tightest-binding:
 | arithmetic | `**`; then `*`, `/`, `%`; then `+`, `-` | `**` from the right; the others from the left |
 | bitwise | `<<`, `>>`; then `&`; then `^`; then `|` | from the left |
 | coercion | `as` | from the left |
-| comparison and boolean | the comparison operators; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
+| comparison and boolean | the comparison operators, `instanceof` among them; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
 | `void` wrangler | `??` | a chain of any length |
 
 A prefix operator (`!`, `~`, `+`, `-`), or a presence test (`a?`), is in no
@@ -2769,9 +2807,9 @@ chapter specifies them. The additions:
   are the shifts and the bitwise "and", "exclusive or", and "or" of two
   `int`s, as the [bitwise operators](#bitwise-operators) section describes:
   `it & 0xff`. In FVAL1, none is a token.
-* **The coercion operator.** `x as T` converts a value to a type or class,
-  as the [coercion operator](#the-coercion-operator-as) section describes:
-  `it.length as @float`. The word `as` is reserved. In FVAL1, `as` is a
+* **The coercion operator.** `x as C` converts a value to a class, as the
+  [coercion operator](#the-coercion-operator-as) section describes:
+  `it.length as base.Float`. The word `as` is reserved. In FVAL1, `as` is a
   word like any other, and so a syntax error.
 * **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
   bitwise "not" of an `int`, and `-a` and `+a` the negation and the value
@@ -3119,7 +3157,7 @@ comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
-                 | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
+                 | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>" | "instanceof"
 sum            ::= product (("+" | "-") product)+ | product ("*" | "/" | "%") power
                  | postfixed "**" power
 product        ::= power | product ("*" | "/" | "%") power

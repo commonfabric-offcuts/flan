@@ -75,15 +75,23 @@ each argument must be a value. A call with another number of arguments is a
   `op |`) with the second, so `intrinsics."infix &"(6, 3)` is `2`.
 * `."infix as"()` -- The
   [coercion operator](../flan/README.md#the-coercion-operator-as)'s method,
-  which `as` calls: its first argument converted to its second, a type's
-  `symbol` or a class. A value already of the type or class (an object of a
-  subclass included) is itself; otherwise the value's method `op as`, if
-  its type has one, is called with the type, and then, for a class, the
-  class's method `op as from`, if it has one, with the value. Each side
-  answers with the converted value, or `void` for no answer, so a side
+  which `as` calls: its first argument converted to its second, a class (a
+  data type's class standing for its type). A value which is already an
+  instance of the class (of it or a class under it) is itself; otherwise the
+  value's method `op as`, if its type has one, is called with the class, and
+  then the class's method `op as from`, if it has one, with the value. Each
+  side answers with the converted value, or `void` for no answer, so a side
   without the conversion leaves it to the other; with no answer from
-  either, or an answer not of the type, it is a runtime error. So
-  `intrinsics."infix as"(4.0, @int)` is `4`.
+  either, or an answer not an instance of the class, it is a runtime error,
+  as is a second argument which is not a class. So
+  `intrinsics."infix as"(4.0, base.Int)` is `4`.
+* `."infix instanceof"()` -- The
+  [instance-test operator](../flan/README.md#the-instance-test-operator-instanceof)'s
+  method, which `instanceof` calls: whether its first argument is an
+  instance of its second, a class, as the class's method
+  `op instanceof from` says, given the first. A second argument which is
+  not a class is a runtime error. So
+  `intrinsics."infix instanceof"(1, base.Value)` is `true`.
 * `.interpolate()` -- The text of a
   [template](../flan/README.md#templates), which a template calls: its
   first argument is an array of the template's literal pieces, each a
@@ -115,10 +123,10 @@ each argument must be a value. A call with another number of arguments is a
   winning over an earlier one of the same key: `intrinsics.record(@a, 1)` is
   `{ a: 1 }`, and `intrinsics.record()` is `{}`. It is the record method
   [`.with()`](../data-model/record.md#methods) of an empty record.
-* `.Base`, `.Breaker`, `.Class`, `.FileSystem`, `.Function`,
-  `.InputStream`, `.Intrinsics`, `.OutputStream`, `.Terminal` -- The
-  [classes](./class.md) of those names, for the forms
-  that parsing generates. A program reaches them through
+* `.Array`, `.Base`, `.Breaker`, `.Class`, `.FileSystem`, `.Function`,
+  `.InputStream`, `.Intrinsics`, `.OutputStream`, `.Record`, `.Terminal` --
+  The [classes](./class.md) of those names, for the forms that parsing
+  generates (the spreads convert with `.Array` and `.Record`). A program reaches them through
   [`core:base`](./imports.md#core) instead (`Function` and so on).
 
 The comparison and arithmetic methods are named for their operators with

@@ -30,8 +30,10 @@ $ flan --debug-ast prog.flan
                   start: 27
                 }
               },
-              #core.flan.ast.Literal@1 {
-                value: @array
+              #core.flan.ast.Call@1 {
+                args: [],
+                name: @"get Array",
+                target: #core.flan.ast.Intrinsics@1(null)
               }
             ],
             name: @"infix as",
@@ -1433,8 +1435,10 @@ $ flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]'
                   start: 4
                 }
               },
-              #core.flan.ast.Literal@1 {
-                value: @array
+              #core.flan.ast.Call@1 {
+                args: [],
+                name: @"get Array",
+                target: #core.flan.ast.Intrinsics@1(null)
               }
             ],
             name: @"infix as",
@@ -1573,8 +1577,10 @@ $ flan --debug-ast --eval '{ ...r, k: ?v }'
                 start: 5
               }
             },
-            #core.flan.ast.Literal@1 {
-              value: @record
+            #core.flan.ast.Call@1 {
+              args: [],
+              name: @"get Record",
+              target: #core.flan.ast.Intrinsics@1(null)
             }
           ],
           name: @"infix as",

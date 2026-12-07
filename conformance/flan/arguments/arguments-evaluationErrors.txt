@@ -222,7 +222,7 @@ exit 1
 $ fvi 'it[@items]."op []"(...it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:23-28: Cannot convert a value of type `int` to `array`.
+stdin: program:1:23-28: Cannot convert a value of type `int` to class `Array`.
 --
 exit 1
 

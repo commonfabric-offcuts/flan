@@ -457,7 +457,7 @@ Each of these is located at the start of the offending token.
   [comparison operator](./README.md#comparison-operators), in either order
   (`a ?? b :==: c`, `a :==: b ?? c`), or the
   [coercion operator](./README.md#the-coercion-operator-as) `as` and any
-  other (`x as @int + 1`). The operators are named in the order
+  other (`x as Int + 1`). The operators are named in the order
   written. Located at the second. Also a
   [prefix operator](./README.md#prefix-operators)'s form directly before a
   `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`, and a
@@ -1032,12 +1032,16 @@ evaluated:
   reported in words for a call. (The same method call written
   `."op ()"(...)` reports the method entry above instead.)
   Its problem is `core.problem.NotCallable@1 { type }`.
-* ``Cannot use `new` with <value>: it is not a class.`` -- A
+* ``Cannot use `<operator>` with <value>: it is not a class.`` -- A
   [`new`](./README.md#construction-new) of a value which is not a
-  [class](../runtime/class.md), so has no method `op new`: `<value>` is ``a
-  value of type `<type>` `` or, for an object, ``an object of class
-  `<class>` ``. (The same method call written `."op new"(...)` reports this
-  too.) Its problem is `core.problem.NotAClass@1 { type, class? }`.
+  [class](../runtime/class.md), so has no method `op new`, or an
+  [`instanceof`](./README.md#the-instance-test-operator-instanceof) whose
+  right-hand side is not one (located there): `<operator>` is `new` or
+  `instanceof`, and `<value>` is ``a value of type `<type>` `` or, for an
+  object, ``an object of class `<class>` ``. (The same method call written
+  `."op new"(...)` reports this too.) Its problem is
+  `core.problem.NotAClass@1 { type, class?, operator }`, `operator` a
+  symbol (`@new` or `@instanceof`).
 * ``Cannot make an instance of class `<class>` with `new`.`` -- A `new` of a
   class which makes no instances that way (see
   [construction](../runtime/class.md#construction)): an abstract class
@@ -1232,8 +1236,8 @@ evaluated:
   argument spread, an array or record literal's spread, and a keyword
   spread convert a value of another type with the intrinsics object's
   `infix as` first, so `f(...1)`, `[...1]`, and `{ ...1 }` report the
-  conversion's error, ``Cannot convert a value of type `int` to `array`.``
-  or ``…to `record`.``, at the spread's expression; see
+  conversion's error, ``Cannot convert a value of type `int` to class
+  `Array`.`` or ``…to class `Record`.``, at the spread's expression; see
   [spreads and `as`](./README.md#spreads-and-as). Called directly, `concat`
   and `overlay` convert nothing: `[1].concat(2)` reports
   `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``
@@ -1292,12 +1296,11 @@ evaluated:
   record or keyword spread, a `record`), located at the spread's
   expression (see [spreads and `as`](./README.md#spreads-and-as)).
   `<value>` is ``a value of type `<type>` `` or ``an object of class
-  `<class>` ``, and `<target>` is ``` `<type>` ``` or ``class `<class>` ``:
-  ``Cannot convert a value of type `string` to `int`.``
-  Its problem is `core.problem.NotConvertible@1 { type, class?, toType?,
-  toClass? }`: the value's type name, and its class's name if it is an
-  object; and one of `toType`, the target type's name, and `toClass`, the
-  target class's name.
+  `<class>` ``, and `<target>` is ``class `<class>` ``:
+  ``Cannot convert a value of type `string` to class `Int`.``
+  Its problem is `core.problem.NotConvertible@1 { type, class?, toClass }`:
+  the value's type name, and its class's name if it is an object; and
+  `toClass`, the target class's name.
 * ``Cannot convert a `float` to `int`: it is not integral.``,
   ``…: it is not finite.``, and ``Cannot convert an `int` to `float`: it is
   too large to be exact.`` -- A coercion between `int` and `float` which is
@@ -1314,20 +1317,24 @@ evaluated:
   or ``elements 0 and 3 have the same `key` ``. Its problem is
   `core.problem.NotConvertibleExactly@1 { type, toType, why }`, as for
   numbers, `type` `@array`.
-* ``The type of an `as` must be a type's `symbol` or a class; got
-  <value>.`` -- A coercion whose right-hand side is neither a type's
-  `symbol` (`@int`) nor a class: `5 as 7`. Located at the right-hand side.
-  Its problem is `core.problem.AsTargetNotType@1 { type, class? }`, the
-  right-hand side's type name, and its class's name if it is an object.
-* ``Unknown type: `<name>`.`` -- A coercion whose right-hand side is a
-  `symbol` naming no type: `5 as @nope`. Located at the right-hand side.
-  Its problem is `core.problem.AsUnknownType@1 { type }`.
-* ``The method `"<method>"` converting to <target> produced <value>.`` -- A
-  coercion whose converting method (a value's `op as`, a class's
-  `op as from`) answered with a value not of the target.
-  Its problem is `core.problem.AsWrongResult@1 { method, toType?, toClass?,
-  type, class? }`: the method's bare name (`@"op as"`), the target (as
-  for ``Cannot convert``), and the answer's type name and class.
+* ``Cannot use `as` with the symbol `@<name>`: write `as <class>`.`` and
+  ``Cannot use `as` with the symbol `@<name>`: `as` takes a class.`` -- A
+  coercion whose right-hand side is a `symbol`, as `as` took before every
+  value had a class: `5 as @float`. The first names the class of the type
+  the symbol names (`Float`); the second is for a symbol naming no type.
+  Located at the right-hand side. Its problem is
+  `core.problem.AsSymbolTarget@1 { symbol, class? }`.
+* ``The target of an `as` must be a class; got <value>.`` -- A coercion
+  whose right-hand side is not a class (nor a `symbol`): `5 as 7`. Located
+  at the right-hand side. Its problem is
+  `core.problem.AsTargetNotClass@1 { type, class? }`, the right-hand side's
+  type name, and its class's name if it is an object.
+* ``The method `"<method>"` converting to class `<class>` produced
+  <value>.`` -- A coercion whose converting method (a value's `op as`, a
+  class's `op as from`) answered with a value not an instance of the target.
+  Its problem is `core.problem.AsWrongResult@1 { method, toClass, type,
+  class? }`: the method's bare name (`@"op as"`), the target class's name,
+  and the answer's type name and class.
 * ``Cannot compare values of different types: `<type>`, `<type>`.`` -- An
   [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
   (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics

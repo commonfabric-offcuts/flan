@@ -220,7 +220,7 @@ exit 1
 $ fvi 'iota(...1)' < value.fval
 --
 stderr:
-stdin: program:1:9: Cannot convert a value of type `int` to `array`.
+stdin: program:1:9: Cannot convert a value of type `int` to class `Array`.
 --
 exit 1
 

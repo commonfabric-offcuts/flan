@@ -84,8 +84,12 @@ A class has what every object has, and:
 * `.name` -- The class's name, a [`symbol`](../data-model/symbol.md):
   `@Function`, `@Int`, and so on.
 * `.superclass` -- The class's superclass, or `void` for `Base`.
-* `.isInstance(<value>)` -- Whether the value's class is this class or a
-  class under it, a [`boolean`](../data-model/boolean.md).
+* `."op instanceof from"(<value>)` -- Whether the value's class is this
+  class or a class under it, a [`boolean`](../data-model/boolean.md): the
+  class's side of the
+  [instance-test operator](../flan/README.md#the-instance-test-operator-instanceof),
+  `<value> instanceof <class>`, which calls it, and which is how it is
+  usually written.
 
 ```
 $ fvi --no-read --write-format=compact 'import { Base, Class, Function, Object } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Object'
@@ -96,7 +100,7 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'import { Base, Class, Function, Int, Object, Value } from core:base; [Base.isInstance(stdout), Function.isInstance(stdout), Class.isInstance(Function)]; [Int.isInstance(1), Value.isInstance(1), Base.isInstance(1), Object.isInstance(1)]'
+$ fvi --no-read --write-format=compact 'import { Base, Class, Function, Int, Object, Value } from core:base; [stdout instanceof Base, stdout instanceof Function, Function instanceof Class]; [1 instanceof Int, 1 instanceof Value, 1 instanceof Base, 1 instanceof Object]'
 [true,false,true]
 [true,true,true,false]
 ```
@@ -104,7 +108,7 @@ $ fvi --no-read --write-format=compact 'import { Base, Class, Function, Int, Obj
 ## Construction
 
 A class's own methods are the class object's methods, as `.name` and
-`.isInstance()` are; there is no separate kind of method for a class.
+`op instanceof from` are; there is no separate kind of method for a class.
 Among them, every class has `op new`, which
 [`new <class>(<arguments>)`](../flan/README.md#construction-new) calls to make
 an instance: `new C(a)` is `C."op new"(a)`, a method call like any other,
@@ -119,11 +123,12 @@ which may be written out.
   the classes of objects which only the system makes (`Function`,
   `OutputStream`, `Iota`, `Class`, and the rest).
 * A `new` of a value which is not a class is an error too, ``Cannot use
-  `new` with <value>: it is not a class.``
+  `new` with <value>: it is not a class.``, as is an `instanceof` whose
+  right-hand side is not a class (``Cannot use `instanceof` with …``).
 
 Each is a catchable [problem](../flan/errors.md#runtime-errors),
 `core.problem.NotConstructable@1 { class }` and
-`core.problem.NotAClass@1 { type, class? }`.
+`core.problem.NotAClass@1 { type, class?, operator }`.
 
 ```
 $ fvi --no-read --write-format=compact 'import { Error, Int } from core:base; [new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem]; try { new Int(1) } catch (e) { => e.problem }'

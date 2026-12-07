@@ -47,17 +47,17 @@ true
 --
 
 #
-# `isInstance()` across kinds: a data value is an instance of its class,
+# `instanceof` across kinds: a data value is an instance of its class,
 # `Value`, and `Base`, and not of `Object`; an `iota` and an object are
 # instances of `Object`, and not of `Value`.
 #
 
-$ fvi --no-read --write-format=compact 'import { Base, Function, Int, Iota, Object, Record, String, Value } from core:base; const vals = [1, "a", {}, iota(), iota]; [Int, String, Record, Iota, Function, Value, Object, Base].map(fn (i, c) => vals.map(fn (j, v) => c.isInstance(v)))'
+$ fvi --no-read --write-format=compact 'import { Base, Function, Int, Iota, Object, Record, String, Value } from core:base; const vals = [1, "a", {}, iota(), iota]; [Int, String, Record, Iota, Function, Value, Object, Base].map(fn (i, c) => vals.map(fn (j, v) => v instanceof c))'
 [[true,false,false,false,false],[false,true,false,false,false],[false,false,true,false,false],[false,false,false,true,false],[false,false,false,false,true],[true,true,true,false,false],[false,false,false,true,true],[true,true,true,true,true]]
 --
 
 # A class is an object of class `Class`, so an instance of `Object`.
-$ fvi --no-read --write-format=compact 'import { Class, Int, Object, Value } from core:base; [Class.isInstance(Int), Object.isInstance(Int), Value.isInstance(Int), Int.isInstance(Int)]'
+$ fvi --no-read --write-format=compact 'import { Class, Int, Object, Value } from core:base; [Int instanceof Class, Int instanceof Object, Int instanceof Value, Int instanceof Int]'
 [true,true,false,false]
 --
 

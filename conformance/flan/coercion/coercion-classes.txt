@@ -1,10 +1,9 @@
 #
 # `as` with a class as its target: since every value has a class, a value
 # which is an instance of the class (its own class, or a class it is under)
-# is itself, a data value as much as an object. A class target does not
-# convert between the data types: `1 as Float` is an error, where
-# `1 as @float` converts, since the data types' `op as` takes a type's
-# `symbol`.
+# is itself, a data value as much as an object. A data type's class stands
+# for its type, so a class target converts between the data types as the
+# types' `op as` methods do: `1 as Float` is `1.`.
 #
 
 #
@@ -33,9 +32,10 @@ $ fvi --no-read --write-format=debug:compact 'import { Base, Iota, Object } from
 --
 
 #
-# A value which is not an instance of the class is not converted: a data
-# value is no `Object`, nor of another data type's class; an object is no
-# `Value`, nor an `Iota`.
+# A value which is not an instance of the class converts only if a side
+# converts it: a data value is no `Object` and no `Iota`, and an object is
+# no `Value`; but `1 as Float` is a conversion, and `1.5 as Int` is the
+# conversion's own error.
 #
 
 $ fvi --no-read 'import { Object } from core:base; 1 as Object'
@@ -53,16 +53,13 @@ program:1:33-41: Cannot convert a value of type `int` to class `Iota`.
 exit 1
 
 $ fvi --no-read 'import { Float } from core:base; 1 as Float'
+1.
 --
-stderr:
-program:1:34-43: Cannot convert a value of type `int` to class `Float`.
---
-exit 1
 
 $ fvi --no-read 'import { Int } from core:base; 1.5 as Int'
 --
 stderr:
-program:1:32-41: Cannot convert a value of type `float` to class `Int`.
+program:1:32-41: Cannot convert a `float` to `int`: it is not integral.
 --
 exit 1
 

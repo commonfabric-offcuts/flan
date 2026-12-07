@@ -192,13 +192,13 @@ its `.type` is `@float`, a `float` has:
   `2.5` gives `3.` and `-2.5` gives `-2.`). `nan` and the infinities are
   themselves, and a zero result keeps the value's sign (`(-0.4).round()` is
   `-0.`).
-* `<value> as @int` -- The method `op as`, of one argument, which the
+* `<value> as Int` -- The method `op as`, of one argument, which the
   [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
-  calls: given `@int`, the value as an `int`, exactly, so `4.0 as @int` is
-  `4` and `-0. as @int` is `0`. A value which is not finite (`nan` and the
+  calls: given the class `Int`, the value as an `int`, exactly, so `4.0 as Int` is
+  `4` and `-0. as Int` is `0`. A value which is not finite (`nan` and the
   infinities), or not integral, is a runtime error (``Cannot convert a
   `float` to `int`: it is not integral.``), so a lossy conversion is
-  spelled out: `(2.7).round() as @int` is `3`. Given anything else, `op as`
+  spelled out: `(2.7).round() as Int` is `3`. Given anything else, `op as`
   produces `void`, which is no answer (see the coercion operator).
 
 The other operand of `op +` and the rest must be a `float`. The arithmetic
@@ -216,7 +216,7 @@ $ fvi --no-read --write-format=compact '[1.5 + 2.25, 7. / 2., 1. / 0., 0. / 0., 
 [3.75,3.5,infinity,nan,0.5]
 $ fvi --no-read --write-format=compact '[(2.5).round(), (-2.5).round(), (2.7).floor(), (-2.7).trunc()]'
 [3.,-2.,2.,-2.]
-$ fvi --no-read --write-format=compact '[4.0 as @int, -0. as @int, (2.7).round() as @int, 1e20 as @int]'
+$ fvi --no-read --write-format=compact '[4.0 as base.Int, -0. as base.Int, (2.7).round() as base.Int, 1e20 as base.Int]'
 [4,0,3,100000000000000000000]
 ```
 

@@ -306,15 +306,15 @@ a string's `.type` is `@string`, a string has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/README.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
-* `<value> as @array` -- The method `op as`, of one argument, which the
+* `<value> as Array` -- The method `op as`, of one argument, which the
   [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
   calls, and a [spread](../flan/README.md#spreads-and-as) of a string uses:
-  given `@array`, the string's code points, in order, each a one-code-point
+  given the class `Array`, the string's code points, in order, each a one-code-point
   `string`, as `[i]` and `forEach` give them (a lone surrogate is one), so
-  `"a😀b" as @array` is `["a", "😀", "b"]` and `[..."ab", "c"]` is
+  `"a😀b" as Array` is `["a", "😀", "b"]` and `[..."ab", "c"]` is
   `["a", "b", "c"]`. Given anything else, `op as` produces `void`, which is
   no answer. (An array of one-code-point strings converts back with
-  `as @string`; see [`array`](./array.md#methods).)
+  `as String`; see [`array`](./array.md#methods).)
 * `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
   which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
   call: make a string of this one's code points (counting code points as `[index]` does, so that a slice never splits a surrogate pair) from index `start` through

@@ -58,7 +58,7 @@ exit 1
 $ flan --eval 'fn f(...: r) => r; f(...: 5)'
 --
 stderr:
-program:1:27: Cannot convert a value of type `int` to `record`.
+program:1:27: Cannot convert a value of type `int` to class `Record`.
 --
 exit 1
 

@@ -3,6 +3,17 @@ Changelog
 
 ## Unreleased
 
+* **`as` takes a class, and only a class**: `x as Float`, a data type's
+  class standing for its type, does every conversion `x as @float` did; a
+  `symbol` target is now an error which names the class to write
+  (`core.problem.AsSymbolTarget@1`). The spreads convert with the classes
+  `Array` and `Record`. The messages name the target as a class
+  (``…to class `Array`.``).
+* **`x instanceof C` tests whether a value is an instance of a class**: a
+  comparison operator, a call of the intrinsics object's
+  `infix instanceof`, which calls the class's own method
+  `op instanceof from` with the value. It replaces the classes' method
+  `isInstance()`. `instanceof` is a reserved word.
 * **`new <class>(<arguments>)` makes an instance of a class**: it is a call
   of the class's own method `op new` with the arguments. `Error` makes an
   error, `new Error(problem, cause: c, stack: s)`, its stack captured at the

@@ -101,8 +101,10 @@ $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
                 start: 24
               }
             },
-            #core.flan.ast.Literal@1 {
-              value: @record
+            #core.flan.ast.Call@1 {
+              args: [],
+              name: @"get Record",
+              target: #core.flan.ast.Intrinsics@1(null)
             }
           ],
           name: @"infix as",

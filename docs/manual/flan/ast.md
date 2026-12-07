@@ -124,7 +124,7 @@ optional argument among its positional arguments, or with an optional
 `name` is the one its form is defined as calling (as for a [`Call`](#call)).
 A call whose shape is known as written, plain keyword arguments included,
 is a `Call`. Its `args` is the spread's conversion,
-`intrinsics."infix as"(e, @array)` (see [Arrays](#arrays)), if the
+`intrinsics."infix as"(e, intrinsics.Array)` (see [Arrays](#arrays)), if the
 arguments are just one spread, `...e`, and otherwise the node an
 [array literal](#arrays) of the same items is, with the argument list's span,
 from its `(` through its `)`:
@@ -771,7 +771,7 @@ text:
 |:-----------------------------------------------------|:-------------------------------------------|
 | literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
 | other elements, `e1, e2`                             | the elements                               |
-| a spread, `...e`                                     | `intrinsics."infix as"(e, @array)`         |
+| a spread, `...e`                                     | `intrinsics."infix as"(e, intrinsics.Array)` |
 | an optional element, `?e`                            | the `Block` of an [optional argument](#apply) of `e` |
 | a run of holes counted by an expression, `void * e`  | `intrinsics.emptyArray(e)`                 |
 | indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
@@ -806,9 +806,10 @@ with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `n` and `?b`, each `y` in these standing for its spread's conversion. A
 spread's piece is its operand converted to an array by the intrinsics
 object's `infix as` (as the [coercion operator](./README.md#spreads-and-as)
-converts), a `Call` of `infix as` with the operand and the `Literal`
-`@array`, carrying the operand's span: so `[...y]` is
-`[].concat(intrinsics."infix as"(y, @array))`. The conversion is the
+converts), a `Call` of `infix as` with the operand and the class `Array`
+(the intrinsics object's getter `Array`, a `Call` of `get Array`),
+carrying the operand's span: so `[...y]` is
+`[].concat(intrinsics."infix as"(y, intrinsics.Array))`. The conversion is the
 syntax's: `concat` itself converts nothing. A spread of a `Literal` array
 is the `Literal` itself, which needs no conversion. An optional element is a spread of an array of its operand's
 value or of none, as an optional argument is: so `[a, ?b]` is
@@ -849,8 +850,9 @@ keys and values is the literal's node itself. Spans are as for arrays. So
 `intrinsics.record(k, v)`; and `{ ...r, a: 1 }` is
 `{}.overlay(r, { a: 1 })`, each `r` in these standing for its spread's
 conversion, as an array spread's is: a `Call` of the intrinsics object's
-`infix as` with the operand and `@record`, so `{ ...r }` is
-`{}.overlay(intrinsics."infix as"(r, @record))`, and `overlay` itself
+`infix as` with the operand and the class `Record` (the intrinsics object's
+getter `Record`), so `{ ...r }` is
+`{}.overlay(intrinsics."infix as"(r, intrinsics.Record))`, and `overlay` itself
 converts nothing. A spread of a `Literal` record is the `Literal` itself.
 A [keyword spread](./README.md#keyword-arguments), `...: e`, is converted
 the same way. Each piece wins over the ones
@@ -901,6 +903,11 @@ The methods the forms call are the AST's **intrinsics**:
   [bitwise operators](./README.md#bitwise-operators)' methods.
 * `infix as`: the
   [coercion operator](./README.md#the-coercion-operator-as)'s method.
+* `infix instanceof`: the
+  [instance-test operator](./README.md#the-instance-test-operator-instanceof)'s
+  method.
+* `get Array`, `get Record`: the classes `Array` and `Record`, for the
+  spreads' conversions (see [Arrays](#arrays) and [Records](#records)).
 * `pickle`: the
   [method `pickle`](../data-model/pickle.md#the-method-pickle).
 * `interpolate`: the method `interpolate` of the

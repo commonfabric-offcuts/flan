@@ -146,10 +146,10 @@ spread   ::= "..." expression
   `record` and stands for its properties, each a property at the spread
   entry's place. A value of another type is converted to a record by
   [`as`](../flan/README.md#spreads-and-as) first, the spread's own
-  conversion (`intrinsics."infix as"(x, @record)`), so a spread of an array
+  conversion (`intrinsics."infix as"(x, intrinsics.Record)`), so a spread of an array
   of `{ key, value }` pairs places their properties; one which does not
   convert (a pickle with a record payload included) is that runtime
-  error: ``Cannot convert a value of type `int` to `record`.``
+  error: ``Cannot convert a value of type `int` to class `Record`.``
 * A record built this way may name a key more than once, by a literal key, a
   part, or a spread entry, and its entries apply in order, so the last one
   for a key wins: a property sets it, a `void` entry removes it, if it is
@@ -264,14 +264,14 @@ a record's `.type` is `@record`, a record has:
   of the given keys (each a `symbol`, or a `string` naming the key). It takes
   any number of arguments, none included; a key the record lacks is no
   matter.
-* `<value> as @array` -- The method `op as`, of one argument, which the
+* `<value> as Array` -- The method `op as`, of one argument, which the
   [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
   calls, and an [array spread](../flan/README.md#spreads-and-as) of a
-  record uses: given `@array`, the record's properties, in key order, each
+  record uses: given the class `Array`, the record's properties, in key order, each
   a record `{ key: <symbol>, value: <value> }`, so `{ b: 2, a: 1 } as
   @array` is `[{ key: @a, value: 1 }, { key: @b, value: 2 }]`. Given
   anything else, `op as` produces `void`, which is no answer. (Such an
-  array converts back with `as @record`; see [`array`](./array.md#methods).)
+  array converts back with `as Record`; see [`array`](./array.md#methods).)
 
 The intrinsics object's [`record()`](../runtime/intrinsics.md) makes a record
 from pairs as `.with()` does, starting from an empty record.
