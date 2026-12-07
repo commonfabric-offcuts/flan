@@ -130,8 +130,8 @@ code, so the figures are approximate and hold only for such a host.
 
 A program can read these figures as values: `core:implementation`'s
 [`limits`](./runtime/implementation.md) holds each limit below which the
-implementation checks (the very figure it checks against), and the guarantees
-for source nesting and recursion.
+implementation checks (the very figure it checks against), the guarantees for
+source nesting and recursion, and, as `fvj1`, the FVJ1 guarantees.
 
 What is guaranteed is that input and output within these bounds are handled.
 Past a bound, where the size is known before the work is done, the value or text
@@ -150,7 +150,9 @@ earlier values stays written, as for any
 ### Stated guarantees
 
 This implementation states exactly the FVJ1 floors as its guarantees: see
-[implementation guarantees](./formats/fvj1.md#implementation-guarantees).
+[implementation guarantees](./formats/fvj1.md#implementation-guarantees). A
+program can read them as `core:implementation`'s
+[`limits[@fvj1]`](./runtime/implementation.md).
 On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,

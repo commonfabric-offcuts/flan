@@ -179,6 +179,12 @@ intends for the specification as a seventh measure with the same floor:
 | Depth, in containers | 2^9 (512) |
 | Size of an integer's minimal two's-complement state, in bytes | 2^21 (2,097,152) bytes (2^24 bits) |
 
+A program can read these figures as values: `core:implementation`'s
+[`limits[@fvj1]`](../runtime/implementation.md) holds each, by the names
+`arrayLength`, `recordProperties`, `stringLength`, `blobLength`,
+`symbolLength`, `nestingDepth`, and `intBits` (in bits), in the order of the
+table.
+
 Past a guarantee the implementation may still handle the value, and the manual
 promises nothing either way, except for depth: a value nested deeper is a syntax
 error as it is read and a runtime error as it is written (see [nesting

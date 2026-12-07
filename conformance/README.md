@@ -431,9 +431,10 @@ An entry with `requires` applies only to a reader that meets it
 (`value-probes.md`, "Requirements"): the converter skips one that names a size
 past the guarantee the manual's [FVJ1
 page](../docs/manual/formats/fvj1.md#implementation-guarantees) states for that
-measure. Also skipped, and listed by the converter: entries with `patches` or
-`reencode`, which describe a symbol with no registry key, a value this language
-does not have; and a `refused` entry that `fvi` reads without an error, if its
+measure, which the converter reads from `fvi` itself
+(`implementation.limits[@fvj1]`). Also skipped, and listed by the converter:
+entries with `patches` or `reencode`, which describe a symbol with no registry
+key, a value this language does not have; and a `refused` entry that `fvi` reads without an error, if its
 top-level tag is a `labs` pickle type, an unknown tag here. Also skipped, and
 listed as `AHEAD-OF-SPEC` with its reason: an entry on the converter's
 ahead-of-spec allowance, a list of `refused` entries, by name, that `fvi`

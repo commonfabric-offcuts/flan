@@ -1,3 +1,4 @@
+import { Fvj1Guarantees } from '@this/codec-fvj1';
 import {
   BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString
 } from '@this/data-model';
@@ -13,12 +14,14 @@ import { BUILD_INFO } from '#generated/build';
  * * `build`: a record of this build's `name` (`"flan-js"`) and `version`
  *   (the umbrella package's), both strings.
  * * `limits`: a record of this implementation's limits (the manual's
- *   `limits.md`, "Limits of this implementation"), each an `int`, each the
- *   figure the implementation enforces (past it, the run ends, as the
- *   manual's errors as values says) or, for `sourceNestingDepth` and
+ *   `limits.md`, "Limits of this implementation"), each but `fvj1` an
+ *   `int`, the figure the implementation enforces (past it, the run ends,
+ *   as the manual's errors as values says) or, for `sourceNestingDepth` and
  *   `recursionDepth`, the figure it guarantees (past it, the engine may end
  *   the run). Each enforced figure is the very constant the implementation
- *   checks against.
+ *   checks against. `fvj1` is a record of this implementation's FVJ1
+ *   guarantees (`Fvj1Guarantees`; the manual's `fvj1.md`, "Implementation
+ *   guarantees"), each an `int`.
  */
 export class FabricImplementation {
   // @defaultConstructor
@@ -53,6 +56,22 @@ export class FabricImplementation {
       ['arrayLength',        FabricImplementation.#int(FabricArray.MAX_LENGTH)],
       ['comparisonDepth',
         FabricImplementation.#int(BaseFabricValue.MAX_EQUALS_DEPTH)],
+      ['fvj1', new FabricRecord([
+        ['arrayLength',
+          FabricImplementation.#int(Fvj1Guarantees.ARRAY_LENGTH)],
+        ['blobLength',
+          FabricImplementation.#int(Fvj1Guarantees.BLOB_LENGTH)],
+        ['intBits',
+          FabricImplementation.#int(Fvj1Guarantees.INT_BITS)],
+        ['nestingDepth',
+          FabricImplementation.#int(Fvj1Guarantees.NESTING_DEPTH)],
+        ['recordProperties',
+          FabricImplementation.#int(Fvj1Guarantees.RECORD_PROPERTIES)],
+        ['stringLength',
+          FabricImplementation.#int(Fvj1Guarantees.STRING_LENGTH)],
+        ['symbolLength',
+          FabricImplementation.#int(Fvj1Guarantees.SYMBOL_LENGTH)]
+      ])],
       ['intBits',            FabricImplementation.#int(FabricInt.MAX_BITS)],
       ['nestingDepth',       FabricImplementation.#int(FormatLimits.MAX_DEPTH)],
       ['recursionDepth',

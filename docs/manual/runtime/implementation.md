@@ -8,11 +8,22 @@ of itself, as values a program can read:
   `string` (`"flan-js"`, for the JavaScript implementation), and its
   `version`, a `string` (the version of the build's packages).
 * `limits`: a `record` of the implementation's [limits](../limits.md), each
-  an `int`:
+  an `int` but `fvj1`:
   * `arrayLength`: the most elements an array holds, holes counted (see
     [sizes](../limits.md#sizes)).
   * `comparisonDepth`: the most levels of nesting a comparison goes through
     (see [nesting depth](../limits.md#nesting-depth)).
+  * `fvj1`: a `record` of the implementation's FVJ1 guarantees (see
+    [implementation guarantees](../formats/fvj1.md#implementation-guarantees)),
+    each an `int`: how large a value it guarantees to encode and decode as
+    FVJ1, by each measure.
+    * `arrayLength`: an array's length, holes counted, in elements.
+    * `blobLength`: a `blob`'s length, in bytes.
+    * `intBits`: the bits of an `int`'s minimal two's-complement state.
+    * `nestingDepth`: the depth, in containers.
+    * `recordProperties`: a record's properties, a type's state included.
+    * `stringLength`: a string's length, in code points.
+    * `symbolLength`: a symbol's length, in code points.
   * `intBits`: the most bits an `int`'s magnitude has (see
     [sizes](../limits.md#sizes)).
   * `nestingDepth`: the most levels of nesting FVAL1, FVJ1, JSON, and JSONC
@@ -31,17 +42,26 @@ $ fvi --no-read --write-format=compact 'import { build, limits } from core:imple
 ["flan-js",536870912,512]
 ```
 
-Each limit but `recursionDepth` and `sourceNestingDepth` is one the
-implementation checks: past it, the value or text is an error which ends the
-run (see [errors past the limits](../flan/errors.md#errors-past-the-limits)),
-and the figure here is the very one it checks against. `recursionDepth` and
-`sourceNestingDepth` are what is guaranteed, which the conformance suite tests:
-deeper may work, unchecked, until the engine's own bound ends the run.
+Each limit but `recursionDepth`, `sourceNestingDepth`, and those in `fvj1`
+is one the implementation checks: past it, the value or text is an error
+which ends the run (see [errors past the
+limits](../flan/errors.md#errors-past-the-limits)), and the figure here is the
+very one it checks against. `recursionDepth` and `sourceNestingDepth` are what
+is guaranteed, which the conformance suite tests: deeper may work, unchecked,
+until the engine's own bound ends the run. The figures in `fvj1` are
+guarantees too: past one, the implementation may still handle a value, except
+for depth, where `fvj1[@nestingDepth]` is the very limit `nestingDepth` names.
+
+```
+$ fvi --no-read --write-format=compact 'implementation.limits[@fvj1]'
+{arrayLength:16777216,blobLength:16777216,intBits:16777216,nestingDepth:512,recordProperties:16384,stringLength:16777216,symbolLength:1024}
+```
 
 ## The value
 
 `core:implementation` is a [`record`](../data-model/record.md), the same in
-every vat, of two records, `build` and `limits`. A program given on a command
+every vat, of two records, `build` and `limits` (which holds a third,
+`fvj1`). A program given on a command
 line has it as the namespace `implementation` (see [the command-line
 prelude](./imports.md#the-command-line-prelude)), so a one-liner writes
 `implementation.limits[@intBits]`.

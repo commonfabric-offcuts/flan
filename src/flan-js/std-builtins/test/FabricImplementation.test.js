@@ -1,3 +1,4 @@
+import { Fvj1Guarantees } from '@this/codec-fvj1';
 import {
   BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString
 } from '@this/data-model';
@@ -52,12 +53,36 @@ describe('.RECORD', () => {
     expect(fieldOf(limits, key)).toStrictEqual(new FabricInt(BigInt(figure)));
   });
 
-  test('`limits` has exactly those', () => {
+  test('`limits` has exactly those, and `fvj1`', () => {
     const limits = fieldOf(record, 'limits');
 
     expect([...limits.keys()]).toStrictEqual([
-      'arrayLength', 'comparisonDepth', 'intBits', 'nestingDepth',
+      'arrayLength', 'comparisonDepth', 'fvj1', 'intBits', 'nestingDepth',
       'recursionDepth', 'sourceNestingDepth', 'stringLength'
+    ]);
+  });
+
+  test.each`
+    key                   | figure
+    ${'arrayLength'}      | ${Fvj1Guarantees.ARRAY_LENGTH}
+    ${'blobLength'}       | ${Fvj1Guarantees.BLOB_LENGTH}
+    ${'intBits'}          | ${Fvj1Guarantees.INT_BITS}
+    ${'nestingDepth'}     | ${Fvj1Guarantees.NESTING_DEPTH}
+    ${'recordProperties'} | ${Fvj1Guarantees.RECORD_PROPERTIES}
+    ${'stringLength'}     | ${Fvj1Guarantees.STRING_LENGTH}
+    ${'symbolLength'}     | ${Fvj1Guarantees.SYMBOL_LENGTH}
+  `('`limits[@fvj1][@$key]` is the FVJ1 guarantee', ({ key, figure }) => {
+    const fvj1 = fieldOf(fieldOf(record, 'limits'), 'fvj1');
+
+    expect(fieldOf(fvj1, key)).toStrictEqual(new FabricInt(BigInt(figure)));
+  });
+
+  test('`limits[@fvj1]` has exactly those', () => {
+    const fvj1 = fieldOf(fieldOf(record, 'limits'), 'fvj1');
+
+    expect([...fvj1.keys()]).toStrictEqual([
+      'arrayLength', 'blobLength', 'intBits', 'nestingDepth',
+      'recordProperties', 'stringLength', 'symbolLength'
     ]);
   });
 

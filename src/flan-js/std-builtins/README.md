@@ -22,7 +22,8 @@ and `core:tty` (`@this/std-core`'s `FabricErrors.RECORD` and
 and `version` (from `#generated/build`, which `scripts/dev-build` writes into
 the built package, never in the source tree), and the implementation's
 `limits`, each the constant the implementation checks against (or, for
-recursion and source nesting, the stated guarantee).
+recursion and source nesting, the stated guarantee), and its `fvj1`, the FVJ1
+guarantees, from `@this/codec-fvj1`'s `Fvj1Guarantees`.
 `FabricDataFormats.RECORD` is `core:dataFormats`, the data formats by name,
 each a `FabricDataFormat`, a `pickle` tagged `core.DataFormat` whose
 `read()` takes an input stream (FVAL1, FVJ1, JSON, and JSON with comments

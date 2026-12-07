@@ -85,20 +85,50 @@ const PAYLOAD_FIELDS = new Map([
 ]);
 
 /**
- * @type {Map<string, number>} This project's guarantees by each size measure
- * of section 12 of the format, keyed as `requires` names them: the floors,
- * including `bigintBytes` (the minimal two's-complement state of an integer,
- * in bytes), the measure this project states ahead of the specification.
+ * @type {ReadonlyMap<string, { field: string, scale: number }>} For each size
+ * measure of section 12 of the format, keyed as `requires` names it, the
+ * field of `core:implementation`'s `limits[@fvj1]` holding this project's
+ * guarantee for it (the floors, including the size of an integer, which this
+ * project states ahead of the specification), and the factor taking that
+ * field's figure to the measure's unit: `bigintBytes` is in bytes, where the
+ * field `intBits` is in bits. The figures themselves are read from `fvi`
+ * (see {@link guaranteesOf}), so they are the implementation's own.
  */
-const GUARANTEES = new Map([
-  ['arrayLength',     2 ** 24],
-  ['propertyCount',   2 ** 14],
-  ['stringLength',    2 ** 24],
-  ['bytesLength',     2 ** 24],
-  ['symbolKeyLength', 2 ** 10],
-  ['depth',           2 ** 9],
-  ['bigintBytes',     2 ** 21]
+const GUARANTEE_FIELDS = new Map([
+  ['arrayLength',     { field: 'arrayLength',      scale: 1 }],
+  ['propertyCount',   { field: 'recordProperties', scale: 1 }],
+  ['stringLength',    { field: 'stringLength',     scale: 1 }],
+  ['bytesLength',     { field: 'blobLength',       scale: 1 }],
+  ['symbolKeyLength', { field: 'symbolLength',     scale: 1 }],
+  ['depth',           { field: 'nestingDepth',     scale: 1 }],
+  ['bigintBytes',     { field: 'intBits',          scale: 1 / 8 }]
 ]);
+
+/**
+ * Gets this project's guarantees by each size measure, as {@link
+ * GUARANTEE_FIELDS} names them, from what `fvi` says its implementation
+ * guarantees.
+ *
+ * @param {string} fvi Path to `fvi`.
+ * @returns {Map<string, number>} The guarantees, by measure.
+ */
+function guaranteesOf(fvi) {
+  const entries = [...GUARANTEE_FIELDS];
+  const program = '[' + entries.map(([, { field }]) =>
+    `implementation.limits[@fvj1][@${field}]`
+  ).join(', ') + ']';
+  const result  =
+    runFvi(fvi, ['--no-read', '--write-format=compact', program], '');
+
+  if (result.status !== 0) {
+    throw new Error(`Cannot get the FVJ1 guarantees from fvi: ${result.stderr}`);
+  }
+
+  const figures = JSON.parse(result.stdout);
+
+  return new Map(entries.map(([measure, { scale }], i) =>
+    [measure, figures[i] * scale]));
+}
 
 /**
  * @type {ReadonlyMap<string, string>} The ahead-of-spec allowance: `refused`
@@ -129,8 +159,10 @@ class Skip extends Error {}
  * a `Skip` if the entry does not apply.
  *
  * @param {object} entry The fixture entry.
+ * @param {Map<string, number>} guarantees This project's guarantees, by
+ *   measure (see {@link guaranteesOf}).
  */
-function checkRequires(entry) {
+function checkRequires(entry, guarantees) {
   const requires = entry.requires;
 
   if (!requires) {
@@ -138,7 +170,7 @@ function checkRequires(entry) {
   }
 
   for (const [measure, figure] of Object.entries(requires)) {
-    const guarantee = GUARANTEES.get(measure);
+    const guarantee = guarantees.get(measure);
 
     if (guarantee === undefined) {
       throw new Error(`${entry.name}: unknown requirement \`${measure}\``);
@@ -645,6 +677,7 @@ function main() {
     return 2;
   }
 
+  const guarantees = guaranteesOf(fvi);
   const fixture   = LabsFixtures.parse(
     readFileSync(fixturePath, 'utf-8'), basename(fixturePath));
   const area      = basename(outDir);
@@ -661,7 +694,7 @@ function main() {
 
   for (const c of fixture.cases) {
     try {
-      checkRequires(c);
+      checkRequires(c, guarantees);
 
       if (BEHIND_SPEC.has(c.name)) {
         throw new Skip(`behind the specification: ${BEHIND_SPEC.get(c.name)}`);

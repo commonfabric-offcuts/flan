@@ -14,6 +14,9 @@ of the standard quant units with an `int` value is read from, and written as,
 its unit's tagged state, by the unit's description (`StandardQuantUnit`
 there). The tag syntax is
 `@this/util`'s `TagSyntax`, which FVAL1 shares.
+`Fvj1Guarantees` holds this implementation's FVJ1 guarantees, the manual's
+"Implementation guarantees", which `core:implementation` serves as
+`limits[@fvj1]`.
 `Fvj1Parser`'s entry points (`parseOne()`, `parseStream()`, and
 `parseNext()`, the next value of a series and how much text it took) take
 the read options, of which `errors` is

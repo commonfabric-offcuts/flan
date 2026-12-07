@@ -2,7 +2,8 @@
 # `core:implementation`: what the implementation says of itself. `build`
 # holds its `name` and `version` (both strings), and `limits` its limits,
 # each an `int`: the figures it checks against (past which the run ends,
-# see errors-try.txt), and the guarantees for recursion and source nesting.
+# see errors-try.txt), and the guarantees for recursion and source nesting;
+# its `fvj1` is a record of the FVJ1 guarantees.
 # The figures are this implementation's (the JavaScript one), as the
 # manual's limits page states them; the version is shown only by its type,
 # since it changes from build to build.
@@ -17,7 +18,13 @@ $ fvi --no-read --write-format=compact 'import { build } from core:implementatio
 --
 
 $ fvi --no-read --write-format=compact 'import { limits } from core:implementation; limits'
-{arrayLength:4294967295,comparisonDepth:512,intBits:536870912,nestingDepth:512,recursionDepth:256,sourceNestingDepth:256,stringLength:536870888}
+{arrayLength:4294967295,comparisonDepth:512,fvj1:{arrayLength:16777216,blobLength:16777216,intBits:16777216,nestingDepth:512,recordProperties:16384,stringLength:16777216,symbolLength:1024},intBits:536870912,nestingDepth:512,recursionDepth:256,sourceNestingDepth:256,stringLength:536870888}
+--
+
+# `fvj1` holds the FVJ1 guarantees (fvj1.md, "Implementation guarantees"),
+# each an `int`; its depth is the limit the readers and writers check.
+$ fvi --no-read --write-format=compact 'const g = implementation.limits[@fvj1]; [g.keys(), g[@arrayLength] == (2 ** 24), g[@intBits] == (2 ** 24), g[@recordProperties] == (2 ** 14), g[@symbolLength] == (2 ** 10), g[@nestingDepth] == implementation.limits[@nestingDepth]]'
+[[@arrayLength,@blobLength,@intBits,@nestingDepth,@recordProperties,@stringLength,@symbolLength],true,true,true,true,true]
 --
 
 # The figures are those the limits' errors name.
