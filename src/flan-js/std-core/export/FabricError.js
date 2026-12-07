@@ -1,7 +1,7 @@
 import { DebugStringifier } from '@this/codec-debug';
 import {
-  BaseFabricValue, FabricArray, FabricClass, FabricInt, FabricObject,
-  FabricPickle, FabricRecord, FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricInt,
+  FabricObject, FabricPickle, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, ProblemCatalog } from '@this/error';
 
@@ -181,7 +181,7 @@ export class FabricError extends FabricObject {
 
     if (name !== null) {
       const facts  = FabricError.#factsOf(problem.payload,
-        /** @type {ReadonlyArray<string>} */ (ProblemCatalog.fieldsOf(name)));
+        /** @type {ReadonlyArray<*>} */ (ProblemCatalog.fieldsOf(name)));
       const result = (facts === null)
         ? null
         : ProblemCatalog.messageOf(name, facts);
@@ -196,13 +196,17 @@ export class FabricError extends FabricObject {
 
   /**
    * Gets the facts of a system problem's payload, as the catalog renders
-   * them: each field's value as plain text-able JS (an `int` as a `bigint`,
-   * a string or symbol as its text, anything else as its `debug` form).
+   * them: each field's value as a plain JS value, by the field's kind (see
+   * the catalog's `FactKind`): an `int` as a `bigint`, a `string` or
+   * `symbol` as its text, an array of symbols as an array of their texts,
+   * and a `boolean` as one; and an absent field which may be absent as
+   * `null`.
    *
    * @param {BaseFabricValue} payload The payload.
-   * @param {ReadonlyArray<string>} fields The fields it must have.
+   * @param {ReadonlyArray<{ name: string, kind: string, optional: boolean }>}
+   *   fields The fields.
    * @returns {?Record<string, *>} The facts, or `null` if the payload is not
-   *   a record with every field.
+   *   a record with every field it requires, each of the kind it says.
    */
   static #factsOf(payload, fields) {
     if (!(payload instanceof FabricRecord)) {
@@ -212,24 +216,79 @@ export class FabricError extends FabricObject {
     /** @type {Record<string, *>} */
     const result = {};
 
-    for (const field of fields) {
-      const value = payload.getElseNull(field);
+    for (const { name, kind, optional } of fields) {
+      const value = payload.getElseNull(name);
 
       if (value === null) {
-        return null;
-      } else if (value instanceof FabricInt) {
-        result[field] = value.value;
-      } else if (value instanceof FabricString) {
-        result[field] = value.value;
-      } else if (value instanceof FabricSymbol) {
-        result[field] = value.string;
-      } else {
-        result[field] =
-          DebugStringifier.stringify(value, DebugStringifier.COMPACT);
+        if (!optional) {
+          return null;
+        }
+
+        result[name] = null;
+        continue;
       }
+
+      const fact = FabricError.#factOf(kind, value);
+
+      if (fact === null) {
+        return null;
+      }
+
+      result[name] = fact;
     }
 
     return result;
+  }
+
+  /**
+   * Gets one fact of a system problem's payload, by its kind.
+   *
+   * @param {string} kind The field's kind.
+   * @param {BaseFabricValue} value The field's value.
+   * @returns {*} The fact, or `null` if the value is not of the kind.
+   */
+  static #factOf(kind, value) {
+    switch (kind) {
+      case 'int': {
+        return (value instanceof FabricInt) ? value.value : null;
+      }
+
+      case 'string': {
+        return (value instanceof FabricString) ? value.value : null;
+      }
+
+      case 'symbol': {
+        return (value instanceof FabricSymbol) ? value.string : null;
+      }
+
+      case 'boolean': {
+        return (value instanceof FabricBoolean) ? value.value : null;
+      }
+
+      case 'symbols': {
+        if (!(value instanceof FabricArray)) {
+          return null;
+        }
+
+        const result = [];
+
+        for (let i = 0; i < value.length; i++) {
+          const element = value.getElseNull(i);
+
+          if (!(element instanceof FabricSymbol)) {
+            return null;
+          }
+
+          result.push(element.string);
+        }
+
+        return result;
+      }
+
+      default: {
+        return null;
+      }
+    }
   }
 
   /**

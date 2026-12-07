@@ -197,7 +197,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static indexIsHole(index) {
-    return new FlanRuntimeError(`Cannot get index ${index}: it is a hole.`);
+    return FlanRuntimeError.ofProblem('IndexIsHole', { index });
   }
 
   /**
@@ -207,7 +207,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static indexNotInt(keyTypeName) {
-    return new FlanRuntimeError(`Index must be an \`int\`; got a value of type \`${keyTypeName}\`.`);
+    return FlanRuntimeError.ofProblem('IndexNotInt', { type: keyTypeName });
   }
 
   /**
@@ -229,14 +229,18 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts Its facts.
+   * @param {?ErrorArg} [arg] The method argument the problem is about, or
+   *   `null` (the default) if it is about none.
    * @returns {FlanRuntimeError} The error.
    */
-  static ofProblem(name, facts) {
+  static ofProblem(name, facts, arg = null) {
     const message = /** @type {string} */
       (ProblemCatalog.messageOf(name, facts));
 
-    return new FlanRuntimeError(message,
-      { problem: Object.freeze({ name, facts: Object.freeze({ ...facts }) }) });
+    return new FlanRuntimeError(message, {
+      arg,
+      problem: Object.freeze({ name, facts: Object.freeze({ ...facts }) })
+    });
   }
 
   /**
@@ -423,7 +427,7 @@ export class FlanRuntimeError extends FlanError {
     }
 
     return new FlanRuntimeError(error.catalogMessage,
-      { cause: error, arg: { method, index } });
+      { cause: error, arg: { method, index }, problem: error.problem });
   }
 
   /**
@@ -442,6 +446,17 @@ export class FlanRuntimeError extends FlanError {
     if (!(error instanceof FlanRuntimeError)
         || (error.arg === null) || (error.arg.method !== name)) {
       return error;
+    }
+
+    const problem = error.problem;
+
+    if ((problem !== null) && (problem.facts.callee === 'method')
+        && (problem.facts.name === name)) {
+      const result = FlanRuntimeError.ofProblem(problem.name,
+        { ...problem.facts, callee: 'function' }, error.arg);
+
+      return new FlanRuntimeError(result.catalogMessage,
+        { cause: error, problem: result.problem });
     }
 
     const message = error.catalogMessage
@@ -662,8 +677,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static argsHaveHole(index) {
-    return new FlanRuntimeError(
-      `Arguments must not have holes; index ${index} is a hole.`);
+    return FlanRuntimeError.ofProblem('ArgsHaveHole', { index });
   }
 
   /**
@@ -679,14 +693,12 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static partWrongType(partName, expectedTypeNames, actualTypeName) {
-    const name     = partName[0].toUpperCase() + partName.slice(1);
     const expected = (typeof expectedTypeNames === 'string')
       ? [expectedTypeNames]
       : expectedTypeNames;
-    const types    = expected.map((t) => `\`${t}\``).join(' or ');
 
-    return new FlanRuntimeError(
-      `${name} must be a value of type ${types}; got \`${actualTypeName}\`.`);
+    return FlanRuntimeError.ofProblem('PartWrongType',
+      { part: partName, expected, got: actualTypeName });
   }
 
   /**
@@ -905,11 +917,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static functionArgCount(name, expected, actual) {
-    const noun    = (expected === 1) ? 'argument' : 'arguments';
-    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
-
-    return new FlanRuntimeError(
-      `${subject} takes ${expected} ${noun}; got ${actual}.`);
+    return FlanRuntimeError.ofProblem('ArgCount', {
+      callee: 'function', name, least: expected, most: expected, actual
+    });
   }
 
   /**
@@ -921,10 +931,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static functionNoKeyword(name, key) {
-    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
-
-    return new FlanRuntimeError(
-      `${subject} takes no keyword argument \`${key}\`.`);
+    return FlanRuntimeError.ofProblem('KeywordUnknown',
+      { callee: 'function', name, key });
   }
 
   /**
@@ -936,10 +944,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static functionMissingKeyword(name, key) {
-    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
-
-    return new FlanRuntimeError(
-      `${subject} requires the keyword argument \`${key}\`.`);
+    return FlanRuntimeError.ofProblem('KeywordMissing',
+      { callee: 'function', name, key });
   }
 
   /**
@@ -952,11 +958,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static functionArgCountAtLeast(name, least, actual) {
-    const noun    = (least === 1) ? 'argument' : 'arguments';
-    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
-
-    return new FlanRuntimeError(
-      `${subject} takes at least ${least} ${noun}; got ${actual}.`);
+    return FlanRuntimeError.ofProblem('ArgCount',
+      { callee: 'function', name, least, most: null, actual });
   }
 
   /**
@@ -970,13 +973,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static functionArgCountRange(name, least, most, actual) {
-    const range   = (most === (least + 1))
-      ? `${least} or ${most}`
-      : `${least} through ${most}`;
-    const subject = (name === null) ? 'Function' : `Function \`${name}\``;
-
-    return new FlanRuntimeError(
-      `${subject} takes ${range} arguments; got ${actual}.`);
+    return FlanRuntimeError.ofProblem('ArgCount',
+      { callee: 'function', name, least, most, actual });
   }
 
   /**
@@ -987,8 +985,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodNoKeyword(name, key) {
-    return new FlanRuntimeError(
-      `Method \`.${name}()\` takes no keyword argument \`${key}\`.`);
+    return FlanRuntimeError.ofProblem('KeywordUnknown',
+      { callee: 'method', name, key });
   }
 
   /**
@@ -1000,10 +998,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodArgCount(name, expected, actual) {
-    const noun = (expected === 1) ? 'argument' : 'arguments';
-
-    return new FlanRuntimeError(
-      `Method \`.${name}()\` takes ${expected} ${noun}; got ${actual}.`);
+    return FlanRuntimeError.ofProblem('ArgCount', {
+      callee: 'method', name, least: expected, most: expected, actual
+    });
   }
 
   /**
@@ -1016,8 +1013,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static notAVariable(name) {
-    return new FlanRuntimeError(
-      `Cannot assign to \`${name}\`: it is not a \`let\` variable.`);
+    return FlanRuntimeError.ofProblem('NotAVariable', { reference: name });
   }
 
   /**
@@ -1029,8 +1025,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static voidFor(use) {
-    return new FlanRuntimeError(
-      `Cannot use an expression which produces \`void\` as ${use}.`);
+    return FlanRuntimeError.ofProblem('VoidUsed', { use });
   }
 
   /**
@@ -1044,12 +1039,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodArgCountRange(name, least, most, actual) {
-    const range = (most === (least + 1))
-      ? `${least} or ${most}`
-      : `${least} through ${most}`;
-
-    return new FlanRuntimeError(
-      `Method \`.${name}()\` takes ${range} arguments; got ${actual}.`);
+    return FlanRuntimeError.ofProblem('ArgCount',
+      { callee: 'method', name, least, most, actual });
   }
 
   /**
@@ -1319,32 +1310,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static breakerFinished(name = null) {
-    switch (name) {
-      case 'break return': {
-        return new FlanRuntimeError(
-          'Cannot return: its function call has finished.');
-      }
-
-      case 'break break': {
-        return new FlanRuntimeError(
-          'Cannot `break`: its loop has finished.');
-      }
-
-      case 'break continue': {
-        return new FlanRuntimeError(
-          'Cannot `continue`: its loop has finished.');
-      }
-
-      case 'exit': {
-        return new FlanRuntimeError(
-          'Cannot exit: the program has finished.');
-      }
-
-      default: {
-        return new FlanRuntimeError(
-          'Cannot `break`: its block has finished.');
-      }
-    }
+    return FlanRuntimeError.ofProblem('BreakerFinished', { breaker: name });
   }
 
   /**
@@ -1361,14 +1327,10 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgClass(
       name, index, className, actualTypeName, actualClassName) {
-    const got = (actualClassName === null)
-      ? `a value of type \`${actualTypeName}\``
-      : `an object of class \`${actualClassName}\``;
-
-    return new FlanRuntimeError(
-      `Argument ${index} of \`.${name}()\` must be an object of class`
-      + ` \`${className}\`; got ${got}.`,
-      { arg: { method: name, index } });
+    return FlanRuntimeError.ofProblem('ArgWrongClass', {
+      callee: 'method', name, index, class: className,
+      gotType: actualTypeName, gotClass: actualClassName
+    }, { method: name, index });
   }
 
   /**
@@ -1383,9 +1345,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodFunctionResult(name, expected, got) {
-    return new FlanRuntimeError(
-      `The result of the function given to \`.${name}()\` must be`
-      + ` ${expected}; got ${got}.`);
+    return FlanRuntimeError.ofProblem('GivenFunctionResult',
+      { method: name, expected, got });
   }
 
   /**
@@ -1398,10 +1359,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodArgNegative(name, index, value) {
-    return new FlanRuntimeError(
-      `Argument ${index} of \`.${name}()\` must not be negative; got`
-      + ` \`${value}\`.`,
-      { arg: { method: name, index } });
+    return FlanRuntimeError.ofProblem('ArgNegative',
+      { callee: 'method', name, index, value }, { method: name, index });
   }
 
   /**
@@ -1416,10 +1375,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodArgRange(name, index, least, most, value) {
-    return new FlanRuntimeError(
-      `Argument ${index} of \`.${name}()\` must be from ${least} to ${most};`
-      + ` got \`${value}\`.`,
-      { arg: { method: name, index } });
+    return FlanRuntimeError.ofProblem('ArgOutOfRange',
+      { callee: 'method', name, index, least, most, value },
+      { method: name, index });
   }
 
   /**
@@ -1432,10 +1390,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodArgHole(name, index, holeIndex) {
-    return new FlanRuntimeError(
-      `Argument ${index} of \`.${name}()\` must not have holes; index`
-      + ` ${holeIndex} is a hole.`,
-      { arg: { method: name, index } });
+    return FlanRuntimeError.ofProblem('ArgHasHole',
+      { callee: 'method', name, index, hole: holeIndex },
+      { method: name, index });
   }
 
   /**
@@ -1451,9 +1408,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodArgValue(name, index, expected, got) {
-    return new FlanRuntimeError(
-      `Argument ${index} of \`.${name}()\` must be ${expected}; got ${got}.`,
-      { arg: { method: name, index } });
+    return FlanRuntimeError.ofProblem('ArgWrongValue',
+      { callee: 'method', name, index, expected, got },
+      { method: name, index });
   }
 
   /**
@@ -1472,9 +1429,9 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodArgProblem(name, index, expected, problem) {
-    return new FlanRuntimeError(
-      `Argument ${index} of \`.${name}()\` must be ${expected}: ${problem}`,
-      { arg: { method: name, index } });
+    return FlanRuntimeError.ofProblem('ArgNotWellFormed',
+      { callee: 'method', name, index, expected, why: problem },
+      { method: name, index });
   }
 
   /**
@@ -1491,12 +1448,10 @@ export class FlanRuntimeError extends FlanError {
     const expected = (typeof expectedTypeNames === 'string')
       ? [expectedTypeNames]
       : expectedTypeNames;
-    const types    = expected.map((t) => `\`${t}\``).join(' or ');
 
-    return new FlanRuntimeError(
-      `Argument ${index} of \`.${name}()\` must be a value of type ${types};`
-      + ` got \`${actualTypeName}\`.`,
-      { arg: { method: name, index } });
+    return FlanRuntimeError.ofProblem('ArgWrongType',
+      { callee: 'method', name, index, expected, got: actualTypeName },
+      { method: name, index });
   }
 
   /**
@@ -1510,12 +1465,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static methodArgsUnpaired(name, actual, single = false) {
-    const takes = single
-      ? 'one argument or an even number of them'
-      : 'an even number of arguments';
-
-    return new FlanRuntimeError(
-      `Method \`.${name}()\` takes ${takes}; got ${actual}.`);
+    return FlanRuntimeError.ofProblem('ArgsUnpaired',
+      { callee: 'method', name, actual, single });
   }
 
   /**
@@ -1525,7 +1476,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static noSuchKey(key) {
-    return new FlanRuntimeError(`No such key: \`${key}\`.`);
+    return FlanRuntimeError.ofProblem('NoSuchKey', { key });
   }
 
   /**
@@ -1535,7 +1486,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static notCallable(typeName) {
-    return new FlanRuntimeError(`Cannot call a value of type \`${typeName}\`.`);
+    return FlanRuntimeError.ofProblem('NotCallable', { type: typeName });
   }
 
   /**
@@ -1554,38 +1505,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static objectLacksMethod(kind, objectName, name) {
-    // With a name: the object, and then what it lacks. With none: "an
-    // object which" lacks it.
-    const [object, lacks] = (objectName === null)
-      ? ['an object', ' which has']
-      : [`\`${objectName}\``, ': it has'];
-
-    switch (kind) {
-      case 'getter': {
-        return new FlanRuntimeError(
-          `Cannot get \`.${name}\` of ${object}${lacks} no such getter.`);
-      }
-
-      case 'bracket': {
-        return new FlanRuntimeError(
-          `Cannot index ${object}${lacks} no method \`op []\`.`);
-      }
-
-      case 'call': {
-        return new FlanRuntimeError(
-          `Cannot call ${object}${lacks} no method \`op ()\`.`);
-      }
-
-      case 'slice': {
-        return new FlanRuntimeError(
-          `Cannot slice ${object}${lacks} no method \`${name}\`.`);
-      }
-
-      default: {
-        return new FlanRuntimeError(
-          `Cannot call \`.${name}()\` on ${object}${lacks} no such method.`);
-      }
-    }
+    return FlanRuntimeError.ofProblem('ObjectLacksMethod',
+      { form: kind, object: objectName, name });
   }
 
   /**
@@ -1595,8 +1516,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static notSliceable(typeName) {
-    return new FlanRuntimeError(
-      `Cannot slice a value of type \`${typeName}\`.`);
+    return FlanRuntimeError.ofProblem('NotSliceable', { type: typeName });
   }
 
   /**
@@ -1608,10 +1528,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static sliceEndBeforeStart(name, start, end) {
-    return new FlanRuntimeError(
-      `Slice end must not be less than its start (\`${start}\`); got`
-      + ` \`${end}\`.`,
-      { arg: { method: name, index: 2 } });
+    return FlanRuntimeError.ofProblem('SliceEndBeforeStart',
+      { start, end }, { method: name, index: 2 });
   }
 
   /**
@@ -1623,12 +1541,10 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static sliceNotInt(name, index, typeName) {
-    const which = (index === 1) ? 'start' : 'end';
+    const bound = (index === 1) ? 'start' : 'end';
 
-    return new FlanRuntimeError(
-      `Slice ${which} must be an \`int\`; got a value of type`
-      + ` \`${typeName}\`.`,
-      { arg: { method: name, index } });
+    return FlanRuntimeError.ofProblem('SliceBoundNotInt',
+      { bound, type: typeName }, { method: name, index });
   }
 
   /**
@@ -1639,9 +1555,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static sliceStartNegative(name, start) {
-    return new FlanRuntimeError(
-      `Slice start must not be negative; got \`${start}\`.`,
-      { arg: { method: name, index: 1 } });
+    return FlanRuntimeError.ofProblem('SliceStartNegative',
+      { start }, { method: name, index: 1 });
   }
 
   /**
@@ -1651,7 +1566,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static notIndexable(typeName) {
-    return new FlanRuntimeError(`Cannot index a value of type \`${typeName}\`.`);
+    return FlanRuntimeError.ofProblem('NotIndexable', { type: typeName });
   }
 
   /**
@@ -1661,7 +1576,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static recordKeyWrongType(keyTypeName) {
-    return new FlanRuntimeError(`Record key must be a \`symbol\` or \`string\`; got a value of type \`${keyTypeName}\`.`);
+    return FlanRuntimeError.ofProblem('RecordKeyWrongType',
+      { type: keyTypeName });
   }
 
   /**
@@ -1684,9 +1600,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unboundVariable(reference) {
-    const hint = FlanRuntimeError.importHintOf(reference);
-
-    return new FlanRuntimeError(`Unbound variable: \`${reference}\`${hint}.`);
+    return FlanRuntimeError.ofProblem('UnboundVariable', { reference });
   }
 
   /**
@@ -1699,37 +1613,7 @@ export class FlanRuntimeError extends FlanError {
    *   which is not one of those.
    */
   static importHintOf(name) {
-    switch (name) {
-      case 'args':
-      case 'argv':
-      case 'env':
-      case 'exit':
-      case 'fileSystem':
-      case 'iota':
-      case 'stderr':
-      case 'stdin':
-      case 'stdout':
-      case 'terminal': {
-        return `; import it with \`import { ${name} } from cap:\``;
-      }
-
-      case 'intrinsics': {
-        return '; import it with `import { intrinsics } from core:intrinsics`';
-      }
-
-      case 'core': {
-        return '; import what is used from a `core:` source, such as'
-          + ' `import { json } from core:dataFormats`';
-      }
-
-      case 'globals': {
-        return '; import `args`, `argv`, or `env` from `cap:`';
-      }
-
-      default: {
-        return '';
-      }
-    }
+    return ProblemCatalog.importHintOf(name);
   }
 
   /**
@@ -1740,7 +1624,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unsupportedGetter(name, typeName) {
-    return new FlanRuntimeError(`Cannot get \`.${name}\` of a value of type \`${typeName}\`.`);
+    return FlanRuntimeError.ofProblem('TypeLacksGetter',
+      { name, type: typeName });
   }
 
   /**
@@ -1751,7 +1636,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static unsupportedMethod(name, typeName) {
-    return new FlanRuntimeError(`Cannot call \`.${name}()\` on a value of type \`${typeName}\`.`);
+    return FlanRuntimeError.ofProblem('TypeLacksMethod',
+      { name, type: typeName });
   }
 
   /**

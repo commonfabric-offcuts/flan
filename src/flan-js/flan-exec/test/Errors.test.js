@@ -13,6 +13,8 @@ import {
 import { FlanParser } from '@this/flan-parse';
 import { FabricError } from '@this/std-core';
 
+import { ErrorValues } from '#p/ErrorValues';
+
 /** @typedef {import('@this/flan-exec').Environment} Environment */
 
 /**
@@ -173,6 +175,77 @@ describe('evaluation', () => {
 
     expect(result.tag.string).toBe('core.problem.IndexOutOfRange@1');
   });
+
+  test.each`
+    text                              | name
+    ${'{}[@nope]'}                    | ${'NoSuchKey'}
+    ${'[1, void][1]'}                 | ${'IndexIsHole'}
+    ${'1[0]'}                         | ${'NotIndexable'}
+    ${'[1][2..1]'}                    | ${'SliceEndBeforeStart'}
+    ${'(1).nope'}                     | ${'TypeLacksGetter'}
+    ${'(1).nope()'}                   | ${'TypeLacksMethod'}
+    ${'1()'}                          | ${'NotCallable'}
+    ${'"x".hash("fid1")'}             | ${'ArgWrongType'}
+    ${'[1]."get length"(1)'}          | ${'ArgCount'}
+    ${'(fn (a) => a)()'}              | ${'ArgCount'}
+    ${'(fn () => 1)(k: 1)'}           | ${'KeywordUnknown'}
+    ${'[1].hash(iota().name)'}        | ${'VoidUsed'}
+  `('a `catch` catches $text as `$name`', ({ text, name }) => {
+    const result = run(`try { => ${text} } catch (e) { => e.problem }`);
+
+    expect(result.tag.string).toBe(`core.problem.${name}@1`);
+  });
+
+  test('a `catch` catches an unbound variable met as the program runs', () => {
+    const vat    = new Vat(ImportSources.CORE);
+    const node   = FlanParser.parseExpression(
+      'try { => nope } catch (e) { => e.problem }');
+    const result = /** @type {*} */ (FlanRuntime.prepareExpression(node)
+      .evaluateElseNull(vat.globalEnvironment));
+
+    expect(result.tag.string).toBe('core.problem.UnboundVariable@1');
+  });
+
+  test('a problem\'s value renders as its error\'s message', () => {
+    const errors = [
+      FlanRuntimeError.methodArgType('m', 1, ['symbol', 'string'], 'int'),
+      FlanRuntimeError.methodArgsUnpaired('with', 3, true),
+      FlanRuntimeError.functionArgCount(null, 1, 2),
+      FlanRuntimeError.functionArgCountAtLeast('f', 1, 0),
+      FlanRuntimeError.methodArgClass('m', 1, 'Function', 'int', null),
+      FlanRuntimeError.objectLacksMethod('call', null, null),
+      FlanRuntimeError.breakerFinished('exit'),
+      FlanRuntimeError.voidFor('a method argument'),
+      FlanRuntimeError.noSuchKey('k')
+    ];
+
+    for (const error of errors) {
+      const { name, facts } = error.problem;
+      const value = ErrorValues.problemValueOf(name, facts);
+
+      expect(FabricError.messageOf(value)).toBe(error.catalogMessage);
+    }
+  });
+
+  test('a problem\'s value leaves an absent fact out', () => {
+    const { name, facts } = FlanRuntimeError.functionArgCount(null, 1, 2)
+      .problem;
+    const value = ErrorValues.problemValueOf(name, facts);
+
+    expect(value.payload.getElseNull('name')).toBeNull();
+    expect(value.payload.getElseNull('callee'))
+      .toEqual(new FabricSymbol('function'));
+  });
+
+  test('a system tag with a payload of the wrong kinds renders as `debug`',
+    () => {
+      const tag   = new FabricSymbol('core.problem.NoSuchKey@1');
+      const value = new FabricPickle(tag,
+        new FabricRecord([['key', new FabricInt(1n)]]));
+
+      expect(FabricError.messageOf(value))
+        .toBe('#core.problem.NoSuchKey@1{key:1}');
+    });
 
   test('other runtime errors pass through', () => {
     expect(() => run('try { => 1 + "a" } catch (e) { => 0 }'))

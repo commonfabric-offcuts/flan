@@ -1,5 +1,6 @@
 import {
-  FabricInt, FabricPickle, FabricRecord, FabricString, FabricSymbol
+  FabricArray, FabricBoolean, FabricInt, FabricPickle, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError, ProblemCatalog } from '@this/error';
 import { FabricError } from '@this/std-core';
@@ -51,36 +52,65 @@ export class ErrorValues {
 
   /**
    * Makes a system problem's pickle: `core.problem.<name>@1`, its payload a
-   * record of its facts (an integer an `int`, a string a `string`, and a
-   * value as is).
+   * record of its facts, each field made the Flan value its kind says (see
+   * the catalog's `FactKind`): an `int` an `int`, a `symbol` a `symbol`, a
+   * `string` a `string`, `symbols` an array of symbols, and a `boolean` a
+   * `boolean`. A fact which is absent (`null` or left out) is left out of
+   * the payload.
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts The facts.
    * @returns {FabricPickle} The pickle.
    */
   static problemValueOf(name, facts) {
-    const fields = Object.entries(facts).map(([key, fact]) => {
-      switch (typeof fact) {
-        case 'bigint': {
-          return [key, new FabricInt(fact)];
-        }
+    const specs  = ProblemCatalog.fieldsOf(name) ?? [];
+    /** @type {Array<[string, *]>} */
+    const fields = [];
 
-        case 'number': {
-          return [key, new FabricInt(BigInt(fact))];
-        }
+    for (const { name: field, kind } of specs) {
+      const fact = facts[field];
 
-        case 'string': {
-          return [key, FabricString.from(fact)];
-        }
-
-        default: {
-          return [key, fact];
-        }
+      if ((fact === null) || (fact === undefined)) {
+        continue;
       }
-    });
+
+      fields.push([field, ErrorValues.#valueOf(kind, fact)]);
+    }
 
     return new FabricPickle(new FabricSymbol(ProblemCatalog.tagOf(name)),
       new FabricRecord(/** @type {*} */ (fields)));
+  }
+
+  /**
+   * Makes the Flan value of one fact, by its kind.
+   *
+   * @param {string} kind The fact's kind.
+   * @param {*} fact The fact.
+   * @returns {*} The value.
+   */
+  static #valueOf(kind, fact) {
+    switch (kind) {
+      case 'int': {
+        return new FabricInt(BigInt(fact));
+      }
+
+      case 'symbol': {
+        return new FabricSymbol(String(fact));
+      }
+
+      case 'symbols': {
+        return new FabricArray(
+          [...fact].map((s) => new FabricSymbol(String(s))));
+      }
+
+      case 'boolean': {
+        return FabricBoolean.from(Boolean(fact));
+      }
+
+      default: {
+        return FabricString.from(String(fact));
+      }
+    }
   }
 
   static {
