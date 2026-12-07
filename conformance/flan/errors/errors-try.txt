@@ -129,27 +129,36 @@ program:1:93-116: Cannot compare the values: nesting too deep: more than 512 lev
 --
 exit 1
 
-# A `finally` runs as it passes, but cannot stop it: a `break`, a `return`,
-# or a `throw` in the `finally` is dropped, and the error goes on.
+# Once such an error is raised, the run ends at once: no `finally` runs on
+# its way out (so nothing in one, `say` included, writes anything, and no
+# `break`, `return`, or `throw` in one has a chance to act), whether the
+# `try` is the error's own, an outer one, or one in a function the error
+# passes out of, or around a method which called the function back.
 $ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn say(x) { dataFormats.fval1.write(stdout, x) }; block k { => try { => deep(600) :==: deep(600) } finally { say(@fin); break k => @stopped } }'
-@fin
 --
 stderr:
 program:1:156-179: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn f() { return try { => deep(600) :==: deep(600) } finally { return @stopped } }; f()'
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn say(x) { dataFormats.fval1.write(stdout, x) }; fn f() { return try { => deep(600) :==: deep(600) } finally { say(@fin); return @stopped } }; f()'
 --
 stderr:
-program:1:109-132: Cannot compare the values: nesting too deep: more than 512 levels.
+program:1:159-182: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; try { => try { => deep(600) :==: deep(600) } finally { throw #my.Oops@1(1) } } catch (e) { => @caught }'
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn say(x) { dataFormats.fval1.write(stdout, x) }; try { => try { => deep(600) :==: deep(600) } finally { say(@fin); throw #my.Oops@1(1) } } catch (e) { => @caught }'
 --
 stderr:
-program:1:102-125: Cannot compare the values: nesting too deep: more than 512 levels.
+program:1:152-175: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn say(x) { dataFormats.fval1.write(stdout, x) }; fn g() { return try { => deep(600) :==: deep(600) } finally { say(@inner) } }; try { => [1].map(fn (i, v) { => g() }) } catch (e) { say(@caught) } finally { say(@outer) }'
+--
+stderr:
+program:1:159-182: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 

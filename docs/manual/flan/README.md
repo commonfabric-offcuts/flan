@@ -809,10 +809,10 @@ throw { <problem>, cause: <error>, stack: <frames> }
 * **An error past a limit ends the run.** A value or text past one of the
   implementation's [limits](../limits.md) (an `int` too large, text or an
   array too long, values nested too deep to compare or write, text nested
-  too deep to read) is outside what is promised, so no `try` catches it:
-  it passes through every `catch`, and while its `finally` runs on the
-  way, a `finally` cannot stop it (a `return`, `break`, `exit`, or `throw`
-  in it is dropped). The limits themselves are values a program can read:
+  too deep to read) is outside what is promised, so the run ends at once:
+  no `catch` catches it, and no `finally` runs on its way out, since once
+  the run is ending, as little of the program as possible runs. The limits
+  themselves are values a program can read:
   `core:implementation`'s [`limits`](../runtime/implementation.md).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is

@@ -418,10 +418,13 @@ manual's `try` and `throw`).
 * **`try`** (`TryExec`) catches only a JS error which carries an `Error` (or
   a system problem, or a syntax error raised as the program runs, which it
   makes one of): breakers' signals and every other error pass through. Its
-  `finally` runs after the body (and the handler), whatever they did; when
-  an error which ends the run is passing, whatever the `finally` throws (an
-  error, or a breaker's signal) is dropped, so that it cannot stop the
-  error.
+  `finally` runs after the body (and the handler), whatever they did, except
+  when an error which ends the run is passing: then neither the handler nor
+  the `finally` runs, and the error goes straight on, so that no more of the
+  program runs once the run is ending. Nothing else runs program code as an
+  error unwinds: the JS `finally` clauses on the way (frame and breaker
+  bookkeeping, the runners' output flushing and file closing) are the
+  host's own.
 
 ## Whole writes
 

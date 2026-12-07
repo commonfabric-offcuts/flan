@@ -327,19 +327,43 @@ describe('evaluation', () => {
         .value).toBe(0n);
     });
 
-  test('`finally` runs as an error past a limit passes, but cannot stop it',
-    () => {
-      const deep = 'fn deep(n) { let a = []; let i = 0; while (i < n) '
-        + '{ a = [a]; i += 1 }; return a }\n';
-
-      expect(() => run(`${deep}=> block k { => try { => deep(600) :==: `
-        + 'deep(600) } finally { break k => 1 } }')).toThrow(/nesting too deep/);
-      expect(() => run(`${deep}fn f() { return try { => deep(600) :==: `
-        + 'deep(600) } finally { return 1 } }\n=> f()'))
-        .toThrow(/nesting too deep/);
-      expect(() => run(`${deep}=> try { => deep(600) :==: deep(600) } `
-        + 'finally { throw #a@1(1) }')).toThrow(/nesting too deep/);
+  test('no `catch` or `finally` runs as an error past a limit passes', () => {
+    const printed = [];
+    const stdout  = Object.freeze({
+      printStr:   (text) => { printed.push(text); },
+      printValue: () => null
     });
+    const vat     = new Vat(StandardImports.of({ stdout }));
+    const runOut  = (text) => {
+      const program = FlanParser.parseEvalProgram(text, 'program');
+
+      return FlanRuntime.prepareProgram(program).evaluateElseNull(
+        envOf(vat).with('stdout', /** @type {*} */ (
+          vat.capabilityElseNull('stdout'))));
+    };
+    const deep = 'fn deep(n) { let a = []; let i = 0; while (i < n) '
+      + '{ a = [a]; i += 1 }; return a }\n';
+
+    expect(() => runOut(`${deep}=> block k { => try { => deep(600) :==: `
+      + 'deep(600) } finally { stdout.printStr("fin"); break k => 1 } }'))
+      .toThrow(/nesting too deep/);
+    expect(() => runOut(`${deep}fn f() { return try { => deep(600) :==: `
+      + 'deep(600) } finally { stdout.printStr("fin"); return 1 } }\n'
+      + '=> f()')).toThrow(/nesting too deep/);
+    expect(() => runOut(`${deep}=> try { => deep(600) :==: deep(600) } `
+      + 'catch (e) { stdout.printStr("caught") } '
+      + 'finally { stdout.printStr("fin") }')).toThrow(/nesting too deep/);
+    expect(() => runOut(`${deep}fn g() { return try { => deep(600) :==: `
+      + 'deep(600) } finally { stdout.printStr("inner") } }\n'
+      + '=> try { => [1].map(fn (i, v) { => g() }) } '
+      + 'finally { stdout.printStr("outer") }')).toThrow(/nesting too deep/);
+    expect(printed).toEqual([]);
+
+    // The same `finally` does run as an ordinary error passes.
+    expect(() => runOut('=> try { => [1][9] } finally { stdout.printStr("fin") }'))
+      .toThrow();
+    expect(printed).toEqual(['fin']);
+  });
 
   test('breakers pass through, and `finally` runs on each way out', () => {
     expect(run('block k { => try { break k => 7 } catch (e) { => 0 } }')

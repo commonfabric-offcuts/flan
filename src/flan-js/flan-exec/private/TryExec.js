@@ -15,10 +15,9 @@ import { ErrorValues } from '#p/ErrorValues';
  * thrown (a breaker's signal, an error which is no `Error`) passes through.
  *
  * An error which ends the run (past one of the implementation's limits, see
- * {@link ErrorValues.endsRun}) passes through the handler, and the `finally`
- * expression is evaluated as it passes, but cannot stop it: whatever the
- * `finally` expression throws then (an error, or a breaker's signal, from
- * a `return`, a `break`, or `exit`) is dropped, and the error goes on.
+ * {@link ErrorValues.endsRun}) passes straight through: neither the handler
+ * nor the `finally` expression is evaluated, since once the run is ending,
+ * as little of the program as possible runs before it ends.
  */
 export class TryExec {
   /** @type {ExpressionExec} The body. */
@@ -80,14 +79,11 @@ export class TryExec {
 
     if (finallyExec !== null) {
       if ((thrown !== null) && ErrorValues.endsRun(thrown.error)) {
-        try {
-          finallyExec.evaluateElseNull(env);
-        } catch {
-          // Dropped: the error which ends the run goes on.
-        }
-      } else {
-        finallyExec.evaluateElseNull(env);
+        // The run is ending: no more of the program runs.
+        throw thrown.error;
       }
+
+      finallyExec.evaluateElseNull(env);
     }
 
     if (thrown !== null) {

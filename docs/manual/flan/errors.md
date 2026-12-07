@@ -1574,12 +1574,10 @@ than `` `.<name>()` ``), `name` is the method's or function's name, and
 An error which says a value or text is past one of the implementation's
 [limits](../limits.md) **ends the run**: what is past a stated limit is
 outside what is promised, and a program which could catch such an error could
-make its behavior turn on where one implementation's limits fall. So no `try`
-in the vat which raised it catches it, and no `Error` is made of it: it passes
-through every `catch`, and while each `finally` on its way runs, a `finally`
-cannot stop it (what a `finally` throws then, an error or a breaker's signal
-from a `return`, a `break`, or `exit`, is dropped, and the error goes on).
-Uncaught, each is reported as before. Not catchable, then, and ending the run;
+make its behavior turn on where one implementation's limits fall. Once one
+is raised, all bets are off, and the run ends at once, running as little of
+the program as possible: no `Error` is made of it, no `catch` catches it, and
+no `finally` runs on its way out. Uncaught, each is reported as before. Not catchable, then, and ending the run;
 in the future, the plan is that such an error, which ends its vat, can be
 caught from a different vat with access to that one (one which made it, say),
 the problem crossing between them as data.
