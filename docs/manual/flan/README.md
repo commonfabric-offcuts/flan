@@ -93,6 +93,13 @@ The specification is in these pages, in this order:
   * [Errors](./evaluation.md#errors)
 * [Grammar](./grammar.md)
 
+Beside the specification, these pages cover what Flan's programs are as
+data, its error messages, and how to write it:
+
+* [Flan AST types](./ast.md)
+* [Errors of the formats and Flan](./errors.md)
+* [Flan code style](./style.md)
+
 ## References
 
 Flan is this project's own design; no outside specification
