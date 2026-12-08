@@ -44,9 +44,6 @@ export class CallExec {
    */
   #literalValues;
 
-  /** @type {string} What an argument's value is for, as an error says. */
-  #argUse;
-
   /**
    * @type {?ReadonlyArray<string>} The keywords of the keyword arguments, in
    * the order written, or `null` for none.
@@ -84,7 +81,6 @@ export class CallExec {
     this.#literalValues = args.every((arg) => arg instanceof LiteralExec)
       ? Object.freeze(args.map((arg) => /** @type {LiteralExec} */ (arg).value))
       : null;
-    this.#argUse        = Evaluation.withArticle(caller.argName);
     this.#span          = span;
 
     if (keywords === null) {
@@ -154,7 +150,9 @@ export class CallExec {
 
           if (value === null) {
             throw FlanRuntimeError.withSpan(
-              FlanRuntimeError.voidFor(this.#argUse), arg.span);
+              FlanRuntimeError.voidFor(
+                MethodCaller.argUseOf(this.#caller.name)),
+              arg.span);
           }
 
           values.push(value);

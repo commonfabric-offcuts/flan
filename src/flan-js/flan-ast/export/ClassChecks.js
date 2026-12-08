@@ -78,7 +78,7 @@ export class ClassChecks {
   static #OPERATOR_PREFIX = 'op ';
 
   /**
-   * @type {ReadonlySet<string>} The operators' methods which are a class's
+   * @type {Readonly<Set<string>>} The operators' methods which are a class's
    * own (the class object's), which an object's methods may not be.
    */
   static #CLASS_SIDE_OPERATORS = new Set([

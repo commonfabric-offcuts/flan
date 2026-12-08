@@ -4,6 +4,8 @@ import {
 import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
 
+import { Evaluation } from '#p/Evaluation';
+
 /**
  * The calling of one named method, as both a `Call` and an `Apply` do it,
  * once they have the receiver and the arguments: the method is looked up on
@@ -15,16 +17,16 @@ import { Call } from '@this/flan-ast';
  * call, the bracket form, a slice form, a call, or a method call), as are a
  * wrong count and a receiver which is `void`. Shared by `CallExec` and
  * `ApplyExec`.
+ *
+ * Which form a method name is the sugar for matters only to the words of an
+ * error, so it is worked out from the name only as an error is made (see the
+ * static methods `argUseOf()` and friends), never as a call is prepared or
+ * made: a call does a lookup, a check of the member, an arity check, and the
+ * call itself.
  */
 export class MethodCaller {
   /** @type {string} The name of the method. */
   #name;
-
-  /**
-   * @type {string} The form the method name is the sugar for: `getter`,
-   * `bracket`, `slice`, `call`, `new`, or `method`.
-   */
-  #form;
 
   /**
    * @type {string} The name of the member which is that method in a value's
@@ -39,7 +41,6 @@ export class MethodCaller {
    */
   constructor(name) {
     this.#name   = name;
-    this.#form   = MethodCaller.#formOf(name);
     this.#member = `${MethodCaller.#MEMBER_PREFIX}${name}`;
     Object.freeze(this);
   }
@@ -47,22 +48,6 @@ export class MethodCaller {
   //
   // Instance members
   //
-
-  /**
-   * @returns {string} What one of the method's arguments is called in an
-   * error message (`call argument`, `bracket key`, `method argument`).
-   */
-  get argName() {
-    return MethodCaller.#ARG_NAMES[this.#form];
-  }
-
-  /**
-   * @returns {string} The form's name in an error message (`call`, `method
-   * call`, and so on).
-   */
-  get formName() {
-    return MethodCaller.#FORM_NAMES[this.#form];
-  }
 
   /** @returns {string} The name of the method. */
   get name() {
@@ -189,7 +174,7 @@ export class MethodCaller {
     if (value === null) {
       // The target produced `void`, so there is no receiver.
       throw FlanRuntimeError.voidFor(
-        `the receiver of a ${this.formName}`);
+        `the receiver of a ${MethodCaller.#formNameOf(this.#name)}`);
     }
 
     return value;
@@ -220,13 +205,15 @@ export class MethodCaller {
    * @returns {FlanRuntimeError} The error.
    */
   #noKeyword(receiver, key) {
-    if (this.#form === 'call') {
+    const form = MethodCaller.#formOf(this.#name);
+
+    if (form === 'call') {
       // Only a function is called with this form; its error names it.
       return FlanRuntimeError.functionNoKeyword(
         /** @type {*} */ (receiver).name ?? null, key);
     }
 
-    const name = (this.#form === 'getter')
+    const name = (form === 'getter')
       ? this.#name.slice(Call.GETTER_PREFIX.length)
       : this.#name;
 
@@ -243,7 +230,7 @@ export class MethodCaller {
    */
   #missingMethod(value) {
     const typeName = value.typeName;
-    const form     = this.#form;
+    const form     = MethodCaller.#formOf(this.#name);
 
     if (form === 'new') {
       // Only a class has `op new` (see `FabricClass`), so this is a `new`
@@ -328,6 +315,45 @@ export class MethodCaller {
    * the one place where a method's name becomes a member's.
    */
   static #MEMBER_PREFIX = '_model_';
+
+  /**
+   * Gets what an argument of a call of the method of the given name is for,
+   * as the error for one which produces `void` says, in the words of the
+   * form the name is the sugar for (`a method argument`, `a bracket key`,
+   * `a call argument`, `a slice bound`). For an error being made only.
+   *
+   * @param {string} name The method's name.
+   * @returns {string} What the argument is for, with its article.
+   */
+  static argUseOf(name) {
+    return Evaluation.withArticle(
+      MethodCaller.#ARG_NAMES[MethodCaller.#formOf(name)]);
+  }
+
+  /**
+   * Gets what a call's arguments, as one value, are for, as the error for
+   * their expression producing `void` says (`the arguments of a method
+   * call`, `the keyword arguments of a call`). For an error being made only.
+   *
+   * @param {string} name The method's name.
+   * @param {boolean} keywords Whether it is the keyword arguments.
+   * @returns {string} What they are for.
+   */
+  static argsUseOf(name, keywords) {
+    return `the ${keywords ? 'keyword ' : ''}arguments of a `
+      + MethodCaller.#formNameOf(name);
+  }
+
+  /**
+   * Gets the name, in an error message, of the form a method name is the
+   * sugar for (`call`, `method call`, and so on).
+   *
+   * @param {string} name The method's name.
+   * @returns {string} The form's name.
+   */
+  static #formNameOf(name) {
+    return MethodCaller.#FORM_NAMES[MethodCaller.#formOf(name)];
+  }
 
   /**
    * Gets the form a method name is the sugar for: `bracket` for `op []` and

@@ -1,17 +1,20 @@
 import { FlanRuntimeError } from '@this/error';
 
+import { MethodCaller } from '#p/MethodCaller';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * @typedef {{ exec: ExpressionExec, opt: boolean, use: ?string,
+ * @typedef {{ exec: ExpressionExec, opt: boolean, method: ?string,
  *   span: ?FlanSpan }} ArgPiece
  * One argument of an {@link ArgListExec}: its expression, translated; whether
- * it is optional (omitted when it produces `void`); for a plain one, what its
- * value is for, as the error for `void` says; and the span an error from it is
- * to carry if it has none (that of the node which held it as written).
+ * it is optional (omitted when it produces `void`); for a plain one, the name
+ * of the method whose argument it is, which the error for `void` words its
+ * use by (as that error is made); and the span an error from it is to carry
+ * if it has none (that of the node which held it as written).
  */
 
 /**
@@ -78,7 +81,8 @@ export class ArgListExec {
           values.push(value);
         } else if (!piece.opt) {
           throw FlanRuntimeError.withSpan(
-            FlanRuntimeError.voidFor(/** @type {string} */ (piece.use)),
+            FlanRuntimeError.voidFor(MethodCaller.argUseOf(
+              /** @type {string} */ (piece.method))),
             piece.exec.span);
         }
       }

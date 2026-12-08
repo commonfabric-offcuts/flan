@@ -181,9 +181,9 @@ describe('ArgListExec', () => {
     const b    = counted(null);
     const c    = counted(two);
     const list = new ArgListExec([
-      { exec: a.exec, opt: false, use: 'an argument', span: null },
-      { exec: b.exec, opt: true,  use: null,          span: null },
-      { exec: c.exec, opt: true,  use: null,          span: null }
+      { exec: a.exec, opt: false, method: 'm',  span: null },
+      { exec: b.exec, opt: true,  method: null, span: null },
+      { exec: c.exec, opt: true,  method: null, span: null }
     ], span);
 
     expect(list.valuesOf(/** @type {*} */ (null))).toEqual([one, two]);
@@ -193,11 +193,22 @@ describe('ArgListExec', () => {
 
   test('throws for a plain argument which produces `void`, at its place', () => {
     const list = new ArgListExec([
-      { exec: new LiteralExec(one, null), opt: false, use: 'x', span: null },
-      { exec: counted(null).exec, opt: false, use: 'an argument', span }
+      { exec: new LiteralExec(one, null), opt: false, method: 'm', span: null },
+      { exec: counted(null).exec, opt: false, method: 'm', span }
     ], null);
 
     expect(() => list.valuesOf(/** @type {*} */ (null))).toThrow(
-      'p@5+3: Cannot use an expression which produces `void` as an argument.');
+      'p@5+3: Cannot use an expression which produces `void` as a method '
+        + 'argument.');
+  });
+
+  test('words that error by the form its method is the sugar for', () => {
+    const list = new ArgListExec([
+      { exec: counted(null).exec, opt: false, method: 'op ()', span }
+    ], null);
+
+    expect(() => list.valuesOf(/** @type {*} */ (null))).toThrow(
+      'p@5+3: Cannot use an expression which produces `void` as a call '
+        + 'argument.');
   });
 });
