@@ -31,7 +31,7 @@ $ fvi --no-read --write-format=compact 'import { locationOf } from core:errors; 
 @none
 --
 
-$ fvi --no-read --write-format=compact 'import { Error } from core:base; [Error.name, try { throw #a@1(1) } catch (e) { => e.class :==: Error }]'
+$ fvi --no-read --write-format=compact '[Error.name, try { throw #a@1(1) } catch (e) { => e.class :==: Error }]'
 [@Error,true]
 --
 

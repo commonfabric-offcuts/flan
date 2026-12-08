@@ -14,14 +14,14 @@ pair.fval:
 # `core:base`: the built-in classes.
 #
 
-$ flan --eval 'import { Function, OutputStream } from core:base; => [Function, OutputStream]'
+$ flan --eval 'import { Breaker, OutputStream } from core:base; => [Breaker, OutputStream]'
 [
-  #object(Function),
+  #object(Breaker),
   #object(OutputStream)
 ]
 --
 
-$ flan --eval 'import { Base, Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal } from core:base; => [Base, Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal]'
+$ flan --eval 'import { Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal } from core:base; => [Base, Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal]'
 [
   #object(Base),
   #object(Breaker),
@@ -234,8 +234,8 @@ exit 1
 # statements.
 #
 
-$ fvi --no-read 'import { Function } from core:base; Function.name'
-@Function
+$ fvi --no-read 'import { Breaker } from core:base; Breaker.name'
+@Breaker
 --
 
 $ fvi 'import { fval1 } from core:dataFormats; fval1.write(stdout, it, layout: @compact)' < pair.fval

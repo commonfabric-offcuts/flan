@@ -84,7 +84,7 @@ $ fvi --no-read --write-format=compact 'const twice = fn (f, x) => f(f(x)); twic
 # named after the function, taking the next sequence number.
 #
 
-$ fvi --no-read --write-format=compact 'import { Function } from core:base; (fn f() => 1).class == Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; iota().sequence'
+$ fvi --no-read --write-format=compact '(fn f() => 1).class == Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; iota().sequence'
 true
 "g"
 @unnamed

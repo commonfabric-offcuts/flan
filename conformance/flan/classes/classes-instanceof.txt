@@ -6,11 +6,11 @@
 # may be tested.
 #
 
-$ fvi --no-read --write-format=compact 'import { Base, Int, Object, Value } from core:base; [1 instanceof Int, 1 instanceof Value, 1 instanceof Base, 1 instanceof Object]'
+$ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1 instanceof Base, 1 instanceof Object]'
 [true,true,true,false]
 --
 
-$ fvi --no-read --write-format=compact 'import { Array, Function, Iota, Object, OutputStream, Pickle, Value } from core:base; [stdout instanceof OutputStream, stdout instanceof Object, stdout instanceof Value, iota() instanceof Iota, #t@1(1) instanceof Pickle, [1] instanceof Array, iota instanceof Function]'
+$ fvi --no-read --write-format=compact 'import { Iota, OutputStream } from core:base; [stdout instanceof OutputStream, stdout instanceof Object, stdout instanceof Value, iota() instanceof Iota, #t@1(1) instanceof Pickle, [1] instanceof Array, iota instanceof Function]'
 [true,true,false,true,true,true,true]
 --
 
@@ -18,7 +18,7 @@ $ fvi --no-read --write-format=compact 'import { Array, Function, Iota, Object, 
 # A class is an object, and an instance of `Class`.
 #
 
-$ fvi --no-read --write-format=compact 'import { Class, Int, Object, Value } from core:base; [Int instanceof Class, Int instanceof Object, Int instanceof Value]'
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int instanceof Class, Int instanceof Object, Int instanceof Value]'
 [true,true,false]
 --
 
@@ -26,7 +26,7 @@ $ fvi --no-read --write-format=compact 'import { Class, Int, Object, Value } fro
 # The method form, and the intrinsic it is defined as.
 #
 
-$ fvi --no-read --write-format=compact 'import { Int } from core:base; [Int."op instanceof from"(1), intrinsics."infix instanceof"("a", Int)]'
+$ fvi --no-read --write-format=compact '[Int."op instanceof from"(1), intrinsics."infix instanceof"("a", Int)]'
 [true,false]
 --
 
@@ -35,14 +35,14 @@ $ fvi --no-read --write-format=compact 'import { Int } from core:base; [Int."op 
 # not chain with another comparison.
 #
 
-$ fvi --no-read --write-format=compact 'import { Int, String } from core:base; [1 instanceof Int && "a" instanceof String, 1 instanceof String || 1 == 1, (1 instanceof Int) == true]'
+$ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof String, 1 instanceof String || 1 == 1, (1 instanceof Int) == true]'
 [true,true,true]
 --
 
-$ fvi --no-read 'import { Int } from core:base; 1 instanceof Int == true'
+$ fvi --no-read '1 instanceof Int == true'
 --
 stderr:
-program:1:49: Cannot chain comparison operators.
+program:1:18: Cannot chain comparison operators.
 --
 exit 2
 
@@ -51,14 +51,14 @@ exit 2
 # `!x instanceof C` would be a test of a `boolean`.
 #
 
-$ fvi --no-read 'import { Boolean } from core:base; !true instanceof Boolean'
+$ fvi --no-read '!true instanceof Boolean'
 --
 stderr:
-program:1:42: Cannot mix `!` with `instanceof` without parentheses.
+program:1:7: Cannot mix `!` with `instanceof` without parentheses.
 --
 exit 2
 
-$ fvi --no-read --write-format=compact 'import { Boolean, Int } from core:base; [(!true) instanceof Boolean, !(1 instanceof Int)]'
+$ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanceof Int)]'
 [true,false]
 --
 

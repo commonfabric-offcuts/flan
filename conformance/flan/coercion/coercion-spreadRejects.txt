@@ -8,59 +8,59 @@
 # and why.
 #
 
-$ fvi --no-read '["ab"] as base.String'
+$ fvi --no-read '["ab"] as String'
 --
 stderr:
-program:1:1-21: Cannot convert an `array` to `string`: element 0 is not a one-code-point `string`.
+program:1:1-16: Cannot convert an `array` to `string`: element 0 is not a one-code-point `string`.
 --
 exit 1
 
-$ fvi --no-read '["a", void] as base.String'
+$ fvi --no-read '["a", void] as String'
 --
 stderr:
-program:1:1-26: Cannot convert an `array` to `string`: element 1 is a hole.
+program:1:1-21: Cannot convert an `array` to `string`: element 1 is a hole.
 --
 exit 1
 
-$ fvi --no-read '[1, 256] as base.Blob'
+$ fvi --no-read '[1, 256] as Blob'
 --
 stderr:
-program:1:1-21: Cannot convert an `array` to `blob`: element 1 is not an `int` from 0 to 255.
+program:1:1-16: Cannot convert an `array` to `blob`: element 1 is not an `int` from 0 to 255.
 --
 exit 1
 
-$ fvi --no-read '[-1] as base.Blob'
+$ fvi --no-read '[-1] as Blob'
 --
 stderr:
-program:1:1-17: Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.
+program:1:1-12: Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.
 --
 exit 1
 
-$ fvi --no-read '[1] as base.Record'
+$ fvi --no-read '[1] as Record'
 --
 stderr:
-program:1:1-18: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+program:1:1-13: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
-$ fvi --no-read '[{ key: @a, value: 1, x: 2 }] as base.Record'
+$ fvi --no-read '[{ key: @a, value: 1, x: 2 }] as Record'
 --
 stderr:
-program:1:1-44: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+program:1:1-39: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
-$ fvi --no-read '[{ key: "a", value: 1 }] as base.Record'
+$ fvi --no-read '[{ key: "a", value: 1 }] as Record'
 --
 stderr:
-program:1:1-39: Cannot convert an `array` to `record`: the `key` of element 0 is not a `symbol`.
+program:1:1-34: Cannot convert an `array` to `record`: the `key` of element 0 is not a `symbol`.
 --
 exit 1
 
-$ fvi --no-read '[{ key: @a, value: 1 }, { key: @a, value: 2 }] as base.Record'
+$ fvi --no-read '[{ key: @a, value: 1 }, { key: @a, value: 2 }] as Record'
 --
 stderr:
-program:1:1-61: Cannot convert an `array` to `record`: elements 0 and 1 have the same `key`.
+program:1:1-56: Cannot convert an `array` to `record`: elements 0 and 1 have the same `key`.
 --
 exit 1
 

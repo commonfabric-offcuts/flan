@@ -5,66 +5,66 @@
 # parentheses or used as a name.
 #
 
-$ fvi --no-read '1.5 as base.Int'
+$ fvi --no-read '1.5 as Int'
 --
 stderr:
-program:1:1-15: Cannot convert a `float` to `int`: it is not integral.
+program:1:1-10: Cannot convert a `float` to `int`: it is not integral.
 --
 exit 1
 
-$ fvi --no-read 'nan as base.Int'
+$ fvi --no-read 'nan as Int'
 --
 stderr:
-program:1:1-15: Cannot convert a `float` to `int`: it is not finite.
+program:1:1-10: Cannot convert a `float` to `int`: it is not finite.
 --
 exit 1
 
-$ fvi --no-read '-infinity as base.Int'
+$ fvi --no-read '-infinity as Int'
 --
 stderr:
-program:1:1-21: Cannot convert a `float` to `int`: it is not finite.
+program:1:1-16: Cannot convert a `float` to `int`: it is not finite.
 --
 exit 1
 
-$ fvi --no-read '9007199254740993 as base.Float'
---
-stderr:
-program:1:1-30: Cannot convert an `int` to `float`: it is too large to be exact.
---
-exit 1
-
-$ fvi --no-read '(2 ** 2000) as base.Float'
+$ fvi --no-read '9007199254740993 as Float'
 --
 stderr:
 program:1:1-25: Cannot convert an `int` to `float`: it is too large to be exact.
 --
 exit 1
 
-$ fvi --no-read '"5" as base.Int'
+$ fvi --no-read '(2 ** 2000) as Float'
 --
 stderr:
-program:1:1-15: Cannot convert a value of type `string` to class `Int`.
+program:1:1-20: Cannot convert an `int` to `float`: it is too large to be exact.
 --
 exit 1
 
-$ fvi --no-read '5 as base.String'
+$ fvi --no-read '"5" as Int'
 --
 stderr:
-program:1:1-16: Cannot convert a value of type `int` to class `String`.
+program:1:1-10: Cannot convert a value of type `string` to class `Int`.
 --
 exit 1
 
-$ fvi --no-read 'import { Function } from core:base; 5 as Function'
+$ fvi --no-read '5 as String'
 --
 stderr:
-program:1:37-49: Cannot convert a value of type `int` to class `Function`.
+program:1:1-11: Cannot convert a value of type `int` to class `String`.
 --
 exit 1
 
-$ fvi --no-read 'stdout as base.Int'
+$ fvi --no-read '5 as Function'
 --
 stderr:
-program:1:1-18: Cannot convert an object of class `OutputStream` to class `Int`.
+program:1:1-13: Cannot convert a value of type `int` to class `Function`.
+--
+exit 1
+
+$ fvi --no-read 'stdout as Int'
+--
+stderr:
+program:1:1-13: Cannot convert an object of class `OutputStream` to class `Int`.
 --
 exit 1
 
@@ -103,14 +103,14 @@ program:1:9-14: Cannot use `as` with the symbol `@array`: write `as Array`.
 --
 exit 1
 
-$ fvi --no-read '5 as base.Int + 1'
+$ fvi --no-read '5 as Int + 1'
 --
 stderr:
-program:1:15: Cannot mix `as` with `+` without parentheses.
+program:1:10: Cannot mix `as` with `+` without parentheses.
 --
 exit 2
 
-$ fvi --no-read '1 + 5 as base.Int'
+$ fvi --no-read '1 + 5 as Int'
 --
 stderr:
 program:1:7: Cannot mix `+` with `as` without parentheses.

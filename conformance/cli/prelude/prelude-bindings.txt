@@ -6,7 +6,9 @@
 # `base`, `dataFormats`, `errors`, and `tty`, of `core:base`,
 # `core:dataFormats`, `core:errors`, and `core:tty`. Being imports, their
 # names may not be declared or imported again, and those the program uses
-# are in its AST. A program from a file, or given as an AST, has none.
+# are in its AST. A program from a file, or given as an AST, has none (only
+# the universal prelude, which every program has: see
+# `prelude-universal.txt`).
 #
 
 unimported.flan:
@@ -63,11 +65,11 @@ $ fvi --no-read --write-format=compact 'import { intrinsics: i } from core:intri
 [true,@Intrinsics]
 --
 
-$ fvi --no-read --write-format=compact 'import { Function } from core:base; import { json } from core:dataFormats; import { messageOf } from core:errors; import { modeOf } from core:tty; [base.Function :==: Function, dataFormats.json :==: json, errors.messageOf :==: messageOf, tty.modeOf :==: modeOf]'
+$ fvi --no-read --write-format=compact 'import { json } from core:dataFormats; import { messageOf } from core:errors; import { modeOf } from core:tty; [base.Function :==: Function, dataFormats.json :==: json, errors.messageOf :==: messageOf, tty.modeOf :==: modeOf]'
 [true,true,true,true]
 --
 
-$ flan --eval 'import { Function } from core:base; import { json } from core:dataFormats; import { messageOf } from core:errors; import { modeOf } from core:tty; => [base.Function :==: Function, dataFormats.json :==: json, errors.messageOf :==: messageOf, tty.modeOf :==: modeOf]'
+$ flan --eval 'import { json } from core:dataFormats; import { messageOf } from core:errors; import { modeOf } from core:tty; => [base.Function :==: Function, dataFormats.json :==: json, errors.messageOf :==: messageOf, tty.modeOf :==: modeOf]'
 [
   true,
   true,

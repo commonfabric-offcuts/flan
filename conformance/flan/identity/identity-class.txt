@@ -24,7 +24,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Function, OutputStream } from core:base; iota.class.type; stdout."get class"() == OutputStream; iota."get class"() == Function'
+  'import { OutputStream } from core:base; iota.class.type; stdout."get class"() == OutputStream; iota."get class"() == Function'
 @object
 true
 true
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Function, OutputStream } from core:base; const out = stdout; const f = iota; [out.class == OutputStream, f.class == Function]'
+  'import { OutputStream } from core:base; const out = stdout; const f = iota; [out.class == OutputStream, f.class == Function]'
 [true,true]
 --
 
@@ -63,7 +63,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Base, Class, Function, Object, Value } from core:base; stdout.class.class == Class; Class.class == Class; Class.class.class.name; Function.superclass == Object; Class.superclass == Object; [Object.superclass == Base, Value.superclass == Base]; Base.superclass ?? @none'
+  'import { Class } from core:base; stdout.class.class == Class; Class.class == Class; Class.class.class.name; Function.superclass == Object; Class.superclass == Object; [Object.superclass == Base, Value.superclass == Base]; Base.superclass ?? @none'
 true
 true
 @Class
@@ -80,16 +80,16 @@ true
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Base, Class, Function, InputStream, OutputStream, Symbol } from core:base; import { json } from core:dataFormats; [iota instanceof Function, stdout instanceof Function, stderr instanceof OutputStream, stdout instanceof InputStream]; [iota instanceof Base, intrinsics instanceof Base, Base instanceof Base, Base instanceof Class, iota instanceof Class]; [1 instanceof Base, iota.iota instanceof Base, json instanceof Base, @Function instanceof Function, @Function instanceof Symbol]'
+  'import { Class, InputStream, OutputStream } from core:base; import { json } from core:dataFormats; [iota instanceof Function, stdout instanceof Function, stderr instanceof OutputStream, stdout instanceof InputStream]; [iota instanceof Base, intrinsics instanceof Base, Base instanceof Base, Base instanceof Class, iota instanceof Class]; [1 instanceof Base, iota.iota instanceof Base, json instanceof Base, @Function instanceof Function, @Function instanceof Symbol]'
 [true,false,true,false]
 [true,true,true,true,false]
 [true,true,true,false,true]
 --
 
-$ fvi --no-read 'import { Base } from core:base; Base."op instanceof from"()'
+$ fvi --no-read 'Base."op instanceof from"()'
 --
 stderr:
-program:1:33-59: Method `."op instanceof from"()` takes 1 argument; got 0.
+program:1:1-27: Method `."op instanceof from"()` takes 1 argument; got 0.
 --
 exit 1
 
@@ -99,7 +99,7 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Base, Class } from core:base; [Base == Base, Base == Class, Base :==: Base, Base :<: Class, Base > Class]'
+  'import { Class } from core:base; [Base == Base, Base == Class, Base :==: Base, Base :<: Class, Base > Class]'
 [true,false,true,false,true]
 --
 

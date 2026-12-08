@@ -26,7 +26,7 @@ $ fvi --no-read --write-format=compact '[(1).class.name, (1).type, #t@1(1).class
 # Every pickle is of the class `Pickle`, whatever its tag.
 #
 
-$ fvi --no-read --write-format=compact 'import { Pickle } from core:base; [#a@1(1).class == Pickle, #b.c@2{ x: 1 }.class == Pickle, #a@1(1).class == #b@1(2).class]'
+$ fvi --no-read --write-format=compact '[#a@1(1).class == Pickle, #b.c@2{ x: 1 }.class == Pickle, #a@1(1).class == #b@1(2).class]'
 [true,true,true]
 --
 
@@ -36,12 +36,12 @@ $ fvi --no-read --write-format=compact 'import { Pickle } from core:base; [#a@1(
 # `Object`.
 #
 
-$ fvi --no-read --write-format=compact 'import { Array, Base, Blob, Boolean, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined, Value } from core:base; [Array, Blob, Boolean, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined].map(fn (i, c) => c.superclass == Value); [Value.superclass == Base, Base.superclass ?? @none]'
+$ fvi --no-read --write-format=compact '[Array, Blob, Boolean, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined].map(fn (i, c) => c.superclass == Value); [Value.superclass == Base, Base.superclass ?? @none]'
 [true,true,true,true,true,true,true,true,true,true,true,true,true]
 [true,@none]
 --
 
-$ fvi --no-read --write-format=compact 'import { Base, Breaker, Class, Error, FileSystem, Function, InputStream, Intrinsics, Iota, Object, OutputStream, Terminal } from core:base; [Breaker, Class, Error, FileSystem, Function, InputStream, Intrinsics, Iota, OutputStream, Terminal].map(fn (i, c) => c.superclass == Object); Object.superclass == Base'
+$ fvi --no-read --write-format=compact 'import { Breaker, Class, FileSystem, InputStream, Intrinsics, Iota, OutputStream, Terminal } from core:base; [Breaker, Class, Error, FileSystem, Function, InputStream, Intrinsics, Iota, OutputStream, Terminal].map(fn (i, c) => c.superclass == Object); Object.superclass == Base'
 [true,true,true,true,true,true,true,true,true,true]
 true
 --
@@ -52,12 +52,12 @@ true
 # instances of `Object`, and not of `Value`.
 #
 
-$ fvi --no-read --write-format=compact 'import { Base, Function, Int, Iota, Object, Record, String, Value } from core:base; const vals = [1, "a", {}, iota(), iota]; [Int, String, Record, Iota, Function, Value, Object, Base].map(fn (i, c) => vals.map(fn (j, v) => v instanceof c))'
+$ fvi --no-read --write-format=compact 'import { Iota } from core:base; const vals = [1, "a", {}, iota(), iota]; [Int, String, Record, Iota, Function, Value, Object, Base].map(fn (i, c) => vals.map(fn (j, v) => v instanceof c))'
 [[true,false,false,false,false],[false,true,false,false,false],[false,false,true,false,false],[false,false,false,true,false],[false,false,false,false,true],[true,true,true,false,false],[false,false,false,true,true],[true,true,true,true,true]]
 --
 
 # A class is an object of class `Class`, so an instance of `Object`.
-$ fvi --no-read --write-format=compact 'import { Class, Int, Object, Value } from core:base; [Int instanceof Class, Int instanceof Object, Int instanceof Value, Int instanceof Int]'
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int instanceof Class, Int instanceof Object, Int instanceof Value, Int instanceof Int]'
 [true,true,false,false]
 --
 
@@ -67,7 +67,7 @@ $ fvi --no-read --write-format=compact 'import { Class, Int, Object, Value } fro
 # notes).
 #
 
-$ fvi --no-read --write-format=compact 'import { Base, Value, Object, Class, Int, Iota, Undefined } from core:base; [Base, Value, Object, Class, Int, Iota, Undefined].map(fn (i, c) => [c.name, c.iota.sequence])'
+$ fvi --no-read --write-format=compact 'import { Class, Iota } from core:base; [Base, Value, Object, Class, Int, Iota, Undefined].map(fn (i, c) => [c.name, c.iota.sequence])'
 [[@Base,-6],[@Value,-25],[@Object,-26],[@Class,-7],[@Int,-32],[@Iota,-40],[@Undefined,-39]]
 --
 
@@ -76,7 +76,7 @@ $ fvi --no-read --write-format=compact 'import { Base, Value, Object, Class, Int
 # never mentions its class.
 #
 
-$ fvi --no-read --write-format=debug:compact 'import { Value, Object } from core:base; [Value, Object, (1).class, 1]'
+$ fvi --no-read --write-format=debug:compact '[Value, Object, (1).class, 1]'
 [#object(Value),#object(Object),#object(Int),1]
 --
 

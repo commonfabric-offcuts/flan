@@ -1,0 +1,206 @@
+#
+# The universal prelude: the imports every program has without writing
+# them, however it is given (on a command line, from a file, or as an AST):
+# from `core:base`, the bases of the class tree (`Base`, `Value`, `Object`),
+# the classes of the data types, and `Error` and `Function`. Being imports,
+# their names may not be declared or imported again at the program's top
+# (the usual error, nothing renamed), and those the program uses are in its
+# AST, before any other imports.
+#
+
+classes.flan:
+import { stdout } from cap:
+import { fval1 } from core:dataFormats
+
+const n = 2 as Float
+const e = new Error(#my.P@1 { n: n })
+fval1.write(stdout, [n, n instanceof Value, e instanceof Object, e.class == Error, Base.name], layout: @compact)
+--
+
+loaded.flan:
+[it as Float, it instanceof Int, (fn f() => 1) instanceof Function]
+--
+
+declares.flan:
+const Int = 1
+=> Int
+--
+
+other.flan:
+OutputStream.name
+--
+
+ast.fval1:
+fval1:#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    args: [],
+    name: @"get name",
+    target: #core.flan.ast.VarRef@1 { name: @Float }
+  }
+}
+--
+
+astDeclares.fval1:
+fval1:#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        name: @Float,
+        expr: #core.flan.ast.Literal@1 { value: 1 }
+      }
+    ],
+    result: #core.flan.ast.VarRef@1 { name: @Float }
+  }
+}
+--
+
+#
+# Each name, in a one-liner, with no import.
+#
+$ fvi --no-read --write-format=compact '[Base, Value, Object, Array, Blob, Boolean, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined, Error, Function].map(fn (i, c) => c.name)'
+[@Base,@Value,@Object,@Array,@Blob,@Boolean,@Float,@Hash,@Int,@Null,@Pickle,@Quant,@Record,@String,@Symbol,@Undefined,@Error,@Function]
+--
+
+#
+# A program from a file has them too: `flan <path>`, `flan -`, and
+# `fvi --load-from`.
+#
+$ flan classes.flan
+[2.,true,true,true,@Base]
+--
+
+$ flan - < classes.flan
+[2.,true,true,true,@Base]
+--
+
+$ echo '3' | fvi --write-format=compact --load-from=loaded.flan
+[3.,true,true]
+--
+
+#
+# The other classes are not in it: a program imports them, or names them
+# through a namespace.
+#
+$ flan other.flan
+--
+stderr:
+other.flan:1:1-12: Unbound variable: `OutputStream`.
+--
+exit 1
+
+$ fvi --no-read 'base.OutputStream.name'
+@OutputStream
+--
+
+#
+# Their names are the program's imports: declaring or importing one again
+# at its top is an error, the usual one, with nothing renamed, in a
+# one-liner and in a file alike.
+#
+$ fvi --no-read 'const String = 1'
+--
+stderr:
+program:1:7: Cannot declare `String` twice.
+--
+exit 2
+
+$ fvi --no-read 'fn Error() => 1; 2'
+--
+stderr:
+program:1:4: Cannot declare `Error` twice.
+--
+exit 2
+
+$ fvi --no-read 'import { Int } from core:base; 1'
+--
+stderr:
+program:1:10: Cannot declare `Int` twice.
+--
+exit 2
+
+$ flan declares.flan
+--
+stderr:
+declares.flan:1:7: Cannot declare `Int` twice.
+--
+exit 1
+
+#
+# An import of one under another name binds that other name, and a scope
+# inside the program's may bind one of the names, as it may any import's.
+#
+$ fvi --no-read --write-format=compact 'import { Int: I } from core:base; [I == Int, I.name]'
+[true,@Int]
+--
+
+$ fvi --no-read --write-format=compact 'fn f(Int) => Int + 1; f(1)'
+2
+--
+
+#
+# In the AST, the ones the program uses, with no span.
+#
+$ flan --debug-ast --eval '1 as Float'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    args: [
+      #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 0
+        },
+        value: 1
+      },
+      #core.flan.ast.VarRef@1 {
+        name: @Float,
+        span: {
+          length: 5,
+          start: 5
+        }
+      }
+    ],
+    name: @"infix as",
+    span: {
+      length: 10,
+      start: 0
+    },
+    target: #core.flan.ast.Intrinsics@1(null)
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Float,
+          name: @Float
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 10,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+#
+# A program given as an AST: reading it supplies the imports its body uses
+# free (as a parse of its text would have written them), and a declaration
+# of one of the names at its top is the same error as in text.
+#
+$ flan ast.fval1
+--
+
+$ flan --eval "$(cat ast.fval1)"
+@Float
+--
+
+$ flan --eval "$(cat astDeclares.fval1)"
+--
+stderr:
+program: At `body`: Cannot declare `Float` twice.
+--
+exit 1
