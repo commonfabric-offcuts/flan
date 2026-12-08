@@ -731,7 +731,8 @@ export class ClassChecks {
       }
 
       default: {
-        throw FlanInternalError.unexpectedNodeKind(node.kind);
+        throw FlanInternalError.unexpectedNodeKind(
+          /** @type {{ kind: string }} */ (node).kind);
       }
     }
   }
