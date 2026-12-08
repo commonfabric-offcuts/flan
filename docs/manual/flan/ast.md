@@ -118,9 +118,9 @@ record.
   arguments: a `record`, each of whose keys is a keyword, with its value.
 
 A method call or a call whose shape is decided only as it runs is an
-`Apply`: one with an [argument spread](./README.md#expressions) or an
+`Apply`: one with an [argument spread](./expressions.md#expressions) or an
 optional argument among its positional arguments, or with an optional
-[keyword argument](./README.md#keyword-arguments) (`k: ?e`, `:?k`); its
+[keyword argument](./functions.md#keyword-arguments) (`k: ?e`, `:?k`); its
 `name` is the one its form is defined as calling (as for a [`Call`](#call)).
 A call whose shape is known as written, plain keyword arguments included,
 is a `Call`. Its `args` is the spread's conversion,
@@ -136,7 +136,7 @@ from its `(` through its `)`:
 | `t.m(a, ...xs, 2)`  | `@m`        | `intrinsics.array(a).concat(xs, [2])`    |
 | `t.m(1, ...xs, b)`  | `@m`        | `[1].concat(xs).append(b)`               |
 
-An [optional argument](./README.md#expressions), `?` and an operand, is,
+An [optional argument](./expressions.md#expressions), `?` and an operand, is,
 as an item, the spread of an array of the operand's value, or of no
 elements, which is a `Block` that binds the operand's value with an
 optional [`VarDef`](#vardef) of the name `opt value` (which no
@@ -171,7 +171,7 @@ with `name` `@"op ()"` is a call with spread arguments: `f(...xs)` calls
 
 ### Block
 
-`core.flan.ast.Block@1`: a [block](./README.md#blocks), an expression made of
+`core.flan.ast.Block@1`: a [block](./blocks.md#blocks), an expression made of
 definitions and statements, evaluated in a scope of its own, which produces
 its result's value, or `void` if it has none. The body of a program that
 `flan` runs is one, without its braces (see [`Program`](#program)).
@@ -187,7 +187,7 @@ its name, which is bound in the block (not only in the function's own
 expression).
 
 A block may have a **breaker**, as a
-[`block <name> { ... }`](./README.md#named-blocks-and-break) does: then
+[`block <name> { ... }`](./blocks.md#named-blocks-and-break) does: then
 evaluating it first makes a new breaker (an
 [identity-bearing object](../runtime/breaker.md), so it takes the next
 `iota` sequence number), bound under the `breaker` name in the block's
@@ -233,7 +233,7 @@ VarRef x, @y, VarRef y]`. A call or method call whose shape is decided only
 as it runs, with an argument spread, an optional argument, an optional
 keyword argument, or a keyword spread, is an [`Apply`](#apply) instead.
 
-Each [form](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
+Each [form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 which applies to a value is a `Call`, with the name it is defined as calling:
 
 | Form            | `name`             | `args`              |
@@ -249,10 +249,10 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | `!t`, `~t`      | `@"op !"`, `@"op ~"` | none              |
 | `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
 
-A [comparison operator](./README.md#comparison-operators), `a == b` for
-pickle, an [arithmetic operator](./README.md#arithmetic-operators),
-`a + b`, a [bitwise operator](./README.md#bitwise-operators), `a & b`, or
-the [coercion operator](./README.md#the-coercion-operator-as), `x as T`,
+A [comparison operator](./operators.md#comparison-operators), `a == b` for
+pickle, an [arithmetic operator](./operators.md#arithmetic-operators),
+`a + b`, a [bitwise operator](./operators.md#bitwise-operators), `a & b`, or
+the [coercion operator](./operators.md#the-coercion-operator-as), `x as T`,
 is the call of the [intrinsics object](#the-intrinsics-object)'s method for
 the operator: a `Call` whose `target` is an `Intrinsics` node,
 whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
@@ -267,7 +267,7 @@ or record literal with an expression in it is calls too, as
 
 ### Function
 
-`core.flan.ast.Function@1`: a [function](./README.md#functions) expression,
+`core.flan.ast.Function@1`: a [function](./functions.md#functions) expression,
 whose value is a new function (an
 [identity-bearing object](../runtime/function.md), so it takes the next
 `iota` sequence number, named after `name` if there is one) closing over the
@@ -293,17 +293,17 @@ without one which a `keyword` parameter takes.
   `@keyword`, `@optKeyword`, or `@keywordRest`; for `@keyword` and
   `@optKeyword` only, `key`, a `symbol`, the keyword; and, optionally,
   `doc`, a `string`, the text of the parameter's
-  [doc comment](./README.md#doc-comments). The `required` ones
+  [doc comment](./doc-comments.md#doc-comments). The `required` ones
   come first, then the `opt` ones, then at most one `rest`, then the keyword
   ones in any order, then at most one `keywordRest`; no two with the same
   `name`, and no two with the same `key`.
 * `expr`: an expression.
 * `doc`: optional; a `string`, the text of a function statement's
-  [doc comment](./README.md#doc-comments).
+  [doc comment](./doc-comments.md#doc-comments).
 
 ### If
 
-`core.flan.ast.If@1`: an [`if`](./README.md#if), which evaluates its test,
+`core.flan.ast.If@1`: an [`if`](./blocks.md#if), which evaluates its test,
 which must produce a `boolean`, and then the branch the test chooses, and
 produces what that branch produces; with no `else`, a `false` test produces
 `void`. Only the chosen branch is evaluated.
@@ -318,7 +318,7 @@ The syntax gives a `Block` as each branch, or an `If` as the `else` (for
 
 ### Import
 
-`core.flan.ast.Import@1`: an [import](./README.md#imports), which binds
+`core.flan.ast.Import@1`: an [import](./imports.md#imports), which binds
 each of its names, as a `const` would, to the value its source binds the
 name's key to. Which sources there are, and what each binds, is up to the
 context which prepares the program for evaluation (see
@@ -362,7 +362,7 @@ which evaluates `expr`, fully, and produces `true` if it produced
 * `expr`: an expression.
 
 There is no syntax for an `IsVoid` alone: the
-[`?` operator](./README.md#the--operator) is a `Call` of `op !` on one, as
+[`?` operator](./operators.md#the--operator) is a `Call` of `op !` on one, as
 [below](#from-text-to-nodes).
 
 ### Literal
@@ -388,12 +388,12 @@ anything.
 
 * `expr`: an expression.
 
-There is no syntax for a `Loop` alone: a [`while`](./README.md#while) is
+There is no syntax for a `Loop` alone: a [`while`](./blocks.md#while) is
 made of one, as [below](#from-text-to-nodes).
 
 ### Program
 
-`core.flan.ast.Program@1`: a [program](./README.md#programs), the root of
+`core.flan.ast.Program@1`: a [program](./programs.md#programs), the root of
 the AST a program parses to, and never inside another node. It is not an
 expression: nothing evaluates to a program. Its `imports` bind their names
 around its `body` (each, as a `const` would, to what its source binds; see
@@ -404,7 +404,7 @@ theirs, so a name the body binds hides an import of the same name.
 What the body is depends on how the program is run: the
 [`Block`](#block) a program `flan` runs is, without its braces (or, for
 `flan --eval`, a lone expression); or the [`Function`](#function) a
-[top-level program](./README.md#top-level-programs), as `fvi` runs one, is,
+[top-level program](./programs.md#top-level-programs), as `fvi` runs one, is,
 which is called with each value the program runs against (so its imports are
 around the function, found once for all of the values).
 
@@ -412,11 +412,12 @@ around the function, found once for all of the values).
   none. No name is bound twice among them.
 * `body`: an expression.
 * `doc`: optional; a `string`, the text of the file's
-  [doc comment](./README.md#doc-comments).
+  [doc comment](./doc-comments.md#doc-comments).
 
 ### Throw
 
-`core.flan.ast.Throw@1`: a [`throw`](./README.md#errors-as-values-try-and-throw),
+`core.flan.ast.Throw@1`: a
+[`throw`](./try-and-throw.md#errors-as-values-try-and-throw),
 which evaluates its `problem`, then its `keywords`, if any, and throws an
 error, never producing a value. With no `keywords`, an `Error` is thrown as
 it is, and a pickle as the problem of a new `Error`, its stack captured at
@@ -431,7 +432,8 @@ the record's `cause` (an `Error`) and `stack` (an `array`) give the new
 
 ### Try
 
-`core.flan.ast.Try@1`: a [`try`](./README.md#errors-as-values-try-and-throw),
+`core.flan.ast.Try@1`: a
+[`try`](./try-and-throw.md#errors-as-values-try-and-throw),
 which evaluates its `body` and produces what it produces; if the body throws
 an `Error` and there is a `handler`, which evaluates the handler instead,
 with the error bound to `catchName`, if there is one, and produces what the
@@ -450,8 +452,8 @@ The syntax gives a `Block` as each part, but each may be any expression.
 ### VarDef
 
 `core.flan.ast.VarDef@1`: a declaration, a
-[`const`](./README.md#const-declarations) or a
-[`let`](./README.md#let-declarations-and-assignments).
+[`const`](./declarations.md#const-declarations) or a
+[`let`](./declarations.md#let-declarations-and-assignments).
 
 * `name`: a `symbol`, the name declared, which may be any string.
 * `expr`: an expression, whose value the name is bound to.
@@ -463,13 +465,14 @@ The syntax gives a `Block` as each part, but each may be any expression.
   binding never changes.
 * `opt`: absent, or the `boolean` `true` for an **optional**
   declaration, where `expr` may produce `void`, which binds the name to
-  `void`, as an omitted [optional parameter](./README.md#functions) is
+  `void`, as an omitted [optional parameter](./functions.md#functions) is
   bound: a reference to it then produces `void`. Without it, an `expr` which
   produces `void` is a runtime error.
 * `doc`: optional; a `string`, the text of the declaration's
-  [doc comment](./README.md#doc-comments). An optional declaration is written
+  [doc comment](./doc-comments.md#doc-comments). An optional declaration is
+  written
   `const ?<name> = <expression>` or `let ?<name> = <expression>`, and an
-  [optional argument](./README.md#expressions) desugars to one, as
+  [optional argument](./expressions.md#expressions) desugars to one, as
   [above](#apply). A mutable optional declaration's variable may hold
   `void`, and may be given it by an optional `VarSet`.
 
@@ -483,7 +486,7 @@ The syntax gives a `Block` as each part, but each may be any expression.
 ### VarSet
 
 `core.flan.ast.VarSet@1`: an
-[assignment](./README.md#let-declarations-and-assignments). It is not an
+[assignment](./declarations.md#let-declarations-and-assignments). It is not an
 expression: it stands only as a statement of a block, and has no value.
 
 * `name`: a `symbol`, the name of the variable assigned, which may be any
@@ -504,7 +507,7 @@ name as its first argument and the expression as its second.
 ### VoidWrangler
 
 `core.flan.ast.VoidWrangler@1`: a
-[`void` wrangler](./README.md#the-void-wrangler), two or more expressions
+[`void` wrangler](./operators.md#the-void-wrangler), two or more expressions
 with `??` between each and the next.
 
 * `operands`: an `array` of expressions, in order, at least two.
@@ -546,7 +549,7 @@ above and read as their nodes:
 * A span, where there is one, is a `record` of a `string` `path` and
   non-negative `int`s `start` and `length`, each optional, and nothing else.
 * No stated result goes nowhere, as for a program's text (see
-  [blocks](./README.md#blocks)): a `Block`'s `result`, or a `Call` (or an
+  [blocks](./blocks.md#blocks)): a `Block`'s `result`, or a `Call` (or an
   `Apply`) of `break` with an argument on the `VarRef` of a breaker, which
   gives the value of a `Block` or an `If` whose value is discarded. A
   value is discarded where it is an element of a `Block`'s `statements`, or
@@ -575,7 +578,7 @@ gives the location as the span's `<path>@<start>+<length>` (see
 
 ## From text to nodes
 
-Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
+Each form of the [grammar](./grammar.md#grammar) parses to nodes as follows:
 
 * A program parses to a `Program`: its imports (below), and its body. A
   program `flan` runs has a `Block` as its body, made as a block's are
@@ -584,11 +587,11 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `Function` (next). The `Program`'s span covers its imports and its body;
   the body's covers its statements alone. The source's path, if it has one,
   is in the `Program`'s span alone, and the nodes inside it inherit it.
-* A [doc comment](./README.md#doc-comments) is no node: its text is the
+* A [doc comment](./doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
   function statement's `Function`, or the parameter's record), and only
   when the parse is asked to keep it; otherwise it is left out.
-* A [top-level program](./README.md#top-level-programs)'s body is a
+* A [top-level program](./programs.md#top-level-programs)'s body is a
   `Function` with no `name`, whose `params` are the `required` parameter
   `emit result`, the function it emits its results with, and, when it runs
   against a value (`fvi`'s `it`), a `required` parameter of that value's
@@ -602,7 +605,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   statement's span; the `Function` and its `Block` have the span of the
   statements. An expression parsed by itself, not as a statement, is that
   expression's node.
-* A program's [imports](./README.md#imports) are its `Program`'s
+* A program's [imports](./imports.md#imports) are its `Program`'s
   `imports`, in order, each an `Import`: `import { <name>, <key>: <name> }
   from <scheme>:<path>` gives one whose `source` is the string
   `"<scheme>:<path>"` and whose `bindings` are `{ key: @<name>, name:
@@ -727,7 +730,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   [below](#arrays).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
-* A [template](./README.md#templates) is a `Call` of the intrinsics
+* A [template](./templates.md#templates) is a `Call` of the intrinsics
   object's method `interpolate`, with the template's span, whose `args` are
   a `Literal` of the array of its literal pieces (a `string` before each
   hole, and one after the last, as the text gives them after a multi-line
@@ -758,7 +761,7 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   spread (`...: e`), is an `Apply`, as [above](#apply). A bracket form's `Call` names
   `op ?[]` where it stands in a position which accepts `void`, and `op []`
   elsewhere (see the Flan page's
-  [Producing `void`](./README.md#producing-void)); the parser decides which
+  [Producing `void`](./evaluation.md#producing-void)); the parser decides which
   from the syntax around the form, and an AST may name either. A slice
   form's `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start
   and the end as its `args`, the start alone where no end is written, and a
@@ -822,7 +825,7 @@ with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `[].concat(y).with(0, a).without(3)` followed by an `Apply` of `with` to
 `n` and `?b`, each `y` in these standing for its spread's conversion. A
 spread's piece is its operand converted to an array by the intrinsics
-object's `infix as` (as the [coercion operator](./README.md#spreads-and-as)
+object's `infix as` (as the [coercion operator](./operators.md#spreads-and-as)
 converts), a `Call` of `infix as` with the operand and the class `Array`
 (the intrinsics object's getter `Array`, a `Call` of `get Array`),
 carrying the operand's span: so `[...y]` is
@@ -871,7 +874,7 @@ conversion, as an array spread's is: a `Call` of the intrinsics object's
 getter `Record`), so `{ ...r }` is
 `{}.overlay(intrinsics."infix as"(r, intrinsics.Record))`, and `overlay` itself
 converts nothing. A spread of a `Literal` record is the `Literal` itself.
-A [keyword spread](./README.md#keyword-arguments), `...: e`, is converted
+A [keyword spread](./functions.md#keyword-arguments), `...: e`, is converted
 the same way. Each piece wins over the ones
 before it, as the literal's entries do: a later entry with a key replaces an
 earlier one's value, a `void` entry removes its key, and a spread's
@@ -915,13 +918,14 @@ The methods the forms call are the AST's **intrinsics**:
   `infix <=>`: the
   [intra-type comparisons](../runtime/comparison.md#the-intra-type-comparisons).
 * `infix +`, `infix -`, `infix *`, `infix /`, `infix %`, `infix **`: the
-  [arithmetic operators](./README.md#arithmetic-operators)' methods.
+  [arithmetic operators](./operators.md#arithmetic-operators)' methods.
 * `infix <<`, `infix >>`, `infix &`, `infix ^`, `infix |`: the
-  [bitwise operators](./README.md#bitwise-operators)' methods.
+  [bitwise operators](./operators.md#bitwise-operators)' methods.
 * `infix as`: the
-  [coercion operator](./README.md#the-coercion-operator-as)'s method.
+  [coercion operator](./operators.md#the-coercion-operator-as)'s method.
 * `infix instanceof`: the
-  [instance-test operator](./README.md#the-instance-test-operator-instanceof)'s
+  [instance-test
+  operator](./operators.md#the-instance-test-operator-instanceof)'s
   method.
 * `get Array`, `get Record`: the classes `Array` and `Record`, for the
   spreads' conversions (see [Arrays](#arrays) and [Records](#records)).
@@ -929,7 +933,7 @@ The methods the forms call are the AST's **intrinsics**:
   [method `pickle`](../data-model/pickle.md#the-method-pickle).
 * `interpolate`: the method `interpolate` of the
   [intrinsics object](../runtime/intrinsics.md), which renders a
-  [template](./README.md#templates).
+  [template](./templates.md#templates).
 * `array`, `emptyArray`, `record`: the methods `array`, `emptyArray`, and
   `record` of the [intrinsics object](../runtime/intrinsics.md).
 

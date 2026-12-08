@@ -117,9 +117,10 @@ $ fvi --write-format=compact <<<'#0x[01AB 99 27]'
 
 Flan adds nothing to the FVAL1 syntax of a `blob`. Nothing inside its
 brackets is a value position: its digits are never a
-[part](../flan/README.md#expressions), and a `(` among them is a syntax
+[part](../flan/expressions.md#expressions), and a `(` among them is a syntax
 error. After an expression, `[start..end]` and `[start..!end]` are the
-[slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+[slice
+forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 (see the methods `op [..]` and `op [..!]` below).
 
 ```
@@ -140,20 +141,22 @@ its `.type` is `@blob`, a `blob` has:
   is an error, and so is a key that is not an `int`.
 * `."op ?[]"(index)` -- Gets the byte at the given index, as `[index]`
   does, or, where the index is negative or at or beyond the length,
-  [produces `void`](../flan/README.md#producing-void) rather than failing, so
+  [produces `void`](../flan/evaluation.md#producing-void) rather than failing,
+  so
   that `??` gives a default. A key that is not an `int` is still an error. A
   bracket form calls it in place of `op []` where it stands in a position
-  which [accepts `void`](../flan/README.md#producing-void) (as in
+  which [accepts `void`](../flan/evaluation.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
 * `<value> as Array` -- The method `op as`, of one argument, which the
-  [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
-  calls, and a [spread](../flan/README.md#spreads-and-as) of a blob uses:
+  [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
+  calls, and a [spread](../flan/operators.md#spreads-and-as) of a blob uses:
   given the class `Array`, the blob's bytes, in order, each an `int`, as `[i]` and
   `forEach` give them, so `#0x[01ff] as Array` is `[1, 255]`. Given
   anything else, `op as` produces `void`, which is no answer. (An array of
   bytes converts back with `as Blob`; see [`array`](./array.md#methods).)
 * `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
-  which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  which the [slice
+  forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   call: make a blob of this one's bytes from index `start` through
   `end`, `end` included (`..`) or not (`..!`). With the start alone (written
   `[start..]` or `[start..!]`), the slice runs to the end. The start must be
@@ -166,7 +169,7 @@ its `.type` is `@blob`, a `blob` has:
 * `.forEach(function)` -- Calls the function once for each byte, in order,
   with two arguments: the index and the byte (both `int`s). It is a call
   like any other, as with an [array](array.md#methods)'s `forEach`, and it
-  [produces `void`](../flan/README.md#producing-void).
+  [produces `void`](../flan/evaluation.md#producing-void).
 * `.keys()` -- Makes an array of this blob's indices, `0` through one less
   than the length, as `int`s.
 * `.locate(item)`, `.locateLast(item)`, `.locateSeq(blob)`,

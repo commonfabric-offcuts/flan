@@ -31,7 +31,7 @@ and these:
   made in the [vat](./README.md#vats), and negative for the `iota` of a
   built-in object.
 * `.name` -- The name, a [`string`](../data-model/string.md). For an `iota`
-  which has none, it [produces `void`](../flan/README.md#producing-void).
+  which has none, it [produces `void`](../flan/evaluation.md#producing-void).
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota().name'
@@ -45,9 +45,10 @@ $ fvi --no-read --write-format=compact '[iota().name ?? "(unnamed)"]'
 ["(unnamed)"]
 ```
 
-A [`void` wrangler](../flan/README.md#the-void-wrangler) gives the name an
+A [`void` wrangler](../flan/operators.md#the-void-wrangler) gives the name an
 alternative, as in the last of those. With a
-[`const` declaration](../flan/README.md#const-declarations), an `iota` can be
+[`const` declaration](../flan/declarations.md#const-declarations), an `iota` can
+be
 kept and used more than once:
 
 ```

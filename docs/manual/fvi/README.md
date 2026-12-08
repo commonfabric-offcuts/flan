@@ -446,7 +446,7 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 The first non-option command-line argument is a top-level program, one or
 more statements, one per line or separated by `;` (as the Flan page's
-[top-level programs](../flan/README.md#top-level-programs) section
+[top-level programs](../flan/programs.md#top-level-programs) section
 describes), to run against each value that was read; the arguments after
 it are the program's [arguments](#arguments). (With `--load-from`, the
 program comes from a file instead; see
@@ -455,14 +455,14 @@ program comes from a file instead; see
 cannot carry, so a program can make a value that no FVAL1 input can. Each
 expression statement emits its result, which `fvi` writes as it is
 produced (an expression which produces `void` emits nothing), and a
-[declaration](../flan/README.md#const-declarations) or an
-[assignment](../flan/README.md#let-declarations-and-assignments) emits
+[declaration](../flan/declarations.md#const-declarations) or an
+[assignment](../flan/declarations.md#let-declarations-and-assignments) emits
 nothing. The program is a function of the value read, its parameter `it`,
 and `fvi` calls it afresh for each value read, so a declaration is
 evaluated once per value and nothing it binds (a `let`'s variable
 included) carries over to the next. A top-level program has no result of
 its own, so a `=>` statement, which ends a
-[block](../flan/README.md#blocks), is a syntax error in it.
+[block](../flan/blocks.md#blocks), is a syntax error in it.
 Expressions are evaluated in an environment of variable bindings. The
 [global environment](../runtime/README.md#the-global-environment) binds
 none; the program's parameter is `it`, the value that was read (not bound
@@ -483,7 +483,7 @@ are the first of the program's, and their names are declared as any
 import's are, so the program may not declare them again. A program loaded
 with `--load-from` has only the universal prelude.
 
-The program [imports](../flan/README.md#imports), before its other
+The program [imports](../flan/imports.md#imports), before its other
 statements, what else it uses, from every
 [import source](../runtime/imports.md) `fvi` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (the function `iota`, the
@@ -584,10 +584,10 @@ Each result is written to the output (stdout, unless `--write-to` or
 output form, followed by a newline. The output is canonical: it does not depend
 on how the input was written, so `fvi` with no expression works as a
 pretty-printer or a normalizer. An expression which
-[produces `void`](../flan/README.md#producing-void) has no result, and
+[produces `void`](../flan/evaluation.md#producing-void) has no result, and
 nothing is written for it: no line, in any form. An expression marked with a
 `?` (`?<operand>`) is in a position which
-[accepts `void`](../flan/README.md#producing-void), so `fvi '?it[@name]'`
+[accepts `void`](../flan/evaluation.md#producing-void), so `fvi '?it[@name]'`
 writes the `name` of each value which has one and nothing for the others,
 where `fvi 'it[@name]'` fails at the first value without one.
 

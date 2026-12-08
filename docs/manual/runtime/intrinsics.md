@@ -3,12 +3,12 @@ Runtime library: `intrinsics`
 
 The **intrinsics object** is the [object](./object.md) whose methods the
 forms of Flan which are not calls of a value's own methods are defined as:
-each [comparison](../flan/README.md#comparison-operators),
-[arithmetic](../flan/README.md#arithmetic-operators), and
-[bitwise operator](../flan/README.md#bitwise-operators), and the
-[coercion operator](../flan/README.md#the-coercion-operator-as) `as`, is a
+each [comparison](../flan/operators.md#comparison-operators),
+[arithmetic](../flan/operators.md#arithmetic-operators), and
+[bitwise operator](../flan/operators.md#bitwise-operators), and the
+[coercion operator](../flan/operators.md#the-coercion-operator-as) `as`, is a
 call of one of its methods, and so is each
-[template](../flan/README.md#templates), each
+[template](../flan/templates.md#templates), each
 [pickle literal](../data-model/pickle.md#flan-syntax) with an expression
 in it, and each array and record literal with an expression, a spread, or
 a `void` entry in it begins with a call of its methods that make arrays and
@@ -65,16 +65,16 @@ each argument must be a value. A call with another number of arguments is a
   which `==`, `!=`, `<=>`, `<`, `<=`, `>`, and `>=` call.
 * `."infix +"()`, `."infix -"()`, `."infix *"()`, `."infix /"()`,
   `."infix %"()`, `."infix **"()` -- The
-  [arithmetic operators](../flan/README.md#arithmetic-operators)' methods:
+  [arithmetic operators](../flan/operators.md#arithmetic-operators)' methods:
   each calls the first argument's method `op +` (or `op -`, `op *`, `op /`,
   `op %`, `op **`) with the second, so `intrinsics."infix -"(9, 4)` is `5`.
 * `."infix <<"()`, `."infix >>"()`, `."infix &"()`, `."infix ^"()`,
   `."infix |"()` -- The
-  [bitwise operators](../flan/README.md#bitwise-operators)' methods: each
+  [bitwise operators](../flan/operators.md#bitwise-operators)' methods: each
   calls the first argument's method `op <<` (or `op >>`, `op &`, `op ^`,
   `op |`) with the second, so `intrinsics."infix &"(6, 3)` is `2`.
 * `."infix as"()` -- The
-  [coercion operator](../flan/README.md#the-coercion-operator-as)'s method,
+  [coercion operator](../flan/operators.md#the-coercion-operator-as)'s method,
   which `as` calls: its first argument converted to its second, a class (a
   data type's class standing for its type). A value which is already an
   instance of the class (of it or a class under it) is itself; otherwise the
@@ -86,14 +86,15 @@ each argument must be a value. A call with another number of arguments is a
   as is a second argument which is not a class. So
   `intrinsics."infix as"(4.0, Int)` is `4`.
 * `."infix instanceof"()` -- The
-  [instance-test operator](../flan/README.md#the-instance-test-operator-instanceof)'s
+  [instance-test
+  operator](../flan/operators.md#the-instance-test-operator-instanceof)'s
   method, which `instanceof` calls: whether its first argument is an
   instance of its second, a class, as the class's method
   `op instanceof from` says, given the first. A second argument which is
   not a class is a runtime error. So
   `intrinsics."infix instanceof"(1, Value)` is `true`.
 * `.interpolate()` -- The text of a
-  [template](../flan/README.md#templates), which a template calls: its
+  [template](../flan/templates.md#templates), which a template calls: its
   first argument is an array of the template's literal pieces, each a
   `string`, and the rest are its holes, one fewer than the pieces, each a
   record of the hole's `value` (none for a `${?x}` hole whose `x` produced
@@ -110,7 +111,7 @@ each argument must be a value. A call with another number of arguments is a
 * `.array()` -- Makes a dense [array](../data-model/array.md) of its
   arguments, in order: `intrinsics.array(1, "a")` is `[1, "a"]`, and
   `intrinsics.array()` is `[]`. An
-  [argument spread](../flan/README.md#expressions) stands for its
+  [argument spread](../flan/expressions.md#expressions) stands for its
   elements, as in any call.
 * `.emptyArray()` -- Makes an [array](../data-model/array.md) of the given
   length, an `int` from `0` through the

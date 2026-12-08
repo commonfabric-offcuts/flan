@@ -3,7 +3,7 @@ Runtime library: comparisons
 
 The comparisons say whether two values are equal, and how two values are
 ordered. Each is a method of the [intrinsics object](./intrinsics.md), and
-each is what a [comparison operator](../flan/README.md#comparison-operators)
+each is what a [comparison operator](../flan/operators.md#comparison-operators)
 of Flan calls: the method of each is named `infix ` and then its operator,
 so `<a> :==: <b>` is `intrinsics."infix :==:"(<a>, <b>)` (with the
 intrinsics object itself, whatever a program binds the name `intrinsics`
@@ -63,7 +63,8 @@ true
 Each method takes two arguments, each of which must be a value: a call
 with any other number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and so is an
-argument which [produces `void`](../flan/README.md#producing-void). The result
+argument which [produces `void`](../flan/evaluation.md#producing-void). The
+result
 is a [`boolean`](../data-model/boolean.md).
 
 `:==:` looks first at the types of the two values:
@@ -267,7 +268,7 @@ unordered:
 * `<a> <=> <b>`, which is `intrinsics."infix <=>"(<a>, <b>)` -- **The
   quaternary compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="`
   if the two are equal, and `@">"` if `<a>` is after `<b>`; and
-  [`void`](../flan/README.md#the-void-wrangler) if the two are unordered.
+  [`void`](../flan/operators.md#the-void-wrangler) if the two are unordered.
 * `<a> < <b>`, which is `intrinsics."infix <"(<a>, <b>)` -- `true` if `<a>`
   is before `<b>`, and `false` if not.
 * `<a> <= <b>`, which is `intrinsics."infix <="(<a>, <b>)` -- `true` if

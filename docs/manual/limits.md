@@ -265,7 +265,7 @@ figures are for the binary; only the 256 levels above are promised.
 
 ### Recursion depth
 
-A call of a Flan [function](./flan/README.md#functions) evaluates the
+A call of a Flan [function](./flan/functions.md#functions) evaluates the
 function's body on the engine's call stack, as evaluation does everything,
 so how deeply calls can nest (a function calling itself, or functions
 calling each other) is bounded by that stack. What each call takes depends
@@ -297,9 +297,10 @@ and status `1`.
 The figures are for the binary, called from the program's top level; only
 the 256 calls above are promised.
 
-A [`while`](./flan/README.md#while) takes no stack for its time rounds, so
+A [`while`](./flan/blocks.md#while) takes no stack for its time rounds, so
 a computation over more items than recursion reaches is written as a loop,
-with [`let`](./flan/README.md#let-declarations-and-assignments) variables to
+with [`let`](./flan/declarations.md#let-declarations-and-assignments) variables
+to
 carry its state from one time round to the next.
 
 ### Sizes
@@ -383,7 +384,7 @@ carry its state from one time round to the next.
     `string:multi`, or a program with `--load-from`) is an error as soon as that
     much has been read: `Text too long: more than 536870888 UTF-16 code units.`
     (for input, a value error; for a program, a usage error).
-  * A [template](./flan/README.md#templates) whose text would be longer,
+  * A [template](./flan/templates.md#templates) whose text would be longer,
     or a hole whose `minWidth` would pad its text past the bound, is a
     runtime error, reported before the string is made: `Text too long: more
     than 536870888 UTF-16 code units.`
@@ -440,8 +441,8 @@ carry its state from one time round to the next.
   the limit stays within the engine's as that changes. A larger integer is a
   syntax error, located at its literal or FVJ1 state:
   `` `int` too large: more than 536870912 bits. ``, and a larger result of an
-  [arithmetic](./flan/README.md#arithmetic-operators) or
-  [bitwise](./flan/README.md#bitwise-operators) operator is the runtime error
+  [arithmetic](./flan/operators.md#arithmetic-operators) or
+  [bitwise](./flan/operators.md#bitwise-operators) operator is the runtime error
   of the same text, a product, a power, or a left shift which is certain to
   be too large before it is computed (so `2 ** 1000000000` and
   `1 << 1000000000` are that error at once). A hex or binary literal or

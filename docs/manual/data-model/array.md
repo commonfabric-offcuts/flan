@@ -91,11 +91,11 @@ $ fvi <<<'[void * 1, 2, void * 0x2, void]'
 ## Flan syntax
 
 In Flan, an element and the count of a hole run are
-[value positions](../flan/README.md#expressions), each holding an
+[value positions](../flan/expressions.md#expressions), each holding an
 expression, and an element may also be a
-[spread entry](../flan/README.md#expressions) or an
-[optional element](../flan/README.md#expressions); and the literal may end
-with [indexed entries](../flan/README.md#expressions):
+[spread entry](../flan/expressions.md#expressions) or an
+[optional element](../flan/expressions.md#expressions); and the literal may end
+with [indexed entries](../flan/expressions.md#expressions):
 
 ```
 array   ::= "[" "]" | "[" element ("," element)* ("," indexed)* "]"
@@ -121,7 +121,7 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
   `[void * 3]`, and holes that come together from either side of a spread
   entry are one run, as adjacent holes always are: `[void, ...[void], void]`
   is `[void * 3]`. A value of another type is converted to an array by
-  [`as`](../flan/README.md#spreads-and-as) first, the spread's own
+  [`as`](../flan/operators.md#spreads-and-as) first, the spread's own
   conversion (`intrinsics."infix as"(x, intrinsics.Array)`), so `[..."ab"]` is
   `["a", "b"]`; one which does not convert is that runtime error, located at
   the spread's expression: ``Cannot convert a value of type `int` to
@@ -172,7 +172,8 @@ $ fvi --write-format=compact '[...it, 0: @first, (it.length + 1): @after]' <<<'[
 ```
 
 After an expression, `[start..end]` and `[start..!end]` are the
-[slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+[slice
+forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 (see the methods `op [..]` and `op [..!]` below); at the start of an
 expression, `[` always begins an array literal.
 
@@ -194,14 +195,15 @@ an array's `.type` is `@array`, an array has:
   that is not an `int`.
 * `."op ?[]"(index)` -- Gets the element at the given index, as `[index]`
   does, or, where there is none (the index is negative, at or beyond the
-  length, or at a hole), [produces `void`](../flan/README.md#producing-void)
+  length, or at a hole), [produces `void`](../flan/evaluation.md#producing-void)
   rather than failing, so that `??` gives a default. A key that is not an
   `int` is still an error. A bracket form calls it in place of `op []` where
   it stands in a position which
-  [accepts `void`](../flan/README.md#producing-void) (as in `it[i] ?? d`);
+  [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`);
   it has no syntax of its own.
 * `<value> as String`, `<value> as Blob`, `<value> as Record` -- The
-  method `op as`, of one argument, which the [coercion operator](../flan/README.md#the-coercion-operator-as)
+  method `op as`, of one argument, which the [coercion
+  operator](../flan/operators.md#the-coercion-operator-as)
   `as` calls: given the class `String`, the elements, every one a one-code-point
   `string`, joined (`["a", "😀"] as String` is `"a😀"`); given the class `Blob`,
   the elements, every one an `int` from 0 through 255, as bytes; given the
@@ -212,11 +214,12 @@ an array's `.type` is `@array`, an array has:
   a runtime error saying which and why (``Cannot convert an `array` to
   `blob`: element 1 is not an `int` from 0 to 255.``). Given anything else,
   `op as` produces `void`, which is no answer. A
-  [record spread](../flan/README.md#spreads-and-as) of an array uses
+  [record spread](../flan/operators.md#spreads-and-as) of an array uses
   `as Record`: `{ ...pairs }`. (The reverses are `string`'s, `blob`'s,
   and `record`'s `as Array`.)
 * `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
-  which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  which the [slice
+  forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   call: make a array of this one's elements and holes (a hole stays a hole, renumbered from `0`) from index `start` through
   `end`, `end` included (`..`) or not (`..!`). With the start alone (written
   `[start..]` or `[start..!]`), the slice runs to the end. The start must be
@@ -253,7 +256,7 @@ an array's `.type` is `@array`, an array has:
   arguments, an escape from it (`break`, `return`, and the like) passes
   through, and calls made one after another do not deepen the
   [recursion](../limits.md) the way nested calls do. It
-  [produces `void`](../flan/README.md#producing-void). (An array is
+  [produces `void`](../flan/evaluation.md#producing-void). (An array is
   immutable, so nothing the function does can change what is visited.)
 * `.keys()` -- Makes an array of the indices of this one's elements, as
   `int`s, in order; holes are skipped.
@@ -271,7 +274,7 @@ an array's `.type` is `@array`, an array has:
   as `forEach` does, each result at its element's index. Holes are skipped
   and stay holes, and a result of `void` makes a hole. (A function's result
   is `void` only by an explicit `?`, as in `=> ?d[k]`; see
-  [producing `void`](../flan/README.md#producing-void).) Where every result
+  [producing `void`](../flan/evaluation.md#producing-void).) Where every result
   is the element it was called with, the result is this array itself.
 * `.overlay(array, ...)` -- Makes an array of this one's elements and holes
   with each argument's elements laid over them at their own indices, in

@@ -202,7 +202,7 @@ intra-type comparisons too, in the same way: values nested more than 512
 levels are a runtime error to compare, if the comparison gets that far
 down.
 
-In Flan, the [comparison operators](../flan/README.md#comparison-operators)
+In Flan, the [comparison operators](../flan/operators.md#comparison-operators)
 `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the quaternary compare), which
 call the [intrinsics object](../runtime/intrinsics.md)'s
 [comparison methods](../runtime/comparison.md), are the intra-type
@@ -430,7 +430,7 @@ calls the method `get name`, the bracket form the method `op []`, a call
 the method `op ()`, a prefix operator the method `op`, one space, and the
 operator (`!a` calls `op !`), and an arithmetic or bitwise operator the
 first operand's method of the same name (`a + b` calls `op +`), as Flan's
-[core syntax](../flan/README.md#core-syntax-and-transformations) defines.
+[core syntax](../flan/expressions.md#core-syntax-and-transformations) defines.
 
 Each type's page lists the methods its type has, each in the form a program
 writes, and a method the type does not have is a runtime error. A method
@@ -442,9 +442,10 @@ means the same wherever it applies:
   or index that does not exist is an error, and so is one of the wrong type.
 * `."op ?[]"(key)`, the method a bracket form calls in place of `op []`
   where it stands in a position which
-  [accepts `void`](../flan/README.md#producing-void) (as in `it[k] ?? d`),
+  [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[k] ?? d`),
   gets what `[key]` does, from the same types, except that where the key or
-  index does not exist, it [produces `void`](../flan/README.md#producing-void)
+  index does not exist, it [produces
+  `void`](../flan/evaluation.md#producing-void)
   rather than failing. A key of the wrong type is still the error it is for
   `[key]`. It has no syntax of its own: an AST, or a method call by name,
   names it directly.

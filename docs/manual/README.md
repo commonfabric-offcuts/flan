@@ -54,7 +54,7 @@ object-capability model it embodies:
 * The [E language](http://www.erights.org/), a language for secure
   distributed computing: the [vat](./runtime/README.md#vats), a single
   thread of control together with the objects it hosts; named exits, which
-  Flan's [named blocks and `break`](./flan/README.md#named-blocks-and-break)
+  Flan's [named blocks and `break`](./flan/blocks.md#named-blocks-and-break)
   follow (both cited where they are described); and broken references,
   each carrying a *problem* which says why it broke, which Flan's [errors
   as values](./flan/errors.md#errors-as-values) echo.

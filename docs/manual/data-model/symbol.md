@@ -104,7 +104,8 @@ $ fvi --no-read '(@sym).string; @sym.string'
 @sym.string
 ```
 
-A symbol is what a [part](../flan/README.md#expressions) at the tag position
+A symbol is what a [part](../flan/expressions.md#expressions) at the tag
+position
 of a [pickle](pickle.md#flan-syntax) or a [hash](hash.md#flan-syntax)
 takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 

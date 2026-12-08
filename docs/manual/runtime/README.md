@@ -100,7 +100,7 @@ one durably, is the business of whatever runs them.
 ## The global environment
 
 A program's **global environment** binds no names: a program
-[imports](../flan/README.md#imports) what it uses from the
+[imports](../flan/imports.md#imports) what it uses from the
 [import sources](./imports.md), the vat's capabilities from `cap:` and the
 system's namespaces from `core:`, and an evaluating context binds its own
 names beside the imports, as `fvi` binds `it`. Every program has the
@@ -112,7 +112,7 @@ line has the
 of the names of `cap:`, of `intrinsics`, and of the `core:` namespaces
 `base`, `dataFormats`, `errors`, `implementation`, and `tty`. A program
 binds names of its own with
-[`const` declarations](../flan/README.md#const-declarations).
+[`const` declarations](../flan/declarations.md#const-declarations).
 
 Every vat has its **built-in objects**, which its `cap:` holds, each under
 its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):

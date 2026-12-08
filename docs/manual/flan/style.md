@@ -16,7 +16,7 @@ them.
 
 * **One statement per line, and no `;` at the end of a line.** A line break
   outside every delimiter ends a statement (see
-  [top-level programs](./README.md#top-level-programs)), so a `;` there adds
+  [top-level programs](./programs.md#top-level-programs)), so a `;` there adds
   nothing. Avoiding semicolons unless necessary is the rule that goes with
   that design of Flan's.
 * **A `;` is for statements that share a line,** and it is necessary only
@@ -45,7 +45,7 @@ $ fvi --no-read 'const n = 3; n * n'
 * **Indent by two spaces** for each level of braces, brackets, or
   parentheses which spans lines, and never with tabs.
 * **A `{` is on the line of what it belongs to,** as the language requires
-  of the [keyword forms](./README.md#keyword-forms): `if (c) {`,
+  of the [keyword forms](./blocks.md#keyword-forms): `if (c) {`,
   `while (c) {`, `fn f(x) {`. The matching `}` is on a line of its own, at
   the indentation of the line which opened it, and `} else {` is one line
   (an `else` at the start of a line is a syntax error).
@@ -158,11 +158,11 @@ const unit = @cm
 * **Choosing a function's result is a `return` per case:** an `if` whose
   block returns for each case but the last, and then a `return` of the
   last one, as the JS code in this project does; or one `return` of a
-  [conditional](./README.md#the-conditional-operator) when the choice fits
+  [conditional](./operators.md#the-conditional-operator) when the choice fits
   on a line (`return (n > 0) ? n : 0`). Not one `if` with a `=>` in each
   block: an `if` statement whose blocks end with `=>` would give its value
   to nothing, which is a
-  [syntax error](./README.md#blocks).
+  [syntax error](./blocks.md#blocks).
 * **A body which is one expression keeps its `=>`:** `fn half(n) => n / 2`
   has no block, so nothing here applies to it.
 * **`=>` stays where `return` would end something else,** or where there is
@@ -237,7 +237,7 @@ $ flan --eval 'fn twice(x) {
 * **Parentheses around a comparison** which is the operand of `&&` or `||`,
   or a conditional's test: `(n > 0) && (n < 10)`, `(n > 0) ? n : 0`. The
   language does not need them there; they show the parts at a glance.
-  Operators of two [clusters](./README.md#operator-clusters) need them
+  Operators of two [clusters](./operators.md#operator-clusters) need them
   anyway. `instanceof` is a comparison, so the same goes for it:
   `(x instanceof Error) && …`.
 * **`x instanceof C` to ask whether a value is of a kind**, which a class
@@ -298,7 +298,7 @@ r'
 ## Strings and templates
 
 * **Strings are in double quotes,** the only way to write them.
-* **A [template](./README.md#templates)** builds a string from parts,
+* **A [template](./templates.md#templates)** builds a string from parts,
   rather than a chain of concatenations.
 
 ```
@@ -311,7 +311,7 @@ $ flan --eval 'const name = "Flan"
 
 * **`//` comments,** on lines of their own, above what they are about;
   `/* ... */` only inside a line.
-* **A file-level definition has a [doc comment](./README.md#doc-comments)
+* **A file-level definition has a [doc comment](./doc-comments.md#doc-comments)
   above it** saying what it is or does: each function, and each constant
   whose meaning its name does not carry; and so does each parameter of a
   file-level function whose name does not say all a caller needs. Use `//`
@@ -324,7 +324,7 @@ $ flan --eval 'const name = "Flan"
 
 * **A doc comment at the top,** with a blank line after it, says what the
   file is for.
-* **[Imports](./README.md#imports) first,** as the language requires,
+* **[Imports](./imports.md#imports) first,** as the language requires,
   one per source.
 * **Import names, or a namespace, by how they read.** Import a source's
   names (`import { json } from core:dataFormats`) when the program uses a

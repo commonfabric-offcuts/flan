@@ -45,7 +45,8 @@ data, apart from the message.
 
 A syntax error which a data format raises as a program runs (its `parse` or
 `read`, see [data formats](../runtime/data-formats.md)) is an
-[`Error`](./README.md#errors-as-values-try-and-throw) a `catch` catches. Its
+[`Error`](./try-and-throw.md#errors-as-values-try-and-throw) a `catch` catches.
+Its
 problem is `core.problem.NotWellFormed@1 { format?, message, path?, line?,
 column? }`: `format` the format's name (`@fval1`, `@flanCode`, ...), `message`
 the text from the catalog below, and `path`, `line`, and `column` where in the
@@ -67,7 +68,7 @@ ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `...`, which begins a [spread
-  entry](./README.md#expressions): three dots in a row are one `...` token,
+  entry](./expressions.md#expressions): three dots in a row are one `...` token,
   tried ahead of a `.`, so `....x` is `...` and `.x`, and `....5` is `...`
   and the number `.5`. In FVAL1 text there is no `...` token, and three dots
   are three `.` tokens.
@@ -79,7 +80,7 @@ ordinary syntax are:
   and `1.0_` are number tokens which are not valid numbers. In a program, a
   sign begins a number only directly before a digit, a `.` and a digit, or
   the word `infinity` or `nan`; any other `+` or `-` there is a
-  [prefix operator](./README.md#prefix-operators)'s token, so `-x` is two
+  [prefix operator](./operators.md#prefix-operators)'s token, so `-x` is two
   tokens in a program and one invalid number in FVAL1 text.
 * A string, in either
   [form](../data-model/string.md#fval1-syntax): a single-line string, from
@@ -87,7 +88,7 @@ ordinary syntax are:
   of quotes through its closing run. Its contents are tokenized as runs of
   ordinary characters and escape sequences, so an invalid escape is located
   at its backslash.
-* In a program, a [template](./README.md#templates)'s opening backticks
+* In a program, a [template](./templates.md#templates)'s opening backticks
   (and, for a multi-line one, the rest of its opener line). The template's
   text is read character by character after that, and its holes'
   contents as tokens, so an error in its text is located at the character.
@@ -133,7 +134,7 @@ The location is a 1-based line and column within the text being parsed.
     unterminated string. This is the position past the last character,
     including any trailing whitespace and comments.
     In a list of statements, a line break that ends an expression (see
-    [top-level programs](./README.md#top-level-programs)) is the end of that
+    [top-level programs](./programs.md#top-level-programs)) is the end of that
     expression's text: something required and missing there is reported in
     the `Expected` form, located at the line break, past any whitespace and
     comments before it on its line.
@@ -210,9 +211,10 @@ between the backticks instead, so a string shows with its double quotes, as in
     reserved word, so this arises only for punctuation that opens no value,
     such as `;`, or the `)` of `()`).
   * `an expression operator or end of statement` -- after a statement of a
-    [list of statements](./README.md#top-level-programs), when what follows
+    [list of statements](./programs.md#top-level-programs), when what follows
     neither goes on with its expression, as an
-    [expression operator](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
+    [expression
+    operator](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
     does (`.`, `[`, `(`, `??`, or a comparison operator such as `:==:`), nor
     ends the statement, as a `;` or a line break does: two statements with
     nothing between them (`1 2`), or a `,` between them. Always the
@@ -235,7 +237,7 @@ between the backticks instead, so a string shows with its double quotes, as in
     `Expected an identifier.` located just past the `@`, whatever follows,
     since the name must immediately follow the `@` to be part of the
     symbol. Also after `const`, where a
-    [declaration](./README.md#const-declarations)'s name is required and
+    [declaration](./declarations.md#const-declarations)'s name is required and
     what is there is not a word.
   * `` `=` `` -- after the name in a declaration.
   * `a number` -- where a number is required: the count in `void * <N>` (in
@@ -264,11 +266,12 @@ between the backticks instead, so a string shows with its double quotes, as in
     anything else follows the opening run on its line. Always the `Expected`
     form, located just past the run.
   * `a line break after the opening backticks of a multi-line template` --
-    the same, for a [template](./README.md#templates). Always the `Expected`
+    the same, for a [template](./templates.md#templates). Always the `Expected`
     form, located just past the run (and its declared hole marker, if
     any).
   * `a line break after the opening dashes of a doc comment` -- the same,
-    for a [doc comment](./README.md#doc-comments): any run of three or more
+    for a [doc comment](./doc-comments.md#doc-comments): any run of three or
+    more
     `-` opens one, so this is also the error for `---` within an
     expression (`a---b`). Always the `Expected` form, located just past the
     run.
@@ -295,7 +298,7 @@ between the backticks instead, so a string shows with its double quotes, as in
   the line or of the text, where the string would have had to close, or at
   the backslash if the line or the text ends just after one.
 * `Unterminated template.` -- A single-line
-  [template](./README.md#templates) with no closing backtick on its line,
+  [template](./templates.md#templates) with no closing backtick on its line,
   or a multi-line one with no closing run. Located at the end of the line
   or of the text, where the template would have had to close.
 * `A template hole must begin with its value.` -- A template's hole with
@@ -346,7 +349,7 @@ Each of these is located at the start of the offending token.
   Located at the start of the line.
 * `Control character `\u{<hex>}` cannot appear in a template.` -- The same
   control characters as in a string, raw in a
-  [template](./README.md#templates)'s text, which has no escapes. Located
+  [template](./templates.md#templates)'s text, which has no escapes. Located
   at the character.
 * `Cannot begin a line of a multi-line template with <count> backticks; the
   template opens with <opening>.`, ``Cannot use `-` to end a multi-line
@@ -356,11 +359,11 @@ Each of these is located at the start of the offending token.
   likewise (with ``with `-` and <count> backticks`` where a `-` is directly
   before the run).
 * ``A declared hole marker must be two or more `$`.`` -- A multi-line
-  [template](./README.md#templates)'s opening backticks followed by a
+  [template](./templates.md#templates)'s opening backticks followed by a
   single `$`. Located at the `$`.
 * ``Cannot use a spread as a template hole's value.`` -- A template's hole
   whose value is a spread. Located at the `...`.
-* `Unterminated doc comment.` -- A [doc comment](./README.md#doc-comments)
+* `Unterminated doc comment.` -- A [doc comment](./doc-comments.md#doc-comments)
   with no line which begins with its closing run of dashes. Located at the
   end of the text.
 * `Cannot begin a line of a doc comment with <count> dashes; the doc comment
@@ -394,7 +397,7 @@ Each of these is located at the start of the offending token.
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
   reserved word and not a variable, and for `as` (`[as]`), the
-  [coercion operator](./README.md#the-coercion-operator-as), which is no
+  [coercion operator](./operators.md#the-coercion-operator-as), which is no
   operand. Includes a keyword run together with
   more word characters, such as `truefalse`.
 * `Invalid number: `<token>`.` -- A number token which is not a valid `int`
@@ -465,62 +468,63 @@ Each of these is located at the start of the offending token.
   included. Located at the identifier.
 * ``Cannot use <what> after an indexed entry; indexed entries come last in
   an array literal.`` -- An element, a spread, or a run of holes after an
-  [indexed entry](./README.md#expressions) in an array literal, as in
+  [indexed entry](./expressions.md#expressions) in an array literal, as in
   `[0: 1, 2]`. `<what>` is `an element`, `a spread`, or `a run of holes`.
   Located at its start.
 * ``An indexed entry's index must be an `int` literal or in parentheses.``
-  -- An [indexed entry](./README.md#expressions) whose index is anything
+  -- An [indexed entry](./expressions.md#expressions) whose index is anything
   else: another literal (`[@a: 1]`, `[1.5: 1]`), or an expression written
   without parentheses (`[x: 1]`, `[n + 1: 2]`). Located at the index, or, for
   an expression, at the `:` after it.
 * ``An indexed entry's index must not be negative; got `<index>`.`` -- An
-  [indexed entry](./README.md#expressions) whose index is a negative `int`
+  [indexed entry](./expressions.md#expressions) whose index is a negative `int`
   literal, as in `[-1: 1]`. A computed one is the runtime error of arrays'
   `.with()` instead. Located at the index.
 * ``A slice needs a start, an end, or both; `x[<separator>]` would be `x`
-  itself.`` -- A [slice form](./README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  itself.`` -- A [slice
+  form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   with neither a start nor an end (`it[..]`, `it[..!]`). `<separator>` is
   `..` or `..!`, as written. Located at the separator.
 * ``Cannot use a spread in a bracket form; write it in a method call,
   `."op []"(...)`.`` -- A `...` at the start of a
   bracket form's key (`it[...k]`), where an
-  [argument spread](./README.md#expressions) is not allowed. Located at the
+  [argument spread](./expressions.md#expressions) is not allowed. Located at the
   `...`.
 * ``Cannot mix `<operator>` with `<operator>` without parentheses.`` -- An
   expression with binary operators of two clusters and no parentheses to say
   which operands each takes: `??` and a
-  [comparison operator](./README.md#comparison-operators), in either order
+  [comparison operator](./operators.md#comparison-operators), in either order
   (`a ?? b :==: c`, `a :==: b ?? c`), or the
-  [coercion operator](./README.md#the-coercion-operator-as) `as` and any
+  [coercion operator](./operators.md#the-coercion-operator-as) `as` and any
   other (`x as Int + 1`). The operators are named in the order
   written. Located at the second. Also a
-  [prefix operator](./README.md#prefix-operators)'s form directly before a
+  [prefix operator](./operators.md#prefix-operators)'s form directly before a
   `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`, and a
-  [presence test](./README.md#the--operator) directly before one (`a? ??
+  [presence test](./operators.md#the--operator) directly before one (`a? ??
   b`). Located at the `??`.
 * ``Cannot use `<operator>` in an operand marked with `?` without
   parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
   marked with a prefix `?`: an
-  [optional argument, element, or entry](./README.md#expressions), or a
-  [marked result or statement](./README.md#producing-void) (`=> ?x`,
+  [optional argument, element, or entry](./expressions.md#expressions), or a
+  [marked result or statement](./evaluation.md#producing-void) (`=> ?x`,
   `return ?x`, `?x`), which is one operand, so that what the `?` applies to
   is plain (`f(?a + 1)`, `=> ?a ?? b`). It is written `f(?(a + 1))`,
   `=> ?(a ?? b)`. Located at the operator.
 * ``Cannot use `<token>` after a `?` test without parentheses.`` -- A `.`,
-  `[`, or `(` directly after a [presence test](./README.md#the--operator)
+  `[`, or `(` directly after a [presence test](./operators.md#the--operator)
   (`x?.y`, `x?[0]`, `x?(1)`), which ends its operand: `x?.y` would call `y`
   on the test's `boolean`. It is written `(x?).y`. A `[` or `(` after a `?`
   begins a conditional's second part, so for those the error is reported
   when the conditional's `:` is missing. Located at the `.`, `[`, or `(`.
 * ``Cannot use a signed operand as the base of `**` without parentheses.``
-  -- A base of the [arithmetic operator](./README.md#arithmetic-operators)
+  -- A base of the [arithmetic operator](./operators.md#arithmetic-operators)
   `**` (its first operand) which begins with a sign or a
-  [prefix operator](./README.md#prefix-operators), outside parentheses:
+  [prefix operator](./operators.md#prefix-operators), outside parentheses:
   `-2 ** 2`, `+2 ** 2`, `-a ** 2`, `2 ** -a ** 2`. `-2 ** 2` reads as the
   negation of `2 ** 2`, but would be `(-2) ** 2`; it is written
   `(-2) ** 2` or `-(2 ** 2)`. Located at the `**`.
 * `Cannot chain comparison operators.` -- A second
-  [comparison operator](./README.md#comparison-operators) after the two
+  [comparison operator](./operators.md#comparison-operators) after the two
   operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison
   has two operands, and one which is itself a comparison is written in
   parentheses. Located at the second operator.
@@ -528,9 +532,10 @@ Each of these is located at the start of the offending token.
   `<name>`.``, ``Cannot assign to function `<name>`.``, ``Cannot assign to
   import `<name>`.``, and ``Cannot assign to undeclared variable
   `<name>`.`` -- An
-  [assignment](./README.md#let-declarations-and-assignments) to a name which
+  [assignment](./declarations.md#let-declarations-and-assignments) to a name
+  which
   is no `let`'s variable where the assignment is: a `const`, a parameter, a
-  function's name, an [import](./README.md#imports)'s name, or a name which
+  function's name, an [import](./imports.md#imports)'s name, or a name which
   no `let` visible there declares (one never declared, one a later `let`
   declares, and one the environment binds, such as `stdout`). Located at the
   name.
@@ -544,10 +549,10 @@ Each of these is located at the start of the offending token.
   to a variable declared `let <name>` rather than `let ?<name>`. Located at
   the `?`.
 * ``Cannot declare `<name>` twice.`` -- A
-  [`const` declaration](./README.md#const-declarations), a
-  [`let` declaration](./README.md#let-declarations-and-assignments), a
-  [function statement](./README.md#function-statements), or an
-  [import](./README.md#imports)'s name (a namespace import's included), of a
+  [`const` declaration](./declarations.md#const-declarations), a
+  [`let` declaration](./declarations.md#let-declarations-and-assignments), a
+  [function statement](./functions.md#function-statements), or an
+  [import](./imports.md#imports)'s name (a namespace import's included), of a
   name which an earlier statement of the same list or block declares (by
   any of them, the imports of a command-line program's
   [prelude](../runtime/imports.md#the-command-line-prelude) included), in a
@@ -561,26 +566,26 @@ Each of these is located at the start of the offending token.
   it.`` -- A `let` declaration with no `=` and expression, of a name not
   marked with `?`. Located at the name.
 * ``Cannot declare the keyword parameter `<keyword>` twice.`` -- A
-  [function](./README.md#functions) with two keyword parameters of the same
+  [function](./functions.md#functions) with two keyword parameters of the same
   keyword. Located at the second one.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
-  [keyword arguments](./README.md#keyword-arguments) of the same keyword.
+  [keyword arguments](./functions.md#keyword-arguments) of the same keyword.
   Located at the second one.
 * ``Cannot put a positional argument after a keyword argument.`` -- A call
   with a positional argument (an expression, a spread, or an optional
   argument) after one of its [keyword
-  arguments](./README.md#keyword-arguments), which come after all the
+  arguments](./functions.md#keyword-arguments), which come after all the
   positional ones. Located at the positional argument.
 * ``Cannot put the positional parameter `<name>` after a keyword
-  parameter.`` -- A [function](./README.md#functions)'s positional
+  parameter.`` -- A [function](./functions.md#functions)'s positional
   parameter after one of its keyword parameters, which come after all the
   positional ones. Located at the positional parameter's name.
 * ``Cannot put the required parameter `<name>` after an optional one.`` --
-  A [function](./README.md#functions)'s required parameter after one of its
+  A [function](./functions.md#functions)'s required parameter after one of its
   optional parameters: the optional ones come after all the required ones.
   Located at the required parameter's name.
 * ``Cannot use a `=>` statement except as the last of a block.`` -- A
-  [block](./README.md#blocks)'s `=>` statement, its result, followed by
+  [block](./blocks.md#blocks)'s `=>` statement, its result, followed by
   anything but an optional `;` and the block's `}` (or the end of the text,
   for a block without braces). Located at what follows.
 * ``Cannot use a `=>` statement outside a block.`` -- A `=>` statement in a
@@ -593,7 +598,7 @@ Each of these is located at the start of the offending token.
   value is not used.``; ``Cannot use a `=>` statement in the `finally` of a
   `try`, whose value is never used.`` -- A `=>` statement which gives the
   value of an expression whose value is not used (see
-  [blocks](./README.md#blocks)): an `if`, a `try`, a block, or a named
+  [blocks](./blocks.md#blocks)): an `if`, a `try`, a block, or a named
   `block` which is a statement (or inside one, as an `if`'s blocks and a
   `try`'s body and handler are), the block of a `while`, or a `try`'s
   `finally`. Where the expression is the last statement of a function's
@@ -607,41 +612,42 @@ Each of these is located at the start of the offending token.
   `break`.
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- The name of a
-  [namespace import](./README.md#imports) anywhere but before a `.` and the
+  [namespace import](./imports.md#imports) anywhere but before a `.` and the
   name of one of its source's bindings: alone, as a keyword argument's
   shorthand, or assigned to. Located at the name.
 * ``Cannot use `import` except at the top of a program, before its other
-  statements.`` -- An [import](./README.md#imports) after another statement
+  statements.`` -- An [import](./imports.md#imports) after another statement
   of a program, inside a block or a function, or in text which is not a
   program (a lone expression). Located at the `import`.
 * ``Cannot use `else` except after the `}` of an `if`, on the same line.``
   -- The word `else` anywhere but directly after the `}` of an
-  [`if`](./README.md#if)'s block on the same line: in particular, one which
+  [`if`](./blocks.md#if)'s block on the same line: in particular, one which
   begins a line after that `}`, since the line break ended the `if` (and
   its statement) there. Located at the `else`.
 * ``Cannot use an `if` as an operand without parentheses.`` -- An
-  [`if`](./README.md#if) with an access or a binary operator after it, or as
+  [`if`](./blocks.md#if) with an access or a binary operator after it, or as
   the operand of an operator (`if (c) { => 1 }.type`,
   `1 == if (c) { => 1 }`, `!if (c) { => true }`): an `if` ends the expression
   it begins, and is an operand only in parentheses,
   `(if (c) { => 1 }).type`. Located at what follows the `if`, or, for an
   operator before it, at the `if`.
 * ``Cannot use a `block` as an operand without parentheses.`` -- The same,
-  for a [`block`](./README.md#named-blocks-and-break), which likewise ends
+  for a [`block`](./blocks.md#named-blocks-and-break), which likewise ends
   the expression it begins.
 * ``Cannot use a `while` as an operand without parentheses.`` -- The same,
-  for a [`while`](./README.md#while), and, with `break`, `continue`, or
+  for a [`while`](./blocks.md#while), and, with `break`, `continue`, or
   `return` in place of `while`, for those (a named `break` included).
 * ``Cannot use `<word>` outside a loop.`` -- A `break` (not a named one) or
-  `continue` (`<word>`) with no [`while`](./README.md#while) around it, in
+  `continue` (`<word>`) with no [`while`](./blocks.md#while) around it, in
   its condition or block. Located at the word. When the `break`'s value is
-  just the name of a [`block`](./README.md#named-blocks-and-break) around
+  just the name of a [`block`](./blocks.md#named-blocks-and-break) around
   it, followed by what ends the `break`, the message instead ends ``; to
   break the block `<name>`, write `break <name> => <value>` or `break <name>
   => void`.``
 * ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
   same line.`` -- The word `catch` or `finally` (`<word>`) anywhere but
-  after a [`try`](./README.md#errors-as-values-try-and-throw)'s block (and,
+  after a [`try`](./try-and-throw.md#errors-as-values-try-and-throw)'s block
+  (and,
   for `finally`, its `catch`'s block, if any), on the same line as its `}`.
   Located at the word.
 * ``A `try` must be followed by a `catch`, a `finally`, or both.`` -- A
@@ -652,7 +658,7 @@ Each of these is located at the start of the offending token.
   what ends it, or by `void`. Located at the `throw`.
 * ``A `new` must be followed by a class, as a name or in parentheses, and
   its arguments: `new <class>(<args>)`.`` -- A
-  [`new`](./README.md#construction-new) followed by neither a name (a
+  [`new`](./expressions.md#construction-new) followed by neither a name (a
   variable's, or a namespace's binding, `ns.name`) nor a parenthesized
   expression. Located at the `new`.
 * ``A `new`'s class must be a name or be in parentheses: write `new
@@ -663,7 +669,7 @@ Each of these is located at the start of the offending token.
   `new <class>(<args>)`.`` -- A `new` whose class has no argument list after
   it (`new Error`). Located at the `new`.
 * ``A braced `throw` must begin with its problem.`` -- A braced
-  [`throw`](./README.md#errors-as-values-try-and-throw), `throw { ... }`,
+  [`throw`](./try-and-throw.md#errors-as-values-try-and-throw), `throw { ... }`,
   which is empty, or whose first item is a keyword argument, a spread, or a
   `?`-marked value. Located at the `throw`.
 * ``A braced `throw` holds one problem, then any keyword arguments.`` -- A
@@ -675,10 +681,10 @@ Each of these is located at the start of the offending token.
   Located at the keyword. (One given twice is the general ``Cannot give the
   keyword argument `<key>` twice.``)
 * ``Cannot use `return` outside a function.`` -- A `return` with no
-  [function](./README.md#functions) around it, in its body. Located at the
+  [function](./functions.md#functions) around it, in its body. Located at the
   word.
 * ``Cannot give a value to `continue`.`` -- A `continue` followed by
-  anything but what ends it (see [`while`](./README.md#while)). Located at
+  anything but what ends it (see [`while`](./blocks.md#while)). Located at
   what follows the word.
 * ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
   `break` or a `return` (`<form>`) followed directly by `=>`: its value
@@ -686,7 +692,8 @@ Each of these is located at the start of the offending token.
   the `=>`.
 * ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
   assignment operator such as `+=` (`<op>`), inside an expression: an
-  [assignment](./README.md#let-declarations-and-assignments) is a statement,
+  [assignment](./declarations.md#let-declarations-and-assignments) is a
+  statement,
   not an expression (`if (x = 1)`, `f(x += 1)`, `a = b = c`,
   `const c = x = 1`, `return x = 1`, `fn () => x = 1`). Located at the
   operator.
@@ -920,7 +927,7 @@ method call, bracket form, or call, which spans all of its text, its target
 included (so `it[0].length` is located at all of `it[0].length`, and a failure
 of its `it[0]` at `it[0]` alone); for an operator, the whole of
 it, from its first operand, or for a
-[prefix operator](./README.md#prefix-operators), from the operator, as in
+[prefix operator](./operators.md#prefix-operators), from the operator, as in
 `!it[0]`; the argument a method rejects
 (an error about one of a method's arguments, such as
 `` Argument 1 of `.hash()` must be … ``, is located at that argument, inside
@@ -942,9 +949,10 @@ The one runtime error that is about a name rather than an operation is an
 unbound variable:
 
 * `Unbound variable: `<reference>`.` -- A variable with no binding in scope:
-  no [declaration](./README.md#const-declarations) of the name in a statement
+  no [declaration](./declarations.md#const-declarations) of the name in a
+  statement
   before the one it is in (or [function
-  statement](./README.md#function-statements) in the run it is in), and none
+  statement](./functions.md#function-statements) in the run it is in), and none
   in the environment, nor an import (the
   [command-line prelude](../runtime/imports.md#the-command-line-prelude)'s
   included, if the program has it). (`fvi` finds this
@@ -967,7 +975,7 @@ unbound variable:
   not catchable by the program.
 
 Three runtime errors are found when a program is prepared, before any of it
-is evaluated: an [import](./README.md#imports) of what is not there. Each is
+is evaluated: an [import](./imports.md#imports) of what is not there. Each is
 located at the import (or at the reference, for a namespace import's
 binding), and `fvi` and `flan` report them as they report an unbound
 variable, before reading any input:
@@ -989,7 +997,7 @@ evaluated:
 
 * ``Cannot assign to `<reference>`: it is not a `let` variable.`` -- A
   [`VarSet`](./ast.md#varset) whose name is bound to a value (or to `void`)
-  rather than to a [`let`](./README.md#let-declarations-and-assignments)'s
+  rather than to a [`let`](./declarations.md#let-declarations-and-assignments)'s
   variable, or not bound at all. `<reference>` is as for an unbound
   variable. An optional `VarSet` whose expression produces `void`, assigned
   to a variable not declared optional, is
@@ -1019,7 +1027,8 @@ evaluated:
   bracket form on an array, string, or `blob` whose key is not an `int`.
   Its problem is `core.problem.IndexNotInt@1 { type }`.
 * `Cannot slice a value of type `<type>`.` -- A
-  [slice form](./README.md#getter-calls-method-calls-bracket-forms-and-calls),
+  [slice
+  form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
   or a call of the method `op [..]` or `op [..!]`, on a value whose type has
   no such method (one which is not an array, a string, or a `blob`).
   Its problem is `core.problem.NotSliceable@1 { type }`.
@@ -1041,9 +1050,10 @@ evaluated:
   array, string, or `blob` which is negative or not less than the length.
   `<index>` and `<length>` are plain decimal. This is the system problem
   `core.problem.IndexOutOfRange@1 { index, length }`, which a program can
-  [catch](./README.md#errors-as-values-try-and-throw). (A bracket form in a
+  [catch](./try-and-throw.md#errors-as-values-try-and-throw). (A bracket form in
+  a
   position
-  which [accepts `void`](./README.md#producing-void) produces `void` for it
+  which [accepts `void`](./evaluation.md#producing-void) produces `void` for it
   instead, as it does for the two errors after the next.)
 * `Cannot get index <index>: it is a hole.` -- An in-range array index at
   which the array has a hole.
@@ -1068,9 +1078,9 @@ evaluated:
   `."op ()"(...)` reports the method entry above instead.)
   Its problem is `core.problem.NotCallable@1 { type }`.
 * ``Cannot use `<operator>` with <value>: it is not a class.`` -- A
-  [`new`](./README.md#construction-new) of a value which is not a
+  [`new`](./expressions.md#construction-new) of a value which is not a
   [class](../runtime/class.md), so has no method `op new`, or an
-  [`instanceof`](./README.md#the-instance-test-operator-instanceof) whose
+  [`instanceof`](./operators.md#the-instance-test-operator-instanceof) whose
   right-hand side is not one (located there): `<operator>` is `new` or
   `instanceof`, and `<value>` is ``a value of type `<type>` `` or, for an
   object, ``an object of class `<class>` ``. (The same method call written
@@ -1102,7 +1112,8 @@ evaluated:
   `object` is the object's name, absent for an object with none; and `name` is
   the getter's or method's, absent for a bracket form and a call.
 * `` Cannot use an expression which produces `void` as <use>. `` -- An
-  expression which [produces `void`](./README.md#producing-void) where a value
+  expression which [produces `void`](./evaluation.md#producing-void) where a
+  value
   is required. `<use>` says what the value was for: `the receiver of a getter
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
   argument`, `a call argument`, `a bracket key`, `a keyword argument` (a
@@ -1134,7 +1145,7 @@ evaluated:
   least".
 * ``Function `<name>` takes no keyword argument `<keyword>`.`` -- A call of a
   [function](../runtime/function.md) with a [keyword
-  argument](./README.md#keyword-arguments) it has no keyword parameter for,
+  argument](./functions.md#keyword-arguments) it has no keyword parameter for,
   and no keyword rest parameter (`Function takes ...` for a function with
   no name). Located at the call.
   Its problem is `core.problem.KeywordUnknown@1 { callee, name?, key }`,
@@ -1273,7 +1284,7 @@ evaluated:
   `infix as` first, so `f(...1)`, `[...1]`, and `{ ...1 }` report the
   conversion's error, ``Cannot convert a value of type `int` to class
   `Array`.`` or ``…to class `Record`.``, at the spread's expression; see
-  [spreads and `as`](./README.md#spreads-and-as). Called directly, `concat`
+  [spreads and `as`](./operators.md#spreads-and-as). Called directly, `concat`
   and `overlay` convert nothing: `[1].concat(2)` reports
   `` Argument 1 of `.concat()` must be a value of type `array`; got `int`. ``
   at the argument. An array
@@ -1286,21 +1297,21 @@ evaluated:
   reports a tag which is not a `symbol` the same way, as `Pickle tag`, at
   the call: `#(1)(2)` reports
   `` Pickle tag must be a value of type `symbol`; got `int`. ``
-  An [`if`](./README.md#if)'s test which produces a value other than a
+  An [`if`](./blocks.md#if)'s test which produces a value other than a
   `boolean` reports `If test`, at the test: `if (1) { => 2 }` reports
   `` If test must be a value of type `boolean`; got `int`. ``
   Its problem is `core.problem.PartWrongType@1 { part, expected, type }`,
   `part` a string (`arguments`, say) and `expected` an array of the type
   names.
 * ``Cannot <verb> values of different types: `<type>`, `<type>`.`` -- An
-  [arithmetic operator](./README.md#arithmetic-operators) (`+`, `-`, `*`,
+  [arithmetic operator](./operators.md#arithmetic-operators) (`+`, `-`, `*`,
   `/`, `%`, or `**`, which call the intrinsics object's methods of those
   names with `infix ` before them, and so the first operand's method `op +`,
   `op -`, `op *`, `op /`, `op %`, or `op **`) of two values of different
   types, the first operand's type named first: `<verb>` is `add`,
   `subtract`, `multiply`, `divide`, `take the remainder of`, or
   `exponentiate`. A
-  [bitwise operator](./README.md#bitwise-operators) (`<<`, `>>`, `&`, `^`,
+  [bitwise operator](./operators.md#bitwise-operators) (`<<`, `>>`, `&`, `^`,
   or `|`) reports the same way, `<verb>` being `shift` (for `<<` and `>>`),
   `bitwise-and`, `bitwise-xor`, or `bitwise-or`.
   So `1 + 1.5` reports ``Cannot add values of different types: `int`,
@@ -1324,12 +1335,12 @@ evaluated:
   max }`, and it ends the run (see [errors past the
   limits](#errors-past-the-limits)).
 * ``Cannot convert <value> to <target>.`` -- The
-  [coercion operator](./README.md#the-coercion-operator-as) `as` (or the
+  [coercion operator](./operators.md#the-coercion-operator-as) `as` (or the
   intrinsics object's method `infix as`), when neither the value's method
   `op as` nor the target class's method `op as from` converts the value;
   and a spread of a value which does not convert to an `array` (or, for a
   record or keyword spread, a `record`), located at the spread's
-  expression (see [spreads and `as`](./README.md#spreads-and-as)).
+  expression (see [spreads and `as`](./operators.md#spreads-and-as)).
   `<value>` is ``a value of type `<type>` `` or ``an object of class
   `<class>` ``, and `<target>` is ``class `<class>` ``:
   ``Cannot convert a value of type `string` to class `Int`.``
@@ -1415,7 +1426,7 @@ evaluated:
 * The messages of a [stream](../runtime/streams.md)'s methods and a
   [data format](../runtime/data-formats.md)'s `write`:
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
-  for their [keyword arguments](./README.md#keyword-arguments), besides
+  for their [keyword arguments](./functions.md#keyword-arguments), besides
   the runtime's `` Method `.write()` takes no keyword argument `<key>`. ``
   for one they do not take (`format` included, since the format is the one
   whose `write` is called, and an unknown format is no getter of
@@ -1513,7 +1524,7 @@ evaluated:
   of type `int`; got `<actual>`. `` and, for a negative one, `` Keyword
   argument `from` must not be negative; got `<value>`. `` Each is located
   at the method call.
-* The errors of a [template](./README.md#templates)'s holes, each located
+* The errors of a [template](./templates.md#templates)'s holes, each located
   at the hole (from its `$` through its `}`), the argument of the
   intrinsics object's `interpolate` which the hole is:
   `` Unknown template directive: `<name>`. `` for a directive name which
@@ -1563,7 +1574,7 @@ evaluated:
 ### Errors as values
 
 These are the runtime errors of [`try` and
-`throw`](./README.md#errors-as-values-try-and-throw), each located at the
+`throw`](./try-and-throw.md#errors-as-values-try-and-throw), each located at the
 `throw` unless said otherwise:
 
 * ``Cannot throw <value>: a `throw` takes an `Error` or a pickle.`` -- A

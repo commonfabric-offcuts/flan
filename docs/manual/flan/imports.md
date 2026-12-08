@@ -1,0 +1,93 @@
+Imports
+=======
+
+An **import** binds names to what a **source** binds them to, or imports a
+source as a **namespace**:
+
+```
+import { <name>, <key>: <name>, ... } from <scheme>:<path>
+import <namespace> from <scheme>:<path>
+```
+
+Each `<name>` alone binds that name to the source's binding of it; each
+`<key>: <name>` binds `<name>` to the source's binding of `<key>`, renaming
+it, as destructuring writes it. There is at least one, separated by commas,
+with a comma after the last allowed; each name is an identifier which is not
+a reserved word. An import binds its names as a `const` would: from the
+statement after it on, for the rest of the program, functions included, and
+they cannot be assigned to. No name may be bound twice: by two imports, or by
+an import and a declaration of the program's top; nor, in a top-level
+program which runs against a value, may an import bind that value's name
+(`fvi`'s `it`), which would hide it. (In the [AST](./ast.md#program), the
+imports are the program's `Program` node's, around its body.)
+
+A **namespace import** declares its `<namespace>`, an identifier which is
+not a reserved word, as an import declares a name, and from then on
+`<namespace>.<name>` is a reference to the source's binding of `<name>` (an
+identifier, or a string literal for any other name): the same as a name
+imported by itself would be, found when the program is prepared. The `.` is
+part of the reference, not a property or a method call, so
+`formats.json.write(...)` calls the method `write` of the source's `json`.
+The namespace's name is written only before a `.` and a name; anywhere else
+it is no value, and a syntax error. A declaration of the same name in a
+scope inside the program's (a function's parameter, say) hides the
+namespace there, as it would any import. (In the AST, the namespace import
+binds each name the program refers to under the name `<namespace>.<name>`,
+which is what each reference is: see [`Import`](./ast.md#import).)
+
+Imports come only at the **top of a program** (a
+[top-level program](./programs.md#top-level-programs), or the statements of a
+block
+without its braces, as `flan` runs them), before any other statement, each
+ended as a statement is, by a `;` or a line break. An import anywhere else
+(after another statement, inside a block or a function, or in text which is
+a lone expression) is a syntax error. So every import is known before
+anything is evaluated, written where a reader sees it, with no hoisting.
+`import` is no reserved word: only at the start of a statement, followed by
+a `{` or a word, does it begin an import; anywhere else it is a name like
+any other.
+
+A source is `<scheme>:<path>`: the scheme, an identifier; a `:`; and the
+path, an identifier, or nothing at all for the scheme's root (`cap:`,
+`core:`). The three are written with nothing between them, so that a source
+with no path ends at its `:`: `import { stdout } from cap:` at the end of a
+line is a whole import, and the next line a statement of its own.
+
+Which sources there are, and what each binds, is up to the context which
+prepares the program (see [import sources](../runtime/imports.md)): `fvi`
+and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
+`core:errors`, `core:implementation`, `core:tty`, `core:intrinsics`, and
+`core:` itself, which hold only values
+that are the same everywhere; and `cap:`, the program's capabilities
+(`stdout`, `stdin`, `fileSystem`, and the like). An import of a source the
+context does not offer, or of a name its source does not bind, is an error
+when the program is prepared, before any of it is evaluated. Every program
+has the
+[universal prelude](../runtime/imports.md#the-universal-prelude): imports
+it has without writing them, the first of its imports, of the classes
+`Base`, `Value`, `Object`, the data types' classes (`Int`, `String`, and so
+on), `Error`, and `Function`. A program given on a command line
+(`fvi '...'`, `flan --eval '...'`) has the
+[command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
+imports of the names of `cap:`, of `intrinsics`, and of the namespaces
+`base`, `dataFormats`, `errors`, `implementation`, and `tty`. A prelude's
+names are declared as any import's are.
+
+```
+$ flan --eval 'import { json } from core:dataFormats
+json.write(stdout, { a: [1.5] }, layout: @compact)'
+{"a":[1.5]}
+
+$ flan --eval 'import formats from core:dataFormats
+formats.json.write(stdout, { a: [1.5] }, layout: @compact)'
+{"a":[1.5]}
+
+$ flan --eval 'import formats from core:dataFormats; => formats'
+program:1:42: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
+
+$ fvi --no-read --write-format=compact 'import { Function: F } from core:base; [iota.class == F]'
+[true]
+
+$ flan --eval 'stdout = 1'
+program:1:1: Cannot assign to import `stdout`.
+```
