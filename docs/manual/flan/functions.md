@@ -1,0 +1,267 @@
+Functions
+=========
+
+A **function** expression makes a new function. The examples in this
+section and the next bind functions with `const` and give some results with
+`=>` in a block, to show functions as the values they are; the
+[style guide](./style.md) names a function with a
+[function statement](#function-statements), and gives a result with
+`return`.
+
+```
+fn <name>(<params>) <block>
+fn <name>(<params>) => <expression>
+fn <name>(<params>) => ?<operand>
+```
+
+The name is optional. The parameters, in parentheses and separated by
+commas, are the **positional** ones: the required ones, each an
+identifier; then the optional ones, each `?` and an identifier (`?x`); and
+then at most one rest parameter, `...` and an identifier. After all of
+those come the **keyword** parameters (see [keyword
+arguments](#keyword-arguments)), in any order: a required one, `<keyword>:
+<name>`, and an optional one, `<keyword>: ?<name>`, with the shorthands
+`:<name>` and `:?<name>` for a keyword which is the same as the name it
+binds. Last of all may come a **keyword rest** parameter, `...: <name>`. A
+`?` before a name marks what may be `void`, here a parameter the
+call may omit; a `?` after an operand asks whether it has a value (see [the
+`?` operator](./operators.md#the--operator)). No two parameters bind the same
+name, no two
+keyword ones have the same keyword, and neither a name nor a keyword is a
+reserved word. A function is a [keyword form](./blocks.md#keyword-forms), and
+its block, or its `=>`, must be on the line of its `)` where a line break
+ends a statement. A body marked with a `?`, `=> ?<operand>`, is in a
+position which [accepts `void`](./evaluation.md#producing-void), as a block's
+marked
+result is.
+
+Evaluating a function expression makes a new
+[function](../runtime/function.md), an object with an `iota` of its own
+(taking the next sequence number), whose name is the function's name, if it
+has one. The function closes over the environment the expression is
+evaluated in: a call of it evaluates the block, or the expression after
+`=>`, in a scope inside that environment, in which each required parameter
+is bound to the argument in its place; each optional parameter to the
+argument in its place, if the call gives one, and otherwise to
+[`void`](./evaluation.md#producing-void); the rest parameter, if there is one,
+to an array
+of the positional arguments after those (empty if there are none); and each
+keyword parameter to the keyword argument of its keyword, an optional one
+to `void` if the call gives none; and the keyword rest parameter, if there
+is one, to a record of the keyword arguments no keyword parameter takes
+(empty if there are none). The call produces
+what the block produces (its `=>` value, or `void` without one), or what
+the expression produces. A call with fewer arguments than there are required
+parameters, or, with no rest parameter, more than there are required and
+optional ones together, is a runtime error, as is a call which gives a
+keyword argument the function has no parameter for (unless it has a
+keyword rest parameter, which takes any keyword), or leaves out one which
+a required keyword parameter takes. A named function is bound to its
+own name in that scope too, so that it can call itself; the name is bound
+nowhere else, unless the function is a [function
+statement](#function-statements).
+
+An omitted optional parameter is bound, so referring to it is no unbound
+variable, but the reference produces `void`, which is an error where a
+value is required, as for any expression which produces `void`. A
+[`void` wrangler](./operators.md#the-void-wrangler) gives it a default (`x ??
+0`), the
+[`?` operator](./operators.md#the--operator) tells whether it was given (`if
+(x?) {
+... }`), and an [optional argument](./expressions.md#expressions) passes it on,
+given or
+not (`f(?x)`).
+
+```
+$ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y
+add(2, 3)
+const fact = fn f(n) => (n <= 1) ? 1 : n * f(n - 1)
+fact(10)
+const k = 10
+(fn (first, ...rest) { => [first, rest, k] })(1, 2, 3)
+add(1)'
+5
+3628800
+[1,[2,3],10]
+program:7:1-6: Function takes 2 arguments; got 1.
+
+$ fvi --no-read --write-format=compact 'const greet = fn (name, ?greeting) => [greeting ?? "hello", name]
+greet("Flan")
+greet("Flan", "hi")
+const f = fn (a, ?b, ...rest) => [a, b?, rest]
+f(1)
+f(1, 2, 3, 4)
+greet()'
+["hello","Flan"]
+["hi","Flan"]
+[1,false,[]]
+[1,true,[3,4]]
+program:7:1-7: Function takes 1 or 2 arguments; got 0.
+```
+
+## Keyword arguments
+
+A call's arguments are its **positional** arguments, matched to the
+positional parameters by place, then its **keyword** arguments, each named
+by a keyword and matched to the keyword parameter of that keyword:
+`<keyword>: <expression>`, or `<keyword>: ?<operand>`, which leaves the
+keyword argument out where the operand produces `void` (as an [optional
+argument](./expressions.md#expressions) leaves out a
+positional one). `:<name>` and `:?<name>` are shorthands for `<name>:
+<name>` and `<name>: ?<name>`, passing a variable as the keyword argument
+of its own name. The keyword arguments come after all the positional ones
+(spreads included), in any order among themselves, and are evaluated in
+the order written, after the positional ones; no keyword may be given
+twice. A positional argument after a keyword argument, or a keyword given
+twice, is a syntax error.
+
+```
+$ fvi --no-read --write-format=compact 'const box = fn (w, ?h, unit: u, label: ?l) => [w, h ?? w, u, l ?? @none]
+box(2, unit: @cm)
+box(2, 3, label: "door", unit: @in)
+const unit = @mm
+const label = "tile"
+box(1, :unit, :?label)
+box(1)'
+[2,2,@cm,@none]
+[2,3,@in,"door"]
+[1,1,@mm,"tile"]
+program:7:1-6: Function requires the keyword argument `unit`.
+```
+
+Among the keyword arguments, a **keyword spread**, `...: <expression>`,
+gives the entries of the record the expression produces as keyword
+arguments, each entry's key the keyword. Spreads and the other keyword
+arguments may come in any order, and a keyword given more than once that
+way is no error: as in a [record literal](../data-model/record.md), a later
+one replaces an earlier one. A value which is not a record is converted to
+one by [`as`](./operators.md#spreads-and-as), as a record literal's spread is,
+and one
+which does not convert is a runtime error. A keyword rest parameter and
+a keyword spread together let a function pass on the keyword arguments it
+does not take itself:
+
+```
+$ fvi --no-read --write-format=compact 'const opts = fn (x, ...: more) => [x, more]
+opts(1)
+opts(1, b: 2, a: 3)
+const box = fn (w, unit: u, label: ?l) => [w, u, l ?? @none]
+const wrap = fn (w, ...: rest) => box(w, unit: @cm, ...: rest)
+wrap(2)
+wrap(2, label: "lid")
+wrap(2, unit: @in)'
+[1,{}]
+[1,{a:3,b:2}]
+[2,@cm,@none]
+[2,@cm,"lid"]
+[2,@in,@none]
+```
+
+Methods take keyword arguments too: a method call's arguments are written
+as a function call's are, and each method's description says which
+keywords it takes. A keyword a function or a method does not take is a
+runtime error, located at the call.
+
+A **`return`** ends a call of the innermost function around it at once:
+`return` alone with `void`, `return <expression>` with the
+expression's value, and `return ?<operand>` with the operand's value, or
+`void` where it produces `void`. Its value follows it as a `break`'s does (see
+[`while`](./blocks.md#while)), so a `return` followed by a line break returns
+`void`,
+as in JS. A `return` refers to the innermost function written around it,
+never to one which only calls the function it is in; with no function
+around it, it is a syntax error. A function whose body uses `return` makes
+the breaker `return` invokes (taking the next sequence number) on each
+call; one whose body does not makes none.
+
+```
+$ fvi --no-read --write-format=compact 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
+sign(-5)
+sign(0)
+sign(7)
+(fn () { while (true) { return @fromLoop } })()
+(fn () { return })() ?? @none'
+@negative
+@zero
+@positive
+@fromLoop
+@none
+
+$ fvi --no-read 'return 1'
+program:1:1: Cannot use `return` outside a function.
+```
+
+A `break` reaches out of a function: a function made inside a `block` can
+end it with `break <name> => ...`, and one made inside a `while` can end
+the loop with `break`, or go round again with `continue`, wherever the
+function is called from, as long as the `block` or `while` is still being
+evaluated. A call after that is the runtime error of a finished breaker.
+
+```
+$ fvi --no-read --write-format=compact 'block k { const f = fn () { break k => @out }; f(); => @never }
+while (true) { const stop = fn () { break @done }; stop() }
+const late = block k { => fn () { break k => 1 } }
+late()'
+@out
+@done
+program:3:35-46: Cannot `break`: its block has finished.
+```
+
+# Function statements
+
+A statement which is a named function expression and nothing else (nothing
+after it in the statement, and not in parentheses) is a **function
+statement**:
+
+```
+fn <name>(<params>) <block>
+fn <name>(<params>) => <expression>
+```
+
+It is not an expression, and yields no result of its own: like a
+[`const` declaration](./declarations.md#const-declarations), it binds its name,
+to the
+function, for the statements after it in its list or block, the result of a
+block included. As for a `const`, a statement before it does not see the
+name (there is no hoisting, unlike JS's function declarations), a name is
+declared once per top-level program or block, by a function statement, a
+`const`, or a `let`, and a second declaration is a syntax error, and the name
+may hide a binding of the
+same name outside the block. A function statement is evaluated when its turn
+comes, making a new function each time, as a function expression does.
+
+Adjacent function statements, with no other statement between them, are a
+**run**, and a run's functions are defined together: each closes over an
+environment in which every name of the run is bound, so each can call any of
+them, in either order, and they can be mutually recursive (the semantics of
+`letrec`). A run of one is a function which can call itself by its name.
+Anything else between two function statements (a declaration, an
+assignment, or an expression) ends the run: a function in the earlier run does
+not see the
+names of the later one.
+
+Any other `fn` is an expression: one in parentheses, one with something
+after it in the statement (as a call), and an anonymous one. `(fn f(x) =>
+x)` is a function, bound to no name outside its own body. So `flan --eval
+'fn f(x) => x'` prints nothing, since the text is a block without a result
+(see [`flan`](../flan-cmd/README.md)), and `flan --eval '(fn f(x) => x)'`
+prints the function.
+
+How deeply calls can nest is bounded: see [the limit on recursion
+depth](../limits.md#recursion-depth).
+
+```
+$ fvi --no-read --write-format=compact 'fn isEven(n) => (n == 0) ? true : isOdd(n - 1)
+fn isOdd(n) => (n == 0) ? false : isEven(n - 1)
+[isEven(10), isOdd(10)]
+const start = 100
+{ fn add(x) => start + x; => add(1) }'
+[true,false]
+101
+
+$ fvi --no-read 'twice(2); fn twice(x) => x * 2'
+program:1:1-5: Unbound variable: `twice`.
+
+$ fvi --no-read 'const f = 1; fn f() => 2'
+program:1:17: Cannot declare `f` twice.
+```

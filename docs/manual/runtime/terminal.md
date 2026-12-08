@@ -36,7 +36,7 @@ Besides [an object's](./object.md#methods):
 * `.queryBackground()` -- Asks the controlling terminal for its background
   color, and gives it as a `string`, `"#rrggbb"`: `#` and two lowercase hex
   digits for each of red, green, and blue. It
-  [produces `void`](../flan/README.md#producing-void) if there is no answer:
+  [produces `void`](../flan/evaluation.md#producing-void) if there is no answer:
   if there is no controlling terminal (`.isPresent` is `false`), if the
   terminal does not answer in time, or if its answer is not understood.
   Each call asks anew. Whether the color suits light or dark text is

@@ -3,7 +3,7 @@ Runtime library: errors
 
 An error, in a program, is an object of the class `Error`, which
 [`core:base`](./imports.md#core) holds: what a
-[`throw`](../flan/README.md#errors-as-values-try-and-throw) throws and a
+[`throw`](../flan/try-and-throw.md#errors-as-values-try-and-throw) throws and a
 `catch` catches. An error carries three things:
 
 * `problem`: a [pickle](../data-model/pickle.md), what went wrong. It is the
@@ -19,7 +19,7 @@ An error, in a program, is an object of the class `Error`, which
   a symbol, absent at the top of the program and for an anonymous function.
   Empty if the error was made with `stack: []`.
 * `cause`: the error this one wraps, if it was made with one, else
-  [`void`](../flan/README.md#producing-void).
+  [`void`](../flan/evaluation.md#producing-void).
 
 ```
 $ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => [e.problem, e.stack.length, e.cause ?? @none] }'
@@ -37,7 +37,8 @@ vat it is made in, when it is made.
 
 ## How errors are made
 
-* By [`new Error(<problem>, cause: <c>, stack: <s>)`](../flan/README.md#construction-new),
+* By [`new Error(<problem>, cause: <c>, stack:
+  <s>)`](../flan/expressions.md#construction-new),
   the class's `op new`: `problem` a pickle, `cause` an `Error`, and `stack`
   an `array` (`[]` for none), the keyword arguments each optional. It
   captures the stack at the `new` unless given one, its first frame the

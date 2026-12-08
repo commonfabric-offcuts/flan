@@ -1,0 +1,130 @@
+Errors as values: `try` and `throw`
+===================================
+
+A program may catch an error and carry on, and raise one of its own. An
+error is an object of the class `Error` (in [`core:base`](../runtime/error.md)),
+carrying three things: its **problem**, a [pickle](../data-model/pickle.md)
+saying what went wrong (the error's data: the system's problems are tagged
+`core.problem.<Name>@1`, and a program's own may be tagged however it
+likes); its **stack**, the frames which were being evaluated where the
+error was made; and its **cause**, the error it wraps, if any.
+
+```
+try { <body> } catch (<name>) { <handler> } finally { <block> }
+throw <error-or-problem>
+throw { <problem>, cause: <error>, stack: <frames> }
+```
+
+* **`try` is an expression.** It evaluates its body and produces what the
+  body produces, value or `void`. If the body throws an `Error`, and there is
+  a `catch`, the handler is evaluated instead, with the error bound to the
+  name in parentheses (which may be left out, `catch { ... }`), and the `try`
+  produces what the handler produces. The name is in scope in the handler
+  only, and, as a parameter is, cannot be assigned. A `try` passes `void`
+  through, as an `if` does, and a `=>` in its body or handler whose value
+  goes nowhere is an error, as in an `if`'s blocks.
+* **`finally`** is evaluated on every way out of the `try`: when the body
+  (or the handler) finishes, when it throws, and when a breaker (`return`,
+  `break`, `continue`, `exit`) leaves through it. Its value goes nowhere, so
+  a `=>` in it is always an error. A `try` has a `catch`, a `finally`, or
+  both.
+* **Breakers pass through.** A `catch` catches errors only: `return`,
+  `break`, `continue`, a named block's breaker, and `exit` go through a
+  `try` uncaught (its `finally`, if any, running on the way).
+* **An error past a limit ends the run.** A value or text past one of the
+  implementation's [limits](../limits.md) (an `int` too large, text or an
+  array too long, values nested too deep to compare or write, text nested
+  too deep to read) is outside what is promised, so the run ends at once:
+  no `catch` catches it, and no `finally` runs on its way out, since once
+  the run is ending, as little of the program as possible runs. The limits
+  themselves are values a program can read:
+  `core:implementation`'s [`limits`](../runtime/implementation.md).
+* **`throw x`** throws: an `Error` again as it is (the same error, its stack
+  unchanged); and a pickle as the problem of a new `Error`, whose stack is
+  captured at the `throw`. Anything else is a runtime error.
+* **`throw { <problem>, ... }`**, the braced form (after `throw`, a `{`
+  always begins it), makes a new `Error` from a problem, which must be a
+  pickle, and the keyword arguments `cause` (an `Error`) and `stack` (an
+  `array` of frames, `[]` for none, in place of the stack captured at the
+  `throw`), each optional, in either order, in any form a call's keyword
+  arguments take (`:cause`, `cause: ?c`). They are evaluated in the order
+  written, the problem first. A `cause` or a `stack` does not belong in a
+  problem; these are where they go.
+* **Both are construction**, the same as
+  [`new Error(<problem>, cause: <c>, stack:
+  <s>)`](./expressions.md#construction-new):
+  `throw <pickle>` is `throw new Error(<pickle>)`, and the braced form is
+  `throw new Error(<problem>, <keyword arguments>)`, each made at the
+  `throw`. An error made with `new` may be kept or passed, and thrown later,
+  with the stack of its `new`.
+* **A `throw` produces no value**, as `return` does not: it is an escape,
+  and it may stand wherever one may.
+
+```
+$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => e.problem }'
+#core.problem.IndexOutOfRange@1{index:5,length:1}
+
+$ fvi --no-read --write-format=compact 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => [e.problem, e.cause ?? @none] }'
+[#my.Oops@1{x:1},@none]
+```
+
+**The stack** is captured when an error is made, as JS does it: the frames
+from the innermost out, each a record `{ span, name? }`, the span of what
+was being evaluated in the frame (in the first, where the error arose; in
+each later one, the call of the frame inside it) and the name of the
+function the frame is a call of, as a symbol (absent at the top of the
+program and for an anonymous function). Making an error, with its stack,
+takes time in proportion to the depth of the calls; throwing an error
+already made does not.
+
+```
+$ flan --eval 'fn f() { throw #a@1(1) }; => try { => f() } catch (e) { => e.stack }'
+[
+  {
+    name: @f,
+    span: {
+      length: 13,
+      path: "program",
+      start: 9
+    }
+  },
+  {
+    span: {
+      length: 3,
+      path: "program",
+      start: 38
+    }
+  }
+]
+```
+
+**An uncaught error** is reported as any runtime error is (see
+[Errors](./evaluation.md#errors)): at the span of the first frame of its stack
+(without a
+location if the stack is empty), with its problem's message, which is the
+errors catalog's for a system problem and the compact `debug` form of any
+other pickle. [`core:errors`](../runtime/errors.md) has the functions which
+render these, `messageOf()` and `locationOf()`.
+
+```
+$ fvi --no-read 'throw #my.Oops@1 { x: 1 }'
+program:1:1-25: #my.Oops@1{x:1}
+```
+
+**What a `catch` catches:** a `catch` catches every `Error` a `throw`
+throws, and of the system's own errors those converted to problems so far: the
+errors of values and calls, such as an index out of range
+(`core.problem.IndexOutOfRange@1 { index, length }`), a missing key, a method
+or getter a value lacks, a wrong argument or count of arguments, and `void`
+where a value is needed; and the errors of arithmetic, comparison, conversion
+and coercion, and templates, such as division by zero
+(`core.problem.DivisionByZero@1 {}`) and operands of different types; and
+the errors of options, streams and files, the data formats' writing, and
+hashing, such as a value JSON cannot write
+(`core.problem.TypeNotWritable@1 { format, type }`); and a syntax error which
+a call raises as the program runs, as a data format's `parse` or `read` does
+(`core.problem.NotWellFormed@1 { format?, message, path?, line?, column? }`)
+(the [errors catalog](./errors.md#runtime-errors) names each one's problem).
+The errors past the implementation's limits pass through every `try`, by
+design (above), and so do a program's own syntax errors, which arise before
+it runs.

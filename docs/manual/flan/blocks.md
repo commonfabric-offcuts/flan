@@ -1,0 +1,347 @@
+Blocks and control flow
+=======================
+
+## Blocks
+
+A **block** is an expression made of statements: a `{`, statements ended as
+a [top-level program](./programs.md#top-level-programs)'s are (by a line break
+outside
+every delimiter and comment, or by a `;`), and a `}`. Its last statement may be
+a
+**result**, `=>` and an expression:
+
+```
+{ <statement>; ...; => <expression> }
+```
+
+The block evaluates its statements in order, each once, and then its
+result, and it produces the result's value; without a result, or if the
+result produces none, the block [produces
+`void`](./evaluation.md#producing-void). A
+result marked with a `?`, `=> ?<operand>`, is in a position which
+[accepts `void`](./evaluation.md#producing-void). The
+statements' own values are not used. A `=>` statement anywhere but last in a
+block is a syntax error, and so is one in a top-level program, which has no
+result. A block holds at least a statement or a result: `{}` is the empty
+record, and an empty element (`{ ; }`) is a syntax error, as in a
+top-level program. A block that does nothing is written `{ void }`, or
+simply `void`, which is the same.
+
+A block is a scope of its own: a name it declares (by a `const`, a
+[`let`](./declarations.md#let-declarations-and-assignments), or a
+[function statement](./functions.md#function-statements)) is in scope from the
+statement
+after the declaration through the end of the block, its result included, and
+nowhere outside the block. It may declare a name which is in
+scope around it, which the block's declaration then hides inside the block;
+it may declare a name only once itself.
+
+**Block or record.** A block and a record literal both begin with `{`. What
+follows the `{` decides: it is a record if it is a `}` (the empty record), a
+`...`, a record key and a `:`, a parenthesized expression and a `:`, or an
+identifier and a `,` or a `}`; it is a block otherwise, whether or not what
+follows is a valid block. So `{ a: 1 }` is a record, `{ a }` and `{ a, b }`
+are records (not valid ones yet), and `{ a; }` and `{ a.b() }` are blocks.
+A reserved word is not an identifier, so `{ void }` and `{ true }` are
+blocks.
+
+```
+$ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
+const n = 5
+{ const n = 1; => n }
+n
+{ stdout.printStr("printed\n") }
+[{ => 1 }, { a: { => 2 } }]'
+[3,3]
+1
+5
+printed
+[1,{a:2}]
+
+$ fvi --no-read '{ => 1; 2 }'
+program:1:9: Cannot use a `=>` statement except as the last of a block.
+
+$ fvi --no-read '1; => 2'
+program:1:4: Cannot use a `=>` statement outside a block.
+```
+
+**A stated result must be used.** A `=>` statement, or a `break` with a
+value (named or a loop's), which gives the value of an expression whose
+value is not used is a syntax error, since it can only be a mistake. A
+value is not used where the expression is a statement of a block (not its
+result); and then neither are the values of an [`if`](#if)'s blocks, nor of
+a block inside such a statement, and the block of a [`while`](#while) is
+never used. So `if (c) { => 1 }`, `{ => 1 }`, and `block k { break k => 1 }`
+as statements, and `=>` in a `while`'s block anywhere, are errors, while
+`const v = if (c) { => 1 } else { => 2 }` and `=> block k { break k => 1 }`
+are not, nor is a `break` or `continue` with no value. A
+[top-level program](./programs.md#top-level-programs)'s statements are not this
+kind
+of statement: it emits their values.
+
+```
+$ flan --eval 'fn sign(n) {
+  if (n < 0) { => @neg } else { => @pos }
+}
+=> sign(1)'
+program:2:19: Cannot use a `=>` statement in an `if` whose value is not used; to give the function's result, use `return`.
+```
+
+## Keyword forms
+
+The expressions which begin with a reserved word, `if` and `else`, `block`,
+`while`, `fn`, and `try` (with `catch` and `finally`), and the escapes that
+`break` (named or not), `continue`, `return`, and `throw` make, follow three
+rules together:
+
+* **A `{` is a block.** A `{` after the word and what goes with it
+  (`if (<test>)`, `else`, `block <name>`, `while (<condition>)`,
+  `fn <name>(<params>)`, `try`, `catch (<name>)`, `finally`) always begins a
+  block, never a record (and after `throw`, a `{` always begins the braced
+  form of [`throw`](./try-and-throw.md#errors-as-values-try-and-throw)): `if (c)
+  {}`
+  is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
+  block. A block is required there, but for `fn`, which takes `=>` and an
+  expression in its place as well.
+* **One line.** Where a line break ends a statement (in a top-level program or
+  a block, outside every delimiter), it ends these forms too, so a `{` of
+  theirs, and an `else`, must be on the same line as what comes before them:
+  `} else {` and `} catch (e) {`, not `else` or `catch` at the start of a
+  line. Inside parentheses,
+  brackets, or a call's arguments, line breaks are whitespace, and the parts
+  of such a form may be on separate lines.
+* **Not an operand.** Such a form ends the expression it begins: nothing may
+  follow it in the expression, and no operator may take it as an operand,
+  unless it is in parentheses. `if (c) { => 1 }.type` and
+  `1 == if (c) { => 1 }` are syntax errors; `(if (c) { => 1 }).type` is
+  not. It may stand wherever an expression may otherwise: as a statement, a
+  `const` value, a block's result, an argument, an array element, or a
+  record value.
+
+## `if`
+
+An **`if`** is an expression which chooses between two others by a test:
+
+```
+if (<test>) <block>
+if (<test>) <block> else <block>
+if (<test>) <block> else if (<test>) <block> ...
+```
+
+It evaluates the test, an expression in parentheses, which must produce a
+`boolean`: if it produces `void`, or a value of another type, that is a
+runtime error, located at the test. If the test is `true`, the `if`
+evaluates the first block and produces what it produces; if `false`, the
+`else` block, and produces what that produces, or, with no `else`,
+`void`. Only the block the test chooses is evaluated. A block produces a
+value only through its `=>` statement (see [blocks](#blocks)), so an `if`
+which yields a value is written with one in each block:
+`if (c) { => 1 } else { => 2 }`. `else` may be followed by another `if`
+instead of a block, to choose among more than two.
+
+An `if` is a [keyword form](#keyword-forms): its blocks are blocks, never
+records, its `else` is on the line of the `}` before it (an `else` at the
+start of a line is a syntax error), and it is an operand only in
+parentheses.
+
+```
+$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
+if (n > 2) { => @long } else { => @short }
+if (n == 1) { => @one } else if (n == 3) { => @three } else { => @other }
+if (false) { => 1 }
+[if (true) { => 1 } else { => 2 }, (if (false) {} else { => 3 }).type]'
+@long
+@three
+[1,@int]
+
+$ fvi --no-read 'if (1) { => 2 }'
+program:1:5: If test must be a value of type `boolean`; got `int`.
+```
+
+## Named blocks and `break`
+
+A **`block`** is an expression which evaluates a block that may end early,
+with a value or with none; a **named `break`** ends it:
+
+```
+block <name> { ... }
+break <name> => <expression>
+break <name> => void
+```
+
+A `block` makes a new breaker, an object of class `Breaker` (see
+[breakers](../runtime/breaker.md)), binds it for the block, and evaluates the
+block. While the block is being evaluated, `break <name> => <expression>`
+ends it at once with the expression's value, which must be a value: an
+expression which produces none there is an error, as for any argument; and
+`break <name> => void` ends it with `void`. A value marked with a `?`,
+`break <name> => ?<operand>`, ends it with the operand's value, or with
+`void` where the operand produces `void`, and is in a position which
+[accepts `void`](./evaluation.md#producing-void). If neither is evaluated, the
+`block` produces what its block produces. A `break` ends whatever is being
+evaluated inside the block, however deeply: the rest of an array, a call's
+other arguments, an `if`, a `while`, an inner `block` (a `break` of an outer
+block ends the inner `block` too, which produces nothing). A runtime error
+in the block is not caught: it goes on out of the `block`.
+
+A `break` is named when an identifier and then a `=>` follow the word
+`break` directly; otherwise it is a loop's `break` (see [`while`](#while)),
+so `break k` alone ends a loop with the value of `k`. A named `break` needs
+no loop around it. The value after the `=>` is a whole expression, a `?:`
+included, and a keyword form without parentheses; a `{` there begins a
+record or a block expression (`break k => { a: 1 }` breaks with the
+record). The word `void` alone there
+(followed by the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
+where a line break ends a statement, a line break) means no argument (the
+`break` gives `void`), rather than an argument which produces `void`; a
+`void` which begins a larger expression (`void ?? 1`) is part of the value.
+
+**The desugaring.** The breaker is bound under the name `break <name>`,
+which is not an identifier, so the plain `<name>` is not bound:
+`break <name> => void` is a call of the breaker's method `break`
+(`#ident("break <name>").break()`), and `break <name> => <expression>`
+passes it the expression's value. The other escapes are made the same way:
+a `while` binds two breakers, under `break break` and `break continue`, and
+a function whose body uses `return` binds one under `break return`, so that
+`break`, `continue`, and `return`, with or without a value, are calls of
+`break` on the variables of those names (see [`while`](#while),
+[functions](./functions.md#functions), and
+[from text to nodes](./ast.md#from-text-to-nodes)). None of these names is
+an identifier, so no declaration or parameter written with an identifier
+can take one. A program can still name one with `#ident()`, to refer to it
+or to declare it, and gets the result of what it wrote: in a function
+whose body declares `const #ident("break return") = 5`, a later `return`
+calls `break` on `5`, which is the runtime error for an `int`, which has no
+such method. To have a breaker itself as a value, to pass it along, say,
+write `breaker <name>`. Once the `block` which made a breaker has finished, a
+call
+of its `break` is a runtime error (worded for a `return`, `break`, or
+`continue` by that keyword; see [errors](./errors.md)). A breaker is an
+identity-bearing object, so each `block` evaluated takes the next `iota`
+sequence number.
+
+A `block` and a `break` are [keyword forms](#keyword-forms). `<name>` is an
+identifier, not a reserved word.
+
+```
+$ fvi --no-read --write-format=compact 'const items = [3, 1, 4]
+block found { if (items[1] == 1) { break found => @one }; => @none }
+block k { => [1, break k => 9, 3] }
+block a { => [block b { break a => 1 }, 2] }
+block k { => (breaker k).class.name }'
+@one
+9
+1
+@Breaker
+```
+
+## `while`
+
+A **`while`** is an expression which evaluates a block again and again, for
+as long as a condition is `true`:
+
+```
+while (<condition>) <block>
+break
+break <expression>
+break void
+continue
+```
+
+Before each time round, it evaluates the condition, which must produce a
+`boolean`, as an `if`'s test must: if it is `true`, the block is evaluated,
+and then the condition again; if it is `false`, the `while` ends, and
+produces `void`. Inside the block (and the condition), `break` (or
+`break void`) ends the `while` at once, with `void`, and
+`break <expression>` ends it with the expression's value (which must be a
+value, as with a named `break`), and `break ?<operand>` with the operand's
+value or `void`, as with a named `break`; `continue`
+ends the current time round at once, and the condition is evaluated again.
+A `break` or `continue` refers to the innermost `while` around it in the
+text, even from inside a [function](./functions.md#functions) defined within
+that
+`while`; one with no `while` around it is a syntax error, and so is a
+value after `continue`. A `break`'s value follows the word directly, a
+whole expression, a `?:` included, and a keyword form without parentheses,
+and `void` alone there means no argument, as after a named `break`'s `=>` (see
+[named blocks](#named-blocks-and-break)). What ends the `break` ends it with
+`void`: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
+where a line break ends a statement, a line break. So, as in JS, a `break`
+followed by a line break breaks with `void`, and the next line is a statement of
+its own. A `=>` directly after `break` is a syntax error.
+A `while` and these words are [keyword forms](#keyword-forms).
+
+A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
+forever, and two [`block`](#named-blocks-and-break)s, whose breakers
+`break` and `continue` call:
+
+```
+while (c) { body }   is defined as
+block break { loop { block continue {
+  if (c) { body } else { break break => void } } } }
+```
+
+so `break` is `break break => void` and `continue` is
+`break continue => void`, where a `block` named `break` or `continue` cannot
+be written directly, those words being reserved. Since each time round
+evaluates the inner `block`, each makes a new breaker, and takes the next
+`iota` sequence number. To end an
+outer `while` from an inner one, name a `block` around it: there is no
+other syntax for it.
+
+```
+$ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
+block done { while (true) { while (true) { break done => @outer } } }
+[while (true) { break @value }]'
+@outer
+[@value]
+
+$ printf '3 1 4' | flan --eval 'import { debug, fval1 } from core:dataFormats
+
+while (true) {
+  const v = fval1.read(stdin) ?? (break)
+  if (v == 1) { continue }
+  debug.write(stdout, v)
+}'
+3
+4
+
+$ fvi --no-read 'continue'
+program:1:1: Cannot use `continue` outside a loop.
+```
+
+With a [`let`](./declarations.md#let-declarations-and-assignments) variable, a
+`while` can
+carry a value from one time round to the next, and so compute over as many
+items as it likes, well past what [recursion](../limits.md#recursion-depth)
+is guaranteed to reach:
+
+```
+$ flan --eval 'const xs = [3, 1, 4, 1, 5, 9, 2, 6]
+let sum = 0
+let i = 0
+while (i < xs.length) {
+  sum = sum + xs[i]
+  i = i + 1
+}
+=> sum'
+31
+```
+
+The same visit over an array's elements (or a string's, a `blob`'s, or a
+record's properties) is the method
+[`forEach`](../data-model/array.md#methods), which calls a function with
+each index (or key) and value, skipping holes; a `break` or `continue`
+in that function reaches a `while` around the call, as from any function:
+
+```
+$ flan --eval 'let sum = 0
+[3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (i, v) { sum = sum + v })
+=> sum'
+31
+```
+
+Its companion [`map`](../data-model/README.md#methods) makes a value of the
+same type from the function's results, as in `[1, 2, 3].map(fn (i, v) =>
+v * 2)`, and `filter` keeps the entries of a record or an array for which
+the function yields `true`, as in `[1, 2, 3].filter(fn (i, v) => v != 2)`.

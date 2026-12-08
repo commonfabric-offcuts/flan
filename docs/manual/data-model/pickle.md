@@ -10,7 +10,8 @@ beyond the built-in ones, in a way which can't be mistaken for any other type.
 
 The name says what a pickle is for: pickled, that is preserved, state. A
 pickle is inert data, the counterpart to a live [object](../runtime/object.md)
-or a component of one. In [errors as values](../flan/README.md#errors-as-values-try-and-throw),
+or a component of one. In [errors as
+values](../flan/try-and-throw.md#errors-as-values-try-and-throw),
 for example, an error is a live object, and the problem it carries, its data
 component, is a pickle. That is the intended use, not a rule: a pickle takes
 any tag and any payload, and a program may use one however it likes.
@@ -195,7 +196,7 @@ tag         ::= (component ".")+ component ("@" version)?
   a syntax error, whatever follows it
   (``The pickle tag `widget` must be quoted: write `#"widget"`.``). Such a
   tag is written quoted: `#"widget"(1)`.
-* The tag may be a [part](../flan/README.md#expressions), a parenthesized
+* The tag may be a [part](../flan/expressions.md#expressions), a parenthesized
   expression, followed by the payload in either form: `#(t)(1)` or
   `#(t) [1]`. The parentheses are required, since a word there is the tag
   itself. It takes a [`symbol`](symbol.md), whose string is the tag, and

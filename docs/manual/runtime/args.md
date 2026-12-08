@@ -5,7 +5,7 @@ What the host of an evaluation makes available to it, beside its
 capabilities: the arguments handed to the evaluation itself, the raw
 arguments of the invocation, and the environment variables. The
 [import source](./imports.md#cap) `cap:` holds them, as `args`, `argv`, and
-`env`, and a program [imports](../flan/README.md#imports) those it uses.
+`env`, and a program [imports](../flan/imports.md#imports) those it uses.
 `fvi` provides all three, in every mode, and the
 [`fvi` manual](../fvi/README.md#expressions) states what it puts there; so
 does `flan`, for the program it runs (see the

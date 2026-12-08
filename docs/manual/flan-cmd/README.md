@@ -34,11 +34,12 @@ summary, and `--version` the version, to stdout.
 ## The program
 
 `<program-path>` names the file holding the program, which is read as UTF-8.
-A program is a [block](../flan/README.md#blocks) without its braces: its
+A program is a [block](../flan/blocks.md#blocks) without its braces: its
 statements, and optionally a final `=>` statement. With `--eval`, it may
 instead be one expression: a single statement which is an expression, with no
 `;` and no `=>` (a [function
-statement](../flan/README.md#function-statements) is no expression). The path `-` means stdin. With `--eval`, `<program>` is the
+statement](../flan/functions.md#function-statements) is no expression). The path
+`-` means stdin. With `--eval`, `<program>` is the
 program's text itself, and `-` is then just that text.
 
 The program's name, which locations and the AST's spans give, is the path as
@@ -67,7 +68,8 @@ are the first of the program's, and their names are declared as any
 import's are. A program from a file (or `-`, stdin), or given as an AST,
 has only the universal prelude.
 
-The program runs once, binding only what it [imports](../flan/README.md#imports)
+The program runs once, binding only what it
+[imports](../flan/imports.md#imports)
 (the [global environment](../runtime/README.md#the-global-environment) binds
 nothing, and there is no `it`), the prelude's imports included, from every
 [import source](../runtime/imports.md) `flan` offers: the `core:` sources,
@@ -92,7 +94,7 @@ produces `void`, prints nothing, so `--eval 'a; b'` prints nothing where `--eval
 'a; => b'` prints `b`'s value. Whether the program's value may be `void` is for
 the program to say: a result or expression marked with a `?` (`=> ?<operand>`,
 or `--eval '?<operand>'`) is in a position which [accepts
-`void`](../flan/README.md#producing-void), so that `--eval '?{ a: 1 }[@b]'`
+`void`](../flan/evaluation.md#producing-void), so that `--eval '?{ a: 1 }[@b]'`
 prints nothing where `--eval '{ a: 1 }[@b]'` is the error ``No such key: `b`.``
 
 The program reads stdin through `stdin`, an
@@ -245,7 +247,7 @@ With `--debug-ast`, `flan` parses the program and writes its AST, the
 [indented form](../formats/fval1/README.md#output-forms), with spans (the
 root's naming the program), and runs nothing. A program that does not parse
 is reported as when running it. The AST leaves out the text of the program's
-[doc comments](../flan/README.md#doc-comments), unless the option is
+[doc comments](../flan/doc-comments.md#doc-comments), unless the option is
 `--debug-ast=docs`, which keeps each one's text as the `doc` of what it
 documents.
 

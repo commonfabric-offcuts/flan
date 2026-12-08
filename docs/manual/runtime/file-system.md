@@ -24,7 +24,8 @@ Besides [an object's](./object.md#methods):
   [input stream](./streams.md#input-streams).
 * `.openWrite(<path>)`, `.openWrite(<path>, append: <boolean>)` -- Opens
   the file at a path to write, as an [output stream](./streams.md): emptying
-  it first, or, with the [keyword argument](../flan/README.md#keyword-arguments)
+  it first, or, with the [keyword
+  argument](../flan/functions.md#keyword-arguments)
   `append: true`, adding to its end. A file which is not there is created.
   `append`, which may be left out (as `false`), must be a `boolean`;
   another type, or another keyword, is a

@@ -36,7 +36,7 @@ Besides [an object's](./object.md#methods):
   escapes, and nothing added, so no newline but one the string has. The
   first argument must be a string, and one with an unpaired surrogate is an
   error, since text is written as UTF-8. The optional
-  [keyword argument](../flan/README.md#keyword-arguments) `style` asks for
+  [keyword argument](../flan/functions.md#keyword-arguments) `style` asks for
   the text to be [in a style](#the-style-of-a-printed-string).
 * `.writeBytes(<blob>)` -- Writes a [`blob`](../data-model/blob.md)'s
   bytes as they are: nothing added, and in no style. (Where the evaluating
@@ -51,7 +51,8 @@ Besides [an object's](./object.md#methods):
   which are still open when the program ends.
 
 Every method produces
-[`void`](../flan/README.md#producing-void): a call of one is for what it does.
+[`void`](../flan/evaluation.md#producing-void): a call of one is for what it
+does.
 
 ### Getters
 
@@ -150,7 +151,7 @@ does not bind `stdin`. A program embedding the library gives a vat its
 [file system](./file-system.md) opens to read reads from its file.
 
 At the end of the input, a read produces `void`, so that
-[`??`](../flan/README.md#the-void-wrangler) gives what to use instead.
+[`??`](../flan/operators.md#the-void-wrangler) gives what to use instead.
 
 ### Methods
 

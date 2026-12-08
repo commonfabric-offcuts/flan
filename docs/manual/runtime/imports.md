@@ -1,7 +1,7 @@
 Runtime library: import sources
 ===============================
 
-A program [imports](../flan/README.md#imports) names from **sources**, each
+A program [imports](../flan/imports.md#imports) names from **sources**, each
 written `<scheme>:<path>`: `import { json } from core:dataFormats` binds
 `json` to what the source `core:dataFormats` binds under that name, and the
 namespace import `import formats from core:dataFormats` makes
