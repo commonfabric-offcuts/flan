@@ -91,7 +91,8 @@ A class has what every object has, and:
 * `."op instanceof from"(<value>)` -- Whether the value's class is this
   class or a class under it, a [`boolean`](../data-model/boolean.md): the
   class's side of the
-  [instance-test operator](../flan/README.md#the-instance-test-operator-instanceof),
+  [instance-test
+  operator](../flan/operators.md#the-instance-test-operator-instanceof),
   `<value> instanceof <class>`, which calls it, and which is how it is
   usually written.
 
@@ -114,7 +115,8 @@ $ fvi --no-read --write-format=compact 'import { Class } from core:base; [stdout
 A class's own methods are the class object's methods, as `.name` and
 `op instanceof from` are; there is no separate kind of method for a class.
 Among them, every class has `op new`, which
-[`new <class>(<arguments>)`](../flan/README.md#construction-new) calls to make
+[`new <class>(<arguments>)`](../flan/expressions.md#construction-new) calls to
+make
 an instance: `new C(a)` is `C."op new"(a)`, a method call like any other,
 which may be written out.
 

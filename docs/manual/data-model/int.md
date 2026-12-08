@@ -84,7 +84,7 @@ $ fvi <<<'-0b1010'
 
 An `int` literal in a program is FVAL1's, a single token, its sign
 included: a `+` or `-` directly before the digits is part of the literal,
-and any other is a [prefix operator](../flan/README.md#prefix-operators).
+and any other is a [prefix operator](../flan/operators.md#prefix-operators).
 So in a program `+-1` is not a syntax error, but `+` applied to the literal
 `-1`.
 
@@ -109,38 +109,38 @@ Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@int`, an `int` has:
 
 * `+<value>`, `<value> + <other>` -- The method `op +`. With no argument,
-  which the [prefix operator](../flan/README.md#prefix-operators) `+`
+  which the [prefix operator](../flan/operators.md#prefix-operators) `+`
   calls, the value itself; with one, an `int`, which the
-  [arithmetic operator](../flan/README.md#arithmetic-operators) `+` calls,
+  [arithmetic operator](../flan/operators.md#arithmetic-operators) `+` calls,
   the sum of the two.
 * `-<value>`, `<value> - <other>` -- The method `op -`. With no argument,
-  which the [prefix operator](../flan/README.md#prefix-operators) `-`
+  which the [prefix operator](../flan/operators.md#prefix-operators) `-`
   calls, the negation of the value (`-0` is `0`); with one, an `int`, which
-  the [arithmetic operator](../flan/README.md#arithmetic-operators) `-`
+  the [arithmetic operator](../flan/operators.md#arithmetic-operators) `-`
   calls, the difference of the two.
 * `<value> * <other>` -- The method `op *`, of one argument, an `int`,
-  which the [arithmetic operator](../flan/README.md#arithmetic-operators)
+  which the [arithmetic operator](../flan/operators.md#arithmetic-operators)
   `*` calls: the product of the two.
 * `<value> / <other>` -- The method `op /`, of one argument, an `int`,
-  which the [arithmetic operator](../flan/README.md#arithmetic-operators)
+  which the [arithmetic operator](../flan/operators.md#arithmetic-operators)
   `/` calls: the quotient of the two, truncated toward zero, so that
   `7 / 2` is `3`, `-7 / 2` is `-3`, and `7 / -2` is `-3`. An argument of
   `0` is a runtime error.
 * `<value> % <other>` -- The method `op %`, of one argument, an `int`,
-  which the [arithmetic operator](../flan/README.md#arithmetic-operators)
+  which the [arithmetic operator](../flan/operators.md#arithmetic-operators)
   `%` calls: the remainder of dividing the value by the argument, with the
   value's sign (the quotient being truncated toward zero, as for `/`), so
   that `7 % 2` is `1`, `-7 % 2` is `-1`, and `7 % -2` is `1`. An argument of
   `0` is a runtime error.
 * `<value> ** <other>` -- The method `op **`, of one argument, an `int`,
-  which the [arithmetic operator](../flan/README.md#arithmetic-operators)
+  which the [arithmetic operator](../flan/operators.md#arithmetic-operators)
   `**` calls: the value raised to the power of the argument, so that
   `2 ** 10` is `1024`, and `0 ** 0` is `1`. A negative argument is a
   runtime error (``Exponent must not be negative; got `-1`.``), since an
   `int` cannot hold the result.
 * `<value> << <other>`, `<value> >> <other>` -- The methods `op <<` and
   `op >>`, of one argument, an `int`, which the
-  [bitwise operators](../flan/README.md#bitwise-operators) `<<` and `>>`
+  [bitwise operators](../flan/operators.md#bitwise-operators) `<<` and `>>`
   call: the value shifted left (or right) by the argument's number of bits,
   read as an unbounded two's complement, as a JS `bigint` is, so that
   `1 << 4` is `16` and `-5 >> 1` is `-3`. A negative argument shifts the
@@ -157,7 +157,7 @@ a runtime error (``Cannot multiply values of different
 types: `int`, `float`.``), as is a result too large for an `int` (see
 [limits](../limits.md)).
 * `~<value>` -- The method `op ~`, which the
-  [prefix operator](../flan/README.md#prefix-operators) `~` calls: the
+  [prefix operator](../flan/operators.md#prefix-operators) `~` calls: the
   bitwise "not", or ones' complement, of the value. An `int` has no fixed
   width, so its bits are those of an unbounded two's complement, in which a
   non-negative value has infinitely many leading zero bits and a negative
@@ -165,7 +165,7 @@ types: `int`, `float`.``), as is a result too large for an `int` (see
   and so `~n` is `-n - 1`. `~5` is `-6`, `~-6` is `5`, `~0` is `-1`, and
   `~-1` is `0`.
 * `<value> as Float` -- The method `op as`, of one argument, which the
-  [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
+  [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
   calls: given the class `Float`, the value as a `float`, exactly, so `5 as Float`
   is `5.`. A value which a `float` cannot hold exactly is a runtime error
   (``Cannot convert an `int` to `float`: it is too large to be exact.``):

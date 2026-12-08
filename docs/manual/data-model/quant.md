@@ -171,7 +171,8 @@ tag   ::= (component ".")* component ("@" version)? | string
   [`string`](string.md) (`"abc def"`, `""`), whose content is the unit. Such a
   `quant` is a value like any other, but FVAL1 cannot write it.
 * Nothing in a `quant` is a value position: neither the unit nor the value
-  may be a [part](../flan/README.md#expressions), and a `(` in either place is
+  may be a [part](../flan/expressions.md#expressions), and a `(` in either place
+  is
   a syntax error. The value is a number literal, a single token, so
   `#quant[si.meter@1: -5]` is the number `-5`, not an operation on `5`. Flan has no form
   that makes a `quant` from a unit or a number computed by an expression.

@@ -194,7 +194,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 This joining is the harness's and the shell's, not Flan's: it leaves no line
 break in the command's arguments, so it never ends an expression of a program
 the way a line break in Flan text does (see "Top-level programs" in the
-manual's [Flan](../docs/manual/flan/README.md#top-level-programs) page). A
+manual's [Flan](../docs/manual/flan/programs.md#top-level-programs) page). A
 program written one expression per line is a `.flan` file section, given with
 `--load-from`.
 

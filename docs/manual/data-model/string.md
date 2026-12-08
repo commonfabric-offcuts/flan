@@ -268,7 +268,7 @@ $ fvi --write-format=compact <<<'["x\n", "y"]'
 A string literal in a program is FVAL1's, in either form, a single token, and
 its text is never a value position: a string has no interpolation, and a `(`
 inside the quotes is just a character. Flan's interpolation is the
-[template](../flan/README.md#templates), written in backticks, whose text is
+[template](../flan/templates.md#templates), written in backticks, whose text is
 raw and whose holes hold expressions (`` `n is ${n}` ``): an expression whose
 value is a `string`, not a literal, and not written where a string literal
 is required. No format writes a `string` as a template.
@@ -279,7 +279,8 @@ string's content as what is meant: a quoted member name after a `.`
 [pickle](pickle.md#flan-syntax) or a [hash](hash.md#flan-syntax).
 
 After an expression, `[start..end]` and `[start..!end]` are the
-[slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls),
+[slice
+forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
 which slice a string by code points (see the methods `op [..]` and
 `op [..!]` below).
 
@@ -301,14 +302,15 @@ a string's `.type` is `@string`, a string has:
   is an error, and so is a key that is not an `int`.
 * `."op ?[]"(index)` -- Gets the code point at the given index, as
   `[index]` does, or, where the index is negative or at or beyond the length,
-  [produces `void`](../flan/README.md#producing-void) rather than failing, so
+  [produces `void`](../flan/evaluation.md#producing-void) rather than failing,
+  so
   that `??` gives a default. A key that is not an `int` is still an error. A
   bracket form calls it in place of `op []` where it stands in a position
-  which [accepts `void`](../flan/README.md#producing-void) (as in
+  which [accepts `void`](../flan/evaluation.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
 * `<value> as Array` -- The method `op as`, of one argument, which the
-  [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
-  calls, and a [spread](../flan/README.md#spreads-and-as) of a string uses:
+  [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
+  calls, and a [spread](../flan/operators.md#spreads-and-as) of a string uses:
   given the class `Array`, the string's code points, in order, each a one-code-point
   `string`, as `[i]` and `forEach` give them (a lone surrogate is one), so
   `"a😀b" as Array` is `["a", "😀", "b"]` and `[..."ab", "c"]` is
@@ -316,7 +318,8 @@ a string's `.type` is `@string`, a string has:
   no answer. (An array of one-code-point strings converts back with
   `as String`; see [`array`](./array.md#methods).)
 * `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
-  which the [slice forms](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
+  which the [slice
+  forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   call: make a string of this one's code points (counting code points as `[index]` does, so that a slice never splits a surrogate pair) from index `start` through
   `end`, `end` included (`..`) or not (`..!`). With the start alone (written
   `[start..]` or `[start..!]`), the slice runs to the end. The start must be
@@ -328,7 +331,7 @@ a string's `.type` is `@string`, a string has:
   `[index]` does) and the code point (as `[index]` gives it, a string of
   one code point). It is a call like any other, as with an
   [array](array.md#methods)'s `forEach`, and it
-  [produces `void`](../flan/README.md#producing-void).
+  [produces `void`](../flan/evaluation.md#producing-void).
 * `.keys()` -- Makes an array of this string's indices, `0` through one
   less than the length, as `int`s.
 * `.map(function)` -- Makes a string of the results of calling the function

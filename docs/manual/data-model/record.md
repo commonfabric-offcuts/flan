@@ -106,10 +106,11 @@ $ fvi --write-format=compact <<<'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'
 ## Flan syntax
 
 In Flan, a property's value is a [value
-position](../flan/README.md#expressions), holding an expression, and its key
+position](../flan/expressions.md#expressions), holding an expression, and its
+key
 is a key position, holding a literal key or a part; a value may also be
 `void`, or optional, and an entry may be a
-[spread entry](../flan/README.md#expressions):
+[spread entry](../flan/expressions.md#expressions):
 
 ```
 property ::= (recordKey | part) ":" (expression | "void" | "?" operand)
@@ -132,20 +133,21 @@ spread   ::= "..." expression
   the record has no property with that key. Its key may be of any form, a part
   included: `{ (k): void }`. Here `void` is part of the record's syntax, as it
   is in an array [hole](array.md#fval1-syntax), read before any expression:
-  the [expression `void`](../flan/README.md#producing-void) produces `void`, so
+  the [expression `void`](../flan/evaluation.md#producing-void) produces `void`,
+  so
   `{ a: (void) }` is the runtime error for a record value which produces
   none, and `{ a: void * 2 }` is a syntax error. The `void` entry is Flan's
   alone: in FVAL1, a record either has a property or does not, and `void`
   where a property's value is expected is a syntax error.
 * A value may be `?` and one operand, `{ a: ?x }`, an
-  [**optional entry**](../flan/README.md#expressions): the property where
+  [**optional entry**](../flan/expressions.md#expressions): the property where
   the operand produces a value, and no entry at all where it produces
   `void`, which removes nothing (unlike a `void` entry): `{ a: 1, a: ?void }`
   is `{ a: 1 }`.
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. A value of another type is converted to a record by
-  [`as`](../flan/README.md#spreads-and-as) first, the spread's own
+  [`as`](../flan/operators.md#spreads-and-as) first, the spread's own
   conversion (`intrinsics."infix as"(x, intrinsics.Record)`), so a spread of an array
   of `{ key, value }` pairs places their properties; one which does not
   convert (a pickle with a record payload included) is that runtime
@@ -218,11 +220,12 @@ a record's `.type` is `@record`, a record has:
   error.
 * `."op ?[]"(key)` -- Gets the value of the property with the given key, as
   `[key]` does, or, where the key isn't present,
-  [produces `void`](../flan/README.md#producing-void) rather than failing, so
+  [produces `void`](../flan/evaluation.md#producing-void) rather than failing,
+  so
   that `??` gives a default. A key that is neither a `symbol` nor a `string`
   is still an error. A bracket form calls it in place of `op []` where it
   stands in a position which
-  [accepts `void`](../flan/README.md#producing-void) (as in `it[k] ?? d`);
+  [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[k] ?? d`);
   it has no syntax of its own.
 * `.filter(function)` -- Makes a record of the properties for which the
   function, called as `forEach` calls it, yields `true`, each with its key.
@@ -235,7 +238,7 @@ a record's `.type` is `@record`, a record has:
   an escape from it (`break`, `return`, and the like) passes through, and
   calls made one after another do not deepen the
   [recursion](../limits.md) the way nested calls do. It
-  [produces `void`](../flan/README.md#producing-void). (A record is
+  [produces `void`](../flan/evaluation.md#producing-void). (A record is
   immutable, so nothing the function does can change what is visited.)
 * `.keys()` -- Makes an array of this record's keys, as `symbol`s, in the
   order of their names, as `.forEach()` visits them.
@@ -243,7 +246,7 @@ a record's `.type` is `@record`, a record has:
   as `forEach` does, each result the value of its property's key. A result of
   `void` leaves the key out. (A function's result is `void` only by an
   explicit `?`, as in `=> ?d[k]`; see
-  [producing `void`](../flan/README.md#producing-void).) Where every result
+  [producing `void`](../flan/evaluation.md#producing-void).) Where every result
   is the value it was called with, the result is this record itself.
 * `.overlay(record, ...)` -- Makes a record of this one's properties with
   each argument's laid over them, in order, so that a later record's property
@@ -265,8 +268,8 @@ a record's `.type` is `@record`, a record has:
   any number of arguments, none included; a key the record lacks is no
   matter.
 * `<value> as Array` -- The method `op as`, of one argument, which the
-  [coercion operator](../flan/README.md#the-coercion-operator-as) `as`
-  calls, and an [array spread](../flan/README.md#spreads-and-as) of a
+  [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
+  calls, and an [array spread](../flan/operators.md#spreads-and-as) of a
   record uses: given the class `Array`, the record's properties, in key order, each
   a record `{ key: <symbol>, value: <value> }`, so `{ b: 2, a: 1 } as
   @array` is `[{ key: @a, value: 1 }, { key: @b, value: 2 }]`. Given

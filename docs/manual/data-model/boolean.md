@@ -37,7 +37,7 @@ Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@boolean`, a `boolean` has:
 
 * `!<value>` -- The method `op !`, which the
-  [prefix operator](../flan/README.md#prefix-operators) `!` calls: the
+  [prefix operator](../flan/operators.md#prefix-operators) `!` calls: the
   logical "not" of the value, `false` for `true` and `true` for `false`.
 
 ```

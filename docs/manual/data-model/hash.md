@@ -128,7 +128,8 @@ tag  ::= (component ".")* component ("@" version)? | string
   [`string`](string.md) (`"abc def"`, `""`), whose content is the tag. Such a
   hash is a value like any other, but FVAL1 cannot write it.
 * Nothing in a hash literal is a value position: neither the tag nor the
-  digits may be a [part](../flan/README.md#expressions), and a `(` in either
+  digits may be a [part](../flan/expressions.md#expressions), and a `(` in
+  either
   place is a syntax error. Flan has no form that makes a hash from a tag or
   bytes computed by an expression.
 

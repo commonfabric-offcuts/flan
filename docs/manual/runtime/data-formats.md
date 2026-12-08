@@ -57,7 +57,7 @@ Besides [a pickle's](../data-model/pickle.md#methods):
 * `.read(<stream>, <keyword>: <value>, ...)` -- Reads the next value
   from an input stream, in the format, or `void` if the input has none
   left. `<stream>` must be an object of class `InputStream`. It takes
-  the [keyword arguments](../flan/README.md#keyword-arguments)
+  the [keyword arguments](../flan/functions.md#keyword-arguments)
   [below](#the-read-keyword-arguments), all optional. Each call reads one
   value; with `toEnd: true`, that value is the whole rest of the input.
   `flanCode` takes no keyword arguments, and always reads the whole rest of

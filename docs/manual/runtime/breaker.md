@@ -2,7 +2,7 @@ Runtime library: breakers
 =========================
 
 A breaker is the [`object`](./object.md) that a
-[`block`](../flan/README.md#named-blocks-and-break) makes for the evaluation
+[`block`](../flan/blocks.md#named-blocks-and-break) makes for the evaluation
 of its block: calling its method `break` ends that evaluation at once, and
 the `block` produces what the call gives it. `break <name> => <expression>`
 and `break <name> => void` are such calls, and `breaker <name>` is the

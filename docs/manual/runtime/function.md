@@ -3,11 +3,11 @@ Runtime library: functions
 
 A function is an [`object`](./object.md) that can be called: `f(1, 2)` calls
 the function `f` with two arguments (see
-[calls](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)).
+[calls](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)).
 There are three sorts: the built-in function `iota`, which
 [`cap:`](./imports.md#cap) holds; the functions of
 [`core:tty`](./tty.md), also built in; and the functions a program makes, with a
-[function expression](../flan/README.md#functions), each one new when the
+[function expression](../flan/functions.md#functions), each one new when the
 expression is evaluated, with an `iota` of its own named after the
 function if it has a name.
 
@@ -25,7 +25,7 @@ parameters through that plus the count of its optional ones; or, if it has a
 rest parameter, at least the count of its required ones. A call with any
 other number is a runtime error naming the function (or not, for a function
 with no name). A function may also have
-[keyword parameters](../flan/README.md#keyword-arguments), each taking the
+[keyword parameters](../flan/functions.md#keyword-arguments), each taking the
 keyword argument of its keyword, required or optional, and a keyword rest
 parameter, which takes the keyword arguments no keyword parameter does, as a
 record; a call with a keyword argument the function has no keyword parameter
@@ -34,7 +34,7 @@ parameter takes, is a runtime error too. `iota` has no
 keyword parameters. What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
-[`void`](../flan/README.md#producing-void).
+[`void`](../flan/evaluation.md#producing-void).
 
 ## Methods
 
@@ -44,8 +44,8 @@ Besides [an object's](./object.md#methods):
   result. It takes as many arguments as the function does, and the keyword
   arguments it does. As with any call, the arguments may include spreads
   (`f(...xs)` calls `f` with the elements of `xs`),
-  [`?`-marked arguments](../flan/README.md#producing-void), and
-  [keyword arguments](../flan/README.md#keyword-arguments) (`f(1, k: 2)`),
+  [`?`-marked arguments](../flan/evaluation.md#producing-void), and
+  [keyword arguments](../flan/functions.md#keyword-arguments) (`f(1, k: 2)`),
   keyword spreads included (`f(1, ...: opts)`).
 
 ```
