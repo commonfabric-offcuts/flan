@@ -16,6 +16,7 @@ import { NodeBox } from '#p/NodeBox';
 import { OptItem } from '#p/OptItem';
 import { SpreadItem } from '#p/SpreadItem';
 import { TemplateTokenizer } from '#p/TemplateTokenizer';
+import { ReservedWords } from '#x/ReservedWords';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
@@ -184,6 +185,14 @@ export class LanguageParser extends LanguageValueParser {
    * a `break` or `continue` with none around it is a syntax error.
    */
   #loopDepth = 0;
+
+  /**
+   * @type {number} How many `while`s enclose the text being parsed outside
+   * the innermost function around it, which an unnamed `break` or
+   * `continue` cannot reach: its scope stops at a function's boundary. Kept
+   * so that one with no `while` in its function but one outside can say so.
+   */
+  #loopDepthOutsideFunction = 0;
 
   /**
    * @type {number} How many forms which nest an expression of their own in
@@ -1336,22 +1345,13 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Tells whether a statement's first token, just read, begins an import:
-   * the word `import` followed by a `{`. (`import` is no reserved word; it
-   * is a variable's name elsewhere.)
+   * the word `import`, a reserved word, which nothing else begins with.
    *
    * @param {Token} first The token.
    * @returns {boolean} Whether it begins an import.
    */
   #isImportStart(first) {
-    if ((first.kind !== 'word') || (first.text !== Import.KEYWORD)) {
-      return false;
-    }
-
-    const next = this._prot_peek();
-
-    // `import` is no reserved word, but a variable named `import` followed
-    // by a word is no expression, so the two begin a namespace import.
-    return next.isPunctuation('{') || (next.kind === 'word');
+    return (first.kind === 'word') && (first.text === Import.KEYWORD);
   }
 
   /**
@@ -1888,6 +1888,27 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Checks that an operand which is the left operand of a comparison or of
+   * `as` is not a prefix operator's form without parentheses (`!a == b`,
+   * `-x as Int`), which is a mixing of the two operators, as with `??`. A
+   * presence test (`a? == b`) is no prefix operator, and stands.
+   *
+   * @param {ParsedExpression & { operator: ?string }} operand The left
+   *   operand, with the operator after it.
+   * @param {object} location Where the operator is.
+   */
+  #checkNoPrefixLeft(operand, location) {
+    const prefixOp = this.#prefixForms.get(/** @type {*} */ (operand.node));
+
+    // A presence test (`a?`, marked `?` here, as before a `??`) is written
+    // after its operand, so `a? == b` reads only as `(a?) == b`.
+    if ((prefixOp !== undefined) && (prefixOp !== '?')) {
+      throw FlanSyntaxError.mixedOperators(
+        prefixOp, /** @type {string} */ (operand.operator), location);
+    }
+  }
+
+  /**
    * Parses the rest of an expression whose first operand ended at a
    * comparison or boolean operator: the operators and operands that follow,
    * each operator a comparison operator or one of `&&` and `||`, joined by
@@ -1935,17 +1956,12 @@ export class LanguageParser extends LanguageValueParser {
       } else if ((cluster === 'comparison') && (ops.length !== 0)
         && (operators.get(ops[ops.length - 1])?.cluster === 'comparison')) {
         throw FlanSyntaxError.chainedComparisons(location);
-      } else if (operand.operator === Intrinsics.INSTANCEOF_KEYWORD) {
-        // A prefix operator's form as the left of `instanceof` must be in
-        // parentheses: `!x instanceof C` would be `(!x) instanceof C`, a test
-        // of a `boolean`, where `!(x instanceof C)` is what was most likely
-        // meant. So we take it as mixing the two operators.
-        const prefixOp = this.#prefixForms.get(/** @type {*} */ (operand.node));
-
-        if (prefixOp !== undefined) {
-          throw FlanSyntaxError.mixedOperators(
-            prefixOp, operand.operator, location);
-        }
+      } else if (cluster === 'comparison') {
+        // A prefix operator's form as the left operand of a comparison must
+        // be in parentheses: `!a == b` would be `(!a) == b`, and `!x
+        // instanceof C` `(!x) instanceof C`, where `!(a == b)` is as likely
+        // meant. So we take it as mixing the two operators, as `??` does.
+        this.#checkNoPrefixLeft(operand, location);
       }
 
       ops.push(operand.operator);
@@ -2070,6 +2086,10 @@ export class LanguageParser extends LanguageValueParser {
         throw FlanSyntaxError.mixedOperators(
           /** @type {string} */ (first.operator), operand.operator,
           token.location);
+      } else if (cluster === 'coercion') {
+        // As for a comparison (see `#parseLogical`): `!x as C` would be
+        // `(!x) as C`. An arithmetic operand may be signed (`-a + b`).
+        this.#checkNoPrefixLeft(operand, token.location);
       }
 
       ops.push(operand.operator);
@@ -2845,6 +2865,12 @@ export class LanguageParser extends LanguageValueParser {
       this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
     }
 
+    // An unnamed `break` or `continue` in the body refers only to a loop
+    // in the same function, so the loops outside are out of its reach.
+    const outerLoopDepth = this.#loopDepth;
+
+    this.#loopDepthOutsideFunction += outerLoopDepth;
+    this.#loopDepth = 0;
     this.#nesting++;
 
     try {
@@ -2863,6 +2889,8 @@ export class LanguageParser extends LanguageValueParser {
       }
     } finally {
       this.#nesting--;
+      this.#loopDepth                 = outerLoopDepth;
+      this.#loopDepthOutsideFunction -= outerLoopDepth;
       usesReturn     = this.#returnUses.pop();
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
@@ -3333,8 +3361,11 @@ export class LanguageParser extends LanguageValueParser {
         ? this.#enclosingBlockNamedAhead()
         : null;
 
-      throw FlanSyntaxError.loopEscapeOutsideLoop(
-        word, keyword.location, blockName);
+      throw (this.#loopDepthOutsideFunction === 0)
+        ? FlanSyntaxError.loopEscapeOutsideLoop(
+          word, keyword.location, blockName)
+        : FlanSyntaxError.loopEscapeOutsideFunctionLoop(
+          word, keyword.location);
     }
 
     const targetSpan = this.#spanOf(keyword.position);
@@ -3781,6 +3812,10 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseThrowRest(token, inList, closer, commaEnds);
         } else if (token.text === Call.NEW_KEYWORD) {
           return this.#parseNewRest(token);
+        } else if (token.text === Import.KEYWORD) {
+          // An import begins a statement at a program's top; anywhere an
+          // operand is wanted, it is misplaced.
+          throw FlanSyntaxError.importNotAtTop(token.location);
         } else if (token.text === Class.THIS_NAME) {
           if (!this.#thisAllowed) {
             throw FlanSyntaxError.thisNotAllowed(token.location);
@@ -5069,26 +5104,13 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Indicates whether a word is reserved, and so cannot be a variable's
-   * name: one the value syntax reserves, or the word which begins a
-   * declaration.
+   * name (see {@link ReservedWords}).
    *
    * @param {string} word The word.
    * @returns {boolean} `true` iff it is reserved.
    */
   static #isReservedWord(word) {
-    return (word === VarDef.KEYWORD) || (word === VarDef.LET_KEYWORD)
-      || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
-      || (word === Block.BREAKER_KEYWORD) || (word === Block.KEYWORD)
-      || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
-      || (word === Loop.CONTINUE_KEYWORD) || (word === FunctionNode.KEYWORD)
-      || (word === FunctionNode.RETURN_KEYWORD)
-      || (word === Try.KEYWORD) || (word === Try.CATCH_KEYWORD)
-      || (word === Try.FINALLY_KEYWORD) || (word === Throw.KEYWORD)
-      || (word === Call.NEW_KEYWORD)
-      || (word === Class.KEYWORD) || (word === Class.FINAL_KEYWORD)
-      || (word === Class.PUBLIC_KEYWORD) || (word === Class.THIS_NAME)
-      || Intrinsics.WORD_OPERATORS.includes(word)
-      || LanguageValueParser.RESERVED_WORDS.includes(word);
+    return ReservedWords.has(word);
   }
 
   /**

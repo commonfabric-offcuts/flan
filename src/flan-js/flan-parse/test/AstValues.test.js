@@ -152,7 +152,7 @@ describe('Flan AST nodes as values', () => {
   test('round-trips through FVAL1 to an equal value', () => {
     for (const source of [
       'const a = [1, (it), void * 2, { b: void, ...it }]; a.f(...it)[0]',
-      'it ?? 1 ?? -it.x; !it == #"t" (it); it(1, it.g)',
+      'it ?? 1 ?? -it.x; (!it) == #"t" (it); it(1, it.g)',
       '#ident("a b").c; "😀".length'
     ]) {
       const program = FlanParser.parseBlock(source, 'some/path');

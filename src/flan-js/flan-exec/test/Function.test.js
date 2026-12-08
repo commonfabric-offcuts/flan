@@ -301,9 +301,11 @@ describe('Function', () => {
     test.each([
       ['block k { const f = fn () { break k => @out }; f(); => @never }',
         'out'],
-      ['while (true) { (fn () { break @done })() }', 'done'],
+      ['block out { while (true) { (fn () { break out => @done })() } }',
+        'done'],
       ['{ const each = fn (f) => f(); '
-        + '=> while (true) { each(fn () { break @passed }) } }', 'passed']
+        + '=> block out { while (true) { each(fn () { break out => @passed }) } } }',
+      'passed']
     ])('escapes out of the function: `%s`', (text, name) => {
       expect(evaluate(text).string).toBe(name);
     });
@@ -318,10 +320,12 @@ describe('Function', () => {
 
     const lateReturn = '{ const late = fn () { if (false) { return }; '
       + '=> #ident("break return") }; => late().break(1) }';
-    const lateBreak =
-      '{ const late = while (true) { break fn () { break } }; => late() }';
-    const lateContinue =
-      '{ const late = while (true) { break fn () { continue } }; => late() }';
+    // An unnamed `break` or `continue` cannot reach a loop out of a
+    // function (a syntax error), so these reach the loop's breakers by name.
+    const lateBreak = '{ const late = while (true) { break fn () '
+      + '{ #ident("break break").break() } }; => late() }';
+    const lateContinue = '{ const late = while (true) { break fn () '
+      + '{ #ident("break continue").break() } }; => late() }';
 
     test.each([
       [lateReturn, 'Cannot return: its function call has finished.'],

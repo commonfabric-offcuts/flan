@@ -506,10 +506,12 @@ Each of these is located at the start of the offending token.
   [coercion operator](./operators.md#the-coercion-operator-as) `as` and any
   other (`x as Int + 1`). The operators are named in the order
   written. Located at the second. Also a
-  [prefix operator](./operators.md#prefix-operators)'s form directly before a
-  `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`, and a
-  [presence test](./operators.md#the--operator) directly before one (`a? ??
-  b`). Located at the `??`.
+  [prefix operator](./operators.md#prefix-operators)'s form as the left
+  operand of a comparison, of `as`, or of `??` (`!a == b`, `-x as Float`,
+  `!a ?? b`), which is written with parentheses for the meaning wanted
+  (`!(a == b)` or `(!a) == b`), and a
+  [presence test](./operators.md#the--operator) directly before a `??` (`a?
+  ?? b`). Located at the operator after the form.
 * ``Cannot use `<operator>` in an operand marked with `?` without
   parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
   marked with a prefix `?`: an
@@ -566,10 +568,9 @@ Each of these is located at the start of the offending token.
   [prelude](../runtime/imports.md#the-command-line-prelude) included), in a
   run of function statements or not, or which the same import binds
   already. Located at the second declaration's name.
-* ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
-  name is `const`, `let`, `if`, `else`, `block`, `breaker`, `while`,
-  `break`, `continue`, `fn`, `return`, `as`, `void`, or a keyword value. Located at
-  the word.
+* ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration
+  (of a variable, a parameter, a function, or a class) whose name is a
+  [reserved word](./grammar.md#reserved-words). Located at the word.
 * ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
   it.`` -- A `let` declaration with no `=` and expression, of a name not
   marked with `?`. Located at the name.
@@ -652,6 +653,12 @@ Each of these is located at the start of the offending token.
   it, followed by what ends the `break`, the message instead ends ``; to
   break the block `<name>`, write `break <name> => <value>` or `break <name>
   => void`.``
+* ``Cannot use `<word>` here: no loop encloses it in this function.`` -- A
+  `break` (not a named one) or `continue` (`<word>`) in a function with no
+  [`while`](./blocks.md#while) around it within the function, though one
+  encloses the function: an unnamed `break`'s or `continue`'s scope stops at
+  a function's boundary. Located at the word. (A named `break` reaches out
+  of a function.)
 * ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
   same line.`` -- The word `catch` or `finally` (`<word>`) anywhere but
   after a [`try`](./try-and-throw.md#errors-as-values-try-and-throw)'s block
@@ -902,6 +909,10 @@ keyword:
   `Function`, the `Class` itself), or the nearest one with a path.
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
   variables and helper functions of one name.
+* ``Cannot use `<word>` here: no loop encloses it in this function.`` -- a
+  `Function` which refers to a loop's breaker (`break break` or `break
+  continue`, which a `while` binds) from outside itself, as an unnamed
+  `break` or `continue` there would; located at the `Function`.
 
 ## JSON syntax errors
 

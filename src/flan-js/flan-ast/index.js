@@ -13,6 +13,7 @@ export { Intrinsics } from '#x/Intrinsics';
 export { IsVoid } from '#x/IsVoid';
 export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
+export { LoopBreaks } from '#x/LoopBreaks';
 export { Program } from '#x/Program';
 export { Throw } from '#x/Throw';
 export { Try } from '#x/Try';
