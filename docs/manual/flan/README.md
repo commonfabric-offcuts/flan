@@ -92,6 +92,8 @@ The specification is in these pages, in this order:
   * [Producing `void`](./evaluation.md#producing-void)
   * [Errors](./evaluation.md#errors)
 * [Grammar](./grammar.md)
+  * [Reserved words](./grammar.md#reserved-words)
+  * [Productions](./grammar.md#productions)
 
 ## References
 

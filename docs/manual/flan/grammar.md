@@ -19,6 +19,26 @@ parenthesized expression; `property` also takes `"void"` as its value, a
 `formPayload`, a pickle's payload, takes an `expression` between its
 parentheses.
 
+## Reserved words
+
+A reserved word names nothing a program names with an identifier: no
+variable, parameter, function, class, keyword, or block. Written where a
+name is wanted, one is a syntax error (``Cannot declare `<word>`: it is a
+reserved word.``, and the like); a name of any text at all, a reserved word
+included, can still be written
+[`#ident("<name>")`](./expressions.md#expressions). This table is the one
+list of them; the implementation's list is checked against it.
+
+| Kind | Words |
+|---|---|
+| Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void` |
+| Statements and keyword forms | `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
+| Errors as values | `try`, `catch`, `finally`, `throw` |
+| Construction and classes | `new`, `class`, `final`, `public`, `this` |
+| Operator words | `as`, `instanceof` |
+
+## Productions
+
 ```
 topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
 import         ::= "import" "{" binding ("," binding)* ","? "}" "from" source

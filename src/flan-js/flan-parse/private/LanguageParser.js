@@ -10,6 +10,8 @@ import {
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
+import { ReservedWords } from '#x/ReservedWords';
+
 import { KeywordItem } from '#p/KeywordItem';
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
@@ -5069,26 +5071,13 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Indicates whether a word is reserved, and so cannot be a variable's
-   * name: one the value syntax reserves, or the word which begins a
-   * declaration.
+   * name (see {@link ReservedWords}).
    *
    * @param {string} word The word.
    * @returns {boolean} `true` iff it is reserved.
    */
   static #isReservedWord(word) {
-    return (word === VarDef.KEYWORD) || (word === VarDef.LET_KEYWORD)
-      || (word === If.KEYWORD) || (word === If.ELSE_KEYWORD)
-      || (word === Block.BREAKER_KEYWORD) || (word === Block.KEYWORD)
-      || (word === Loop.WHILE_KEYWORD) || (word === Loop.BREAK_KEYWORD)
-      || (word === Loop.CONTINUE_KEYWORD) || (word === FunctionNode.KEYWORD)
-      || (word === FunctionNode.RETURN_KEYWORD)
-      || (word === Try.KEYWORD) || (word === Try.CATCH_KEYWORD)
-      || (word === Try.FINALLY_KEYWORD) || (word === Throw.KEYWORD)
-      || (word === Call.NEW_KEYWORD)
-      || (word === Class.KEYWORD) || (word === Class.FINAL_KEYWORD)
-      || (word === Class.PUBLIC_KEYWORD) || (word === Class.THIS_NAME)
-      || Intrinsics.WORD_OPERATORS.includes(word)
-      || LanguageValueParser.RESERVED_WORDS.includes(word);
+    return ReservedWords.has(word);
   }
 
   /**
