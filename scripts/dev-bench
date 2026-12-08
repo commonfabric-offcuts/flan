@@ -14,7 +14,7 @@
 #
 # Runs every package's benchmark cases (`bench/*.bench.js` in each package of
 # the built tree `out/flan-js`: the FVAL1, FVJ1, and JSON writers and
-# readers, Flan's literals and constructions read as programs, and `fvi`'s
+# readers, Flan's literals and computed values read as programs, and `fvi`'s
 # per-value loop, in-process, and hashing with `.hash`) over a set of
 # generated documents (a record-heavy array, an array of numbers, an array of
 # long strings, a stream of small values, a record-heavy array with tags for
