@@ -32,8 +32,9 @@ import { Variable } from '#x/Variable';
  *   sideRefs: ReadonlyArray<string> }} StaticsExec
  * A class's static members, translated: its class variables (each with an
  * initializer), its static methods, and its static helper functions; and
- * the names of those of them which its objects' code refers to, with
- * class-side references (`class.<name>`).
+ * the names of those of its class variables, static helper functions, and
+ * static methods which its objects' code refers to, with class-side
+ * references (`class.<name>`).
  */
 
 /**
@@ -53,8 +54,9 @@ import { Variable } from '#x/Variable';
  * initializer calls) is an error, which {@link #pendingErrorElseNull} finds,
  * only once a reference has found `void`. The class-side references of its
  * objects' code (`class.<name>`) are bound then too, in the scope its
- * objects' code runs in, each to the class variable's slot or the static
- * helper function its static code has under the name alone.
+ * objects' code runs in, each to the class variable's slot, the static
+ * helper function, or the static method (a function bound to the class, as
+ * the class's own call of it would find).
  *
  * Making an object: a fresh `FabricUserObject`, with an `iota` from the
  * class's vat; an environment for its code, the class's scope with `this`
@@ -95,8 +97,9 @@ export class ClassExec {
   #staticHelpers;
 
   /**
-   * @type {ReadonlyArray<string>} The class variables and static helper
-   * functions its objects' code refers to with class-side references.
+   * @type {ReadonlyArray<string>} The class variables, static helper
+   * functions, and static methods its objects' code refers to with
+   * class-side references.
    */
   #sideRefs;
 
@@ -262,10 +265,14 @@ export class ClassExec {
         const slot     = slots.get(name);
         const sideName = Class.sideNameOf(name);
 
-        oenv = (slot === undefined)
-          ? oenv.with(sideName, /** @type {BaseFabricValue} */ (
-            cenv.lookup(name)))
-          : oenv.withVariable(sideName, slot);
+        if (slot !== undefined) {
+          oenv = oenv.withVariable(sideName, slot);
+        } else {
+          // A static helper function, or else a static method, each a
+          // function bound to the class.
+          oenv = oenv.with(sideName, /** @type {BaseFabricValue} */ (
+            methods.get(name) ?? cenv.lookup(name)));
+        }
       }
 
       objScope.env = oenv;

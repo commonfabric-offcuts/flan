@@ -280,9 +280,34 @@ $ flan --eval 'try { class A { static const a = A.f(); static public f() => b; s
 
 #
 # A class-side reference, `class.<name>`, in an object's code, names a class
-# variable or static helper function of the class whose body it is in (the
-# nearest).
+# variable, static helper function, or static method of the class whose body
+# it is in (the nearest): lexically, where `this.class` is the object's
+# class. A static method is a function bound to the class.
 #
+
+$ flan --eval 'class Point { const x; constructor(x) {}; static public of(x) => new Point(x); static public me() => this; static public "get unit"() => 1; public shifted() => class.of(x + class."get unit"()); public same() => [class.me() == Point, this.class.me() == Point]; public getX() => x }; => [new Point(1).shifted().getX(), new Point(1).same()]'
+[
+  2,
+  [
+    true,
+    true
+  ]
+]
+--
+
+$ flan --eval 'class P { static public "get c"() => 2; public m() => class.c }'
+--
+stderr:
+program:1:55: Cannot use `class.c`: class `P` has no class variable, static helper function, or static method `c`.
+--
+exit 1
+
+$ flan --eval 'class P { static fn h() => 1; static public h() => 2 }'
+--
+stderr:
+program:1:38: Cannot name static method `h` like a static helper function.
+--
+exit 1
 
 $ flan --eval 'class P { static const k = 10; static fn twice(n) => n * 2; const a = class.k; constructor() {}; public m() { fn g() => class.twice(a); => [a, g(), class.k] } }; => new P().m()'
 [
@@ -499,14 +524,14 @@ exit 1
 $ flan --eval 'class A { static const k = 1; public f() => class.z }'
 --
 stderr:
-program:1:45: Cannot use `class.z`: class `A` has no class variable or static helper function `z`.
+program:1:45: Cannot use `class.z`: class `A` has no class variable, static helper function, or static method `z`.
 --
 exit 1
 
 $ flan --eval 'class A { public f() => class.k }'
 --
 stderr:
-program:1:25: Cannot use `class.k`: class `A` has no class variable or static helper function `k`.
+program:1:25: Cannot use `class.k`: class `A` has no class variable, static helper function, or static method `k`.
 --
 exit 1
 

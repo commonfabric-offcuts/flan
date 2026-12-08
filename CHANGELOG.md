@@ -20,8 +20,11 @@ Changelog
   before its initializer has run is a runtime error,
   `core.problem.ClassVariableNotInitialized@1 { class, name }`. In an
   object's code, a class-side reference, `class.<name>`, names a class
-  variable or static helper function of the class whose body it is in (the
-  nearest), parsing to the `VarRef` of `class.<name>`; it is a syntax error
+  variable, static helper function, or static method (`class.origin()`,
+  bound to the class) of the class whose body it is in (the nearest,
+  lexically, where `this.class` is the object's class), parsing to the
+  `VarRef` of `class.<name>`; a static method is not named like a static
+  helper function; it is a syntax error
   in static code, outside a class's body, or naming anything else, and
   `class` alone is no value. The `Class` AST node gains `classVars`,
   `staticMethods`, and `staticFuncs`. A class

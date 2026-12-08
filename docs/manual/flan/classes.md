@@ -275,8 +275,9 @@ functions are named so. Neither names the other's: the class's code names
 the state of only the object it is the code of, as an object's names only
 its own. An object's code reaches its class's static side with a
 [class-side reference](#class-side-references), `class.<name>`, which names
-a class variable or a static helper function, and through the class's
-static methods, by the class's name (`Point.origin()`) or by `this.class`.
+a class variable, a static helper function, or a static method
+(`class.origin()`), and through the class itself, by its name
+(`Point.origin()`) or as `this.class`.
 Every bare name means the one thing everywhere in the class:
 no two of the instance variables, helper functions, class variables, and
 static helper functions have the same name.
@@ -339,7 +340,8 @@ which takes one argument, the value to convert. A class's other methods,
 those every class has (`name`, `superclass`, `op new`, `op instanceof
 from`, and those every object has), are found first, and no static method
 has one's name. No two static methods have the same name, and none is
-named like a class variable. A static method and a method of the class's
+named like a class variable or a static helper function (so that a
+[class-side reference](#class-side-references) names one member). A static method and a method of the class's
 objects may have the same name: they are methods of different objects.
 
 ```
@@ -362,42 +364,54 @@ object with the object's. It is a function like any other.
 
 ### Class-side references
 
-In an object's code, `class.<name>` names a class variable or a static
-helper function of the class: the one the class's static code names
-`<name>`. It is a **class-side reference**, the one way an object's code
-names a member of the class's static side other than through the class's
-methods. Which class it refers to is decided by where it is written: the
-class in whose body it is, the nearest one where one class statement is
-inside another's code. The name after the `.` is an identifier, or a
-string literal as after any `.`.
+In an object's code, `class.<name>` names a class variable, a static
+helper function, or a static method of the class. It is a **class-side
+reference**: a class variable's value, a static helper function, or a
+static method as a function bound to the class (so that `class.origin()`
+calls `origin` with the class as `this`). Which class it refers to is
+decided by where it is written: the class in whose body it is, the nearest
+one where one class statement is inside another's code. The name after
+the `.` is an identifier, or a string literal as after any `.`, and is the
+member's whole name: a static getter is `class."get count"`, which
+`class."get count"()` calls (where `Temperature.count` calls it through
+the class).
 
 ```
 $ flan --eval 'class Temperature {
   static const FREEZING = 32
   static fn toCelsius(f) => (f - 32) * 5 / 9
+  static public of(degrees) => new Temperature(degrees)
 
   const degrees
   constructor(degrees) {}
 
   public isFreezing() => degrees <= class.FREEZING
   public celsius() => class.toCelsius(degrees)
+  public warmer() => class.of(degrees + 10)
 }
 const t = new Temperature(50)
-=> [t.isFreezing(), t.celsius()]'
+=> [t.isFreezing(), t.celsius(), t.warmer().celsius()]'
 [
   false,
-  10
+  10,
+  15
 ]
 ```
 
+A class-side reference is lexical, where `this.class` is not: `class.of()`
+calls the `of` of the class whose body the call is written in, and
+`this.class.of()` calls the `of` of the object's class, found when the
+call is evaluated. The two are the same class for now, while a class has
+no subclasses (see [not yet](#not-yet)).
+
 The word `class` is no value: in an expression it is a syntax error but
 before `.` and a name. A class-side reference is used only in an object's
-code. The class's static code names its members bare, and a class-side
+code. The class's static code names its class variables and static helper
+functions bare, and its static methods through `this`, and a class-side
 reference there is a syntax error; so is one outside every class's body,
-or one naming anything but a class variable or a static helper function of
-the class (a static method is reached through the class, by its name or
-`this.class`). Nothing assigns a class variable, by a class-side reference
-or otherwise. A class variable read by a class-side
+or one naming anything but a class variable, a static helper function, or
+a static method of the class. Nothing assigns a class variable, by a
+class-side reference or otherwise. A class variable read by a class-side
 reference before its initializer has run is the same runtime error as one
 read by its bare name.
 
@@ -566,6 +580,7 @@ is broken:
 * ``Cannot declare class variable `<name>` without an initializer.``
 * ``Cannot define static method `<name>` twice.``
 * ``Cannot name static method `<name>` like a class variable.``
+* ``Cannot name static method `<name>` like a static helper function.``
 * ``Cannot define static method `<name>`: every class has a method of that
   name.`` (`name`, `superclass`, `op new`, `op instanceof from`, and those
   every object has)
@@ -582,8 +597,8 @@ is broken:
 * ``Cannot use helper function `<name>` in the class's static code.``
 * ``Cannot assign to class variable `<name>`.``
 * ``Cannot use `class.<name>` in the class's static code.``
-* ``Cannot use `class.<name>`: class `<class>` has no class variable or
-  static helper function `<name>`.``
+* ``Cannot use `class.<name>`: class `<class>` has no class variable,
+  static helper function, or static method `<name>`.``
 
 ```
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'

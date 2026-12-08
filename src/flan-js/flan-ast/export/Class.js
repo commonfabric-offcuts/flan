@@ -314,9 +314,9 @@ export class Class extends FabricPickle {
   /**
    * @type {string} The prefix of the name a class-side reference is made
    * under: `class.<name>`, in an object's code, refers to the class
-   * variable or static helper function `<name>` of the class whose code it
-   * is (the nearest around it), under the name `class.<name>`, which only
-   * `#ident()` could write otherwise.
+   * variable, static helper function, or static method `<name>` of the
+   * class whose code it is (the nearest around it), under the name
+   * `class.<name>`, which only `#ident()` could write otherwise.
    */
   static SIDE_PREFIX = 'class.';
 

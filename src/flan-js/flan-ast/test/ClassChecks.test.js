@@ -283,27 +283,35 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
   describe('class-side references', () => {
     const statics = { classVars: [{ name: 'k', expr: lit(1) }],
-      staticFuncs: [named('h', lit(1))] };
+      staticFuncs: [named('h', lit(1))],
+      staticMethods: [named('s', lit(1))] };
 
     test('passes an object\'s code naming the class\'s side', () => {
       expect(messageOf(sCls(statics, [{ name: 'x', expr: ref('class.k') }],
-        [named('m', ref('class.k'))], [named('f', ref('class.h'))])))
+        [named('m', ref('class.k')), named('n', ref('class.s'))],
+        [named('f', ref('class.h'))])))
         .toBeNull();
     });
 
     test('finds one naming no member of the class\'s side', () => {
       expect(messageOf(sCls(statics, [], [named('m', ref('class.z'))])))
-        .toBe('Cannot use `class.z`: class `C` has no class variable or '
-          + 'static helper function `z`.');
+        .toBe('Cannot use `class.z`: class `C` has no class variable, '
+          + 'static helper function, or static method `z`.');
       expect(messageOf(cls([], null, [named('m', ref('class.k'))])))
-        .toBe('Cannot use `class.k`: class `C` has no class variable or '
-          + 'static helper function `k`.');
+        .toBe('Cannot use `class.k`: class `C` has no class variable, '
+          + 'static helper function, or static method `k`.');
     });
 
     test('finds one in the class\'s static code', () => {
       expect(messageOf(sCls({ ...statics,
-        staticMethods: [named('s', ref('class.k'))] })))
+        staticMethods: [named('t', ref('class.k'))] })))
         .toBe('Cannot use `class.k` in the class\'s static code.');
+    });
+
+    test('finds a static method named like a static helper function', () => {
+      expect(messageOf(sCls({ staticFuncs: [named('h', lit(1))],
+        staticMethods: [named('h', lit(2))] })))
+        .toBe('Cannot name static method `h` like a static helper function.');
     });
 
     test('finds an assignment to one', () => {

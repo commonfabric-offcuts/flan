@@ -3290,12 +3290,13 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of a class-side reference, after the word `class`,
-   * which a `.` follows: `class.<name>`, which refers to the class variable
-   * or static helper function `<name>` of the class whose body it is in
-   * (the nearest), under the name `class.<name>` (see `Class.SIDE_PREFIX`).
-   * Outside every class's body it is a syntax error; inside one, which of
-   * the class's code may make one, and what it may name, is `ClassChecks`'s
-   * (an object's code, and a member of the class's static side).
+   * which a `.` follows: `class.<name>`, which refers to the class
+   * variable, static helper function, or static method `<name>` of the
+   * class whose body it is in (the nearest), under the name
+   * `class.<name>` (see `Class.SIDE_PREFIX`). Outside every class's body it
+   * is a syntax error; inside one, which of the class's code may make one,
+   * and what it may name, is `ClassChecks`'s (an object's code, and a
+   * member of the class's static side).
    *
    * @param {Token} keyword The word `class`, just read.
    * @returns {VarRef} The reference.

@@ -57,8 +57,9 @@ import { FreeVariables } from '#x/FreeVariables';
  *   function used, before it (or, for `this` and a helper, every one) is
  *   assigned.
  * * Nothing outside the constructor assigns an instance variable.
- * * A static method's name is no class variable's, no other static
- *   method's, and none of the methods every class has; the static methods
+ * * A static method's name is no class variable's, no static helper
+ *   function's, no other static method's, and none of the methods every
+ *   class has; the static methods
  *   named for getters and operators follow the same rules as an object's,
  *   but for `op as from`, which a class may define (and which takes one
  *   argument).
@@ -70,8 +71,9 @@ import { FreeVariables } from '#x/FreeVariables';
  *   code names no class variable or static helper function, which are the
  *   class's. Nothing assigns a class variable.
  * * A class-side reference, `class.<name>`, is made only in an object's
- *   code (not in the class's static code), and names a class variable or a
- *   static helper function of the class; nothing assigns one. (One in the
+ *   code (not in the class's static code), and names a class variable, a
+ *   static helper function, or a static method of the class; nothing
+ *   assigns one. (One in the
  *   code of a class inside the class's is that class's.)
  */
 export class ClassChecks {
@@ -311,6 +313,8 @@ export class ClassChecks {
    */
   static #checkStatics(node, path) {
     const cvars        = new Set(node.classVars.map((v) => v.name));
+    const staticFuncs  = new Set(node.staticFuncs.map((f) =>
+      /** @type {string} */ (f.name)));
     const problem      = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
@@ -329,6 +333,10 @@ export class ClassChecks {
         return problem(
           `Cannot name static method \`${shown}\` like a class variable.`,
           m.span, at);
+      } else if (staticFuncs.has(name)) {
+        // One name, one member, as a class-side reference names it.
+        return problem(`Cannot name static method \`${shown}\` like a `
+          + 'static helper function.', m.span, at);
       } else if (ClassChecks.#universalClassNames().has(name)) {
         return problem(`Cannot define static method \`${shown}\`: every `
           + 'class has a method of that name.', m.span, at);
@@ -389,6 +397,8 @@ export class ClassChecks {
     const cvars       = new Set(node.classVars.map((v) => v.name));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
+    const staticMeths = new Set(node.staticMethods.map((m) =>
+      /** @type {string} */ (m.name)));
     const problem     = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
@@ -458,16 +468,17 @@ export class ClassChecks {
       }
     }
 
-    // A class-side reference names a class variable or a static helper
-    // function, in an object's code: the reference which the class's own
-    // static code would make by the name alone.
+    // A class-side reference names a class variable, a static helper
+    // function, or a static method, in an object's code.
     const sideProblemOf = (/** @type {string} */ name,
         /** @type {string} */ member, /** @type {boolean} */ isStatic) => {
       if (isStatic) {
         return `Cannot use \`${name}\` in the class's static code.`;
-      } else if (!cvars.has(member) && !staticFuncs.has(member)) {
+      } else if (!cvars.has(member) && !staticFuncs.has(member)
+          && !staticMeths.has(member)) {
         return `Cannot use \`${name}\`: class \`${node.name}\` has no class `
-          + `variable or static helper function \`${member}\`.`;
+          + 'variable, static helper function, or static method '
+          + `\`${member}\`.`;
       }
 
       return null;

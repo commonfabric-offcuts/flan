@@ -808,8 +808,8 @@ export class Translator {
   /**
    * Gets the members of a class's static side which its objects' code
    * refers to with class-side references (`class.<name>`), which
-   * `ClassChecks` has checked are its class variables and static helper
-   * functions.
+   * `ClassChecks` has checked are its class variables, static helper
+   * functions, and static methods.
    *
    * @param {Class} node The class statement.
    * @returns {Array<string>} The members' names, each once.

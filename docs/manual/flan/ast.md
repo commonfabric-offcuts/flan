@@ -282,21 +282,22 @@ of `classVars` to a variable of its own (the class's slot of it), and each of
 that scope as a `Function` would be, bound to the class under its name; the
 [class-side references](./classes.md#class-side-references) of the class's
 objects' code bound, in the scope that code runs in (the block's, with them),
-each `class.<name>` to the variable of `<name>` of `classVars` or the function
-of `<name>` of `staticFuncs`; and, once every class of the `funcs` is that
-far, each of `classVars`' `expr`s evaluated in that scope, in order, and
-assigned to its class variable, class by class in the order of the `funcs`.
-The class's `op new` makes an object of it: a new object (taking the next
-`iota` sequence number, named `name` too); a scope inside the one its objects'
-code runs in, in which `this` is bound to the object, each instance variable
-to a variable of its own (the object's slot of it), and each helper function
-made as a block's `funcs` are, so that they can call each other; each method
-made in that scope as a `Function` would be, bound to the object under its
-name; then each of `vars`' `expr`s evaluated in that scope, in order, and
-assigned to its instance variable; then `construct` made in that scope and
-called with `new`'s arguments, its parameters named like an instance variable
-with no `expr` assigning that instance variable; and the object given. With no
-`construct`, `new` takes no arguments.
+each `class.<name>` to the variable of `<name>` of `classVars`, the function
+of `<name>` of `staticFuncs`, or the method of `<name>` of `staticMethods` (as
+bound to the class); and, once every class of the `funcs` is that far, each of
+`classVars`' `expr`s evaluated in that scope, in order, and assigned to its
+class variable, class by class in the order of the `funcs`. The class's `op
+new` makes an object of it: a new object (taking the next `iota` sequence
+number, named `name` too); a scope inside the one its objects' code runs in,
+in which `this` is bound to the object, each instance variable to a variable
+of its own (the object's slot of it), and each helper function made as a
+block's `funcs` are, so that they can call each other; each method made in
+that scope as a `Function` would be, bound to the object under its name; then
+each of `vars`' `expr`s evaluated in that scope, in order, and assigned to its
+instance variable; then `construct` made in that scope and called with `new`'s
+arguments, its parameters named like an instance variable with no `expr`
+assigning that instance variable; and the object given. With no `construct`,
+`new` takes no arguments.
 
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
@@ -323,9 +324,10 @@ with no `expr` assigning that instance variable; and the object given. With no
   helper functions. Not present if there are none.
 
 No name is the name of two among `vars`, `funcs`, `classVars`, and
-`staticFuncs`. In the code of `vars`' `expr`s, `construct`, `methods`, and
-`funcs`, the names `this`, each of `vars`' names, and each of `funcs`' names
-are bound as above, and `class.<name>` for each `<name>` of `classVars` and
+`staticFuncs`, nor of one of `staticMethods` and one of `staticFuncs`. In the
+code of `vars`' `expr`s, `construct`, `methods`, and `funcs`, the names
+`this`, each of `vars`' names, and each of `funcs`' names are bound as above,
+and `class.<name>` for each `<name>` of `classVars`, `staticMethods`, and
 `staticFuncs`; in the code of `classVars`' `expr`s, `staticMethods`, and
 `staticFuncs`, the names `this`, each of `classVars`' names, and each of
 `staticFuncs`' names are. A `class.<name>` reference in the code of a class

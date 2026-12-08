@@ -844,7 +844,8 @@ given as data too.
   which comes before what it needs is assigned, on some path. Located at
   the use.
 * ``Cannot define static method `<name>` twice.``, ``Cannot name static
-  method `<name>` like a class variable.``, and ``Cannot define static
+  method `<name>` like a class variable.``, ``Cannot name static method
+  `<name>` like a static helper function.``, and ``Cannot define static
   method `<name>`: every class has a method of that name.`` -- a static
   method's name; and the getter and operator errors above as they are for
   a static method named for a getter or an operator (``Cannot define
@@ -863,11 +864,11 @@ given as data too.
 * ``Cannot assign to class variable `<name>`.`` -- an assignment of a class
   variable, anywhere. Located at the assignment.
 * ``Cannot use `class.<name>` in the class's static code.``, and ``Cannot
-  use `class.<name>`: class `<class>` has no class variable or static
-  helper function `<name>`.`` -- a [class-side
+  use `class.<name>`: class `<class>` has no class variable, static helper
+  function, or static method `<name>`.`` -- a [class-side
   reference](./classes.md#class-side-references) in the class's static
-  code, which names its members bare, or one naming no class variable or
-  static helper function of the class. ``Cannot assign to `class.<name>`.``
+  code, which names its members otherwise, or one naming no class
+  variable, static helper function, or static method of the class. ``Cannot assign to `class.<name>`.``
   is the AST reader's alone (in text, ``Cannot assign to class variable
   `class.<name>`.`` is found as the assignment is read). Located at the
   use.

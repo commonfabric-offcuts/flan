@@ -325,6 +325,18 @@ describe('static members', () => {
       => new P().m()`)).toStrictEqual([10n, 20n, 10n]);
   });
 
+  test('`class.<name>` calls a static method, bound to the class', () => {
+    expect(runJs(`
+      class P {
+        static const k = 3
+        static public twice(n) => n * 2
+        static public me() => this
+        static public "get size"() => k
+        public m() => [class.twice(4), class.me() == P, class."get size"()]
+      }
+      => new P().m()`)).toStrictEqual([8n, true, 3n]);
+  });
+
   test('`class.<name>` is the nearest class\'s', () => {
     expect(runJs(`
       class P {
@@ -396,7 +408,9 @@ describe('static members', () => {
     ['class A { static const y = 1; static public f() => class.y }',
       /Cannot use `class.y` in the class's static code/],
     ['class A { static const y = 1; public f() => class.z }',
-      /class `A` has no class variable or static helper function `z`/],
+      /class `A` has no class variable, static helper function, or static method `z`/],
+    ['class A { static fn h() => 1; static public h() => 2 }',
+      /Cannot name static method `h` like a static helper function/],
     ['class A { static const y = 1; public f() { class.y = 2 } }',
       /Cannot assign to class variable `class.y`/],
     ['class A { public f() => class }', /or `class.<name>`/],
