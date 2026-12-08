@@ -15,16 +15,18 @@ import { AstPayload } from '#p/AstPayload';
  * One instance variable of a class: its name; whether it may hold `void`
  * (`const ?x`); its initializer, if it has one; and its doc comment's text,
  * if it has one and the parser kept it. A static variable (`static const`) is
- * the same, but always has an initializer.
+ * the same, but never has an initializer here: its initializer, if it has
+ * one, is an assignment in the class's static constructor.
  */
 
 /**
  * @typedef {{ staticVars?: ReadonlyArray<MemberVar>,
+ *   staticConstructor?: ?FlanFunction,
  *   staticMethods?: ReadonlyArray<FlanFunction>,
  *   staticFuncs?: ReadonlyArray<FlanFunction> }} ClassStatics
  * A class's static members, for {@link Class.of}: its static variables, its
- * static methods, and its static helper functions, each list empty if
- * omitted.
+ * static constructor (`null` if omitted), its static methods, and its static
+ * helper functions, each list empty if omitted.
  */
 
 /**
@@ -45,29 +47,33 @@ import { AstPayload } from '#p/AstPayload';
  * * Its helper functions (`instanceFuncs`), each a named `Function`:
  *   functions bound to each object, which the class's code calls by name.
  * * Its static members, the class's own: its static variables
- *   (`staticVars`, the `static const` declarations, each with an
- *   initializer), its static methods (`staticMethods`, the class object's
- *   own methods), and its static helper functions (`staticFuncs`, bound to
- *   the class).
+ *   (`staticVars`, the `static const` declarations); its static constructor
+ *   (`staticConstructor`), a `Function` with no name and no parameters, or
+ *   none: what runs once the class is made, which is its static variables'
+ *   initializers (each an assignment of its variable) and its static blocks
+ *   (`static { ... }`, each a block), in the order the class's text has
+ *   them; its static methods (`staticMethods`, the class object's own
+ *   methods); and its static helper functions (`staticFuncs`, bound to the
+ *   class).
  *
  * In the code of the constructor, the methods, and the helper functions,
  * `this` is the object (a reference to the name `this`), and an instance
  * variable's or a helper function's name refers to it. In the class's
- * static code (its static methods and static helper functions, and its
- * static variables' initializers), `this` is the class, and a static
- * variable's or a static helper function's name refers to it. What the
+ * static code (its static constructor, its static methods, and its static
+ * helper functions), `this` is the class, and a static variable's or a
+ * static helper function's name refers to it. What the
  * parser and the AST reader check of a class (that every instance variable
- * is assigned exactly once by its constructor, among other things) is
- * `ClassChecks`'s.
+ * is assigned exactly once by its constructor, and every static variable by
+ * its static constructor, among other things) is `ClassChecks`'s.
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { name, doc?, final?,
  * instanceVars?, instanceConstructor?, instanceMethods?, instanceFuncs?,
- * staticVars?, staticMethods?, staticFuncs? }` (see the manual's page on
- * Flan AST types), whose `name` is a `symbol`; whose `final`, the `boolean`
- * `true`, is there only for a class declared `final`; whose `instanceVars`
- * and `staticVars` are `array`s of records `{ name, opt?, expr?, doc? }`
- * (`expr` always there in `staticVars`); and whose lists are there only if
- * not empty. Make one with {@link Class.of}.
+ * staticVars?, staticConstructor?, staticMethods?, staticFuncs? }` (see the
+ * manual's page on Flan AST types), whose `name` is a `symbol`; whose
+ * `final`, the `boolean` `true`, is there only for a class declared
+ * `final`; whose `instanceVars` are records `{ name, opt?, expr?, doc? }`
+ * and `staticVars` records `{ name, opt?, doc? }`; and whose lists are there
+ * only if not empty. Make one with {@link Class.of}.
  */
 export class Class extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -96,6 +102,9 @@ export class Class extends FabricPickle {
 
   /** @type {ReadonlyArray<MemberVar>} The static variables. */
   #staticVars;
+
+  /** @type {?FlanFunction} The static constructor, or `null` for none. */
+  #staticConstructor;
 
   /** @type {ReadonlyArray<FlanFunction>} The static methods. */
   #staticMethods;
@@ -145,10 +154,17 @@ export class Class extends FabricPickle {
     }
 
     const {
-      staticVars = [], staticMethods = [], staticFuncs = []
+      staticVars = [], staticConstructor = null, staticMethods = [],
+      staticFuncs = []
     } = statics ?? {};
 
-    if (!Class.#isNamedFunctions(staticMethods)) {
+    if ((staticConstructor !== null)
+        && ((staticConstructor?.kind !== 'function')
+          || (staticConstructor.name !== null)
+          || (staticConstructor.params.length !== 0))) {
+      throw FlanArgError.mustBe('statics.staticConstructor',
+        'Function with no name and no parameters, or null');
+    } else if (!Class.#isNamedFunctions(staticMethods)) {
       throw FlanArgError.mustBe('statics.staticMethods',
         'Array<Function>, each named');
     } else if (!Class.#isNamedFunctions(staticFuncs)) {
@@ -157,9 +173,9 @@ export class Class extends FabricPickle {
     }
 
     const theVars       =
-      Class.#checkVars(instanceVars, 'instanceVars', false);
+      Class.#checkVars(instanceVars, 'instanceVars', true);
     const theStaticVars =
-      Class.#checkVars(staticVars, 'statics.staticVars', true);
+      Class.#checkVars(staticVars, 'statics.staticVars', false);
     const theStaticMeth = Object.freeze([...staticMethods]);
     const theStaticFns  = Object.freeze([...staticFuncs]);
     const theMethods = Object.freeze([...instanceMethods]);
@@ -196,6 +212,10 @@ export class Class extends FabricPickle {
       fields.push(['staticVars', Class.#varsValueOf(theStaticVars)]);
     }
 
+    if (staticConstructor !== null) {
+      fields.push(['staticConstructor', staticConstructor]);
+    }
+
     if (theStaticMeth.length !== 0) {
       fields.push(['staticMethods', AstPayload.array(theStaticMeth)]);
     }
@@ -216,9 +236,10 @@ export class Class extends FabricPickle {
 
     this.#instanceConstructor = instanceConstructor;
 
-    this.#staticVars    = theStaticVars;
-    this.#staticMethods = theStaticMeth;
-    this.#staticFuncs   = theStaticFns;
+    this.#staticVars        = theStaticVars;
+    this.#staticConstructor = staticConstructor;
+    this.#staticMethods     = theStaticMeth;
+    this.#staticFuncs       = theStaticFns;
   }
 
   //
@@ -237,10 +258,12 @@ export class Class extends FabricPickle {
 
   /**
    * @returns {boolean} Whether the class has any static members (static
-   * variables, static methods, or static helper functions).
+   * variables, a static constructor, static methods, or static helper
+   * functions).
    */
   get hasStatics() {
     return (this.#staticVars.length !== 0)
+      || (this.#staticConstructor !== null)
       || (this.#staticMethods.length !== 0)
       || (this.#staticFuncs.length !== 0);
   }
@@ -278,6 +301,11 @@ export class Class extends FabricPickle {
   /** @returns {?FlanSpan} The span, or `null` for none. */
   get span() {
     return this.#span;
+  }
+
+  /** @returns {?FlanFunction} The static constructor, or `null` for none. */
+  get staticConstructor() {
+    return this.#staticConstructor;
   }
 
   /** @returns {ReadonlyArray<FlanFunction>} The static helper functions. */
@@ -318,7 +346,8 @@ export class Class extends FabricPickle {
 
   /**
    * @type {string} The word which begins a static member of a class's body
-   * (`static const`, `static fn`, `static public`).
+   * (`static const`, `static fn`, `static public`, and a static block,
+   * `static { ... }`).
    */
   static STATIC_KEYWORD = 'static';
 
@@ -361,14 +390,14 @@ export class Class extends FabricPickle {
    *
    * @param {*} vars The variables.
    * @param {string} argName The name of the argument, for an error.
-   * @param {boolean} needsExpr Whether each must have an initializer (as a
-   *   static variable does).
+   * @param {boolean} allowsExpr Whether each may have an initializer (as an
+   *   instance variable may, and a static variable may not).
    * @returns {ReadonlyArray<MemberVar>} The same, checked and frozen.
    */
-  static #checkVars(vars, argName, needsExpr) {
-    const what = `array of \`{ name: string, opt?: boolean, `
-      + `expr${needsExpr ? '' : '?'}: expression, doc?: string }\`, no name `
-      + 'twice';
+  static #checkVars(vars, argName, allowsExpr) {
+    const what = 'array of `{ name: string, opt?: boolean, '
+      + `${allowsExpr ? 'expr?: expression, ' : ''}doc?: string }\`, no `
+      + 'name twice';
 
     if (!Array.isArray(vars)) {
       throw FlanArgError.mustBe(argName, what);
@@ -381,8 +410,8 @@ export class Class extends FabricPickle {
 
       if ((typeof name !== 'string') || names.has(name)
           || ((opt !== undefined) && (typeof opt !== 'boolean'))
-          || ((expr !== undefined) && !AstPayload.isExpression(expr))
-          || (needsExpr && (expr === undefined))
+          || ((expr !== undefined)
+            && (!allowsExpr || !AstPayload.isExpression(expr)))
           || ((doc !== undefined) && (typeof doc !== 'string'))) {
         throw FlanArgError.mustBe(argName, what);
       }

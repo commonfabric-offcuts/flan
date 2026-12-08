@@ -264,6 +264,12 @@ the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
 * The methods `new`, `as`, and `instanceof` call on the class, `op new`,
   `op as from`, and `op instanceof from`, are the class's own, not its
   objects'.
+* A class's static initialization, its static variables' initializers and
+  its static blocks (`static { ... }`), is one function, the class's static
+  constructor, called once when the class is made: each initializer, `static
+  const k = <expression>`, is the assignment `k = <expression>` there, and
+  each static block the block it is, in the order of the class's text (see
+  [static blocks](./classes.md#static-blocks)).
 * A [class-side reference](./classes.md#class-side-references),
   `class.x` or `class.m(...)`, is the getter call or method call `x.y` or
   `x.m(...)` would be, on a reference to the variable `class` (bound, in an

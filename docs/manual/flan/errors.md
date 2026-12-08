@@ -243,9 +243,11 @@ between the backticks instead, so a string shows with its double quotes, as in
     is required.
   * `` `=` `` -- after the name in a declaration.
   * `` `class` `` -- after `final`, which begins a class statement only.
-  * ``a class member (`const`, `constructor`, `public`, or `fn`) or `}` ``
-    -- in a [class](./classes.md)'s body, where a member or the body's end
-    is required.
+  * ``a class member (`const`, `constructor`, `public`, `fn`, or `static`)
+    or `}` `` -- in a [class](./classes.md)'s body, where a member or the
+    body's end is required.
+  * ``a static member (`const`, `public`, `fn`, or `{`) after `static` `` --
+    in a class's body, after `static`.
   * `a number` -- where a number is required: the count in `void * <N>` (in
     a program, where what follows the `*` can begin no expression), and
     the value of a `quant` (`#quant[si.meter@1: "1"]`, `#quant[si.meter@1: (1)]`).
@@ -783,8 +785,6 @@ given as data too.
   body. Located at the word `class`.
 * ``Cannot assign to `class.<name>`.`` -- an assignment to a class-side
   reference, which is a getter call. Located at the word `class`.
-* ``Cannot declare static variable `<name>` without an initializer.`` -- a
-  `static const` with no `=`. Located at the name.
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
   <word>`.`` -- `public static`, `const static`, or `fn static`. Located
   at `static`.
@@ -793,6 +793,9 @@ given as data too.
 * ``Cannot use `return` in a constructor.`` -- a `return` in the
   constructor's body (not counting the functions inside it). Located at
   the word `constructor`.
+* ``Cannot use `return` in a static block.`` -- a `return` in a [static
+  block](./classes.md#static-blocks) (not counting the functions inside
+  it). Located at the block's `static`.
 * ``Cannot declare `<name>` twice.`` (the
   [declaration](./declarations.md) error) -- two instance variables, or an
   instance variable and a helper function, or two helper functions, of one
@@ -865,9 +868,28 @@ given as data too.
   a static method named for a getter or an operator (``Cannot define
   static method `<name>`: no operator a class may define for itself calls
   it.``, and the like). Located at the method.
-* ``Cannot use static variable `<name>` in an initializer before it has a
-  value.`` -- a static variable's initializer naming itself or a static
-  variable declared after it. Located at the use.
+* ``Static variable `<name>` has no initializer, and no static block
+  assigns it.`` -- a static variable with no initializer which no static
+  block assigns. Located at the class.
+* ``Static variable `<name>` is not assigned on every path through the
+  static blocks.`` -- one which a static block assigns on some paths
+  through the class's static initialization but not all (see [static
+  blocks](./classes.md#static-blocks)). Located at the static
+  initialization.
+* ``Cannot assign static variable `<name>` twice.`` -- a second assignment
+  of a static variable on a path, which includes an assignment of one which
+  has an initializer. Located at the assignment.
+* ``Cannot assign static variable `<name>` here: a static block assigns one
+  only in a statement of its body, or of a block of an `if` there.`` -- an
+  assignment of a static variable in a static block's loop, `try`, named
+  block, expression, or function. Located at the assignment.
+* ``Cannot declare `<name>` in a static block: it is a static variable's
+  name.`` -- a declaration in a static block (not counting the functions
+  inside it) of a static variable's name. Located at the block declaring it.
+* ``Cannot use static variable `<name>` before it is assigned.`` -- an
+  initializer or a static block reading a static variable, by its name or
+  through a reference to the class, before the static initialization
+  assigns it. Located at the use.
 * ``Cannot use instance variable `<name>` in the class's static code.``,
   ``Cannot use helper function `<name>` in the class's static code.``,
   ``Cannot use static variable `<name>` outside the class's static
@@ -875,8 +897,9 @@ given as data too.
   class's static code.`` -- one side of a class's code naming a member of
   the other's (see [static members](./classes.md#static-members)). Located
   at the use.
-* ``Cannot assign to static variable `<name>`.`` -- an assignment of a static
-  variable, anywhere. Located at the assignment.
+* ``Cannot assign to static variable `<name>` outside a static block.`` --
+  an assignment of a static variable in the class's other code. Located at
+  the assignment.
 * ``Cannot use `class.<name>` in the class's static code.`` -- a
   [class-side reference](./classes.md#class-side-references) in the
   class's static code, which names its members otherwise. Located at the
@@ -1274,8 +1297,8 @@ evaluated:
   arguments' errors.
 * ``Cannot use static variable `<name>` of class `<class>` before it is
   initialized.`` -- A reference to a [static
-  variable](./classes.md#static-variables) before its initializer has run,
-  from code which an earlier initializer called (located at the
+  variable](./classes.md#static-variables) before it is assigned, from code
+  which the class's static initialization called (located at the
   reference). Its problem is
   `core.problem.StaticVariableNotInitialized@1 { class, name }`, both
   symbols.

@@ -163,16 +163,10 @@ export class AstWalk {
           return got;
         }
 
-        for (let i = 0; i < node.staticVars.length; i++) {
-          const varGot = walk(node.staticVars[i].expr, inner, 'staticVars', i,
-            'expr');
-
-          if (varGot !== null) {
-            return varGot;
-          }
-        }
-
-        return walkAll(node.staticMethods, 'staticMethods', inner)
+        return ((node.staticConstructor === null)
+          ? null
+          : walk(node.staticConstructor, inner, 'staticConstructor'))
+          ?? walkAll(node.staticMethods, 'staticMethods', inner)
           ?? walkAll(node.staticFuncs, 'staticFuncs', inner);
       }
 

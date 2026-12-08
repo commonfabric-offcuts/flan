@@ -549,20 +549,6 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A static variable (`static const`) without an initializer, which every
-   * static variable has.
-   *
-   * @param {string} name The static variable's name.
-   * @param {object} location Where its name is.
-   * @returns {FlanSyntaxError} The error.
-   */
-  static staticVarWithoutInitializer(name, location) {
-    return new FlanSyntaxError(
-      `Cannot declare static variable \`${name}\` without an initializer.`,
-      location);
-  }
-
-  /**
    * The word `static` after another word which begins a class member
    * (`public static`, `const static`, `fn static`): `static` comes first.
    *
@@ -598,6 +584,18 @@ export class FlanSyntaxError extends FlanError {
   static returnInConstructor(location) {
     return new FlanSyntaxError(
       'Cannot use `return` in a constructor.', location);
+  }
+
+  /**
+   * A `return` in a static block of a class's body, which would leave the
+   * class's static constructor early.
+   *
+   * @param {object} location Where the block's `static` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static returnInStaticBlock(location) {
+    return new FlanSyntaxError(
+      'Cannot use `return` in a static block.', location);
   }
 
   /**

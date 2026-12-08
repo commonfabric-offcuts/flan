@@ -8,6 +8,8 @@ import { Loop } from '#x/Loop';
 /** @typedef {import('#x/Block').Block} BlockNode */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
+/** @typedef {import('#x/Function').Function} FlanFunction */
+
 /**
  * @typedef {'if'|'try'|'finally'|'while'|'block'|'namedBlock'}
  *   IgnoredConstruct
@@ -369,19 +371,14 @@ export class IgnoredResults {
           inner = { name: v.name, entry: null, parent: inner };
         }
 
-        for (const [field, vars] of
-          /** @type {Array<[string, ReadonlyArray<*>]>} */ (
-            [['instanceVars', node.instanceVars],
-              ['staticVars', node.staticVars]])) {
-          for (let i = 0; i < vars.length; i++) {
-            const { expr } = vars[i];
+        for (let i = 0; i < node.instanceVars.length; i++) {
+          const { expr } = node.instanceVars[i];
 
-            if (expr !== undefined) {
-              const found = visit(expr, null, inner, field, i, 'expr');
+          if (expr !== undefined) {
+            const found = visit(expr, null, inner, 'instanceVars', i, 'expr');
 
-              if (found !== null) {
-                return found;
-              }
+            if (found !== null) {
+              return found;
             }
           }
         }
@@ -394,6 +391,10 @@ export class IgnoredResults {
             AstWalk.step(path, 'instanceMethods'), inner, span)
           ?? IgnoredResults.#visitAll(node.instanceFuncs, null,
             AstWalk.step(path, 'instanceFuncs'), inner, span)
+          ?? ((node.staticConstructor === null)
+            ? null
+            : IgnoredResults.#visitStaticConstructor(node.staticConstructor,
+              AstWalk.step(path, 'staticConstructor'), inner, span))
           ?? IgnoredResults.#visitAll(node.staticMethods, null,
             AstWalk.step(path, 'staticMethods'), inner, span)
           ?? IgnoredResults.#visitAll(node.staticFuncs, null,
@@ -551,6 +552,49 @@ export class IgnoredResults {
       path:           Object.freeze(path),
       span
     });
+  }
+
+  /**
+   * Visits a class's static constructor, as a function: but each block among
+   * its body's statements (each a static block, as the parser makes it) is
+   * visited as a function's body is, its value not discarded, as the
+   * constructor's body's is not.
+   *
+   * @param {FlanFunction} node The static constructor.
+   * @param {?Array<string|number>} path Its path from the root, when
+   *   explaining; `null` when only finding.
+   * @param {?Scope} scope The names in scope around it.
+   * @param {?FlanSpan} span The nearest span around it.
+   * @returns {?IgnoredResult} The first found, or `null`.
+   */
+  static #visitStaticConstructor(node, path, scope, span) {
+    const body = node.expr;
+
+    if ((body.kind !== 'block') || (body.breaker !== null)
+        || (body.vars.length !== 0) || (body.funcs.length !== 0)) {
+      return IgnoredResults.#visit(node, null, path, scope, span);
+    }
+
+    const at = AstWalk.step(path, 'expr');
+
+    for (const [i, statement] of body.statements.entries()) {
+      const stPath = AstWalk.step(at, 'statements', i);
+      const found  = (statement.kind === 'block')
+        ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (statement),
+          null, stPath, scope, statement.span ?? span, true)
+        : IgnoredResults.#visit(statement,
+          IgnoredResults.#discarding(stPath, null, false), stPath, scope,
+          span);
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    return (body.result === null)
+      ? null
+      : IgnoredResults.#visit(body.result, null,
+        AstWalk.step(at, 'result'), scope, span);
   }
 
   /**

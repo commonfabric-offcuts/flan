@@ -29,14 +29,16 @@ Each member is on a line of its own, or ended by a `;`, and is one of:
 * A **helper function**, `fn <name>(<params>) <block>`, or `=>` and an
   expression in place of the block.
 * A **static member**, the class's own rather than its objects': one of
-  the forms above but the constructor, after the word `static`. A **static
-  variable** is `static const <name> = <expression>`, a **static method**
-  `static public <name>(<params>) <block>`, and a **static helper
-  function** `static fn <name>(<params>) <block>` (see [static
-  members](#static-members)).
+  the forms above but the constructor, after the word `static`, or a
+  static block. A **static variable** is `static const <name>`, with an
+  optional initializer, a **static method** `static public
+  <name>(<params>) <block>`, a **static helper function** `static fn
+  <name>(<params>) <block>`, and a **static block** `static { <statements>
+  }`, any number of them (see [static members](#static-members)).
 
 The manual calls a class's own members **static** throughout: static
-variables, static methods, and static helper functions. This is deliberate.
+variables, static methods, static helper functions, and static blocks. This
+is deliberate.
 The classic object-oriented term for a static variable is "class variable",
 but Flan follows JavaScript's `static`, in its prose as in its syntax.
 
@@ -257,7 +259,8 @@ function's.
 
 In the constructor, the methods, and the helper functions, and the
 functions inside them, `this` is the object whose code is running. In the
-class's [static code](#static-members), it is the class. It is lexical, as
+class's [static code](#static-members), static blocks included, it is the
+class. It is lexical, as
 any variable is: a function made inside a method, and called later, has the
 same `this`. Anywhere else, including an instance variable's initializer,
 `this` is a syntax error.
@@ -272,9 +275,9 @@ functions. Each is written as the member it parallels, after the word
 static`).
 
 The class's **static code** is its static methods, its static helper
-functions, and its static variables' initializers, and the functions inside
-them. In it, `this` is the class, and the static variables and static helper
-functions are named by their bare names. A class's other code (its
+functions, its static variables' initializers, and its static blocks, and
+the functions inside them. In it, `this` is the class, and the static
+variables and static helper functions are named by their bare names. A class's other code (its
 constructor, methods, helper functions, and instance variables'
 initializers) is its objects', in which the instance variables and helper
 functions are named so. Neither names the other's by bare name: the
@@ -292,6 +295,11 @@ static helper functions have the same name.
 ```
 class Point {
   static const ORIGIN = new Point(0, 0)
+  static const UNIT
+
+  static {
+    UNIT = new Point(1, 1)
+  }
 
   const x
   const y
@@ -312,29 +320,94 @@ const o = Point.origin()
 ### Static variables
 
 A static variable is declared by a `static const` in the class's body,
-`static const x = <expression>` or `static const ?x = <expression>`, and
-always has an initializer. Its value is the class's, one for the class,
-never changing after it is assigned, and only the class's own code reads
-it: its static code by its bare name, and any of its code through a
-reference to the class (see [class-side
-references](#class-side-references)).
+`static const x` or `static const ?x`, with an optional initializer, `=
+<expression>`. Its value is the class's, one for the class, never changing
+after it is assigned, and only the class's own code reads it: its static
+code by its bare name, and any of its code through a reference to the class
+(see [class-side references](#class-side-references)).
 
-A class statement's static variables are initialized when it is evaluated,
-once the names of its run (see [the class
-statement](#classes)) are all bound, and once every class of the run has its
-static methods and static helper functions: class by class, in the order
-of the run, each class's initializers evaluated in the order they are
-declared, in its static scope. So an initializer may use the run's
-functions and classes, its own class included (`new Point(0, 0)` above), the
-class's static methods and static helper functions, `this`, and the static
-variables declared before it. It does not name the static variable it
-initializes, or one declared after it, which do not have values yet. A
-static variable read before its initializer has run (which only code called
-from an initializer can do) is a runtime error, ``Cannot use static variable
-`<name>` of class `<class>` before it is initialized.``, whose problem is
-`core.problem.StaticVariableNotInitialized@1 { class, name }`. An
-initializer which fails ends the evaluation of the run, as any statement's
-error does.
+Every static variable is assigned exactly once, when the class is made, and
+never changes after:
+
+* One with an initializer is assigned by it, and by nothing else.
+* One without is assigned by the class's static blocks, on every path
+  through them (see [static blocks](#static-blocks)).
+
+A static variable with neither is an error, as is an assignment of one
+anywhere else.
+
+### Static blocks
+
+A static block, `static { <statements> }`, is code which runs once, when
+the class is made, as a block does, with `this` the class. A class has any
+number of them. Each is a block of its own: what it declares is its own,
+and the next one does not see it.
+
+A class's **static initialization** is its static variables' initializers
+and its static blocks, evaluated in the order the class's text has them. It
+runs when the class statement is evaluated, once the names of its run (see
+[the class statement](#classes)) are all bound, and once every class of the
+run has its static methods and static helper functions: class by class, in
+the order of the run, each in its static scope. So an initializer or a
+static block may use the run's functions and classes, its own class
+included (`new Point(0, 0)` above), the class's static methods and static
+helper functions, `this`, and the static variables assigned before it.
+
+```
+$ flan --eval 'class Counter {
+  static const START = 10
+  static const steps
+  static const last
+
+  static {
+    const s = [1, 2, 3]
+    steps = s
+    last = START + s[2]
+  }
+
+  static public summary() => [START, steps, last]
+}
+=> Counter.summary()'
+[
+  10,
+  [
+    1,
+    2,
+    3
+  ],
+  13
+]
+```
+
+A static block assigns a static variable without an initializer with an
+assignment, `<name> = <expression>`, exactly once on every path through the
+static initialization, as the constructor assigns an instance variable
+(see [the constructor](#the-constructor)): the assignment is a statement of
+a static block's body, or of a block of an `if` there (and so on), never
+inside a loop, a `try`, a named block, an expression, or a function. The
+paths run through the static blocks in order, as one: a variable which one
+block assigns is assigned for the blocks after it, and a second assignment
+of it, in the same block or a later one, is an error. A static block comes
+after the declaration of each static variable it assigns, as an assignment
+comes after its variable's declaration. A static block has no `return`,
+and gives no value. A static block declares no name which is a static
+variable's.
+
+The static initialization reads no static variable before it is assigned,
+by its bare name or through a reference to the class (`Point.UNIT`): which
+the parser checks, as for the constructor. Unlike the constructor, it may
+use `this`, the static methods, and the static helper functions before
+every static variable is assigned, and a static variable read before it is
+assigned (which only code it calls can do) is a runtime error, ``Cannot use
+static variable `<name>` of class `<class>` before it is initialized.``,
+whose problem is `core.problem.StaticVariableNotInitialized@1 { class, name
+}`. An initializer or a static block which fails ends the evaluation of the
+run, as any statement's error does.
+
+JavaScript is the precedent for static blocks, as best we know: ECMAScript
+2022 added class static blocks, `static { ... }`, any number of which run
+in order with the class's static fields' initializers when the class is
+defined.
 
 ### Static methods
 
@@ -460,12 +533,12 @@ code. The class's static code names its static variables and static helper
 functions bare, and its static methods through `this` (or the class's
 name), and a class-side reference there is a syntax error, since `class`
 there would mean the class's own class; so is one outside every class's
-body, or an assignment to one. Nothing assigns a static variable, by any
-name. A static variable read through a reference to the class before its
-initializer has run is the same runtime error as one read by its bare
-name, and one named so in a static variable's initializer, by the class's
-name, before it is initialized, is the same syntax error as one named
-bare.
+body, or an assignment to one. Only its initializer or a static block
+assigns a static variable, by its bare name. A static variable read through
+a reference to the class before it is assigned is the same runtime error as
+one read by its bare name, and one named so in the static initialization,
+by the class's name, before it is assigned, is the same syntax error as one
+named bare.
 
 ## The class as an object
 
@@ -544,7 +617,7 @@ it may stand before a function statement, and in a class's body, before an
 instance or static variable, a method or static method, or a helper or static
 helper function (before its `static`), and before a parameter of the
 constructor, a method, or a function, as before any function's parameter.
-None stands before the constructor itself.
+None stands before the constructor itself, or before a static block.
 
 ```
 ---
@@ -568,7 +641,11 @@ class Point {
 ## The AST
 
 A class statement is a [`Class`](./ast.md#class) node, among its block's
-`funcs` as a function statement is. An AST read as data (with the
+`funcs` as a function statement is. Its static initialization is one
+function in it, its `staticConstructor`, in which each static variable's
+initializer is an assignment of the variable and each static block a block,
+in the order of the class's text; so `static const k = 1` and `static const
+k` with `static { k = 1 }` make the same node. An AST read as data (with the
 `flanCode` format's [AST reading](./ast.md#asts-from-data)) is checked for
 the rules above as a program's text is, each broken rule an error at its
 path.
@@ -589,7 +666,8 @@ is broken:
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
   <word>`.``
 * ``Cannot define a class's constructor twice.``
-* ``Cannot use `return` in a constructor.``
+* ``Cannot use `return` in a constructor.``; for a static block, ``Cannot
+  use `return` in a static block.``
 * ``Cannot define method `<name>` twice.``
 * ``Cannot name method `<name>` like an instance variable.``
 * ``Cannot define method `<name>`: every object has a method of that
@@ -629,7 +707,6 @@ is broken:
 * ``Cannot use helper function `<name>` before every instance variable is
   assigned.``
 * ``Cannot use instance variable `<name>` before it is assigned.``
-* ``Cannot declare static variable `<name>` without an initializer.``
 * ``Cannot define static method `<name>` twice.``
 * ``Cannot name static method `<name>` like a static variable.``
 * ``Cannot name static method `<name>` like a static helper function.``
@@ -640,14 +717,24 @@ is broken:
   for itself calls it.``
 * ``Cannot define static method `<name>` with these parameters: its
   operator passes <count>.``
-* ``Cannot use static variable `<name>` in an initializer before it has a
-  value.``
+* ``Static variable `<name>` has no initializer, and no static block
+  assigns it.``
+* ``Static variable `<name>` is not assigned on every path through the
+  static blocks.``
+* ``Cannot assign static variable `<name>` twice.`` (a static variable with
+  an initializer included)
+* ``Cannot assign static variable `<name>` here: a static block assigns one
+  only in a statement of its body, or of a block of an `if` there.``
+* ``Cannot declare `<name>` in a static block: it is a static variable's
+  name.``
+* ``Cannot use static variable `<name>` before it is assigned.`` (by its
+  bare name, or through a reference to the class)
 * ``Cannot use static variable `<name>` outside the class's static code.``
 * ``Cannot use static helper function `<name>` outside the class's static
   code.``
 * ``Cannot use instance variable `<name>` in the class's static code.``
 * ``Cannot use helper function `<name>` in the class's static code.``
-* ``Cannot assign to static variable `<name>`.``
+* ``Cannot assign to static variable `<name>` outside a static block.``
 * ``Cannot use `class.<name>` in the class's static code.``
 * ``Cannot use `<target>.<name>`: class `<class>` has no static method,
   static variable, or static helper function `<name>`.``, where `<target>`

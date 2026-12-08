@@ -58,7 +58,7 @@ fn add(
     [class statement](./classes.md).
   * In a class's body, before an instance or static variable, a method or
     static method, or a helper or static helper function (before its
-    `static`; not before the constructor).
+    `static`; not before the constructor or a static block).
   * Before a parameter of a function, in its parameter list.
 
   A doc comment anywhere else is a syntax error, and so is one with a blank

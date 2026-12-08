@@ -206,6 +206,9 @@ export class FlanAst {
           node.hasStatics
             ? {
               staticVars:    mapVars(node.staticVars),
+              staticConstructor: (node.staticConstructor === null)
+                ? null
+                : /** @type {*} */ (map(node.staticConstructor)),
               staticMethods: /** @type {*} */ (mapAll(node.staticMethods)),
               staticFuncs:   /** @type {*} */ (mapAll(node.staticFuncs))
             }

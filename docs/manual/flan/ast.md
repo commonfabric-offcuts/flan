@@ -280,9 +280,9 @@ made: a scope inside the block's, in which `this` is bound to the class, each
 of `staticVars` to a variable of its own (the class's slot of it), and each of
 `staticFuncs` made as a block's `funcs` are; each of `staticMethods` made in
 that scope as a `Function` would be, bound to the class under its name; and,
-once every class of the `funcs` is that far, each of
-`staticVars`' `expr`s evaluated in that scope, in order, and assigned to its
-static variable, class by class in the order of the `funcs`. The class's `op
+once every class of the `funcs` is that far, `staticConstructor` made in that
+scope and called with no arguments, class by class in the order of the
+`funcs`. The class's `op
 new` makes an object of it: a new object (taking the next `iota` sequence
 number, named `name` too); a scope inside the one its objects' code runs in,
 in which `this` is bound to the object (and `class` to the class), each
@@ -313,8 +313,11 @@ given. With no `instanceConstructor`, `new` takes no arguments.
 * `instanceFuncs`: an `array` of `Function`s, each with a `name`, the helper
   functions. Not present if there are none.
 * `staticVars`: an `array` of `record`s, the static variables, in order, each
-  as in `instanceVars` but with `expr` always present. Not present if there are
-  none.
+  as in `instanceVars` but with no `expr`. Not present if there are none.
+* `staticConstructor`: a `Function` with no `name` and no `params`, the
+  class's static initialization, which assigns each of `staticVars` (a
+  static variable's initializer is a `VarSet` of it there). Not present if
+  there is none.
 * `staticMethods`: an `array` of `Function`s, each with a `name`, the
   static methods. Not present if there are none.
 * `staticFuncs`: an `array` of `Function`s, each with a `name`, the static
@@ -327,9 +330,9 @@ be in `staticFuncs`; a duplicate name is an error.
 In the code of `instanceVars`' `expr`s, `instanceConstructor`,
 `instanceMethods`, and `instanceFuncs`, these names are bound as described
 above: `this`, `class`, the names in `instanceVars`, and the names in
-`instanceFuncs`. In the code of
-`staticVars`' `expr`s, `staticMethods`, and `staticFuncs`, these names are
-bound: `this`, the names in `staticVars`, and the names in `staticFuncs`.
+`instanceFuncs`. In the code of `staticConstructor`, `staticMethods`, and
+`staticFuncs`, these names are bound: `this`, the names in `staticVars`, and
+the names in `staticFuncs`.
 A `VarRef` of `class` may appear only as the `target` of a `Call` or an
 `Apply`, and only in the first of those (the instance code); inside a class
 nested in this one's code, it refers to the nested class.
@@ -654,8 +657,9 @@ above and read as their nodes:
   is checked after the references to loops' breakers, and the first such
   result found, depth first, is the error.
 * The rules of [classes](./classes.md) hold of each `Class`: what its
-  constructor assigns and when, what its initializers use, what its static
-  code and the rest of its code name of each other's, and its methods',
+  constructor and its static constructor assign and when, what its
+  initializers use, what its static code and the rest of its code name of
+  each other's, and its methods',
   static methods', and helper functions' names, each broken one an error
   with the
   message the parse of a class's text gives (``At `body.funcs[0]`:
@@ -778,7 +782,12 @@ methods and intrinsics each form calls.
   each made as `fn <name>(...)`'s is; and its `instanceFuncs` those of its
   `fn` members, in order. Its `staticVars`, `staticMethods`, and
   `staticFuncs` are the same of its `static const`, `static public`, and
-  `static fn` members. `this` is a
+  `static fn` members, but a static variable's initializer is not in
+  `staticVars`: its `staticConstructor` is a `Function` with no `name` and
+  no `params` whose `expr` is a `Block` of, in the order of the text, a
+  `VarSet` of each static variable with an initializer (with `opt` for
+  `static const ?<name>`), and the `Block` of each static block, `static {
+  <statements> }`; there is none if the class has neither. `this` is a
   `VarRef` of `this`, and a class-side reference, `class.<name>` or
   `class.<name>(<args>)`, the getter call or method call on a `VarRef` of
   `class` (spanning the word) that `<x>.<name>` or `<x>.<name>(<args>)`

@@ -429,12 +429,78 @@ describe('static members', () => {
       .toStrictEqual(new FabricSymbol('none'));
   });
 
+  test('static blocks run in order with the initializers', () => {
+    expect(runJs(`
+      class P {
+        static const a = 1
+        static const b
+        static const ?c
+        static {
+          const t = a + 1
+          b = t * 10
+          c = ?void
+        }
+        static const d = b + 1
+        static {
+          const t = d
+          P.log(t)
+        }
+        static const e = P.logged()
+        static fn noted(x) => x
+        static public log(x) => noted(x)
+        static public logged() => [a, b, c ?? @none, d, this.name]
+      }
+      => P.logged()`)).toStrictEqual([1n, 20n, new FabricSymbol('none'),
+      21n, new FabricSymbol('P')]);
+  });
+
+  test('a static block assigns on every path through its `if`', () => {
+    expect(runJs(`
+      class P {
+        static const k
+        static {
+          if (1 < 2) {
+            k = @yes
+          } else {
+            k = @no
+          }
+        }
+        static public get() => k
+      }
+      => P.get()`)).toStrictEqual(new FabricSymbol('yes'));
+  });
+
+  test('a static variable read early from a static block is an error', () => {
+    expect(() => run('class A { static const k; static { k = A.f() }; '
+      + 'static public f() => k }')).toThrow(
+      'Cannot use static variable `k` of class `A` before it is initialized.');
+  });
+
+  test('a static variable assigned `void` is no longer pending', () => {
+    expect(runJs(`
+      class P {
+        static const ?k
+        static {
+          k = ?void
+          const seen = P.f()
+        }
+        static public f() => k ?? @none
+      }
+      => P.f()`)).toStrictEqual(new FabricSymbol('none'));
+  });
+
   test('parse to a `Class` with its static members', () => {
     const block = /** @type {*} */ (FlanParser.parseBlock(COUNTER));
     const node  = block.funcs[0];
 
     expect(node.staticVars.map((/** @type {*} */ v) => v.name))
       .toStrictEqual(['start', 'twice']);
+    expect(node.staticVars.every((/** @type {*} */ v) => v.expr === undefined))
+      .toBe(true);
+    expect(node.staticConstructor.params).toStrictEqual([]);
+    expect(node.staticConstructor.expr.statements.map(
+      (/** @type {*} */ st) => [st.kind, st.name]))
+      .toStrictEqual([['varSet', 'start'], ['varSet', 'twice']]);
     expect(node.staticMethods.map((/** @type {*} */ m) => m.name))
       .toStrictEqual(['make', 'get origin', 'me']);
     expect(node.staticFuncs.map((/** @type {*} */ f) => f.name))
@@ -444,7 +510,25 @@ describe('static members', () => {
   });
 
   test.each([
-    ['class A { static const x }', /without an initializer/],
+    ['class A { static const x }',
+      /Static variable `x` has no initializer, and no static block assigns it/],
+    ['class A { static const x; static { if (true) { x = 1 } } }',
+      /not assigned on every path through the static blocks/],
+    ['class A { static const x = 1; static { x = 2 } }',
+      /Cannot assign static variable `x` twice/],
+    ['class A { static const x; static { x = 1 }; static { x = 2 } }',
+      /Cannot assign static variable `x` twice/],
+    ['class A { static const x; static { while (true) { x = 1 } } }',
+      /Cannot assign static variable `x` here/],
+    ['class A { static const x; static { const y = x; x = 1 } }',
+      /Cannot use static variable `x` before it is assigned/],
+    ['class A { static const x; static { const x = 1 } }',
+      /Cannot declare `x` in a static block/],
+    ['class A { static { x = 1 }; static const x }',
+      /Cannot assign to undeclared variable `x`/],
+    ['class A { static { return 1 } }',
+      /Cannot use `return` in a static block/],
+    ['class A { static let x }', /expected a static member/],
     ['class A { public static f() => 1 }', /`static` after `public`/],
     ['class A { fn static() => 1 }', /`static` after `fn`/],
     ['class A { static const y = 1; public f() => y }',
@@ -452,7 +536,7 @@ describe('static members', () => {
     ['class A { const x = 1; static public f() => x }',
       /in the class's static code/],
     ['class A { static const y = 1; public f() { y = 2 } }',
-      /Cannot assign to static variable `y`/],
+      /Cannot assign to static variable `y` outside a static block/],
     ['const static = 1', /reserved word/],
     ['static', /except to begin a static member/],
     ['class A { static const y = 1; static public f() => class.y }',
@@ -464,7 +548,7 @@ describe('static members', () => {
     ['class A { static const y = 1; public f() => class.y(1) }',
       /Cannot use `class.y`: class `A` has no static method/],
     ['class A { static const a = A.b; static const b = 1 }',
-      /Cannot use static variable `b` in an initializer before it has a value/],
+      /Cannot use static variable `b` before it is assigned/],
     ['class A { static fn h() => 1; static public h() => 2 }',
       /Cannot name static method `h` like a static helper function/],
     ['class A { static const y = 1; public f() { class.y = 2 } }',

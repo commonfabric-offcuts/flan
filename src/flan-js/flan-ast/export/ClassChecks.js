@@ -24,9 +24,24 @@ import { FreeVariables } from '#x/FreeVariables';
 /**
  * @typedef {{ assigned: Set<string>, maybe: Set<string>, done: boolean }}
  *   AssignState
- * What the constructor has assigned at a point in it: the instance variables
- * assigned on every path to the point; those assigned on some path; and
- * whether no path reaches the point (every one has thrown).
+ * What a constructor (or the static constructor) has assigned at a point in
+ * it: the instance (or static) variables assigned on every path to the
+ * point; those assigned on some path; and whether no path reaches the point
+ * (every one has thrown).
+ */
+
+/**
+ * @typedef {{ ivars: ReadonlyMap<string, *>, helpers: Readonly<Set<string>>,
+ *   all: ReadonlyArray<string>, shadow: Set<string>, isStatic: boolean,
+ *   resolve: ?((n: *, shadow: Readonly<Set<string>>) => *) }} AssignContext
+ * What the analysis of a constructor (or the static constructor) knows: the
+ * variables it assigns (`ivars`, the instance or the static variables, by
+ * name); the helper functions which may be used only once all are assigned
+ * (none for the static constructor); the variables which must be assigned
+ * (`all`); the names declared around the point (hiding the class's); whether
+ * it is the static constructor; and, for that, the resolver of the class's
+ * references to itself (see `ClassRefs`), through which a static variable
+ * may be read too.
  */
 
 /**
@@ -63,13 +78,19 @@ import { FreeVariables } from '#x/FreeVariables';
  *   named for getters and operators follow the same rules as an object's,
  *   but for `op as from`, which a class may define (and which takes one
  *   argument).
- * * A static variable's initializer names no static variable declared after
- *   it, nor its own, by its name or by a reference to the class.
- * * The class's static code (its static methods, its static helper
- *   functions, and its static variables' initializers) names no instance
- *   variable or helper function, which are an object's; the rest of its
- *   code names no static variable or static helper function, which are the
- *   class's. Nothing assigns a static variable.
+ * * Every static variable is assigned exactly once by the class's static
+ *   constructor (its static variables' initializers and its static blocks,
+ *   in the order of the class's text), on every path through it, as an
+ *   instance variable is by the constructor: by an assignment which is a
+ *   statement of its body, of a block there, or of a block of an `if`
+ *   there. A static variable is not read, by its name or by a reference to
+ *   the class, before it is assigned. (Its static methods and static helper
+ *   functions, and `this`, may be used before, unlike an object's.)
+ * * The class's static code (its static constructor, its static methods,
+ *   and its static helper functions) names no instance variable or helper
+ *   function, which are an object's; the rest of its code names no static
+ *   variable or static helper function, which are the class's. Nothing but
+ *   the static constructor assigns a static variable.
  * * A reference of the class's code to the class itself (see `ClassRefs`),
  *   a getter or method call on `class` or on the class's name where that
  *   refers to the class, reaches a method of the class object, a static
@@ -272,29 +293,46 @@ export class ClassChecks {
     }
 
     // Nothing but the constructor assigns an instance variable.
+    const elsewhere = [];
+
     for (const [field, list] of
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
         [['instanceMethods', node.instanceMethods],
-          ['instanceFuncs', node.instanceFuncs],
-          ['staticMethods', node.staticMethods],
-          ['staticFuncs', node.staticFuncs]])) {
+          ['instanceFuncs', node.instanceFuncs]])) {
       for (const [i, f] of list.entries()) {
-        const found = ClassChecks.#assignmentIn(f, AstWalk.step(path, field, i),
-          ivars, 'Cannot assign to instance variable `%` outside the '
-          + 'constructor.');
-
-        if (found !== null) {
-          return found;
-        }
+        elsewhere.push({ f, at: AstWalk.step(path, field, i) });
       }
     }
 
-    return ClassChecks.#checkConstructor(node, path, ivars, helpers);
+    if (node.staticConstructor !== null) {
+      elsewhere.push({ f: node.staticConstructor,
+        at: AstWalk.step(path, 'staticConstructor') });
+    }
+
+    for (const [field, list] of
+      /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
+        [['staticMethods', node.staticMethods],
+          ['staticFuncs', node.staticFuncs]])) {
+      for (const [i, f] of list.entries()) {
+        elsewhere.push({ f, at: AstWalk.step(path, field, i) });
+      }
+    }
+
+    for (const { f, at } of elsewhere) {
+      const found = ClassChecks.#assignmentIn(f, at, ivars,
+        'Cannot assign to instance variable `%` outside the constructor.');
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    return ClassChecks.#checkConstructor(node, path, ivars, helpers)
+      ?? ClassChecks.#checkStaticConstructor(node, path);
   }
 
   /**
-   * Checks a class's static members: their names, and what the static
-   * variables' initializers name (see the class's doc).
+   * Checks a class's static methods' names (see the class's doc).
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
@@ -339,44 +377,6 @@ export class ClassChecks {
       }
 
       methodNames.add(name);
-    }
-
-    // The static variables' initializers name no static variable not yet
-    // initialized: by its name, or by a reference to the class
-    // (`<class>.<name>`).
-    const initialized = new Set();
-    const resolve     = ClassRefs.resolverOf(node);
-
-    for (const [i, v] of node.staticVars.entries()) {
-      const expr  = /** @type {*} */ (v.expr);
-      const found = ClassChecks.#walk(expr,
-        AstWalk.step(path, 'staticVars', i, 'expr'), new Set(),
-        expr.span ?? node.span,
-        (n, at, sh, where) => {
-          const shadow = /** @type {Set<string>} */ (sh);
-          const ref    = ((n.kind === 'call') || (n.kind === 'apply'))
-            ? resolve(n, shadow)
-            : null;
-          let   name   = null;
-
-          if (ref !== null) {
-            name = (ref.kind === 'variable') ? ref.member : null;
-          } else if ((n.kind === 'varRef') && !shadow.has(n.name)) {
-            name = n.name;
-          }
-
-          return ((name !== null) && cvars.has(name)
-            && !initialized.has(name))
-            ? problem(`Cannot use static variable \`${name}\` in an `
-              + 'initializer before it has a value.', n.span ?? where, at)
-            : null;
-        });
-
-      if (found !== null) {
-        return found;
-      }
-
-      initialized.add(v.name);
     }
 
     return null;
@@ -437,6 +437,9 @@ export class ClassChecks {
 
     for (const { part, at, isStatic } of ClassRefs.partsOf(node, path)) {
       const others  = isStatic ? ofObjects : ofClass;
+      // The static constructor assigns static variables, where its own
+      // checks say (see `#checkStaticConstructor`).
+      const assigns = (part === node.staticConstructor);
       // The `class` references which are the targets of calls, as each call
       // is found (before its target is).
       const targets = new Set();
@@ -474,9 +477,9 @@ export class ClassChecks {
             return null;
           } else if (shadow.has(n.name)) {
             return null;
-          } else if ((n.kind === 'varSet') && cvars.has(n.name)) {
-            return problem(`Cannot assign to static variable \`${n.name}\`.`,
-              n.span ?? where, nAt);
+          } else if ((n.kind === 'varSet') && cvars.has(n.name) && !assigns) {
+            return problem(`Cannot assign to static variable \`${n.name}\` `
+              + 'outside a static block.', n.span ?? where, nAt);
           } else if ((n.kind === 'varRef') && others.has(n.name)) {
             return problem(/** @type {string} */ (others.get(n.name)),
               n.span ?? where, nAt);
@@ -562,9 +565,10 @@ export class ClassChecks {
       state.maybe.add(p.name);
     }
 
+    /** @type {AssignContext} */
     const context = {
-      ivars, helpers, all: uninitialized, shadow: /** @type {Set<string>} */ (
-        locals)
+      ivars, helpers, all: uninitialized, shadow: locals, isStatic: false,
+      resolve: null
     };
     const found   = ClassChecks.#analyze(ctor.expr,
       AstWalk.step(ctorPath, 'expr'), state, context, ctor.span);
@@ -581,6 +585,62 @@ export class ClassChecks {
             path: ctorPath
           };
         }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Checks a class's static constructor (or its lack of one): that it
+   * assigns each static variable exactly once on every path, and reads none
+   * before (see the class's doc).
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
+   * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
+   */
+  static #checkStaticConstructor(node, path) {
+    const all  = node.staticVars.map((v) => v.name);
+    const ctor = node.staticConstructor;
+    const neverAssigned = (/** @type {string} */ name) => ({
+      message: `Static variable \`${name}\` has no initializer, and no `
+        + 'static block assigns it.',
+      span: node.span,
+      path
+    });
+
+    if (ctor === null) {
+      return (all.length === 0) ? null : neverAssigned(all[0]);
+    }
+
+    const ctorPath = AstWalk.step(path, 'staticConstructor');
+    /** @type {AssignState} */
+    const state    = { assigned: new Set(), maybe: new Set(), done: false };
+    /** @type {AssignContext} */
+    const context  = {
+      ivars: new Map(node.staticVars.map((v) => [v.name, v])),
+      helpers: new Set(), all, shadow: new Set(), isStatic: true,
+      resolve: ClassRefs.resolverOf(node)
+    };
+    const found    = ClassChecks.#analyze(ctor.expr,
+      AstWalk.step(ctorPath, 'expr'), state, context, ctor.span ?? node.span);
+
+    if ((found !== null) || state.done) {
+      return found;
+    }
+
+    for (const name of all) {
+      if (!state.maybe.has(name)) {
+        return neverAssigned(name);
+      } else if (!state.assigned.has(name)) {
+        return {
+          message: `Static variable \`${name}\` is not assigned on every path `
+            + 'through the static blocks.',
+          span: ctor.span ?? node.span,
+          path: ctorPath
+        };
       }
     }
 
@@ -623,8 +683,11 @@ export class ClassChecks {
         for (const [i, name] of declared.entries()) {
           if (context.ivars.has(name)) {
             return {
-              message: `Cannot declare \`${name}\` in the constructor: it is `
-                + 'an instance variable\'s name.',
+              message: context.isStatic
+                ? `Cannot declare \`${name}\` in a static block: it is a `
+                  + 'static variable\'s name.'
+                : `Cannot declare \`${name}\` in the constructor: it is `
+                  + 'an instance variable\'s name.',
               span: here,
               path: AstWalk.step(path,
                 (i < node.vars.length) ? 'vars' : 'funcs',
@@ -723,7 +786,8 @@ export class ClassChecks {
           };
         } else if (state.maybe.has(name)) {
           return {
-            message: `Cannot assign instance variable \`${name}\` twice.`,
+            message: `Cannot assign ${context.isStatic ? 'static' : 'instance'} `
+              + `variable \`${name}\` twice.`,
             span: here,
             path
           };
@@ -809,8 +873,17 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #uses(node, path, state, context, span, noAssigning) {
-    const { ivars, helpers, all } = context;
-    const allAssigned = all.every((n) => state.assigned.has(n));
+    const { ivars, helpers, all, isStatic, resolve } = context;
+    const allAssigned = isStatic || all.every((n) => state.assigned.has(n));
+    const side        = isStatic ? 'static' : 'instance';
+    const unassigned  = (/** @type {string} */ name, /** @type {*} */ n,
+        /** @type {?FlanSpan} */ where,
+        /** @type {?ReadonlyArray<string|number>} */ at) => ({
+      message: `Cannot use ${side} variable \`${name}\` before it is `
+        + 'assigned.',
+      span: n.span ?? where,
+      path: at
+    });
 
     return ClassChecks.#walk(node, path, new Set(context.shadow), span,
       (n, at, s, where) => {
@@ -819,12 +892,24 @@ export class ClassChecks {
         if ((n.kind === 'varSet') && noAssigning && ivars.has(n.name)
             && !shadow.has(n.name)) {
           return {
-            message: `Cannot assign instance variable \`${n.name}\` here: `
-              + 'a constructor assigns one only in a statement of its body, '
-              + 'or of a block of an `if` there.',
+            message: `Cannot assign ${side} variable \`${n.name}\` here: `
+              + (isStatic
+                ? 'a static block assigns one only in a statement of its '
+                  + 'body, or of a block of an `if` there.'
+                : 'a constructor assigns one only in a statement of its '
+                  + 'body, or of a block of an `if` there.'),
             span: n.span ?? where,
             path: at
           };
+        } else if ((resolve !== null)
+            && ((n.kind === 'call') || (n.kind === 'apply'))) {
+          // A read through a reference to the class (`<class>.<name>`).
+          const ref = resolve(n, shadow);
+
+          return ((ref !== null) && (ref.kind === 'variable')
+            && ivars.has(ref.member) && !state.assigned.has(ref.member))
+            ? unassigned(ref.member, n, where, at)
+            : null;
         } else if ((n.kind !== 'varRef') || shadow.has(n.name)) {
           return null;
         }
@@ -847,12 +932,7 @@ export class ClassChecks {
           };
         } else if (ivars.has(name) && !state.assigned.has(name)
             && (ivars.get(name).expr === undefined)) {
-          return {
-            message: `Cannot use instance variable \`${name}\` before it is `
-              + 'assigned.',
-            span: n.span ?? where,
-            path: at
-          };
+          return unassigned(name, n, where, at);
         }
 
         return null;

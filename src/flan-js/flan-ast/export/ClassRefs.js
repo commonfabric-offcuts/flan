@@ -33,8 +33,8 @@ import { Class } from '#x/Class';
  * @typedef {{ part: *, at: ?Array<string|number>, isStatic: boolean }}
  *   ClassPart
  * One part of a class's code: the node, its path (or `null` while keeping
- * none), and whether it is the class's static code (a static variable's
- * initializer, a static method, a static helper function) rather than an
+ * none), and whether it is the class's static code (its static
+ * constructor, a static method, a static helper function) rather than an
  * object's.
  */
 
@@ -122,8 +122,8 @@ export class ClassRefs {
   /**
    * Gets the parts of a class's code, in order: an object's (its instance
    * variables' initializers, its constructor, its methods, its helper
-   * functions), then the class's static code (its static variables'
-   * initializers, its static methods, its static helper functions).
+   * functions), then the class's static code (its static constructor, its
+   * static methods, its static helper functions).
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` to keep
@@ -157,8 +157,8 @@ export class ClassRefs {
       add(f, false, 'instanceFuncs', i);
     }
 
-    for (const [i, v] of node.staticVars.entries()) {
-      add(v.expr, true, 'staticVars', i, 'expr');
+    if (node.staticConstructor !== null) {
+      add(node.staticConstructor, true, 'staticConstructor');
     }
 
     for (const [i, f] of node.staticMethods.entries()) {

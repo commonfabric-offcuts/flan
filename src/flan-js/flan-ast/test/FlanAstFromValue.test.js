@@ -98,7 +98,8 @@ describe('FlanAst.fromValue()', () => {
       ['ifs, wranglers, and tests', 'if (x) { 1 } else if (y) { 2 } else { 3 }; a ?? b ?? c; x?; c ? 1 : 2'],
       ['compound literals', '[1, ...xs, 2: ?y]; { ...r, a: 1, b: ?c }; #Tag@1(x)'],
       ['returns', 'fn f(x) { if (x) { return ?x[0] }; => 1 }'],
-      ['class-side references', 'class P { static const k = 1; public m() => class.k }']
+      ['class-side references', 'class P { static const k = 1; public m() => class.k }'],
+      ['static blocks', 'class P { static const a = 1; static const b; static { b = a + 1 }; static public m() => b }']
     ])('%s', (label_unused, text) => {
       const ast    = FlanParser.parseBlock(text, 'prog.flan');
       const asText = Fval1Stringifier.stringify(ast);
@@ -196,6 +197,8 @@ describe('FlanAst.fromValue()', () => {
     ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of type `int`.'],
     ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
     ['a class-side reference outside a class', null, () => node('Program', { body: node('Call', { target: ref('class'), name: '@"get k"', args: [] }) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
+    ['a static variable with an `expr`', null, () => node('Class', { name: '@P', staticVars: [{ name: '@k', expr: lit(1) }] }), 'At `staticVars[0].expr`: Expected no such field (a static variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class\'s `staticConstructor`); got a value of type `pickle`.'],
+    ['a static constructor with parameters', null, () => node('Class', { name: '@P', staticConstructor: node('Function', { params: [{ name: '@a', kind: '@required' }], expr: lit(1) }) }), 'At `staticConstructor.params`: Expected an empty `array` (a static constructor has no parameters); got a value of type `array`.'],
     ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of type `iota`.']
   ])('reports %s', (label_unused, base, make, message) => {
     const value = (base === null) ? make() : make(base);

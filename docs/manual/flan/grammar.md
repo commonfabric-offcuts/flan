@@ -61,10 +61,11 @@ member         ::= "const" "?"? identifier ("=" expression)?
                  | "constructor" "(" params? ")" block
                  | "public" name "(" params? ")" (block | "=>" result)
                  | "fn" identifier "(" params? ")" (block | "=>" result)
-                 | "static" "const" "?"? identifier "=" expression
+                 | "static" "const" "?"? identifier ("=" expression)?
                  | "static" "public" name "(" params? ")" (block | "=>" result)
                  | "static" "fn" identifier "(" params? ")"
                    (block | "=>" result)
+                 | "static" block
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr | tryExpr | throwExpr
@@ -301,8 +302,9 @@ A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
 word the value syntax reserves, in an expression and as a `declaration`'s
 name alike. A `primary` which is `this` is in a `classStmt`'s
 `constructor`, `public`, or `fn` member, or in any `static` member (a
-`functionExpr` in between included), and nowhere else. A `sideRef` is in a
-`classStmt`'s body, and a statement which begins with one is an expression
+`functionExpr` in between included), and nowhere else. A `static block`
+member has no `return` in it (but in a `functionExpr` in it). A `sideRef`
+is in a `classStmt`'s body, and a statement which begins with one is an expression
 statement, not a `classStmt`; it is the getter call or, with arguments,
 the method call that `postfixed "." name` (`"(" arguments? ")"`) is, and
 no `=` follows it. Which of the class's code it may be in, and what its

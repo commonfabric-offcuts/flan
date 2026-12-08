@@ -2,6 +2,26 @@ Changelog
 ==
 ## Unreleased
 
+* **Static blocks**: a class's body may have static blocks, `static {
+  <statements> }`, any number of them, which run once when the class is
+  made, with `this` the class, in the order of the class's text together
+  with the static variables' initializers, as JavaScript's class static
+  blocks (ECMAScript 2022) do. A static variable may now be declared
+  without an initializer (`static const k`), and is then assigned by the
+  static blocks, `k = <expression>`, exactly once on every path, under the
+  constructor's rules for instance variables. The error ``Cannot declare
+  static variable `<name>` without an initializer.`` is gone; its
+  replacements, and the new ones, are listed under classes' errors. A static
+  variable read before it is assigned is now ``Cannot use static variable
+  `<name>` before it is assigned.`` (it was ``... in an initializer before
+  it has a value.``); an assignment of one outside a static block is
+  ``Cannot assign to static variable `<name>` outside a static block.``;
+  and an initializer which produces `void` for a static variable which may
+  not hold it is reported as an assignment's value, as an assignment's is.
+  In the AST, a `Class` has a `staticConstructor`, a `Function` with no
+  name and no parameters holding the static variables' initializers (each a
+  `VarSet` of its variable) and the static blocks (each a `Block`), in
+  order; `staticVars` records no longer have `expr`.
 * **A `Class` node's constructor is its field `instanceConstructor`**: the
   field of the `core.flan.ast.Class@1` pickle holding the constructor's
   `Function` was `construct`, and is now `instanceConstructor`, paired with

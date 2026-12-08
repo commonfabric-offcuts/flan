@@ -73,7 +73,8 @@ export class AstReader {
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
       'name doc? final? instanceVars? instanceConstructor? instanceMethods? '
-      + 'instanceFuncs? staticVars? staticMethods? staticFuncs?')],
+      + 'instanceFuncs? staticVars? staticConstructor? staticMethods? '
+      + 'staticFuncs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
@@ -393,8 +394,8 @@ export class AstReader {
 
   /**
    * Reads a `Class`'s `instanceVars` or `staticVars`: records of `name`, and
-   * optionally `opt`, `expr`, and `doc`, with no name twice; `expr` is
-   * required of a static variable.
+   * optionally `opt`, `expr` (an instance variable's only), and `doc`, with
+   * no name twice.
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
@@ -418,17 +419,26 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          `a ${what} record \`{ name, opt?, expr${isClassSide ? '' : '?'}, `
-          + 'doc? }`',
+          isClassSide
+            ? `a ${what} record \`{ name, opt?, doc? }\``
+            : `a ${what} record \`{ name, opt?, expr?, doc? }\``,
           AstReader.#got(element));
       }
 
+      const fields = isClassSide
+        ? ['doc', 'name', 'opt']
+        : ['doc', 'expr', 'name', 'opt'];
+
       for (const field of element.keys()) {
-        if (!['doc', 'expr', 'name', 'opt'].includes(field)) {
+        if (!fields.includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
-            `no such field (a${isClassSide ? '' : 'n'} ${what} has \`name\`, `
-            + '`opt`, `expr`, and `doc`)',
+            isClassSide
+              ? `no such field (a ${what} has \`name\`, \`opt\`, and `
+                + '`doc`; its initializer is an assignment in the class\'s '
+                + '`staticConstructor`)'
+              : `no such field (an ${what} has \`name\`, \`opt\`, \`expr\`, `
+                + 'and `doc`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
         }
       }
@@ -440,9 +450,7 @@ export class AstReader {
       /** @type {*} */
       const entry = { name };
       const opt   = element.getElseNull('opt');
-      const expr  = isClassSide
-        ? AstReader.#required(element, 'expr', here, what)
-        : element.getElseNull('expr');
+      const expr  = element.getElseNull('expr');
       const doc   = element.getElseNull('doc');
 
       if ((opt !== null)
@@ -869,6 +877,20 @@ export class AstReader {
         const staticVars    = (get('staticVars') === null)
           ? []
           : AstReader.#varRecords(req('staticVars'), at('staticVars'), true);
+        const staticCtor    = (get('staticConstructor') === null)
+          ? null
+          : /** @type {*} */ (AstReader.#node(req('staticConstructor'),
+            at('staticConstructor'), 'unnamedFunction'));
+
+        if ((staticCtor !== null) && (staticCtor.params.length !== 0)) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(
+              AstReader.#step(at('staticConstructor'), 'params')),
+            'an empty `array` (a static constructor has no parameters)',
+            AstReader.#got(/** @type {*} */ (
+              /** @type {*} */ (req('staticConstructor'))
+                .payload.getElseNull('params'))));
+        }
         const staticMethods = AstReader.#nodes(get('staticMethods'),
           at('staticMethods'), 'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
@@ -895,6 +917,7 @@ export class AstReader {
           /** @type {*} */ (funcs), span, flag('final'), doc(),
           {
             staticVars,
+            staticConstructor: staticCtor,
             staticMethods: /** @type {*} */ (staticMethods),
             staticFuncs:   /** @type {*} */ (staticFuncs)
           });

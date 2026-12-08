@@ -678,9 +678,12 @@ export class Translator {
         vars: node.staticVars.map((v) => ({
           name: v.name,
           opt:  v.opt ?? false,
-          init: this.translateExpression(
-            /** @type {FlanExpression} */ (v.expr), path)
+          init: null
         })),
+        construct: (node.staticConstructor === null)
+          ? null
+          : /** @type {FunctionExec} */ (this.translateExpression(
+            node.staticConstructor, path)),
         methods: functionsOf(node.staticMethods),
         helpers: functionsOf(node.staticFuncs)
       }

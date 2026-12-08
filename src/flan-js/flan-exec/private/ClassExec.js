@@ -26,11 +26,12 @@ import { Variable } from '#x/Variable';
  */
 
 /**
- * @typedef {{ vars: ReadonlyArray<VarExec>,
+ * @typedef {{ vars: ReadonlyArray<VarExec>, construct: ?FunctionExec,
  *   methods: ReadonlyArray<FunctionExec>,
  *   helpers: ReadonlyArray<FunctionExec> }} StaticsExec
- * A class's static members, translated: its static variables (each with an
- * initializer), its static methods, and its static helper functions.
+ * A class's static members, translated: its static variables (each with no
+ * initializer of its own), its static constructor (which assigns them) or
+ * `null` for none, its static methods, and its static helper functions.
  */
 
 /**
@@ -45,9 +46,10 @@ import { Variable } from '#x/Variable';
  * scope with `this` bound to the class, each static variable bound to a
  * variable (its slot), and the static helper functions; the static methods,
  * each made in that environment, so bound to the class; and then, once every
- * class of the run has that much, the static variables' initializers, in
- * order. A static variable read before its initializer has run (by code an
- * initializer calls) is an error, which {@link #pendingErrorElseNull} finds,
+ * class of the run has that much, the static constructor (the static
+ * variables' initializers and the static blocks, in the order of the class's
+ * text). A static variable read before it is assigned (by code the static
+ * constructor calls) is an error, which {@link #pendingErrorElseNull} finds,
  * only once a reference has found `void`. The class keeps its static
  * variables' slots and its static helper functions, for its code's
  * references to its private state (see `ClassStateExec`).
@@ -92,6 +94,9 @@ export class ClassExec {
   /** @type {?FuncsExec} The static helper functions, or `null` for none. */
   #staticHelpers;
 
+  /** @type {?FunctionExec} The static constructor, or `null` for none. */
+  #staticConstruct;
+
   /**
    * @type {boolean} Whether its objects' code makes class-side references
    * (`class.<name>`), for which `class` is bound to the class.
@@ -135,6 +140,7 @@ export class ClassExec {
     this.#staticHelpers = ((statics === null) || (statics.helpers.length === 0))
       ? null
       : new FuncsExec(statics.helpers, span);
+    this.#staticConstruct = statics?.construct ?? null;
     this.#usesClass     = usesClass;
     Object.freeze(this);
   }
@@ -145,11 +151,12 @@ export class ClassExec {
 
   /**
    * @returns {boolean} Whether the class has a static side to set up once it
-   * is made (see {@link #setUpClassSide}): static variables, static methods,
-   * or static helper functions.
+   * is made (see {@link #setUpClassSide}): static variables, a static
+   * constructor, static methods, or static helper functions.
    */
   get hasClassSide() {
     return (this.#staticVars.length !== 0)
+      || (this.#staticConstruct !== null)
       || (this.#staticMethods.length !== 0)
       || (this.#staticHelpers !== null);
   }
@@ -206,14 +213,13 @@ export class ClassExec {
    * Sets up the class's static side, once the names of its run are all bound
    * (see the class's doc): its static variables' slots, its static helper
    * functions, and its static methods. Gives what remains to do, to be done
-   * once every class of the run is this far: the static variables'
-   * initializers.
+   * once every class of the run is this far: the static constructor.
    *
    * @param {BaseFabricValue} value The class, as {@link #makeFunction} made
    *   it.
    * @param {Environment} env The environment the run's names are bound in.
-   * @returns {?() => void} What initializes the static variables, or `null`
-   *   if there are none.
+   * @returns {?() => void} What runs the static constructor, or `null` if
+   *   there is none.
    */
   setUpClassSide(value, env) {
     const cls   = /** @type {FabricUserClass} */ (value);
@@ -222,9 +228,9 @@ export class ClassExec {
     let   cenv  = env.with(Class.THIS_NAME, cls);
 
     for (const v of this.#staticVars) {
-      // Each slot holds `void` until its initializer has run, and is pending
-      // until then.
-      const slot = new Variable(null, true);
+      // Each slot holds `void` until it is assigned, and is pending until
+      // then.
+      const slot = new ClassExec.#StaticSlot();
 
       slots.set(v.name, slot);
       ClassExec.#pending.set(slot, { className: this.#name, name: v.name });
@@ -254,24 +260,26 @@ export class ClassExec {
 
     cls.setUp(slots, methods, helpers);
 
-    if (this.#staticVars.length === 0) {
+    const construct = this.#staticConstruct;
+
+    if (construct === null) {
+      // The parser's checks guarantee there are no static variables, which
+      // only the static constructor assigns.
       return null;
     }
 
     ClassExec.#pendingCount += this.#staticVars.length;
 
-    const classEnv = cenv;
-
     return () => {
-      for (const v of this.#staticVars) {
-        const slot = /** @type {Variable} */ (slots.get(v.name));
-        const init = /** @type {ExpressionExec} */ (v.init);
+      construct.makeFunction(cenv, scope).call([], null);
 
-        slot.value = v.opt
-          ? init.evaluateElseNull(classEnv)
-          : Evaluation.valueOf(init, classEnv, ClassExec.#STATIC_INIT_USE);
-        ClassExec.#pending.delete(slot);
-        ClassExec.#pendingCount--;
+      for (const v of this.#staticVars) {
+        if (ClassExec.#pending.has(
+          /** @type {Variable} */ (slots.get(v.name)))) {
+          // The parser's checks guarantee every slot is assigned.
+          throw FlanInternalError.unexpectedState(
+            `static variable \`${v.name}\` not assigned`);
+        }
       }
     };
   }
@@ -362,24 +370,18 @@ export class ClassExec {
   static #INIT_USE = 'the value of an instance variable';
 
   /**
-   * @type {string} The use of a static variable's initializer's value, for
-   * its error.
-   */
-  static #STATIC_INIT_USE = 'the value of a static variable';
-
-  /**
    * @type {WeakMap<Variable, { className: string, name: string }>} The
-   * slots of the static variables whose initializers have not yet run, each
-   * with its class's name and its own.
+   * slots of the static variables not yet assigned, each with its class's
+   * name and its own.
    */
   static #pending = new WeakMap();
 
   /**
-   * @type {number} How many static variables' initializers have not yet run,
-   * of the classes set up so far (so that a reference which finds `void`
-   * need look no further while it is zero, as it is but while classes are
-   * being defined, or after an initializer has failed, whose variable and
-   * those after it stay pending).
+   * @type {number} How many static variables are not yet assigned, of the
+   * classes set up so far (so that a reference which finds `void` need look
+   * no further while it is zero, as it is but while classes are being
+   * defined, or after a static constructor has failed, whose unassigned
+   * variables stay pending).
    */
   static #pendingCount = 0;
 
@@ -433,6 +435,40 @@ export class ClassExec {
       : FlanRuntimeError.staticVariableNotInitialized(pending.className,
         pending.name);
   }
+
+  /**
+   * A static variable's slot: a variable which holds `void` until it is
+   * assigned, and is pending until then (see {@link #pending}), whatever
+   * the value assigned, `void` included.
+   */
+  static #StaticSlot = class StaticSlot extends Variable {
+    /** Constructs an instance, holding `void`. */
+    constructor() {
+      super(null, true);
+    }
+
+    /** @returns {?BaseFabricValue} The value, or `null` for `void`. */
+    get value() {
+      return super.value;
+    }
+
+    /**
+     * Sets the value, which settles the slot if it was pending.
+     *
+     * @param {?BaseFabricValue} value The value, or `null` for `void`.
+     */
+    set value(value) {
+      super.value = value;
+
+      if (ClassExec.#pending.delete(this)) {
+        ClassExec.#pendingCount--;
+      }
+    }
+
+    static {
+      Object.freeze(this);
+    }
+  };
 
   static {
     Object.freeze(this);
