@@ -1816,10 +1816,11 @@ export class LanguageParser extends LanguageValueParser {
    * or one comparison or `instanceof` alone, makes calls and `if`s by their
    * precedence ({@link #parseLogical}); and a chain of arithmetic operators,
    * or of bitwise ones, or of `as`, makes calls by their precedence
-   * ({@link #parseLeveled}). A comparison operator, and `instanceof` of the
-   * class-operand cluster, are the operators which may stand in another
-   * cluster's chain: their forms are operands of `&&` and `||` as they stand
-   * (see {@link #isConjunct}).
+   * ({@link #parseLeveled}). The conjuncts, each comparison operator and
+   * `instanceof` of the class-operand cluster, are the operators which may
+   * stand in another cluster's chain: their forms are operands of `&&` and
+   * `||` as they stand, as {@link #BINARY_OPERATORS} marks them (see
+   * {@link #isConjunct}).
    *
    * A prefix operator's form is in no cluster, and may be an operand of a
    * comparison as it stands. Before a `??`, though, it must be in
@@ -1919,15 +1920,15 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of an expression whose first operand ended at a
-   * comparison operator, `instanceof`, or a boolean operator: the operators
-   * and operands that follow, each operator a comparison operator,
-   * `instanceof`, or one of `&&` and `||`, joined by precedence: comparisons
-   * and `instanceof` binding tightest, then `&&`, then `||`, the last two
-   * from the left. Two comparisons or `instanceof`s with only an operand
-   * between them are a syntax error: a chain, of two comparisons
-   * (`a == b == c`) or two `instanceof`s, or else a mix of the two clusters
-   * (`x instanceof C == true`). An operator of another cluster (`as`
-   * included) is a syntax error too.
+   * conjunct (a comparison operator or `instanceof`, see
+   * {@link #isConjunct}) or a boolean operator: the operators and operands
+   * that follow, each operator a conjunct or one of `&&` and `||`, joined
+   * by precedence: conjuncts binding tightest, then `&&`, then `||`, the
+   * last two from the left. Two conjuncts with only an operand between
+   * them are a syntax error: a chain, of two comparisons (`a == b == c`) or
+   * two `instanceof`s, or else a mix of the two clusters (`x instanceof C
+   * == true`). An operator of another cluster (`as` included) is a syntax
+   * error too.
    *
    * A comparison or `instanceof` makes a call of the intrinsics object's
    * method the operator names, which is how the manual defines the form:
@@ -4820,15 +4821,17 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {ReadonlyMap<string, { cluster: string, methodName: ?string,
-   *   level?: number, fromRight?: boolean }>}
+   *   level?: number, fromRight?: boolean, conjunct?: boolean }>}
    * The binary operators: for each, the cluster it belongs to, the name of the
    * intrinsics object's method it calls, or `null` if it is not defined as a
    * call, and for an arithmetic or bitwise operator, and `as`, its precedence
    * level within its cluster (the higher binding tighter) and whether it
-   * joins from the right (`**` alone). An expression has operators of one
-   * cluster only (see {@link #parseOperatorChain}), but that a comparison
-   * operator or `instanceof` may be an operand's operator in a boolean chain
-   * (see {@link #isConjunct}). The clusters are the `void` wrangler, which
+   * joins from the right (`**` alone), and whether it is a **conjunct**: an
+   * operator whose form may be an operand of `&&` and `||` as it stands
+   * (each comparison operator, and `instanceof`). An expression has
+   * operators of one cluster only (see {@link #parseOperatorChain}), but
+   * that a conjunct may be an operand's operator in a boolean chain (see
+   * {@link #isConjunct}). The clusters are the `void` wrangler, which
    * is `??` alone; the comparison operators; the boolean operators `&&` and
    * `||`, which make `If`s; the arithmetic operators; the bitwise operators;
    * and the class-operand operators `as` and `instanceof`, each written as a
@@ -4839,22 +4842,37 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #BINARY_OPERATORS = new Map([
     [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', methodName: null }],
-    [':==:',                { cluster: 'comparison', methodName: 'infix :==:' }],
-    [':!=:',                { cluster: 'comparison', methodName: 'infix :!=:' }],
-    [':<:',                 { cluster: 'comparison', methodName: 'infix :<:' }],
-    [':<=:',                { cluster: 'comparison', methodName: 'infix :<=:' }],
-    [':>:',                 { cluster: 'comparison', methodName: 'infix :>:' }],
-    [':>=:',                { cluster: 'comparison', methodName: 'infix :>=:' }],
-    [':<=>:',               { cluster: 'comparison', methodName: 'infix :<=>:' }],
-    ['==',                  { cluster: 'comparison', methodName: 'infix ==' }],
-    ['!=',                  { cluster: 'comparison', methodName: 'infix !=' }],
-    ['<',                   { cluster: 'comparison', methodName: 'infix <' }],
-    ['<=',                  { cluster: 'comparison', methodName: 'infix <=' }],
-    ['>',                   { cluster: 'comparison', methodName: 'infix >' }],
-    ['>=',                  { cluster: 'comparison', methodName: 'infix >=' }],
-    ['<=>',                 { cluster: 'comparison', methodName: 'infix <=>' }],
+    [':==:',                { cluster: 'comparison', methodName: 'infix :==:',
+      conjunct: true }],
+    [':!=:',                { cluster: 'comparison', methodName: 'infix :!=:',
+      conjunct: true }],
+    [':<:',                 { cluster: 'comparison', methodName: 'infix :<:',
+      conjunct: true }],
+    [':<=:',                { cluster: 'comparison', methodName: 'infix :<=:',
+      conjunct: true }],
+    [':>:',                 { cluster: 'comparison', methodName: 'infix :>:',
+      conjunct: true }],
+    [':>=:',                { cluster: 'comparison', methodName: 'infix :>=:',
+      conjunct: true }],
+    [':<=>:',               { cluster: 'comparison', methodName: 'infix :<=>:',
+      conjunct: true }],
+    ['==',                  { cluster: 'comparison', methodName: 'infix ==',
+      conjunct: true }],
+    ['!=',                  { cluster: 'comparison', methodName: 'infix !=',
+      conjunct: true }],
+    ['<',                   { cluster: 'comparison', methodName: 'infix <',
+      conjunct: true }],
+    ['<=',                  { cluster: 'comparison', methodName: 'infix <=',
+      conjunct: true }],
+    ['>',                   { cluster: 'comparison', methodName: 'infix >',
+      conjunct: true }],
+    ['>=',                  { cluster: 'comparison', methodName: 'infix >=',
+      conjunct: true }],
+    ['<=>',                 { cluster: 'comparison', methodName: 'infix <=>',
+      conjunct: true }],
     [Intrinsics.INSTANCEOF_KEYWORD,
-      { cluster: 'classOperand', methodName: Intrinsics.INSTANCEOF_METHOD }],
+      { cluster: 'classOperand', methodName: Intrinsics.INSTANCEOF_METHOD,
+        conjunct: true }],
     ['&&',                  { cluster: 'boolean', methodName: null }],
     ['||',                  { cluster: 'boolean', methodName: null }],
     ['+',          { cluster: 'arithmetic', methodName: 'infix +', level: 1 }],
@@ -5177,18 +5195,18 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Indicates whether a binary operator's form may be an operand of `&&` and
-   * `||` as it stands: whether it is a comparison operator, or `instanceof`,
-   * which is of the class-operand cluster, but is a test, as a comparison is.
-   * (`as`, of the same cluster, is not.)
+   * Indicates whether a binary operator is a conjunct, whose form may be an
+   * operand of `&&` and `||` as it stands, as {@link #BINARY_OPERATORS}
+   * marks it: each comparison operator, and `instanceof`, which is of the
+   * class-operand cluster but is a test, as a comparison is (`as`, of the
+   * same cluster, is not).
    *
    * @param {?string} operator The operator, or `null` for none.
    * @returns {boolean} `true` iff so.
    */
   static #isConjunct(operator) {
-    return (operator === Intrinsics.INSTANCEOF_KEYWORD)
-      || (LanguageParser.#BINARY_OPERATORS.get(/** @type {string} */ (operator))
-        ?.cluster === 'comparison');
+    return LanguageParser.#BINARY_OPERATORS.get(
+      /** @type {string} */ (operator))?.conjunct === true;
   }
 
 
