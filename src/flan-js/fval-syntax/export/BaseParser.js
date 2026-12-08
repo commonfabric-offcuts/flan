@@ -120,15 +120,16 @@ export class BaseParser {
    * per {@link #_prot_mismatch}.
    *
    * @param {string} text The punctuation, e.g. `]`.
-   * @param {string} [what] Description of what was expected, for the error.
-   *   Defaults to the punctuation in backticks.
+   * @param {?string} [what] Description of what was expected, for the error,
+   *   or `null` (the default) for the punctuation in backticks, which is
+   *   worked out only if there is an error.
    * @returns {Token} The consumed token.
    */
-  _prot_expectPunctuation(text, what = `\`${text}\``) {
+  _prot_expectPunctuation(text, what = null) {
     const token = this.#tokenizer.next();
 
     if (!token.isPunctuation(text)) {
-      throw this._prot_mismatch(token, what);
+      throw this._prot_mismatch(token, what ?? `\`${text}\``);
     }
 
     return token;

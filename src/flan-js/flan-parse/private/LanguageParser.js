@@ -153,24 +153,26 @@ export class LanguageParser extends LanguageValueParser {
   #prefixForms = new WeakMap();
 
   /**
-   * @type {WeakMap<FlanExpression, { word: string, location: object }>}
-   * Each form which ends the expression it begins (an `if`, a `block`, a
-   * `while`, a `fn`, a `break`, a `continue`, or a `return`) parsed where it
-   * stands bare (not in parentheses), with its first word and that word's
-   * location. Such a form
-   * is no operand: nothing may follow it in the expression, and no operator
-   * may take it as an operand, but in parentheses (see
-   * {@link #parseOperand}).
+   * @type {WeakMap<FlanExpression, Token>} Each form which ends the
+   * expression it begins (an `if`, a `block`, a `while`, a `fn`, a `break`, a
+   * `continue`, a `return`, a `throw`, or a `try`) parsed where it stands bare
+   * (not in parentheses), with the token of its first word, already read.
+   * Such a form is no operand: nothing may follow it in the expression, and
+   * no operator may take it as an operand, but in parentheses (see
+   * {@link #parseOperand}). The token is kept rather than its word and
+   * location, which an error works out from it only when one is made (see
+   * {@link #bareWordOf}).
    */
   #bareForms = new WeakMap();
 
   /**
-   * @type {WeakMap<FlanFunction, { nameLocation: object, start: number,
+   * @type {WeakMap<FlanFunction, { nameToken: Token, start: number,
    *   end: number }>}
-   * Each named function this parser has made, with the location of its
-   * name and the positions (as the stream counts them) where its text starts
-   * and ends, for when it turns out to be a function statement (see
-   * {@link #statementOf}).
+   * Each named function this parser has made, with the token of its name
+   * (from which a redeclaration's error works out the location, only when
+   * one is made) and the positions (as the stream counts them) where its
+   * text starts and ends, for when it turns out to be a function statement
+   * (see {@link #statementOf}).
    */
   #namedFunctions = new WeakMap();
 
@@ -1104,7 +1106,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (this.#declared.has(name)) {
       throw FlanSyntaxError.redeclaration(
-        VarRef.referenceTextOf(name), named.nameLocation);
+        VarRef.referenceTextOf(name), named.nameToken.location);
     }
 
     this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
@@ -1509,14 +1511,14 @@ export class LanguageParser extends LanguageValueParser {
     const kind    = isNsRef
       ? LanguageParser.#IMPORT_DECLARATION
       : this.#declarationOf(name);
-    const text    = isNsRef ? name : VarRef.referenceTextOf(name);
 
     const isInstance = (kind === LanguageParser.#INSTANCE_DECLARATION)
       || (kind === LanguageParser.#INSTANCE_OPT_DECLARATION);
 
     if ((kind !== VarDef.LET_KEYWORD) && !isInstance
         && (kind !== LanguageParser.#LET_OPT_DECLARATION)) {
-      throw FlanSyntaxError.notAssignable(text,
+      throw FlanSyntaxError.notAssignable(
+        LanguageParser.#assignedTextOf(name, isNsRef),
         /** @type {string} */ (LanguageParser.#NOT_ASSIGNABLE.get(kind)),
         first.location);
     }
@@ -1545,7 +1547,8 @@ export class LanguageParser extends LanguageValueParser {
       expr = this.expressionOf(this.parseExpression(true, closer));
     } else if ((kind !== LanguageParser.#LET_OPT_DECLARATION)
         && (kind !== LanguageParser.#INSTANCE_OPT_DECLARATION)) {
-      throw FlanSyntaxError.notOptVariable(text, mark.location);
+      throw FlanSyntaxError.notOptVariable(
+        LanguageParser.#assignedTextOf(name, isNsRef), mark.location);
     } else {
       expr = this.#parseMarkedResult(true, closer, false);
     }
@@ -1650,10 +1653,9 @@ export class LanguageParser extends LanguageValueParser {
       let   name;
       let   args;
 
-      const bareForm = this.#bareForms.get(node);
-
-      if ((token.kind !== 'end') && (bareForm !== undefined)) {
-        throw FlanSyntaxError.formNotOperand(bareForm.word, token.location);
+      if ((token.kind !== 'end') && this.#bareForms.has(node)) {
+        throw FlanSyntaxError.formNotOperand(
+          this.#bareWordOf(node), token.location);
       }
       /** @type {Array<?TextSpan>} */
       let   argSpans  = [];
@@ -2331,12 +2333,27 @@ export class LanguageParser extends LanguageValueParser {
    * @param {FlanExpression} node The operand's node.
    */
   #checkNotBare(node) {
-    const bareForm = this.#bareForms.get(node);
+    const keyword = this.#bareForms.get(node);
 
-    if (bareForm !== undefined) {
+    if (keyword !== undefined) {
       throw FlanSyntaxError.formNotOperand(
-        bareForm.word, bareForm.location);
+        this.#bareWordOf(node), keyword.location);
     }
+  }
+
+  /**
+   * Gets the first word of a form which stands bare (see {@link #bareForms}),
+   * for an error which names it: its first token's text, but `fn` for a
+   * function (a class's method is begun by another word). Called only when
+   * such an error is being made.
+   *
+   * @param {FlanExpression} node The form's node.
+   * @returns {string} The word.
+   */
+  #bareWordOf(node) {
+    return (node.kind === 'function')
+      ? FunctionNode.KEYWORD
+      : /** @type {Token} */ (this.#bareForms.get(node)).text;
   }
 
   /**
@@ -2374,8 +2391,7 @@ export class LanguageParser extends LanguageValueParser {
     const node = Block.of([...body.statements], body.result,
       this.#spanOf(keyword.position), name, [...body.vars], [...body.funcs]);
 
-    this.#bareForms.set(node,
-      { word: Block.KEYWORD, location: keyword.location });
+    this.#bareForms.set(node, keyword);
     this.#transparentForms.add(node);
 
     return node;
@@ -2426,8 +2442,7 @@ export class LanguageParser extends LanguageValueParser {
     const node = this.#breakerInvocation(VarRef.of(name, targetSpan), value,
       this.#spanOf(keyword.position));
 
-    this.#bareForms.set(node,
-      { word: Loop.BREAK_KEYWORD, location: keyword.location });
+    this.#bareForms.set(node, keyword);
 
     return node;
   }
@@ -2688,17 +2703,16 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseFunctionRest(keyword, inList, closer, commaEnds, bindsName = true,
       quotedName = null) {
-    let name         = null;
-    let nameLocation = null;
+    let name          = null;
+    /** @type {?Token} */
+    let funcNameToken = null;
 
     if (quotedName !== null) {
-      name         = /** @type {string} */ (quotedName.value);
-      nameLocation = quotedName.location;
+      name          = /** @type {string} */ (quotedName.value);
+      funcNameToken = quotedName;
     } else if (this._prot_peek().kind === 'word') {
-      const nameToken = this._prot_next();
-
-      name         = this.#parameterNameOf(nameToken);
-      nameLocation = nameToken.location;
+      funcNameToken = this._prot_next();
+      name          = this.#parameterNameOf(funcNameToken);
     }
 
     this._prot_expectPunctuation('(');
@@ -2918,12 +2932,11 @@ export class LanguageParser extends LanguageValueParser {
     const node = FunctionNode.of(name, params, expr,
       this.#spanOf(keyword.position));
 
-    this.#bareForms.set(node,
-      { word: FunctionNode.KEYWORD, location: keyword.location });
+    this.#bareForms.set(node, keyword);
 
     if (name !== null) {
       this.#namedFunctions.set(node, {
-        nameLocation,
+        nameToken: /** @type {Token} */ (funcNameToken),
         start: keyword.position,
         end:   this._prot_stream.position
       });
@@ -3284,7 +3297,7 @@ export class LanguageParser extends LanguageValueParser {
     const node = If.of(test, thenBranch, elseBranch,
       this.#spanOf(keyword.position));
 
-    this.#bareForms.set(node, { word: If.KEYWORD, location: keyword.location });
+    this.#bareForms.set(node, keyword);
     this.#transparentForms.add(node);
 
     return node;
@@ -3343,8 +3356,7 @@ export class LanguageParser extends LanguageValueParser {
     const loop    = Loop.of(Block.of([test], null, span, continueName), span);
     const node    = Block.of([loop], null, span, breakName);
 
-    this.#bareForms.set(node,
-      { word: Loop.WHILE_KEYWORD, location: keyword.location });
+    this.#bareForms.set(node, keyword);
 
     return node;
   }
@@ -3405,7 +3417,7 @@ export class LanguageParser extends LanguageValueParser {
       VarRef.of(Block.breakerNameOf(word), targetSpan), value,
       this.#spanOf(keyword.position));
 
-    this.#bareForms.set(node, { word, location: keyword.location });
+    this.#bareForms.set(node, keyword);
 
     return node;
   }
@@ -3439,7 +3451,7 @@ export class LanguageParser extends LanguageValueParser {
       VarRef.of(Block.breakerNameOf(word), this.#spanOf(keyword.position)),
       value, this.#spanOf(keyword.position));
 
-    this.#bareForms.set(node, { word, location: keyword.location });
+    this.#bareForms.set(node, keyword);
 
     return node;
   }
@@ -3574,8 +3586,7 @@ export class LanguageParser extends LanguageValueParser {
       node = Throw.of(value, null, this.#spanOf(keyword.position));
     }
 
-    this.#bareForms.set(node,
-      { word: Throw.KEYWORD, location: keyword.location });
+    this.#bareForms.set(node, keyword);
 
     return node;
   }
@@ -3660,8 +3671,7 @@ export class LanguageParser extends LanguageValueParser {
     const node = Try.of(body, catchName, handler, finallyExpr,
       this.#spanOf(keyword.position));
 
-    this.#bareForms.set(node,
-      { word: Try.KEYWORD, location: keyword.location });
+    this.#bareForms.set(node, keyword);
     this.#transparentForms.add(node);
 
     return node;
@@ -4498,12 +4508,12 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     if (result !== node) {
-      const bareForm = this.#bareForms.get(node);
+      const keyword = this.#bareForms.get(node);
 
       this.#transparentForms.add(result);
 
-      if (bareForm !== undefined) {
-        this.#bareForms.set(result, bareForm);
+      if (keyword !== undefined) {
+        this.#bareForms.set(result, keyword);
       }
     }
 
@@ -5219,6 +5229,20 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #expressionEnds(closer, commaEnds) {
     return commaEnds ? `\`,\` or \`${closer}\`` : `\`${closer}\``;
+  }
+
+
+  /**
+   * Gets an assignment's target as its errors write it: a namespace
+   * reference (`ns.key`) as it is, and any other name as a reference to it is
+   * written. Called only when such an error is being made.
+   *
+   * @param {string} name The target's name.
+   * @param {boolean} isNsRef Whether it is a namespace reference.
+   * @returns {string} The text.
+   */
+  static #assignedTextOf(name, isNsRef) {
+    return isNsRef ? name : VarRef.referenceTextOf(name);
   }
 
   static {
