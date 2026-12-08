@@ -75,7 +75,7 @@ $ fvi --write-format=compact 'it["items"][0]; it["items"][2]' \
 
 #
 # Method arguments: getter calls and bracket forms on a variable and on a
-# literal, a construction, a parenthesized expression, and a nested call.
+# literal, a computed value, a parenthesized expression, and a nested call.
 #
 
 $ fvi --write-format=compact \

@@ -68,7 +68,7 @@ export class Fval1Parser extends BaseValueParser {
         return;
       }
 
-      // FVAL1 admits no parts, so there are no constructions.
+      // FVAL1 admits no parts, so there are no computed values.
       yield /** @type {BaseFabricValue} */ (this._prot_valueFrom(token));
     }
   }
@@ -90,7 +90,7 @@ export class Fval1Parser extends BaseValueParser {
       throw FlanSyntaxError.noValue(first.location);
     }
 
-    // FVAL1 admits no parts, so there are no constructions.
+    // FVAL1 admits no parts, so there are no computed values.
     const result =
       /** @type {BaseFabricValue} */ (this._prot_valueFrom(first));
     const next   = this._prot_next();
@@ -129,7 +129,7 @@ export class Fval1Parser extends BaseValueParser {
       return null;
     }
 
-    // FVAL1 admits no parts, so there are no constructions.
+    // FVAL1 admits no parts, so there are no computed values.
     return /** @type {BaseFabricValue} */ (this._prot_valueFrom(token));
   }
 

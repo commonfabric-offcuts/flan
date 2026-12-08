@@ -2,6 +2,11 @@ Changelog
 ==
 ## Unreleased
 
+* **Computed values**: the manual calls a literal with an expression, a
+  spread, or a `void` entry in it a computed value (it was a construction),
+  leaving "construction" to `new`; its conformance tests are in
+  `flan/computedValues/`. The pages that list what calls the intrinsics
+  object now all include `instanceof`, templates, and spreads.
 * **Class getters and operators**: a class's public method may be named by
   a string literal, `public "get size"() => ...` or `public "op +"(other)
   => ...`, which gives a class getters (`p.size`) and the methods its

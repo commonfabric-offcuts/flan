@@ -187,7 +187,7 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
 
 ## Literals with expressions in them
 
-A [construction](./expressions.md#expressions), a literal with an expression,
+A [computed value](./expressions.md#expressions), a literal with an expression,
 a spread, or a `void` entry in it, is calls of methods, and means the value
 they build:
 

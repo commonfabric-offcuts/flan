@@ -9,7 +9,7 @@ expression at a value position (`_impl_parseAtValuePosition()`), more of an
 expression after a value there (`_impl_continueValue()`), a part at a key
 position
 (`_impl_parsePart()`), a `void` entry (`_impl_voidEntry()`), and a spread
-entry (`_impl_parseSpread()`), with the constructions they make
+entry (`_impl_parseSpread()`), with the computed values they make
 (`_impl_construct()`), given the positions of their items if the grammar asks
 for them (`_impl_wantsItemPositions()`; FVAL1 does not, and keeps no
 positions). The concrete value grammars live with their users: FVAL1
@@ -28,7 +28,7 @@ changing the grammar.
 * The manual's `docs/manual/formats/fval1/README.md` and the type pages in
   `docs/manual/data-model/`: the value syntax this package parses, type by
   type; `docs/manual/flan/README.md` and the type pages' "Flan syntax"
-  sections for Flan's tag rule and constructions; and
+  sections for Flan's tag rule and computed values; and
   `docs/manual/flan/errors.md` for every syntax error's text and location
   rule.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for

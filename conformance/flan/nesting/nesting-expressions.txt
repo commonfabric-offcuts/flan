@@ -1,6 +1,6 @@
 #
 # Flan source nesting is guaranteed to 256 levels, through every form
-# that nests in a program: parentheses, constructions, a pickle's
+# that nests in a program: parentheses, computed values, a pickle's
 # parenthesized payload, method calls, bracket keys, blocks, `if`, and the
 # operators. Each program nests one form 256 levels deep. Deeper nesting
 # may fail, so no case tests past the guarantee.
@@ -14,11 +14,11 @@ $ fvi --no-read --write-format=compact --load-from=parentheses.flan
 1
 --
 
-constructions.flan:
+computedValues.flan:
 [([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([(1)])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])].length
 --
 
-$ fvi --no-read --write-format=compact --load-from=constructions.flan
+$ fvi --no-read --write-format=compact --load-from=computedValues.flan
 1
 --
 

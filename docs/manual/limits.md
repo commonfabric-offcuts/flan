@@ -187,7 +187,7 @@ about 1,140 calls deep, by the shape of the function's body.
   so they take the same small part of the stack however deep the text; and since
   they stop at the limit, text nested far deeper fails as quickly. The limit is
   on text, not on values: a value nested deeper can be built, as by a Flan
-  construction.
+  computed value.
 * **Writing text.** FVAL1, FVJ1, and JSON (and so JSONC) are written to the same
   512 levels, counted as each format's reader counts them, so that whatever is
   written reads back. A value nested deeper is a runtime error: `Cannot write
@@ -252,7 +252,7 @@ about 1,140 calls deep, by the shape of the function's body.
 |---------|--------------------|
 | A value of nested arrays, written in the `debug` form | about 3,600 levels |
 | A Flan program: nested parentheses | about 1,050 levels |
-| A Flan program: nested constructions, as in `[([(...)])]` | about 520 levels |
+| A Flan program: nested computed values, as in `[([(...)])]` | about 520 levels |
 | A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))`   | about 520 levels |
 | A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 1,050 levels |
 | A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 1,050 levels |

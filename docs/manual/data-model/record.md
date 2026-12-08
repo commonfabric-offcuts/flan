@@ -163,7 +163,7 @@ spread   ::= "..." expression
   `{ ...r, a: 3 }` is `{ a: 3, b: 2 }`; `{ ...r, a: void }` is `r` without
   `a`, `{ b: 2 }`, and `{ a: void, ...r }` is `r`. A record has no `void`
   values, so a spread entry never removes a property. A record literal which
-  is a value, not a construction, is different: a repeated key in one is a
+  is a value, not a computed value, is different: a repeated key in one is a
   syntax error, as in FVAL1.
 * The result is an ordinary record, the same as one written without the
   `void` entries: `{ a: void }` is `{}`. No output form writes a `void`

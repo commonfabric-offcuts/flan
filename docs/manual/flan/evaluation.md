@@ -4,12 +4,12 @@ Evaluation
 * An expression is evaluated in an environment. A variable evaluates to the
   value the environment binds to its name, and it is a runtime error if the
   environment binds no such name; a literal, to the literal itself (parsed
-  once, when the expression is); a construction, to the value it builds
+  once, when the expression is); a computed value, to the value it builds
   (below); and a parenthesized expression, to that expression's result, in
   the same environment.
-* A construction is built anew each time it is evaluated. Its expressions
+* A computed value is built anew each time it is evaluated. Its expressions
   (at value positions, in parts, and in spread entries) are evaluated in the
-  environment the construction is, left to right as written, each once, and
+  environment the computed value is, left to right as written, each once, and
   the value is the literal's with each expression's result in its place, and
   the elements or properties of each spread entry's result in that entry's
   place. Each position takes values of
@@ -227,7 +227,7 @@ to:
   about it is located at it. A hole count may be `0`, a run of no holes.
 
 An error anywhere in an expression (in a variable, in any expression or
-spread entry of a construction, in any getter call, method call, bracket
+spread entry of a computed value, in any getter call, method call, bracket
 form, or call, or in an operand of a `void` wrangler which is evaluated) is
 an error for the whole expression; nothing after it is evaluated.
 In a top-level program, evaluation stops at the failing statement: the

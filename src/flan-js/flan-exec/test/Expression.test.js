@@ -432,7 +432,7 @@ describe('literals', () => {
 });
 
 describe('record keys in the tag syntax', () => {
-  test('are read in a literal, a construction, and a parenthesized payload', () => {
+  test('are read in a literal, a computed value, and a parenthesized payload', () => {
     const compactOf = (expr) =>
       Fval1Stringifier.stringify(evaluate(expr, '{ k: "p.q@1" }'),
         Fval1Stringifier.COMPACT);

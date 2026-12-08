@@ -44,9 +44,10 @@ vat it is made in, when it is made.
   captures the stack at the `new` unless given one, its first frame the
   `new` itself. A wrong argument is a catchable error, as any method's is.
 * By a `throw` of a pickle, or the braced `throw { <problem>, cause: <c>,
-  stack: <s> }`, which is the same construction: `throw <pickle>` is
-  `throw new Error(<pickle>)` made at the `throw`, and the braced form is
-  `throw new Error(<problem>, cause: <c>, stack: <s>)`, so its stack is
+  stack: <s> }`, which is the same construction: `throw <pickle>` makes
+  what `throw new Error(<pickle>)` would, made at the `throw`, and the
+  braced form what `throw new Error(<problem>, cause: <c>, stack: <s>)`
+  would, so its stack is
   captured at the `throw` unless given one. An `Error` made with `new` and
   thrown later keeps the stack of its `new`.
 * By the system, for its own errors which a program can catch: the

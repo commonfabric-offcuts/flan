@@ -57,7 +57,7 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  * entry, beginning with a punctuation token where FVAL1 has none
  * ({@link #_impl_parseSpread}; FVAL1 admits none). A compound literal with
  * any part, `void` entry, or spread entry inside it, at any depth, is not a
- * value but a **construction**, which the concrete grammar makes from the
+ * value but a **computed value**, which the concrete grammar makes from the
  * parts this class hands it ({@link #_impl_construct}). One with none of them
  * is a value, made here exactly as it would be with no such grammar.
  *
@@ -87,13 +87,13 @@ export class BaseValueParser extends BaseParser {
    * record entries (see {@link #_impl_voidEntry}), and spread entries (see
    * {@link #_impl_parseSpread}) have been read so far, none of which is a
    * value. A compound literal compares the count before and after its
-   * contents to tell whether it is a construction.
+   * contents to tell whether it is a computed value.
    */
   #nonValueCount = 0;
 
   /**
    * @type {boolean} Whether the grammar asks for the positions of the items
-   * of a compound literal which is a construction (see
+   * of a compound literal which is a computed value (see
    * {@link #_impl_wantsItemPositions}).
    */
   #itemPositions;
@@ -165,27 +165,27 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Makes a construction: what a compound literal is when it has parts (see
+   * Makes a computed value: what a compound literal is when it has parts (see
    * {@link #_impl_parsePart}), `void` record entries (see
    * {@link #_impl_voidEntry}), or spread entries (see
    * {@link #_impl_parseSpread}) inside it, directly or within a nested
-   * compound literal, which is then a construction itself. This class calls
+   * compound literal, which is then a computed value itself. This class calls
    * it only once one of them has been read, so a grammar which admits none
    * need not implement it. The parts, by type:
    *
    * * `array`: the elements in order, each a value, a run of holes (its
    *   count, a positive `number`), a part (the count's, for a
-   *   `void * (...)`), a spread entry, or a construction.
+   *   `void * (...)`), a spread entry, or a computed value.
    * * `record`: the entries in order, each a spread entry or a
    *   `[key, value]` pair, each key a string or a part, each value a value,
-   *   a part, a construction, or what {@link #_impl_voidEntry} gives for
+   *   a part, a computed value, or what {@link #_impl_voidEntry} gives for
    *   `void`.
    * * `pickle`: `[tag, payload]`, the tag a symbol or a part, the payload a
-   *   value, a part, or a construction.
+   *   value, a part, or a computed value.
    *
    * If the grammar asks for item positions (see
    * {@link #_impl_wantsItemPositions}), this class gives the positions too,
-   * as the stream counts them: the construction's own, from its opening
+   * as the stream counts them: the computed value's own, from its opening
    * token (the `[`, the `{`, or the pickle's `#`) through its closing one,
    * and a start and an end (exclusive) for each item, flattened into one
    * array, in order: for an array, one pair per item, a run of holes
@@ -208,7 +208,7 @@ export class BaseValueParser extends BaseParser {
    * @param {?{ start: number, end: number, items: Array<number>,
    *   counts: Array<number>, keys: Array<number> }} positions_unused The
    *   positions, as above, or `null` if the grammar does not ask for them.
-   * @returns {object} The construction, which must not be a value.
+   * @returns {object} The computed value, which must not be a value.
    */
   _impl_construct(type_unused, parts_unused, positions_unused) {
     throw FlanInternalError.abstractMethod('_impl_construct');
@@ -221,7 +221,7 @@ export class BaseValueParser extends BaseParser {
    * requires after the value, and has just been read. A grammar which admits
    * nothing more leaves this unimplemented: this default returns `null`, and
    * the token is then the syntax error it would be with no such hook. The
-   * value is a literal value or a construction, never a part, a spread entry,
+   * value is a literal value or a computed value, never a part, a spread entry,
    * a run of holes, or a `void` entry.
    *
    * @param {BaseFabricValue|object} value_unused The value.
@@ -302,7 +302,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @returns {?BaseFabricValue|object} The payload: a value, if what was
    *   read denotes one as it stands; else a part (see
-   *   {@link #_impl_parsePart}), which makes the pickle a construction. Or
+   *   {@link #_impl_parsePart}), which makes the pickle a computed value. Or
    *   `null` if the grammar admits nothing more, with nothing more consumed.
    */
   _impl_parseParenthesizedPayload() {
@@ -356,7 +356,7 @@ export class BaseValueParser extends BaseParser {
    * `{ <key>: void }`, which means that the record is without that key, if
    * the grammar admits such an entry. This class hands it to
    * {@link #_impl_construct} as the entry's value, and, like a part, it
-   * makes the record a construction. A grammar which admits no such entry
+   * makes the record a computed value. A grammar which admits no such entry
    * leaves this unimplemented: this default returns `null`, and the `void`
    * is then the syntax error it is wherever a value is expected.
    *
@@ -369,7 +369,7 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Indicates whether this grammar asks for the positions of the items of a
-   * compound literal which is a construction, which this class then keeps as
+   * compound literal which is a computed value, which this class then keeps as
    * it reads and gives to {@link #_impl_construct}. Asked once, as the
    * instance is constructed, so it must depend on nothing the subclass sets
    * up. A grammar which admits no parts leaves this unimplemented: this
@@ -401,10 +401,10 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Parses one value, consuming its tokens. In a grammar which admits parts,
-   * the result is a construction (see {@link #_impl_construct}) if the
+   * the result is a computed value (see {@link #_impl_construct}) if the
    * value is a compound literal with parts inside it.
    *
-   * @returns {BaseFabricValue|object} The value, or the construction.
+   * @returns {BaseFabricValue|object} The value, or the computed value.
    */
   parseValue() {
     return this.#valueFrom(this._prot_next());
@@ -453,7 +453,7 @@ export class BaseValueParser extends BaseParser {
    * closing delimiter there itself.
    *
    * @param {object} token The first token.
-   * @returns {BaseFabricValue|object} The value, or the construction.
+   * @returns {BaseFabricValue|object} The value, or the computed value.
    */
   _prot_valueFrom(token) {
     return this.#valueFrom(token);
@@ -503,7 +503,7 @@ export class BaseValueParser extends BaseParser {
    * @param {Token} token The first token.
    * @param {?string} [position] The value position (as
    *   {@link #_impl_parsePart} names them), if this is one.
-   * @returns {BaseFabricValue|object} The value, the construction, or the
+   * @returns {BaseFabricValue|object} The value, the computed value, or the
    *   part.
    */
   #valueFrom(token, position = null) {
@@ -544,7 +544,7 @@ export class BaseValueParser extends BaseParser {
    * @param {?string} position The value position, or `null` if this is not
    *   one.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The value, the construction, or the part; or
+   * @returns {*} The value, the computed value, or the part; or
    *   {@link #PARSE_VALUE} if a container opened and the next step parses a
    *   value for it.
    */
@@ -645,7 +645,7 @@ export class BaseValueParser extends BaseParser {
    * innermost open container.
    *
    * @param {ValueFrame} frame The innermost open container.
-   * @param {*} value The value, construction, or part.
+   * @param {*} value The value, computed value, or part.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {*} What the container then yields: the container itself,
    *   finished, or {@link #PARSE_VALUE}.
@@ -911,8 +911,8 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Adds an item to an open array: a value, a run of holes (its count), a
-   * part, or a construction. The array so far is a `FabricArray.Builder`
-   * until its first part or construction, and from then on the items, as
+   * part, or a computed value. The array so far is a `FabricArray.Builder`
+   * until its first part or computed value, and from then on the items, as
    * {@link #_impl_construct} takes them.
    *
    * @param {ValueFrame} frame The array.
@@ -938,7 +938,7 @@ export class BaseValueParser extends BaseParser {
     } else if (item instanceof BaseFabricValue) {
       builder.addElement(item);
     } else {
-      // The first part (or construction): the array is a construction.
+      // The first part (or computed value): the array is a computed value.
       frame.items = BaseValueParser.#itemsOf(builder.build());
       frame.items.push(item);
     }
@@ -949,7 +949,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {ValueFrame} frame The array.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {FabricArray|object} The array value, or the construction.
+   * @returns {FabricArray|object} The array value, or the computed value.
    */
   #arrayEnd(frame, stack) {
     stack.pop();
@@ -977,7 +977,7 @@ export class BaseValueParser extends BaseParser {
    * value for the array, or the array is finished.
    *
    * @param {ValueFrame} frame The array.
-   * @param {*} item The element: a value, a part, or a construction.
+   * @param {*} item The element: a value, a part, or a computed value.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {*} The array, finished, or {@link #PARSE_VALUE}.
    */
@@ -1593,9 +1593,9 @@ export class BaseValueParser extends BaseParser {
    * Finishes a pickle, given its payload, closing it.
    *
    * @param {ValueFrame} frame The pickle.
-   * @param {*} payload The payload: a value, a part, or a construction.
+   * @param {*} payload The payload: a value, a part, or a computed value.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {BaseFabricValue|object} The value, or the construction.
+   * @returns {BaseFabricValue|object} The value, or the computed value.
    */
   #payloadEnd(frame, payload, stack) {
     stack.pop();
@@ -1613,9 +1613,9 @@ export class BaseValueParser extends BaseParser {
    * the `)` of a payload in parentheses remains.
    *
    * @param {ValueFrame} frame The pickle.
-   * @param {*} payload The payload: a value, a part, or a construction.
+   * @param {*} payload The payload: a value, a part, or a computed value.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {BaseFabricValue|object} The value, or the construction.
+   * @returns {BaseFabricValue|object} The value, or the computed value.
    */
   #payloadFeed(frame, payload, stack) {
     if (this.#itemPositions) {
@@ -1633,7 +1633,7 @@ export class BaseValueParser extends BaseParser {
    * Begins a record, after its `{`: read whole if it is empty, and otherwise
    * opened, wanting its first value. A record literal may not name a key twice;
    * we check that once the closing `}` is read, when it is known whether the
-   * record is a literal or a construction (which may), and the check costs
+   * record is a literal or a computed value (which may), and the check costs
    * nothing more than building the record: a repeat shows as a record with
    * fewer properties than were written, and only then do we locate the repeat
    * (see {@link #duplicateKeyError}).
@@ -1666,7 +1666,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {ValueFrame} frame The record.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {FabricRecord|object} The record value, or the construction.
+   * @returns {FabricRecord|object} The record value, or the computed value.
    */
   #recordEnd(frame, stack) {
     const entries = /** @type {Array<*>} */ (frame.entries);
@@ -1701,7 +1701,8 @@ export class BaseValueParser extends BaseParser {
    * @param {ValueFrame} frame The record.
    * @param {Token} token The key's token.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The record or construction, finished, or {@link #PARSE_VALUE}.
+   * @returns {*} The record or computed value, finished, or
+   *   {@link #PARSE_VALUE}.
    */
   #recordEntryAt(frame, token, stack) {
     const entries = /** @type {Array<*>} */ (frame.entries);
@@ -1770,9 +1771,10 @@ export class BaseValueParser extends BaseParser {
    * separator, and then either the next entry or the record's end.
    *
    * @param {ValueFrame} frame The record.
-   * @param {*} value The value: a value, a part, or a construction.
+   * @param {*} value The value: a value, a part, or a computed value.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The record or construction, finished, or {@link #PARSE_VALUE}.
+   * @returns {*} The record or computed value, finished, or
+   *   {@link #PARSE_VALUE}.
    */
   #recordFeed(frame, value, stack) {
     if (this.#itemPositions) {

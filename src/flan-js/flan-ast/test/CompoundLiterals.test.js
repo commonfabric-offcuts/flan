@@ -27,14 +27,14 @@ const prepare = (text) => withSpanText(text,
   FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
- * Evaluates a construction, as an expression.
+ * Evaluates a computed value, as an expression.
  *
- * @param {*} construction The literal's node.
+ * @param {*} computedValue The literal's node.
  * @param {Environment} env The environment.
  * @returns {BaseFabricValue} The value.
  */
-const evaluateConstruction = (construction, env) =>
-  FlanRuntime.prepareExpression(construction).evaluate(env);
+const evaluateComputedValue = (computedValue, env) =>
+  FlanRuntime.prepareExpression(computedValue).evaluate(env);
 
 /**
  * Makes an environment binding the given names to the values the given FVAL1
@@ -156,11 +156,11 @@ describe('parsing', () => {
     expect(primary.args.length).toBe(2);
   });
 
-  test('a nested literal with no parts stays a value inside a construction', () => {
+  test('a nested literal with no parts stays a value inside a computed value', () => {
     const primary = /** @type {*} */ (FlanParser.parseExpression('[(1), [2]]'));
     const result =
       /** @type {FabricArray} */
-      (evaluateConstruction(primary, Environment.EMPTY));
+      (evaluateComputedValue(primary, Environment.EMPTY));
 
     expect(result.getElseNull(1)).toBeInstanceOf(FabricArray);
   });
@@ -246,7 +246,7 @@ describe('evaluation', () => {
       .toBe(expected);
   });
 
-  test('a construction is evaluated anew in each environment', () => {
+  test('a computed value is evaluated anew in each environment', () => {
     const expression = FlanParser.parseExpression('{ n: (value.length) }');
 
     for (const [text, expected] of [['[1, 2]', '{n:2}'], ['"abc"', '{n:3}']]) {
@@ -271,7 +271,7 @@ describe('evaluation', () => {
       ${'{ a: 1, (k): 2 }'}            | ${'{a:2}'}
       ${'{ a: (1), a: 2 }'}            | ${'{a:2}'}
       ${'{ a: 1, a: 2, b: [(1)] }'}    | ${'{a:2,b:[1]}'}
-    `('in a construction, the later wins: $text', ({ text, expected }) => {
+    `('in a computed value, the later wins: $text', ({ text, expected }) => {
       expect(run(text, { k: '"a"' })).toBe(expected);
     });
 
@@ -280,7 +280,7 @@ describe('evaluation', () => {
       ${'{ a: 1, a: 2 }'}              | ${'1:9: Duplicate key: `a`.'}
       ${'[{ a: void }, { a: 1, a: 2 }]'} | ${'1:23: Duplicate key: `a`.'}
       ${'[(1), { a: 1, a: 2 }]'}       | ${'1:15: Duplicate key: `a`.'}
-    `('in a literal, even inside a construction, a syntax error: $text', ({ text, message }) => {
+    `('in a literal, even inside a computed value, a syntax error: $text', ({ text, message }) => {
       expect(() => FlanParser.parseExpression(text)).toThrow(message);
       expect(() => FlanParser.parseExpression(text))
         .toThrow(FlanSyntaxError);
@@ -465,7 +465,7 @@ describe('expressions written as they stand at value positions', () => {
       expect(/** @type {Literal} */ (primary).value)
         .toBeInstanceOf(BaseFabricValue);
     } else {
-      // A record construction, or for an array or a pickle the calls it
+      // A record computed value, or for an array or a pickle the calls it
       // desugars to.
       expect(primary.kind).not.toBe('literal');
     }
@@ -894,7 +894,7 @@ describe('spread entries', () => {
 });
 
 describe('method arguments', () => {
-  test('may be constructions, evaluated before the call', () => {
+  test('may be computed values, evaluated before the call', () => {
     expect(() => run('[1]."op []"([(q)])'))
       .toThrow('`q`: Unbound variable: `q`.');
     expect(() => run('[1]."op []"([(k)])', { k: '1' }))
@@ -920,7 +920,7 @@ describe('a record literal\'s desugaring', () => {
     expect(node).toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(node)).toBe(true);
     const env = new Vat(ImportSources.CORE).globalEnvironment;
-    expect(evaluateConstruction(node, env)
+    expect(evaluateComputedValue(node, env)
       .equals(new FabricRecord([]))).toBe(true);
   });
 });

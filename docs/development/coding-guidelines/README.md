@@ -391,7 +391,7 @@ iterative, parsing first. Catching and translating the overflow is not one.
 * Depth limits belong to encoding and decoding, the formats' readers and
   writers, and a fixed limit at a format's stated floor is acceptable as a
   stated limit. What is in memory is not limited by depth: a deep value can be
-  built and held (by a construction, say), and the traversals of values in
+  built and held (by a computed value, say), and the traversals of values in
   memory, such as equality and hashing, cope with it.
 * A limit holds given a reasonable amount of free stack, and the
   documentation states that. A stack overflow under a deep caller (Flan code

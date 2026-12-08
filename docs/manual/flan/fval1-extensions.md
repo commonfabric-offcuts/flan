@@ -48,14 +48,14 @@ chapter specifies them. The additions:
   [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is
   a value like any other, but FVAL1 cannot write it; the
   [`debug` form](../formats/debug.md) can.
-* **Constructions.** Inside a compound literal, an array element, a record
+* **Computed values.** Inside a compound literal, an array element, a record
   value, and the count of a hole run each hold an expression, written as it
   stands: `[it, 1]`, `{ n: it.length }`, `[void * n]`. A record key and
   a pickle's tag hold an expression only in parentheses, `{ (k): 1 }`,
   `#(t)(1)`, since a word there is the key or the tag itself; and the
   parentheses of the payload of a pickle hold an expression
   (`#Tag@1(it.length)`, `#EpochDay@1(it[@day])`). A literal with any
-  expression in it other than a literal value is a **construction**, which
+  expression in it other than a literal value is a **computed value**, which
   builds its value each time it is evaluated. In FVAL1, a word other than the
   reserved ones is a syntax error inside a literal, nothing follows a value
   there but a `,` or the closing bracket, a `(` in any of these places is a
@@ -66,7 +66,7 @@ chapter specifies them. The additions:
   property's value, `{ a: 1, a: void }`, meaning that the record has no
   property with that key, as the
   [`record`](../data-model/record.md#flan-syntax) page describes. A record
-  literal with one is a construction too. In FVAL1, `void` there is a syntax
+  literal with one is a computed value too. In FVAL1, `void` there is a syntax
   error.
 * **Spread entries.** In an array or record literal, `...` and an expression
   may stand among the elements or the entries: `[...it, 1]`,
@@ -74,7 +74,7 @@ chapter specifies them. The additions:
   the properties of a record, where it stands, as the
   [`array`](../data-model/array.md#flan-syntax) and
   [`record`](../data-model/record.md#flan-syntax) pages describe, and a
-  literal with one is a construction too. Among a method call's or a call's
+  literal with one is a computed value too. Among a method call's or a call's
   arguments, the elements of an array may be spread the same way:
   `it.f(...args)`. A spread of a value of another type converts it first,
   by [`as`](./operators.md#spreads-and-as). In FVAL1, `...` is a syntax error.

@@ -4,7 +4,7 @@ import { FlanArgError } from '@this/error';
 /**
  * A Flan AST node, held so that `@this/fval-syntax`'s `BaseValueParser` does
  * not take it for a value. That class tells the literal values it reads from
- * everything else a grammar hands it (parts, spreads, constructions, `void`
+ * everything else a grammar hands it (parts, spreads, computed values, `void`
  * entries) by whether a thing is a value, and a Flan AST node is one (a
  * pickle in the `core.flan.ast` namespace). So the hooks of
  * `LanguageValueParser` hand the base class each node in one of these, and

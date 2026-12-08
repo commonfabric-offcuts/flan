@@ -1,7 +1,7 @@
 #
 # Runtime errors with arguments and keys. A key of the wrong type is the error
 # of the method `op []`, the same for a literal key and a computed one. An
-# error in an argument names the argument, as an error in a construction names
+# error in an argument names the argument, as an error in a computed value names
 # its
 # position. The receiver is evaluated first, then the arguments, left to right,
 # and then the method is applied, so the error reported is the first of these to
@@ -121,8 +121,8 @@ stdin: program:1:9-17: No such key: `nope`.
 exit 1
 
 #
-# A construction as an argument reports an error inside it as the
-# construction does, within the method call's context.
+# A computed value as an argument reports an error inside it as the
+# computed value does, within the method call's context.
 #
 
 $ fvi 'it.hash([it[@items][5]])' < value.fval

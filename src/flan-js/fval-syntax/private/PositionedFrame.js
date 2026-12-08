@@ -2,7 +2,7 @@ import { ValueFrame } from '#p/ValueFrame';
 
 /**
  * A {@link ValueFrame} which also keeps positions, for a grammar which asks
- * for the positions of a construction's items (see
+ * for the positions of a computed value's items (see
  * `BaseValueParser._impl_wantsItemPositions()`). A separate class, so that
  * the frames of a grammar which does not ask (FVAL1's) are no bigger for it.
  */

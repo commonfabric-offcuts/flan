@@ -141,7 +141,7 @@ exit 1
 #
 # An error in the spread's expression is wrapped in the spread's, and a part's
 # error inside it in both. The spreads and parts are evaluated in order, and
-# the first error stops the construction.
+# the first error stops the computed value.
 #
 
 $ fvi '[...it[@q]]' < values.fval

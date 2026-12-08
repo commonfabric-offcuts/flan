@@ -206,7 +206,7 @@ negative. As in FVAL1, a pickle's tag, a
 `base`, and the word `quant` immediately follow the `#`. A hole's count which
 is an `int` literal by itself is a literal count. Which `literal`s are values
 and which are
-constructions is as the [expressions](./expressions.md#expressions) section
+computed values is as the [expressions](./expressions.md#expressions) section
 states.
 
 A `template` is one form, its text read character by character as

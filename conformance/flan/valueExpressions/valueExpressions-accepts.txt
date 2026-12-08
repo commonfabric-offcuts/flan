@@ -3,7 +3,7 @@
 # literal: an array element, a record value, and a hole count each take an
 # expression, as a parenthesized expression does, and mean what the
 # parenthesized expression means. A literal with one that is anything other
-# than a literal value by itself is a construction.
+# than a literal value by itself is a computed value.
 #
 
 value.fval:
@@ -99,8 +99,8 @@ $ fvi --write-format=compact \
 --
 
 #
-# Literal values by themselves make a literal value, not a construction: a
-# repeated key in one is a syntax error, and a construction may repeat a key.
+# Literal values by themselves make a literal value, not a computed value: a
+# repeated key in one is a syntax error, and a computed value may repeat a key.
 #
 
 $ fvi --write-format=compact \

@@ -1,5 +1,5 @@
 #
-# A construction is built anew from each value read: its parts are
+# A computed value is built anew from each value read: its parts are
 # evaluated against each one.
 #
 

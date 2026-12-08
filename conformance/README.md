@@ -43,8 +43,8 @@ The top level groups the areas by what their cases are mostly about:
   arguments (`flan/keywords/`), the presence
   test `x?` (`flan/isVoid/`), bracket forms where `void` is accepted
   (`flan/voidBracket/`),
-  the `flan` hash algorithm (`flan/hashFlan/`), and constructions
-  (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
+  the `flan` hash algorithm (`flan/hashFlan/`), and computed values
+  (`flan/computedValues/`), and the syntax that is nearly FVAL1 but not FVAL1,
   such as quoted and unversioned tags (`flan/pickleTags/`, `flan/hashTags/`,
   `flan/quantUnits/`)
   and expression text (`flan/expressionInput/`). Such a text appears both as a

@@ -161,11 +161,10 @@ $ fvi --no-read --write-format=compact 'intrinsics.interpolate(["a", "b", "c"], 
 
 ## The operators call it directly
 
-An operator, a template, or a pickle literal with an expression in
-it, calls the
-intrinsics object's method without looking up any variable, so what a
-program binds the name `intrinsics` to (or any other name) has no bearing
-on what the operator does. In a program's
+An operator, a template, a spread, or a pickle, array, or record literal
+with an expression in it, calls the intrinsics object's method without
+looking up any variable, so what a program binds the name `intrinsics` to
+(or any other name) has no bearing on what the operator does. In a program's
 [AST](../flan/ast.md#intrinsics), the target of such a call is an
 `Intrinsics` node, which stands for the object itself.
 

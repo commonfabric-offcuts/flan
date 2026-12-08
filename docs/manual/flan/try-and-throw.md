@@ -53,10 +53,11 @@ throw { <problem>, cause: <error>, stack: <frames> }
 * **Both are construction**, the same as
   [`new Error(<problem>, cause: <c>, stack:
   <s>)`](./expressions.md#construction-new):
-  `throw <pickle>` is `throw new Error(<pickle>)`, and the braced form is
-  `throw new Error(<problem>, <keyword arguments>)`, each made at the
-  `throw`. An error made with `new` may be kept or passed, and thrown later,
-  with the stack of its `new`.
+  `throw <pickle>` makes what `throw new Error(<pickle>)` would, and the
+  braced form what `throw new Error(<problem>, <keyword arguments>)` would,
+  each made at the `throw` (a `throw` is its own node, which makes the
+  `Error` itself, rather than a call of `op new`). An error made with `new`
+  may be kept or passed, and thrown later, with the stack of its `new`.
 * **A `throw` produces no value**, as `return` does not: it is an escape,
   and it may stand wherever one may.
 

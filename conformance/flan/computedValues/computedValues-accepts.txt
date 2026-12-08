@@ -1,8 +1,8 @@
 #
-# Constructions: a parenthesized expression at each value position of a
+# Computed values: a parenthesized expression at each value position of a
 # compound literal (array element, hole count, record key and value,
 # pickle tag and payload), nesting, and duplicate record keys (the later
-# wins in a construction), each as a `--no-read` program.
+# wins in a computed value), each as a `--no-read` program.
 #
 
 $ fvi --no-read --write-format=compact '[1, (2)]; [(1), ([2].length)]'
@@ -40,7 +40,7 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# A literal key in a construction is FVAL1's, in the tag syntax too; a part
+# A literal key in a computed value is FVAL1's, in the tag syntax too; a part
 # is the key it yields, written unquoted when it fits that syntax.
 #
 
@@ -58,7 +58,7 @@ $ fvi --no-read --write-format=compact '#(@T@1) [(1)]; #Abc@1((2))'
 #
 # The parentheses of a pickle's payload hold an expression: one which is
 # a plain literal is that value, and any other makes the pickle a
-# construction. (A parenthesized expression inside them is one like any
+# computed value. (A parenthesized expression inside them is one like any
 # other.) An array or record payload written directly is a compound literal
 # with its own value positions. A part in the tag's place is followed by the
 # payload in any of its forms.
@@ -97,7 +97,7 @@ $ fvi --no-read --write-format=compact \
 # A pickle under one of the standard pickle tags, or under any other tag,
 # is constructed as any pickle is: the parentheses of its payload hold an
 # expression, and a record payload written directly has value positions of its
-# own, so a computed count or reason makes such a pickle. A construction
+# own, so a computed count or reason makes such a pickle. A computed value
 # takes the payload as it comes, whether or not it is one the tag takes.
 #
 day.fval:
@@ -149,8 +149,8 @@ $ fvi --no-read --write-format=compact '#(@"Odd Tag")((1)).tag; #(@widget)(1).ta
 --
 
 #
-# Nesting: parentheses inside a part, constructions inside a part, and
-# constructions inside a literal, which is then a construction too.
+# Nesting: parentheses inside a part, computed values inside a part, and
+# computed values inside a literal, which is then a computed value too.
 #
 $ fvi --no-read --write-format=compact '[((1))]; [(([1, (2)][1]))]; [[[(3)]]]'
 [1]
@@ -168,7 +168,7 @@ $ fvi --no-read --write-format=compact '[( /* c */ 1 /* d */ ), (  [2]  [0]  )]'
 --
 
 #
-# A construction is an expression like any other, so getter calls and bracket
+# A computed value is an expression like any other, so getter calls and bracket
 # forms apply to its value.
 #
 $ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }[@a]; #T@1((2)).payload'
@@ -178,9 +178,9 @@ $ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }[@a]; #T@1((2
 --
 
 #
-# Duplicate record keys in a construction: the later wins, whether either key is
-# literal or computed. (In a record literal with no parts, a duplicate key is a
-# syntax error; see `constructions-rejects.txt`.)
+# Duplicate record keys in a computed value: the later wins, whether either
+# key is literal or computed. (In a record literal with no parts, a duplicate
+# key is a syntax error; see `computedValues-rejects.txt`.)
 #
 $ fvi --no-read --write-format=compact '{ (("a")): 1, a: 2 }; { a: 1, ("a"): 2 }; { ("a"): 1, ("a"): (2) }'
 {a:2}

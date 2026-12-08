@@ -55,7 +55,7 @@ $ fvi --no-read --write-format=debug:compact '{ f: iota }[@f]().sequence'
 --
 
 #
-# Calls in a construction are made left to right as written.
+# Calls in a computed value are made left to right as written.
 #
 
 $ fvi --no-read --write-format=debug:compact \

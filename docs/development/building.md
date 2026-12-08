@@ -933,9 +933,9 @@ read option (`-read` located, `-read-minimal`), and reading bytes as `fvi`
 does, in 64 KiB chunks through the UTF-8 decoder (`-read-bytes`); and
 reading a document as a Flan program (`@this/flan-parse` and
 `@this/flan-exec`), one expression per value, parsed and evaluated, with each
-value written as its literal (`lang-literal-read`) or as a construction, every
+value written as its literal (`lang-literal-read`) or as a computed value, every
 array element and
-record value parenthesized (`lang-construction-read`); and `fvi`'s
+record value parenthesized (`lang-computed-value-read`); and `fvi`'s
 per-value loop (`@this/fvi`), run in-process over a document's FVAL1 bytes as
 stdin, with every identifier string written as a symbol, evaluating `it`
 against each value and writing each result compact (`fvi-fval1-compact`) or

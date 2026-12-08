@@ -1,8 +1,8 @@
 #
-# Constructions that are syntax errors: an empty or malformed part, a part where
-# no value position is (anywhere in a `blob` or `hash` value, its tag
+# Computed values that are syntax errors: an empty or malformed part, a part
+# where no value position is (anywhere in a `blob` or `hash` value, its tag
 # included), and a duplicate key in a record literal with no parts, even one
-# inside a construction.
+# inside a computed value.
 #
 
 null.fval:

@@ -318,8 +318,8 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A construction of an array longer than this implementation can hold, as
-   * a hole count can make one: an implementation limit, not a rule of Flan.
+   * An array longer than this implementation can hold, as a hole count in a
+   * computed value can make one: an implementation limit, not a rule of Flan.
    *
    * @param {number} max The most elements an array can hold.
    * @returns {FlanRuntimeError} The error.
@@ -665,7 +665,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A part of a construction whose value is of a type its position does not
+   * A part of a computed value whose value is of a type its position does not
    * take, such as a record key which is neither a symbol nor a string.
    *
    * @param {string} partName What the part is, in words, such as `record

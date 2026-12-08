@@ -252,20 +252,20 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
 
 A [comparison operator](./operators.md#comparison-operators), `a == b` for
-pickle, an [arithmetic operator](./operators.md#arithmetic-operators),
-`a + b`, a [bitwise operator](./operators.md#bitwise-operators), `a & b`, or
-the [coercion operator](./operators.md#the-coercion-operator-as), `x as T`,
-is the call of the [intrinsics object](#the-intrinsics-object)'s method for
-the operator: a `Call` whose `target` is an `Intrinsics` node,
-whose `name` is `@"infix "` and then the operator (`@"infix =="`), and whose
-`args` are the two operands. A pickle literal with an expression in it,
-`#Tag@1(e)` or `#(t) [e]`, is likewise the call of the intrinsics object's
-method `pickle`: a `Call` whose `target` is an `Intrinsics` node, whose
-`name` is `@pickle`, and whose `args` are the tag and the payload. An array
-or record literal with an expression in it is calls too, as
-[below](#arrays). A chain of forms nests: in
-`t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
-`@"get a"`.
+pickle, an [arithmetic operator](./operators.md#arithmetic-operators), `a + b`,
+a [bitwise operator](./operators.md#bitwise-operators), `a & b`, the [coercion
+operator](./operators.md#the-coercion-operator-as), `x as T`, or the
+[instance-test operator](./operators.md#the-instance-test-operator-instanceof),
+`x instanceof C`, is the call of the [intrinsics
+object](#the-intrinsics-object)'s method for the operator: a `Call` whose
+`target` is an `Intrinsics` node, whose `name` is `@"infix "` and then the
+operator (`@"infix =="`), and whose `args` are the two operands. A pickle
+literal with an expression in it, `#Tag@1(e)` or `#(t) [e]`, is likewise the
+call of the intrinsics object's method `pickle`: a `Call` whose `target` is an
+`Intrinsics` node, whose `name` is `@pickle`, and whose `args` are the tag and
+the payload. An array or record literal with an expression in it is calls too,
+as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
+`@"op []"` has as its `target` the `Call` of `@"get a"`.
 
 ### Class
 
@@ -393,8 +393,9 @@ import's binding, at the first reference to it.
 
 `core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
 the [intrinsics object](../runtime/intrinsics.md), the target of the calls
-the comparison, arithmetic, bitwise, and coercion operators and the computed
-pickle, array, and record literals parse to. See
+the comparison, arithmetic, bitwise, coercion, and instance-test operators,
+templates, spreads, and the pickle, array, and record literals with an
+expression in them parse to. See
 [below](#the-intrinsics-object).
 
 ### IsVoid
@@ -969,9 +970,9 @@ arrays' `with`, for which the index alone is a hole.
 
 ## The intrinsics object
 
-The comparison, arithmetic, bitwise, and coercion operators, templates, and
-the pickle, array, and record literals with an expression in them, parse
-to calls of the methods of the
+The comparison, arithmetic, bitwise, coercion, and instance-test operators,
+templates, spreads, and the pickle, array, and record literals with an
+expression in them, parse to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an `Intrinsics`
 node. That node stands for the intrinsics object itself: it is evaluated to it
 without any lookup, so what an environment binds, the name `intrinsics`
@@ -1007,7 +1008,8 @@ The methods the forms call are the AST's **intrinsics**:
 * `array`, `emptyArray`, `record`: the methods `array`, `emptyArray`, and
   `record` of the [intrinsics object](../runtime/intrinsics.md).
 
-An array literal also calls arrays' own methods `append` and `concat`, and
+An array literal also calls arrays' own methods `append`, `concat`, `with`,
+and `without`, and
 a record literal records' own methods `with`, `without`, and `overlay`,
 which are methods of the value they are called on, not intrinsics.
 

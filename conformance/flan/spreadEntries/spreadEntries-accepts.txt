@@ -1,7 +1,7 @@
 #
 # Spread entries: `...` and an expression, among the entries of a record
 # literal or the elements of an array literal. A literal with one is a
-# construction. In a record, the spread's properties are entries at its place,
+# computed value. In a record, the spread's properties are entries at its place,
 # and the last entry for a key wins; in an array, the spread's elements and
 # holes are placed where it stands, as they are.
 #

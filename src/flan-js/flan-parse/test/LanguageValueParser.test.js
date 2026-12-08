@@ -9,7 +9,7 @@ import { BaseValueParser } from '@this/fval-syntax';
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 
-// A construction comes back in a `NodeBox` (see that class), which we open.
+// A computed value comes back in a `NodeBox` (see that class), which we open.
 const parse = (text) => {
   const result = new LanguageValueParser(text).parseValue();
 
@@ -77,7 +77,7 @@ describe('LanguageValueParser', () => {
 
     expect(call).toBeInstanceOf(Call);
     expect(call.name).toBe('without');
-    // An array with a construction in it is the call it desugars to.
+    // An array with a computed value in it is the call it desugars to.
     expect(parse('[{ a: void }]')).toBeInstanceOf(Call);
     expect(parse('{ a: [void] }').typeName).toBe('record');
   });

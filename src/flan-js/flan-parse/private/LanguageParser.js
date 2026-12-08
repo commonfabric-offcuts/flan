@@ -67,8 +67,8 @@ import { ReservedWords } from '#x/ReservedWords';
  * expression alone. It is
  * Flan's value parser ({@link LanguageValueParser}), so that a literal can be
  * parsed as a value with the same tokenizer over the same stream, with Flan's
- * broad tag forms and its constructions; and it reads the expressions inside
- * a construction, and those among arguments. An instance parses one text;
+ * broad tag forms and its computed values; and it reads the expressions inside
+ * a computed value, and those among arguments. An instance parses one text;
  * `FlanParser` is the entry point which makes one.
  */
 export class LanguageParser extends LanguageValueParser {

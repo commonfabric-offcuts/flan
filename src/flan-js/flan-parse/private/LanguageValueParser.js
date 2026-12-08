@@ -354,7 +354,7 @@ export class LanguageValueParser extends BaseValueParser {
    *
    * @override
    * @param {BaseFabricValue|object} value The value: a literal value, a
-   *   construction, or a parenthesized expression.
+   *   computed value, or a parenthesized expression.
    * @param {number} start The position of the value's first token.
    * @param {string} position The position: `element` or `recordValue`.
    * @returns {?(NodeBox|IndexedItem)} The expression, in a box, or the
@@ -383,7 +383,7 @@ export class LanguageValueParser extends BaseValueParser {
     stream.resetToken();
 
     // A literal value has no span yet; it ends where the token after it
-    // begins. A construction or a parenthesized expression has its own.
+    // begins. A computed value or a parenthesized expression has its own.
     const valueSpan = (node.span === null) ? this._prot_spanOf(start) : null;
     const primary   = (valueSpan === null)
       ? node
@@ -611,7 +611,7 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Asks the base class for the positions of the items of a construction,
+   * Asks the base class for the positions of the items of a computed value,
    * so that each node in it gets a span.
    *
    * @override
@@ -1240,7 +1240,7 @@ export class LanguageValueParser extends BaseValueParser {
    * error.
    *
    * @param {BaseFabricValue|object} index The index as the base class read
-   *   it: a literal value, or a part, construction, or expression in a box.
+   *   it: a literal value, or a part, computed value, or expression in a box.
    * @param {number} start The position of the index's first token.
    * @param {number} colonPosition The position of the `:`.
    * @returns {IndexedItem} The indexed entry.
@@ -1476,14 +1476,14 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Puts a part of a construction which is a literal value in a
+   * Puts a part of a computed value which is a literal value in a
    * {@link Literal}, and leaves any other part (a node, a key string, or a
    * run of holes, which is a plain number) as it is; giving a node made
    * here, or one which has no span of its own, the given span.
    *
    * @param {*} part The part.
    * @param {?TextSpan} span The span for it, or `null` for none.
-   * @returns {*} The part, as a construction holds it.
+   * @returns {*} The part, as a computed value holds it.
    */
   static #nodeOf(part, span) {
     if (part instanceof NodeBox) {

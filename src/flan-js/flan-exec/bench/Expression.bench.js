@@ -3,8 +3,8 @@
  * list of statements, one expression per value, each ending with `;`, parsed
  * and then evaluated in the empty environment. `lang-literal-read` writes
  * each value as its literal, which is parsed once into the value (the fast
- * path: evaluating it does nothing more); `lang-construction-read` writes
- * each value as a construction, with every array element and record value
+ * path: evaluating it does nothing more); `lang-computed-value-read` writes
+ * each value as a computed value, with every array element and record value
  * parenthesized at every depth, which is built anew by each evaluation.
  * `scripts/dev-bench` times them over its documents; see
  * `src/tester/bench/`.
@@ -37,14 +37,14 @@ function compactOf(value) {
 }
 
 /**
- * Writes a value as a construction: an array or a record with each element
+ * Writes a value as a computed value: an array or a record with each element
  * or property value written this way in parentheses; anything else as
  * compact FVAL1.
  *
  * @param {*} value The value.
  * @returns {string} The text.
  */
-function constructionOf(value) {
+function computedValueOf(value) {
   if (value instanceof FabricArray) {
     const elements = [];
     const items    = value.items();
@@ -53,7 +53,7 @@ function constructionOf(value) {
       const count = items.holeCount;
 
       if (count === 0) {
-        elements.push(`(${constructionOf(items.element)})`);
+        elements.push(`(${computedValueOf(items.element)})`);
       } else {
         elements.push((count === 1) ? 'void' : `void*${count}`);
       }
@@ -66,7 +66,7 @@ function constructionOf(value) {
     for (const [key, member] of value.entries()) {
       const keyText = compactOf(new FabricString(key));
 
-      properties.push(`${keyText}:(${constructionOf(member)})`);
+      properties.push(`${keyText}:(${computedValueOf(member)})`);
     }
 
     return `{${properties.join(',')}}`;
@@ -201,9 +201,9 @@ export const CASES = Object.freeze([
     read:  (text) => readAll(text)
   },
   {
-    name:  'lang-construction-read',
+    name:  'lang-computed-value-read',
     kind:  'read',
-    write: (v) => `${constructionOf(v)};`,
+    write: (v) => `${computedValueOf(v)};`,
     read:  (text) => readAll(text)
   },
   {
