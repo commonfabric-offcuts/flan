@@ -233,7 +233,7 @@ describe('class statements, parsed', () => {
       .toStrictEqual(['x', 'y', 'label', 'size']);
     expect(node.vars[2].opt).toBe(true);
     expect(node.vars[3].expr).toBeDefined();
-    expect(node.construct.params.map((/** @type {*} */ p) => p.name))
+    expect(node.constructorFunction.params.map((/** @type {*} */ p) => p.name))
       .toStrictEqual(['x', 'y', 'label']);
     expect(node.methods.map((/** @type {*} */ m) => m.name))
       .toStrictEqual(['getX', 'getY', 'plus', 'me', 'scaler']);

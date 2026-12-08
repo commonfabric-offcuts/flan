@@ -291,10 +291,10 @@ of its own (the object's slot of it), and each helper function made as a
 block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
 each of `vars`' `expr`s evaluated in that scope, in order, and assigned to its
-instance variable; then `construct` made in that scope and called with `new`'s
-arguments, its parameters named like an instance variable with no `expr`
-assigning that instance variable; and the object given. With no `construct`,
-`new` takes no arguments.
+instance variable; then `constructor` made in that scope and called with
+`new`'s arguments, its parameters named like an instance variable with no
+`expr` assigning that instance variable; and the object given. With no
+`constructor`, `new` takes no arguments.
 
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
@@ -306,8 +306,8 @@ assigning that instance variable; and the object given. With no `construct`,
   initializer; `opt`, absent or `true`, for one which may hold `void`
   (`const ?x`); and optionally `doc`, a `string`. Not present if there are
   none.
-* `construct`: a `Function` with no `name`, the constructor. Not present if
-  there is none.
+* `constructor`: a `Function` with no `name`, the constructor. Not present
+  if there is none.
 * `methods`: an `array` of `Function`s, each with a `name`, the public
   methods. Not present if there are none.
 * `funcs`: an `array` of `Function`s, each with a `name`, the helper
@@ -322,7 +322,7 @@ assigning that instance variable; and the object given. With no `construct`,
 
 No name is the name of two among `vars`, `funcs`, `classVars`, and
 `staticFuncs`, nor of one of `staticMethods` and one of `staticFuncs`. In the
-code of `vars`' `expr`s, `construct`, `methods`, and `funcs`, the names
+code of `vars`' `expr`s, `constructor`, `methods`, and `funcs`, the names
 `this`, `class`, each of `vars`' names, and each of `funcs`' names are bound
 as above; in the code of `classVars`' `expr`s, `staticMethods`, and
 `staticFuncs`, the names `this`, each of `classVars`' names, and each of
@@ -768,7 +768,7 @@ methods and intrinsics each form calls.
 * `class <name> { ... }` is a `Class`, in a `Block`'s `funcs` as a
   function statement is, with `final` for `final class`: its `vars` its
   `const` members in order, each `?` giving `opt` and each `= <expression>`
-  `expr`; its `construct` the `Function` of `constructor(<params>)
+  `expr`; its `constructor` the `Function` of `constructor(<params>)
   <block>`, made as `fn(<params>) <block>`'s is (with no `name`); its
   `methods` the `Function`s of its `public` members, each made as `fn
   <name>(...)`'s is; and its `funcs` those of its `fn` members, in order.

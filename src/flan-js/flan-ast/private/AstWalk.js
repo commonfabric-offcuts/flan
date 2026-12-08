@@ -153,9 +153,9 @@ export class AstWalk {
           }
         }
 
-        const got = ((node.construct === null)
+        const got = ((node.constructorFunction === null)
           ? null
-          : walk(node.construct, inner, 'construct'))
+          : walk(node.constructorFunction, inner, 'constructor'))
           ?? walkAll(node.methods, 'methods', inner)
           ?? walkAll(node.funcs, 'funcs', inner);
 

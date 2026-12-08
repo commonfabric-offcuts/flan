@@ -644,8 +644,8 @@ export class Translator {
 
     let construct = null;
 
-    if (node.construct !== null) {
-      const ctor   = node.construct;
+    if (node.constructorFunction !== null) {
+      const ctor   = node.constructorFunction;
       const sets   = [];
       const params = ctor.params.map((p) => {
         if (!uninitialized.has(p.name)) {

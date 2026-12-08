@@ -2,6 +2,11 @@ Changelog
 ==
 ## Unreleased
 
+* **A `Class` node's constructor is its field `constructor`**: the field of
+  the `core.flan.ast.Class@1` pickle holding the constructor's `Function`
+  was `construct`, and is now `constructor`, the word that writes it, in
+  `--debug-ast` output, ASTs read from data, and error paths
+  (``At `body.funcs[0].constructor`: ...``).
 * **The class-operand cluster**: `as` and `instanceof`, the operators whose
   right operand is a class, are now one cluster of operators, and
   `instanceof` is no longer a comparison operator. What is legal is

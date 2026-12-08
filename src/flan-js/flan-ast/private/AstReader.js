@@ -72,7 +72,7 @@ export class AstReader {
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
-      'name doc? final? vars? construct? methods? funcs? classVars? '
+      'name doc? final? vars? constructor? methods? funcs? classVars? '
       + 'staticMethods? staticFuncs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
@@ -834,10 +834,10 @@ export class AstReader {
         const vars      = (get('vars') === null)
           ? []
           : AstReader.#classVars(req('vars'), at('vars'));
-        const construct = (get('construct') === null)
+        const ctor      = (get('constructor') === null)
           ? null
-          : /** @type {*} */ (AstReader.#node(req('construct'),
-            at('construct'), 'unnamedFunction'));
+          : /** @type {*} */ (AstReader.#node(req('constructor'),
+            at('constructor'), 'unnamedFunction'));
         const methods   = AstReader.#nodes(get('methods'), at('methods'),
           'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
@@ -887,7 +887,7 @@ export class AstReader {
           }
         }
 
-        return Class.of(name, vars, construct, /** @type {*} */ (methods),
+        return Class.of(name, vars, ctor, /** @type {*} */ (methods),
           /** @type {*} */ (funcs), span, flag('final'), doc(),
           {
             classVars,

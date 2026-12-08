@@ -197,9 +197,9 @@ export class FlanAst {
 
         return Class.of(node.name,
           mapVars(node.vars),
-          (node.construct === null)
+          (node.constructorFunction === null)
             ? null
-            : /** @type {*} */ (map(node.construct)),
+            : /** @type {*} */ (map(node.constructorFunction)),
           /** @type {*} */ (mapAll(node.methods)),
           /** @type {*} */ (mapAll(node.funcs)),
           span, node.isFinal, node.doc,
