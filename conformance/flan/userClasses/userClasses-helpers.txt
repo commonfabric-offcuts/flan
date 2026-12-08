@@ -1,0 +1,108 @@
+#
+# Helper functions (`fn` in a class's body) and `this`: a helper function
+# is made for each object, with its instance variables, its other helper
+# functions, and `this` in scope; it is a function like any other, which a
+# method may return and its caller call. `this` is lexical.
+#
+
+counter.flan:
+class Counter {
+  const step
+
+  constructor(step) {}
+
+  public adder() => add
+  public twice(n) => add(add(n))
+
+  fn add(n) => n + step
+}
+
+const by3 = new Counter(3).adder()
+const by5 = new Counter(5).adder()
+[by3(10), by5(10), new Counter(2).twice(1)]
+--
+
+self.flan:
+class Box {
+  const v
+
+  constructor(v) {}
+
+  public me() => this
+  public later() => fn () => this
+  public helperSelf() => self()
+  public get() => v
+
+  fn self() => this
+}
+
+const b = new Box(1)
+[b.me() == b, b.later()() == b, b.helperSelf() == b, b.me().get()]
+--
+
+calls.flan:
+class Even {
+  const n
+
+  constructor(n) {}
+
+  public isEven() => even(n)
+
+  fn even(k) => (k == 0) ? true : odd(k - 1)
+  fn odd(k) => (k == 0) ? false : even(k - 1)
+}
+
+[new Even(10).isEven(), new Even(7).isEven()]
+--
+
+given.flan:
+class Acc {
+  const total
+
+  constructor(total) {}
+
+  public show() => show
+
+  fn show(label) => [label, total]
+}
+
+const shows = [new Acc(1).show(), new Acc(2).show()]
+[shows[0](@a), shows[1](@b)]
+--
+
+$ fvi --no-read --load-from=counter.flan --write-format=compact
+[13,15,5]
+--
+
+$ fvi --no-read --load-from=self.flan --write-format=compact
+[true,true,true,1]
+--
+
+#
+# Helper functions call one another, as a run of function statements'
+# functions do.
+#
+
+$ fvi --no-read --load-from=calls.flan --write-format=compact
+[true,false]
+--
+
+#
+# A helper function is no method.
+#
+
+$ flan --eval 'class C { fn h() => 1 }; => new C().h()'
+--
+stderr:
+program:1:29-39: Cannot call `.h()` on `C`: it has no such method.
+--
+exit 1
+
+#
+# A helper function given away still operates on its own object, and on
+# its own object's state.
+#
+
+$ fvi --no-read --load-from=given.flan --write-format=compact
+[[@a,1],[@b,2]]
+--

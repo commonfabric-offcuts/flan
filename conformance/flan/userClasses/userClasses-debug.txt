@@ -1,0 +1,85 @@
+#
+# How an object of a class is written. A program's `debug` writes it as any
+# object, by its `iota`'s name, its class's: `#object(Point)`. A host's own
+# rendering of results (`fvi`'s `debug` results, the value `flan --eval`
+# prints) shows its state too, a record of its instance variables, those
+# holding `void` left out. FVAL1 and FVJ1 write no object.
+#
+
+write.flan:
+import { stdout } from cap:
+import { debug } from core:dataFormats
+
+class Point {
+  const x
+  const y
+
+  constructor(x, y) {}
+}
+
+debug.write(stdout, [new Point(3, 4), Point], layout: @compact)
+--
+
+$ flan write.flan
+[#object(Point),#object(Point)]
+--
+
+$ flan --eval 'class Point { const x; const y; constructor(x, y) {} }; => [new Point(3, 4), Point]'
+[
+  #object(Point) {
+    x: 3,
+    y: 4
+  },
+  #object(Point)
+]
+--
+
+$ fvi --no-read --write-format=debug:compact \
+  'class P { const a; const ?b; constructor(a, ?b) {} }; [new P(1), new P([2], { c: 3 })]'
+[#object(P) {a:1},#object(P) {a:[2],b:{c:3}}]
+--
+
+#
+# An object in an object's state is written with its own state.
+#
+
+$ fvi --no-read --write-format=debug:compact \
+  'class Box { const v; constructor(v) {} }; new Box(new Box(1))'
+#object(Box) {v:#object(Box) {v:1}}
+--
+
+#
+# A class with no instance variables has an empty state.
+#
+
+$ fvi --no-read --write-format=debug:compact 'class E { public m() => 1 }; new E()'
+#object(E) {}
+--
+
+#
+# A program's `debug` never shows the state, whatever its options.
+#
+
+$ fvi --no-read \
+  'import { debug } from core:dataFormats; class P { const x = 1 }; debug.write(stdout, new P(), layout: @compact); 1'
+#object(P)
+1
+--
+
+#
+# FVAL1 and FVJ1 refuse an object of a class, as any object.
+#
+
+$ fvi --no-read 'class P { const x = 1 }; new P()'
+--
+stderr:
+Cannot write a value of type `object` as FVAL1.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 'class P { const x = 1 }; new P()'
+--
+stderr:
+Cannot write a value of type `object` as FVJ1.
+--
+exit 1

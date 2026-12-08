@@ -1,0 +1,301 @@
+#
+# A class statement's AST, `core.flan.ast.Class@1`, among its block's
+# `funcs`: what `--debug-ast` writes, and an AST given as data, which is
+# checked for the rules of classes as a class's text is, each broken rule
+# a Flan AST error at its path.
+#
+
+small.flan:
+final class P {
+  const x
+  const ?y = 2
+
+  constructor(x) {}
+
+  public get() => this
+
+  fn h() => x
+}
+--
+
+good.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @stdout } ]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        vars: [ { name: @x } ],
+        construct: #core.flan.ast.Function@1 {
+          params: [ { kind: @required, name: @x } ],
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        },
+        methods: [
+          #core.flan.ast.Function@1 {
+            name: @show,
+            params: [],
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @stdout },
+              name: @printStr,
+              args: [ #core.flan.ast.VarRef@1 { name: @x } ]
+            }
+          }
+        ]
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.Apply@1 {
+          target: #core.flan.ast.VarRef@1 { name: @P },
+          name: @"op new",
+          args: #core.flan.ast.Literal@1 { value: ["hi\n"] }
+        },
+        name: @show,
+        args: []
+      }
+    ]
+  }
+}
+--
+
+unassigned.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        vars: [ { name: @x } ],
+        construct: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        }
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+thisInit.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        vars: [ { name: @x, expr: #core.flan.ast.VarRef@1 { name: @this } } ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+methodAssigns.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        vars: [ { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } } ],
+        methods: [
+          #core.flan.ast.Function@1 {
+            name: @m,
+            params: [],
+            expr: #core.flan.ast.Block@1 {
+              statements: [
+                #core.flan.ast.VarSet@1 {
+                  name: @x,
+                  expr: #core.flan.ast.Literal@1 { value: 2 }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+falseFinal.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [ #core.flan.ast.Class@1 { name: @P, final: false } ],
+    statements: []
+  }
+}
+--
+
+twice.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        vars: [ { name: @h, expr: #core.flan.ast.Literal@1 { value: 1 } } ],
+        funcs: [
+          #core.flan.ast.Function@1 {
+            name: @h,
+            params: [],
+            expr: #core.flan.ast.Literal@1 { value: 1 }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+$ flan --debug-ast small.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        construct: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            span: {
+              length: 2,
+              start: 59
+            },
+            statements: []
+          },
+          params: [
+            {
+              kind: @required,
+              name: @x
+            }
+          ],
+          span: {
+            length: 17,
+            start: 44
+          }
+        },
+        final: true,
+        funcs: [
+          #core.flan.ast.Function@1 {
+            expr: #core.flan.ast.VarRef@1 {
+              name: @x,
+              span: {
+                length: 1,
+                start: 99
+              }
+            },
+            name: @h,
+            params: [],
+            span: {
+              length: 11,
+              start: 89
+            }
+          }
+        ],
+        methods: [
+          #core.flan.ast.Function@1 {
+            expr: #core.flan.ast.VarRef@1 {
+              name: @this,
+              span: {
+                length: 4,
+                start: 81
+              }
+            },
+            name: @get,
+            params: [],
+            span: {
+              length: 20,
+              start: 65
+            }
+          }
+        ],
+        name: @P,
+        span: {
+          length: 102,
+          start: 0
+        },
+        vars: [
+          {
+            name: @x
+          },
+          {
+            expr: #core.flan.ast.Literal@1 {
+              span: {
+                length: 1,
+                start: 39
+              },
+              value: 2
+            },
+            name: @y,
+            opt: true
+          }
+        ]
+      }
+    ],
+    span: {
+      length: 102,
+      start: 0
+    },
+    statements: []
+  },
+  span: {
+    length: 102,
+    path: "small.flan",
+    start: 0
+  }
+}
+--
+
+$ flan good.fval1
+hi
+--
+
+#
+# An AST is checked for the rules of classes as text is.
+#
+
+$ flan unassigned.fval1
+--
+stderr:
+unassigned.fval1: At `body.funcs[0].construct`: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan thisInit.fval1
+--
+stderr:
+thisInit.fval1: At `body.funcs[0].vars[0].expr`: Cannot use `this` in an instance variable's initializer.
+--
+exit 1
+
+$ flan methodAssigns.fval1
+--
+stderr:
+methodAssigns.fval1: At `body.funcs[0].methods[0].expr.statements[0]`: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 1
+
+$ flan falseFinal.fval1
+--
+stderr:
+falseFinal.fval1: At `body.funcs[0].final`: Expected `true` (or no such field); got `false`.
+--
+exit 1
+
+$ flan twice.fval1
+--
+stderr:
+twice.fval1: At `body.funcs[0].funcs[0]`: Cannot declare `h` twice.
+--
+exit 1
+
+#
+# A parsed class's AST, written and read back, runs as the class's text.
+#
+
+$ flan - < <(fvi --read-format=flan-code --read-from=small.flan \
+  --write-format=fval1:prefixed 'it')
+--

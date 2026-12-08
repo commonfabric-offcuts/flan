@@ -1,0 +1,336 @@
+#
+# Class statements: a class's instance variables, its constructor, its
+# public methods, and the objects `new` makes of it.
+#
+
+point.flan:
+class Point {
+  const x
+  const y
+
+  constructor(x, y) {}
+
+  public getX() => x
+  public getY() => y
+  public plus(other) => new Point(x + other.getX(), y + other.getY())
+}
+
+const p = new Point(1, 2)
+const q = p.plus(new Point(10, 20))
+[q.getX(), q.getY()]
+--
+
+initializers.flan:
+class Config {
+  const name
+  const size = 10
+  const area = size * size
+  const ?label
+
+  constructor(name, ?label) {}
+
+  public describe() => [name, size, area, label ?? @none]
+}
+
+new Config(@a).describe()
+new Config(@b, @big).describe()
+--
+
+paths.flan:
+class Range {
+  const low
+  const high
+
+  constructor(a, b) {
+    if (a <= b) {
+      low  = a
+      high = b
+    } else {
+      low  = b
+      high = a
+    }
+  }
+
+  public span() => high - low
+}
+
+class Checked {
+  const value
+
+  constructor(v) {
+    if (v < 0) {
+      throw #my.Negative@1(v)
+    }
+    value = v
+  }
+
+  public get() => value
+}
+
+[new Range(3, 10).span(), new Range(10, 3).span()]
+new Checked(5).get()
+try { new Checked(-1) } catch (e) { => e.problem }
+--
+
+after.flan:
+class Pair {
+  const a
+  const b
+  const sum
+
+  constructor(a, b) {
+    sum = a + b
+    const s = this.total()
+    if (s != sum) {
+      throw #my.Mismatch@1(s)
+    }
+  }
+
+  public total() => a + b
+}
+
+new Pair(2, 3).total()
+--
+
+identity.flan:
+class P {
+  const x = 1
+}
+
+const p = new P()
+[p instanceof P, p instanceof Object, p.class == P, P.name]
+[P.superclass == Object, P.class.name]
+[p == p, p == new P(), p != new P(), [p, 1] == [p, 1]]
+--
+
+perEval.flan:
+fn make() {
+  class C {
+    const x = 1
+  }
+
+  return C
+}
+
+const a = make()
+[a == make(), new a() instanceof make(), new a() instanceof a]
+--
+
+runs.flan:
+class Node {
+  const next
+
+  constructor(n) {
+    next = (n == 0) ? [] : [make(n - 1)]
+  }
+
+  public depth() => (next.length == 0) ? 0 : (1 + next[0].depth())
+}
+
+fn make(n) => new Node(n)
+
+make(3).depth()
+--
+
+nested.flan:
+class Outer {
+  const v = 3
+
+  public inner() {
+    class Inner {
+      const w
+
+      constructor(w) {}
+
+      public sum() => v + w
+    }
+
+    return new Inner(4).sum()
+  }
+}
+
+const r = {
+  class Local {
+    const v = 7
+
+    public get() => v
+  }
+
+  => new Local().get()
+}
+
+[new Outer().inner(), r]
+--
+
+params.flan:
+class K {
+  const a
+  const ?b
+  const rest
+  const size
+
+  constructor(a, ?b, ...rest, size: size) {}
+
+  public all() => [a, b ?? @none, rest, size]
+}
+
+new K(1, size: 9).all()
+new K(1, 2, 3, 4, size: 0).all()
+--
+
+shadow.flan:
+class P {
+  const x = 1
+
+  public shadow(x) => x
+  public local() {
+    const x = 5
+
+    return x
+  }
+  public plain() => x
+}
+
+[new P().shadow(2), new P().local(), new P().plain()]
+--
+
+declAfter.flan:
+class Q {
+  const a
+  const b
+
+  constructor(v) {
+    a = v
+    const twice = v * 2
+    b = twice
+  }
+
+  public both() => [a, b]
+}
+
+new Q(4).both()
+--
+
+#
+# A class's instance variables are assigned once each: by a parameter of the
+# constructor named like one, by an initializer (in order, each using those
+# before it), or by an assignment in the constructor, on every path through
+# it. A path which throws need not assign them.
+#
+
+$ fvi --no-read --load-from=point.flan --write-format=compact
+[11,22]
+--
+
+$ fvi --no-read --load-from=initializers.flan --write-format=compact
+[@a,10,100,@none]
+[@b,10,100,@big]
+--
+
+$ fvi --no-read --load-from=paths.flan --write-format=compact
+[7,7]
+5
+#my.Negative@1(-1)
+--
+
+#
+# Once every instance variable is assigned, the constructor may use `this`
+# and the methods.
+#
+
+$ fvi --no-read --load-from=after.flan --write-format=compact
+5
+--
+
+#
+# An object is of its class, under `Object`, and is compared by identity:
+# equal only to itself. Its class's `.name` is its name, and its
+# `.superclass` is `Object`.
+#
+
+$ fvi --no-read --load-from=identity.flan --write-format=compact
+[true,true,true,@P]
+[true,@Class]
+[true,false,true,true]
+--
+
+#
+# Each evaluation of a class statement makes a new class.
+#
+
+$ fvi --no-read --load-from=perEval.flan --write-format=compact
+[false,false,true]
+--
+
+#
+# A class statement stands wherever a function statement may: in a block,
+# in a function, in a method. Class and function statements next to each
+# other form one run, so each may refer to the others.
+#
+
+$ fvi --no-read --load-from=runs.flan --write-format=compact
+3
+--
+
+$ fvi --no-read --load-from=nested.flan --write-format=compact
+[7,7]
+--
+
+#
+# A declaration in the constructor after a statement begins a block of the
+# rest of its body, which may assign instance variables as the body does.
+#
+
+$ fvi --no-read --load-from=declAfter.flan --write-format=compact
+[4,8]
+--
+
+#
+# A class with no constructor takes no arguments. `final` marks a class
+# nothing extends.
+#
+
+$ flan --eval 'final class F { const x = 1; public get() => x }; => [new F().get(), F.name]'
+[
+  1,
+  @F
+]
+--
+
+$ flan --eval 'class A { const x = 1 }; => new A(1)'
+--
+stderr:
+program:1:29-36: Method `."op new"()` takes 0 arguments; got 1.
+--
+exit 1
+
+#
+# The constructor's arguments are a function's: optional, rest, and
+# keyword parameters, an optional one binding an instance variable declared
+# `const ?`.
+#
+
+$ fvi --no-read --load-from=params.flan --write-format=compact
+[1,@none,[],9]
+[1,2,[3,4],0]
+--
+
+#
+# A method no object of the class has is the usual runtime error, and so
+# is a call of an instance variable's name, which is no method.
+#
+
+$ flan --eval 'class P { const x = 1 }; => new P().x()'
+--
+stderr:
+program:1:29-39: Cannot call `.x()` on `P`: it has no such method.
+--
+exit 1
+
+#
+# A name declared nearer hides an instance variable, as any variable.
+#
+
+$ fvi --no-read --load-from=shadow.flan --write-format=compact
+[2,5,1]
+--

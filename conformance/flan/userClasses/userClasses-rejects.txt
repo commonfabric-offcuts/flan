@@ -1,0 +1,322 @@
+#
+# Class statements which are errors: the syntax errors of a class's text,
+# and the rules the parser checks of a parsed class (definite assignment by
+# the constructor, `this` and helper functions only once the object is
+# whole, and the names of methods and helper functions).
+#
+
+#
+# The words `class`, `final`, `public`, and `this` are reserved; `this` is
+# only in a class's constructor, methods, and helper functions, and a class
+# statement is a statement, not an expression.
+#
+
+$ flan --eval 'const public = 1'
+--
+stderr:
+program:1:7: Cannot declare `public`: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'fn (this) => 1'
+--
+stderr:
+program:1:5: Cannot declare `this`: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'this'
+--
+stderr:
+program:1:1: Cannot use `this` except in a class's constructor, methods, and helper functions.
+--
+exit 1
+
+$ flan --eval 'class A { const x = this }'
+--
+stderr:
+program:1:21: Cannot use `this` except in a class's constructor, methods, and helper functions.
+--
+exit 1
+
+$ flan --eval 'const a = class A {}'
+--
+stderr:
+program:1:11: Cannot use `class` except to begin a class statement.
+--
+exit 1
+
+$ flan --eval '[final]'
+--
+stderr:
+program:1:2: Cannot use `final` except to begin a class statement.
+--
+exit 1
+
+$ flan --eval 'public f() => 1'
+--
+stderr:
+program:1:1: Cannot use `public` except to begin a method in a class's body.
+--
+exit 1
+
+$ flan --eval 'final fn f() => 1'
+--
+stderr:
+program:1:7: Unexpected token `fn`; expected `class`.
+--
+exit 1
+
+#
+# A class's body holds members only: `const`, `constructor(...)`,
+# `public`, and `fn`; a constructor at most once, with no `return`.
+#
+
+$ flan --eval 'class A { let x = 1 }'
+--
+stderr:
+program:1:11: Unexpected token `let`; expected a class member (`const`, `constructor`, `public`, or `fn`) or `}`.
+--
+exit 1
+
+$ flan --eval 'class A { constructor() {}; constructor() {} }'
+--
+stderr:
+program:1:29: Cannot define a class's constructor twice.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(x) { return } }'
+--
+stderr:
+program:1:20: Cannot use `return` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class A { const x = 1; const x = 2 }'
+--
+stderr:
+program:1:30: Cannot declare `x` twice.
+--
+exit 1
+
+$ flan --eval 'class A { const x = 1; fn x() => 1 }'
+--
+stderr:
+program:1:24: Cannot declare `x` twice.
+--
+exit 1
+
+#
+# Names: a method's is no other method's, no instance variable's, and none
+# of the universal methods'; a helper function's is no instance variable's.
+#
+
+$ flan --eval 'class A { public m() => 1; public m() => 2 }'
+--
+stderr:
+program:1:28: Cannot define method `m` twice.
+--
+exit 1
+
+$ flan --eval 'class A { const x = 1; public x() => x }'
+--
+stderr:
+program:1:24: Cannot name method `x` like an instance variable.
+--
+exit 1
+
+$ flan --eval 'class A { public hash() => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `hash`: every object has a method of that name.
+--
+exit 1
+
+$ flan --eval 'class A { public iota() => 1 }'
+--
+
+#
+# A method's name is no reserved word, as no function's is.
+#
+
+$ flan --eval 'class A { public class() => 1 }'
+--
+stderr:
+program:1:18: Cannot declare `class`: it is a reserved word.
+--
+exit 1
+
+#
+# Initializers use only the instance variables with initializers declared
+# before them, and no helper function.
+#
+
+$ flan --eval 'class A { const y = x; const x = 1 }'
+--
+stderr:
+program:1:21: Cannot use instance variable `x` in an initializer before it has a value.
+--
+exit 1
+
+$ flan --eval 'class A { const x; const y = x; constructor(x) {} }'
+--
+stderr:
+program:1:30: Cannot use instance variable `x` in an initializer before it has a value.
+--
+exit 1
+
+$ flan --eval 'class A { const y = h(); fn h() => 1 }'
+--
+stderr:
+program:1:21: Cannot use helper function `h` in an instance variable's initializer.
+--
+exit 1
+
+#
+# The constructor: its parameters named like instance variables are those
+# without initializers, an optional one only a `const ?` one's; nothing
+# else in it declares an instance variable's name.
+#
+
+$ flan --eval 'class A { const x = 1; constructor(x) {} }'
+--
+stderr:
+program:1:24: Cannot name constructor parameter `x` like an instance variable with an initializer.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(?x) {} }'
+--
+stderr:
+program:1:20: Cannot bind instance variable `x` to an optional parameter: declare it `const ?x`.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { const x = a } }'
+--
+stderr:
+program:1:35: Cannot declare `x` in the constructor: it is an instance variable's name.
+--
+exit 1
+
+#
+# Every instance variable without an initializer is assigned exactly once,
+# on every path through the constructor, in a statement of its body or of a
+# block of an `if` there; and a class with one has a constructor.
+#
+
+$ flan --eval 'class A { const x }'
+--
+stderr:
+program:1:1: Instance variable `x` has no initializer, and no constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor() {} }'
+--
+stderr:
+program:1:20: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'
+--
+stderr:
+program:1:20: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { x = 1; x = 2 } }'
+--
+stderr:
+program:1:44: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 }; x = 2 } }'
+--
+stderr:
+program:1:55: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan --eval 'class A { const x = 1; constructor() { x = 2 } }'
+--
+stderr:
+program:1:40: Cannot assign instance variable `x`, which has an initializer.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(x) { x = 1 } }'
+--
+stderr:
+program:1:37: Cannot assign to parameter `x`.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { while (true) { x = 1; break } } }'
+--
+stderr:
+program:1:52: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { const f = fn () => { x = 1 }; f(); x = 2 } }'
+--
+stderr:
+program:1:58: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+--
+exit 1
+
+#
+# Until every instance variable is assigned, the constructor reads none
+# not yet assigned, and uses neither `this` nor a helper function (not
+# even in a function it makes).
+#
+
+$ flan --eval 'class A { const x; const y; constructor(a) { y = x; x = a } }'
+--
+stderr:
+program:1:50: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { this; x = a } }'
+--
+stderr:
+program:1:37: Cannot use `this` before every instance variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { const f = fn () => this; x = a } }'
+--
+stderr:
+program:1:56: Cannot use `this` before every instance variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { x = h(a) }; fn h(v) => v }'
+--
+stderr:
+program:1:41: Cannot use helper function `h` before every instance variable is assigned.
+--
+exit 1
+
+#
+# Methods and helper functions assign no instance variable.
+#
+
+$ flan --eval 'class A { const x; constructor(x) {}; public m() { x = 1 } }'
+--
+stderr:
+program:1:52: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(x) {}; fn h() { x = 1 } }'
+--
+stderr:
+program:1:48: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 1

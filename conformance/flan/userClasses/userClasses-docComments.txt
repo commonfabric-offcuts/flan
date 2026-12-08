@@ -1,0 +1,80 @@
+#
+# Doc comments on a class statement, and in its body on its instance
+# variables, methods, helper functions, and the parameters of each: kept
+# in the AST (`flan --debug-ast=docs`), as a `Class`'s `doc`, an instance
+# variable's record's `doc`, and a member `Function`'s.
+#
+
+documented.flan:
+---
+A point.
+---
+class P {
+  ---
+  Across.
+  ---
+  const x
+
+  constructor(
+      ---
+      The x.
+      ---
+      x) {}
+
+  ---
+  Gets x.
+  ---
+  public getX() => x
+
+  ---
+  Helps.
+  ---
+  fn help() => x
+}
+--
+
+doubled.flan:
+class P {
+  const x = 1
+
+  ---
+  No constructor doc.
+  ---
+  constructor() {}
+}
+--
+
+docs.flan:
+const c = it.payload[@body].payload[@funcs][0].payload
+[c[@doc], c[@vars][0][@doc], c[@construct].payload[@params][0][@doc]]
+[c[@methods][0].payload[@doc], c[@funcs][0].payload[@doc]]
+--
+
+noDocs.flan:
+const c = it.payload[@body].payload[@funcs][0].payload
+[c[@doc]?, c[@vars][0][@doc]?]
+--
+
+$ flan --debug-ast=docs documented.flan | fvi --write-format=compact --load-from=docs.flan
+["A point.\n","Across.\n","The x.\n"]
+["Gets x.\n","Helps.\n"]
+--
+
+#
+# Without `docs`, they are left out.
+#
+
+$ flan --debug-ast documented.flan | fvi --write-format=compact --load-from=noDocs.flan
+[false,false]
+--
+
+#
+# The constructor itself takes none.
+#
+
+$ flan doubled.flan
+--
+stderr:
+doubled.flan:4:3: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+--
+exit 1
