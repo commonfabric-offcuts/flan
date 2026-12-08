@@ -11,6 +11,7 @@ error was made; and its **cause**, the error it wraps, if any.
 
 ```
 try { <body> } catch (<name>) { <handler> } finally { <block> }
+try { <body> } catch { <handler> }
 throw <error-or-problem>
 throw { <problem>, cause: <error>, stack: <frames> }
 ```
