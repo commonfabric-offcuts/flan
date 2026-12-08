@@ -12,8 +12,8 @@
  */
 
 import {
-  Environment, Flan, Fid1, FlanParser, Fval1Parser, Fval1Stringifier,
-  Fvj1Parser, JsonParser
+  Environment, Flan, Fid1, FlanParser, FlanRuntime, Fval1Parser,
+  Fval1Stringifier, Fvj1Parser, JsonParser
 } from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
@@ -374,7 +374,8 @@ export const CASES = Object.freeze([
     ({ value, key }) => ((value.getElseNull(key) === null) ? 0 : 1)),
   callCase('record-lookup-bracket', 1000,
     lookupInputs(LOOKUP_SIZES, ['first', 'last'], (record, key) => ({
-      expression: FlanParser.parseExpression(`value["${key}"]`),
+      expression: FlanRuntime.prepareExpression(
+        FlanParser.parseExpression(`value["${key}"]`)),
       env:        Environment.EMPTY.with('value', record.value)
     })),
     ({ expression, env }) => expression.evaluate(env).typeName.length),
