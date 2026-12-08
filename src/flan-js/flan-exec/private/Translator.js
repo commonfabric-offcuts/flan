@@ -1,7 +1,7 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  Block as BlockNode, Class, FreeVariables, Function as FunctionNode,
-  VarRef as VarRefNode, VarSet as VarSetNode
+  Block as BlockNode, Call as CallNode, Class, ClassRefs, FreeVariables,
+  Function as FunctionNode, VarRef as VarRefNode, VarSet as VarSetNode
 } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
@@ -10,6 +10,7 @@ import { BlockExec } from '#p/BlockExec';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
 import { ClassExec } from '#p/ClassExec';
+import { ClassStateExec } from '#p/ClassStateExec';
 import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
@@ -52,6 +53,10 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/ArgListExec').ArgPiece} ArgPiece */
 /** @typedef {import('#p/KeywordListExec').KeywordPiece} KeywordPiece */
 /** @typedef {import('#x/ImportSources').ImportSources} ImportSources */
+/**
+ * @typedef {{ viaKeyword: boolean, kind: string, member: string }} ClassRef
+ * A class's reference to itself, as `ClassRefs` resolves it.
+ */
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
@@ -102,6 +107,13 @@ export class Translator {
   #sources;
 
   /**
+   * @type {WeakMap<object, ClassRef>} The references classes' code makes to
+   * the classes which reach their private state (see `ClassRefs`), by node,
+   * noted as each class is translated, before its code is.
+   */
+  #stateRefs = new WeakMap();
+
+  /**
    * Constructs an instance.
    *
    * @param {ImportSources} sources The import resolution, which gives the
@@ -132,9 +144,19 @@ export class Translator {
 
     switch (node.kind) {
       case 'apply': {
+        const ref = this.#stateRefs.get(node);
+
+        if ((ref !== undefined) && (ref.kind !== 'helperCall')) {
+          return this.#stateExecOf(node, ref, span, inner);
+        }
+
+        // A call of a static helper function, in place of the class's
+        // method, is that of the function with the same arguments.
         return new ApplyExec(
-          this.translateExpression(node.target, inner),
-          node.name,
+          (ref === undefined)
+            ? this.translateExpression(node.target, inner)
+            : this.#stateExecOf(node, ref, span, inner),
+          (ref === undefined) ? node.name : CallNode.CALL_METHOD,
           this.#argListOf(node.args, inner)
             ?? this.translateExpression(node.args, inner),
           span,
@@ -175,10 +197,19 @@ export class Translator {
 
       case 'call': {
         const { keywords } = node;
+        const ref          = this.#stateRefs.get(node);
 
+        if ((ref !== undefined) && (ref.kind !== 'helperCall')) {
+          return this.#stateExecOf(node, ref, span, inner);
+        }
+
+        // A call of a static helper function, in place of the class's
+        // method, is that of the function with the same arguments.
         return new CallExec(
-          this.translateExpression(node.target, inner),
-          node.name,
+          (ref === undefined)
+            ? this.translateExpression(node.target, inner)
+            : this.#stateExecOf(node, ref, span, inner),
+          (ref === undefined) ? node.name : CallNode.CALL_METHOD,
           node.args.map((arg) => this.translateExpression(arg, inner)),
           span,
           (keywords === null)
@@ -595,6 +626,10 @@ export class Translator {
    * @returns {ClassExec} The translation.
    */
   #translateClass(node, outerPath) {
+    for (const [n, ref] of ClassRefs.stateRefsOf(node)) {
+      this.#stateRefs.set(n, ref);
+    }
+
     const span = Translator.#spanOf(node, outerPath);
     const path = span?.path ?? outerPath;
     const uninitialized = new Set(node.vars
@@ -646,14 +681,35 @@ export class Translator {
           init: this.translateExpression(
             /** @type {FlanExpression} */ (v.expr), path)
         })),
-        methods:  functionsOf(node.staticMethods),
-        helpers:  functionsOf(node.staticFuncs),
-        sideRefs: Translator.#sideRefsOf(node)
+        methods: functionsOf(node.staticMethods),
+        helpers: functionsOf(node.staticFuncs)
       }
       : null;
+    // Whether its objects' code makes class-side references, for which
+    // `class` is bound in it.
+    const usesClass = ClassRefs.partsOf(node, null).some(
+      ({ part, isStatic }) =>
+        !isStatic && FreeVariables.of(part).includes(Class.KEYWORD));
 
     return new ClassExec(node.name, vars, construct, methods, helpers,
-      node.isFinal, span, statics);
+      node.isFinal, span, statics, usesClass);
+  }
+
+  /**
+   * Translates a class's reference to itself which reaches its private state
+   * (see `ClassRefs`): what gives the class variable's value or the static
+   * helper function, from the class its target evaluates to.
+   *
+   * @param {Call|Apply} node The reference.
+   * @param {ClassRef} ref What it reaches.
+   * @param {?FlanSpan} span Its span, with its path filled in.
+   * @param {?string} path The path its parts' spans inherit, or `null` for
+   *   none.
+   * @returns {ClassStateExec} The translation.
+   */
+  #stateExecOf(node, ref, span, path) {
+    return new ClassStateExec(this.translateExpression(node.target, path),
+      ref.member, (ref.kind === 'variable'), span);
   }
 
   /**
@@ -803,36 +859,6 @@ export class Translator {
     }
 
     return def.expr;
-  }
-
-  /**
-   * Gets the members of a class's static side which its objects' code
-   * refers to with class-side references (`class.<name>`), which
-   * `ClassChecks` has checked are its class variables, static helper
-   * functions, and static methods.
-   *
-   * @param {Class} node The class statement.
-   * @returns {Array<string>} The members' names, each once.
-   */
-  static #sideRefsOf(node) {
-    /** @type {Set<string>} */
-    const result = new Set();
-    const parts  = [
-      ...node.vars.flatMap((v) => (v.expr === undefined) ? [] : [v.expr]),
-      ...((node.construct === null) ? [] : [node.construct]),
-      ...node.methods, ...node.funcs];
-
-    for (const part of parts) {
-      for (const name of FreeVariables.of(part)) {
-        const member = Class.sideMemberElseNull(name);
-
-        if (member !== null) {
-          result.add(member);
-        }
-      }
-    }
-
-    return [...result];
   }
 
   /**

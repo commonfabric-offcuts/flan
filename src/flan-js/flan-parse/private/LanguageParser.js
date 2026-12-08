@@ -1508,16 +1508,11 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseAssignmentRest(target, first, closer) {
     const name    = target.name;
-    const isSide  = (Class.sideMemberElseNull(name) !== null);
-    const isNsRef = isSide || (this.#namespaceRefs.has(name)
-      && (this.#declarationOf(name) === null));
-    let   kind    = isNsRef
+    const isNsRef = this.#namespaceRefs.has(name)
+      && (this.#declarationOf(name) === null);
+    const kind    = isNsRef
       ? LanguageParser.#IMPORT_DECLARATION
       : this.#declarationOf(name);
-
-    if (isSide) {
-      kind = LanguageParser.#CLASS_VAR_DECLARATION;
-    }
 
     const isInstance = (kind === LanguageParser.#INSTANCE_DECLARATION)
       || (kind === LanguageParser.#INSTANCE_OPT_DECLARATION);
@@ -3211,26 +3206,49 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of a class-side reference, after the word `class`,
-   * which a `.` follows: `class.<name>`, which refers to the class
-   * variable, static helper function, or static method `<name>` of the
-   * class whose body it is in (the nearest), under the name
-   * `class.<name>` (see `Class.SIDE_PREFIX`). Outside every class's body it
-   * is a syntax error; inside one, which of the class's code may make one,
-   * and what it may name, is `ClassChecks`'s (an object's code, and a
-   * member of the class's static side).
+   * which a `.` follows: `class.<name>` or `class.<name>(<args>)`, a getter
+   * call or a method call (as on any value) whose target is `class`, the
+   * class whose body it is in (the nearest). What the call reaches, of the
+   * class object's methods or of the class's private state, is resolved
+   * from the class's body (see `ClassRefs`), which this need not have seen
+   * all of yet. Outside every class's body it is a syntax error, and so is
+   * an assignment to one; inside one, which of the class's code may make
+   * one, and what it may name, is `ClassChecks`'s (an object's code, and
+   * what the class has).
    *
    * @param {Token} keyword The word `class`, just read.
-   * @returns {VarRef} The reference.
+   * @returns {Call|Apply} The call.
    */
   #parseSideRefRest(keyword) {
     if (!this.#inClass) {
       throw FlanSyntaxError.sideRefOutsideClass(keyword.location);
     }
 
+    const start  = keyword.position;
+    const target = VarRef.of(Class.KEYWORD, this.#spanOf(start));
+
     this._prot_next();
 
-    return VarRef.of(Class.sideNameOf(this.#parseName()),
-      this.#spanOf(keyword.position));
+    const written = this.#parseName();
+    const open    = this._prot_consumePunctuation('(');
+
+    if (open !== null) {
+      const { args, spans } = this.#parseArgs();
+
+      return this.#callNodeOf(target, written, args, spans, open.position,
+        start);
+    }
+
+    const after = this._prot_peek();
+
+    if (LanguageParser.#isAssignmentOperator(after)) {
+      throw FlanSyntaxError.sideRefAssigned(
+        `${Class.KEYWORD}.${IdentifierUtil.nameTextOf(written)}`,
+        keyword.location);
+    }
+
+    return this.#callNodeOf(target, `${Call.GETTER_PREFIX}${written}`, [], [],
+      null, start);
   }
 
   /**

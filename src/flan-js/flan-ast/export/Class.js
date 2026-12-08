@@ -290,7 +290,12 @@ export class Class extends FabricPickle {
   // Static members
   //
 
-  /** @type {string} The word which begins a class statement. */
+  /**
+   * @type {string} The word which begins a class statement; and, in an
+   * object's code, the name the class whose body the code is in (the
+   * nearest) is bound under, as the target of the calls `class.<name>`
+   * (see `ClassRefs`), which a program writes it only in.
+   */
   static KEYWORD = 'class';
 
   /** @type {string} The word which begins a constructor. */
@@ -310,15 +315,6 @@ export class Class extends FabricPickle {
 
   /** @type {string} The name `this` is bound under. */
   static THIS_NAME = 'this';
-
-  /**
-   * @type {string} The prefix of the name a class-side reference is made
-   * under: `class.<name>`, in an object's code, refers to the class
-   * variable, static helper function, or static method `<name>` of the
-   * class whose code it is (the nearest around it), under the name
-   * `class.<name>`, which only `#ident()` could write otherwise.
-   */
-  static SIDE_PREFIX = 'class.';
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Class');
@@ -343,31 +339,6 @@ export class Class extends FabricPickle {
       isFinal = false, doc = null, statics = null) {
     return new Class(
       name, vars, construct, methods, funcs, span, isFinal, doc, statics);
-  }
-
-  /**
-   * Gets the member a class-side reference names, if a name is one's (see
-   * {@link #SIDE_PREFIX}).
-   *
-   * @param {string} name The name referred to.
-   * @returns {?string} The member's name, or `null` if `name` is no
-   *   class-side reference's.
-   */
-  static sideMemberElseNull(name) {
-    return name.startsWith(Class.SIDE_PREFIX)
-      ? name.slice(Class.SIDE_PREFIX.length)
-      : null;
-  }
-
-  /**
-   * Gets the name a class-side reference to a member is made under (see
-   * {@link #SIDE_PREFIX}).
-   *
-   * @param {string} member The member's name.
-   * @returns {string} The reference's name, `class.<member>`.
-   */
-  static sideNameOf(member) {
-    return `${Class.SIDE_PREFIX}${member}`;
   }
 
   /**

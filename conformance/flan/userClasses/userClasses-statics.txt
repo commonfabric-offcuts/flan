@@ -140,7 +140,11 @@ fval1: #core.flan.ast.Program@1 {
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
-            expr: #core.flan.ast.VarRef@1 { name: @class.k }
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @class },
+              name: @"get k",
+              args: []
+            }
           }
         ]
       }
@@ -179,7 +183,11 @@ fval1: #core.flan.ast.Program@1 {
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
-            expr: #core.flan.ast.VarRef@1 { name: @class.k }
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @class },
+              name: @"get k",
+              args: []
+            }
           }
         ]
       }
@@ -191,7 +199,61 @@ fval1: #core.flan.ast.Program@1 {
 
 sideRefOutside.fval1:
 fval1: #core.flan.ast.Program@1 {
-  body: #core.flan.ast.VarRef@1 { name: @class.k }
+  body: #core.flan.ast.Call@1 {
+    target: #core.flan.ast.VarRef@1 { name: @class },
+    name: @"get k",
+    args: []
+  }
+}
+--
+
+sideRefBare.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        classVars: [
+          { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
+        ],
+        methods: [
+          #core.flan.ast.Function@1 {
+            name: @get,
+            params: [],
+            expr: #core.flan.ast.VarRef@1 { name: @class }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+sideRefUnknown.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        classVars: [
+          { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
+        ],
+        methods: [
+          #core.flan.ast.Function@1 {
+            name: @get,
+            params: [],
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @P },
+              name: @"get z",
+              args: []
+            }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
 }
 --
 
@@ -279,10 +341,12 @@ $ flan --eval 'try { class A { static const a = A.f(); static public f() => b; s
 --
 
 #
-# A class-side reference, `class.<name>`, in an object's code, names a class
-# variable, static helper function, or static method of the class whose body
-# it is in (the nearest): lexically, where `this.class` is the object's
-# class. A static method is a function bound to the class.
+# A class-side reference, `class.<name>`, in an object's code, is a getter or
+# method call on the class whose body it is in (the nearest): lexically,
+# where `this.class` is the object's class. Where the class object has no
+# such method, `class.x` reaches the class variable or static helper
+# function `x`, and `class.m(...)` calls the static helper function `m`. A
+# getter the class defines wins over state of the same name.
 #
 
 $ flan --eval 'class Point { const x; constructor(x) {}; static public of(x) => new Point(x); static public me() => this; static public "get unit"() => 1; public shifted() => class.of(x + class."get unit"()); public same() => [class.me() == Point, this.class.me() == Point]; public getX() => x }; => [new Point(1).shifted().getX(), new Point(1).same()]'
@@ -295,10 +359,76 @@ $ flan --eval 'class Point { const x; constructor(x) {}; static public of(x) => 
 ]
 --
 
-$ flan --eval 'class P { static public "get c"() => 2; public m() => class.c }'
+$ flan --eval 'class P { static public "get c"() => 2; public m() => class.c }; => new P().m()'
+2
+--
+
+$ flan --eval 'class P { static const count = 3; static const raw = 4; static public "get count"() => count * 10; static fn h(x) => x + 1; public m() => [class.count, class.raw, class.h(1), (class.h)(2), class.name] }; => new P().m()'
+[
+  30,
+  4,
+  2,
+  3,
+  @P
+]
+--
+
+#
+# The class's own name, where it refers to the class (it is not declared anew
+# in between), reaches the class's state by the same rule, from any of the
+# class's code, static code included, and from the code of a class inside
+# it. Elsewhere, or where the name is hidden, it is an ordinary getter call.
+#
+
+$ flan --eval 'class P { static const count = 3; static const total = P.count + 1; static public "get scaled"() => 100; static public sum() => P.count + P.total; public m() => [P.count, P.total, P.sum(), P.scaled] }; => new P().m()'
+[
+  3,
+  4,
+  7,
+  100
+]
+--
+
+$ flan --eval 'class Outer { static const count = 7; public m() { class Inner { static const count = 1; public n() => [Outer.count, Inner.count, class.count] }; => new Inner().n() } }; => new Outer().m()'
+[
+  7,
+  1,
+  1
+]
+--
+
+$ flan --eval 'class P { static const k = 1; public m(P) => P.k }; => new P().m(new P())'
 --
 stderr:
-program:1:55: Cannot use `class.c`: class `P` has no class variable, static helper function, or static method `c`.
+program:1:46-48: Cannot get `.k` of `P`: it has no such getter.
+--
+exit 1
+
+$ flan --eval 'class P { static const k = 1 }; => P.k'
+--
+stderr:
+program:1:36-38: Cannot get `.k` of `P`: it has no such getter.
+--
+exit 1
+
+$ flan --eval 'class P { static const k = 1; public m() => P.z }'
+--
+stderr:
+program:1:45: Cannot use `P.z`: class `P` has no static method, class variable, or static helper function `z`.
+--
+exit 1
+
+$ flan --eval 'class P { static const k = 1; public m() => class.k(1) }'
+--
+stderr:
+program:1:45: Cannot use `class.k`: class `P` has no static method, class variable, or static helper function `k`.
+--
+exit 1
+
+$ flan --eval 'class P { static const a = P.b; static const b = 1 }'
+--
+stderr:
+program:1:28: Cannot use class variable `b` in an initializer before it has a value.
 --
 exit 1
 
@@ -524,21 +654,21 @@ exit 1
 $ flan --eval 'class A { static const k = 1; public f() => class.z }'
 --
 stderr:
-program:1:45: Cannot use `class.z`: class `A` has no class variable, static helper function, or static method `z`.
+program:1:45: Cannot use `class.z`: class `A` has no static method, class variable, or static helper function `z`.
 --
 exit 1
 
 $ flan --eval 'class A { public f() => class.k }'
 --
 stderr:
-program:1:25: Cannot use `class.k`: class `A` has no class variable, static helper function, or static method `k`.
+program:1:25: Cannot use `class.k`: class `A` has no static method, class variable, or static helper function `k`.
 --
 exit 1
 
 $ flan --eval 'class A { static const k = 1; public f() { class.k = 2 } }'
 --
 stderr:
-program:1:44: Cannot assign to class variable `class.k`.
+program:1:44: Cannot assign to `class.k`.
 --
 exit 1
 
@@ -586,7 +716,21 @@ exit 1
 $ flan sideRefOutside.fval1
 --
 stderr:
-sideRefOutside.fval1: At `body`: Cannot use `class.k` outside a class.
+sideRefOutside.fval1: At `body`: Cannot use `class.<name>` outside a class's body.
+--
+exit 1
+
+$ flan sideRefBare.fval1
+--
+stderr:
+sideRefBare.fval1: At `body.funcs[0].methods[0].expr`: Cannot use `class` except to begin a class statement or `class.<name>`.
+--
+exit 1
+
+$ flan sideRefUnknown.fval1
+--
+stderr:
+sideRefUnknown.fval1: At `body.funcs[0].methods[0].expr`: Cannot use `P.z`: class `P` has no static method, class variable, or static helper function `z`.
 --
 exit 1
 

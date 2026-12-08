@@ -195,7 +195,7 @@ describe('FlanAst.fromValue()', () => {
     ['too few operands', null, () => node('VoidWrangler', { operands: [lit(1)] }), 'At `operands`: Expected at least two operands; got 1.'],
     ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of type `int`.'],
     ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
-    ['a class-side reference outside a class', null, () => node('Program', { body: ref('class.k') }), 'At `body`: Cannot use `class.k` outside a class.'],
+    ['a class-side reference outside a class', null, () => node('Program', { body: node('Call', { target: ref('class'), name: '@"get k"', args: [] }) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
     ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of type `iota`.']
   ])('reports %s', (label_unused, base, make, message) => {
     const value = (base === null) ? make() : make(base);

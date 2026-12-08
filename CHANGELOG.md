@@ -2,6 +2,23 @@ Changelog
 ==
 ## Unreleased
 
+* **Class-side references resolve by the class's members**: `class.x` and
+  `class.m(...)` are now a getter call and a method call on the class
+  (the `Call` of `get x` or `m` on a `VarRef` of `class`), as `x.y` is on any
+  value, which reach the class's private state where the class object has
+  no such method: `class.x` calls the static getter `get x` if the class
+  has one (or one every class has, `class.name`), and otherwise gives the
+  class variable or static helper function `x`; `class.m(...)` calls the
+  static method `m`, or otherwise the static helper function `m`; anything
+  else is a syntax error. So `class.count` calls a `static public "get
+  count"()`, which it was an error to write before. Inside a class's body,
+  the class's own name, where it refers to the class, works the same way,
+  in its static code too and in a class inside it (`Outer.count`), as Java
+  lets a nested class reach its outer class's private statics; outside the
+  body it is the ordinary getter call. A class variable named so in a class
+  variable's initializer before it is initialized is a syntax error, as one
+  named bare is. An assignment to `class.x` is ``Cannot assign to
+  `class.x`.``; a `VarRef` named `class.<name>` is now an ordinary name.
 * **One check for `break` and `continue`**: whether an unnamed `break` or
   `continue` has a `while` around it in its function is now checked of the
   parsed tree, by the same check (`LoopBreaks` in `flan-ast`) as an AST

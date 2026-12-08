@@ -53,6 +53,12 @@ export class FabricUserClass extends FabricClass {
   #methods = null;
 
   /**
+   * @type {?ReadonlyMap<string, FabricFunction>} The static helper
+   * functions, by name, once set.
+   */
+  #helpers = null;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The class's `iota`, from the vat which made it.
@@ -129,22 +135,53 @@ export class FabricUserClass extends FabricClass {
   }
 
   /**
-   * Gives the class its class variables' slots and its static methods, once,
-   * as its definition makes them (before its class variables' initializers
-   * run, so that a static method called from one is found).
+   * Gets one of the class's static helper functions, by name: private state
+   * of the class, for the class's own code's references to it (see the
+   * manual's page on Flan classes), not a method.
+   *
+   * @param {string} name The function's name.
+   * @returns {?FabricFunction} The function, or `null` if the class has
+   *   none of the name.
+   */
+  helperElseNull(name) {
+    return this.#helpers?.get(name) ?? null;
+  }
+
+  /**
+   * Gets one of the class's class variables' slots, by name: private state
+   * of the class, for the class's own code's references to it (see the
+   * manual's page on Flan classes), not a method.
+   *
+   * @param {string} name The class variable's name.
+   * @returns {?Slot} The slot, or `null` if the class has no class variable
+   *   of the name.
+   */
+  slotElseNull(name) {
+    return this.#slots?.get(name) ?? null;
+  }
+
+  /**
+   * Gives the class its class variables' slots, its static methods, and its
+   * static helper functions, once, as its definition makes them (before its
+   * class variables' initializers run, so that a static method called from
+   * one is found).
    *
    * @param {ReadonlyMap<string, Slot>} slots The class variables' slots, by
    *   name.
    * @param {ReadonlyMap<string, FabricFunction>} methods The static methods,
    *   by name, each bound to this class.
+   * @param {ReadonlyMap<string, FabricFunction>} [helpers] The static helper
+   *   functions, by name, each bound to this class; none (an empty map) by
+   *   default.
    */
-  setUp(slots, methods) {
+  setUp(slots, methods, helpers = new Map()) {
     if (this.#slots !== null) {
       throw FlanInternalError.unexpectedState('class already set up');
     }
 
     this.#slots   = slots;
     this.#methods = methods;
+    this.#helpers = helpers;
   }
 
   /**
