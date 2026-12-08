@@ -20,7 +20,8 @@ Options:
 
 * `--eval`: take `<program>` as the program's text, in place of a path, and
   print the program's value, if it has one (see [below](#running)).
-* `--debug-ast`: write the program's AST instead of running it (see
+* `--debug-ast`, `--debug-ast=docs`: write the program's AST instead of
+  running it, with `=docs` keeping its doc comments' text (see
   [below](#writing-the-ast)).
 * `--tty=<record>`: the tty options, as `fvi` takes them (see
   [below](#terminal-output)).
@@ -238,7 +239,10 @@ With `--debug-ast`, `flan` parses the program and writes its AST, the
 [`Program`](../flan/ast.md#program)), as one FVAL1 value in the
 [indented form](../formats/fval1/README.md#output-forms), with spans (the
 root's naming the program), and runs nothing. A program that does not parse
-is reported as when running it.
+is reported as when running it. The AST leaves out the text of the program's
+[doc comments](../flan/README.md#doc-comments), unless the option is
+`--debug-ast=docs`, which keeps each one's text as the `doc` of what it
+documents.
 
 ```
 $ flan --debug-ast --eval 'x'

@@ -20,6 +20,7 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /** @typedef {import('#p/VoidItem').VoidItem} VoidItem */
+/** @typedef {import('#p/DocCommentTokenizer').DocComment} DocComment */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /**
  * @typedef {{ name: string, kind: 'required' }} FunctionParam A parameter
@@ -239,11 +240,56 @@ export class LanguageParser extends LanguageValueParser {
    */
   #transparentForms = new WeakSet();
 
+  /**
+   * Whether the doc comments' text is kept in the nodes made, as their `doc`
+   * (see {@link #keepDocs}); either way, where each doc comment is is
+   * checked.
+   *
+   * @type {boolean}
+   */
+  #keepDocs = false;
+
+  /**
+   * The text of the file's doc comment, a doc comment at the top of a
+   * program with a blank line after it, or `null` for none (see
+   * {@link #fileDoc}).
+   *
+   * @type {?string}
+   */
+  #fileDoc = null;
+
+  /**
+   * Whether nothing of a program's top has been read yet, so that a doc
+   * comment there may be the file's.
+   *
+   * @type {boolean}
+   */
+  #atProgramStart = true;
+
   // @defaultConstructor
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {?string} The text of the file's doc comment, if the parse has
+   * read one and the doc comments' text is kept (see {@link #keepDocs}), or
+   * `null`.
+   */
+  get fileDoc() {
+    return this.#keepDocs ? this.#fileDoc : null;
+  }
+
+  /**
+   * Notes that the doc comments' text is to be kept in the nodes made: the
+   * file's (see {@link #fileDoc}), a file-level declaration's, and a
+   * parameter's, as their `doc`. Without this, where each doc comment is is
+   * still checked, but its text goes nowhere.
+   */
+  keepDocs() {
+    this.#keepDocs = true;
+  }
 
   /**
    * Parses one statement of a list: a `const` declaration, if the statement
@@ -263,10 +309,26 @@ export class LanguageParser extends LanguageValueParser {
     // We read the statement's first token once, and hand an expression's
     // `primary` on, so that telling a declaration from an expression
     // costs an expression nothing.
-    const first = this._prot_next();
+    let first = this._prot_next();
+    let docToken = null;
+
+    if (first.kind === 'docComment') {
+      if (this.#docBeforeStatement(first, this.#outerScopes.length === 0)) {
+        // The file's doc comment: the statement is what follows it.
+        this.skipToStatement();
+        return this.parseStatement();
+      }
+
+      docToken = first;
+      first    = this.#nextAfterDoc(docToken);
+    }
+
+    this.#atProgramStart = false;
 
     if (this.#isImportStart(first)) {
-      if (!this.#importsOpen || (this.#outerScopes.length !== 0)) {
+      if (docToken !== null) {
+        throw FlanSyntaxError.docCommentNotExpected(docToken.location);
+      } else if (!this.#importsOpen || (this.#outerScopes.length !== 0)) {
         throw FlanSyntaxError.importNotAtTop(first.location);
       }
 
@@ -276,14 +338,19 @@ export class LanguageParser extends LanguageValueParser {
     this.#importsOpen = false;
 
     if (LanguageParser.#isDeclarationWord(first)) {
-      return this.#parseDeclaration(first, null);
+      return this.#parseDeclaration(first, null, this.#docTextOf(docToken));
     } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FlanSyntaxError.resultOutsideBlock(first.location);
     } else if (first.isPunctuation('?')) {
+      if (docToken !== null) {
+        throw FlanSyntaxError.docCommentNotExpected(docToken.location);
+      }
+
       return this.#parseMarkedResult(true, null, false);
     }
 
-    return this.#parseExpressionStatement(first, null);
+    return this.#documented(this.#parseExpressionStatement(first, null),
+      docToken);
   }
 
   /**
@@ -608,7 +675,28 @@ export class LanguageParser extends LanguageValueParser {
 
         this._prot_endAtLineBreaks();
 
-        const first = this._prot_next();
+        let first    = this._prot_next();
+        let docToken = null;
+
+        if (first.kind === 'docComment') {
+          if (this.#docBeforeStatement(first, atTop)) {
+            // The file's doc comment.
+            continue;
+          }
+
+          docToken = first;
+          first    = this.#nextAfterDoc(docToken);
+
+          if (this.#isImportStart(first)
+              || first.isPunctuation(LanguageParser.#RESULT_ARROW)
+              || first.isPunctuation('?')) {
+            throw FlanSyntaxError.docCommentNotExpected(docToken.location);
+          }
+        }
+
+        if (atTop) {
+          this.#atProgramStart = false;
+        }
 
         if (this.#isImportStart(first)) {
           if (!(atTop && this.#importsOpen)) {
@@ -650,11 +738,13 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         if (LanguageParser.#isDeclarationWord(first)) {
-          statements.push(this.#parseDeclaration(first, closer));
+          statements.push(this.#parseDeclaration(first, closer,
+            this.#docTextOf(docToken)));
         } else if (first.isPunctuation('?')) {
           statements.push(this.#parseMarkedResult(true, closer, false));
         } else {
-          statements.push(this.#parseExpressionStatement(first, closer));
+          statements.push(this.#documented(
+            this.#parseExpressionStatement(first, closer), docToken));
         }
 
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
@@ -865,6 +955,107 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return super._impl_parseIndexedValue();
+  }
+
+  /**
+   * Checks a doc comment read where a statement begins, and tells whether
+   * it is the file's: one at the very top of a program (or of a block
+   * without braces read alone), with a blank line after it, whose text this
+   * notes (see {@link #fileDoc}). Any other must be at a file-level
+   * statement and attached to it (see {@link #checkDocAttachment}); the
+   * statement after it must then be a declaration or a function statement,
+   * which its caller checks (see {@link #documented}).
+   *
+   * @param {Token} token The doc comment.
+   * @param {boolean} fileLevel Whether the statement is at the top of a
+   *   program (or a block without braces read alone).
+   * @returns {boolean} Whether it is the file's doc comment.
+   * @throws {FlanSyntaxError} Thrown if a doc comment may not be there.
+   */
+  #docBeforeStatement(token, fileLevel) {
+    const doc = /** @type {DocComment} */ (token.value);
+
+    if (!fileLevel) {
+      throw FlanSyntaxError.docCommentNotExpected(token.location);
+    } else if (this.#atProgramStart && doc.blankLineAfter && !doc.endAfter) {
+      this.#atProgramStart = false;
+      this.#fileDoc        = doc.text;
+      return true;
+    }
+
+    LanguageParser.#checkDocAttachment(token);
+
+    return false;
+  }
+
+  /**
+   * Gets the text of a doc comment, to keep in a node, if the doc comments'
+   * text is kept (see {@link #keepDocs}).
+   *
+   * @param {?Token} token The doc comment, or `null` for none.
+   * @returns {?string} Its text, or `null` if there is none or it is not
+   *   kept.
+   */
+  #docTextOf(token) {
+    return ((token === null) || !this.#keepDocs)
+      ? null
+      : /** @type {DocComment} */ (token.value).text;
+  }
+
+  /**
+   * Gives a statement its doc comment, if it has one, which must document a
+   * function statement (a declaration takes its own; see
+   * {@link #parseDeclaration}): the function statement, with the doc
+   * comment's text if it is kept (see {@link #keepDocs}).
+   *
+   * @param {FlanStatement} statement The statement, as parsed.
+   * @param {?Token} docToken The doc comment before it, or `null` for none.
+   * @returns {FlanStatement} The statement.
+   * @throws {FlanSyntaxError} Thrown if there is a doc comment and the
+   *   statement is no function statement.
+   */
+  #documented(statement, docToken) {
+    if (docToken === null) {
+      return statement;
+    } else if (!this.isFunctionStatement(statement)) {
+      throw FlanSyntaxError.docCommentNotExpected(docToken.location);
+    }
+
+    const doc = this.#docTextOf(docToken);
+
+    if (doc === null) {
+      return statement;
+    }
+
+    const func   = /** @type {FlanFunction} */ (statement);
+    const result = FunctionNode.of(func.name, func.params, func.expr,
+      func.span, doc);
+
+    this.#functionStatements.add(result);
+
+    return result;
+  }
+
+  /**
+   * Reads the token a doc comment documents, the first of the statement
+   * after it, past the line break between them.
+   *
+   * @param {Token} docToken The doc comment, just read.
+   * @returns {Token} The statement's first token.
+   * @throws {FlanSyntaxError} Thrown if what follows it is nothing a doc
+   *   comment documents: another doc comment.
+   */
+  #nextAfterDoc(docToken) {
+    this._prot_skipWhitespace();
+    this._prot_endAtLineBreaks();
+
+    const result = this._prot_next();
+
+    if (result.kind === 'docComment') {
+      throw FlanSyntaxError.docCommentNoTarget(docToken.location);
+    }
+
+    return result;
   }
 
   /**
@@ -1166,9 +1357,11 @@ export class LanguageParser extends LanguageValueParser {
    * @param {Token} keyword The `const` or `let`.
    * @param {?string} closer The closing delimiter of the block the
    *   declaration is in, `}`, or `null` for none.
+   * @param {?string} [doc] The text of its doc comment, to keep in the
+   *   node, or `null` (the default) for none.
    * @returns {VarDef} The declaration.
    */
-  #parseDeclaration(keyword, closer) {
+  #parseDeclaration(keyword, closer, doc = null) {
     const mutable = (keyword.text === VarDef.LET_KEYWORD);
 
     this._prot_endAtLineBreaks();
@@ -1216,7 +1409,7 @@ export class LanguageParser extends LanguageValueParser {
 
       this.#declared.set(name, kind);
 
-      return VarDef.of(name, Block.of([], null, span), span, true, true);
+      return VarDef.of(name, Block.of([], null, span), span, true, true, doc);
     }
 
     this._prot_expectPunctuation('=');
@@ -1235,7 +1428,7 @@ export class LanguageParser extends LanguageValueParser {
     const expr = this.expressionOf(parsed);
 
     return VarDef.of(name, opt ? this.#acceptVoid(expr) : expr,
-      this.#spanOf(keyword.position), opt, mutable);
+      this.#spanOf(keyword.position), opt, mutable, doc);
   }
 
   /**
@@ -2468,7 +2661,7 @@ export class LanguageParser extends LanguageValueParser {
     /**
      * @type {Array<{ name: string,
      *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
-     *   key?: string }>}
+     *   key?: string, doc?: string }>}
      */
     const params         = [];
     const names          = new Set();
@@ -2479,6 +2672,27 @@ export class LanguageParser extends LanguageValueParser {
 
     for (;;) {
       let token = this._prot_next();
+
+      // A parameter's doc comment, which it carries if the text is kept.
+      /** @type {{ doc?: string }} */
+      let docOf = {};
+
+      if (token.kind === 'docComment') {
+        const docToken = token;
+
+        LanguageParser.#checkDocAttachment(docToken);
+        token = this._prot_next();
+
+        if (token.isPunctuation(')') || (token.kind === 'docComment')) {
+          throw FlanSyntaxError.docCommentNoTarget(docToken.location);
+        }
+
+        const text = this.#docTextOf(docToken);
+
+        if (text !== null) {
+          docOf = { doc: text };
+        }
+      }
 
       if (token.isPunctuation(')')) {
         break;
@@ -2500,7 +2714,7 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         names.add(restName);
-        params.push({ name: restName, kind: 'keywordRest' });
+        params.push({ name: restName, kind: 'keywordRest', ...docOf });
         hadKeywordRest = true;
 
         const after = this._prot_next();
@@ -2530,7 +2744,7 @@ export class LanguageParser extends LanguageValueParser {
         keys.add(key);
         names.add(binding);
         params.push({
-          name: binding, kind: opt ? 'optKeyword' : 'keyword', key
+          name: binding, kind: opt ? 'optKeyword' : 'keyword', key, ...docOf
         });
 
         const after = this._prot_next();
@@ -2582,7 +2796,7 @@ export class LanguageParser extends LanguageValueParser {
           paramName, token.location);
       }
 
-      params.push({ name: paramName, kind });
+      params.push({ name: paramName, kind, ...docOf });
 
       if (after.isPunctuation(')')) {
         break;
@@ -4382,6 +4596,26 @@ export class LanguageParser extends LanguageValueParser {
   static #POWER_OPERATOR = '**';
 
   /**
+   * Checks that a doc comment is attached to what follows it, the thing it
+   * documents: nothing between them but whitespace, with no blank line, and
+   * something after it.
+   *
+   * @param {Token} token The doc comment.
+   * @throws {FlanSyntaxError} Thrown if it is not attached.
+   */
+  static #checkDocAttachment(token) {
+    const doc = /** @type {DocComment} */ (token.value);
+
+    if (doc.endAfter) {
+      throw FlanSyntaxError.docCommentNoTarget(token.location);
+    } else if (doc.blankLineAfter) {
+      throw FlanSyntaxError.docCommentBlankLine(token.location);
+    } else if (doc.commentAfter) {
+      throw FlanSyntaxError.docCommentInterrupted(token.location);
+    }
+  }
+
+  /**
    * Gets the span of a nested block made by {@link #blockOf}: from the start
    * of its first statement to the end of the block it is nested in.
    *
@@ -4590,7 +4824,9 @@ export class LanguageParser extends LanguageValueParser {
   static #afterOperandError(token, inList, closer, commaEnds, statementTop) {
     const { text, location } = token;
 
-    if (LanguageParser.#isAssignmentOperator(token)) {
+    if (token.kind === 'docComment') {
+      return FlanSyntaxError.docCommentNotExpected(location);
+    } else if (LanguageParser.#isAssignmentOperator(token)) {
       return statementTop
         ? FlanSyntaxError.assignmentToExpression(location)
         : FlanSyntaxError.assignmentInExpression(text, location);

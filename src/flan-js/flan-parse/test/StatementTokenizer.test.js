@@ -320,4 +320,43 @@ describe('StatementTokenizer', () => {
     tokenizer.restoreLineMode(state);
     expect(tokenizer.next().kind).toBe('end');
   });
+
+  test('reads a run of three or more dashes as a doc comment', () => {
+    /**
+     * Reads the first token of a text.
+     *
+     * @param {string} text The text.
+     * @returns {import('@this/lexer').Token} The token.
+     */
+    function firstOf(text) {
+      return new StatementTokenizer(new CharStream(chunkySource(text))).next();
+    }
+
+    const token = firstOf('---\nA.\n---\nx');
+
+    expect(token.kind).toBe('docComment');
+    expect(token.text).toBe('---\nA.\n---');
+    expect(token.value).toStrictEqual({
+      text: 'A.\n', blankLineAfter: false, commentAfter: false,
+      endAfter: false
+    });
+
+    expect(firstOf('---\n---\n\n x').value).toStrictEqual({
+      text: '', blankLineAfter: true, commentAfter: false, endAfter: false
+    });
+    expect(firstOf('---\n---\n// c').value).toStrictEqual({
+      text: '', blankLineAfter: false, commentAfter: true, endAfter: false
+    });
+    expect(firstOf('---\n---  \n').value).toStrictEqual({
+      text: '', blankLineAfter: false, commentAfter: false, endAfter: true
+    });
+  });
+
+  test('reads a doc comment after an operand, and leaves `--` as signs', () => {
+    expect(tokensOf('a\n', false)).toStrictEqual(['word:a@0', 'end:@2']);
+    expect(tokensOf('- --1', false)).toStrictEqual(
+      ['punctuation:-@0', 'punctuation:-@2', 'number:-1@3', 'end:@5']);
+    expect(tokensOf('a ---\n---', false)).toStrictEqual(
+      ['word:a@0', 'docComment:---\n---@2', 'end:@9']);
+  });
 });

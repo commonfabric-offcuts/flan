@@ -36,7 +36,8 @@ The top level groups the areas by what their cases are mostly about:
   (`flan/coreTty/`), the system Flan modules' functions
   (`flan/systemFlan/`), expressions which produce `void`
   (`flan/producesVoid/`), the `void` wrangler (`flan/voidWrangler/`), top-level
-  programs and their line breaks (`flan/topLevel/`), `const` declarations
+  programs and their line breaks (`flan/topLevel/`), doc comments
+  (`flan/docComments/`), `const` declarations
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
   named `break` (`flan/namedBreak/`), `while` (`flan/while/`), keyword
   arguments (`flan/keywords/`), the presence

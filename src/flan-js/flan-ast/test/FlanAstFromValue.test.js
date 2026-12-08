@@ -267,3 +267,42 @@ describe('FlanAst.expressionFromValue()', () => {
       .toBe('At the root: Expected an expression; got a `VarSet`.');
   });
 });
+
+describe('doc comments\' text, as `doc` fields', () => {
+  test('reads back a parsed program\'s, with `docs: true`', () => {
+    const ast  = FlanParser.parseProgram(
+      '---\nF.\n---\n\n---\nX.\n---\nconst x = 1\n'
+      + '---\nG.\n---\nfn g(\n---\nA.\n---\na) => a\n=> g(x)', 'p',
+      { docs: true });
+    const read = FlanAst.programFromValue(Fval1Parser.parseOne(
+      Fval1Stringifier.stringify(ast)));
+
+    expect(read.equals(ast)).toBe(true);
+    expect(read.doc).toBe('F.\n');
+
+    const body = /** @type {*} */ (read.body);
+
+    expect(body.vars[0].doc).toBe('X.\n');
+    expect(body.funcs[0].doc).toBe('G.\n');
+    expect(body.funcs[0].params[0].doc).toBe('A.\n');
+  });
+
+  test('keeps them through `FlanAst.withoutSpans()`', () => {
+    const ast = FlanParser.parseProgram('---\nF.\n---\n\n---\nX.\n---\n'
+      + 'const x = 1\n=> x', 'p', { docs: true });
+    const bare = /** @type {*} */ (FlanAst.withoutSpans(ast));
+
+    expect(bare.doc).toBe('F.\n');
+    expect(bare.body.vars[0].doc).toBe('X.\n');
+  });
+
+  test.each`
+    label               | value                                                                  | message
+    ${'a `Program`\'s'} | ${node('Program', { body: lit(1), doc: '@x' })}                        | ${'At `doc`: Expected a `string`; got a value of type `symbol`.'}
+    ${'a `VarDef`\'s'}  | ${node('VarDef', { name: '@a', expr: lit(1), doc: 1 })}                 | ${'At `doc`: Expected a `string`; got a value of type `int`.'}
+    ${'a `Function`\'s'} | ${node('Function', { params: [], expr: lit(1), doc: true })}          | ${'At `doc`: Expected a `string`; got `true`.'}
+    ${'a parameter\'s'} | ${node('Function', { params: [{ kind: '@required', name: '@a', doc: '@d' }], expr: lit(1) })} | ${'At `params[0].doc`: Expected a `string`; got a value of type `symbol`.'}
+  `('rejects $label which is not a `string`', ({ value, message }) => {
+    expect(errorOf(value)).toBe(message);
+  });
+});

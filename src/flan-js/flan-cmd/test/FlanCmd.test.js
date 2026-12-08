@@ -264,7 +264,7 @@ describe('run()', () => {
       [[], 'Missing program path.'],
       [['--eval'], '`--eval` needs a program.'],
       [['--frob', 'p'], 'Unknown option: --frob'],
-      [['--debug-ast=1', 'p'], '`--debug-ast` takes no value.'],
+      [['--debug-ast=1', 'p'], '`--debug-ast` takes no value, or `docs`.'],
       [['--tty', 'p'], '`--tty` needs a record.'],
       [['--tty=none', '--tty=none', 'p'], 'Cannot repeat `--tty`.']
     ];

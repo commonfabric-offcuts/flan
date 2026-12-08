@@ -15,20 +15,21 @@ import { AstPayload } from '#p/AstPayload';
 /**
  * @typedef {{ name: string,
  *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
- *   key?: string }}
+ *   key?: string, doc?: string }}
  *   FunctionParam
- * A function's parameter: the name it binds, its kind, and, for a keyword
- * parameter, its keyword (`key`). A `required` parameter binds one
- * positional argument; an `optional` one binds one if the call gives it,
- * and otherwise binds its name to `void`; a `rest` one, the last positional
- * one if there is one, binds an array of the positional arguments after
- * those the others take. A `keyword` parameter binds the keyword argument
- * of its keyword, which the call must give; an `optKeyword` one binds
- * it if the call gives it, and otherwise binds its name to `void`. Keyword
- * parameters come after all the positional ones. A `keywordRest` one, the
- * last parameter if there is one, binds a record of the keyword arguments
- * which no keyword parameter takes (empty if there are none), and lets a call
- * give keywords the function does not otherwise take.
+ * A function's parameter: the name it binds, its kind, for a keyword parameter
+ * its keyword (`key`), and, if it has one, its doc comment's text (`doc`, which
+ * the parser keeps only when asked to). A `required` parameter binds one
+ * positional argument; an `optional` one binds one if the call gives it, and
+ * otherwise binds its name to `void`; a `rest` one, the last positional one if
+ * there is one, binds an array of the positional arguments after those the
+ * others take. A `keyword` parameter binds the keyword argument of its keyword,
+ * which the call must give; an `optKeyword` one binds it if the call gives it,
+ * and otherwise binds its name to `void`. Keyword parameters come after all the
+ * positional ones. A `keywordRest` one, the last parameter if there is one,
+ * binds a record of the keyword arguments which no keyword parameter takes
+ * (empty if there are none), and lets a call give keywords the function does
+ * not otherwise take.
  */
 
 /**
@@ -41,13 +42,17 @@ import { AstPayload } from '#p/AstPayload';
  * <name>?(<params>) <block>`, or with `=> <expression>` in place of the
  * block. Make one with {@link Function.of}.
  *
+ * A function statement may carry its doc comment's text, its `doc` (see
+ * the manual's Flan page), which the parser keeps only when asked to; so may
+ * each parameter.
+ *
  * As a value, it is the pickle `core.flan.ast.Function@1 { name?, params,
- * expr }`, whose `name` is a `symbol` and whose `params` is an array of
- * records `{ name, kind, key? }`, each `name` a `symbol`, each `kind` the
- * symbol `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
- * `@keywordRest`, and each `key` (a keyword parameter's only) a `symbol`
- * (see the manual's page on Flan AST types); the getters give the names as
- * strings.
+ * expr, doc? }`, whose `name` is a `symbol`, whose `params` is an array of
+ * records `{ name, kind, key?, doc? }`, each `name` a `symbol`, each `kind`
+ * the symbol `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
+ * `@keywordRest`, each `key` (a keyword parameter's only) a `symbol`, and
+ * each `doc` a `string`, and whose `doc` is a `string` (see the manual's
+ * page on Flan AST types); the getters give the names as strings.
  */
 export class Function extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -62,6 +67,9 @@ export class Function extends FabricPickle {
   /** @type {FlanExpression} The expression a call evaluates. */
   #expr;
 
+  /** @type {?string} The doc comment's text, or `null` for none. */
+  #doc;
+
   /**
    * Constructs an instance. Use {@link Function.of} rather than calling this
    * directly.
@@ -74,12 +82,16 @@ export class Function extends FabricPickle {
    *   keyword ones with the same key.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?string} [doc] The doc comment's text, or `null` (the default)
+   *   for none.
    */
-  constructor(name, params, expr, span = null) {
+  constructor(name, params, expr, span = null, doc = null) {
     if ((name !== null) && (typeof name !== 'string')) {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if (!AstPayload.isExpression(expr)) {
       throw FlanArgError.mustBe('expr', Function.#EXPRESSION);
+    } else if ((doc !== null) && (typeof doc !== 'string')) {
+      throw FlanArgError.mustBe('doc', 'string|null');
     }
 
     const theParams = Function.#checkParams(params);
@@ -92,30 +104,46 @@ export class Function extends FabricPickle {
       fields.push(['name', AstPayload.symbol(name)]);
     }
 
-    fields.push(['params', AstPayload.array(theParams.map((p) =>
-      new FabricRecord((p.key === undefined)
-        ? [
-          ['kind', AstPayload.symbol(p.kind)],
-          ['name', AstPayload.symbol(p.name)]
-        ]
-        : [
-          ['key',  AstPayload.symbol(p.key)],
-          ['kind', AstPayload.symbol(p.kind)],
-          ['name', AstPayload.symbol(p.name)]
-        ])))]);
+    fields.push(['params', AstPayload.array(theParams.map((p) => {
+      /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
+      const paramFields = [];
+
+      if (p.doc !== undefined) {
+        paramFields.push(['doc', AstPayload.string(p.doc)]);
+      }
+
+      if (p.key !== undefined) {
+        paramFields.push(['key', AstPayload.symbol(p.key)]);
+      }
+
+      paramFields.push(['kind', AstPayload.symbol(p.kind)],
+        ['name', AstPayload.symbol(p.name)]);
+
+      return new FabricRecord(paramFields);
+    }))]);
     fields.push(['expr', expr]);
+
+    if (doc !== null) {
+      fields.push(['doc', AstPayload.string(doc)]);
+    }
 
     super(Function.TAG, AstPayload.payload(fields, theSpan));
 
     this.#name   = name;
     this.#params = theParams;
     this.#expr   = expr;
+    this.#doc    = doc;
     this.#span   = theSpan;
   }
 
   //
   // Instance members
   //
+
+  /** @returns {?string} The doc comment's text, or `null` for none. */
+  get doc() {
+    return this.#doc;
+  }
 
   /** @returns {FlanExpression} The expression a call evaluates. */
   get expr() {
@@ -186,10 +214,12 @@ export class Function extends FabricPickle {
    * @param {ReadonlyArray<FunctionParam>} params The parameters, in order.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?string} [doc] The doc comment's text, or `null` (the default)
+   *   for none.
    * @returns {FlanFunction} The instance.
    */
-  static of(name, params, expr, span = null) {
-    return new Function(name, params, expr, span);
+  static of(name, params, expr, span = null, doc = null) {
+    return new Function(name, params, expr, span, doc);
   }
 
   /**
@@ -202,7 +232,8 @@ export class Function extends FabricPickle {
   static #checkParams(params) {
     const what = 'array of `{ name: string, kind: '
       + '\'required\'|\'opt\'|\'rest\'|\'keyword\''
-      + '|\'optKeyword\'|\'keywordRest\', key?: string }`, in that order '
+      + '|\'optKeyword\'|\'keywordRest\', key?: string, doc?: string }`, '
+      + 'in that order '
       + 'of kind (keyword kinds mixed), at most one `rest` and one '
       + '`keywordRest`, `key` for exactly the keyword kinds, no name or key '
       + 'twice';
@@ -215,7 +246,7 @@ export class Function extends FabricPickle {
     const keys   = new Set();
     let   order  = 0;
     const result = params.map((param) => {
-      const { name, kind, key } = param ?? {};
+      const { name, kind, key, doc } = param ?? {};
       const kindOrder = Function.#KIND_RANKS.get(kind) ?? -1;
       const isKeyword = (kindOrder === 3);
 
@@ -225,19 +256,27 @@ export class Function extends FabricPickle {
           || ((kind === 'keywordRest') && (order === 4))
           || (isKeyword
             ? ((typeof key !== 'string') || keys.has(key))
-            : (key !== undefined))) {
+            : (key !== undefined))
+          || ((doc !== undefined) && (typeof doc !== 'string'))) {
         throw FlanArgError.mustBe('params', what);
       }
 
       names.add(name);
       order = kindOrder;
 
+      /** @type {FunctionParam} */
+      const checked = { name, kind };
+
       if (isKeyword) {
         keys.add(key);
-        return Object.freeze({ name, kind, key });
+        checked.key = key;
       }
 
-      return Object.freeze({ name, kind });
+      if (doc !== undefined) {
+        checked.doc = doc;
+      }
+
+      return Object.freeze(checked);
     });
 
     return Object.freeze(result);

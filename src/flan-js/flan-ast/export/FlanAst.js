@@ -190,7 +190,7 @@ export class FlanAst {
 
       case 'function': {
         return Function.of(node.name, node.params,
-          /** @type {*} */ (map(node.expr)), span);
+          /** @type {*} */ (map(node.expr)), span, node.doc);
       }
 
       case 'if': {
@@ -225,7 +225,7 @@ export class FlanAst {
 
       case 'varDef': {
         return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
-          span, node.opt, node.mutable);
+          span, node.opt, node.mutable, node.doc);
       }
 
       case 'varSet': {
@@ -240,7 +240,7 @@ export class FlanAst {
 
       case 'program': {
         return Program.of(/** @type {*} */ (mapAll(node.imports)),
-          /** @type {*} */ (map(node.body)), span);
+          /** @type {*} */ (map(node.body)), span, node.doc);
       }
 
       case 'intrinsics': {

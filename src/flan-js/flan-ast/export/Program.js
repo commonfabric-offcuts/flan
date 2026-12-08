@@ -21,9 +21,12 @@ import { AstPayload } from '#p/AstPayload';
  * have is an error then, before anything is evaluated. A program is not an
  * expression: nothing evaluates to one. Make one with {@link Program.of}.
  *
- * As a value, it is the pickle `core.flan.ast.Program@1 { imports, body
- * }`, `imports` only if not empty (see the manual's page on Flan AST
- * types).
+ * A program may carry its file's doc comment's text, its `doc` (see the
+ * manual's Flan page), which the parser keeps only when asked to.
+ *
+ * As a value, it is the pickle `core.flan.ast.Program@1 { imports, body,
+ * doc? }`, `imports` only if not empty and `doc`, a `string`, only if it has
+ * one (see the manual's page on Flan AST types).
  */
 export class Program extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -35,6 +38,9 @@ export class Program extends FabricPickle {
   /** @type {FlanExpression} The body. */
   #body;
 
+  /** @type {?string} The doc comment's text, or `null` for none. */
+  #doc;
+
   /**
    * Constructs an instance. Use {@link Program.of} (or `FlanParser`) rather
    * than calling this directly.
@@ -43,13 +49,17 @@ export class Program extends FabricPickle {
    *   name may be bound by two of them.
    * @param {FlanExpression} body The body, an expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?string} [doc] The file's doc comment's text, or `null` (the
+   *   default) for none.
    */
-  constructor(imports, body, span = null) {
+  constructor(imports, body, span = null, doc = null) {
     if (!Array.isArray(imports)
         || !imports.every((i) => i?.kind === 'import')) {
       throw FlanArgError.mustBe('imports', 'Array<Import>');
     } else if (!AstPayload.isExpression(body)) {
       throw FlanArgError.mustBe('body', AstPayload.EXPRESSION_TYPES);
+    } else if ((doc !== null) && (typeof doc !== 'string')) {
+      throw FlanArgError.mustBe('doc', 'string|null');
     }
 
     const names = new Set();
@@ -74,10 +84,15 @@ export class Program extends FabricPickle {
 
     fields.push(['body', body]);
 
+    if (doc !== null) {
+      fields.push(['doc', AstPayload.string(doc)]);
+    }
+
     super(Program.TAG, AstPayload.payload(fields, theSpan));
 
     this.#imports = theImports;
     this.#body    = body;
+    this.#doc     = doc;
     this.#span    = theSpan;
   }
 
@@ -88,6 +103,11 @@ export class Program extends FabricPickle {
   /** @returns {FlanExpression} The body. */
   get body() {
     return this.#body;
+  }
+
+  /** @returns {?string} The file's doc comment's text, or `null` for none. */
+  get doc() {
+    return this.#doc;
   }
 
   /** @returns {ReadonlyArray<Import>} The imports, in order. */
@@ -141,10 +161,12 @@ export class Program extends FabricPickle {
    * @param {Array<Import>} imports The imports, in order, possibly none.
    * @param {FlanExpression} body The body, an expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?string} [doc] The file's doc comment's text, or `null` (the
+   *   default) for none.
    * @returns {Program} The instance.
    */
-  static of(imports, body, span = null) {
-    return new Program(imports, body, span);
+  static of(imports, body, span = null, doc = null) {
+    return new Program(imports, body, span, doc);
   }
 
   static {

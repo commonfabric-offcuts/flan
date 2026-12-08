@@ -290,12 +290,16 @@ without one which a `keyword` parameter takes.
 * `name`: optional; a `symbol`, the function's name.
 * `params`: an `array` of `record`s, each with `name`, a `symbol`, the name
   the parameter binds; `kind`, `@required`, `@opt`, `@rest`,
-  `@keyword`, `@optKeyword`, or `@keywordRest`; and, for `@keyword` and
-  `@optKeyword` only, `key`, a `symbol`, the keyword. The `required` ones
+  `@keyword`, `@optKeyword`, or `@keywordRest`; for `@keyword` and
+  `@optKeyword` only, `key`, a `symbol`, the keyword; and, optionally,
+  `doc`, a `string`, the text of the parameter's
+  [doc comment](./README.md#doc-comments). The `required` ones
   come first, then the `opt` ones, then at most one `rest`, then the keyword
   ones in any order, then at most one `keywordRest`; no two with the same
   `name`, and no two with the same `key`.
 * `expr`: an expression.
+* `doc`: optional; a `string`, the text of a function statement's
+  [doc comment](./README.md#doc-comments).
 
 ### If
 
@@ -407,6 +411,8 @@ around the function, found once for all of the values).
 * `imports`: an `array` of `Import`s, in order. Not present if there are
   none. No name is bound twice among them.
 * `body`: an expression.
+* `doc`: optional; a `string`, the text of the file's
+  [doc comment](./README.md#doc-comments).
 
 ### Throw
 
@@ -459,7 +465,9 @@ The syntax gives a `Block` as each part, but each may be any expression.
   declaration, where `expr` may produce `void`, which binds the name to
   `void`, as an omitted [optional parameter](./README.md#functions) is
   bound: a reference to it then produces `void`. Without it, an `expr` which
-  produces `void` is a runtime error. An optional declaration is written
+  produces `void` is a runtime error.
+* `doc`: optional; a `string`, the text of the declaration's
+  [doc comment](./README.md#doc-comments). An optional declaration is written
   `const ?<name> = <expression>` or `let ?<name> = <expression>`, and an
   [optional argument](./README.md#expressions) desugars to one, as
   [above](#apply). A mutable optional declaration's variable may hold
@@ -576,6 +584,10 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `Function` (next). The `Program`'s span covers its imports and its body;
   the body's covers its statements alone. The source's path, if it has one,
   is in the `Program`'s span alone, and the nodes inside it inherit it.
+* A [doc comment](./README.md#doc-comments) is no node: its text is the
+  `doc` of what it documents (the `Program` for the file's, the `VarDef` or
+  function statement's `Function`, or the parameter's record), and only
+  when the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](./README.md#top-level-programs)'s body is a
   `Function` with no `name`, whose `params` are the `required` parameter
   `emit result`, the function it emits its results with, and, when it runs

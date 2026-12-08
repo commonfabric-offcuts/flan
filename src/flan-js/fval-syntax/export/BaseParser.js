@@ -159,6 +159,9 @@ export class BaseParser {
    * Constructs the syntax error for a token which is not what was required
    * where it is: an `Unexpected token` error naming it, or, if the token is
    * the end of the text, an `Expected` error naming only what was required.
+   * A doc comment (a token of Flan's) is never what is required where this
+   * is called: its error says where doc comments may be, rather than quote
+   * the whole comment as a token.
    *
    * @param {Token} token The token.
    * @param {string} what Description of what was required, e.g.
@@ -170,9 +173,20 @@ export class BaseParser {
       throw FlanArgError.mustBe('token', 'Token');
     }
 
-    return (token.kind === 'end')
-      ? FlanSyntaxError.expected(what, token.location)
-      : FlanSyntaxError.unexpectedToken(token.text, what, token.location);
+    switch (token.kind) {
+      case 'end': {
+        return FlanSyntaxError.expected(what, token.location);
+      }
+
+      case 'docComment': {
+        return FlanSyntaxError.docCommentNotExpected(token.location);
+      }
+
+      default: {
+        return FlanSyntaxError.unexpectedToken(token.text, what,
+          token.location);
+      }
+    }
   }
 
   /**

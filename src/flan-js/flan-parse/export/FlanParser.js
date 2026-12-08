@@ -1,4 +1,4 @@
-import { FlanSyntaxError } from '@this/error';
+import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
   FlanAst, FreeVariables, IgnoredResults, Import, Program
 } from '@this/flan-ast';
@@ -35,6 +35,12 @@ import { LanguageParser } from '#p/LanguageParser';
  * located in the text. Every node of the result has a span (see the
  * manual's page on Flan AST types); the source's path, if it has one, is in
  * the root's span alone, and the other nodes inherit it.
+ *
+ * Each method takes the option `docs`: `true` to keep the text of the doc
+ * comments in the result, as the `doc` of the `Program` (the file's), of a
+ * file-level declaration or function statement, and of a parameter; or
+ * `false` (the default) to leave it out. Either way, where each doc comment
+ * is is checked.
  */
 export class FlanParser {
   //
@@ -51,12 +57,14 @@ export class FlanParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {{ docs?: boolean }} [options] The parse options (see the class
+   *   header).
    * @returns {FlanExpression} The parsed expression's node.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid expression.
    */
-  static parseExpression(source, path = null) {
-    const parser = new LanguageParser(source, path);
+  static parseExpression(source, path = null, options = {}) {
+    const parser = FlanParser.#parserOf(source, path, options);
 
     return FlanParser.#rooted(parser,
       parser.expressionOf(parser.parseExpression(false)), path);
@@ -85,13 +93,15 @@ export class FlanParser {
    * @param {ReadonlyArray<Import>} [prelude] Imports the program has without
    *   writing them, before its own (a command-line program's prelude), or
    *   none (the default); see {@link #parseEvalProgram}.
+   * @param {{ docs?: boolean }} [options] The parse options (see the class
+   *   header).
    * @returns {Program} The parsed program, whose body is a `Function`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid top-level program.
    */
   static parseTopLevelProgram(source, path = null, item = null,
-      prelude = []) {
-    const parser     = new LanguageParser(source, path);
+      prelude = [], options = {}) {
+    const parser     = FlanParser.#parserOf(source, path, options);
     /** @type {Array<Import>} */
     const imports    = [];
     const statements = [];
@@ -125,7 +135,7 @@ export class FlanParser {
 
     return FlanParser.#rooted(parser,
       Program.of(FlanParser.#importsOf(parser, prelude, imports, body), body,
-        span),
+        span, parser.fileDoc),
       path);
   }
 
@@ -138,15 +148,16 @@ export class FlanParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @param {{ origin?: object }} [options] The read options; see
-   *   `CharStream.optionsFrom()`: `origin`, the line and column the text
-   *   starts at, as an input stream gives it for text after earlier reads.
+   * @param {{ origin?: object, docs?: boolean }} [options] The read and
+   *   parse options: `origin`, the line and column the text starts at, as
+   *   an input stream gives it for text after earlier reads (see
+   *   `CharStream.optionsFrom()`); and `docs` (see the class header).
    * @returns {Program} The parsed program, whose body is a `Block`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid program.
    */
   static parseProgram(source, path = null, options = {}) {
-    const parser = new LanguageParser(source, path, options);
+    const parser = FlanParser.#parserOf(source, path, options);
 
     parser.openImports();
 
@@ -156,7 +167,7 @@ export class FlanParser {
 
     return FlanParser.#rooted(parser,
       FlanParser.#programOf(parser.importsWithRefs(parsed.imports),
-        parsed.imports, body),
+        parsed.imports, body, parser.fileDoc),
       path);
   }
 
@@ -173,14 +184,15 @@ export class FlanParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @param {{ origin?: object }} [options] The read options; see
-   *   `CharStream.optionsFrom()`.
+   * @param {{ origin?: object, docs?: boolean }} [options] The read and
+   *   parse options; see {@link #parseProgram}. A block has nowhere to keep
+   *   the file's doc comment's text.
    * @returns {Block} The parsed block.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid block.
    */
   static parseBlock(source, path = null, options = {}) {
-    const parser = new LanguageParser(source, path, options);
+    const parser = FlanParser.#parserOf(source, path, options);
 
     return FlanParser.#rooted(parser,
       FlanParser.#blockOf(parser, parser.parseBlockBody(null)), path);
@@ -204,13 +216,15 @@ export class FlanParser {
    *   source, for error locations; `null` if it has none.
    * @param {ReadonlyArray<Import>} [prelude] The prelude's imports, in
    *   order, or none (the default).
+   * @param {{ docs?: boolean }} [options] The parse options (see the class
+   *   header).
    * @returns {Program} The parsed program, whose body is the expression or
    *   the `Block`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid program.
    */
-  static parseEvalProgram(source, path = null, prelude = []) {
-    const parser = new LanguageParser(source, path);
+  static parseEvalProgram(source, path = null, prelude = [], options = {}) {
+    const parser = FlanParser.#parserOf(source, path, options);
 
     parser.openImports([], prelude);
 
@@ -225,7 +239,8 @@ export class FlanParser {
 
     return FlanParser.#rooted(parser,
       FlanParser.#programOf(
-        FlanParser.#importsOf(parser, prelude, imports, body), imports, body),
+        FlanParser.#importsOf(parser, prelude, imports, body), imports, body,
+        parser.fileDoc),
       path);
   }
 
@@ -300,13 +315,46 @@ export class FlanParser {
    * @param {Array<Import>} imports The imports, a prelude's included.
    * @param {Array<Import>} written The imports the text wrote.
    * @param {FlanExpression} body The body.
+   * @param {?string} doc The text of the file's doc comment, or `null` for
+   *   none.
    * @returns {Program} The program.
    */
-  static #programOf(imports, written, body) {
+  static #programOf(imports, written, body, doc) {
     const parts = (body.span === null) ? written : [...written, body];
 
     return Program.of(imports, body,
-      (parts.length === 0) ? null : FlanParser.#spanCovering(parts));
+      (parts.length === 0) ? null : FlanParser.#spanCovering(parts), doc);
+  }
+
+  /**
+   * Makes the parser for a text, with the given read and parse options: the
+   * read options go to the stream (see `CharStream.optionsFrom()`), and
+   * `docs` (see the class header) to the parser.
+   *
+   * @param {string|Iterator<string>} source The text.
+   * @param {?string} path The source's path, or `null` for none.
+   * @param {{ docs?: boolean }} options The options.
+   * @returns {LanguageParser} The parser.
+   * @throws {FlanArgError} Thrown if `docs` is not a `boolean`.
+   */
+  static #parserOf(source, path, options) {
+    if ((typeof options !== 'object') || (options === null)) {
+      throw FlanArgError.mustBe('options', 'object');
+    }
+
+    const { docs = false, ...readOptions } = options;
+
+    if (typeof docs !== 'boolean') {
+      throw FlanArgError.mustBe('docs', 'boolean');
+    }
+
+    const parser = new LanguageParser(source, path, readOptions);
+
+    if (docs) {
+      parser.keepDocs();
+    }
+
+    return parser;
   }
 
   /**
