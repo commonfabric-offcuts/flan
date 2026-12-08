@@ -7,6 +7,7 @@ import { Loop } from '#x/Loop';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
+/** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
  * @typedef {{
@@ -192,7 +193,7 @@ export class LoopBreaks {
    * Makes the problem for a reference to a loop's breaker which is not in
    * scope: the work of an error, done only once there is one.
    *
-   * @param {FlanNode} ref The reference.
+   * @param {VarRef} ref The reference.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
    * @param {?FlanSpan} span The nearest span around it.
    * @param {Set<string>} names The names in scope.
