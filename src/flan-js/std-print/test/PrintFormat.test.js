@@ -283,3 +283,23 @@ describe('PrintFormat', () => {
       .toThrow('Cannot use the print option `layout` with the format `fvj1`.');
   });
 });
+
+describe('PrintFormat#withState()', () => {
+  test('shows state, `false` by default and from no option', () => {
+    const format = PrintFormat.DEFAULT;
+    const shown  = format.withState();
+
+    expect(format.showsState).toBe(false);
+    expect(shown.showsState).toBe(true);
+    expect(shown.format).toBe(format.format);
+    expect(shown.indented).toBe(format.indented);
+    expect(shown.withState()).toBe(shown);
+    expect(shown.withDefaults(null, 40).showsState).toBe(true);
+  });
+
+  test('checks `showsState`', () => {
+    expect(() => new PrintFormat(PrintFormat.DEBUG, true, false, null,
+      PrintFormat.UNLIMITED_WIDTH, false, [], PrintFormat.DEFAULT_INDENT,
+      /** @type {*} */ ('yes'))).toThrow(FlanArgError);
+  });
+});

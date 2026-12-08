@@ -27,8 +27,8 @@ const evalProg = (/** @type {string} */ text, docs = false) =>
   FlanParser.parseEvalProgram(text, 'p', [], { docs });
 
 const NOT_EXPECTED = 'Unexpected doc comment; a doc comment documents a '
-  + 'file, a file-level `const`, `let`, or function statement, or a '
-  + 'function\'s parameter.';
+  + 'file, a file-level `const`, `let`, function, or class statement, a '
+  + 'class\'s member, or a function\'s parameter.';
 
 describe('where a doc comment is kept', () => {
   const text = '---\nThe file.\n---\n\n'
