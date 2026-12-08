@@ -1,4 +1,6 @@
-import { BaseFabricValue, FabricObject } from '@this/data-model';
+import {
+  BaseFabricValue, FabricObject, FabricUserObject
+} from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
 
@@ -85,6 +87,13 @@ export class MethodCaller {
 
     // Every member of the model protocol is a method.
     if (typeof method !== 'function') {
+      const user = this.#userMethodElseNull(receiver);
+
+      if (user !== null) {
+        // A user-defined class's method, which checks its own arguments.
+        return (/** @type {Array<*>} */ ...args) => user.call(args);
+      }
+
       throw this.#missingMethod(receiver);
     }
 
@@ -123,6 +132,14 @@ export class MethodCaller {
    *   those given, or by the method.
    */
   invoke(receiver, args, keywords) {
+    if (typeof (/** @type {*} */ (receiver)[this.#member]) !== 'function') {
+      const user = this.#userMethodElseNull(receiver);
+
+      if (user !== null) {
+        return user.call(args, keywords);
+      }
+    }
+
     const method = this.methodFor(receiver, args.length);
 
     if (keywords.size === 0) {
@@ -185,6 +202,23 @@ export class MethodCaller {
    * @param {string} key The keyword.
    * @returns {FlanRuntimeError} The error.
    */
+  /**
+   * Gets a method of an object of a user-defined class, by this caller's
+   * name, if the receiver is such an object and its class has the method.
+   * Only a method call's form finds one: a getter, bracket, slice, call, or
+   * `new` form does not (classes define none of those yet).
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @returns {?import('@this/data-model').FabricFunction} The method, or
+   *   `null`.
+   */
+  #userMethodElseNull(receiver) {
+    return ((this.#form === 'method')
+        && (receiver instanceof FabricUserObject))
+      ? receiver.methodElseNull(this.#name)
+      : null;
+  }
+
   #noKeyword(receiver, key) {
     if (this.#form === 'call') {
       // Only a function is called with this form; its error names it.

@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, FlanAst, Function as FunctionNode, If, Import,
+  Apply, Block, Call, Class, FlanAst, Function as FunctionNode, If, Import,
   Intrinsics, IsVoid, Literal, Loop, Throw, Try, VarDef, VarRef, VarSet,
   VoidWrangler
 } from '@this/flan-ast';
@@ -220,6 +220,13 @@ export class LanguageParser extends LanguageValueParser {
   #returnUses = [];
 
   /**
+   * @type {boolean} Whether `this` may be used where the text being parsed
+   * is: in a class's constructor, methods, and helper functions (and the
+   * functions inside them), and nowhere else.
+   */
+  #thisAllowed = false;
+
+  /**
    * The calls of `op []` which bracket forms (`x[k]`) have made, which
    * {@link #acceptVoid} turns into calls of `op ?[]` where the form is in a
    * position which accepts `void`.
@@ -337,7 +344,9 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#importsOpen = false;
 
-    if (LanguageParser.#isDeclarationWord(first)) {
+    if (LanguageParser.#isClassStart(first)) {
+      return this.#parseClassRest(first, this.#docTextOf(docToken));
+    } else if (LanguageParser.#isDeclarationWord(first)) {
       return this.#parseDeclaration(first, null, this.#docTextOf(docToken));
     } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FlanSyntaxError.resultOutsideBlock(first.location);
@@ -385,8 +394,7 @@ export class LanguageParser extends LanguageValueParser {
     for (let at = 0; at < statements.length; at++) {
       const statement = statements[at];
       const isVar     = (statement.kind === 'varDef');
-      const isFunc    = !isVar && (statement.kind === 'function')
-        && this.#functionStatements.has(statement);
+      const isFunc    = !isVar && this.isFunctionStatement(statement);
 
       if ((isVar && ((funcs.length !== 0) || (body.length !== 0)))
           || (isFunc && (body.length !== 0))) {
@@ -479,7 +487,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} Whether it is.
    */
   isFunctionStatement(statement) {
-    return (statement.kind === 'function')
+    return ((statement.kind === 'function') || (statement.kind === 'class'))
       && this.#functionStatements.has(statement);
   }
 
@@ -737,7 +745,10 @@ export class LanguageParser extends LanguageValueParser {
           throw FlanSyntaxError.resultNotLast(after.location);
         }
 
-        if (LanguageParser.#isDeclarationWord(first)) {
+        if (LanguageParser.#isClassStart(first)) {
+          statements.push(this.#parseClassRest(first,
+            this.#docTextOf(docToken)));
+        } else if (LanguageParser.#isDeclarationWord(first)) {
           statements.push(this.#parseDeclaration(first, closer,
             this.#docTextOf(docToken)));
         } else if (first.isPunctuation('?')) {
@@ -1500,7 +1511,10 @@ export class LanguageParser extends LanguageValueParser {
       : this.#declarationOf(name);
     const text    = isNsRef ? name : VarRef.referenceTextOf(name);
 
-    if ((kind !== VarDef.LET_KEYWORD)
+    const isInstance = (kind === LanguageParser.#INSTANCE_DECLARATION)
+      || (kind === LanguageParser.#INSTANCE_OPT_DECLARATION);
+
+    if ((kind !== VarDef.LET_KEYWORD) && !isInstance
         && (kind !== LanguageParser.#LET_OPT_DECLARATION)) {
       throw FlanSyntaxError.notAssignable(text,
         /** @type {string} */ (LanguageParser.#NOT_ASSIGNABLE.get(kind)),
@@ -1529,7 +1543,8 @@ export class LanguageParser extends LanguageValueParser {
 
     if (mark === null) {
       expr = this.expressionOf(this.parseExpression(true, closer));
-    } else if (kind !== LanguageParser.#LET_OPT_DECLARATION) {
+    } else if ((kind !== LanguageParser.#LET_OPT_DECLARATION)
+        && (kind !== LanguageParser.#INSTANCE_OPT_DECLARATION)) {
       throw FlanSyntaxError.notOptVariable(text, mark.location);
     } else {
       expr = this.#parseMarkedResult(true, closer, false);
@@ -2643,9 +2658,12 @@ export class LanguageParser extends LanguageValueParser {
    *   an expression after `=>`.
    * @param {boolean} commaEnds Whether a `,` ends the expression too, for an
    *   expression after `=>`.
+   * @param {boolean} [bindsName] Whether a named function's name is bound in
+   *   its body (`true`, the default): not a method's, whose name is no
+   *   variable.
    * @returns {FunctionNode} The function.
    */
-  #parseFunctionRest(keyword, inList, closer, commaEnds) {
+  #parseFunctionRest(keyword, inList, closer, commaEnds, bindsName = true) {
     let name         = null;
     let nameLocation = null;
 
@@ -2823,7 +2841,7 @@ export class LanguageParser extends LanguageValueParser {
     this.#declared = new Map(params.map((p) =>
       [p.name, LanguageParser.#PARAMETER_DECLARATION]));
 
-    if ((name !== null) && !this.#declared.has(name)) {
+    if (bindsName && (name !== null) && !this.#declared.has(name)) {
       this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
     }
 
@@ -2877,6 +2895,240 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return node;
+  }
+
+  /**
+   * Parses a class statement, from its first word (`class`, or `final` and
+   * then `class`), per the manual's page on Flan classes: the class's name,
+   * then its body in braces, whose members are each on a line of its own (or
+   * ended by a `;`): an instance variable, `const <name>` or
+   * `const ?<name>`, with an optional initializer `= <expr>`; the
+   * constructor, `constructor(<params>) <body>`, at most one; a public
+   * method, `public <name>(<params>) <body>`; and a helper function, `fn
+   * <name>(<params>) <body>`. Each member but the constructor may have a doc
+   * comment. The class's name is declared as a function statement's is (in
+   * the statement's own run, so the run may refer to it); the instance
+   * variables and helper functions are declared in the class's body, for the
+   * members after them; `this` may be used in the constructor, the methods,
+   * and the helper functions. What the parser checks of a class beyond its
+   * syntax (that the constructor assigns each instance variable exactly
+   * once, and the rest) is `ClassChecks`'s, which a parse runs on the whole
+   * tree.
+   *
+   * @param {Token} first The statement's first word, just read.
+   * @param {?string} doc The text of the doc comment before it, or `null`.
+   * @returns {Class} The class statement.
+   */
+  #parseClassRest(first, doc) {
+    let keyword = first;
+    let isFinal = false;
+
+    if (first.text === Class.FINAL_KEYWORD) {
+      isFinal = true;
+      this._prot_endAtLineBreaks();
+      keyword = this._prot_next();
+
+      if ((keyword.kind !== 'word') || (keyword.text !== Class.KEYWORD)) {
+        throw this._prot_mismatch(keyword, '`class`');
+      }
+    }
+
+    this._prot_endAtLineBreaks();
+
+    const nameToken = this._prot_next();
+    const name      = this.#parameterNameOf(nameToken);
+
+    if (this.#declared.has(name)) {
+      throw FlanSyntaxError.redeclaration(
+        VarRef.referenceTextOf(name), nameToken.location);
+    }
+
+    // Declared now, as a function statement is, so that the class's own code
+    // (and the rest of its run) may refer to it.
+    this.#declared.set(name, LanguageParser.#CLASS_DECLARATION);
+    this._prot_endAtLineBreaks();
+    this._prot_expectPunctuation('{');
+
+    /** @type {Array<*>} */
+    const vars       = [];
+    /** @type {Array<FlanFunction>} */
+    const methods    = [];
+    /** @type {Array<FlanFunction>} */
+    const funcs      = [];
+    /** @type {?FlanFunction} */
+    let   construct  = null;
+    const outerThis  = this.#thisAllowed;
+
+    this.#outerScopes.push(this.#declared);
+    this.#declared    = new Map();
+    this.#thisAllowed = false;
+    this.#nesting++;
+
+    try {
+      for (;;) {
+        this._prot_skipWhitespace();
+        this._prot_endAtLineBreaks();
+
+        let token    = this._prot_next();
+        let docToken = null;
+
+        if (token.isPunctuation('}')) {
+          break;
+        } else if (token.kind === 'docComment') {
+          LanguageParser.#checkDocAttachment(token);
+          docToken = token;
+          token    = this.#nextAfterDoc(docToken);
+        }
+
+        const memberDoc = this.#docTextOf(docToken);
+        const word      = (token.kind === 'word') ? token.text : null;
+
+        if (word === VarDef.KEYWORD) {
+          vars.push(this.#parseInstanceVarRest(token, memberDoc));
+        } else if ((word === Class.CONSTRUCTOR_WORD)
+            && this._prot_peek().isPunctuation('(')) {
+          if (docToken !== null) {
+            throw FlanSyntaxError.docCommentNotExpected(docToken.location);
+          } else if (construct !== null) {
+            throw FlanSyntaxError.constructorTwice(token.location);
+          }
+
+          construct = this.#parseMemberRest(token, null, false);
+        } else if (word === Class.PUBLIC_KEYWORD) {
+          methods.push(this.#parseMemberRest(token, memberDoc, false));
+        } else if (word === FunctionNode.KEYWORD) {
+          funcs.push(this.#parseMemberRest(token, memberDoc, true));
+        } else {
+          throw this._prot_mismatch(token,
+            'a class member (`const`, `constructor`, `public`, or `fn`) or '
+            + '`}`');
+        }
+
+        this._prot_consumePunctuation(';');
+      }
+    } finally {
+      this.#nesting--;
+      this.#thisAllowed = outerThis;
+      this.#declared    = /** @type {Map<string, string>} */ (
+        this.#outerScopes.pop());
+    }
+
+    const node = Class.of(name, vars, construct, methods, funcs,
+      this.#spanOf(first.position), isFinal, doc);
+
+    this.#functionStatements.add(node);
+
+    return node;
+  }
+
+  /**
+   * Parses an instance variable of a class's body, after its `const`:
+   * `?` if it may hold `void`, its name, and an optional initializer, `=
+   * <expr>`. Its name is declared for the members after it.
+   *
+   * @param {Token} keyword The `const`, just read.
+   * @param {?string} doc The text of its doc comment, or `null`.
+   * @returns {import('@this/flan-ast').ClassVar} The instance variable.
+   */
+  #parseInstanceVarRest(keyword, doc) {
+    this._prot_endAtLineBreaks();
+
+    const opt       = this._prot_consumePunctuation('?') !== null;
+    const nameToken = this._prot_next();
+    const name      = this.#parameterNameOf(nameToken);
+
+    if (this.#declared.has(name)) {
+      throw FlanSyntaxError.redeclaration(
+        VarRef.referenceTextOf(name), nameToken.location);
+    }
+
+    /** @type {*} */
+    const result = { name };
+
+    if (opt) {
+      result.opt = true;
+    }
+
+    this._prot_endAtLineBreaks();
+
+    if (this._prot_consumePunctuation('=') !== null) {
+      this._prot_endAtLineBreaks();
+      this._prot_tokenizer.atEnd();
+
+      const expr = this.expressionOf(this.parseExpression(true, '}'));
+
+      result.expr = opt ? this.#acceptVoid(expr) : expr;
+    }
+
+    if (doc !== null) {
+      result.doc = doc;
+    }
+
+    this.#declared.set(name, opt
+      ? LanguageParser.#INSTANCE_OPT_DECLARATION
+      : LanguageParser.#INSTANCE_DECLARATION);
+
+    return result;
+  }
+
+  /**
+   * Parses a member of a class's body which is code: the constructor (from
+   * the word `constructor`), a public method (from `public`, then its name),
+   * or a helper function (from `fn`, then its name); then its parameters and
+   * its body, as a function's are. `this` may be used in its body. A helper
+   * function's name is declared for the members after it.
+   *
+   * @param {Token} keyword The member's first word, just read.
+   * @param {?string} doc The text of its doc comment, or `null`.
+   * @param {boolean} isHelper Whether it is a helper function.
+   * @returns {FlanFunction} The member, as a function: named for a method or
+   *   a helper function, unnamed for the constructor.
+   */
+  #parseMemberRest(keyword, doc, isHelper) {
+    const isConstructor = (keyword.text === Class.CONSTRUCTOR_WORD);
+
+    if (!isConstructor) {
+      this._prot_endAtLineBreaks();
+
+      const next = this._prot_peek();
+
+      if (next.kind !== 'word') {
+        throw this._prot_mismatch(next, 'a name');
+      }
+    }
+
+    this.#thisAllowed = true;
+
+    let func;
+
+    try {
+      func = this.#parseFunctionRest(keyword, true, '}', false, isHelper);
+    } finally {
+      this.#thisAllowed = false;
+    }
+
+    const name = func.name;
+
+    if (isConstructor) {
+      if ((func.expr.kind === 'block')
+          && (func.expr.breaker
+            === Block.breakerNameOf(FunctionNode.RETURN_KEYWORD))) {
+        throw FlanSyntaxError.returnInConstructor(keyword.location);
+      }
+    } else if (isHelper) {
+      if (this.#declared.has(/** @type {string} */ (name))) {
+        throw FlanSyntaxError.redeclaration(
+          VarRef.referenceTextOf(/** @type {string} */ (name)),
+          keyword.location);
+      }
+
+      this.#declared.set(/** @type {string} */ (name),
+        LanguageParser.#FUNCTION_DECLARATION);
+    }
+
+    return (doc === null)
+      ? func
+      : FunctionNode.of(name, func.params, func.expr, func.span, doc);
   }
 
   /**
@@ -3530,6 +3782,16 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseThrowRest(token, inList, closer, commaEnds);
         } else if (token.text === Call.NEW_KEYWORD) {
           return this.#parseNewRest(token);
+        } else if (token.text === Class.THIS_NAME) {
+          if (!this.#thisAllowed) {
+            throw FlanSyntaxError.thisNotAllowed(token.location);
+          }
+
+          return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
+        } else if ((token.text === Class.KEYWORD)
+            || (token.text === Class.FINAL_KEYWORD)
+            || (token.text === Class.PUBLIC_KEYWORD)) {
+          throw FlanSyntaxError.classWordMisplaced(token.text, token.location);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces `void`: the empty block.
           return Block.of([], null, this.#spanOf(token.position));
@@ -4495,6 +4757,24 @@ export class LanguageParser extends LanguageValueParser {
   static #FUNCTION_DECLARATION = 'function';
 
   /**
+   * @type {string} What {@link #declared} notes for a class statement's
+   * name.
+   */
+  static #CLASS_DECLARATION = 'class';
+
+  /**
+   * @type {string} What {@link #declared} notes for an instance variable,
+   * one which may not hold `void`.
+   */
+  static #INSTANCE_DECLARATION = 'instance';
+
+  /**
+   * @type {string} What {@link #declared} notes for an instance variable
+   * which may hold `void` (`const ?x`).
+   */
+  static #INSTANCE_OPT_DECLARATION = 'instance?';
+
+  /**
    * @type {string} What declares a name, as {@link #declared} notes it, for
    * a `let ?`, whose variable may hold `void`.
    */
@@ -4526,6 +4806,7 @@ export class LanguageParser extends LanguageValueParser {
   static #NOT_ASSIGNABLE = new Map([
     [VarDef.KEYWORD,                          'const'],
     [LanguageParser.#FUNCTION_DECLARATION,    'function'],
+    [LanguageParser.#CLASS_DECLARATION,       'class'],
     [LanguageParser.#IMPORT_DECLARATION,      'import'],
     [LanguageParser.#NAMESPACE_DECLARATION,   'import'],
     [LanguageParser.#PARAMETER_DECLARATION,   'parameter'],
@@ -4754,6 +5035,19 @@ export class LanguageParser extends LanguageValueParser {
    * @param {Token} token The token.
    * @returns {boolean} `true` iff it is.
    */
+  static #isClassStart(token) {
+    return (token.kind === 'word')
+      && ((token.text === Class.KEYWORD)
+        || (token.text === Class.FINAL_KEYWORD));
+  }
+
+  /**
+   * Indicates whether a token is a declaration's first word, `const` or
+   * `let`.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} Whether it is.
+   */
   static #isDeclarationWord(token) {
     return (token.kind === 'word')
       && ((token.text === VarDef.KEYWORD)
@@ -4792,6 +5086,8 @@ export class LanguageParser extends LanguageValueParser {
       || (word === Try.KEYWORD) || (word === Try.CATCH_KEYWORD)
       || (word === Try.FINALLY_KEYWORD) || (word === Throw.KEYWORD)
       || (word === Call.NEW_KEYWORD)
+      || (word === Class.KEYWORD) || (word === Class.FINAL_KEYWORD)
+      || (word === Class.PUBLIC_KEYWORD) || (word === Class.THIS_NAME)
       || Intrinsics.WORD_OPERATORS.includes(word)
       || LanguageValueParser.RESERVED_WORDS.includes(word);
   }

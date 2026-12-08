@@ -98,6 +98,16 @@ export class FlanInternalError extends FlanError {
   }
 
   /**
+   * An object or other state found in a state it should not be in.
+   *
+   * @param {string} what What was found.
+   * @returns {FlanInternalError} The error.
+   */
+  static unexpectedState(what) {
+    return new FlanInternalError(`Unexpected state: ${what}.`);
+  }
+
+  /**
    * A value whose type name is not one the code was written to handle.
    *
    * @param {string} typeName The type name.

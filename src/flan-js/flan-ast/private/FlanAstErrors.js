@@ -41,6 +41,18 @@ export class FlanAstErrors {
   }
 
   /**
+   * A rule of a class statement broken (see `ClassChecks`), as the parser
+   * reports it of a class's text.
+   *
+   * @param {string} path Where.
+   * @param {string} message What, as `ClassChecks` words it.
+   * @returns {FlanAstError} The error.
+   */
+  static classRule(path, message) {
+    return FlanAstErrors.#error(path, message);
+  }
+
+  /**
    * A reference, in a `Program`'s body, to the name of one of its namespace
    * imports, which is no value: nothing binds it.
    *

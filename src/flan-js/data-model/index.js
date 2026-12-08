@@ -16,4 +16,6 @@ export { FabricRecord } from '#x/FabricRecord';
 export { FabricString } from '#x/FabricString';
 export { FabricSymbol } from '#x/FabricSymbol';
 export { FabricUndefined } from '#x/FabricUndefined';
+export { FabricUserClass } from '#x/FabricUserClass';
+export { FabricUserObject } from '#x/FabricUserObject';
 export { IotaFactory } from '#x/IotaFactory';

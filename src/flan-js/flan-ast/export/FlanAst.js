@@ -5,6 +5,7 @@ import { AstReader } from '#p/AstReader';
 import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
+import { Class } from '#x/Class';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
 import { Import } from '#x/Import';
@@ -186,6 +187,19 @@ export class FlanAst {
             : keywords.map((k, i) => ((i % 2) === 0)
               ? k
               : /** @type {*} */ (map(/** @type {*} */ (k)))));
+      }
+
+      case 'class': {
+        return Class.of(node.name,
+          node.vars.map((v) => (v.expr === undefined)
+            ? v
+            : { ...v, expr: /** @type {*} */ (map(v.expr)) }),
+          (node.construct === null)
+            ? null
+            : /** @type {*} */ (map(node.construct)),
+          /** @type {*} */ (mapAll(node.methods)),
+          /** @type {*} */ (mapAll(node.funcs)),
+          span, node.isFinal, node.doc);
       }
 
       case 'function': {

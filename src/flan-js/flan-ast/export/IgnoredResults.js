@@ -310,6 +310,37 @@ export class IgnoredResults {
         return null;
       }
 
+      case 'class': {
+        // In a class's code, `this`, the instance variables, and the helper
+        // functions hide breakers of those names.
+        let inner = scope;
+
+        for (const name of ['this', ...node.vars.map((v) => v.name),
+          ...node.funcs.map((f) => /** @type {string} */ (f.name))]) {
+          inner = { name, entry: null, parent: inner };
+        }
+
+        for (let i = 0; i < node.vars.length; i++) {
+          const { expr } = node.vars[i];
+
+          if (expr !== undefined) {
+            const found = visit(expr, null, ['vars', i, 'expr'], inner);
+
+            if (found !== null) {
+              return found;
+            }
+          }
+        }
+
+        return ((node.construct === null)
+          ? null
+          : visit(node.construct, null, ['construct'], inner))
+          ?? IgnoredResults.#visitAll(node.methods, null,
+            [...path, 'methods'], inner, span)
+          ?? IgnoredResults.#visitAll(node.funcs, null, [...path, 'funcs'],
+            inner, span);
+      }
+
       case 'function': {
         // The parameters and the function's own name hide breakers of those
         // names.

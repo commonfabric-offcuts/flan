@@ -1,5 +1,6 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
+import { Class } from '#x/Class';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#x/Apply').Apply} Apply */
@@ -107,6 +108,37 @@ export class FreeVariables {
           // pairs, in the order written.
           for (let i = 1; i < keywords.length; i += 2) {
             this.#add(/** @type {*} */ (keywords[i]));
+          }
+        }
+        break;
+      }
+
+      case 'class': {
+        // In a class's code, `this`, the instance variables, and the helper
+        // functions are bound; the class's own name is bound where its
+        // statement is (among a block's `funcs`).
+        const inner = new FreeVariables();
+        const bound = new Set([Class.THIS_NAME,
+          ...node.vars.map((v) => v.name),
+          ...node.funcs.map((f) => /** @type {string} */ (f.name))]);
+
+        for (const v of node.vars) {
+          if (v.expr !== undefined) {
+            inner.#add(v.expr);
+          }
+        }
+
+        if (node.construct !== null) {
+          inner.#add(node.construct);
+        }
+
+        for (const m of [...node.methods, ...node.funcs]) {
+          inner.#add(m);
+        }
+
+        for (const [name, variable] of inner.#variables) {
+          if (!bound.has(name) && !this.#variables.has(name)) {
+            this.#variables.set(name, variable);
           }
         }
         break;

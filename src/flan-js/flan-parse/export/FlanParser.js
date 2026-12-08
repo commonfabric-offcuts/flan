@@ -1,6 +1,7 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
-  FlanAst, FreeVariables, IgnoredResults, Import, Program, UniversalPrelude
+  ClassChecks, FlanAst, FreeVariables, IgnoredResults, Import, Program,
+  UniversalPrelude
 } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
@@ -391,14 +392,24 @@ export class FlanParser {
   static #rooted(parser, root, path) {
     const found = IgnoredResults.firstOf(/** @type {*} */ (root));
 
-    if (found !== null) {
-      const start    = found.span?.start ?? null;
-      const location = (start === null)
-        ? { path, line: null, column: null }
-        : parser.locationOfSpan({ start, length: found.span?.length ?? 0 });
+    const locationOf = (/** @type {*} */ span) => {
+      const start = span?.start ?? null;
 
+      return (start === null)
+        ? { path, line: null, column: null }
+        : parser.locationOfSpan({ start, length: span?.length ?? 0 });
+    };
+
+    if (found !== null) {
       throw FlanSyntaxError.resultNotUsed(IgnoredResults.messageOf(found),
-        location);
+        locationOf(found.span));
+    }
+
+    const classProblem = ClassChecks.firstOf(/** @type {*} */ (root));
+
+    if (classProblem !== null) {
+      throw FlanSyntaxError.classRule(classProblem.message,
+        locationOf(classProblem.span));
     }
 
     return (path === null) ? root : FlanAst.withPath(root, path);

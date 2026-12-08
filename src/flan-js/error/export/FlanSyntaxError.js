@@ -525,6 +525,75 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A class statement's word (`class`, `final`, or `public`) where an
+   * expression is: a class statement is a statement, and `public` begins a
+   * method in a class's body only.
+   *
+   * @param {string} word The word.
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static classWordMisplaced(word, location) {
+    const where = (word === 'public')
+      ? 'except to begin a method in a class\'s body'
+      : 'except to begin a class statement';
+
+    return new FlanSyntaxError(`Cannot use \`${word}\` ${where}.`, location);
+  }
+
+  /**
+   * A second constructor in a class's body: a class has at most one.
+   *
+   * @param {object} location Where the second is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static constructorTwice(location) {
+    return new FlanSyntaxError(
+      'Cannot define a class\'s constructor twice.', location);
+  }
+
+  /**
+   * A `return` in a class's constructor, which gives no value, and which
+   * runs to its end so that every instance variable is assigned.
+   *
+   * @param {object} location Where the constructor is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static returnInConstructor(location) {
+    return new FlanSyntaxError(
+      'Cannot use `return` in a constructor.', location);
+  }
+
+  /**
+   * `this` outside a class's constructor, methods, and helper functions (and
+   * the functions inside them), where there is no object for it to be.
+   *
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static thisNotAllowed(location) {
+    return new FlanSyntaxError(
+      'Cannot use `this` except in a class\'s constructor, methods, and '
+        + 'helper functions.',
+      location);
+  }
+
+  /**
+   * A rule of a class statement broken, which the checks of a parsed tree
+   * find (see `@this/flan-ast`'s `ClassChecks`, which words the message):
+   * an instance variable not assigned exactly once by the constructor,
+   * `this` used before all are, a method named like an instance variable,
+   * and the like.
+   *
+   * @param {string} message The message.
+   * @param {object} location Where the broken rule is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static classRule(message, location) {
+    return new FlanSyntaxError(message, location);
+  }
+
+  /**
    * A `=>` statement outside every block: in a top-level program, whose
    * statements produce their values one by one and which has no result.
    *

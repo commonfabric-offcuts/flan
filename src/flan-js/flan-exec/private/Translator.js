@@ -1,11 +1,15 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
-import { FreeVariables } from '@this/flan-ast';
+import {
+  Block as BlockNode, Class, FreeVariables, Function as FunctionNode,
+  VarRef as VarRefNode, VarSet as VarSetNode
+} from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { ArgListExec } from '#p/ArgListExec';
 import { BlockExec } from '#p/BlockExec';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
+import { ClassExec } from '#p/ClassExec';
 import { Evaluation } from '#p/Evaluation';
 import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
@@ -184,6 +188,10 @@ export class Translator {
             : keywords.map((k, i) => ((i % 2) === 0)
               ? /** @type {string} */ (k)
               : this.translateExpression(/** @type {*} */ (k), inner)));
+      }
+
+      case 'class': {
+        return this.#translateClass(/** @type {*} */ (node), span, inner);
       }
 
       case 'function': {
@@ -586,6 +594,63 @@ export class Translator {
   }
 
   /**
+   * Translates a class statement. Its constructor is translated as a function
+   * whose parameters named like instance variables without initializers are
+   * renamed, each assigning its instance variable before the body runs: so
+   * binding the argument is the variable's one assignment.
+   *
+   * @param {Class} node The class statement.
+   * @param {?FlanSpan} span Its span.
+   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @returns {ClassExec} The translation.
+   */
+  #translateClass(node, span, path) {
+    const uninitialized = new Set(node.vars
+      .filter((v) => (v.expr === undefined)).map((v) => v.name));
+    const vars = node.vars.map((v) => ({
+      name: v.name,
+      opt:  v.opt ?? false,
+      init: (v.expr === undefined)
+        ? null
+        : this.translateExpression(v.expr, path)
+    }));
+
+    let construct = null;
+
+    if (node.construct !== null) {
+      const ctor   = node.construct;
+      const sets   = [];
+      const params = ctor.params.map((p) => {
+        if (!uninitialized.has(p.name)) {
+          return p;
+        }
+
+        const renamed = `${Translator.#PARAM_PREFIX}${p.name}`;
+        const opt     = (p.kind === 'opt') || (p.kind === 'optKeyword');
+
+        sets.push(VarSetNode.of(p.name, VarRefNode.of(renamed, ctor.span),
+          ctor.span, opt));
+
+        return { ...p, name: renamed };
+      });
+      const body   = (sets.length === 0)
+        ? ctor.expr
+        : BlockNode.of([...sets, ctor.expr], null, ctor.expr.span);
+
+      construct = /** @type {FunctionExec} */ (this.translateExpression(
+        FunctionNode.of(null, params, body, ctor.span), path));
+    }
+
+    const methods = node.methods.map((m) =>
+      /** @type {FunctionExec} */ (this.translateExpression(m, path)));
+    const helpers = node.funcs.map((f) =>
+      /** @type {FunctionExec} */ (this.translateExpression(f, path)));
+
+    return new ClassExec(node.name, vars, construct, methods, helpers,
+      node.isFinal, span);
+  }
+
+  /**
    * Translates a block's `funcs`.
    *
    * @param {ReadonlyArray<FlanFunction>} funcs The functions.
@@ -643,6 +708,12 @@ export class Translator {
   //
   // Static members
   //
+
+  /**
+   * @type {string} The prefix of the internal name a constructor's parameter
+   * named like an instance variable is bound under (unwritable as a name).
+   */
+  static #PARAM_PREFIX = 'param ';
 
   /**
    * Adds the entries of a record literal, as plain keyword arguments of

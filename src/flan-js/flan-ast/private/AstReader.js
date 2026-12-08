@@ -9,6 +9,8 @@ import { FlanAstErrors } from '#p/FlanAstErrors';
 import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
+import { Class } from '#x/Class';
+import { ClassChecks } from '#x/ClassChecks';
 import { FreeVariables } from '#x/FreeVariables';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
@@ -34,11 +36,13 @@ import { VoidWrangler } from '#x/VoidWrangler';
 
 /**
  * @typedef {'any'|'expression'|'statement'|'varDef'|'namedFunction'
- *   |'import'|'program'} Want
+ *   |'unnamedFunction'|'definition'|'import'|'program'} Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
- * `VarDef`; a `Function` with a `name` (a block's `funcs`); an `Import` (a
- * program's `imports`); or a `Program` (the root of a program to run).
+ * `VarDef`; a `Function` with a `name` (a class's method or helper); a
+ * `Function` with no name (a class's constructor); a named `Function` or a
+ * `Class` (a block's `funcs`); an `Import` (a program's `imports`); or a
+ * `Program` (the root of a program to run).
  */
 
 /**
@@ -66,6 +70,8 @@ export class AstReader {
     ['Block',        AstReader.#type('block',
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
+    ['Class',        AstReader.#type('class',
+      'name doc? final? vars? construct? methods? funcs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
@@ -187,6 +193,13 @@ export class AstReader {
     if (found !== null) {
       throw FlanAstErrors.resultNotUsed(FlanAstErrors.pathText(found.path),
         IgnoredResults.messageOf(found));
+    }
+
+    const classProblem = ClassChecks.firstOf(root);
+
+    if (classProblem !== null) {
+      throw FlanAstErrors.classRule(
+        FlanAstErrors.pathText(classProblem.path), classProblem.message);
     }
 
     return root;
@@ -349,6 +362,64 @@ export class AstReader {
    * @param {Array<string|number>} path Where.
    * @returns {Array<FunctionParam>} The parameters.
    */
+  static #classVars(value, path) {
+    const expected = 'a non-empty `array` of instance variable records';
+    const elements = AstReader.#elements(value, path, expected);
+    const result   = [];
+
+    if (elements.length === 0) {
+      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path), expected,
+        'an empty `array`');
+    }
+
+    for (let i = 0; i < elements.length; i++) {
+      const here    = [...path, i];
+      const element = elements[i];
+
+      if (!(element instanceof FabricRecord)) {
+        throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
+          'an instance variable record `{ name, opt?, expr?, doc? }`',
+          AstReader.#got(element));
+      }
+
+      for (const field of element.keys()) {
+        if (!['doc', 'expr', 'name', 'opt'].includes(field)) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText([...here, field]),
+            'no such field (an instance variable has `name`, `opt`, `expr`, '
+            + 'and `doc`)',
+            AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
+        }
+      }
+
+      const name = AstReader.#symbol(
+        AstReader.#required(element, 'name', here, 'instance variable'),
+        [...here, 'name']);
+
+      /** @type {*} */
+      const entry = { name };
+      const opt   = element.getElseNull('opt');
+      const expr  = element.getElseNull('expr');
+      const doc   = element.getElseNull('doc');
+
+      if ((opt !== null) && AstReader.#flag(opt, [...here, 'opt'])) {
+        entry.opt = true;
+      }
+
+      if (expr !== null) {
+        entry.expr = AstReader.#node(expr, [...here, 'expr'], 'expression');
+      }
+
+      if (doc !== null) {
+        entry.doc = AstReader.#string(doc, [...here, 'doc']);
+      }
+
+      result.push(Object.freeze(entry));
+    }
+
+    return result;
+  }
+
   static #params(value, path) {
     const elements = AstReader.#elements(value, path,
       'an `array` of parameter records');
@@ -577,6 +648,30 @@ export class AstReader {
         break;
       }
 
+      case 'unnamedFunction': {
+        const payload = value.payload;
+
+        if (kind !== 'function') {
+          throw FlanAstErrors.wrongKind(pathText, 'a `Function`', typeName);
+        } else if ((payload instanceof FabricRecord)
+            && (payload.getElseNull('name') !== null)) {
+          throw FlanAstErrors.fieldForm(`${pathText}.name`,
+            'no `name` (a constructor has none)',
+            AstReader.#got(/** @type {*} */ (payload.getElseNull('name'))));
+        }
+        break;
+      }
+
+      case 'definition': {
+        if (kind === 'class') {
+          break;
+        }
+
+        // Otherwise, as a named function.
+        AstReader.#checkWant('namedFunction', kind, typeName, value, pathText);
+        break;
+      }
+
       case 'namedFunction': {
         const payload = value.payload;
 
@@ -635,8 +730,9 @@ export class AstReader {
         const vars       = AstReader.#nodes(get('vars'), at('vars'), 'varDef',
           'a non-empty `array` of `VarDef`s (or no such field)', true);
         const funcs      = AstReader.#nodes(get('funcs'), at('funcs'),
-          'namedFunction',
-          'a non-empty `array` of named `Function`s (or no such field)', true);
+          'definition',
+          'a non-empty `array` of named `Function`s and `Class`es '
+          + '(or no such field)', true);
         const names      = new Set();
         const defs       = [
           ...vars.map((n, i) => [n.name, [...at('vars'), i]]),
@@ -670,6 +766,43 @@ export class AstReader {
             at('keywords')));
 
         return Call.of(target, name, args, span, keywords);
+      }
+
+      case 'Class': {
+        const name      = symbol('name');
+        const vars      = (get('vars') === null)
+          ? []
+          : AstReader.#classVars(req('vars'), at('vars'));
+        const construct = (get('construct') === null)
+          ? null
+          : /** @type {*} */ (AstReader.#node(req('construct'),
+            at('construct'), 'unnamedFunction'));
+        const methods   = AstReader.#nodes(get('methods'), at('methods'),
+          'namedFunction',
+          'a non-empty `array` of named `Function`s (or no such field)', true);
+        const funcs     = AstReader.#nodes(get('funcs'), at('funcs'),
+          'namedFunction',
+          'a non-empty `array` of named `Function`s (or no such field)', true);
+        const names     = new Set();
+
+        for (const [i, v] of vars.entries()) {
+          if (names.has(v.name)) {
+            throw FlanAstErrors.declaredTwice(
+              FlanAstErrors.pathText([...at('vars'), i]), v.name);
+          }
+          names.add(v.name);
+        }
+
+        for (const [i, f] of funcs.entries()) {
+          if (names.has(f.name)) {
+            throw FlanAstErrors.declaredTwice(
+              FlanAstErrors.pathText([...at('funcs'), i]), f.name);
+          }
+          names.add(f.name);
+        }
+
+        return Class.of(name, vars, construct, /** @type {*} */ (methods),
+          /** @type {*} */ (funcs), span, flag('final'), doc());
       }
 
       case 'Function': {
