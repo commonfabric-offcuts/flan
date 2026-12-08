@@ -19,9 +19,17 @@ export class AstWalk {
   //
 
   /**
+   * @type {symbol} What a visitor gives to find nothing at a node and not
+   * walk into it, as for a part of the tree it has walked itself.
+   */
+  static SKIP = Symbol('AstWalk.SKIP');
+
+  /**
    * Walks a tree depth first in each node's field order, with the names
    * declared around each node (which hide what is outside), calling a
-   * visitor on each node until it finds something.
+   * visitor on each node until it finds something. A block's breaker, if it
+   * has one, is among the names declared within it. The visitor may give
+   * {@link AstWalk.SKIP} to find nothing at a node and not walk into it.
    *
    * A walk which only needs to know whether there is something keeps no
    * path (`path` `null`), so that nothing is made for an error's sake; a
@@ -37,14 +45,16 @@ export class AstWalk {
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {(node: *, path: ?ReadonlyArray<string|number>,
    *   shadow: ?Set<string>, span: ?FlanSpan) => *} visit The visitor, which
-   *   gives what it found, or `null` for nothing.
+   *   gives what it found, `null` for nothing, or {@link AstWalk.SKIP}.
    * @returns {*} What the visitor found first, or `null`.
    */
   static firstOf(node, path, shadow, outerSpan, visit) {
     const span  = node.span ?? outerSpan;
     const found = visit(node, path, shadow, span);
 
-    if (found !== null) {
+    if (found === AstWalk.SKIP) {
+      return null;
+    } else if (found !== null) {
       return found;
     }
 
@@ -79,6 +89,7 @@ export class AstWalk {
 
       case 'block': {
         const inner = plus(() => [
+          ...((node.breaker === null) ? [] : [node.breaker]),
           ...node.vars.map((/** @type {*} */ v) => v.name),
           ...node.funcs.map((/** @type {*} */ f) => f.name)]);
 

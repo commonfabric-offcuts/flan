@@ -2,6 +2,14 @@ Changelog
 ==
 ## Unreleased
 
+* **One check for `break` and `continue`**: whether an unnamed `break` or
+  `continue` has a `while` around it in its function is now checked of the
+  parsed tree, by the same check (`LoopBreaks` in `flan-ast`) as an AST
+  read from data, rather than by the parser as it reads. A syntax error
+  later in the text is now reported first; `break (k)` gets the hint about
+  breaking the block `k`, as `break k` does; a reference to a loop's
+  breaker by name (`#ident("break break")`) is held to the same rule; and
+  an AST read from data with one outside every loop is an error too.
 * **`op !` in classes**: a class may define `op !`, which the prefix
   operator `!` calls, as it may `op ~`, `op +`, and `op -`; it takes no
   parameters.

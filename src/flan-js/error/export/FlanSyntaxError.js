@@ -620,41 +620,18 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A `break` (other than a named one) or `continue` with no `while` around
-   * it: those words end the innermost `while` they are written in, or its
-   * iteration. When the `break`'s value is just the name of a `block` around
-   * it, the message says how to break that block instead.
+   * An unnamed `break` or `continue` which no `while` in its own function
+   * encloses, which the checks of a parsed tree find (see `@this/flan-ast`'s
+   * `LoopBreaks`, which words the message): those words end the innermost
+   * `while` in their function, or its iteration, and their scope stops at a
+   * function's boundary.
    *
-   * @param {string} word The word: `break` or `continue`.
-   * @param {object} location Where the word is.
-   * @param {?string} [blockName] The name of the `block` the `break` names,
-   *   or `null` if none.
-   * @returns {FlanSyntaxError} The error.
-   */
-  static loopEscapeOutsideLoop(word, location, blockName = null) {
-    const hint = (blockName === null)
-      ? ''
-      : `; to break the block \`${blockName}\`, write `
-        + `\`break ${blockName} => <value>\` or \`break ${blockName} => void\``;
-
-    return new FlanSyntaxError(
-      `Cannot use \`${word}\` outside a loop${hint}.`, location);
-  }
-
-  /**
-   * A `break` or `continue` with no name, in a function which no loop
-   * encloses within it, though one encloses the function: an unnamed
-   * `break` or `continue` refers only to a loop in its own function, its
-   * scope stopping at the function's boundary.
-   *
-   * @param {string} word The word: `break` or `continue`.
+   * @param {string} message The message.
    * @param {object} location Where the word is.
    * @returns {FlanSyntaxError} The error.
    */
-  static loopEscapeOutsideFunctionLoop(word, location) {
-    return new FlanSyntaxError(
-      `Cannot use \`${word}\` here: no loop encloses it in this function.`,
-      location);
+  static loopBreak(message, location) {
+    return new FlanSyntaxError(message, location);
   }
 
   /**

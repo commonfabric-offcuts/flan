@@ -321,11 +321,12 @@ describe('Function', () => {
     const lateReturn = '{ const late = fn () { if (false) { return }; '
       + '=> #ident("break return") }; => late().break(1) }';
     // An unnamed `break` or `continue` cannot reach a loop out of a
-    // function (a syntax error), so these reach the loop's breakers by name.
-    const lateBreak = '{ const late = while (true) { break fn () '
-      + '{ #ident("break break").break() } }; => late() }';
-    const lateContinue = '{ const late = while (true) { break fn () '
-      + '{ #ident("break continue").break() } }; => late() }';
+    // function (a syntax error), so these give the loop's breakers, by
+    // name, out of the loop.
+    const lateBreak = '{ const late = while (true) { '
+      + 'break #ident("break break") }; => late.break() }';
+    const lateContinue = '{ const late = while (true) { '
+      + 'break #ident("break continue") }; => late.break() }';
 
     test.each([
       [lateReturn, 'Cannot return: its function call has finished.'],

@@ -650,15 +650,17 @@ Each of these is located at the start of the offending token.
   `continue` (`<word>`) with no [`while`](./blocks.md#while) around it, in
   its condition or block. Located at the word. When the `break`'s value is
   just the name of a [`block`](./blocks.md#named-blocks-and-break) around
-  it, followed by what ends the `break`, the message instead ends ``; to
+  it (parentheses around the name aside), the message instead ends ``; to
   break the block `<name>`, write `break <name> => <value>` or `break <name>
-  => void`.``
+  => void`.`` Found once the whole text is parsed, so a syntax error later
+  in the text is reported first.
 * ``Cannot use `<word>` here: no loop encloses it in this function.`` -- A
   `break` (not a named one) or `continue` (`<word>`) in a function with no
   [`while`](./blocks.md#while) around it within the function, though one
   encloses the function: an unnamed `break`'s or `continue`'s scope stops at
   a function's boundary. Located at the word. (A named `break` reaches out
-  of a function.)
+  of a function.) Found once the whole text is parsed, as the one above
+  is.
 * ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
   same line.`` -- The word `catch` or `finally` (`<word>`) anywhere but
   after a [`try`](./try-and-throw.md#errors-as-values-try-and-throw)'s block
@@ -920,10 +922,12 @@ keyword:
   `Function`, the `Class` itself), or the nearest one with a path.
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
   variables and helper functions of one name.
-* ``Cannot use `<word>` here: no loop encloses it in this function.`` -- a
-  `Function` which refers to a loop's breaker (`break break` or `break
-  continue`, which a `while` binds) from outside itself, as an unnamed
-  `break` or `continue` there would; located at the `Function`.
+* ``Cannot use `<word>` outside a loop.`` and ``Cannot use `<word>` here:
+  no loop encloses it in this function.`` -- a reference to a loop's
+  breaker (`break break` or `break continue`, which a `while` binds) which
+  no loop binds, or which only a loop outside its `Function` binds, as an
+  unnamed `break` or `continue` there would be in text (the hint about a
+  `block` included); located at the reference.
 
 ## JSON syntax errors
 

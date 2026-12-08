@@ -183,20 +183,6 @@ export class LanguageParser extends LanguageValueParser {
   #functionStatements = new WeakSet();
 
   /**
-   * @type {number} How many `while`s enclose the text being parsed, so that
-   * a `break` or `continue` with none around it is a syntax error.
-   */
-  #loopDepth = 0;
-
-  /**
-   * @type {number} How many `while`s enclose the text being parsed outside
-   * the innermost function around it, which an unnamed `break` or
-   * `continue` cannot reach: its scope stops at a function's boundary. Kept
-   * so that one with no `while` in its function but one outside can say so.
-   */
-  #loopDepthOutsideFunction = 0;
-
-  /**
    * @type {number} How many forms which nest an expression of their own in
    * a list enclose the text being parsed: a block's body, a function's
    * body, the value of a `break` or a `return`, and a prefix operator's
@@ -211,15 +197,6 @@ export class LanguageParser extends LanguageValueParser {
    * the expression statement being parsed is, or `-1` while none is.
    */
   #statementNesting = -1;
-
-  /**
-   * The breaker names (`break <name>`) of the `block`s which enclose the text
-   * being parsed, innermost last, so that a `break <name>` outside a loop
-   * whose name is one of them can say how to break that block.
-   *
-   * @type {Array<string>}
-   */
-  #blockNames = [];
 
   /**
    * For each function being parsed, innermost last, whether its body (not
@@ -2377,16 +2354,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const open = this._prot_expectPunctuation('{');
 
-    this.#blockNames.push(name);
-
-    /** @type {*} */
-    let body;
-
-    try {
-      body = this._impl_parseBlockRest(open);
-    } finally {
-      this.#blockNames.pop();
-    }
+    const body = this._impl_parseBlockRest(open);
 
     const node = Block.of([...body.statements], body.result,
       this.#spanOf(keyword.position), name, [...body.vars], [...body.funcs]);
@@ -2479,45 +2447,6 @@ export class LanguageParser extends LanguageValueParser {
       // Text that does not tokenize: the general parse reports the error.
       if (e instanceof FlanSyntaxError) {
         return false;
-      }
-      throw e;
-    } finally {
-      mark.reset();
-    }
-  }
-
-  /**
-   * Finds, after a `break` outside every loop, whether its value is just the
-   * name of a `block` around it: an identifier which is not a reserved word,
-   * followed by what ends the form outright (the end, or one of {@link
-   * #VALUE_ENDERS}), and whose breaker name is one of {@link #blockNames}.
-   * Consumes nothing.
-   *
-   * @returns {?string} The block's name, or `null` if the value is not so.
-   */
-  #enclosingBlockNamedAhead() {
-    const first = this._prot_peek();
-
-    if ((first.kind !== 'word') || !LanguageParser.#isIdentifier(first)
-        || LanguageParser.#isReservedWord(first.text)
-        || !this.#blockNames.includes(Block.breakerNameOf(first.text))) {
-      return null;
-    }
-
-    const mark = this._prot_mark();
-
-    try {
-      this._prot_next();
-
-      const next = this._prot_next();
-      const ends = (next.kind === 'end')
-        || LanguageParser.#VALUE_ENDERS.some((p) => next.isPunctuation(p));
-
-      return ends ? first.text : null;
-    } catch (e) {
-      // Text that does not tokenize: the plain message will do.
-      if (e instanceof FlanSyntaxError) {
-        return null;
       }
       throw e;
     } finally {
@@ -2886,12 +2815,6 @@ export class LanguageParser extends LanguageValueParser {
       this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
     }
 
-    // An unnamed `break` or `continue` in the body refers only to a loop
-    // in the same function, so the loops outside are out of its reach.
-    const outerLoopDepth = this.#loopDepth;
-
-    this.#loopDepthOutsideFunction += outerLoopDepth;
-    this.#loopDepth = 0;
     this.#nesting++;
 
     try {
@@ -2910,8 +2833,6 @@ export class LanguageParser extends LanguageValueParser {
       }
     } finally {
       this.#nesting--;
-      this.#loopDepth                 = outerLoopDepth;
-      this.#loopDepthOutsideFunction -= outerLoopDepth;
       usesReturn     = this.#returnUses.pop();
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
@@ -3326,25 +3247,19 @@ export class LanguageParser extends LanguageValueParser {
   #parseWhileRest(keyword, inList) {
     const breakName    = Block.breakerNameOf(Loop.BREAK_KEYWORD);
     const continueName = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
-    let   cond;
-    let   body;
 
-    this.#loopDepth++;
+    this._prot_expectPunctuation('(');
 
-    try {
-      this._prot_expectPunctuation('(');
-      cond = this._impl_parseExpression();
-      this._prot_expectPunctuation(')');
+    const cond = this._impl_parseExpression();
 
-      if (inList) {
-        // The block's `{` must be on the line of the `)`.
-        this._prot_endAtLineBreaks();
-      }
+    this._prot_expectPunctuation(')');
 
-      body = this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
-    } finally {
-      this.#loopDepth--;
+    if (inList) {
+      // The block's `{` must be on the line of the `)`.
+      this._prot_endAtLineBreaks();
     }
+
+    const body = this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
 
     if (inList) {
       this._prot_endAtLineBreaks();
@@ -3367,9 +3282,10 @@ export class LanguageParser extends LanguageValueParser {
    * if a name and `=>` follow a `break`, and otherwise an invocation of the
    * breaker the innermost enclosing `while` binds under `break break` or
    * `break continue`. Such a `break` may be followed by the expression whose
-   * value it gives, or `void` for none; a `continue` takes none. Either
-   * is a syntax error with no `while` around it, and is marked as standing
-   * bare (see {@link #bareForms}).
+   * value it gives, or `void` for none; a `continue` takes none. Either is
+   * marked as standing bare (see {@link #bareForms}). Whether a `while`
+   * around it in its function binds the breaker is checked of the whole
+   * tree, once it is parsed (see `@this/flan-ast`'s `LoopBreaks`).
    *
    * @param {Token} keyword The word `break` or `continue`, just read.
    * @param {boolean} inList Whether the form is in a list, where a line
@@ -3383,16 +3299,6 @@ export class LanguageParser extends LanguageValueParser {
 
     if ((word === Loop.BREAK_KEYWORD) && this.#namedBreakAhead(inList)) {
       return this.#parseNamedBreakRest(keyword, inList, closer, commaEnds);
-    } else if (this.#loopDepth === 0) {
-      const blockName = (word === Loop.BREAK_KEYWORD)
-        ? this.#enclosingBlockNamedAhead()
-        : null;
-
-      throw (this.#loopDepthOutsideFunction === 0)
-        ? FlanSyntaxError.loopEscapeOutsideLoop(
-          word, keyword.location, blockName)
-        : FlanSyntaxError.loopEscapeOutsideFunctionLoop(
-          word, keyword.location);
     }
 
     const targetSpan = this.#spanOf(keyword.position);

@@ -20,14 +20,50 @@ describe('LoopBreaks.firstOf()', () => {
   test('finds a function which refers to `break break` outside itself', () => {
     const tree = loopBlock('break break', fn(breakOf('break break')));
 
-    expect(LoopBreaks.firstOf(tree)).toStrictEqual(
-      { word: 'break', path: ['statements', 0], span: null });
+    expect(LoopBreaks.firstOf(tree)).toStrictEqual({
+      word: 'break', inFunction: true, blockName: null,
+      path: ['statements', 0, 'expr', 'target'], span: null
+    });
   });
 
   test('finds one which refers to `break continue`', () => {
     const tree = loopBlock('break continue', fn(breakOf('break continue')));
 
     expect(LoopBreaks.firstOf(tree)?.word).toBe('continue');
+  });
+
+  test('finds a reference with no loop around it at all', () => {
+    expect(LoopBreaks.firstOf(breakOf('break break'))).toStrictEqual({
+      word: 'break', inFunction: false, blockName: null, path: ['target'],
+      span: null
+    });
+    expect(LoopBreaks.firstOf(fn(VarRef.of('break continue'))))
+      .toStrictEqual({
+        word: 'continue', inFunction: false, blockName: null,
+        path: ['expr'], span: null
+      });
+  });
+
+  test('finds one through two functions, with a loop outside both', () => {
+    const tree = loopBlock('break break', fn(fn(breakOf('break break'))));
+
+    expect(LoopBreaks.firstOf(tree)?.inFunction).toBe(true);
+  });
+
+  test('finds the first in the text\'s order', () => {
+    const tree = Block.of([
+      loopBlock('break break', fn(breakOf('break break'))),
+      breakOf('break continue')
+    ], null, null, null);
+
+    expect(LoopBreaks.firstOf(tree)?.word).toBe('break');
+  });
+
+  test('names a `block` around a `break` whose value is its name', () => {
+    const tree = loopBlock('break k',
+      Call.of(VarRef.of('break break'), 'break', [VarRef.of('k')]));
+
+    expect(LoopBreaks.firstOf(tree)?.blockName).toBe('k');
   });
 
   test('finds none where a loop in the function binds the breaker', () => {
@@ -42,14 +78,24 @@ describe('LoopBreaks.firstOf()', () => {
     expect(LoopBreaks.firstOf(tree)).toBeNull();
   });
 
-  test('finds none outside any function', () => {
+  test('finds none outside any function, within a loop', () => {
     expect(LoopBreaks.firstOf(loopBlock('break break', breakOf('break break'))))
       .toBeNull();
   });
 
-  test('words the message as the parser does', () => {
-    expect(LoopBreaks.messageOf({ word: 'continue', path: [], span: null }))
+  test('words the messages as the parser does', () => {
+    const at = { path: [], span: null };
+
+    expect(LoopBreaks.messageOf(
+      { word: 'continue', inFunction: true, blockName: null, ...at }))
       .toBe('Cannot use `continue` here: no loop encloses it in this function.');
+    expect(LoopBreaks.messageOf(
+      { word: 'break', inFunction: false, blockName: null, ...at }))
+      .toBe('Cannot use `break` outside a loop.');
+    expect(LoopBreaks.messageOf(
+      { word: 'break', inFunction: false, blockName: 'k', ...at }))
+      .toBe('Cannot use `break` outside a loop; to break the block `k`, '
+        + 'write `break k => <value>` or `break k => void`.');
   });
 
   test('refuses a non-node', () => {
@@ -59,16 +105,25 @@ describe('LoopBreaks.firstOf()', () => {
 });
 
 describe('reading an AST from data', () => {
-  test('refuses an unnamed `break` reaching a loop out of a function', () => {
-    // The parser lets `#ident("break break")` through (deliberate misuse);
-    // the AST reader holds data to the rule text is held to.
-    const program = FlanParser.parseProgram(
-      'while (true) { (fn () { #ident("break break").break() })() }\n=> 1');
-    const data    = Fval1Parser.parseOne(Fval1Stringifier.stringify(program));
+  // Programs' ASTs, with a named `break`'s reference to its block's breaker
+  // made one to a loop's, as the parser would never make it.
+  const misread = (/** @type {string} */ text) => FlanAst.programFromValue(
+    Fval1Parser.parseOne(
+      Fval1Stringifier.stringify(FlanParser.parseProgram(text)).replaceAll(
+        'name: @"break out"', 'name: @"break break"')));
 
-    expect(() => FlanAst.programFromValue(data)).toThrow(FlanAstError);
-    expect(() => FlanAst.programFromValue(data))
+  test('refuses an unnamed `break` reaching a loop out of a function', () => {
+    const text =
+      'block out { while (true) { (fn () { break out => void })() } }\n=> 1';
+
+    expect(() => misread(text)).toThrow(FlanAstError);
+    expect(() => misread(text))
       .toThrow('Cannot use `break` here: no loop encloses it in this function.');
+  });
+
+  test('refuses an unnamed `break` with no loop around it', () => {
+    expect(() => misread('block out { break out => void }\n=> 1'))
+      .toThrow('Cannot use `break` outside a loop.');
   });
 
   test('accepts a named `break` out of a function', () => {

@@ -204,17 +204,23 @@ export class AstReader {
 
   /**
    * Checks a tree read whole, as a program's text is checked when parsed:
-   * that no stated result in it goes nowhere (see {@link IgnoredResults}),
-   * that its classes keep their rules (see {@link ClassChecks}), and that no
-   * unnamed `break` or `continue` reaches a loop outside its function (see
-   * {@link LoopBreaks}).
+   * that every unnamed `break` and `continue` in it has a loop in its
+   * function to refer to (see {@link LoopBreaks}), that no stated result in
+   * it goes nowhere (see {@link IgnoredResults}), and that its classes keep
+   * their rules (see {@link ClassChecks}).
    *
    * @param {FlanNode} root The tree's root.
    * @returns {FlanNode} The root.
-   * @throws {import('@this/error').FlanAstError} Thrown if a stated result
-   *   goes nowhere.
+   * @throws {import('@this/error').FlanAstError} Thrown if a check fails.
    */
   static #checked(root) {
+    const loopProblem = LoopBreaks.firstOf(root);
+
+    if (loopProblem !== null) {
+      throw FlanAstErrors.loopBreak(FlanAstErrors.pathText(loopProblem.path),
+        LoopBreaks.messageOf(loopProblem));
+    }
+
     const found = IgnoredResults.firstOf(root);
 
     if (found !== null) {
@@ -227,14 +233,6 @@ export class AstReader {
     if (classProblem !== null) {
       throw FlanAstErrors.classRule(
         FlanAstErrors.pathText(classProblem.path), classProblem.message);
-    }
-
-    const loopProblem = LoopBreaks.firstOf(root);
-
-    if (loopProblem !== null) {
-      throw FlanAstErrors.loopBreakOutsideFunctionLoop(
-        FlanAstErrors.pathText(loopProblem.path),
-        LoopBreaks.messageOf(loopProblem));
     }
 
     return root;

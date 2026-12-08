@@ -48,7 +48,8 @@ exit 2
 # A name after `break` without a `=>` is a loop's `break` and its value.
 # Outside every loop, when that value is just the name of a `block` around
 # it (here or further out, across a function), the message says how to
-# break the block.
+# break the block. The check is of the parsed tree, in which parentheses
+# around the name leave no trace, so `break (k)` is the same.
 #
 
 $ fvi --no-read 'block k { break k }'
@@ -65,6 +66,13 @@ program:1:29: Cannot use `break` outside a loop; to break the block `k`, write `
 --
 exit 2
 
+$ fvi --no-read 'block k { break (k) }'
+--
+stderr:
+program:1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => void`.
+--
+exit 2
+
 #
 # Otherwise the plain message: a name no `block` around it has, or a value
 # which is more than the name.
@@ -78,13 +86,6 @@ program:1:11: Cannot use `break` outside a loop.
 exit 2
 
 $ fvi --no-read 'block k { break k + 1 }'
---
-stderr:
-program:1:11: Cannot use `break` outside a loop.
---
-exit 2
-
-$ fvi --no-read 'block k { break (k) }'
 --
 stderr:
 program:1:11: Cannot use `break` outside a loop.

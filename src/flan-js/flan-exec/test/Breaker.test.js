@@ -166,7 +166,7 @@ describe('a block with a breaker', () => {
       ${'block k { break j }'}                | ${false}
       ${'block k { break k + 1 }'}            | ${false}
       ${'block k { break k.type }'}           | ${false}
-      ${'block k { break (k) }'}              | ${false}
+      ${'block k { break (k) }'}              | ${true}
       ${'block k { [1]; continue }'}          | ${false}
       ${'break k'}                            | ${false}
     `('a `break` outside a loop in $text: hint $hint', ({ text, hint }) => {

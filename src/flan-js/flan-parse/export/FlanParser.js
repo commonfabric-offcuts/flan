@@ -1,7 +1,7 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
-  ClassChecks, FlanAst, FreeVariables, IgnoredResults, Import, Program,
-  UniversalPrelude
+  ClassChecks, FlanAst, FreeVariables, IgnoredResults, Import, LoopBreaks,
+  Program, UniversalPrelude
 } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
@@ -377,21 +377,22 @@ export class FlanParser {
   }
 
   /**
-   * Finishes the root of a parse: checks that no stated result in it goes
-   * nowhere (see `IgnoredResults`), which is a syntax error located where
-   * the result is; and gives it the source's path, if there is one, which
-   * the nodes inside it inherit.
+   * Finishes the root of a parse: checks that every unnamed `break` and
+   * `continue` in it has a loop in its function to refer to (see
+   * `LoopBreaks`), that no stated result in it goes nowhere (see
+   * `IgnoredResults`), and that its classes keep their rules (see
+   * `ClassChecks`), each a syntax error located where the problem is; and
+   * gives it the source's path, if there is one, which the nodes inside it
+   * inherit.
    *
    * @template {ParseRoot} T
    * @param {LanguageParser} parser The parser which made it.
    * @param {T} root The root.
    * @param {?string} path The path, or `null` for none.
    * @returns {T} The root, with the path in its span if there is one.
-   * @throws {FlanSyntaxError} Thrown if a stated result goes nowhere.
+   * @throws {FlanSyntaxError} Thrown if a check fails.
    */
   static #rooted(parser, root, path) {
-    const found = IgnoredResults.firstOf(/** @type {*} */ (root));
-
     const locationOf = (/** @type {*} */ span) => {
       const start = span?.start ?? null;
 
@@ -399,6 +400,15 @@ export class FlanParser {
         ? { path, line: null, column: null }
         : parser.locationOfSpan({ start, length: span?.length ?? 0 });
     };
+
+    const loopProblem = LoopBreaks.firstOf(/** @type {*} */ (root));
+
+    if (loopProblem !== null) {
+      throw FlanSyntaxError.loopBreak(LoopBreaks.messageOf(loopProblem),
+        locationOf(loopProblem.span));
+    }
+
+    const found = IgnoredResults.firstOf(/** @type {*} */ (root));
 
     if (found !== null) {
       throw FlanSyntaxError.resultNotUsed(IgnoredResults.messageOf(found),
