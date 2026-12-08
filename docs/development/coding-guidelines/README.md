@@ -212,8 +212,7 @@ defaulting to the JSON or JavaScript answer.
 
 * **New Flan syntax.** Flan has a small core syntax, and every other form is
   defined by a transformation into it (see
-  [core syntax and
-  transformations](../../manual/flan/expressions.md#core-syntax-and-transformations)).
+  [desugaring](../../manual/flan/desugaring.md)).
   New syntax is added the same way: as a stated rewrite into the core syntax,
   documented as that rewrite, not as a new primitive. A form is core syntax
   only where no rewrite can say what it means, as the `void` wrangler `??`

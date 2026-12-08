@@ -21,19 +21,17 @@ program which runs against a value, may an import bind that value's name
 (`fvi`'s `it`), which would hide it. (In the [AST](./ast.md#program), the
 imports are the program's `Program` node's, around its body.)
 
-A **namespace import** declares its `<namespace>`, an identifier which is
-not a reserved word, as an import declares a name, and from then on
+A **namespace import** declares its `<namespace>`, an identifier which is not a
+reserved word, as an import declares a name, and from then on
 `<namespace>.<name>` is a reference to the source's binding of `<name>` (an
-identifier, or a string literal for any other name): the same as a name
-imported by itself would be, found when the program is prepared. The `.` is
-part of the reference, not a property or a method call, so
-`formats.json.write(...)` calls the method `write` of the source's `json`.
-The namespace's name is written only before a `.` and a name; anywhere else
-it is no value, and a syntax error. A declaration of the same name in a
-scope inside the program's (a function's parameter, say) hides the
-namespace there, as it would any import. (In the AST, the namespace import
-binds each name the program refers to under the name `<namespace>.<name>`,
-which is what each reference is: see [`Import`](./ast.md#import).)
+identifier, or a string literal for any other name): the same as a name imported
+by itself would be, found when the program is prepared. The `.` is part of the
+reference, not a property or a method call, so `formats.json.write(...)` calls
+the method `write` of the source's `json`. The namespace's name is written only
+before a `.` and a name; anywhere else it is no value, and a syntax error. A
+declaration of the same name in a scope inside the program's (a function's
+parameter, say) hides the namespace there, as it would any import. (What each
+reference is made of is on [desugaring](./desugaring.md#programs-and-imports).)
 
 Imports come only at the **top of a program** (a
 [top-level program](./programs.md#top-level-programs), or the statements of a

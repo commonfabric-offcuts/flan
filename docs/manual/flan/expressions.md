@@ -116,8 +116,8 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   key or index that `a` is bound to, and the key `a` itself is written as
   a symbol, `it[@a]`. That is the opposite of a record literal's key
   position, and for a reason: a record entry's key position holds a key,
-  which a word can write, while a bracket form holds an argument of the
-  method `op []`, which may be any value, as any method's argument may. A
+  which a word can write, while a bracket form holds a key or index to look
+  up, which may be any value, as any method's argument may. A
   literal there may be followed by a getter call or any of the other forms,
   which applies to it, and parentheses there are allowed, not needed:
   `it[(k)]` is `it[k]`.
@@ -224,28 +224,22 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not
   the text of a string or of a quoted symbol or tag (a string has no
   interpolation).
-* A compound literal (an array, a record, or a pickle) is a **value** when
-  each of its value positions holds a literal value by itself (a nested
-  compound literal being a value by this same rule), its key positions hold
-  literal keys and tags, and it has no `void` entry and no spread entry; it
-  then denotes that value, as in FVAL1, and a repeated key in a record is a
-  syntax error. Otherwise it is a **construction**: one with a variable, a
-  literal with something applied to it, or a parenthesized expression at a
-  value position, a part at a key
-  position, a `void` entry, or a spread entry, directly or within a nested
-  compound literal (which is then a construction itself): `[it]`,
-  `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...it]`. A
-  pickle's payload in parentheses is the payload's own syntax, not a value
-  position: an expression there which is a literal by itself is just that
-  value, so `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`,
-  parentheses being syntax only), and any other makes the pickle a
-  construction. A pickle construction is a call of the
-  [intrinsics object](../runtime/intrinsics.md)'s method
-  [`pickle`](../data-model/pickle.md#the-method-pickle) with
-  its tag and payload, and an array or record construction is a chain of
-  calls of that object's and arrays' or records' methods (see
-  [arrays](./ast.md#arrays) and [records](./ast.md#records) on the page on
-  Flan AST types), evaluated left to right.
+* A compound literal (an array, a record, or a pickle) is a **value** when each
+  of its value positions holds a literal value by itself (a nested compound
+  literal being a value by this same rule), its key positions hold literal keys
+  and tags, and it has no `void` entry and no spread entry; it then denotes that
+  value, as in FVAL1, and a repeated key in a record is a syntax error.
+  Otherwise it is a **construction**: one with a variable, a literal with
+  something applied to it, or a parenthesized expression at a value position, a
+  part at a key position, a `void` entry, or a spread entry, directly or within
+  a nested compound literal (which is then a construction itself): `[it]`,
+  `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...it]`. A pickle's
+  payload in parentheses is the payload's own syntax, not a value position: an
+  expression there which is a literal by itself is just that value, so
+  `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`, parentheses
+  being syntax only), and any other makes the pickle a construction. A
+  construction is evaluated left to right; the calls it is made of are on
+  [desugaring](./desugaring.md#literals-with-expressions-in-them).
 * A **parenthesized expression** is `(` then a single expression (not a list of
   statements, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows the
@@ -268,133 +262,23 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   [`float`](../data-model/float.md#flan-syntax), and
   [`symbol`](../data-model/symbol.md#flan-syntax) pages describe.
 
-## Core syntax and transformations
-
-Flan is designed around a small **core syntax** which has as few
-[operators](#getter-calls-method-calls-bracket-forms-and-calls) as can be
-managed: a variable, a literal, or a parenthesized
-expression, and the method call `.name(arguments)` applied to an expression,
-where `name` is an identifier or a string and each argument is an expression
-or an argument spread. (This section is about expressions. A
-[`const` declaration](./declarations.md#const-declarations) and a
-[function statement](./functions.md#function-statements) are statements, and no
-form of
-expression is defined by them or defines them.) A variable's two spellings, the
-identifier and `#ident("<name>")`, are one form written two ways: neither
-is defined by the other, and neither is an operator form.
-A construction is core syntax too, not an operator: it is the literal's own
-syntax, with expressions where values would be, `void` where a property's
-value would be, or spread entries among its elements or entries, and it means
-the value it builds, as the [evaluation](./evaluation.md#evaluation) rules say.
-The [`void` wrangler](./operators.md#the-void-wrangler), `a ?? b`, is core
-syntax as well,
-and is an operator: it is what `a` produces if that is a value, and
-otherwise what `b` produces, and it cannot be a call of a method of `a`,
-since where `a` produces `void` there is no receiver to call one on.
-So are the forms that direct evaluation, each of which is the node of the
-[Flan AST](./ast.md) it parses to: a [block](./blocks.md#blocks), an
-[`if`](./blocks.md#if), a
-[function](./functions.md#functions), the loop that a
-[`while`](./blocks.md#while) is made of, and
-the test of whether an expression produces `void` that the
-[`?` operator](./operators.md#the--operator) is made of (see
-[from text to nodes](./ast.md#from-text-to-nodes)).
-Every other form is defined by a transformation into the core syntax rather
-than by a meaning of its own, most as a call of a method whose name the form
-gives:
-
-* The getter call `a.name` is defined as `a."get name"()`: a call, with no
-  arguments, of the method whose name is `get`, one space, and the name
-  written after the `.`. A method so named is a **getter**.
-* The bracket form `a[k]` is defined as `a."op []"(k)`: a call of the method
-  `op []` with the key as its one argument; except that in a position which
-  [accepts `void`](./evaluation.md#producing-void), it is defined as `a."op
-  ?[]"(k)`, a call
-  of the method `op ?[]`.
-* The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
-  `op ()` with the same arguments.
-* The construction `new C(x, y)` is defined as `C."op new"(x, y)`: a call of
-  the class's own method `op new` with the same arguments (see
-  [`new`](#construction-new)).
-
-A [comparison](./operators.md#comparison-operators),
-[arithmetic](./operators.md#arithmetic-operators),
-[bitwise](./operators.md#bitwise-operators), or
-[coercion](./operators.md#the-coercion-operator-as) operator is defined by a
-transformation too, as a call of a method of the
-[intrinsics object](../runtime/intrinsics.md) and not of an operand (written
-`intrinsics` here, though the transformation reaches the object without
-looking up any variable): `a :==: b` is defined as
-`intrinsics."infix :==:"(a, b)`, `a + b` as `intrinsics."infix +"(a, b)`,
-`x as C` as `intrinsics."infix as"(x, C)`, `x instanceof C` as
-`intrinsics."infix instanceof"(x, C)`, and each of the others likewise, its
-method named `infix`, one space, and the operator. An arithmetic or bitwise
-operator's method calls the first
-operand's method of the same operator (`op +`, `op **`, `op &`, and so on)
-with the second; a comparison's compares the two as its section describes.
-
-A [template](./templates.md#templates) is defined by a transformation too, as a
-call of
-the intrinsics object's method `interpolate`, with an array of the
-template's literal pieces and then a record for each of its holes:
-`` `a${x}b` `` is defined as `intrinsics.interpolate(["a", "b"], { value: x })`.
-
-A [prefix operator](./operators.md#prefix-operators) is defined by a
-transformation too, as a call of a method of its operand, with no
-arguments: `!a` is defined as `(a)."op !"()`, `~a` as `(a)."op ~"()`, `+a`
-as `(a)."op +"()`, and `-a` as `(a)."op -"()`.
-
-The [boolean operators](./operators.md#boolean-operators) and the
-[conditional operator](./operators.md#the-conditional-operator) are defined as
-`if`s, and
-`a?` as a call of `op !` on the test of whether `a` produces `void`, as
-their sections describe. `break`, `continue`, and `return` are each a call
-of the method `break` of a [breaker](../runtime/breaker.md), as the
-[named blocks](./blocks.md#named-blocks-and-break) section describes.
-
-The bracket form, the call, and the four prefix operators `!`, `~`, `+`,
-and `-` are the
-**operator forms**: the forms whose method is named for the form's
-operator, where a getter call's and a method call's is named by the name
-written after the `.`. The method of an
-operator form is named `op`, one space, and the operator with nothing inside
-it, which is how such methods are named and not a rule that derives a name
-from a form: the name of each operator form's method is the one stated here.
-
-A form means what its core form means, and the core form may always be
-written out instead: `it.length` and `it."get length"()` are the same
-method call. So everything a value responds to is a method of its type, and a
-method is identified by its whole name. A type may have a getter and another
-method whose names differ only by the `get `, and they are two methods: the
-getter call `.hash` calls a method `get hash`, not the method `hash`, and the
-method call `.length()` calls a method `length`, not the getter `get length`.
-The transformations apply to a form as it is written, whatever its name: the
-getter call `."get length"` calls a method `get get length`.
-
-Where a value's type lacks the method, each of the three forms defined as a
-method call reports that in its own words (see the
-[runtime error catalog](./errors.md#runtime-error-catalog)); every other
-error is the core form's.
-
 ## Getter calls, method calls, bracket forms, and calls
 
-Each of these four forms (with the slice forms, a kind of bracket form)
-follows an expression and applies to its value, the receiver. What each is
-written with is an operator: the `.` of a method call or a getter call is
-the **method call operator**, the `[...]` of a bracket form or a slice form
-is the **compound-value access operator**, and the `(...)` of a call is the
-**call operator**. These three, the binary operators (`??`, and the
+Each of these four forms (with the slice forms, a kind of bracket form) follows
+an expression and applies to its value, the receiver, as a call of a method of
+it (see [desugaring](./desugaring.md#access-forms)). What each is written with
+is an operator: the `.` of a method call or a getter call is the **method call
+operator**, the `[...]` of a bracket form or a slice form is the
+**compound-value access operator**, and the `(...)` of a call is the **call
+operator**. These three, the binary operators (`??`, and the
 [comparison](./operators.md#comparison-operators),
 [boolean](./operators.md#boolean-operators),
 [arithmetic](./operators.md#arithmetic-operators),
 [bitwise](./operators.md#bitwise-operators), and
 [coercion](./operators.md#the-coercion-operator-as) operators: `:==:`, `==`,
-`&&`, `+`,
-`&`, `as`, `instanceof`, and the rest), the `?` of the
-[conditional operator](./operators.md#the-conditional-operator), and the `?` of
-the
-[presence test](./operators.md#the--operator) are the **expression operators**:
-an
+`&&`, `+`, `&`, `as`, `instanceof`, and the rest), the `?` of the [conditional
+operator](./operators.md#the-conditional-operator), and the `?` of the [presence
+test](./operators.md#the--operator) are the **expression operators**: an
 expression operator is what may follow an expression to go on with it.
 
 * `.name(arguments)` is a **method call**. It applies a named method to the
@@ -406,47 +290,41 @@ expression operator is what may follow an expression to go on with it.
   [data model](../data-model/README.md) chapter lists the methods the type
   has, and a method the receiver's type does not have is a runtime error. A
   trailing comma in the argument list is a syntax error.
-* `.name` is a **getter call**, which stands for `."get name"()`: it
-  retrieves a named property of the receiver itself, such as its length or
-  its type, as the getter of that name yields it. A getter call whose getter
-  the receiver's type does not have is a runtime error, and since a getter is
-  a method of its own name, so is a method call with the same name:
-  `.hash` without parentheses calls a getter no type has, and `.length()`
-  calls a method `length`, which no type has either. In particular, `.name`
-  is never a way to get at a record property; records are always accessed
-  with the bracket form.
-* `[key]` is the **bracket form**, which stands for `."op []"(key)`: it
-  looks up an element or property by key or index, as the method `op []`
-  does, so `it[1]` and `it."op []"(1)` are the same method call. The
-  key is one expression, as a method's argument is (see
-  [expressions](#expressions)): `it[@x]`, `it[2]`, `it[k]`, and
-  `it[it[@n]]` are all well-formed. The brackets hold exactly one, so
-  a spread argument is written in the method call: `it."op []"(...k)`.
-  Which keys a value takes is a matter of its type, checked when the bracket
-  form is applied: a key of the wrong type, such as the `float` in
-  `it[1.5]` or a string on an array, is a runtime error, whether the key is
-  a literal or the result of an expression.
-* Where the bracket form stands in a position which
-  [accepts `void`](./evaluation.md#producing-void), it stands for `."op
-  ?[]"(key)` instead:
-  it gets what `."op []"(key)` does, from the same types, except that where
-  the key or index does not exist, it produces `void` rather than failing,
-  so that `??` gives a default (`it[@name] ?? "anonymous"`). A key of the
-  wrong type is still an error. Which of the two methods a bracket form
-  calls is decided by where it is written, and nothing else; `op ?[]` has no
-  syntax of its own, and is called by name like any method
-  (`it."op ?[]"(k)`).
-* `[start..end]` and `[start..!end]` are the **slice forms**, which stand
-  for `."op [..]"(start, end)` and `."op [..!]"(start, end)`: on an
-  [array](../data-model/array.md), a [string](../data-model/string.md), or
-  a [`blob`](../data-model/blob.md), each yields a value of the receiver's
-  type holding its elements (code points, bytes) from index `start` through
-  `end`, included with `..` and not included with `..!`. With no end
-  (`[start..]`, `[start..!]`), the slice runs to the end of the value, and
-  the method is called with the start alone; with no start (`[..end]`,
-  `[..!end]`), the start is `0`. A slice with neither (`[..]`, `[..!]`)
-  is a syntax error, since it would be the value itself. The start and the
-  end are each one expression, which a `..`, a `..!`, or the `]` ends, so
+* `.name` is a **getter call**, which calls the receiver's **getter**, the
+  method `get name`: it retrieves a named property of the receiver itself, such
+  as its length or its type, as the getter of that name yields it. A getter call
+  whose getter the receiver's type does not have is a runtime error, and since a
+  getter is a method of its own name, so is a method call with the same name:
+  `.hash` without parentheses calls a getter no type has, and `.length()` calls
+  a method `length`, which no type has either. In particular, `.name` is never a
+  way to get at a record property; records are always accessed with the bracket
+  form.
+* `[key]` is the **bracket form**: it looks up an element or property by key or
+  index. The key is one expression, as a method's argument is (see
+  [expressions](#expressions)): `it[@x]`, `it[2]`, `it[k]`, and `it[it[@n]]` are
+  all well-formed. The brackets hold exactly one, so a spread argument is
+  written in the method call the bracket form is, `it."op []"(...k)`. Which keys
+  a value takes is a matter of its type, checked when the bracket form is
+  applied: a key of the wrong type, such as the `float` in `it[1.5]` or a string
+  on an array, is a runtime error, whether the key is a literal or the result of
+  an expression.
+* Where the bracket form stands in a position which [accepts
+  `void`](./evaluation.md#producing-void), it is lenient instead: it gets what
+  it gets elsewhere, from the same types, except that where the key or index
+  does not exist, it produces `void` rather than failing, so that `??` gives a
+  default (`it[@name] ?? "anonymous"`). A key of the wrong type is still an
+  error. Which of the two a bracket form does is decided by where it is written,
+  and nothing else; the lenient lookup is also the method `op ?[]`, called by
+  name like any method (`it."op ?[]"(k)`).
+* `[start..end]` and `[start..!end]` are the **slice forms**: on an
+  [array](../data-model/array.md), a [string](../data-model/string.md), or a
+  [`blob`](../data-model/blob.md), each yields a value of the receiver's type
+  holding its elements (code points, bytes) from index `start` through `end`,
+  included with `..` and not included with `..!`. With no end (`[start..]`,
+  `[start..!]`), the slice runs to the end of the value; with no start
+  (`[..end]`, `[..!end]`), the start is `0`. A slice with neither (`[..]`,
+  `[..!]`) is a syntax error, since it would be the value itself. The start and
+  the end are each one expression, which a `..`, a `..!`, or the `]` ends, so
   `it[n - 1..n + 1]` needs no parentheses; `..` and `..!` are each one
   token, and not operators, so an inclusive end which is a negation is
   written in parentheses (`it[0..(!x)]`). The start must be a non-negative
@@ -474,10 +352,8 @@ expression operator is what may follow an expression to go on with it.
   $ fvi --no-read --write-format=compact '[[10, 20, 30, 40][1..2], "abcdef"[2..!4], #0x[010203][1..], [1, 2, 3][..!2]]'
   [[20,30],"cd",#0x[0203],[1,2]]
   ```
-* `(arguments)` is a **call**, which stands for `."op ()"(arguments)`: it
-  calls the receiver, as the method `op ()` does, so `iota()` and
-  `iota."op ()"()` are the same method call. The arguments are a method's:
-  zero or more, each an expression, an argument spread, or an optional
+* `(arguments)` is a **call**: it calls the receiver. The arguments are a
+  method's: zero or more, each an expression, an argument spread, or an optional
   argument, with no trailing comma. An [`object`](../runtime/object.md) can be
   called exactly when it
   has the method `op ()`, and a [function](../runtime/function.md) is such
@@ -498,12 +374,9 @@ expression operator is what may follow an expression to go on with it.
 
 ## Construction: `new`
 
-`new <class>(<arguments>)` makes an instance of a class. It is a call of the
-class's own method `op new` with the arguments, and stands for
-`<class>."op new"(<arguments>)`, so `new Error(p)` and `Error."op new"(p)`
-are the same method call. A [class](../runtime/class.md) is an object, and
-`op new` is one of its methods, as a class's other methods are its own (its
-static methods, in other languages' words).
+`new <class>(<arguments>)` makes an instance of a [class](../runtime/class.md),
+with the arguments (see [desugaring](./desugaring.md#access-forms) for the call
+it is).
 
 * **The class** is a name, a variable's or a namespace's binding
   (`new Error(p)`, `Error` being in every program's
@@ -573,24 +446,6 @@ it[@data].hash(...[it[@algorithm]]).tag' <<<'{ algorithm: @fid1, data: [1], item
 3
 @fid1
 @fid1
-```
-
-A getter call, a bracket form, and a call are each the method call they stand
-for:
-
-```
-$ fvi --write-format=compact 'it.length
-it."get length"()
-it[1]
-it."op []"(1)
-iota().sequence
-iota."op ()"().sequence' <<<'["a", "b"]'
-2
-2
-"b"
-"b"
-0
-1
 ```
 
 A getter call or a bracket form applies to a literal as to any expression, and

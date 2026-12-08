@@ -430,7 +430,7 @@ calls the method `get name`, the bracket form the method `op []`, a call
 the method `op ()`, a prefix operator the method `op`, one space, and the
 operator (`!a` calls `op !`), and an arithmetic or bitwise operator the
 first operand's method of the same name (`a + b` calls `op +`), as Flan's
-[core syntax](../flan/expressions.md#core-syntax-and-transformations) defines.
+[desugaring](../flan/desugaring.md) states.
 
 Each type's page lists the methods its type has, each in the form a program
 writes, and a method the type does not have is a runtime error. A method

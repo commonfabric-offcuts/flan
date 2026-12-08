@@ -146,37 +146,10 @@ formPayload    ::= "(" expression ")" | array | record
 hash           ::= "#" base "[" tag ":" byteDigits "]"
 quant          ::= "#" "quant" "[" tag ":" number "]"
 tag            ::= (component ".")* component ("@" version)? | string
-
-a.name   is defined as  a."get name"()
-`a${x}b` is defined as  intrinsics.interpolate(["a", "b"], { value: x })
-a[k]     is defined as  a."op []"(k), or as a."op ?[]"(k) where void is accepted
-f(x, y)  is defined as  f."op ()"(x, y)
-a :==: b is defined as  intrinsics."infix :==:"(a, b)
-a :!=: b is defined as  intrinsics."infix :!=:"(a, b)
-a :<: b  is defined as  intrinsics."infix :<:"(a, b)
-a :<=: b is defined as  intrinsics."infix :<=:"(a, b)
-a :>: b  is defined as  intrinsics."infix :>:"(a, b)
-a :>=: b is defined as  intrinsics."infix :>=:"(a, b)
-a :<=>: b is defined as  intrinsics."infix :<=>:"(a, b)
-a == b   is defined as  intrinsics."infix =="(a, b)
-a != b   is defined as  intrinsics."infix !="(a, b)
-a < b    is defined as  intrinsics."infix <"(a, b)
-a <= b   is defined as  intrinsics."infix <="(a, b)
-a > b    is defined as  intrinsics."infix >"(a, b)
-a >= b   is defined as  intrinsics."infix >="(a, b)
-a <=> b  is defined as  intrinsics."infix <=>"(a, b)
-a + b    is defined as  intrinsics."infix +"(a, b)
-a - b    is defined as  intrinsics."infix -"(a, b)
-a * b    is defined as  intrinsics."infix *"(a, b)
-a / b    is defined as  intrinsics."infix /"(a, b)
-a % b    is defined as  intrinsics."infix %"(a, b)
-a ** b   is defined as  intrinsics."infix **"(a, b)
-a?       is defined as  IsVoid(a)."op !"()
-!a       is defined as  (a)."op !"()
-~a       is defined as  (a)."op ~"()
-+a       is defined as  (a)."op +"()
--a       is defined as  (a)."op -"()
 ```
+
+What each form outside the core is defined as, the method or intrinsic it
+calls, is on [desugaring](./desugaring.md).
 
 An `expression` with a `?` is a
 [conditional](./operators.md#the-conditional-operator), defined as an `if`,

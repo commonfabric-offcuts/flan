@@ -102,18 +102,10 @@ const greeting = ```
   `#ident(...)`. A part takes one as it takes any expression:
   ``{ (`k${n}`): 1 }``.
 
-A template is a call of the [intrinsics object](../runtime/intrinsics.md)'s
-method `interpolate` (see
-[core syntax and
-transformations](./expressions.md#core-syntax-and-transformations)): its
-first argument is an array of the template's literal pieces, one `string`
-before each hole and one after the last, and the rest are its holes, each
-a record of the hole's `value`, its directive's `name` (a symbol), if it has
-one, and its `keywords` (a record), if it has any. The record is what a
-record literal would build, so a `${?x}` hole's record has no `value` where
-`x` produces `void`. The template's text is the pieces, with each hole's
-rendering between the pieces on either side of it; an error about a hole
-is located at it.
+A template's text is its literal pieces, with each hole's rendering between the
+pieces on either side of it; an error about a hole is located at it. The call a
+template is, with each hole's value among its arguments, is on
+[desugaring](./desugaring.md#templates).
 
 ```
 $ fvi --no-read --write-format=compact '`[${"ab", minWidth: 4}] [${"abcdef", maxWidth: 3}] [${[1, 2]}] [${?{}[@k]}]`'

@@ -139,12 +139,12 @@ give produces
   `break k => ?x`), and a marked expression statement (`?x`); and `??` and
   the `?` operator take one by what they are.
 
-**Positions which accept `void`.** Where an expression stands decides, by
-the syntax alone, whether it is in a position which accepts `void`, and so
-which method a bracket form there calls: `op ?[]`, which produces `void`
-for a key or index that does not exist, or `op []`, which fails for it with
-its own error (``No such key: `b`.``, ``Index 5 out of range (length
-2).``). So `{ a: 1 }[@b] ?? 5` is `5`, with no companion form that is
+**Positions which accept `void`.** Where an expression stands decides, by the
+syntax alone, whether it is in a position which accepts `void`, and so what a
+bracket form there does with a key or index that does not exist: produce `void`,
+or fail with its own error (``No such key: `b`.``,
+``Index 5 out of range (length 2).``). So `{ a: 1 }[@b] ?? 5` is `5`, with no
+companion form that is
 lenient, while `{ a: 1 }[@b] + 1` fails at the bracket form, saying why.
 
 | Position | Accepts `void`? |
@@ -219,11 +219,10 @@ to:
   evaluation fails; and the arguments of a call with an argument spread,
   when they are not an `array` with no holes.
 * An expression in an array or record literal whose result is not what its
-  place takes, or whose own evaluation fails. Such a literal is calls of the
-  intrinsics object's methods `array`, `emptyArray`, and `record`, and of
-  arrays' `append` and `concat` and records' `with`, `without`, and
-  `overlay` (see [arrays](./ast.md#arrays) and [records](./ast.md#records)),
-  whose errors are those methods': an element, a spread's operand, a hole
+  place takes, or whose own evaluation fails. Such a literal is a chain of
+  method calls (see
+  [desugaring](./desugaring.md#literals-with-expressions-in-them)), whose
+  errors are those methods': an element, a spread's operand, a hole
   count, or a computed record key is one of their arguments, and an error
   about it is located at it. A hole count may be `0`, a run of no holes.
 

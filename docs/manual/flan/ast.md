@@ -636,7 +636,9 @@ gives the location as the span's `<path>@<start>+<length>` (see
 
 ## From text to nodes
 
-Each form of the [grammar](./grammar.md#grammar) parses to nodes as follows:
+Each form of the [grammar](./grammar.md#grammar) parses to nodes as follows.
+The [desugaring](./desugaring.md) page collects the same transformations by the
+methods and intrinsics each form calls.
 
 * A program parses to a `Program`: its imports (below), and its body. A
   program `flan` runs has a `Block` as its body, made as a block's are

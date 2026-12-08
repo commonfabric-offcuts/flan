@@ -89,10 +89,7 @@ value (`if (x?) { ... }`). The `?` asks its question after what it asks
 about; a `?` *before* a name marks one that may be `void`, as an
 [optional parameter](./functions.md#functions) (`fn (?x)`) is.
 
-* `a?` is defined as `IsVoid(a)."op !"()`: a call of `op !` on what an
-  `IsVoid` of the operand produces, an AST node which has no syntax of its
-  own and produces `true` when its expression produces `void` (see the
-  [Flan AST types](./ast.md#isvoid)).
+* What `a?` is made of is on [desugaring](./desugaring.md#forms-of-void).
 * An error in `a` is an error of the whole expression, as anywhere, and so
   is a reference to an unbound variable: `?` tells about a value, not about
   a name.
@@ -130,67 +127,57 @@ printed
 
 ## Comparison operators
 
-There are fourteen **comparison operators**, in two groups of seven. Each
-is defined as a call of the [intrinsics object](../runtime/intrinsics.md)'s
-[comparison method](../runtime/comparison.md) named `infix`, one space, and
-the operator, with the two operands as its arguments. The seven
-**inter-type** operators, each written between two colons, compare any two
-values, of one type or of two, and are never an error for the types of their
-operands; the seven **intra-type** operators, written without colons, compare
-two values of one type, and two values of different types (or two `quant`s
-of different units) are an error. Past that check at the top, the two groups
-compare alike, but for `float`s and `quant`s, as
-[the data model](../data-model/README.md#the-intra-type-comparisons) and
-[the comparisons' page](../runtime/comparison.md) say.
+There are fourteen **comparison operators**, in two groups of seven, each
+written between two expressions, its operands (see
+[desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object) for the
+call each is). The seven **inter-type** operators, each written between two
+colons, compare any two values, of one type or of two, and are never an error
+for the types of their operands; the seven **intra-type** operators, written
+without colons, compare two values of one type, and two values of different
+types (or two `quant`s of different units) are an error. Past that check at the
+top, the two groups compare alike, but for `float`s and `quant`s, as [the data
+model](../data-model/README.md#the-intra-type-comparisons) and [the comparisons'
+page](../runtime/comparison.md) say.
 
 The inter-type operators:
 
-* `a :==: b` is defined as `intrinsics."infix :==:"(a, b)`: `true` if the two
-  values are [equal](../data-model/README.md#equality), and `false` if not.
-* `a :!=: b` is defined as `intrinsics."infix :!=:"(a, b)`: the opposite.
-* `a :<: b` is defined as `intrinsics."infix :<:"(a, b)`: `true` if `a` is
-  before `b` in the [order](../data-model/README.md#order) of all values, and
-  `false` if not.
-* `a :<=: b` is defined as `intrinsics."infix :<=:"(a, b)`: `true` if `a` is
-  before `b` or equal to it.
-* `a :>: b` is defined as `intrinsics."infix :>:"(a, b)`: `true` if `a` is after
-  `b`.
-* `a :>=: b` is defined as `intrinsics."infix :>=:"(a, b)`: `true` if `a` is
-  after `b` or equal to it.
-* `a :<=>: b` is defined as `intrinsics."infix :<=>:"(a, b)`. This is the
-  **trinary compare operator**, which says which of the three holds, as a
-  symbol: `@"<"` if `a` is before `b`, `@"=="` if the two are equal, and `@">"`
-  if `a` is after `b`.
+* `a :==: b`: `true` if the two values are
+  [equal](../data-model/README.md#equality), and `false` if not.
+* `a :!=: b`: the opposite.
+* `a :<: b`: `true` if `a` is before `b` in the
+  [order](../data-model/README.md#order) of all values, and `false` if not.
+* `a :<=: b`: `true` if `a` is before `b` or equal to it.
+* `a :>: b`: `true` if `a` is after `b`.
+* `a :>=: b`: `true` if `a` is after `b` or equal to it.
+* `a :<=>: b` is the **trinary compare operator**, which says which of the three
+  holds, as a symbol: `@"<"` if `a` is before `b`, `@"=="` if the two are equal,
+  and `@">"` if `a` is after `b`.
 
 The two operands may be any two values, of one type or of two. Values of
 different types are not equal, and are ordered by the names of their types:
-`1 :==: 1.` is `false`, and `1. :<: 1` is `true`, `float` being before
-`int`. The comparisons' page says the rest of what they do.
+`1 :==: 1.` is `false`, and `1. :<: 1` is `true`, `float` being before `int`.
+The comparisons' page says the rest of what they do.
 
 The intra-type operators:
 
-* `a == b` is defined as `intrinsics."infix =="(a, b)`: `true` if the two
-  values, which must be of one type, are [equal by the intra-type
-  comparison](../data-model/README.md#the-intra-type-comparisons), and
-  `false` if not.
-* `a != b` is defined as `intrinsics."infix !="(a, b)`: the opposite.
-* `a < b` is defined as `intrinsics."infix <"(a, b)`: `true` if `a` is before
-  `b` in the [intra-type
-  order](../data-model/README.md#the-intra-type-comparisons),
-  and `false` if not.
-* `a <= b` is defined as `intrinsics."infix <="(a, b)`: `true` if `a` is before
-  `b` or equal to it.
-* `a > b` is defined as `intrinsics."infix >"(a, b)`: `true` if `a` is after
-  `b`.
-* `a >= b` is defined as `intrinsics."infix >="(a, b)`: `true` if `a` is after
-  `b` or equal to it.
-* `a <=> b` is defined as `intrinsics."infix <=>"(a, b)`. This is the
-  **quaternary compare operator**, which says which of four holds: `@"<"` if `a`
-  is before `b`, `@"=="` if the two are equal, `@">"` if `a` is after `b`, and,
-  if the two are unordered, [`void`](./evaluation.md#producing-void).
+* `a == b`: `true` if the two values, which must be of one type, are [equal by
+  the intra-type
+  comparison](../data-model/README.md#the-intra-type-comparisons), and `false`
+  if not.
+* `a != b`: the opposite.
+* `a < b`: `true` if `a` is before `b` in the [intra-type
+  order](../data-model/README.md#the-intra-type-comparisons), and `false` if
+  not.
+* `a <= b`: `true` if `a` is before `b` or equal to it.
+* `a > b`: `true` if `a` is after `b`.
+* `a >= b`: `true` if `a` is after `b` or equal to it.
+* `a <=> b` is the **quaternary compare operator**, which says which of four
+  holds: `@"<"` if `a` is before `b`, `@"=="` if the two are equal, `@">"` if
+  `a` is after `b`, and, if the two are unordered,
+  [`void`](./evaluation.md#producing-void).
 
-So `1 == 1` is `true`, `1 == 1.` is a runtime error, `[1] < [1, 2]` is
-`true`, and `nan == nan` is `false`, where `nan :==: nan` is `true` (as is
+So `1 == 1` is `true`, `1 == 1.` is a runtime error, `[1] < [1, 2]` is `true`,
+and `nan == nan` is `false`, where `nan :==: nan` is `true` (as is
 `[nan] == [nan]`: inside an array, a `nan` compares as the inter-type
 operators compare it). Two values of one type may be unordered, which only a
 `nan`, alone or as a `quant`'s value, brings about: each of `<`, `<=`, `>`,
@@ -200,10 +187,9 @@ unordered case is written `(a <=> b) ?? @unordered`.
 
 What follows holds for all fourteen:
 
-* The operator calls the intrinsics object's method directly, without
-  looking up any variable: not `intrinsics`, nor any other. So what a
-  program binds has no bearing on what an operator does, and an operator
-  adds no [variable](./evaluation.md#evaluation) to the expression it is in.
+* An operator looks up no variable, so what a program binds has no bearing
+  on what an operator does, and an operator adds no
+  [variable](./evaluation.md#evaluation) to the expression it is in.
 * The comparison operators are one cluster of operators, those of both
   groups and the trinary and quaternary compare operators among them, and
   they do not chain: an expression has at most one of them outside
@@ -313,30 +299,20 @@ argument list follows a function.
 
 ## Arithmetic operators
 
-There are six **arithmetic operators**, each written between two
-expressions, its operands, and each defined as a call of a method of the
-intrinsics object (see
-[core syntax and
-transformations](./expressions.md#core-syntax-and-transformations)), which
-calls the first operand's method named `op`, one space, and the operator,
-with the second operand:
+There are six **arithmetic operators**, each written between two expressions,
+its operands, and each a call of the first operand's method for the operator
+(see [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)):
 
-* `a + b` is defined as `intrinsics."infix +"(a, b)`, which is
-  `(a)."op +"(b)`: the sum.
-* `a - b` is defined as `intrinsics."infix -"(a, b)`, which is
-  `(a)."op -"(b)`: the difference.
-* `a * b` is defined as `intrinsics."infix *"(a, b)`, which is
-  `(a)."op *"(b)`: the product.
-* `a / b` is defined as `intrinsics."infix /"(a, b)`, which is
-  `(a)."op /"(b)`: the quotient. On two `int`s it is truncated toward
+* `a + b`: the sum.
+* `a - b`: the difference.
+* `a * b`: the product.
+* `a / b`: the quotient. On two `int`s it is truncated toward
   zero, so `7 / 2` is `3` and `-7 / 2` is `-3`, and a divisor of zero is a
   runtime error.
-* `a % b` is defined as `intrinsics."infix %"(a, b)`, which is
-  `(a)."op %"(b)`: the remainder, as JS's `%` gives it, so it has the sign
+* `a % b`: the remainder, as JS's `%` gives it, so it has the sign
   of `a`: `7 % 2` is `1`, `-7 % 2` is `-1`, and `7 % -2` is `1`. On two
   `int`s a divisor of zero is a runtime error, as for `/`.
-* `a ** b` is defined as `intrinsics."infix **"(a, b)`, which is
-  `(a)."op **"(b)`: `a` raised to the power `b`. On two `int`s, `0 ** 0` is
+* `a ** b`: `a` raised to the power `b`. On two `int`s, `0 ** 0` is
   `1`, and a negative exponent is a runtime error, since an `int` cannot
   hold the result.
 
@@ -405,21 +381,16 @@ program:1:7: Cannot mix `+` with `==` without parentheses.
 ## Boolean operators
 
 There are two **boolean operators**, `&&` (and) and `||` (or), each written
-between two expressions, its operands. Unlike the other binary operators,
-they are not calls: each is defined as an [`if`](./blocks.md#if), so that the
-right
-operand is evaluated only when it decides the result, and both operands
-must be `boolean`s:
+between two expressions, its operands. Unlike the other binary operators, they
+are not calls: each is an [`if`](./blocks.md#if) (see
+[desugaring](./desugaring.md#forms-defined-as-if)), so that the right operand is
+evaluated only when it decides the result, and both operands must be `boolean`s:
 
-* `a && b` is `if (a) { => if (b) { => true } else { => false } } else {
-  => false }`: `true` if both are, without evaluating `b` if `a` is
-  `false`.
-* `a || b` is `if (a) { => true } else { => if (b) { => true } else { =>
-  false } }`: `true` if either is, without evaluating `b` if `a` is
-  `true`.
+* `a && b`: `true` if both are, without evaluating `b` if `a` is `false`.
+* `a || b`: `true` if either is, without evaluating `b` if `a` is `true`.
 
-So the result is always a `boolean`, and an operand of another type, on
-either side, is the `if` test's error, located at that operand. Unlike
+So the result is always a `boolean`, and an operand of another type, on either
+side, is the `if` test's error, located at that operand. Unlike
 JavaScript's, the operators do not produce an operand's value: Flan has no
 truthiness.
 
@@ -438,12 +409,12 @@ may be their operands as they stand (see
 ## The conditional operator
 
 The **conditional operator** is written `<test> ? <then> : <else>`. Like the
-boolean operators, it is not a call: it is defined as an [`if`](./blocks.md#if),
-`if (<test>) { => <then> } else { => <else> }`, so that only the part the
+boolean operators, it is not a call: it is an [`if`](./blocks.md#if) (see
+[desugaring](./desugaring.md#forms-defined-as-if)), so that only the part the
 test chooses is evaluated, and the test must be a `boolean` (an operand of
-another type is the `if` test's error, located at the test). Unlike the
-boolean operators, the result is whatever the chosen part produces, a value
-of any type or `void`.
+another type is the `if` test's error, located at the test). Unlike the boolean
+operators, the result is whatever the chosen part produces, a value of any type
+or `void`.
 
 ```
 $ fvi --no-read --write-format=compact '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
@@ -475,23 +446,16 @@ outside parentheses, a conditional is on one line.
 
 ## Bitwise operators
 
-There are five **bitwise operators**, each written between two expressions,
-its operands, and each defined, as an arithmetic operator is, as a call of a
-method of the intrinsics object, which calls the first operand's method
-named `op`, one space, and the operator, with the second operand:
+There are five **bitwise operators**, each written between two expressions, its
+operands, and each, as an arithmetic operator is, a call of the first operand's
+method for the operator:
 
-* `a << b` is defined as `intrinsics."infix <<"(a, b)`, which is
-  `(a)."op <<"(b)`: `a` shifted left by `b` bits, so `a` times two to the
-  power `b`.
-* `a >> b` is defined as `intrinsics."infix >>"(a, b)`, which is
-  `(a)."op >>"(b)`: `a` shifted right by `b` bits, so the quotient by two to
+* `a << b`: `a` shifted left by `b` bits, so `a` times two to the power `b`.
+* `a >> b`: `a` shifted right by `b` bits, so the quotient by two to
   the power `b` rounded toward negative infinity (`-5 >> 1` is `-3`).
-* `a & b` is defined as `intrinsics."infix &"(a, b)`, which is
-  `(a)."op &"(b)`: the bitwise "and".
-* `a ^ b` is defined as `intrinsics."infix ^"(a, b)`, which is
-  `(a)."op ^"(b)`: the bitwise "exclusive or".
-* `a | b` is defined as `intrinsics."infix |"(a, b)`, which is
-  `(a)."op |"(b)`: the bitwise "or".
+* `a & b`: the bitwise "and".
+* `a ^ b`: the bitwise "exclusive or".
+* `a | b`: the bitwise "or".
 
 `int` has the methods (see [`int`](../data-model/int.md#methods)), and they
 work as JS's on `bigint`s do: an `int` is read as an unbounded two's
@@ -522,18 +486,17 @@ program:1:7: Cannot mix `&` with `==` without parentheses.
 
 ## The coercion operator `as`
 
-The **coercion operator** `as`, written between two expressions as
-`x as C`, converts a value to a [class](../runtime/class.md): `C` is a class
-(a `Class` object), such as `Float` or `OutputStream`, which a program
-reaches through [`core:base`](../runtime/imports.md). The data types'
-classes, and `Object`, are in every program's
-[universal prelude](../runtime/imports.md#the-universal-prelude), so a
-program names them with no import (`x as Float`); another class, such as
-`OutputStream`, it imports. A data type's class stands for its type:
-`x as Float` converts to a `float`. It is
-defined, as an arithmetic operator is, as a call of a method of the
-intrinsics object: `x as C` is `intrinsics."infix as"(x, C)`, which works by
-this protocol:
+The **coercion operator** `as`, written between two expressions as `x as C`,
+converts a value to a [class](../runtime/class.md): `C` is a class (a `Class`
+object), such as `Float` or `OutputStream`, which a program reaches through
+[`core:base`](../runtime/imports.md). The data types' classes, and `Object`, are
+in every program's [universal
+prelude](../runtime/imports.md#the-universal-prelude), so a program names them
+with no import (`x as Float`); another class, such as `OutputStream`, it
+imports. A data type's class stands for its type: `x as Float` converts to a
+`float`. It works by this protocol (see
+[desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object) for the
+call it is):
 
 1. A value which is already an instance of `C` (of it or a class under it)
    is the result itself: `5 as Int` is `5`.
@@ -578,20 +541,11 @@ program:1:1-10: Cannot convert a value of type `string` to class `Int`.
 
 ### Spreads and `as`
 
-A spread converts by `as`. An array literal's spread and an argument
-spread take an `array` as it is, and convert a value of any other type to
-one, as `value as Array` would; a record literal's spread and a keyword
-spread take a `record` as it is, and convert anything else to one, as
-`value as Record` would. The conversion is the spread's own: a spread
-`...x` desugars to a call of the intrinsics object's `infix as`,
-`intrinsics."infix as"(x, intrinsics.Array)` (or `intrinsics.Record`), whose
-result is what the
-desugaring's `concat`, `overlay`, or call takes (see
-[the AST page](./ast.md#from-text-to-nodes)), so the conversion is governed
-by the intrinsics, as the operators are. A spread of a literal array (or,
-for a record spread, a literal record) is taken as it is, with no call.
-The methods themselves convert nothing: `concat` takes arrays and `overlay`
-takes records, and anything else is their argument's type error. A value
+A spread converts by `as`. An array literal's spread and an argument spread take
+an `array` as it is, and convert a value of any other type to one, as
+`value as Array` would; a record literal's spread and a keyword spread take a
+`record` as it is, and convert anything else to one, as `value as Record` would
+(see [desugaring](./desugaring.md#literals-with-expressions-in-them)). A value
 which does not convert is the conversion's runtime error, located at the
 spread's expression. The built-in conversions these use are:
 
@@ -628,19 +582,15 @@ program:1:5: Cannot convert a value of type `int` to class `Array`.
 
 ## The instance-test operator `instanceof`
 
-The **instance-test operator** `instanceof`, written between two expressions
-as `x instanceof C`, says whether a value is an instance of a
-[class](../runtime/class.md): whether its class is `C` or a class under it,
-a [`boolean`](../data-model/boolean.md). Every value has a class, so any
-value may be tested: `1 instanceof Int`, `1 instanceof Value`, and
-`1 instanceof Base` are `true`, and `1 instanceof Object` is `false`. It is
-defined, as `as` is, as a call of a method of the intrinsics object:
-`x instanceof C` is `intrinsics."infix instanceof"(x, C)`, which calls the
-class's own method `op instanceof from` with the value, the class being
-the side which answers (as a class's `op as from` is `as`'s other side).
-A `C` which is not a class is a runtime error
-(``Cannot use `instanceof` with a value of type `int`: it is not a
-class.``), located at `C`.
+The **instance-test operator** `instanceof`, written between two expressions as
+`x instanceof C`, says whether a value is an instance of a
+[class](../runtime/class.md): whether its class is `C` or a class under it, a
+[`boolean`](../data-model/boolean.md). Every value has a class, so any value may
+be tested: `1 instanceof Int`, `1 instanceof Value`, and `1 instanceof Base` are
+`true`, and `1 instanceof Object` is `false`. The class answers the test (see
+[desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)). A `C`
+which is not a class is a runtime error (``Cannot use `instanceof` with a value
+of type `int`: it is not a class.``), located at `C`.
 
 `instanceof` is a [comparison operator](#comparison-operators) in its
 cluster: comparisons do not chain, so `x instanceof C == true` is a syntax
@@ -665,27 +615,25 @@ program:1:7: Cannot mix `!` with `==` without parentheses.
 ## Prefix operators
 
 There are four **prefix operators**, each written before an expression, its
-**operand**, and each defined as a call, with no arguments, of a method of
-the operand named `op`, one space, and the operator (see
-[core syntax and
-transformations](./expressions.md#core-syntax-and-transformations)). (The
-test of whether an expression has a value is written after it; see
-[the `?` operator](#the--operator).)
+**operand**, and each a call of the operand's method for the operator (see
+[desugaring](./desugaring.md#prefix-operators)). (The test of whether an
+expression has a value is written after it; see [the `?`
+operator](#the--operator).)
 
-* `!a` is defined as `(a)."op !"()`. On a `boolean`, it is the logical "not"
-  (see [`boolean`](../data-model/boolean.md#methods)).
-* `~a` is defined as `(a)."op ~"()`. On an `int`, it is the bitwise "not",
-  the ones' complement (see [`int`](../data-model/int.md#methods)).
-* `+a` is defined as `(a)."op +"()`. On an `int` or a `float`, it is the
-  value itself (see [`int`](../data-model/int.md#methods) and
+* `!a`: on a `boolean`, the logical "not" (see
+  [`boolean`](../data-model/boolean.md#methods)).
+* `~a`: on an `int`, the bitwise "not", the ones' complement (see
+  [`int`](../data-model/int.md#methods)).
+* `+a`: on an `int` or a `float`, the value itself (see
+  [`int`](../data-model/int.md#methods) and
   [`float`](../data-model/float.md#methods)).
-* `-a` is defined as `(a)."op -"()`. On an `int` or a `float`, it is the
-  negation (see [`int`](../data-model/int.md#methods) and
+* `-a`: on an `int` or a `float`, the negation (see
+  [`int`](../data-model/int.md#methods) and
   [`float`](../data-model/float.md#methods)).
 
 No other type has any of these methods, so `!1`, `~true`, and `-"a"` are
 runtime errors, of a method call of a method the receiver's type does not
-have.
+have, which name the method, `op` and the operator.
 
 * The operand is what a binary operator takes as an operand: a variable, a
   literal, or a parenthesized expression, with the getter calls, method

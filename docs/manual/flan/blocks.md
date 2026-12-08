@@ -196,26 +196,19 @@ where a line break ends a statement, a line break) means no argument (the
 `break` gives `void`), rather than an argument which produces `void`; a
 `void` which begins a larger expression (`void ?? 1`) is part of the value.
 
-**The desugaring.** The breaker is bound under the name `break <name>`,
-which is not an identifier, so the plain `<name>` is not bound:
-`break <name> => void` is a call of the breaker's method `break`
-(`#ident("break <name>").break()`), and `break <name> => <expression>`
-passes it the expression's value. The other escapes are made the same way:
-a `while` binds two breakers, under `break break` and `break continue`, and
-a function whose body uses `return` binds one under `break return`, so that
-`break`, `continue`, and `return`, with or without a value, are calls of
-`break` on the variables of those names (see [`while`](#while),
-[functions](./functions.md#functions), and
-[from text to nodes](./ast.md#from-text-to-nodes)). None of these names is
-an identifier, so no declaration or parameter written with an identifier
-can take one. A program can still name one with `#ident()`, to refer to it
-or to declare it, and gets the result of what it wrote: in a function
-whose body declares `const #ident("break return") = 5`, a later `return`
-calls `break` on `5`, which is the runtime error for an `int`, which has no
-such method. To have a breaker itself as a value, to pass it along, say,
-write `breaker <name>`. Once the `block` which made a breaker has finished, a
-call
-of its `break` is a runtime error (worded for a `return`, `break`, or
+**Breakers.** A `break <name>` is a call of the method `break` of the block's
+breaker, which is bound under the name `break <name>` (see
+[desugaring](./desugaring.md#escapes-and-loops)). That is not an identifier, so
+the plain `<name>` is not bound. `break`, `continue`, and `return` are made the
+same way, with breakers bound under `break break`, `break continue`, and
+`break return`. None of these names is an identifier, so no declaration or
+parameter written with an identifier can take one. A program can still name one
+with `#ident()`, to refer to it or to declare it, and gets the result of what it
+wrote: in a function whose body declares `const #ident("break return") = 5`, a
+later `return` calls `break` on `5`, which is the runtime error for an `int`,
+which has no such method. To have a breaker itself as a value, to pass it along,
+say, write `breaker <name>`. Once the `block` which made a breaker has finished,
+a call of its `break` is a runtime error (worded for a `return`, `break`, or
 `continue` by that keyword; see [errors](./errors.md)). A breaker is an
 identity-bearing object, so each `block` evaluated takes the next `iota`
 sequence number.
@@ -275,23 +268,12 @@ followed by a line break breaks with `void`, and the next line is a statement of
 its own. A `=>` directly after `break` is a syntax error.
 A `while` and these words are [keyword forms](#keyword-forms).
 
-A `while` is defined in terms of a [loop](./ast.md#loop), which repeats
-forever, and two [`block`](#named-blocks-and-break)s, whose breakers
-`break` and `continue` call:
-
-```
-while (c) { body }   is defined as
-block break { loop { block continue {
-  if (c) { body } else { break break => void } } } }
-```
-
-so `break` is `break break => void` and `continue` is
-`break continue => void`, where a `block` named `break` or `continue` cannot
-be written directly, those words being reserved. Since each time round
-evaluates the inner `block`, each makes a new breaker, and takes the next
-`iota` sequence number. To end an
-outer `while` from an inner one, name a `block` around it: there is no
-other syntax for it.
+A `while` is made of a [loop](./ast.md#loop), which repeats forever, inside a
+[`block`](#named-blocks-and-break) which `break` ends, and around one which
+`continue` ends (see [desugaring](./desugaring.md#escapes-and-loops)). Since
+each time round evaluates the inner `block`, each makes a new breaker, and takes
+the next `iota` sequence number. To end an outer `while` from an inner one, name
+a `block` around it: there is no other syntax for it.
 
 ```
 $ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }

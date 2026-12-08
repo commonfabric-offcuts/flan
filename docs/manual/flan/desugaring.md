@@ -1,0 +1,280 @@
+Desugaring
+==========
+
+Flan has a small **core**: the nodes of the [Flan AST](./ast.md). Every other
+form a program writes is defined by what it **desugars** to, a combination of
+core forms, and means what that combination means. This page collects those
+definitions in one place: for each form, the method it calls, or the core
+forms it is made of. The other pages of the manual say what each form does;
+this one says what each form is. The exact nodes each form parses to are on
+the AST page's [from text to nodes](./ast.md#from-text-to-nodes).
+
+## The core
+
+The core of an expression is a variable, a literal, a parenthesized
+expression, and the method call `.name(arguments)` applied to an expression,
+where `name` is an identifier or a string and each argument is an expression
+or an argument spread. A variable's two spellings, the identifier and
+`#ident("<name>")`, are one form written two ways: neither is defined by the
+other. (A [`const` declaration](./declarations.md#const-declarations) and a
+[function statement](./functions.md#function-statements) are statements, and
+no form of expression is defined by them or defines them.)
+
+These are core too, each a node of the AST with a meaning of its own:
+
+* The [`void` wrangler](./operators.md#the-void-wrangler), `a ?? b`. It is
+  what `a` produces if that is a value, and otherwise what `b` produces, and
+  it cannot be a call of a method of `a`, since where `a` produces `void`
+  there is no receiver to call one on.
+* The forms that direct evaluation: a [block](./blocks.md#blocks), an
+  [`if`](./blocks.md#if), a [function](./functions.md#functions), the loop
+  that a [`while`](./blocks.md#while) is made of, a `try` and a `throw`
+  ([errors as values](./try-and-throw.md)), a
+  [class statement](./classes.md), and the test of whether an expression
+  produces `void`, which the [`?` operator](./operators.md#the--operator) is
+  made of.
+
+Every other form is defined by a transformation into the core rather than by a
+meaning of its own, most as a call of a method whose name the form gives. A
+form means what its core form means, and the core form may always be written
+out instead: `it.length` and `it."get length"()` are the same method call.
+
+```
+$ fvi --write-format=compact 'it.length
+it."get length"()
+it[1]
+it."op []"(1)
+iota().sequence
+iota."op ()"().sequence' <<<'["a", "b"]'
+2
+2
+"b"
+"b"
+0
+1
+```
+
+So everything a value responds to is a method of its type, and a method is
+identified by its whole name. A type may have a getter and another method
+whose names differ only by the `get `, and they are two methods: the getter
+call `.hash` calls a method `get hash`, not the method `hash`, and the method
+call `.length()` calls a method `length`, not the getter `get length`. The
+transformations apply to a form as it is written, whatever its name: the
+getter call `."get length"` calls a method `get get length`.
+
+## Access forms
+
+Each of these follows an expression, its receiver, and is a method call on
+it:
+
+| Form | Is the method call |
+|:-----|:-------------------|
+| the getter call `a.name` | `a."get name"()` |
+| the bracket form `a[k]` | `a."op []"(k)`, or `a."op ?[]"(k)` (below) |
+| the slice form `a[s..e]` | `a."op [..]"(s, e)` |
+| the slice form `a[s..!e]` | `a."op [..!]"(s, e)` |
+| the call `f(x, y)` | `f."op ()"(x, y)` |
+| `new C(x, y)` | `C."op new"(x, y)` |
+
+* A bracket form in a position which
+  [accepts `void`](./evaluation.md#producing-void) calls `op ?[]`, and
+  anywhere else `op []`. Which of the two it calls is decided by where it is
+  written, and nothing else; `op ?[]` has no syntax of its own, and is called
+  by name like any method (`it."op ?[]"(k)`).
+* A slice form with no end calls its method with the start alone; one with no
+  start has the start `0`.
+* `new`'s method `op new` is the class's own, and for a
+  [class a program defines](./classes.md) it makes an object and runs the
+  class's constructor (see [objects](./classes.md#objects)). No node is
+  `new`'s own: `new C(x)` is a call.
+* The bracket form, the slice forms, the call, and the four prefix operators
+  (below) are the **operator forms**: the forms whose method is named for the
+  form's operator, where a getter call's and a method call's is named by the
+  name written after the `.`. The method of an operator form is named `op`,
+  one space, and the operator with nothing inside it, which is how such
+  methods are named and not a rule that derives a name from a form: the name
+  of each operator form's method is the one stated here.
+
+Where a value's type lacks the method, each of the forms defined as a method
+call reports that in its own words (see the
+[runtime error catalog](./errors.md#runtime-error-catalog)); every other error
+is the core form's.
+
+## Prefix operators
+
+Each [prefix operator](./operators.md#prefix-operators) is a call of a method
+of its operand, with no arguments:
+
+| Form | Is the method call |
+|:-----|:-------------------|
+| `!a` | `(a)."op !"()` |
+| `~a` | `(a)."op ~"()` |
+| `+a` | `(a)."op +"()` |
+| `-a` | `(a)."op -"()` |
+
+## Binary operators and the intrinsics object
+
+A [comparison](./operators.md#comparison-operators),
+[arithmetic](./operators.md#arithmetic-operators),
+[bitwise](./operators.md#bitwise-operators),
+[coercion](./operators.md#the-coercion-operator-as), or
+[instance-test](./operators.md#the-instance-test-operator-instanceof) operator
+is a call of a method of the [intrinsics object](../runtime/intrinsics.md),
+not of an operand, named `infix`, one space, and the operator, with the two
+operands as its arguments. The object is written `intrinsics` here, though the
+call reaches it without looking up any variable, so what a program binds has
+no bearing on what an operator does (see
+[the intrinsics object](./ast.md#the-intrinsics-object) on the AST page).
+
+| Form | Is the call | Which then |
+|:-----|:------------|:-----------|
+| `a + b`, and `-`, `*`, `/`, `%`, `**` | `intrinsics."infix +"(a, b)` | calls `(a)."op +"(b)` |
+| `a << b`, and `>>`, `&`, `^`, `\|` | `intrinsics."infix <<"(a, b)` | calls `(a)."op <<"(b)` |
+| `a == b`, and `!=`, `<`, `<=`, `>`, `>=`, `<=>` | `intrinsics."infix =="(a, b)` | compares the two |
+| `a :==: b`, and `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`, `:<=>:` | `intrinsics."infix :==:"(a, b)` | compares the two |
+| `x as C` | `intrinsics."infix as"(x, C)` | asks `x`'s `op as`, then `C`'s `op as from` |
+| `x instanceof C` | `intrinsics."infix instanceof"(x, C)` | calls `C."op instanceof from"(x)` |
+
+* An arithmetic or bitwise operator's method calls the first operand's method
+  of the same operator with the second, and that method is the type's (see
+  [`int`](../data-model/int.md#methods) and
+  [`float`](../data-model/float.md#methods)).
+* A comparison's method compares the two values itself, as
+  [the comparisons' page](../runtime/comparison.md) describes; the values'
+  methods it uses are `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which
+  every type has.
+* `as` asks the value's side first and the class's side second, by
+  [the coercion protocol](./operators.md#the-coercion-operator-as).
+* `instanceof` is answered by the class.
+
+A [compound assignment](./declarations.md#let-declarations-and-assignments),
+`<name> <op>= <expr>`, is the assignment of the operator's call,
+`<name> = intrinsics."infix <op>"(<name>, <expr>)`, the expression its right
+operand whole and the variable read once.
+
+## Forms defined as `if`
+
+The [boolean operators](./operators.md#boolean-operators) and the
+[conditional operator](./operators.md#the-conditional-operator) are not calls:
+each is an [`if`](./blocks.md#if), so that only what decides the result is
+evaluated, and an operand which is not a `boolean` is the `if` test's error.
+
+| Form | Is |
+|:-----|:---|
+| `a && b` | `if (a) { => if (b) { => true } else { => false } } else { => false }` |
+| `a \|\| b` | `if (a) { => true } else { => if (b) { => true } else { => false } }` |
+| `c ? a : b` | `if (c) { => a } else { => b }` |
+
+## Forms of `void`
+
+* The presence test `a?` is `IsVoid(a)."op !"()`: a call of `op !` on what an
+  `IsVoid` of the operand produces, an AST node which has no syntax of its own
+  and produces `true` when its expression produces `void` (see
+  [`IsVoid`](./ast.md#isvoid)).
+* A call with an optional argument, `f(?x)`, passes its positional
+  arguments as one array, made as an array literal of the same items would
+  be (see [`Apply`](./ast.md#apply)). An optional element, `[?x]`, is a
+  spread of an array of its operand's value or of none; an optional entry,
+  `{ k: ?x }`, is a `with` of its key and of its operand as an optional
+  argument, which is `with` of the key alone where `x` produces `void`; and
+  an indexed entry with an optional value, `[(i): ?x]`, is the same with
+  arrays' `with` (see [arrays](./ast.md#arrays) and
+  [records](./ast.md#records)).
+* A marked result or statement (`=> ?x`, `?x`) is its operand itself: the mark
+  only puts it in a position which accepts `void`. A marked escape
+  (`return ?x`, `break ?x`, `break k => ?x`) calls the breaker's `break` with
+  `x` as an optional argument.
+
+## Literals with expressions in them
+
+A [construction](./expressions.md#expressions), a literal with an expression,
+a spread, or a `void` entry in it, is calls of methods, and means the value
+they build:
+
+* A pickle with anything but a literal payload is
+  `intrinsics.pickle(<tag>, <payload>)`, a call of the intrinsics object's
+  method [`pickle`](../data-model/pickle.md#the-method-pickle).
+* An array or record literal is a chain of calls of the intrinsics object's
+  methods `array`, `emptyArray`, and `record`, and of arrays' `append`,
+  `concat`, `with`, and `without` or records' `with`, `without`, and
+  `overlay`, evaluated left to right: so `[1, (x), ...y]` is
+  `[1].append(x).concat(<y as an array>)`. The AST page's
+  [arrays](./ast.md#arrays) and [records](./ast.md#records) give the whole
+  rule.
+* A **spread**, in a literal or among a call's arguments, converts its
+  operand as [`as`](./operators.md#spreads-and-as) does: an array literal's
+  spread and an argument spread are `intrinsics."infix as"(x,
+  intrinsics.Array)`, and a record literal's spread and a keyword spread
+  `intrinsics."infix as"(x, intrinsics.Record)`, `intrinsics.Array` and
+  `intrinsics.Record` being the classes `Array` and `Record`. A spread of a
+  literal array (or record) is that literal, with no call. The methods the
+  chain calls convert nothing themselves.
+
+## Templates
+
+A [template](./templates.md#templates) is a call of the intrinsics object's
+method `interpolate`, with an array of the template's literal pieces and then
+a record for each of its holes: `` `a${x}b` `` is
+`intrinsics.interpolate(["a", "b"], { value: x })`. A hole's record also has
+its directive's `name` and its `keywords`, where it has them, as the
+[templates page](./templates.md#templates) describes.
+
+## Escapes and loops
+
+`break`, `continue`, and `return` are each a call of the method `break` of a
+[breaker](../runtime/breaker.md):
+
+* A [named block](./blocks.md#named-blocks-and-break), `block k { ... }`,
+  binds a breaker under the name `break k`, and `break k => v` is
+  `#ident("break k").break(v)` (with no argument for `break k => void`).
+* A [`while`](./blocks.md#while) is two named blocks around a loop:
+
+  ```
+  while (c) { body }   is
+  block break { loop { block continue {
+    if (c) { body } else { break break => void } } } }
+  ```
+
+  so `break` is `break break => void`, `break <value>` is
+  `break break => <value>`, and `continue` is `break continue => void`, the
+  words `break` and `continue` being reserved so that no `block` of those
+  names can be written directly.
+* A [function](./functions.md#functions) whose body uses `return` binds a
+  breaker under `break return` around its body, and `return v` is
+  `#ident("break return").break(v)`.
+
+## Errors
+
+A [`throw`](./try-and-throw.md) is a node of its own, not a call: it makes
+the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
+`throw <pickle>` throws what `new Error(<pickle>)` makes, and the braced form,
+`throw { <problem>, <keyword arguments> }`, what
+`new Error(<problem>, <keyword arguments>)` makes (see
+[`Throw`](./ast.md#throw)).
+
+## Classes
+
+* A [class statement](./classes.md) is a [`Class`](./ast.md#class) node,
+  among its block's function statements, and `this` is a reference to the
+  variable `this`.
+* The forms above call an object's methods by the names in their tables, as
+  for any value, so a class defines a getter or an operator's method by
+  naming a public method so (see
+  [getters and operators](./classes.md#getters-and-operators)).
+* The methods `new`, `as`, and `instanceof` call on the class, `op new`,
+  `op as from`, and `op instanceof from`, are the class's own, not its
+  objects'.
+
+## Programs and imports
+
+* A [namespace import](./imports.md#imports)'s reference `ns.name` is a
+  reference to the variable `ns.name`, which the import binds to the source's
+  binding `name`: not a getter call.
+* A program's [preludes](../runtime/imports.md#the-universal-prelude) are
+  imports, the first of its imports.
+* A [top-level program](./programs.md#top-level-programs) is a function
+  whose parameters are the function it emits its results with and, when it
+  runs against a value, that value (`fvi`'s `it`), and in which each
+  expression statement `<expr>` is a call of the emit function with the
+  optional argument `?<expr>`. The [AST page](./ast.md#from-text-to-nodes)
+  gives the shape.

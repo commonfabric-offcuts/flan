@@ -36,8 +36,7 @@ chapter specifies them. The additions:
   to write `a."get name"()`, `a[k]` is another way to write `a."op []"(k)`,
   and `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of
   the method so named (see
-  [core syntax and
-  transformations](./expressions.md#core-syntax-and-transformations)). A
+  [desugaring](./desugaring.md#access-forms)). A
   [function](../runtime/function.md) is an object which has the method
   `op ()`.
 * **Tags beyond the tag rule.** A pickle or hash tag, or a `quant` unit,

@@ -33,23 +33,22 @@ a [`let` declaration or an
 assignment](./declarations.md#let-declarations-and-assignments),
 or a [function statement](./functions.md#function-statements). An expression
 statement
-may be marked with a `?` before it, as `?<operand>`, which puts the
-expression in a position that [accepts `void`](./evaluation.md#producing-void).
+may be marked with a `?` before it, as `?<operand>`, which puts the expression
+in a position that [accepts `void`](./evaluation.md#producing-void).
 
-Each expression statement's value is **emitted**, as the program's result
-for it: `fvi` writes it out. An expression which produces `void` emits
-nothing. A top-level program is a function: of the function it emits its
-results with, and, when it runs against a value (as `fvi` runs it against
-each value read), of that value, its parameter `it`, which the program
-refers to as it does any variable. The statements are its body, a block,
-each expression statement `<expr>` in it a call of the emit function with
-the optional argument `?<expr>` (see
-[the AST page](./ast.md#from-text-to-nodes)). The emit function's
-parameter name is `emit result`, which no identifier can write, so a
-program refers to it only as `#ident("emit result")`, and then gets the
-natural result of what it does with it: `#ident("emit result")(5)` emits
-`5`, as the statement `5` would. The `?` puts nothing in a position which
-accepts `void`; only a marked statement is in one.
+Each expression statement's value is **emitted**, as the program's result for
+it: `fvi` writes it out. An expression which produces `void` emits nothing. A
+top-level program is a function: of the function it emits its results with, and,
+when it runs against a value (as `fvi` runs it against each value read), of that
+value, its parameter `it`, which the program refers to as it does any variable.
+The statements are its body, a block, and each expression statement in it is a
+call of the emit function (see
+[desugaring](./desugaring.md#programs-and-imports)). The emit function's
+parameter name is `emit result`, which no identifier can write, so a program
+refers to it only as `#ident("emit result")`, and then gets the natural result
+of what it does with it: `#ident("emit result")(5)` emits `5`, as the statement
+`5` would. An expression statement is in a position which accepts `void` only
+when it is marked.
 
 The rest of this section's rules hold for a top-level program and for the
 statements of a block alike; they are stated for an expression, and a
