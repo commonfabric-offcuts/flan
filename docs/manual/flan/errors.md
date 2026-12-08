@@ -506,10 +506,12 @@ Each of these is located at the start of the offending token.
   [coercion operator](./operators.md#the-coercion-operator-as) `as` and any
   other (`x as Int + 1`). The operators are named in the order
   written. Located at the second. Also a
-  [prefix operator](./operators.md#prefix-operators)'s form directly before a
-  `??` (`!a ?? b`), which is written `!(a ?? b)` or `(!a) ?? b`, and a
-  [presence test](./operators.md#the--operator) directly before one (`a? ??
-  b`). Located at the `??`.
+  [prefix operator](./operators.md#prefix-operators)'s form as the left
+  operand of a comparison, of `as`, or of `??` (`!a == b`, `-x as Float`,
+  `!a ?? b`), which is written with parentheses for the meaning wanted
+  (`!(a == b)` or `(!a) == b`), and a
+  [presence test](./operators.md#the--operator) directly before a `??` (`a?
+  ?? b`). Located at the operator after the form.
 * ``Cannot use `<operator>` in an operand marked with `?` without
   parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
   marked with a prefix `?`: an

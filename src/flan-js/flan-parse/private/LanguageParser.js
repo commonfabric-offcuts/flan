@@ -1880,6 +1880,27 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Checks that an operand which is the left operand of a comparison or of
+   * `as` is not a prefix operator's form without parentheses (`!a == b`,
+   * `-x as Int`), which is a mixing of the two operators, as with `??`. A
+   * presence test (`a? == b`) is no prefix operator, and stands.
+   *
+   * @param {ParsedExpression & { operator: ?string }} operand The left
+   *   operand, with the operator after it.
+   * @param {object} location Where the operator is.
+   */
+  #checkNoPrefixLeft(operand, location) {
+    const prefixOp = this.#prefixForms.get(/** @type {*} */ (operand.node));
+
+    // A presence test (`a?`, marked `?` here, as before a `??`) is written
+    // after its operand, so `a? == b` reads only as `(a?) == b`.
+    if ((prefixOp !== undefined) && (prefixOp !== '?')) {
+      throw FlanSyntaxError.mixedOperators(
+        prefixOp, /** @type {string} */ (operand.operator), location);
+    }
+  }
+
+  /**
    * Parses the rest of an expression whose first operand ended at a
    * comparison or boolean operator: the operators and operands that follow,
    * each operator a comparison operator or one of `&&` and `||`, joined by
@@ -1927,17 +1948,12 @@ export class LanguageParser extends LanguageValueParser {
       } else if ((cluster === 'comparison') && (ops.length !== 0)
         && (operators.get(ops[ops.length - 1])?.cluster === 'comparison')) {
         throw FlanSyntaxError.chainedComparisons(location);
-      } else if (operand.operator === Intrinsics.INSTANCEOF_KEYWORD) {
-        // A prefix operator's form as the left of `instanceof` must be in
-        // parentheses: `!x instanceof C` would be `(!x) instanceof C`, a test
-        // of a `boolean`, where `!(x instanceof C)` is what was most likely
-        // meant. So we take it as mixing the two operators.
-        const prefixOp = this.#prefixForms.get(/** @type {*} */ (operand.node));
-
-        if (prefixOp !== undefined) {
-          throw FlanSyntaxError.mixedOperators(
-            prefixOp, operand.operator, location);
-        }
+      } else if (cluster === 'comparison') {
+        // A prefix operator's form as the left operand of a comparison must
+        // be in parentheses: `!a == b` would be `(!a) == b`, and `!x
+        // instanceof C` `(!x) instanceof C`, where `!(a == b)` is as likely
+        // meant. So we take it as mixing the two operators, as `??` does.
+        this.#checkNoPrefixLeft(operand, location);
       }
 
       ops.push(operand.operator);
@@ -2062,6 +2078,10 @@ export class LanguageParser extends LanguageValueParser {
         throw FlanSyntaxError.mixedOperators(
           /** @type {string} */ (first.operator), operand.operator,
           token.location);
+      } else if (cluster === 'coercion') {
+        // As for a comparison (see `#parseLogical`): `!x as C` would be
+        // `(!x) as C`. An arithmetic operand may be signed (`-a + b`).
+        this.#checkNoPrefixLeft(operand, token.location);
       }
 
       ops.push(operand.operator);

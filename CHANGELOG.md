@@ -6,7 +6,13 @@ Changelog
   one table on the manual's grammar page and checked against it. `import`
   is now a reserved word: it names nothing, every statement beginning with
   it is an import, and elsewhere it is the misplaced-import error.
-
+* **Prefix operators beside comparisons**: a prefix operator's form as the
+  left operand of a comparison (`==`, `<`, `:==:`, `instanceof`, and the
+  rest) or of `as` is now a syntax error, ``Cannot mix `!` with `==` without
+  parentheses.``, as it was already before `??` and `instanceof`: `!a == b`
+  is written `(!a) == b` or `!(a == b)`. Beside an arithmetic, bitwise, or
+  boolean operator the form stands (`-a + b`), as does a number's sign
+  (`-1 < 2`) and a presence test (`a? == b`).
 * **Classes**: a class statement, `class Point { ... }` (or `final class`),
   defines a class under `Object`, wherever a function statement may stand.
   Its members are `const` instance variables, each with an optional
