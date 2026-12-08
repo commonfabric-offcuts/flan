@@ -311,6 +311,15 @@ export class Class extends FabricPickle {
   /** @type {string} The name `this` is bound under. */
   static THIS_NAME = 'this';
 
+  /**
+   * @type {string} The prefix of the name a class-side reference is made
+   * under: `class.<name>`, in an object's code, refers to the class
+   * variable or static helper function `<name>` of the class whose code it
+   * is (the nearest around it), under the name `class.<name>`, which only
+   * `#ident()` could write otherwise.
+   */
+  static SIDE_PREFIX = 'class.';
+
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Class');
 
@@ -428,6 +437,31 @@ export class Class extends FabricPickle {
   static #isNamedFunctions(list) {
     return Array.isArray(list)
       && list.every((f) => (f?.kind === 'function') && (f.name !== null));
+  }
+
+  /**
+   * Gets the member a class-side reference names, if a name is one's (see
+   * {@link #SIDE_PREFIX}).
+   *
+   * @param {string} name The name referred to.
+   * @returns {?string} The member's name, or `null` if `name` is no
+   *   class-side reference's.
+   */
+  static sideMemberElseNull(name) {
+    return name.startsWith(Class.SIDE_PREFIX)
+      ? name.slice(Class.SIDE_PREFIX.length)
+      : null;
+  }
+
+  /**
+   * Gets the name a class-side reference to a member is made under (see
+   * {@link #SIDE_PREFIX}).
+   *
+   * @param {string} member The member's name.
+   * @returns {string} The reference's name, `class.<member>`.
+   */
+  static sideNameOf(member) {
+    return `${Class.SIDE_PREFIX}${member}`;
   }
 
   static {

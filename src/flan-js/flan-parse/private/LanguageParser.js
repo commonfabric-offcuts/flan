@@ -238,6 +238,13 @@ export class LanguageParser extends LanguageValueParser {
   #thisAllowed = false;
 
   /**
+   * @type {boolean} Whether the text being parsed is in a class's body,
+   * where a class-side reference (`class.<name>`) may be made. Which of the
+   * class's code may make one, and what it may name, is `ClassChecks`'s.
+   */
+  #inClass = false;
+
+  /**
    * The calls of `op []` which bracket forms (`x[k]`) have made, which
    * {@link #acceptVoid} turns into calls of `op ?[]` where the form is in a
    * position which accepts `void`.
@@ -355,7 +362,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#importsOpen = false;
 
-    if (LanguageParser.#isClassStart(first)) {
+    if (this.#isClassStart(first)) {
       return this.#parseClassRest(first, this.#docTextOf(docToken));
     } else if (LanguageParser.#isDeclarationWord(first)) {
       return this.#parseDeclaration(first, null, this.#docTextOf(docToken));
@@ -756,7 +763,7 @@ export class LanguageParser extends LanguageValueParser {
           throw FlanSyntaxError.resultNotLast(after.location);
         }
 
-        if (LanguageParser.#isClassStart(first)) {
+        if (this.#isClassStart(first)) {
           statements.push(this.#parseClassRest(first,
             this.#docTextOf(docToken)));
         } else if (LanguageParser.#isDeclarationWord(first)) {
@@ -1357,6 +1364,24 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Tells whether a statement's first token, just read, begins a class
+   * statement: the word `final`, or the word `class` but for a class-side
+   * reference, `class.<name>`, which begins an expression statement.
+   *
+   * @param {Token} first The token.
+   * @returns {boolean} Whether it begins a class statement.
+   */
+  #isClassStart(first) {
+    if (first.kind !== 'word') {
+      return false;
+    }
+
+    return (first.text === Class.FINAL_KEYWORD)
+      || ((first.text === Class.KEYWORD)
+        && !this._prot_peek().isPunctuation('.'));
+  }
+
+  /**
    * Parses the rest of a declaration, after the word `const` or `let`: the
    * name, an `=`, and the expression whose value the name is bound to,
    * through what ends the statement, which is left unconsumed. The name is
@@ -1506,11 +1531,16 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseAssignmentRest(target, first, closer) {
     const name    = target.name;
-    const isNsRef = this.#namespaceRefs.has(name)
-      && (this.#declarationOf(name) === null);
-    const kind    = isNsRef
+    const isSide  = (Class.sideMemberElseNull(name) !== null);
+    const isNsRef = isSide || (this.#namespaceRefs.has(name)
+      && (this.#declarationOf(name) === null));
+    let   kind    = isNsRef
       ? LanguageParser.#IMPORT_DECLARATION
       : this.#declarationOf(name);
+
+    if (isSide) {
+      kind = LanguageParser.#CLASS_VAR_DECLARATION;
+    }
 
     const isInstance = (kind === LanguageParser.#INSTANCE_DECLARATION)
       || (kind === LanguageParser.#INSTANCE_OPT_DECLARATION);
@@ -3015,10 +3045,12 @@ export class LanguageParser extends LanguageValueParser {
     /** @type {?FlanFunction} */
     let   construct  = null;
     const outerThis  = this.#thisAllowed;
+    const outerClass = this.#inClass;
 
     this.#outerScopes.push(this.#declared);
     this.#declared    = new Map();
     this.#thisAllowed = false;
+    this.#inClass     = true;
     this.#nesting++;
 
     try {
@@ -3082,6 +3114,7 @@ export class LanguageParser extends LanguageValueParser {
     } finally {
       this.#nesting--;
       this.#thisAllowed = outerThis;
+      this.#inClass     = outerClass;
       this.#declared    = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
@@ -3253,6 +3286,29 @@ export class LanguageParser extends LanguageValueParser {
     if ((next.kind === 'word') && (next.text === Class.STATIC_KEYWORD)) {
       throw FlanSyntaxError.staticNotFirst(word, next.location);
     }
+  }
+
+  /**
+   * Parses the rest of a class-side reference, after the word `class`,
+   * which a `.` follows: `class.<name>`, which refers to the class variable
+   * or static helper function `<name>` of the class whose body it is in
+   * (the nearest), under the name `class.<name>` (see `Class.SIDE_PREFIX`).
+   * Outside every class's body it is a syntax error; inside one, which of
+   * the class's code may make one, and what it may name, is `ClassChecks`'s
+   * (an object's code, and a member of the class's static side).
+   *
+   * @param {Token} keyword The word `class`, just read.
+   * @returns {VarRef} The reference.
+   */
+  #parseSideRefRest(keyword) {
+    if (!this.#inClass) {
+      throw FlanSyntaxError.sideRefOutsideClass(keyword.location);
+    }
+
+    this._prot_next();
+
+    return VarRef.of(Class.sideNameOf(this.#parseName()),
+      this.#spanOf(keyword.position));
   }
 
   /**
@@ -3916,6 +3972,9 @@ export class LanguageParser extends LanguageValueParser {
           }
 
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
+        } else if ((token.text === Class.KEYWORD)
+            && this._prot_peek().isPunctuation('.')) {
+          return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)
             || (token.text === Class.PUBLIC_KEYWORD)
@@ -5164,18 +5223,6 @@ export class LanguageParser extends LanguageValueParser {
     return LanguageParser.#BINARY_OPERATORS.get(operator)?.methodName ?? null;
   }
 
-  /**
-   * Indicates whether a token is a word which begins a declaration: `const`
-   * or `let`.
-   *
-   * @param {Token} token The token.
-   * @returns {boolean} `true` iff it is.
-   */
-  static #isClassStart(token) {
-    return (token.kind === 'word')
-      && ((token.text === Class.KEYWORD)
-        || (token.text === Class.FINAL_KEYWORD));
-  }
 
   /**
    * Indicates whether a token is a declaration's first word, `const` or

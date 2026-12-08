@@ -121,18 +121,20 @@ $ fvi --no-read --write-format=compact 'import { Class } from core:base; [stdout
 
 Every class but a metaclass has a **metaclass**: a class whose one
 instance it is, which its `.class` gives. The metaclass of a class `C` is
-named `C class` (`.name` gives `@"C class"`), as in Smalltalk-80. Its
-superclass is the metaclass of `C`'s superclass, and for `Base`, which has
-none, `Class`; so the metaclasses form a tree as their classes do, under
-`Class`. A metaclass is of the class `Class`, and has no metaclass of its
-own: so `Class.class` is `Class class`, whose class is `Class`.
+named `metaclass C` (`.name` gives `@"metaclass C"`), with a prefix as
+other made names have one (`get x`, `op +`). As in Smalltalk-80 (which
+names it with a suffix instead, `C class`), its superclass is the metaclass
+of `C`'s superclass, and for `Base`, which has none, `Class`; so the
+metaclasses form a tree as their classes do, under `Class`. A metaclass is
+of the class `Class`, and has no metaclass of its own: so `Class.class` is
+`metaclass Class`, whose class is `Class`.
 
 ```
 Class
-└── Base class
-    ├── Value class     Array class, Int class, and the rest
-    └── Object class    Class class, Function class, ..., and those of
-                        the classes a program defines
+└── metaclass Base
+    ├── metaclass Value     metaclass Array, metaclass Int, and the rest
+    └── metaclass Object    metaclass Class, metaclass Function, ..., and
+                            those of the classes a program defines
 ```
 
 So a class is an instance of its metaclass, of the metaclasses above it,
@@ -149,7 +151,7 @@ it, whose `iota` takes the sequence number after the class's.
 
 ```
 $ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int.class.name, Int.class.superclass.name, Base.class.superclass == Class, Class.class.name, Class.class.class == Class]; [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]'
-[@"Int class",@"Value class",true,@"Class class",true]
+[@"metaclass Int",@"metaclass Value",true,@"metaclass Class",true]
 [true,true,false,true]
 ```
 

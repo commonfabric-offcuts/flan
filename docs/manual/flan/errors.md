@@ -752,7 +752,7 @@ Each of these is located at the start of the offending token.
 #### Classes
 
 The rules of [classes](./classes.md) which a class's text breaks. The
-first six are found as the class is read; the rest are found of the whole
+first nine are found as the class is read; the rest are found of the whole
 parsed class, after the [results which go nowhere](#syntax-error-catalog)
 are, and are what the [AST reader](#flan-ast-errors) reports of a class
 given as data too.
@@ -760,9 +760,20 @@ given as data too.
 * ``Cannot use `this` except in a class's constructor, methods, helper
   functions, and static members.`` -- `this` anywhere else, an instance
   variable's initializer included. Located at the word.
-* ``Cannot use `class` except to begin a class statement.``, and likewise
-  for `final`; ``Cannot use `public` except to begin a method in a class's
-  body.`` -- the word where an expression is read. Located at the word.
+* ``Cannot use `class` except to begin a class statement or
+  `class.<name>`.``, ``Cannot use `final` except to begin a class
+  statement.``, ``Cannot use `public` except to begin a method in a class's
+  body.``, and ``Cannot use `static` except to begin a static member in a
+  class's body.`` -- the word where an expression is read. Located at the
+  word.
+* ``Cannot use `class.<name>` outside a class's body.`` -- a [class-side
+  reference](./classes.md#class-side-references) anywhere but in a class's
+  body. Located at the word `class`.
+* ``Cannot declare class variable `<name>` without an initializer.`` -- a
+  `static const` with no `=`. Located at the name.
+* ``Cannot use `static` after `<word>`: it comes first, as in `static
+  <word>`.`` -- `public static`, `const static`, or `fn static`. Located
+  at `static`.
 * ``Cannot define a class's constructor twice.`` -- a second
   `constructor`. Located at it.
 * ``Cannot use `return` in a constructor.`` -- a `return` in the
@@ -832,6 +843,34 @@ given as data too.
   assigned.`` -- a use in the constructor (a function inside it included)
   which comes before what it needs is assigned, on some path. Located at
   the use.
+* ``Cannot define static method `<name>` twice.``, ``Cannot name static
+  method `<name>` like a class variable.``, and ``Cannot define static
+  method `<name>`: every class has a method of that name.`` -- a static
+  method's name; and the getter and operator errors above as they are for
+  a static method named for a getter or an operator (``Cannot define
+  static method `<name>`: no operator a class may define for itself calls
+  it.``, and the like). Located at the method.
+* ``Cannot use class variable `<name>` in an initializer before it has a
+  value.`` -- a class variable's initializer naming itself or a class
+  variable declared after it. Located at the use.
+* ``Cannot use instance variable `<name>` in the class's static code.``,
+  ``Cannot use helper function `<name>` in the class's static code.``,
+  ``Cannot use class variable `<name>` outside the class's static
+  code.``, and ``Cannot use static helper function `<name>` outside the
+  class's static code.`` -- one side of a class's code naming a member of
+  the other's (see [static members](./classes.md#static-members)). Located
+  at the use.
+* ``Cannot assign to class variable `<name>`.`` -- an assignment of a class
+  variable, anywhere. Located at the assignment.
+* ``Cannot use `class.<name>` in the class's static code.``, and ``Cannot
+  use `class.<name>`: class `<class>` has no class variable or static
+  helper function `<name>`.`` -- a [class-side
+  reference](./classes.md#class-side-references) in the class's static
+  code, which names its members bare, or one naming no class variable or
+  static helper function of the class. ``Cannot assign to `class.<name>`.``
+  is the AST reader's alone (in text, ``Cannot assign to class variable
+  `class.<name>`.`` is found as the assignment is read). Located at the
+  use.
 
 ## Flan AST errors
 
@@ -894,6 +933,9 @@ keyword:
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
   one of its namespace imports, which nothing binds; located at the body.
+* ``Cannot use `class.<name>` outside a class.`` -- a class-side reference
+  (a `VarRef` named `class.<name>`) in a `Program`'s `body` but not in a
+  class's code; located at the body.
 * ``Cannot declare the keyword parameter `<key>` twice.`` -- two keyword
   parameters of one keyword.
 * ``Cannot put a parameter of kind `@<kind>` after one of kind `@<kind>`.``

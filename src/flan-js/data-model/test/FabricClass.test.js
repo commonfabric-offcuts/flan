@@ -31,7 +31,7 @@ describe('FabricClass', () => {
     expect(cls['_model_get class']()).toBe(cls.metaclass);
     expect(cls.metaclass['_model_get class']()).toBe(cls);
     expect(FabricClass.BASE.metaclass['_model_get class']()).toBe(cls);
-    expect(cls.className).toBe('Class class');
+    expect(cls.className).toBe('metaclass Class');
     expect(cls.iota.sequence).toBe(-7n);
   });
 
@@ -48,8 +48,8 @@ describe('FabricClass', () => {
       expect(FabricClass.classOf(cls)).toBe(meta);
       expect(meta.isMetaclass).toBe(true);
       expect(cls.isMetaclass).toBe(false);
-      expect(meta.classNameString).toBe(`${cls.classNameString} class`);
-      expect(meta.iota.name).toBe(`${cls.classNameString} class`);
+      expect(meta.classNameString).toBe(`metaclass ${cls.classNameString}`);
+      expect(meta.iota.name).toBe(`metaclass ${cls.classNameString}`);
       expect(FabricClass.classOf(meta)).toBe(CLASS);
       expect(meta.isInstance(cls)).toBe(true);
       expect(CLASS.isInstance(cls)).toBe(true);
@@ -90,7 +90,7 @@ describe('FabricClass', () => {
     }
 
     expect(error.problem).toEqual(
-      { name: 'NotConstructable', facts: { class: 'Base class' } });
+      { name: 'NotConstructable', facts: { class: 'metaclass Base' } });
   });
 
   test('`Value` and `Object` are under `Base`, numbered -25 and -26', () => {

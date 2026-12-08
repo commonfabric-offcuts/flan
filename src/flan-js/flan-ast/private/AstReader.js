@@ -1005,6 +1005,15 @@ export class AstReader {
           }
         }
 
+        // A class-side reference is made only in a class's code (inside
+        // which it is no free name), as in a program's text.
+        const side = free.find((n) => (Class.sideMemberElseNull(n) !== null));
+
+        if (side !== undefined) {
+          throw FlanAstErrors.sideRefOutsideClass(
+            FlanAstErrors.pathText(at('body')), side);
+        }
+
         // A name the program declares at its top (its body's own, or the
         // parameters of a top-level program's function) may not be an
         // import's, its own or the universal prelude's, as in a program's

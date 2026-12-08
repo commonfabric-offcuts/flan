@@ -97,7 +97,8 @@ describe('FlanAst.fromValue()', () => {
       ['functions of every parameter kind', 'fn (a, ?b, ...c, k: d, j: ?e, :f, ...: g) => [a, c]'],
       ['ifs, wranglers, and tests', 'if (x) { 1 } else if (y) { 2 } else { 3 }; a ?? b ?? c; x?; c ? 1 : 2'],
       ['compound literals', '[1, ...xs, 2: ?y]; { ...r, a: 1, b: ?c }; #Tag@1(x)'],
-      ['returns', 'fn f(x) { if (x) { return ?x[0] }; => 1 }']
+      ['returns', 'fn f(x) { if (x) { return ?x[0] }; => 1 }'],
+      ['class-side references', 'class P { static const k = 1; public m() => class.k }']
     ])('%s', (label_unused, text) => {
       const ast    = FlanParser.parseBlock(text, 'prog.flan');
       const asText = Fval1Stringifier.stringify(ast);
@@ -194,6 +195,7 @@ describe('FlanAst.fromValue()', () => {
     ['too few operands', null, () => node('VoidWrangler', { operands: [lit(1)] }), 'At `operands`: Expected at least two operands; got 1.'],
     ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of type `int`.'],
     ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
+    ['a class-side reference outside a class', null, () => node('Program', { body: ref('class.k') }), 'At `body`: Cannot use `class.k` outside a class.'],
     ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of type `iota`.']
   ])('reports %s', (label_unused, base, make, message) => {
     const value = (base === null) ? make() : make(base);

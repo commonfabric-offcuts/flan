@@ -29,7 +29,7 @@ import { FabricSymbol } from '#x/FabricSymbol';
  *
  * Every class but a metaclass has a **metaclass**, a class of its own of
  * which it is the one instance (its `.class`), as in Smalltalk-80: the
- * metaclass of `C` is named `C class`, and its superclass is the metaclass
+ * metaclass of `C` is named `metaclass C`, and its superclass is the metaclass
  * of `C`'s superclass, or `Class` for the root's. A metaclass is itself a
  * class, of the class `Class`, and has no metaclass. A built-in class's
  * metaclass is made when first asked for, with a fixed sequence number (see
@@ -120,7 +120,7 @@ export class FabricClass extends FabricObject {
       }
 
       this.#metaclass = FabricClass.#metaclassFor(this,
-        new FabricIota(sequence, FabricClass.#metaclassNameOf(this)));
+        new FabricIota(sequence, FabricClass.metaclassNameOf(this.#className)));
     }
 
     return this.#metaclass;
@@ -395,6 +395,17 @@ export class FabricClass extends FabricObject {
   }
 
   /**
+   * Gets the name of a class's metaclass: `metaclass`, then a space, then the
+   * class's name (a prefix, as other made names have one: `get x`, `op +`).
+   *
+   * @param {string} className The class's name.
+   * @returns {string} The metaclass's name.
+   */
+  static metaclassNameOf(className) {
+    return `metaclass ${className}`;
+  }
+
+  /**
    * Makes a class's metaclass.
    *
    * @param {FabricClass} cls The class.
@@ -403,7 +414,7 @@ export class FabricClass extends FabricObject {
    */
   static #metaclassFor(cls, iota) {
     const superclass = cls.#superclass;
-    const meta       = new FabricClass(iota, FabricClass.#metaclassNameOf(cls),
+    const meta       = new FabricClass(iota, FabricClass.metaclassNameOf(cls.#className),
       (superclass === null) ? FabricClass.CLASS : superclass.metaclass);
 
     meta.#instance = cls;
@@ -411,15 +422,6 @@ export class FabricClass extends FabricObject {
     return meta;
   }
 
-  /**
-   * Gets the name of a class's metaclass: the class's name, then ` class`.
-   *
-   * @param {FabricClass} cls The class.
-   * @returns {string} The name.
-   */
-  static #metaclassNameOf(cls) {
-    return `${cls.#className} class`;
-  }
 
   static {
     for (const [typeName, className, sequence] of FabricClass.#TYPE_CLASSES) {

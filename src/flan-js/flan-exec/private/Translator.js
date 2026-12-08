@@ -646,8 +646,9 @@ export class Translator {
           init: this.translateExpression(
             /** @type {FlanExpression} */ (v.expr), path)
         })),
-        methods: functionsOf(node.staticMethods),
-        helpers: functionsOf(node.staticFuncs)
+        methods:  functionsOf(node.staticMethods),
+        helpers:  functionsOf(node.staticFuncs),
+        sideRefs: Translator.#sideRefsOf(node)
       }
       : null;
 
@@ -802,6 +803,36 @@ export class Translator {
     }
 
     return def.expr;
+  }
+
+  /**
+   * Gets the members of a class's static side which its objects' code
+   * refers to with class-side references (`class.<name>`), which
+   * `ClassChecks` has checked are its class variables and static helper
+   * functions.
+   *
+   * @param {Class} node The class statement.
+   * @returns {Array<string>} The members' names, each once.
+   */
+  static #sideRefsOf(node) {
+    /** @type {Set<string>} */
+    const result = new Set();
+    const parts  = [
+      ...node.vars.flatMap((v) => (v.expr === undefined) ? [] : [v.expr]),
+      ...((node.construct === null) ? [] : [node.construct]),
+      ...node.methods, ...node.funcs];
+
+    for (const part of parts) {
+      for (const name of FreeVariables.of(part)) {
+        const member = Class.sideMemberElseNull(name);
+
+        if (member !== null) {
+          result.add(member);
+        }
+      }
+    }
+
+    return [...result];
   }
 
   /**

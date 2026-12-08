@@ -16,6 +16,14 @@ describe('of()', () => {
     expect(FreeVariables.of(program)).toStrictEqual(['b', 'c']);
   });
 
+  test('leaves out a class\'s own names, class-side references included', () => {
+    const program = FlanParser.parseTopLevelProgram(
+      'class P { static const k = 1; const x = class.k; public m() => [x, a] }',
+      'test');
+
+    expect(FreeVariables.of(program)).toStrictEqual(['a']);
+  });
+
   test('gives a frozen empty list for a node with no variables', () => {
     const result = FreeVariables.of(FlanParser.parseExpression('[1, 2]'));
 

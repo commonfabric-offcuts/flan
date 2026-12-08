@@ -43,7 +43,7 @@ exit 1
 $ flan --eval 'const a = class A {}'
 --
 stderr:
-program:1:11: Cannot use `class` except to begin a class statement.
+program:1:11: Cannot use `class` except to begin a class statement or `class.<name>`.
 --
 exit 1
 

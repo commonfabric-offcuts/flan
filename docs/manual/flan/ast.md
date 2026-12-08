@@ -269,32 +269,34 @@ or record literal with an expression in it is calls too, as
 
 ### Class
 
-`core.flan.ast.Class@1`: a [class statement](./classes.md), which stands
-only in a block's `funcs` (see [`Block`](#block)), and whose evaluation
-makes a new class (an [identity-bearing object](../runtime/class.md), so it
-takes the next `iota` sequence number, named `name`), under `Object`, and
-its [metaclass](../runtime/class.md#metaclasses) (taking the number after
-it, named `name` and then ` class`), bound under `name` in the block. Once
+`core.flan.ast.Class@1`: a [class statement](./classes.md), which stands only
+in a block's `funcs` (see [`Block`](#block)), and whose evaluation makes a new
+class (an [identity-bearing object](../runtime/class.md), so it takes the next
+`iota` sequence number, named `name`), under `Object`, and its
+[metaclass](../runtime/class.md#metaclasses) (taking the number after it,
+named `metaclass ` and then `name`), bound under `name` in the block. Once
 every definition of the block's `funcs` is bound, the class's static side is
-made: a scope inside the block's, in which `this` is bound to the class,
-each of `classVars` to a variable of its own (the class's slot of it), and
-each of `staticFuncs` made as a block's `funcs` are; each of
-`staticMethods` made in that scope as a `Function` would be, bound to the
-class under its name; and, once every class of the `funcs` is that far,
-each of `classVars`' `expr`s evaluated in that scope, in order, and
-assigned to its class variable, class by class in the order of the
-`funcs`. The class's `op new` makes an object of it: a
-new object (taking the next `iota` sequence number, named `name` too); a
-scope inside the block's, in which `this` is bound to the object, each
-instance variable to a variable of its own (the object's slot of it), and
-each helper function made as a block's `funcs` are, so that they can call
-each other; each method made in that scope as a `Function` would be,
-bound to the object under its name; then each of `vars`' `expr`s
-evaluated in that scope, in order, and assigned to its instance variable;
-then `construct` made in that scope and called with `new`'s arguments, its
-parameters named like an instance variable with no `expr` assigning that
-instance variable; and the object given. With no `construct`, `new` takes
-no arguments.
+made: a scope inside the block's, in which `this` is bound to the class, each
+of `classVars` to a variable of its own (the class's slot of it), and each of
+`staticFuncs` made as a block's `funcs` are; each of `staticMethods` made in
+that scope as a `Function` would be, bound to the class under its name; the
+[class-side references](./classes.md#class-side-references) of the class's
+objects' code bound, in the scope that code runs in (the block's, with them),
+each `class.<name>` to the variable of `<name>` of `classVars` or the function
+of `<name>` of `staticFuncs`; and, once every class of the `funcs` is that
+far, each of `classVars`' `expr`s evaluated in that scope, in order, and
+assigned to its class variable, class by class in the order of the `funcs`.
+The class's `op new` makes an object of it: a new object (taking the next
+`iota` sequence number, named `name` too); a scope inside the one its objects'
+code runs in, in which `this` is bound to the object, each instance variable
+to a variable of its own (the object's slot of it), and each helper function
+made as a block's `funcs` are, so that they can call each other; each method
+made in that scope as a `Function` would be, bound to the object under its
+name; then each of `vars`' `expr`s evaluated in that scope, in order, and
+assigned to its instance variable; then `construct` made in that scope and
+called with `new`'s arguments, its parameters named like an instance variable
+with no `expr` assigning that instance variable; and the object given. With no
+`construct`, `new` takes no arguments.
 
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
@@ -323,10 +325,12 @@ no arguments.
 No name is the name of two among `vars`, `funcs`, `classVars`, and
 `staticFuncs`. In the code of `vars`' `expr`s, `construct`, `methods`, and
 `funcs`, the names `this`, each of `vars`' names, and each of `funcs`' names
-are bound as above; in the code of `classVars`' `expr`s, `staticMethods`,
-and `staticFuncs`, the names `this`, each of `classVars`' names, and each
-of `staticFuncs`' names are. The rules of the [classes](./classes.md) page
-hold of them as they do of a class statement's text (see [ASTs from
+are bound as above, and `class.<name>` for each `<name>` of `classVars` and
+`staticFuncs`; in the code of `classVars`' `expr`s, `staticMethods`, and
+`staticFuncs`, the names `this`, each of `classVars`' names, and each of
+`staticFuncs`' names are. A `class.<name>` reference in the code of a class
+inside this one's is that class's. The rules of the [classes](./classes.md)
+page hold of them as they do of a class statement's text (see [ASTs from
 data](#asts-from-data)).
 
 ### Function
@@ -757,7 +761,8 @@ methods and intrinsics each form calls.
   <name>(...)`'s is; and its `funcs` those of its `fn` members, in order.
   Its `classVars`, `staticMethods`, and `staticFuncs` are the same of its
   `static const`, `static public`, and `static fn` members. `this` is a
-  `VarRef` of `this`.
+  `VarRef` of `this`, and a class-side reference, `class.<name>`, a
+  `VarRef` of `class.<name>` (spanning the reference).
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the

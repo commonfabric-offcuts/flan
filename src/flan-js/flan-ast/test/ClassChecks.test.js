@@ -281,6 +281,46 @@ describe('ClassChecks.firstOf(), of static members', () => {
         + 'constructor.');
   });
 
+  describe('class-side references', () => {
+    const statics = { classVars: [{ name: 'k', expr: lit(1) }],
+      staticFuncs: [named('h', lit(1))] };
+
+    test('passes an object\'s code naming the class\'s side', () => {
+      expect(messageOf(sCls(statics, [{ name: 'x', expr: ref('class.k') }],
+        [named('m', ref('class.k'))], [named('f', ref('class.h'))])))
+        .toBeNull();
+    });
+
+    test('finds one naming no member of the class\'s side', () => {
+      expect(messageOf(sCls(statics, [], [named('m', ref('class.z'))])))
+        .toBe('Cannot use `class.z`: class `C` has no class variable or '
+          + 'static helper function `z`.');
+      expect(messageOf(cls([], null, [named('m', ref('class.k'))])))
+        .toBe('Cannot use `class.k`: class `C` has no class variable or '
+          + 'static helper function `k`.');
+    });
+
+    test('finds one in the class\'s static code', () => {
+      expect(messageOf(sCls({ ...statics,
+        staticMethods: [named('s', ref('class.k'))] })))
+        .toBe('Cannot use `class.k` in the class\'s static code.');
+    });
+
+    test('finds an assignment to one', () => {
+      expect(messageOf(sCls(statics, [],
+        [named('m', block([set('class.k', lit(2))]))])))
+        .toBe('Cannot assign to `class.k`.');
+    });
+
+    test('leaves one of a class inside the class to that class', () => {
+      const inner = Class.of('D', [], null, [named('g', ref('class.j'))], [],
+        null, false, null, { classVars: [{ name: 'j', expr: lit(1) }] });
+      const body  = Block.of([], ref('class.k'), null, null, [], [inner]);
+
+      expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
+    });
+  });
+
   test('passes a name a nearer declaration hides', () => {
     const hides = sMethod('m', [param('x')], ref('x'));
 

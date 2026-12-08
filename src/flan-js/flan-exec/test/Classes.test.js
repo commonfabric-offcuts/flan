@@ -305,10 +305,45 @@ describe('static members', () => {
     const meta = cls['_model_get class']();
 
     expect(meta).toBe(cls.metaclass);
-    expect(meta.classNameString).toBe('Counter class');
+    expect(meta.classNameString).toBe('metaclass Counter');
     expect(meta.superclass).toBe(FabricClass.OBJECT.metaclass);
     expect(meta['_model_get class']()).toBe(FabricClass.CLASS);
     expect(meta.iota.sequence).toBe(cls.iota.sequence + 1n);
+  });
+
+  test('an object\'s code reaches the class\'s side as `class.<name>`', () => {
+    expect(runJs(`
+      class P {
+        static const k = 10
+        static fn twice(x) => x * 2
+        const a = class.k
+        public m() {
+          fn g() => class.twice(a)
+          => [a, g(), class.k]
+        }
+      }
+      => new P().m()`)).toStrictEqual([10n, 20n, 10n]);
+  });
+
+  test('`class.<name>` is the nearest class\'s', () => {
+    expect(runJs(`
+      class P {
+        static const k = 1
+        public m() {
+          class Q {
+            static const k = 2
+            public n() => class.k
+          }
+          => [class.k, new Q().n()]
+        }
+      }
+      => new P().m()`)).toStrictEqual([1n, 2n]);
+  });
+
+  test('a class variable read early through `class.` is a runtime error', () => {
+    expect(() => run('class A { static const a = new A().f(); '
+      + 'static const b = 1; public f() => class.b }')).toThrow(
+      'Cannot use class variable `b` of class `A` before it is initialized.');
   });
 
   test('a class variable read early is a runtime error', () => {
@@ -357,7 +392,15 @@ describe('static members', () => {
     ['class A { static const y = 1; public f() { y = 2 } }',
       /Cannot assign to class variable `y`/],
     ['const static = 1', /reserved word/],
-    ['static', /except to begin a static member/]
+    ['static', /except to begin a static member/],
+    ['class A { static const y = 1; static public f() => class.y }',
+      /Cannot use `class.y` in the class's static code/],
+    ['class A { static const y = 1; public f() => class.z }',
+      /class `A` has no class variable or static helper function `z`/],
+    ['class A { static const y = 1; public f() { class.y = 2 } }',
+      /Cannot assign to class variable `class.y`/],
+    ['class A { public f() => class }', /or `class.<name>`/],
+    ['const a = class.y', /outside a class's body/]
   ])('reject `%s`', (text, message) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseBlock(text)).toThrow(message);

@@ -525,9 +525,10 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A class statement's word (`class`, `final`, or `public`) where an
-   * expression is: a class statement is a statement, and `public` begins a
-   * method in a class's body only.
+   * A class statement's word (`class`, `final`, `public`, or `static`) where
+   * an expression is: a class statement is a statement (and `class` begins
+   * an expression only as a class-side reference, `class.<name>`), and
+   * `public` and `static` begin members of a class's body only.
    *
    * @param {string} word The word.
    * @param {object} location Where it is.
@@ -536,7 +537,9 @@ export class FlanSyntaxError extends FlanError {
   static classWordMisplaced(word, location) {
     let where = 'except to begin a class statement';
 
-    if (word === 'public') {
+    if (word === 'class') {
+      where = 'except to begin a class statement or `class.<name>`';
+    } else if (word === 'public') {
       where = 'except to begin a method in a class\'s body';
     } else if (word === 'static') {
       where = 'except to begin a static member in a class\'s body';
@@ -610,6 +613,18 @@ export class FlanSyntaxError extends FlanError {
       'Cannot use `this` except in a class\'s constructor, methods, helper '
         + 'functions, and static members.',
       location);
+  }
+
+  /**
+   * A class-side reference (`class.<name>`) outside every class's body,
+   * where there is no class for it to refer to the members of.
+   *
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static sideRefOutsideClass(location) {
+    return new FlanSyntaxError(
+      'Cannot use `class.<name>` outside a class\'s body.', location);
   }
 
   /**

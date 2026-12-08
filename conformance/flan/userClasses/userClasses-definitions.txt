@@ -250,7 +250,7 @@ $ fvi --no-read --load-from=after.flan --write-format=compact
 
 $ fvi --no-read --load-from=identity.flan --write-format=compact
 [true,true,true,@P]
-[true,@"P class"]
+[true,@"metaclass P"]
 [true,false,true,true]
 --
 

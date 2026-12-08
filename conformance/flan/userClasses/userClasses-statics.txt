@@ -121,6 +121,80 @@ fval1: #core.flan.ast.Program@1 {
 }
 --
 
+sideRef.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @stdout } ]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        classVars: [
+          { name: @k, expr: #core.flan.ast.Literal@1 { value: "3\n" } }
+        ],
+        methods: [
+          #core.flan.ast.Function@1 {
+            name: @get,
+            params: [],
+            expr: #core.flan.ast.VarRef@1 { name: @class.k }
+          }
+        ]
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @stdout },
+        name: @printStr,
+        args: [
+          #core.flan.ast.Call@1 {
+            target: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @P },
+              name: @"op new",
+              args: []
+            },
+            name: @get,
+            args: []
+          }
+        ]
+      }
+    ]
+  }
+}
+--
+
+sideRefStatic.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        classVars: [
+          { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
+        ],
+        staticMethods: [
+          #core.flan.ast.Function@1 {
+            name: @get,
+            params: [],
+            expr: #core.flan.ast.VarRef@1 { name: @class.k }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+sideRefOutside.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.VarRef@1 { name: @class.k }
+}
+--
+
 noExpr.fval1:
 fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
@@ -205,15 +279,47 @@ $ flan --eval 'try { class A { static const a = A.f(); static public f() => b; s
 --
 
 #
-# Metaclasses: a class's class is its metaclass, `<name> class`, whose
+# A class-side reference, `class.<name>`, in an object's code, names a class
+# variable or static helper function of the class whose body it is in (the
+# nearest).
+#
+
+$ flan --eval 'class P { static const k = 10; static fn twice(n) => n * 2; const a = class.k; constructor() {}; public m() { fn g() => class.twice(a); => [a, g(), class.k] } }; => new P().m()'
+[
+  10,
+  20,
+  10
+]
+--
+
+$ flan --eval 'class P { static const k = 1; public m() { class Q { static const k = 2; public n() => class.k }; => [class.k, new Q().n()] } }; => new P().m()'
+[
+  1,
+  2
+]
+--
+
+$ flan --eval 'class P { static fn h() => 1; public m() { class.h(); => 2 } }; => new P().m()'
+2
+--
+
+$ flan --eval 'class A { static const a = new A().f(); static const b = 1; public f() => class.b }'
+--
+stderr:
+program:1:75-81: Cannot use class variable `b` of class `A` before it is initialized.
+--
+exit 1
+
+#
+# Metaclasses: a class's class is its metaclass, `metaclass <name>`, whose
 # superclass is the metaclass of the class's superclass, and whose class is
 # `Class`. A metaclass makes no instance.
 #
 
 $ flan --eval 'import { Class } from core:base; class P {}; => [P.class.name, P.class.superclass.name, P.class.class == Class, P instanceof P.class, P instanceof Class, P instanceof Object, new P() instanceof P.class]'
 [
-  @"P class",
-  @"Object class",
+  @"metaclass P",
+  @"metaclass Object",
   true,
   true,
   true,
@@ -229,7 +335,7 @@ $ fvi --no-read --write-format=compact 'class P {}; [P.iota.sequence, P.class.io
 $ flan --eval 'class P {}; new (P.class)()'
 --
 stderr:
-program:1:13-27: Cannot make an instance of class `P class` with `new`.
+program:1:13-27: Cannot make an instance of class `metaclass P` with `new`.
 --
 exit 1
 
@@ -243,13 +349,13 @@ $ flan --eval 'class K { static const n = 1 }; => [K, K.class]'
   #object(K) {
     n: 1
   },
-  #object("K class")
+  #object("metaclass K")
 ]
 --
 
 $ fvi --no-read --write-format=compact \
   'import { debug } from core:dataFormats; class K { static const n = 1 }; debug.write(stdout, [K, K.class], layout: @compact); 1'
-[#object(K),#object("K class")]
+[#object(K),#object("metaclass K")]
 1
 --
 
@@ -383,6 +489,48 @@ program:1:18: Cannot define static method `"op as from"` with these parameters: 
 --
 exit 1
 
+$ flan --eval 'class A { static const k = 1; static public f() => class.k }'
+--
+stderr:
+program:1:52: Cannot use `class.k` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static const k = 1; public f() => class.z }'
+--
+stderr:
+program:1:45: Cannot use `class.z`: class `A` has no class variable or static helper function `z`.
+--
+exit 1
+
+$ flan --eval 'class A { public f() => class.k }'
+--
+stderr:
+program:1:25: Cannot use `class.k`: class `A` has no class variable or static helper function `k`.
+--
+exit 1
+
+$ flan --eval 'class A { static const k = 1; public f() { class.k = 2 } }'
+--
+stderr:
+program:1:44: Cannot assign to class variable `class.k`.
+--
+exit 1
+
+$ flan --eval 'class A { public f() => class }'
+--
+stderr:
+program:1:25: Cannot use `class` except to begin a class statement or `class.<name>`.
+--
+exit 1
+
+$ flan --eval 'const k = class.k'
+--
+stderr:
+program:1:11: Cannot use `class.<name>` outside a class's body.
+--
+exit 1
+
 #
 # An AST read as data: static members are a `Class`'s `classVars`,
 # `staticMethods`, and `staticFuncs`, checked for the same rules as text.
@@ -396,6 +544,24 @@ $ flan crossed.fval1
 --
 stderr:
 crossed.fval1: At `body.funcs[0].methods[0].expr`: Cannot use class variable `k` outside the class's static code.
+--
+exit 1
+
+$ flan sideRef.fval1
+3
+--
+
+$ flan sideRefStatic.fval1
+--
+stderr:
+sideRefStatic.fval1: At `body.funcs[0].staticMethods[0].expr`: Cannot use `class.k` in the class's static code.
+--
+exit 1
+
+$ flan sideRefOutside.fval1
+--
+stderr:
+sideRefOutside.fval1: At `body`: Cannot use `class.k` outside a class.
 --
 exit 1
 

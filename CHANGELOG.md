@@ -13,13 +13,18 @@ Changelog
   variables and static helper functions bare, and names no instance
   variable or helper function, and an object's code names no class variable
   or static helper function. Every class, built-ins included, is the one
-  instance of its own metaclass, `C class` (`Int.class.name` is
-  `@"Int class"`), whose superclass is the metaclass of `C`'s superclass
-  (`Class` for `Base`'s), and which is of the class `Class`: so
-  `Class.class` is now `Class class`, not `Class`. A class variable read
+  instance of its own metaclass, `metaclass C` (`Int.class.name` is
+  `@"metaclass Int"`), whose superclass is the metaclass of `C`'s
+  superclass (`Class` for `Base`'s), and which is of the class `Class`: so
+  `Class.class` is now `metaclass Class`, not `Class`. A class variable read
   before its initializer has run is a runtime error,
-  `core.problem.ClassVariableNotInitialized@1 { class, name }`. The `Class`
-  AST node gains `classVars`, `staticMethods`, and `staticFuncs`. A class
+  `core.problem.ClassVariableNotInitialized@1 { class, name }`. In an
+  object's code, a class-side reference, `class.<name>`, names a class
+  variable or static helper function of the class whose body it is in (the
+  nearest), parsing to the `VarRef` of `class.<name>`; it is a syntax error
+  in static code, outside a class's body, or naming anything else, and
+  `class` alone is no value. The `Class` AST node gains `classVars`,
+  `staticMethods`, and `staticFuncs`. A class
   statement's metaclass takes the `iota` sequence number after its class's.
 * **Class getters and operators**: a class's public method may be named by
   a string literal, `public "get size"() => ...` or `public "op +"(other)

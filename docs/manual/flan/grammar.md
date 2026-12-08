@@ -118,7 +118,7 @@ newExpr        ::= "new" (variable | namespaceRef | "(" expression ")")
                    "(" arguments? ")"
 primary        ::= variable | namespaceRef | literal | template
                  | "(" expression ")" | block
-                 | "breaker" identifier | "this"
+                 | "breaker" identifier | "this" | sideRef
 template       ::= "`" (templateText | templateHole)* "`"
                  | ticks ("$" "$"+)? lineBreak templateLine* indentation "-"? ticks
 templateHole   ::= marker identifier? "{" (expression | "?" operand)
@@ -127,6 +127,7 @@ docComment     ::= dashes lineBreak docLine* indentation dashes
 block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
 namespaceRef   ::= variable "." name
+sideRef        ::= "class" "." name
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)* ("," keywordArg)*
@@ -295,7 +296,11 @@ A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
 word the value syntax reserves, in an expression and as a `declaration`'s
 name alike. A `primary` which is `this` is in a `classStmt`'s
 `constructor`, `public`, or `fn` member, or in any `static` member (a
-`functionExpr` in between included), and nowhere else. A `classStmt` stands where a `functionStmt`
+`functionExpr` in between included), and nowhere else. A `sideRef` is in a
+`classStmt`'s body, and a statement which begins with one is an expression
+statement, not a `classStmt`; which of the class's code it may be in, and
+what its `name` may be, are among the rules checked of the parsed
+`classStmt`. A `classStmt` stands where a `functionStmt`
 may; its `member`s are each on a line of their own or ended by a `;`
 (their line breaks end them as a statement's do), at most one is a
 `constructor`, and a `constructor` member is the word `constructor`

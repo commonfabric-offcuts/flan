@@ -31,7 +31,7 @@ const pointClass = (calls = []) => {
         new FabricFunction(new FabricIota(12n), 0, () => slot.value)]]));
 
       return obj;
-    }, new FabricIota(13n, 'P class'));
+    }, new FabricIota(13n, 'metaclass P'));
 
   return cls;
 };
@@ -45,11 +45,11 @@ describe('FabricUserClass', () => {
     expect(cls.superclass).toBe(FabricClass.OBJECT);
     expect(cls['_model_get name']()).toStrictEqual(new FabricSymbol('P'));
     expect(cls['_model_get class']()).toBe(cls.metaclass);
-    expect(cls.metaclass.classNameString).toBe('P class');
+    expect(cls.metaclass.classNameString).toBe('metaclass P');
     expect(cls.metaclass.iota.sequence).toBe(13n);
     expect(cls.metaclass.superclass).toBe(FabricClass.OBJECT.metaclass);
     expect(cls.metaclass['_model_get class']()).toBe(FabricClass.CLASS);
-    expect(cls.className).toBe('P class');
+    expect(cls.className).toBe('metaclass P');
     expect(cls.instanceVariableNames).toStrictEqual(['x']);
     expect(Object.isFrozen(cls.instanceVariableNames)).toBe(true);
     expect(cls.isFinal).toBe(false);
@@ -72,7 +72,7 @@ describe('FabricUserClass', () => {
 
   test('records `final`', () => {
     const cls = new FabricUserClass(new FabricIota(1n, 'F'), 'F', [], true,
-      () => ONE, new FabricIota(2n, 'F class'));
+      () => ONE, new FabricIota(2n, 'metaclass F'));
 
     expect(cls.isFinal).toBe(true);
   });

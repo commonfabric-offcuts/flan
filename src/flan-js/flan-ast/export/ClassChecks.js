@@ -69,6 +69,10 @@ import { FreeVariables } from '#x/FreeVariables';
  *   variable or helper function, which are an object's; the rest of its
  *   code names no class variable or static helper function, which are the
  *   class's. Nothing assigns a class variable.
+ * * A class-side reference, `class.<name>`, is made only in an object's
+ *   code (not in the class's static code), and names a class variable or a
+ *   static helper function of the class; nothing assigns one. (One in the
+ *   code of a class inside the class's is that class's.)
  */
 export class ClassChecks {
   // @defaultConstructor
@@ -236,11 +240,17 @@ export class ClassChecks {
     }
 
     if (node.hasStatics) {
-      const found = ClassChecks.#checkStatics(node, path, ivars, helpers);
+      const found = ClassChecks.#checkStatics(node, path);
 
       if (found !== null) {
         return found;
       }
+    }
+
+    const sidesFound = ClassChecks.#checkSides(node, path, ivars, helpers);
+
+    if (sidesFound !== null) {
+      return sidesFound;
     }
 
     // The initializers.
@@ -291,21 +301,16 @@ export class ClassChecks {
   }
 
   /**
-   * Checks a class's static members, and what each side of the class's code
-   * names of the other's (see the class's doc).
+   * Checks a class's static members: their names, and what the class
+   * variables' initializers name (see the class's doc).
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {ReadonlyMap<string, import('#x/Class').ClassVar>} ivars The
-   *   instance variables, by name.
-   * @param {Readonly<Set<string>>} helpers The helper functions' names.
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
-  static #checkStatics(node, path, ivars, helpers) {
+  static #checkStatics(node, path) {
     const cvars        = new Set(node.classVars.map((v) => v.name));
-    const staticFuncs  = new Set(node.staticFuncs.map((f) =>
-      /** @type {string} */ (f.name)));
     const problem      = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
@@ -361,6 +366,33 @@ export class ClassChecks {
 
       initialized.add(v.name);
     }
+
+    return null;
+  }
+
+  /**
+   * Checks what each side of a class's code names of the other's (see the
+   * class's doc): the class's static code (its static members) and the
+   * rest of its code, an object's; including the class-side references
+   * (`class.<name>`) the class's own code makes, not counting those a
+   * class inside it makes, which are that class's.
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
+   * @param {ReadonlyMap<string, import('#x/Class').ClassVar>} ivars The
+   *   instance variables, by name.
+   * @param {Readonly<Set<string>>} helpers The helper functions' names.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static #checkSides(node, path, ivars, helpers) {
+    const cvars       = new Set(node.classVars.map((v) => v.name));
+    const staticFuncs = new Set(node.staticFuncs.map((f) =>
+      /** @type {string} */ (f.name)));
+    const problem     = (/** @type {string} */ message,
+        /** @type {?FlanSpan} */ where,
+        /** @type {?ReadonlyArray<string|number>} */ at) =>
+      ({ message, span: where ?? node.span, path: at });
 
     // What each side's code names of the other's.
     /** @type {Map<string, string>} */
@@ -426,13 +458,31 @@ export class ClassChecks {
       }
     }
 
+    // A class-side reference names a class variable or a static helper
+    // function, in an object's code: the reference which the class's own
+    // static code would make by the name alone.
+    const sideProblemOf = (/** @type {string} */ name,
+        /** @type {string} */ member, /** @type {boolean} */ isStatic) => {
+      if (isStatic) {
+        return `Cannot use \`${name}\` in the class's static code.`;
+      } else if (!cvars.has(member) && !staticFuncs.has(member)) {
+        return `Cannot use \`${name}\`: class \`${node.name}\` has no class `
+          + `variable or static helper function \`${member}\`.`;
+      }
+
+      return null;
+    };
+
     for (const [others, part, at] of parts) {
-      const found = ClassChecks.#walk(part, at, new Set(),
+      const isStatic = (others === ofObjects);
+      const found    = ClassChecks.#walk(part, at, new Set(),
         part.span ?? node.span,
         (n, nAt, sh, where) => {
           const shadow = /** @type {Set<string>} */ (sh);
 
-          if (shadow.has(n.name)) {
+          if ((n.kind !== 'varRef') && (n.kind !== 'varSet')) {
+            return null;
+          } else if (shadow.has(n.name)) {
             return null;
           } else if ((n.kind === 'varSet') && cvars.has(n.name)) {
             return problem(`Cannot assign to class variable \`${n.name}\`.`,
@@ -442,7 +492,23 @@ export class ClassChecks {
               n.span ?? where, nAt);
           }
 
-          return null;
+          const member = Class.sideMemberElseNull(n.name);
+
+          if ((member === null) || shadow.has(Class.THIS_NAME)) {
+            // No class-side reference, or one of a class inside this one
+            // (around whose code `this` is declared), which is that
+            // class's to check.
+            return null;
+          } else if (n.kind === 'varSet') {
+            return problem(`Cannot assign to \`${n.name}\`.`,
+              n.span ?? where, nAt);
+          }
+
+          const message = sideProblemOf(n.name, member, isStatic);
+
+          return (message === null)
+            ? null
+            : problem(message, n.span ?? where, nAt);
         });
 
       if (found !== null) {

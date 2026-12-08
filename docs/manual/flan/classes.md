@@ -273,9 +273,11 @@ constructor, methods, helper functions, and instance variables'
 initializers) is its objects', in which the instance variables and helper
 functions are named so. Neither names the other's: the class's code names
 the state of only the object it is the code of, as an object's names only
-its own. An object's code reaches its class's static side through the
-class's static methods, by the class's name (`Point.origin()`) or by
-`this.class`. Every bare name means the one thing everywhere in the class:
+its own. An object's code reaches its class's static side with a
+[class-side reference](#class-side-references), `class.<name>`, which names
+a class variable or a static helper function, and through the class's
+static methods, by the class's name (`Point.origin()`) or by `this.class`.
+Every bare name means the one thing everywhere in the class:
 no two of the instance variables, helper functions, class variables, and
 static helper functions have the same name.
 
@@ -358,13 +360,54 @@ function of the class's static code, made once, with the class as `this`
 and the class variables in scope, as a helper function is made for each
 object with the object's. It is a function like any other.
 
+### Class-side references
+
+In an object's code, `class.<name>` names a class variable or a static
+helper function of the class: the one the class's static code names
+`<name>`. It is a **class-side reference**, the one way an object's code
+names a member of the class's static side other than through the class's
+methods. Which class it refers to is decided by where it is written: the
+class in whose body it is, the nearest one where one class statement is
+inside another's code. The name after the `.` is an identifier, or a
+string literal as after any `.`.
+
+```
+$ flan --eval 'class Temperature {
+  static const FREEZING = 32
+  static fn toCelsius(f) => (f - 32) * 5 / 9
+
+  const degrees
+  constructor(degrees) {}
+
+  public isFreezing() => degrees <= class.FREEZING
+  public celsius() => class.toCelsius(degrees)
+}
+const t = new Temperature(50)
+=> [t.isFreezing(), t.celsius()]'
+[
+  false,
+  10
+]
+```
+
+The word `class` is no value: in an expression it is a syntax error but
+before `.` and a name. A class-side reference is used only in an object's
+code. The class's static code names its members bare, and a class-side
+reference there is a syntax error; so is one outside every class's body,
+or one naming anything but a class variable or a static helper function of
+the class (a static method is reached through the class, by its name or
+`this.class`). Nothing assigns a class variable, by a class-side reference
+or otherwise. A class variable read by a class-side
+reference before its initializer has run is the same runtime error as one
+read by its bare name.
+
 ## The class as an object
 
 A class is an [object](../runtime/object.md), of a class of its own: its
 **metaclass**, which `.class` of the class gives, a class whose one
 instance is the class (see [metaclasses](../runtime/class.md#metaclasses)).
-The metaclass of `Point` is named `Point class`; its superclass is
-`Object`'s metaclass, `Object class`; and it is of the class `Class`.
+The metaclass of `Point` is named `metaclass Point`; its superclass is
+`Object`'s metaclass, `metaclass Object`; and it is of the class `Class`.
 `new` of a metaclass is an error, as its one instance already exists.
 
 ```
@@ -372,8 +415,8 @@ $ flan --eval 'import { Class } from core:base
 class P {}
 => [P.class.name, P.class.superclass.name, P.class.class == Class, P instanceof P.class, P instanceof Class]'
 [
-  @"P class",
-  @"Object class",
+  @"metaclass P",
+  @"metaclass Object",
   true,
   true,
   true
@@ -471,10 +514,12 @@ is broken:
 
 * ``Cannot use `this` except in a class's constructor, methods, helper
   functions, and static members.``
-* ``Cannot use `<word>` except to begin a class statement.``, for `class`
-  and `final` in an expression; for `public`, ``… except to begin a
+* ``Cannot use `class` except to begin a class statement or
+  `class.<name>`.``; ``Cannot use `final` except to begin a class
+  statement.``; for `public`, ``Cannot use `public` except to begin a
   method in a class's body.``; and for `static`, ``… except to begin a
   static member in a class's body.``
+* ``Cannot use `class.<name>` outside a class's body.``
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
   <word>`.``
 * ``Cannot define a class's constructor twice.``
@@ -536,6 +581,9 @@ is broken:
 * ``Cannot use instance variable `<name>` in the class's static code.``
 * ``Cannot use helper function `<name>` in the class's static code.``
 * ``Cannot assign to class variable `<name>`.``
+* ``Cannot use `class.<name>` in the class's static code.``
+* ``Cannot use `class.<name>`: class `<class>` has no class variable or
+  static helper function `<name>`.``
 
 ```
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'
