@@ -55,9 +55,20 @@ export class FabricUserObject extends FabricObject {
   // Instance members
   //
 
-  /** @override @returns {string} The name of the object's class. */
+  /**
+   * @override
+   * @returns {string} The name of the object's class.
+   */
   get className() {
     return this.#class.classNameString;
+  }
+
+  /**
+   * @returns {FabricUserClass} The object's class, for the JS side (as
+   * `FabricClass.classOf()` finds it).
+   */
+  get userClass() {
+    return this.#class;
   }
 
   /**

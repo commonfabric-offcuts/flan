@@ -27,9 +27,15 @@ const ctor  = (/** @type {Array<*>} */ params, /** @type {*} */ body) =>
 const named = (/** @type {string} */ name, /** @type {*} */ body) =>
   FunctionNode.of(name, [], body);
 const cls   = (/** @type {Array<*>} */ vars, /** @type {*} */ construct,
-  methods = [], funcs = []) => Class.of('C', vars, construct, methods, funcs);
+    methods = [], funcs = []) =>
+  Class.of('C', vars, construct, methods, funcs);
 
-/** @returns {?string} The message of the first problem, or `null`. */
+/**
+ * Gets the message of the first problem in a tree.
+ *
+ * @param {*} root The tree.
+ * @returns {?string} The message, or `null` for none.
+ */
 const messageOf = (/** @type {*} */ root) =>
   ClassChecks.firstOf(root)?.message ?? null;
 

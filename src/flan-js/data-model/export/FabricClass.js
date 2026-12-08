@@ -227,9 +227,17 @@ export class FabricClass extends FabricObject {
    */
   static classOf(value) {
     if (value instanceof FabricObject) {
-      // An object says what its class is (a user-defined class's object
-      // says so itself; others by their JS class's static `CLASS`).
-      return /** @type {FabricClass} */ (value['_model_get class']());
+      // An object of a user-defined class knows its class (`userClass`);
+      // any other's is its JS class's static `CLASS`.
+      const own = /** @type {{ userClass?: FabricClass }} */ (value).userClass;
+
+      if (own !== undefined) {
+        return own;
+      }
+
+      const cls = /** @type {{ CLASS?: FabricClass }} */ (value.constructor);
+
+      return /** @type {FabricClass} */ (cls.CLASS);
     }
 
     return /** @type {FabricClass} */ (

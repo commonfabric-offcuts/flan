@@ -471,8 +471,8 @@ export class FviRunner {
    * exactly as a program's would (`PrintFormat.fromOptions()`, and a
    * `ValuePrinter`), but for one thing a program cannot ask for: the `debug`
    * format shows an object's state (`PrintFormat#withState()`), the host's
-   * own rendering being tooling. The one thing this can find wrong is a palette that
-   * names `border` with no width to draw it at, a usage error.
+   * own rendering being tooling. The one thing this can find wrong is a
+   * palette that names `border` with no width to draw it at, a usage error.
    *
    * @param {Options} options The options.
    * @param {object} io The I/O environment, for its environment variables.

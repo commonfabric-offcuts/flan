@@ -2920,13 +2920,13 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Class} The class statement.
    */
   #parseClassRest(first, doc) {
-    let keyword = first;
     let isFinal = false;
 
     if (first.text === Class.FINAL_KEYWORD) {
       isFinal = true;
       this._prot_endAtLineBreaks();
-      keyword = this._prot_next();
+
+      const keyword = this._prot_next();
 
       if ((keyword.kind !== 'word') || (keyword.text !== Class.KEYWORD)) {
         throw this._prot_mismatch(keyword, '`class`');
@@ -2984,7 +2984,7 @@ export class LanguageParser extends LanguageValueParser {
         const word      = (token.kind === 'word') ? token.text : null;
 
         if (word === VarDef.KEYWORD) {
-          vars.push(this.#parseInstanceVarRest(token, memberDoc));
+          vars.push(this.#parseInstanceVarRest(memberDoc));
         } else if ((word === Class.CONSTRUCTOR_WORD)
             && this._prot_peek().isPunctuation('(')) {
           if (docToken !== null) {
@@ -3026,11 +3026,10 @@ export class LanguageParser extends LanguageValueParser {
    * `?` if it may hold `void`, its name, and an optional initializer, `=
    * <expr>`. Its name is declared for the members after it.
    *
-   * @param {Token} keyword The `const`, just read.
    * @param {?string} doc The text of its doc comment, or `null`.
    * @returns {import('@this/flan-ast').ClassVar} The instance variable.
    */
-  #parseInstanceVarRest(keyword, doc) {
+  #parseInstanceVarRest(doc) {
     this._prot_endAtLineBreaks();
 
     const opt       = this._prot_consumePunctuation('?') !== null;

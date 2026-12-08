@@ -196,13 +196,6 @@ export class MethodCaller {
   }
 
   /**
-   * Makes the error for a keyword argument the method does not take.
-   *
-   * @param {BaseFabricValue} receiver The receiver.
-   * @param {string} key The keyword.
-   * @returns {FlanRuntimeError} The error.
-   */
-  /**
    * Gets a method of an object of a user-defined class, by this caller's
    * name, if the receiver is such an object and its class has the method.
    * Only a method call's form finds one: a getter, bracket, slice, call, or
@@ -219,6 +212,13 @@ export class MethodCaller {
       : null;
   }
 
+  /**
+   * Makes the error for a keyword argument the method does not take.
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @param {string} key The keyword.
+   * @returns {FlanRuntimeError} The error.
+   */
   #noKeyword(receiver, key) {
     if (this.#form === 'call') {
       // Only a function is called with this form; its error names it.

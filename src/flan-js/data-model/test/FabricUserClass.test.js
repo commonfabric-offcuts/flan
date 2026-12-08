@@ -77,7 +77,7 @@ describe('FabricUserClass', () => {
     ['varNames', [new FabricIota(1n), 'P', [1], false, () => ONE]],
     ['isFinal', [new FabricIota(1n), 'P', [], 'no', () => ONE]],
     ['construct', [new FabricIota(1n), 'P', [], false, null]]
-  ])('rejects a bad `%s`', (name, args) => {
+  ])('rejects a bad `%s`', (name_unused, args) => {
     expect(() => new FabricUserClass(...(/** @type {[*, *, *, *, *]} */ (
       args)))).toThrow(FlanArgError);
   });

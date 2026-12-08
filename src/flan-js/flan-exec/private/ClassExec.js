@@ -2,9 +2,9 @@ import { FabricUserClass, FabricUserObject } from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
-import { Variable } from '#x/Variable';
 import { Evaluation } from '#p/Evaluation';
 import { FuncsExec } from '#p/FuncsExec';
+import { Variable } from '#x/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -197,7 +197,9 @@ export class ClassExec {
     }
 
     for (const v of this.#vars) {
-      if (!v.opt && (/** @type {Variable} */ (slots.get(v.name)).value === null)) {
+      const slot = /** @type {Variable} */ (slots.get(v.name));
+
+      if (!v.opt && (slot.value === null)) {
         // The parser's checks guarantee every slot is assigned.
         throw FlanInternalError.unexpectedState(
           `instance variable \`${v.name}\` not assigned`);

@@ -57,10 +57,16 @@ export class ClassChecks {
   //
 
   /**
-   * @type {?ReadonlySet<string>} The names of the methods every object has,
+   * @type {?Readonly<Set<string>>} The names of the methods every object has,
    * which a class's methods may not take. Made on first use.
    */
   static #universal = null;
+
+  /** @type {string} The prefix of the members of the model protocol. */
+  static #MEMBER_PREFIX = '_model_';
+
+  /** @type {string} The prefix of a getter's name in the model protocol. */
+  static #GETTER_PREFIX = 'get ';
 
   /**
    * Finds the first rule of a class statement a tree breaks, depth first in
@@ -180,7 +186,7 @@ export class ClassChecks {
    * @param {ReadonlyArray<string|number>} path Its path.
    * @param {ReadonlyMap<string, import('#x/Class').ClassVar>} ivars The
    *   instance variables, by name.
-   * @param {ReadonlySet<string>} helpers The helper functions' names.
+   * @param {Readonly<Set<string>>} helpers The helper functions' names.
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
   static #checkConstructor(node, path, ivars, helpers) {
@@ -621,7 +627,8 @@ export class ClassChecks {
 
         return walkAll(node.funcs, 'funcs', inner)
           ?? walkAll(node.statements, 'statements', inner)
-          ?? ((node.result === null) ? null
+          ?? ((node.result === null)
+            ? null
             : walk(node.result, ['result'], inner));
       }
 
@@ -665,7 +672,8 @@ export class ClassChecks {
           }
         }
 
-        return ((node.construct === null) ? null
+        return ((node.construct === null)
+          ? null
           : walk(node.construct, ['construct'], inner))
           ?? walkAll(node.methods, 'methods', inner)
           ?? walkAll(node.funcs, 'funcs', inner);
@@ -704,7 +712,8 @@ export class ClassChecks {
 
       case 'try': {
         return walk(node.body, ['body'])
-          ?? ((node.handler === null) ? null
+          ?? ((node.handler === null)
+            ? null
             : walk(node.handler, ['handler'],
               (node.catchName === null) ? shadow : plus([node.catchName])))
           ?? ((node.finally === null) ? null : walk(node.finally, ['finally']));
@@ -731,7 +740,7 @@ export class ClassChecks {
    * Gets the names of the methods every object has, which no class's
    * methods may take: those of a user-defined class's objects as such.
    *
-   * @returns {ReadonlySet<string>} The names.
+   * @returns {Readonly<Set<string>>} The names.
    */
   static #universalNames() {
     if (ClassChecks.#universal === null) {
@@ -760,11 +769,6 @@ export class ClassChecks {
     return ClassChecks.#universal;
   }
 
-  /** @type {string} The prefix of the members of the model protocol. */
-  static #MEMBER_PREFIX = '_model_';
-
-  /** @type {string} The prefix of a getter's name in the model protocol. */
-  static #GETTER_PREFIX = 'get ';
 
   static {
     Object.freeze(this);

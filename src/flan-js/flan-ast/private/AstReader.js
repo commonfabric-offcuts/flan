@@ -356,11 +356,12 @@ export class AstReader {
   }
 
   /**
-   * Reads a `Function`'s `params`.
+   * Reads a `Class`'s `vars`: records of `name`, and optionally `opt`,
+   * `expr`, and `doc`, with no name twice.
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {Array<string|number>} path Where.
-   * @returns {Array<FunctionParam>} The parameters.
+   * @returns {Array<*>} The instance variables, as `Class.of()` takes them.
    */
   static #classVars(value, path) {
     const expected = 'a non-empty `array` of instance variable records';
@@ -420,6 +421,13 @@ export class AstReader {
     return result;
   }
 
+  /**
+   * Reads a `Function`'s `params`.
+   *
+   * @param {BaseFabricValue} value The field's value.
+   * @param {Array<string|number>} path Where.
+   * @returns {Array<FunctionParam>} The parameters.
+   */
   static #params(value, path) {
     const elements = AstReader.#elements(value, path,
       'an `array` of parameter records');
