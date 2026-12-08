@@ -9,11 +9,11 @@ import { <i>name</i>, <i>key</i>: <i>name</i>, ... } from <i>scheme</i>:<i>path<
 import <i>namespace</i> from <i>scheme</i>:<i>path</i>
 </pre>
 
-Each `<name>` alone binds that name to the source's binding of it; each
-`<key>: <name>` binds `<name>` to the source's binding of `<key>`, renaming
-it, as destructuring writes it. There is at least one, separated by commas,
-with a comma after the last allowed; each name is an identifier which is not
-a reserved word. An import binds its names as a `const` would: from the
+Each _name_ alone binds that name to the source's binding of it; each
+<code><i>key</i>: <i>name</i></code> binds _name_ to the source's binding of
+_key_, renaming it, as destructuring writes it. There is at least one, separated
+by commas, with a comma after the last allowed; each name is an identifier which
+is not a reserved word. An import binds its names as a `const` would: from the
 statement after it on, for the rest of the program, functions included, and
 they cannot be assigned to. No name may be bound twice: by two imports, or by
 an import and a declaration of the program's top; nor, in a top-level
@@ -21,17 +21,18 @@ program which runs against a value, may an import bind that value's name
 (`fvi`'s `it`), which would hide it. (In the [AST](./ast.md#program), the
 imports are the program's `Program` node's, around its body.)
 
-A **namespace import** declares its `<namespace>`, an identifier which is not a
+A **namespace import** declares its _namespace_, an identifier which is not a
 reserved word, as an import declares a name, and from then on
-`<namespace>.<name>` is a reference to the source's binding of `<name>` (an
-identifier, or a string literal for any other name): the same as a name imported
-by itself would be, found when the program is prepared. The `.` is part of the
-reference, not a property or a method call, so `formats.json.write(...)` calls
-the method `write` of the source's `json`. The namespace's name is written only
-before a `.` and a name; anywhere else it is no value, and a syntax error. A
-declaration of the same name in a scope inside the program's (a function's
-parameter, say) hides the namespace there, as it would any import. (What each
-reference is made of is on [desugaring](./desugaring.md#programs-and-imports).)
+<code><i>namespace</i>.<i>name</i></code> is a reference to the source's binding
+of _name_ (an identifier, or a string literal for any other name): the same as a
+name imported by itself would be, found when the program is prepared. The `.` is
+part of the reference, not a property or a method call, so
+`formats.json.write(...)` calls the method `write` of the source's `json`. The
+namespace's name is written only before a `.` and a name; anywhere else it is no
+value, and a syntax error. A declaration of the same name in a scope inside the
+program's (a function's parameter, say) hides the namespace there, as it would
+any import. (What each reference is made of is on
+[desugaring](./desugaring.md#programs-and-imports).)
 
 Imports come only at the **top of a program** (a
 [top-level program](./programs.md#top-level-programs), or the statements of a
@@ -45,11 +46,11 @@ anything is evaluated, written where a reader sees it, with no hoisting.
 statement that begins with it is an import: it names no variable, and
 anywhere an operand is wanted it is the misplaced-import error above.
 
-A source is `<scheme>:<path>`: the scheme, an identifier; a `:`; and the
-path, an identifier, or nothing at all for the scheme's root (`cap:`,
-`core:`). The three are written with nothing between them, so that a source
-with no path ends at its `:`: `import { stdout } from cap:` at the end of a
-line is a whole import, and the next line a statement of its own.
+A source is <code><i>scheme</i>:<i>path</i></code>: the scheme, an identifier; a
+`:`; and the path, an identifier, or nothing at all for the scheme's root
+(`cap:`, `core:`). The three are written with nothing between them, so that a
+source with no path ends at its `:`: `import { stdout } from cap:` at the end of
+a line is a whole import, and the next line a statement of its own.
 
 Which sources there are, and what each binds, is up to the context which
 prepares the program (see [import sources](../runtime/imports.md)): `fvi`

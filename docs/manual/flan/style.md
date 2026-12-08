@@ -107,8 +107,8 @@ $ flan --eval 'const totals = [
 
 * **`const` unless the variable is assigned later.** A `let` tells the
   reader to look for the assignments.
-* **`let ?<name>` with no value** only for a variable which an assignment
-  gives one later, such as a search's result.
+* **<code>let ?<i>name</i></code> with no value** only for a variable which an
+  assignment gives one later, such as a search's result.
 
 ```
 $ flan --eval 'let ?found
@@ -124,8 +124,8 @@ while (i < xs.length) {
 
 ## Functions
 
-* **A named function is a function statement,** `fn <name>(...) ...`,
-  rather than `const <name> = fn (...) ...`.
+* **A named function is a function statement,** <code>fn <i>name</i>(...)
+  ...</code>, rather than <code>const <i>name</i> = fn (...) ...</code>.
 * **A body which is one expression is written with `=>`,** even when the
   expression spans lines: `fn half(n) => n / 2`. One whose result is
   chosen among blocks (an `if` with a `=>` in each) is a block body with a
@@ -284,12 +284,12 @@ $ flan --eval 'fn twice(x) {
 
 * **Accept `void` only where it is meant,** and give a default where it is
   read: `tty[@width] ?? @auto`.
-* **`x?` asks whether there is a value;** `x ?? <default>` gives one in
-  its place.
+* **`x?` asks whether there is a value;** <code>x ?? <i>default</i></code> gives
+  one in its place.
 * **Pass a maybe-`void` value on with `?`** (`f(?x)`, `label: ?l`) rather
   than testing it and calling twice.
-* **`const ?<name>` and `let ?<name>`** mark a variable which may hold
-  `void`; a plain `const` is the default.
+* **<code>const ?<i>name</i></code> and <code>let ?<i>name</i></code>** mark a
+  variable which may hold `void`; a plain `const` is the default.
 
 ## Errors
 
@@ -300,10 +300,11 @@ These rules are provisional, as errors as values are new.
   facts a reader needs as its payload's fields, not a message: the message
   is for whoever renders the problem.
 * **Throw a pickle; keep `cause` and `stack` out of it.** A new error's
-  cause and stack go in the braced form, `throw { <problem>, :cause }`.
+  cause and stack go in the braced form, <code>throw { <i>problem</i>, :cause
+  }</code>.
 * **Make an error with `new` only to keep or pass it before it is thrown**
-  (`new Error(<problem>, :cause)`): an error to throw at once is a `throw`
-  of its problem, whose stack then starts at the `throw`.
+  (<code>new Error(<i>problem</i>, :cause)</code>): an error to throw at once is
+  a `throw` of its problem, whose stack then starts at the `throw`.
 * **Catch narrowly:** a `try` around the one call which may fail, and a
   handler which looks at `e.problem` and throws `e` again when it is not one
   it handles.

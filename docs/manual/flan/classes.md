@@ -18,23 +18,26 @@ final class <i>name</i> { ... }
 
 Each member is on a line of its own, or ended by a `;`, and is one of:
 
-* An **instance variable**, `const <name>` or `const ?<name>`, with an
-  optional initializer, `= <expression>`.
-* The **constructor**, `constructor(<params>) <block>`, at most one.
-* A **public method**, `public <name>(<params>) <block>`, or `=>` and an
-  expression in place of the block. Its name is an identifier, or a string
-  literal for one which is not, as a method call names a method: that is how
-  a class defines a getter (`public "get size"()`) or an operator's method
-  (`public "op +"(other)`).
-* A **helper function**, `fn <name>(<params>) <block>`, or `=>` and an
-  expression in place of the block.
+* An **instance variable**, <code>const <i>name</i></code> or <code>const
+  ?<i>name</i></code>, with an optional initializer, <code>=
+  <i>expression</i></code>.
+* The **constructor**, <code>constructor(<i>params</i>) <i>block</i></code>, at
+  most one.
+* A **public method**, <code>public <i>name</i>(<i>params</i>)
+  <i>block</i></code>, or `=>` and an expression in place of the block. Its name
+  is an identifier, or a string literal for one which is not, as a method call
+  names a method: that is how a class defines a getter (`public "get size"()`)
+  or an operator's method (`public "op +"(other)`).
+* A **helper function**, <code>fn <i>name</i>(<i>params</i>)
+  <i>block</i></code>, or `=>` and an expression in place of the block.
 * A **static member**, the class's own rather than its objects': one of
   the forms above but the constructor, after the word `static`, or a
-  static block. A **static variable** is `static const <name>`, with an
-  optional initializer, a **static method** `static public
-  <name>(<params>) <block>`, a **static helper function** `static fn
-  <name>(<params>) <block>`, and a **static block** `static { <statements>
-  }`, any number of them (see [static members](#static-members)).
+  static block. A **static variable** is <code>static const <i>name</i></code>,
+  with an optional initializer, a **static method** <code>static public
+  <i>name</i>(<i>params</i>) <i>block</i></code>, a **static helper function**
+  <code>static fn <i>name</i>(<i>params</i>) <i>block</i></code>, and a **static
+  block** <code>static { <i>statements</i> }</code>, any number of them (see
+  [static members](#static-members)).
 
 The manual calls a class's own members **static** throughout: static
 variables, static methods, static helper functions, and static blocks. This
@@ -79,10 +82,10 @@ directly followed by a `(`.
 ## Instance variables
 
 An instance variable is declared by a `const` at the top level of the
-class's body: `const x`, or `const x = <expression>` with an initializer.
-`const ?x` declares one which may hold `void`, as a `const ?` declaration's
-variable may. The instance variables a class declares are its metadata,
-fixed by its text: each of its objects has the same ones, in the order
+class's body: `const x`, or <code>const x = <i>expression</i></code> with an
+initializer. `const ?x` declares one which may hold `void`, as a `const ?`
+declaration's variable may. The instance variables a class declares are its
+metadata, fixed by its text: each of its objects has the same ones, in the order
 declared.
 
 In the class's code (its constructor, its methods, and its helper
@@ -138,9 +141,9 @@ the constructor's own, as a function's is, and no other declaration in the
 constructor has an instance variable's name.
 
 The constructor's body assigns each other instance variable without an
-initializer with an assignment, `<name> = <expression>`, exactly once on
-every path through it: which the parser checks, as Java checks a `final`
-field. An assignment of an instance variable is a statement of the
+initializer with an assignment, <code><i>name</i> = <i>expression</i></code>,
+exactly once on every path through it: which the parser checks, as Java checks a
+`final` field. An assignment of an instance variable is a statement of the
 constructor's body, or of a block of an `if` there (and so on, an `if`'s
 blocks nested in an `if`'s); never inside a loop, a `try`, a named block,
 an expression, or a function. An `if` without an `else`, or one whose
@@ -173,11 +176,11 @@ gives the object.
 
 ## Methods
 
-A public method, `public <name>(<params>) <body>`, is what the class's
-objects answer to by name: `p.plus(q)` calls `p`'s `plus`. Its parameters
-and body are a function's; in its body, the object's instance variables and
-helper functions are in scope by name, and `this` is the object. A method's
-name is not a variable: inside the class, a method is called on `this`,
+A public method, <code>public <i>name</i>(<i>params</i>) <i>body</i></code>, is
+what the class's objects answer to by name: `p.plus(q)` calls `p`'s `plus`. Its
+parameters and body are a function's; in its body, the object's instance
+variables and helper functions are in scope by name, and `this` is the object. A
+method's name is not a variable: inside the class, a method is called on `this`,
 `this.plus(q)`, or on another object.
 
 No two methods have the same name, and no method is named like an instance
@@ -198,13 +201,13 @@ A method may be named by a string literal, as a method call may name one
 (`p."a b"()`), for a name which is not an identifier. With it, a class
 defines the methods the other forms call, under the names those forms use:
 
-* A **getter**, a method named `get <name>`: `p.size` calls `p`'s method
-  `get size`, as for any value. A getter takes no parameters, since a getter
-  call passes none.
-* An **operator's method**, named `op <operator>`, which the operator calls
-  on its left (or only) operand, as for any value: `op +`, `op -`, `op *`,
-  `op /`, `op %`, `op **`, `op <<`, `op >>`, `op &`, `op ^`, `op |`, `op !`,
-  and `op ~`; `op []` and `op ?[]` for the bracket forms, `op [..]` and
+* A **getter**, a method named <code>get <i>name</i></code>: `p.size` calls
+  `p`'s method `get size`, as for any value. A getter takes no parameters, since
+  a getter call passes none.
+* An **operator's method**, named <code>op <i>operator</i></code>, which the
+  operator calls on its left (or only) operand, as for any value: `op +`, `op
+  -`, `op *`, `op /`, `op %`, `op **`, `op <<`, `op >>`, `op &`, `op ^`, `op |`,
+  `op !`, and `op ~`; `op []` and `op ?[]` for the bracket forms, `op [..]` and
   `op [..!]` for the slice forms, `op ()` for a call of the object, and
   `op as` for the value's side of
   [`as`](./operators.md#the-coercion-operator-as). Where the operator passes
@@ -243,11 +246,11 @@ statement's is.
 
 ## Helper functions
 
-A helper function, `fn <name>(<params>) <body>`, is a function of the
-class's code: its constructor, methods, and helper functions call it by
-name. It is made for each object, as its methods are, with the object's
-instance variables, its other helper functions, and `this` in scope, and
-is a function like any other: a method may return it, or pass it on, and
+A helper function, <code>fn <i>name</i>(<i>params</i>) <i>body</i></code>, is a
+function of the class's code: its constructor, methods, and helper functions
+call it by name. It is made for each object, as its methods are, with the
+object's instance variables, its other helper functions, and `this` in scope,
+and is a function like any other: a method may return it, or pass it on, and
 it still operates on its own object.
 
 ```
@@ -295,11 +298,11 @@ initializers) is its objects', in which the instance variables and helper
 functions are named so. Neither names the other's by bare name: the
 class's code names the state of only the object it is the code of, as an
 object's names only its own. An object's code reaches its class's static
-side with a [class-side reference](#class-side-references), `class.<name>`
-(`class.ORIGIN`, `class.origin()`), and any of the class's code reaches it
-through the class's own name (`Point.ORIGIN`, `Point.origin()`), which
-inside the class's body reaches its static variables and static helper
-functions too; or, for its methods only, as `this.class`.
+side with a [class-side reference](#class-side-references),
+<code>class.<i>name</i></code> (`class.ORIGIN`, `class.origin()`), and any of
+the class's code reaches it through the class's own name (`Point.ORIGIN`,
+`Point.origin()`), which inside the class's body reaches its static variables
+and static helper functions too; or, for its methods only, as `this.class`.
 Every bare name means the one thing everywhere in the class:
 no two of the instance variables, helper functions, static variables, and
 static helper functions have the same name.
@@ -332,11 +335,11 @@ const o = Point.origin()
 ### Static variables
 
 A static variable is declared by a `static const` in the class's body,
-`static const x` or `static const ?x`, with an optional initializer, `=
-<expression>`. Its value is the class's, one for the class, never changing
-after it is assigned, and only the class's own code reads it: its static
-code by its bare name, and any of its code through a reference to the class
-(see [class-side references](#class-side-references)).
+`static const x` or `static const ?x`, with an optional initializer, <code>=
+<i>expression</i></code>. Its value is the class's, one for the class, never
+changing after it is assigned, and only the class's own code reads it: its
+static code by its bare name, and any of its code through a reference to the
+class (see [class-side references](#class-side-references)).
 
 Every static variable is assigned exactly once, when the class is made, and
 never changes after:
@@ -350,9 +353,9 @@ anywhere else.
 
 ### Static blocks
 
-A static block, `static { <statements> }`, is code which runs once, when
-the class is made, as a block does, with `this` the class. A class has any
-number of them. Each is a block of its own: what it declares is its own,
+A static block, <code>static { <i>statements</i> }</code>, is code which runs
+once, when the class is made, as a block does, with `this` the class. A class
+has any number of them. Each is a block of its own: what it declares is its own,
 and the next one does not see it.
 
 A class's **static initialization** is its static variables' initializers
@@ -392,11 +395,11 @@ $ flan --eval 'class Counter {
 ```
 
 A static block assigns a static variable without an initializer with an
-assignment, `<name> = <expression>`, exactly once on every path through the
-static initialization, as the constructor assigns an instance variable
-(see [the constructor](#the-constructor)): the assignment is a statement of
-a static block's body, or of a block of an `if` there (and so on), never
-inside a loop, a `try`, a named block, an expression, or a function. The
+assignment, <code><i>name</i> = <i>expression</i></code>, exactly once on every
+path through the static initialization, as the constructor assigns an instance
+variable (see [the constructor](#the-constructor)): the assignment is a
+statement of a static block's body, or of a block of an `if` there (and so on),
+never inside a loop, a `try`, a named block, an expression, or a function. The
 paths run through the static blocks in order, as one: a variable which one
 block assigns is assigned for the blocks after it, and a second assignment
 of it, in the same block or a later one, is an error. A static block comes
@@ -423,20 +426,20 @@ defined.
 
 ### Static methods
 
-A static method, `static public <name>(<params>) <body>`, is a method of
-the class: `Point.origin()` calls `Point`'s `origin`. Its name is an
-identifier or a string literal, as a method's is, so that a class defines
-a getter of its own (`static public "get count"()`, which `Point.count`
-calls), or an operator's method on its own side, under the same rules as a
-method of an object's: those an object may define, and `op as from`, the
-class's side of the [coercion operator](./operators.md#the-coercion-operator-as),
-which takes one argument, the value to convert. A class's other methods,
-those every class has (`name`, `superclass`, `op new`, `op instanceof
-from`, and those every object has), are found first, and no static method
-has one's name. No two static methods have the same name, and none is
-named like a static variable or a static helper function. A static method
-and a method of the class's objects may have the same name: they are
-methods of different objects.
+A static method, <code>static public <i>name</i>(<i>params</i>)
+<i>body</i></code>, is a method of the class: `Point.origin()` calls `Point`'s
+`origin`. Its name is an identifier or a string literal, as a method's is, so
+that a class defines a getter of its own (`static public "get count"()`, which
+`Point.count` calls), or an operator's method on its own side, under the same
+rules as a method of an object's: those an object may define, and `op as from`,
+the class's side of the [coercion
+operator](./operators.md#the-coercion-operator-as), which takes one argument,
+the value to convert. A class's other methods, those every class has (`name`,
+`superclass`, `op new`, `op instanceof from`, and those every object has), are
+found first, and no static method has one's name. No two static methods have the
+same name, and none is named like a static variable or a static helper function.
+A static method and a method of the class's objects may have the same name: they
+are methods of different objects.
 
 ```
 $ flan --eval 'class Celsius {
@@ -451,22 +454,23 @@ $ flan --eval 'class Celsius {
 
 ### Static helper functions
 
-A static helper function, `static fn <name>(<params>) <body>`, is a
-function of the class's static code, made once, with the class as `this`
-and the static variables in scope, as a helper function is made for each
-object with the object's. It is a function like any other.
+A static helper function, <code>static fn <i>name</i>(<i>params</i>)
+<i>body</i></code>, is a function of the class's static code, made once, with
+the class as `this` and the static variables in scope, as a helper function is
+made for each object with the object's. It is a function like any other.
 
 ### Class-side references
 
-In an object's code, `class.<name>` and `class.<name>(<args>)` are a
-getter call and a method call (as on any value) whose target is the class
-whose body they are written in, the nearest one where one class statement
-is inside another's code. Each is a **class-side reference**, which
-reaches the class's private state too: where the class object has no
-method the call would call, `class.x` gives the static variable `x`'s value,
-or the static helper function `x`, and `class.m(<args>)` calls the static
-helper function `m`. So what `class.x` reaches is resolved from the
-class's body, at parse time, in this order:
+In an object's code, <code>class.<i>name</i></code> and
+<code>class.<i>name</i>(<i>args</i>)</code> are a getter call and a method call
+(as on any value) whose target is the class whose body they are written in, the
+nearest one where one class statement is inside another's code. Each is a
+**class-side reference**, which reaches the class's private state too: where the
+class object has no method the call would call, `class.x` gives the static
+variable `x`'s value, or the static helper function `x`, and
+<code>class.m(<i>args</i>)</code> calls the static helper function `m`. So what
+`class.x` reaches is resolved from the class's body, at parse time, in this
+order:
 
 1. The getter `get x` of the class object, if it has one: a static getter
    the class defines (`static public "get x"()`), or one every class has
@@ -474,8 +478,8 @@ class's body, at parse time, in this order:
 2. Otherwise, the static variable or static helper function `x`.
 3. Otherwise, nothing, which is a syntax error.
 
-And `class.m(<args>)` calls the static method `m` (or one every class
-has), or otherwise the static helper function `m`, or else is a syntax
+And <code>class.m(<i>args</i>)</code> calls the static method `m` (or one every
+class has), or otherwise the static helper function `m`, or else is a syntax
 error. A call of an operator's method, written with its name
 (`class."op ()"(x)`), is that call, whatever the class defines.
 
@@ -576,17 +580,19 @@ class P {}
 
 ## Objects
 
-`new <class>(<args>)` calls the class's `op new` (its metaclass's method, which
-the class defines with its constructor), which makes a fresh object with an
-`iota` of its own named the class's name, assigns its instance variables (by the
-constructor's parameters, then the initializers, then the rest of the
-constructor), and gives it. A class with no constructor takes no arguments.
+<code>new <i>class</i>(<i>args</i>)</code> calls the class's `op new` (its
+metaclass's method, which the class defines with its constructor), which makes a
+fresh object with an `iota` of its own named the class's name, assigns its
+instance variables (by the constructor's parameters, then the initializers, then
+the rest of the constructor), and gives it. A class with no constructor takes no
+arguments.
 
 An object of a class is an [object](../runtime/object.md): it is compared,
 ordered, and hashed by identity, equal only to itself. It has the
 universal methods, and its class's public methods. `.class` is its class,
-`<object> instanceof <class>` is `true` of its class and `Object`, and a
-class's `.name` is its name (`@Point`) and `.superclass` is `Object`.
+<code><i>object</i> instanceof <i>class</i></code> is `true` of its class and
+`Object`, and a class's `.name` is its name (`@Point`) and `.superclass` is
+`Object`.
 
 ```
 $ flan --eval 'class P { const x; constructor(x) {} }; const p = new P(1); => [p instanceof P, p.class.name, P.superclass.name, p == p, p == new P(1)]'
@@ -752,7 +758,7 @@ is broken:
 * ``Cannot assign to static variable `<name>` outside a static block.``
 * ``Cannot use `class.<name>` in the class's static code.``
 * ``Cannot use `<target>.<name>`: class `<class>` has no static method,
-  static variable, or static helper function `<name>`.``, where `<target>`
+  static variable, or static helper function `<name>`.``, where _target_
   is `class` or the class's name.
 * ``Cannot assign to `class.<name>`.``
 

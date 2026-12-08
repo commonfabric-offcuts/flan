@@ -147,11 +147,11 @@ its `.type` is `@blob`, a `blob` has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/evaluation.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
-* `<value> as Array` -- The method `op as`, of one argument, which the
-  [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
-  calls, and a [spread](../flan/operators.md#spreads-and-as) of a blob uses:
-  given the class `Array`, the blob's bytes, in order, each an `int`, as `[i]` and
-  `forEach` give them, so `#0x[01ff] as Array` is `[1, 255]`. Given
+* <code><i>value</i> as Array</code> -- The method `op as`, of one argument,
+  which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
+  `as` calls, and a [spread](../flan/operators.md#spreads-and-as) of a blob
+  uses: given the class `Array`, the blob's bytes, in order, each an `int`, as
+  `[i]` and `forEach` give them, so `#0x[01ff] as Array` is `[1, 255]`. Given
   anything else, `op as` produces `void`, which is no answer. (An array of
   bytes converts back with `as Blob`; see [`array`](./array.md#methods).)
 * `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,

@@ -54,12 +54,13 @@ Every file has a header comment stating what it is for, except four kinds:
   comment is the file's documentation, and what a header would state goes
   there instead, so far as it is contract. A second export, or module-level code
   that does more than serve the one, and the file has a header again. A
-  benchmark file (`<Subject>.bench.js`) is a set of cases, and has one.
-* A unit test file (`<Subject>.test.js`), whose name and `describe()`s state
-  what it tests. One that does something its name would not suggest (runs the
-  conformance cases through the library, checks two read modes against each
-  other) has a header stating it. A helper module under `test/` is an ordinary
-  file.
+  benchmark file (<code><i>Subject</i>.bench.js</code>) is a set of cases, and
+  has one.
+* A unit test file (<code><i>Subject</i>.test.js</code>), whose name and
+  `describe()`s state what it tests. One that does something its name would not
+  suggest (runs the conformance cases through the library, checks two read modes
+  against each other) has a header stating it. A helper module under `test/` is
+  an ordinary file.
 * A re-export barrel, a package's `index.js`; the package's `README.md`
   states what the package is for.
 * A test fixture whose content is the point, since a header would be part of
@@ -79,36 +80,37 @@ A JS tree (such as `src/flan-js`) is a set of packages under the umbrella
 name `@this`: one directory per package, named for the package
 (`fval-syntax/` is `@this/fval-syntax`). Each package has:
 
-* `package.json`: `"name": "@this/<pkg>"`, `"exports": { ".": "./index.js" }`,
-  `"imports": { "#x/*": "./export/*.js", "#p/*": "./private/*.js" }`, and
-  `"dependencies"` naming exactly the `@this/*` packages its runtime code
-  imports, each as `"*"`.
+* `package.json`: <code>"name": "@this/<i>pkg</i>"</code>, `"exports": { ".":
+  "./index.js" }`, `"imports": { "#x/*": "./export/*.js", "#p/*":
+  "./private/*.js" }`, and `"dependencies"` naming exactly the `@this/*`
+  packages its runtime code imports, each as `"*"`.
 * `index.js`: the entry point, one `export { Name } from '#x/Name';` line per
   exported class. An umbrella package such as `@this/flan` instead
-  re-exports other packages' entry points, `export * from '@this/<pkg>';`.
+  re-exports other packages' entry points, <code>export &#42; from
+  '@this/<i>pkg</i>';</code>.
 * `export/`: the classes the package exports, one per file.
 * `private/`: classes used only within the package. Present only when there is
   something to put in it.
-* `test/`: the package's unit tests, `<Subject>.test.js`.
-* `bench/`: the package's benchmark cases, `<Subject>.bench.js`, each
-  exporting `CASES` for the runner in `src/tester/bench/`. Present only when
-  there is something to put in it.
+* `test/`: the package's unit tests, <code><i>Subject</i>.test.js</code>.
+* `bench/`: the package's benchmark cases, <code><i>Subject</i>.bench.js</code>,
+  each exporting `CASES` for the runner in `src/tester/bench/`. Present only
+  when there is something to put in it.
 * `bin/`: CLI entry points, for a package that has them (`@this/fvi`).
 * `README.md`: a sentence or two on what the package is for.
 
 Imports name what they import by where it lives: a sibling in the same package
-as `#x/<Name>` (exported) or `#p/<Name>` (private), and another package only
-by its entry point, `@this/<pkg>`. A test (or a benchmark, under `bench/`) may
-also import its own package's entry point and privates, and any other
-package's entry point. The dependency
-checker (`src/tester/lint/check-deps.js`, run by `scripts/dev-lint`) enforces
-all of this: every import resolves; no circular dependencies between files,
-and none between packages; no reaching into another package's files; an
-entry point re-exports only its own `export/` files or other entry points; and
-each `package.json` declares exactly the `@this/*` packages that the package's
-runtime files import (test-only and benchmark-only imports need no entry,
-since the built tree makes every package available to every test and
-benchmark).
+as <code>#x/<i>Name</i></code> (exported) or <code>#p/<i>Name</i></code>
+(private), and another package only by its entry point,
+<code>@this/<i>pkg</i></code>. A test (or a benchmark, under `bench/`) may also
+import its own package's entry point and privates, and any other package's entry
+point. The dependency checker (`src/tester/lint/check-deps.js`, run by
+`scripts/dev-lint`) enforces all of this: every import resolves; no circular
+dependencies between files, and none between packages; no reaching into another
+package's files; an entry point re-exports only its own `export/` files or other
+entry points; and each `package.json` declares exactly the `@this/*` packages
+that the package's runtime files import (test-only and benchmark-only imports
+need no entry, since the built tree makes every package available to every test
+and benchmark).
 
 Registration across packages is explicit: one package hooks into another
 (as a hash algorithm registers with `BaseFabricValue`) during an `init()`
@@ -123,8 +125,8 @@ static blocks.
 `@this` is the development-time umbrella. A library distribution renames it by
 rewriting package names and import specifiers mechanically; nothing else in
 the source depends on the spelling. The build (`scripts/dev-build`) assembles
-a tree as `out/<tree>/node_modules/@this/<pkg>/`, so Node resolves `@this/*`
-the ordinary way; see `docs/development/building.md`.
+a tree as <code>out/<i>tree</i>/node&#95;modules/@this/<i>pkg</i>/</code>, so
+Node resolves `@this/*` the ordinary way; see `docs/development/building.md`.
 
 ## Runtime neutrality
 
@@ -229,11 +231,11 @@ type lacks is reported. Type syntax inside the braces is TypeScript's:
 inline type assertion, `/** @type {X} */ (expr)`, is acceptable where the
 compiler cannot follow what the code establishes. A test file marks each
 deliberate type error, such as a wrong argument passed to assert that the
-library rejects it, with `// @ts-expect-error: <reason>` on the line before it,
-always with a reason. That is the only `@ts-` comment the source carries: no
-other one anywhere, and no `@ts-expect-error` outside tests. Two patterns of
-diagnostic, each instance of which only a cast or a redundant guard would
-silence, are suppressed as a whole by policy in
+library rejects it, with <code>// @ts-expect-error: <i>reason</i></code> on the
+line before it, always with a reason. That is the only `@ts-` comment the source
+carries: no other one anywhere, and no `@ts-expect-error` outside tests. Two
+patterns of diagnostic, each instance of which only a cast or a redundant guard
+would silence, are suppressed as a whole by policy in
 `src/tester/typecheck/filter-diagnostics.js`, rather than annotated at each
 instance.
 
@@ -346,7 +348,7 @@ hold that state, as a `CharStream` holds its buffer and its position. Its
 methods are instance methods that use the instance's fields, not static
 methods or module-level functions that pass the state to one another as
 arguments. A class of only static methods is for functions that share no
-state, such as `StringUtil` (a `<Name>Util` class; see
+state, such as `StringUtil` (a <code><i>Name</i>Util</code> class; see
 [class naming](#class-naming)). Where code uses another structure because a
 measurement showed that an instance costs too much, a comment at the class
 states that, with the measurement.
@@ -362,19 +364,21 @@ its own way of writing a tag.
 
 ## Class naming
 
-* `Base<Name>`: an abstract base class. Methods for subclasses to fill in are
-  named `_impl_<name>()` (see below) and throw if the base implementation is
-  reached.
-* `Intf<Name>`: an interface, used with `@interface` and `@implements` and as
-  the declared type of variables and properties.
-* `Type<Name>`: a `@typedef`, used to annotate arguments and properties.
-* `<Name>Util`: a utility class with only `static` methods, never instantiated.
-* `Fabric<Name>`: a data model class, that is a value type, named for its type
-  (`FabricInt` for `int`, `FabricRecord` for `record`), with the prefix the
-  data model classes of the Common Fabric
+* <code>Base<i>Name</i></code>: an abstract base class. Methods for subclasses
+  to fill in are named <code>&#95;impl&#95;<i>name</i>()</code> (see below) and
+  throw if the base implementation is reached.
+* <code>Intf<i>Name</i></code>: an interface, used with `@interface` and
+  `@implements` and as the declared type of variables and properties.
+* <code>Type<i>Name</i></code>: a `@typedef`, used to annotate arguments and
+  properties.
+* <code><i>Name</i>Util</code>: a utility class with only `static` methods,
+  never instantiated.
+* <code>Fabric<i>Name</i></code>: a data model class, that is a value type,
+  named for its type (`FabricInt` for `int`, `FabricRecord` for `record`), with
+  the prefix the data model classes of the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project have.
-* `Flan<Name>`: a class of the library implementation itself, not a value
-  (`FlanError`, `FlanSyntaxError`). A machinery class (a parser, a
+* <code>Flan<i>Name</i></code>: a class of the library implementation itself,
+  not a value (`FlanError`, `FlanSyntaxError`). A machinery class (a parser, a
   writer, an error) that has a project prefix has this one, and one without
   a prefix has none (`BaseParser`, `TextSink`). The two prefixes never mix.
 
@@ -394,15 +398,16 @@ outside could tell, and the code does neither.
 
 ### Prefixes
 
-* `_impl_<name>()`: declared by a base class, either abstract or with a default
-  implementation, for subclasses to override. Called only by the defining base
-  class. Members _not_ so marked are effectively `final`.
-* `_model_<name>()`: a type's table of Flan's methods, as the manual defines
-  them. A value class defines one method member per method its type has,
-  named `_model_` and then the method's name, and declaring exactly the
-  parameters Flan's method takes, since the runtime takes the arity from the
-  function's `length`. An optional argument is a parameter with a default of
-  `null`, declared to the base class with `_prot_optArgs()`;
+* <code>&#95;impl&#95;<i>name</i>()</code>: declared by a base class, either
+  abstract or with a default implementation, for subclasses to override. Called
+  only by the defining base class. Members _not_ so marked are effectively
+  `final`.
+* <code>&#95;model&#95;<i>name</i>()</code>: a type's table of Flan's methods,
+  as the manual defines them. A value class defines one method member per method
+  its type has, named `_model_` and then the method's name, and declaring
+  exactly the parameters Flan's method takes, since the runtime takes the arity
+  from the function's `length`. An optional argument is a parameter with a
+  default of `null`, declared to the base class with `_prot_optArgs()`;
   keyword arguments, which the member receives as a `Map` after its
   positional parameters, are declared with `_prot_keywordArgs()` and taken by
   a last parameter with a default of `null`; and a member returns `null` when
@@ -426,14 +431,14 @@ outside could tell, and the code does neither.
   value other than `this`; the linter checks. Plain-named members on the
   value classes are the implementation API, and may return host-language
   values (a JS `number` for `length`, a `string` for `tag`, and so on).
-* `_prot_<name>()`: defined by a base class for subclasses to call; neither
-  overridden nor used outside the class hierarchy. Effectively `protected
-  final`.
-* `_testing_<name>()`: exists only to let unit tests break encapsulation. Only
-  test files may call it, and the linter checks.
-* `_unsafe_<name>()`: skips a copy that keeps an immutable value safe, on a
-  promise its caller must keep: lending out what the value holds, to a caller
-  that only reads it and neither keeps nor exposes it
+* <code>&#95;prot&#95;<i>name</i>()</code>: defined by a base class for
+  subclasses to call; neither overridden nor used outside the class hierarchy.
+  Effectively `protected final`.
+* <code>&#95;testing&#95;<i>name</i>()</code>: exists only to let unit tests
+  break encapsulation. Only test files may call it, and the linter checks.
+* <code>&#95;unsafe&#95;<i>name</i>()</code>: skips a copy that keeps an
+  immutable value safe, on a promise its caller must keep: lending out what the
+  value holds, to a caller that only reads it and neither keeps nor exposes it
   (`FabricBlob._unsafe_borrowBuffer()`), or taking over what the caller hands
   in, which the caller must never use again
   (`FabricBlob._unsafe_adoptBuffer()`). Only the files listed in
@@ -442,11 +447,12 @@ outside could tell, and the code does neither.
 
 ### Morphemes
 
-* `<thing>From<thing>()`: the pattern for conversions, phrased with "from" so
-  that in `foo = fooFromBar(bar)` each name sits next to its label.
-* `*Else<thing>()`: the method has an alternative outcome, which the name
-  joins on with `else`: `evaluateElseNull()` evaluates, or else returns
-  `null`. The connector is `else` and not `or`, since with `or` it is
+* <code><i>thing</i>From<i>thing</i>()</code>: the pattern for conversions,
+  phrased with "from" so that in `foo = fooFromBar(bar)` each name sits next to
+  its label.
+* <code>&#42;Else<i>thing</i>()</code>: the method has an alternative outcome,
+  which the name joins on with `else`: `evaluateElseNull()` evaluates, or else
+  returns `null`. The connector is `else` and not `or`, since with `or` it is
   ambiguous what the alternative binds to (`getFooOrNull` could be a getter
   of a thing called "foo or null"). What follows `else` names the actual
   thing returned or done: `ElseNull` for a method that returns `null`,
@@ -456,15 +462,16 @@ outside could tell, and the code does neither.
 * `*OrNull*`: in a parameter's position, the method accepts a nullable value
   without treating `null` as an error: `fooFromStringOrNull()` accepts `null`
   and always returns a `foo`.
-* `mustBe<thing>()`: a `static` method that checks its argument's type and
-  returns it, or an instance method that checks `this`. Both throw on mismatch.
+* <code>mustBe<i>thing</i>()</code>: a `static` method that checks its
+  argument's type and returns it, or an instance method that checks `this`. Both
+  throw on mismatch.
 
 ## Testing
 
-Unit tests live in each package's `test/`, in files named `<Subject>.test.js`,
-and use Jest's `describe()`, `test()`, and `expect()`. Disabled (`.skip`) and
-focused (`.only`) tests are lint errors. The same test files run in Node and,
-via Playwright, in Chromium; see "Testing" in
+Unit tests live in each package's `test/`, in files named
+<code><i>Subject</i>.test.js</code>, and use Jest's `describe()`, `test()`, and
+`expect()`. Disabled (`.skip`) and focused (`.only`) tests are lint errors. The
+same test files run in Node and, via Playwright, in Chromium; see "Testing" in
 [building](../building.md#testing).
 
 Tests that are clearly about one class are in a file named for that class, in
@@ -475,7 +482,7 @@ error class has) are in a file named in lowerCamel for what they test
 (`roundTrips.test.js`), with the header comment described under
 [file header comments](#file-header-comments). A helper that tests in several
 packages share is a module of the test tooling, under `src/tester/unit/`,
-which tests import as `flan-tester/unit/<name>.js`.
+which tests import as <code>flan-tester/unit/<i>name</i>.js</code>.
 
 ## Errors
 

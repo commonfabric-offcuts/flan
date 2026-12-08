@@ -131,8 +131,8 @@ output syntax".
   followed by each element starting a new line, and finally the closing
   indicator on its own line. Each layer of structure nesting increases the
   indentation by the indentation amount: two spaces, unless the writer is
-  given another (`fvi`'s `--write-format=fval1:indent=<n>`, or the `indent`
-  keyword argument of a data format's
+  given another (`fvi`'s <code>--write-format=fval1:indent=<i>n</i></code>, or
+  the `indent` keyword argument of a data format's
   [`write`](../../runtime/data-formats.md#the-print-keyword-arguments)).
   The amount does not change what the text reads as.
 

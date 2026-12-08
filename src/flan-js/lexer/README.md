@@ -13,10 +13,10 @@ grammar.
 through). The first is `errors`:
 
 * `located` (the default): a syntax error carries the line and column where it
-  was found, in its message (`<path>:<line>:<column>: <message>`) and as `line`
-  and `column`. To work them out when an error needs them, the stream keeps the
-  text of the top-level value being read, so memory is bounded by the longest
-  value.
+  was found, in its message (<code><i>path</i>:<i>line</i>:<i>column</i>:
+  <i>message</i></code>) and as `line` and `column`. To work them out when an
+  error needs them, the stream keeps the text of the top-level value being read,
+  so memory is bounded by the longest value.
 * `minimal`: a syntax error's message is the bare message text, and its
   `line` and `column` are `null`; the stream keeps only its buffer, bounded
   by a chunk plus the longest token.

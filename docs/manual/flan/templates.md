@@ -56,8 +56,8 @@ const greeting = ```
   past it, and then `minWidth` pads it with spaces on the right. A
   `maxWidth` less than the `minWidth` is an error, and so is a keyword the
   hole does not take.
-* **Directives.** A hole may be named, `$<name>{...}`, the name an
-  identifier directly after the `$`, for how its value is rendered:
+* **Directives.** A hole may be named, <code>&#36;<i>name</i>{...}</code>, the
+  name an identifier directly after the `$`, for how its value is rendered:
 
   * `quote` renders a `string` as an FVAL1 string literal, quotes and
     escapes included; a value of another type is an error.

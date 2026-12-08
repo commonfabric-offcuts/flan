@@ -4,11 +4,11 @@ Runtime library: breakers
 A breaker is the [`object`](./object.md) that a
 [`block`](../flan/blocks.md#named-blocks-and-break) makes for the evaluation
 of its block: calling its method `break` ends that evaluation at once, and
-the `block` produces what the call gives it. `break <name> => <expression>`
-and `break <name> => void` are such calls, and `breaker <name>` is the
-breaker itself, as a value. The blocks a `while` and a function that uses
-`return` are made of have breakers too, which `break`, `continue`, and
-`return` call.
+the `block` produces what the call gives it. <code>break <i>name</i> =>
+<i>expression</i></code> and <code>break <i>name</i> => void</code> are such
+calls, and <code>breaker <i>name</i></code> is the breaker itself, as a value.
+The blocks a `while` and a function that uses `return` are made of have breakers
+too, which `break`, `continue`, and `return` call.
 
 ## The value
 
@@ -26,9 +26,9 @@ but only a live one can break.
 
 Besides [an object's](./object.md#methods):
 
-* `.break()`, `.break(<value>)` -- Ends the evaluation of the `block` which
-  made this breaker, which then produces the value, or `void` if none is
-  given. It never returns: whatever was being evaluated inside that
+* `.break()`, <code>.break(<i>value</i>)</code> -- Ends the evaluation of the
+  `block` which made this breaker, which then produces the value, or `void` if
+  none is given. It never returns: whatever was being evaluated inside that
   `block`, however deeply, is abandoned, including any inner `block`. If
   the breaker is finished, it is a
   [runtime error](../flan/errors.md#runtime-error-catalog), located at the
@@ -54,9 +54,9 @@ the breaker of the program as a whole, made when the vat is. `flan` and
 program at once, from wherever it is called, and the context ends with an
 exit status:
 
-* `.break()`, `.break(<status>)` -- Ends the program, with the status, an
-  `int` from 0 to 255, or 0 if none is given. A status of another type, or
-  outside that range, is a
+* `.break()`, <code>.break(<i>status</i>)</code> -- Ends the program, with the
+  status, an `int` from 0 to 255, or 0 if none is given. A status of another
+  type, or outside that range, is a
   [runtime error](../flan/errors.md#runtime-error-catalog), located at the
   argument, and ends nothing.
 

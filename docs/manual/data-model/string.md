@@ -308,12 +308,12 @@ a string's `.type` is `@string`, a string has:
   bracket form calls it in place of `op []` where it stands in a position
   which [accepts `void`](../flan/evaluation.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
-* `<value> as Array` -- The method `op as`, of one argument, which the
-  [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
-  calls, and a [spread](../flan/operators.md#spreads-and-as) of a string uses:
-  given the class `Array`, the string's code points, in order, each a one-code-point
-  `string`, as `[i]` and `forEach` give them (a lone surrogate is one), so
-  `"a😀b" as Array` is `["a", "😀", "b"]` and `[..."ab", "c"]` is
+* <code><i>value</i> as Array</code> -- The method `op as`, of one argument,
+  which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
+  `as` calls, and a [spread](../flan/operators.md#spreads-and-as) of a string
+  uses: given the class `Array`, the string's code points, in order, each a
+  one-code-point `string`, as `[i]` and `forEach` give them (a lone surrogate is
+  one), so `"a😀b" as Array` is `["a", "😀", "b"]` and `[..."ab", "c"]` is
   `["a", "b", "c"]`. Given anything else, `op as` produces `void`, which is
   no answer. (An array of one-code-point strings converts back with
   `as String`; see [`array`](./array.md#methods).)

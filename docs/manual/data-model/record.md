@@ -267,12 +267,12 @@ a record's `.type` is `@record`, a record has:
   of the given keys (each a `symbol`, or a `string` naming the key). It takes
   any number of arguments, none included; a key the record lacks is no
   matter.
-* `<value> as Array` -- The method `op as`, of one argument, which the
-  [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
-  calls, and an [array spread](../flan/operators.md#spreads-and-as) of a
+* <code><i>value</i> as Array</code> -- The method `op as`, of one argument,
+  which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
+  `as` calls, and an [array spread](../flan/operators.md#spreads-and-as) of a
   record uses: given the class `Array`, the record's properties, in key order, each
-  a record `{ key: <symbol>, value: <value> }`, so `{ b: 2, a: 1 } as
-  @array` is `[{ key: @a, value: 1 }, { key: @b, value: 2 }]`. Given
+  a record <code>{ key: <i>symbol</i>, value: <i>value</i> }</code>, so `{ b: 2,
+  a: 1 } as @array` is `[{ key: @a, value: 1 }, { key: @b, value: 2 }]`. Given
   anything else, `op as` produces `void`, which is no answer. (Such an
   array converts back with `as Record`; see [`array`](./array.md#methods).)
 

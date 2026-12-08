@@ -31,17 +31,17 @@ a stream it gives none for is not bound. A stream a
 
 Besides [an object's](./object.md#methods):
 
-* `.printStr(<string>)`, `.printStr(<string>, style: <style>)` -- Prints a
-  [`string`](../data-model/string.md)'s content as it is: no quotes, no
-  escapes, and nothing added, so no newline but one the string has. The
-  first argument must be a string, and one with an unpaired surrogate is an
-  error, since text is written as UTF-8. The optional
+* <code>.printStr(<i>string</i>)</code>, <code>.printStr(<i>string</i>, style:
+  <i>style</i>)</code> -- Prints a [`string`](../data-model/string.md)'s content
+  as it is: no quotes, no escapes, and nothing added, so no newline but one the
+  string has. The first argument must be a string, and one with an unpaired
+  surrogate is an error, since text is written as UTF-8. The optional
   [keyword argument](../flan/functions.md#keyword-arguments) `style` asks for
   the text to be [in a style](#the-style-of-a-printed-string).
-* `.writeBytes(<blob>)` -- Writes a [`blob`](../data-model/blob.md)'s
-  bytes as they are: nothing added, and in no style. (Where the evaluating
-  context has no way to write bytes to the stream, they go to it as text,
-  and must then be UTF-8.)
+* <code>.writeBytes(<i>blob</i>)</code> -- Writes a
+  [`blob`](../data-model/blob.md)'s bytes as they are: nothing added, and in no
+  style. (Where the evaluating context has no way to write bytes to the stream,
+  they go to it as text, and must then be UTF-8.)
 * `.close()` -- Closes the stream: after it, printing or writing to the
   stream is a [runtime error](../flan/errors.md#runtime-error-catalog),
   located at the call. Closing a closed stream does nothing. Any stream may
@@ -159,10 +159,10 @@ Besides [an object's](./object.md#methods):
 
 * `.readByte()` -- The next byte, as an [`int`](../data-model/int.md) from 0
   through 255, or `void` at the end of the input.
-* `.readBytes(<count>)` -- The next bytes, at most `<count>` of them, as a
-  [`blob`](../data-model/blob.md): fewer only at the end of the input, and
-  `void` if the input has already ended. `<count>` is an `int`, at least `0`;
-  with `0`, the result is an empty `blob`, and nothing is read.
+* <code>.readBytes(<i>count</i>)</code> -- The next bytes, at most _count_ of
+  them, as a [`blob`](../data-model/blob.md): fewer only at the end of the
+  input, and `void` if the input has already ended. _count_ is an `int`, at
+  least `0`; with `0`, the result is an empty `blob`, and nothing is read.
 * `.readAll()` -- The rest of the input, as a `blob`, empty if the input has
   already ended.
 * `.close()` -- Closes the stream: after it, reading from it is a

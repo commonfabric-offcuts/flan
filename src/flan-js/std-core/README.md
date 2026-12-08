@@ -8,9 +8,9 @@ vat's from (with the other `core:` sources and the data formats, which need
 the parsers and so are not here).
 `FabricIntrinsics` is the intrinsics object, whose methods the comparison,
 arithmetic, bitwise, and coercion (`as`) operators and the pickle, array, and record
-literals with expressions in them call (each `infix <operator>` method, and
-`pickle`, `array`, `emptyArray`, and `record`); it uses no state of a vat, so
-there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
+literals with expressions in them call (each <code>infix <i>operator</i></code>
+method, and `pickle`, `array`, `emptyArray`, and `record`); it uses no state of
+a vat, so there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
 `intrinsics` and a Flan AST's `Intrinsics` node evaluates to.
 `FabricOutputStream` is the output stream object, of class `OutputStream`, a
 place to print to (such as the standard output): a value of type `object`

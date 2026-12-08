@@ -18,8 +18,8 @@ The block evaluates its statements in order, each once, and then its
 result, and it produces the result's value; without a result, or if the
 result produces none, the block [produces
 `void`](./evaluation.md#producing-void). A
-result marked with a `?`, `=> ?<operand>`, is in a position which
-[accepts `void`](./evaluation.md#producing-void). The
+result marked with a `?`, <code>=> ?<i>operand</i></code>, is in a position
+which [accepts `void`](./evaluation.md#producing-void). The
 statements' own values are not used. A `=>` statement anywhere but last in a
 block is a syntax error, and so is one in a top-level program, which has no
 result. A block holds at least a statement or a result: `{}` is the empty
@@ -95,14 +95,15 @@ The expressions which begin with a reserved word, `if` and `else`, `block`,
 rules together:
 
 * **A `{` is a block.** A `{` after the word and what goes with it
-  (`if (<test>)`, `else`, `block <name>`, `while (<condition>)`,
-  `fn <name>(<params>)`, `try`, `catch (<name>)`, `finally`) always begins a
-  block, never a record (and after `throw`, a `{` always begins the braced
-  form of [`throw`](./try-and-throw.md#errors-as-values-try-and-throw)): `if (c)
-  {}`
-  is an empty block, and `if (c) { a: 1 }` is a syntax error inside the
-  block. A block is required there, but for `fn`, which takes `=>` and an
-  expression in its place as well.
+  (<code>if (<i>test</i>)</code>, `else`, <code>block <i>name</i></code>,
+  <code>while (<i>condition</i>)</code>, <code>fn
+  <i>name</i>(<i>params</i>)</code>, `try`, <code>catch (<i>name</i>)</code>,
+  `finally`) always begins a block, never a record (and after `throw`, a `{`
+  always begins the braced form of
+  [`throw`](./try-and-throw.md#errors-as-values-try-and-throw)): `if (c) {}` is
+  an empty block, and `if (c) { a: 1 }` is a syntax error inside the block. A
+  block is required there, but for `fn`, which takes `=>` and an expression in
+  its place as well.
 * **One line.** Where a line break ends a statement (in a top-level program or
   a block, outside every delimiter), it ends these forms too, so a `{` of
   theirs, and an `else`, must be on the same line as what comes before them:
@@ -171,18 +172,18 @@ break <i>name</i> => void
 
 A `block` makes a new breaker, an object of class `Breaker` (see
 [breakers](../runtime/breaker.md)), binds it for the block, and evaluates the
-block. While the block is being evaluated, `break <name> => <expression>`
-ends it at once with the expression's value, which must be a value: an
-expression which produces none there is an error, as for any argument; and
-`break <name> => void` ends it with `void`. A value marked with a `?`,
-`break <name> => ?<operand>`, ends it with the operand's value, or with
-`void` where the operand produces `void`, and is in a position which
-[accepts `void`](./evaluation.md#producing-void). If neither is evaluated, the
-`block` produces what its block produces. A `break` ends whatever is being
-evaluated inside the block, however deeply: the rest of an array, a call's
-other arguments, an `if`, a `while`, an inner `block` (a `break` of an outer
-block ends the inner `block` too, which produces nothing). A runtime error
-in the block is not caught: it goes on out of the `block`.
+block. While the block is being evaluated, <code>break <i>name</i> =>
+<i>expression</i></code> ends it at once with the expression's value, which must
+be a value: an expression which produces none there is an error, as for any
+argument; and <code>break <i>name</i> => void</code> ends it with `void`. A
+value marked with a `?`, <code>break <i>name</i> => ?<i>operand</i></code>, ends
+it with the operand's value, or with `void` where the operand produces `void`,
+and is in a position which [accepts `void`](./evaluation.md#producing-void). If
+neither is evaluated, the `block` produces what its block produces. A `break`
+ends whatever is being evaluated inside the block, however deeply: the rest of
+an array, a call's other arguments, an `if`, a `while`, an inner `block` (a
+`break` of an outer block ends the inner `block` too, which produces nothing). A
+runtime error in the block is not caught: it goes on out of the `block`.
 
 A `break` is named when an identifier and then a `=>` follow the word
 `break` directly; otherwise it is a loop's `break` (see [`while`](#while)),
@@ -196,24 +197,24 @@ where a line break ends a statement, a line break) means no argument (the
 `break` gives `void`), rather than an argument which produces `void`; a
 `void` which begins a larger expression (`void ?? 1`) is part of the value.
 
-**Breakers.** A `break <name>` is a call of the method `break` of the block's
-breaker, which is bound under the name `break <name>` (see
-[desugaring](./desugaring.md#escapes-and-loops)). That is not an identifier, so
-the plain `<name>` is not bound. `break`, `continue`, and `return` are made the
-same way, with breakers bound under `break break`, `break continue`, and
-`break return`. None of these names is an identifier, so no declaration or
-parameter written with an identifier can take one. A program can still name one
-with `#ident()`, to refer to it or to declare it, and gets the result of what it
-wrote: in a function whose body declares `const #ident("break return") = 5`, a
-later `return` calls `break` on `5`, which is the runtime error for an `int`,
-which has no such method. To have a breaker itself as a value, to pass it along,
-say, write `breaker <name>`. Once the `block` which made a breaker has finished,
-a call of its `break` is a runtime error (worded for a `return`, `break`, or
-`continue` by that keyword; see [errors](./errors.md)). A breaker is an
-identity-bearing object, so each `block` evaluated takes the next `iota`
-sequence number.
+**Breakers.** A <code>break <i>name</i></code> is a call of the method `break`
+of the block's breaker, which is bound under the name <code>break
+<i>name</i></code> (see [desugaring](./desugaring.md#escapes-and-loops)). That
+is not an identifier, so the plain _name_ is not bound. `break`, `continue`, and
+`return` are made the same way, with breakers bound under `break break`, `break
+continue`, and `break return`. None of these names is an identifier, so no
+declaration or parameter written with an identifier can take one. A program can
+still name one with `#ident()`, to refer to it or to declare it, and gets the
+result of what it wrote: in a function whose body declares `const #ident("break
+return") = 5`, a later `return` calls `break` on `5`, which is the runtime error
+for an `int`, which has no such method. To have a breaker itself as a value, to
+pass it along, say, write <code>breaker <i>name</i></code>. Once the `block`
+which made a breaker has finished, a call of its `break` is a runtime error
+(worded for a `return`, `break`, or `continue` by that keyword; see
+[errors](./errors.md)). A breaker is an identity-bearing object, so each `block`
+evaluated takes the next `iota` sequence number.
 
-A `block` and a `break` are [keyword forms](#keyword-forms). `<name>` is an
+A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is an
 identifier, not a reserved word.
 
 ```
@@ -246,17 +247,17 @@ Before each time round, it evaluates the condition, which must produce a
 and then the condition again; if it is `false`, the `while` ends, and
 produces `void`. Inside the block (and the condition), `break` (or
 `break void`) ends the `while` at once, with `void`, and
-`break <expression>` ends it with the expression's value (which must be a
-value, as with a named `break`), and `break ?<operand>` with the operand's
-value or `void`, as with a named `break`; `continue`
-ends the current time round at once, and the condition is evaluated again.
-A `break` or `continue` refers to the innermost `while` around it in the
-text within its own [function](./functions.md#functions): its scope stops at
-a function's boundary, so a function defined within a `while` cannot end it
-or go round it again (to end something from inside a function, name a
-[`block`](#named-blocks-and-break) around it and `break <name> => ...`).
-One with no `while` around it in its function is a syntax error (``Cannot
-use `break` outside a loop.``, or ``Cannot use `break` here: no loop
+<code>break <i>expression</i></code> ends it with the expression's value (which
+must be a value, as with a named `break`), and <code>break
+?<i>operand</i></code> with the operand's value or `void`, as with a named
+`break`; `continue` ends the current time round at once, and the condition is
+evaluated again. A `break` or `continue` refers to the innermost `while` around
+it in the text within its own [function](./functions.md#functions): its scope
+stops at a function's boundary, so a function defined within a `while` cannot
+end it or go round it again (to end something from inside a function, name a
+[`block`](#named-blocks-and-break) around it and <code>break <i>name</i> =>
+...</code>). One with no `while` around it in its function is a syntax error
+(``Cannot use `break` outside a loop.``, or ``Cannot use `break` here: no loop
 encloses it in this function.`` when a `while` encloses the function), and
 so is a value after `continue`. A `break`'s value follows the word directly, a
 whole expression, a `?:` included, and a keyword form without parentheses,

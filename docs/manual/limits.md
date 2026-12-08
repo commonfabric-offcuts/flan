@@ -53,8 +53,8 @@ The quoted forms have no length limit of their own.
 * An FVAL1 float literal that would round to an infinity, or a nonzero one that
   would round to zero, is a syntax error. Defined in:
   [`float`](./data-model/float.md#fval1-syntax).
-* A hole run `void * <N>` has `<N>` of at least 1, with no maximum. Defined in:
-  [`array`](./data-model/array.md#fval1-syntax).
+* A hole run <code>void &#42; <i>N</i></code> has _N_ of at least 1, with no
+  maximum. Defined in: [`array`](./data-model/array.md#fval1-syntax).
 * A JSON number too large in magnitude for a double is a syntax error, and one
   too small rounds to zero. Defined in: [JSON
   reading](./formats/json.md#reading).
@@ -488,8 +488,8 @@ carry its state from one time round to the next.
 
 * **The output width.** 50 through 10000 columns, or unlimited: see [the
   output width](./fvi/fvi-tty.md#the-output-width).
-* **Colors.** A palette's `xterm<N>` index is `0` through `255`, and an RGB
-  color has exactly three or six hex digits: see
+* **Colors.** A palette's <code>xterm<i>N</i></code> index is `0` through `255`,
+  and an RGB color has exactly three or six hex digits: see
   [colors](./fvi/fvi-tty.md#colors).
 * **The terminal query.** With a `colorMode` of `@auto`, `fvi` waits up to
   one second for a terminal that answers neither query: see [the color

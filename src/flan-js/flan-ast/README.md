@@ -10,12 +10,12 @@ for one which may bind it to `void`, which an optional argument desugars
 to; an assignment is a `VarSet`, with the `name` of a `let`'s variable, the
 `expr` whose value it is given, and `opt` for one which may give it `void`.
 A parsed program is a `Program`, the root of its tree: its `imports`
-(`Import`s, each binding names to what a source binds, `<scheme>:<path>`),
-around its `body`, an expression: a `Block` (a program `flan` runs), or a
-lone expression (`flan --eval`'s), or, for a top-level program (`fvi`'s), a
-`Function` of the function it emits its results with (`Function.EMIT_NAME`)
-and, if it runs against a value, that value. A `Program` is not an
-expression. An expression is one of:
+(`Import`s, each binding names to what a source binds,
+<code><i>scheme</i>:<i>path</i></code>), around its `body`, an expression: a
+`Block` (a program `flan` runs), or a lone expression (`flan --eval`'s), or, for
+a top-level program (`fvi`'s), a `Function` of the function it emits its results
+with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
+`Program` is not an expression. An expression is one of:
 
 * `Block`: definitions and statements in a scope of their own: its `vars`
   (`VarDef`s, each seeing those before it), then its `funcs` (named
@@ -24,8 +24,8 @@ expression. An expression is one of:
   statement), and an optional `breaker`, a name bound to a new breaker for
   the block, whose `break` ends the block early.
 * `VarRef`: a name the environment must bind, written as an identifier or as
-  `#ident("<name>")`; its static `referenceTextOf()` gives that written
-  form.
+  <code>#ident("<i>name</i>")</code>; its static `referenceTextOf()` gives that
+  written form.
 * `Literal`: a value in Flan, which is FVAL1's plus the broad tag forms
   FVAL1 cannot carry, with no format prefix.
 * `Call`: a call of the method `name` of the value of `target`, with
@@ -63,10 +63,10 @@ declaration before it, scoping being lexical. `FreeVariables.occurrencesOf()`
 gives the first variable node of each, with its span.
 
 Each node is also a value of the data model: a `FabricPickle` tagged
-`core.flan.ast.<ClassName>@1` (each class's `TAG`) whose payload is a record
-of the node's fields, as the manual's page on Flan AST types specifies, with
-an optional `span` (each node's `span` getter), each of whose fields is
-optional too, a node without a `path` inheriting the nearest enclosing
+<code>core.flan.ast.<i>ClassName</i>@1</code> (each class's `TAG`) whose payload
+is a record of the node's fields, as the manual's page on Flan AST types
+specifies, with an optional `span` (each node's `span` getter), each of whose
+fields is optional too, a node without a `path` inheriting the nearest enclosing
 node's. The classes add getters over those fields and no `_model_` members,
 so a node is equal to, and does just what, a plain pickle with its tag and
 payload does. No node keeps its source text; its span stands in for it.

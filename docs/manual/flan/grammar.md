@@ -26,8 +26,8 @@ variable, parameter, function, class, keyword, or block. Written where a
 name is wanted, one is a syntax error (``Cannot declare `<word>`: it is a
 reserved word.``, and the like); a name of any text at all, a reserved word
 included, can still be written
-[`#ident("<name>")`](./expressions.md#expressions). This table is the one
-list of them; the implementation's list is checked against it.
+[<code>#ident("<i>name</i>")</code>](./expressions.md#expressions). This table
+is the one list of them; the implementation's list is checked against it.
 
 | Kind | Words |
 |---|---|

@@ -41,10 +41,11 @@ An [identity-bearing
 object](../runtime/README.md#identity-bearing-objects) is written as `#`,
 its type's name, and in parentheses what tells it from others of its type:
 
-* An [`iota`](../runtime/iota.md) which has a name is `#iota(<name>)`, with
-  the name written as a record key is: as it is when it is an identifier
-  (`#iota(stdout)`), and quoted as a string otherwise. One with no name is
-  `#iota(<sequence>)`, with its sequence number in decimal: `#iota(0)`.
+* An [`iota`](../runtime/iota.md) which has a name is
+  <code>#iota(<i>name</i>)</code>, with the name written as a record key is: as
+  it is when it is an identifier (`#iota(stdout)`), and quoted as a string
+  otherwise. One with no name is <code>#iota(<i>sequence</i>)</code>, with its
+  sequence number in decimal: `#iota(0)`.
 * An [`object`](../runtime/object.md) is `#object(...)`, with what its
   `iota` is written with: `#object(iota)`, `#object(stdout)`. A function is
   written this way, like any other object, and so is an object of a

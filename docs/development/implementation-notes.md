@@ -194,20 +194,20 @@ as its `prelude` (`FlanParser.parseTopLevelProgram()`,
 `parseEvalProgram()`), then make the vat from the same resolution. The
 parser declares the prelude's names at the program's top before anything
 the program writes, so "declared twice" applies to them as to any import's;
-it resolves `<namespace>.<name>` (a prelude namespace's or the program's
-own) as it parses, which is why it needs the namespaces before the body.
-The `Program` keeps the prelude's imports the program refers to (by
+it resolves <code><i>namespace</i>.<i>name</i></code> (a prelude namespace's or
+the program's own) as it parses, which is why it needs the namespaces before the
+body. The `Program` keeps the prelude's imports the program refers to (by
 `FreeVariables.of(body)`), and each namespace import's bindings are those
 its references made: an import the program never refers to binds nothing it
 sees, and so is left out of the AST and binds nothing as it runs.
 
-A namespace import's reference `<namespace>.<name>` is a `VarRef` of the
-name `<namespace>.<name>`, which the import binds (once per name), so the
-translator, `FreeVariables`, `IgnoredResults`, and `ProgramChecks` treat it
-as any import's name; the parser resolves it by scope (`#declarationOf()`),
-so a nearer declaration of the namespace's name hides the namespace. The
-translator locates a namespace binding's missing name at the first
-reference to it.
+A namespace import's reference <code><i>namespace</i>.<i>name</i></code> is a
+`VarRef` of the name <code><i>namespace</i>.<i>name</i></code>, which the import
+binds (once per name), so the translator, `FreeVariables`, `IgnoredResults`, and
+`ProgramChecks` treat it as any import's name; the parser resolves it by scope
+(`#declarationOf()`), so a nearer declaration of the namespace's name hides the
+namespace. The translator locates a namespace binding's missing name at the
+first reference to it.
 
 The JS packages are layered for this: `@this/std-core` holds the object
 classes (streams, the intrinsics, and so on); `@this/std-builtins`, above
@@ -281,9 +281,9 @@ sources are records, data, and have no numbers.
 Some of the implementation is written in Flan, the same for every
 implementation: **system Flan**, in `src/flan-system/`, beside
 `flan-js` and `flan-rust` rather than in either. Each file is a
-module, `<name>.flan`: a Flan program as `flan` runs one, whose result is the
-record of its functions, and which names nothing from outside itself but
-what it imports, from the `core:` sources only (no `cap:`, so no
+module, <code><i>name</i>.flan</code>: a Flan program as `flan` runs one, whose
+result is the record of its functions, and which names nothing from outside
+itself but what it imports, from the `core:` sources only (no `cap:`, so no
 capabilities). Its functions are pure functions of their
 arguments. The directory's `README.md` states the format. The first
 module is `ttyPolicy`, the tools' decisions about an output from the tty
@@ -767,15 +767,15 @@ the errors the manual specifies, to the character, for those who want them.
   counts nothing until an error needs a location.
 * **Errors are the same errors.** Since the same code finds a problem either
   way, the message is the same; the located error prefixes it with
-  `<path>:<line>:<column>: `, as the manual's errors page specifies, and the
-  minimal one does not. Both carry the index of the value being read when
-  the document level was reading (`valueIndex`). The located mode's extra
-  work on an error is the counting, over the text of the value, with one
-  exception: the parser finds a duplicate key in an FVAL1 record literal only
-  at the record's `}` (a record with fewer properties than were written),
-  keeping no key positions along the way, so the located mode reads the record's
-  text again from its `{` (`CharStream.retainedTextFrom()`, the text the
-  locator keeps anyway) with a fresh parser to find the repeated key's
+  <code><i>path</i>:<i>line</i>:<i>column</i>: </code>, as the manual's errors
+  page specifies, and the minimal one does not. Both carry the index of the
+  value being read when the document level was reading (`valueIndex`). The
+  located mode's extra work on an error is the counting, over the text of the
+  value, with one exception: the parser finds a duplicate key in an FVAL1 record
+  literal only at the record's `}` (a record with fewer properties than were
+  written), keeping no key positions along the way, so the located mode reads
+  the record's text again from its `{` (`CharStream.retainedTextFrom()`, the
+  text the locator keeps anyway) with a fresh parser to find the repeated key's
   position; the minimal mode, which has no position to report, skips that.
   A unit test reads every input of the conformance suite both ways, whole
   and one character at a time, and checks the errors agree.

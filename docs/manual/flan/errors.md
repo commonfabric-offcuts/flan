@@ -36,12 +36,12 @@ A syntax error's message has the form
 <i>line</i>:<i>column</i>: <i>message</i>
 </pre>
 
-where `<line>` and `<column>` locate the problem in the text and `<message>` is
+where _line_ and _column_ locate the problem in the text and _message_ is
 one of the texts in the [syntax error catalog](#syntax-error-catalog) below.
 When the text came from a named source, such as a file, the message begins
-with that name and a colon instead: `<path>:<line>:<column>: <message>`. The
-location (path if any, line, and column) is also available to a program as
-data, apart from the message.
+with that name and a colon instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
+<i>message</i></code>. The location (path if any, line, and column) is also
+available to a program as data, apart from the message.
 
 A syntax error which a data format raises as a program runs (its `parse` or
 `read`, see [data formats](../runtime/data-formats.md)) is an
@@ -154,17 +154,18 @@ start of the bad number).
 When the parser requires something and does not find it, which of two messages
 it reports depends on whether a token is present in its place:
 
-* `Unexpected token `<token>`; expected <what>.` -- A token is present but is
-  not what is required. `<token>` is the token's source text. This is always
-  the report when a wrong token is present, even when what was required is a
-  single specific token (`{a}` reports ``Unexpected token `}`; expected `:`.``).
-* `Expected <what>.` -- Nothing is present: the text ends where something is
-  required (or, in a list of statements, a line break ends the expression
-  there). Also used for the cases of something missing right after a
+* `Unexpected token `<token><code>; expected <i>what</i>.</code> -- A token is
+  present but is not what is required. _token_ is the token's source text. This
+  is always the report when a wrong token is present, even when what was
+  required is a single specific token (`{a}` reports ``Unexpected token `}`;
+  expected `:`.``).
+* <code>Expected <i>what</i>.</code> -- Nothing is present: the text ends where
+  something is required (or, in a list of statements, a line break ends the
+  expression there). Also used for the cases of something missing right after a
   marker (after `@` in a symbol, after `#` in a pickle, and after `\u`),
   where the text that follows is not what the marker needs.
 
-`<what>` is drawn from one list of phrases, given in the catalog, so that the
+_what_ is drawn from one list of phrases, given in the catalog, so that the
 two messages name the same things in the same words. It is one required
 thing, or the two or three ways there are to go on where the token is (after
 an array element, `` `,` or `]` ``): it does not list everything the grammar
@@ -186,13 +187,13 @@ between the backticks instead, so a string shows with its double quotes, as in
 
 #### Something missing or out of place
 
-* `Unexpected token `<token>`; expected <what>.` -- A token which is not what
-  is required where it is. Located at the start of the token.
-* `Expected <what>.` -- Something required is missing at the end of the text
-  (or, where a phrase below states so, right after a marker). Located at the
-  end of the text, or as the phrase states.
+* `Unexpected token `<token><code>; expected <i>what</i>.</code> -- A token
+  which is not what is required where it is. Located at the start of the token.
+* <code>Expected <i>what</i>.</code> -- Something required is missing at the end
+  of the text (or, where a phrase below states so, right after a marker).
+  Located at the end of the text, or as the phrase states.
 
-`<what>` is one of the following, each used in the situation it describes:
+_what_ is one of the following, each used in the situation it describes:
   * `` `,` or `]` `` -- after an array element, when neither follows; in a
     program, only after a run of holes, the other elements being expressions
     (below).
@@ -248,9 +249,10 @@ between the backticks instead, so a string shows with its double quotes, as in
     body's end is required.
   * ``a static member (`const`, `public`, `fn`, or `{`) after `static` `` --
     in a class's body, after `static`.
-  * `a number` -- where a number is required: the count in `void * <N>` (in
-    a program, where what follows the `*` can begin no expression), and
-    the value of a `quant` (`#quant[si.meter@1: "1"]`, `#quant[si.meter@1: (1)]`).
+  * `a number` -- where a number is required: the count in <code>void &#42;
+    <i>N</i></code> (in a program, where what follows the `*` can begin no
+    expression), and the value of a `quant` (`#quant[si.meter@1: "1"]`,
+    `#quant[si.meter@1: (1)]`).
   * `a unit` -- where a `quant`'s unit is required, first inside its
     brackets.
   * `a record key` -- where a record key is required.
@@ -321,9 +323,9 @@ between the backticks instead, so a string shows with its double quotes, as in
 
 Each of these is located at the start of the offending token.
 
-* `Invalid UTF-8 byte sequence at byte <offset>.` -- In text carried as bytes, a
-  byte sequence which is not well-formed UTF-8 (see [Text
-  encoding](../formats/fval1/README.md#text-encoding)). `<offset>` is the
+* <code>Invalid UTF-8 byte sequence at byte <i>offset</i>.</code> -- In text
+  carried as bytes, a byte sequence which is not well-formed UTF-8 (see [Text
+  encoding](../formats/fval1/README.md#text-encoding)). _offset_ is the
   zero-based offset of the sequence's first byte, in plain decimal; the location
   is where that sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
@@ -335,10 +337,10 @@ Each of these is located at the start of the offending token.
   escape.
 * `Control character `\u{<hex>}` in a string must be escaped.` -- An ASCII
   control character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
-  one of a line break, appearing raw inside a string literal. `<hex>` is
+  one of a line break, appearing raw inside a string literal. _hex_ is
   the code point in minimal lower case hex. Located at the character.
-* `Cannot begin a line of a multi-line string with <count> quotes; the
-  string opens with <opening>.` -- A line of a [multi-line
+* <code>Cannot begin a line of a multi-line string with <i>count</i> quotes; the
+  string opens with <i>opening</i>.</code> -- A line of a [multi-line
   string](../data-model/string.md#multi-line-strings) begins, after any
   spaces and tabs, with a longer run of quotes than the string opens with.
   Located at the run. Where a `-` is directly before the run, the message
@@ -359,10 +361,10 @@ Each of these is located at the start of the offending token.
   control characters as in a string, raw in a
   [template](./templates.md#templates)'s text, which has no escapes. Located
   at the character.
-* `Cannot begin a line of a multi-line template with <count> backticks; the
-  template opens with <opening>.`, ``Cannot use `-` to end a multi-line
-  template with no lines.``, and `Cannot begin a line of a multi-line
-  template without the indentation of its closing backticks.` -- The
+* <code>Cannot begin a line of a multi-line template with <i>count</i>
+  backticks; the template opens with <i>opening</i>.</code>, ``Cannot use `-` to
+  end a multi-line template with no lines.``, and `Cannot begin a line of a
+  multi-line template without the indentation of its closing backticks.` -- The
   multi-line string's errors above, for a multi-line template, located
   likewise (with ``with `-` and <count> backticks`` where a `-` is directly
   before the run).
@@ -374,10 +376,10 @@ Each of these is located at the start of the offending token.
 * `Unterminated doc comment.` -- A [doc comment](./doc-comments.md#doc-comments)
   with no line which begins with its closing run of dashes. Located at the
   end of the text.
-* `Cannot begin a line of a doc comment with <count> dashes; the doc comment
-  opens with <opening>.` -- A line of a doc comment begins, after any spaces
-  and tabs, with a longer run of dashes than the doc comment opens with.
-  Located at the run.
+* <code>Cannot begin a line of a doc comment with <i>count</i> dashes; the doc
+  comment opens with <i>opening</i>.</code> -- A line of a doc comment begins,
+  after any spaces and tabs, with a longer run of dashes than the doc comment
+  opens with. Located at the run.
 * `A line of a doc comment must match the indentation of its closing
   dashes.` -- A line of a doc comment which holds more than spaces and tabs
   does not begin with the indentation of the closing run. Located at the
@@ -421,8 +423,9 @@ Each of these is located at the start of the offending token.
   `.`-joined sequence of identifiers, such as `@1abc`, `@a.1`, or `@1_`.
   Located just past the `@`.
 * `Invalid symbol version: `@<name>`.` -- An unquoted symbol whose
-  `@<version>` is not a decimal integer of at least 1 with no leading zero,
-  such as `@sym@0`, `@sym@01`, or `@sym@`. Located just past the `@`.
+  <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
+  leading zero, such as `@sym@0`, `@sym@01`, or `@sym@`. Located just past the
+  `@`.
 * `Invalid record key: `<word>`.` -- An unquoted record key (a word or number
   token) which is neither in the tag syntax nor a minimal whole number, such
   as `01`, `a.b` (a prefixed name with no version), or `a@0`.
@@ -442,20 +445,21 @@ Each of these is located at the start of the offending token.
   `#` followed by a decimal digit, which begins a
   [`blob`](../data-model/blob.md#fval1-syntax) or
   [`hash`](../data-model/hash.md#fval1-syntax) value in hex, with something
-  other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there `<word>`
+  other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there _word_
   is the run of letters, digits, and `_` after the `#`, located just past the
   `#`.
 * `Invalid tag version: `<word>`.` -- A pickle or hash tag, or `quant`
   unit, whose
-  `@<version>` is not a decimal integer of at least 1 with no leading zero,
-  such as `Abc@0`, `Abc@01`, or `Abc@`.
+  <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
+  leading zero, such as `Abc@0`, `Abc@01`, or `Abc@`.
 * `Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid type tag.`
   -- In FVAL1, a pickle tag outside the
   [type tag syntax](../data-model/README.md#tags): any quoted tag
   (`"Odd Tag"`, and `"Abc@1"` too), which Flan reads; or an unquoted one
   with no version, such as `core.DataFormat`, which Flan reads too, or `widget`,
-  which Flan reports as the next entry states. `<tag>` is as written, quotes included. A tag malformed
-  in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
+  which Flan reports as the next entry states. _tag_ is as written, quotes
+  included. A tag malformed in both syntaxes is `Invalid tag` or `Invalid tag
+  version` instead.
 * ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In
   Flan, a `#` followed by an identifier other than
   `base64` and `quant` (which begin a [`blob`](../data-model/blob.md) or
@@ -463,7 +467,7 @@ Each of these is located at the start of the offending token.
   [`quant`](../data-model/quant.md)), an unquoted tag of a single component
   with no version, whatever comes after it:
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such a pickle tag is written
-  quoted (see [`pickle`](../data-model/pickle.md#flan-syntax)). `<word>`
+  quoted (see [`pickle`](../data-model/pickle.md#flan-syntax)). _word_
   is as written.
 * `Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.` -- The
   same, for a hash's algorithm tag outside the
@@ -474,12 +478,12 @@ Each of these is located at the start of the offending token.
   syntax, such as `"x-y"` or `a.b`.
 * `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
-  recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
+  recognized, such as `fval2:` or `fval:`. _prefix_ is as written, colon
   included. Located at the identifier.
-* ``Cannot use <what> after an indexed entry; indexed entries come last in
-  an array literal.`` -- An element, a spread, or a run of holes after an
-  [indexed entry](./expressions.md#expressions) in an array literal, as in
-  `[0: 1, 2]`. `<what>` is `an element`, `a spread`, or `a run of holes`.
+* <code>Cannot use <i>what</i> after an indexed entry; indexed entries come last
+  in an array literal.</code> -- An element, a spread, or a run of holes after
+  an [indexed entry](./expressions.md#expressions) in an array literal, as in
+  `[0: 1, 2]`. _what_ is `an element`, `a spread`, or `a run of holes`.
   Located at its start.
 * ``An indexed entry's index must be an `int` literal or in parentheses.``
   -- An [indexed entry](./expressions.md#expressions) whose index is anything
@@ -493,7 +497,7 @@ Each of these is located at the start of the offending token.
 * ``A slice needs a start, an end, or both; `x[<separator>]` would be `x`
   itself.`` -- A [slice
   form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  with neither a start nor an end (`it[..]`, `it[..!]`). `<separator>` is
+  with neither a start nor an end (`it[..]`, `it[..!]`). _separator_ is
   `..` or `..!`, as written. Located at the separator.
 * ``Cannot use a spread in a bracket form; write it in a method call,
   `."op []"(...)`.`` -- A `...` at the start of a
@@ -567,9 +571,9 @@ Each of these is located at the start of the offending token.
   alone (`x.y = 1`, `(x) += 1`, `1 = 1`, `a + b = 1`): only a variable is
   assigned. Located at the operator.
 * ``Cannot assign with `?` to `<name>`: it is declared without `?`, so it
-  may not hold `void`.`` -- An optional assignment, `<name> = ?<operand>`,
-  to a variable declared `let <name>` rather than `let ?<name>`. Located at
-  the `?`.
+  may not hold `void`.`` -- An optional assignment, <code><i>name</i> =
+  ?<i>operand</i></code>, to a variable declared <code>let <i>name</i></code>
+  rather than <code>let ?<i>name</i></code>. Located at the `?`.
 * ``Cannot declare `<name>` twice.`` -- A
   [`const` declaration](./declarations.md#const-declarations), a
   [`let` declaration](./declarations.md#let-declarations-and-assignments), a
@@ -659,7 +663,7 @@ Each of these is located at the start of the offending token.
   for a [`while`](./blocks.md#while), and, with `break`, `continue`, or
   `return` in place of `while`, for those (a named `break` included).
 * ``Cannot use `<word>` outside a loop.`` -- A `break` (not a named one) or
-  `continue` (`<word>`) with no [`while`](./blocks.md#while) around it, in
+  `continue` (_word_) with no [`while`](./blocks.md#while) around it, in
   its condition or block. Located at the word. When the `break`'s value is
   just the name of a [`block`](./blocks.md#named-blocks-and-break) around
   it (parentheses around the name aside), the message instead ends ``; to
@@ -667,14 +671,14 @@ Each of these is located at the start of the offending token.
   => void`.`` Found once the whole text is parsed, so a syntax error later
   in the text is reported first.
 * ``Cannot use `<word>` here: no loop encloses it in this function.`` -- A
-  `break` (not a named one) or `continue` (`<word>`) in a function with no
+  `break` (not a named one) or `continue` (_word_) in a function with no
   [`while`](./blocks.md#while) around it within the function, though one
   encloses the function: an unnamed `break`'s or `continue`'s scope stops at
   a function's boundary. Located at the word. (A named `break` reaches out
   of a function.) Found once the whole text is parsed, as the one above
   is.
 * ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
-  same line.`` -- The word `catch` or `finally` (`<word>`) anywhere but
+  same line.`` -- The word `catch` or `finally` (_word_) anywhere but
   after a [`try`](./try-and-throw.md#errors-as-values-try-and-throw)'s block
   (and,
   for `finally`, its `catch`'s block, if any), on the same line as its `}`.
@@ -706,7 +710,7 @@ Each of these is located at the start of the offending token.
   Located at the `throw`.
 * ``Cannot use `<key>` in a `throw`: it takes the keyword arguments `cause`
   and `stack`, each at most once.`` -- A braced `throw`'s keyword argument
-  other than `cause` and `stack`, or a keyword spread (`<key>` `...:`).
+  other than `cause` and `stack`, or a keyword spread (_key_ `...:`).
   Located at the keyword. (One given twice is the general ``Cannot give the
   keyword argument `<key>` twice.``)
 * ``Cannot use `return` outside a function.`` -- A `return` with no
@@ -716,11 +720,11 @@ Each of these is located at the start of the offending token.
   anything but what ends it (see [`while`](./blocks.md#while)). Located at
   what follows the word.
 * ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
-  `break` or a `return` (`<form>`) followed directly by `=>`: its value
+  `break` or a `return` (_form_) followed directly by `=>`: its value
   follows it directly (a named `break`'s `=>` follows its name). Located at
   the `=>`.
 * ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
-  assignment operator such as `+=` (`<op>`), inside an expression: an
+  assignment operator such as `+=` (_op_), inside an expression: an
   [assignment](./declarations.md#let-declarations-and-assignments) is a
   statement,
   not an expression (`if (x = 1)`, `f(x += 1)`, `a = b = c`,
@@ -734,7 +738,7 @@ Each of these is located at the start of the offending token.
   `let`. Located at the word.
 * `Cannot use the format prefix `<prefix>` in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
-  a literal takes no format prefix (recognized or not). `<prefix>` is as
+  a literal takes no format prefix (recognized or not). _prefix_ is as
   written, colon included. Located at the identifier.
 * `Invalid escape: `\<char>`.` -- A backslash followed by a character that is
   not one of the recognized escapes, such as `\q`.
@@ -751,15 +755,16 @@ Each of these is located at the start of the offending token.
   `gg`, or a hash's tag left without its `:` (`#0x[fid1 0102]`).
 * `Odd number of hex digits: `<run>`.` -- The hex digits of a `blob` or
   `hash` value, taken together across whitespace and comments, with an odd
-  count; `<run>` is all of them. Located at the first digit.
-* `Hole count must be a positive integer.` -- The `<N>` of `void * <N>` is not
-  an `int`, or is zero or negative. Located at the start of `<N>`.
-* `Invalid base64 payload: <reason>` -- The base64 digits of a `blob` or
-  `hash` value, taken together across whitespace and comments, which are not
-  valid unpadded, canonical base64url. Located at the first digit. The checks
-  run in this order, and the first that fails is the reason reported:
+  count; _run_ is all of them. Located at the first digit.
+* `Hole count must be a positive integer.` -- The _N_ of <code>void &#42;
+  <i>N</i></code> is not an `int`, or is zero or negative. Located at the start
+  of _N_.
+* <code>Invalid base64 payload: <i>reason</i></code> -- The base64 digits of a
+  `blob` or `hash` value, taken together across whitespace and comments, which
+  are not valid unpadded, canonical base64url. Located at the first digit. The
+  checks run in this order, and the first that fails is the reason reported:
   * `` `<char>` is a standard base64 character; base64url uses `-` and `_`. ``
-    -- the payload contains `+` or `/`; `<char>` is the first of them.
+    -- the payload contains `+` or `/`; _char_ is the first of them.
   * `Padding is not allowed.` -- the payload contains `=`.
   * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
   * `Non-canonical base64url: leftover bits are not zero.`
@@ -915,7 +920,7 @@ given as data too.
   reference, or a getter call or method call on the class's name inside
   its body, which reaches no method of the class object and no static
   variable or static helper function (see [class-side
-  references](./classes.md#class-side-references)); `<target>` is `class`
+  references](./classes.md#class-side-references)); _target_ is `class`
   or the class's name. Located at the use.
 * ``Cannot use `class` except to begin a class statement or
   `class.<name>`.`` -- the AST reader's too, for a `VarRef` of `class`
@@ -932,18 +937,19 @@ node's fields in the order its type lists them, and the first problem found
 is an **AST error**. Its message begins with where in the tree the problem
 is: ``At `<path>`: ``, the path being the fields and array indexes from the
 root to the place, the fields joined by `.` and each index written
-`[<index>]` (`` At `statements[1].args[0]`: ``), or `At the root: ` for the
-root itself. A host reports it as it does a syntax error, at the source the
-value was read from (see the [`flan` manual](../flan-cmd/README.md)).
+<code>&#91;<i>index</i>&#93;</code> (`` At `statements[1].args[0]`: ``), or `At
+the root: ` for the root itself. A host reports it as it does a syntax error, at
+the source the value was read from (see the [`flan`
+manual](../flan-cmd/README.md)).
 
-What follows `At <path>: `, as ``a `<type>` `` names a node's type with
-its article (``an `If` ``, ``a `Call` ``), `<field>` a field, `<what>` a
+What follows <code>At <i>path</i>: </code>, as ``a `<type>` `` names a node's
+type with its article (``an `If` ``, ``a `Call` ``), _field_ a field, _what_ a
 value's description (``a value of type `<type>` ``, or `` `true` `` or
-`` `false` `` for a `boolean`), and `<name>` and `<key>` a name and a
+`` `false` `` for a `boolean`), and _name_ and _key_ a name and a
 keyword:
 
-* `Expected a Flan AST node; got <what>.` -- a value which is not a
-  `pickle`; or ``... got a pickle tagged `<tag>`.`` for a pickle
+* <code>Expected a Flan AST node; got <i>what</i>.</code> -- a value which is
+  not a `pickle`; or ``... got a pickle tagged `<tag>`.`` for a pickle
   whose tag is not in the `core.flan.ast` namespace.
 * ``Unknown Flan AST type `<tag>`.`` -- a pickle of a tag in the
   namespace which names no type, or another version of one.
@@ -964,16 +970,16 @@ keyword:
   `key` for a keyword parameter.
 * ``Unexpected field `<field>` in a `<type>`.`` (or ``in a span.``) -- a
   field the type does not have.
-* `Expected <form>; got <what>.` -- a field whose value is not of its
-  form, located at the field: `` a `symbol` ``; `` `true` (or no such
+* <code>Expected <i>form</i>; got <i>what</i>.</code> -- a field whose value is
+  not of its form, located at the field: `` a `symbol` ``; `` `true` (or no such
   field) `` for a flag such as `opt`; an `array` of the nodes it holds;
   `an element (no hole); got a hole.` for a hole in one; a non-empty array
   for a block's `imports`, `vars`, or `funcs`, which are absent when empty;
   a parameter record, and one of the kinds of parameter for its `kind`; a
-  `string` source, `<scheme>:<path>`, for an `Import`'s `source`, and a
-  non-empty array of binding records `{ key, name }` for its `bindings`
-  (which a namespace import, one with a `symbol` `namespace`, may leave
-  out); a span record,
+  `string` source, <code><i>scheme</i>:<i>path</i></code>, for an `Import`'s
+  `source`, and a non-empty array of binding records `{ key, name }` for its
+  `bindings` (which a namespace import, one with a `symbol` `namespace`, may
+  leave out); a span record,
   a `string` for its `path`, and a non-negative `int` for its `start` and
   `length`.
 * ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
@@ -991,12 +997,13 @@ keyword:
 * ``Cannot put a parameter of kind `@<kind>` after one of kind `@<kind>`.``
   -- a function's parameters out of their order (`required`, `opt`, at most
   one `rest`, the keyword ones, at most one `keywordRest`).
-* `Expected keyword pairs (an even number of elements); got <count>.` -- a
-  `Call`'s `keywords` of an odd count of elements, or none.
+* <code>Expected keyword pairs (an even number of elements); got
+  <i>count</i>.</code> -- a `Call`'s `keywords` of an odd count of elements, or
+  none.
 * ``Cannot give the keyword argument `<key>` twice.`` -- a `Call`'s
   `keywords` with one keyword twice; located at the second.
-* `Expected at least two operands; got <count>.` -- a `VoidWrangler` with
-  fewer than two.
+* <code>Expected at least two operands; got <i>count</i>.</code> -- a
+  `VoidWrangler` with fewer than two.
 * ``A `Literal` cannot hold a value of type `<type>`.`` -- a literal whose
   value is, or holds at any depth, an `object` or an `iota`, which have
   identity and so are never data written as itself; located at that value.
@@ -1022,7 +1029,7 @@ keyword:
 
 Text read as [JSON or JSONC](../formats/json.md), or as
 [FVJ1](../formats/fvj1.md) (which is JSON), is mostly subject to JSON syntax
-errors, reported with the messages above: `Expected <what>.` and
+errors, reported with the messages above: <code>Expected <i>what</i>.</code> and
 `` Unexpected token `<token>`; expected
 <what>. `` with JSON's tokens (`{`, `}`, `[`, `]`, `,`, `:`, strings, numbers,
 and the words `true`, `false`, and `null`), `` Unexpected word `<word>`. `` for
@@ -1068,10 +1075,11 @@ The messages particular to FVJ1, on top of JSON's:
 * `` `/object` must hold an object. `` -- Located at the state.
 * `` Bad state for `<tag>`: <reason> `` -- A standard type's state which the
   type does not accept, located at the state (or, for a property, at that
-  property, or at the state when the property is missing). `<reason>` is one
+  property, or at the state when the property is missing). _reason_ is one
   of:
-  * `expected <what>.` -- where `<what>` is `` `null` ``, `a string`,
-    `an object`, or `` one of `"-0"`, `"NaN"`, `"+Infinity"`, `"-Infinity"` ``.
+  * <code>expected <i>what</i>.</code> -- where _what_ is `` `null` ``, `a
+    string`, `an object`, or `` one of `"-0"`, `"NaN"`, `"+Infinity"`,
+    `"-Infinity"` ``.
   * `` missing property `<key>`. ``
   * `` unexpected property `<key>`. ``
   * `` `<key>` must be a string. ``
@@ -1104,24 +1112,28 @@ environment, and evaluation stops there. Its message has the form
 <i>location</i>: <i>message</i>
 </pre>
 
-where `<message>` is one of the texts in the
-[catalog](#runtime-error-catalog) below, and `<location>` is where in the
+where _message_ is one of the texts in the
+[catalog](#runtime-error-catalog) below, and _location_ is where in the
 program the error arose: the extent of the part of the program being
 evaluated, from its first character through its last. A host which has the
 program's source, as `fvi` does, gives it in lines and columns, counted as a
-syntax error's [location](#location) is: `<path>:<line>:<column>-<endColumn>`
-for a part on one line, and `<path>:<line>:<column>-<endLine>:<endColumn>` for
-one which crosses lines, where `<endLine>` and `<endColumn>` are those of the
+syntax error's [location](#location) is:
+<code><i>path</i>:<i>line</i>:<i>column</i>-<i>endColumn</i></code> for a part
+on one line, and
+<code><i>path</i>:<i>line</i>:<i>column</i>-<i>endLine</i>:<i>endColumn</i></code>
+for one which crosses lines, where _endLine_ and _endColumn_ are those of the
 part's last character; a part of one character is given as its start alone,
-`<path>:<line>:<column>`. Where a host has only the [span](./ast.md#spans) of the
-program's AST and not the source, the location is `<path>@<start>+<length>`:
-the span's start, as a count of code points from the start of the source, and
-its length in code points (`+1` for a part of one character), with the path the span gives or
+<code><i>path</i>:<i>line</i>:<i>column</i></code>. Where a host has only the
+[span](./ast.md#spans) of the program's AST and not the source, the location is
+<code><i>path</i>@<i>start</i>+<i>length</i></code>: the span's start, as a
+count of code points from the start of the source, and its length in code points
+(`+1` for a part of one character), with the path the span gives or
 [inherits](./ast.md#spans). As much of that as the span has is given: with no
 path to give, nor any inherited, the location begins `@`; with no length (or a
-length of `0`), it is the start alone (`<path>:<line>:<column>`, or
-`<path>@<start>`); with no start, it is `<path>`. With no span at all (an AST
-built without them), the message is `<message>` alone.
+length of `0`), it is the start alone
+(<code><i>path</i>:<i>line</i>:<i>column</i></code>, or
+<code><i>path</i>@<i>start</i></code>); with no start, it is _path_. With no
+span at all (an AST built without them), the message is _message_ alone.
 
 The location is the extent of the innermost part of the program being
 evaluated when the error arose, among those with a span (see
@@ -1161,12 +1173,12 @@ unbound variable:
   included, if the program has it). (`fvi` finds this
   before evaluating anything and reports it as a usage error instead, located
   where the variable first appears.)
-  `<reference>` is the variable as a program writes it: the name, or
-  `#ident("<name>")` for a name which is not an identifier or which is a
-  reserved word. For a name which an [import source](../runtime/imports.md)
-  binds, or which was once bound in every program's global environment, the
-  message adds, before its period, how to import it:
-  ``; import it with `import { <name> } from <source>` `` (`cap:` for
+  _reference_ is the variable as a program writes it: the name, or
+  <code>#ident("<i>name</i>")</code> for a name which is not an identifier or
+  which is a reserved word. For a name which an [import
+  source](../runtime/imports.md) binds, or which was once bound in every
+  program's global environment, the message adds, before its period, how to
+  import it: ``; import it with `import { <name> } from <source>` `` (`cap:` for
   `stdout`, `iota`, `args`, and the vat's other capabilities and run
   inputs, and `core:intrinsics` for `intrinsics`); for `core`, ``; import
   what is used from a `core:` source, such as `import { json } from
@@ -1188,7 +1200,7 @@ variable, before reading any input:
   [import sources](../runtime/imports.md)): one no context has, or one this
   one leaves out, such as `cap:` in a system Flan module.
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
-  import of a name its source does not bind. `<name>` is the source's
+  import of a name its source does not bind. _name_ is the source's
   binding's name, as the import writes it before any renaming.
 * ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
@@ -1201,7 +1213,7 @@ evaluated:
 * ``Cannot assign to `<reference>`: it is not a `let` variable.`` -- A
   [`VarSet`](./ast.md#varset) whose name is bound to a value (or to `void`)
   rather than to a [`let`](./declarations.md#let-declarations-and-assignments)'s
-  variable, or not bound at all. `<reference>` is as for an unbound
+  variable, or not bound at all. _reference_ is as for an unbound
   variable. An optional `VarSet` whose expression produces `void`, assigned
   to a variable not declared optional, is
   ``Cannot use an expression which produces `void` as the value of a
@@ -1212,14 +1224,14 @@ evaluated:
 ### Runtime error catalog
 
 * `Cannot get `.<name>` of a value of type `<type>`.` -- A getter call on a
-  value whose type has no getter of that `<name>`: the method `get <name>`
-  is not one of its methods, reported in words for a getter call. (There is no
-  separate notion of a name being "not a getter at all": a getter exists
-  only as a type's method, so `.bogus` and `.length` on an `int` are the same
-  error. The same method call written `."get <name>"()` reports the method
-  entry below instead.) In this and the method entries, `<name>` is written
-  as an identifier when it is one and as a string literal otherwise:
-  `."op []"`.
+  value whose type has no getter of that _name_: the method <code>get
+  <i>name</i></code> is not one of its methods, reported in words for a getter
+  call. (There is no separate notion of a name being "not a getter at all": a
+  getter exists only as a type's method, so `.bogus` and `.length` on an `int`
+  are the same error. The same method call written <code>."get
+  <i>name</i>"()</code> reports the method entry below instead.) In this and the
+  method entries, _name_ is written as an identifier when it is one and as a
+  string literal otherwise: `."op []"`.
   Its problem is `core.problem.TypeLacksGetter@1 { name, type }`.
 * `Cannot index a value of type `<type>`.` -- A bracket form on a value
   whose type does not take one: the method `op []` is not one of its methods,
@@ -1249,28 +1261,28 @@ evaluated:
   an inclusive slice is never empty, and an exclusive one is empty where
   the two are equal). Located at the end.
   Its problem is `core.problem.SliceEndBeforeStart@1 { start, end }`.
-* `Index <index> out of range (length <length>).` -- An `int` index on an
-  array, string, or `blob` which is negative or not less than the length.
-  `<index>` and `<length>` are plain decimal. This is the system problem
+* <code>Index <i>index</i> out of range (length <i>length</i>).</code> -- An
+  `int` index on an array, string, or `blob` which is negative or not less than
+  the length. _index_ and _length_ are plain decimal. This is the system problem
   `core.problem.IndexOutOfRange@1 { index, length }`, which a program can
   [catch](./try-and-throw.md#errors-as-values-try-and-throw). (A bracket form in
   a
   position
   which [accepts `void`](./evaluation.md#producing-void) produces `void` for it
   instead, as it does for the two errors after the next.)
-* `Cannot get index <index>: it is a hole.` -- An in-range array index at
-  which the array has a hole.
+* <code>Cannot get index <i>index</i>: it is a hole.</code> -- An in-range array
+  index at which the array has a hole.
   Its problem is `core.problem.IndexIsHole@1 { index }`.
 * `Record key must be a `symbol` or `string`; got a value of type
   `<keyType>`.` -- A bracket form on a record whose key is neither a symbol
   nor a string. (A record's keys are symbols; a string names the key of the
   same name.)
   Its problem is `core.problem.RecordKeyWrongType@1 { type }`.
-* `No such key: `<key>`.` -- A key not present in the record. `<key>` is the
+* `No such key: `<key>`.` -- A key not present in the record. _key_ is the
   key's name.
   Its problem is `core.problem.NoSuchKey@1 { key }`.
 * `Cannot call `.<name>()` on a value of type `<type>`.` -- A method call
-  whose `<name>` is not a method the value's type has. (A method exists only
+  whose _name_ is not a method the value's type has. (A method exists only
   as a type's method, under its whole name: a method call with the name from
   a getter call, such as `.length()`, is this error, since the type's method is
   `get length`.)
@@ -1284,8 +1296,8 @@ evaluated:
   [`new`](./expressions.md#construction-new) of a value which is not a
   [class](../runtime/class.md), so has no method `op new`, or an
   [`instanceof`](./operators.md#the-instance-test-operator-instanceof) whose
-  right-hand side is not one (located there): `<operator>` is `new` or
-  `instanceof`, and `<value>` is ``a value of type `<type>` `` or, for an
+  right-hand side is not one (located there): _operator_ is `new` or
+  `instanceof`, and _value_ is ``a value of type `<type>` `` or, for an
   object, ``an object of class `<class>` ``. (The same method call written
   `."op new"(...)` reports this too.) Its problem is
   `core.problem.NotAClass@1 { type, class?, operator }`, `operator` a
@@ -1324,7 +1336,7 @@ evaluated:
 * `` Cannot use an expression which produces `void` as <use>. `` -- An
   expression which [produces `void`](./evaluation.md#producing-void) where a
   value
-  is required. `<use>` says what the value was for: `the receiver of a getter
+  is required. _use_ says what the value was for: `the receiver of a getter
   call` (or of `a method call`, `a bracket form`, `a call`); `a method
   argument`, `a call argument`, `a bracket key`, `a keyword argument` (a
   plain one, `k: e`); `the arguments of a call` (or of `a method call`, and
@@ -1337,22 +1349,22 @@ evaluated:
   [`intrinsics`](../runtime/intrinsics.md), [arrays](./ast.md#arrays), and
   [records](./ast.md#records).)
   Its problem is `core.problem.VoidUsed@1 { use }`, `use` a string.
-* `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
-  of a [function](../runtime/function.md) with the wrong number of arguments.
-  `<name>` is the function's name, and the rest is as in the next entry:
-  `` Function `iota` takes 0 arguments; got 1. `` For a function with no name
-  (one a function expression made without one), it is `Function takes ...`,
-  with no name. For a function with a rest parameter, called with fewer
-  arguments than its required ones, it is `Function `<name>` takes at least
-  <least> argument(s); got <actual>.` For one with optional parameters and
-  no rest parameter, it is `Function `<name>` takes <least> or <most>
-  arguments; got <actual>.` when it has one optional parameter, and
-  `... takes <least> through <most> arguments ...` when it has more, as
-  `` Function `f` takes 1 through 3 arguments; got 4. ``
-  Its problem is `core.problem.ArgCount@1 { callee, name?, min, max?,
-  actual }`, `callee` `@function`, `name` absent for a function with none,
-  `min` and `max` the same for an exact count, and `max` absent for "at
-  least".
+* `Function `<name><code> takes <i>expected</i> argument(s); got
+  <i>actual</i>.</code> -- A call of a [function](../runtime/function.md) with
+  the wrong number of arguments. _name_ is the function's name, and the rest is
+  as in the next entry: `` Function `iota` takes 0 arguments; got 1. `` For a
+  function with no name (one a function expression made without one), it is
+  `Function takes ...`, with no name. For a function with a rest parameter,
+  called with fewer arguments than its required ones, it is `Function
+  `<name><code> takes at least <i>least</i> argument(s); got
+  <i>actual</i>.</code> For one with optional parameters and no rest parameter,
+  it is `Function `<name><code> takes <i>least</i> or <i>most</i> arguments; got
+  <i>actual</i>.</code> when it has one optional parameter, and <code>... takes
+  <i>least</i> through <i>most</i> arguments ...</code> when it has more, as ``
+  Function `f` takes 1 through 3 arguments; got 4. `` Its problem is
+  `core.problem.ArgCount@1 { callee, name?, min, max?, actual }`, `callee`
+  `@function`, `name` absent for a function with none, `min` and `max` the same
+  for an exact count, and `max` absent for "at least".
 * ``Function `<name>` takes no keyword argument `<keyword>`.`` -- A call of a
   [function](../runtime/function.md) with a [keyword
   argument](./functions.md#keyword-arguments) it has no keyword parameter for,
@@ -1372,37 +1384,37 @@ evaluated:
   call.
   Its problem is `core.problem.KeywordUnknown@1 { callee, name?, key }`,
   `callee` `@method`.
-* `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
-  method call with the wrong number of arguments. The word is
-  `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
+* `Method `.<name>()<code> takes <i>expected</i> argument(s); got
+  <i>actual</i>.</code> -- A method call with the wrong number of arguments. The
+  word is `argument` when _expected_ is 1 and `arguments` otherwise; both counts
   are plain decimal. A getter takes none, so `."get length"(1)` is
   `` Method `."get length"()` takes 0 arguments; got 1. `` A method with an
-  optional argument says `takes <least> or <most> arguments`, as
-  `` Method `.break()` takes 0 or 1 arguments; got 2. ``
+  optional argument says <code>takes <i>least</i> or <i>most</i>
+  arguments</code>, as `` Method `.break()` takes 0 or 1 arguments; got 2. ``
   Its problem is `core.problem.ArgCount@1 { callee, name?, min, max?,
   actual }`, `callee` `@method`, as for a function.
-* `Method `.<name>()` takes an even number of arguments; got <actual>.` -- A
-  call of a method which takes its arguments in pairs, the intrinsics
-  object's `.record()`, with an odd number of them: `intrinsics.record(@a)`
-  is `` Method `.record()` takes an even number of arguments; got 1. ``
-  A method which also takes one argument alone, a record's or an array's
-  `.with()`, says `takes one argument or an even number of them`, as
-  `` Method `.with()` takes one argument or an even number of them; got
+* `Method `.<name>()<code> takes an even number of arguments; got
+  <i>actual</i>.</code> -- A call of a method which takes its arguments in
+  pairs, the intrinsics object's `.record()`, with an odd number of them:
+  `intrinsics.record(@a)` is `` Method `.record()` takes an even number of
+  arguments; got 1. `` A method which also takes one argument alone, a record's
+  or an array's `.with()`, says `takes one argument or an even number of them`,
+  as `` Method `.with()` takes one argument or an even number of them; got
   3. ``
   Its problem is `core.problem.ArgsUnpaired@1 { callee, name, actual, single
   }`, `single` whether the method also takes one argument alone.
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
-  `<actual>`.` -- A method argument of the wrong type. `<index>` is the
+  `<actual>`.` -- A method argument of the wrong type. _index_ is the
   argument's position, counting from 1. `.hash()` expects a `symbol`, so
   `.hash("fid1")` is `` Argument 1 of `.hash()` must be a value of
   type `symbol`; got `string`. `` Where an argument may be of more than one
-  type, `<expected>` lists them, joined by `or`: a record key given to
+  type, _expected_ lists them, joined by `or`: a record key given to
   `.with()` is ``must be a value of type `symbol` or `string` ``.
   Its problem is `core.problem.ArgWrongType@1 { callee, name, index, expected,
   type }`, `expected` an array of the type names.
 * `Argument <index> of `.<name>()` must be an object of class `<class>`; got
   <what>.` -- A method argument which must be an object of a class, but is
-  not: `<what>` is `` a value of type `<type>` `` or, for an object of
+  not: _what_ is `` a value of type `<type>` `` or, for an object of
   another class, `` an object of class `<other>` ``. The function given to
   `.forEach()` is such an argument: `[1].forEach(5)` is
   `` Argument 1 of `.forEach()` must be an object of class `Function`; got
@@ -1413,13 +1425,13 @@ evaluated:
   expectedClass, type, class? }`, `class` absent for a value which is not an
   object.
 * `Argument <index> of `.<name>()` must not be negative; got `<value>`.` --
-  A method argument which is a count, of an `int` less than 0. `<value>` is
+  A method argument which is a count, of an `int` less than 0. _value_ is
   the argument in plain decimal: `intrinsics.emptyArray(-1)` is
   `` Argument 1 of `.emptyArray()` must not be negative; got `-1`. ``
   Its problem is `core.problem.ArgNegative@1 { callee, name, index, value }`.
 * `Argument <index> of `.<name>()` must be from <least> to <most>; got
   `<value>`.` -- A method argument which is an `int` outside the range the
-  method takes. `<value>` is the argument in plain decimal:
+  method takes. _value_ is the argument in plain decimal:
   `exit.break(256)`, whose status is from 0 to 255, is
   `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``, and so
   is a byte to search a `blob` for: `#0x[01].locate(256)` is
@@ -1433,7 +1445,7 @@ evaluated:
   be a one-code-point `string`; got a `string` of 2 code points. `` (a
   string to look for goes to `.startsWithSeq()` and its kin). A built-in
   function's argument errors are worded the same way, the call written as
-  the function's, `<name>()`: a depth given to `core:tty`'s
+  the function's, <code><i>name</i>()</code>: a depth given to `core:tty`'s
   `resolvePalette()` must be one of three symbols, so `resolvePalette({},
   @none)` is `` Argument 2 of `resolvePalette()` must be `@ansi16`,
   `@xterm256`, or `@rgb`; got `@none`. ``
@@ -1443,7 +1455,7 @@ evaluated:
 * `Argument <index> of `.<name>()` must be <expected>: <problem>` -- A
   method argument of the right type which is not well-formed as what the
   method takes, where what is wrong with it is a sentence of its own,
-  `<problem>`. The palettes and colors of [`core:tty`](../runtime/tty.md)
+  _problem_. The palettes and colors of [`core:tty`](../runtime/tty.md)
   are such arguments: `modeOf("nope")` is `` Argument 1 of `modeOf()` must
   be a color: Invalid color: `"nope"` is not a standard color name, an
   `xterm<N>` index, or an RGB value (`#` and three or six hex digits). ``,
@@ -1452,16 +1464,16 @@ evaluated:
   `bogus`. ``
   Its problem is `core.problem.ArgNotWellFormed@1 { callee, name, index,
   expected, why }`, `expected` and `why` strings, `why` the sentence
-  `<problem>`.
+  _problem_.
 * `Argument <index> of `.<name>()` must not have holes; index <hole> is a
   hole.` -- An array argument with a hole where the method takes only
   elements, as the run an array's `.locateSeq()` and its kin look for:
   `[1, 2].locateSeq([1, void])` is `` Argument 1 of `.locateSeq()` must
   not have holes; index 1 is a hole. ``
   Its problem is `core.problem.ArgHasHole@1 { callee, name, index, hole }`.
-* `The result of the function given to `.<name>()` must be <expected>; got
-  <what>.` -- A result of the function given to a method, which is not what
-  the method needs of it, located at the method's call. `<what>` is
+* `The result of the function given to `.<name>()<code> must be <i>expected</i>;
+  got <i>what</i>.</code> -- A result of the function given to a method, which
+  is not what the method needs of it, located at the method's call. _what_ is
   `` `void` ``, the result's type, a string's length, or an out-of-range
   `int` in plain decimal. A string's and a `blob`'s `.map()` need an element
   of their own: `"ab".map(fn (i, c) => 1)` is `` The result of the function
@@ -1474,20 +1486,20 @@ evaluated:
   Its problem is `core.problem.GivenFunctionResult@1 { method, expected,
   actual }`, `expected` and `actual` strings, the phrases the message reads.
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
-  symbol whose string names no algorithm Flan defines. `<name>` is
+  symbol whose string names no algorithm Flan defines. _name_ is
   that string, not the symbol's syntax: `.hash(@md5)` reports
   `` Unknown hash algorithm: `md5`. ``
   Its problem is `core.problem.HashAlgorithmUnknown@1 { algorithm }`.
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hash()` on a
   value the algorithm is not defined for, as `sha256` is defined only for
-  `blob`, and `fid1` only for data: `<type>` is then the type of the
+  `blob`, and `fid1` only for data: _type_ is then the type of the
   [identity-bearing object](../runtime/README.md#identity-bearing-objects)
   the walk reached, which may be inside the value hashed.
   Its problem is `core.problem.NotHashable@1 { type, algorithm }`.
-* `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
-  of a construct whose result is of the wrong type. An `Apply` built
+* <code><i>Part</i> must be a value of type </code><expected>`; got `<actual>`.`
+  -- A part of a construct whose result is of the wrong type. An `Apply` built
   otherwise than by parsing whose `args` is not an `array` reports
-  `<Part>` as `Arguments`, and one whose `keywords` is not a `record` as
+  _Part_ as `Arguments`, and one whose `keywords` is not a `record` as
   `Keyword arguments`, at that expression. (A spread is not such a part: an
   argument spread, an array or record literal's spread, and a keyword
   spread convert a value of another type with the intrinsics object's
@@ -1518,11 +1530,11 @@ evaluated:
   `/`, `%`, or `**`, which call the intrinsics object's methods of those
   names with `infix ` before them, and so the first operand's method `op +`,
   `op -`, `op *`, `op /`, `op %`, or `op **`) of two values of different
-  types, the first operand's type named first: `<verb>` is `add`,
+  types, the first operand's type named first: _verb_ is `add`,
   `subtract`, `multiply`, `divide`, `take the remainder of`, or
   `exponentiate`. A
   [bitwise operator](./operators.md#bitwise-operators) (`<<`, `>>`, `&`, `^`,
-  or `|`) reports the same way, `<verb>` being `shift` (for `<<` and `>>`),
+  or `|`) reports the same way, _verb_ being `shift` (for `<<` and `>>`),
   `bitwise-and`, `bitwise-xor`, or `bitwise-or`.
   So `1 + 1.5` reports ``Cannot add values of different types: `int`,
   `float`.`` A first operand whose type has no such method reports the
@@ -1544,15 +1556,15 @@ evaluated:
   error with the same text. Its problem is `core.problem.IntTooLarge@1 {
   max }`, and it ends the run (see [errors past the
   limits](#errors-past-the-limits)).
-* ``Cannot convert <value> to <target>.`` -- The
+* <code>Cannot convert <i>value</i> to <i>target</i>.</code> -- The
   [coercion operator](./operators.md#the-coercion-operator-as) `as` (or the
   intrinsics object's method `infix as`), when neither the value's method
   `op as` nor the target class's method `op as from` converts the value;
   and a spread of a value which does not convert to an `array` (or, for a
   record or keyword spread, a `record`), located at the spread's
   expression (see [spreads and `as`](./operators.md#spreads-and-as)).
-  `<value>` is ``a value of type `<type>` `` or ``an object of class
-  `<class>` ``, and `<target>` is ``class `<class>` ``:
+  _value_ is ``a value of type `<type>` `` or ``an object of class
+  `<class>` ``, and _target_ is ``class `<class>` ``:
   ``Cannot convert a value of type `string` to class `Int`.``
   Its problem is `core.problem.NotConvertible@1 { type, class?, toClass }`:
   the value's type name, and its class's name if it is an object; and
@@ -1566,7 +1578,7 @@ evaluated:
   why }`, `why` a string (`it is not integral`, say).
 * ``Cannot convert an `array` to `<type>`: <why>.`` -- An array which
   `as` converts to a `string`, a `blob`, or a `record`, one of whose
-  elements does not fit, `<why>` saying which and how, counting from `0`:
+  elements does not fit, _why_ saying which and how, counting from `0`:
   ``element 1 is a hole``, ``element 0 is not a one-code-point `string` ``,
   ``element 2 is not an `int` from 0 to 255``, ``element 0 is not a
   `{ key, value }` record``, ``the `key` of element 1 is not a `symbol` ``,
@@ -1623,10 +1635,10 @@ evaluated:
   [limit](../limits.md#nesting-depth). Its problem is
   `core.problem.ComparedTooDeep@1 { max }`, and it ends the run (see
   [errors past the limits](#errors-past-the-limits)).
-* `Arguments must not have holes; index <index> is a hole.` -- The
-  arguments of a call with an argument spread, made into one array (see
+* <code>Arguments must not have holes; index <i>index</i> is a hole.</code> --
+  The arguments of a call with an argument spread, made into one array (see
   [Flan AST types](./ast.md#apply)), where that array has a hole, which no
-  argument can be. `<index>` is that of the array's first hole among all
+  argument can be. _index_ is that of the array's first hole among all
   the arguments, in plain decimal: so `it.f(...[1, void * 3])` reports
   `Arguments must not have holes; index 1 is a hole.`, located at the
   arguments (here the spread's operand, `[1, void * 3]`), and
@@ -1642,7 +1654,7 @@ evaluated:
   whose `write` is called, and an unknown format is no getter of
   `core:dataFormats`),
   `` Keyword argument `<key>` must be a value of type `<expected>`; got
-  `<actual>`. `` (`<expected>` is one type, or two joined by "or"),
+  `<actual>`. `` (_expected_ is one type, or two joined by "or"),
   `` Unknown print layout: `<name>`. ``,
   `` Cannot use the keyword argument `<key>` with the format `<format>`. ``
   (`layout` or `indent` with `fvj1`, which has no layout; `prefixed` with a
@@ -1659,7 +1671,7 @@ evaluated:
   through 10000, or `@none`; got <width>. ``,
   `` Print option `palette` must be a palette record: <problem> `` and
   `` Print option `style` must be a style record: <problem> ``
-  (`<problem>` is what is wrong with the record; for a color which is not
+  (_problem_ is what is wrong with the record; for a color which is not
   one color, such as a record giving one per depth, `` Invalid color: must
   be one color, as a string; got a value of type `<type>`. ``), and
   `` Cannot use a `border` palette entry without a print option `width` of
@@ -1673,7 +1685,7 @@ evaluated:
   an [input stream](../runtime/streams.md#input-streams)'s methods: for a
   first argument of `read` which is not an input stream, `` Argument 1 of
   `.read()` must be an object of class `InputStream`; got <what>. `` (where
-  `<what>` is `` a value of type `<type>` `` or `` an object of class
+  _what_ is `` a value of type `<type>` `` or `` an object of class
   `<class>` ``); for the keyword arguments of `read`
   ([the read keyword arguments](../runtime/data-formats.md#the-read-keyword-arguments)),
   besides the runtime's `` Method `.read()` takes no keyword argument
@@ -1686,10 +1698,10 @@ evaluated:
   `` Cannot use the keyword argument `split` with `toEnd: true`. ``;
   and for a read which the stream's source of bytes fails, as a host's
   input does with an I/O error, `` Cannot read from `<stream>`: <problem>. ``
-  (or `Cannot read from an input stream: <problem>.` for a stream with no
-  name), where `<problem>` is what the source said: for a host's input, the
-  error's code alone, such as `EIO` (the POSIX name of the error), so that
-  the message is the same wherever the tool runs. Each is located at the
+  (or <code>Cannot read from an input stream: <i>problem</i>.</code> for a
+  stream with no name), where _problem_ is what the source said: for a host's
+  input, the error's code alone, such as `EIO` (the POSIX name of the error), so
+  that the message is the same wherever the tool runs. Each is located at the
   method call. Input
   which `read` cannot read in its format is the format's syntax error,
   located in the input as a whole and named by the stream's name, as
@@ -1720,9 +1732,9 @@ evaluated:
   the stream's name (absent for one with none) and `kind` `@input` or
   `@output`.
 * The messages of the [file system](../runtime/file-system.md)'s methods:
-  `Cannot open file: <code>.` for a file which cannot be opened, with the
-  host's error code alone, such as `ENOENT` (or `Cannot open file.` if the
-  host gives none); and for the keyword argument of `openWrite`, besides
+  <code>Cannot open file: <i>code</i>.</code> for a file which cannot be opened,
+  with the host's error code alone, such as `ENOENT` (or `Cannot open file.` if
+  the host gives none); and for the keyword argument of `openWrite`, besides
   the runtime's `` Method `.openWrite()` takes no keyword argument
   `<key>`. `` for any other,
   `` Keyword argument `append` must be a value of type `boolean`; got
@@ -1750,8 +1762,8 @@ evaluated:
   `<value>`. ``; and `` Keyword argument `maxWidth` must not be less than
   `minWidth` (`<min>`); got `<max>`. `` A `minWidth` which would pad the
   hole's text past the [bound on strings](../limits.md#sizes) is
-  `` Text too long: more than <max> UTF-16 code units. ``, located at the
-  hole; a template whose whole text would pass it is the same error,
+  <code>Text too long: more than <i>max</i> UTF-16 code units.</code>, located
+  at the hole; a template whose whole text would pass it is the same error,
   located at the template. A hole's value which produces
   `void`, where the hole does not ask for that, is the error of a method
   argument which produces `void`, located at the value. The problems:
@@ -1788,8 +1800,8 @@ These are the runtime errors of [`try` and
 `throw` unless said otherwise:
 
 * ``Cannot throw <value>: a `throw` takes an `Error` or a pickle.`` -- A
-  `throw <x>` whose value is neither. `<value>` is ``a value of type
-  `<type>` `` or, for an object, ``an object of class `<class>` ``. Located
+  <code>throw <i>x</i></code> whose value is neither. _value_ is ``a value of
+  type `<type>` `` or, for an object, ``an object of class `<class>` ``. Located
   at the value.
 * ``Cannot throw <value>: the problem of a braced `throw` must be a
   pickle.`` -- A braced `throw` whose problem is not a pickle (an `Error`
@@ -1879,16 +1891,16 @@ system problem's:
 
 * `` `int` too large: more than <max> bits. `` --
   `core.problem.IntTooLarge@1`.
-* `Text too long: more than <max> UTF-16 code units.` --
+* <code>Text too long: more than <i>max</i> UTF-16 code units.</code> --
   `core.problem.TextTooLong@1`.
-* `Array too long: more than <max> elements.` --
+* <code>Array too long: more than <i>max</i> elements.</code> --
   `core.problem.ArrayTooLong@1`.
-* `Cannot compare the values: nesting too deep: more than <max> levels.` --
-  `core.problem.ComparedTooDeep@1`.
-* `Cannot write the value: nesting too deep: more than <max> levels.` --
-  `core.problem.WrittenTooDeep@1`.
-* `Cannot write the value: its text would be more than <max> UTF-16 code
-  units.` -- `core.problem.WrittenTooLong@1`.
+* <code>Cannot compare the values: nesting too deep: more than <i>max</i>
+  levels.</code> -- `core.problem.ComparedTooDeep@1`.
+* <code>Cannot write the value: nesting too deep: more than <i>max</i>
+  levels.</code> -- `core.problem.WrittenTooDeep@1`.
+* <code>Cannot write the value: its text would be more than <i>max</i> UTF-16
+  code units.</code> -- `core.problem.WrittenTooLong@1`.
 
 The syntax errors past the limits end the run the same way, when a data
 format a program calls raises one: `` `int` too large ``, `Array too long`,
@@ -1942,26 +1954,26 @@ its wording is the host's, not the catalog's.
 * `` Cannot read from `<stream>`: <problem>. `` --
   `core.problem.StreamReadFailed@1 { object?, why }`, `object` the stream's
   name (absent for one with none).
-* `Cannot open file: <code>.` and `Cannot open file.` --
+* <code>Cannot open file: <i>code</i>.</code> and `Cannot open file.` --
   `core.problem.FileOpenFailed@1 { why? }`, `why` absent when the host gave
   no code.
-* `Cannot read: <problem>.` -- A tool's own input failing, which the tool
-  names before the message (see [In `fvi`](#in-fvi)):
+* <code>Cannot read: <i>problem</i>.</code> -- A tool's own input failing, which
+  the tool names before the message (see [In `fvi`](#in-fvi)):
   `core.problem.ReadFailed@1 { why }`.
 
 ### FVAL1 encoding errors
 
 Writing a value as FVAL1 is a runtime error for a value with a pickle tag
 outside the [type tag syntax](../data-model/README.md#tags)
-(`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
-`core.DataFormat`, or one which only the quoted syntax can write; and for one with
-a hash tag outside the [tag syntax](../data-model/README.md#tags)
-(`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
-prefix), or with a `quant` unit outside the tag syntax. The [runtime
-library](../runtime)'s values are errors this way. The
-[`debug` form](../formats/debug.md) writes all of them. The message has a
-location only when it comes from a method call, such as a data format's
-`write`:
+(<code>(<i>prefix</i>.)&#42;<i>name</i>@<i>version</i></code>): one with no
+version, such as `widget` or `core.DataFormat`, or one which only the quoted
+syntax can write; and for one with a hash tag outside the [tag
+syntax](../data-model/README.md#tags)
+(<code>(<i>prefix</i>.)&#42;<i>name</i>(@<i>version</i>)?</code>, the version
+required when there is a prefix), or with a `quant` unit outside the tag syntax.
+The [runtime library](../runtime)'s values are errors this way. The [`debug`
+form](../formats/debug.md) writes all of them. The message has a location only
+when it comes from a method call, such as a data format's `write`:
 
 * `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag.
   Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
@@ -1974,7 +1986,7 @@ location only when it comes from a method call, such as a data format's
   `format: @fval1`.
 * `` Cannot write a value of type `<type>` as FVAL1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects),
-  which is not data: `<type>` is `iota` or `object`.
+  which is not data: _type_ is `iota` or `object`.
   Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
   `format: @fval1`.
 
@@ -2004,7 +2016,7 @@ message has a location only when it comes from a method call:
 * `` Cannot write a pickle tagged `<tag>` as FVJ1: <problem> `` -- The tag
   is one of the [standard pickle
   tags](../data-model/standard-pickle-tags.md), whose pickles FVJ1 writes
-  as the tag's state, and the payload is not one the tag takes. `<problem>`
+  as the tag's state, and the payload is not one the tag takes. _problem_
   is one of the [payload problems](#payload-problems).
   Its problem is `core.problem.Fvj1PayloadInvalid@1 { tag, detail }`,
   `detail` a string, the payload problem as the message reads it.
@@ -2012,7 +2024,7 @@ message has a location only when it comes from a method call:
   a `quant`, written `#quant[<unit>: <int>]`. `` -- The tag is FVJ1's tag of
   one of the [standard quant units](../data-model/quant.md#overview-and-semantics)
   (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`),
-  which reads back as a `quant` rather than as a pickle. `<unit>` is the
+  which reads back as a `quant` rather than as a pickle. _unit_ is the
   unit whose tag it is.
   Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag, unit }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
@@ -2074,28 +2086,31 @@ has a location only when it comes from a method call:
 
 ## In `fvi`
 
-The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
-as the source path, and reports a language-level error on stderr as one line,
-which begins with where the error is: for a syntax error in the input,
-`<source>:<line>:<column>: <message>`; and for a runtime error,
-`<source>: <program>:<line>:<column>-<endColumn>: <message>` (or
-`-<endLine>:<endColumn>` for a part which crosses lines; see
-[Runtime errors](#runtime-errors)), where `<program>` is `program`, or the
-program file's path, and the lines and columns are of the program's text (with
-`--no-read`, there is no `<source>: `). A program that does not parse is a
-usage error, reported as `program:<line>:<column>: <message>`, and one which
+The `fvi` tool names each input (`stdin`, a file path, or
+<code>--read-value #<i>N</i></code>) as the source path, and reports a
+language-level error on stderr as one line, which begins with where the error
+is: for a syntax error in the input,
+<code><i>source</i>:<i>line</i>:<i>column</i>: <i>message</i></code>; and for a
+runtime error, <code><i>source</i>:
+<i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i></code>
+(or <code>-<i>endLine</i>:<i>endColumn</i></code> for a part which crosses
+lines; see [Runtime errors](#runtime-errors)), where _program_ is `program`, or
+the program file's path, and the lines and columns are of the program's text
+(with `--no-read`, there is no <code><i>source</i>: </code>). A program that
+does not parse is a usage error, reported as
+<code>program:<i>line</i>:<i>column</i>: <i>message</i></code>, and one which
 mentions a variable that nothing binds as
-`program:<line>:<column>-<endColumn>: <message>`, the variable's extent; in
-both, with the file's path in place of `program` when the program is loaded
-from a file (`--load-from`), and with no pointer to `--help`, which is for
-errors in the options. An input whose read fails partway, as with an I/O
-error, is reported at the input, as `<source>: Cannot read: <code>.`, where
-`<code>` is the host's error code alone, such as `EIO`; a file an option
-names (`--load-from`, `--tty=@<path>`) is reported the same way, as that
-option's usage error (`fvi: --load-from: <path>: Cannot read: <code>.`). A
-message with a position to cite has no `fvi:` before it; `fvi:` begins only
-those with nothing to locate, such as a usage error in the options or a file
-that cannot be opened (`fvi: <path>: Cannot open file: <code>.`, with the
-host's error code alone, such as `ENOENT`, or `Cannot open file.` if the host
-gives none). See the
+<code>program:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i></code>,
+the variable's extent; in both, with the file's path in place of `program` when
+the program is loaded from a file (`--load-from`), and with no pointer to
+`--help`, which is for errors in the options. An input whose read fails partway,
+as with an I/O error, is reported at the input, as <code><i>source</i>: Cannot
+read: <i>code</i>.</code>, where _code_ is the host's error code alone, such as
+`EIO`; a file an option names (`--load-from`, <code>--tty=@<i>path</i></code>)
+is reported the same way, as that option's usage error (<code>fvi: --load-from:
+<i>path</i>: Cannot read: <i>code</i>.</code>). A message with a position to
+cite has no `fvi:` before it; `fvi:` begins only those with nothing to locate,
+such as a usage error in the options or a file that cannot be opened (<code>fvi:
+<i>path</i>: Cannot open file: <i>code</i>.</code>, with the host's error code
+alone, such as `ENOENT`, or `Cannot open file.` if the host gives none). See the
 [`fvi` manual](../fvi/README.md).

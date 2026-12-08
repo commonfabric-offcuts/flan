@@ -18,7 +18,8 @@ chapter specifies them. The additions:
   the [reserved words](./grammar.md#reserved-words) (the value syntax's and
   Flan's own), is a variable: a reference to a binding, such as `it` or
   `stdout`. In FVAL1, such a word is a syntax error. A variable
-  of any name, an identifier or not, is also written `#ident("<name>")`.
+  of any name, an identifier or not, is also written
+  <code>#ident("<i>name</i>")</code>.
 * **Environments.** An expression is evaluated in an environment, which binds
   names to values. The [global
   environment](../runtime/README.md#the-global-environment) binds none: a
@@ -133,45 +134,45 @@ chapter specifies them. The additions:
   parameter, as the [doc comments](./doc-comments.md#doc-comments) section
   describes. In
   FVAL1, a `-` not before a number is an invalid number.
-* **Declarations.** `const <name> = <expression>` is a statement which binds
-  a name to a value for the statements after it, as the
+* **Declarations.** <code>const <i>name</i> = <i>expression</i></code> is a
+  statement which binds a name to a value for the statements after it, as the
   [`const` declarations](./declarations.md#const-declarations) section
   describes: `const n =
-  it.length; [n, n]`. `let <name> = <expression>` declares a variable,
-  which an assignment, `<name> = <expression>`, may change, as the
-  [`let` declarations and
+  it.length; [n, n]`. <code>let <i>name</i> = <i>expression</i></code> declares
+  a variable, which an assignment, <code><i>name</i> = <i>expression</i></code>,
+  may change, as the [`let` declarations and
   assignments](./declarations.md#let-declarations-and-assignments)
   section describes. The words `const` and `let` are reserved.
-* **Blocks.** `{ <statement>; ... }` is an expression made of statements, in
-  a scope of its own, which produces the value of a final `=> <expression>`
-  statement, or `void` without one, as the [blocks](./blocks.md#blocks) section
-  describes: `{ const n = it.length; => [n, n] }`. A `{` begins a block
-  unless what follows it makes a record. In FVAL1, `{` always begins a
-  record, and `=>` is not a token.
-* **`if`.** `if (<test>) <block> else <block>` is an expression which
-  evaluates the test, a `boolean`, and then one of the blocks, producing what
-  it produces, as the [`if`](./blocks.md#if) section describes:
+* **Blocks.** <code>{ <i>statement</i>; ... }</code> is an expression made of
+  statements, in a scope of its own, which produces the value of a final
+  <code>=> <i>expression</i></code> statement, or `void` without one, as the
+  [blocks](./blocks.md#blocks) section describes: `{ const n = it.length; => [n,
+  n] }`. A `{` begins a block unless what follows it makes a record. In FVAL1,
+  `{` always begins a record, and `=>` is not a token.
+* **`if`.** <code>if (<i>test</i>) <i>block</i> else <i>block</i></code> is an
+  expression which evaluates the test, a `boolean`, and then one of the blocks,
+  producing what it produces, as the [`if`](./blocks.md#if) section describes:
   `if (it.length > 2) { => @long } else { => @short }`. The words `if` and
   `else` are reserved.
-* **`block` and named `break`.** `block <name> { ... }` is an expression
-  which evaluates its block, which `break <name> => <expr>` or
-  `break <name> => void` inside it ends at once, as the
-  [named blocks](./blocks.md#named-blocks-and-break) section describes. The
-  words
+* **`block` and named `break`.** <code>block <i>name</i> { ... }</code> is an
+  expression which evaluates its block, which <code>break <i>name</i> =>
+  <i>expr</i></code> or <code>break <i>name</i> => void</code> inside it ends at
+  once, as the [named blocks](./blocks.md#named-blocks-and-break) section
+  describes. The words
   `block` and `breaker` are reserved.
-* **`while`.** `while (<condition>) <block>` is an expression which
-  evaluates its block again and again while its condition, a `boolean`, is
-  `true`, which `break` and `continue` in it end early, as the
+* **`while`.** <code>while (<i>condition</i>) <i>block</i></code> is an
+  expression which evaluates its block again and again while its condition, a
+  `boolean`, is `true`, which `break` and `continue` in it end early, as the
   [`while`](./blocks.md#while) section describes. The words `while`, `break`,
   and
   `continue` are reserved.
-* **Functions.** `fn <name>(<params>) <block>`, or `=> <expression>` in
-  place of the block, is an expression whose value is a new function, which
-  a call evaluates the block or expression of with the parameters bound to
-  the arguments, as the [functions](./functions.md#functions) section describes:
-  `(fn (x, y) => x + y)(1, 2)`. A statement which is a named `fn` and
-  nothing else is a function statement, which binds the name, as a `const`
-  does. The word `fn` is reserved.
+* **Functions.** <code>fn <i>name</i>(<i>params</i>) <i>block</i></code>, or
+  <code>=> <i>expression</i></code> in place of the block, is an expression
+  whose value is a new function, which a call evaluates the block or expression
+  of with the parameters bound to the arguments, as the
+  [functions](./functions.md#functions) section describes: `(fn (x, y) => x +
+  y)(1, 2)`. A statement which is a named `fn` and nothing else is a function
+  statement, which binds the name, as a `const` does. The word `fn` is reserved.
 
 A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.

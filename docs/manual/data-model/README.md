@@ -304,9 +304,9 @@ nonzeroDigit ::= "1" | ... | "9"
 
 So `0`, `7`, and `123` are in minimal form, but `007`, `+7`, and `1_000` are
 not. Minimal whole numbers are used for unquoted numeric record keys. A
-**version**, the `@<version>` of a tag or of an unquoted symbol, is a minimal
-whole number of at least 1: `1` and `12` are versions, but `0` and `01` are
-not.
+**version**, the <code>@<i>version</i></code> of a tag or of an unquoted symbol,
+is a minimal whole number of at least 1: `1` and `12` are versions, but `0` and
+`01` are not.
 
 ### Tags
 
@@ -314,7 +314,8 @@ A **tag** names a kind of thing: the tag of a [`pickle`](pickle.md)
 names the type of its payload, the tag of a [`hash`](hash.md) names the
 algorithm that made it, and the unit of a [`quant`](quant.md) is a tag that
 names a unit. All are written in the **tag syntax** of the data model's
-interchange formats, `(<prefix>.)*<name>(@<version>)?`:
+interchange formats,
+<code>(<i>prefix</i>.)&#42;<i>name</i>(@<i>version</i>)?</code>:
 
 ```
 tag       ::= component ("@" version)?                (at most 10 components)
@@ -550,39 +551,39 @@ Every type has these seven:
   on; `Pickle` for every pickle, whatever its tag), and for an `iota`,
   `Iota`. A value's class and its type answer different questions: `.type`
   is what the value is as data, and `.class` what it does.
-* `.hash(<algorithm>)` -- The value's hash under the named algorithm, the
-  method `hash`, whose one argument is a `symbol` naming an algorithm
-  (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.
+* <code>.hash(<i>algorithm</i>)</code> -- The value's hash under the named
+  algorithm, the method `hash`, whose one argument is a `symbol` naming an
+  algorithm (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.
   Any other name, or an argument of another type (a string included), is an
   error.
-* `."op :==:"(<other>)` -- The method `op :==:`: whether the value is
-  [equal](#equality) to `<other>`, as a [`boolean`](boolean.md). For an
+* <code>."op :==:"(<i>other</i>)</code> -- The method `op :==:`: whether the
+  value is [equal](#equality) to _other_, as a [`boolean`](boolean.md). For an
   argument of another type, that is `false`. The
   [comparison](../runtime/comparison.md) `:==:` calls this method when its
   two operands are of one type, and the method of a value with parts
   compares each pair of parts as that comparison does.
-* `."op :<=>:"(<other>)` -- The method `op :<=>:`, the trinary compare: how
-  the value and `<other>` stand in the [order](#order), as a
-  [`symbol`](symbol.md): `@"<"` if the value is before `<other>`, `@"=="` if
-  the two are equal, and `@">"` if the value is after it. `<other>` must be
+* <code>."op :&lt;=>:"(<i>other</i>)</code> -- The method `op :<=>:`, the
+  trinary compare: how the value and _other_ stand in the [order](#order), as a
+  [`symbol`](symbol.md): `@"<"` if the value is before _other_, `@"=="` if
+  the two are equal, and `@">"` if the value is after it. _other_ must be
   of the value's type: an argument of another type is an error. (The
   comparisons are what order values of two types.) The answer is `@"=="`
   exactly when the method `op :==:` yields `true`. The ordering
   [comparisons](../runtime/comparison.md) call this method when their two
   operands are of one type, and the method of a value with parts orders
   each pair of parts as those comparisons do.
-* `."op =="(<other>)` -- The method `op ==`: whether the value is
-  [equal to `<other>` by the intra-type comparison](#the-intra-type-comparisons),
-  as a `boolean`. `<other>` must be of the value's type (and of its unit,
-  for a `quant`): an argument of another type is an error. The
-  comparisons `==` and `!=` call this method, the second for the opposite
-  of what it yields. (There is no method `op !=`.)
-* `."op <=>"(<other>)` -- The method `op <=>`, the quaternary compare: how
-  the value and `<other>` stand in the
+* <code>."op =="(<i>other</i>)</code> -- The method `op ==`: whether the value
+  is [equal to _other_ by the intra-type
+  comparison](#the-intra-type-comparisons), as a `boolean`. _other_ must be of
+  the value's type (and of its unit, for a `quant`): an argument of another type
+  is an error. The comparisons `==` and `!=` call this method, the second for
+  the opposite of what it yields. (There is no method `op !=`.)
+* <code>."op &lt;=>"(<i>other</i>)</code> -- The method `op <=>`, the quaternary
+  compare: how the value and _other_ stand in the
   [intra-type order](#the-intra-type-comparisons), as a `symbol`: `@"<"` if
-  the value is before `<other>`, `@"=="` if the two are equal, and `@">"` if
+  the value is before _other_, `@"=="` if the two are equal, and `@">"` if
   the value is after it; and `void` if the two are unordered (which only
-  `float`s and `quant`s can be). `<other>` must be as for `op ==`. The
+  `float`s and `quant`s can be). _other_ must be as for `op ==`. The
   answer is `@"=="` exactly when the method `op ==` yields `true`. The
   comparisons `<`, `<=`, `>`, `>=`, and `<=>` call this method. (There are
   no methods `op <`, `op <=`, `op >`, or `op >=`.)

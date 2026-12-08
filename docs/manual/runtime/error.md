@@ -8,9 +8,9 @@ An error, in a program, is an object of the class `Error`, which
 
 * `problem`: a [pickle](../data-model/pickle.md), what went wrong. It is the
   error's data, and the part a program usually inspects: the system's
-  problems are tagged `core.problem.<Name>@1`, their payloads records of the
-  facts (`core.problem.IndexOutOfRange@1 { index: 5, length: 1 }`); a
-  program's own may be tagged however it likes.
+  problems are tagged <code>core.problem.<i>Name</i>@1</code>, their payloads
+  records of the facts (`core.problem.IndexOutOfRange@1 { index: 5, length: 1
+  }`); a program's own may be tagged however it likes.
 * `stack`: an `array` of frames, the calls which were being evaluated where
   the error was made, from the innermost out, each a record `{ span, name? }`:
   the [span](../flan/ast.md#spans) of what was being evaluated in the frame
@@ -37,19 +37,19 @@ vat it is made in, when it is made.
 
 ## How errors are made
 
-* By [`new Error(<problem>, cause: <c>, stack:
-  <s>)`](../flan/expressions.md#construction-new),
+* By [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
+  <i>s</i>)</code>](../flan/expressions.md#construction-new),
   the class's `op new`: `problem` a pickle, `cause` an `Error`, and `stack`
   an `array` (`[]` for none), the keyword arguments each optional. It
   captures the stack at the `new` unless given one, its first frame the
   `new` itself. A wrong argument is a catchable error, as any method's is.
-* By a `throw` of a pickle, or the braced `throw { <problem>, cause: <c>,
-  stack: <s> }`, which is the same construction: `throw <pickle>` makes
-  what `throw new Error(<pickle>)` would, made at the `throw`, and the
-  braced form what `throw new Error(<problem>, cause: <c>, stack: <s>)`
-  would, so its stack is
-  captured at the `throw` unless given one. An `Error` made with `new` and
-  thrown later keeps the stack of its `new`.
+* By a `throw` of a pickle, or the braced <code>throw { <i>problem</i>, cause:
+  <i>c</i>, stack: <i>s</i> }</code>, which is the same construction:
+  <code>throw <i>pickle</i></code> makes what <code>throw new
+  Error(<i>pickle</i>)</code> would, made at the `throw`, and the braced form
+  what <code>throw new Error(<i>problem</i>, cause: <i>c</i>, stack:
+  <i>s</i>)</code> would, so its stack is captured at the `throw` unless given
+  one. An `Error` made with `new` and thrown later keeps the stack of its `new`.
 * By the system, for its own errors which a program can catch: the
   errors of values and calls (an index out of range,
   `core.problem.IndexOutOfRange@1 { index, length }`, a missing key, a

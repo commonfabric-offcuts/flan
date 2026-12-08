@@ -10,12 +10,12 @@ with a palette is a data format's
 whole, with each color exactly one color.
 
 * `defaultPalettes`: the default palette records, `{ light, dark }`.
-* `resolvePalette(<palette>, <depth>)`: a palette record with each color
-  resolved to the one color it is at a depth.
-* `overlayPalette(<palette>, <overrides>)`: one palette record laid over
-  another.
-* `modeOf(<color>)`: the color mode, `@light` or `@dark`, which suits a
-  terminal of a background color.
+* <code>resolvePalette(<i>palette</i>, <i>depth</i>)</code>: a palette record
+  with each color resolved to the one color it is at a depth.
+* <code>overlayPalette(<i>palette</i>, <i>overrides</i>)</code>: one palette
+  record laid over another.
+* <code>modeOf(<i>color</i>)</code>: the color mode, `@light` or `@dark`, which
+  suits a terminal of a background color.
 
 ```
 $ fvi --no-read --write-format=compact 'import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
@@ -64,18 +64,18 @@ of those from one of these.
   with the keys `light` and `dark`, each a palette record, `fvi`'s
   [default palettes](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
   for that color mode, colors per depth included.
-* `resolvePalette(<palette>, <depth>)` -- The palette record `<palette>`
-  with each color, the `color` and the `background` of each style record,
-  replaced by the one color it is at `<depth>`, as `fvi`
+* <code>resolvePalette(<i>palette</i>, <i>depth</i>)</code> -- The palette
+  record _palette_ with each color, the `color` and the `background` of each
+  style record, replaced by the one color it is at _depth_, as `fvi`
   [resolves](../fvi/fvi-tty.md#colors) its palette's colors before printing.
-  `<depth>` is one of `@ansi16`, `@xterm256`, and `@rgb`, the depths of the
+  _depth_ is one of `@ansi16`, `@xterm256`, and `@rgb`, the depths of the
   `--tty` option's `color`. Everything else in the record is kept as it is,
   a `null` in place of a color or a style record included. A color given at
   the depth is that color; one not given there is derived from the most
   precise one given, by the xterm tables upward and the nearest color
   downward.
-* `overlayPalette(<palette>, <overrides>)` -- The palette record
-  `<overrides>` laid over the palette record `<palette>`, as `fvi` lays its
+* <code>overlayPalette(<i>palette</i>, <i>overrides</i>)</code> -- The palette
+  record _overrides_ laid over the palette record _palette_, as `fvi` lays its
   [`paletteOverrides`](../fvi/fvi-tty.md#palette-overrides) over its default
   palette: name by name and property by property. For each name the
   overrides give a style record, each property it gives replaces the
@@ -87,13 +87,13 @@ of those from one of these.
   gives what resolving each and then laying over would. Either record may
   have colors per depth. `fvi`'s per-mode form of overrides, `{ light, dark
   }`, is not taken here: the caller picks the half for its mode.
-* `modeOf(<color>)` -- `@light` if `<color>` suits a light terminal
-  background, and `@dark` if a dark one, as `fvi` judges the background color
-  a terminal reports: `@light` when the luma, `0.299 R + 0.587 G + 0.114 B`
-  on components 0 to 255 (computed exactly), is at least 128. `<color>` is a
+* <code>modeOf(<i>color</i>)</code> -- `@light` if _color_ suits a light
+  terminal background, and `@dark` if a dark one, as `fvi` judges the background
+  color a terminal reports: `@light` when the luma, `0.299 R + 0.587 G + 0.114
+  B` on components 0 to 255 (computed exactly), is at least 128. _color_ is a
   color in any form a palette takes; a standard color's name or an
-  `xterm<N>` is judged by its xterm RGB value, and a record of colors per
-  depth by its RGB value, given or derived.
+  <code>xterm<i>N</i></code> is judged by its xterm RGB value, and a record of
+  colors per depth by its RGB value, given or derived.
 
 ```
 $ fvi --no-read --write-format=compact 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
@@ -115,7 +115,7 @@ a string nor a record, is the error of an argument of the wrong type; a
 depth which is not one of the three is the error of an argument which is not
 a value the function takes; and a palette record or a color which is not
 well-formed is ``Argument <index> of `<name>()` must be <what>: <problem>``,
-`<what>` being `a palette record` or `a color`, and `<problem>` what is
+_what_ being `a palette record` or `a color`, and _problem_ what is
 wrong with it.
 
 ```

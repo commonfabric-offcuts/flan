@@ -142,11 +142,12 @@ listens on or connects to a port.
 On macOS, writing is denied too, everywhere but in these places: the
 project's directory; the temporary directories (`/tmp`, and the user's own
 under `/var/folders`, where `TMPDIR` points); `/dev`; and wherever the
-script's own `--out=<path>` or `--dump=<dir>` option names. Everything the
-scripts write is in one of those: the caches outside the project
-(Playwright's and Cargo's) are only read once the install step has run. So a
-script that would leave something in the home directory, or anywhere else it
-was not told to, fails there instead. Reading is not restricted anywhere.
+script's own <code>--out=<i>path</i></code> or <code>--dump=<i>dir</i></code>
+option names. Everything the scripts write is in one of those: the caches
+outside the project (Playwright's and Cargo's) are only read once the install
+step has run. So a script that would leave something in the home directory, or
+anywhere else it was not told to, fails there instead. Reading is not restricted
+anywhere.
 
 A script that tries the network there fails rather than quietly fetching, so
 every run doubles as a check of the rule, and `scripts/dev-check-network`
@@ -609,14 +610,14 @@ for what each side needs).
 `src/flan-js` is a set of packages under the umbrella name `@this`
 (`@this/fval-syntax`, `@this/fvi`, and so on; see the JavaScript coding
 guidelines for what a package contains). The build makes them resolvable the
-ordinary Node way: each package is copied to `out/flan-js/node_modules/@this/<pkg>/`, and
-a generated `out/flan-js/package.json` (named `flan-js-build`) carries
-the packages' external dependencies, if any, which the install step satisfies
-before the build copies the packages in (so `npm` never sees them as extraneous;
-an install that does run removes them, and the next build puts them back). The
-umbrella name is defined once, in `scripts/lib/dev-common.sh`, and the source
-writes `@this/` literally, so a distribution that renames it is a mechanical
-rewrite.
+ordinary Node way: each package is copied to
+<code>out/flan-js/node&#95;modules/@this/<i>pkg</i>/</code>, and a generated
+`out/flan-js/package.json` (named `flan-js-build`) carries the packages'
+external dependencies, if any, which the install step satisfies before the build
+copies the packages in (so `npm` never sees them as extraneous; an install that
+does run removes them, and the next build puts them back). The umbrella name is
+defined once, in `scripts/lib/dev-common.sh`, and the source writes `@this/`
+literally, so a distribution that renames it is a mechanical rewrite.
 
 ### Dependencies
 
@@ -712,8 +713,9 @@ need, or the release line nearing the end of Node's support for it. The
 version stays within a line that Node still supports. To change it:
 
 * Set `VERSION` in `SeaNodeRelease.js`, and each entry of `ARCHIVES` to the
-  SHA-256 that `https://nodejs.org/dist/<version>/SHASUMS256.txt` lists for
-  `node-<version>-<platform>-<arch>.tar.gz`.
+  SHA-256 that
+  <code>https://nodejs.org/dist/<i>version</i>/SHASUMS256.txt</code> lists for
+  <code>node-<i>version</i>-<i>platform</i>-<i>arch</i>.tar.gz</code>.
 * Check those against something other than that file as fetched once. Verify
   the file's signature with `gpg`, which this one step needs (it is not
   among the prerequisites, since no build or check uses it), against Node's
@@ -745,16 +747,16 @@ Runs the unit tests three ways:
 * Under Node, with Jest, via `out/tester/jest.config.mjs`, on each built JS
   tree (default: `flan-js` and `tester`, the test tooling's own tests). A
   product tree's tests are found inside its assembled packages, under
-  `node_modules/@this/<pkg>/test/`.
+  <code>node&#95;modules/@this/<i>pkg</i>/test/</code>.
 * In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
   bundles the tree's `*/test/**/*.test.js` with a small Jest-compatible harness
   (see `src/tester/README.md`), and `run.js` drives the page and reports.
 * `cargo test` in the Rust workspace.
 
-`--node`, `--browser`, or `--rust` selects runs; `--tree=<name>` (repeatable)
-selects JS trees; `--build` runs `scripts/dev-build --js` first, for the JS
-runs (`cargo test` builds what it tests). The same JS test files run in Node
-and in the browser, so write them to Jest's API and stay within what the
+`--node`, `--browser`, or `--rust` selects runs; <code>--tree=<i>name</i></code>
+(repeatable) selects JS trees; `--build` runs `scripts/dev-build --js` first,
+for the JS runs (`cargo test` builds what it tests). The same JS test files run
+in Node and in the browser, so write them to Jest's API and stay within what the
 browser harness supports.
 
 ## Typechecking
@@ -784,11 +786,12 @@ type has been checked by name), and nullability the compiler cannot see past (a
 wrong argument in library code, and a wrong JSDoc annotation are all kept.
 
 A deliberate type error in a test (a wrong argument passed to assert that the
-library rejects it) is marked where it is, with `// @ts-expect-error: <reason>`
-on the line before it. The compiler reports such a directive when its line has
-no error, and that report is kept, so a directive cannot outlive its error. The
-script also scans the source for `@ts-` directives and keeps a problem for each
-one that is not a `@ts-expect-error` with a reason in a test file.
+library rejects it) is marked where it is, with <code>// @ts-expect-error:
+<i>reason</i></code> on the line before it. The compiler reports such a
+directive when its line has no error, and that report is kept, so a directive
+cannot outlive its error. The script also scans the source for `@ts-` directives
+and keeps a problem for each one that is not a `@ts-expect-error` with a reason
+in a test file.
 
 The suppressed counts are ratcheted: `scripts/lib/typecheck-baseline.json`
 records them, and a category that grows fails the check, so a new instance
@@ -805,13 +808,13 @@ scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
 
 Runs the conformance cases in `conformance/` against the built `fvi`
 implementations, by default all three: the JS CLI, the native Rust CLI, and
-the Rust `wasip2` CLI under `wasmtime`. `--fvi=<path>` runs against any other
-executable instead. `--only=<text>` restricts the run to case files whose path
-contains the text (an area path such as `fval1/types/float/` or a group such
-as `fvj1/` is the usual choice), and
-`--jobs=<n>` sets how many `fvi` processes run at once. `--build` runs
-`scripts/dev-build` first, with `--js` (the runner is part of the JS build),
-and `--rust` and `--sea` as the chosen implementations need.
+the Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs
+against any other executable instead. <code>--only=<i>text</i></code> restricts
+the run to case files whose path contains the text (an area path such as
+`fval1/types/float/` or a group such as `fvj1/` is the usual choice), and
+<code>--jobs=<i>n</i></code> sets how many `fvi` processes run at once.
+`--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
+JS build), and `--rust` and `--sea` as the chosen implementations need.
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
@@ -921,9 +924,9 @@ them is not worth chasing, least of all at a cost to how the code reads.
 
 Runs the JavaScript benchmarks against the built tree `out/flan-js`. A
 package's benchmark cases live in its `bench/` directory, beside `test/`, as
-`<Subject>.bench.js` files that each export `CASES`. A writing case has a
-name, whether it is the styled path, and a function that writes a value;
-those are the writers: FVAL1 compact and indented
+<code><i>Subject</i>.bench.js</code> files that each export `CASES`. A writing
+case has a name, whether it is the styled path, and a function that writes a
+value; those are the writers: FVAL1 compact and indented
 (`@this/codec-fval1`), FVJ1 (`@this/codec-fvj1`), and JSON compact and
 indented (`@this/codec-json`). A reading case (`kind: 'read'`) has a name, a
 function that writes the text it reads (once, before timing), optionally a
@@ -966,13 +969,13 @@ timed over the documents: it has its own named inputs, and a function that
 calls the code under test a given number of times on one of them (1000 per
 timed run, unless the case sets fewer as `callsPerRun`); each input is timed
 on its own, and reported in nanoseconds per call. Those are the tag syntax
-predicates (`@this/util`'s `TagSyntax`, as `tag-syntax-<predicate>`);
-parsing a Flan program dense with identifiers (variables, getter calls, and
-method calls, with names of one or two characters, of typical lengths, and
-of the longest an identifier may be), without evaluating it
-(`lang-identifier-parse`); and the terminal renderer (`@this/std-tty`'s
-`AnsiRenderer`) wrapping one line far longer than the width, at 25k
-through 200k columns so that the scaling
+predicates (`@this/util`'s `TagSyntax`, as
+<code>tag-syntax-<i>predicate</i></code>); parsing a Flan program dense with
+identifiers (variables, getter calls, and method calls, with names of one or two
+characters, of typical lengths, and of the longest an identifier may be),
+without evaluating it (`lang-identifier-parse`); and the terminal renderer
+(`@this/std-tty`'s `AnsiRenderer`) wrapping one line far longer than the width,
+at 25k through 200k columns so that the scaling
 shows: one string span of ASCII or of mixed text
 (`ansi-render-long-string`), and many short spans, as a compact array
 (`ansi-render-long-line`).
@@ -987,14 +990,14 @@ call shows (`base64url-decode`, `base64url-encode`, `hex-decode`,
 `hex-encode`, `twos-complement-from-bigint`, and `twos-complement-to-bigint`),
 and, as the same name with `-large`, on 1 MiB, so that the cost per byte
 shows.
-Arrays with holes (`@this/data-model`, as `array-holes-<operation>`) are
-another: read from FVAL1 and FVJ1, written as both, and hashed, with one
-run of holes at 2^16 through 2^32 - 1 slots so that the cost's independence
-of the length shows, and with many elements, each after a short run, after
-a long one, or after none.
-Records (`@this/data-model`, as `record-<operation>`) are another: reading
-one from FVAL1, FVJ1, and JSON, of 1 through 10,000 properties, with its keys
-in code point order (as every writer writes them) and shuffled
+Arrays with holes (`@this/data-model`, as
+<code>array-holes-<i>operation</i></code>) are another: read from FVAL1 and
+FVJ1, written as both, and hashed, with one run of holes at 2^16 through 2^32 -
+1 slots so that the cost's independence of the length shows, and with many
+elements, each after a short run, after a long one, or after none.
+Records (`@this/data-model`, as <code>record-<i>operation</i></code>) are
+another: reading one from FVAL1, FVJ1, and JSON, of 1 through 10,000 properties,
+with its keys in code point order (as every writer writes them) and shuffled
 (`record-read-fval1`, `record-read-fvj1`, `record-read-json`); looking a
 property up through the library (`record-lookup`: the first key, the last,
 and an absent one) and as a Flan bracket form (`record-lookup-bracket`), in
@@ -1005,14 +1008,14 @@ record of 2^14, 2^16, and 2^20 properties, so that the scaling shows
 (`record-large-read-fval1`, `record-large-write-fval1`, and
 `record-large-hash`).
 Hashing is another: SHA-256 by each implementation `@this/sha256` selects
-among (`sha256-node-<operation>` and `sha256-noble-<operation>`, skipped
-with the reason where it is not available), in one update, in 8-byte
-updates, and in 64 KiB updates, on 32 bytes, 1 KiB, and 1 MiB; the `sha256`
-algorithm on `blob` values (`hash-sha256`); and `fid1` on `blob` and
-`int` values of 1 MiB and 16 MiB (`hash-fid1-blobs`,
-`hash-fid1-ints`) and on a `string` of 16 MiB of ASCII characters
-(`hash-fid1-large-strings`), whose cost is per byte of the payload, and
-`flan` on a `blob` value of 16 MiB (`hash-flan-blobs`); `fid1` on strings,
+among (<code>sha256-node-<i>operation</i></code> and
+<code>sha256-noble-<i>operation</i></code>, skipped with the reason where it is
+not available), in one update, in 8-byte updates, and in 64 KiB updates, on 32
+bytes, 1 KiB, and 1 MiB; the `sha256` algorithm on `blob` values
+(`hash-sha256`); and `fid1` on `blob` and `int` values of 1 MiB and 16 MiB
+(`hash-fid1-blobs`, `hash-fid1-ints`) and on a `string` of 16 MiB of ASCII
+characters (`hash-fid1-large-strings`), whose cost is per byte of the payload,
+and `flan` on a `blob` value of 16 MiB (`hash-flan-blobs`); `fid1` on strings,
 short and long, of ASCII, of other characters, and with unpaired surrogates
 (`hash-fid1-strings`); and on values hashed one at a time
 (`hash-fid1-values`): the small record, medium record, and tree of the
@@ -1026,9 +1029,9 @@ text. Those are texts of one long token, about 8 million characters (a
 string literal of each kind, runs of hex and base64 digits, a hex `int`
 literal, and FVJ1 states), read as `fvi` reads them, in 64 KiB chunks
 through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
-(`@this/lexer`, as `long-token/<input>`): a token spanning many chunks is
-where holding text across chunks costs memory, which no throughput case
-shows. Arrays with holes read from FVAL1 are another
+(`@this/lexer`, as <code>long-token/<i>input</i></code>): a token spanning many
+chunks is where holding text across chunks costs memory, which no throughput
+case shows. Arrays with holes read from FVAL1 are another
 (`array-holes-read-memory`): a short text can stand for a long array.
 Hashing 16 MiB `blob`, `int`, and `string` values with `fid1` is another
 (`hash-fid1-memory`), reported per byte of the payload: it shows the heap
@@ -1036,10 +1039,10 @@ only, not memory outside it, where a string's UTF-8 form and an integer's
 bytes are made.
 A memory case may also read some of the documents, report per value rather
 than per character, and report what the read retains (on a line of its own,
-`<case>/<input>/retained`), the heap in use after a collection forced once
-the read is done, with what it read still held: reading the `records` and
-`stream` documents' compact FVAL1 (`fval1-read-memory`) and an array of
-many elements, each after a short run of holes or after none
+<code><i>case</i>/<i>input</i>/retained</code>), the heap in use after a
+collection forced once the read is done, with what it read still held: reading
+the `records` and `stream` documents' compact FVAL1 (`fval1-read-memory`) and an
+array of many elements, each after a short run of holes or after none
 (`array-holes-many-memory`), are such cases. So is reading arrays of many
 elements of one kind each (`fval1-element-memory`), reported per element
 (`B/element`), each element's figure including the 8 bytes of its slot in
@@ -1049,13 +1052,13 @@ three, ten, and a hundred integer properties, so that what a value of each
 kind costs to hold shows.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
-(`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or
-`<case>/<input>` for a call case) contains the text; `--warm` first runs the
-writing, reading, and call cases whose names contain its text, untimed and
-unreported (a quarter of `--time` each), so that the timed cases run in a
-process that has run those too, as `fvi` reads values after it has parsed
-its program (`--warm=lang- --only=fval1-read/` times FVAL1 reading after
-Flan parsing); `--styled` adds the
+(<code><i>case</i>/<i>document</i></code>, such as `fvj1/records` or
+`fvj1-read/records`, or <code><i>case</i>/<i>input</i></code> for a call case)
+contains the text; `--warm` first runs the writing, reading, and call cases
+whose names contain its text, untimed and unreported (a quarter of `--time`
+each), so that the timed cases run in a process that has run those too, as `fvi`
+reads values after it has parsed its program (`--warm=lang- --only=fval1-read/`
+times FVAL1 reading after Flan parsing); `--styled` adds the
 styled path (each writer's spans, unrendered); `--dump` writes each case's
 text to a file in the given directory, so that two versions' outputs can be
 compared with `cmp`. `--build` runs
@@ -1079,33 +1082,36 @@ and writes themselves cost, how many there are, and when results go out. The
 executables are `out/flan-js/bin/fvi.js` under Node (`node`) and the
 standalone `out/node-sea/fvi` (`sea`, skipped with a note if not built);
 `--build` runs `scripts/dev-build --js --sea` first. The inputs are generated
-once per run into `out/cli-bench-<random>/` (removed afterward unless `--keep`),
-written as the in-process `fvi` cases write theirs, every identifier string a
-symbol: the stream document's small values, repeated to about `--size` megabytes
-(default 10), in compact FVAL1 (`stream`) and in FVJ1 (`stream-fvj1`), and the
-record-heavy document's records, repeated to about the same size, as one value
-(`records`). A case is named `<executable>/<input>/<from>-<to>/<format>`: the
-input arrives on stdin from the file (`file`), through `cat <file> |` (`pipe`),
-or by `--read-from` (`readfrom`); the output goes to `/dev/null` (`null`), a
-regular file (`file`), or `| cat > /dev/null` (`pipe`); the writer is the
-default (`indented`) or `--write-format=compact`, each value made whole and then
-written (the default when the output is not a terminal) or, with `-incremental`
-(`--incremental-writes=on`), written as it is made. The combinations are those with
-distinct code paths, not the whole product; `src/tester/bench/CliBenchCase.js`
-lists them and states what each is for. `<executable>/startup` runs `fvi`
-reading nothing: the fixed cost every other run includes. Each case runs
-`--runs` times (default 3), after one warm-up run per executable, and reports
-the median as megabytes of input per second, values per second (every value
-counts, however deeply nested), and milliseconds per run, with the least and
-greatest time, and the median peak resident set size of the `fvi` process alone,
-measured by `/usr/bin/time` (`-l` on macOS, GNU `-v` on Linux; elsewhere it is
-not reported). Last, `<executable>/latency` feeds `cat | fvi
---write-format=compact` five values, 200 milliseconds apart, and reports the
-milliseconds from writing each to reading its result. And
-`<executable>/first-byte/<format>` writes the `records` input's one value to a
-pipe in each format, made whole and incrementally, and reports the median
-milliseconds from starting `fvi` to reading the first byte of its output, and to
-its end. `--only` selects cases by name, as in the in-process bench.
+once per run into <code>out/cli-bench-<i>random</i>/</code> (removed afterward
+unless `--keep`), written as the in-process `fvi` cases write theirs, every
+identifier string a symbol: the stream document's small values, repeated to
+about `--size` megabytes (default 10), in compact FVAL1 (`stream`) and in FVJ1
+(`stream-fvj1`), and the record-heavy document's records, repeated to about the
+same size, as one value (`records`). A case is named
+<code><i>executable</i>/<i>input</i>/<i>from</i>-<i>to</i>/<i>format</i></code>:
+the input arrives on stdin from the file (`file`), through <code>cat
+<i>file</i> |</code> (`pipe`), or by `--read-from` (`readfrom`); the output goes
+to `/dev/null` (`null`), a regular file (`file`), or `| cat > /dev/null`
+(`pipe`); the writer is the default (`indented`) or `--write-format=compact`,
+each value made whole and then written (the default when the output is not a
+terminal) or, with `-incremental` (`--incremental-writes=on`), written as it is
+made. The combinations are those with distinct code paths, not the whole
+product; `src/tester/bench/CliBenchCase.js` lists them and states what each is
+for. <code><i>executable</i>/startup</code> runs `fvi` reading nothing: the
+fixed cost every other run includes. Each case runs `--runs` times (default 3),
+after one warm-up run per executable, and reports the median as megabytes of
+input per second, values per second (every value counts, however deeply nested),
+and milliseconds per run, with the least and greatest time, and the median peak
+resident set size of the `fvi` process alone, measured by `/usr/bin/time` (`-l`
+on macOS, GNU `-v` on Linux; elsewhere it is not reported). Last,
+<code><i>executable</i>/latency</code> feeds `cat | fvi --write-format=compact`
+five values, 200 milliseconds apart, and reports the milliseconds from writing
+each to reading its result. And
+<code><i>executable</i>/first-byte/<i>format</i></code> writes the `records`
+input's one value to a pipe in each format, made whole and incrementally, and
+reports the median milliseconds from starting `fvi` to reading the first byte of
+its output, and to its end. `--only` selects cases by name, as in the in-process
+bench.
 
 To read it: the first line is the load average at the start, and on a busy
 machine the numbers move together from run to run, so compare cases within
@@ -1141,14 +1147,14 @@ scripts/dev-bench --baseline=<i>tree-dir</i> [--build] [--rounds=<i>n</i>] \
 </pre>
 
 Compares the built tree `out/flan-js` with a baseline tree: a copy of
-`out/flan-js` saved before a change (`cp -R out/flan-js <dir>/`),
-say. It runs the in-process bench over each tree alternately, each run in a
-fresh process, for `--rounds` rounds (default 3), with the first tree of
-each round alternating, so that both see the same load on the machine.
-`--time`, `--warm`, and `--styled` pass to the runner; `--only` may be given
-more than once, to run each text's cases in turn. Each tree's cases are its own, so a
-case added since the baseline shows for the tree under test alone. The
-report gives the load average at the start and at the end, then a line per
+`out/flan-js` saved before a change (<code>cp -R out/flan-js
+<i>dir</i>/</code>), say. It runs the in-process bench over each tree
+alternately, each run in a fresh process, for `--rounds` rounds (default 3),
+with the first tree of each round alternating, so that both see the same load on
+the machine. `--time`, `--warm`, and `--styled` pass to the runner; `--only` may
+be given more than once, to run each text's cases in turn. Each tree's cases are
+its own, so a case added since the baseline shows for the tree under test alone.
+The report gives the load average at the start and at the end, then a line per
 case: its unit, each tree's median with its spread (least and greatest), the
 ratio of the tree's median to the baseline's, and a verdict, `better` or
 `worse` when the two spreads are apart (every measurement of one beat every
@@ -1168,11 +1174,11 @@ Compares flan's `fid1` hashing with that of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project, which runs under Deno.
 It needs Deno on the `PATH` and a `labs` checkout: by default `labs` beside this
 project's top-level repository (beside the main checkout, from a git worktree),
-or the one `--labs=<dir>` names. Without Deno, or without a checkout in the
-default place, it reports that and does nothing; with a checkout that has
-uncommitted changes, it reports that and exits with status 2 without timing
-anything, since what it timed would be no commit of `labs`. It writes nothing
-into the checkout and reaches no network: the `labs` side runs as
+or the one <code>--labs=<i>dir</i></code> names. Without Deno, or without a
+checkout in the default place, it reports that and does nothing; with a checkout
+that has uncommitted changes, it reports that and exits with status 2 without
+timing anything, since what it timed would be no commit of `labs`. It writes
+nothing into the checkout and reaches no network: the `labs` side runs as
 `deno run --frozen --cached-only --no-check` with the configuration of `labs`'
 `base/data-model` member (whose import map resolves the `labs` modules'
 imports), with permission to read only the checkout and the tooling, so a
@@ -1180,13 +1186,13 @@ dependency Deno has not cached is an error rather than a fetch.
 
 Both sides build the same values from one seeded source
 (`src/tester/bench/HashCompareCase.js`): the bench documents, each hashed
-whole (`doc-<name>`, the stream's values one by one), the `binary` one
-included; the values of `labs`' own hashing bench
-(`base/data-model/bench/hashing.bench.ts`, as `labs-<name>`); and strings,
-short and long, of ASCII, of other characters, and with unpaired surrogates
-(`string-<kind>`). Flan hashes with `.hash('fid1')` under Node;
-`labs` with `ValueHasher.computeHash()` under Deno, its blobs and hashes
-made as its `FabricBytes` and `FabricHash`. First each side hashes every
+whole (<code>doc-<i>name</i></code>, the stream's values one by one), the
+`binary` one included; the values of `labs`' own hashing bench
+(`base/data-model/bench/hashing.bench.ts`, as <code>labs-<i>name</i></code>);
+and strings, short and long, of ASCII, of other characters, and with unpaired
+surrogates (<code>string-<i>kind</i></code>). Flan hashes with `.hash('fid1')`
+under Node; `labs` with `ValueHasher.computeHash()` under Deno, its blobs and
+hashes made as its `FabricBytes` and `FabricHash`. First each side hashes every
 value once, and the runner compares the digests: it lists any difference and
 ends the run (status 1) before timing anything. Then it times the sides
 alternately, `--rounds` times (default 3), each in a fresh process, for
@@ -1231,8 +1237,8 @@ scripts/dev-diff --baseline=<i>build</i> [--tree=<i>build</i>] [--build] \
 Runs a corpus through two builds of `fvi`, compares what they do, and
 reports where they differ. A change to syntax, to types, or to output is
 checked this way, against a build made before the change: save a copy of
-`out/flan-js` first (`cp -R out/flan-js <dir>/`), make the change,
-build, and compare, with `--baseline=<dir>/flan-js`.
+`out/flan-js` first (<code>cp -R out/flan-js <i>dir</i>/</code>), make the
+change, build, and compare, with <code>--baseline=<i>dir</i>/flan-js</code>.
 
 A build is a built JS tree (`out/flan-js`, or a copy of it), which is run
 in process: each run is a call of the tree's own `Fvi.run()`, with no process
@@ -1257,8 +1263,8 @@ one before it counts once:
   the tree before the change holds what the baseline reads. A case file that
   does not parse, and a `values` section that this tree's library does not
   decode, are left out, with a note.
-* The files under `--corpus=<dir>`, each read in the format its extension
-  names, or all in `--read-format`.
+* The files under <code>--corpus=<i>dir</i></code>, each read in the format its
+  extension names, or all in `--read-format`.
 * Generated items, from each generator `--generate` names (`all` for every
   one): each generator's fixed items, and `--count` (default 20) more made
   from `--seed` (default 1). The generators are `scalars` (`null`,
@@ -1285,18 +1291,18 @@ Each item is run through both builds in each mode: `fval1`, `fval1-compact`,
 `debug`, and `debug-compact` (each write format and layout); `hash`
 (`it.hash(@fid1)`), `hash-sha256` (`it.hash(@sha256)`), `hash-flan`
 (`it.hash(@flan)`), and `type` (`it.type`), written compact; and one
-mode per program given, `program-<n>`, written compact: `--program=<text>`,
-which may be repeated, and
-`--programs=<file>`, a file of programs separated by blank lines, with `#`
-lines left out. `--only` selects modes. Each run's exit status, stdout, and
-stderr are compared.
+mode per program given, <code>program-<i>n</i></code>, written compact:
+<code>--program=<i>text</i></code>, which may be repeated, and
+<code>--programs=<i>file</i></code>, a file of programs separated by blank
+lines, with `#` lines left out. `--only` selects modes. Each run's exit status,
+stdout, and stderr are compared.
 
 ### Expected differences
 
-`--expect=<file>` names the differences a change is expected to make, each by
-name, so that a comparison of a change that does what it should ends with no
-unexplained difference. The file holds two kinds of entry, in any order;
-blank lines and lines whose first non-blank character is `#` are ignored
+<code>--expect=<i>file</i></code> names the differences a change is expected to
+make, each by name, so that a comparison of a change that does what it should
+ends with no unexplained difference. The file holds two kinds of entry, in any
+order; blank lines and lines whose first non-blank character is `#` are ignored
 throughout.
 
 A rewrite rule is one line, written as `sed` writes a substitution, with a
@@ -1314,9 +1320,10 @@ expression, the replacement is in the form `String.replace()` takes (`$1`),
 and the flags are a regular expression's (`g` for every match). A rule
 applies to every run. Several rules may have one name.
 
-An expectation block is a line `expect <name>`, then its `<key>: <value>`
-lines, each indented; the block ends at the next line that is not indented.
-Its name is its own: no other entry has it. The keys:
+An expectation block is a line <code>expect <i>name</i></code>, then its
+<code><i>key</i>: <i>value</i></code> lines, each indented; the block ends at
+the next line that is not indented. Its name is its own: no other entry has it.
+The keys:
 
 * `modes`: the modes of its scope, separated by commas, or `all` (the
   default).
@@ -1324,8 +1331,8 @@ Its name is its own: no other entry has it. The keys:
   (after `--via` or `--map`); `baseline input` and `tree input` name one
   build's input.
 * `source`: a pattern the item's source must match, as the report gives it:
-  `conformance <path>: <section>`, `generated <generator> #<n>`, or
-  `file <path>`.
+  <code>conformance <i>path</i>: <i>section</i></code>, <code>generated
+  <i>generator</i> #<i>n</i></code>, or <code>file <i>path</i></code>.
 * `status`: how the statuses compare, success being status 0 and failure any
   other: `same` (the default), `both fail`, `failure to success`, `success to
   failure` (from the baseline to the tree), `changed` (either of those), or
@@ -1333,15 +1340,16 @@ Its name is its own: no other entry has it. The keys:
 * `stdout` and `stderr`, and each with `baseline ` or `tree ` before it: a
   pattern the output must match, on both sides or on the one named, as the
   build wrote it.
-* `rewrite`: a substitution, `s/<pattern>/<replacement>/<flags>`, as in a
-  rewrite rule; there may be several.
+* `rewrite`: a substitution,
+  <code>s/<i>pattern</i>/<i>replacement</i>/<i>flags</i></code>, as in a rewrite
+  rule; there may be several.
 
-A pattern is written `/<pattern>/<flags>`, with `/` inside it written as `\/`,
-and is matched anywhere in the text unless it is anchored (`^`, `$`); it
-takes no `g` or `y` flag. A run is in a block's scope when its mode is one of
-the block's `modes` and its item matches the block's `input` and `source`
-patterns, each that the block has; the block applies to a run in its scope
-whose outcomes meet its `status` and its output patterns.
+A pattern is written <code>/<i>pattern</i>/<i>flags</i></code>, with `/` inside
+it written as `\/`, and is matched anywhere in the text unless it is anchored
+(`^`, `$`); it takes no `g` or `y` flag. A run is in a block's scope when its
+mode is one of the block's `modes` and its item matches the block's `input` and
+`source` patterns, each that the block has; the block applies to a run in its
+scope whose outcomes meet its `status` and its output patterns.
 
 A block with `rewrite` lines is a rewrite block, a rewrite rule with a scope
 and conditions: its status is `same`. A block without them is a condition
@@ -1375,14 +1383,14 @@ tree's and the statuses are equal, the run is explained, and counts under
 the name of each rule and block that changed something. Otherwise the first
 condition block, in file order, that applies to the run explains it, and it
 counts under that block's name alone. Otherwise the run is unexplained, and
-is classed by what still differs after the first step: `status <a> against
-<b>`; `stdout differs`, `stderr differs`, or `stdout and stderr differ`,
-after `both fail; ` when both statuses are nonzero; `both fail with
-different messages`, when only stderr differs; and `stderr differs only in
-column number (shifted by <n>)`, `... only in column numbers`, or `... only
-in line and column numbers`, when it differs only in the numbers of its
-locations. A file that does not parse is a usage error, reported with its
-line number.
+is classed by what still differs after the first step: <code>status <i>a</i>
+against <i>b</i></code>; `stdout differs`, `stderr differs`, or `stdout and
+stderr differ`, after `both fail; ` when both statuses are nonzero; `both fail
+with different messages`, when only stderr differs; and <code>stderr differs
+only in column number (shifted by <i>n</i>)</code>, `... only in column
+numbers`, or `... only in line and column numbers`, when it differs only in the
+numbers of its locations. A file that does not parse is a usage error, reported
+with its line number.
 
 The report gives each entry's count, in file order: how many runs it
 explained, and, for a block, how many runs in its scope were identical
@@ -1430,9 +1438,9 @@ the same value has to reach both, in one of two ways:
   both as it is. `--via=fval1` does the same with compact FVAL1, for a change
   to FVJ1. The errors the builds report for the original texts are then not
   compared.
-* `--map=baseline:<file>` and `--map=tree:<file>` rewrite each item's text for
-  that build, by rewrite rules in the form of an `--expect` file's (and no
-  blocks), such as
+* <code>--map=baseline:<i>file</i></code> and
+  <code>--map=tree:<i>file</i></code> rewrite each item's text for that build,
+  by rewrite rules in the form of an `--expect` file's (and no blocks), such as
   `long-hand: s/##epochDay\(([^)]*)\)/#EpochDay@1($1)/g`. They apply when the
   change is one of spelling that rules can state, and keep the original
   texts, errors included, in the comparison.
@@ -1445,15 +1453,17 @@ as above), and unexplained (by class, with the count in each mode); then the
 first `--show` (default 3, or `all`) of each class in full: the item's
 source, the mode, the item's text, what each build read where that is not
 the item (after `--via` or `--map`), the arguments, and each build's status,
-stdout, and stderr. `--out=<dir>` (empty or absent) writes every unexplained
-difference to a directory of its own there, with an `index.txt` of them all.
-A difference's directory holds `about.txt` (the source, the mode, the class,
-the arguments, and the input files); the item's text, always as
-`input.<extension>`; what a build read, as `baseline-input.<extension>` or
-`tree-input.<extension>`, for each build that read something other than the
-item; and each build's `<build>.stdout`, `<build>.stderr`, and
-`<build>.status`. The exit status is 0
-when no difference is unexplained, 1 when one is, and 2 for a usage error.
+stdout, and stderr. <code>--out=<i>dir</i></code> (empty or absent) writes every
+unexplained difference to a directory of its own there, with an `index.txt` of
+them all. A difference's directory holds `about.txt` (the source, the mode, the
+class, the arguments, and the input files); the item's text, always as
+<code>input.<i>extension</i></code>; what a build read, as
+<code>baseline-input.<i>extension</i></code> or
+<code>tree-input.<i>extension</i></code>, for each build that read something
+other than the item; and each build's <code><i>build</i>.stdout</code>,
+<code><i>build</i>.stderr</code>, and <code><i>build</i>.status</code>. The exit
+status is 0 when no difference is unexplained, 1 when one is, and 2 for a usage
+error.
 
 ### Running an executable
 

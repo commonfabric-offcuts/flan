@@ -34,9 +34,9 @@ light or dark.
   indexed one (`5`).
 * xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html):
   the codes of the eight bright colors (`90` through `97` and `100` through
-  `107`, aixterm's), the 256 indexed colors, and the `38;5;<N>` and
-  `38;2;<R>;<G>;<B>` forms `Color.sgrParams()` gives, with `;` separators and
-  no color space identifier.
+  `107`, aixterm's), the 256 indexed colors, and the <code>38;5;<i>N</i></code>
+  and <code>38;2;<i>R</i>;<i>G</i>;<i>B</i></code> forms `Color.sgrParams()`
+  gives, with `;` separators and no color space identifier.
 * [CSS Color Module Level 4](https://www.w3.org/TR/css-color-4/#hex-notation),
   section 5.2 (`#rgb` and `#rrggbb`): the RGB forms palettes accept.
 * xterm's 256-color extension (`256colres.pl`): the indexed color table

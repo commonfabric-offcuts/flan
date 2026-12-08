@@ -409,13 +409,13 @@ both, and may be their operands as they stand (see
 
 ## The conditional operator
 
-The **conditional operator** is written `<test> ? <then> : <else>`. Like the
-boolean operators, it is not a call: it is an [`if`](./blocks.md#if) (see
-[desugaring](./desugaring.md#forms-defined-as-if)), so that only the part the
-test chooses is evaluated, and the test must be a `boolean` (an operand of
-another type is the `if` test's error, located at the test). Unlike the boolean
-operators, the result is whatever the chosen part produces, a value of any type
-or `void`.
+The **conditional operator** is written <code><i>test</i> ? <i>then</i> :
+<i>else</i></code>. Like the boolean operators, it is not a call: it is an
+[`if`](./blocks.md#if) (see [desugaring](./desugaring.md#forms-defined-as-if)),
+so that only the part the test chooses is evaluated, and the test must be a
+`boolean` (an operand of another type is the `if` test's error, located at the
+test). Unlike the boolean operators, the result is whatever the chosen part
+produces, a value of any type or `void`.
 
 ```
 $ fvi --no-read --write-format=compact '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
@@ -559,7 +559,7 @@ spread's expression. The built-in conversions these use are:
   `string`, as `[i]` and `forEach` give them (a lone surrogate is one).
 * `blob as Array`: the blob's bytes, each an `int`.
 * `record as Array`: the record's properties, in key order, each a record
-  `{ key: <symbol>, value: <value> }`.
+  <code>{ key: <i>symbol</i>, value: <i>value</i> }</code>.
 
 And back, each exact, an element which does not fit (a hole included)
 being a runtime error that says which and why:

@@ -82,17 +82,18 @@ formPayload ::= "(" value ")" | array | record
 ```
 
 A pickle is a `#`, the tag, and the payload. The payload is a value in
-parentheses, `#Tag@1(<payload>)`, which works for any payload; or, when it is
-an [`array`](array.md) or a [`record`](record.md), the array or record itself,
-written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
-`#Tag@1 { x: 1 }` are the same values as `#Tag@1([1, 2])` and
+parentheses, <code>#Tag@1(<i>payload</i>)</code>, which works for any payload;
+or, when it is an [`array`](array.md) or a [`record`](record.md), the array or
+record itself, written right after the tag with its own brackets: `#Tag@1 [1,
+2]` and `#Tag@1 { x: 1 }` are the same values as `#Tag@1([1, 2])` and
 `#Tag@1({ x: 1 })`.
 
-* The tag is a [type tag](README.md#tags), `(<prefix>.)*<name>@<version>`,
-  written unquoted: `Donut@2`, `widget@1`, and `com.example.Widget@2`. FVAL1
-  reads a pickle only if its tag is a type tag: any other tag, quoted or
-  not, is a syntax error (``Cannot use the pickle tag `<tag>` in FVAL1: it
-  is not a valid type tag.``).
+* The tag is a [type tag](README.md#tags),
+  <code>(<i>prefix</i>.)&#42;<i>name</i>@<i>version</i></code>, written
+  unquoted: `Donut@2`, `widget@1`, and `com.example.Widget@2`. FVAL1 reads a
+  pickle only if its tag is a type tag: any other tag, quoted or not, is a
+  syntax error (``Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid
+  type tag.``).
 * The tag immediately follows the `#`, with no whitespace or comment
   between, as a symbol's name follows its `@`: `# Abc@1(1)` is a syntax
   error.

@@ -18,12 +18,12 @@ flan --version
 
 Options:
 
-* `--eval`: take `<program>` as the program's text, in place of a path, and
+* `--eval`: take _program_ as the program's text, in place of a path, and
   print the program's value, if it has one (see [below](#running)).
 * `--debug-ast`, `--debug-ast=docs`: write the program's AST instead of
   running it, with `=docs` keeping its doc comments' text (see
   [below](#writing-the-ast)).
-* `--tty=<record>`: the tty options, as `fvi` takes them (see
+* <code>--tty=<i>record</i></code>: the tty options, as `fvi` takes them (see
   [below](#terminal-output)).
 
 The options come before the program; everything after it is an argument of
@@ -33,13 +33,13 @@ summary, and `--version` the version, to stdout.
 
 ## The program
 
-`<program-path>` names the file holding the program, which is read as UTF-8.
+_program-path_ names the file holding the program, which is read as UTF-8.
 A program is a [block](../flan/blocks.md#blocks) without its braces: its
 statements, and optionally a final `=>` statement. With `--eval`, it may
 instead be one expression: a single statement which is an expression, with no
 `;` and no `=>` (a [function
 statement](../flan/functions.md#function-statements) is no expression). The path
-`-` means stdin. With `--eval`, `<program>` is the
+`-` means stdin. With `--eval`, _program_ is the
 program's text itself, and `-` is then just that text.
 
 The program's name, which locations and the AST's spans give, is the path as
@@ -87,16 +87,17 @@ discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see
 [streams](../runtime/streams.md)) is its output; a program run from a file
 prints nothing more. With `--eval`, the program's value, if it has one, is
-printed to `stdout` as the program's own `debug.write(stdout, <value>)`
-(`debug` from `core:dataFormats`) would print it with no options, but for
-an object of a [class the program defines](../flan/classes.md#output-forms),
-which is printed with its instance variables (`#object(P) { x: 1 }`), as
-`flan`'s own rendering, tooling's: the value of the one expression, or of
-the block's `=>` statement. A block with no `=>` statement, or whose result
-produces `void`, prints nothing, so `--eval 'a; b'` prints nothing where `--eval
-'a; => b'` prints `b`'s value. Whether the program's value may be `void` is for
-the program to say: a result or expression marked with a `?` (`=> ?<operand>`,
-or `--eval '?<operand>'`) is in a position which [accepts
+printed to `stdout` as the program's own <code>debug.write(stdout,
+<i>value</i>)</code> (`debug` from `core:dataFormats`) would print it with no
+options, but for an object of a [class the program
+defines](../flan/classes.md#output-forms), which is printed with its instance
+variables (`#object(P) { x: 1 }`), as `flan`'s own rendering, tooling's: the
+value of the one expression, or of the block's `=>` statement. A block with no
+`=>` statement, or whose result produces `void`, prints nothing, so `--eval 'a;
+b'` prints nothing where `--eval 'a; => b'` prints `b`'s value. Whether the
+program's value may be `void` is for the program to say: a result or expression
+marked with a `?` (<code>=> ?<i>operand</i></code>, or <code>--eval
+'?<i>operand</i>'</code>) is in a position which [accepts
 `void`](../flan/evaluation.md#producing-void), so that `--eval '?{ a: 1 }[@b]'`
 prints nothing where `--eval '{ a: 1 }[@b]'` is the error ``No such key: `b`.``
 
@@ -111,10 +112,11 @@ for the program's text, so `stdin` is at its end from the start.
 
 The program opens files through `fileSystem`, the
 [file system](../runtime/file-system.md), which `flan` binds always: to read
-(`fileSystem.openRead(<path>)`) or to write (`fileSystem.openWrite(<path>)`,
-emptying the file first, or adding to it with `{ append: true }`), each
-file a stream. A path is relative to the current directory. `flan` closes
-the files still open when the program ends, however it ends.
+(<code>fileSystem.openRead(<i>path</i>)</code>) or to write
+(<code>fileSystem.openWrite(<i>path</i>)</code>, emptying the file first, or
+adding to it with `{ append: true }`), each file a stream. A path is relative to
+the current directory. `flan` closes the files still open when the program ends,
+however it ends.
 
 The program reaches the controlling terminal through `terminal`, the
 [terminal object](../runtime/terminal.md): whether there is one
@@ -123,9 +125,9 @@ The program reaches the controlling terminal through `terminal`, the
 
 The program ends early with `exit`, the
 [exit breaker](../runtime/breaker.md#the-exit-breaker), which `flan` binds
-always: `exit.break(<status>)` ends the program at once, wherever it is
-called (inside functions, loops, and blocks), and `flan` exits with that
-status, an `int` from 0 to 255; `exit.break()` is status 0. What the
+always: <code>exit.break(<i>status</i>)</code> ends the program at once,
+wherever it is called (inside functions, loops, and blocks), and `flan` exits
+with that status, an `int` from 0 to 255; `exit.break()` is status 0. What the
 program wrote before stays written, its open files are closed, and with
 `--eval` no value is printed.
 
@@ -175,18 +177,19 @@ The exit status is `0` when the program runs to its end; `1` when the program
 cannot be read or does not parse (or, given as an AST, is not one), uses a
 variable that is not bound, or fails
 as it runs; `2` for a usage error (an unknown or malformed option, or no
-program); and whatever the program gives `exit.break(<status>)`, which ends
-it early (0 to 255, so a program may use `1` and `2` too, as it likes).
+program); and whatever the program gives <code>exit.break(<i>status</i>)</code>,
+which ends it early (0 to 255, so a program may use `1` and `2` too, as it
+likes).
 
 A message with a position to cite begins with it, in the forms the
 [errors page](../flan/errors.md#location) gives, and has no `flan:` before it;
 only a message with nothing to locate (a usage error, or a file that cannot be
-opened, `flan: <path>: Cannot open file: <code>.`) begins with `flan:`. A
-program whose read fails partway, as with an I/O error, is reported as
-`<path>: Cannot read: <code>.` (`stdin` for `-`). In both, `<code>` is the
-host's error code alone, such as `ENOENT` or `EIO`; a host that gives none
-leaves it out (`Cannot open file.`). Runtime errors are located at the
-extent of the part of the program where they arose:
+opened, <code>flan: <i>path</i>: Cannot open file: <i>code</i>.</code>) begins
+with `flan:`. A program whose read fails partway, as with an I/O error, is
+reported as <code><i>path</i>: Cannot read: <i>code</i>.</code> (`stdin` for
+`-`). In both, _code_ is the host's error code alone, such as `ENOENT` or `EIO`;
+a host that gives none leaves it out (`Cannot open file.`). Runtime errors are
+located at the extent of the part of the program where they arose:
 
 ```
 $ flan --eval '[1, 2][5]'
@@ -223,8 +226,8 @@ $ printf 'import { stdout } from cap:\nimport { debug } from core:dataFormats\nf
 Text which is not valid FVAL1 is a syntax error, located in it as any FVAL1
 text's is. A value which is not a Flan AST, or whose root is not a
 `Program` (a bare `Block` or expression included), is an
-[AST error](../flan/errors.md#flan-ast-errors), reported as `<path>:
-<message>`, the path being the program's name:
+[AST error](../flan/errors.md#flan-ast-errors), reported as <code><i>path</i>:
+<i>message</i></code>, the path being the program's name:
 
 ```
 $ flan --eval 'fval1: #core.flan.ast.Literal@1 { value: 1 }'
@@ -234,8 +237,8 @@ program: At the root: Expected a `Program`; got a `Literal`.
 The AST's spans point into the source it was parsed from, which `flan` does
 not have, so a runtime error, and an unbound variable, is located by the
 span itself, as
-[`<path>@<start>+<length>`](../flan/errors.md#runtime-errors), the path being
-the source's as the AST names it (or else the program's name):
+[<code><i>path</i>@<i>start</i>+<i>length</i></code>](../flan/errors.md#runtime-errors),
+the path being the source's as the AST names it (or else the program's name):
 
 ```
 $ printf '=> [1][5]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
@@ -274,14 +277,14 @@ $ flan --debug-ast --eval 'x'
 
 ## Terminal output
 
-`--tty=<record>` takes the same values as `fvi`'s
-[`--tty` option](../fvi/fvi-tty.md#the---tty-option): a record, `@<path>` for
-a file holding one, or `none`, with the same meanings and errors. It applies
-to output the program does not specifically direct: what `flan` writes
-itself (the AST that `--debug-ast` writes), and what the program prints to
-`stdout` and `stderr` without saying how. A value printed with no `palette`
-or no `width` of its own takes them from `flan`'s settings for that stream,
-worked out as `fvi` works out its results' (see
+<code>--tty=<i>record</i></code> takes the same values as `fvi`'s
+[`--tty` option](../fvi/fvi-tty.md#the---tty-option): a record,
+<code>@<i>path</i></code> for a file holding one, or `none`, with the same
+meanings and errors. It applies to output the program does not specifically
+direct: what `flan` writes itself (the AST that `--debug-ast` writes), and what
+the program prints to `stdout` and `stderr` without saying how. A value printed
+with no `palette` or no `width` of its own takes them from `flan`'s settings for
+that stream, worked out as `fvi` works out its results' (see
 [the style keyword arguments](../runtime/data-formats.md#the-style-keyword-arguments)): detection,
 under `--tty`'s `@auto`, goes by each stream separately, so one can be a
 terminal and the other not, while a `--tty` which sets a value sets it for

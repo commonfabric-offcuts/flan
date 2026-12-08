@@ -4,19 +4,20 @@ Runtime library: rendering errors
 `core:errors` holds the functions which render the parts of an
 [error](./error.md) as text, as a host reports an uncaught one:
 
-* `messageOf(<problem>)`: a problem's message, a `string`. For a system
-  problem (tagged `core.problem.<Name>@1`, one the errors catalog has), the
-  catalog's message, from its facts; for any other pickle, and for a system
-  problem whose payload lacks a fact, its compact `debug` form. Given an
-  `Error`, its problem's message.
-* `locationOf(<span>, <text>?)`: where a span is, a `string`. With the
-  source text, by lines and columns, `<path>:<line>:<column>`, then
-  `-<column>` (or `-<line>:<column>`) for the span's last character if it is
-  longer than one; without it, by code points, `<path>@<start>+<length>`.
-  The span is a record of a `string` `path` and `int`s `start` and `length`,
-  any of which may be absent; the path is left out where there is none, and
-  with no `start`, the location is the path alone, or `void` if there is
-  none either.
+* <code>messageOf(<i>problem</i>)</code>: a problem's message, a `string`. For a
+  system problem (tagged <code>core.problem.<i>Name</i>@1</code>, one the errors
+  catalog has), the catalog's message, from its facts; for any other pickle, and
+  for a system problem whose payload lacks a fact, its compact `debug` form.
+  Given an `Error`, its problem's message.
+* <code>locationOf(<i>span</i>, <i>text</i>?)</code>: where a span is, a
+  `string`. With the source text, by lines and columns,
+  <code><i>path</i>:<i>line</i>:<i>column</i></code>, then
+  <code>-<i>column</i></code> (or <code>-<i>line</i>:<i>column</i></code>) for
+  the span's last character if it is longer than one; without it, by code
+  points, <code><i>path</i>@<i>start</i>+<i>length</i></code>. The span is a
+  record of a `string` `path` and `int`s `start` and `length`, any of which may
+  be absent; the path is left out where there is none, and with no `start`, the
+  location is the path alone, or `void` if there is none either.
 
 ```
 $ fvi --no-read --write-format=compact 'import { locationOf, messageOf } from core:errors
@@ -25,8 +26,8 @@ const e = try { => [1][5] } catch (e) { => e }
 ["Index 5 out of range (length 1).","program@69+6","2:1-3"]
 ```
 
-An uncaught error is reported, by `fvi` and `flan`, as `<location>:
-<message>`, with these for its stack's first frame and its problem.
+An uncaught error is reported, by `fvi` and `flan`, as <code><i>location</i>:
+<i>message</i></code>, with these for its stack's first frame and its problem.
 
 ## The value
 
@@ -36,8 +37,8 @@ every vat: `messageOf` (sequence number `-23`) and `locationOf` (`-24`).
 
 The errors catalog, the one place each system problem's message is worded,
 is the [errors page](../flan/errors.md#runtime-errors): each converted
-entry there names its problem, `core.problem.<Name>@1`, and its payload's
-fields. Those are the errors of values and calls; those of arithmetic,
+entry there names its problem, <code>core.problem.<i>Name</i>@1</code>, and its
+payload's fields. Those are the errors of values and calls; those of arithmetic,
 comparison, conversion and coercion, and templates; those of options,
 streams and files, the data formats' writing, and hashing; a syntax error a
 call raises as the program runs, `NotWellFormed`, whose message is the

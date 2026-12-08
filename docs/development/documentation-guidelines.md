@@ -14,8 +14,8 @@ govern documentation as much as code.
   semantics, the error texts, and `fvi`'s command line. A question the manual
   leaves open, once settled, is written into the manual page it concerns, with
   conformance cases to match, not into a README.
-* Each `src/<tree>/README.md` is the authority on what that tree delivers:
-  the library, the CLI, and the environments they run in.
+* Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
+  delivers: the library, the CLI, and the environments they run in.
 * The top-level `README.md` is an overview, with pointers and a few examples.
   It carries no rules, and it is not exhaustive: leaving out something that
   the manual or a tree's README states is not an omission.
@@ -126,6 +126,15 @@ of its own.
   Inside `<pre>`, a literal `<` is written `&lt;` and a literal `&` is written
   `&amp;`, and Markdown is not interpreted. A synopsis wraps at 80 columns as
   rendered, so its source lines may be longer.
+* In running text, code with a metavariable in it is written with HTML
+  `<code>` and `<i>` (`<code>catch (<i>name</i>)</code>`), not in backticks
+  with `<angle>` metavariables. Markdown is still interpreted inside an inline
+  `<code>`, so besides `<` and `&`, the characters `` ` ``, `*`, `_`, `\`, `[`,
+  `]`, `~`, and `$` are written as character references (`&#96;`, `&#42;`,
+  `&#95;`, `&#92;`, `&#91;`, `&#93;`, `&#126;`, `&#36;`). A metavariable
+  standing alone is in italics (`_name_`). Error-message templates, whose
+  text has backticks of its own, are still written in double backticks with
+  `<angle>` metavariables.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

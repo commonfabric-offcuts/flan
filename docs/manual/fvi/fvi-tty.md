@@ -44,8 +44,8 @@ same `--tty` option.
 
 ## The `--tty` option
 
-`--tty=<record>` gives the tty options, as a record in FVAL (one value,
-with or without the `fval1:` prefix). Every key is optional, and with no
+<code>--tty=<i>record</i></code> gives the tty options, as a record in FVAL (one
+value, with or without the `fval1:` prefix). Every key is optional, and with no
 `--tty` at all every option has its default:
 
 * `color`: `@auto`, `@none`, or a depth: `@ansi16`, `@xterm256`, or `@rgb`.
@@ -61,8 +61,8 @@ The sections below define each: [`color`](#color-and-depth),
 [`width`](#the-output-width). `@auto` is what detects; an option given any
 other value asks nothing of the output.
 
-`--tty=@<path>` reads the record from a file, which is read as an input
-source is, except that `-` is not accepted (stdin is for values).
+<code>--tty=@<i>path</i></code> reads the record from a file, which is read as
+an input source is, except that `-` is not accepted (stdin is for values).
 
 `--tty=none` says to treat the output as not a terminal, whatever it is:
 nothing is detected and nothing is asked of a terminal, there is no color and
@@ -78,8 +78,9 @@ $ fvi --tty=none --write-format=compact <<<'{ a: [1, "x", true] }'
 {a:[1,"x",true]}
 ```
 
-A usage error, in each case as `fvi: --tty: <reason>`, with `<path>: ` before
-the reason when the record is from a file, is any of:
+A usage error, in each case as <code>fvi: --tty: <i>reason</i></code>, with
+<code><i>path</i>: </code> before the reason when the record is from a file, is
+any of:
 
 * Text which is not one value in FVAL, or a value which is not a record.
 * A key which is not one of the four.
@@ -95,9 +96,9 @@ the reason when the record is from a file, is any of:
   width comes out unlimited.
 * A file which cannot be opened or read.
 
-Text which does not parse is located in it: `<line>:<column>: ` comes before
-the reason, or `<path>:<line>:<column>: ` in place of `<path>: ` when the
-record is from a file.
+Text which does not parse is located in it: <code><i>line</i>:<i>column</i>:
+</code> comes before the reason, or <code><i>path</i>:<i>line</i>:<i>column</i>:
+</code> in place of <code><i>path</i>: </code> when the record is from a file.
 
 `--tty` with no value or an empty one (``fvi: `--tty` needs a record.``),
 `--tty` given twice, and `--tty=@-` are usage errors too.
@@ -205,16 +206,16 @@ $ fvi --tty='{ color: @ansi16 }' --write-format=compact \
 The output is a sequence of spans, each of one kind:
 
 * `punctuation`: A separator: a comma, a colon (that of a hash or quant value
-  among them), or the `*` of a `void * <N>` hole run; in FVJ1, a comma or a
-  colon.
+  among them), or the `*` of a <code>void &#42; <i>N</i></code> hole run; in
+  FVJ1, a comma or a colon.
 * `delimiter`: A bracket or brace (the brackets of a blob, hash, or quant value
   among them), or the parentheses around the payload of a pickle; in FVJ1, a
   bracket or brace.
 * `key`: A record key, quoted or not; in FVJ1, an object key.
 * `string`: A string, quotes included. Each line of a multi-line string is a
   span of its own, after its indentation.
-* `int`: An `int`, including the count of a `void * <N>` hole run and the value
-  of a quant.
+* `int`: An `int`, including the count of a <code>void &#42; <i>N</i></code>
+  hole run and the value of a quant.
 * `float`: A float, including the value of a quant; in FVJ1, a JSON number or a
   special-number state.
 * `boolean`: `true` and `false`; in FVJ1, the same.
@@ -253,17 +254,18 @@ one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
 sequence is `ESC [`, the parameters joined by `;`, and `m`; the parameters are
 the attributes in a fixed order (`1` for bold, then `2` for dim), then the
 foreground color, then the background color. A color is written in its own
-form: a foreground which is an RGB value as `38;2;<R>;<G>;<B>` in decimal;
-one which is a 256-color index as `38;5;<N>`; and one which is a standard
-color as that color's code, `30` through `37` for the eight normal colors and
-`90` through `97` for the bright ones. A background is the same with `48` for
-`38`, and for a standard color with `40` through `47` and `100` through
-`107`. In `fvi`'s results every color is of the form of the depth in force
-(RGB values at `rgb`, indices at `xterm256`, standard colors at `ansi16`),
-since `fvi` [resolves](#colors) its palette for that depth. A span the palette
-leaves unstyled is written as its text alone, and so is a newline, whatever
-style the palette gives `whitespace`: a newline is always a `whitespace` span
-of its own, so every line of output ends reset. Spans are never merged.
+form: a foreground which is an RGB value as
+<code>38;2;<i>R</i>;<i>G</i>;<i>B</i></code> in decimal; one which is a
+256-color index as <code>38;5;<i>N</i></code>; and one which is a standard color
+as that color's code, `30` through `37` for the eight normal colors and `90`
+through `97` for the bright ones. A background is the same with `48` for `38`,
+and for a standard color with `40` through `47` and `100` through `107`. In
+`fvi`'s results every color is of the form of the depth in force (RGB values at
+`rgb`, indices at `xterm256`, standard colors at `ansi16`), since `fvi`
+[resolves](#colors) its palette for that depth. A span the palette leaves
+unstyled is written as its text alone, and so is a newline, whatever style the
+palette gives `whitespace`: a newline is always a `whitespace` span of its own,
+so every line of output ends reset. Spans are never merged.
 
 ### The color mode and the default palettes
 
@@ -273,20 +275,21 @@ one, as `@light` or `@dark`; `@auto`, the default, detects it: when the output
 is a terminal and the results are colored, `fvi` asks
 the controlling terminal (`/dev/tty`) for its background color with the xterm
 query `ESC ] 11 ; ? BEL`, immediately followed by the Primary Device Attributes
-query `ESC [ c`. The reply to the first is `ESC ] 11 ; rgb:<R>/<G>/<B>`
-terminated by `BEL` or by `ESC \`, each component one to four hex digits of
-which the first two (a single digit doubled) are its 8-bit value; the mode is
-`light` when the color's luma, `0.299 R + 0.587 G + 0.114 B`, is at least 128,
-and `dark` otherwise. The second query is a sentinel: virtually every terminal
-answers it (`ESC [ ? <params> c`), and answers queries in order, so its reply
-means the terminal has sent all its replies, and `fvi` stops waiting. For a
-terminal that answers neither, `fvi` waits up to one second. With no reply to
-the first query, or when the output is not a terminal, the mode is `light`. The
-controlling terminal stands for the output's, which it is for a program run from
-a shell writing to stdout or to `/dev/tty`; for an output that is some other
-terminal, the answer is the controlling terminal's all the same. The exchange
-prints nothing: `fvi` puts the terminal in raw mode for it and restores it
-after, and reports no failure.
+query `ESC [ c`. The reply to the first is <code>ESC &#93; 11 ;
+rgb:<i>R</i>/<i>G</i>/<i>B</i></code> terminated by `BEL` or by `ESC \`, each
+component one to four hex digits of which the first two (a single digit doubled)
+are its 8-bit value; the mode is `light` when the color's luma, `0.299 R + 0.587
+G + 0.114 B`, is at least 128, and `dark` otherwise. The second query is a
+sentinel: virtually every terminal answers it (<code>ESC &#91; ? <i>params</i>
+c</code>), and answers queries in order, so its reply means the terminal has
+sent all its replies, and `fvi` stops waiting. For a terminal that answers
+neither, `fvi` waits up to one second. With no reply to the first query, or when
+the output is not a terminal, the mode is `light`. The controlling terminal
+stands for the output's, which it is for a program run from a shell writing to
+stdout or to `/dev/tty`; for an output that is some other terminal, the answer
+is the controlling terminal's all the same. The exchange prints nothing: `fvi`
+puts the terminal in raw mode for it and restores it after, and reports no
+failure.
 
 The replies arrive on the terminal's input, mixed with anything typed or pasted
 that has not been read yet. When stdin is the same terminal as the output, that
@@ -369,10 +372,10 @@ other kind's.
 The `paletteOverrides` option is a record laid over the default palette of
 the color mode; the result is the one palette the results are colored by. The
 record is either a palette record, which overrides the palette of whichever
-mode is in effect, or a per-mode record, `{ light: <palette>, dark:
-<palette> }`, which overrides each mode's palette with the one under its key
-and leaves a mode with no key unchanged; a non-empty record whose keys are
-all among `light` and `dark` is a per-mode record, any other record is a
+mode is in effect, or a per-mode record, <code>{ light: <i>palette</i>, dark:
+<i>palette</i> }</code>, which overrides each mode's palette with the one under
+its key and leaves a mode with no key unchanged; a non-empty record whose keys
+are all among `light` and `dark` is a per-mode record, any other record is a
 palette, and a record mixing a mode key with other keys is an error. A
 palette record overrides kind by kind and property by property: each key is
 a kind or `default`, each member a style record, and for each entry given,
@@ -405,13 +408,13 @@ default palette or in the overrides, is one of:
 * A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
   `magenta`, `cyan`, or `white`, or the bright one of those, named with
   `bright` in front and the color capitalized, such as `brightGreen`.
-* A string `xterm<N>`, where `<N>` is `0` through `255` with no leading zeros,
-  such as `xterm28`: the 256-color index `<N>`.
+* A string <code>xterm<i>N</i></code>, where _N_ is `0` through `255` with no
+  leading zeros, such as `xterm28`: the 256-color index _N_.
 * A CSS-style RGB string: `#` and exactly six or exactly three hex digits, in
   either case, such as `"#a6e22e"` or `"#fff"`; three digits stand for six
   with each doubled, so `"#fff"` is `"#ffffff"`.
 * A record giving the color per depth, with any of the keys `ansi16` (a name),
-  `xterm256` (an `xterm<N>` string), and `rgb` (an RGB string).
+  `xterm256` (an <code>xterm<i>N</i></code> string), and `rgb` (an RGB string).
 
 Each of the first three is one color, in the form of one depth; the fourth
 gives the color at each depth it names. Before the results are printed, `fvi`
@@ -421,14 +424,15 @@ given to a data format's [`write`](../runtime/data-formats.md#the-style-keyword-
 kind already: each of its colors is one of the first three forms, written as
 given, and the fourth is not accepted there). At a depth the color gives
 outright, that is the color. A depth it does not give is derived from the
-most precise one it does (`rgb`, else `xterm256`, else `ansi16`): upward, a name or an `xterm<N>` is its xterm value, the sixteen
-names being indices `0` through `15` and the rest the 6x6x6 cube (levels 0, 95,
-135, 175, 215, 255) and the grayscale ramp (8 through 238 in steps of 10);
-downward, an RGB value goes to the nearest of the 240 cube and ramp colors for
-`xterm256`, and anything goes to the nearest of the sixteen xterm values for
-`ansi16`, nearest meaning the least Euclidean distance in RGB, with the lowest
-index winning a tie. Derivation downward is lossy, and at `ansi16` coarse: two
-light grays such as `#eee` and `#ccc` both become `white` there, though they are
+most precise one it does (`rgb`, else `xterm256`, else `ansi16`): upward, a name
+or an <code>xterm<i>N</i></code> is its xterm value, the sixteen names being
+indices `0` through `15` and the rest the 6x6x6 cube (levels 0, 95, 135, 175,
+215, 255) and the grayscale ramp (8 through 238 in steps of 10); downward, an
+RGB value goes to the nearest of the 240 cube and ramp colors for `xterm256`,
+and anything goes to the nearest of the sixteen xterm values for `ansi16`,
+nearest meaning the least Euclidean distance in RGB, with the lowest index
+winning a tie. Derivation downward is lossy, and at `ansi16` coarse: two light
+grays such as `#eee` and `#ccc` both become `white` there, though they are
 distinct at `xterm256` and `rgb`. The sixteen standard colors, with their xterm
 values, are:
 
@@ -517,10 +521,10 @@ $ fvi --write-format=compact --tty='{ width: 50 }' \
 ## The demo renderings
 
 The manual's own `style-demo.fval`, beside this page, holds a value
-with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
-These are its renderings in the two default palettes, made from that file by
-`scripts/dev-render-docs` in `fval1:prefixed` form, with a `default`
-background added:
+with every kind in it, for trying a palette: <code>fvi --read-from=<i>that
+file</i></code>. These are its renderings in the two default palettes, made from
+that file by `scripts/dev-render-docs` in `fval1:prefixed` form, with a
+`default` background added:
 
 | <img src="style-demo-light.png" width="100%" alt="The default light palette"> | <img src="style-demo-dark.png" width="100%" alt="The default dark palette"> |
 |:--:|:--:|
@@ -530,7 +534,7 @@ A smaller companion, `style-demo-debug.flan`, is a Flan program whose value
 holds forms that FVAL1 cannot write: hashes and pickles whose tags are
 outside the FVAL1 tag syntaxes. These are its renderings in
 [`debug`](../formats/debug.md) form, which is colored as FVAL1 is:
-`fvi --no-read --load-from=<that file> --write-format=debug`.
+<code>fvi --no-read --load-from=<i>that file</i> --write-format=debug</code>.
 
 | <img src="style-demo-debug-light.png" width="100%" alt="The debug form in the default light palette"> | <img src="style-demo-debug-dark.png" width="100%" alt="The debug form in the default dark palette"> |
 |:--:|:--:|
@@ -547,15 +551,16 @@ outside the FVAL1 tag syntaxes. These are its renderings in
   one (`5`), to which ECMA-48 reserves those two.
 * xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html):
   the bright colors, `90` through `97` and `100` through `107` (aixterm's
-  controls); the 256 indexed colors (depth `xterm256`); the forms `38;5;<N>`
-  and `38;2;<R>;<G>;<B>`, with `;` between the parameters and no color space
-  identifier, which it supports as a variation on ISO/IEC 8613-6; and, for
-  `colorMode: @auto`, OSC 11, whose `?` queries the background color, and the
-  Primary Device Attributes query.
+  controls); the 256 indexed colors (depth `xterm256`); the forms
+  <code>38;5;<i>N</i></code> and <code>38;2;<i>R</i>;<i>G</i>;<i>B</i></code>,
+  with `;` between the parameters and no color space identifier, which it
+  supports as a variation on ISO/IEC 8613-6; and, for `colorMode: @auto`, OSC
+  11, whose `?` queries the background color, and the Primary Device Attributes
+  query.
 * Xlib's [color strings](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Color_Strings),
-  "RGB Device String Specification": the `rgb:<R>/<G>/<B>` form of the reply to
-  OSC 11, each component one to four hex digits, a value scaled to 4, 8, 12, or
-  16 bits.
+  "RGB Device String Specification": the
+  <code>rgb:<i>R</i>/<i>G</i>/<i>B</i></code> form of the reply to OSC 11, each
+  component one to four hex digits, a value scaled to 4, 8, 12, or 16 bits.
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention.
 * [Terminal Colors](https://github.com/termstandard/colors), "Checking for
   COLORTERM": the `COLORTERM` values `truecolor` and `24bit`.

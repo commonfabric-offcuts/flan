@@ -31,28 +31,28 @@ fvi --version
 
 Input:
 
-* `--read-format=<format>[:<variants>]`: How the input is written, and how
-  it is read. The formats are `fval1` (the default; FVAL, the value syntax,
-  at its current version), `fvj1` (the FVJ1 encoding), `json` and `jsonc`
-  (JSON, without and with comments), and `string` (the input as text, each
-  item one string value). The variants, comma-separated, are `multi` (the
-  default: a series of items) or `whole-file` (the whole input as exactly one
-  item), and for `string` with `multi` one of `newline-separated` (the
-  default), `newline-terminated`, `null-separated`, and `null-terminated`,
+* <code>--read-format=<i>format</i>&#91;:<i>variants</i>&#93;</code>: How the
+  input is written, and how it is read. The formats are `fval1` (the default;
+  FVAL, the value syntax, at its current version), `fvj1` (the FVJ1 encoding),
+  `json` and `jsonc` (JSON, without and with comments), and `string` (the input
+  as text, each item one string value). The variants, comma-separated, are
+  `multi` (the default: a series of items) or `whole-file` (the whole input as
+  exactly one item), and for `string` with `multi` one of `newline-separated`
+  (the default), `newline-terminated`, `null-separated`, and `null-terminated`,
   saying how the text splits into strings. A variant never stands alone here:
   a format is always named. See [Input](#input).
-* `--read-from=<path>`: Read from this file instead of stdin; `-` means stdin.
-  May be repeated, but only with the `multi` variant (whether explicit or
-  implied). Cannot be combined with `--no-read`.
-* `--read-value=<value>`: Take a value from the command line instead of
-  reading any input. May be repeated. Cannot be combined with `--read-from`,
-  `--no-read`, or any `--read-format` variant (the variants describe input, and
-  this reads none).
+* <code>--read-from=<i>path</i></code>: Read from this file instead of stdin;
+  `-` means stdin. May be repeated, but only with the `multi` variant (whether
+  explicit or implied). Cannot be combined with `--no-read`.
+* <code>--read-value=<i>value</i></code>: Take a value from the command line
+  instead of reading any input. May be repeated. Cannot be combined with
+  `--read-from`, `--no-read`, or any `--read-format` variant (the variants
+  describe input, and this reads none).
 * `--no-read`: Read no input at all; the program is run once, with `it` not
   bound. `--read-format` is still accepted alongside
   `--no-read`.
-* `--arg-format=<format>`: How each argument after the expression becomes a
-  value of [`args`](../runtime/args.md): `string` (the
+* <code>--arg-format=<i>format</i></code>: How each argument after the
+  expression becomes a value of [`args`](../runtime/args.md): `string` (the
   default; each argument is one string, as given), `fval1`, `fvj1`, `json`,
   or `jsonc` (each argument is parsed as exactly one value of that format), or
   `flan-code` (each argument is parsed as a program, whose AST is the value).
@@ -60,36 +60,38 @@ Input:
 
 Evaluation:
 
-* `--load-from=<path>`: Load the program from this file instead of taking
-  it from the command line; every non-option argument is then an
+* <code>--load-from=<i>path</i></code>: Load the program from this file instead
+  of taking it from the command line; every non-option argument is then an
   argument for the statements. Not `-`: stdin is for values. Satisfies
   `--no-read`'s need for an expression. See
   [Loading the program from a file](#loading-the-program-from-a-file).
 
 Output:
 
-* `--write-format=<format>[:<variants>]`: How results are written. The
-  formats are `fval1` (the default), `fvj1`, `json`, `jsonc`, and `debug`;
-  the variants, comma-separated, are `indented` (the default for every
-  format but `fvj1`), `compact`, `prefixed`, and `indent=<n>`, the spaces per
-  level of the indented form. Variants alone mean `fval1:` and those
-  variants, so `compact` is `fval1:compact`. See [Output](#output).
-* `--write-to=<path>`: Write the results to this file instead of stdout,
-  emptying it first; `-` means stdout, and is the default. Cannot be repeated,
-  or combined with `--append-to`. See [Writing to a file](#writing-to-a-file).
-* `--append-to=<path>`: Append the results to this file instead of stdout,
-  keeping what it holds; `-` means stdout. Cannot be repeated, or combined with
-  `--write-to`.
-* `--incremental-writes=<mode>`: Whether each result's text is written as it
-  is made, and not made whole first: `on`, `off`, or `auto` (the default:
-  `on` when the output is treated as a terminal, `off` otherwise). See
+* <code>--write-format=<i>format</i>&#91;:<i>variants</i>&#93;</code>: How
+  results are written. The formats are `fval1` (the default), `fvj1`, `json`,
+  `jsonc`, and `debug`; the variants, comma-separated, are `indented` (the
+  default for every format but `fvj1`), `compact`, `prefixed`, and
+  <code>indent=<i>n</i></code>, the spaces per level of the indented form.
+  Variants alone mean `fval1:` and those variants, so `compact` is
+  `fval1:compact`. See [Output](#output).
+* <code>--write-to=<i>path</i></code>: Write the results to this file instead of
+  stdout, emptying it first; `-` means stdout, and is the default. Cannot be
+  repeated, or combined with `--append-to`. See [Writing to a
+  file](#writing-to-a-file).
+* <code>--append-to=<i>path</i></code>: Append the results to this file instead
+  of stdout, keeping what it holds; `-` means stdout. Cannot be repeated, or
+  combined with `--write-to`.
+* <code>--incremental-writes=<i>mode</i></code>: Whether each result's text is
+  written as it is made, and not made whole first: `on`, `off`, or `auto` (the
+  default: `on` when the output is treated as a terminal, `off` otherwise). See
   [Incremental writing](#incremental-writing).
 
 Terminal output (see [terminal output](./fvi-tty.md)):
 
-* `--tty=<record>`: The tty options, as a record, or `@<path>`, a file
-  holding one, or `none` to treat the output as not a terminal (no color and
-  no layout). The record's keys, all
+* <code>--tty=<i>record</i></code>: The tty options, as a record, or
+  <code>@<i>path</i></code>, a file holding one, or `none` to treat the output
+  as not a terminal (no color and no layout). The record's keys, all
   optional, are `color` (when to color, and at what depth), `colorMode`
   (which default palette), `paletteOverrides` (changes to that palette), and
   `width` (the output width that results are laid out to). See
@@ -117,8 +119,8 @@ a syntax error, located where it occurs.
 
 Zero values is fine: there is no output, and the run succeeds.
 
-The series is read from stdin unless one or more `--read-from=<path>` options
-are given; see below.
+The series is read from stdin unless one or more
+<code>--read-from=<i>path</i></code> options are given; see below.
 
 Input is read incrementally, and each value is processed as soon as it has
 been read, along with at most one character after it (so a value that ends
@@ -154,17 +156,17 @@ $ echo $?
 
 ### The read format and its variants
 
-`--read-format=<format>[:<variants>]` specifies how the input is written and
-how it is read:
+<code>--read-format=<i>format</i>&#91;:<i>variants</i>&#93;</code> specifies how
+the input is written and how it is read:
 
-* `<format>` is `fval1` (the default), `fvj1`, `json`, `jsonc`, `string`, or
+* _format_ is `fval1` (the default), `fvj1`, `json`, `jsonc`, `string`, or
   `flan-code`. The first four are the value formats, each described in its own
   section below; `string` reads the input as text, each item becoming one
   `string` value; and `flan-code` reads the input as a Flan program, as [Flan
   code](#reading-flan-code). Each is the [data
   format](../runtime/data-formats.md) of the same name, which a program reads
   with (`flan-code` is `flanCode`).
-* `<variants>` is a comma-separated list. `multi` (the default) reads a series
+* _variants_ is a comma-separated list. `multi` (the default) reads a series
   of items, and `whole-file` reads the whole input as exactly one; the two are
   mutually exclusive. For `string` with `multi`, one of `newline-separated` (the
   default), `newline-terminated`, `null-separated`, and `null-terminated`
@@ -181,8 +183,8 @@ excluded above is a usage error.
 
 ### Reading from files
 
-`--read-from=<path>` names a file to read from instead of stdin. A `<path>` of
-`-` means stdin.
+<code>--read-from=<i>path</i></code> names a file to read from instead of stdin.
+A _path_ of `-` means stdin.
 
 With the `multi` variant, the option may be repeated. The files are read in
 the order given, each as its own series of items (a value, or a string, cannot
@@ -201,7 +203,7 @@ $ fvi --write-format=compact --read-from=header.txt --read-from=- < body.txt
 Combining `--read-from` with `--read-value` or `--no-read` is an error. A file
 that cannot be opened is an error at the point it is reached, after any output
 already produced for earlier files, reported as
-`fvi: <path>: Cannot open file: <code>.` (see
+<code>fvi: <i>path</i>: Cannot open file: <i>code</i>.</code> (see
 [Errors and exit status](#errors-and-exit-status)).
 
 ### Reading exactly one value
@@ -209,8 +211,8 @@ already produced for earlier files, reported as
 The `whole-file` variant (`--read-format=fval1:whole-file`, or the same with
 any other value format) indicates that the input is expected to be exactly
 one value. Zero values and more than one value are both errors. The input is
-stdin by default, or the one file named by `--read-from=<path>`; with this
-variant the option may not be repeated.
+stdin by default, or the one file named by <code>--read-from=<i>path</i></code>;
+with this variant the option may not be repeated.
 
 <!-- examples: skip: reads files the page does not provide -->
 ```
@@ -316,11 +318,12 @@ Try `fvi --help`.
 
 ### Values from the command line
 
-Instead of reading stdin, values can be given with `--read-value=<value>`. The
-option may be specified more than once, and the values are fed to the system in
-the order given. stdin is not read. Each value is read in the `--read-format`
-format (as a whole string, for `string`), but since nothing is read, the
-option's variants, which describe input, cannot be given with it.
+Instead of reading stdin, values can be given with
+<code>--read-value=<i>value</i></code>. The option may be specified more than
+once, and the values are fed to the system in the order given. stdin is not
+read. Each value is read in the `--read-format` format (as a whole string, for
+`string`), but since nothing is read, the option's variants, which describe
+input, cannot be given with it.
 
 ```
 $ fvi --read-value='123'
@@ -342,12 +345,12 @@ them as [`args`](../runtime/args.md), imported from `cap:` (see
 [Expressions](#expressions) below): an array with one value per argument, in
 order. With no expression argument (and no `--load-from`) there are no
 arguments.
-`--arg-format=<format>` specifies how each raw argument becomes a value: with
-`string`, the default, each is one `string` value, exactly as given; with
-`fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one value of that
-format (for `fval1`, the `fval1:` prefix is allowed, as when reading one value);
-and with `flan-code`, each is parsed as a program, whose AST is the value, as
-[Flan code](#reading-flan-code) is read.
+<code>--arg-format=<i>format</i></code> specifies how each raw argument becomes
+a value: with `string`, the default, each is one `string` value, exactly as
+given; with `fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one
+value of that format (for `fval1`, the `fval1:` prefix is allowed, as when
+reading one value); and with `flan-code`, each is parsed as a program, whose AST
+is the value, as [Flan code](#reading-flan-code) is read.
 An argument that does not parse is a usage error naming the argument's position,
 found before any input is read, and located in the argument's text:
 ``argument #2:1:1: Unexpected word: `x`.`` The option takes no variants, since an
@@ -398,7 +401,8 @@ $ fvi --no-read --write-format=compact '"漢字".displayWidth
 ```
 
 A runtime error in this mode is reported without a source name, since there
-is none: `<program>:<line>:<column>-<endColumn>: <message>`.
+is none: <code><i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>:
+<i>message</i></code>.
 
 ### Reading FVJ1
 
@@ -547,8 +551,8 @@ stdin: program:1:1-5: Index 0 out of range (length 0).
 
 ### Loading the program from a file
 
-`--load-from=<path>` names a file to load the program from, in place
-of the statements argument: no argument is taken as the statements, and
+<code>--load-from=<i>path</i></code> names a file to load the program from, in
+place of the statements argument: no argument is taken as the statements, and
 every non-option argument is one of [`args`](#arguments), the first
 of them included. The file is read as UTF-8, and its text is a Flan
 top-level program exactly as an expression argument would be, with comments and
@@ -572,10 +576,11 @@ $ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'
 
 Stdin is for values, so `--load-from=-` is a usage error, as are the option
 without a path, the option repeated, and a file that cannot be opened:
-``fvi: --load-from: <path>: Cannot open file: <code>.`` A program that does
-not parse is the usage error a program on the command line would give
-(``program:<line>:<column>: <message>``), located in the file instead:
-``<path>:<line>:<column>: <message>``.
+<code>fvi: --load-from: <i>path</i>: Cannot open file: <i>code</i>.</code> A
+program that does not parse is the usage error a program on the command line
+would give (<code>program:<i>line</i>:<i>column</i>: <i>message</i></code>),
+located in the file instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
+<i>message</i></code>.
 
 ## Output
 
@@ -586,24 +591,25 @@ on how the input was written, so `fvi` with no expression works as a
 pretty-printer or a normalizer. An expression which
 [produces `void`](../flan/evaluation.md#producing-void) has no result, and
 nothing is written for it: no line, in any form. An expression marked with a
-`?` (`?<operand>`) is in a position which
+`?` (<code>?<i>operand</i></code>) is in a position which
 [accepts `void`](../flan/evaluation.md#producing-void), so `fvi '?it[@name]'`
 writes the `name` of each value which has one and nothing for the others,
 where `fvi 'it[@name]'` fails at the first value without one.
 
-The form is selected with `--write-format=<format>[:<variants>]`:
+The form is selected with
+<code>--write-format=<i>format</i>&#91;:<i>variants</i>&#93;</code>:
 
-* `<format>` is `fval1` (FVAL, the default), `fvj1`, `json`, `jsonc`, or
+* _format_ is `fval1` (FVAL, the default), `fvj1`, `json`, `jsonc`, or
   [`debug`](../formats/debug.md).
-* `<variants>` is a comma-separated list drawn from `indented`,
-  `compact`, `prefixed`, and `indent=<n>`. The first two are mutually
-  exclusive, and `indented` is what a format without variants gets.
+* _variants_ is a comma-separated list drawn from `indented`,
+  `compact`, `prefixed`, and <code>indent=<i>n</i></code>. The first two are
+  mutually exclusive, and `indented` is what a format without variants gets.
   `prefixed` precedes each FVAL value with `fval1:`, and each `jsonc` value
   with the JSONC prefix, on a line of its own; neither `json` nor `debug`
   takes it, and `fvj1` (which always carries its own prefix) takes no
-  variants at all. `indent=<n>` is the number of spaces per level of the
-  indented form, an integer from 1 through 16, written in decimal digits
-  (2 when not given); it goes with `indented`, and is an error with
+  variants at all. <code>indent=<i>n</i></code> is the number of spaces per
+  level of the indented form, an integer from 1 through 16, written in decimal
+  digits (2 when not given); it goes with `indented`, and is an error with
   `compact`. It is the one variant with a value, written after an `=`.
 * A list of variants with no format means `fval1:` and that list: `compact`
   is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`.
@@ -630,7 +636,7 @@ Also selectable with `--write-format=indented` (that is,
 take one line, except that a string with a newline in it is written as a
 [multi-line string](../data-model/string.md#canonical-output-syntax);
 structured values are spread across lines with two-space indentation, or
-the `indent=<n>` variant's number of spaces.
+the <code>indent=<i>n</i></code> variant's number of spaces.
 
 ```
 $ fvi <<<'undefined'
@@ -768,11 +774,11 @@ stdin: Cannot write a value of type `int` as JSON.
 
 ### Writing to a file
 
-`--write-to=<path>` writes the results to a file instead of stdout, and
-`--append-to=<path>` appends them to one. A `<path>` of `-` means stdout, for
-either option, and stdout is the output when neither is given; a file named
-`-` is given as `./-`. Whichever names it, the file is the output: what
-[incremental writing](#incremental-writing) and
+<code>--write-to=<i>path</i></code> writes the results to a file instead of
+stdout, and <code>--append-to=<i>path</i></code> appends them to one. A _path_
+of `-` means stdout, for either option, and stdout is the output when neither is
+given; a file named `-` is given as `./-`. Whichever names it, the file is the
+output: what [incremental writing](#incremental-writing) and
 [terminal output](./fvi-tty.md) (color, the width, the background query)
 decide by is whether the output is a terminal, not whether stdout is.
 `--help`, `--version`, and every message are not results, and go to stdout
@@ -784,9 +790,9 @@ empties it first, as the shell's `>` does, and `--append-to` keeps what it
 holds and writes after it, as `>>` does, without looking at it (so a result
 appended to a file that does not end with a newline starts on that file's
 last line). A file that cannot be opened is a usage error, reported before any
-input is read, as `fvi: --write-to: <path>: Cannot open file: <code>.` (or
-`--append-to`). There is no check that the output is not also an input: with
-`--write-to`, such an input is emptied before it is read.
+input is read, as <code>fvi: --write-to: <i>path</i>: Cannot open file:
+<i>code</i>.</code> (or `--append-to`). There is no check that the output is not
+also an input: with `--write-to`, such an input is emptied before it is read.
 
 If the run fails, the file holds what was written before the failure; it is
 not removed, and nothing is written to a temporary file first. Making a
@@ -809,7 +815,8 @@ $ cat out.txt
 
 ### Incremental writing
 
-`--incremental-writes=<mode>` specifies how each result's text is written:
+<code>--incremental-writes=<i>mode</i></code> specifies how each result's text
+is written:
 
 * `on`: Incremental: the result's text is written as it is made.
 * `off`: Whole: the result's whole text, with its newline, is made, and then
@@ -825,7 +832,7 @@ treated as a terminal when it is one, unless `--tty=none` says to treat it as
 not one. It does not look at stderr, at stdout when it is not the output, or
 at the write format, so `debug` output to a file is written whole, and FVAL1
 output to a terminal incrementally, even with `--write-to=/dev/tty` and
-stdout redirected. Any other `<mode>`, or none, is a usage error.
+stdout redirected. Any other _mode_, or none, is a usage error.
 
 Either way, the results are written one at a time, in order, each followed by
 a newline, and the text written for a result is the same, byte for byte. With
@@ -939,8 +946,8 @@ it was:
 * `2`: A usage error: something about the command line.
 
 The program itself may end the run early, with any status from 0 to 255,
-by calling `exit.break(<status>)` (or `exit.break()`, for 0; see the
-[exit breaker](../runtime/breaker.md#the-exit-breaker)). The run ends at
+by calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0; see
+the [exit breaker](../runtime/breaker.md#the-exit-breaker)). The run ends at
 once: the results written before stay written, and nothing more is read.
 Since the program chooses the status, `1` and `2` from it mean whatever the
 program means by them, as the program likes; no message is written for it.
@@ -1012,14 +1019,15 @@ Try `fvi --help`.
 </pre>
 
 A file that cannot be opened is reported as
-`fvi: <path>: Cannot open file: <code>.`, where `<code>` is the host's error
-code alone, such as `ENOENT` (or `fvi: <path>: Cannot open file.` if the host
-gives none); a file an option names, as that option's usage error
-(`fvi: --write-to: <path>: Cannot open file: <code>.`). An input whose read
-fails partway, as with an I/O error, is reported at the
-input, as `<source>: Cannot read: <code>.` (a value error), where `<code>`
-is the host's error code alone, such as `EIO`; a file an option names, as
-that option's usage error (`fvi: --load-from: <path>: Cannot read: <code>.`).
+<code>fvi: <i>path</i>: Cannot open file: <i>code</i>.</code>, where _code_ is
+the host's error code alone, such as `ENOENT` (or <code>fvi: <i>path</i>: Cannot
+open file.</code> if the host gives none); a file an option names, as that
+option's usage error (<code>fvi: --write-to: <i>path</i>: Cannot open file:
+<i>code</i>.</code>). An input whose read fails partway, as with an I/O error,
+is reported at the input, as <code><i>source</i>: Cannot read:
+<i>code</i>.</code> (a value error), where _code_ is the host's error code
+alone, such as `EIO`; a file an option names, as that option's usage error
+(<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>).
 
 Three of the usage errors above have a position to cite: an argument that
 does not parse, a variable `fvi` does not bind, and an expression that cannot
@@ -1050,24 +1058,26 @@ stderr:
                                                             and column)
 </pre>
 
-`<source>` names the input: `stdin`, the path given to `--read-from`, or
-`--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
-is no source, and the runtime-error form has no `<source>:` part.
-`<program>` is `program`, or the path given to `--load-from`, and the lines
-and columns locate the extent of the part of the program's text where the
-error arose, from its first character through its last; a part which crosses
-lines ends `-<endLine>:<endColumn>`, and a part of one character is located by
-its start alone, `<line>:<column>` (see the
-[errors page](../flan/errors.md#runtime-errors)). The rest is the error's
-message, which the manual's [errors page](../flan/errors.md)
-specifies exactly, so every implementation of `fvi` reports the same text. A
-program that does not parse is reported with a usage error's exit status, but
-located rather than begun with `fvi:`, and with no second line:
-`program:<line>:<column>: <message>`, the same `<message>` the errors page
-specifies; for a program loaded with `--load-from`, the location is
-`<path>:<line>:<column>`. An argument's value that does not parse
-(`--arg-format`) is reported the same way, located in the argument
-(`argument #<N>:<line>:<column>: <message>`).
+_source_ names the input: `stdin`, the path given to `--read-from`, or
+<code>--read-value #<i>N</i></code> for the N-th `--read-value` option; with
+`--no-read` there is no source, and the runtime-error form has no
+<code><i>source</i>:</code> part. _program_ is `program`, or the path given to
+`--load-from`, and the lines and columns locate the extent of the part of the
+program's text where the error arose, from its first character through its last;
+a part which crosses lines ends <code>-<i>endLine</i>:<i>endColumn</i></code>,
+and a part of one character is located by its start alone,
+<code><i>line</i>:<i>column</i></code> (see the [errors
+page](../flan/errors.md#runtime-errors)). The rest is the error's message, which
+the manual's [errors page](../flan/errors.md) specifies exactly, so every
+implementation of `fvi` reports the same text. A program that does not parse is
+reported with a usage error's exit status, but located rather than begun with
+`fvi:`, and with no second line: <code>program:<i>line</i>:<i>column</i>:
+<i>message</i></code>, the same _message_ the errors page specifies; for a
+program loaded with `--load-from`, the location is
+<code><i>path</i>:<i>line</i>:<i>column</i></code>. An argument's value that
+does not parse (`--arg-format`) is reported the same way, located in the
+argument (<code>argument #<i>N</i>:<i>line</i>:<i>column</i>:
+<i>message</i></code>).
 
 ## Typical shell usage
 

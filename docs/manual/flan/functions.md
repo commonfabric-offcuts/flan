@@ -19,20 +19,20 @@ commas, are the **positional** ones: the required ones, each an
 identifier; then the optional ones, each `?` and an identifier (`?x`); and
 then at most one rest parameter, `...` and an identifier. After all of
 those come the **keyword** parameters (see [keyword
-arguments](#keyword-arguments)), in any order: a required one, `<keyword>:
-<name>`, and an optional one, `<keyword>: ?<name>`, with the shorthands
-`:<name>` and `:?<name>` for a keyword which is the same as the name it
-binds. Last of all may come a **keyword rest** parameter, `...: <name>`. A
-`?` before a name marks what may be `void`, here a parameter the
-call may omit; a `?` after an operand asks whether it has a value (see [the
-`?` operator](./operators.md#the--operator)). No two parameters bind the same
-name, no two
-keyword ones have the same keyword, and neither a name nor a keyword is a
-reserved word. A function is a [keyword form](./blocks.md#keyword-forms), and
-its block, or its `=>`, must be on the line of its `)` where a line break
-ends a statement. A body marked with a `?`, `=> ?<operand>`, is in a
-position which [accepts `void`](./evaluation.md#producing-void), as a block's
-marked
+arguments](#keyword-arguments)), in any order: a required one,
+<code><i>keyword</i>: <i>name</i></code>, and an optional one,
+<code><i>keyword</i>: ?<i>name</i></code>, with the shorthands
+<code>:<i>name</i></code> and <code>:?<i>name</i></code> for a keyword which is
+the same as the name it binds. Last of all may come a **keyword rest**
+parameter, <code>...: <i>name</i></code>. A `?` before a name marks what may be
+`void`, here a parameter the call may omit; a `?` after an operand asks whether
+it has a value (see [the `?` operator](./operators.md#the--operator)). No two
+parameters bind the same name, no two keyword ones have the same keyword, and
+neither a name nor a keyword is a reserved word. A function is a [keyword
+form](./blocks.md#keyword-forms), and its block, or its `=>`, must be on the
+line of its `)` where a line break ends a statement. A body marked with a `?`,
+<code>=> ?<i>operand</i></code>, is in a position which [accepts
+`void`](./evaluation.md#producing-void), as a block's marked
 result is.
 
 Evaluating a function expression makes a new
@@ -104,16 +104,16 @@ program:7:1-7: Function takes 1 or 2 arguments; got 0.
 A call's arguments are its **positional** arguments, matched to the
 positional parameters by place, then its **keyword** arguments, each named
 by a keyword and matched to the keyword parameter of that keyword:
-`<keyword>: <expression>`, or `<keyword>: ?<operand>`, which leaves the
-keyword argument out where the operand produces `void` (as an [optional
-argument](./expressions.md#expressions) leaves out a
-positional one). `:<name>` and `:?<name>` are shorthands for `<name>:
-<name>` and `<name>: ?<name>`, passing a variable as the keyword argument
-of its own name. The keyword arguments come after all the positional ones
-(spreads included), in any order among themselves, and are evaluated in
-the order written, after the positional ones; no keyword may be given
-twice. A positional argument after a keyword argument, or a keyword given
-twice, is a syntax error.
+<code><i>keyword</i>: <i>expression</i></code>, or <code><i>keyword</i>:
+?<i>operand</i></code>, which leaves the keyword argument out where the operand
+produces `void` (as an [optional argument](./expressions.md#expressions) leaves
+out a positional one). <code>:<i>name</i></code> and <code>:?<i>name</i></code>
+are shorthands for <code><i>name</i>: <i>name</i></code> and <code><i>name</i>:
+?<i>name</i></code>, passing a variable as the keyword argument of its own name.
+The keyword arguments come after all the positional ones (spreads included), in
+any order among themselves, and are evaluated in the order written, after the
+positional ones; no keyword may be given twice. A positional argument after a
+keyword argument, or a keyword given twice, is a syntax error.
 
 ```
 $ fvi --no-read --write-format=compact 'const box = fn (w, ?h, unit: u, label: ?l) => [w, h ?? w, u, l ?? @none]
@@ -129,12 +129,12 @@ box(1)'
 program:7:1-6: Function requires the keyword argument `unit`.
 ```
 
-Among the keyword arguments, a **keyword spread**, `...: <expression>`,
-gives the entries of the record the expression produces as keyword
-arguments, each entry's key the keyword. Spreads and the other keyword
-arguments may come in any order, and a keyword given more than once that
-way is no error: as in a [record literal](../data-model/record.md), a later
-one replaces an earlier one. A value which is not a record is converted to
+Among the keyword arguments, a **keyword spread**, <code>...:
+<i>expression</i></code>, gives the entries of the record the expression
+produces as keyword arguments, each entry's key the keyword. Spreads and the
+other keyword arguments may come in any order, and a keyword given more than
+once that way is no error: as in a [record literal](../data-model/record.md), a
+later one replaces an earlier one. A value which is not a record is converted to
 one by [`as`](./operators.md#spreads-and-as), as a record literal's spread is,
 and one
 which does not convert is a runtime error. A keyword rest parameter and
@@ -163,11 +163,11 @@ keywords it takes. A keyword a function or a method does not take is a
 runtime error, located at the call.
 
 A **`return`** ends a call of the innermost function around it at once:
-`return` alone with `void`, `return <expression>` with the
-expression's value, and `return ?<operand>` with the operand's value, or
-`void` where it produces `void`. Its value follows it as a `break`'s does (see
-[`while`](./blocks.md#while)), so a `return` followed by a line break returns
-`void`,
+`return` alone with `void`, <code>return <i>expression</i></code> with the
+expression's value, and <code>return ?<i>operand</i></code> with the operand's
+value, or `void` where it produces `void`. Its value follows it as a `break`'s
+does (see [`while`](./blocks.md#while)), so a `return` followed by a line break
+returns `void`,
 as in JS. A `return` refers to the innermost function written around it,
 never to one which only calls the function it is in; with no function
 around it, it is a syntax error. A function whose body uses `return` makes
@@ -192,11 +192,11 @@ program:1:1: Cannot use `return` outside a function.
 ```
 
 A named `break` reaches out of a function: a function made inside a
-`block` can end it with `break <name> => ...`, wherever the function is
-called from, as long as the `block` is still being evaluated (its breaker is
-a value the function closes over). A call after that is the runtime error
-of a finished breaker. An unnamed `break` or `continue` does not: its scope
-stops at the function's boundary, so in a function with no `while` of its
+`block` can end it with <code>break <i>name</i> => ...</code>, wherever the
+function is called from, as long as the `block` is still being evaluated (its
+breaker is a value the function closes over). A call after that is the runtime
+error of a finished breaker. An unnamed `break` or `continue` does not: its
+scope stops at the function's boundary, so in a function with no `while` of its
 own around it, it is a syntax error, even when a `while` encloses the
 function (see [`while`](./blocks.md#while)).
 

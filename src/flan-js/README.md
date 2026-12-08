@@ -41,8 +41,8 @@ order, each depending only on those before it:
   source, with marks), `Token`, and `BaseTokenizer`.
 * `data-model/` (`@this/data-model`): the in-memory representation of values.
   `BaseFabricValue` is the abstract base of every value. Each class defines the
-  manual's methods its type has as the model protocol, `_model_<name>()` (see
-  "Value model" in the
+  manual's methods its type has as the model protocol,
+  <code>&#95;model&#95;<i>name</i>()</code> (see "Value model" in the
   [implementation notes](../../docs/development/implementation-notes.md#value-model)).
   The implementation API is `typeName`,
   `equals()`, and each class's plain-named getters returning natural JS values.
@@ -129,12 +129,12 @@ order, each depending only on those before it:
   `FabricDataFormat`.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
   does nothing, each node a value (a pickle tagged
-  `core.flan.ast.<ClassName>@1`). `Block` (whose `vars` are declarations,
-  `const` and `let`, each a `VarDef`; whose `funcs` are function statements;
-  whose statements are expressions and assignments, each a `VarSet`; and
-  which may have a breaker), `VarRef`, `Literal`, `Call`, `Apply`, `VoidWrangler`, `If`,
-  `Loop`, `Function`, `IsVoid`, and `Intrinsics`, each with a `kind` and a
-  static factory;
+  <code>core.flan.ast.<i>ClassName</i>@1</code>). `Block` (whose `vars` are
+  declarations, `const` and `let`, each a `VarDef`; whose `funcs` are function
+  statements; whose statements are expressions and assignments, each a `VarSet`;
+  and which may have a breaker), `VarRef`, `Literal`, `Call`, `Apply`,
+  `VoidWrangler`, `If`, `Loop`, `Function`, `IsVoid`, and `Intrinsics`, each
+  with a `kind` and a static factory;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.
@@ -218,12 +218,13 @@ order, each depending only on those before it:
 * `flan-cmd/` (`@this/flan-cmd`): the `flan` CLI, `bin/flan.js`, which runs a Flan
   program once with its arguments (or writes its AST, `--debug-ast`).
 
-Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
-`flan/test/` holds the conformance tests, which exercise the whole API.
-They run under Node (with Jest) and in Chromium (bundled, with a
-Jest-compatible harness); see `src/tester/README.md`. A package may also have
-a `bench/`, its benchmarks, `<Subject>.bench.js`, which `scripts/dev-bench`
-runs (see `src/tester/README.md` again).
+Each package's `test/` holds its unit tests,
+<code><i>Subject</i>.test.js</code>, Jest-style; `flan/test/` holds the
+conformance tests, which exercise the whole API. They run under Node (with Jest)
+and in Chromium (bundled, with a Jest-compatible harness); see
+`src/tester/README.md`. A package may also have a `bench/`, its benchmarks,
+<code><i>Subject</i>.bench.js</code>, which `scripts/dev-bench` runs (see
+`src/tester/README.md` again).
 
 Nothing is built or installed in this directory. `scripts/dev-build` assembles
 the packages under `out/flan-js/node_modules/@this/` and generates the

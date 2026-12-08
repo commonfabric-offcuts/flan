@@ -43,13 +43,13 @@ listed under
 * **Import maps and source layout.** A package here keeps the classes it
   exports in `export/` and its private classes in `private/`, one class per
   file, and a file imports a sibling through the package's import maps, as
-  `#x/<Name>` or `#p/<Name>` (see [packages](./javascript.md#packages) in the
-  JavaScript guidelines). This is `lactoserv`'s layout. `labs` lays a package
-  out under `src/`, in directories by topic, exports several entry points
-  through its `exports` map, and imports within a package by relative path.
-  The layout here is the right one for this project: a file's path follows
-  from its class's name and from whether the package exports it, and the
-  dependency checker enforces the import forms.
+  <code>#x/<i>Name</i></code> or <code>#p/<i>Name</i></code> (see
+  [packages](./javascript.md#packages) in the JavaScript guidelines). This is
+  `lactoserv`'s layout. `labs` lays a package out under `src/`, in directories
+  by topic, exports several entry points through its `exports` map, and imports
+  within a package by relative path. The layout here is the right one for this
+  project: a file's path follows from its class's name and from whether the
+  package exports it, and the dependency checker enforces the import forms.
 * **`@override` rather than `@inheritDoc`.** An overriding method that needs
   no further comment has the doc comment `/** @override */` here (see
   [code comments](./javascript.md#code-comments) in the JavaScript
@@ -59,16 +59,16 @@ listed under
   annotations in its JSDoc, and `@override` is the JSDoc tag for an override
   in that system: `scripts/dev-typecheck` reports an `@override` on a member
   that the base class does not declare.
-* **`_testing_<name>()` rather than one testing accessor.** A member that
-  exists only so that unit tests can break encapsulation is a method named
-  `_testing_<name>()`, which only test files may call (see
-  [prefixes](./javascript.md#prefixes) in the JavaScript guidelines). It is
-  one of this project's family of member-name prefixes (`_impl_`, `_prot_`,
-  `_model_`, `_unsafe_`, `_testing_`), of which `_impl_`, `_prot_`, and
-  `_testing_` come from `lactoserv`. `labs` has no such family, and gives a
-  class one getter for its tests, `accessForTestingOnly`, which its lint rule
-  confines to test code. Here a prefix keeps the testing members consistent
-  with the other members whose names state their use.
+* **<code>&#95;testing&#95;<i>name</i>()</code> rather than one testing
+  accessor.** A member that exists only so that unit tests can break
+  encapsulation is a method named <code>&#95;testing&#95;<i>name</i>()</code>,
+  which only test files may call (see [prefixes](./javascript.md#prefixes) in
+  the JavaScript guidelines). It is one of this project's family of member-name
+  prefixes (`_impl_`, `_prot_`, `_model_`, `_unsafe_`, `_testing_`), of which
+  `_impl_`, `_prot_`, and `_testing_` come from `lactoserv`. `labs` has no such
+  family, and gives a class one getter for its tests, `accessForTestingOnly`,
+  which its lint rule confines to test code. Here a prefix keeps the testing
+  members consistent with the other members whose names state their use.
 * **State held in instances, not passed between functions.** Here, code that
   works on some state over several steps is a class whose instances hold that
   state (see [object-oriented style
@@ -122,8 +122,8 @@ Instances of the rule:
 * A retired syntax or option form gets no error message of its own. It is an
   unrecognized form, or a value of the wrong type, and gets exactly the error
   any other such input gets: if palette colors once written as bare integers
-  are now written `xterm<N>`, a bare integer is reported as any other
-  malformed color is.
+  are now written <code>xterm<i>N</i></code>, a bare integer is reported as any
+  other malformed color is.
 * No comment or documentation sentence states that something "used to be", "is
   no longer", "was renamed from", or "replaces" something else, or justifies a
   choice by contrast with a former one. "There is no `.payload`; the record is
@@ -155,14 +155,14 @@ that is gone.
 
 ## `TODO` comments
 
-A `TODO` comment names the person on the hook for it, `TODO(<person>):`, and
-then states the fix and what it waits on, as a condition on the world:
-`TODO(danfuzz): Remove the portable decoder once every supported host decodes
-in fatal mode.` A `TODO` not written that way is a lint error: ESLint's
-`local/tagged-todo` rule checks the JavaScript, and `scripts/dev-lint` checks
-the Rust and the shell scripts the same way. The form and the advice on the
-text are those of the `labs` project's `docs/development/code-comment-style.md`
-("Not a rollout plan").
+A `TODO` comment names the person on the hook for it,
+<code>TODO(<i>person</i>):</code>, and then states the fix and what it waits on,
+as a condition on the world: `TODO(danfuzz): Remove the portable decoder once
+every supported host decodes in fatal mode.` A `TODO` not written that way is a
+lint error: ESLint's `local/tagged-todo` rule checks the JavaScript, and
+`scripts/dev-lint` checks the Rust and the shell scripts the same way. The form
+and the advice on the text are those of the `labs` project's
+`docs/development/code-comment-style.md` ("Not a rollout plan").
 
 ## Self-contained text
 
@@ -176,12 +176,12 @@ finds nothing.
 ## Naming
 
 * File and directory names match the code names they correspond to, unless a
-  tool or platform makes that infeasible: a class lives in `<ClassName>.js`, a
-  type's manual page is `<typeName>.md`, and a conformance area is named in
-  lowerCamel (`conformance/fvj1/standardPickleTags/`, not
-  `standard-pickle-tags`), a type's for the type. Where
-  one of the project's own tools restricts names, the tool is loosened rather
-  than the name mangled.
+  tool or platform makes that infeasible: a class lives in
+  <code><i>ClassName</i>.js</code>, a type's manual page is
+  <code><i>typeName</i>.md</code>, and a conformance area is named in lowerCamel
+  (`conformance/fvj1/standardPickleTags/`, not `standard-pickle-tags`), a type's
+  for the type. Where one of the project's own tools restricts names, the tool
+  is loosened rather than the name mangled.
 * Units are named in the singular, in every name that bears one: `day`, not
   `days`; `sec`, not `secs`.
 * A data model type that wraps a single value exposes it through the getter
@@ -353,7 +353,7 @@ Beyond measurability, prefer the lazy form anyway where it is no less clear:
 precomputed error wording is a red flag even when it is cheap.
 
 "Measurable" means that it shows in the benchmarks on ordinary input
-(`scripts/dev-bench --baseline=<tree>` compares two builds; see
+(<code>scripts/dev-bench --baseline=<i>tree</i></code> compares two builds; see
 `docs/development/building.md`). A check that is needed for correctness (one
 without which the code would produce a wrong result rather than a worse
 message) is a different matter, and this rule does not weigh against it.

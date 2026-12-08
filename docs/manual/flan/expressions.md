@@ -43,11 +43,11 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   `void`. A word which is not an identifier (`Tag@1`, `a@b`) is a syntax
   error.
 
-  A variable is also written `#ident("<name>")`: the word `ident` directly
-  after a `#`, then one string in parentheses, whose content is the name.
-  `#ident("<name>")` writes an identifier of any name, and stands where an
-  identifier is written and nothing else there writes an arbitrary name: as a
-  variable, and as the name of a
+  A variable is also written <code>#ident("<i>name</i>")</code>: the word
+  `ident` directly after a `#`, then one string in parentheses, whose content is
+  the name. <code>#ident("<i>name</i>")</code> writes an identifier of any name,
+  and stands where an identifier is written and nothing else there writes an
+  arbitrary name: as a variable, and as the name of a
   [`const` declaration](./declarations.md#const-declarations). (The name after a
   `.`, a
   record key, and a symbol each take a string for that, and a pickle's
@@ -177,12 +177,13 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   ones, a keyword, `:`, and an expression is a **keyword argument**, and a
   keyword, `:`, `?`, and one operand an optional keyword argument, left out
   where the operand produces `void` (with the same rules for the operand as
-  an optional argument's); `:<name>` and `:?<name>` are shorthands for
-  `<name>: <name>` and `<name>: ?<name>`: `f(1, unit: @cm, :?label)`. A
-  keyword is an identifier, not a reserved word, and the `:` may be written
-  right after it (`unit:@cm`). Among the keyword arguments, `...: ` and an
-  expression is a **keyword spread**, which gives the entries of a record
-  as keyword arguments. See [keyword
+  an optional argument's); <code>:<i>name</i></code> and
+  <code>:?<i>name</i></code> are shorthands for <code><i>name</i>:
+  <i>name</i></code> and <code><i>name</i>: ?<i>name</i></code>: `f(1, unit:
+  @cm, :?label)`. A keyword is an identifier, not a reserved word, and the `:`
+  may be written right after it (`unit:@cm`). Among the keyword arguments, `...:
+  ` and an expression is a **keyword spread**, which gives the entries of a
+  record as keyword arguments. See [keyword
   arguments](./functions.md#keyword-arguments).
 * In an array literal, `?` and one operand is an **optional element**,
   anywhere among the elements, and in a record literal, a key, `:`, `?`, and
@@ -215,8 +216,8 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   array has no index without a value, only a hole. The indexed entries come
   last: an element, a spread, or a run of holes after one is a syntax
   error. Each index is evaluated before its value, left to right after the
-  rest of the literal. (A literal's `<int>:` is an indexed entry only
-  directly in its brackets: `[c ? 1 : 2]` is a conditional, and a word
+  rest of the literal. (A literal's <code><i>int</i>:</code> is an indexed entry
+  only directly in its brackets: `[c ? 1 : 2]` is a conditional, and a word
   followed by `:`, `[x: 1]`, is a syntax error, an index needing
   parentheses, `[(x): 1]`.)
 * Nothing else in a literal holds an expression: not the digits of a `blob`
@@ -374,9 +375,9 @@ expression operator is what may follow an expression to go on with it.
 
 ## Construction: `new`
 
-`new <class>(<arguments>)` makes an instance of a [class](../runtime/class.md),
-with the arguments (see [desugaring](./desugaring.md#access-forms) for the call
-it is).
+<code>new <i>class</i>(<i>arguments</i>)</code> makes an instance of a
+[class](../runtime/class.md), with the arguments (see
+[desugaring](./desugaring.md#access-forms) for the call it is).
 
 * **The class** is a name, a variable's or a namespace's binding
   (`new Error(p)`, `Error` being in every program's

@@ -20,11 +20,11 @@ Its [class](./class.md), which `.class` yields, is `FileSystem`.
 
 Besides [an object's](./object.md#methods):
 
-* `.openRead(<path>)` -- Opens the file at a path to read, as an
+* <code>.openRead(<i>path</i>)</code> -- Opens the file at a path to read, as an
   [input stream](./streams.md#input-streams).
-* `.openWrite(<path>)`, `.openWrite(<path>, append: <boolean>)` -- Opens
-  the file at a path to write, as an [output stream](./streams.md): emptying
-  it first, or, with the [keyword
+* <code>.openWrite(<i>path</i>)</code>, <code>.openWrite(<i>path</i>, append:
+  <i>boolean</i>)</code> -- Opens the file at a path to write, as an [output
+  stream](./streams.md): emptying it first, or, with the [keyword
   argument](../flan/functions.md#keyword-arguments)
   `append: true`, adding to its end. A file which is not there is created.
   `append`, which may be left out (as `false`), must be a `boolean`;
@@ -37,8 +37,8 @@ file of that name, not the standard input or output. Each stream opened is a
 new object, which takes the next `iota` sequence number of its
 [vat](./README.md#vats), and whose `iota` has the path as its name, which
 messages name the stream by. A file which cannot be opened is a runtime
-error, located at the call: `Cannot open file: <code>.`, with the code the
-host gives for why, such as `ENOENT` for a file which is not there.
+error, located at the call: <code>Cannot open file: <i>code</i>.</code>, with
+the code the host gives for why, such as `ENOENT` for a file which is not there.
 
 A stream opened to write is never a terminal, so what is printed to it is
 styled or laid out only as the program's keyword arguments say; and its

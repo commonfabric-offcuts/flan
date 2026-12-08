@@ -5,10 +5,11 @@ The comparisons say whether two values are equal, and how two values are
 ordered. Each is a method of the [intrinsics object](./intrinsics.md), and
 each is what a [comparison operator](../flan/operators.md#comparison-operators)
 of Flan calls: the method of each is named `infix ` and then its operator,
-so `<a> :==: <b>` is `intrinsics."infix :==:"(<a>, <b>)` (with the
-intrinsics object itself, whatever a program binds the name `intrinsics`
-to). There are two sets of them, for the two ways of comparing values which
-the [data model](../data-model/README.md#equality) defines:
+so <code><i>a</i> :==: <i>b</i></code> is <code>intrinsics."infix
+:==:"(<i>a</i>, <i>b</i>)</code> (with the intrinsics object itself, whatever a
+program binds the name `intrinsics` to). There are two sets of them, for the two
+ways of comparing values which the [data
+model](../data-model/README.md#equality) defines:
 
 * **The inter-type comparisons** take any two values at all, of the same
   type or of different types, and every pair has an answer: no pair of
@@ -41,11 +42,12 @@ program:1:12-18: Cannot compare values of different types: `int`, `float`.
 
 ## The inter-type equality comparisons
 
-* `<a> :==: <b>`, which is `intrinsics."infix :==:"(<a>, <b>)` -- `true`
-  if the two values are equal, and `false` if not.
-* `<a> :!=: <b>`, which is `intrinsics."infix :!=:"(<a>, <b>)` -- `false`
-  if the two values are equal, and `true` if not. It is the opposite of
-  `:==:` for every pair.
+* <code><i>a</i> :==: <i>b</i></code>, which is <code>intrinsics."infix
+  :==:"(<i>a</i>, <i>b</i>)</code> -- `true` if the two values are equal, and
+  `false` if not.
+* <code><i>a</i> :!=: <i>b</i></code>, which is <code>intrinsics."infix
+  :!=:"(<i>a</i>, <i>b</i>)</code> -- `false` if the two values are equal, and
+  `true` if not. It is the opposite of `:==:` for every pair.
 
 ```
 $ fvi --no-read --write-format=compact '[1, "a"] :==: [1, "a"]; 1 :==: 2; 1 :!=: 2'
@@ -133,17 +135,22 @@ false
 Each says how its two operands stand in the
 [order](../data-model/README.md#order) of all values:
 
-* `<a> :<=>: <b>`, which is `intrinsics."infix :<=>:"(<a>, <b>)` -- The
-  **trinary compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="`
-  if the two are equal, and `@">"` if `<a>` is after `<b>`.
-* `<a> :<: <b>`, which is `intrinsics."infix :<:"(<a>, <b>)` -- `true` if
-  `<a>` is before `<b>`, and `false` if not.
-* `<a> :<=: <b>`, which is `intrinsics."infix :<=:"(<a>, <b>)` -- `true` if
-  `<a>` is before `<b>` or equal to it, and `false` if not.
-* `<a> :>: <b>`, which is `intrinsics."infix :>:"(<a>, <b>)` -- `true` if
-  `<a>` is after `<b>`, and `false` if not.
-* `<a> :>=: <b>`, which is `intrinsics."infix :>=:"(<a>, <b>)` -- `true` if
-  `<a>` is after `<b>` or equal to it, and `false` if not.
+* <code><i>a</i> :&lt;=>: <i>b</i></code>, which is <code>intrinsics."infix
+  :&lt;=>:"(<i>a</i>, <i>b</i>)</code> -- The **trinary compare**: the symbol
+  `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"` if _a_
+  is after _b_.
+* <code><i>a</i> :&lt;: <i>b</i></code>, which is <code>intrinsics."infix
+  :&lt;:"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is before _b_, and `false`
+  if not.
+* <code><i>a</i> :&lt;=: <i>b</i></code>, which is <code>intrinsics."infix
+  :&lt;=:"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is before _b_ or equal to
+  it, and `false` if not.
+* <code><i>a</i> :>: <i>b</i></code>, which is <code>intrinsics."infix
+  :>:"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is after _b_, and `false` if
+  not.
+* <code><i>a</i> :>=: <i>b</i></code>, which is <code>intrinsics."infix
+  :>=:"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is after _b_ or equal to it,
+  and `false` if not.
 
 ```
 $ fvi --no-read --write-format=compact '1 :<=>: 2; 2 :<=>: 2; 3 :<=>: 2'
@@ -252,31 +259,37 @@ program:1:1-15: Cannot call `."op :<:"()` on a value of type `int`.
 
 ## The intra-type comparisons
 
-* `<a> == <b>`, which is `intrinsics."infix =="(<a>, <b>)` -- `true` if the
-  two values, which must be of one type, are
-  [equal by the intra-type comparison](../data-model/README.md#the-intra-type-comparisons),
-  and `false` if not.
-* `<a> != <b>`, which is `intrinsics."infix !="(<a>, <b>)` -- The opposite
-  of `==` for two values which can be compared, and the error `==` is for
-  two which cannot.
+* <code><i>a</i> == <i>b</i></code>, which is <code>intrinsics."infix
+  =="(<i>a</i>, <i>b</i>)</code> -- `true` if the two values, which must be of
+  one type, are [equal by the intra-type
+  comparison](../data-model/README.md#the-intra-type-comparisons), and `false`
+  if not.
+* <code><i>a</i> != <i>b</i></code>, which is <code>intrinsics."infix
+  !="(<i>a</i>, <i>b</i>)</code> -- The opposite of `==` for two values which
+  can be compared, and the error `==` is for two which cannot.
 
 The other five say how two values of one type stand in the
 [intra-type order](../data-model/README.md#the-intra-type-comparisons), in
 which two values are equal, or one is before the other, or the two are
 unordered:
 
-* `<a> <=> <b>`, which is `intrinsics."infix <=>"(<a>, <b>)` -- **The
-  quaternary compare**: the symbol `@"<"` if `<a>` is before `<b>`, `@"=="`
-  if the two are equal, and `@">"` if `<a>` is after `<b>`; and
-  [`void`](../flan/operators.md#the-void-wrangler) if the two are unordered.
-* `<a> < <b>`, which is `intrinsics."infix <"(<a>, <b>)` -- `true` if `<a>`
-  is before `<b>`, and `false` if not.
-* `<a> <= <b>`, which is `intrinsics."infix <="(<a>, <b>)` -- `true` if
-  `<a>` is before `<b>` or the two are equal, and `false` if not.
-* `<a> > <b>`, which is `intrinsics."infix >"(<a>, <b>)` -- `true` if `<a>`
-  is after `<b>`, and `false` if not.
-* `<a> >= <b>`, which is `intrinsics."infix >="(<a>, <b>)` -- `true` if
-  `<a>` is after `<b>` or the two are equal, and `false` if not.
+* <code><i>a</i> &lt;=> <i>b</i></code>, which is <code>intrinsics."infix
+  &lt;=>"(<i>a</i>, <i>b</i>)</code> -- **The quaternary compare**: the symbol
+  `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"` if _a_
+  is after _b_; and [`void`](../flan/operators.md#the-void-wrangler) if the two
+  are unordered.
+* <code><i>a</i> &lt; <i>b</i></code>, which is <code>intrinsics."infix
+  &lt;"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is before _b_, and `false`
+  if not.
+* <code><i>a</i> &lt;= <i>b</i></code>, which is <code>intrinsics."infix
+  &lt;="(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is before _b_ or the two
+  are equal, and `false` if not.
+* <code><i>a</i> > <i>b</i></code>, which is
+  <code>intrinsics."infix >"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is
+  after _b_, and `false` if not.
+* <code><i>a</i> >= <i>b</i></code>, which is
+  <code>intrinsics."infix >="(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is
+  after _b_ or the two are equal, and `false` if not.
 
 The trinary compare `:<=>:` has three answers because the order of all
 values is total: of any two values, one is before the other or they are
@@ -302,7 +315,7 @@ $ fvi --no-read --write-format=compact '[1 < 2, 1 >= 2, 1 <=> 2, 2 <=> 2, 3 <=> 
 
 An operator and a `??` together need parentheses, so the quaternary compare
 operator with a default for an unordered pair is written
-`(<a> <=> <b>) ?? <default>`.
+<code>(<i>a</i> &lt;=> <i>b</i>) ?? <i>default</i></code>.
 
 ### What the intra-type comparisons do
 

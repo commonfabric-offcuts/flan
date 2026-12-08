@@ -41,8 +41,8 @@ hole    ::= "void" | "void" "*" int
 * Every element position must be specified, either as a value or as a hole.
   Consecutive commas (as in `[1,,2]`) are not a way to write a hole; they are a
   syntax error.
-* `void` by itself is a single hole. `void * <N>` is a run of `<N>` holes,
-  where `<N>` is a positive integer in any of the accepted
+* `void` by itself is a single hole. <code>void &#42; <i>N</i></code> is a run
+  of _N_ holes, where _N_ is a positive integer in any of the accepted
   [`int`](int.md) syntaxes (so, for example, `0x10` and `1_000` are
   fine). `void * 0` and negative counts are syntax errors.
 
@@ -64,11 +64,11 @@ Examples:
 * In indented form, `[` ends its line, each element starts a new line
   at one deeper indentation level and is followed by a comma unless it is the
   last element, and `]` is on its own line.
-* Holes are written as `void` for a single hole and `void * <N>` for a run
-  of two or more, with `<N>` in plain decimal. In compact form there are no
-  internal spaces: `void*<N>`. Adjacent holes on input are merged into a single
-  run on output, however they were written (so `[void, void * 2]` is written
-  as `[void*3]` in compact form).
+* Holes are written as `void` for a single hole and <code>void &#42;
+  <i>N</i></code> for a run of two or more, with _N_ in plain decimal. In
+  compact form there are no internal spaces: <code>void&#42;<i>N</i></code>.
+  Adjacent holes on input are merged into a single run on output, however they
+  were written (so `[void, void * 2]` is written as `[void*3]` in compact form).
 
 ```
 $ fvi <<<'["x", "y"]'
@@ -133,9 +133,9 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
   literal, not negative, or an expression in parentheses) and the value to
   set there, after everything else: `[...xs, 0: @first, (n): @last]`. An
   index at or beyond the length lengthens the array with holes; the later of
-  two entries of the same index wins; and `<index>: void`, or an optional
-  value `(i): ?x` whose operand produces `void`, puts a hole at the index.
-  They are calls of `.with()` and `.without()` (see below), so a computed
+  two entries of the same index wins; and <code><i>index</i>: void</code>, or an
+  optional value `(i): ?x` whose operand produces `void`, puts a hole at the
+  index. They are calls of `.with()` and `.without()` (see below), so a computed
   index of the wrong type, or a negative one, is their runtime error.
 * An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
@@ -201,9 +201,9 @@ an array's `.type` is `@array`, an array has:
   it stands in a position which
   [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`);
   it has no syntax of its own.
-* `<value> as String`, `<value> as Blob`, `<value> as Record` -- The
-  method `op as`, of one argument, which the [coercion
-  operator](../flan/operators.md#the-coercion-operator-as)
+* <code><i>value</i> as String</code>, <code><i>value</i> as Blob</code>,
+  <code><i>value</i> as Record</code> -- The method `op as`, of one argument,
+  which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
   `as` calls: given the class `String`, the elements, every one a one-code-point
   `string`, joined (`["a", "😀"] as String` is `"a😀"`); given the class `Blob`,
   the elements, every one an `int` from 0 through 255, as bytes; given the

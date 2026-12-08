@@ -84,8 +84,8 @@ true
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
-object as `#object(<name>)`, with its `iota`'s name. The interchange formats
-do not write one (see
+object as <code>#object(<i>name</i>)</code>, with its `iota`'s name. The
+interchange formats do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```

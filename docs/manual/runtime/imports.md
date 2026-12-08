@@ -2,16 +2,16 @@ Runtime library: import sources
 ===============================
 
 A program [imports](../flan/imports.md#imports) names from **sources**, each
-written `<scheme>:<path>`: `import { json } from core:dataFormats` binds
-`json` to what the source `core:dataFormats` binds under that name, and the
-namespace import `import formats from core:dataFormats` makes
+written <code><i>scheme</i>:<i>path</i></code>: `import { json } from
+core:dataFormats` binds `json` to what the source `core:dataFormats` binds under
+that name, and the namespace import `import formats from core:dataFormats` makes
 `formats.json` a reference to the same binding (see
 [Namespace imports](#namespace-imports)). What sources there are, and what
 each binds, is up to the context which prepares the program for evaluation;
 each source is a `record` of its bindings, by name, and an import is
-`const <name> = <source>[@<key>]` for each name it imports, bound around
-the program's body (in the AST, the imports are the
-[`Program`](../flan/ast.md#program) node's). A source, or a name, which the
+<code>const <i>name</i> = <i>source</i>&#91;@<i>key</i>&#93;</code> for each
+name it imports, bound around the program's body (in the AST, the imports are
+the [`Program`](../flan/ast.md#program) node's). A source, or a name, which the
 context does not have is an error when the program is prepared, before
 anything is evaluated (see [Errors](#errors)).
 
@@ -69,14 +69,14 @@ binds the records under other names.)
 
 ## Namespace imports
 
-A **namespace import**, `import <namespace> from <source>`, imports a source
-as a namespace: `<namespace>.<name>` is then a reference to the source's
-binding of `<name>`, as if the program had imported that name by itself,
-found when the program is prepared, as an import's names are. The
-namespace's name is written only that way, before a `.` and a name: alone,
-it is no value, and an error, as is a reference to a name the source does
-not bind. A nearer declaration of the name hides the namespace, as it would
-any name.
+A **namespace import**, <code>import <i>namespace</i> from <i>source</i></code>,
+imports a source as a namespace: <code><i>namespace</i>.<i>name</i></code> is
+then a reference to the source's binding of _name_, as if the program had
+imported that name by itself, found when the program is prepared, as an import's
+names are. The namespace's name is written only that way, before a `.` and a
+name: alone, it is no value, and an error, as is a reference to a name the
+source does not bind. A nearer declaration of the name hides the namespace, as
+it would any name.
 
 ```
 $ flan --eval 'import formats from core:dataFormats
@@ -202,9 +202,9 @@ program:1:7: Cannot declare `String` twice.
 
 ## The command-line prelude
 
-A program given on a command line, `fvi '<program>'` or
-`flan --eval '<program>'`, has the **command-line prelude** too, after the
-universal prelude's: imports it has without writing them, so that a
+A program given on a command line, <code>fvi '<i>program</i>'</code> or
+<code>flan --eval '<i>program</i>'</code>, has the **command-line prelude** too,
+after the universal prelude's: imports it has without writing them, so that a
 one-liner stays short. They are:
 
 * `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
@@ -246,10 +246,10 @@ $ fvi --no-read --write-format=compact 'fn f(stdout) => stdout + 1; f(1)'
 2
 ```
 
-A program from a file (`flan <path>`, or `-` for stdin; `fvi --load-from`)
-or given as an AST (`flan --eval` with `fval1:` text, or a file of it) has
-no command-line prelude, only the universal one: a program written to keep
-imports what else it uses.
+A program from a file (<code>flan <i>path</i></code>, or `-` for stdin; `fvi
+--load-from`) or given as an AST (`flan --eval` with `fval1:` text, or a file of
+it) has no command-line prelude, only the universal one: a program written to
+keep imports what else it uses.
 
 ## Errors
 

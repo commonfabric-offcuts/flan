@@ -137,12 +137,13 @@ method calls, and two of its operators, have precedents in other languages:
   is a NaN, and `<`, `<=`, `>`, and `>=` are then false, as the quaternary
   compare produces `void` for an unordered pair.
 * E's [`escape` expression](http://www.erights.org/elang/blocks/escapeExpr.html)
-  (erights.org, "The 'escape' Expression"), `escape <hatch> { <body> }`:
-  the form and meaning of Flan's [named
+  (erights.org, "The 'escape' Expression"), <code>escape <i>hatch</i> {
+  <i>body</i> }</code>: the form and meaning of Flan's [named
   blocks](./blocks.md#named-blocks-and-break), a
   body which an escape-hatch function bound for it exits with a value, and
   which otherwise completes normally, the one primitive from which exits
   such as `return`, `break`, and `continue` are made. Flan's form is written
-  `block <name> { ... }`. In E the hatch is the plain name, called as a
-  function; in Flan it is invoked as `break <name> => <value>`, so that it
-  does not look like a call, and `breaker <name>` names it.
+  <code>block <i>name</i> { ... }</code>. In E the hatch is the plain name,
+  called as a function; in Flan it is invoked as <code>break <i>name</i> =>
+  <i>value</i></code>, so that it does not look like a call, and <code>breaker
+  <i>name</i></code> names it.

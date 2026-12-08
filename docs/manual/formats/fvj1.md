@@ -31,20 +31,20 @@ The JSON value becomes a `FabricValue` by this mapping:
 * A number: `float`. JSON has one kind of number, and it is this one; `fvj1:42`
   reads as the float `42.`.
 * A string: `string`.
-* An array: `array`. An element `{"/hole":<n>}` stands for `<n>` holes, `<n>` a
-  positive integer written in digits alone: a count is checked as written, so
-  zero, a negative count, and a count with a fraction or an exponent (`2.0`,
-  `2e0`) are syntax errors. Adjacent runs merge.
+* An array: `array`. An element <code>{"/hole":<i>n</i>}</code> stands for _n_
+  holes, _n_ a positive integer written in digits alone: a count is checked as
+  written, so zero, a negative count, and a count with a fraction or an exponent
+  (`2.0`, `2e0`) are syntax errors. Adjacent runs merge.
 * An object with no key beginning with `/`: `record`, with the keys as written.
-* `{"/object":<object>}`: `record`, with the inner object's keys taken literally
-  (even ones beginning with `/`) and its values read normally.
-* `{"/quote":<value>}`: The value read literally: objects become records with
-  their keys as written, arrays become arrays, and nothing is a tagged form or a
-  hole marker.
-* `{"/<Tag>":<state>}`, `<Tag>` a standard type: The corresponding value, from
-  its state; see the list after this one.
-* `{"/<Tag>":<state>}`, any other type tag: `pickle` with that tag and the
-  state, read normally, as its payload.
+* <code>{"/object":<i>object</i>}</code>: `record`, with the inner object's keys
+  taken literally (even ones beginning with `/`) and its values read normally.
+* <code>{"/quote":<i>value</i>}</code>: The value read literally: objects become
+  records with their keys as written, arrays become arrays, and nothing is a
+  tagged form or a hole marker.
+* <code>{"/<i>Tag</i>":<i>state</i>}</code>, _Tag_ a standard type: The
+  corresponding value, from its state; see the list after this one.
+* <code>{"/<i>Tag</i>":<i>state</i>}</code>, any other type tag: `pickle` with
+  that tag and the state, read normally, as its payload.
 
 The key of a tagged form is a [type tag](../data-model/README.md#tags) with `/`
 in front, in the syntax every interchange format shares: zero or more prefixes,
@@ -95,23 +95,24 @@ as a pickle under the tag, its payload made from the state:
 * `BigInt@1`: The state is base64url of the minimal two's-complement big-endian
   bytes. Read as `int`.
 * `Bytes@1`: The state is base64url, possibly empty. Read as `blob`.
-* `Hash@1`: The state is `{"tag":<string>,"hash":<base64url>}`, the tag in the
+* `Hash@1`: The state is
+  <code>{"tag":<i>string</i>,"hash":<i>base64url</i>}</code>, the tag in the
   [tag syntax](../data-model/README.md#tags) and the hash possibly empty. Read
   as `hash`.
 * `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1`: The state is
   as `BigInt@1`. Read as `quant` of the unit `epochNsec`, `epochDay`,
   `durationNsec`, or `durationDay` respectively, with the `int` as its value.
-* `KeyPair@1`: The state is `{"algorithm":<non-empty
-  string>,"publicKey":{"/Bytes@1":<base64url>},"privateKey":{"/Bytes@1":<base64url>}}`.
+* `KeyPair@1`: The state is <code>{"algorithm":<i>non-empty
+  string</i>,"publicKey":{"/Bytes@1":<i>base64url</i>},"privateKey":{"/Bytes@1":<i>base64url</i>}}</code>.
   Read as `pickle` under the tag, with the state, read as any pickle's, as
   its payload: a record of `algorithm` as a `string` and `publicKey` and
   `privateKey` as `blob`s.
-* `Unavailable@1`: The state is `{"reason":<string>}`, with `"errorKind"`
-  exactly when the reason is `"error"` and `"message"` only then and optionally,
-  each a string; the vocabularies are those of the [standard pickle
-  tag](../data-model/standard-pickle-tags.md#unavailable1). Read as `pickle`
-  under the tag, with the state, read as any pickle's, as its payload: a
-  record of `string`s.
+* `Unavailable@1`: The state is <code>{"reason":<i>string</i>}</code>, with
+  `"errorKind"` exactly when the reason is `"error"` and `"message"` only then
+  and optionally, each a string; the vocabularies are those of the [standard
+  pickle tag](../data-model/standard-pickle-tags.md#unavailable1). Read as
+  `pickle` under the tag, with the state, read as any pickle's, as its payload:
+  a record of `string`s.
 
 The state of a standard type is no level of
 [nesting](../limits.md#nesting-depth), and neither is the value read from
@@ -207,24 +208,27 @@ that specification requires, not a preference.
   syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`.
 * `float`, otherwise: `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or
   `"-Infinity"`.
-* `int`: `{"/BigInt@1":<base64url>}`, unpadded.
+* `int`: <code>{"/BigInt@1":<i>base64url</i>}</code>, unpadded.
 * `undefined`: `{"/Undefined@1":null}`.
-* `symbol`: `{"/Symbol@1":<string>}`.
-* `blob`: `{"/Bytes@1":<base64url>}`.
-* `hash`: `{"/Hash@1":{"hash":<base64url>,"tag":<string>}}`.
-* `array`: a JSON array, each run of holes as one `{"/hole":<n>}`.
+* `symbol`: <code>{"/Symbol@1":<i>string</i>}</code>.
+* `blob`: <code>{"/Bytes@1":<i>base64url</i>}</code>.
+* `hash`:
+  <code>{"/Hash@1":{"hash":<i>base64url</i>,"tag":<i>string</i>}}</code>.
+* `array`: a JSON array, each run of holes as one
+  <code>{"/hole":<i>n</i>}</code>.
 * `record`, no key beginning with `/`: a JSON object.
 * `record`, some key beginning with `/`, and every value in it (recursively) a
   `null`, boolean, string, finite non-negative-zero float, record, or hole-free
-  array: `{"/quote":<the record as plain JSON>}`.
+  array: <code>{"/quote":<i>the record as plain JSON</i>}</code>.
 * `record`, some key beginning with `/`, otherwise: `{"/object":<the record as a
   JSON object, values written normally>}`.
 * `quant` of unit `epochNsec`, `epochDay`, `durationNsec`, or `durationDay`,
-  with an `int` value: `{"/EpochNsec@1":<base64url>}` and so on, the unit's tag
-  and the `int` value's integer state, unpadded.
-* `pickle` under `KeyPair@1` or `Unavailable@1`: `{"/<tag>":<payload>}`, as
-  for any other pickle, so that each `blob` is a `Bytes@1`.
-* any other `pickle`: `{"/<tag>":<payload>}`.
+  with an `int` value: <code>{"/EpochNsec@1":<i>base64url</i>}</code> and so on,
+  the unit's tag and the `int` value's integer state, unpadded.
+* `pickle` under `KeyPair@1` or `Unavailable@1`:
+  <code>{"/<i>tag</i>":<i>payload</i>}</code>, as for any other pickle, so that
+  each `blob` is a `Bytes@1`.
+* any other `pickle`: <code>{"/<i>tag</i>":<i>payload</i>}</code>.
 
 Object keys are written in code point order, which is UTF-8 byte order. In a
 JSON string, `"` and `\` are escaped as `\"` and `\\`; the control characters

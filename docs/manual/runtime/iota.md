@@ -82,9 +82,10 @@ program:1:1-7: Function `iota` takes 0 arguments; got 1.
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
-`iota` as `#iota(<name>)`, or as `#iota(<sequence>)` if it has no name. The
-interchange formats do not write one (see
-[identity-bearing objects](./README.md#identity-bearing-objects)).
+`iota` as <code>#iota(<i>name</i>)</code>, or as
+<code>#iota(<i>sequence</i>)</code> if it has no name. The interchange formats
+do not write one (see [identity-bearing
+objects](./README.md#identity-bearing-objects)).
 
 ```
 $ fvi --no-read --write-format=debug:compact '[iota(), iota(), stdout.iota]'

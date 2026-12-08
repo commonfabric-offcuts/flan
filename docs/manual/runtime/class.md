@@ -95,13 +95,13 @@ A class has what every object has, and:
 * `.name` -- The class's name, a [`symbol`](../data-model/symbol.md):
   `@Function`, `@Int`, and so on.
 * `.superclass` -- The class's superclass, or `void` for `Base`.
-* `."op instanceof from"(<value>)` -- Whether the value's class is this
-  class or a class under it, a [`boolean`](../data-model/boolean.md): the
-  class's side of the
+* <code>."op instanceof from"(<i>value</i>)</code> -- Whether the value's class
+  is this class or a class under it, a [`boolean`](../data-model/boolean.md):
+  the class's side of the
   [instance-test
   operator](../flan/operators.md#the-instance-test-operator-instanceof),
-  `<value> instanceof <class>`, which calls it, and which is how it is
-  usually written.
+  <code><i>value</i> instanceof <i>class</i></code>, which calls it, and which
+  is how it is usually written.
 
 ```
 $ fvi --no-read --write-format=compact 'import { Class } from core:base; iota.class == Function; Function.name; Function.class.class == Class; Function.superclass == Object'
@@ -162,8 +162,9 @@ A class's own methods are the class object's methods, as `.name` and
 class's. `Class` has `.name`, `.superclass`, and `op instanceof from`, which
 every class shares. Every class has `op new` too (its metaclass's own, for a
 class which makes instances, and otherwise `Class`'s), which
-[`new <class>(<arguments>)`](../flan/expressions.md#construction-new) calls
-to make an instance: `new C(a)` is `C."op new"(a)`, a method call like any
+[<code>new
+<i>class</i>(<i>arguments</i>)</code>](../flan/expressions.md#construction-new)
+calls to make an instance: `new C(a)` is `C."op new"(a)`, a method call like any
 other, which may be written out.
 
 * `Error` makes an error from a problem, with an optional cause and stack:

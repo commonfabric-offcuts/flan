@@ -33,8 +33,9 @@ a [`let` declaration or an
 assignment](./declarations.md#let-declarations-and-assignments),
 or a [function statement](./functions.md#function-statements). An expression
 statement
-may be marked with a `?` before it, as `?<operand>`, which puts the expression
-in a position that [accepts `void`](./evaluation.md#producing-void).
+may be marked with a `?` before it, as <code>?<i>operand</i></code>, which puts
+the expression in a position that [accepts
+`void`](./evaluation.md#producing-void).
 
 Each expression statement's value is **emitted**, as the program's result for
 it: `fvi` writes it out. An expression which produces `void` emits nothing. A

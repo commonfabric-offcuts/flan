@@ -15,10 +15,11 @@ The core of an expression is a variable, a literal, a parenthesized
 expression, and the method call `.name(arguments)` applied to an expression,
 where `name` is an identifier or a string and each argument is an expression
 or an argument spread. A variable's two spellings, the identifier and
-`#ident("<name>")`, are one form written two ways: neither is defined by the
-other. (A [`const` declaration](./declarations.md#const-declarations) and a
-[function statement](./functions.md#function-statements) are statements, and
-no form of expression is defined by them or defines them.)
+<code>#ident("<i>name</i>")</code>, are one form written two ways: neither is
+defined by the other. (A [`const`
+declaration](./declarations.md#const-declarations) and a [function
+statement](./functions.md#function-statements) are statements, and no form of
+expression is defined by them or defines them.)
 
 These are core too, each a node of the AST with a meaning of its own:
 
@@ -148,9 +149,10 @@ no bearing on what an operator does (see
 * `instanceof` is answered by the class.
 
 A [compound assignment](./declarations.md#let-declarations-and-assignments),
-`<name> <op>= <expr>`, is the assignment of the operator's call,
-`<name> = intrinsics."infix <op>"(<name>, <expr>)`, the expression its right
-operand whole and the variable read once.
+<code><i>name</i> <i>op</i>= <i>expr</i></code>, is the assignment of the
+operator's call, <code><i>name</i> = intrinsics."infix <i>op</i>"(<i>name</i>,
+<i>expr</i>)</code>, the expression its right operand whole and the variable
+read once.
 
 ## Forms defined as `if`
 
@@ -192,15 +194,16 @@ a spread, or a `void` entry in it, is calls of methods, and means the value
 they build:
 
 * A pickle with anything but a literal payload is
-  `intrinsics.pickle(<tag>, <payload>)`, a call of the intrinsics object's
-  method [`pickle`](../data-model/pickle.md#the-method-pickle).
+  <code>intrinsics.pickle(<i>tag</i>, <i>payload</i>)</code>, a call of the
+  intrinsics object's method
+  [`pickle`](../data-model/pickle.md#the-method-pickle).
 * An array or record literal is a chain of calls of the intrinsics object's
   methods `array`, `emptyArray`, and `record`, and of arrays' `append`,
   `concat`, `with`, and `without` or records' `with`, `without`, and
   `overlay`, evaluated left to right: so `[1, (x), ...y]` is
-  `[1].append(x).concat(<y as an array>)`. The AST page's
-  [arrays](./ast.md#arrays) and [records](./ast.md#records) give the whole
-  rule.
+  <code>&#91;1&#93;.append(x).concat(<i>y as an array</i>)</code>. The AST
+  page's [arrays](./ast.md#arrays) and [records](./ast.md#records) give the
+  whole rule.
 * A **spread**, in a literal or among a call's arguments, converts its
   operand as [`as`](./operators.md#spreads-and-as) does: an array literal's
   spread and an argument spread are `intrinsics."infix as"(x,
@@ -235,10 +238,10 @@ its directive's `name` and its `keywords`, where it has them, as the
     if (c) { body } else { break break => void } } } }
   ```
 
-  so `break` is `break break => void`, `break <value>` is
-  `break break => <value>`, and `continue` is `break continue => void`, the
-  words `break` and `continue` being reserved so that no `block` of those
-  names can be written directly.
+  so `break` is `break break => void`, <code>break <i>value</i></code> is
+  <code>break break => <i>value</i></code>, and `continue` is `break continue =>
+  void`, the words `break` and `continue` being reserved so that no `block` of
+  those names can be written directly.
 * A [function](./functions.md#functions) whose body uses `return` binds a
   breaker under `break return` around its body, and `return v` is
   `#ident("break return").break(v)`.
@@ -247,9 +250,10 @@ its directive's `name` and its `keywords`, where it has them, as the
 
 A [`throw`](./try-and-throw.md) is a node of its own, not a call: it makes
 the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
-`throw <pickle>` throws what `new Error(<pickle>)` makes, and the braced form,
-`throw { <problem>, <keyword arguments> }`, what
-`new Error(<problem>, <keyword arguments>)` makes (see
+<code>throw <i>pickle</i></code> throws what <code>new
+Error(<i>pickle</i>)</code> makes, and the braced form, <code>throw {
+<i>problem</i>, <i>keyword arguments</i> }</code>, what <code>new
+Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 [`Throw`](./ast.md#throw)).
 
 ## Classes
@@ -266,16 +270,16 @@ the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
   objects'.
 * On each side of a class, initializers are sugar for assignments in that
   side's constructor. The making of an object is one function, the class's
-  constructor: each instance variable's initializer, `const x =
-  <expression>`, is the assignment `x = <expression>` at the start of its
-  body, in the order of the declarations, before the body of `constructor`
-  (see [instance variables](./classes.md#instance-variables)).
+  constructor: each instance variable's initializer, <code>const x =
+  <i>expression</i></code>, is the assignment <code>x = <i>expression</i></code>
+  at the start of its body, in the order of the declarations, before the body of
+  `constructor` (see [instance variables](./classes.md#instance-variables)).
 * A class's static initialization, its static variables' initializers and
   its static blocks (`static { ... }`), is one function, the class's static
-  constructor, called once when the class is made: each initializer, `static
-  const k = <expression>`, is the assignment `k = <expression>` there, and
-  each static block the block it is, in the order of the class's text (see
-  [static blocks](./classes.md#static-blocks)).
+  constructor, called once when the class is made: each initializer,
+  <code>static const k = <i>expression</i></code>, is the assignment <code>k =
+  <i>expression</i></code> there, and each static block the block it is, in the
+  order of the class's text (see [static blocks](./classes.md#static-blocks)).
 * A [class-side reference](./classes.md#class-side-references),
   `class.x` or `class.m(...)`, is the getter call or method call `x.y` or
   `x.m(...)` would be, on a reference to the variable `class` (bound, in an
@@ -296,6 +300,6 @@ the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
 * A [top-level program](./programs.md#top-level-programs) is a function
   whose parameters are the function it emits its results with and, when it
   runs against a value, that value (`fvi`'s `it`), and in which each
-  expression statement `<expr>` is a call of the emit function with the
-  optional argument `?<expr>`. The [AST page](./ast.md#from-text-to-nodes)
-  gives the shape.
+  expression statement _expr_ is a call of the emit function with the
+  optional argument <code>?<i>expr</i></code>. The [AST
+  page](./ast.md#from-text-to-nodes) gives the shape.

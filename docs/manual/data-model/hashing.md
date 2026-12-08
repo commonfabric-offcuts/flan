@@ -20,8 +20,8 @@ $ fvi 'it.hash(@fid1)' <<<'{ a: 1, b: "two" }'
 
 One method exposes hashing, and every type supports it:
 
-* `.hash(<algorithm>)` -- Computes the value's hash with the named
-  algorithm, a
+* <code>.hash(<i>algorithm</i>)</code> -- Computes the value's hash with the
+  named algorithm, a
   [method
   call](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   whose one argument is a [`symbol`](./symbol.md) whose string is the algorithm's name, as in
@@ -149,10 +149,11 @@ The stream encodes the value, not its text: texts that denote the same value
 (`0xff` and `255`, a record's keys in another order) feed the same stream. A
 value is fed by its type's row of the table above, and so each FVAL1 form by
 the row of the type of the value it denotes. A pickle,
-`#<tag>(<payload>)` or `#<tag>` with an array or record payload, is fed as a
-pickle: `12`, its tag as a string, and its payload as a complete value,
-whatever the tag, so that `#Bytes@1(#0x[01])` hashes as a pickle, not as a
-`blob`, and `#EpochDay@1(42)` as a pickle, not as a `quant`.
+<code>#<i>tag</i>(<i>payload</i>)</code> or <code>#<i>tag</i></code> with an
+array or record payload, is fed as a pickle: `12`, its tag as a string, and its
+payload as a complete value, whatever the tag, so that `#Bytes@1(#0x[01])`
+hashes as a pickle, not as a `blob`, and `#EpochDay@1(42)` as a pickle, not as a
+`quant`.
 
 A `quant` under one of the [standard quant
 units](./quant.md#overview-and-semantics) with an `int` value is fed as the
@@ -277,7 +278,7 @@ hashing a value of any other type with it is an error, never an encoding of
 the value first, since such a meaning would just be `fid1` under another
 name. (A value that is not a `blob` has a `fid1` hash, which is SHA-256 over
 the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
-produced it, `#base64[sha256: <base64url>]` included.
+produced it, <code>#base64&#91;sha256: <i>base64url</i>&#93;</code> included.
 
 ```
 $ fvi 'it.hash(@sha256)' <<<'#0x[616263]'

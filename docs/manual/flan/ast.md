@@ -30,7 +30,7 @@ program gets the AST of Flan text as a value by reading the text with the
 
 ## Tags
 
-The tag of each type is `core.flan.ast.<name>@1`, in the
+The tag of each type is <code>core.flan.ast.<i>name</i>@1</code>, in the
 [`core.` namespace](../data-model/pickle.md#the-core-namespace), which is
 the system's. The `@1` is the version of the type's definition on this page.
 These are type tags like any other, so [FVAL1](../formats/fval1/README.md) and
@@ -187,8 +187,8 @@ its name, which is bound in the block (not only in the function's own
 expression).
 
 A block may have a **breaker**, as a
-[`block <name> { ... }`](./blocks.md#named-blocks-and-break) does: then
-evaluating it first makes a new breaker (an
+[<code>block <i>name</i> { ... }</code>](./blocks.md#named-blocks-and-break)
+does: then evaluating it first makes a new breaker (an
 [identity-bearing object](../runtime/breaker.md), so it takes the next
 `iota` sequence number), bound under the `breaker` name in the block's
 scope (its definitions, its statements, and its result). If the breaker's
@@ -199,7 +199,8 @@ caught. A block with no breaker makes none.
 
 * `breaker`: a `symbol`, the name the block's breaker is bound to, any
   name. Not present if the block has no breaker. The syntax binds it under
-  the name `break <name>`; the node itself binds whatever name it holds.
+  the name <code>break <i>name</i></code>; the node itself binds whatever name
+  it holds.
 * `vars`: an `array` of `VarDef`s, in order. Not present if there are none.
 * `funcs`: an `array` of `Function`s, each with a `name`, and `Class`es, in
   order. Not present if there are none. No name is bound twice among the
@@ -345,9 +346,9 @@ name anew), is a [class-side
 reference](./classes.md#class-side-references), resolved from the class's
 members: one whose `name` is a method of the class object (one of
 `staticMethods`, one every class has, or an operator's, `op ...`) is that
-call; otherwise a `Call` of `get <x>`, with no arguments, gives the value of
-the static variable `<x>` or the static helper function `<x>`, and one of
-another `name` calls the static helper function of that name, with its
+call; otherwise a `Call` of <code>get <i>x</i></code>, with no arguments, gives
+the value of the static variable _x_ or the static helper function _x_, and one
+of another `name` calls the static helper function of that name, with its
 arguments; anything else is an error. The rules of the
 [classes](./classes.md) page hold of them as they do of a class statement's
 text (see [ASTs from data](#asts-from-data)).
@@ -413,22 +414,23 @@ context which prepares the program for evaluation (see
 which is not there is an error when the program is prepared, before anything
 is evaluated. It stands only in a [`Program`](#program)'s `imports`.
 
-* `source`: a `string`, the source, `<scheme>:<path>`: the scheme, an
-  identifier; a `:`; and the path, an identifier or nothing.
+* `source`: a `string`, the source, <code><i>scheme</i>:<i>path</i></code>: the
+  scheme, an identifier; a `:`; and the path, an identifier or nothing.
 * `namespace`: a `symbol`, the namespace's name, for a namespace import
-  (`import <namespace> from <source>`). Not present for an import of names.
+  (<code>import <i>namespace</i> from <i>source</i></code>). Not present for an
+  import of names.
 * `bindings`: an `array` of `record`s, each with `key`, a `symbol`, the name
   of the source's binding; and `name`, a `symbol`, the name it is bound to,
   which may be any name. No two have the same `name`. There is at least one,
   except in a namespace import, which has the field only if it has some.
 
 A namespace import's bindings are its references': for each name of the
-source a program refers to as `<namespace>.<name>`, one binding, of the
-name, under the name `<namespace>.<name>`, which is what each such reference
-parses to (a [`VarRef`](#varref) of that name), however many references
-there are to it. Nothing binds the namespace's name itself, which is no
-value: a `Program` whose body refers to it is an error (see
-[ASTs from data](#asts-from-data)). An import of a name the source does not
+source a program refers to as <code><i>namespace</i>.<i>name</i></code>, one
+binding, of the name, under the name <code><i>namespace</i>.<i>name</i></code>,
+which is what each such reference parses to (a [`VarRef`](#varref) of that
+name), however many references there are to it. Nothing binds the namespace's
+name itself, which is no value: a `Program` whose body refers to it is an error
+(see [ASTs from data](#asts-from-data)). An import of a name the source does not
 have is an error when the program is prepared, located, for a namespace
 import's binding, at the first reference to it.
 
@@ -515,8 +517,8 @@ the record's `cause` (an `Error`) and `stack` (an `array`) give the new
 
 * `problem`: an expression, the problem, or the error to throw again.
 * `keywords`: an expression which produces the `record` of the keyword
-  arguments, as an `Apply`'s `keywords` does. Not present for `throw <x>`;
-  present, and an empty record for none, for the braced form.
+  arguments, as an `Apply`'s `keywords` does. Not present for <code>throw
+  <i>x</i></code>; present, and an empty record for none, for the braced form.
 
 ### Try
 
@@ -559,15 +561,16 @@ The syntax gives a `Block` as each part, but each may be any expression.
 * `doc`: optional; a `string`, the text of the declaration's
   [doc comment](./doc-comments.md#doc-comments). An optional declaration is
   written
-  `const ?<name> = <expression>` or `let ?<name> = <expression>`, and an
-  [optional argument](./expressions.md#expressions) desugars to one, as
-  [above](#apply). A mutable optional declaration's variable may hold
-  `void`, and may be given it by an optional `VarSet`.
+  <code>const ?<i>name</i> = <i>expression</i></code> or <code>let ?<i>name</i>
+  = <i>expression</i></code>, and an [optional
+  argument](./expressions.md#expressions) desugars to one, as [above](#apply). A
+  mutable optional declaration's variable may hold `void`, and may be given it
+  by an optional `VarSet`.
 
 ### VarRef
 
 `core.flan.ast.VarRef@1`: a variable reference, written as a name or as
-`#ident("<name>")`.
+<code>#ident("<i>name</i>")</code>.
 
 * `name`: a `symbol`, the name referred to, which may be any string.
 
@@ -584,13 +587,15 @@ expression: it stands only as a statement of a block, and has no value.
   such assignment.)
 * `expr`: an expression, whose value the variable is given.
 * `opt`: absent, or the `boolean` `true` for an **optional**
-  assignment, `<name> = ?<operand>`, where `expr` may produce `void`, which
-  the variable is then given; the variable must be one declared optional.
-  Without it, an `expr` which produces `void` is a runtime error.
+  assignment, <code><i>name</i> = ?<i>operand</i></code>, where `expr` may
+  produce `void`, which the variable is then given; the variable must be one
+  declared optional. Without it, an `expr` which produces `void` is a runtime
+  error.
 
-A compound assignment, `<name> <op>= <expr>`, is a `VarSet` whose `expr` is
-the operator's `Call` (as for the operator anywhere), with a `VarRef` of the
-name as its first argument and the expression as its second.
+A compound assignment, <code><i>name</i> <i>op</i>= <i>expr</i></code>, is a
+`VarSet` whose `expr` is the operator's `Call` (as for the operator anywhere),
+with a `VarRef` of the name as its first argument and the expression as its
+second.
 
 ### VoidWrangler
 
@@ -626,17 +631,17 @@ above and read as their nodes:
   writes it.
 * The rules which span fields hold: no name defined twice in a block's
   `vars` and `funcs`, nor in a program's `imports` (a namespace's name
-  among them); an `Import`'s `source` of the form `<scheme>:<path>`, and
-  its `bindings` with no `name` twice, and at least one unless it has a
-  `namespace`; no reference, in a `Program`'s `body`, to one of its
-  namespace imports' names, which are no values (``At `body`: Cannot use
-  namespace `<name>` as a value; ...``); a function's parameters in their order, no name or
-  keyword twice; a `Try`'s `handler` or `finally`, and its `catchName`
-  only with a `handler`; a `Call`'s `keywords` in pairs, no keyword twice; a
-  `VoidWrangler`'s two or more operands; and no `object` or `iota` in a
-  `Literal`'s value, at any depth, since those have identity and are never
-  data written as itself. A literal's value is otherwise not looked into: an
-  AST held in one is data.
+  among them); an `Import`'s `source` of the form
+  <code><i>scheme</i>:<i>path</i></code>, and its `bindings` with no `name`
+  twice, and at least one unless it has a `namespace`; no reference, in a
+  `Program`'s `body`, to one of its namespace imports' names, which are no
+  values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
+  function's parameters in their order, no name or keyword twice; a `Try`'s
+  `handler` or `finally`, and its `catchName` only with a `handler`; a `Call`'s
+  `keywords` in pairs, no keyword twice; a `VoidWrangler`'s two or more
+  operands; and no `object` or `iota` in a `Literal`'s value, at any depth,
+  since those have identity and are never data written as itself. A literal's
+  value is otherwise not looked into: an AST held in one is data.
 * A span, where there is one, is a `record` of a `string` `path` and
   non-negative `int`s `start` and `length`, each optional, and nothing else.
 * Every reference to a loop's breaker (`break break` or `break continue`,
@@ -681,8 +686,9 @@ begins `fval1:` this way.
 
 A runtime error of a program given as an AST is located by its spans, which
 point into the source it was parsed from, if any. A host without that source
-gives the location as the span's `<path>@<start>+<length>` (see
-[runtime errors](./errors.md#runtime-errors)).
+gives the location as the span's
+<code><i>path</i>@<i>start</i>+<i>length</i></code> (see [runtime
+errors](./errors.md#runtime-errors)).
 
 ## From text to nodes
 
@@ -709,35 +715,37 @@ methods and intrinsics each form calls.
   `emit result`, the function it emits its results with, and, when it runs
   against a value (`fvi`'s `it`), a `required` parameter of that value's
   name; and whose `expr` is the `Block` of its statements, made as a
-  block's are (below), but with each expression statement `<expr>` made
-  the call of the emit function with the optional argument `?<expr>`: an
-  `Apply` of `op ()` on the `VarRef` of `emit result`, whose `args` is
-  what `f(?<expr>)` gives (see optional arguments, below). The `?` adds no
-  acceptance of `void` to `<expr>`'s position; a marked statement
-  (`?<operand>`) has that already. Each node made for a statement has the
-  statement's span; the `Function` and its `Block` have the span of the
-  statements. An expression parsed by itself, not as a statement, is that
-  expression's node.
+  block's are (below), but with each expression statement _expr_ made
+  the call of the emit function with the optional argument
+  <code>?<i>expr</i></code>: an `Apply` of `op ()` on the `VarRef` of `emit
+  result`, whose `args` is what <code>f(?<i>expr</i>)</code> gives (see optional
+  arguments, below). The `?` adds no acceptance of `void` to _expr_'s position;
+  a marked statement (<code>?<i>operand</i></code>) has that already. Each node
+  made for a statement has the statement's span; the `Function` and its `Block`
+  have the span of the statements. An expression parsed by itself, not as a
+  statement, is that expression's node.
 * A program's [imports](./imports.md#imports) are its `Program`'s
-  `imports`, in order, each an `Import`: `import { <name>, <key>: <name> }
-  from <scheme>:<path>` gives one whose `source` is the string
-  `"<scheme>:<path>"` and whose `bindings` are `{ key: @<name>, name:
-  @<name> }` and `{ key: @<key>, name: @<name> }`. Its span covers it from
-  `import` through its source. A namespace import, `import <namespace> from
-  <scheme>:<path>`, gives one whose `namespace` is `@<namespace>`, and whose
-  `bindings` are, in order of the first reference to each,
-  `{ key: @<name>, name: @"<namespace>.<name>" }` for each name the program
-  refers to as `<namespace>.<name>`, each such reference parsing to the
-  `VarRef` of `<namespace>.<name>` (spanning the reference). A program's
-  prelude imports, the
-  [universal prelude's](../runtime/imports.md#the-universal-prelude) and
-  then a command-line program's
-  [command-line prelude's](../runtime/imports.md#the-command-line-prelude),
-  are the first of the `imports`, with no span: those of them the program
-  refers to. Reading a `Program` from data supplies the universal
-  prelude's imports its body uses free and its own imports do not declare,
-  and a declaration at its top of one of the names an import binds (its
-  own or the universal prelude's) is an error, as in text.
+  `imports`, in order, each an `Import`: <code>import { <i>name</i>, <i>key</i>:
+  <i>name</i> } from <i>scheme</i>:<i>path</i></code> gives one whose `source`
+  is the string <code>"<i>scheme</i>:<i>path</i>"</code> and whose `bindings`
+  are <code>{ key: @<i>name</i>, name: @<i>name</i> }</code> and <code>{ key:
+  @<i>key</i>, name: @<i>name</i> }</code>. Its span covers it from `import`
+  through its source. A namespace import, <code>import <i>namespace</i> from
+  <i>scheme</i>:<i>path</i></code>, gives one whose `namespace` is
+  <code>@<i>namespace</i></code>, and whose `bindings` are, in order of the
+  first reference to each, <code>{ key: @<i>name</i>, name:
+  @"<i>namespace</i>.<i>name</i>" }</code> for each name the program refers to
+  as <code><i>namespace</i>.<i>name</i></code>, each such reference parsing to
+  the `VarRef` of <code><i>namespace</i>.<i>name</i></code> (spanning the
+  reference). A program's prelude imports, the [universal
+  prelude's](../runtime/imports.md#the-universal-prelude) and then a
+  command-line program's [command-line
+  prelude's](../runtime/imports.md#the-command-line-prelude), are the first of
+  the `imports`, with no span: those of them the program refers to. Reading a
+  `Program` from data supplies the universal prelude's imports its body uses
+  free and its own imports do not declare, and a declaration at its top of one
+  of the names an import binds (its own or the universal prelude's) is an error,
+  as in text.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
   declarations, whose `funcs` are the function and class statements right
   after those, whose `statements` are the statements after those (expressions
@@ -758,69 +766,75 @@ methods and intrinsics each form calls.
   ```
 
   A program that `flan` runs is a `Block` too, whose text has no braces.
-* `const <name> = <expression>` is a `VarDef`, and `let <name> =
-  <expression>` one with `mutable`; `?` before the name gives it
-  `opt`. `let ?<name>` alone is a mutable, optional `VarDef` whose
-  `expr` is the empty `Block` (what `void` is). `<name> = <expression>` is
-  a `VarSet`, and `<name> = ?<operand>` one with `opt`.
-* `fn <name>(<params>) <block>` is a `Function`, its `name` the name if
-  there is one, its `params` the parameters in order (`?` marking the
-  `opt` ones, and `...` the `rest` one), and its `expr` the block; with
-  `=> <expression>` in place of the block, its `expr` is the expression. If
-  the body uses `return` (not counting the bodies of functions inside it),
-  the `expr` is instead a `Block` whose `breaker` is `break return`, with no
-  statements, and whose `result` is the block or expression; `return` (or
-  `return void`) and `return <expression>` are `Call`s of `break` on the
-  `VarRef` of `break return`, with no argument or with the expression as
-  its one argument. A body which does not use `return` has no such
-  `Block`. A function statement is the same `Function`, in a `Block`'s
-  `funcs`.
-* `class <name> { ... }` is a `Class`, in a `Block`'s `funcs` as a
-  function statement is, with `final` for `final class`: its `instanceVars`
+* <code>const <i>name</i> = <i>expression</i></code> is a `VarDef`, and
+  <code>let <i>name</i> = <i>expression</i></code> one with `mutable`; `?`
+  before the name gives it `opt`. <code>let ?<i>name</i></code> alone is a
+  mutable, optional `VarDef` whose `expr` is the empty `Block` (what `void` is).
+  <code><i>name</i> = <i>expression</i></code> is a `VarSet`, and
+  <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
+* <code>fn <i>name</i>(<i>params</i>) <i>block</i></code> is a `Function`, its
+  `name` the name if there is one, its `params` the parameters in order (`?`
+  marking the `opt` ones, and `...` the `rest` one), and its `expr` the block;
+  with <code>=> <i>expression</i></code> in place of the block, its `expr` is
+  the expression. If the body uses `return` (not counting the bodies of
+  functions inside it), the `expr` is instead a `Block` whose `breaker` is
+  `break return`, with no statements, and whose `result` is the block or
+  expression; `return` (or `return void`) and <code>return
+  <i>expression</i></code> are `Call`s of `break` on the `VarRef` of `break
+  return`, with no argument or with the expression as its one argument. A body
+  which does not use `return` has no such `Block`. A function statement is the
+  same `Function`, in a `Block`'s `funcs`.
+* <code>class <i>name</i> { ... }</code> is a `Class`, in a `Block`'s `funcs` as
+  a function statement is, with `final` for `final class`: its `instanceVars`
   its `const` members in order, each `?` giving `opt`; its
   `instanceMethods` the `Function`s of its `public` members, each made as
-  `fn <name>(...)`'s is; and its `instanceFuncs` those of its `fn` members,
-  in order. Its `staticVars`, `staticMethods`, and `staticFuncs` are the
-  same of its `static const`, `static public`, and `static fn` members.
+  <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those of its
+  `fn` members, in order. Its `staticVars`, `staticMethods`, and `staticFuncs`
+  are the same of its `static const`, `static public`, and `static fn` members.
 
   Initializers are sugar for assignments in the constructor of their side.
-  Its `instanceConstructor` is the `Function` of `constructor(<params>)
-  <block>`, made as `fn(<params>) <block>`'s is (with no `name`), when no
-  instance variable has an initializer. When some do, it is a `Function`
-  with no `name` whose `expr` is a `Block` whose `statements` are a `VarSet`
-  of each instance variable with an initializer, `= <expression>`, in the
-  order of the text (with `opt` for `const ?<name>`), and whose `result` is
-  `constructor`'s `<block>`, with `constructor`'s `params`; with no
-  `constructor`, it has no `params` and no `result`. Its `staticConstructor`
-  is a `Function` with no `name` and no `params` whose `expr` is a `Block`
-  of, in the order of the text, a `VarSet` of each static variable with an
-  initializer (with `opt` for `static const ?<name>`), and the `Block` of
-  each static block, `static { <statements> }`; there is none if the class
-  has neither. `this` is a
-  `VarRef` of `this`, and a class-side reference, `class.<name>` or
-  `class.<name>(<args>)`, the getter call or method call on a `VarRef` of
-  `class` (spanning the word) that `<x>.<name>` or `<x>.<name>(<args>)`
-  is on `<x>`, resolved as above.
+  Its `instanceConstructor` is the `Function` of
+  <code>constructor(<i>params</i>) <i>block</i></code>, made as
+  <code>fn(<i>params</i>) <i>block</i></code>'s is (with no `name`), when no
+  instance variable has an initializer. When some do, it is a `Function` with no
+  `name` whose `expr` is a `Block` whose `statements` are a `VarSet` of each
+  instance variable with an initializer, <code>= <i>expression</i></code>, in
+  the order of the text (with `opt` for <code>const ?<i>name</i></code>), and
+  whose `result` is `constructor`'s _block_, with `constructor`'s `params`; with
+  no `constructor`, it has no `params` and no `result`. Its `staticConstructor`
+  is a `Function` with no `name` and no `params` whose `expr` is a `Block` of,
+  in the order of the text, a `VarSet` of each static variable with an
+  initializer (with `opt` for <code>static const ?<i>name</i></code>), and the
+  `Block` of each static block, <code>static { <i>statements</i> }</code>; there
+  is none if the class has neither. `this` is a `VarRef` of `this`, and a
+  class-side reference, <code>class.<i>name</i></code> or
+  <code>class.<i>name</i>(<i>args</i>)</code>, the getter call or method call on
+  a `VarRef` of `class` (spanning the word) that
+  <code><i>x</i>.<i>name</i></code> or
+  <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_, resolved as above.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the
   `catch`'s block, with `catchName` the name in its parentheses, and its
-  `finally` the `finally`'s block. `throw <x>` is a `Throw` whose `problem`
-  is `<x>`; `throw { <problem>, <keyword arguments> }` is one whose
-  `problem` is `<problem>` and whose `keywords` is the expression a call's
-  keyword arguments are, the record of them (as an `Apply`'s, below), a
-  `Literal` of an empty record if there are none.
-* `new <class>(<arguments>)` is the call of the class's method `op new`
-  with the arguments, as `<class>."op new"(<arguments>)` is: a `Call` (or
-  an `Apply`, as any call's arguments decide) whose `target` is the class
-  and whose `name` is `@"op new"`. No node is a construction's own.
-* `block <name> { ... }` is a `Block` whose `breaker` is `break <name>`.
-  `break <name> => void` and `break <name> => <expression>` are a `Call` of
-  `break` on the `VarRef` of `break <name>`, with no argument or with the
-  expression as its one argument; `breaker <name>` is that `VarRef`.
-* `while (<condition>) <block>` is a `Block` with no `result` whose
-  `breaker` is `break break` and whose one statement is a `Loop`, whose
-  `expr` is a `Block` with no `result` whose `breaker` is `break continue`
+  `finally` the `finally`'s block. <code>throw <i>x</i></code> is a `Throw`
+  whose `problem` is _x_; <code>throw { <i>problem</i>, <i>keyword arguments</i>
+  }</code> is one whose `problem` is _problem_ and whose `keywords` is the
+  expression a call's keyword arguments are, the record of them (as an
+  `Apply`'s, below), a `Literal` of an empty record if there are none.
+* <code>new <i>class</i>(<i>arguments</i>)</code> is the call of the class's
+  method `op new` with the arguments, as <code><i>class</i>."op
+  new"(<i>arguments</i>)</code> is: a `Call` (or an `Apply`, as any call's
+  arguments decide) whose `target` is the class and whose `name` is `@"op new"`.
+  No node is a construction's own.
+* <code>block <i>name</i> { ... }</code> is a `Block` whose `breaker` is
+  <code>break <i>name</i></code>. <code>break <i>name</i> => void</code> and
+  <code>break <i>name</i> => <i>expression</i></code> are a `Call` of `break` on
+  the `VarRef` of <code>break <i>name</i></code>, with no argument or with the
+  expression as its one argument; <code>breaker <i>name</i></code> is that
+  `VarRef`.
+* <code>while (<i>condition</i>) <i>block</i></code> is a `Block` with no
+  `result` whose `breaker` is `break break` and whose one statement is a `Loop`,
+  whose `expr` is a `Block` with no `result` whose `breaker` is `break continue`
   and whose one statement is an `If` with the condition as its `test`, the
   block as `then`, and as `else` a `Call` of `break` on the `VarRef` of
   `break break` with no argument:
@@ -836,22 +850,23 @@ methods and intrinsics each form calls.
   The `while`'s value is the outer `Block`'s, which only a `break` gives,
   and the value of its block is never used.
 
-  `break` (or `break void`), `break <expression>`, and `continue` are the
-  `Call`s that `break break => void`, `break break => <expression>`, and
-  `break continue => void` would be, if `break` and `continue` were not
-  reserved: `Call`s of `break` on the `VarRef`s of `break break` and
-  `break continue`.
-* A value marked with `?` (`return ?<operand>`, `break ?<operand>`,
-  `break <name> => ?<operand>`) makes the escape an `Apply` of `break`
-  instead, whose arguments are those of an optional argument (the
-  `<operand>` as `f(?<operand>)` gives it): the breaker gets the operand's
-  value, or no argument where it produces `void`. A marked result
-  (`=> ?<operand>`, as a block's result or a function's body) and a marked
-  expression statement (`?<operand>`) are the operand's node itself: the
-  mark only puts it in a position which accepts `void`.
+  `break` (or `break void`), <code>break <i>expression</i></code>, and
+  `continue` are the `Call`s that `break break => void`, <code>break break =>
+  <i>expression</i></code>, and `break continue => void` would be, if `break`
+  and `continue` were not reserved: `Call`s of `break` on the `VarRef`s of
+  `break break` and `break continue`.
+* A value marked with `?` (<code>return ?<i>operand</i></code>, <code>break
+  ?<i>operand</i></code>, <code>break <i>name</i> => ?<i>operand</i></code>)
+  makes the escape an `Apply` of `break` instead, whose arguments are those of
+  an optional argument (the _operand_ as <code>f(?<i>operand</i>)</code> gives
+  it): the breaker gets the operand's value, or no argument where it produces
+  `void`. A marked result (<code>=> ?<i>operand</i></code>, as a block's result
+  or a function's body) and a marked expression statement
+  (<code>?<i>operand</i></code>) are the operand's node itself: the mark only
+  puts it in a position which accepts `void`.
 * So every escape is a `Call` (or, with a marked value, an `Apply`) of
   `break` on a `VarRef`, of a name that a
-  `Block`'s `breaker` binds: `break <name>`, `break break`,
+  `Block`'s `breaker` binds: <code>break <i>name</i></code>, `break break`,
   `break continue`, or `break return`. None of these names is an
   identifier, so no declaration written with an identifier binds one; a
   `VarDef`, a parameter, or a `Function` in a `Block`'s `funcs` may still bind
@@ -876,13 +891,14 @@ methods and intrinsics each form calls.
   template's indentation and final newline are settled), with no span, and
   then the node of each hole's record, with the hole's span (from its `$`
   through its `}`): the node of the record literal
-  `{ value: <expr>, name: @<directive>, keywords: { <keywords> } }`, made as
-  a record literal's are ([below](#records)), without `name` for a hole with
-  no directive and without `keywords` for one with no keyword arguments.
-  `keywords` is the record of the hole's keyword arguments, made as a
-  call's `keywords` are, an `Apply`'s argument where any is written with `?`
-  or `...:`. A hole written `${?<operand>}` has the optional entry
-  `value: ?<operand>`. So `` `a${x}b` `` is:
+  <code>{ value: <i>expr</i>, name: @<i>directive</i>, keywords: {
+  <i>keywords</i> } }</code>, made as a record literal's are
+  ([below](#records)), without `name` for a hole with no directive and without
+  `keywords` for one with no keyword arguments. `keywords` is the record of the
+  hole's keyword arguments, made as a call's `keywords` are, an `Apply`'s
+  argument where any is written with `?` or `...:`. A hole written
+  <code>&#36;{?<i>operand</i>}</code> has the optional entry <code>value:
+  ?<i>operand</i></code>. So `` `a${x}b` `` is:
 
   ```
   Call { target: Intrinsics, name: @interpolate, args: [
@@ -972,10 +988,10 @@ carrying the operand's span: so `[...y]` is
 syntax's: `concat` itself converts nothing. A spread of a `Literal` array
 is the `Literal` itself, which needs no conversion. An optional element is a spread of an array of its operand's
 value or of none, as an optional argument is: so `[a, ?b]` is
-`intrinsics.array(a).concat(<the Block>)`. The pieces are evaluated left to right,
-which is the order of the text, each call being made before the pieces after
-it are evaluated. A literal whose elements in parentheses are all literals,
-such as `[(1)]`, is a `Literal` itself.
+<code>intrinsics.array(a).concat(<i>the Block</i>)</code>. The pieces are
+evaluated left to right, which is the order of the text, each call being made
+before the pieces after it are evaluated. A literal whose elements in
+parentheses are all literals, such as `[(1)]`, is a `Literal` itself.
 
 ### Records
 
@@ -1023,17 +1039,17 @@ itself.
 
 An optional entry, `k: ?e`, is an `Apply` of `with` of its own, on the
 chain so far, whose arguments are the key and `e` as an
-[optional argument](#apply): `with(@k, <the value>)` where `e` produces a
-value, and `with(@k)`, the key alone, where it produces `void`, which
+[optional argument](#apply): <code>with(@k, <i>the value</i>)</code> where `e`
+produces a value, and `with(@k)`, the key alone, where it produces `void`, which
 records' `with` takes as laying nothing. So an omitted entry removes
 nothing: an earlier entry or spread's property of the same key stays. The
 key is evaluated before the value, as in any entry, since the arguments
 are evaluated in order. So `{ a: 1, b: ?x }` is an `Apply` of `with` on
 `{ a: 1 }` to the arguments' expression
-`intrinsics.array(@b).concat(<the Block of x>)`, the `Block` being an
-optional argument's, each node of it with the span of the entry. A literal
-whose first piece is an optional entry starts from the empty record, `{}`.
-An array literal's indexed entry with an optional value is the same, with
+<code>intrinsics.array(@b).concat(<i>the Block of x</i>)</code>, the `Block`
+being an optional argument's, each node of it with the span of the entry. A
+literal whose first piece is an optional entry starts from the empty record,
+`{}`. An array literal's indexed entry with an optional value is the same, with
 arrays' `with`, for which the index alone is a hole.
 
 ## The intrinsics object
@@ -1083,8 +1099,8 @@ which are methods of the value they are called on, not intrinsics.
 
 The other operators and the access forms parse to calls of the methods of
 the values they apply to (`op !`, `op []`, `op ?[]`, `op [..]`,
-`op [..!]`, `op ()`, `get <name>`, and so on), which the data model's types
-define.
+`op [..!]`, `op ()`, <code>get <i>name</i></code>, and so on), which the data
+model's types define.
 
 ## Example
 

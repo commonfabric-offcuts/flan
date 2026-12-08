@@ -5,9 +5,9 @@ A program may catch an error and carry on, and raise one of its own. An
 error is an object of the class `Error` (in [`core:base`](../runtime/error.md)),
 carrying three things: its **problem**, a [pickle](../data-model/pickle.md)
 saying what went wrong (the error's data: the system's problems are tagged
-`core.problem.<Name>@1`, and a program's own may be tagged however it
-likes); its **stack**, the frames which were being evaluated where the
-error was made; and its **cause**, the error it wraps, if any.
+<code>core.problem.<i>Name</i>@1</code>, and a program's own may be tagged
+however it likes); its **stack**, the frames which were being evaluated where
+the error was made; and its **cause**, the error it wraps, if any.
 
 <pre>
 try { <i>body</i> } catch (<i>name</i>) { <i>handler</i> } finally { <i>block</i> }
@@ -43,22 +43,23 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
   captured at the `throw`. Anything else is a runtime error.
-* **`throw { <problem>, ... }`**, the braced form (after `throw`, a `{`
-  always begins it), makes a new `Error` from a problem, which must be a
-  pickle, and the keyword arguments `cause` (an `Error`) and `stack` (an
-  `array` of frames, `[]` for none, in place of the stack captured at the
+* **<code>throw { <i>problem</i>, ... }</code>**, the braced form (after
+  `throw`, a `{` always begins it), makes a new `Error` from a problem, which
+  must be a pickle, and the keyword arguments `cause` (an `Error`) and `stack`
+  (an `array` of frames, `[]` for none, in place of the stack captured at the
   `throw`), each optional, in either order, in any form a call's keyword
   arguments take (`:cause`, `cause: ?c`). They are evaluated in the order
   written, the problem first. A `cause` or a `stack` does not belong in a
   problem; these are where they go.
 * **Both are construction**, the same as
-  [`new Error(<problem>, cause: <c>, stack:
-  <s>)`](./expressions.md#construction-new):
-  `throw <pickle>` makes what `throw new Error(<pickle>)` would, and the
-  braced form what `throw new Error(<problem>, <keyword arguments>)` would,
-  each made at the `throw` (a `throw` is its own node, which makes the
-  `Error` itself, rather than a call of `op new`). An error made with `new`
-  may be kept or passed, and thrown later, with the stack of its `new`.
+  [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
+  <i>s</i>)</code>](./expressions.md#construction-new):
+  <code>throw <i>pickle</i></code> makes what <code>throw new
+  Error(<i>pickle</i>)</code> would, and the braced form what <code>throw new
+  Error(<i>problem</i>, <i>keyword arguments</i>)</code> would, each made at the
+  `throw` (a `throw` is its own node, which makes the `Error` itself, rather
+  than a call of `op new`). An error made with `new` may be kept or passed, and
+  thrown later, with the stack of its `new`.
 * **A `throw` produces no value**, as `return` does not: it is an escape,
   and it may stand wherever one may.
 

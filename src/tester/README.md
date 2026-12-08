@@ -136,10 +136,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   to WASM (`@viz-js/viz`); `scripts/dev-render-graph` uses it for the package
   dependency diagram.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in
-  each package's `bench/` (`<Subject>.bench.js`, exporting `CASES`).
-  `documents.js` generates the documents they are timed over (a record-heavy
-  array, an array of numbers, an array of long strings, a stream of small
-  values, a record-heavy array with tags for keys, and an array of records
+  each package's `bench/` (<code><i>Subject</i>.bench.js</code>, exporting
+  `CASES`). `documents.js` generates the documents they are timed over (a
+  record-heavy array, an array of numbers, an array of long strings, a stream of
+  small values, a record-heavy array with tags for keys, and an array of records
   rich in hashes, `blob`s, and integers, which JSON cannot carry) as plain JS
   data from a fixed seed, with `HashData.js` for a hash, importing nothing
   else, so that another implementation's benchmark can time the same ones;
@@ -164,9 +164,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   reports its memory at the boundaries of the run's phases.
   `run-ab.js` compares two built trees by running `run.js` over each,
   alternately, for several rounds, and reporting each case's median and
-  spread on each side; `scripts/dev-bench --baseline=<tree-dir>` wraps it.
-  Its runtime-neutral parts are `BenchFigure.js` (a figure parsed from a
-  line of `run.js`'s output) and `FigureComparison.js` (the measurements of
+  spread on each side; <code>scripts/dev-bench --baseline=<i>tree-dir</i></code>
+  wraps it. Its runtime-neutral parts are `BenchFigure.js` (a figure parsed from
+  a line of `run.js`'s output) and `FigureComparison.js` (the measurements of
   two sides, case by case, summarized and formatted as a table, with the
   ratio and a verdict).
   `compare-labs.js` compares `fid1` hashing with the Common Fabric `labs`
@@ -226,8 +226,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 The same test files run in both places; write them to Jest's API and stay
 within what `shim.js` supports (see its header comment).
 
-Tests in any tree import this tooling as `flan-tester/<path>`, for example
-`flan-tester/conformance/CaseFile.js`. Nothing is installed into the
+Tests in any tree import this tooling as <code>flan-tester/<i>path</i></code>,
+for example `flan-tester/conformance/CaseFile.js`. Nothing is installed into the
 tree to make that work: `jest.config.mjs` maps the prefix with
 `moduleNameMapper`, and `build-bundle.js` with an `esbuild` alias, both to this
 directory.
@@ -313,7 +313,7 @@ directory.
 * [`ansi_up`](https://github.com/drudru/ansi_up) (Dru Nelson, MIT) and
   [`ansi-to-html`](https://github.com/rburns/ansi-to-html) (Rob Burns, MIT):
   representative ANSI-to-HTML converters, which like `render-ansi-png.js`
-  turn SGR sequences into `<span>`s with inline styles; they are stateful
+  turn SGR sequences into *span*s with inline styles; they are stateful
   streaming parsers, where this project's is a one-pass regex scan.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
   this project's is adapted from.

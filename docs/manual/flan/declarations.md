@@ -20,7 +20,8 @@ one expression is wanted.
 
 * **The name** is an identifier (not a string), and not a
   [reserved word](./grammar.md#reserved-words), which names no variable. Or
-  it is written [`#ident("<name>")`](./expressions.md#expressions), which
+  it is written
+  [<code>#ident("<i>name</i>")</code>](./expressions.md#expressions), which
   declares any name at all, those included: `const #ident("a b") = 1` and
   `const #ident("void") = 2`, each then referred to by the same form.
 * **The expression** is any expression, to the end of the statement: in
@@ -29,10 +30,10 @@ one expression is wanted.
   [produces `void`](./evaluation.md#producing-void) is a runtime error, unless
   the
   declaration is optional (below).
-* **An optional declaration**, `const ?<name> = <expression>`, binds the name
-  to `void` where the expression produces `void`, as an omitted
-  [optional parameter](./functions.md#functions) is bound: a reference to it
-  then produces
+* **An optional declaration**, <code>const ?<i>name</i> =
+  <i>expression</i></code>, binds the name to `void` where the expression
+  produces `void`, as an omitted [optional parameter](./functions.md#functions)
+  is bound: a reference to it then produces
   `void`, which is the usual error where a value is required, and takes
   `??` (`x ?? 0`), the [presence test](./operators.md#the--operator) (`x?`), or
   an
@@ -112,8 +113,8 @@ let ?<i>name</i>
   scope, and declaring a name once per sequence or block. What it binds the
   name to is a variable holding the expression's value.
 * **An assignment** is the variable's name (an identifier, or
-  `#ident("<name>")`), an `=`, and an expression, to the end of the
-  statement. It evaluates the expression and gives the variable its value,
+  <code>#ident("<i>name</i>")</code>), an `=`, and an expression, to the end of
+  the statement. It evaluates the expression and gives the variable its value,
   and yields no result of its own: a context which writes each result, as
   `fvi` does, writes nothing for it. The expression must produce a value,
   as a declaration's must.
@@ -130,13 +131,13 @@ let ?<i>name</i>
   is a syntax error, as is one after a statement's expression which is no
   variable's name alone (`x.y = 1`, `(x) = 1`), since only a variable is
   assigned.
-* **`void`.** A variable declared `let ?<name>` may hold `void`: its
-  declaration's expression may produce `void`, as an
+* **`void`.** A variable declared <code>let ?<i>name</i></code> may hold `void`:
+  its declaration's expression may produce `void`, as an
   [optional declaration's](#const-declarations) may, and it may omit the
   `=` and the expression, holding `void` from the start. Giving it `void`
-  later takes a `?` at the assignment too, `<name> = ?<operand>`, since
-  accepting `void` is always [explicit](./evaluation.md#producing-void): the
-  operand is
+  later takes a `?` at the assignment too, <code><i>name</i> =
+  ?<i>operand</i></code>, since accepting `void` is always
+  [explicit](./evaluation.md#producing-void): the operand is
   one operand (in parentheses, if it is more), in a position which
   accepts `void`. A plain assignment of an expression which produces `void`
   is a runtime error even to such a variable, and an assignment with `?` to
@@ -147,15 +148,15 @@ let ?<i>name</i>
   and [bitwise](./operators.md#bitwise-operators) operator, a compound
   assignment
   operator is it followed by `=`, as one token: `+=`, `-=`, `*=`, `/=`,
-  `%=`, `**=`, `<<=`, `>>=`, `&=`, `^=`, and `|=`. `<name> <op>= <expr>` is
-  `<name> = <name> <op> (<expr>)`: it gives the variable the operator's
-  result with the variable's value as the left operand and the
-  expression's as the right, whole (so `x *= a + b` multiplies by the sum),
-  and the variable is read once. It is an assignment in every other way:
-  the same variables may be assigned, and it is a statement. It is the
-  operator's call, with the operator's rules, `void` included: neither the
-  variable's value nor the expression's may be `void`, and no `?` follows
-  the operator. There are no others (no `??=`, `&&=`, or `||=`).
+  `%=`, `**=`, `<<=`, `>>=`, `&=`, `^=`, and `|=`. <code><i>name</i> <i>op</i>=
+  <i>expr</i></code> is <code><i>name</i> = <i>name</i> <i>op</i>
+  (<i>expr</i>)</code>: it gives the variable the operator's result with the
+  variable's value as the left operand and the expression's as the right, whole
+  (so `x *= a + b` multiplies by the sum), and the variable is read once. It is
+  an assignment in every other way: the same variables may be assigned, and it
+  is a statement. It is the operator's call, with the operator's rules, `void`
+  included: neither the variable's value nor the expression's may be `void`, and
+  no `?` follows the operator. There are no others (no `??=`, `&&=`, or `||=`).
 * **Closures.** A [function](./functions.md#functions) made where a variable is
   in scope
   refers to the variable itself, not to the value it held when the

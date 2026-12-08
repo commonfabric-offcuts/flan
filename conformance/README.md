@@ -71,13 +71,13 @@ input is read, and the tooling finds case files by their area directory and
 name wherever they sit.
 
 Within a group, the cases are separated into directories named for the general
-area being tested, each `<area>/<area>-<what>.txt`; the area is a lowerCamel
-identifier, its directory holds no other area, and the file name repeats it.
-Every such file is a case file in the one format below, and every file begins
-with a header comment stating what it demonstrates. `<what>` names that too.
-Five names recur: `round-trips` (canonical text is stable in both output
-forms), `conversions` (non-canonical input and the canonical output it
-produces), `rejects` (texts that are syntax errors: each command reading one
+area being tested, each <code><i>area</i>/<i>area</i>-<i>what</i>.txt</code>;
+the area is a lowerCamel identifier, its directory holds no other area, and the
+file name repeats it. Every such file is a case file in the one format below,
+and every file begins with a header comment stating what it demonstrates. _what_
+names that too. Five names recur: `round-trips` (canonical text is stable in
+both output forms), `conversions` (non-canonical input and the canonical output
+it produces), `rejects` (texts that are syntax errors: each command reading one
 expects the error on stderr and a nonzero exit status), `refusals` (values that
 read fine and that are an error to write, with the error on stderr and a
 nonzero exit status), and `methods` (methods evaluated against values of the
@@ -176,8 +176,8 @@ described below, and what it must produce. The expected output is the lines
 between the `$` line and the terminator, each followed by a newline, to be
 compared bytewise with the command's stdout; `-- no-newline` leaves the last
 line without one, and an empty block (the terminator right after the `$`
-line) expects no output at all. A terminator of `-- < <name>` instead
-expects exactly the content of the named file section, which must come
+line) expects no output at all. A terminator of <code>-- &lt; <i>name</i></code>
+instead expects exactly the content of the named file section, which must come
 earlier in the file; that is how a canonical round trip is stated.
 
 A command line that ends in a backslash continues on the next line, as it
@@ -204,8 +204,8 @@ When the command line ends in `| quote`, the expected output and the command's
 stdout are each read as one string value in FVAL1 and compared by content, so an
 expectation may be written as a single-line or a multi-line string, and may
 write an escape either way. (An expectation taken from a file section
-with `-- < <name>` is compared bytewise even then.) Stderr and the exit status
-are checked as for any other command.
+with <code>-- &lt; <i>name</i></code> is compared bytewise even then.) Stderr
+and the exit status are checked as for any other command.
 
 The expected output may be followed by
 
@@ -217,8 +217,8 @@ stderr:
 
 which states what the command must write on stderr, with the same
 terminators and the same bytewise comparison; without it, stderr must be
-empty. Last may come a line `exit <status>`, the exit status the command must
-end with; without it, the status must be 0.
+empty. Last may come a line <code>exit <i>status</i></code>, the exit status the
+command must end with; without it, the status must be 0.
 
 Here is a case file exercising every form:
 
@@ -339,7 +339,8 @@ that run covers the whole generated suite.
 
 `scripts/dev-conformance` runs every case here against the built `fvi`
 implementations (see `docs/development/building.md`), through the runner
-above; `--only=<text>` restricts it to files whose path contains the text.
+above; <code>--only=<i>text</i></code> restricts it to files whose path contains
+the text.
 
 ### Updating expectations
 
@@ -349,11 +350,11 @@ file in place so that its expectations state what was observed: each command's
 expected output, `stderr:` block (present only when something was written to
 stderr), and `exit` line (present only for a nonzero status) are replaced,
 and nothing else in the file is touched. Two expectations are not rewritten:
-one taken from a file section (`-- < <name>`) stays as the reference when the
-output still matches that file, and is kept as written and reported when it
-does not, since a reference states intent; and one that cannot be written in
-this format (output that is not UTF-8 text, or a line that would read as a
-terminator) is kept and reported. A `| quote` command's expectation is
+one taken from a file section (<code>-- &lt; <i>name</i></code>) stays as the
+reference when the output still matches that file, and is kept as written and
+reported when it does not, since a reference states intent; and one that cannot
+be written in this format (output that is not UTF-8 text, or a line that would
+read as a terminator) is kept and reported. A `| quote` command's expectation is
 written from the string the command printed: as a single-line string if the
 string has no newline and fits in 80 columns, and otherwise as a multi-line
 string with its closing run unindented, one line of the string per line,
@@ -387,9 +388,9 @@ describe the decoded value (each a path and what is found there) or, as
 and `value-probes.md` beside the fixture in `labs` define that notation. The
 converter writes:
 
-* One case file per probed entry, `fvj1Fixture-<N>.txt`, numbered in the
-  fixture's order among those entries, with the entry's text as a
-  `value.txt` section, then one command per probe, each reading the file as
+* One case file per probed entry, <code>fvj1Fixture-<i>N</i>.txt</code>,
+  numbered in the fixture's order among those entries, with the entry's text as
+  a `value.txt` section, then one command per probe, each reading the file as
   FVJ1:
   * A fragment at a path becomes a command writing the accessed node as FVJ1
     (`--write-format=fvj1`) and expecting the fragment's text exactly: the
@@ -400,10 +401,11 @@ converter writes:
   * `{"array": n}` becomes `.type.string` expecting `"array"` and `.length`
     expecting `n`; `{"record": n}` becomes `.type.string` expecting
     `"record"` and `.size` expecting `n`; these are written compact.
-  * `{"holes": k}` at index `i` becomes a command for `value<array>[i]` and
-    one for `value<array>[i + k - 1]`, each expecting the reference
-    implementation's error and exit 1, and the array gets `.size` expecting
-    its length minus its holes.
+  * `{"holes": k}` at index `i` becomes a command for
+    <code>value<i>array</i>&#91;i&#93;</code> and one for
+    <code>value<i>array</i>&#91;i + k - 1&#93;</code>, each expecting the
+    reference implementation's error and exit 1, and the array gets `.size`
+    expecting its length minus its holes.
   * `{"pickle": "T"}` and `{"unknown": "T"}` both become `.type.string`
     expecting `"pickle"` and `.tag.string` expecting `"T"`, since a
     pickle of a `labs` type and an unknown tag are the same thing here.
@@ -424,10 +426,10 @@ converter writes:
   * Last, the re-encode step: a command writing the value as FVJ1 and
     expecting the entry's `canonical` text where it has one and its `text`
     otherwise.
-* `fvj1Fixture-rejects.txt`: for each `refused` entry, a `reject-<N>.txt`
-  section holding the text without a trailing newline, and a command reading it
-  as one FVJ1 value, expecting the stderr the reference implementation writes at
-  generation time and exit 1.
+* `fvj1Fixture-rejects.txt`: for each `refused` entry, a
+  <code>reject-<i>N</i>.txt</code> section holding the text without a trailing
+  newline, and a command reading it as one FVJ1 value, expecting the stderr the
+  reference implementation writes at generation time and exit 1.
 
 Where the fixture notes a divergence of the `labs` implementation from the
 format, the entry's own fields are the format's outcome and are what is written.
@@ -461,9 +463,9 @@ by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
 edit, as for `labs/fvj1Fixture/` (see there for how). The fixture states,
 per entry, an FVJ1 text and its `fid1` hash (the byte stream, the digest, and
 the string form); the converter writes one case file per entry,
-`hashFixture-<N>.txt`, numbered in the fixture's order among the entries
-written, with the text as a `value.fvj1` section and a command reading it
-as FVJ1 and evaluating `it.hash(@fid1)`, expecting the entry's hash in
+<code>hashFixture-<i>N</i>.txt</code>, numbered in the fixture's order among the
+entries written, with the text as a `value.fvj1` section and a command reading
+it as FVJ1 and evaluating `it.hash(@fid1)`, expecting the entry's hash in
 compact form, `#base64[fid1:...]`. The reference implementation's unit tests
 (`src/flan-js/flan/test/`) check the byte streams themselves, reading
 the same fixture copy.

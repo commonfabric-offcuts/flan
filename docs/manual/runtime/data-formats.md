@@ -47,27 +47,27 @@ $ printf '[1, 2] {"a": 3}' | flan --eval 'import { fval1, json } from core:dataF
 
 `core:dataFormats` is a [`record`](../data-model/record.md) of the formats
 by name. A format is a [runtime value](./README.md#runtime-values) tagged
-`core.DataFormat`, whose payload is the record `{ name: <its name> }`. Being
-data, neither has an `iota`, and each is the same in every vat.
+`core.DataFormat`, whose payload is the record <code>{ name: <i>its name</i>
+}</code>. Being data, neither has an `iota`, and each is the same in every vat.
 
 ## Methods
 
 Besides [a pickle's](../data-model/pickle.md#methods):
 
-* `.read(<stream>, <keyword>: <value>, ...)` -- Reads the next value
-  from an input stream, in the format, or `void` if the input has none
-  left. `<stream>` must be an object of class `InputStream`. It takes
+* <code>.read(<i>stream</i>, <i>keyword</i>: <i>value</i>, ...)</code> -- Reads
+  the next value from an input stream, in the format, or `void` if the input has
+  none left. _stream_ must be an object of class `InputStream`. It takes
   the [keyword arguments](../flan/functions.md#keyword-arguments)
   [below](#the-read-keyword-arguments), all optional. Each call reads one
   value; with `toEnd: true`, that value is the whole rest of the input.
   `flanCode` takes no keyword arguments, and always reads the whole rest of
   the input: see [reading Flan code](#reading-flan-code).
-* `.parse(<text>, path: <path>)` -- Parses a whole text as exactly one
-  value of the format, as a `read` with `toEnd: true` reads the rest of a
-  stream: see [parsing text](#parsing-text).
-* `.write(<stream>, <value>, <keyword>: <value>, ...)` --
-  Prints a value to an output stream, in the format, and then a newline,
-  producing `void`. `<stream>` must be an object of class
+* <code>.parse(<i>text</i>, path: <i>path</i>)</code> -- Parses a whole text as
+  exactly one value of the format, as a `read` with `toEnd: true` reads the rest
+  of a stream: see [parsing text](#parsing-text).
+* <code>.write(<i>stream</i>, <i>value</i>, <i>keyword</i>: <i>value</i>,
+  ...)</code> -- Prints a value to an output stream, in the format, and then a
+  newline, producing `void`. _stream_ must be an object of class
   `OutputStream`. It takes the keyword arguments
   [below](#the-print-keyword-arguments), all optional, which may also ask
   for the value to be [styled](#the-style-keyword-arguments). A value which the format cannot write is
@@ -205,8 +205,8 @@ while (true) {
 
 ### Reading Flan code
 
-`flanCode.read(<stream>)` reads the whole rest of the input as the text of
-a Flan program, a block without its braces as a
+<code>flanCode.read(<i>stream</i>)</code> reads the whole rest of the input as
+the text of a Flan program, a block without its braces as a
 [`flan` program file](../flan-cmd/README.md) is, and produces its
 [AST](../flan/ast.md): the `Program` node the text parses to (its
 imports, and its body, a `Block`), as a value, with the spans of its nodes
@@ -227,14 +227,14 @@ stdin:2:5: Unmatched `]`.
 
 ### Parsing text
 
-`parse(<text>, path: <path>)` parses a whole text as exactly one value of
-the format, as a `read` with `toEnd: true` reads the rest of a stream:
-`<text>` is a `string`, or a `blob`, which is decoded as UTF-8 under the
-usual rules (an invalid sequence being a
+<code>parse(<i>text</i>, path: <i>path</i>)</code> parses a whole text as
+exactly one value of the format, as a `read` with `toEnd: true` reads the rest
+of a stream: _text_ is a `string`, or a `blob`, which is decoded as UTF-8 under
+the usual rules (an invalid sequence being a
 [syntax error](../flan/errors.md#syntax-errors)). Text holding no value,
 or more than one, is an error, as for `toEnd`; for `string`, the result is
-the text itself (so `string.parse(<blob>)` decodes a blob); and for
-`flanCode`, it is the program's AST, as from
+the text itself (so <code>string.parse(<i>blob</i>)</code> decodes a blob); and
+for `flanCode`, it is the program's AST, as from
 [reading Flan code](#reading-flan-code).
 
 The only keyword argument, `path`, optional, is a `string` designating the
@@ -424,8 +424,8 @@ exactly one color, and its form is how it is written:
 * A string naming a standard color (`"red"`, `"brightGreen"`, and the rest of
   [the sixteen](../fvi/fvi-tty.md#colors)) is written as that color's own
   code.
-* A string `xterm<N>`, with `<N>` from `0` through `255`, is written as the
-  256-color index `<N>`.
+* A string <code>xterm<i>N</i></code>, with _N_ from `0` through `255`, is
+  written as the 256-color index _N_.
 * A CSS-style RGB string, `#` and three or six hex digits, is written as
   direct (24-bit) color.
 
