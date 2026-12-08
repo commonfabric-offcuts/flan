@@ -38,7 +38,7 @@ describe('a stated result which goes nowhere is a syntax error', () => {
     ${'a named `break` with a value'}         | ${'block k { break k => 1 }\n=> 3'}                    | ${'p:1:11: Cannot `break k` with a value out of `block k`, whose value is not used.'}
     ${'a `while`\'s `break` with a value'}    | ${'while (c) { break 1 }\n=> 3'}                       | ${'p:1:13: Cannot `break` with a value out of a `while` whose value is not used.'}
     ${'a `break ?<operand>`'}                 | ${'while (c) { break ?x }\n=> 3'}                      | ${'p:1:13: Cannot `break` with a value out of a `while` whose value is not used.'}
-    ${'a `break` from a function within'}     | ${'while (c) { xs.forEach(fn (i, v) { break v }) }\n=> 3'} | ${'p:1:36: Cannot `break` with a value out of a `while` whose value is not used.'}
+    ${'a `break` from a function within'}     | ${'block k { xs.forEach(fn (i, v) { break k => v }) }\n=> 3'} | ${'p:1:34: Cannot `break k` with a value out of `block k`, whose value is not used.'}
     ${'an inner `while`'}                     | ${'const v = while (c) { while (d) { break 1 }; break 2 }\n=> v'} | ${'p:1:35: Cannot `break` with a value out of a `while` whose value is not used.'}
     ${'an `if` ending a function\'s body'}    | ${'fn sign(n) {\n  if (n < 0) { => @neg } else { => @pos }\n}\n=> sign(1)'} | ${'p:2:19: Cannot use a `=>` statement in an `if` whose value is not used; to give the function\'s result, use `return`.'}
   `('$label', ({ text, message }) => {

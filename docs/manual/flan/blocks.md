@@ -258,10 +258,14 @@ value, as with a named `break`), and `break ?<operand>` with the operand's
 value or `void`, as with a named `break`; `continue`
 ends the current time round at once, and the condition is evaluated again.
 A `break` or `continue` refers to the innermost `while` around it in the
-text, even from inside a [function](./functions.md#functions) defined within
-that
-`while`; one with no `while` around it is a syntax error, and so is a
-value after `continue`. A `break`'s value follows the word directly, a
+text within its own [function](./functions.md#functions): its scope stops at
+a function's boundary, so a function defined within a `while` cannot end it
+or go round it again (to end something from inside a function, name a
+[`block`](#named-blocks-and-break) around it and `break <name> => ...`).
+One with no `while` around it in its function is a syntax error (``Cannot
+use `break` outside a loop.``, or ``Cannot use `break` here: no loop
+encloses it in this function.`` when a `while` encloses the function), and
+so is a value after `continue`. A `break`'s value follows the word directly, a
 whole expression, a `?:` included, and a keyword form without parentheses,
 and `void` alone there means no argument, as after a named `break`'s `=>` (see
 [named blocks](#named-blocks-and-break)). What ends the `break` ends it with
@@ -331,8 +335,9 @@ while (i < xs.length) {
 The same visit over an array's elements (or a string's, a `blob`'s, or a
 record's properties) is the method
 [`forEach`](../data-model/array.md#methods), which calls a function with
-each index (or key) and value, skipping holes; a `break` or `continue`
-in that function reaches a `while` around the call, as from any function:
+each index (or key) and value, skipping holes. A `break` or `continue` in
+that function is a syntax error, since its scope stops at the function (to
+stop early, name a `block` around the call and `break` it):
 
 ```
 $ flan --eval 'let sum = 0

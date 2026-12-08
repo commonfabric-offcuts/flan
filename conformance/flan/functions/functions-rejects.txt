@@ -109,8 +109,10 @@ program:1:19: Cannot use `break` outside a loop.
 exit 2
 
 #
-# A function that escapes a `block`, `while`, or function call which has
-# finished is a runtime error, worded by the breaker's name alone.
+# A function that escapes a `block` or a function call which has finished
+# is a runtime error, worded by the breaker's name alone. (An unnamed
+# `break` or `continue` cannot escape a `while` from a function at all: its
+# scope stops at the function's boundary, a syntax error, below.)
 #
 
 $ fvi --no-read 'const late = block k { => fn () { break k => 1 } }; late()'
@@ -120,19 +122,6 @@ program:1:35-46: Cannot `break`: its block has finished.
 --
 exit 1
 
-$ fvi --no-read 'const late = while (true) { break fn () { break } }; late()'
---
-stderr:
-program:1:43-47: Cannot `break`: its loop has finished.
---
-exit 1
-
-$ fvi --no-read 'const late = while (true) { break fn () { continue } }; late()'
---
-stderr:
-program:1:43-50: Cannot `continue`: its loop has finished.
---
-exit 1
 
 $ fvi --no-read 'fn late() { if (false) { return }; => #ident("break return") }; late().break(1)'
 --
@@ -267,3 +256,42 @@ stderr:
 program:1:7: Cannot declare `return`: it is a reserved word.
 --
 exit 2
+
+#
+# An unnamed `break` or `continue` refers only to a `while` in its own
+# function: its scope stops at the function's boundary. In a function with
+# no `while` of its own around it, it is a syntax error, even when a
+# `while` encloses the function, as the function's text stands.
+#
+
+$ fvi --no-read 'while (true) { (fn () { break })() }'
+--
+stderr:
+program:1:25: Cannot use `break` here: no loop encloses it in this function.
+--
+exit 2
+
+$ fvi --no-read 'while (true) { const skip = fn () { continue }; skip() }'
+--
+stderr:
+program:1:37: Cannot use `continue` here: no loop encloses it in this function.
+--
+exit 2
+
+$ fvi --no-read 'const late = while (true) { break fn () { break } }; late()'
+--
+stderr:
+program:1:43: Cannot use `break` here: no loop encloses it in this function.
+--
+exit 2
+
+$ fvi --no-read 'while (true) { [1].forEach(fn (i, v) { while (false) {}; break }) }'
+--
+stderr:
+program:1:58: Cannot use `break` here: no loop encloses it in this function.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact 'while (true) { (fn () { while (true) { break } })(); break @ok }'
+@ok
+--

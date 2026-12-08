@@ -187,6 +187,14 @@ export class LanguageParser extends LanguageValueParser {
   #loopDepth = 0;
 
   /**
+   * @type {number} How many `while`s enclose the text being parsed outside
+   * the innermost function around it, which an unnamed `break` or
+   * `continue` cannot reach: its scope stops at a function's boundary. Kept
+   * so that one with no `while` in its function but one outside can say so.
+   */
+  #loopDepthOutsideFunction = 0;
+
+  /**
    * @type {number} How many forms which nest an expression of their own in
    * a list enclose the text being parsed: a block's body, a function's
    * body, the value of a `break` or a `return`, and a prefix operator's
@@ -2857,6 +2865,12 @@ export class LanguageParser extends LanguageValueParser {
       this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
     }
 
+    // An unnamed `break` or `continue` in the body refers only to a loop
+    // in the same function, so the loops outside are out of its reach.
+    const outerLoopDepth = this.#loopDepth;
+
+    this.#loopDepthOutsideFunction += outerLoopDepth;
+    this.#loopDepth = 0;
     this.#nesting++;
 
     try {
@@ -2875,6 +2889,8 @@ export class LanguageParser extends LanguageValueParser {
       }
     } finally {
       this.#nesting--;
+      this.#loopDepth                 = outerLoopDepth;
+      this.#loopDepthOutsideFunction -= outerLoopDepth;
       usesReturn     = this.#returnUses.pop();
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
@@ -3345,8 +3361,11 @@ export class LanguageParser extends LanguageValueParser {
         ? this.#enclosingBlockNamedAhead()
         : null;
 
-      throw FlanSyntaxError.loopEscapeOutsideLoop(
-        word, keyword.location, blockName);
+      throw (this.#loopDepthOutsideFunction === 0)
+        ? FlanSyntaxError.loopEscapeOutsideLoop(
+          word, keyword.location, blockName)
+        : FlanSyntaxError.loopEscapeOutsideFunctionLoop(
+          word, keyword.location);
     }
 
     const targetSpan = this.#spanOf(keyword.position);

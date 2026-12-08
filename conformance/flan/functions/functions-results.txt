@@ -104,24 +104,27 @@ $ fvi --no-read --write-format=compact '(fn () { => while (true) { break @inner 
 --
 
 #
-# A `break` reaches out of a function made inside the `block` or `while`:
-# `break <name> => ...`, `break`, and `continue` there end or repeat it,
-# wherever the function is called from, while it is still being evaluated.
+# A named `break` reaches out of a function made inside its `block`: `break
+# <name> => ...` there ends it, wherever the function is called from, while
+# it is still being evaluated. So a function ends a loop around it by
+# breaking a named block around the loop, or skips the rest of a time
+# round by breaking a named block around the round's body. (An unnamed
+# `break` or `continue` stops at the function's boundary: see the rejects.)
 #
 
 $ fvi --no-read --write-format=compact 'block k { const f = fn () { break k => @out }; f(); => @never }'
 @out
 --
 
-$ fvi --no-read --write-format=compact 'while (true) { (fn () { break })() }; @after'
+$ fvi --no-read --write-format=compact 'block out { while (true) { (fn () { break out => void })() } }; @after'
 @after
 --
 
-$ fvi --no-read --write-format=compact 'while (true) { const stop = fn () { break @done }; stop() }'
+$ fvi --no-read --write-format=compact 'block out { while (true) { const stop = fn () { break out => @done }; stop() } }'
 @done
 --
 
-$ fvi --no-read --write-format=compact 'const each = fn (f) => f(); while (true) { each(fn () { break @passed }) }'
+$ fvi --no-read --write-format=compact 'const each = fn (f) => f(); block out { while (true) { each(fn () { break out => @passed }) } }'
 @passed
 --
 
@@ -129,7 +132,7 @@ nums.fval:
 1 2 3
 --
 
-$ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? (break); const skip = fn () { continue }; if (v == 2) { skip() }; debug.write(stdout, v) }' < nums.fval
+$ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? (break); block round { const skip = fn () { break round => void }; if (v == 2) { skip() }; debug.write(stdout, v) } }' < nums.fval
 1
 3
 --

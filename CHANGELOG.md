@@ -13,6 +13,14 @@ Changelog
   is written `(!a) == b` or `!(a == b)`. Beside an arithmetic, bitwise, or
   boolean operator the form stands (`-a + b`), as does a number's sign
   (`-1 < 2`) and a presence test (`a? == b`).
+* **Unnamed `break` and `continue` stop at a function**: an unnamed `break`
+  or `continue` refers only to a `while` in its own function. In a function
+  with no `while` of its own around it, it is a syntax error, ``Cannot use
+  `break` here: no loop encloses it in this function.``, even when a
+  `while` encloses the function (as in a `forEach` callback). A named
+  `break` still reaches out of a function, so a block around the loop, or
+  around its body, does what the unnamed one did. An AST read as data is
+  checked for this as text is.
 * **Classes**: a class statement, `class Point { ... }` (or `final class`),
   defines a class under `Object`, wherever a function statement may stand.
   Its members are `const` instance variables, each with an optional
