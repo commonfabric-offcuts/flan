@@ -131,3 +131,33 @@ a call raises as the program runs, as a data format's `parse` or `read` does
 The errors past the implementation's limits pass through every `try`, by
 design (above), and so do a program's own syntax errors, which arise before
 it runs.
+
+## Errors
+
+The syntax errors of `try` and `throw`, each with where it is located. See
+[syntax errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
+  same line.`` -- The word `catch` or `finally` (_word_) anywhere but
+  after a [`try`](#errors-as-values-try-and-throw)'s block
+  (and,
+  for `finally`, its `catch`'s block, if any), on the same line as its `}`.
+  Located at the word.
+* ``A `try` must be followed by a `catch`, a `finally`, or both.`` -- A
+  `try` whose block has neither after it. Located at the `try`.
+* ``Cannot use a `try` as an operand without parentheses.``; ``Cannot use a
+  `throw` as an operand without parentheses.`` -- As for an `if`, above.
+* ``A `throw` must be followed by what it throws.`` -- A `throw` followed by
+  what ends it, or by `void`. Located at the `throw`.
+* ``A braced `throw` must begin with its problem.`` -- A braced
+  [`throw`](#errors-as-values-try-and-throw), `throw { ... }`,
+  which is empty, or whose first item is a keyword argument, a spread, or a
+  `?`-marked value. Located at the `throw`.
+* ``A braced `throw` holds one problem, then any keyword arguments.`` -- A
+  braced `throw` with a second item which is not a keyword argument.
+  Located at the `throw`.
+* ``Cannot use `<key>` in a `throw`: it takes the keyword arguments `cause`
+  and `stack`, each at most once.`` -- A braced `throw`'s keyword argument
+  other than `cause` and `stack`, or a keyword spread (_key_ `...:`).
+  Located at the keyword. (One given twice is the general ``Cannot give the
+  keyword argument `<key>` twice.``)

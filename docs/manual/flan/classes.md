@@ -860,103 +860,190 @@ its body's statements.
 ## Errors
 
 Each rule above which a class's text breaks is a syntax error, at where it
-is broken:
+is broken. The first thirteen below are found as the class is read; the rest
+are found of the whole parsed class, after the [results which go
+nowhere](./blocks.md#errors) are, and are what the [AST
+reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 
 * ``Cannot use `this` except in a class's methods, helper functions, and
-  static members.``
+  static members.`` -- `this` anywhere else, an instance variable's
+  initializer included (in the constructor, it is ``Cannot use `this` in a
+  constructor.``). Located at the word.
 * ``Cannot use `class` except to begin a class statement or
-  `class.<name>`.``; ``Cannot use `final` except to begin a class
-  statement.``; for `public`, ``Cannot use `public` except to begin a
-  method in a class's body.``; and for `static`, ``… except to begin a
-  static member in a class's body.``
-* ``Cannot use `class.<name>` outside a class's body.``
+  `class.<name>`.``, ``Cannot use `final` except to begin a class
+  statement.``, ``Cannot use `public` except to begin a method in a class's
+  body.``, and ``Cannot use `static` except to begin a static member in a
+  class's body.`` -- the word where an expression is read. Located at the
+  word.
+* ``Cannot use `class.<name>` outside a class's body.`` -- a [class-side
+  reference](#class-side-references) anywhere but in a class's
+  body. Located at the word `class`.
+* ``Cannot assign to `class.<name>`.`` -- an assignment to a class-side
+  reference, which is a getter call. Located at the word `class`.
+* ``Cannot use `super` outside a class's body.`` -- `super` outside every
+  class's code (the AST reader's too). Located at the word.
+* ``Cannot use `super` except in a class's constructor, methods, helper
+  functions, and static members.`` -- `super` in an instance variable's
+  initializer. Located at the word.
+* ``Cannot assign to `super.<name>`.`` -- an assignment to a call on
+  `super`, which assigns nothing. Located at `super`.
+* ``Cannot use `extends` except after a class's name in a class
+  statement.`` -- the word where an expression is read. Located at the
+  word.
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
-  <word>`.``
-* ``Cannot define a class's constructor twice.``
-* ``Cannot use `return` in a constructor.``; for a static block, ``Cannot
-  use `return` in a static block.``
-* ``Cannot define method `<name>` twice.``
-* ``Cannot name method `<name>` like an instance variable.``
-* ``Cannot define method `<name>`: every object has a method of that
-  name.``
+  <word>`.`` -- `public static`, `const static`, or `fn static`. Located
+  at `static`.
+* ``Cannot define a class's constructor twice.`` -- a second
+  `constructor`. Located at it.
+* ``Cannot use `return` in a constructor.`` -- a `return` in the
+  constructor's body (not counting the functions inside it). Located at
+  the word `constructor`.
+* ``Cannot use `return` in a static block.`` -- a `return` in a [static
+  block](#static-blocks) (not counting the functions inside
+  it). Located at the block's `static`.
+* ``Cannot declare `<name>` twice.`` (the
+  [declaration](./declarations.md) error) -- two instance variables, or an
+  instance variable and a helper function, or two helper functions, of one
+  name; or a class's name declared twice in its scope. Located at the
+  second.
+* ``Cannot assign to parameter `<name>`.`` -- an assignment in the
+  constructor to a parameter which is an instance variable (which the
+  argument has assigned).
+* ``Cannot define method `<name>` twice.``, ``Cannot name method `<name>`
+  like an instance variable.``, ``Cannot define method `<name>`: every
+  object has a method of that name.``, and ``Cannot name helper function
+  `<name>` like an instance variable.`` -- a method's or a helper
+  function's name. Located at the method or function. A name which is not
+  an identifier is written as the string literal that names it
+  (``Cannot define method `"get class"`: …``).
 * ``Cannot define getter `<name>` with parameters: a getter call passes
-  none.``
-* ``Cannot define method `<name>`: it is a class's own method, not an
-  object's.`` (`op new`, `op instanceof from`, `op as from`)
-* ``Cannot define method `<name>`: no operator a class may define for its
-  objects calls it.`` (an `op` name not listed above)
-* ``Cannot define method `<name>` with these parameters: its operator passes
-  <count>.``, the count being `none`, `1 argument, positionally`, or `none
-  or 1 argument, positionally`.
-* ``Cannot name helper function `<name>` like an instance variable.``
+  none.``, ``Cannot define method `<name>`: it is a class's own method, not
+  an object's.`` (`op new`, `op instanceof from`, `op as from`), ``Cannot
+  define method `<name>`: no operator a class may define for its objects
+  calls it.``, and ``Cannot define method `<name>` with these parameters:
+  its operator passes <count>.`` -- a method named for a getter or an
+  operator (see [getters and
+  operators](#getters-and-operators)) which breaks that kind's
+  rules. Located at the method.
 * ``Cannot use `<name>` in an instance variable's initializer: the
-  constructor has a parameter of that name.``
+  constructor has a parameter of that name.`` -- an initializer's use of a
+  name which a parameter of the constructor declares and which is not an
+  instance variable (the initializer is an assignment at the start of the
+  constructor's body, where the name would refer to the parameter).
+  Located at the use.
 * ``Cannot use instance variable `<name>` in an initializer: only the
-  constructor assigns it.``
-* ``Cannot assign to instance variable `<name>` outside the constructor.``
+  constructor assigns it.`` -- an initializer's use (directly, or in a
+  function inside it) of an instance variable which a parameter of the
+  constructor assigns. An initializer uses only the instance variables
+  whose initializers come before it in the text. A rule of the text alone:
+  an AST read as data may have the assignment an initializer becomes use
+  such a variable, since the constructor's parameters are bound before its
+  body's statements. Located at the use.
+* ``Cannot assign to instance variable `<name>` outside the
+  constructor.`` -- an assignment of an instance variable in a method or a
+  helper function. Located at the assignment.
 * ``Instance variable `<name>` has no initializer, and no constructor
-  assigns it.``
+  assigns it.`` -- an instance variable without an initializer which no
+  parameter or assignment of the constructor assigns, or a class with no
+  constructor. Located at the class statement.
 * ``Cannot bind instance variable `<name>` to an optional parameter:
-  declare it `const ?<name>`.``
-* ``Instance variable `<name>` is not assigned on every path through the
-  constructor.``
+  declare it `const ?<name>`.`` -- a constructor's optional parameter
+  named like an instance variable which may not hold `void`. Located at
+  the constructor.
 * ``Cannot declare `<name>` in the constructor: it is an instance
-  variable's name.``
-* ``Cannot assign instance variable `<name>` twice.`` (an instance variable
-  with an initializer included)
+  variable's name.`` -- a declaration in the constructor (a `const`, a
+  `let`, or a function statement) of an instance variable's name.
+* ``Cannot assign instance variable `<name>` twice.`` -- an assignment in
+  the constructor (an initializer included) of an instance variable which
+  its parameter, its initializer, or an assignment before it (on some
+  path) has assigned. Located at the assignment.
 * ``Cannot assign instance variable `<name>` here: a constructor assigns
   one only in a statement of its body, or of a block of an `if` there.``
-* ``Cannot use `this` in a constructor.``
-* ``Cannot use helper function `<name>` in a constructor.``
-* ``Cannot use `super.<name>` in a constructor.``
-* ``Cannot use instance variable `<name>` before it is assigned.``
-* ``Cannot define static method `<name>` twice.``
-* ``Cannot name static method `<name>` like a static variable.``
-* ``Cannot name static method `<name>` like a static helper function.``
-* ``Cannot define static method `<name>`: every class has a method of that
-  name.`` (`name`, `superclass`, `op new`, `op instanceof from`, and those
-  every object has)
-* ``Cannot define static method `<name>`: no operator a class may define
-  for itself calls it.``
-* ``Cannot define static method `<name>` with these parameters: its
-  operator passes <count>.``
+  -- an assignment of an instance variable in the constructor anywhere
+  else: in a loop, a `try`, a named block, an expression, or a function.
+  Located at the assignment.
+* ``Instance variable `<name>` is not assigned on every path through the
+  constructor.`` -- a path through the constructor which reaches its end
+  without assigning it. Located at the constructor.
+* ``Cannot use `this` in a constructor.``, ``Cannot use helper function
+  `<name>` in a constructor.``, and ``Cannot use `super.<name>` in a
+  constructor.`` -- a use of the object in the constructor (its
+  initializers and the functions made in it included), which no code
+  reaches until `new` gives it. Located at the use.
+* ``Cannot use instance variable `<name>` before it is assigned.`` -- a
+  read in the constructor (a function inside it included) which comes
+  before the variable is assigned, on some path. Located at the use.
+* ``Cannot define static method `<name>` twice.``, ``Cannot name static
+  method `<name>` like a static variable.``, ``Cannot name static method
+  `<name>` like a static helper function.``, and ``Cannot define static
+  method `<name>`: every class has a method of that name.`` -- a static
+  method's name; and the getter and operator errors above as they are for
+  a static method named for a getter or an operator (``Cannot define
+  static method `<name>`: no operator a class may define for itself calls
+  it.``, and the like). Located at the method.
 * ``Static variable `<name>` has no initializer, and no static block
-  assigns it.``
+  assigns it.`` -- a static variable with no initializer which no static
+  block assigns. Located at the class.
 * ``Static variable `<name>` is not assigned on every path through the
-  static blocks.``
-* ``Cannot assign static variable `<name>` twice.`` (a static variable with
-  an initializer included)
+  static blocks.`` -- one which a static block assigns on some paths
+  through the class's static initialization but not all (see [static
+  blocks](#static-blocks)). Located at the static
+  initialization.
+* ``Cannot assign static variable `<name>` twice.`` -- a second assignment
+  of a static variable on a path, which includes an assignment of one which
+  has an initializer. Located at the assignment.
 * ``Cannot assign static variable `<name>` here: a static block assigns one
-  only in a statement of its body, or of a block of an `if` there.``
+  only in a statement of its body, or of a block of an `if` there.`` -- an
+  assignment of a static variable in a static block's loop, `try`, named
+  block, expression, or function. Located at the assignment.
 * ``Cannot declare `<name>` in a static block: it is a static variable's
-  name.``
-* ``Cannot use static variable `<name>` before it is assigned.`` (by its
-  bare name, or through a reference to the class)
-* ``Cannot use static variable `<name>` outside the class's static code.``
-* ``Cannot use static helper function `<name>` outside the class's static
-  code.``
-* ``Cannot use instance variable `<name>` in the class's static code.``
-* ``Cannot use helper function `<name>` in the class's static code.``
-* ``Cannot assign to static variable `<name>` outside a static block.``
-* ``Cannot use `class.<name>` in the class's static code.``
+  name.`` -- a declaration in a static block (not counting the functions
+  inside it) of a static variable's name. Located at the block declaring it.
+* ``Cannot use static variable `<name>` before it is assigned.`` -- an
+  initializer or a static block reading a static variable, by its name or
+  through a reference to the class, before the static initialization
+  assigns it. Located at the use.
+* ``Cannot use instance variable `<name>` in the class's static code.``,
+  ``Cannot use helper function `<name>` in the class's static code.``,
+  ``Cannot use static variable `<name>` outside the class's static
+  code.``, and ``Cannot use static helper function `<name>` outside the
+  class's static code.`` -- one side of a class's code naming a member of
+  the other's (see [static members](#static-members)). Located
+  at the use.
+* ``Cannot assign to static variable `<name>` outside a static block.`` --
+  an assignment of a static variable in the class's other code. Located at
+  the assignment.
+* ``Cannot use `class.<name>` in the class's static code.`` -- a
+  [class-side reference](#class-side-references) in the
+  class's static code, which names its members otherwise. Located at the
+  use.
 * ``Cannot use `<target>.<name>`: class `<class>` has no static method,
-  static variable, or static helper function `<name>`.``, where _target_
-  is `class` or the class's name.
-* ``Cannot assign to `class.<name>`.``
-* ``Cannot use `super` in a class with no superclass.``
-* ``Cannot use `super` outside a class's body.``
-* ``Cannot use `super` except in a class's constructor, methods, helper
-  functions, and static members.``
-* ``Cannot use `super` except as `super(...)` or `super.<name>`.``
-* ``Cannot call `super(...)` outside the constructor.``
+  static variable, or static helper function `<name>`.`` -- a class-side
+  reference, or a getter call or method call on the class's name inside
+  its body, which reaches no method of the class object and no static
+  variable or static helper function (see [class-side
+  references](#class-side-references)); _target_ is `class`
+  or the class's name. Located at the use.
+* ``Cannot use `class` except to begin a class statement or
+  `class.<name>`.`` -- the AST reader's too, for a `VarRef` of `class`
+  which is not the `target` of a `Call` or an `Apply`. Located at the
+  reference.
+* ``Cannot use `super` in a class with no superclass.`` -- `super` in the
+  code of a class with no `extends`. Located at the word.
+* ``Cannot use `super` except as `super(...)` or `super.<name>`.`` --
+  `super` other than as the target of a call. Located at the word.
+* ``Cannot call `super(...)` outside the constructor.`` -- `super(...)` in a
+  method, a helper function, or static code. Located at the call.
 * ``Cannot call `super(...)` here: a constructor calls it only in a
-  statement of its body, or of a block of an `if` there.``
-* ``Cannot call `super(...)` twice.``
-* ``The constructor does not call `super(...)`.``
-* ``The constructor does not call `super(...)` on every path.``
-* ``Cannot assign to `super.<name>`.``
-* ``Cannot use `extends` except after a class's name in a class
-  statement.``
+  statement of its body, or of a block of an `if` there.`` -- `super(...)`
+  in the constructor's loop, `try`, named block, expression, or function.
+  Located at the call.
+* ``Cannot call `super(...)` twice.`` -- a second `super(...)` on a path.
+  Located at the call.
+* ``The constructor does not call `super(...)`.`` and ``The constructor
+  does not call `super(...)` on every path.`` -- a constructor of a class
+  with `extends` which calls it on no path, or not on all. Located at the
+  constructor.
 
 ```
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'

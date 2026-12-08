@@ -541,4 +541,18 @@ describe('SpanText', () => {
     ({ text, path, span, expected }) => {
       expect(SpanText.locationOf(text, path, span)).toBe(expected);
     });
+
+  test('lists its problems\' names in order', () => {
+    const names = ProblemCatalog.names();
+
+    expect(names).toContain('IndexOutOfRange');
+    expect(names).toStrictEqual([...names].sort());
+  });
+
+  test('renders a template from facts as given, without normalizing', () => {
+    expect(ProblemCatalog.templateTextOf('IndexOutOfRange',
+      { index: '<i>', length: '<n>' }))
+      .toBe('Index <i> out of range (length <n>).');
+    expect(ProblemCatalog.templateTextOf('Nope', {})).toBeNull();
+  });
 });

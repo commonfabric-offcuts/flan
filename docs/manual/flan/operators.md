@@ -777,3 +777,59 @@ A prefix operator (`!`, `~`, `+`, `-`), or a presence test (`a?`), is in no
 cluster: it binds tighter than every binary operator, and stands beside any
 of them but `??` (see [prefix operators](#prefix-operators) and
 [the `?` operator](#the--operator)).
+
+## Errors
+
+The syntax errors of operators, each with where it is located. See [syntax
+errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* ``Cannot mix `<operator>` with `<operator>` without parentheses.`` -- An
+  expression with binary operators of two
+  [clusters](#operator-clusters), or with both `as` and
+  `instanceof`, and no parentheses to say which operands each takes: `??`
+  and a [comparison operator](#comparison-operators), in
+  either order (`a ?? b :==: c`, `a :==: b ?? c`); the
+  [coercion operator](#the-coercion-operator-as) `as` and any
+  other (`x as Int + 1`, `x as Int instanceof Value`); or the
+  [instance-test operator](#the-instance-test-operator-instanceof)
+  `instanceof` and any other but `&&` and `||` (`x instanceof C == true`,
+  `a == b instanceof C`). The operators are named in the order
+  written. Located at the second. Also a
+  [prefix operator](#prefix-operators)'s form as the left
+  operand of a comparison, of `as` or `instanceof`, or of `??` (`!a == b`,
+  `-x as Float`, `!a ?? b`), which is written with parentheses for the
+  meaning wanted
+  (`!(a == b)` or `(!a) == b`), and a
+  [presence test](#the--operator) directly before a `??` (`a?
+  ?? b`). Located at the operator after the form.
+* ``Cannot use `<operator>` in an operand marked with `?` without
+  parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
+  marked with a prefix `?`: an
+  [optional argument, element, or entry](./expressions.md#expressions), or a
+  [marked result or statement](./evaluation.md#producing-void) (`=> ?x`,
+  `return ?x`, `?x`), which is one operand, so that what the `?` applies to
+  is plain (`f(?a + 1)`, `=> ?a ?? b`). It is written `f(?(a + 1))`,
+  `=> ?(a ?? b)`. Located at the operator.
+* ``Cannot use `<token>` after a `?` test without parentheses.`` -- A `.`,
+  `[`, or `(` directly after a [presence test](#the--operator)
+  (`x?.y`, `x?[0]`, `x?(1)`), which ends its operand: `x?.y` would call `y`
+  on the test's `boolean`. It is written `(x?).y`. A `[` or `(` after a `?`
+  begins a conditional's second part, so for those the error is reported
+  when the conditional's `:` is missing. Located at the `.`, `[`, or `(`.
+* ``Cannot use a signed operand as the base of `**` without parentheses.``
+  -- A base of the [arithmetic operator](#arithmetic-operators)
+  `**` (its first operand) which begins with a sign or a
+  [prefix operator](#prefix-operators), outside parentheses:
+  `-2 ** 2`, `+2 ** 2`, `-a ** 2`, `2 ** -a ** 2`. `-2 ** 2` reads as the
+  negation of `2 ** 2`, but would be `(-2) ** 2`; it is written
+  `(-2) ** 2` or `-(2 ** 2)`. Located at the `**`.
+* `Cannot chain comparison operators.` -- A second
+  [comparison operator](#comparison-operators) after the two
+  operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison
+  has two operands, and one which is itself a comparison is written in
+  parentheses. Located at the second operator.
+* ``Cannot chain `instanceof`.`` -- A second
+  [`instanceof`](#the-instance-test-operator-instanceof) after
+  the two operands of a first (`x instanceof C instanceof D`): one whose
+  left operand is itself a test is written with it in parentheses. Located
+  at the second `instanceof`.

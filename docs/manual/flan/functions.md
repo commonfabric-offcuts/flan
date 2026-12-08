@@ -269,3 +269,31 @@ program:1:1-5: Unbound variable: `twice`.
 $ fvi --no-read 'const f = 1; fn f() => 2'
 program:1:17: Cannot declare `f` twice.
 ```
+
+## Errors
+
+The syntax errors of functions, each with where it is located. See [syntax
+errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* ``Cannot declare the keyword parameter `<keyword>` twice.`` -- A
+  [function](#functions) with two keyword parameters of the same
+  keyword. Located at the second one.
+* ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
+  [keyword arguments](#keyword-arguments) of the same keyword.
+  Located at the second one.
+* ``Cannot put a positional argument after a keyword argument.`` -- A call
+  with a positional argument (an expression, a spread, or an optional
+  argument) after one of its [keyword
+  arguments](#keyword-arguments), which come after all the
+  positional ones. Located at the positional argument.
+* ``Cannot put the positional parameter `<name>` after a keyword
+  parameter.`` -- A [function](#functions)'s positional
+  parameter after one of its keyword parameters, which come after all the
+  positional ones. Located at the positional parameter's name.
+* ``Cannot put the required parameter `<name>` after an optional one.`` --
+  A [function](#functions)'s required parameter after one of its
+  optional parameters: the optional ones come after all the required ones.
+  Located at the required parameter's name.
+* ``Cannot use `return` outside a function.`` -- A `return` with no
+  [function](#functions) around it, in its body. Located at the
+  word.

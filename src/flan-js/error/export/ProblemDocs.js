@@ -1,0 +1,982 @@
+import { ProblemCatalog } from '#x/ProblemCatalog';
+
+/**
+ * @typedef {{ doc: string, forms?: Array<Record<string, *>> }} ProblemDoc
+ * A problem's documentation: a description of when it is raised, as
+ * Markdown for the manual (its links relative to the manual's errors page),
+ * and, for a problem whose message has more than one shape, the facts which
+ * show each shape (see {@link ProblemDocs.templatesOf}).
+ */
+
+/**
+ * The documentation of the problems in {@link ProblemCatalog}, which the
+ * manual's runtime error catalog is generated from (by
+ * `src/tester/lint/problem-reference.js`). Nothing at run time loads this
+ * module: the package's entry point does not export it.
+ */
+export class ProblemDocs {
+  // @defaultConstructor
+
+  //
+  // Static members
+  //
+
+  /** @type {string} What begins a placeholder fact's text. */
+  static #META_START = 'ZQ';
+
+  /** @type {string} What ends a placeholder fact's text. */
+  static #META_END = 'QZ';
+
+  /** @type {ReadonlyMap<string, ProblemDoc>} The docs, by problem name. */
+  static #DOCS = ProblemDocs.#makeDocs();
+
+  /**
+   * Gets a problem's description.
+   *
+   * @param {string} name The problem's name.
+   * @returns {?string} The description, or `null` if there is none.
+   */
+  static docOf(name) {
+    return ProblemDocs.#DOCS.get(name)?.doc ?? null;
+  }
+
+  /**
+   * Gets the names of the problems documented here, in order by name.
+   *
+   * @returns {Array<string>} The names.
+   */
+  static names() {
+    return [...ProblemDocs.#DOCS.keys()].sort();
+  }
+
+  /**
+   * Gets a problem's message templates: its message rendered with a
+   * placeholder, `<field>`, for each field, once for each of the problem's
+   * forms (the facts which show a shape of its message, over the
+   * placeholders), or once if it has none.
+   *
+   * @param {string} name The problem's name.
+   * @returns {Array<string>} The templates, without duplicates.
+   */
+  static templatesOf(name) {
+    const fields = ProblemCatalog.fieldsOf(name) ?? [];
+    const meta   = (f) => ProblemDocs.#meta(f);
+
+    /** @type {Record<string, *>} */
+    const base = {};
+
+    for (const { name: field, kind } of fields) {
+      if (kind === 'symbols') {
+        base[field] = [meta(field)];
+      } else if (kind === 'boolean') {
+        base[field] = false;
+      } else {
+        base[field] = meta(field);
+      }
+    }
+
+    const forms  = ProblemDocs.#DOCS.get(name)?.forms ?? [{}];
+    const result = [];
+    const metaRx = new RegExp(
+      `${ProblemDocs.#META_START}([A-Za-z]+)${ProblemDocs.#META_END}`, 'gi');
+
+    // A message may change a placeholder's case (a format's name is written
+    // in capitals), so it is matched to its field without regard to case.
+    const fieldOf = (text) => fields.find(
+      (f) => f.name.toLowerCase() === text.toLowerCase())?.name ?? text;
+
+    for (const form of forms) {
+      const text = ProblemCatalog.templateTextOf(name, { ...base, ...form });
+
+      if (text !== null) {
+        result.push(text.replaceAll(metaRx, (whole_unused, f) => `<${fieldOf(f)}>`));
+      }
+    }
+
+    return [...new Set(result)];
+  }
+
+  /**
+   * Makes the placeholder fact for a field.
+   *
+   * @param {string} field The field's name.
+   * @returns {string} The placeholder.
+   */
+  static #meta(field) {
+    return `${ProblemDocs.#META_START}${field}${ProblemDocs.#META_END}`;
+  }
+
+  /**
+   * Makes the docs.
+   *
+   * @returns {ReadonlyMap<string, ProblemDoc>} The docs, by problem name.
+   */
+  static #makeDocs() {
+    const META = (f) => ProblemDocs.#meta(f);
+
+    /** @type {Array<[string, ProblemDoc]>} */
+    const entries = [
+      ['ArgCount', {
+        doc:
+          'A call of a [function](../runtime/function.md) with the wrong '
+          + 'number of arguments. _name_ is the function\'s name, and the rest '
+          + 'is as for a method: `` Function `iota` takes 0 arguments; got 1. '
+          + '`` For a function with no name (one a function expression made '
+          + 'without one), it is `Function takes ...`, with no name. For a '
+          + 'function with a rest parameter, called with fewer arguments than '
+          + 'its required ones, it is ``Function `<name>` takes at least '
+          + '<least> argument(s); got <actual>.`` For one with optional '
+          + 'parameters and no rest parameter, it is ``Function `<name>` takes '
+          + '<least> or <most> arguments; got <actual>.`` when it has one '
+          + 'optional parameter, and <code>... takes <i>least</i> through '
+          + '<i>most</i> arguments ...</code> when it has more, as `` Function '
+          + '`f` takes 1 through 3 arguments; got 4. ``',
+        forms: [
+          { max: null },
+          { max: META('min') },
+          { min: 1n, max: 2n },
+          { min: 1n, max: 3n },
+          { callee: 'function', max: META('min') }
+        ]
+      }],
+
+      ['ArgHasHole', {
+        doc:
+          'An array argument with a hole where the method takes only '
+          + 'elements, as the run an array\'s `.locateSeq()` and its kin look '
+          + 'for: `[1, 2].locateSeq([1, void])` is `` Argument 1 of '
+          + '`.locateSeq()` must not have holes; index 1 is a hole. ``'
+      }],
+
+      ['ArgNegative', {
+        doc:
+          'A method argument which is a count, of an `int` less than 0. '
+          + '_value_ is the argument in plain decimal: '
+          + '`intrinsics.emptyArray(-1)` is `` Argument 1 of `.emptyArray()` '
+          + 'must not be negative; got `-1`. ``'
+      }],
+
+      ['ArgNotWellFormed', {
+        doc:
+          'A method argument of the right type which is not well-formed as '
+          + 'what the method takes, where what is wrong with it is a sentence '
+          + 'of its own, _why_. The palettes and colors of '
+          + '[`core:tty`](../runtime/tty.md) are such arguments: '
+          + '`modeOf("nope")` is `` Argument 1 of `modeOf()` must be a color: '
+          + 'Invalid color: `"nope"` is not a standard color name, an '
+          + '`xterm<N>` index, or an RGB value (`#` and three or six hex '
+          + 'digits). ``, and `overlayPalette({}, { bogus: {} })` is `` '
+          + 'Argument 2 of `overlayPalette()` must be a palette record: '
+          + 'Unknown span kind: `bogus`. ``'
+      }],
+
+      ['ArgOutOfRange', {
+        doc:
+          'A method argument which is an `int` outside the range the method '
+          + 'takes. _value_ is the argument in plain decimal: '
+          + '`exit.break(256)`, whose status is from 0 to 255, is `` Argument '
+          + '1 of `.break()` must be from 0 to 255; got `256`. ``, and so is a '
+          + 'byte to search a `blob` for: `#0x[01].locate(256)` is `` Argument '
+          + '1 of `.locate()` must be from 0 to 255; got `256`. ``'
+      }],
+
+      ['ArgWrongClass', {
+        doc:
+          'A method argument which must be an object of a class, but is not: '
+          + '_what_ is `` a value of type `<type>` `` or, for an object of '
+          + 'another class, `` an object of class `<other>` ``. The function '
+          + 'given to `.forEach()` is such an argument: `[1].forEach(5)` is `` '
+          + 'Argument 1 of `.forEach()` must be an object of class `Function`; '
+          + 'got a value of type `int`. `` (A function which does not take two '
+          + 'arguments is the function\'s own count error, `Function takes '
+          + '...`, at the call of `forEach`.)',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['ArgWrongType', {
+        doc:
+          'A method argument of the wrong type. _index_ is the argument\'s '
+          + 'position, counting from 1. `.hash()` expects a `symbol`, so '
+          + '`.hash("fid1")` is `` Argument 1 of `.hash()` must be a value of '
+          + 'type `symbol`; got `string`. `` Where an argument may be of more '
+          + 'than one type, _expected_ lists them, joined by `or`: a record '
+          + 'key given to `.with()` is ``must be a value of type `symbol` or '
+          + '`string` ``.'
+      }],
+
+      ['ArgWrongValue', {
+        doc:
+          'A method argument of the right type which is not a value the '
+          + 'method takes in that place. A string\'s search methods take a '
+          + 'one-code-point string as an item: `"abc".startsWith("ab")` is `` '
+          + 'Argument 1 of `.startsWith()` must be a one-code-point `string`; '
+          + 'got a `string` of 2 code points. `` (a string to look for goes to '
+          + '`.startsWithSeq()` and its kin). A built-in function\'s argument '
+          + 'errors are worded the same way, the call written as the '
+          + 'function\'s, <code><i>name</i>()</code>: a depth given to '
+          + '`core:tty`\'s `resolvePalette()` must be one of three symbols, so '
+          + '`resolvePalette({}, @none)` is `` Argument 2 of '
+          + '`resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got '
+          + '`@none`. ``'
+      }],
+
+      ['ArgsHaveHole', {
+        doc:
+          'The arguments of a call with an argument spread, made into one '
+          + 'array (see [Flan AST types](./ast.md#apply)), where that array '
+          + 'has a hole, which no argument can be. _index_ is that of the '
+          + 'array\'s first hole among all the arguments, in plain decimal: so '
+          + '`it.f(...[1, void * 3])` reports `Arguments must not have holes; '
+          + 'index 1 is a hole.`, located at the arguments (here the spread\'s '
+          + 'operand, `[1, void * 3]`), and `it.f(0, ...[1, void])` reports '
+          + 'index 2, located at the argument list, `(0, ...[1, void])`.'
+      }],
+
+      ['ArgsUnpaired', {
+        doc:
+          'A call of a method which takes its arguments in pairs, the '
+          + 'intrinsics object\'s `.record()`, with an odd number of them: '
+          + '`intrinsics.record(@a)` is `` Method `.record()` takes an even '
+          + 'number of arguments; got 1. `` A method which also takes one '
+          + 'argument alone, a record\'s or an array\'s `.with()`, says `takes '
+          + 'one argument or an even number of them`, as `` Method `.with()` '
+          + 'takes one argument or an even number of them; got 3. ``',
+        forms: [{ single: false }, { single: true }]
+      }],
+
+      ['ArrayTooLong', {
+        doc:
+          'An array past this implementation\'s [limit](../limits.md) on '
+          + 'array length. _max_ is the limit.'
+      }],
+
+      ['AsSymbolTarget', {
+        doc:
+          'A coercion whose right-hand side is a `symbol`, as `as` took '
+          + 'before every value had a class: `5 as @float`. The first names '
+          + 'the class of the type the symbol names (`Float`); the second is '
+          + 'for a symbol naming no type. Located at the right-hand side.',
+        forms: [{}, { class: null }]
+      }],
+
+      ['AsTargetNotClass', {
+        doc:
+          'A coercion whose right-hand side is not a class (nor a `symbol`): '
+          + '`5 as 7`. Located at the right-hand side.',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['AsWrongResult', {
+        doc:
+          'A coercion whose converting method (a value\'s `op as`, a '
+          + 'class\'s `op as from`) answered with a value not an instance of '
+          + 'the target.',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['BorderWithoutWidth', {
+        doc:
+          'A `border` palette entry used without a print option `width` that '
+          + 'is a number of columns.'
+      }],
+
+      ['BreakerFinished', {
+        doc:
+          'A call of a [breaker](../runtime/breaker.md)\'s method `break` '
+          + 'once the `block` which made it has finished. Located at the call. '
+          + 'The wording follows only the name the breaker is bound to: for '
+          + '`return`\'s, ``Cannot return: its function call has finished.``; '
+          + 'for `break`\'s and `continue`\'s, ``Cannot `break`: its loop has '
+          + 'finished.`` and ``Cannot `continue`: its loop has finished.`` '
+          + '(whatever loop form made them); and for the [exit '
+          + 'breaker](../runtime/breaker.md#the-exit-breaker)\'s, `exit`, '
+          + '``Cannot exit: the program has finished.``',
+        forms: [
+          { breaker: 'break return' },
+          { breaker: 'break break' },
+          { breaker: 'break continue' },
+          { breaker: 'exit' },
+          { breaker: null }
+        ]
+      }],
+
+      ['ColorUnknown', {
+        doc:
+          'An option naming a color which names none. _subject_ is what the '
+          + 'options are of (see [the problems of options and '
+          + 'I/O](#the-problems-of-options-and-io)).',
+        forms: [{ subject: 'print' }]
+      }],
+
+      ['ComparedTooDeep', {
+        doc:
+          'A comparison, of either set, or the method `op :==:`, `op :<=>:`, '
+          + '`op ==`, or `op <=>`, on two values whose comparison goes more '
+          + 'than 512 levels down, each array, record, and pickle a level: an '
+          + 'implementation [limit](../limits.md#nesting-depth).'
+      }],
+
+      ['ComparedTypesDiffer', {
+        doc:
+          'An [intra-type '
+          + 'comparison](../runtime/comparison.md#the-intra-type-comparisons) '
+          + '(`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the '
+          + 'intrinsics object\'s methods of those names with `infix ` before '
+          + 'them, or the method `op ==` or `op <=>` of a value) of two values '
+          + 'of different types, the first value\'s (the method\'s '
+          + 'receiver\'s) type named first: those compare only two values of '
+          + 'one type. So `1 == 1.` reports `` Cannot compare values of '
+          + 'different types: `int`, `float`. `` Only the two values compared, '
+          + 'or the values of two `quant`s of one unit, can be of different '
+          + 'types this way: the parts of arrays, records, and pickles are '
+          + 'compared as the inter-type comparisons compare them, so `[1, "x"] '
+          + '== [2, 5]` is `false`. (The inter-type comparisons compare values '
+          + 'of any two types.) The method `op :<=>:` reports the same for an '
+          + 'argument which is not of the receiver\'s type: `(1)."op '
+          + ':<=>:"(1.)`. (The ordering comparisons order values of any two '
+          + 'types.)'
+      }],
+
+      ['ComparedUnitsDiffer', {
+        doc:
+          'An intra-type comparison of two '
+          + '[`quant`](../data-model/quant.md)s whose units differ, the first '
+          + 'value\'s unit named first. So `#quant[m: 1.] == #quant[s: 1.]` '
+          + 'reports ``Cannot compare quants of different units: `m`, `s`.`` '
+          + 'Two of one unit whose values are an `int` and a `float` report '
+          + '[`ComparedTypesDiffer`](#comparedtypesdiffer) for those values.'
+      }],
+
+      ['DefinitionNotEvaluated', {
+        doc:
+          'A class statement\'s `extends` which uses the name of a function '
+          + 'or class statement of its run which comes at or after it: a '
+          + 'run\'s definitions are evaluated in order (see '
+          + '[subclasses](./classes.md#subclasses)).'
+      }],
+
+      ['DivisionByZero', {
+        doc:
+          'The arithmetic operator `/` or `%`, or the method `op /` or `op '
+          + '%`, of an `int` with a divisor of zero: `1 / 0`.'
+      }],
+
+      ['FileOpenFailed', {
+        doc:
+          'A file the [file system](../runtime/file-system.md) cannot open. '
+          + '_why_ is the host\'s error code (`ENOENT`, say), absent when the '
+          + 'host gave none.',
+        forms: [{}, { why: null }]
+      }],
+
+      ['Fvj1PayloadInvalid', {
+        doc:
+          'Writing as FVJ1 a pickle whose tag is one of the [standard pickle '
+          + 'tags](../data-model/standard-pickle-tags.md), and whose payload '
+          + 'is not one the tag takes. _detail_ is the [payload '
+          + 'problem](#payload-problems), as the message reads it.'
+      }],
+
+      ['Fvj1QuantUnitUnsupported', {
+        doc:
+          'Writing as FVJ1 a `quant` whose unit is not one of the standard '
+          + 'quant units. _units_ lists those.',
+        forms: [
+          { units: ['epochNsec', 'epochDay', 'durationNsec', 'durationDay'] }
+        ]
+      }],
+
+      ['Fvj1QuantValueNotInt', {
+        doc:
+          'Writing as FVJ1 a `quant` under one of the standard quant units '
+          + 'whose value is a `float`.'
+      }],
+
+      ['Fvj1TagIsQuantForm', {
+        doc:
+          'Writing as FVJ1 a pickle whose tag is FVJ1\'s tag of one of the '
+          + '[standard quant '
+          + 'units](../data-model/quant.md#overview-and-semantics) '
+          + '(`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and '
+          + '`DurationDay@1`), which reads back as a `quant`. _unit_ is the '
+          + 'unit whose tag it is.'
+      }],
+
+      ['Fvj1TagIsStandardType', {
+        doc:
+          'Writing as FVJ1 a pickle whose tag is one of the standard types '
+          + 'that stand for another type there (`BigInt@1`, `Bytes@1`, '
+          + '`Hash@1`, `SpecialNumber@1`, `Symbol@1`, and `Undefined@1`), '
+          + 'which read back as a value of that type.'
+      }],
+
+      ['GivenFunctionResult', {
+        doc:
+          'A result of the function given to a method, which is not what the '
+          + 'method needs of it, located at the method\'s call. _what_ is `` '
+          + '`void` ``, the result\'s type, a string\'s length, or an '
+          + 'out-of-range `int` in plain decimal. A string\'s and a `blob`\'s '
+          + '`.map()` need an element of their own: `"ab".map(fn (i, c) => 1)` '
+          + 'is `` The result of the function given to `.map()` must be a '
+          + 'one-code-point `string`; got `int`. ``, and `#0x[01].map(fn (i, '
+          + 'b) => 256)` is `` The result of the function given to `.map()` '
+          + 'must be an `int` from 0 to 255; got `256`. `` (A record\'s and an '
+          + 'array\'s `.map()` take any result, `void` included.) A '
+          + '`.filter()` needs a `boolean`: `[1].filter(fn (i, v) => 1)` is `` '
+          + 'The result of the function given to `.filter()` must be a '
+          + '`boolean`; got `int`. ``'
+      }],
+
+      ['HashAlgorithmUnknown', {
+        doc:
+          'The argument of `.hash()` is a symbol whose string names no '
+          + 'algorithm Flan defines. _name_ is that string, not the symbol\'s '
+          + 'syntax: `.hash(@md5)` reports `` Unknown hash algorithm: `md5`. '
+          + '``'
+      }],
+
+      ['IndexIsHole', {
+        doc:
+          'An in-range array index at which the array has a hole.'
+      }],
+
+      ['IndexNotInt', {
+        doc:
+          'A bracket form on an array, string, or `blob` whose key is not an '
+          + '`int`.'
+      }],
+
+      ['IndexOutOfRange', {
+        doc:
+          'An `int` index on an array, string, or `blob` which is negative '
+          + 'or not less than the length. _index_ and _length_ are plain '
+          + 'decimal. (A bracket form in a position which [accepts '
+          + '`void`](./evaluation.md#producing-void) produces `void` for it '
+          + 'instead, as it does for a hole ([`IndexIsHole`](#indexishole)) '
+          + 'and a missing key ([`NoSuchKey`](#nosuchkey)).)'
+      }],
+
+      ['IntTooLarge', {
+        doc:
+          'An arithmetic operator, or its method, whose result\'s magnitude '
+          + 'has more bits than an `int` can here (see '
+          + '[limits](../limits.md)), as a literal too large is a syntax error '
+          + 'with the same text.'
+      }],
+
+      ['JsonFloatNotWritable', {
+        doc:
+          'Writing as JSON a float which is `nan`, `infinity`, or '
+          + '`-infinity`, which JSON has no number for. _text_ is the float as '
+          + 'Flan writes it.'
+      }],
+
+      ['JsonHolesNotWritable', {
+        doc:
+          'Writing as JSON an array with holes, which JSON has no form for.'
+      }],
+
+      ['KeywordMissing', {
+        doc:
+          'A call of a function without the keyword argument one of its '
+          + 'required keyword parameters takes (`Function requires ...` for a '
+          + 'function with no name). Located at the call.',
+        forms: [{}, { callee: 'function' }]
+      }],
+
+      ['KeywordUnknown', {
+        doc:
+          'A call of a [function](../runtime/function.md) with a [keyword '
+          + 'argument](./functions.md#keyword-arguments) it has no keyword '
+          + 'parameter for, and no keyword rest parameter (`Function takes '
+          + '...` for a function with no name). Located at the call.',
+        forms: [{}, { callee: 'function' }]
+      }],
+
+      ['NegativeExponent', {
+        doc:
+          'The arithmetic operator `**`, or the method `op **`, of an `int` '
+          + 'with a negative exponent, whose power an `int` cannot hold: `2 ** '
+          + '-1`.'
+      }],
+
+      ['NoSuchKey', {
+        doc:
+          'A key not present in the record. _key_ is the key\'s name.'
+      }],
+
+      ['NotAClass', {
+        doc:
+          'A [`new`](./expressions.md#construction-new) of a value which is '
+          + 'not a [class](../runtime/class.md), so has no method `op new`; an '
+          + '[`instanceof`](./operators.md#the-instance-test-operator-instanceof) '
+          + 'whose right-hand side is not one (located there); or a class '
+          + 'statement\'s `extends` which gives no class (see '
+          + '[subclasses](./classes.md#subclasses)): _operator_ is `new`, '
+          + '`instanceof`, or `extends`, and _value_ is ``a value of type `<type>` '
+          + '`` or, for an object, ``an object of class `<class>` ``. (The '
+          + 'same method call written `."op new"(...)` reports this too.)',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['NotAVariable', {
+        doc:
+          'A [`VarSet`](./ast.md#varset) whose name is bound to a value (or '
+          + 'to `void`) rather than to a '
+          + '[`let`](./declarations.md#let-declarations-and-assignments)\'s '
+          + 'variable, or not bound at all. _reference_ is as for an unbound '
+          + 'variable. An optional `VarSet` whose expression produces `void`, '
+          + 'assigned to a variable not declared optional, is ``Cannot use an '
+          + 'expression which produces `void` as the value of a variable not '
+          + 'declared with `?`.``'
+      }],
+
+      ['NotCallable', {
+        doc:
+          'A call of a value whose type cannot be called: the method `op ()` '
+          + 'is not one of its methods, reported in words for a call. (The '
+          + 'same method call written `."op ()"(...)` reports '
+          + '[`TypeLacksMethod`](#typelacksmethod) instead.)'
+      }],
+
+      ['NotConstructable', {
+        doc:
+          'A `new` of a class which makes no instances that way (see '
+          + '[construction](../runtime/class.md#construction)): an abstract '
+          + 'class (`Base`, `Value`, `Object`), a data type\'s class, a class '
+          + 'of objects only the system makes, or a metaclass.'
+      }],
+
+      ['NotConvertible', {
+        doc:
+          'The [coercion operator](./operators.md#the-coercion-operator-as) '
+          + '`as` (or the intrinsics object\'s method `infix as`), when '
+          + 'neither the value\'s method `op as` nor the target class\'s '
+          + 'method `op as from` converts the value; and a spread of a value '
+          + 'which does not convert to an `array` (or, for a record or keyword '
+          + 'spread, a `record`), located at the spread\'s expression (see '
+          + '[spreads and `as`](./operators.md#spreads-and-as)). _value_ is '
+          + '``a value of type `<type>` `` or ``an object of class `<class>` '
+          + '``, and _target_ is ``class `<class>` ``: ``Cannot convert a '
+          + 'value of type `string` to class `Int`.``',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['NotConvertibleExactly', {
+        doc:
+          'A coercion between `int` and `float` which is not exact: a '
+          + '`float` which is not integral, or is `nan` or an infinity, to '
+          + '`int`; or an `int` which a `float` does not hold exactly, to '
+          + '`float`.'
+      }],
+
+      ['NotExtendable', {
+        doc:
+          'A class statement\'s `extends` which gives a class no class may '
+          + 'extend (see [subclasses](./classes.md#subclasses)): one declared '
+          + '`final`, a built-in class but `Object`, or a metaclass.'
+      }],
+
+      ['NotHashable', {
+        doc:
+          '`.hash()` on a value the algorithm is not defined for, as '
+          + '`sha256` is defined only for `blob`, and `fid1` only for data: '
+          + '_type_ is then the type of the [identity-bearing '
+          + 'object](../runtime/README.md#identity-bearing-objects) the walk '
+          + 'reached, which may be inside the value hashed.'
+      }],
+
+      ['NotIndexable', {
+        doc:
+          'A bracket form on a value whose type does not take one: the '
+          + 'method `op []` is not one of its methods, reported in words for '
+          + 'the bracket form. (The same method call written `."op []"(key)` '
+          + 'reports [`TypeLacksMethod`](#typelacksmethod) instead.)'
+      }],
+
+      ['NotSliceable', {
+        doc:
+          'A [slice '
+          + 'form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls), '
+          + 'or a call of the method `op [..]` or `op [..!]`, on a value whose '
+          + 'type has no such method (one which is not an array, a string, or '
+          + 'a `blob`).'
+      }],
+
+      ['NotWellFormed', {
+        doc:
+          'A syntax error: of the program\'s own text, or raised by a data '
+          + 'format a program calls. The message carries its own location. See '
+          + '[syntax errors](#syntax-errors).',
+        forms: [{}, { path: null }, { line: null }]
+      }],
+
+      ['ObjectLacksMethod', {
+        doc:
+          'When the receiver is an [`object`](../runtime/object.md), a '
+          + 'method it lacks is reported of the object, by its name, and not '
+          + 'of its type, since which methods an object has is a matter of the '
+          + 'object: `` Cannot get `.<name>` of `<object>`: it has no such '
+          + 'getter. ``, `` Cannot call `.<name>()` on `<object>`: it has no '
+          + 'such method. ``, `` Cannot index `<object>`: it has no method `op '
+          + '[]`. ``, and `` Cannot call `<object>`: it has no method `op ()`. '
+          + '`` (a call of an object which is not a function). An object with '
+          + 'no name is not named: `` Cannot call an object which has no '
+          + 'method `op ()`. ``, and likewise for the others.',
+        forms: [
+          { form: 'getter' },
+          { form: 'method' },
+          { form: 'bracket' },
+          { form: 'call' },
+          { form: 'slice' },
+          { form: 'method', object: null }
+        ]
+      }],
+
+      ['OperandTypesDiffer', {
+        doc:
+          'An [arithmetic operator](./operators.md#arithmetic-operators) '
+          + '(`+`, `-`, `*`, `/`, `%`, or `**`, which call the intrinsics '
+          + 'object\'s methods of those names with `infix ` before them, and '
+          + 'so the first operand\'s method `op +`, `op -`, `op *`, `op /`, '
+          + '`op %`, or `op **`) of two values of different types, the first '
+          + 'operand\'s type named first: _verb_ is `add`, `subtract`, '
+          + '`multiply`, `divide`, `take the remainder of`, or `exponentiate`. '
+          + 'A [bitwise operator](./operators.md#bitwise-operators) (`<<`, '
+          + '`>>`, `&`, `^`, or `|`) reports the same way, _verb_ being '
+          + '`shift` (for `<<` and `>>`), `bitwise-and`, `bitwise-xor`, or '
+          + '`bitwise-or`. So `1 + 1.5` reports ``Cannot add values of '
+          + 'different types: `int`, `float`.`` A first operand whose type has '
+          + 'no such method reports the error of a method call of a method its '
+          + 'type does not have: `"a" + 1` reports ``Cannot call `."op +"()` '
+          + 'on a value of type `string`.``'
+      }],
+
+      ['OptionExcluded', {
+        doc:
+          'An option used with another it cannot be used with. _other_ is '
+          + 'the other option as the message writes it (`toEnd: true`).',
+        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+      }],
+
+      ['OptionNegative', {
+        doc:
+          'An option which is a count, given an `int` less than 0.',
+        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+      }],
+
+      ['OptionNotForFormat', {
+        doc:
+          'An option which the format in use does not take.',
+        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+      }],
+
+      ['OptionNotWellFormed', {
+        doc:
+          'An option of the right type which is not well-formed as what it '
+          + 'takes. _why_ is what is wrong, a sentence of its own.',
+        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+      }],
+
+      ['OptionUnknown', {
+        doc:
+          'An option key which is not one of the options.',
+        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+      }],
+
+      ['OptionWrongType', {
+        doc:
+          'An option of the wrong type. _subject_ is what the options are '
+          + 'of; _expected_ lists the types the option takes.',
+        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+      }],
+
+      ['OptionWrongValue', {
+        doc:
+          'An option of the right type which is not a value it takes. '
+          + '_expected_ and _actual_ are the phrases the message reads.',
+        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+      }],
+
+      ['PartWrongType', {
+        doc:
+          'A part of a construct whose result is of the wrong type. An '
+          + '`Apply` built otherwise than by parsing whose `args` is not an '
+          + '`array` reports _Part_ as `Arguments`, and one whose `keywords` '
+          + 'is not a `record` as `Keyword arguments`, at that expression. (A '
+          + 'spread is not such a part: an argument spread, an array or record '
+          + 'literal\'s spread, and a keyword spread convert a value of '
+          + 'another type with the intrinsics object\'s `infix as` first, so '
+          + '`f(...1)`, `[...1]`, and `{ ...1 }` report the conversion\'s '
+          + 'error, ``Cannot convert a value of type `int` to class `Array`.`` '
+          + 'or ``…to class `Record`.``, at the spread\'s expression; see '
+          + '[spreads and `as`](./operators.md#spreads-and-as). Called '
+          + 'directly, `concat` and `overlay` convert nothing: `[1].concat(2)` '
+          + 'reports `` Argument 1 of `.concat()` must be a value of type '
+          + '`array`; got `int`. `` at the argument. An array or record '
+          + 'literal\'s computed keys and hole counts are arguments of the '
+          + 'methods the literal desugars to, whose own messages report them: '
+          + '`{ (1): 1 }` reports `` Argument 1 of `.record()` must be a value '
+          + 'of type `symbol` or `string`; got `int`. ``, at the argument.) '
+          + 'The [method `pickle`](../data-model/pickle.md#the-method-pickle) '
+          + 'reports a tag which is not a `symbol` the same way, as `Pickle '
+          + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
+          + 'value of type `symbol`; got `int`. `` An '
+          + '[`if`](./blocks.md#if)\'s test which produces a value other than '
+          + 'a `boolean` reports `If test`, at the test: `if (1) { => 2 }` '
+          + 'reports `` If test must be a value of type `boolean`; got `int`. '
+          + '``'
+      }],
+
+      ['PrintFormatUnknown', {
+        doc:
+          'A print format name which names none.'
+      }],
+
+      ['PrintLayoutUnknown', {
+        doc:
+          'A print layout name which names none.'
+      }],
+
+      ['QuantUnitNotWritable', {
+        doc:
+          'Writing a `quant` whose unit the format cannot write (see [FVAL1 '
+          + 'encoding errors](#fval1-encoding-errors)).'
+      }],
+
+      ['ReadFailed', {
+        doc:
+          'A tool\'s own input failing, which the tool names before the '
+          + 'message (see [In `fvi`](#in-fvi)). _why_ is what went wrong.'
+      }],
+
+      ['ReadSplitUnknown', {
+        doc:
+          'A read split name which names none.'
+      }],
+
+      ['RecordKeyWrongType', {
+        doc:
+          'A bracket form on a record whose key is neither a symbol nor a '
+          + 'string. (A record\'s keys are symbols; a string names the key of '
+          + 'the same name.)'
+      }],
+
+      ['SliceBoundNotInt', {
+        doc:
+          'A slice of an array, string, or `blob` whose start or end is not '
+          + 'an `int`. Located at that bound.'
+      }],
+
+      ['SliceEndBeforeStart', {
+        doc:
+          'A slice whose end is less than its start, with either separator '
+          + '(so an inclusive slice is never empty, and an exclusive one is '
+          + 'empty where the two are equal). Located at the end.'
+      }],
+
+      ['SliceStartNegative', {
+        doc:
+          'A slice whose start is less than `0`. Located at the start.'
+      }],
+
+      ['StaticVariableNotInitialized', {
+        doc:
+          'A reference to a [static variable](./classes.md#static-variables) '
+          + 'before it is assigned, from code which the class\'s static '
+          + 'initialization called (located at the reference).'
+      }],
+
+      ['StreamClosed', {
+        doc:
+          'A read of an input stream, or a print or write to an output '
+          + 'stream, which the program has '
+          + '[closed](../runtime/streams.md#methods). Located at the method '
+          + 'call.',
+        forms: [
+          { kind: 'input' },
+          { kind: 'output' },
+          { kind: 'input', object: null }
+        ]
+      }],
+
+      ['StreamReadFailed', {
+        doc:
+          'A read from an [input '
+          + 'stream](../runtime/streams.md#input-streams) which failed in the '
+          + 'host. _object_ is the stream\'s name, absent for one with none; '
+          + '_why_ is the host\'s error code.',
+        forms: [{}, { object: null }]
+      }],
+
+      ['SuperLacksMethod', {
+        doc:
+          'A call on `super`, in the code of a class with a superclass (see '
+          + '[subclasses](./classes.md#subclasses)), of a method the '
+          + 'superclass has none of: _name_ is the method\'s, `get <name>` '
+          + 'for a getter call.',
+        forms: [{ name: 'get ZQnameQZ' }, {}]
+      }],
+
+      ['TagNotWritable', {
+        doc:
+          'Writing a pickle or a hash whose tag the format cannot write: '
+          + '_kind_ is `pickle` or `hash` (see [FVAL1 encoding '
+          + 'errors](#fval1-encoding-errors) and [FVJ1 encoding '
+          + 'errors](#fvj1-encoding-errors)).'
+      }],
+
+      ['TemplateHoleCount', {
+        doc:
+          'A call of the intrinsics object\'s method `interpolate` with a '
+          + 'count of pieces (its first argument\'s elements) which is not one '
+          + 'more than its count of holes (its other arguments), which no '
+          + 'template makes. Located at the first argument. Its other '
+          + 'arguments\' shapes are checked as any method\'s are, with '
+          + '``Argument <index> of `.interpolate()` must be <what>; got <what '
+          + 'it is>.``'
+      }],
+
+      ['TemplateKeywordUnknown', {
+        doc:
+          'A template hole given a keyword argument which its directive does '
+          + 'not take; _directive_ is absent for a hole without one. Located '
+          + 'at the hole.',
+        forms: [{}, { directive: null }]
+      }],
+
+      ['TemplateMaxBelowMin', {
+        doc:
+          'A template hole whose `maxWidth` is less than its `minWidth`. '
+          + 'Located at the hole.'
+      }],
+
+      ['TemplateQuoteNotString', {
+        doc:
+          'A template hole with the directive `quote` whose value is not a '
+          + '`string`. Located at the hole.',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['TemplateUnknownDirective', {
+        doc:
+          'A [template](./templates.md)\'s hole whose directive names none. '
+          + 'Located at the hole.'
+      }],
+
+      ['TextTooLong', {
+        doc:
+          'Text past this implementation\'s [limit](../limits.md) on text '
+          + 'length. _max_ is the limit.'
+      }],
+
+      ['TypeLacksGetter', {
+        doc:
+          'A getter call on a value whose type has no getter of that _name_: '
+          + 'the method <code>get <i>name</i></code> is not one of its '
+          + 'methods, reported in words for a getter call. (There is no '
+          + 'separate notion of a name being "not a getter at all": a getter '
+          + 'exists only as a type\'s method, so `.bogus` and `.length` on an '
+          + '`int` are the same error. The same method call written '
+          + '<code>."get <i>name</i>"()</code> reports '
+          + '[`TypeLacksMethod`](#typelacksmethod) instead.) In this and the '
+          + 'method entries, _name_ is written as an identifier when it is one '
+          + 'and as a string literal otherwise: `."op []"`.'
+      }],
+
+      ['TypeLacksMethod', {
+        doc:
+          'A method call whose _name_ is not a method the value\'s type has. '
+          + '(A method exists only as a type\'s method, under its whole name: '
+          + 'a method call with the name from a getter call, such as '
+          + '`.length()`, is this error, since the type\'s method is `get '
+          + 'length`.)'
+      }],
+
+      ['TypeNotWritable', {
+        doc:
+          'Writing an [identity-bearing '
+          + 'object](../runtime/README.md#identity-bearing-objects), which is '
+          + 'not data. _type_ is `iota` or `object`.'
+      }],
+
+      ['UnboundVariable', {
+        doc:
+          'A variable with no binding in scope: no '
+          + '[declaration](./declarations.md#const-declarations) of the name '
+          + 'in a statement before the one it is in (or [function '
+          + 'statement](./functions.md#function-statements) in the run it is '
+          + 'in), and none in the environment, nor an import (the '
+          + '[command-line '
+          + 'prelude](../runtime/imports.md#the-command-line-prelude)\'s '
+          + 'included, if the program has it). (`fvi` finds this before '
+          + 'evaluating anything and reports it as a usage error instead, '
+          + 'located where the variable first appears.) _reference_ is the '
+          + 'variable as a program writes it: the name, or '
+          + '<code>#ident("<i>name</i>")</code> for a name which is not an '
+          + 'identifier or which is a reserved word. For a name which an '
+          + '[import source](../runtime/imports.md) binds, or which was once '
+          + 'bound in every program\'s global environment, the message adds, '
+          + 'before its period, how to import it: ``; import it with `import { '
+          + '<name> } from <source>` `` (`cap:` for `stdout`, `iota`, `args`, '
+          + 'and the vat\'s other capabilities and run inputs, and '
+          + '`core:intrinsics` for `intrinsics`); for `core`, ``; import what '
+          + 'is used from a `core:` source, such as `import { json } from '
+          + 'core:dataFormats` ``; and for `globals`, ``; import `args`, '
+          + '`argv`, or `env` from `cap:` ``.'
+      }],
+
+      ['UnpairedSurrogateNotPrintable', {
+        doc:
+          'Printing a string which has an unpaired surrogate.'
+      }],
+
+      ['VoidUsed', {
+        doc:
+          'An expression which [produces '
+          + '`void`](./evaluation.md#producing-void) where a value is '
+          + 'required. _use_ says what the value was for: `the receiver of a '
+          + 'getter call` (or of `a method call`, `a bracket form`, `a call`); '
+          + '`a method argument`, `a call argument`, `a bracket key`, `a '
+          + 'keyword argument` (a plain one, `k: e`); `the arguments of a '
+          + 'call` (or of `a method call`, and so on: those of a call with an '
+          + 'argument spread); ``the value of a `const` ``, ``the value of a '
+          + '`let` ``, and `the value of an assignment`; `an if test`; and, '
+          + 'from the library\'s `evaluate()`, `a result`. (The operands of a '
+          + 'comparison operator, a pickle\'s tag and payload, an array '
+          + 'literal\'s elements, spreads\' operands, and hole counts, and a '
+          + 'record literal\'s computed keys and values and spreads\' operands '
+          + 'are method arguments: see '
+          + '[`intrinsics`](../runtime/intrinsics.md), '
+          + '[arrays](./ast.md#arrays), and [records](./ast.md#records).)'
+      }],
+
+      ['WidthUnknown', {
+        doc:
+          'An option naming a width which names none. _subject_ is what the '
+          + 'options are of (see [the problems of options and '
+          + 'I/O](#the-problems-of-options-and-io)).',
+        forms: [{ subject: 'print' }]
+      }],
+
+      ['WrittenTooDeep', {
+        doc:
+          'Writing a value whose nesting is deeper than this '
+          + 'implementation\'s [limit](../limits.md#nesting-depth). _max_ is '
+          + 'the limit.'
+      }],
+
+      ['WrittenTooLong', {
+        doc:
+          'Writing a value whose text would be longer than this '
+          + 'implementation\'s [limit](../limits.md). _max_ is the limit.'
+      }]
+    ];
+
+    return new Map(entries.map(([name, doc]) => [name, Object.freeze(doc)]));
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

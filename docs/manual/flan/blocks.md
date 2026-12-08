@@ -333,3 +333,75 @@ Its companion [`map`](../data-model/README.md#methods) makes a value of the
 same type from the function's results, as in `[1, 2, 3].map(fn (i, v) =>
 v * 2)`, and `filter` keeps the entries of a record or an array for which
 the function yields `true`, as in `[1, 2, 3].filter(fn (i, v) => v != 2)`.
+
+## Errors
+
+The syntax errors of blocks and control flow, each with where it is located. See
+[syntax errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* ``Cannot use a `=>` statement except as the last of a block.`` -- A
+  [block](#blocks)'s `=>` statement, its result, followed by
+  anything but an optional `;` and the block's `}` (or the end of the text,
+  for a block without braces). Located at what follows.
+* ``Cannot use a `=>` statement outside a block.`` -- A `=>` statement in a
+  top-level program, which has no result. Located at the `=>`.
+* ``Cannot use a `=>` statement in an `if` whose value is not used.``;
+  ``Cannot use a `=>` statement in a block whose value is not used.``;
+  ``Cannot use a `=>` statement in `block <name>`, whose value is not
+  used.``; ``Cannot use a `=>` statement in the block of a `while`, whose
+  value is never used.``; ``Cannot use a `=>` statement in a `try` whose
+  value is not used.``; ``Cannot use a `=>` statement in the `finally` of a
+  `try`, whose value is never used.`` -- A `=>` statement which gives the
+  value of an expression whose value is not used (see
+  [blocks](#blocks)): an `if`, a `try`, a block, or a named
+  `block` which is a statement (or inside one, as an `if`'s blocks and a
+  `try`'s body and handler are), the block of a `while`, or a `try`'s
+  `finally`. Where the expression is the last statement of a function's
+  body, which has no `=>` of its own, the message ends ``; to give the
+  function's result, use `return`.`` in place of its `.`. Located at the
+  value after the `=>`.
+* ``Cannot `break` with a value out of a `while` whose value is not
+  used.``; ``Cannot `break <name>` with a value out of `block <name>`,
+  whose value is not used.`` -- A `break` with a value whose `while` or
+  named `block` is a statement, whose value is not used. Located at the
+  `break`.
+* ``Cannot use `else` except after the `}` of an `if`, on the same line.``
+  -- The word `else` anywhere but directly after the `}` of an
+  [`if`](#if)'s block on the same line: in particular, one which
+  begins a line after that `}`, since the line break ended the `if` (and
+  its statement) there. Located at the `else`.
+* ``Cannot use an `if` as an operand without parentheses.`` -- An
+  [`if`](#if) with an access or a binary operator after it, or as
+  the operand of an operator (`if (c) { => 1 }.type`,
+  `1 == if (c) { => 1 }`, `!if (c) { => true }`): an `if` ends the expression
+  it begins, and is an operand only in parentheses,
+  `(if (c) { => 1 }).type`. Located at what follows the `if`, or, for an
+  operator before it, at the `if`.
+* ``Cannot use a `block` as an operand without parentheses.`` -- The same,
+  for a [`block`](#named-blocks-and-break), which likewise ends
+  the expression it begins.
+* ``Cannot use a `while` as an operand without parentheses.`` -- The same,
+  for a [`while`](#while), and, with `break`, `continue`, or
+  `return` in place of `while`, for those (a named `break` included).
+* ``Cannot use `<word>` outside a loop.`` -- A `break` (not a named one) or
+  `continue` (_word_) with no [`while`](#while) around it, in
+  its condition or block. Located at the word. When the `break`'s value is
+  just the name of a [`block`](#named-blocks-and-break) around
+  it (parentheses around the name aside), the message instead ends ``; to
+  break the block `<name>`, write `break <name> => <value>` or `break <name>
+  => void`.`` Found once the whole text is parsed, so a syntax error later
+  in the text is reported first.
+* ``Cannot use `<word>` here: no loop encloses it in this function.`` -- A
+  `break` (not a named one) or `continue` (_word_) in a function with no
+  [`while`](#while) around it within the function, though one
+  encloses the function: an unnamed `break`'s or `continue`'s scope stops at
+  a function's boundary. Located at the word. (A named `break` reaches out
+  of a function.) Found once the whole text is parsed, as the one above
+  is.
+* ``Cannot give a value to `continue`.`` -- A `continue` followed by
+  anything but what ends it (see [`while`](#while)). Located at
+  what follows the word.
+* ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
+  `break` or a `return` (_form_) followed directly by `=>`: its value
+  follows it directly (a named `break`'s `=>` follows its name). Located at
+  the `=>`.

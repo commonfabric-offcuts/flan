@@ -138,3 +138,31 @@ const price = ```$$
   ${name} costs $5; the total is $$${total}.
   -```
 ````
+
+## Errors
+
+The syntax errors of templates, each with where it is located. See [syntax
+errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* `A template hole must begin with its value.` -- A template's hole with
+  nothing in it, or whose first argument is a keyword argument. Located at
+  the hole's `$`.
+* `A template hole holds one value, then any keyword arguments.` -- A
+  template's hole with a second argument which is not a keyword argument.
+  Located at the hole's `$`.
+* ``Control character `\u{<hex>}` cannot appear in a template.`` -- The same
+  control characters as in a string, raw in a
+  [template](#templates)'s text, which has no escapes. Located
+  at the character.
+* <code>Cannot begin a line of a multi-line template with <i>count</i>
+  backticks; the template opens with <i>opening</i>.</code>, ``Cannot use `-` to
+  end a multi-line template with no lines.``, and `Cannot begin a line of a
+  multi-line template without the indentation of its closing backticks.` -- The
+  multi-line string's errors above, for a multi-line template, located
+  likewise (with ``with `-` and <count> backticks`` where a `-` is directly
+  before the run).
+* ``A declared hole marker must be two or more `$`.`` -- A multi-line
+  [template](#templates)'s opening backticks followed by a
+  single `$`. Located at the `$`.
+* ``Cannot use a spread as a template hole's value.`` -- A template's hole
+  whose value is a spread. Located at the `...`.

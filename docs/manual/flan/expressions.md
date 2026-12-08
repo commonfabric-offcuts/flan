@@ -513,3 +513,31 @@ $ fvi --write-format=compact '{ ...it, b: 3, c: void }' <<<'{ a: 1, b: 2, c: 3 }
 $ fvi --write-format=compact '#Pair@1 [...it, ...args]' <<<'[1, 2]'
 #Pair@1[1,2]
 ```
+
+## Errors
+
+The syntax errors of expressions, each with where it is located. See [syntax
+errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* ``A slice needs a start, an end, or both; `x[<separator>]` would be `x`
+  itself.`` -- A [slice
+  form](#getter-calls-method-calls-bracket-forms-and-calls)
+  with neither a start nor an end (`it[..]`, `it[..!]`). _separator_ is
+  `..` or `..!`, as written. Located at the separator.
+* ``Cannot use a spread in a bracket form; write it in a method call,
+  `."op []"(...)`.`` -- A `...` at the start of a
+  bracket form's key (`it[...k]`), where an
+  [argument spread](#expressions) is not allowed. Located at the
+  `...`.
+* ``A `new` must be followed by a class, as a name or in parentheses, and
+  its arguments: `new <class>(<args>)`.`` -- A
+  [`new`](#construction-new) followed by neither a name (a
+  variable's, or a namespace's binding, `ns.name`) nor a parenthesized
+  expression. Located at the `new`.
+* ``A `new`'s class must be a name or be in parentheses: write `new
+  (<class>)(<args>)`.`` -- A `new` whose class goes on with a getter call, a
+  method call, or a bracket form before its arguments (`new a.b(1)`).
+  Located at the `new`.
+* ``A `new` must give its class's arguments in parentheses, even none:
+  `new <class>(<args>)`.`` -- A `new` whose class has no argument list after
+  it (`new Error`). Located at the `new`.

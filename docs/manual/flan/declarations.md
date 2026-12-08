@@ -210,3 +210,59 @@ while (i < xs.length) {
 $ flan --eval 'const c = 1; c = 2'
 program:1:14: Cannot assign to `const c`.
 ```
+
+## Errors
+
+The syntax errors of declarations and assignments, each with where it is
+located. See [syntax errors](./errors.md#syntax-errors) for how syntax errors
+are reported.
+
+* ``Cannot assign to `const <name>`.``, ``Cannot assign to parameter
+  `<name>`.``, ``Cannot assign to function `<name>`.``, ``Cannot assign to
+  import `<name>`.``, and ``Cannot assign to undeclared variable
+  `<name>`.`` -- An
+  [assignment](#let-declarations-and-assignments) to a name
+  which
+  is no `let`'s variable where the assignment is: a `const`, a parameter, a
+  function's name, an [import](./imports.md#imports)'s name, or a name which
+  no `let` visible there declares (one never declared, one a later `let`
+  declares, and one the environment binds, such as `stdout`). Located at the
+  name.
+* `Cannot assign to an expression; only to a variable.` -- An `=`, or a
+  compound assignment operator such as `+=`, after an expression
+  statement's whole expression when that expression is no variable's name
+  alone (`x.y = 1`, `(x) += 1`, `1 = 1`, `a + b = 1`): only a variable is
+  assigned. Located at the operator.
+* ``Cannot assign with `?` to `<name>`: it is declared without `?`, so it
+  may not hold `void`.`` -- An optional assignment, <code><i>name</i> =
+  ?<i>operand</i></code>, to a variable declared <code>let <i>name</i></code>
+  rather than <code>let ?<i>name</i></code>. Located at the `?`.
+* ``Cannot declare `<name>` twice.`` -- A
+  [`const` declaration](#const-declarations), a
+  [`let` declaration](#let-declarations-and-assignments), a
+  [function statement](./functions.md#function-statements), or an
+  [import](./imports.md#imports)'s name (a namespace import's included), of a
+  name which an earlier statement of the same list or block declares (by
+  any of them, the imports of a command-line program's
+  [prelude](../runtime/imports.md#the-command-line-prelude) included), in a
+  run of function statements or not, or which the same import binds
+  already. Located at the second declaration's name.
+* ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration
+  (of a variable, a parameter, a function, or a class) whose name is a
+  [reserved word](./grammar.md#reserved-words). Located at the word.
+* ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
+  it.`` -- A `let` declaration with no `=` and expression, of a name not
+  marked with `?`. Located at the name.
+* ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
+  assignment operator such as `+=` (_op_), inside an expression: an
+  [assignment](#let-declarations-and-assignments) is a
+  statement,
+  not an expression (`if (x = 1)`, `f(x += 1)`, `a = b = c`,
+  `const c = x = 1`, `return x = 1`, `fn () => x = 1`). Located at the
+  operator.
+* ``Cannot use `const` except to begin a statement.`` -- The word `const`
+  anywhere an expression is read: inside an expression, where a declaration
+  cannot be; as a variable, which it cannot name; and where one expression
+  alone is wanted, as from the library's `FlanParser.parseExpression()`.
+  Likewise ``Cannot use `let` except to begin a statement.`` for the word
+  `let`. Located at the word.

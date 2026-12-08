@@ -208,9 +208,11 @@ export class LanguageParser extends LanguageValueParser {
   #returnUses = [];
 
   /**
-   * @type {boolean} Whether `this` may be used where the text being parsed
-   * is: in a class's constructor, methods, helper functions, and static
-   * members (and the functions inside them), and nowhere else.
+   * @type {boolean} Whether `this` (and `super`) may be written where the
+   * text being parsed is: in a class's constructor, methods, helper
+   * functions, and static members (and the functions inside them), and
+   * nowhere else. (In the constructor, the checks of the parsed class
+   * refuse `this`, and allow `super` only as `super(...)`.)
    */
   #thisAllowed = false;
 
