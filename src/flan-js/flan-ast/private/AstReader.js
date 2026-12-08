@@ -21,6 +21,7 @@ import { Loop } from '#x/Loop';
 import { Program } from '#x/Program';
 import { Throw } from '#x/Throw';
 import { Try } from '#x/Try';
+import { UniversalPrelude } from '#x/UniversalPrelude';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -139,6 +140,35 @@ export class AstReader {
    */
   static readProgram(value) {
     return AstReader.#checked(AstReader.#node(value, [], 'program'));
+  }
+
+  /**
+   * Gets the names a program's body declares at the program's top: a
+   * block's own declarations (its `vars` and `funcs`); and for a top-level
+   * program's function (whose first parameter is the emit function,
+   * `Function.EMIT_NAME`), its parameters and its body block's. Any other
+   * function's parameters and body are a scope inside the program's.
+   *
+   * @param {FlanNode} body The program's body.
+   * @returns {Array<string>} The names.
+   */
+  static #topNamesOf(body) {
+    /** @type {Array<string>} */
+    const result = [];
+    let   block  = body;
+
+    if ((body instanceof Function)
+        && (body.params[0]?.name === Function.EMIT_NAME)) {
+      result.push(...body.params.map((p) => p.name));
+      block = body.expr;
+    }
+
+    if (block instanceof Block) {
+      result.push(...block.vars.map((v) => v.name));
+      result.push(...block.funcs.map((f) => /** @type {string} */ (f.name)));
+    }
+
+    return result;
   }
 
   /**
@@ -724,13 +754,14 @@ export class AstReader {
         }
 
         const body       = expr('body');
+        const free       = FreeVariables.of(body);
         const namespaces = new Set(imports.flatMap(
           (i) => (i.namespace === null) ? [] : [i.namespace]));
 
         // A namespace's name is no value: nothing binds it, and a reference
         // to it in the body is an error, as it is in a program's text.
         if (namespaces.size !== 0) {
-          const used = FreeVariables.of(body).find((n) => namespaces.has(n));
+          const used = free.find((n) => namespaces.has(n));
 
           if (used !== undefined) {
             throw FlanAstErrors.namespaceAsValue(
@@ -738,7 +769,27 @@ export class AstReader {
           }
         }
 
-        return Program.of(imports, body, span);
+        // A name the program declares at its top (its body's own, or the
+        // parameters of a top-level program's function) may not be an
+        // import's, its own or the universal prelude's, as in a program's
+        // text: that is "declared twice", not a binding which hides the
+        // import.
+        for (const name of AstReader.#topNamesOf(body)) {
+          if (names.has(name) || UniversalPrelude.has(name)) {
+            throw FlanAstErrors.declaredTwice(
+              FlanAstErrors.pathText(at('body')), name);
+          }
+        }
+
+        // The universal prelude: of its names, those the body uses free and
+        // the program's own imports do not declare, the reader supplies, as
+        // a parse of the program's text would have. (A parse writes the
+        // ones it uses into the AST, as imports like these.)
+        const universal = UniversalPrelude.importOfUsed(free, names);
+
+        return Program.of(
+          (universal === null) ? imports : [universal, ...imports],
+          body, span);
       }
 
       case 'Literal': {

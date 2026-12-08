@@ -1,6 +1,6 @@
 import { FlanSyntaxError } from '@this/error';
 import {
-  FlanAst, FreeVariables, IgnoredResults, Import, Program
+  FlanAst, FreeVariables, IgnoredResults, Import, Program, UniversalPrelude
 } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
@@ -83,8 +83,9 @@ export class FlanParser {
    * @param {?string} [item] The name the value the program runs against is
    *   bound to, or `null` (the default) if it runs against none.
    * @param {ReadonlyArray<Import>} [prelude] Imports the program has without
-   *   writing them, before its own (a command-line program's prelude), or
-   *   none (the default); see {@link #parseEvalProgram}.
+   *   writing them, after the universal prelude's (see {@link
+   *   #preludeOf}) and before its own: a command-line program's prelude,
+   *   or none (the default); see {@link #parseEvalProgram}.
    * @returns {Program} The parsed program, whose body is a `Function`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid top-level program.
@@ -92,11 +93,12 @@ export class FlanParser {
   static parseTopLevelProgram(source, path = null, item = null,
       prelude = []) {
     const parser     = new LanguageParser(source, path);
+    const whole      = FlanParser.#preludeOf(prelude);
     /** @type {Array<Import>} */
     const imports    = [];
     const statements = [];
 
-    parser.openImports((item === null) ? [] : [item], prelude);
+    parser.openImports((item === null) ? [] : [item], whole);
     parser.skipToStatement();
 
     for (;;) {
@@ -124,7 +126,7 @@ export class FlanParser {
       FlanParser.#spanCovering(statements), item);
 
     return FlanParser.#rooted(parser,
-      Program.of(FlanParser.#importsOf(parser, prelude, imports, body), body,
+      Program.of(FlanParser.#importsOf(parser, whole, imports, body), body,
         span),
       path);
   }
@@ -132,7 +134,8 @@ export class FlanParser {
   /**
    * Parses the text of a program as `flan` runs one, per the manual's Flan
    * page: its imports, if it has any, and then a block without its braces
-   * (see {@link #parseBlock}), the program's body.
+   * (see {@link #parseBlock}), the program's body. Its prelude is the
+   * universal one (see {@link #preludeOf}).
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
@@ -147,15 +150,16 @@ export class FlanParser {
    */
   static parseProgram(source, path = null, options = {}) {
     const parser = new LanguageParser(source, path, options);
+    const whole  = FlanParser.#preludeOf([]);
 
-    parser.openImports();
+    parser.openImports([], whole);
 
     const parsed = parser.parseBlockBody(null);
-
     const body   = FlanParser.#blockOf(parser, parsed);
 
     return FlanParser.#rooted(parser,
-      FlanParser.#programOf(parser.importsWithRefs(parsed.imports),
+      FlanParser.#programOf(
+        FlanParser.#importsOf(parser, whole, parsed.imports, body),
         parsed.imports, body),
       path);
   }
@@ -191,19 +195,20 @@ export class FlanParser {
    * #parseProgram} does, but with a body which is one expression if the
    * program, after its imports, is a single statement which is an
    * expression, with no `;` and no `=>`, and a block otherwise. For `flan
-   * --eval`, which prints the expression's value, or the block's. A prelude,
-   * if given, is imports the program has without writing them, as a
-   * command-line program has its context's: they are the first of the
-   * program's imports, and declared as its own are, so that the program
-   * may not declare their names again; a namespace import among them binds
-   * what the program's references to it name, as the program's own do.
+   * --eval`, which prints the expression's value, or the block's. A prelude
+   * is imports the program has without writing them: the universal one
+   * (see {@link #preludeOf}), and the given one, if any, as a command-line
+   * program has its context's. They are the first of the program's
+   * imports, and declared as its own are, so that the program may not
+   * declare their names again; a namespace import among them binds what
+   * the program's references to it name, as the program's own do.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @param {ReadonlyArray<Import>} [prelude] The prelude's imports, in
-   *   order, or none (the default).
+   * @param {ReadonlyArray<Import>} [prelude] The given prelude's imports,
+   *   in order, or none (the default).
    * @returns {Program} The parsed program, whose body is the expression or
    *   the `Block`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
@@ -211,8 +216,9 @@ export class FlanParser {
    */
   static parseEvalProgram(source, path = null, prelude = []) {
     const parser = new LanguageParser(source, path);
+    const whole  = FlanParser.#preludeOf(prelude);
 
-    parser.openImports([], prelude);
+    parser.openImports([], whole);
 
     const parsed = parser.parseBlockBody(null);
     const { imports, statements, result, separated } = parsed;
@@ -225,7 +231,7 @@ export class FlanParser {
 
     return FlanParser.#rooted(parser,
       FlanParser.#programOf(
-        FlanParser.#importsOf(parser, prelude, imports, body), imports, body),
+        FlanParser.#importsOf(parser, whole, imports, body), imports, body),
       path);
   }
 
@@ -291,6 +297,18 @@ export class FlanParser {
     }
 
     return result;
+  }
+
+  /**
+   * Gets the whole prelude of a program parse: the universal prelude's
+   * imports (`UniversalPrelude`), which every program has, then the given
+   * prelude's.
+   *
+   * @param {ReadonlyArray<Import>} prelude The given prelude's imports.
+   * @returns {Array<Import>} The whole prelude's imports, in order.
+   */
+  static #preludeOf(prelude) {
+    return [...UniversalPrelude.IMPORTS, ...prelude];
   }
 
   /**

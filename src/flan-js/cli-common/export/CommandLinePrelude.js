@@ -8,10 +8,14 @@ import { Import, Vat } from '@this/flan';
  * so that a one-liner stays short. They are imports of the program's like
  * any it writes, the first of its imports: an import of every name the
  * vat's `cap:` binds; of `intrinsics` from `core:intrinsics`; and the
- * namespace imports `base`, `dataFormats`, `errors`, and `tty`, of
- * `core:base`, `core:dataFormats`, `core:errors`, and `core:tty`. So the
- * program may not declare one of their names again, and they are in the
- * program's AST. A program from a file (or one given as an AST) has none.
+ * namespace imports `base`, `dataFormats`, `errors`, `implementation`, and
+ * `tty`, of `core:base`, `core:dataFormats`, `core:errors`,
+ * `core:implementation`, and `core:tty`. So the program may not declare one
+ * of their names again, and its AST has the ones it uses. They follow the
+ * universal prelude's imports (`UniversalPrelude`, the data types' classes
+ * and `Object`), which every program has, from a file or a command line,
+ * and which a parse supplies itself. A program from a file (or one given
+ * as an AST) has only the universal prelude.
  */
 export class CommandLinePrelude {
   // @defaultConstructor

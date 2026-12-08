@@ -85,8 +85,8 @@ describe('preparing imports', () => {
     const sources = ImportSources.CORE.with('my:thing',
       new FabricRecord([['n', new FabricInt(7n)]]));
     const result  = FlanRuntime.prepareProgram(
-      parse('import { n } from my:thing\nimport { Base } from core:base\n'
-        + '=> [n, Base]'),
+      parse('import { n } from my:thing\nimport { Breaker } from core:base\n'
+        + '=> [n, Breaker]'),
       { sources })
       .evaluate(Environment.EMPTY);
 
@@ -129,7 +129,7 @@ describe('imports of a top-level program', () => {
 
   test('binds them around the program\'s function, for every value', () => {
     const program = FlanParser.parseTopLevelProgram(
-      'import { Base } from core:base\n[it, Base]', 'test', 'it');
+      'import { Breaker } from core:base\n[it, Breaker]', 'test', 'it');
     const results = runAll(program, [new FabricInt(1n), new FabricInt(2n)]);
 
     expect(results.map((r) => /** @type {*} */ (r).length))

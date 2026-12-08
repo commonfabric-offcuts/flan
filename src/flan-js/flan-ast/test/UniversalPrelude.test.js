@@ -1,0 +1,144 @@
+import { Fval1Parser } from '@this/codec-fval1';
+import { FlanAstError } from '@this/error';
+import { FlanAst, Import, Program, UniversalPrelude } from '@this/flan-ast';
+
+/**
+ * Reads FVAL1 text as an AST whose root is a `Program`.
+ *
+ * @param {string} text The text.
+ * @returns {Program} The program.
+ */
+const readProgram = (text) =>
+  /** @type {Program} */ (FlanAst.programFromValue(Fval1Parser.parseOne(text)));
+
+/**
+ * Gets the text of a `Program` AST whose body is a block of the given
+ * declared names and result reference.
+ *
+ * @param {object} options The parts.
+ * @param {string} [options.imports] The `imports` field's text, if any.
+ * @param {Array<string>} [options.vars] The names its block declares.
+ * @param {string} options.result The name its block's result refers to.
+ * @returns {string} The text.
+ */
+const programText = ({ imports = '', vars = [], result }) => {
+  const varsText = (vars.length === 0)
+    ? ''
+    : ', vars: [' + vars.map((n) =>
+      `#core.flan.ast.VarDef@1 { name: @${n}, `
+        + 'expr: #core.flan.ast.Literal@1 { value: 1 } }').join(', ') + ']';
+
+  return '#core.flan.ast.Program@1 { '
+    + (imports ? `imports: [${imports}], ` : '')
+    + 'body: #core.flan.ast.Block@1 { statements: []' + varsText
+    + `, result: #core.flan.ast.VarRef@1 { name: @${result} } } }`;
+};
+
+describe('UniversalPrelude', () => {
+  test('names the bases, the data types\' classes, `Error`, and `Function`',
+    () => {
+      expect(UniversalPrelude.NAMES).toStrictEqual([
+        'Base', 'Value', 'Object',
+        'Array', 'Blob', 'Boolean', 'Float', 'Hash', 'Int', 'Null', 'Pickle',
+        'Quant', 'Record', 'String', 'Symbol', 'Undefined',
+        'Error', 'Function'
+      ]);
+      expect(Object.isFrozen(UniversalPrelude.NAMES)).toBe(true);
+    });
+
+  test('is one import of every name from `core:base`, without a span', () => {
+    const [imp, ...rest] = UniversalPrelude.IMPORTS;
+
+    expect(rest).toStrictEqual([]);
+    expect(imp).toBeInstanceOf(Import);
+    expect(imp.source).toBe('core:base');
+    expect(imp.span).toBeNull();
+    expect(imp.bindings).toStrictEqual(
+      UniversalPrelude.NAMES.map((name) => ({ key: name, name })));
+  });
+
+  test.each`
+    name              | expected
+    ${'Int'}          | ${true}
+    ${'Error'}        | ${true}
+    ${'Base'}         | ${true}
+    ${'OutputStream'} | ${false}
+    ${'Iota'}         | ${false}
+    ${'int'}          | ${false}
+  `('`has($name)` is $expected', ({ name, expected }) => {
+    expect(UniversalPrelude.has(name)).toBe(expected);
+  });
+
+  describe('importOfUsed()', () => {
+    test('imports the used names, in the prelude\'s order', () => {
+      const imp = /** @type {Import} */ (UniversalPrelude.importOfUsed(
+        ['x', 'String', 'Int', 'OutputStream'], new Set()));
+
+      expect(imp.source).toBe('core:base');
+      expect(imp.bindings).toStrictEqual([
+        { key: 'Int', name: 'Int' }, { key: 'String', name: 'String' }]);
+    });
+
+    test('leaves out a name already declared', () => {
+      const imp = /** @type {Import} */ (UniversalPrelude.importOfUsed(
+        ['String', 'Int'], new Set(['Int'])));
+
+      expect(imp.bindings).toStrictEqual([{ key: 'String', name: 'String' }]);
+    });
+
+    test('is `null` when it would bind no name', () => {
+      expect(UniversalPrelude.importOfUsed(['x'], new Set())).toBeNull();
+      expect(UniversalPrelude.importOfUsed(['Int'], new Set(['Int'])))
+        .toBeNull();
+    });
+  });
+});
+
+describe('the universal prelude in a program read from data', () => {
+  test('supplies the imports the body uses free', () => {
+    const program = readProgram(programText({ result: 'Float' }));
+
+    expect(program.imports.map((i) => [i.source, i.bindings])).toStrictEqual(
+      [['core:base', [{ key: 'Float', name: 'Float' }]]]);
+  });
+
+  test('supplies none when the body uses none', () => {
+    const program = readProgram(programText({ vars: ['a'], result: 'a' }));
+
+    expect(program.imports).toStrictEqual([]);
+  });
+
+  test('supplies none the program\'s own imports declare', () => {
+    const program = readProgram(programText({
+      imports: '#core.flan.ast.Import@1 { source: "core:base", '
+        + 'bindings: [{ key: @Float, name: @Float }] }',
+      result: 'Float'
+    }));
+
+    expect(program.imports.length).toBe(1);
+    expect(program.imports[0].bindings).toStrictEqual(
+      [{ key: 'Float', name: 'Float' }]);
+  });
+
+  test('is an error for a declaration of one of its names at the top', () => {
+    expect(() => readProgram(programText({ vars: ['Float'], result: 'Float' })))
+      .toThrow(new FlanAstError('At `body`: Cannot declare `Float` twice.'));
+  });
+
+  test('is an error for a declaration of a name the program imports', () => {
+    expect(() => readProgram(programText({
+      imports: '#core.flan.ast.Import@1 { source: "cap:", '
+        + 'bindings: [{ key: @stdout, name: @stdout }] }',
+      vars: ['stdout'],
+      result: 'stdout'
+    }))).toThrow(new FlanAstError('At `body`: Cannot declare `stdout` twice.'));
+  });
+
+  test('allows a function body (not a top-level program\'s) to bind one', () => {
+    const program = readProgram('#core.flan.ast.Program@1 { '
+      + 'body: #core.flan.ast.Function@1 { params: [{ name: @Int, '
+      + 'kind: @required }], expr: #core.flan.ast.VarRef@1 { name: @Int } } }');
+
+    expect(program.imports).toStrictEqual([]);
+  });
+});

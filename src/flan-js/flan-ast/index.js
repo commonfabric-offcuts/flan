@@ -14,6 +14,7 @@ export { Loop } from '#x/Loop';
 export { Program } from '#x/Program';
 export { Throw } from '#x/Throw';
 export { Try } from '#x/Try';
+export { UniversalPrelude } from '#x/UniversalPrelude';
 export { VarDef } from '#x/VarDef';
 export { VarRef } from '#x/VarRef';
 export { VarSet } from '#x/VarSet';

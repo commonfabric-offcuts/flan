@@ -111,7 +111,7 @@ describe('FlanAst.fromValue()', () => {
 
     test('a top-level program, a `Program` of a `Function`', () => {
       const ast  = FlanParser.parseTopLevelProgram(
-        'import { Base } from core:base\nconst a = 1; a; ?a', 'p', 'it');
+        'import { Breaker } from core:base\nconst a = 1; a; ?a', 'p', 'it');
       const read = FlanAst.fromValue(Fval1Parser.parseOne(
         Fval1Stringifier.stringify(ast)));
 
@@ -122,7 +122,7 @@ describe('FlanAst.fromValue()', () => {
 
     test('a program as `flan` runs one, a `Program` of a `Block`', () => {
       const ast  = FlanParser.parseProgram(
-        'import { Base } from core:base\n=> Base', 'p');
+        'import { Breaker } from core:base\n=> Breaker', 'p');
       const read = FlanAst.programFromValue(Fval1Parser.parseOne(
         Fval1Stringifier.stringify(ast)));
 
