@@ -9,12 +9,12 @@ saying what went wrong (the error's data: the system's problems are tagged
 likes); its **stack**, the frames which were being evaluated where the
 error was made; and its **cause**, the error it wraps, if any.
 
-```
-try { <body> } catch (<name>) { <handler> } finally { <block> }
-try { <body> } catch { <handler> }
-throw <error-or-problem>
-throw { <problem>, cause: <error>, stack: <frames> }
-```
+<pre>
+try { <i>body</i> } catch (<i>name</i>) { <i>handler</i> } finally { <i>block</i> }
+try { <i>body</i> } catch { <i>handler</i> }
+throw <i>error-or-problem</i>
+throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
+</pre>
 
 * **`try` is an expression.** It evaluates its body and produces what the
   body produces, value or `void`. If the body throws an `Error`, and there is
