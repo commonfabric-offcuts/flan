@@ -1,7 +1,7 @@
 import { FlanParser } from '@this/flan-parse';
 import {
-  Block, Call, Class, Function as FunctionNode, If, Intrinsics, Loop, Throw,
-  Try, VarDef
+  Block, Call, Class, Function as FunctionNode, If, Import, Intrinsics, Loop,
+  Throw, Try, VarDef
 } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 
@@ -15,7 +15,7 @@ import { ReservedWords } from '#x/ReservedWords';
  */
 const KEYWORDS = [
   ...BaseValueParser.RESERVED_WORDS,
-  VarDef.KEYWORD, VarDef.LET_KEYWORD,
+  Import.KEYWORD, VarDef.KEYWORD, VarDef.LET_KEYWORD,
   If.KEYWORD, If.ELSE_KEYWORD,
   Block.KEYWORD, Block.BREAKER_KEYWORD,
   Loop.WHILE_KEYWORD, Loop.BREAK_KEYWORD, Loop.CONTINUE_KEYWORD,
@@ -37,7 +37,7 @@ describe('ReservedWords', () => {
       expect(ReservedWords.has(word)).toBe(true);
     }
 
-    for (const word of ['it', 'x', 'import', 'from', 'constructor', 'emit']) {
+    for (const word of ['it', 'x', 'from', 'constructor', 'emit']) {
       expect(ReservedWords.has(word)).toBe(false);
     }
   });

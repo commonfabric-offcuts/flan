@@ -32,7 +32,7 @@ list of them; the implementation's list is checked against it.
 | Kind | Words |
 |---|---|
 | Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void` |
-| Statements and keyword forms | `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
+| Statements and keyword forms | `import`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
 | Construction and classes | `new`, `class`, `final`, `public`, `this` |
 | Operator words | `as`, `instanceof` |
@@ -271,9 +271,8 @@ delimiter and every comment ends the statement it follows and stands for a
 line break is
 whitespace. An `import` comes only at the top of a program: first in a
 `topLevelProgram`, or first in a block without braces, as `flan` runs one
-(see [imports](./imports.md#imports)), never in a `block`; `import` begins one
-only
-directly followed by a `{` or a word, and is not a reserved word. In a
+(see [imports](./imports.md#imports)), never in a `block`; `import` is a
+reserved word. In a
 `binding`, the `identifier` after the `:`, or the only one, is the name
 bound, which is not a reserved word; so is a namespace import's
 `identifier`, the namespace's name. A `namespaceRef` is a `variable` which

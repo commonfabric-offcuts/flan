@@ -2,6 +2,11 @@ Changelog
 ==
 ## Unreleased
 
+* **Reserved words**: one list (`ReservedWords` in `flan-parse`), shown as
+  one table on the manual's grammar page and checked against it. `import`
+  is now a reserved word: it names nothing, every statement beginning with
+  it is an import, and elsewhere it is the misplaced-import error.
+
 * **Classes**: a class statement, `class Point { ... }` (or `final class`),
   defines a class under `Object`, wherever a function statement may stand.
   Its members are `const` instance variables, each with an optional

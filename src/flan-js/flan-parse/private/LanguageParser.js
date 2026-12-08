@@ -1338,22 +1338,13 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Tells whether a statement's first token, just read, begins an import:
-   * the word `import` followed by a `{`. (`import` is no reserved word; it
-   * is a variable's name elsewhere.)
+   * the word `import`, a reserved word, which nothing else begins with.
    *
    * @param {Token} first The token.
    * @returns {boolean} Whether it begins an import.
    */
   #isImportStart(first) {
-    if ((first.kind !== 'word') || (first.text !== Import.KEYWORD)) {
-      return false;
-    }
-
-    const next = this._prot_peek();
-
-    // `import` is no reserved word, but a variable named `import` followed
-    // by a word is no expression, so the two begin a namespace import.
-    return next.isPunctuation('{') || (next.kind === 'word');
+    return (first.kind === 'word') && (first.text === Import.KEYWORD);
   }
 
   /**
@@ -3783,6 +3774,10 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseThrowRest(token, inList, closer, commaEnds);
         } else if (token.text === Call.NEW_KEYWORD) {
           return this.#parseNewRest(token);
+        } else if (token.text === Import.KEYWORD) {
+          // An import begins a statement at a program's top; anywhere an
+          // operand is wanted, it is misplaced.
+          throw FlanSyntaxError.importNotAtTop(token.location);
         } else if (token.text === Class.THIS_NAME) {
           if (!this.#thisAllowed) {
             throw FlanSyntaxError.thisNotAllowed(token.location);
