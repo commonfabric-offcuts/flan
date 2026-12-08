@@ -25,7 +25,6 @@ Changelog
   Like the command-line prelude's, its imports are the program's own: a
   program which declares or imports one of the names again at its top gets
   the usual "declared twice" error, and the AST has the ones it uses.
-=======
 * **Doc comments**: a run of three or more `-`, ending its line, opens a
   doc comment, laid out as a multi-line string is (dashes for the quotes),
   whose text is raw Markdown in spirit. One documents the file (first, with
