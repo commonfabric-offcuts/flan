@@ -117,7 +117,7 @@ export class FreeVariables {
         // In a class's code, `this`, `class` (the target of the calls
         // `class.<name>`, which `ClassChecks` says what of the class's code
         // may make and what they may reach), the instance variables, the
-        // helper functions, the class variables, and the static helper
+        // helper functions, the static variables, and the static helper
         // functions are bound; the class's own name is bound where its
         // statement is (among a block's `funcs`).
         const inner = new FreeVariables();

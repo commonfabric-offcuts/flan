@@ -11,18 +11,18 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * @typedef {{ name: string, opt?: boolean, expr?: FlanExpression,
- *   doc?: string }} ClassVar
+ *   doc?: string }} MemberVar
  * One instance variable of a class: its name; whether it may hold `void`
  * (`const ?x`); its initializer, if it has one; and its doc comment's text,
- * if it has one and the parser kept it. A class variable (`static const`) is
+ * if it has one and the parser kept it. A static variable (`static const`) is
  * the same, but always has an initializer.
  */
 
 /**
- * @typedef {{ staticVars?: ReadonlyArray<ClassVar>,
+ * @typedef {{ staticVars?: ReadonlyArray<MemberVar>,
  *   staticMethods?: ReadonlyArray<FlanFunction>,
  *   staticFuncs?: ReadonlyArray<FlanFunction> }} ClassStatics
- * A class's static members, for {@link Class.of}: its class variables, its
+ * A class's static members, for {@link Class.of}: its static variables, its
  * static methods, and its static helper functions, each list empty if
  * omitted.
  */
@@ -44,7 +44,7 @@ import { AstPayload } from '#p/AstPayload';
  *   answer to, by name.
  * * Its helper functions (`instanceFuncs`), each a named `Function`:
  *   functions bound to each object, which the class's code calls by name.
- * * Its static members, the class's own: its class variables
+ * * Its static members, the class's own: its static variables
  *   (`staticVars`, the `static const` declarations, each with an
  *   initializer), its static methods (`staticMethods`, the class object's
  *   own methods), and its static helper functions (`staticFuncs`, bound to
@@ -54,7 +54,7 @@ import { AstPayload } from '#p/AstPayload';
  * `this` is the object (a reference to the name `this`), and an instance
  * variable's or a helper function's name refers to it. In the class's
  * static code (its static methods and static helper functions, and its
- * class variables' initializers), `this` is the class, and a class
+ * static variables' initializers), `this` is the class, and a static
  * variable's or a static helper function's name refers to it. What the
  * parser and the AST reader check of a class (that every instance variable
  * is assigned exactly once by its constructor, among other things) is
@@ -76,7 +76,7 @@ export class Class extends FabricPickle {
   /** @type {string} The name. */
   #name;
 
-  /** @type {ReadonlyArray<ClassVar>} The instance variables. */
+  /** @type {ReadonlyArray<MemberVar>} The instance variables. */
   #instanceVars;
 
   /** @type {?FlanFunction} The constructor, or `null` for none. */
@@ -94,7 +94,7 @@ export class Class extends FabricPickle {
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
 
-  /** @type {ReadonlyArray<ClassVar>} The class variables. */
+  /** @type {ReadonlyArray<MemberVar>} The static variables. */
   #staticVars;
 
   /** @type {ReadonlyArray<FlanFunction>} The static methods. */
@@ -108,7 +108,7 @@ export class Class extends FabricPickle {
    * directly.
    *
    * @param {string} name The name.
-   * @param {ReadonlyArray<ClassVar>} instanceVars The instance variables.
+   * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
    * @param {?FlanFunction} constructorFunction The constructor, or `null`
    *   for none.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
@@ -240,7 +240,7 @@ export class Class extends FabricPickle {
   }
 
   /**
-   * @returns {boolean} Whether the class has any static members (class
+   * @returns {boolean} Whether the class has any static members (static
    * variables, static methods, or static helper functions).
    */
   get hasStatics() {
@@ -259,7 +259,7 @@ export class Class extends FabricPickle {
     return this.#instanceMethods;
   }
 
-  /** @returns {ReadonlyArray<ClassVar>} The instance variables. */
+  /** @returns {ReadonlyArray<MemberVar>} The instance variables. */
   get instanceVars() {
     return this.#instanceVars;
   }
@@ -294,7 +294,7 @@ export class Class extends FabricPickle {
     return this.#staticMethods;
   }
 
-  /** @returns {ReadonlyArray<ClassVar>} The class variables. */
+  /** @returns {ReadonlyArray<MemberVar>} The static variables. */
   get staticVars() {
     return this.#staticVars;
   }
@@ -336,7 +336,7 @@ export class Class extends FabricPickle {
    * Makes a class statement.
    *
    * @param {string} name The name.
-   * @param {ReadonlyArray<ClassVar>} instanceVars The instance variables.
+   * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
    * @param {?FlanFunction} constructorFunction The constructor, or `null`
    *   for none.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
@@ -360,14 +360,14 @@ export class Class extends FabricPickle {
   }
 
   /**
-   * Checks the instance variables or the class variables, and gives them
+   * Checks the instance variables or the static variables, and gives them
    * frozen.
    *
    * @param {*} vars The variables.
    * @param {string} argName The name of the argument, for an error.
    * @param {boolean} needsExpr Whether each must have an initializer (as a
-   *   class variable does).
-   * @returns {ReadonlyArray<ClassVar>} The same, checked and frozen.
+   *   static variable does).
+   * @returns {ReadonlyArray<MemberVar>} The same, checked and frozen.
    */
   static #checkVars(vars, argName, needsExpr) {
     const what = `array of \`{ name: string, opt?: boolean, `
@@ -393,7 +393,7 @@ export class Class extends FabricPickle {
 
       names.add(name);
 
-      /** @type {ClassVar} */
+      /** @type {MemberVar} */
       const checked = { name };
 
       if (opt) {
@@ -416,7 +416,7 @@ export class Class extends FabricPickle {
    * Makes the value of a class's `instanceVars` or `staticVars` field: an
    * `array` of records `{ name, opt?, expr?, doc? }`.
    *
-   * @param {ReadonlyArray<ClassVar>} vars The variables.
+   * @param {ReadonlyArray<MemberVar>} vars The variables.
    * @returns {import('@this/data-model').FabricArray} The value.
    */
   static #varsValueOf(vars) {

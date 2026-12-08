@@ -306,7 +306,7 @@ name alike. A `primary` which is `this` is in a `classStmt`'s
 statement, not a `classStmt`; it is the getter call or, with arguments,
 the method call that `postfixed "." name` (`"(" arguments? ")"`) is, and
 no `=` follows it. Which of the class's code it may be in, and what its
-`name` may reach (a method of the class object, or a class variable or
+`name` may reach (a method of the class object, or a static variable or
 static helper function, of the nearest `classStmt` around it), are among
 the rules checked of the parsed `classStmt`. A `classStmt` stands where a `functionStmt`
 may; its `member`s are each on a line of their own or ended by a `;`

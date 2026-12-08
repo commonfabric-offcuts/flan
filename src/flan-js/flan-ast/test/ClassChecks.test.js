@@ -215,10 +215,10 @@ describe('ClassChecks.firstOf(), of static members', () => {
     ['a static method twice',
       { staticMethods: [named('m', lit(1)), named('m', lit(2))] },
       'Cannot define static method `m` twice.'],
-    ['a static method named like a class variable',
+    ['a static method named like a static variable',
       { staticVars: [{ name: 'm', expr: lit(1) }],
         staticMethods: [named('m', lit(1))] },
-      'Cannot name static method `m` like a class variable.'],
+      'Cannot name static method `m` like a static variable.'],
     ['a static method every class has',
       { staticMethods: [named('superclass', lit(1))] },
       'Cannot define static method `superclass`: every class has a method '
@@ -239,19 +239,19 @@ describe('ClassChecks.firstOf(), of static members', () => {
       { staticMethods: [sMethod('get g', [param('a')])] },
       'Cannot define getter `"get g"` with parameters: a getter call passes '
         + 'none.'],
-    ['a class variable used before its initializer',
+    ['a static variable used before its initializer',
       { staticVars: [{ name: 'a', expr: ref('b') },
         { name: 'b', expr: lit(1) }] },
-      'Cannot use class variable `b` in an initializer before it has a '
+      'Cannot use static variable `b` in an initializer before it has a '
         + 'value.'],
-    ['a class variable used in its own initializer',
+    ['a static variable used in its own initializer',
       { staticVars: [{ name: 'a', expr: ref('a') }] },
-      'Cannot use class variable `a` in an initializer before it has a '
+      'Cannot use static variable `a` in an initializer before it has a '
         + 'value.'],
-    ['a class variable assigned',
+    ['a static variable assigned',
       { staticVars: [{ name: 'a', expr: lit(1) }],
         staticMethods: [named('m', block([set('a', lit(2))]))] },
-      'Cannot assign to class variable `a`.']
+      'Cannot assign to static variable `a`.']
   ])('finds %s', (label_unused, statics, message) => {
     expect(messageOf(sCls(statics))).toBe(message);
   });
@@ -267,12 +267,12 @@ describe('ClassChecks.firstOf(), of static members', () => {
       staticFuncs: [named('h', lit(1))] };
 
     expect(messageOf(sCls(statics, [], [named('m', ref('k'))])))
-      .toBe('Cannot use class variable `k` outside the class\'s static code.');
+      .toBe('Cannot use static variable `k` outside the class\'s static code.');
     expect(messageOf(sCls(statics, [], [], [named('f', ref('h'))])))
       .toBe('Cannot use static helper function `h` outside the class\'s '
         + 'static code.');
     expect(messageOf(sCls(statics, [{ name: 'x', expr: ref('k') }])))
-      .toBe('Cannot use class variable `k` outside the class\'s static code.');
+      .toBe('Cannot use static variable `k` outside the class\'s static code.');
   });
 
   test('finds the class\'s code naming an object\'s side', () => {
@@ -315,16 +315,16 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('finds one reaching nothing', () => {
       expect(messageOf(sCls(statics, [], [named('m', get('class', 'z'))])))
-        .toBe('Cannot use `class.z`: class `C` has no static method, class '
+        .toBe('Cannot use `class.z`: class `C` has no static method, static '
           + 'variable, or static helper function `z`.');
       expect(messageOf(sCls(statics, [], [named('m', call('C', 'z'))])))
-        .toBe('Cannot use `C.z`: class `C` has no static method, class '
+        .toBe('Cannot use `C.z`: class `C` has no static method, static '
           + 'variable, or static helper function `z`.');
       expect(messageOf(sCls(statics, [], [named('m', call('class', 'k'))])))
-        .toBe('Cannot use `class.k`: class `C` has no static method, class '
+        .toBe('Cannot use `class.k`: class `C` has no static method, static '
           + 'variable, or static helper function `k`.');
       expect(messageOf(cls([], null, [named('m', get('class', 'k'))])))
-        .toBe('Cannot use `class.k`: class `C` has no static method, class '
+        .toBe('Cannot use `class.k`: class `C` has no static method, static '
           + 'variable, or static helper function `k`.');
     });
 
@@ -346,10 +346,10 @@ describe('ClassChecks.firstOf(), of static members', () => {
           + '`class.<name>`.');
     });
 
-    test('finds a class variable named before it has a value', () => {
+    test('finds a static variable named before it has a value', () => {
       expect(messageOf(sCls({ staticVars: [{ name: 'a', expr: get('C', 'b') },
         { name: 'b', expr: lit(1) }] })))
-        .toBe('Cannot use class variable `b` in an initializer before it has '
+        .toBe('Cannot use static variable `b` in an initializer before it has '
           + 'a value.');
     });
 
@@ -372,7 +372,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)])))
-        .toBe('Cannot use `C.z`: class `C` has no static method, class '
+        .toBe('Cannot use `C.z`: class `C` has no static method, static '
           + 'variable, or static helper function `z`.');
     });
   });

@@ -282,7 +282,7 @@ of `staticVars` to a variable of its own (the class's slot of it), and each of
 that scope as a `Function` would be, bound to the class under its name; and,
 once every class of the `funcs` is that far, each of
 `staticVars`' `expr`s evaluated in that scope, in order, and assigned to its
-class variable, class by class in the order of the `funcs`. The class's `op
+static variable, class by class in the order of the `funcs`. The class's `op
 new` makes an object of it: a new object (taking the next `iota` sequence
 number, named `name` too); a scope inside the one its objects' code runs in,
 in which `this` is bound to the object (and `class` to the class), each
@@ -312,7 +312,7 @@ given. With no `constructor`, `new` takes no arguments.
   public methods. Not present if there are none.
 * `instanceFuncs`: an `array` of `Function`s, each with a `name`, the helper
   functions. Not present if there are none.
-* `staticVars`: an `array` of `record`s, the class variables, in order, each
+* `staticVars`: an `array` of `record`s, the static variables, in order, each
   as in `instanceVars` but with `expr` always present. Not present if there are
   none.
 * `staticMethods`: an `array` of `Function`s, each with a `name`, the
@@ -340,7 +340,7 @@ reference](./classes.md#class-side-references), resolved from the class's
 members: one whose `name` is a method of the class object (one of
 `staticMethods`, one every class has, or an operator's, `op ...`) is that
 call; otherwise a `Call` of `get <x>`, with no arguments, gives the value of
-the class variable `<x>` or the static helper function `<x>`, and one of
+the static variable `<x>` or the static helper function `<x>`, and one of
 another `name` calls the static helper function of that name, with its
 arguments; anything else is an error. The rules of the
 [classes](./classes.md) page hold of them as they do of a class statement's
@@ -692,7 +692,7 @@ methods and intrinsics each form calls.
   is in the `Program`'s span alone, and the nodes inside it inherit it.
 * A [doc comment](./doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
-  function statement's `Function`, the `Class`, a class's instance or class
+  function statement's `Function`, the `Class`, a class's instance or static
   variable's record or method's, static method's, helper function's, or
   static helper function's `Function`, or the
   parameter's record), and only

@@ -291,7 +291,7 @@ describe('static members', () => {
       .toStrictEqual([10n, 20n, true]);
   });
 
-  test('the class holds its class variables as its state', () => {
+  test('the class holds its static variables as its state', () => {
     const cls = run(`${COUNTER}
 => Counter`);
 
@@ -402,13 +402,13 @@ describe('static members', () => {
       => new P().m(new P())`)).toThrow('Cannot get `.k` of `P`');
   });
 
-  test('a class variable read early through `class.` is a runtime error', () => {
+  test('a static variable read early through `class.` is a runtime error', () => {
     expect(() => run('class A { static const a = new A().f(); '
       + 'static const b = 1; public f() => class.b }')).toThrow(
-      'Cannot use class variable `b` of class `A` before it is initialized.');
+      'Cannot use static variable `b` of class `A` before it is initialized.');
   });
 
-  test('a class variable read early is a runtime error', () => {
+  test('a static variable read early is a runtime error', () => {
     const text = `
       class A {
         static const a = A.f()
@@ -419,7 +419,7 @@ describe('static members', () => {
 
     expect(() => run(text)).toThrow(FlanRuntimeError);
     expect(() => run(text)).toThrow(
-      'Cannot use class variable `b` of class `A` before it is initialized.');
+      'Cannot use static variable `b` of class `A` before it is initialized.');
   });
 
   test('a `void` read is still a `void` read, after a failed initializer', () => {
@@ -452,19 +452,19 @@ describe('static members', () => {
     ['class A { const x = 1; static public f() => x }',
       /in the class's static code/],
     ['class A { static const y = 1; public f() { y = 2 } }',
-      /Cannot assign to class variable `y`/],
+      /Cannot assign to static variable `y`/],
     ['const static = 1', /reserved word/],
     ['static', /except to begin a static member/],
     ['class A { static const y = 1; static public f() => class.y }',
       /Cannot use `class.y` in the class's static code/],
     ['class A { static const y = 1; public f() => class.z }',
-      /class `A` has no static method, class variable, or static helper function `z`/],
+      /class `A` has no static method, static variable, or static helper function `z`/],
     ['class A { static const y = 1; public f() => A.z }',
       /Cannot use `A.z`: class `A` has no static method/],
     ['class A { static const y = 1; public f() => class.y(1) }',
       /Cannot use `class.y`: class `A` has no static method/],
     ['class A { static const a = A.b; static const b = 1 }',
-      /Cannot use class variable `b` in an initializer before it has a value/],
+      /Cannot use static variable `b` in an initializer before it has a value/],
     ['class A { static fn h() => 1; static public h() => 2 }',
       /Cannot name static method `h` like a static helper function/],
     ['class A { static const y = 1; public f() { class.y = 2 } }',

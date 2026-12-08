@@ -14,7 +14,7 @@ import { Class } from '#x/Class';
  * A reference to a class in its own code (see {@link ClassRefs}): whether
  * it is written with `class` (rather than the class's name); what it
  * reaches; and the member's name (for a `method`, the method's whole name,
- * as the call names it; for the rest, the class variable's or static helper
+ * as the call names it; for the rest, the static variable's or static helper
  * function's name, or the name no member has).
  */
 
@@ -22,7 +22,7 @@ import { Class } from '#x/Class';
  * @typedef {'method'|'variable'|'helper'|'helperCall'|'unknown'}
  *   ClassRefKind
  * What a reference to a class in its own code reaches: a method of the
- * class object (`method`), which the call is, as written; a class
+ * class object (`method`), which the call is, as written; a static
  * variable's value (`variable`) or a static helper function (`helper`), in
  * place of a getter call the class object has no method for; a call of a
  * static helper function with the call's arguments (`helperCall`), in place
@@ -33,7 +33,7 @@ import { Class } from '#x/Class';
  * @typedef {{ part: *, at: ?Array<string|number>, isStatic: boolean }}
  *   ClassPart
  * One part of a class's code: the node, its path (or `null` while keeping
- * none), and whether it is the class's static code (a class variable's
+ * none), and whether it is the class's static code (a static variable's
  * initializer, a static method, a static helper function) rather than an
  * object's.
  */
@@ -49,7 +49,7 @@ import { Class } from '#x/Class';
  * * A call of a method the class object has (one of its static methods, or
  *   one every class has) is that call.
  * * A getter call, `<C>.x` (the method `get x`, with no arguments), for
- *   which the class object has no method, reaches the class variable or
+ *   which the class object has no method, reaches the static variable or
  *   static helper function `x`.
  * * A method call, `<C>.m(...)`, for which the class object has no method,
  *   calls the static helper function `m`.
@@ -122,7 +122,7 @@ export class ClassRefs {
   /**
    * Gets the parts of a class's code, in order: an object's (its instance
    * variables' initializers, its constructor, its methods, its helper
-   * functions), then the class's static code (its class variables'
+   * functions), then the class's static code (its static variables'
    * initializers, its static methods, its static helper functions).
    *
    * @param {Class} node The class statement.
@@ -251,7 +251,7 @@ export class ClassRefs {
 
   /**
    * Gets the references a class's code makes to the class which reach its
-   * private state (see the class's doc): those which reach a class
+   * private state (see the class's doc): those which reach a static
    * variable, a static helper function, or a call of one, in place of a
    * call of the class object's. This includes those made in the code of a
    * class inside it, by the class's name.

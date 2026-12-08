@@ -15,7 +15,7 @@ import { ClassExec } from '#p/ClassExec';
  * The executable form of a class's reference to itself which reaches its
  * private state (see `@this/flan-ast`'s `ClassRefs`): a getter call on
  * `class` or on the class's name, in the class's own code, for which the
- * class object has no method, which gives the class variable's value or the
+ * class object has no method, which gives the static variable's value or the
  * static helper function of that name instead. (A method call likewise is a
  * call of what this gives.) The resolution, from the class's body, is the
  * translation's, so that what the target evaluates to is the class, and
@@ -29,7 +29,7 @@ export class ClassStateExec {
   #member;
 
   /**
-   * @type {boolean} Whether the member is a class variable (rather than a
+   * @type {boolean} Whether the member is a static variable (rather than a
    * static helper function).
    */
   #isVariable;
@@ -42,7 +42,7 @@ export class ClassStateExec {
    *
    * @param {ExpressionExec} target The target, which evaluates to the class.
    * @param {string} member The member's name.
-   * @param {boolean} isVariable Whether the member is a class variable
+   * @param {boolean} isVariable Whether the member is a static variable
    *   (rather than a static helper function).
    * @param {?FlanSpan} span The span, or `null` for none.
    */
@@ -64,12 +64,12 @@ export class ClassStateExec {
   }
 
   /**
-   * Evaluates this: the class variable's value (or `null` for `void`, which
+   * Evaluates this: the static variable's value (or `null` for `void`, which
    * an optional one may hold), or the static helper function.
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The value, or `null` for `void`.
-   * @throws {FlanRuntimeError} Thrown if the class variable's initializer
+   * @throws {FlanRuntimeError} Thrown if the static variable's initializer
    *   has not yet run.
    */
   evaluateElseNull(env) {
@@ -87,7 +87,7 @@ export class ClassStateExec {
     const value = slot.value;
 
     if (value === null) {
-      // A class variable whose initializer has not yet run holds `void`
+      // A static variable whose initializer has not yet run holds `void`
       // until it has; reading it before is an error.
       const pending = ClassExec.pendingErrorOfSlotElseNull(slot);
 

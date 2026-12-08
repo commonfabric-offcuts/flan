@@ -30,14 +30,14 @@ Changelog
   value, which reach the class's private state where the class object has
   no such method: `class.x` calls the static getter `get x` if the class
   has one (or one every class has, `class.name`), and otherwise gives the
-  class variable or static helper function `x`; `class.m(...)` calls the
+  static variable or static helper function `x`; `class.m(...)` calls the
   static method `m`, or otherwise the static helper function `m`; anything
   else is a syntax error. So `class.count` calls a `static public "get
   count"()`, which it was an error to write before. Inside a class's body,
   the class's own name, where it refers to the class, works the same way,
   in its static code too and in a class inside it (`Outer.count`), as Java
   lets a nested class reach its outer class's private statics; outside the
-  body it is the ordinary getter call. A class variable named so in a class
+  body it is the ordinary getter call. A static variable named so in a static
   variable's initializer before it is initialized is a syntax error, as one
   named bare is. An assignment to `class.x` is ``Cannot assign to
   `class.x`.``; a `VarRef` named `class.<name>` is now an ordinary name.
@@ -59,29 +59,29 @@ Changelog
   object now all include `instanceof`, templates, and spreads.
 * **Static members and metaclasses**: a class's body may hold static
   members, each after the word `static` (now reserved), which always comes
-  first: class variables, `static const n = <expr>`, each with an
+  first: static variables, `static const n = <expr>`, each with an
   initializer, run once in order when the class statement is evaluated
   (after its run's names are bound); static methods, `static public
   origin() => ...`, the class object's own methods, a quoted name included
   (`static public "op as from"(v)`); and static helper functions, `static
-  fn h(...)`. In static code `this` is the class; it names the class
+  fn h(...)`. In static code `this` is the class; it names the static
   variables and static helper functions bare, and names no instance
-  variable or helper function, and an object's code names no class variable
+  variable or helper function, and an object's code names no static variable
   or static helper function. Every class, built-ins included, is the one
   instance of its own metaclass, `metaclass C` (`Int.class.name` is
   `@"metaclass Int"`), whose superclass is the metaclass of `C`'s
   superclass (`Class` for `Base`'s), and which is of the class `Class`: so
-  `Class.class` is now `metaclass Class`, not `Class`. A class variable read
+  `Class.class` is now `metaclass Class`, not `Class`. A static variable read
   before its initializer has run is a runtime error,
-  `core.problem.ClassVariableNotInitialized@1 { class, name }`. In an
-  object's code, a class-side reference, `class.<name>`, names a class
+  `core.problem.StaticVariableNotInitialized@1 { class, name }`. In an
+  object's code, a class-side reference, `class.<name>`, names a static
   variable, static helper function, or static method (`class.origin()`,
   bound to the class) of the class whose body it is in (the nearest,
   lexically, where `this.class` is the object's class), parsing to the
   `VarRef` of `class.<name>`; a static method is not named like a static
   helper function; it is a syntax error
   in static code, outside a class's body, or naming anything else, and
-  `class` alone is no value. The `Class` AST node gains `classVars`,
+  `class` alone is no value. The `Class` AST node gains `staticVars`,
   `staticMethods`, and `staticFuncs`. A class
   statement's metaclass takes the `iota` sequence number after its class's.
 * **Class getters and operators**: a class's public method may be named by

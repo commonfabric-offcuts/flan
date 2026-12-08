@@ -394,15 +394,15 @@ export class AstReader {
   /**
    * Reads a `Class`'s `instanceVars` or `staticVars`: records of `name`, and
    * optionally `opt`, `expr`, and `doc`, with no name twice; `expr` is
-   * required of a class variable.
+   * required of a static variable.
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
-   * @param {boolean} [isClassSide] Whether these are class variables.
+   * @param {boolean} [isClassSide] Whether these are static variables.
    * @returns {Array<*>} The variables, as `Class.of()` takes them.
    */
   static #varRecords(value, path, isClassSide = false) {
-    const what     = isClassSide ? 'class variable' : 'instance variable';
+    const what     = isClassSide ? 'static variable' : 'instance variable';
     const expected = `a non-empty \`array\` of ${what} records`;
     const elements = AstReader.#elements(value, path, expected);
     const result   = [];
@@ -877,7 +877,7 @@ export class AstReader {
           'a non-empty `array` of named `Function`s (or no such field)', true);
 
         // One namespace of bare names: the instance variables, the helper
-        // functions, the class variables, and the static helper functions.
+        // functions, the static variables, and the static helper functions.
         for (const [field, list] of
           /** @type {Array<[string, ReadonlyArray<*>]>} */ (
             [['staticVars', staticVars], ['staticFuncs', staticFuncs]])) {

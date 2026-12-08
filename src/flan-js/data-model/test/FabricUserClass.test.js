@@ -77,7 +77,7 @@ describe('FabricUserClass', () => {
     expect(cls.isFinal).toBe(true);
   });
 
-  test('has its class variables and static methods once set up', () => {
+  test('has its static variables and static methods once set up', () => {
     const cls  = pointClass();
     const slot = { value: TWO };
     const m    = new FabricFunction(new FabricIota(14n), 0, () => ONE);
@@ -93,7 +93,7 @@ describe('FabricUserClass', () => {
       .toThrow(FlanInternalError);
   });
 
-  test('has no state to show with no class variables', () => {
+  test('has no state to show with no static variables', () => {
     const cls = pointClass();
 
     cls.setUp(new Map(), new Map());

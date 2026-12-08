@@ -783,7 +783,7 @@ given as data too.
   body. Located at the word `class`.
 * ``Cannot assign to `class.<name>`.`` -- an assignment to a class-side
   reference, which is a getter call. Located at the word `class`.
-* ``Cannot declare class variable `<name>` without an initializer.`` -- a
+* ``Cannot declare static variable `<name>` without an initializer.`` -- a
   `static const` with no `=`. Located at the name.
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
   <word>`.`` -- `public static`, `const static`, or `fn static`. Located
@@ -858,33 +858,33 @@ given as data too.
   which comes before what it needs is assigned, on some path. Located at
   the use.
 * ``Cannot define static method `<name>` twice.``, ``Cannot name static
-  method `<name>` like a class variable.``, ``Cannot name static method
+  method `<name>` like a static variable.``, ``Cannot name static method
   `<name>` like a static helper function.``, and ``Cannot define static
   method `<name>`: every class has a method of that name.`` -- a static
   method's name; and the getter and operator errors above as they are for
   a static method named for a getter or an operator (``Cannot define
   static method `<name>`: no operator a class may define for itself calls
   it.``, and the like). Located at the method.
-* ``Cannot use class variable `<name>` in an initializer before it has a
-  value.`` -- a class variable's initializer naming itself or a class
+* ``Cannot use static variable `<name>` in an initializer before it has a
+  value.`` -- a static variable's initializer naming itself or a static
   variable declared after it. Located at the use.
 * ``Cannot use instance variable `<name>` in the class's static code.``,
   ``Cannot use helper function `<name>` in the class's static code.``,
-  ``Cannot use class variable `<name>` outside the class's static
+  ``Cannot use static variable `<name>` outside the class's static
   code.``, and ``Cannot use static helper function `<name>` outside the
   class's static code.`` -- one side of a class's code naming a member of
   the other's (see [static members](./classes.md#static-members)). Located
   at the use.
-* ``Cannot assign to class variable `<name>`.`` -- an assignment of a class
+* ``Cannot assign to static variable `<name>`.`` -- an assignment of a static
   variable, anywhere. Located at the assignment.
 * ``Cannot use `class.<name>` in the class's static code.`` -- a
   [class-side reference](./classes.md#class-side-references) in the
   class's static code, which names its members otherwise. Located at the
   use.
 * ``Cannot use `<target>.<name>`: class `<class>` has no static method,
-  class variable, or static helper function `<name>`.`` -- a class-side
+  static variable, or static helper function `<name>`.`` -- a class-side
   reference, or a getter call or method call on the class's name inside
-  its body, which reaches no method of the class object and no class
+  its body, which reaches no method of the class object and no static
   variable or static helper function (see [class-side
   references](./classes.md#class-side-references)); `<target>` is `class`
   or the class's name. Located at the use.
@@ -1272,12 +1272,12 @@ evaluated:
   the method `op new`'s, reported as ``Argument 1 of `."op new"()` ...``,
   ``Method `."op new"()` takes 1 argument; got 0.``, and the keyword
   arguments' errors.
-* ``Cannot use class variable `<name>` of class `<class>` before it is
-  initialized.`` -- A reference to a [class
-  variable](./classes.md#class-variables) before its initializer has run,
+* ``Cannot use static variable `<name>` of class `<class>` before it is
+  initialized.`` -- A reference to a [static
+  variable](./classes.md#static-variables) before its initializer has run,
   from code which an earlier initializer called (located at the
   reference). Its problem is
-  `core.problem.ClassVariableNotInitialized@1 { class, name }`, both
+  `core.problem.StaticVariableNotInitialized@1 { class, name }`, both
   symbols.
 * When the receiver is an [`object`](../runtime/object.md), a method it
   lacks is reported of the object, by its name, and not of its type, since

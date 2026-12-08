@@ -697,7 +697,7 @@ export class Translator {
 
   /**
    * Translates a class's reference to itself which reaches its private state
-   * (see `ClassRefs`): what gives the class variable's value or the static
+   * (see `ClassRefs`): what gives the static variable's value or the static
    * helper function, from the class its target evaluates to.
    *
    * @param {Call|Apply} node The reference.
