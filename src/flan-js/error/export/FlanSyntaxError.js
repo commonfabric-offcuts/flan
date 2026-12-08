@@ -543,6 +543,8 @@ export class FlanSyntaxError extends FlanError {
       where = 'except to begin a method in a class\'s body';
     } else if (word === 'static') {
       where = 'except to begin a static member in a class\'s body';
+    } else if (word === 'extends') {
+      where = 'except after a class\'s name in a class statement';
     }
 
     return new FlanSyntaxError(`Cannot use \`${word}\` ${where}.`, location);
@@ -599,17 +601,19 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * `this` outside a class's constructor, methods, helper functions, and
-   * static members (and the functions inside them), where there is no object
-   * (or class) for it to be.
+   * `this` outside a class's code (its constructor, methods, helper
+   * functions, and static members, and the functions inside them), where
+   * there is no object (or class) for it to be. (In the constructor, where
+   * the object is not yet made, the checks of a parsed class refuse it,
+   * with a message of their own.)
    *
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
   static thisNotAllowed(location) {
     return new FlanSyntaxError(
-      'Cannot use `this` except in a class\'s constructor, methods, helper '
-        + 'functions, and static members.',
+      'Cannot use `this` except in a class\'s methods, helper functions, '
+        + 'and static members.',
       location);
   }
 
@@ -623,6 +627,45 @@ export class FlanSyntaxError extends FlanError {
    */
   static sideRefAssigned(text, location) {
     return new FlanSyntaxError(`Cannot assign to \`${text}\`.`, location);
+  }
+
+  /**
+   * The word `super` outside every class's body, where there is no class
+   * for it to refer to the superclass of.
+   *
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static superOutsideClass(location) {
+    return new FlanSyntaxError(
+      'Cannot use `super` outside a class\'s body.', location);
+  }
+
+  /**
+   * The word `super` in a class's body where `this` may not be used (an
+   * instance variable's initializer), as the object is not yet whole there.
+   *
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static superNotAllowed(location) {
+    return new FlanSyntaxError(
+      'Cannot use `super` except in a class\'s constructor, methods, helper '
+        + 'functions, and static members.',
+      location);
+  }
+
+  /**
+   * The word `super` other than as the target of a call: `super(<args>)`,
+   * or `super.<name>` (and a call of it).
+   *
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static superBare(location) {
+    return new FlanSyntaxError(
+      'Cannot use `super` except as `super(...)` or `super.<name>`.',
+      location);
   }
 
   /**

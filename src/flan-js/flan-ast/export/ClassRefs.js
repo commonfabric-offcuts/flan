@@ -54,7 +54,10 @@ import { Class } from '#x/Class';
  * * A method call, `<C>.m(...)`, for which the class object has no method,
  *   calls the static helper function `m`.
  * * A call of an operator's method (`op ...`) is that call, as written.
- * * Anything else reaches nothing, which is an error (`ClassChecks`'s).
+ * * Anything else reaches nothing, which is an error (`ClassChecks`'s);
+ *   but in a class with a superclass, whose static methods it may inherit
+ *   (which its body does not show), it is the call as written, of a method
+ *   the class object may have.
  *
  * So a getter the class defines wins over its state of the same name. Both
  * `ClassChecks` (which reports what reaches nothing, and the rules of where
@@ -187,6 +190,9 @@ export class ClassRefs {
     const staticMeths = new Set(node.staticMethods.map((m) =>
       /** @type {string} */ (m.name)));
     const classMeths  = ClassRefs.classMethodNames();
+    // In a class with a superclass, a call of a method its body does not
+    // show is of one it may inherit: the call as written.
+    const unknown     = (node.superclass === null) ? 'unknown' : 'method';
     // A member named like the class hides the class's name in its code.
     const nameHidden  = node.instanceVars.some((v) => v.name === name)
       || node.instanceFuncs.some((f) => f.name === name)
@@ -234,12 +240,14 @@ export class ClassRefs {
           return { viaKeyword, kind: 'helper', member };
         }
 
-        return { viaKeyword, kind: 'unknown', member };
+        return (unknown === 'method')
+          ? { viaKeyword, kind: 'method', member: method }
+          : { viaKeyword, kind: 'unknown', member };
       } else if (staticFuncs.has(method)) {
         return { viaKeyword, kind: 'helperCall', member: method };
       }
 
-      return { viaKeyword, kind: 'unknown', member: method };
+      return { viaKeyword, kind: unknown, member: method };
     };
   }
 

@@ -2,6 +2,41 @@ Changelog
 ==
 ## Unreleased
 
+* **No `this` in a constructor**: a constructor (its initializers, and the
+  functions made in it, included) uses no `this`, helper function, or
+  `super.<name>`, so no reference to an object exists until `new` gives it,
+  and no method of it runs before its construction is done. It was allowed
+  once every instance variable was assigned. The errors are now ``Cannot use
+  `this` in a constructor.``, ``Cannot use helper function `<name>` in a
+  constructor.``, and ``Cannot use `super.<name>` in a constructor.``; the
+  ``... before every instance variable is assigned.`` ones are gone, and
+  ``Cannot use `this` except in a class's methods, helper functions, and
+  static members.`` no longer lists the constructor. Work which needs the
+  whole object goes in a static method which calls `new`.
+* **Subclasses**: `class <name> extends <superclass> { ... }`, where the
+  superclass is an operand evaluated with the class statement (a class of
+  the same run comes earlier in the text; using a later one's name is
+  ``Cannot use `<name>` before its definition is evaluated.``). It is
+  `Object` or a class statement's class which is not `final`; others are
+  ``Cannot use `extends` with <value>: it is not a class.`` and ``Cannot
+  extend class `<class>`: it is final.`` (every built-in class but `Object`
+  is final, as is every metaclass). Everything not `public` stays private
+  to its class, subclasses included. A subclass has its superclass's methods
+  and static methods (with `this` the subclass), its own replacing those of
+  the same name; the tables are flat, made once per class. `super(<args>)`
+  in the constructor runs the superclass's construction on the same object,
+  exactly once on every path, and `super.<name>` calls the superclass's
+  method with `this` unchanged. Unlike JavaScript, a subclass's
+  initializers, and its constructor's statements before `super(...)`, may
+  assign its instance variables, since `new` makes the whole object
+  first. A class with `extends` and no constructor runs its
+  initializers, then `super(...)` with the arguments of `new`. `extends` and
+  `super` are reserved words. New runtime problems: `DefinitionNotEvaluated`,
+  `NotExtendable`, and `SuperLacksMethod`. In the AST, a `Class` has an
+  optional `superclass` expression, and `super(<args>)` is a `Call` of `op
+  new` on a `VarRef` of `super`. The host's rendering of an object of a
+  subclass shows each class's instance variables, a name repeated under a
+  subclass written with its class's name (`"A.x"`).
 * **Static blocks**: a class's body may have static blocks, `static {
   <statements> }`, any number of them, which run once when the class is
   made, with `this` the class, in the order of the class's text together

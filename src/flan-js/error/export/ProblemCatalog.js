@@ -432,6 +432,10 @@ export class ProblemCatalog {
         (f) => 'Cannot compare quants of different units:'
           + ` \`${f.first}\`, \`${f.second}\`.`],
 
+      ['DefinitionNotEvaluated', 'name:symbol',
+        (f) => `Cannot use \`${method(f.name)}\` before its definition is`
+          + ' evaluated.'],
+
       ['DivisionByZero', '',
         () => 'Division by zero.'],
 
@@ -526,6 +530,9 @@ export class ProblemCatalog {
       ['NotConvertibleExactly', 'type:symbol toType:symbol why:string',
         (f) => `Cannot convert ${aType(f.type)} to \`${f.toType}\`:`
           + ` ${f.why}.`],
+
+      ['NotExtendable', 'class:symbol',
+        (f) => `Cannot extend class \`${f.class}\`: it is final.`],
 
       ['NotHashable', 'type:symbol algorithm:symbol',
         (f) => `Cannot hash a value of type \`${f.type}\` with`
@@ -669,6 +676,17 @@ export class ProblemCatalog {
             : `\`${f.object}\``;
 
           return `Cannot read from ${stream}: ${f.why}.`;
+        }],
+
+      ['SuperLacksMethod', 'class:symbol name:symbol',
+        (f) => {
+          // As a getter call or a method call writes the name.
+          const shown = f.name.startsWith('get ')
+            ? method(f.name.slice(4))
+            : `${method(f.name)}()`;
+
+          return `Cannot call \`super.${shown}\`: class \`${f.class}\` has`
+            + ' no such method.';
         }],
 
       ['TagNotWritable', 'format:symbol kind:symbol tag:symbol',

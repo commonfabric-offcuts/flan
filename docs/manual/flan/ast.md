@@ -273,7 +273,8 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 `core.flan.ast.Class@1`: a [class statement](./classes.md), which stands only
 in a block's `funcs` (see [`Block`](#block)), and whose evaluation makes a new
 class (an [identity-bearing object](../runtime/class.md), so it takes the next
-`iota` sequence number, named `name`), under `Object`, and its
+`iota` sequence number, named `name`), under `Object` or under the class
+`superclass` gives, and its
 [metaclass](../runtime/class.md#metaclasses) (taking the number after it,
 named `metaclass ` and then `name`), bound under `name` in the block. Once
 every definition of the block's `funcs` is bound, the class's static side is
@@ -299,11 +300,34 @@ arguments. An `instanceConstructor` with no `params` whose `expr` is a
 class with no `constructor`) runs as those assignments, and `new` given
 arguments is then an error after they run.
 
+A class with a `superclass` evaluates it when the class is made, in the
+block's scope as it is then: the block's `funcs` are made in order, and a
+`VarRef` of the name of one not yet made is an error. Its value is the
+superclass, `Object` or a class of a `Class` which is not `final`. In the
+class's code, `super` is bound to the superclass. Its objects' methods are
+the superclass's objects', and its own, which replace those of the same
+name; its static methods likewise, the superclass's bound to the class. An
+object of it is made with a part of each class of a `Class` from the
+topmost one down: each part's scope, slots, helper functions, and methods
+made as above, by its own class's code. Then the class's
+`instanceConstructor` runs. A `Call` (or `Apply`) of `op new` on a `VarRef`
+of `super`, in it, runs the superclass's `instanceConstructor` on the same
+object, in the superclass's part, with the call's arguments; for `Object`,
+it takes none and does nothing. An `instanceConstructor` with no `params`
+which makes no such call (or none at all) is followed by such a call with
+`new`'s arguments. Another `Call` or `Apply` on a `VarRef` of `super` calls
+the superclass's method of its `name` with `this` unchanged: one every value
+has, `this`'s own; otherwise, for an object, the one the superclass's
+objects have, in the object's part of the class which defines it, and for a
+class, the superclass's static method bound to the class.
+
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
   [doc comment](./doc-comments.md#doc-comments).
 * `final`: optional; the `boolean` `true`, for a class declared `final`;
   not present otherwise.
+* `superclass`: optional; an expression, the superclass. Not present for a
+  class under `Object` with no `extends`.
 * `instanceVars`: an `array` of `record`s, the instance variables, in order,
   each with `name`, a `symbol`; `opt`, absent or `true`, for one which may
   hold `void` (`const ?x`); and optionally `doc`, a `string`. Not present if
@@ -335,10 +359,13 @@ In the code of `instanceConstructor`, `instanceMethods`, and
 above: `this`, `class`, the names in `instanceVars`, and the names in
 `instanceFuncs`. In the code of `staticConstructor`, `staticMethods`, and
 `staticFuncs`, these names are bound: `this`, the names in `staticVars`, and
-the names in `staticFuncs`.
+the names in `staticFuncs`; and, in both, for a class with a `superclass`,
+`super`.
 A `VarRef` of `class` may appear only as the `target` of a `Call` or an
 `Apply`, and only in the first of those (the instance code); inside a class
-nested in this one's code, it refers to the nested class.
+nested in this one's code, it refers to the nested class. So may a `VarRef`
+of `super`, in either, for a class with a `superclass`, under the rules of
+[subclasses](./classes.md#subclasses).
 
 A `Call` or an `Apply` whose `target` is a `VarRef` of `class`, or of the
 class's `name` where that refers to this class (no node between declares the
@@ -791,6 +818,7 @@ methods and intrinsics each form calls.
   <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those of its
   `fn` members, in order. Its `staticVars`, `staticMethods`, and `staticFuncs`
   are the same of its `static const`, `static public`, and `static fn` members.
+  Its `superclass` is the expression after <code>extends</code>, if it has one.
 
   Initializers are sugar for assignments in the constructor of their side.
   Its `instanceConstructor` is the `Function` of
@@ -812,6 +840,10 @@ methods and intrinsics each form calls.
   a `VarRef` of `class` (spanning the word) that
   <code><i>x</i>.<i>name</i></code> or
   <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_, resolved as above.
+  <code>super(<i>args</i>)</code> is the call of `op new` on a `VarRef` of
+  `super` that <code>new <i>x</i>(<i>args</i>)</code> is on _x_, and
+  <code>super.<i>name</i></code> and <code>super.<i>name</i>(<i>args</i>)</code>
+  the getter call and method call on it.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the

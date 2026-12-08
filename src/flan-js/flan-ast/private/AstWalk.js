@@ -132,6 +132,16 @@ export class AstWalk {
       }
 
       case 'class': {
+        // Its superclass expression is outside its code, in the scope
+        // around the class statement.
+        const superGot = (node.superclass === null)
+          ? null
+          : walk(node.superclass, shadow, 'superclass');
+
+        if (superGot !== null) {
+          return superGot;
+        }
+
         // The names of a class's members, instance and static alike, are
         // all declared around its code (each is the one meaning of its name
         // in the class).

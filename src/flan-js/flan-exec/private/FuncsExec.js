@@ -1,5 +1,7 @@
 import { FlanRuntimeError } from '@this/error';
 
+import { PendingVariables } from '#p/PendingVariables';
+
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
 
@@ -22,6 +24,13 @@ import { FlanRuntimeError } from '@this/error';
  * the internal objects that `Translator` makes from a parsed program or
  * expression; the block which holds one evaluates what follows in the
  * environment {@link #bind} gives.
+ *
+ * A class with a superclass evaluates its superclass expression as it is
+ * made, in order: in the scope as it is then, which binds the names of the
+ * definitions before it, and in which a name of the run's not yet made (the
+ * class's own among them) is an error to read (see
+ * `PendingVariables.definitions()`). So a class's superclass in the same
+ * run comes before it.
  *
  * A class with a static side has it set up once all the names are bound,
  * so that its static code sees them all, the class's own included: first
@@ -78,9 +87,15 @@ export class FuncsExec {
     let   result = env;
 
     try {
-      for (const f of this.#functions) {
+      const functions = this.#functions;
+
+      for (let i = 0; i < functions.length; i++) {
+        const f = functions[i];
+
         result = result.with(/** @type {string} */ (f.name),
-          f.makeFunction(env, scope));
+          ((/** @type {*} */ (f)).hasSuperclass === true)
+            ? this.#makeAfterSuperclass(f, i, env, result, scope)
+            : f.makeFunction(env, scope));
       }
 
       scope.env = result;
@@ -93,6 +108,39 @@ export class FuncsExec {
     }
 
     return result;
+  }
+
+  /**
+   * Makes a class with a superclass (see the class's doc), whose superclass
+   * expression is evaluated as it is made: with the scope its run's code
+   * runs in being, for now, the names made so far, and the rest pending.
+   *
+   * @param {DefinitionExec} f The class.
+   * @param {number} index Its index in the run.
+   * @param {Environment} env The environment the run is made in.
+   * @param {Environment} made That environment, with the names made so far.
+   * @param {FunctionScope} scope The scope the run's code runs in.
+   * @returns {*} The class.
+   */
+  #makeAfterSuperclass(f, index, env, made, scope) {
+    const names     = this.names.slice(index);
+    const variables = PendingVariables.definitions(names);
+    let   provision = made;
+
+    for (const [i, name] of names.entries()) {
+      provision = provision.withVariable(name, variables[i]);
+    }
+
+    scope.env = provision;
+
+    try {
+      return f.makeFunction(env, scope);
+    } finally {
+      for (const variable of variables) {
+        PendingVariables.settle(variable);
+      }
+      scope.env = null;
+    }
   }
 
   /**

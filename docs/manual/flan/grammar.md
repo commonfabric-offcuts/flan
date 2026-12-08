@@ -34,7 +34,7 @@ is the one list of them; the implementation's list is checked against it.
 | Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void` |
 | Statements and keyword forms | `import`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
-| Construction and classes | `new`, `class`, `final`, `public`, `static`, `this` |
+| Construction and classes | `new`, `class`, `final`, `public`, `static`, `this`, `extends`, `super` |
 | Operator words | `as`, `instanceof` |
 
 ## Productions
@@ -55,8 +55,8 @@ compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
                  | "&=" | "^=" | "|="
 functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" result)
 result         ::= expression | "?" operand
-classStmt      ::= "final"? "class" identifier "{" (member (";" member)*
-                   ";"?)? "}"
+classStmt      ::= "final"? "class" identifier ("extends" postfixed)?
+                   "{" (member (";" member)* ";"?)? "}"
 member         ::= "const" "?"? identifier ("=" expression)?
                  | "constructor" "(" params? ")" block
                  | "public" name "(" params? ")" (block | "=>" result)
@@ -120,7 +120,7 @@ newExpr        ::= "new" (variable | namespaceRef | "(" expression ")")
                    "(" arguments? ")"
 primary        ::= variable | namespaceRef | literal | template
                  | "(" expression ")" | block
-                 | "breaker" identifier | "this" | sideRef
+                 | "breaker" identifier | "this" | sideRef | superRef
 template       ::= "`" (templateText | templateHole)* "`"
                  | ticks ("$" "$"+)? lineBreak templateLine* indentation "-"? ticks
 templateHole   ::= marker identifier? "{" (expression | "?" operand)
@@ -130,6 +130,8 @@ block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
 namespaceRef   ::= variable "." name
 sideRef        ::= "class" "." name ("(" arguments? ")")?
+superRef       ::= "super" "(" arguments? ")"
+                 | "super" "." name ("(" arguments? ")")?
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)* ("," keywordArg)*
@@ -298,11 +300,15 @@ parentheses), and is that rather than an `expression`.
 A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
 `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return`,
 `try`, `catch`, `finally`, `throw`, `new`, `class`, `final`, `public`,
-`static`, or `this`, nor a
+`static`, `this`, `extends`, or `super`, nor a
 word the value syntax reserves, in an expression and as a `declaration`'s
 name alike. A `primary` which is `this` is in a `classStmt`'s
 `constructor`, `public`, or `fn` member, or in any `static` member (a
-`functionExpr` in between included), and nowhere else. A `static block`
+`functionExpr` in between included), and nowhere else; so is a `superRef`,
+whose `classStmt` has an `extends` (which of its code may make which
+`superRef` is among the rules checked of the parsed `classStmt`). A
+`classStmt`'s `extends` is followed by a `postfixed`, which its `{` ends.
+A `static block`
 member has no `return` in it (but in a `functionExpr` in it). A `sideRef`
 is in a `classStmt`'s body, and a statement which begins with one is an expression
 statement, not a `classStmt`; it is the getter call or, with arguments,

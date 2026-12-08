@@ -1,9 +1,11 @@
-import { FabricClass, FabricUserClass, FabricUserObject }
-  from '@this/data-model';
+import {
+  FabricClass, FabricObject, FabricUserClass, FabricUserObject
+} from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
 import { FuncsExec } from '#p/FuncsExec';
+import { PendingVariables } from '#p/PendingVariables';
 import { Variable } from '#x/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -13,6 +15,20 @@ import { Variable } from '#x/Variable';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
+
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+
+/**
+ * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Variable>,
+ *   methods: ReadonlyMap<string, FabricFunction>,
+ *   run: (args: Array<BaseFabricValue>,
+ *     keywords: ReadonlyMap<string, BaseFabricValue>) => void,
+ *   check: () => void }} Level
+ * A class's part of an object being made (see `FabricUserClass`), with what
+ * runs the class's construction on it (its initializers and constructor,
+ * given the arguments) and what checks, once the object is made, that its
+ * instance variables are assigned.
+ */
 
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
@@ -53,8 +69,22 @@ import { Variable } from '#x/Variable';
  * variables' slots and its static helper functions, for its code's
  * references to its private state (see `ClassStateExec`).
  *
+ * A class with a superclass (an `extends`) evaluates its superclass
+ * expression as the class is made, in the scope of its run, where the
+ * run's definitions after it are not yet evaluated (see `FuncsExec`); the
+ * value is the superclass, which is `Object` or a class of a class
+ * statement, not `final`. Its code's environments bind `super` to the
+ * superclass. The class's tables are flat (see `FabricUserClass`): its
+ * static methods are the superclass's, made for the class, and its own.
+ *
  * Making an object: a fresh `FabricUserObject`, with an `iota` from the
- * class's vat; an environment for its code, the class's scope with `this`
+ * class's vat; for each class from the topmost one defined by a class
+ * statement down to the class (see `FabricUserClass`), its part of the
+ * object, each made by its own class's code as follows; and its methods,
+ * flattened from the parts by the class's table. Then the class's
+ * construction runs, whose `super(<args>)` runs the superclass's on the same
+ * object (see {@link ClassExec.superConstruct}). A part: an environment for
+ * its class's code, the class's scope with `this`
  * bound to the object (and `class` to the class, if the objects' code
  * makes class-side references, `class.<name>`), each instance variable
  * bound to a variable (its slot, holding `void` until assigned), and the
@@ -64,9 +94,13 @@ import { Variable } from '#x/Variable';
  * initializers alone, with no parameters, is run as those assignments, with
  * no function made or called (its translation's `inits`), and `new` given
  * arguments is then an error after they run, as for a class with no
- * constructor. What the parser checks of a class (see `ClassChecks`) holds
- * here: that each instance variable is assigned exactly once, that nothing
- * else assigns one, and that `this` is not used before all are assigned.
+ * constructor. In a class with a superclass whose constructor makes no
+ * `super(<args>)` (it is the initializers, or has no parameters), or which
+ * has none, the superclass's construction is run after it with the
+ * arguments of `new`. What the parser checks of a class (see
+ * `ClassChecks`) holds here: that each instance variable is assigned exactly
+ * once, that nothing else assigns one, and that no constructor uses `this`
+ * (so no reference to the object is made before `new` gives it).
  */
 export class ClassExec {
   /** @type {string} The class's name. */
@@ -111,6 +145,18 @@ export class ClassExec {
    */
   #usesClass;
 
+  /**
+   * @type {?ExpressionExec} The superclass expression, or `null` for a
+   * class with none.
+   */
+  #superclass;
+
+  /**
+   * @type {boolean} Whether the constructor calls the superclass's
+   * construction (`super(<args>)`) itself.
+   */
+  #callsSuper;
+
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -133,9 +179,15 @@ export class ClassExec {
    *   default) for none.
    * @param {boolean} [usesClass] Whether its objects' code makes class-side
    *   references (`class.<name>`); `false` by default.
+   * @param {?ExpressionExec} [superclass] The superclass expression, or
+   *   `null` (the default) for none.
+   * @param {boolean} [callsSuper] Whether the constructor calls the
+   *   superclass's construction (`super(<args>)`) itself; `false` by
+   *   default.
    */
   constructor(name, vars, inits, construct, methods, helpers, isFinal, span,
-      statics = null, usesClass = false) {
+      statics = null, usesClass = false, superclass = null,
+      callsSuper = false) {
     this.#name      = name;
     this.#vars      = Object.freeze([...vars]);
     this.#inits     = Object.freeze([...inits]);
@@ -154,6 +206,8 @@ export class ClassExec {
       : new FuncsExec(statics.helpers, span);
     this.#staticConstruct = statics?.construct ?? null;
     this.#usesClass     = usesClass;
+    this.#superclass    = superclass;
+    this.#callsSuper    = callsSuper;
     Object.freeze(this);
   }
 
@@ -170,7 +224,16 @@ export class ClassExec {
     return (this.#staticVars.length !== 0)
       || (this.#staticConstruct !== null)
       || (this.#staticMethods.length !== 0)
-      || (this.#staticHelpers !== null);
+      || (this.#staticHelpers !== null)
+      || (this.#superclass !== null);
+  }
+
+  /**
+   * @returns {boolean} Whether the class has a superclass expression, which
+   * is evaluated as the class is made (see {@link #makeFunction}).
+   */
+  get hasSuperclass() {
+    return this.#superclass !== null;
   }
 
   /** @returns {string} The class's name. */
@@ -186,7 +249,9 @@ export class ClassExec {
   /**
    * Makes the class, as `FuncsExec` makes each of a block's definitions:
    * its code runs in the scope the definitions are bound in, which is
-   * `scope.env` once they all are.
+   * `scope.env` once they all are. A class with a superclass evaluates its
+   * superclass expression now, in `scope.env` as it is while the class is
+   * made (see `FuncsExec`).
    *
    * @param {Environment} env The environment the class is defined in.
    * @param {{ env: ?Environment }} scope The scope its code runs in.
@@ -199,6 +264,9 @@ export class ClassExec {
       throw FlanArgError.mustBe('env', 'an environment of a vat');
     }
 
+    const superclass = (this.#superclass === null)
+      ? FabricClass.OBJECT
+      : this.#superclassOf(/** @type {Environment} */ (scope.env ?? env));
     const self = this;
     /** @type {?FabricUserClass} */
     let   cls  = null;
@@ -209,6 +277,10 @@ export class ClassExec {
       self.#makeObject(/** @type {FabricUserClass} */ (cls),
         /** @type {Environment} */ (scope.env), iotaFactory, args,
         keywords);
+    const makeLevel = (/** @type {BaseFabricValue} */ obj) =>
+      self.#makeLevel(/** @type {FabricUserClass} */ (cls),
+        /** @type {Environment} */ (scope.env),
+        /** @type {FabricUserObject} */ (obj));
 
     // The class's `iota`, then its metaclass's, each taking the next
     // sequence number.
@@ -216,7 +288,9 @@ export class ClassExec {
 
     cls = new FabricUserClass(iota, this.#name,
       this.#vars.map((v) => v.name), this.#final, construct,
-      iotaFactory.makeIota(FabricClass.metaclassNameOf(this.#name)));
+      iotaFactory.makeIota(FabricClass.metaclassNameOf(this.#name)),
+      superclass, this.#methods.map((m) => /** @type {string} */ (m.name)),
+      makeLevel);
 
     return cls;
   }
@@ -224,8 +298,9 @@ export class ClassExec {
   /**
    * Sets up the class's static side, once the names of its run are all bound
    * (see the class's doc): its static variables' slots, its static helper
-   * functions, and its static methods. Gives what remains to do, to be done
-   * once every class of the run is this far: the static constructor.
+   * functions, and its static methods, flattened with those it inherits.
+   * Gives what remains to do, to be done once every class of the run is this
+   * far: the static constructor.
    *
    * @param {BaseFabricValue} value The class, as {@link #makeFunction} made
    *   it.
@@ -237,7 +312,6 @@ export class ClassExec {
     const cls   = /** @type {FabricUserClass} */ (value);
     /** @type {Map<string, Variable>} */
     const slots = new Map();
-    let   cenv  = env.with(Class.THIS_NAME, cls);
 
     for (const v of this.#staticVars) {
       // Each slot holds `void` until it is assigned, and is pending until
@@ -245,21 +319,52 @@ export class ClassExec {
       const slot = new ClassExec.#StaticSlot();
 
       slots.set(v.name, slot);
-      ClassExec.#pending.set(slot, { className: this.#name, name: v.name });
-      cenv = cenv.withVariable(v.name, slot);
+      PendingVariables.mark(slot, this.#name, v.name);
     }
 
-    if (this.#staticHelpers !== null) {
-      cenv = this.#staticHelpers.bind(cenv);
-    }
+    // The environment of the class's static code, with a given class as
+    // `this`: the class, or (for its static methods it inherits) a class
+    // under it.
+    const envFor = (/** @type {FabricUserClass} */ thisClass) => {
+      let cenv = env.with(Class.THIS_NAME, thisClass);
 
+      if (this.#superclass !== null) {
+        cenv = cenv.with(Class.SUPER_NAME,
+          /** @type {FabricClass} */ (cls.superclass));
+      }
+
+      for (const [name, slot] of slots) {
+        cenv = cenv.withVariable(name, slot);
+      }
+
+      return (this.#staticHelpers === null)
+        ? cenv
+        : this.#staticHelpers.bind(cenv);
+    };
+    const cenv  = envFor(cls);
+    const scope = { env: cenv };
+    // The class's own static methods, each bound to a given class.
+    const ownFor = (/** @type {FabricUserClass} */ receiver) => {
+      const menv   = (receiver === cls) ? cenv : envFor(receiver);
+      const mscope = (receiver === cls) ? scope : { env: menv };
+      /** @type {Map<string, FabricFunction>} */
+      const own    = new Map();
+
+      for (const m of this.#staticMethods) {
+        own.set(/** @type {string} */ (m.name), m.makeFunction(menv, mscope));
+      }
+
+      return own;
+    };
+
+    const over    = cls.superclass;
     /** @type {Map<string, FabricFunction>} */
-    const methods = new Map();
-    const scope   = { env: cenv };
+    const methods = new Map((over instanceof FabricUserClass)
+      ? over.staticMethodsFor(cls)
+      : []);
 
-    for (const m of this.#staticMethods) {
-      methods.set(/** @type {string} */ (m.name),
-        m.makeFunction(cenv, scope));
+    for (const [name, method] of ownFor(cls)) {
+      methods.set(name, method);
     }
 
     /** @type {Map<string, FabricFunction>} */
@@ -270,7 +375,8 @@ export class ClassExec {
         /** @type {FabricFunction} */ (cenv.lookup(name)));
     }
 
-    cls.setUp(slots, methods, helpers);
+    cls.setUp(slots, methods, helpers,
+      (this.#staticMethods.length === 0) ? null : ownFor);
 
     const construct = this.#staticConstruct;
 
@@ -280,13 +386,13 @@ export class ClassExec {
       return null;
     }
 
-    ClassExec.#pendingCount += this.#staticVars.length;
+    PendingVariables.addCount(this.#staticVars.length);
 
     return () => {
       construct.makeFunction(cenv, scope).call([], null);
 
       for (const v of this.#staticVars) {
-        if (ClassExec.#pending.has(
+        if (PendingVariables.has(
           /** @type {Variable} */ (slots.get(v.name)))) {
           // The parser's checks guarantee every slot is assigned.
           throw FlanInternalError.unexpectedState(
@@ -297,27 +403,61 @@ export class ClassExec {
   }
 
   /**
-   * Makes an object of the class: see the class's doc.
+   * Evaluates the class's superclass expression, in the scope of its run as
+   * it is while the class is made, and checks that the value is a class
+   * which may be extended: `Object`, or a class of a class statement which
+   * is not `final`.
+   *
+   * @param {Environment} env The environment to evaluate it in.
+   * @returns {FabricClass} The superclass.
+   */
+  #superclassOf(env) {
+    const exec = /** @type {ExpressionExec} */ (this.#superclass);
+
+    try {
+      const value = exec.evaluateElseNull(env);
+
+      if (value === null) {
+        throw FlanRuntimeError.voidFor('a class\'s superclass');
+      } else if (!(value instanceof FabricClass)) {
+        throw FlanRuntimeError.notAClass(value.typeName,
+          (value instanceof FabricObject) ? value.className : null,
+          Class.EXTENDS_KEYWORD);
+      } else if ((value !== FabricClass.OBJECT)
+          && (!(value instanceof FabricUserClass) || value.isFinal)) {
+        // A built-in class (but `Object`) or a metaclass is final, as is a
+        // class declared so.
+        throw FlanRuntimeError.notExtendable(value.classNameString);
+      }
+
+      return value;
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, exec.span);
+    }
+  }
+
+  /**
+   * Makes the class's part of an object (see the class's doc): its
+   * environment, slots, helper functions, and methods, and what runs its
+   * construction and checks it.
    *
    * @param {FabricUserClass} cls The class.
    * @param {Environment} base The scope the class's code runs in.
-   * @param {import('@this/data-model').IotaFactory} iotaFactory The vat's
-   *   identities.
-   * @param {Array<BaseFabricValue>} args The positional arguments of `new`.
-   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments of `new`.
-   * @returns {FabricUserObject} The object.
+   * @param {FabricUserObject} obj The object.
+   * @returns {Level} The part.
    */
-  #makeObject(cls, base, iotaFactory, args, keywords) {
-    // The object's `iota` is named after its class, which is what `debug`
-    // writes of it: `#object(<class>)`.
-    const obj   = new FabricUserObject(iotaFactory.makeIota(this.#name), cls);
+  #makeLevel(cls, base, obj) {
     /** @type {Map<string, Variable>} */
     const slots = new Map();
     let   env   = base.with(Class.THIS_NAME, obj);
 
     if (this.#usesClass) {
       env = env.with(Class.KEYWORD, cls);
+    }
+
+    if (this.#superclass !== null) {
+      env = env.with(Class.SUPER_NAME,
+        /** @type {FabricClass} */ (cls.superclass));
     }
 
     for (const v of this.#vars) {
@@ -341,22 +481,64 @@ export class ClassExec {
       methods.set(/** @type {string} */ (m.name), m.makeFunction(env, scope));
     }
 
-    obj.setUp(slots, methods);
+    return {
+      cls, slots, methods,
+      run:   (args, keywords) =>
+        this.#runLevel(cls, env, scope, obj, args, keywords),
+      check: () => this.#checkLevel(slots)
+    };
+  }
 
+  /**
+   * Runs the class's construction on its part of an object: its
+   * initializers and its constructor, and, if its constructor does not
+   * itself, the superclass's construction (see the class's doc).
+   *
+   * @param {FabricUserClass} cls The class.
+   * @param {Environment} env The environment of the class's part.
+   * @param {{ env: ?Environment }} scope The scope of the class's part.
+   * @param {FabricUserObject} obj The object.
+   * @param {Array<BaseFabricValue>} args The arguments.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments.
+   */
+  #runLevel(cls, env, scope, obj, args, keywords) {
     for (const init of this.#inits) {
       init.execute(env);
     }
 
-    if (this.#construct === null) {
-      if ((args.length !== 0) || (keywords.size !== 0)) {
-        throw FlanRuntimeError.methodArgCount(ClassExec.#NEW_METHOD, 0,
+    const construct = this.#construct;
+    const kwOrNull  = (keywords.size === 0) ? null : keywords;
+
+    if (this.#superclass === null) {
+      if (construct !== null) {
+        construct.makeFunction(env, scope).call(args, kwOrNull);
+      } else if ((args.length !== 0) || (keywords.size !== 0)) {
+        throw FlanRuntimeError.methodArgCount(ClassExec.NEW_METHOD, 0,
           args.length);
       }
+    } else if (this.#callsSuper) {
+      /** @type {FunctionExec} */ (construct).makeFunction(env, scope)
+        .call(args, kwOrNull);
     } else {
-      this.#construct.makeFunction(env, scope)
-        .call(args, (keywords.size === 0) ? null : keywords);
-    }
+      // The implicit sort: the constructor's body (which has no
+      // parameters), then the superclass's construction, with the arguments.
+      if (construct !== null) {
+        construct.makeFunction(env, scope).call([], null);
+      }
 
+      ClassExec.superConstruct(obj,
+        /** @type {FabricClass} */ (cls.superclass), args, keywords);
+    }
+  }
+
+  /**
+   * Checks that a part of an object has each instance variable assigned,
+   * once the object is made.
+   *
+   * @param {ReadonlyMap<string, Variable>} slots The part's slots.
+   */
+  #checkLevel(slots) {
     for (const v of this.#vars) {
       const slot = /** @type {Variable} */ (slots.get(v.name));
 
@@ -365,6 +547,67 @@ export class ClassExec {
         throw FlanInternalError.unexpectedState(
           `instance variable \`${v.name}\` not assigned`);
       }
+    }
+  }
+
+  /**
+   * Makes an object of the class: see the class's doc.
+   *
+   * @param {FabricUserClass} cls The class.
+   * @param {Environment} base The scope the class's code runs in.
+   * @param {import('@this/data-model').IotaFactory} iotaFactory The vat's
+   *   identities.
+   * @param {Array<BaseFabricValue>} args The positional arguments of `new`.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments of `new`.
+   * @returns {FabricUserObject} The object.
+   */
+  #makeObject(cls, base, iotaFactory, args, keywords) {
+    // The object's `iota` is named after its class, which is what `debug`
+    // writes of it: `#object(<class>)`.
+    const obj     = new FabricUserObject(iotaFactory.makeIota(this.#name), cls);
+    const classes = cls.levels;
+
+    if (classes.length === 1) {
+      // No class of a class statement over this one: one part.
+      const level = this.#makeLevel(cls, base, obj);
+
+      obj.setUp(level.slots, level.methods);
+      level.run(args, keywords);
+      level.check();
+      return obj;
+    }
+
+    /** @type {Map<FabricUserClass, Level>} */
+    const levels = new Map();
+
+    for (const c of classes) {
+      levels.set(c, (c === cls)
+        ? this.#makeLevel(cls, base, obj)
+        : /** @type {Level} */ (c.makeLevel(obj)));
+    }
+
+    /** @type {Map<string, FabricFunction>} */
+    const methods = new Map();
+
+    for (const [name, definer] of cls.methodTable) {
+      methods.set(name, /** @type {FabricFunction} */ (
+        /** @type {Level} */ (levels.get(definer)).methods.get(name)));
+    }
+
+    const own = /** @type {Level} */ (levels.get(cls));
+
+    obj.setUp(own.slots, methods, [...levels.values()]);
+    ClassExec.#constructing.set(obj, levels);
+
+    try {
+      own.run(args, keywords);
+    } finally {
+      ClassExec.#constructing.delete(obj);
+    }
+
+    for (const level of levels.values()) {
+      level.check();
     }
 
     return obj;
@@ -375,23 +618,55 @@ export class ClassExec {
   //
 
   /**
-   * @type {WeakMap<Variable, { className: string, name: string }>} The
-   * slots of the static variables not yet assigned, each with its class's
-   * name and its own.
+   * @type {string} The method `new` calls, as `super(<args>)` does (see
+   * {@link #superConstruct}).
    */
-  static #pending = new WeakMap();
+  static NEW_METHOD = 'op new';
 
   /**
-   * @type {number} How many static variables are not yet assigned, of the
-   * classes set up so far (so that a reference which finds `void` need look
-   * no further while it is zero, as it is but while classes are being
-   * defined, or after a static constructor has failed, whose unassigned
-   * variables stay pending).
+   * @type {WeakMap<FabricUserObject, ReadonlyMap<FabricUserClass, Level>>}
+   * The parts of the objects being made, by object, while their
+   * construction runs, for `super(<args>)` to run a superclass's part's.
    */
-  static #pendingCount = 0;
+  static #constructing = new WeakMap();
 
-  /** @type {string} The method `new` calls. */
-  static #NEW_METHOD = 'op new';
+  /**
+   * Runs a superclass's construction on an object being made, as
+   * `super(<args>)` in a class's constructor (or the implicit sort of
+   * constructor) does: the superclass's part's (see {@link #makeObject});
+   * or, for `Object`, nothing, given no arguments.
+   *
+   * @param {FabricUserObject} obj The object.
+   * @param {FabricClass} superclass The superclass.
+   * @param {Array<BaseFabricValue>} args The arguments.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments.
+   * @returns {null} Nothing: `void`.
+   */
+  static superConstruct(obj, superclass, args, keywords) {
+    if (!(superclass instanceof FabricUserClass)) {
+      if (keywords.size !== 0) {
+        throw FlanRuntimeError.methodNoKeyword(ClassExec.NEW_METHOD,
+          /** @type {string} */ (keywords.keys().next().value));
+      } else if (args.length !== 0) {
+        throw FlanRuntimeError.methodArgCount(ClassExec.NEW_METHOD, 0,
+          args.length);
+      }
+
+      return null;
+    }
+
+    const level = ClassExec.#constructing.get(obj)?.get(superclass);
+
+    if (level === undefined) {
+      // The parser's checks guarantee `super(<args>)` is called only by a
+      // constructor, as the object is made.
+      throw FlanInternalError.unexpectedState('no construction under way');
+    }
+
+    level.run(args, keywords);
+    return null;
+  }
 
   /**
    * Gets the error for a reference which found `void` in a variable, if
@@ -404,19 +679,7 @@ export class ClassExec {
    *   such static variable.
    */
   static pendingErrorElseNull(env, name) {
-    if (ClassExec.#pendingCount === 0) {
-      return null;
-    }
-
-    const variable = env.variableElseNull(name);
-    const pending  = (variable === null)
-      ? undefined
-      : ClassExec.#pending.get(variable);
-
-    return (pending === undefined)
-      ? null
-      : FlanRuntimeError.staticVariableNotInitialized(pending.className,
-        pending.name);
+    return PendingVariables.errorElseNull(env.variableElseNull(name));
   }
 
   /**
@@ -429,21 +692,12 @@ export class ClassExec {
    *   run.
    */
   static pendingErrorOfSlotElseNull(slot) {
-    if (ClassExec.#pendingCount === 0) {
-      return null;
-    }
-
-    const pending = ClassExec.#pending.get(/** @type {Variable} */ (slot));
-
-    return (pending === undefined)
-      ? null
-      : FlanRuntimeError.staticVariableNotInitialized(pending.className,
-        pending.name);
+    return PendingVariables.errorElseNull(slot);
   }
 
   /**
    * A static variable's slot: a variable which holds `void` until it is
-   * assigned, and is pending until then (see {@link #pending}), whatever
+   * assigned, and is pending until then (see `PendingVariables`), whatever
    * the value assigned, `void` included.
    */
   static #StaticSlot = class StaticSlot extends Variable {
@@ -465,9 +719,7 @@ export class ClassExec {
     set value(value) {
       super.value = value;
 
-      if (ClassExec.#pending.delete(this)) {
-        ClassExec.#pendingCount--;
-      }
+      PendingVariables.settle(this);
     }
 
     static {

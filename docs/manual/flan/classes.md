@@ -14,6 +14,7 @@ class <i>name</i> {
   ...
 }
 final class <i>name</i> { ... }
+class <i>name</i> extends <i>superclass</i> { ... }
 </pre>
 
 Each member is on a line of its own, or ended by a `;`, and is one of:
@@ -71,10 +72,11 @@ function statements next to one another form one run, whose members may
 refer to each other, as a run of function statements' may. Each evaluation
 of a class statement makes a new class, with an
 [`iota`](../runtime/iota.md) of its own named the class's name, whose
-superclass is `Object`. Nothing extends a class yet; `final` marks one which
-nothing will ever extend, and does nothing more for now.
+superclass is `Object`, or the class its `extends` gives (see
+[subclasses](#subclasses)). `final` marks a class which no class extends.
 
-The words `class`, `final`, `public`, `static`, and `this` are reserved.
+The words `class`, `final`, `public`, `static`, `this`, `extends`, and
+`super` are reserved.
 The word
 `constructor` is not: it begins the constructor only in a class's body,
 directly followed by a `(`.
@@ -168,11 +170,44 @@ class Range {
 }
 ```
 
-Until every instance variable is assigned, the constructor does not read
-one which is not yet, and does not use `this` or a helper function (each of
-which could reach the object's state before it is whole). After that, it
-may use them all. The constructor has no `return`, and gives no value: `new`
-gives the object.
+The constructor reads an instance variable only once it is assigned. It
+uses no `this`, no helper function (each of which carries `this`), and no
+<code>super.<i>name</i></code> (see [subclasses](#subclasses)): not in its
+body, not in the initializers, and not in a function made in either, which
+could run later. So no reference to an object exists until `new` gives it,
+and no method of the object runs before its construction is done. A method
+which a superclass's constructor called could otherwise be a subclass's,
+reading state the subclass had not yet assigned, and quietly give a wrong
+result. The constructor may use its arguments, its own declarations, the
+instance variables it has assigned, the class's static methods and static
+helper functions (through a [class-side reference](#class-side-references)),
+and anything in scope around the class. The constructor has no `return`,
+and gives no value: `new` gives the object.
+
+Work which needs the whole object, such as calling its methods, goes in a
+static method which calls `new` and then works with the result:
+
+```
+$ flan --eval 'class Account {
+  const owner
+  const balance
+
+  constructor(owner, balance) {}
+
+  static public opened(owner) {
+    const a = new Account(owner, 0)
+    a.audit()
+    return a
+  }
+
+  public audit() => [owner, balance]
+}
+=> Account.opened(@ann).audit()'
+[
+  @ann,
+  0
+]
+```
 
 ## Methods
 
@@ -272,13 +307,12 @@ function's.
 
 ## `this`
 
-In the constructor, the methods, and the helper functions, and the
-functions inside them, `this` is the object whose code is running. In the
-class's [static code](#static-members), static blocks included, it is the
-class. It is lexical, as
-any variable is: a function made inside a method, and called later, has the
-same `this`. Anywhere else, including an instance variable's initializer,
-`this` is a syntax error.
+In the methods and the helper functions, and the functions inside them,
+`this` is the object whose code is running. In the class's [static
+code](#static-members), static blocks included, it is the class. It is
+lexical, as any variable is: a function made inside a method, and called
+later, has the same `this`. Anywhere else, including the constructor and
+an instance variable's initializer, `this` is a syntax error.
 
 ## Static members
 
@@ -532,8 +566,11 @@ const t = new Temperature(50)
 A class-side reference is lexical, where `this.class` is not: `class.of()`
 calls the `of` of the class whose body the call is written in, and
 `this.class.of()` calls the `of` of the object's class, found when the
-call is evaluated. The two are the same class for now, while a class has
-no subclasses (see [not yet](#not-yet)).
+call is evaluated, which for an object of a [subclass](#subclasses) is the
+subclass's. In a class with a superclass, a class-side reference to a name
+its body does not show is the call as written, of a static method it may
+inherit, found when the call is evaluated; in any other class, it is a
+syntax error, as above.
 
 The order has two consequences, both accepted. A getter hides the state of
 the same name, so that defining `get x` on a class which has a static
@@ -556,13 +593,143 @@ one read by its bare name, and one named so in the static initialization,
 by the class's name, before it is assigned, is the same syntax error as one
 named bare.
 
+## Subclasses
+
+A class statement with `extends` defines a **subclass** of the class its
+`extends` gives, its **superclass**:
+
+<pre>
+class <i>name</i> extends <i>superclass</i> { ... }
+</pre>
+
+The _superclass_ is an operand: a name, a getter or method call, a call, or
+an expression in parentheses. It is evaluated when the class statement is,
+as any expression is, in the scope around the class statement. The function
+and class statements of a run are evaluated in order, so a superclass from
+the same run comes before the subclass in the text: a name of the run whose
+statement is not yet evaluated, the class's own included, is an error to
+use, ``Cannot use `<name>` before its definition is evaluated.``, whose
+problem is `core.problem.DefinitionNotEvaluated@1 { name }`. The value is
+`Object` or a class of a class statement which is not `final`: a value which
+is not a class is ``Cannot use `extends` with <value>: it is not a
+class.`` (`core.problem.NotAClass@1`), and a `final` class is ``Cannot extend
+class `<class>`: it is final.`` (`core.problem.NotExtendable@1 { class }`).
+Every built-in class but `Object` is final, and so is every metaclass.
+
+```
+$ flan --eval 'class Shape {
+  const name
+  constructor(name) {}
+  public describe() => [name, this.area()]
+  public area() => 0
+  static public unit() => new (this)(1)
+}
+class Square extends Shape {
+  const side
+  constructor(side) {
+    super(@square)
+  }
+  public area() => side * side
+  public describe() => [...super.describe(), side]
+}
+=> [new Square(3).describe(), Square.unit().describe()]'
+[
+  [
+    @square,
+    9,
+    3
+  ],
+  [
+    @square,
+    1,
+    1
+  ]
+]
+```
+
+**Privacy.** What is not `public` is private to the class which declares
+it, its subclasses included: its instance variables, helper functions,
+static variables, and static helper functions. A subclass reaches its
+superclass's state through the superclass's methods. A subclass may declare
+an instance variable or a helper function named like one of its
+superclass's: the two are different, each named only in its own class's
+code, and an object has both.
+
+**Methods.** A subclass's objects have its superclass's public methods
+(getters and operators' methods included), and its own, which replace those
+of the same name. A method is found by the object's class, wherever the call
+is written: in `Shape`'s code above, `this.area()` calls `Square`'s `area`
+for a `Square`, and `Square`'s `describe` calls `Shape`'s with
+`super.describe()`. In a subclass's code, <code>super.<i>name</i></code> and
+<code>super.<i>name</i>(<i>args</i>)</code> (and so on, `super."op +"(x)`
+too, as after any `.`) call the superclass's method of the name, with
+`this` unchanged; one which every object has is `this`'s own. One the
+superclass has none of is a runtime error, ``Cannot call `super.<name>()`:
+class `<class>` has no such method.``, whose problem is
+`core.problem.SuperLacksMethod@1 { class, name }`. Helper functions are no
+methods: a subclass neither has nor replaces its superclass's.
+
+**Construction.** `new` of a subclass makes one object, with the instance
+variables of every class from the topmost one defined by a class statement
+down to the subclass, all of them there before any constructor runs. Then
+the subclass's construction runs: its initializers, then its constructor's
+body. In it, <code>super(<i>args</i>)</code> runs the superclass's
+construction (its initializers and constructor) on the same object, with
+the arguments; for `Object`, it takes none and does nothing. The
+constructor calls it exactly once on every path, as a statement of its body,
+or of a block of an `if` there, as an instance variable is assigned (see
+[the constructor](#the-constructor)). As any constructor, it uses no
+`this`, helper function, or <code>super.<i>name</i></code>, and it assigns
+each of its class's instance variables exactly once on every path, before
+`super(...)` or after it. A constructor in a class with `extends` calls
+`super(...)`. A subclass with no constructor has the implicit one: its
+initializers, then `super(...)` with the arguments of `new`. An instance
+variable's value cannot be derived from `this` (from a method of the
+object) after `super(...)`, as the variables are `const` and the
+constructor uses no `this`; instance variables which change (`let`) are
+planned.
+
+This follows JavaScript's `class ... extends` and `super`, as best we know,
+with one difference. In JavaScript, the object comes from the topmost
+class's constructor, so a subclass's constructor does nothing with `this`
+before `super()`, and its field initializers run after `super()` returns.
+In Flan, `new` makes the whole object first, so a subclass's initializers,
+and its constructor's statements before `super(...)`, may assign its
+instance variables before the superclass's construction runs; and no
+constructor uses `this` at all.
+
+**The static side.** A subclass's metaclass is under its superclass's (see
+[the class as an object](#the-class-as-an-object)), and the subclass has
+its superclass's static methods, with `this` the subclass, and its own,
+which replace those of the same name: `Square.unit()` above calls `Shape`'s
+`unit`, with `this` `Square`. In its static code,
+<code>super.<i>name</i>(<i>args</i>)</code> calls the superclass's static
+method, with `this` unchanged. `super(...)` is the constructor's alone. A
+class's static variables and static helper functions are its own, as its
+other private members are. A subclass's static initialization runs when it
+is made, after its superclass's, which is made earlier.
+
+**References.** A [class-side reference](#class-side-references),
+`class.x`, is lexical: it reaches the class whose body it is written in,
+never a subclass. `this.class` is the object's class. Inside a subclass's
+body, its superclass's name is no class-side reference, and
+<code><i>Superclass</i>.<i>x</i></code> is the getter call it is anywhere.
+<code><i>object</i> instanceof <i>class</i></code> is `true` of the object's
+class and every class over it, and a subclass's `.superclass` is its
+superclass.
+
+`super` is a syntax error in a class with no superclass, in an instance
+variable's initializer, outside every class's body, and anywhere but before
+`(` or `.`.
+
 ## The class as an object
 
 A class is an [object](../runtime/object.md), of a class of its own: its
 **metaclass**, which `.class` of the class gives, a class whose one
 instance is the class (see [metaclasses](../runtime/class.md#metaclasses)).
 The metaclass of `Point` is named `metaclass Point`; its superclass is
-`Object`'s metaclass, `metaclass Object`; and it is of the class `Class`.
+`Object`'s metaclass, `metaclass Object` (for a subclass, its superclass's
+metaclass); and it is of the class `Class`.
 `new` of a metaclass is an error, as its one instance already exists.
 
 ```
@@ -591,8 +758,8 @@ An object of a class is an [object](../runtime/object.md): it is compared,
 ordered, and hashed by identity, equal only to itself. It has the
 universal methods, and its class's public methods. `.class` is its class,
 <code><i>object</i> instanceof <i>class</i></code> is `true` of its class and
-`Object`, and a class's `.name` is its name (`@Point`) and `.superclass` is
-`Object`.
+`Object` (and of every class over its class), and a class's `.name` is its
+name (`@Point`) and `.superclass` is `Object` or its superclass.
 
 ```
 $ flan --eval 'class P { const x; constructor(x) {} }; const p = new P(1); => [p instanceof P, p.class.name, P.superclass.name, p == p, p == new P(1)]'
@@ -620,6 +787,21 @@ $ flan --eval 'class P { const x; const y = 2; constructor(x) {} }; => new P(1)'
 #object(P) {
   x: 1,
   y: 2
+}
+```
+
+An object of a subclass shows the instance variables of each of its
+classes, from the topmost down. A name which a class declares again under
+another is shown with its class's name before it in the other's part:
+
+```
+$ flan --eval 'class A { const x; constructor(x) {} }
+class B extends A { const x; const y = 3; constructor(a, x) { super(a) } }
+=> new B(1, 2)'
+#object(B) {
+  "A.x": 1,
+  x: 2,
+  y: 3
 }
 ```
 
@@ -680,8 +862,8 @@ its body's statements.
 Each rule above which a class's text breaks is a syntax error, at where it
 is broken:
 
-* ``Cannot use `this` except in a class's constructor, methods, helper
-  functions, and static members.``
+* ``Cannot use `this` except in a class's methods, helper functions, and
+  static members.``
 * ``Cannot use `class` except to begin a class statement or
   `class.<name>`.``; ``Cannot use `final` except to begin a class
   statement.``; for `public`, ``Cannot use `public` except to begin a
@@ -724,9 +906,9 @@ is broken:
   with an initializer included)
 * ``Cannot assign instance variable `<name>` here: a constructor assigns
   one only in a statement of its body, or of a block of an `if` there.``
-* ``Cannot use `this` before every instance variable is assigned.``
-* ``Cannot use helper function `<name>` before every instance variable is
-  assigned.``
+* ``Cannot use `this` in a constructor.``
+* ``Cannot use helper function `<name>` in a constructor.``
+* ``Cannot use `super.<name>` in a constructor.``
 * ``Cannot use instance variable `<name>` before it is assigned.``
 * ``Cannot define static method `<name>` twice.``
 * ``Cannot name static method `<name>` like a static variable.``
@@ -761,6 +943,20 @@ is broken:
   static variable, or static helper function `<name>`.``, where _target_
   is `class` or the class's name.
 * ``Cannot assign to `class.<name>`.``
+* ``Cannot use `super` in a class with no superclass.``
+* ``Cannot use `super` outside a class's body.``
+* ``Cannot use `super` except in a class's constructor, methods, helper
+  functions, and static members.``
+* ``Cannot use `super` except as `super(...)` or `super.<name>`.``
+* ``Cannot call `super(...)` outside the constructor.``
+* ``Cannot call `super(...)` here: a constructor calls it only in a
+  statement of its body, or of a block of an `if` there.``
+* ``Cannot call `super(...)` twice.``
+* ``The constructor does not call `super(...)`.``
+* ``The constructor does not call `super(...)` on every path.``
+* ``Cannot assign to `super.<name>`.``
+* ``Cannot use `extends` except after a class's name in a class
+  statement.``
 
 ```
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'
@@ -773,6 +969,6 @@ program:1:20: Cannot name method `x` like an instance variable.
 ## Not yet
 
 These are to come: a shorter way to write getters and operator methods,
-subclasses (`extends` and `super`), instance and static variables which
-change (`let`), and a written form for an object of a class through a
-codec.
+instance and static variables which change (`let`), methods which no
+subclass may replace (`final` methods), and a written form for an object of
+a class through a codec.

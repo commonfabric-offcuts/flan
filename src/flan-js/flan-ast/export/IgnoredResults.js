@@ -354,6 +354,16 @@ export class IgnoredResults {
       }
 
       case 'class': {
+        // Its superclass expression is a value used, in the scope around the
+        // class statement.
+        const superFound = (node.superclass === null)
+          ? null
+          : visit(node.superclass, null, scope, 'superclass');
+
+        if (superFound !== null) {
+          return superFound;
+        }
+
         // In a class's code, `this`, the instance variables, and the helper
         // functions hide breakers of those names.
         let inner = { name: 'this', entry: null, parent: scope };

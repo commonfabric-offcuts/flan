@@ -52,7 +52,9 @@ capitalized:
 The classes under `Object`:
 
 * A class a program defines with a [class statement](../flan/classes.md)
-  -- each is directly under `Object`, and is no built-in object: it has a
+  -- each is directly under `Object`, or under another class a program
+  defines, its superclass (see [subclasses](../flan/classes.md#subclasses)),
+  and is no built-in object: it has a
   name, its `iota` named after it, and its `iota` takes the next sequence
   number when the statement is evaluated, which makes a new class each
   time. Its objects' `iota`s are named after it too.
@@ -136,6 +138,11 @@ Class
     └── metaclass Object    metaclass Class, metaclass Function, ..., and
                             those of the classes a program defines
 ```
+
+A subclass's metaclass is under its superclass's metaclass, as the
+subclass is under its superclass, so a subclass's class object has its
+superclass's static methods, those it defines replacing those of the same
+name.
 
 So a class is an instance of its metaclass, of the metaclasses above it,
 of `Class`, and of `Object` and `Base`, and of nothing else: `Int

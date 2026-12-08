@@ -80,16 +80,24 @@ class Pair {
 
   constructor(a, b) {
     sum = a + b
-    const s = this.total()
-    if (s != sum) {
+  }
+
+  static public checked(a, b) {
+    const p = new Pair(a, b)
+    const s = p.total()
+
+    if (s != p.getSum()) {
       throw #my.Mismatch@1(s)
     }
+
+    return p
   }
 
   public total() => a + b
+  public getSum() => sum
 }
 
-new Pair(2, 3).total()
+Pair.checked(2, 3).total()
 --
 
 identity.flan:
@@ -242,8 +250,8 @@ $ fvi --no-read --load-from=paths.flan --write-format=compact
 --
 
 #
-# Once every instance variable is assigned, the constructor may use `this`
-# and the methods.
+# The constructor uses no `this` and no method; a static method which calls
+# `new` works with the made object.
 #
 
 $ fvi --no-read --load-from=after.flan --write-format=compact

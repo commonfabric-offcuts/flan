@@ -120,8 +120,16 @@ export class FreeVariables {
         // helper functions, the static variables, and the static helper
         // functions are bound; the class's own name is bound where its
         // statement is (among a block's `funcs`).
+        // Its superclass expression is outside its code, in the scope around
+        // the class statement; in its code, `super` is bound too (to its
+        // superclass, which `ClassChecks` says what of the class's code may
+        // use, and how).
+        if (node.superclass !== null) {
+          this.#add(node.superclass);
+        }
+
         const inner = new FreeVariables();
-        const bound = new Set([Class.THIS_NAME, Class.KEYWORD,
+        const bound = new Set([Class.THIS_NAME, Class.KEYWORD, Class.SUPER_NAME,
           ...node.instanceVars.map((v) => v.name),
           ...node.instanceFuncs.map((f) => /** @type {string} */ (f.name)),
           ...node.staticVars.map((v) => v.name),

@@ -131,18 +131,36 @@ const p = new Point(1, 2)
       => [f(3)]`)).toStrictEqual([3n]);
   });
 
-  test('the constructor assigns on each path, and may then use `this`', () => {
-    expect(runJs(`class R {
-        const lo
-        const hi
-        constructor(a, b) {
-          if (a < b) { lo = a; hi = b } else { lo = b; hi = a }
-          const w = this.width()
-          if (w < 0) { throw #bad@1(w) }
+  test('the constructor assigns on each path, then reads what it assigned',
+    () => {
+      expect(runJs(`class R {
+          const lo
+          const hi
+          constructor(a, b) {
+            if (a < b) { lo = a; hi = b } else { lo = b; hi = a }
+            if ((hi - lo) > 100) { throw #bad@1(hi) }
+          }
+          public width() => hi - lo
         }
-        public width() => hi - lo
+        => [new R(1, 5).width(), new R(5, 1).width()]`))
+        .toStrictEqual([4n, 4n]);
+    });
+
+  test('the constructor uses no `this`; a static method works with the '
+    + 'made object', () => {
+    expect(() => FlanParser.parseBlock(
+      'class R { const x; constructor(x) { this.m() } public m() => x }'))
+      .toThrow('Cannot use `this` in a constructor.');
+    expect(runJs(`class R {
+        const x
+        constructor(x) {}
+        static public made(x) {
+          const r = new R(x)
+          return [r.m(), r.m()]
+        }
+        public m() => x
       }
-      => [new R(1, 5).width(), new R(5, 1).width()]`)).toStrictEqual([4n, 4n]);
+      => R.made(3)`)).toStrictEqual([3n, 3n]);
   });
 
   test('a class with no constructor takes no arguments', () => {
@@ -263,7 +281,7 @@ describe('class statements, parsed', () => {
       /not assigned on every path/],
     ['class A { const x; constructor(a) { x = 1; x = 2 } }', /twice/],
     ['class A { const x; constructor(a) { this; x = a } }',
-      /`this` before every/],
+      /`this` in a constructor/],
     ['class A { const x = 1; public m() { x = 2 } }', /outside the constructor/],
     ['class A { const x = 1; public x() => 1 }', /like an instance variable/],
     ['class A { public hash() => 1 }', /every object has/],
@@ -592,4 +610,123 @@ describe('static members', () => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
   });
+});
+
+describe('subclasses, evaluated', () => {
+  const SHAPES = `
+    class Shape {
+      const name
+      constructor(name) {}
+      public describe() => [name, this.area()]
+      public area() => 0
+      static public who() => this
+    }
+
+    class Square extends Shape {
+      const side
+      constructor(side) { super(@square) }
+      public area() => side * side
+      public parent() => super.area()
+    }
+  `;
+
+  test('the class is under its superclass, as its metaclass is', () => {
+    const square = run(`${SHAPES}\n=> Square`);
+    const shape  = square.superclass;
+
+    expect(square).toBeInstanceOf(FabricUserClass);
+    expect(shape).toBeInstanceOf(FabricUserClass);
+    expect(shape.classNameString).toBe('Shape');
+    expect(square.metaclass.superclass).toBe(shape.metaclass);
+    expect(square.levels).toStrictEqual([shape, square]);
+    expect(square.methodTable.get('area')).toBe(square);
+    expect(square.methodTable.get('describe')).toBe(shape);
+  });
+
+  test('methods are found by the object\'s class, and `super` by the '
+    + 'superclass', () => {
+    expect(runJs(`${SHAPES}\nconst s = new Square(3)
+=> [s.area(), s.parent(), s.describe()[1], s instanceof Shape]`))
+      .toStrictEqual([9n, 0n, 9n, true]);
+  });
+
+  test('static methods are inherited, bound to the subclass', () => {
+    expect(runJs(`${SHAPES}
+=> [Square.who() == Square, Shape.who() == Shape]`))
+      .toStrictEqual([true, true]);
+  });
+
+  test('an object of a subclass has each class\'s part', () => {
+    const obj = run(`class A { const x; constructor(x) {} }
+class B extends A { const x; const y = 3; constructor(a, x) { super(a) } }
+=> new B(1, 2)`);
+
+    expect(obj).toBeInstanceOf(FabricUserObject);
+    expect(obj.stateEntries.map(([n, v]) => [n, v.value]))
+      .toStrictEqual([['A.x', 1n], ['x', 2n], ['y', 3n]]);
+  });
+
+  test('a class with no constructor passes `new`\'s arguments up', () => {
+    expect(runJs(`class P { const x; constructor(x) {} public get() => x }
+class Q extends P { const z = 2; public both() => [this.get(), z] }
+=> new Q(5).both()`)).toStrictEqual([5n, 2n]);
+  });
+
+  test.each([
+    ['class B extends 5 {}', 'NotAClass'],
+    ['final class A {}; class B extends A {}', 'NotExtendable'],
+    ['class A {}; class B extends A.class {}', 'NotExtendable'],
+    ['class A extends B {}; class B {}', 'DefinitionNotEvaluated']
+  ])('reject at run time `%s`', (text, problem) => {
+    expect(() => run(text)).toThrow(FlanRuntimeError);
+
+    try {
+      run(text);
+    } catch (e) {
+      expect(/** @type {*} */ (e).problem?.name).toBe(problem);
+    }
+  });
+
+  test('a call on `super` which finds nothing is a runtime error', () => {
+    expect(() => run('class A {}\n'
+      + 'class B extends A { public m() => super.z() }\n=> new B().m()'))
+      .toThrow('Cannot call `super.z()`: class `A` has no such method.');
+  });
+
+  test.each([
+    ['class A { public m() => super.m() }', /class with no superclass/],
+    ['class A {}; class B extends A { public m() => super }',
+      /except as `super\(...\)` or `super.<name>`/],
+    ['class A {}; class B extends A { public m() { super() } }',
+      /outside the constructor/],
+    ['class A {}; class B extends A { constructor(x) {} }',
+      /does not call `super\(...\)`\./],
+    ['class A {}; class B extends A { constructor(x) { if (x) { super() } } }',
+      /on every path/],
+    ['class A {}; class B extends A { constructor() { super(); super() } }',
+      /twice/],
+    ['class A {}; class B extends A { constructor() { super(); this } }',
+      /Cannot use `this` in a constructor/],
+    ['super.x', /outside a class's body/],
+    ['const super = 1', /reserved word/],
+    ['const extends = 1', /reserved word/]
+  ])('reject `%s`', (text, message) => {
+    expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
+    expect(() => FlanParser.parseBlock(text)).toThrow(message);
+  });
+
+  test('the AST has the superclass, and `super(...)` is `op new` on `super`',
+    () => {
+      const node = FlanParser.parseBlock(
+        'class A {}; class B extends A { constructor() { super() } }');
+      const b    = /** @type {Class} */ (node.funcs[1]);
+      const ctor = /** @type {*} */ (b.instanceConstructor);
+      const call = ctor.expr.statements[0];
+
+      expect(b.superclass?.kind).toBe('varRef');
+      expect(call.name).toBe('op new');
+      expect(call.target.name).toBe(Class.SUPER_NAME);
+      expect(/** @type {Class} */ (FlanAst.fromValue(b)).superclass?.kind)
+        .toBe('varRef');
+    });
 });

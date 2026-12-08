@@ -13,6 +13,28 @@ import { FabricIota } from '#x/FabricIota';
  */
 
 /**
+ * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Slot>,
+ *   methods: ReadonlyMap<string, FabricFunction> }} ObjectLevel
+ * One class's part of an object of it or of a class under it: the class,
+ * the object's slots of the instance variables the class declares, and the
+ * class's own methods, each bound to the object.
+ */
+
+/**
+ * @typedef {(obj: BaseFabricValue) => ObjectLevel} MakeLevel
+ * What makes a class's part of an object (see {@link ObjectLevel}), as the
+ * making of an object of the class or of a class under it does: opaque
+ * here, the language runtime's.
+ */
+
+/**
+ * @typedef {(receiver: FabricUserClass) => ReadonlyMap<string,
+ *   FabricFunction>} StaticMethodsFor
+ * What makes a class's own static methods, each bound to a given class as
+ * `this`: the class itself, or a class under it which inherits them.
+ */
+
+/**
  * @typedef {(args: Array<BaseFabricValue>,
  *   keywords: ReadonlyMap<string, BaseFabricValue>) => BaseFabricValue}
  *   UserConstruct
@@ -22,13 +44,21 @@ import { FabricIota } from '#x/FabricIota';
 
 /**
  * A class defined by a program's class statement (see the manual's page on
- * Flan classes): a class under `Object`, whose objects are
- * `FabricUserObject`s, and which knows the names of its instance variables
- * (the state each of its objects has) and how to make an object (`op new`).
- * Its metaclass is made with it. Its own state is its static variables'
- * slots, and its static methods are its own methods, each bound to it,
- * found only after the methods every class has (`get name`, `op new`, and
- * the rest), which a class cannot override.
+ * Flan classes): a class under `Object`, or under another such class (its
+ * superclass), whose objects are `FabricUserObject`s, and which knows the
+ * names of its instance variables (the state each of its objects has) and
+ * how to make an object (`op new`). Its metaclass is made with it. Its own
+ * state is its static variables' slots, and its static methods are its own
+ * methods, each bound to it, found only after the methods every class has
+ * (`get name`, `op new`, and the rest), which a class cannot override.
+ *
+ * Under a superclass, a class's tables are flat: its objects' methods (see
+ * {@link #methodTable}) are those of the superclass's table, which the
+ * class's own replace where they have the same name; and its static methods
+ * (see {@link #staticMethodsFor}) are the superclass's, each bound to this
+ * class, likewise replaced by its own. An object of the class has a part of
+ * each class from the topmost one defined by a class statement down to its
+ * own (see {@link #levels}), each made by that class's {@link MakeLevel}.
  */
 export class FabricUserClass extends FabricClass {
   /** @type {ReadonlyArray<string>} The instance variables' names, in order. */
@@ -39,6 +69,35 @@ export class FabricUserClass extends FabricClass {
 
   /** @type {UserConstruct} What `new` does. */
   #construct;
+
+  /**
+   * @type {ReadonlyArray<FabricUserClass>} The classes defined by class
+   * statements from the topmost one over this one down to this one.
+   */
+  #levels;
+
+  /**
+   * @type {ReadonlyMap<string, FabricUserClass>} The methods of the class's
+   * objects, flattened: each name, and the class (this one or one over it)
+   * whose method of the name its objects have.
+   */
+  #methodTable;
+
+  /** @type {?MakeLevel} What makes this class's part of an object. */
+  #makeLevel;
+
+  /**
+   * @type {?StaticMethodsFor} What makes this class's own static methods for
+   * a class which inherits them, once set; `null` if it has none.
+   */
+  #ownStaticFor = null;
+
+  /**
+   * @type {?Map<FabricUserClass, ReadonlyMap<string, FabricFunction>>} The
+   * static methods, flattened, made for the classes under this one which
+   * inherit them, by class, as each is first asked for.
+   */
+  #inheritedStatics = null;
 
   /**
    * @type {?ReadonlyMap<string, Slot>} The static variables' slots, by name,
@@ -69,8 +128,16 @@ export class FabricUserClass extends FabricClass {
    * @param {UserConstruct} construct What `new` does.
    * @param {FabricIota} metaclassIota The `iota` of the class's metaclass,
    *   from the same vat.
+   * @param {FabricClass} [superclass] The superclass: `Object` (the default),
+   *   or a class defined by a class statement.
+   * @param {ReadonlyArray<string>} [methodNames] The names of the class's own
+   *   methods (its objects'); none by default.
+   * @param {?MakeLevel} [makeLevel] What makes this class's part of an
+   *   object of it or of a class under it; `null` (the default) if none is
+   *   ever made of a class under it.
    */
-  constructor(iota, className, varNames, isFinal, construct, metaclassIota) {
+  constructor(iota, className, varNames, isFinal, construct, metaclassIota,
+      superclass = FabricClass.OBJECT, methodNames = [], makeLevel = null) {
     if (!(iota instanceof FabricIota)) {
       throw FlanArgError.mustBe('iota', 'FabricIota');
     } else if (!(metaclassIota instanceof FabricIota)) {
@@ -82,13 +149,33 @@ export class FabricUserClass extends FabricClass {
       throw FlanArgError.mustBe('isFinal', 'boolean');
     } else if (typeof construct !== 'function') {
       throw FlanArgError.mustBe('construct', 'function');
+    } else if ((superclass !== FabricClass.OBJECT)
+        && !(superclass instanceof FabricUserClass)) {
+      throw FlanArgError.mustBe('superclass',
+        '`Object` or a class defined by a class statement');
+    } else if (!Array.isArray(methodNames)) {
+      throw FlanArgError.mustBe('methodNames', 'Array<string>');
+    } else if ((makeLevel !== null) && (typeof makeLevel !== 'function')) {
+      throw FlanArgError.mustBe('makeLevel', 'function|null');
     }
 
-    super(iota, className, FabricClass.OBJECT, metaclassIota);
+    super(iota, className, superclass, metaclassIota);
 
-    this.#varNames  = Object.freeze([...varNames]);
-    this.#final     = isFinal;
-    this.#construct = construct;
+    const over = (superclass instanceof FabricUserClass) ? superclass : null;
+    /** @type {Map<string, FabricUserClass>} */
+    const table = new Map((over === null) ? [] : over.#methodTable);
+
+    for (const name of methodNames) {
+      table.set(name, this);
+    }
+
+    this.#varNames    = Object.freeze([...varNames]);
+    this.#final       = isFinal;
+    this.#construct   = construct;
+    this.#levels      =
+      Object.freeze([...((over === null) ? [] : over.#levels), this]);
+    this.#methodTable = table;
+    this.#makeLevel   = makeLevel;
   }
 
   //
@@ -98,6 +185,24 @@ export class FabricUserClass extends FabricClass {
   /** @returns {boolean} Whether the class is declared `final`. */
   get isFinal() {
     return this.#final;
+  }
+
+  /**
+   * @returns {ReadonlyArray<FabricUserClass>} The classes whose parts an
+   * object of this class has: those defined by class statements, from the
+   * topmost one over this one down to this one.
+   */
+  get levels() {
+    return this.#levels;
+  }
+
+  /**
+   * @returns {ReadonlyMap<string, FabricUserClass>} The methods of the
+   * class's objects, flattened: each name, and the class (this one or one
+   * over it) whose method of the name its objects have.
+   */
+  get methodTable() {
+    return this.#methodTable;
   }
 
   /**
@@ -121,6 +226,59 @@ export class FabricUserClass extends FabricClass {
     return ((slots === null) || (slots.size === 0))
       ? undefined
       : [...slots].map(([name, slot]) => [name, slot.value]);
+  }
+
+  /**
+   * Makes this class's part of an object of it or of a class under it (see
+   * {@link ObjectLevel}).
+   *
+   * @param {BaseFabricValue} obj The object.
+   * @returns {ObjectLevel} The part.
+   */
+  makeLevel(obj) {
+    if (this.#makeLevel === null) {
+      throw FlanInternalError.unexpectedState('class makes no levels');
+    }
+
+    return this.#makeLevel(obj);
+  }
+
+  /**
+   * Gets the static methods of this class, flattened, each bound to a given
+   * class as `this`: this one (whose own are {@link #methodElseNull}'s), or
+   * one under it which inherits them, as `super.<name>` in that class's
+   * static code calls them.
+   *
+   * @param {FabricUserClass} receiver The class to bind them to.
+   * @returns {ReadonlyMap<string, FabricFunction>} The methods, by name.
+   */
+  staticMethodsFor(receiver) {
+    if ((receiver === this) && (this.#methods !== null)) {
+      return this.#methods;
+    }
+
+    this.#inheritedStatics ??= new Map();
+
+    const found = this.#inheritedStatics.get(receiver);
+
+    if (found !== undefined) {
+      return found;
+    }
+
+    const over   = this.superclass;
+    /** @type {Map<string, FabricFunction>} */
+    const result = new Map((over instanceof FabricUserClass)
+      ? over.staticMethodsFor(receiver)
+      : []);
+
+    if (this.#ownStaticFor !== null) {
+      for (const [name, method] of this.#ownStaticFor(receiver)) {
+        result.set(name, method);
+      }
+    }
+
+    this.#inheritedStatics.set(receiver, result);
+    return result;
   }
 
   /**
@@ -169,19 +327,24 @@ export class FabricUserClass extends FabricClass {
    * @param {ReadonlyMap<string, Slot>} slots The static variables' slots, by
    *   name.
    * @param {ReadonlyMap<string, FabricFunction>} methods The static methods,
-   *   by name, each bound to this class.
+   *   by name, each bound to this class: flattened, those it inherits
+   *   included.
    * @param {ReadonlyMap<string, FabricFunction>} [helpers] The static helper
    *   functions, by name, each bound to this class; none (an empty map) by
    *   default.
+   * @param {?StaticMethodsFor} [ownFor] What makes this class's own static
+   *   methods for a class under it, which inherits them; `null` (the
+   *   default) if it has none.
    */
-  setUp(slots, methods, helpers = new Map()) {
+  setUp(slots, methods, helpers = new Map(), ownFor = null) {
     if (this.#slots !== null) {
       throw FlanInternalError.unexpectedState('class already set up');
     }
 
-    this.#slots   = slots;
-    this.#methods = methods;
-    this.#helpers = helpers;
+    this.#slots        = slots;
+    this.#methods      = methods;
+    this.#helpers      = helpers;
+    this.#ownStaticFor = ownFor;
   }
 
   /**

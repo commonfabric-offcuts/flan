@@ -92,6 +92,18 @@ export class FlanAstErrors {
   }
 
   /**
+   * The word `super` (as in `super(<args>)` or `super.<name>`) outside every
+   * class's body, which only a class's code may write.
+   *
+   * @param {string} path Where: the program's body.
+   * @returns {FlanAstError} The error.
+   */
+  static superOutsideClass(path) {
+    return FlanAstErrors.#error(path,
+      'Cannot use `super` outside a class\'s body.');
+  }
+
+  /**
    * A field whose value is not of the form its node requires.
    *
    * @param {string} path Where: the field.

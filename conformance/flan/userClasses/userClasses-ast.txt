@@ -383,7 +383,7 @@ exit 1
 $ flan thisInit.fval1
 --
 stderr:
-thisInit.fval1: At `body.funcs[0].instanceConstructor.expr.statements[0].expr`: Cannot use `this` before every instance variable is assigned.
+thisInit.fval1: At `body.funcs[0].instanceConstructor.expr.statements[0].expr`: Cannot use `this` in a constructor.
 --
 exit 1
 

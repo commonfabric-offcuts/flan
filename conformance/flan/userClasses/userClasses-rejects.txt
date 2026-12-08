@@ -29,14 +29,14 @@ exit 1
 $ flan --eval 'this'
 --
 stderr:
-program:1:1: Cannot use `this` except in a class's constructor, methods, helper functions, and static members.
+program:1:1: Cannot use `this` except in a class's methods, helper functions, and static members.
 --
 exit 1
 
 $ flan --eval 'class A { const x = this }'
 --
 stderr:
-program:1:21: Cannot use `this` except in a class's constructor, methods, helper functions, and static members.
+program:1:21: Cannot use `this` except in a class's methods, helper functions, and static members.
 --
 exit 1
 
@@ -205,7 +205,7 @@ exit 1
 $ flan --eval 'class A { const y = h(); fn h() => 1 }'
 --
 stderr:
-program:1:21: Cannot use helper function `h` before every instance variable is assigned.
+program:1:21: Cannot use helper function `h` in a constructor.
 --
 exit 1
 
@@ -307,9 +307,9 @@ program:1:58: Cannot assign instance variable `x` here: a constructor assigns on
 exit 1
 
 #
-# Until every instance variable is assigned, the constructor reads none
-# not yet assigned, and uses neither `this` nor a helper function (not
-# even in a function it makes).
+# The constructor reads no instance variable not yet assigned, and uses
+# neither `this` nor a helper function at all (not even in a function it
+# makes, and not once every instance variable is assigned).
 #
 
 $ flan --eval 'class A { const x; const y; constructor(a) { y = x; x = a } }'
@@ -319,24 +319,31 @@ program:1:50: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
+$ flan --eval 'class A { const x; constructor(a) { x = a; this } }'
+--
+stderr:
+program:1:44: Cannot use `this` in a constructor.
+--
+exit 1
+
 $ flan --eval 'class A { const x; constructor(a) { this; x = a } }'
 --
 stderr:
-program:1:37: Cannot use `this` before every instance variable is assigned.
+program:1:37: Cannot use `this` in a constructor.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { const f = fn () => this; x = a } }'
 --
 stderr:
-program:1:56: Cannot use `this` before every instance variable is assigned.
+program:1:56: Cannot use `this` in a constructor.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { x = h(a) }; fn h(v) => v }'
 --
 stderr:
-program:1:41: Cannot use helper function `h` before every instance variable is assigned.
+program:1:41: Cannot use helper function `h` in a constructor.
 --
 exit 1
 

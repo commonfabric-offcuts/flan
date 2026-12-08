@@ -4,7 +4,9 @@ import {
 import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
 
+import { ClassExec } from '#p/ClassExec';
 import { Evaluation } from '#p/Evaluation';
+import { SuperReceiver } from '#p/SuperReceiver';
 
 /**
  * The calling of one named method, as both a `Call` and an `Apply` do it,
@@ -77,6 +79,9 @@ export class MethodCaller {
       if (user !== null) {
         // A user-defined class's method, which checks its own arguments.
         return (/** @type {Array<*>} */ ...args) => user.call(args);
+      } else if (receiver instanceof SuperReceiver) {
+        throw FlanRuntimeError.superLacksMethod(
+          receiver.superclass.classNameString, this.#name);
       }
 
       throw this.#missingMethod(receiver);
@@ -193,10 +198,49 @@ export class MethodCaller {
    *   `null`.
    */
   #userMethodElseNull(receiver) {
-    return ((receiver instanceof FabricUserObject)
-        || (receiver instanceof FabricUserClass))
-      ? receiver.methodElseNull(this.#name)
-      : null;
+    if ((receiver instanceof FabricUserObject)
+        || (receiver instanceof FabricUserClass)) {
+      return receiver.methodElseNull(this.#name);
+    } else if (receiver instanceof SuperReceiver) {
+      return this.#superMethodElseNull(receiver);
+    }
+
+    return null;
+  }
+
+  /**
+   * Gets the method a call on `super` calls (see `SuperReceiver`), by this
+   * caller's name: the superclass's construction, for `super(<args>)` (the
+   * method `op new`) in an object's code; one of the methods every value
+   * has, called on `this` itself; or the superclass's method for `this`.
+   *
+   * @param {SuperReceiver} receiver The receiver.
+   * @returns {?import('@this/data-model').FabricFunction} The method (or
+   *   what is called as one), or `null` if there is none.
+   */
+  #superMethodElseNull(receiver) {
+    const self = receiver.self;
+    /** @type {ReadonlyMap<string, BaseFabricValue>} */
+    const none = MethodCaller.#NO_KEYWORDS;
+
+    if ((this.#name === ClassExec.NEW_METHOD)
+        && (self instanceof FabricUserObject)) {
+      return /** @type {*} */ ({
+        call: (/** @type {Array<BaseFabricValue>} */ args,
+            /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
+          ClassExec.superConstruct(self, receiver.superclass, args,
+            keywords ?? none)
+      });
+    } else if (typeof (/** @type {*} */ (self))[this.#member]
+        === 'function') {
+      return /** @type {*} */ ({
+        call: (/** @type {Array<BaseFabricValue>} */ args,
+            /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
+          this.invoke(self, args, keywords ?? none)
+      });
+    }
+
+    return receiver.methodElseNull(this.#name);
   }
 
   /**
@@ -284,6 +328,9 @@ export class MethodCaller {
   //
   // Static members
   //
+
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
 
   /**
    * @type {Readonly<Record<string, string>>} For each form, what one of its

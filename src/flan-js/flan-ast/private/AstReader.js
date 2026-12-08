@@ -72,7 +72,8 @@ export class AstReader {
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
-      'name doc? final? instanceVars? instanceConstructor? instanceMethods? '
+      'name doc? final? superclass? instanceVars? instanceConstructor? '
+      + 'instanceMethods? '
       + 'instanceFuncs? staticVars? staticConstructor? staticMethods? '
       + 'staticFuncs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
@@ -906,7 +907,8 @@ export class AstReader {
             staticConstructor: staticCtor,
             staticMethods: /** @type {*} */ (staticMethods),
             staticFuncs:   /** @type {*} */ (staticFuncs)
-          });
+          },
+          optExpr('superclass'));
       }
 
       case 'Function': {
@@ -1020,6 +1022,12 @@ export class AstReader {
         // (inside which it is no free name), as in a program's text.
         if (free.includes(Class.KEYWORD)) {
           throw FlanAstErrors.sideRefOutsideClass(
+            FlanAstErrors.pathText(at('body')));
+        }
+
+        // So is `super` (as in `super(<args>)` and `super.<name>`).
+        if (free.includes(Class.SUPER_NAME)) {
+          throw FlanAstErrors.superOutsideClass(
             FlanAstErrors.pathText(at('body')));
         }
 

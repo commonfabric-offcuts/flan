@@ -1,7 +1,8 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  Block as BlockNode, Call as CallNode, Class, ClassRefs, FreeVariables,
-  Function as FunctionNode, VarRef as VarRefNode, VarSet as VarSetNode
+  Block as BlockNode, Call as CallNode, Class, ClassChecks, ClassRefs,
+  FreeVariables, Function as FunctionNode, VarRef as VarRefNode,
+  VarSet as VarSetNode
 } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
@@ -18,6 +19,7 @@ import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
+import { SuperTargetExec } from '#p/SuperTargetExec';
 import { ThrowExec } from '#p/ThrowExec';
 import { TryExec } from '#p/TryExec';
 import { VarDefExec } from '#p/VarDefExec';
@@ -281,7 +283,12 @@ export class Translator {
       }
 
       case 'varRef': {
-        return new VarRefExec(node, span);
+        // `super` is written only as the target of a call (see
+        // `ClassChecks`), whose receiver is `this` seen through the
+        // superclass.
+        return (node.name === Class.SUPER_NAME)
+          ? new SuperTargetExec(span)
+          : new VarRefExec(node, span);
       }
 
       case 'voidWrangler': {
@@ -715,8 +722,19 @@ export class Translator {
       ({ part, isStatic }) =>
         !isStatic && FreeVariables.of(part).includes(Class.KEYWORD));
 
+    // A class with a superclass: its superclass expression, evaluated as the
+    // class statement is; and whether its constructor calls the
+    // superclass's construction itself (`super(<args>)`), or is of the
+    // implicit sort, after which the construction is called with the
+    // arguments of `new`.
+    const superclass = (node.superclass === null)
+      ? null
+      : this.translateExpression(/** @type {*} */ (node.superclass), path);
+    const callsSuper = (ctor !== null) && (superclass !== null)
+      && ClassChecks.callsSuper(ctor);
+
     return new ClassExec(node.name, vars, inits, construct, methods, helpers,
-      node.isFinal, span, statics, usesClass);
+      node.isFinal, span, statics, usesClass, superclass, callsSuper);
   }
 
   /**

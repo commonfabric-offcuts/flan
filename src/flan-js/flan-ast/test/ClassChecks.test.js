@@ -108,14 +108,22 @@ describe('ClassChecks.firstOf()', () => {
     ['an assignment in a loop',
       cls([{ name: 'x' }], ctor([], block([Loop.of(block([set('x', lit(1))]))]))),
       /here: a constructor assigns/],
-    ['`this` too early',
+    ['`this` in a constructor',
       cls([{ name: 'x' }], ctor([], block([ref('this'), set('x', lit(1))]))),
-      /`this` before/],
+      /`this` in a constructor/],
+    ['`this` in a constructor, every variable assigned',
+      cls([{ name: 'x' }], ctor([], block([set('x', lit(1)), ref('this')]))),
+      /`this` in a constructor/],
+    ['`this` in a function made in a constructor',
+      cls([{ name: 'x' }], ctor([], block([set('x', lit(1)),
+        FunctionNode.of(null, [], ref('this'))]))),
+      /`this` in a constructor/],
     ['a read too early',
       cls([{ name: 'x' }, { name: 'y' }], ctor([],
         block([set('y', ref('x')), set('x', lit(1))]))), /`x` before/],
     ['an initializer using `this`',
-      cls([{ name: 'x', expr: ref('this') }], null), /`this` before/],
+      cls([{ name: 'x', expr: ref('this') }], null),
+      /`this` in a constructor/],
     ['an initializer using a later variable',
       cls([{ name: 'y', expr: ref('x') }, { name: 'x', expr: lit(1) }], null),
       /`x` before it is assigned/],
@@ -472,5 +480,76 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     expect(ClassChecks.firstOf(root)?.path)
       .toStrictEqual(['funcs', 0, 'instanceMethods', 0, 'expr']);
+  });
+});
+
+describe('ClassChecks.firstOf(), of subclasses', () => {
+  const superCall = (/** @type {Array<*>} */ args = []) =>
+    Call.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD, args);
+  const sub = (/** @type {Array<*>} */ vars, /** @type {*} */ construct,
+      methods = []) =>
+    Class.of('C', ...desugared(vars, construct), methods, [], null, false,
+      null, null, ref('A'));
+
+  test('passes a constructor which calls `super(...)` on every path', () => {
+    expect(messageOf(sub([{ name: 'x' }],
+      ctor([param('x')], block([superCall(), ref('x')]))))).toBeNull();
+  });
+
+  test('passes an assignment after `super(...)`', () => {
+    expect(messageOf(sub([{ name: 'x' }],
+      ctor([param('a')], block([superCall(), set('x', ref('a'))])))))
+      .toBeNull();
+  });
+
+  test('passes a constructor of the implicit sort, and none at all', () => {
+    expect(messageOf(sub([{ name: 'x', expr: lit(1) }], null))).toBeNull();
+    expect(messageOf(sub([], null))).toBeNull();
+  });
+
+  test('passes `super.<name>` in a method', () => {
+    expect(messageOf(sub([], null,
+      [named('m', Call.of(ref(Class.SUPER_NAME), 'm', []))]))).toBeNull();
+  });
+
+  test.each([
+    ['a constructor with parameters which calls none',
+      () => sub([], ctor([param('a')], block([]))),
+      'The constructor does not call `super(...)`.'],
+    ['a call on one path only',
+      () => sub([], ctor([param('a')],
+        block([If.of(ref('a'), block([superCall()]), null)]))),
+      'The constructor does not call `super(...)` on every path.'],
+    ['two calls',
+      () => sub([], ctor([], block([superCall(), superCall()]))),
+      'Cannot call `super(...)` twice.'],
+    ['a call in a loop',
+      () => sub([], ctor([], block([Loop.of(block([superCall()]))]))),
+      'Cannot call `super(...)` here: a constructor calls it only in a '
+        + 'statement of its body, or of a block of an `if` there.'],
+    ['`this` after the call',
+      () => sub([], ctor([], block([superCall(), ref('this')]))),
+      'Cannot use `this` in a constructor.'],
+    ['`super.<name>` in the constructor',
+      () => sub([], ctor([], block([superCall(),
+        Call.of(ref(Class.SUPER_NAME), 'm', [])]))),
+      'Cannot use `super.m` in a constructor.'],
+    ['a call in a method',
+      () => sub([], null, [named('m', block([superCall()]))]),
+      'Cannot call `super(...)` outside the constructor.'],
+    ['a bare `super`',
+      () => sub([], null, [named('m', ref(Class.SUPER_NAME))]),
+      'Cannot use `super` except as `super(...)` or `super.<name>`.'],
+    ['`super` in a class with no superclass',
+      () => cls([], null,
+        [named('m', Call.of(ref(Class.SUPER_NAME), 'm', []))]),
+      'Cannot use `super` in a class with no superclass.']
+  ])('finds %s', (label_unused, make, message) => {
+    expect(messageOf(make())).toBe(message);
+  });
+
+  test('`callsSuper()` finds a call anywhere in a constructor', () => {
+    expect(ClassChecks.callsSuper(ctor([], block([superCall()])))).toBe(true);
+    expect(ClassChecks.callsSuper(ctor([], block([ref('this')])))).toBe(false);
   });
 });

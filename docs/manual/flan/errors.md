@@ -776,9 +776,10 @@ parsed class, after the [results which go nowhere](#syntax-error-catalog)
 are, and are what the [AST reader](#flan-ast-errors) reports of a class
 given as data too.
 
-* ``Cannot use `this` except in a class's constructor, methods, helper
-  functions, and static members.`` -- `this` anywhere else, an instance
-  variable's initializer included. Located at the word.
+* ``Cannot use `this` except in a class's methods, helper functions, and
+  static members.`` -- `this` anywhere else, an instance variable's
+  initializer included (in the constructor, it is ``Cannot use `this` in a
+  constructor.``). Located at the word.
 * ``Cannot use `class` except to begin a class statement or
   `class.<name>`.``, ``Cannot use `final` except to begin a class
   statement.``, ``Cannot use `public` except to begin a method in a class's
@@ -865,12 +866,14 @@ given as data too.
 * ``Instance variable `<name>` is not assigned on every path through the
   constructor.`` -- a path through the constructor which reaches its end
   without assigning it. Located at the constructor.
-* ``Cannot use `this` before every instance variable is assigned.``,
-  ``Cannot use helper function `<name>` before every instance variable is
-  assigned.``, and ``Cannot use instance variable `<name>` before it is
-  assigned.`` -- a use in the constructor (a function inside it included)
-  which comes before what it needs is assigned, on some path. Located at
-  the use.
+* ``Cannot use `this` in a constructor.``, ``Cannot use helper function
+  `<name>` in a constructor.``, and ``Cannot use `super.<name>` in a
+  constructor.`` -- a use of the object in the constructor (its
+  initializers and the functions inside it included), which no code
+  reaches until `new` gives it. Located at the use.
+* ``Cannot use instance variable `<name>` before it is assigned.`` -- a
+  read in the constructor (a function inside it included) which comes
+  before the variable is assigned, on some path. Located at the use.
 * ``Cannot define static method `<name>` twice.``, ``Cannot name static
   method `<name>` like a static variable.``, ``Cannot name static method
   `<name>` like a static helper function.``, and ``Cannot define static
@@ -1301,7 +1304,7 @@ evaluated:
   object, ``an object of class `<class>` ``. (The same method call written
   `."op new"(...)` reports this too.) Its problem is
   `core.problem.NotAClass@1 { type, class?, operator }`, `operator` a
-  symbol (`@new` or `@instanceof`).
+  symbol (`@new`, `@instanceof`, or `@extends`).
 * ``Cannot make an instance of class `<class>` with `new`.`` -- A `new` of a
   class which makes no instances that way (see
   [construction](../runtime/class.md#construction)): an abstract class
@@ -1319,6 +1322,21 @@ evaluated:
   reference). Its problem is
   `core.problem.StaticVariableNotInitialized@1 { class, name }`, both
   symbols.
+* ``Cannot extend class `<class>`: it is final.`` -- A class statement's
+  `extends` which gives a class no class may extend (see
+  [subclasses](./classes.md#subclasses)): one declared `final`, a built-in
+  class but `Object`, or a metaclass. Its problem is
+  `core.problem.NotExtendable@1 { class }`. An `extends` which gives no class
+  is the `NotAClass` error above, `operator` `@extends`.
+* ``Cannot use `<name>` before its definition is evaluated.`` -- A class
+  statement's `extends` which uses the name of a function or class
+  statement of its run which comes at or after it. Its problem is
+  `core.problem.DefinitionNotEvaluated@1 { name }`.
+* ``Cannot call `super.<name>()`: class `<class>` has no such method.`` --
+  A call on `super` of a method the superclass has none of (a getter call
+  written ``super.<name>``). Its problem is
+  `core.problem.SuperLacksMethod@1 { class, name }`, `name` the method's
+  (`get <name>` for a getter).
 * When the receiver is an [`object`](../runtime/object.md), a method it
   lacks is reported of the object, by its name, and not of its type, since
   which methods an object has is a matter of the object:

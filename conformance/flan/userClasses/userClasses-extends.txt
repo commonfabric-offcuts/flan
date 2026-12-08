@@ -1,0 +1,831 @@
+#
+# Subclasses: `class <name> extends <superclass> { ... }`. A subclass has
+# its superclass's methods and static methods, its own replacing those of
+# the same name; `super(<args>)` runs the superclass's construction, and
+# `super.<name>` calls the superclass's method, with `this` unchanged.
+#
+
+shapes.flan:
+class Shape {
+  const name
+
+  constructor(name) {}
+
+  public describe() => [name, this.area()]
+  public area() => 0
+  public "get kind"() => @shape
+}
+
+class Square extends Shape {
+  const side
+
+  constructor(side) {
+    super(@square)
+  }
+
+  public area() => side * side
+  public describe() => [...super.describe(), side]
+  public "get kind"() => [super.kind, @square]
+}
+
+const s = new Square(3)
+[s.describe(), s.kind, s.area(), s instanceof Square, s instanceof Shape,
+  Square.superclass.name, Square.class.superclass.name, s.class.name]
+--
+
+statics.flan:
+class Root {
+  static const count = 2
+
+  static public make() => [this.name, count]
+  static public who() => @base
+  static public twice() => [this.who(), this.who()]
+}
+
+class Leaf extends Root {
+  static public who() => [super.who(), @derived]
+
+  public viaClass() => class.make()
+}
+
+[Leaf.make(), Leaf.who(), Leaf.twice(), Root.twice(), new Leaf().viaClass()]
+--
+
+order.flan:
+let log = []
+
+fn note(x) {
+  log = [...log, x]
+  => x
+}
+
+class A {
+  const a = note(@aInit)
+
+  constructor() {
+    note(@aBody)
+  }
+}
+
+class B extends A {
+  const b = note(@bInit)
+
+  constructor(x) {
+    note(@bBody)
+    super()
+    note([@bAfter, x])
+  }
+}
+
+class C extends B {
+  const c = note(@cInit)
+}
+
+const c = new C(1)
+log
+--
+
+implicit.flan:
+class P {
+  const x
+  const y
+
+  constructor(x, y: y) {}
+
+  public all() => [x, y]
+}
+
+class Q extends P {}
+class R extends Q {
+  const z = 3
+
+  public more() => [...this.all(), z]
+}
+
+[new Q(1, y: 2).all(), new R(4, y: 5).more()]
+--
+
+privacy.flan:
+class A {
+  const x
+
+  constructor(x) {}
+
+  public ax() => [x, h()]
+  fn h() => @a
+}
+
+class B extends A {
+  const x
+
+  constructor(a, x) {
+    super(a)
+  }
+
+  public bx() => [x, h()]
+  fn h() => @b
+}
+
+const b = new B(1, 2)
+[b.ax(), b.bx()]
+--
+
+superclassExpr.flan:
+fn pick(n) => (n == 0) ? Zero : One
+
+class Zero {
+  public n() => 0
+}
+
+class One {
+  public n() => 1
+}
+
+class Picked extends pick(1) {}
+class Paren extends (true ? Zero : One) {}
+class Top extends Object {
+  constructor() {
+    super()
+  }
+}
+
+[new Picked().n(), new Paren().n(), Top.superclass.name, new Top().class.name]
+--
+
+nested.flan:
+class A {
+  public m() => 1
+}
+
+class B extends A {
+  public m() {
+    class Inner extends A {
+      public m() => super.m() + 10
+    }
+
+    => [super.m(), new Inner().m()]
+  }
+}
+
+new B().m()
+--
+
+thisCalls.flan:
+class A {
+  const tag = @a
+
+  constructor() {
+    this.label()
+  }
+
+  public label() => tag
+}
+
+class B extends A {
+  const own = @own
+
+  constructor() {
+    super()
+  }
+
+  public label() => [super.label(), own]
+}
+
+new B()
+--
+
+factory.flan:
+class A {
+  const tag = @a
+
+  static public made() {
+    const a = new (this)()
+    => a.label()
+  }
+
+  public label() => tag
+}
+
+class B extends A {
+  const own = @own
+
+  public label() => [super.label(), own]
+}
+
+[A.made(), B.made()]
+--
+
+subState.flan:
+class A {
+  const x
+
+  constructor(x) {}
+}
+
+class B extends A {
+  const x
+  const y = 3
+
+  constructor(a, x) {
+    super(a)
+  }
+}
+
+new B(1, 2)
+--
+
+#
+# A subclass's methods, `super.<name>` among them, and `this.m()` in its
+# superclass's code, which calls the subclass's method.
+#
+
+$ fvi --no-read --load-from=shapes.flan --write-format=compact
+[[@square,9,3],[@shape,@square],9,true,true,@Shape,@"metaclass Shape",@Square]
+--
+
+#
+# Static methods are inherited, with `this` the class they are called on;
+# `super.<name>` in static code calls the superclass's static method.
+#
+
+$ fvi --no-read --load-from=statics.flan --write-format=compact
+[[@Leaf,2],[@base,@derived],[[@base,@derived],[@base,@derived]],[@base,@base],[@Leaf,2]]
+--
+
+#
+# Construction runs from the class `new` names: its initializers, then its
+# constructor, whose `super(...)` runs the superclass's construction. A
+# subclass's initializers run before its superclass's.
+#
+
+$ fvi --no-read --load-from=order.flan --write-format=compact
+[@cInit,@bInit,@bBody,@aInit,@aBody,[@bAfter,1]]
+--
+
+#
+# A class with `extends` and no constructor runs its initializers, then
+# `super(...)` with the arguments of `new`, keyword arguments included.
+#
+
+$ fvi --no-read --load-from=implicit.flan --write-format=compact
+[[1,2],[4,5,3]]
+--
+
+#
+# Each class's instance variables and helper functions are its own: a
+# subclass's of the same name are different ones.
+#
+
+$ fvi --no-read --load-from=privacy.flan --write-format=compact
+[[1,@a],[2,@b]]
+--
+
+#
+# The superclass is an operand, evaluated with the class statement; the
+# functions of the run before the class may be called.
+#
+
+$ fvi --no-read --load-from=superclassExpr.flan --write-format=compact
+[1,0,@Object,@Top]
+--
+
+#
+# `super` in a class inside a class's code is the inner class's.
+#
+
+$ fvi --no-read --load-from=nested.flan --write-format=compact
+[1,11]
+--
+
+#
+# A constructor uses no `this`, so no superclass's constructor calls a
+# method a subclass replaces before the subclass's state is assigned. Work
+# with the made object goes in a static method which calls `new`, which a
+# subclass inherits.
+#
+
+$ fvi --no-read --load-from=thisCalls.flan --write-format=compact
+--
+stderr:
+thisCalls.flan:5:5: Cannot use `this` in a constructor.
+--
+exit 2
+
+$ fvi --no-read --load-from=factory.flan --write-format=compact
+[@a,[@a,@own]]
+--
+
+#
+# The host's rendering of an object of a subclass: each class's instance
+# variables, a name repeated under a subclass with its class's name before
+# it.
+#
+
+$ fvi --no-read --load-from=subState.flan --write-format=debug:compact
+#object(B) {"A.x":1,x:2,y:3}
+--
+
+#
+# The superclass: a class, not `final`, of a class statement or `Object`.
+#
+
+$ flan --eval 'class B extends 5 {}'
+--
+stderr:
+program:1:17: Cannot use `extends` with a value of type `int`: it is not a class.
+--
+exit 1
+
+$ flan --eval 'final class A {}; class B extends A {}'
+--
+stderr:
+program:1:35: Cannot extend class `A`: it is final.
+--
+exit 1
+
+$ flan --eval 'class B extends Int {}'
+--
+stderr:
+program:1:17-19: Cannot extend class `Int`: it is final.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A.class {}'
+--
+stderr:
+program:1:29-35: Cannot extend class `metaclass A`: it is final.
+--
+exit 1
+
+$ flan --eval 'class B extends Error {}'
+--
+stderr:
+program:1:17-21: Cannot extend class `Error`: it is final.
+--
+exit 1
+
+$ flan --eval 'fn f() => void; class B extends f() {}'
+--
+stderr:
+program:1:33-35: Cannot use an expression which produces `void` as a class's superclass.
+--
+exit 1
+
+#
+# A run's definitions are evaluated in order: a superclass from the same run
+# comes first.
+#
+
+$ flan --eval 'class A extends B {}; class B {}'
+--
+stderr:
+program:1:17: Cannot use `B` before its definition is evaluated.
+--
+exit 1
+
+$ flan --eval 'class A extends A {}'
+--
+stderr:
+program:1:17: Cannot use `A` before its definition is evaluated.
+--
+exit 1
+
+$ flan --eval 'try { class A extends B {}; class B {} } catch (e) { => e.problem }'
+#core.problem.DefinitionNotEvaluated@1 {
+  name: @B
+}
+--
+
+#
+# Calls on `super` which find nothing, or the wrong arguments.
+#
+
+$ flan --eval 'class A {}; class B extends A { public m() => super.zork() }; => new B().m()'
+--
+stderr:
+program:1:47-58: Cannot call `super.zork()`: class `A` has no such method.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { public m() => super.zork }; => new B().m()'
+--
+stderr:
+program:1:47-56: Cannot call `super.zork`: class `A` has no such method.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(x) {} }; class B extends A { constructor() { super() } }; => new B()'
+--
+stderr:
+program:1:77-83: Function takes 1 argument; got 0.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A {}; => new B(1)'
+--
+stderr:
+program:1:38-45: Method `."op new"()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ flan --eval 'class B extends Object {}; => new B(1)'
+--
+stderr:
+program:1:31-38: Method `."op new"()` takes 0 arguments; got 1.
+--
+exit 1
+
+#
+# Where `super` may be written, and the constructor's `super(...)`.
+#
+
+$ flan --eval 'super.x'
+--
+stderr:
+program:1:1: Cannot use `super` outside a class's body.
+--
+exit 1
+
+$ flan --eval 'class A { public m() => super.m() }'
+--
+stderr:
+program:1:25: Cannot use `super` in a class with no superclass.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { public m() => super }'
+--
+stderr:
+program:1:47: Cannot use `super` except as `super(...)` or `super.<name>`.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { const z = super.foo }'
+--
+stderr:
+program:1:43: Cannot use `super` except in a class's constructor, methods, helper functions, and static members.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { public m() { super() } }'
+--
+stderr:
+program:1:46: Cannot call `super(...)` outside the constructor.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { static public m() => super() }'
+--
+stderr:
+program:1:54: Cannot call `super(...)` outside the constructor.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor(x) {} }'
+--
+stderr:
+program:1:33: The constructor does not call `super(...)`.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor() {} }'
+--
+stderr:
+program:1:33: The constructor does not call `super(...)`.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor(x) { if (x) { super() } } }'
+--
+stderr:
+program:1:33: The constructor does not call `super(...)` on every path.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor() { super(); super() } }'
+--
+stderr:
+program:1:58: Cannot call `super(...)` twice.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor() { const f = fn () => super(); f() } }'
+--
+stderr:
+program:1:68: Cannot call `super(...)` here: a constructor calls it only in a statement of its body, or of a block of an `if` there.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor() { while (true) { super() } } }'
+--
+stderr:
+program:1:64: Cannot call `super(...)` here: a constructor calls it only in a statement of its body, or of a block of an `if` there.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor() { this.m(); super() } public m() => 1 }'
+--
+stderr:
+program:1:49: Cannot use `this` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor() { h(); super() } fn h() => 1 }'
+--
+stderr:
+program:1:49: Cannot use helper function `h` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class A { public m() => 1 }; class B extends A { constructor() { super.m(); super() } }'
+--
+stderr:
+program:1:66: Cannot use `super.m` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor() { const f = fn () => this; super() } }'
+--
+stderr:
+program:1:68: Cannot use `this` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { public m() { super.x = 1 } }'
+--
+stderr:
+program:1:46: Cannot assign to `super.x`.
+--
+exit 1
+
+$ flan --eval 'const extends = 1'
+--
+stderr:
+program:1:7: Cannot declare `extends`: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'extends'
+--
+stderr:
+program:1:1: Cannot use `extends` except after a class's name in a class statement.
+--
+exit 1
+
+#
+# A subclass's AST: the `superclass` expression, and `super(...)`, a call of
+# `op new` on a `VarRef` of `super`.
+#
+
+small.flan:
+class A {}
+class B extends A {
+  constructor(x) {
+    super()
+  }
+
+  public m() => super.m()
+}
+--
+
+$ flan --debug-ast small.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        span: {
+          length: 10,
+          start: 0
+        }
+      },
+      #core.flan.ast.Class@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            span: {
+              length: 17,
+              start: 48
+            },
+            statements: [
+              #core.flan.ast.Call@1 {
+                args: [],
+                name: @"op new",
+                span: {
+                  length: 7,
+                  start: 54
+                },
+                target: #core.flan.ast.VarRef@1 {
+                  name: @super,
+                  span: {
+                    length: 5,
+                    start: 54
+                  }
+                }
+              }
+            ]
+          },
+          params: [
+            {
+              kind: @required,
+              name: @x
+            }
+          ],
+          span: {
+            length: 32,
+            start: 33
+          }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            expr: #core.flan.ast.Call@1 {
+              args: [],
+              name: @m,
+              span: {
+                length: 9,
+                start: 83
+              },
+              target: #core.flan.ast.VarRef@1 {
+                name: @super,
+                span: {
+                  length: 5,
+                  start: 83
+                }
+              }
+            },
+            name: @m,
+            params: [],
+            span: {
+              length: 23,
+              start: 69
+            }
+          }
+        ],
+        name: @B,
+        span: {
+          length: 83,
+          start: 11
+        },
+        superclass: #core.flan.ast.VarRef@1 {
+          name: @A,
+          span: {
+            length: 1,
+            start: 27
+          }
+        }
+      }
+    ],
+    span: {
+      length: 94,
+      start: 0
+    },
+    statements: []
+  },
+  span: {
+    length: 94,
+    path: "small.flan",
+    start: 0
+  }
+}
+--
+
+#
+# An AST given as data is checked as text is. A constructor with no
+# parameters which makes no `super(...)` is of the implicit sort.
+#
+
+implicitAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @stdout } ]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        instanceVars: [ { name: @x } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [ { kind: @required, name: @x } ],
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @show,
+            params: [],
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @stdout },
+              name: @printStr,
+              args: [ #core.flan.ast.VarRef@1 { name: @x } ]
+            }
+          }
+        ]
+      },
+      #core.flan.ast.Class@1 {
+        name: @B,
+        superclass: #core.flan.ast.VarRef@1 { name: @A },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        }
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.Call@1 {
+          target: #core.flan.ast.VarRef@1 { name: @B },
+          name: @"op new",
+          args: [ #core.flan.ast.Literal@1 { value: "implicit\n" } ]
+        },
+        name: @show,
+        args: []
+      }
+    ]
+  }
+}
+--
+
+noSuperAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A
+      },
+      #core.flan.ast.Class@1 {
+        name: @B,
+        superclass: #core.flan.ast.VarRef@1 { name: @A },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [ { kind: @required, name: @x } ],
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        }
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+noSuperclassAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @m,
+            params: [],
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @super },
+              name: @m,
+              args: []
+            }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+freeSuperAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @super },
+        name: @m,
+        args: []
+      }
+    ]
+  }
+}
+--
+
+$ flan implicitAst.fval1
+implicit
+--
+
+$ flan noSuperAst.fval1
+--
+stderr:
+noSuperAst.fval1: At `body.funcs[1].instanceConstructor`: The constructor does not call `super(...)`.
+--
+exit 1
+
+$ flan noSuperclassAst.fval1
+--
+stderr:
+noSuperclassAst.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `super` in a class with no superclass.
+--
+exit 1
+
+$ flan freeSuperAst.fval1
+--
+stderr:
+freeSuperAst.fval1: At `body`: Cannot use `super` outside a class's body.
+--
+exit 1

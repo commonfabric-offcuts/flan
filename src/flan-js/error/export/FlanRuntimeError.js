@@ -1488,6 +1488,44 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A class statement whose superclass (what its `extends` expression gives)
+   * is a class which no class may extend: one declared `final`, a built-in
+   * class (all but `Object` are final), or a metaclass.
+   *
+   * @param {string} className The superclass's name.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static notExtendable(className) {
+    return FlanRuntimeError.ofProblem('NotExtendable', { class: className });
+  }
+
+  /**
+   * A use of a name of a run of function and class statements, by a class
+   * statement's superclass expression, before the name's definition is
+   * evaluated: the run's definitions are evaluated in order, and a class's
+   * superclass expression as its class is.
+   *
+   * @param {string} name The name.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static definitionNotEvaluated(name) {
+    return FlanRuntimeError.ofProblem('DefinitionNotEvaluated', { name });
+  }
+
+  /**
+   * A call of a superclass's method, `super.<name>` (or a call of it), which
+   * the superclass has none of.
+   *
+   * @param {string} className The superclass's name.
+   * @param {string} name The method's name (`get <name>` for a getter).
+   * @returns {FlanRuntimeError} The error.
+   */
+  static superLacksMethod(className, name) {
+    return FlanRuntimeError.ofProblem('SuperLacksMethod',
+      { class: className, name });
+  }
+
+  /**
    * A call of a value whose type does not have the method `op ()`.
    *
    * @param {string} typeName The value's type name.

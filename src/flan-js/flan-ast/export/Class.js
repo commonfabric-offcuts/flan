@@ -8,6 +8,11 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Function').Function} FlanFunction */
 
 /**
+ * @typedef {import('#x/FreeVariables').FlanNode} FlanExpression
+ * An expression, as a class's superclass is.
+ */
+
+/**
  * @typedef {{ name: string, opt?: boolean, doc?: string }} MemberVar
  * One instance variable or static variable of a class: its name; whether
  * it may hold `void` (`const ?x`); and its doc comment's text, if it has one
@@ -28,10 +33,12 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * A class statement, per the manual's page on Flan classes:
- * `class <name> { <members> }`, which defines a class, under `Object`, and
- * binds its name, as a function statement binds a function's: it stands
- * among a block's `funcs`, so that the classes and functions of one run may
- * refer to each other. Its members:
+ * `class <name> { <members> }` or `class <name> extends <superclass> {
+ * <members> }`, which defines a class, under `Object` or under the class
+ * its superclass expression (`superclass`) gives, and binds its name, as a
+ * function statement binds a function's: it stands among a block's
+ * `funcs`, so that the classes and functions of one run may refer to each
+ * other. Its members:
  *
  * * Its instance variables (`instanceVars`), the `const` declarations of
  *   its body: the state every object of the class has, named bare in the
@@ -67,13 +74,14 @@ import { AstPayload } from '#p/AstPayload';
  * its static constructor, among other things) is `ClassChecks`'s.
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { name, doc?, final?,
- * instanceVars?, instanceConstructor?, instanceMethods?, instanceFuncs?,
- * staticVars?, staticConstructor?, staticMethods?, staticFuncs? }` (see the
- * manual's page on Flan AST types), whose `name` is a `symbol`; whose
- * `final`, the `boolean` `true`, is there only for a class declared
- * `final`; whose `instanceVars` and `staticVars` are records `{ name, opt?,
- * doc? }`; and whose lists are there
- * only if not empty. Make one with {@link Class.of}.
+ * superclass?, instanceVars?, instanceConstructor?, instanceMethods?,
+ * instanceFuncs?, staticVars?, staticConstructor?, staticMethods?,
+ * staticFuncs? }` (see the manual's page on Flan AST types), whose `name`
+ * is a `symbol`; whose `final`, the `boolean` `true`, is there only for a
+ * class declared `final`; whose `superclass` is an expression, there only
+ * for a class declared with `extends`; whose `instanceVars` and
+ * `staticVars` are records `{ name, opt?, doc? }`; and whose lists are
+ * there only if not empty. Make one with {@link Class.of}.
  */
 export class Class extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -99,6 +107,11 @@ export class Class extends FabricPickle {
 
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
+
+  /**
+   * @type {?FlanExpression} The superclass expression, or `null` for none.
+   */
+  #superclass;
 
   /** @type {ReadonlyArray<MemberVar>} The static variables. */
   #staticVars;
@@ -129,10 +142,12 @@ export class Class extends FabricPickle {
    * @param {?string} [doc] The doc comment's text, or `null` for none.
    * @param {?ClassStatics} [statics] The static members, or `null` (the
    *   default) for none.
+   * @param {?FlanExpression} [superclass] The superclass expression, or
+   *   `null` (the default) for none.
    */
   constructor(name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
-      isFinal = false, doc = null, statics = null) {
+      isFinal = false, doc = null, statics = null, superclass = null) {
     if (typeof name !== 'string') {
       throw FlanArgError.mustBe('name', 'string');
     } else if ((instanceConstructor !== null)
@@ -151,6 +166,9 @@ export class Class extends FabricPickle {
       throw FlanArgError.mustBe('doc', 'string|null');
     } else if ((statics !== null) && (typeof statics !== 'object')) {
       throw FlanArgError.mustBe('statics', 'object|null');
+    } else if ((superclass !== null)
+        && (typeof (/** @type {*} */ (superclass)).kind !== 'string')) {
+      throw FlanArgError.mustBe('superclass', 'expression|null');
     }
 
     const {
@@ -188,6 +206,12 @@ export class Class extends FabricPickle {
 
     if (isFinal) {
       fields.push(['final', FabricBoolean.TRUE]);
+    }
+
+    if (superclass !== null) {
+      fields.push(['superclass',
+        /** @type {import('@this/data-model').BaseFabricValue} */ (
+          /** @type {*} */ (superclass))]);
     }
 
     if (theVars.length !== 0) {
@@ -231,6 +255,7 @@ export class Class extends FabricPickle {
     this.#final           = isFinal;
     this.#doc             = doc;
     this.#span            = theSpan;
+    this.#superclass      = superclass;
 
     this.#instanceConstructor = instanceConstructor;
 
@@ -321,6 +346,14 @@ export class Class extends FabricPickle {
     return this.#staticVars;
   }
 
+  /**
+   * @returns {?FlanExpression} The superclass expression, or `null` for none
+   * (a class under `Object`).
+   */
+  get superclass() {
+    return this.#superclass;
+  }
+
   //
   // Static members
   //
@@ -335,6 +368,9 @@ export class Class extends FabricPickle {
 
   /** @type {string} The word which begins a constructor. */
   static CONSTRUCTOR_WORD = 'constructor';
+
+  /** @type {string} The word which introduces a class's superclass. */
+  static EXTENDS_KEYWORD = 'extends';
 
   /** @type {string} The word which marks a class `final`. */
   static FINAL_KEYWORD = 'final';
@@ -351,6 +387,23 @@ export class Class extends FabricPickle {
 
   /** @type {string} The name `this` is bound under. */
   static THIS_NAME = 'this';
+
+  /**
+   * @type {string} The word which, in the code of a class with a superclass,
+   * reaches the superclass's side of the object (or of the class): the
+   * target of `super(<args>)`, the call of the superclass's construction
+   * (the method `op new`, see {@link #SUPER_CONSTRUCT_METHOD}), and of
+   * `super.<name>`, a call of the superclass's method. The name the
+   * superclass is bound under in that code.
+   */
+  static SUPER_NAME = 'super';
+
+  /**
+   * @type {string} The name of the method `super(<args>)` calls on `super`:
+   * `op new`, as `new <class>(<args>)` calls on a class; on `super`, it runs
+   * the superclass's construction on the object being made.
+   */
+  static SUPER_CONSTRUCT_METHOD = 'op new';
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Class');
@@ -371,15 +424,17 @@ export class Class extends FabricPickle {
    * @param {?string} [doc] The doc comment's text, or `null` for none.
    * @param {?ClassStatics} [statics] The static members, or `null` (the
    *   default) for none.
+   * @param {?FlanExpression} [superclass] The superclass expression, or
+   *   `null` (the default) for none.
    * @returns {Class} The node.
    */
   static of(name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
-      isFinal = false, doc = null, statics = null) {
+      isFinal = false, doc = null, statics = null, superclass = null) {
     return new Class(
       name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span, isFinal, doc,
-      statics);
+      statics, superclass);
   }
 
   /**

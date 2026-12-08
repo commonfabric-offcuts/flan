@@ -4,9 +4,9 @@ import {
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, Class, FlanAst, FreeVariables, Function as FunctionNode,
-  If, Import, Intrinsics, IsVoid, Literal, Loop, Throw, Try, VarDef, VarRef,
-  VarSet, VoidWrangler
+  Apply, Block, Call, Class, ClassChecks, FlanAst, FreeVariables,
+  Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
+  Throw, Try, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -2988,6 +2988,9 @@ export class LanguageParser extends LanguageValueParser {
     // (and the rest of its run) may refer to it.
     this.#declared.set(name, LanguageParser.#CLASS_DECLARATION);
     this._prot_endAtLineBreaks();
+
+    const superclass = this.#parseExtendsElseNull();
+
     this._prot_expectPunctuation('{');
 
     /** @type {Array<*>} */
@@ -3128,6 +3131,16 @@ export class LanguageParser extends LanguageValueParser {
       this.#checkInitializerNames(varInit, construct, vars);
     }
 
+    if ((superclass !== null) && (construct !== null)
+        && !ClassChecks.callsSuper(construct)) {
+      // A rule of the text: a `constructor` written in a class with a
+      // superclass calls `super(...)`. (In an AST, a constructor with no
+      // parameters which calls none is of the implicit sort.)
+      throw FlanSyntaxError.classRule(
+        'The constructor does not call `super(...)`.',
+        this.locationOfSpan(/** @type {*} */ (construct.span)));
+    }
+
     let instanceCtor = construct;
 
     if (varInit.length !== 0) {
@@ -3151,11 +3164,93 @@ export class LanguageParser extends LanguageValueParser {
           staticMethods:     staticMeth,
           staticFuncs:       staticFns
         }
-        : null);
+        : null,
+      superclass);
 
     this.#functionStatements.add(node);
 
     return node;
+  }
+
+  /**
+   * Parses a class statement's superclass, if it has one: `extends` and an
+   * operand (a name, a getter or method call, a call, or an expression in
+   * parentheses, as a binary operator's operand is), which the class's
+   * `{` follows. Evaluating it is part of evaluating the class statement.
+   *
+   * @returns {?FlanExpression} The superclass expression, or `null` if the
+   *   class has none.
+   */
+  #parseExtendsElseNull() {
+    const next = this._prot_peek();
+
+    if ((next.kind !== 'word') || (next.text !== Class.EXTENDS_KEYWORD)) {
+      return null;
+    }
+
+    this._prot_next();
+    this._prot_endAtLineBreaks();
+
+    const operand = this.#parseOperand(false, '{', false, null, null);
+
+    if (operand.operator !== null) {
+      throw this._prot_mismatch(this._prot_next(), '`{`');
+    }
+
+    this.#checkNotBare(operand.node);
+    this._prot_endAtLineBreaks();
+
+    return this.expressionOf(operand);
+  }
+
+  /**
+   * Parses the rest of a use of `super`, after the word: `super(<args>)`,
+   * the call of the superclass's construction (the method `op new` on
+   * `super`), or `super.<name>` and `super.<name>(<args>)`, a getter call
+   * or a method call of the superclass's method (with `this` unchanged).
+   * Only a class's code where `this` may be used may write it; which of
+   * that code may make which call, and that the class has a superclass, is
+   * `ClassChecks`'s.
+   *
+   * @param {Token} keyword The word `super`, just read.
+   * @returns {Call|Apply} The call.
+   */
+  #parseSuperRest(keyword) {
+    if (!this.#inClass) {
+      throw FlanSyntaxError.superOutsideClass(keyword.location);
+    } else if (!this.#thisAllowed) {
+      throw FlanSyntaxError.superNotAllowed(keyword.location);
+    }
+
+    const start  = keyword.position;
+    const target = VarRef.of(Class.SUPER_NAME, this.#spanOf(start));
+    const call   = this._prot_consumePunctuation('(');
+
+    if (call !== null) {
+      const { args, spans } = this.#parseArgs();
+
+      return this.#callNodeOf(target, Class.SUPER_CONSTRUCT_METHOD, args,
+        spans, call.position, start);
+    } else if (this._prot_consumePunctuation('.') === null) {
+      throw FlanSyntaxError.superBare(keyword.location);
+    }
+
+    const written = this.#parseName();
+    const open    = this._prot_consumePunctuation('(');
+
+    if (open !== null) {
+      const { args, spans } = this.#parseArgs();
+
+      return this.#callNodeOf(target, written, args, spans, open.position,
+        start);
+    } else if (LanguageParser.#isAssignmentOperator(this._prot_peek())) {
+      throw FlanSyntaxError.sideRefAssigned(
+        `${Class.SUPER_NAME}.${IdentifierUtil.nameTextOf(written)}`,
+        keyword.location);
+    }
+
+    return this.#callNodeOf(target, `${Call.GETTER_PREFIX}${written}`, [], [],
+      null, start);
   }
 
   /**
@@ -4093,13 +4188,16 @@ export class LanguageParser extends LanguageValueParser {
           }
 
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
+        } else if (token.text === Class.SUPER_NAME) {
+          return this.#parseSuperRest(token);
         } else if ((token.text === Class.KEYWORD)
             && this._prot_peek().isPunctuation('.')) {
           return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)
             || (token.text === Class.PUBLIC_KEYWORD)
-            || (token.text === Class.STATIC_KEYWORD)) {
+            || (token.text === Class.STATIC_KEYWORD)
+            || (token.text === Class.EXTENDS_KEYWORD)) {
           throw FlanSyntaxError.classWordMisplaced(token.text, token.location);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces `void`: the empty block.
