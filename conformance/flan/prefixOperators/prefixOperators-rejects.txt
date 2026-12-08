@@ -269,8 +269,8 @@ constLineEnd.flan:1:12: Expected an expression.
 exit 2
 
 #
-# The method `op !` is a `boolean`'s alone and `op ~` an `int`'s alone, so on
-# a value of any other type each is the error for a method call of a method
+# Among the data types, the method `op !` is a `boolean`'s alone and `op ~`
+# an `int`'s alone, so on a value of any other type each is the error for a method call of a method
 # the type does not have, named by the operator and its operand.
 #
 

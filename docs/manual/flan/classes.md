@@ -177,12 +177,13 @@ defines the methods the other forms call, under the names those forms use:
   call passes none.
 * An **operator's method**, named `op <operator>`, which the operator calls
   on its left (or only) operand, as for any value: `op +`, `op -`, `op *`,
-  `op /`, `op %`, `op **`, `op <<`, `op >>`, `op &`, `op ^`, `op |`, and `op
-  ~`; `op []` and `op ?[]` for the bracket forms, `op [..]` and `op [..!]`
-  for the slice forms, `op ()` for a call of the object, and `op as` for the
-  value's side of [`as`](./operators.md#the-coercion-operator-as). Where the
-  operator passes a fixed number of arguments, the method takes that many
-  positional parameters: one for a binary operator and for `op as`, none for
+  `op /`, `op %`, `op **`, `op <<`, `op >>`, `op &`, `op ^`, `op |`, `op !`,
+  and `op ~`; `op []` and `op ?[]` for the bracket forms, `op [..]` and
+  `op [..!]` for the slice forms, `op ()` for a call of the object, and
+  `op as` for the value's side of
+  [`as`](./operators.md#the-coercion-operator-as). Where the operator passes
+  a fixed number of arguments, the method takes that many positional
+  parameters: one for a binary operator and for `op as`, none for `op !` and
   `op ~`, and none or one for `op +` and `op -`, which are both prefix and
   binary operators.
 

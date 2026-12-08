@@ -121,6 +121,7 @@ describe('ClassChecks.firstOf()', () => {
     ['`op +` as a prefix operator', method('op +', [])],
     ['`op -` as a binary operator', method('op -', [param('o')])],
     ['`op ~`', method('op ~', [])],
+    ['`op !`', method('op !', [])],
     ['`op as`', method('op as', [param('c')])],
     ['`op []` with two parameters', method('op []', [param('a'), param('b')])],
     ['`op ()` with a rest parameter', method('op ()', [param('r', 'rest')])],
@@ -161,6 +162,9 @@ describe('ClassChecks.firstOf()', () => {
         + 'passes 1 argument, positionally.'],
     ['`op ~` with one', method('op ~', [param('a')]),
       'Cannot define method `"op ~"` with these parameters: its operator '
+        + 'passes none.'],
+    ['`op !` with one', method('op !', [param('a')]),
+      'Cannot define method `"op !"` with these parameters: its operator '
         + 'passes none.'],
     ['`op +` with two', method('op +', [param('a'), param('b')]),
       'Cannot define method `"op +"` with these parameters: its operator '

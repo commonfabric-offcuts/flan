@@ -103,6 +103,7 @@ export class ClassChecks {
     ['op [..]',  null],
     ['op [..!]', null],
     ['op as',    { min: 1, max: 1 }],
+    ['op !',     { min: 0, max: 0 }],
     ['op +',     { min: 0, max: 1 }],
     ['op -',     { min: 0, max: 1 }],
     ['op ~',     { min: 0, max: 0 }],

@@ -2,6 +2,9 @@ Changelog
 ==
 ## Unreleased
 
+* **`op !` in classes**: a class may define `op !`, which the prefix
+  operator `!` calls, as it may `op ~`, `op +`, and `op -`; it takes no
+  parameters.
 * **Computed values**: the manual calls a literal with an expression, a
   spread, or a `void` entry in it a computed value (it was a construction),
   leaving "construction" to `new`; its conformance tests are in

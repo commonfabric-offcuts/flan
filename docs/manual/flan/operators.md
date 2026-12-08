@@ -631,9 +631,11 @@ operator](#the--operator).)
   [`int`](../data-model/int.md#methods) and
   [`float`](../data-model/float.md#methods)).
 
-No other type has any of these methods, so `!1`, `~true`, and `-"a"` are
-runtime errors, of a method call of a method the receiver's type does not
-have, which name the method, `op` and the operator.
+No other type has any of these methods, so `!1`, `~true`, and `-"a"` are runtime
+errors, of a method call of a method the receiver's type does not have, which
+name the method, `op` and the operator. An object's
+[class](./classes.md#getters-and-operators) may define any of the four, as it
+may the binary operators' methods.
 
 * The operand is what a binary operator takes as an operand: a variable, a
   literal, or a parenthesized expression, with the getter calls, method
