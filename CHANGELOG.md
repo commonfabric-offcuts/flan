@@ -7,6 +7,11 @@ Changelog
   was `construct`, and is now `constructor`, the word that writes it, in
   `--debug-ast` output, ASTs read from data, and error paths
   (``At `body.funcs[0].constructor`: ...``).
+* **A `Class` node's member fields name their side**: `vars`, `methods`, and
+  `funcs` are now `instanceVars`, `instanceMethods`, and `instanceFuncs`, and
+  `classVars` is now `staticVars`, beside `staticMethods` and `staticFuncs`,
+  in `--debug-ast` output, ASTs read from data, and error paths. A `Block`'s
+  `vars` and `funcs` are unchanged.
 * **The class-operand cluster**: `as` and `instanceof`, the operators whose
   right operand is a class, are now one cluster of operators, and
   `instanceof` is no longer a comparison operator. What is legal is

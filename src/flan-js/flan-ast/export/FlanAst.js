@@ -196,16 +196,16 @@ export class FlanAst {
             : { ...v, expr: /** @type {*} */ (map(v.expr)) });
 
         return Class.of(node.name,
-          mapVars(node.vars),
+          mapVars(node.instanceVars),
           (node.constructorFunction === null)
             ? null
             : /** @type {*} */ (map(node.constructorFunction)),
-          /** @type {*} */ (mapAll(node.methods)),
-          /** @type {*} */ (mapAll(node.funcs)),
+          /** @type {*} */ (mapAll(node.instanceMethods)),
+          /** @type {*} */ (mapAll(node.instanceFuncs)),
           span, node.isFinal, node.doc,
           node.hasStatics
             ? {
-              classVars:     mapVars(node.classVars),
+              staticVars:    mapVars(node.staticVars),
               staticMethods: /** @type {*} */ (mapAll(node.staticMethods)),
               staticFuncs:   /** @type {*} */ (mapAll(node.staticFuncs))
             }

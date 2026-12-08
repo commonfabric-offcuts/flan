@@ -356,22 +356,23 @@ export class IgnoredResults {
         // functions hide breakers of those names.
         let inner = { name: 'this', entry: null, parent: scope };
 
-        for (const v of node.vars) {
+        for (const v of node.instanceVars) {
           inner = { name: v.name, entry: null, parent: inner };
         }
 
-        for (const f of [...node.funcs, ...node.staticFuncs]) {
+        for (const f of [...node.instanceFuncs, ...node.staticFuncs]) {
           inner = { name: /** @type {string} */ (f.name), entry: null,
             parent: inner };
         }
 
-        for (const v of node.classVars) {
+        for (const v of node.staticVars) {
           inner = { name: v.name, entry: null, parent: inner };
         }
 
         for (const [field, vars] of
           /** @type {Array<[string, ReadonlyArray<*>]>} */ (
-            [['vars', node.vars], ['classVars', node.classVars]])) {
+            [['instanceVars', node.instanceVars],
+              ['staticVars', node.staticVars]])) {
           for (let i = 0; i < vars.length; i++) {
             const { expr } = vars[i];
 
@@ -388,10 +389,10 @@ export class IgnoredResults {
         return ((node.constructorFunction === null)
           ? null
           : visit(node.constructorFunction, null, inner, 'constructor'))
-          ?? IgnoredResults.#visitAll(node.methods, null,
-            AstWalk.step(path, 'methods'), inner, span)
-          ?? IgnoredResults.#visitAll(node.funcs, null,
-            AstWalk.step(path, 'funcs'), inner, span)
+          ?? IgnoredResults.#visitAll(node.instanceMethods, null,
+            AstWalk.step(path, 'instanceMethods'), inner, span)
+          ?? IgnoredResults.#visitAll(node.instanceFuncs, null,
+            AstWalk.step(path, 'instanceFuncs'), inner, span)
           ?? IgnoredResults.#visitAll(node.staticMethods, null,
             AstWalk.step(path, 'staticMethods'), inner, span)
           ?? IgnoredResults.#visitAll(node.staticFuncs, null,

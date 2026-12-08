@@ -139,9 +139,9 @@ export class ClassRefs {
       parts.push({ part, at: AstWalk.step(path, a, b, c), isStatic });
     };
 
-    for (const [i, v] of node.vars.entries()) {
+    for (const [i, v] of node.instanceVars.entries()) {
       if (v.expr !== undefined) {
-        add(v.expr, false, 'vars', i, 'expr');
+        add(v.expr, false, 'instanceVars', i, 'expr');
       }
     }
 
@@ -149,16 +149,16 @@ export class ClassRefs {
       add(node.constructorFunction, false, 'constructor');
     }
 
-    for (const [i, f] of node.methods.entries()) {
-      add(f, false, 'methods', i);
+    for (const [i, f] of node.instanceMethods.entries()) {
+      add(f, false, 'instanceMethods', i);
     }
 
-    for (const [i, f] of node.funcs.entries()) {
-      add(f, false, 'funcs', i);
+    for (const [i, f] of node.instanceFuncs.entries()) {
+      add(f, false, 'instanceFuncs', i);
     }
 
-    for (const [i, v] of node.classVars.entries()) {
-      add(v.expr, true, 'classVars', i, 'expr');
+    for (const [i, v] of node.staticVars.entries()) {
+      add(v.expr, true, 'staticVars', i, 'expr');
     }
 
     for (const [i, f] of node.staticMethods.entries()) {
@@ -187,15 +187,15 @@ export class ClassRefs {
    */
   static resolverOf(node) {
     const name        = node.name;
-    const cvars       = new Set(node.classVars.map((v) => v.name));
+    const cvars       = new Set(node.staticVars.map((v) => v.name));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
     const staticMeths = new Set(node.staticMethods.map((m) =>
       /** @type {string} */ (m.name)));
     const classMeths  = ClassRefs.classMethodNames();
     // A member named like the class hides the class's name in its code.
-    const nameHidden  = node.vars.some((v) => v.name === name)
-      || node.funcs.some((f) => f.name === name)
+    const nameHidden  = node.instanceVars.some((v) => v.name === name)
+      || node.instanceFuncs.some((f) => f.name === name)
       || cvars.has(name) || staticFuncs.has(name);
 
     return (n, shadow) => {

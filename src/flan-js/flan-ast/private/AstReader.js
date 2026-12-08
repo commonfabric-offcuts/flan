@@ -72,8 +72,8 @@ export class AstReader {
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
-      'name doc? final? vars? constructor? methods? funcs? classVars? '
-      + 'staticMethods? staticFuncs?')],
+      'name doc? final? instanceVars? constructor? instanceMethods? '
+      + 'instanceFuncs? staticVars? staticMethods? staticFuncs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
@@ -392,7 +392,7 @@ export class AstReader {
   }
 
   /**
-   * Reads a `Class`'s `vars` or `classVars`: records of `name`, and
+   * Reads a `Class`'s `instanceVars` or `staticVars`: records of `name`, and
    * optionally `opt`, `expr`, and `doc`, with no name twice; `expr` is
    * required of a class variable.
    *
@@ -401,7 +401,7 @@ export class AstReader {
    * @param {boolean} [isClassSide] Whether these are class variables.
    * @returns {Array<*>} The variables, as `Class.of()` takes them.
    */
-  static #classVars(value, path, isClassSide = false) {
+  static #varRecords(value, path, isClassSide = false) {
     const what     = isClassSide ? 'class variable' : 'instance variable';
     const expected = `a non-empty \`array\` of ${what} records`;
     const elements = AstReader.#elements(value, path, expected);
@@ -831,17 +831,19 @@ export class AstReader {
 
       case 'Class': {
         const name      = symbol('name');
-        const vars      = (get('vars') === null)
+        const vars      = (get('instanceVars') === null)
           ? []
-          : AstReader.#classVars(req('vars'), at('vars'));
+          : AstReader.#varRecords(req('instanceVars'), at('instanceVars'));
         const ctor      = (get('constructor') === null)
           ? null
           : /** @type {*} */ (AstReader.#node(req('constructor'),
             at('constructor'), 'unnamedFunction'));
-        const methods   = AstReader.#nodes(get('methods'), at('methods'),
+        const methods   = AstReader.#nodes(get('instanceMethods'),
+          at('instanceMethods'),
           'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
-        const funcs     = AstReader.#nodes(get('funcs'), at('funcs'),
+        const funcs     = AstReader.#nodes(get('instanceFuncs'),
+          at('instanceFuncs'),
           'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
         const names     = new Set();
@@ -849,7 +851,8 @@ export class AstReader {
         for (const [i, v] of vars.entries()) {
           if (names.has(v.name)) {
             throw FlanAstErrors.declaredTwice(
-              FlanAstErrors.pathText(AstReader.#step(at('vars'), i)), v.name);
+              FlanAstErrors.pathText(AstReader.#step(at('instanceVars'), i)),
+              v.name);
           }
           names.add(v.name);
         }
@@ -857,14 +860,15 @@ export class AstReader {
         for (const [i, f] of funcs.entries()) {
           if (names.has(f.name)) {
             throw FlanAstErrors.declaredTwice(
-              FlanAstErrors.pathText(AstReader.#step(at('funcs'), i)), f.name);
+              FlanAstErrors.pathText(AstReader.#step(at('instanceFuncs'), i)),
+              f.name);
           }
           names.add(f.name);
         }
 
-        const classVars     = (get('classVars') === null)
+        const staticVars    = (get('staticVars') === null)
           ? []
-          : AstReader.#classVars(req('classVars'), at('classVars'), true);
+          : AstReader.#varRecords(req('staticVars'), at('staticVars'), true);
         const staticMethods = AstReader.#nodes(get('staticMethods'),
           at('staticMethods'), 'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
@@ -876,7 +880,7 @@ export class AstReader {
         // functions, the class variables, and the static helper functions.
         for (const [field, list] of
           /** @type {Array<[string, ReadonlyArray<*>]>} */ (
-            [['classVars', classVars], ['staticFuncs', staticFuncs]])) {
+            [['staticVars', staticVars], ['staticFuncs', staticFuncs]])) {
           for (const [i, d] of list.entries()) {
             if (names.has(d.name)) {
               throw FlanAstErrors.declaredTwice(
@@ -890,7 +894,7 @@ export class AstReader {
         return Class.of(name, vars, ctor, /** @type {*} */ (methods),
           /** @type {*} */ (funcs), span, flag('final'), doc(),
           {
-            classVars,
+            staticVars,
             staticMethods: /** @type {*} */ (staticMethods),
             staticFuncs:   /** @type {*} */ (staticFuncs)
           });

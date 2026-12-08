@@ -122,12 +122,12 @@ export class FreeVariables {
         // statement is (among a block's `funcs`).
         const inner = new FreeVariables();
         const bound = new Set([Class.THIS_NAME, Class.KEYWORD,
-          ...node.vars.map((v) => v.name),
-          ...node.funcs.map((f) => /** @type {string} */ (f.name)),
-          ...node.classVars.map((v) => v.name),
+          ...node.instanceVars.map((v) => v.name),
+          ...node.instanceFuncs.map((f) => /** @type {string} */ (f.name)),
+          ...node.staticVars.map((v) => v.name),
           ...node.staticFuncs.map((f) => /** @type {string} */ (f.name))]);
 
-        for (const v of [...node.vars, ...node.classVars]) {
+        for (const v of [...node.instanceVars, ...node.staticVars]) {
           if (v.expr !== undefined) {
             inner.#add(v.expr);
           }
@@ -137,7 +137,7 @@ export class FreeVariables {
           inner.#add(node.constructorFunction);
         }
 
-        for (const m of [...node.methods, ...node.funcs,
+        for (const m of [...node.instanceMethods, ...node.instanceFuncs,
           ...node.staticMethods, ...node.staticFuncs]) {
           inner.#add(m);
         }

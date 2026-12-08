@@ -2979,7 +2979,7 @@ export class LanguageParser extends LanguageValueParser {
     /** @type {Array<FlanFunction>} */
     const funcs      = [];
     /** @type {Array<*>} */
-    const classVars  = [];
+    const staticVars = [];
     /** @type {Array<FlanFunction>} */
     const staticMeth = [];
     /** @type {Array<FlanFunction>} */
@@ -3023,7 +3023,7 @@ export class LanguageParser extends LanguageValueParser {
           const nextWord = (next.kind === 'word') ? next.text : null;
 
           if (nextWord === VarDef.KEYWORD) {
-            classVars.push(this.#parseInstanceVarRest(memberDoc, true));
+            staticVars.push(this.#parseInstanceVarRest(memberDoc, true));
           } else if (nextWord === Class.PUBLIC_KEYWORD) {
             staticMeth.push(this.#parseMemberRest(next, memberDoc, false));
           } else if (nextWord === FunctionNode.KEYWORD) {
@@ -3061,12 +3061,12 @@ export class LanguageParser extends LanguageValueParser {
         this.#outerScopes.pop());
     }
 
-    const hasStatics = (classVars.length !== 0) || (staticMeth.length !== 0)
+    const hasStatics = (staticVars.length !== 0) || (staticMeth.length !== 0)
       || (staticFns.length !== 0);
     const node       = Class.of(name, vars, construct, methods, funcs,
       this.#spanOf(first.position), isFinal, doc,
       hasStatics
-        ? { classVars, staticMethods: staticMeth, staticFuncs: staticFns }
+        ? { staticVars, staticMethods: staticMeth, staticFuncs: staticFns }
         : null);
 
     this.#functionStatements.add(node);
@@ -3083,7 +3083,7 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {?string} doc The text of its doc comment, or `null`.
    * @param {boolean} isClassVar Whether it is a class variable.
-   * @returns {Class['vars'][number]} The variable.
+   * @returns {Class['instanceVars'][number]} The variable.
    */
   #parseInstanceVarRest(doc, isClassVar) {
     this._prot_endAtLineBreaks();

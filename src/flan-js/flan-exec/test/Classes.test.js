@@ -229,15 +229,15 @@ describe('class statements, parsed', () => {
 
     expect(node).toBeInstanceOf(Class);
     expect(node.name).toBe('Point');
-    expect(node.vars.map((/** @type {*} */ v) => v.name))
+    expect(node.instanceVars.map((/** @type {*} */ v) => v.name))
       .toStrictEqual(['x', 'y', 'label', 'size']);
-    expect(node.vars[2].opt).toBe(true);
-    expect(node.vars[3].expr).toBeDefined();
+    expect(node.instanceVars[2].opt).toBe(true);
+    expect(node.instanceVars[3].expr).toBeDefined();
     expect(node.constructorFunction.params.map((/** @type {*} */ p) => p.name))
       .toStrictEqual(['x', 'y', 'label']);
-    expect(node.methods.map((/** @type {*} */ m) => m.name))
+    expect(node.instanceMethods.map((/** @type {*} */ m) => m.name))
       .toStrictEqual(['getX', 'getY', 'plus', 'me', 'scaler']);
-    expect(node.funcs.map((/** @type {*} */ f) => f.name))
+    expect(node.instanceFuncs.map((/** @type {*} */ f) => f.name))
       .toStrictEqual(['scale']);
   });
 
@@ -433,7 +433,7 @@ describe('static members', () => {
     const block = /** @type {*} */ (FlanParser.parseBlock(COUNTER));
     const node  = block.funcs[0];
 
-    expect(node.classVars.map((/** @type {*} */ v) => v.name))
+    expect(node.staticVars.map((/** @type {*} */ v) => v.name))
       .toStrictEqual(['start', 'twice']);
     expect(node.staticMethods.map((/** @type {*} */ m) => m.name))
       .toStrictEqual(['make', 'get origin', 'me']);

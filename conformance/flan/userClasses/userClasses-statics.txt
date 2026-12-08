@@ -69,7 +69,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: "3\n" } }
         ],
         staticMethods: [
@@ -104,10 +104,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
@@ -133,10 +133,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: "3\n" } }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
@@ -176,7 +176,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
         ],
         staticMethods: [
@@ -213,10 +213,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
@@ -236,10 +236,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
@@ -263,7 +263,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [ { name: @k } ]
+        staticVars: [ { name: @k } ]
       }
     ],
     statements: []
@@ -687,7 +687,7 @@ program:1:11: Cannot use `class.<name>` outside a class's body.
 exit 1
 
 #
-# An AST read as data: static members are a `Class`'s `classVars`,
+# An AST read as data: static members are a `Class`'s `staticVars`,
 # `staticMethods`, and `staticFuncs`, checked for the same rules as text.
 #
 
@@ -698,7 +698,7 @@ $ flan statics.fval1
 $ flan crossed.fval1
 --
 stderr:
-crossed.fval1: At `body.funcs[0].methods[0].expr`: Cannot use class variable `k` outside the class's static code.
+crossed.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use class variable `k` outside the class's static code.
 --
 exit 1
 
@@ -723,20 +723,20 @@ exit 1
 $ flan sideRefBare.fval1
 --
 stderr:
-sideRefBare.fval1: At `body.funcs[0].methods[0].expr`: Cannot use `class` except to begin a class statement or `class.<name>`.
+sideRefBare.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `class` except to begin a class statement or `class.<name>`.
 --
 exit 1
 
 $ flan sideRefUnknown.fval1
 --
 stderr:
-sideRefUnknown.fval1: At `body.funcs[0].methods[0].expr`: Cannot use `P.z`: class `P` has no static method, class variable, or static helper function `z`.
+sideRefUnknown.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `P.z`: class `P` has no static method, class variable, or static helper function `z`.
 --
 exit 1
 
 $ flan noExpr.fval1
 --
 stderr:
-noExpr.fval1: At `body.funcs[0].classVars[0]`: Missing field `expr` of a `class variable`.
+noExpr.fval1: At `body.funcs[0].staticVars[0]`: Missing field `expr` of a `class variable`.
 --
 exit 1

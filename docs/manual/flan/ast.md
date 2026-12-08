@@ -277,11 +277,11 @@ class (an [identity-bearing object](../runtime/class.md), so it takes the next
 named `metaclass ` and then `name`), bound under `name` in the block. Once
 every definition of the block's `funcs` is bound, the class's static side is
 made: a scope inside the block's, in which `this` is bound to the class, each
-of `classVars` to a variable of its own (the class's slot of it), and each of
+of `staticVars` to a variable of its own (the class's slot of it), and each of
 `staticFuncs` made as a block's `funcs` are; each of `staticMethods` made in
 that scope as a `Function` would be, bound to the class under its name; and,
 once every class of the `funcs` is that far, each of
-`classVars`' `expr`s evaluated in that scope, in order, and assigned to its
+`staticVars`' `expr`s evaluated in that scope, in order, and assigned to its
 class variable, class by class in the order of the `funcs`. The class's `op
 new` makes an object of it: a new object (taking the next `iota` sequence
 number, named `name` too); a scope inside the one its objects' code runs in,
@@ -290,45 +290,48 @@ instance variable to a variable
 of its own (the object's slot of it), and each helper function made as a
 block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
-each of `vars`' `expr`s evaluated in that scope, in order, and assigned to its
-instance variable; then `constructor` made in that scope and called with
-`new`'s arguments, its parameters named like an instance variable with no
-`expr` assigning that instance variable; and the object given. With no
-`constructor`, `new` takes no arguments.
+each of `instanceVars`' `expr`s evaluated in that scope, in order, and
+assigned to its instance variable; then `constructor` made in that scope and
+called with `new`'s arguments, its parameters named like an instance
+variable with no `expr` assigning that instance variable; and the object
+given. With no `constructor`, `new` takes no arguments.
 
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
   [doc comment](./doc-comments.md#doc-comments).
 * `final`: optional; the `boolean` `true`, for a class declared `final`;
   not present otherwise.
-* `vars`: an `array` of `record`s, the instance variables, in order, each
-  with `name`, a `symbol`; optionally `expr`, an expression, its
+* `instanceVars`: an `array` of `record`s, the instance variables, in order,
+  each with `name`, a `symbol`; optionally `expr`, an expression, its
   initializer; `opt`, absent or `true`, for one which may hold `void`
   (`const ?x`); and optionally `doc`, a `string`. Not present if there are
   none.
 * `constructor`: a `Function` with no `name`, the constructor. Not present
   if there is none.
-* `methods`: an `array` of `Function`s, each with a `name`, the public
-  methods. Not present if there are none.
-* `funcs`: an `array` of `Function`s, each with a `name`, the helper
+* `instanceMethods`: an `array` of `Function`s, each with a `name`, the
+  public methods. Not present if there are none.
+* `instanceFuncs`: an `array` of `Function`s, each with a `name`, the helper
   functions. Not present if there are none.
-* `classVars`: an `array` of `record`s, the class variables, in order, each
-  as in `vars` but with `expr` always present. Not present if there are
+* `staticVars`: an `array` of `record`s, the class variables, in order, each
+  as in `instanceVars` but with `expr` always present. Not present if there are
   none.
 * `staticMethods`: an `array` of `Function`s, each with a `name`, the
   static methods. Not present if there are none.
 * `staticFuncs`: an `array` of `Function`s, each with a `name`, the static
   helper functions. Not present if there are none.
 
-No name is the name of two among `vars`, `funcs`, `classVars`, and
-`staticFuncs`, nor of one of `staticMethods` and one of `staticFuncs`. In the
-code of `vars`' `expr`s, `constructor`, `methods`, and `funcs`, the names
-`this`, `class`, each of `vars`' names, and each of `funcs`' names are bound
-as above; in the code of `classVars`' `expr`s, `staticMethods`, and
-`staticFuncs`, the names `this`, each of `classVars`' names, and each of
-`staticFuncs`' names are. A `VarRef` of `class` is only the `target` of a
-`Call` or an `Apply`, in the first of those; one in the code of a class
-inside this one's is that class's.
+A name may appear in only one of `instanceVars`, `instanceFuncs`,
+`staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also
+be in `staticFuncs`; a duplicate name is an error.
+
+In the code of `instanceVars`' `expr`s, `constructor`, `instanceMethods`, and
+`instanceFuncs`, these names are bound as described above: `this`, `class`,
+the names in `instanceVars`, and the names in `instanceFuncs`. In the code of
+`staticVars`' `expr`s, `staticMethods`, and `staticFuncs`, these names are
+bound: `this`, the names in `staticVars`, and the names in `staticFuncs`.
+A `VarRef` of `class` may appear only as the `target` of a `Call` or an
+`Apply`, and only in the first of those (the instance code); inside a class
+nested in this one's code, it refers to the nested class.
 
 A `Call` or an `Apply` whose `target` is a `VarRef` of `class`, or of the
 class's `name` where that refers to this class (no node between declares the
@@ -611,9 +614,9 @@ above and read as their nodes:
   variables' `opt`) is absent or `true`, never `false`; and one
   which is "not present if there are none" (a program's `imports`, a
   block's `vars` and `funcs`, a `Call`'s `keywords`, a namespace import's
-  `bindings`, a `Class`'s `vars`, `methods`, `funcs`, `classVars`,
-  `staticMethods`, and `staticFuncs`) is absent or
-  non-empty. So a valid AST has one way to be written, the way a parse
+  `bindings`, a `Class`'s `instanceVars`, `instanceMethods`,
+  `instanceFuncs`, `staticVars`, `staticMethods`, and `staticFuncs`) is
+  absent or non-empty. So a valid AST has one way to be written, the way a parse
   writes it.
 * The rules which span fields hold: no name defined twice in a block's
   `vars` and `funcs`, nor in a program's `imports` (a namespace's name
@@ -766,14 +769,15 @@ methods and intrinsics each form calls.
   `Block`. A function statement is the same `Function`, in a `Block`'s
   `funcs`.
 * `class <name> { ... }` is a `Class`, in a `Block`'s `funcs` as a
-  function statement is, with `final` for `final class`: its `vars` its
-  `const` members in order, each `?` giving `opt` and each `= <expression>`
-  `expr`; its `constructor` the `Function` of `constructor(<params>)
-  <block>`, made as `fn(<params>) <block>`'s is (with no `name`); its
-  `methods` the `Function`s of its `public` members, each made as `fn
-  <name>(...)`'s is; and its `funcs` those of its `fn` members, in order.
-  Its `classVars`, `staticMethods`, and `staticFuncs` are the same of its
-  `static const`, `static public`, and `static fn` members. `this` is a
+  function statement is, with `final` for `final class`: its `instanceVars`
+  its `const` members in order, each `?` giving `opt` and each `=
+  <expression>` `expr`; its `constructor` the `Function` of
+  `constructor(<params>) <block>`, made as `fn(<params>) <block>`'s is (with
+  no `name`); its `instanceMethods` the `Function`s of its `public` members,
+  each made as `fn <name>(...)`'s is; and its `instanceFuncs` those of its
+  `fn` members, in order. Its `staticVars`, `staticMethods`, and
+  `staticFuncs` are the same of its `static const`, `static public`, and
+  `static fn` members. `this` is a
   `VarRef` of `this`, and a class-side reference, `class.<name>` or
   `class.<name>(<args>)`, the getter call or method call on a `VarRef` of
   `class` (spanning the word) that `<x>.<name>` or `<x>.<name>(<args>)`

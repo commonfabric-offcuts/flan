@@ -184,9 +184,9 @@ export class ClassChecks {
    */
   static #checkClass(node, path) {
     const span    = node.span;
-    const ivars   = new Map(node.vars.map((v) => [v.name, v]));
-    const helpers = new Set(node.funcs.map((f) => /** @type {string} */ (
-      f.name)));
+    const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
+    const helpers = new Set(node.instanceFuncs.map(
+      (f) => /** @type {string} */ (f.name)));
     const problem = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
@@ -195,10 +195,10 @@ export class ClassChecks {
     // The methods' and helper functions' names.
     const methodNames = new Set();
 
-    for (const [i, m] of node.methods.entries()) {
+    for (const [i, m] of node.instanceMethods.entries()) {
       const name  = /** @type {string} */ (m.name);
       const shown = IdentifierUtil.nameTextOf(name);
-      const at    = AstWalk.step(path, 'methods', i);
+      const at    = AstWalk.step(path, 'instanceMethods', i);
 
       if (methodNames.has(name)) {
         return problem(`Cannot define method \`${shown}\` twice.`, m.span, at);
@@ -220,12 +220,13 @@ export class ClassChecks {
       methodNames.add(name);
     }
 
-    for (const [i, f] of node.funcs.entries()) {
+    for (const [i, f] of node.instanceFuncs.entries()) {
       const name = /** @type {string} */ (f.name);
 
       if (ivars.has(name)) {
         return problem(`Cannot name helper function \`${name}\` like an `
-          + 'instance variable.', f.span, AstWalk.step(path, 'funcs', i));
+          + 'instance variable.', f.span,
+        AstWalk.step(path, 'instanceFuncs', i));
       }
     }
 
@@ -246,11 +247,11 @@ export class ClassChecks {
     // The initializers.
     const initialized = new Set();
 
-    for (const [i, v] of node.vars.entries()) {
+    for (const [i, v] of node.instanceVars.entries()) {
       if (v.expr !== undefined) {
         for (const ref of FreeVariables.occurrencesOf(v.expr)) {
           const name = ref.name;
-          const at   = AstWalk.step(path, 'vars', i, 'expr');
+          const at   = AstWalk.step(path, 'instanceVars', i, 'expr');
 
           if (name === Class.THIS_NAME) {
             return problem('Cannot use `this` in an instance variable\'s '
@@ -273,7 +274,8 @@ export class ClassChecks {
     // Nothing but the constructor assigns an instance variable.
     for (const [field, list] of
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
-        [['methods', node.methods], ['funcs', node.funcs],
+        [['instanceMethods', node.instanceMethods],
+          ['instanceFuncs', node.instanceFuncs],
           ['staticMethods', node.staticMethods],
           ['staticFuncs', node.staticFuncs]])) {
       for (const [i, f] of list.entries()) {
@@ -300,7 +302,7 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #checkStatics(node, path) {
-    const cvars        = new Set(node.classVars.map((v) => v.name));
+    const cvars        = new Set(node.staticVars.map((v) => v.name));
     const staticFuncs  = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
     const problem      = (/** @type {string} */ message,
@@ -345,10 +347,10 @@ export class ClassChecks {
     const initialized = new Set();
     const resolve     = ClassRefs.resolverOf(node);
 
-    for (const [i, v] of node.classVars.entries()) {
+    for (const [i, v] of node.staticVars.entries()) {
       const expr  = /** @type {*} */ (v.expr);
       const found = ClassChecks.#walk(expr,
-        AstWalk.step(path, 'classVars', i, 'expr'), new Set(),
+        AstWalk.step(path, 'staticVars', i, 'expr'), new Set(),
         expr.span ?? node.span,
         (n, at, sh, where) => {
           const shadow = /** @type {Set<string>} */ (sh);
@@ -398,7 +400,7 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #checkSides(node, path, ivars, helpers) {
-    const cvars       = new Set(node.classVars.map((v) => v.name));
+    const cvars       = new Set(node.staticVars.map((v) => v.name));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
     const problem     = (/** @type {string} */ message,

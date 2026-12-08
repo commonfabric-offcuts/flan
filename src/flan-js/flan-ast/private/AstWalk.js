@@ -136,16 +136,16 @@ export class AstWalk {
         // all declared around its code (each is the one meaning of its name
         // in the class).
         const inner = plus(() => [Class.THIS_NAME,
-          ...node.vars.map((/** @type {*} */ v) => v.name),
-          ...node.funcs.map((/** @type {*} */ f) => f.name),
-          ...node.classVars.map((/** @type {*} */ v) => v.name),
+          ...node.instanceVars.map((/** @type {*} */ v) => v.name),
+          ...node.instanceFuncs.map((/** @type {*} */ f) => f.name),
+          ...node.staticVars.map((/** @type {*} */ v) => v.name),
           ...node.staticFuncs.map((/** @type {*} */ f) => f.name)]);
 
-        for (let i = 0; i < node.vars.length; i++) {
-          const { expr } = node.vars[i];
+        for (let i = 0; i < node.instanceVars.length; i++) {
+          const { expr } = node.instanceVars[i];
 
           if (expr !== undefined) {
-            const got = walk(expr, inner, 'vars', i, 'expr');
+            const got = walk(expr, inner, 'instanceVars', i, 'expr');
 
             if (got !== null) {
               return got;
@@ -156,15 +156,15 @@ export class AstWalk {
         const got = ((node.constructorFunction === null)
           ? null
           : walk(node.constructorFunction, inner, 'constructor'))
-          ?? walkAll(node.methods, 'methods', inner)
-          ?? walkAll(node.funcs, 'funcs', inner);
+          ?? walkAll(node.instanceMethods, 'instanceMethods', inner)
+          ?? walkAll(node.instanceFuncs, 'instanceFuncs', inner);
 
         if ((got !== null) || !node.hasStatics) {
           return got;
         }
 
-        for (let i = 0; i < node.classVars.length; i++) {
-          const varGot = walk(node.classVars[i].expr, inner, 'classVars', i,
+        for (let i = 0; i < node.staticVars.length; i++) {
+          const varGot = walk(node.staticVars[i].expr, inner, 'staticVars', i,
             'expr');
 
           if (varGot !== null) {
