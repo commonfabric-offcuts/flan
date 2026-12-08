@@ -267,6 +267,11 @@ between the backticks instead, so a string shows with its double quotes, as in
     the same, for a [template](./README.md#templates). Always the `Expected`
     form, located just past the run (and its declared hole marker, if
     any).
+  * `a line break after the opening dashes of a doc comment` -- the same,
+    for a [doc comment](./README.md#doc-comments): any run of three or more
+    `-` opens one, so this is also the error for `---` within an
+    expression (`a---b`). Always the `Expected` form, located just past the
+    run.
 * `Unexpected token `<token>` after the value.` -- A token after the one
   value, where exactly one value is required, in FVAL1, JSON, JSONC, and
   FVJ1 alike. Located at the start of the token. (A closing delimiter there
@@ -355,6 +360,36 @@ Each of these is located at the start of the offending token.
   single `$`. Located at the `$`.
 * ``Cannot use a spread as a template hole's value.`` -- A template's hole
   whose value is a spread. Located at the `...`.
+* `Unterminated doc comment.` -- A [doc comment](./README.md#doc-comments)
+  with no line which begins with its closing run of dashes. Located at the
+  end of the text.
+* `Cannot begin a line of a doc comment with <count> dashes; the doc comment
+  opens with <opening>.` -- A line of a doc comment begins, after any spaces
+  and tabs, with a longer run of dashes than the doc comment opens with.
+  Located at the run.
+* `A line of a doc comment must match the indentation of its closing
+  dashes.` -- A line of a doc comment which holds more than spaces and tabs
+  does not begin with the indentation of the closing run. Located at the
+  start of the line.
+* ``Cannot have control character `\u{<hex>}` in a doc comment.`` -- A
+  control character other than a tab in a doc comment, which has no
+  escapes. Located at the character.
+* ``Unexpected doc comment; a doc comment documents a file, a file-level
+  `const`, `let`, or function statement, or a function's parameter.`` -- A
+  doc comment where none may be: within an expression; in a block; before
+  an import, a `=>` statement, a `?` statement, an expression statement, or
+  an assignment; or, at the top of a program, before anything but a
+  declaration or a function statement, unless it is first in the program
+  with a blank line after it (the file's). Located at the doc comment.
+* `Cannot have a blank line between a doc comment and what it documents.`
+  -- A doc comment followed by a blank line, but for the file's, first in a
+  program. Located at the doc comment.
+* `Cannot have a comment between a doc comment and what it documents.` --
+  A doc comment with a comment between it and what follows it. Located at
+  the doc comment.
+* `A doc comment must be followed by what it documents.` -- A doc comment
+  followed by nothing it can document: the end of the text, a `)` closing a
+  parameter list, or another doc comment. Located at the doc comment.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a

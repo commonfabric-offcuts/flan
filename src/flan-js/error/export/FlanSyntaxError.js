@@ -925,6 +925,111 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A doc comment with a blank line between it and what follows it, where
+   * it documents what follows it (anywhere but at the top of a file, where a
+   * blank line after one makes it the file's).
+   *
+   * @param {object} location Where (the doc comment).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docCommentBlankLine(location) {
+    return new FlanSyntaxError(
+      'Cannot have a blank line between a doc comment and what it documents.',
+      location);
+  }
+
+  /**
+   * A control character other than a tab in a line of a doc comment, which
+   * has no escapes to write one with.
+   *
+   * @param {number} codePoint The character's code point.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docCommentControlCharacter(codePoint, location) {
+    return new FlanSyntaxError(
+      `Cannot have control character \`\\u{${codePoint.toString(16)}}\` in a doc comment.`,
+      location);
+  }
+
+  /**
+   * A line of a doc comment which begins with more dashes than the doc
+   * comment opens with.
+   *
+   * @param {number} count How many dashes the line begins with.
+   * @param {number} opening How many the doc comment opens with.
+   * @param {object} location Where (the dashes).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docCommentDashes(count, opening, location) {
+    return new FlanSyntaxError(
+      `Cannot begin a line of a doc comment with ${count} dashes; the doc comment opens with ${opening}.`,
+      location);
+  }
+
+  /**
+   * A line of a doc comment which does not begin with the indentation of
+   * its closing dashes (and is not one of nothing but spaces and tabs).
+   *
+   * @param {object} location Where (the line's start).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docCommentIndentation(location) {
+    return new FlanSyntaxError(
+      'A line of a doc comment must match the indentation of its closing dashes.',
+      location);
+  }
+
+  /**
+   * A doc comment with something other than whitespace (a comment) between
+   * it and what follows it.
+   *
+   * @param {object} location Where (the doc comment).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docCommentInterrupted(location) {
+    return new FlanSyntaxError(
+      'Cannot have a comment between a doc comment and what it documents.',
+      location);
+  }
+
+  /**
+   * A doc comment followed by nothing it can document: the end of the text,
+   * a closing delimiter, or another doc comment.
+   *
+   * @param {object} location Where (the doc comment).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docCommentNoTarget(location) {
+    return new FlanSyntaxError(
+      'A doc comment must be followed by what it documents.', location);
+  }
+
+  /**
+   * A doc comment where none may be: within an expression, or before a
+   * statement which is not one a doc comment documents.
+   *
+   * @param {object} location Where (the doc comment).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docCommentNotExpected(location) {
+    return new FlanSyntaxError(
+      'Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, or function statement, or a function\'s parameter.',
+      location);
+  }
+
+  /**
+   * A doc comment which does not close: the text ends before a line which
+   * begins with its closing dashes.
+   *
+   * @param {object} location Where (the end of the text).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docCommentUnterminated(location) {
+    return new FlanSyntaxError('Unterminated doc comment.', location);
+  }
+
+  /**
    * A multi-line string whose closing quotes have a `-` before them, and
    * which has no lines.
    *

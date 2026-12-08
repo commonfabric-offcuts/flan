@@ -2,6 +2,7 @@ import { FlanSyntaxError } from '@this/error';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream, PunctuationSet, Token } from '@this/lexer';
 
+import { DocCommentTokenizer } from '#p/DocCommentTokenizer';
 import { LineEndTokenizer } from '#p/LineEndTokenizer';
 import { TemplateTokenizer } from '#p/TemplateTokenizer';
 
@@ -32,7 +33,11 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
  * template: the token is a `templateOpen` of its opening delimiter (see
  * {@link TemplateTokenizer}), whose value is what the opener says; the
  * parser then reads the template's text and holes, and calls
- * {@link #markOperandEnd} after its close.
+ * {@link #markOperandEnd} after its close. A run of three or more `-`
+ * begins a doc comment, wherever it is: the token is a `docComment`, whose
+ * value is the doc comment as read (see {@link DocCommentTokenizer}), so a
+ * run of dashes is never a sign or a minus; the parser accepts the token
+ * only where a doc comment may be.
  */
 export class StatementTokenizer extends ValueTokenizer {
   /**
@@ -82,6 +87,9 @@ export class StatementTokenizer extends ValueTokenizer {
   /** @type {TemplateTokenizer} Tokenizer for a template's opener. */
   #templateTokenizer;
 
+  /** @type {DocCommentTokenizer} Tokenizer for a doc comment. */
+  #docCommentTokenizer;
+
   /**
    * Constructs an instance.
    *
@@ -91,7 +99,8 @@ export class StatementTokenizer extends ValueTokenizer {
     super(stream, new LineEndTokenizer(stream),
       StatementTokenizer.PUNCTUATION_SET);
 
-    this.#templateTokenizer = new TemplateTokenizer(stream);
+    this.#templateTokenizer   = new TemplateTokenizer(stream);
+    this.#docCommentTokenizer = new DocCommentTokenizer(stream);
   }
 
   //
@@ -201,13 +210,17 @@ export class StatementTokenizer extends ValueTokenizer {
    */
   _impl_next() {
     const stream = this._prot_stream;
+    const c      = stream.peek();
 
-    if (stream.peek() === '`') {
+    if (c === '`') {
       const opener = this.#templateTokenizer.readOpener();
 
       // The token's text is its backticks, not the rest of the opener line.
       return new Token('templateOpen', '`'.repeat(opener.count), opener,
         stream.tokenStart, stream);
+    } else if ((c === '-') && stream.startsWith('---')) {
+      return this._prot_token('docComment',
+        this.#docCommentTokenizer.readDocComment());
     } else if (StatementTokenizer.#isBareSign(stream)
         || this.#isOperatorSign()) {
       return /** @type {Token} */ (

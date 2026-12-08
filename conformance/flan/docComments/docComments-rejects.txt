@@ -1,0 +1,218 @@
+#
+# Where a doc comment may not be, how one must be attached, and how one
+# must be laid out: each a syntax error, located at the doc comment unless
+# said otherwise.
+#
+
+blankLine.flan:
+const a = 1
+---
+Not the file's: a blank line follows.
+---
+
+const b = 2
+--
+
+comment.flan:
+---
+A comment follows.
+---
+// a comment
+const a = 1
+--
+
+nothingAfter.flan:
+const a = 1
+---
+At the end.
+---
+--
+
+twice.flan:
+---
+One.
+---
+---
+Two.
+---
+const a = 1
+--
+
+inBlock.flan:
+const a = {
+  ---
+  In a block.
+  ---
+  const b = 1
+  => b
+}
+--
+
+expression.flan:
+---
+Before an expression statement.
+---
+1 + 1
+--
+
+import.flan:
+---
+Before an import.
+---
+import { stdout } from cap:
+stdout.print(1)
+--
+
+inExpression.flan:
+const a = [
+  1,
+  ---
+  In an array.
+  ---
+  2
+]
+--
+
+afterParams.flan:
+fn f(
+  a,
+  ---
+  Before the `)`.
+  ---
+) => a
+--
+
+dashes.flan:
+---
+-----
+---
+const a = 1
+--
+
+indentation.flan:
+  ---
+  Indented.
+ Not indented enough.
+  ---
+const a = 1
+--
+
+unterminated.flan:
+---
+Never closed.
+--
+
+$ flan blankLine.flan
+--
+stderr:
+blankLine.flan:2:1: Cannot have a blank line between a doc comment and what it documents.
+--
+exit 1
+
+$ flan comment.flan
+--
+stderr:
+comment.flan:1:1: Cannot have a comment between a doc comment and what it documents.
+--
+exit 1
+
+$ flan nothingAfter.flan
+--
+stderr:
+nothingAfter.flan:2:1: A doc comment must be followed by what it documents.
+--
+exit 1
+
+$ flan twice.flan
+--
+stderr:
+twice.flan:1:1: A doc comment must be followed by what it documents.
+--
+exit 1
+
+$ flan inBlock.flan
+--
+stderr:
+inBlock.flan:2:3: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, or function statement, or a function's parameter.
+--
+exit 1
+
+$ flan expression.flan
+--
+stderr:
+expression.flan:1:1: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, or function statement, or a function's parameter.
+--
+exit 1
+
+$ flan import.flan
+--
+stderr:
+import.flan:1:1: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, or function statement, or a function's parameter.
+--
+exit 1
+
+$ flan inExpression.flan
+--
+stderr:
+inExpression.flan:3:3: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, or function statement, or a function's parameter.
+--
+exit 1
+
+$ flan afterParams.flan
+--
+stderr:
+afterParams.flan:3:3: A doc comment must be followed by what it documents.
+--
+exit 1
+
+$ flan dashes.flan
+--
+stderr:
+dashes.flan:2:1: Cannot begin a line of a doc comment with 5 dashes; the doc comment opens with 3.
+--
+exit 1
+
+$ flan indentation.flan
+--
+stderr:
+indentation.flan:3:1: A line of a doc comment must match the indentation of its closing dashes.
+--
+exit 1
+
+$ flan unterminated.flan
+--
+stderr:
+unterminated.flan:3:1: Unterminated doc comment.
+--
+exit 1
+
+#
+# Any run of three or more dashes opens a doc comment, so one which does not
+# end its line, as within an expression, is a syntax error; three minus
+# signs are written with a space.
+#
+
+$ flan --eval '1 --- 2'
+--
+stderr:
+program:1:6: Expected a line break after the opening dashes of a doc comment.
+--
+exit 1
+
+$ flan --eval -- '- ---1'
+--
+stderr:
+program:1:6: Expected a line break after the opening dashes of a doc comment.
+--
+exit 1
+
+$ flan --eval -- '- --1'
+-1
+--
+
+$ printf -- '---\nA control character: \001.\n---\nconst a = 1\n' | flan -
+--
+stderr:
+stdin:2:22: Cannot have control character `\u{1}` in a doc comment.
+--
+exit 1

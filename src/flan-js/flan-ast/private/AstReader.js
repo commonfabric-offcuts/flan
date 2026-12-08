@@ -66,7 +66,7 @@ export class AstReader {
     ['Block',        AstReader.#type('block',
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
-    ['Function',     AstReader.#type('function', 'name? params expr')],
+    ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
       'source namespace? bindings?')],
@@ -74,11 +74,12 @@ export class AstReader {
     ['IsVoid',       AstReader.#type('isVoid', 'expr')],
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
-    ['Program',      AstReader.#type('program', 'imports? body')],
+    ['Program',      AstReader.#type('program', 'imports? body doc?')],
     ['Throw',        AstReader.#type('throw', 'problem keywords?')],
     ['Try',          AstReader.#type('try',
       'body catchName? handler? finally?')],
-    ['VarDef',       AstReader.#type('varDef', 'name expr mutable? opt?')],
+    ['VarDef',       AstReader.#type('varDef',
+      'name expr mutable? opt? doc?')],
     ['VarRef',       AstReader.#type('varRef', 'name')],
     ['VarSet',       AstReader.#type('varSet', 'name expr opt?')],
     ['VoidWrangler', AstReader.#type('voidWrangler', 'operands')]
@@ -363,15 +364,15 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          'a parameter record `{ name, kind, key? }`',
+          'a parameter record `{ name, kind, key?, doc? }`',
           AstReader.#got(element));
       }
 
       for (const field of element.keys()) {
-        if (!['key', 'kind', 'name'].includes(field)) {
+        if (!['doc', 'key', 'kind', 'name'].includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText([...here, field]),
-            'no such field (a parameter has `name`, `kind`, and `key`)',
+            'no such field (a parameter has `name`, `kind`, `key`, and `doc`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
         }
       }
@@ -436,6 +437,12 @@ export class AstReader {
 
         keys.add(key);
         param.key = key;
+      }
+
+      const docValue = element.getElseNull('doc');
+
+      if (docValue !== null) {
+        param.doc = AstReader.#string(docValue, [...here, 'doc']);
       }
 
       result.push(Object.freeze(param));
@@ -610,6 +617,8 @@ export class AstReader {
       (get(name) === null) ? false : AstReader.#flag(req(name), at(name));
     const symbol = (/** @type {string} */ name) =>
       AstReader.#symbol(req(name), at(name));
+    const doc = () =>
+      (get('doc') === null) ? null : AstReader.#string(req('doc'), at('doc'));
 
     switch (typeName) {
       case 'Apply': {
@@ -667,7 +676,7 @@ export class AstReader {
         const name   = (get('name') === null) ? null : symbol('name');
         const params = AstReader.#params(req('params'), at('params'));
 
-        return Function.of(name, params, expr('expr'), span);
+        return Function.of(name, params, expr('expr'), span, doc());
       }
 
       case 'If': {
@@ -789,7 +798,7 @@ export class AstReader {
 
         return Program.of(
           (universal === null) ? imports : [universal, ...imports],
-          body, span);
+          body, span, doc());
       }
 
       case 'Literal': {
@@ -810,7 +819,7 @@ export class AstReader {
         const mutable = flag('mutable');
         const opt     = flag('opt');
 
-        return VarDef.of(name, body, span, opt, mutable);
+        return VarDef.of(name, body, span, opt, mutable, doc());
       }
 
       case 'VarRef': {
@@ -971,6 +980,22 @@ export class AstReader {
     }
 
     return span;
+  }
+
+  /**
+   * Reads a `string` field.
+   *
+   * @param {BaseFabricValue} value The field's value.
+   * @param {Array<string|number>} path Where.
+   * @returns {string} The string.
+   */
+  static #string(value, path) {
+    if (!(value instanceof FabricString)) {
+      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path),
+        'a `string`', AstReader.#got(value));
+    }
+
+    return value.value;
   }
 
   /**

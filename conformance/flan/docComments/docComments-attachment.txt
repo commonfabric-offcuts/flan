@@ -1,0 +1,380 @@
+#
+# Doc comments: a run of three or more `-` opens one, ending its line, and
+# a line beginning (after spaces and tabs) with a run of the same length
+# closes it. One documents what directly follows it, with no blank line
+# and no comment between: the file (first in the program, with a blank line
+# after it), a file-level `const`, `let`, or function statement, or a
+# parameter. Anywhere else is a syntax error. A doc comment changes nothing
+# about what the program does; its text is in the AST only on request
+# (`--debug-ast=docs`).
+#
+
+docs.flan:
+---
+A file of a constant and a function.
+---
+
+import { stdout } from cap:
+import { debug } from core:dataFormats
+
+---
+How many.
+---
+const count = 2
+
+---
+The sum of two numbers.
+---
+fn add(
+  ---
+  The first.
+  ---
+  a,
+  ---
+  The second.
+  ---
+  ?b,
+  ---
+  A keyword.
+  ---
+  scale: k,
+  ---
+  The rest.
+  ---
+  ...: rest
+) => (a + (b ?? 0)) * k
+
+---
+A variable.
+---
+let ?last
+
+debug.write(stdout, [count, add(1, 2, scale: 3)])
+--
+
+commandLine.txt:
+---
+The file.
+---
+
+---
+The answer.
+---
+const x = 42
+x
+--
+
+small.flan:
+---
+The file.
+---
+
+---
+One.
+---
+const one = 1
+fn id(
+  ---
+  The value.
+  ---
+  x
+) => x
+--
+
+layout.flan:
+----
+  Indented by the closing run:
+    this line by two more.
+
+  ---
+  A line of three dashes, inside a run of four.
+  ----
+const a = 1
+--
+
+sameLine.flan:
+---
+The closing run's line goes on.
+--- const a = 1
+--
+
+$ flan docs.flan
+[
+  2,
+  9
+]
+--
+
+$ flan --debug-ast=docs small.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Function@1 {
+        expr: #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 87
+          }
+        },
+        name: @id,
+        params: [
+          {
+            doc: """
+              The value.
+              """,
+            kind: @required,
+            name: @x
+          }
+        ],
+        span: {
+          length: 42,
+          start: 46
+        }
+      }
+    ],
+    span: {
+      length: 56,
+      start: 32
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        doc: """
+          One.
+          """,
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 44
+          },
+          value: 1
+        },
+        name: @one,
+        span: {
+          length: 13,
+          start: 32
+        }
+      }
+    ]
+  },
+  doc: """
+    The file.
+    """,
+  span: {
+    length: 56,
+    path: "small.flan",
+    start: 32
+  }
+}
+--
+
+$ flan --debug-ast small.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Function@1 {
+        expr: #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 87
+          }
+        },
+        name: @id,
+        params: [
+          {
+            kind: @required,
+            name: @x
+          }
+        ],
+        span: {
+          length: 42,
+          start: 46
+        }
+      }
+    ],
+    span: {
+      length: 56,
+      start: 32
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 44
+          },
+          value: 1
+        },
+        name: @one,
+        span: {
+          length: 13,
+          start: 32
+        }
+      }
+    ]
+  },
+  span: {
+    length: 56,
+    path: "small.flan",
+    start: 32
+  }
+}
+--
+
+$ flan --debug-ast=docs layout.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 11,
+      start: 125
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        doc: """
+          Indented by the closing run:
+            this line by two more.
+
+          ---
+          A line of three dashes, inside a run of four.
+          """,
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 135
+          },
+          value: 1
+        },
+        name: @a,
+        span: {
+          length: 11,
+          start: 125
+        }
+      }
+    ]
+  },
+  span: {
+    length: 11,
+    path: "layout.flan",
+    start: 125
+  }
+}
+--
+
+$ flan --debug-ast=docs sameLine.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 11,
+      start: 40
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        doc: """
+          The closing run's line goes on.
+          """,
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 50
+          },
+          value: 1
+        },
+        name: @a,
+        span: {
+          length: 11,
+          start: 40
+        }
+      }
+    ]
+  },
+  span: {
+    length: 11,
+    path: "sameLine.flan",
+    start: 40
+  }
+}
+--
+
+#
+# A program given on a command line is its own file: it may begin with the
+# file's doc comment, and document its declarations.
+#
+
+$ fvi --no-read -- "$(cat commandLine.txt)"
+42
+--
+
+$ flan --debug-ast=docs --eval -- "$(cat commandLine.txt)"
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 14,
+      start: 39
+    },
+    statements: [
+      #core.flan.ast.VarRef@1 {
+        name: @x,
+        span: {
+          length: 1,
+          start: 52
+        }
+      }
+    ],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        doc: """
+          The answer.
+          """,
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 2,
+            start: 49
+          },
+          value: 42
+        },
+        name: @x,
+        span: {
+          length: 12,
+          start: 39
+        }
+      }
+    ]
+  },
+  doc: """
+    The file.
+    """,
+  span: {
+    length: 14,
+    path: "program",
+    start: 39
+  }
+}
+--
+
+#
+# An AST read from data keeps the `doc` fields it has, which must be
+# strings.
+#
+
+$ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 }, doc: "From data.\n" }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Literal@1 {
+    value: 1
+  },
+  doc: """
+    From data.
+    """
+}
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 }, doc: @nope }'
+--
+stderr:
+program: At `doc`: Expected a `string`; got a value of type `symbol`.
+--
+exit 1

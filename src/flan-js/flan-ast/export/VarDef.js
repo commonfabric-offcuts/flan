@@ -20,12 +20,16 @@ import { AstPayload } from '#p/AstPayload';
  * is optional, `void`); any other declaration's binding never changes. Make
  * one with {@link VarDef.of}.
  *
+ * A declaration may carry its doc comment's text, its `doc` (see the
+ * manual's Flan page), which the parser keeps only when asked to.
+ *
  * As a value, it is the pickle
- * `core.flan.ast.VarDef@1 { name, expr, optional?, mutable? }` (see the
- * manual's page on Flan AST types), whose `name` is a `symbol`, and whose
+ * `core.flan.ast.VarDef@1 { name, expr, optional?, mutable?, doc? }` (see
+ * the manual's page on Flan AST types), whose `name` is a `symbol`, whose
  * `optional` and `mutable`, each the `boolean` `true`, are there only for an
- * optional declaration and a mutable one; the getter {@link #name} gives the
- * name as a plain JS string, as {@link VarDef.of} takes it.
+ * optional declaration and a mutable one, and whose `doc`, a `string`, is
+ * there only if it has one; the getter {@link #name} gives the name as a
+ * plain JS string, as {@link VarDef.of} takes it.
  */
 export class VarDef extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -43,6 +47,9 @@ export class VarDef extends FabricPickle {
   /** @type {boolean} Whether the declaration is mutable (`let`). */
   #mutable;
 
+  /** @type {?string} The doc comment's text, or `null` for none. */
+  #doc;
+
   /**
    * Constructs an instance. Use {@link VarDef.of} rather than calling
    * this directly.
@@ -54,8 +61,11 @@ export class VarDef extends FabricPickle {
    *   (`false` by default).
    * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
    *   (`false` by default, a `const`).
+   * @param {?string} [doc] The doc comment's text, or `null` (the default)
+   *   for none.
    */
-  constructor(name, expr, span = null, opt = false, mutable = false) {
+  constructor(name, expr, span = null, opt = false, mutable = false,
+      doc = null) {
     if (typeof name !== 'string') {
       throw FlanArgError.mustBe('name', 'string');
     } else if (!AstPayload.isExpression(expr)) {
@@ -64,11 +74,17 @@ export class VarDef extends FabricPickle {
       throw FlanArgError.mustBe('opt', 'boolean');
     } else if (typeof mutable !== 'boolean') {
       throw FlanArgError.mustBe('mutable', 'boolean');
+    } else if ((doc !== null) && (typeof doc !== 'string')) {
+      throw FlanArgError.mustBe('doc', 'string|null');
     }
 
     const theSpan = AstPayload.spanOf(span);
     /** @type {Array<[string, *]>} */
     const fields  = [['expr', expr], ['name', AstPayload.symbol(name)]];
+
+    if (doc !== null) {
+      fields.push(['doc', AstPayload.string(doc)]);
+    }
 
     if (mutable) {
       fields.push(['mutable', FabricBoolean.TRUE]);
@@ -84,12 +100,18 @@ export class VarDef extends FabricPickle {
     this.#expr    = expr;
     this.#opt     = opt;
     this.#mutable = mutable;
+    this.#doc     = doc;
     this.#span    = theSpan;
   }
 
   //
   // Instance members
   //
+
+  /** @returns {?string} The doc comment's text, or `null` for none. */
+  get doc() {
+    return this.#doc;
+  }
 
   /** @returns {FlanExpression} The expression. */
   get expr() {
@@ -150,10 +172,13 @@ export class VarDef extends FabricPickle {
    *   (`false` by default).
    * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
    *   (`false` by default, a `const`).
+   * @param {?string} [doc] The doc comment's text, or `null` (the default)
+   *   for none.
    * @returns {VarDef} The instance.
    */
-  static of(name, expr, span = null, opt = false, mutable = false) {
-    return new VarDef(name, expr, span, opt, mutable);
+  static of(name, expr, span = null, opt = false, mutable = false,
+      doc = null) {
+    return new VarDef(name, expr, span, opt, mutable, doc);
   }
 
   static {

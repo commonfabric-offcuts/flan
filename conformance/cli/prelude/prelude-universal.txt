@@ -30,6 +30,14 @@ other.flan:
 OutputStream.name
 --
 
+documented.flan:
+---
+A file's doc comment, beside the universal prelude's imports.
+---
+
+1 as Float
+--
+
 ast.fval1:
 fval1:#core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
@@ -204,3 +212,63 @@ stderr:
 program: At `body`: Cannot declare `Float` twice.
 --
 exit 1
+
+#
+# With a file's doc comment (kept on request): the doc is the `Program`'s,
+# and the universal prelude's imports, without spans, come first.
+#
+$ flan --debug-ast=docs documented.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 10,
+      start: 71
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.Literal@1 {
+            span: {
+              length: 1,
+              start: 71
+            },
+            value: 1
+          },
+          #core.flan.ast.VarRef@1 {
+            name: @Float,
+            span: {
+              length: 5,
+              start: 76
+            }
+          }
+        ],
+        name: @"infix as",
+        span: {
+          length: 10,
+          start: 71
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
+      }
+    ]
+  },
+  doc: """
+    A file's doc comment, beside the universal prelude's imports.
+    """,
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Float,
+          name: @Float
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 10,
+    path: "documented.flan",
+    start: 71
+  }
+}
+--

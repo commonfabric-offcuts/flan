@@ -311,15 +311,19 @@ $ flan --eval 'const name = "Flan"
 
 * **`//` comments,** on lines of their own, above what they are about;
   `/* ... */` only inside a line.
-* **A definition in a file has a comment above it** saying what it is or
-  does: each function, and each constant whose meaning its name does not
-  carry.
+* **A file-level definition has a [doc comment](./README.md#doc-comments)
+  above it** saying what it is or does: each function, and each constant
+  whose meaning its name does not carry; and so does each parameter of a
+  file-level function whose name does not say all a caller needs. Use `//`
+  comments for what is about the code rather than what it defines.
+  (Provisional.)
 * **Full sentences, dry and literal:** what the code is and does, not its
   history and not a story about it.
 
 ## File layout
 
-* **A comment at the top** says what the file is for.
+* **A doc comment at the top,** with a blank line after it, says what the
+  file is for.
 * **[Imports](./README.md#imports) first,** as the language requires,
   one per source.
 * **Import names, or a namespace, by how they read.** Import a source's

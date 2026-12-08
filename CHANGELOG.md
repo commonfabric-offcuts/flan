@@ -1,6 +1,5 @@
 Changelog
-=========
-
+==
 ## Unreleased
 
 * **Every program has the universal prelude**: the classes `Base`, `Value`,
@@ -12,6 +11,15 @@ Changelog
   Like the command-line prelude's, its imports are the program's own: a
   program which declares or imports one of the names again at its top gets
   the usual "declared twice" error, and the AST has the ones it uses.
+=======
+* **Doc comments**: a run of three or more `-`, ending its line, opens a
+  doc comment, laid out as a multi-line string is (dashes for the quotes),
+  whose text is raw Markdown in spirit. One documents the file (first, with
+  a blank line after), a file-level `const`, `let`, or function statement,
+  or a parameter, directly following it; anywhere else is a syntax error.
+  Its text is in the AST, as a `doc` field, only on request (the parse
+  option `docs`, `flan --debug-ast=docs`). Since `---` always opens one,
+  three minus signs are written with a space (`- --1`).
 * **`as` takes a class, and only a class**: `x as Float`, a data type's
   class standing for its type, does every conversion `x as @float` did; a
   `symbol` target is now an error which names the class to write

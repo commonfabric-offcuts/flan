@@ -69,8 +69,9 @@ program; everything after it is an argument.
 Options:
   --eval                    Take the program's text in place of its path,
                             and print its last statement's value, if any.
-  --debug-ast               Write the program's AST, as FVAL1, instead of
-                            running it.
+  --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
+                            running it; with \`=docs\`, with the text of its
+                            doc comments.
   --tty=<record>            The tty options, as \`fvi\` takes them: a record
                             in FVAL, \`@<path>\` to read the record from a
                             file, or \`none\`. They style what \`flan\` writes
@@ -137,13 +138,14 @@ failed as it ran; 2 for a usage error.`;
    *
    * @param {Array<string>} args The arguments.
    * @param {object} io The I/O environment.
-   * @returns {{ debugAst: boolean, evaluate: boolean, tty: TtyOptions,
-   *   rest: Array<string> }} The options, and the arguments from the program
-   *   on.
+   * @returns {{ debugAst: boolean, docs: boolean, evaluate: boolean,
+   *   tty: TtyOptions, rest: Array<string> }} The options, and the arguments
+   *   from the program on.
    */
   static #parseArgs(args, io) {
     const tool     = FlanRunner.#TOOL;
     let   debugAst = false;
+    let   docs     = false;
     let   evaluate = false;
     let   tty      = null;
     let   at       = 0;
@@ -173,17 +175,23 @@ failed as it ran; 2 for a usage error.`;
           throw new Exit(0);
         }
 
-        case '--debug-ast':
+        case '--debug-ast': {
+          if ((value !== null) && (value !== 'docs')) {
+            tool.usageError(io,
+              '`--debug-ast` takes no value, or `docs`.');
+          }
+
+          debugAst = true;
+          docs     = (value === 'docs');
+          break;
+        }
+
         case '--eval': {
           if (value !== null) {
             tool.usageError(io, `\`${name}\` takes no value.`);
           }
 
-          if (name === '--eval') {
-            evaluate = true;
-          } else {
-            debugAst = true;
-          }
+          evaluate = true;
           break;
         }
 
@@ -211,6 +219,7 @@ failed as it ran; 2 for a usage error.`;
 
     return {
       debugAst,
+      docs,
       evaluate,
       tty:  tty ?? TtyOptions.DEFAULT,
       rest: args.slice(at)
@@ -268,7 +277,8 @@ failed as it ran; 2 for a usage error.`;
    * @throws {Exit} Thrown to end the run with any other status.
    */
   static #run(args, io) {
-    const { debugAst, evaluate, tty, rest } = FlanRunner.#parseArgs(args, io);
+    const { debugAst, docs, evaluate, tty, rest } =
+      FlanRunner.#parseArgs(args, io);
 
     // The terminal is asked for its background color at most once, for
     // whatever needs the answer.
@@ -314,8 +324,8 @@ failed as it ran; 2 for a usage error.`;
         program = FlanAst.programFromValue(Fval1Parser.parseOne(text, name));
       } else {
         program = evaluate
-          ? FlanParser.parseEvalProgram(text, name, prelude)
-          : FlanParser.parseProgram(text, name);
+          ? FlanParser.parseEvalProgram(text, name, prelude, { docs })
+          : FlanParser.parseProgram(text, name, { docs });
       }
     } catch (e) {
       if (e instanceof FlanSyntaxError) {
