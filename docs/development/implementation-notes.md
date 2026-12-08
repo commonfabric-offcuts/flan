@@ -167,8 +167,23 @@ default resolution: `new Vat()` with none is an error (``Missing
 states what it grants; `ImportSources.CORE`, the `core:` sources alone, is
 the least, a `cap:` of `iota` only.
 
+The universal prelude (the imports every program has without writing them:
+`Base`, `Value`, `Object`, the data types' classes, `Error`, and
+`Function`, from `core:base`) is `@this/flan-ast`'s `UniversalPrelude`,
+the one list of its names. Every program parse in `FlanParser`
+(`parseProgram()`, `parseTopLevelProgram()`, `parseEvalProgram()`) puts
+its imports first in the prelude it parses with, before any prelude it is
+given, so it needs no resolution and applies whatever runs the program
+(`fvi`, `flan`, system Flan, `flanCode`). `AstReader` gives a `Program`
+read from data the import of those of the names its body uses free and its
+own imports do not declare (`UniversalPrelude.importOfUsed()`), and makes
+a declaration at the program's top of a name an import binds, the program's
+own or the universal prelude's, "declared twice", as the parser does for
+text; nothing is renamed or hidden.
+
 The command-line prelude (the imports a program given on a command line
-has without writing them) is imports of the program's, in its AST.
+has without writing them, after the universal prelude's) is imports of the
+program's, in its AST.
 `@this/cli-common`'s `CommandLinePrelude.importsOf()` makes them from the
 host's import resolution, before any vat: an import of each name a vat's
 `cap:` would bind (`Vat.capNamesOf()`), of `intrinsics`, and the namespace

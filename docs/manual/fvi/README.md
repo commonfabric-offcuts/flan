@@ -470,13 +470,18 @@ with `--no-read`, where the program has no such parameter; see
 [Reading nothing](#reading-nothing)). One run of `fvi` is one
 [vat](../runtime/README.md#vats), whatever it reads.
 
-A program given on the command line (not loaded with `--load-from`) has
-the [command-line prelude](../runtime/imports.md#the-command-line-prelude):
-imports it has without writing them, the first of its imports, of every
-name `cap:` binds, of `intrinsics`, and of the namespaces `base`,
-`dataFormats`, `errors`, `implementation`, and `tty` (so `dataFormats.json`); their names are declared
-as any import's are, so the program may not declare them again. A program
-loaded with `--load-from` has no prelude.
+Every program has the
+[universal prelude](../runtime/imports.md#the-universal-prelude): imports
+of the classes `Base`, `Value`, `Object`, the data types' classes, `Error`,
+and `Function`, so that `it as Float` needs no import. A program given on
+the command line (not loaded with `--load-from`) has the
+[command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
+imports it has without writing them, of every name `cap:` binds, of
+`intrinsics`, and of the namespaces `base`, `dataFormats`, `errors`,
+`implementation`, and `tty` (so `dataFormats.json`). A prelude's imports
+are the first of the program's, and their names are declared as any
+import's are, so the program may not declare them again. A program loaded
+with `--load-from` has only the universal prelude.
 
 The program [imports](../flan/README.md#imports), before its other
 statements, what else it uses, from every

@@ -103,11 +103,14 @@ A program's **global environment** binds no names: a program
 [imports](../flan/README.md#imports) what it uses from the
 [import sources](./imports.md), the vat's capabilities from `cap:` and the
 system's namespaces from `core:`, and an evaluating context binds its own
-names beside the imports, as `fvi` binds `it`. A program given on a command
+names beside the imports, as `fvi` binds `it`. Every program has the
+[universal prelude](./imports.md#the-universal-prelude): imports of the
+classes `Base`, `Value`, `Object`, the data types' classes, `Error`, and
+`Function`, which it has without writing them. A program given on a command
 line has the
-[command-line prelude](./imports.md#the-command-line-prelude): imports of
-the names of `cap:`, of `intrinsics`, and of the `core:` namespaces `base`,
-`dataFormats`, `errors`, `implementation`, and `tty`, which it has without writing them. A program
+[command-line prelude](./imports.md#the-command-line-prelude) too: imports
+of the names of `cap:`, of `intrinsics`, and of the `core:` namespaces
+`base`, `dataFormats`, `errors`, `implementation`, and `tty`. A program
 binds names of its own with
 [`const` declarations](../flan/README.md#const-declarations).
 
@@ -141,7 +144,7 @@ implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
 ```
-$ fvi --no-read --write-format=compact 'import { Function } from core:base; iota.class == Function'
+$ fvi --no-read --write-format=compact 'iota.class == Function'
 true
 ```
 

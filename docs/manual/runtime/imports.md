@@ -45,8 +45,7 @@ The naked scheme, `core:`, binds those namespaces, each under its name
 source is, and nothing else. It may later be split up.
 
 ```
-$ flan --eval 'import { Function } from core:base
-import { json } from core:dataFormats
+$ flan --eval 'import { json } from core:dataFormats
 
 json.write(stdout, ["a", true], layout: @compact)
 => iota.class == Function'
@@ -146,24 +145,67 @@ A context may offer more later: sources of more schemes (files, packages).
 ## Nothing without an import
 
 A program's global environment binds no names: a program which uses
-`stdout`, a data format, or a class imports it, except for the names of the
-[command-line prelude](#the-command-line-prelude) in a program given on a
-command line. A name a program uses without importing or declaring it (or
-having it from the prelude) is an unbound variable, and for a name which a
+`stdout`, a data format, or a class imports it, except for the names of its
+preludes: the [universal prelude](#the-universal-prelude) in every program,
+and the [command-line prelude](#the-command-line-prelude) in a program given
+on a command line. A name a program uses without importing or declaring it
+(or having it from a prelude) is an unbound variable, and for a name which a
 source binds (`stdout`, `iota`, `intrinsics`, and so on), the error says how
 to import it. Here the program is read from stdin (`flan -`), so it is a
-program from a file, and has no prelude:
+program from a file, and has only the universal prelude:
 
 ```
 $ echo 'stdout' | flan -
 stdin:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
 ```
 
+## The universal prelude
+
+Every program, however it is given (on a command line, from a file, or as
+an AST), has the **universal prelude**: the bases of the class tree, the
+classes of the data types, and `Error` and `Function`, by their names, so
+that a program converts and tests values (`x as Float`,
+`x instanceof Record`) and makes errors (`new Error(p)`) with no import. It
+is as if the program began with:
+
+```
+import { Base, Value, Object, Array, Blob, Boolean, Float, Hash, Int, Null,
+  Pickle, Quant, Record, String, Symbol, Undefined, Error, Function }
+  from core:base
+```
+
+much as a Java program has the classes of `java.lang` without importing
+them. The other classes (`OutputStream`, `Class`, `Iota`, and the rest) a
+program imports from `core:base`, or names through a namespace
+(`base.OutputStream` in a one-liner).
+
+```
+$ fvi --no-read --write-format=compact '[1 as Float, [1] instanceof Array, "a".class == String]'
+[1.,true,true]
+```
+
+The universal prelude's imports are imports of the program's, as the
+command-line prelude's are (below): the first of its imports, declared as
+an import's names are, and immutable. A program may not declare one again
+at its top, or import one again: that is the usual error, with nothing
+renamed (a scope inside the program's, such as a function's, may bind one,
+as it may any import's name). The program's AST has those the program
+refers to. A program given as an AST may have them there or not: reading it
+supplies those its body refers to and its own imports do not declare, as a
+parse of its text would have written them; and a declaration of one at its
+top is the same error as in text.
+
+```
+$ fvi --no-read 'const String = 1'
+program:1:7: Cannot declare `String` twice.
+```
+
 ## The command-line prelude
 
 A program given on a command line, `fvi '<program>'` or
-`flan --eval '<program>'`, has the **command-line prelude**: imports it has
-without writing them, so that a one-liner stays short. They are:
+`flan --eval '<program>'`, has the **command-line prelude** too, after the
+universal prelude's: imports it has without writing them, so that a
+one-liner stays short. They are:
 
 * `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
   `stderr`, `fileSystem`, `exit`, `iota`, `terminal`, `args`, `argv`, and
@@ -206,7 +248,8 @@ $ fvi --no-read --write-format=compact 'fn f(stdout) => stdout + 1; f(1)'
 
 A program from a file (`flan <path>`, or `-` for stdin; `fvi --load-from`)
 or given as an AST (`flan --eval` with `fval1:` text, or a file of it) has
-no prelude: a program written to keep imports what it uses.
+no command-line prelude, only the universal one: a program written to keep
+imports what else it uses.
 
 ## Errors
 

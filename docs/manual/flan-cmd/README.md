@@ -53,13 +53,18 @@ prefix, so the two never clash.
 
 ## Running
 
-A program given with `--eval` (as text, not an AST) has the
-[command-line prelude](../runtime/imports.md#the-command-line-prelude):
-imports it has without writing them, the first of its imports, of every
-name `cap:` binds, of `intrinsics`, and of the namespaces `base`,
-`dataFormats`, `errors`, `implementation`, and `tty` (so `dataFormats.json`); their names are declared
-as any import's are. A program from a file (or `-`, stdin), or given as an
-AST, has no prelude.
+Every program has the
+[universal prelude](../runtime/imports.md#the-universal-prelude): imports
+of the classes `Base`, `Value`, `Object`, the data types' classes, `Error`,
+and `Function`, so that `x as Float` needs no import. A program given with
+`--eval` (as text, not an AST) has the
+[command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
+imports it has without writing them, of every name `cap:` binds, of
+`intrinsics`, and of the namespaces `base`, `dataFormats`, `errors`,
+`implementation`, and `tty` (so `dataFormats.json`). A prelude's imports
+are the first of the program's, and their names are declared as any
+import's are. A program from a file (or `-`, stdin), or given as an AST,
+has only the universal prelude.
 
 The program runs once, binding only what it [imports](../flan/README.md#imports)
 (the [global environment](../runtime/README.md#the-global-environment) binds

@@ -600,11 +600,16 @@ Each form of the [grammar](./README.md#grammar) parses to nodes as follows:
   `bindings` are, in order of the first reference to each,
   `{ key: @<name>, name: @"<namespace>.<name>" }` for each name the program
   refers to as `<namespace>.<name>`, each such reference parsing to the
-  `VarRef` of `<namespace>.<name>` (spanning the reference). A
-  command-line program's prelude imports (see
-  [import sources](../runtime/imports.md#the-command-line-prelude)) are the
-  first of the `imports`, with no span: those of them the program refers
-  to.
+  `VarRef` of `<namespace>.<name>` (spanning the reference). A program's
+  prelude imports, the
+  [universal prelude's](../runtime/imports.md#the-universal-prelude) and
+  then a command-line program's
+  [command-line prelude's](../runtime/imports.md#the-command-line-prelude),
+  are the first of the `imports`, with no span: those of them the program
+  refers to. Reading a `Program` from data supplies the universal
+  prelude's imports its body uses free and its own imports do not declare,
+  and a declaration at its top of one of the names an import binds (its
+  own or the universal prelude's) is an error, as in text.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
   declarations, whose `funcs` are the function statements right after
   those, whose `statements` are the statements after those (expressions

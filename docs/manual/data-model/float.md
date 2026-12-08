@@ -216,7 +216,7 @@ $ fvi --no-read --write-format=compact '[1.5 + 2.25, 7. / 2., 1. / 0., 0. / 0., 
 [3.75,3.5,infinity,nan,0.5]
 $ fvi --no-read --write-format=compact '[(2.5).round(), (-2.5).round(), (2.7).floor(), (-2.7).trunc()]'
 [3.,-2.,2.,-2.]
-$ fvi --no-read --write-format=compact '[4.0 as base.Int, -0. as base.Int, (2.7).round() as base.Int, 1e20 as base.Int]'
+$ fvi --no-read --write-format=compact '[4.0 as Int, -0. as Int, (2.7).round() as Int, 1e20 as Int]'
 [4,0,3,100000000000000000000]
 ```
 

@@ -62,7 +62,11 @@ The classes under `Object`:
 * `Error` -- [Errors](./error.md).
 
 Each class is reached by name in [`core:base`](./imports.md#core), one of
-the system's namespaces for general use. The classes are built-in objects:
+the system's namespaces for general use. A program names some of them with
+no import: `Base`, `Value`, `Object`, the data types' classes, `Error`, and
+`Function`, which are in every program's
+[universal prelude](./imports.md#the-universal-prelude); the others it
+imports. The classes are built-in objects:
 each has a name, and its `iota` a negative sequence number, as every
 built-in object's has (see
 [identity-bearing objects](./README.md#identity-bearing-objects)). They are
@@ -92,7 +96,7 @@ A class has what every object has, and:
   usually written.
 
 ```
-$ fvi --no-read --write-format=compact 'import { Base, Class, Function, Object } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Object'
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Object'
 true
 @Function
 true
@@ -100,7 +104,7 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'import { Base, Class, Function, Int, Object, Value } from core:base; [stdout instanceof Base, stdout instanceof Function, Function instanceof Class]; [1 instanceof Int, 1 instanceof Value, 1 instanceof Base, 1 instanceof Object]'
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; [stdout instanceof Base, stdout instanceof Function, Function instanceof Class]; [1 instanceof Int, 1 instanceof Value, 1 instanceof Base, 1 instanceof Object]'
 [true,false,true]
 [true,true,true,false]
 ```
@@ -131,7 +135,7 @@ Each is a catchable [problem](../flan/errors.md#runtime-errors),
 `core.problem.NotAClass@1 { type, class?, operator }`.
 
 ```
-$ fvi --no-read --write-format=compact 'import { Error, Int } from core:base; [new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem]; try { new Int(1) } catch (e) { => e.problem }'
+$ fvi --no-read --write-format=compact '[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem]; try { new Int(1) } catch (e) { => e.problem }'
 [#my.P@1(1),#my.P@1(2)]
 #core.problem.NotConstructable@1{class:@Int}
 ```
@@ -147,6 +151,6 @@ class as it writes any object, by its name. The interchange formats do not
 write one, and a value's written form never mentions its class.
 
 ```
-$ fvi --no-read --write-format=debug:compact 'import { Base } from core:base; [stdout.class, Base, (1).class]'
+$ fvi --no-read --write-format=debug:compact '[stdout.class, Base, (1).class]'
 [#object(OutputStream),#object(Base),#object(Int)]
 ```

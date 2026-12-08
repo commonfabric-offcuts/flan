@@ -328,12 +328,16 @@ $ flan --eval 'const name = "Flan"
   (`import formats from core:dataFormats`) when it uses several, or when
   the source's name helps the reader (`formats.json` says where `json` is
   from). (Provisional.)
+* **Name the classes the
+  [universal prelude](../runtime/imports.md#the-universal-prelude) holds
+  bare** (`x as Float`, `x instanceof Record`, `new Error(p)`), not through
+  `base.`, and never import them: every program has them.
 * **A one-liner relies on the
   [command-line prelude](../runtime/imports.md#the-command-line-prelude);
-  a file imports what it uses.** A program given on a command line
+  a file imports what else it uses.** A program given on a command line
   (`fvi '...'`, `flan --eval '...'`) has the prelude's imports, and may not
-  import their names again; a program in a file, which has no prelude,
-  imports every name it uses.
+  import their names again; a program in a file, which has only the
+  universal prelude, imports every other name it uses.
 * **Then constants, then functions,** each with a blank line before it, and
   then the statements the program runs; in a module, its result, last.
 * **One blank line** separates the parts of a function body that do

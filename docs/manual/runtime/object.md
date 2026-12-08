@@ -75,7 +75,7 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'import { Function } from core:base; iota.class == Function; stdout.class == stderr.class; stdout.class.name'
+$ fvi --no-read --write-format=compact 'iota.class == Function; stdout.class == stderr.class; stdout.class.name'
 true
 true
 @OutputStream

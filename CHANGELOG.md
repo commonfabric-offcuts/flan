@@ -3,6 +3,15 @@ Changelog
 
 ## Unreleased
 
+* **Every program has the universal prelude**: the classes `Base`, `Value`,
+  `Object`, the data types' classes (`Array`, `Blob`, `Boolean`, `Float`,
+  `Hash`, `Int`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`,
+  `Undefined`), `Error`, and `Function`, imported from `core:base` without
+  being written, however the program is given (a one-liner, a file, or an
+  AST), so a program writes `x as Float` and `new Error(p)` with no import.
+  Like the command-line prelude's, its imports are the program's own: a
+  program which declares or imports one of the names again at its top gets
+  the usual "declared twice" error, and the AST has the ones it uses.
 * **`as` takes a class, and only a class**: `x as Float`, a data type's
   class standing for its type, does every conversion `x as @float` did; a
   `symbol` target is now an error which names the class to write

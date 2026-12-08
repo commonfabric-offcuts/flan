@@ -209,13 +209,17 @@ and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
 that are the same everywhere; and `cap:`, the program's capabilities
 (`stdout`, `stdin`, `fileSystem`, and the like). An import of a source the
 context does not offer, or of a name its source does not bind, is an error
-when the program is prepared, before any of it is evaluated. A program
-given on a command line (`fvi '...'`, `flan --eval '...'`) has the
-[command-line prelude](../runtime/imports.md#the-command-line-prelude):
-imports it has without writing them, the first of its imports, of the names
-of `cap:`, of `intrinsics`, and of the namespaces `base`, `dataFormats`,
-`errors`, `implementation`, and `tty`; their names are declared as any
-import's are.
+when the program is prepared, before any of it is evaluated. Every program
+has the
+[universal prelude](../runtime/imports.md#the-universal-prelude): imports
+it has without writing them, the first of its imports, of the classes
+`Base`, `Value`, `Object`, the data types' classes (`Int`, `String`, and so
+on), `Error`, and `Function`. A program given on a command line
+(`fvi '...'`, `flan --eval '...'`) has the
+[command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
+imports of the names of `cap:`, of `intrinsics`, and of the namespaces
+`base`, `dataFormats`, `errors`, `implementation`, and `tty`. A prelude's
+names are declared as any import's are.
 
 ```
 $ flan --eval 'import { json } from core:dataFormats
@@ -1631,7 +1635,9 @@ are the same method call. A [class](../runtime/class.md) is an object, and
 static methods, in other languages' words).
 
 * **The class** is a name, a variable's or a namespace's binding
-  (`new Error(p)` after an import of `Error`, or `new base.Error(p)`), or a
+  (`new Error(p)`, `Error` being in every program's
+  [universal prelude](../runtime/imports.md#the-universal-prelude), or
+  `new base.Error(p)`), or a
   parenthesized expression (`new (it[@cls])(p)`). A class reached any other
   way, such as by a getter call or the bracket form, is written in
   parentheses: `new a.b(1)` is a syntax error, since it would otherwise be
@@ -1651,13 +1657,13 @@ only the system makes) is a runtime error, and so is a `new` of a value
 which is not a class.
 
 ```
-$ flan --eval 'new base.Error(#my.Oops@1 { x: 1 }).problem'
+$ flan --eval 'new Error(#my.Oops@1 { x: 1 }).problem'
 #my.Oops@1 {
   x: 1
 }
 
-$ flan --eval 'new base.Int(1)'
-program:1:1-15: Cannot make an instance of class `Int` with `new`.
+$ flan --eval 'new Int(1)'
+program:1:1-10: Cannot make an instance of class `Int` with `new`.
 ```
 
 ### The `void` wrangler
@@ -2173,9 +2179,12 @@ program:1:7: Cannot mix `&` with `==` without parentheses.
 The **coercion operator** `as`, written between two expressions as
 `x as C`, converts a value to a [class](../runtime/class.md): `C` is a class
 (a `Class` object), such as `Float` or `OutputStream`, which a program
-reaches through [`core:base`](../runtime/imports.md) (so a one-liner,
-with the command-line prelude, writes `x as base.Float`). A data type's
-class stands for its type: `x as Float` converts to a `float`. It is
+reaches through [`core:base`](../runtime/imports.md). The data types'
+classes, and `Object`, are in every program's
+[universal prelude](../runtime/imports.md#the-universal-prelude), so a
+program names them with no import (`x as Float`); another class, such as
+`OutputStream`, it imports. A data type's class stands for its type:
+`x as Float` converts to a `float`. It is
 defined, as an arithmetic operator is, as a call of a method of the
 intrinsics object: `x as C` is `intrinsics."infix as"(x, C)`, which works by
 this protocol:
@@ -2211,14 +2220,14 @@ error, written `(x as Int) + 1`; a chain of `as` joins from the left
 reserved, and is no operand.
 
 ```
-$ fvi --no-read --write-format=compact '[5 as base.Float, 4.0 as base.Int, 1.5 as base.Float, (2 as base.Float) / 4.0]'
+$ fvi --no-read --write-format=compact '[5 as Float, 4.0 as Int, 1.5 as Float, (2 as Float) / 4.0]'
 [5.,4,1.5,0.5]
 
-$ fvi --no-read '1.5 as base.Int'
-program:1:1-15: Cannot convert a `float` to `int`: it is not integral.
+$ fvi --no-read '1.5 as Int'
+program:1:1-10: Cannot convert a `float` to `int`: it is not integral.
 
-$ fvi --no-read '"5" as base.Int'
-program:1:1-15: Cannot convert a value of type `string` to class `Int`.
+$ fvi --no-read '"5" as Int'
+program:1:1-10: Cannot convert a value of type `string` to class `Int`.
 ```
 
 #### Spreads and `as`
@@ -2263,7 +2272,7 @@ $ fvi --no-read --write-format=compact '[...{ b: 2, a: 1 }]'
 $ fvi --no-read --write-format=compact '{ ...[{ key: @x, value: 1 }], y: 2 }'
 {x:1,y:2}
 
-$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as base.String'
+$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as String'
 "aBc"
 
 $ fvi --no-read '[...5]'
@@ -2296,10 +2305,10 @@ what was most likely meant, so it is a syntax error, as mixing operators is.
 The word `instanceof` is reserved, and is no operand.
 
 ```
-$ fvi --no-read --write-format=compact '[1 instanceof base.Int, 1 instanceof base.Value, 1 instanceof base.Object, stdout instanceof base.Object]'
+$ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1 instanceof Object, stdout instanceof Object]'
 [true,true,false,true]
 
-$ fvi --no-read '!true instanceof base.Boolean'
+$ fvi --no-read '!true instanceof Boolean'
 program:1:7: Cannot mix `!` with `instanceof` without parentheses.
 ```
 
@@ -2809,7 +2818,7 @@ chapter specifies them. The additions:
   `it & 0xff`. In FVAL1, none is a token.
 * **The coercion operator.** `x as C` converts a value to a class, as the
   [coercion operator](#the-coercion-operator-as) section describes:
-  `it.length as base.Float`. The word `as` is reserved. In FVAL1, `as` is a
+  `it.length as Float`. The word `as` is reserved. In FVAL1, `as` is a
   word like any other, and so a syntax error.
 * **Prefix operators.** `!a` is the logical "not" of a `boolean`, `~a` the
   bitwise "not" of an `int`, and `-a` and `+a` the negation and the value

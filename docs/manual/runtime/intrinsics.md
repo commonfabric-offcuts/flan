@@ -84,14 +84,14 @@ each argument must be a value. A call with another number of arguments is a
   without the conversion leaves it to the other; with no answer from
   either, or an answer not an instance of the class, it is a runtime error,
   as is a second argument which is not a class. So
-  `intrinsics."infix as"(4.0, base.Int)` is `4`.
+  `intrinsics."infix as"(4.0, Int)` is `4`.
 * `."infix instanceof"()` -- The
   [instance-test operator](../flan/README.md#the-instance-test-operator-instanceof)'s
   method, which `instanceof` calls: whether its first argument is an
   instance of its second, a class, as the class's method
   `op instanceof from` says, given the first. A second argument which is
   not a class is a runtime error. So
-  `intrinsics."infix instanceof"(1, base.Value)` is `true`.
+  `intrinsics."infix instanceof"(1, Value)` is `true`.
 * `.interpolate()` -- The text of a
   [template](../flan/README.md#templates), which a template calls: its
   first argument is an array of the template's literal pieces, each a

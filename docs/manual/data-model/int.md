@@ -183,7 +183,7 @@ $ fvi --no-read --write-format=compact '[~5, ~-6, ~0, ~-1, ~0xff]; ~~18446744073
 18446744073709551616
 -6
 
-$ fvi --no-read --write-format=compact '[5 as base.Float, -9007199254740992 as base.Float, (5)."op as"(base.String) ?? @none]'
+$ fvi --no-read --write-format=compact '[5 as Float, -9007199254740992 as Float, (5)."op as"(String) ?? @none]'
 [5.,-9007199254740992.,@none]
 ```
 
