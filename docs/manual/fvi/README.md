@@ -22,12 +22,12 @@ program once, as a script, rather than against values, see the
 
 ## Synopsis
 
-```
-fvi [<option> ...] [--] [<statements> [<arg> ...]]
-fvi [<option> ...] --load-from=<path> [<option> ...] [--] [<arg> ...]
+<pre>
+fvi [<i>option</i> ...] [--] [<i>statements</i> [<i>arg</i> ...]]
+fvi [<i>option</i> ...] --load-from=<i>path</i> [<i>option</i> ...] [--] [<i>arg</i> ...]
 fvi --help
 fvi --version
-```
+</pre>
 
 Input:
 
@@ -1006,10 +1006,10 @@ In every case, any output already produced for earlier values stays produced;
 usage error is reported before any input is read, so it produces no output,
 and is reported as two lines on stderr:
 
-```
-fvi: <message>
+<pre>
+fvi: <i>message</i>
 Try `fvi --help`.
-```
+</pre>
 
 A file that cannot be opened is reported as
 `fvi: <path>: Cannot open file: <code>.`, where `<code>` is the host's error
@@ -1026,13 +1026,13 @@ does not parse, a variable `fvi` does not bind, and an expression that cannot
 be parsed. Each is reported as one line on stderr, which begins with that
 position, with no `fvi:` and no pointer to `--help`:
 
-```
-argument #<N>:<line>:<column>: <message>        (an argument that does not
+<pre>
+argument #<i>N</i>:<i>line</i>:<i>column</i>: <i>message</i>        (an argument that does not
                                                  parse)
-<program>:<line>:<column>: <message>            (a syntax error in the
+<i>program</i>:<i>line</i>:<i>column</i>: <i>message</i>            (a syntax error in the
                                                  expression)
-<program>:<line>:<column>-<endColumn>: <message> (an unbound variable)
-```
+<i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i> (an unbound variable)
+</pre>
 
 where an unbound variable is located by its extent at its first appearance.
 
@@ -1042,13 +1042,13 @@ error (a value in the input that does not parse, an expression that cannot be
 evaluated, or a result that cannot be written) is reported as one line on
 stderr:
 
-```
-<source>:<line>:<column>: <message>                        (a syntax error in
+<pre>
+<i>source</i>:<i>line</i>:<i>column</i>: <i>message</i>                        (a syntax error in
                                                             the input)
-<source>: <program>:<line>:<column>-<endColumn>: <message> (a runtime error)
-<source>: <message>                                        (one with no line
+<i>source</i>: <i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i> (a runtime error)
+<i>source</i>: <i>message</i>                                        (one with no line
                                                             and column)
-```
+</pre>
 
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there

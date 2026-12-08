@@ -8,11 +8,11 @@ section and the next bind functions with `const` and give some results with
 [function statement](#function-statements), and gives a result with
 `return`.
 
-```
-fn <name>(<params>) <block>
-fn <name>(<params>) => <expression>
-fn <name>(<params>) => ?<operand>
-```
+<pre>
+fn <i>name</i>(<i>params</i>) <i>block</i>
+fn <i>name</i>(<i>params</i>) => <i>expression</i>
+fn <i>name</i>(<i>params</i>) => ?<i>operand</i>
+</pre>
 
 The name is optional. The parameters, in parentheses and separated by
 commas, are the **positional** ones: the required ones, each an
@@ -217,10 +217,10 @@ A statement which is a named function expression and nothing else (nothing
 after it in the statement, and not in parentheses) is a **function
 statement**:
 
-```
-fn <name>(<params>) <block>
-fn <name>(<params>) => <expression>
-```
+<pre>
+fn <i>name</i>(<i>params</i>) <i>block</i>
+fn <i>name</i>(<i>params</i>) => <i>expression</i>
+</pre>
 
 It is not an expression, and yields no result of its own: like a
 [`const` declaration](./declarations.md#const-declarations), it binds its name,

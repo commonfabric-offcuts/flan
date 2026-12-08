@@ -736,9 +736,9 @@ version stays within a line that Node still supports. To change it:
 
 ## Testing
 
-```
-scripts/dev-test [--build] [--node] [--browser] [--rust] [--tree=<name>]
-```
+<pre>
+scripts/dev-test [--build] [--node] [--browser] [--rust] [--tree=<i>name</i>]
+</pre>
 
 Runs the unit tests three ways:
 
@@ -797,11 +797,11 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 
 ## Conformance
 
-```
+<pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-    [--only=<text>] \
-    [--jobs=<n>] [--fvi=<path>] [--update]
-```
+    [--only=<i>text</i>] \
+    [--jobs=<i>n</i>] [--fvi=<i>path</i>] [--update]
+</pre>
 
 Runs the conformance cases in `conformance/` against the built `fvi`
 implementations, by default all three: the JS CLI, the native Rust CLI, and
@@ -838,9 +838,9 @@ for it, runs it through the library's `Fvi.run()`, and skips any other.
 
 ### Syncing the labs fixtures
 
-```
-scripts/dev-sync-labs-fixtures [--labs=<dir>] [--ref=<git-ref>]
-```
+<pre>
+scripts/dev-sync-labs-fixtures [--labs=<i>dir</i>] [--ref=<i>git-ref</i>]
+</pre>
 
 The areas `conformance/labs/fvj1Fixture/` and `conformance/labs/hashFixture/`
 are generated from the Common Fabric
@@ -860,10 +860,10 @@ project does not share and that is not among the known differences); see
 
 ### Rendering colored output as an image
 
-```
-scripts/dev-render-png --out=<png> [<option>...] [<file>]
+<pre>
+scripts/dev-render-png --out=<i>png</i> [<i>option</i>...] [<i>file</i>]
 scripts/dev-render-docs
-```
+</pre>
 
 `scripts/dev-render-png` renders ANSI-colored text, such as colored `fvi`
 output piped in or given as a file, as a PNG:
@@ -904,10 +904,10 @@ exact text depends on the renderer's version.
 
 ## Benchmarking
 
-```
-scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--warm=<text>] \
-    [--styled] [--dump=<dir>]
-```
+<pre>
+scripts/dev-bench [--build] [--time=<i>ms</i>] [--only=<i>text</i>] [--warm=<i>text</i>] \
+    [--styled] [--dump=<i>dir</i>]
+</pre>
 
 What matters most is the speed of reading and writing the data formats, the
 interchange ones above all (FVJ1 and JSON, then FVAL1): a change must not
@@ -1068,10 +1068,10 @@ module imports only `HashData.js` beside it, and both run anywhere, so another
 implementation's benchmark can import it and time the same documents: the
 `labs` FVJ1 encoder and decoder, for example, under Deno.
 
-```
-scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \
-    [--only=<text>] [--keep]
-```
+<pre>
+scripts/dev-bench --cli [--build] [--runs=<i>n</i>] [--size=<i>MB</i>] \
+    [--only=<i>text</i>] [--keep]
+</pre>
 
 The CLI bench runs the built `fvi` executables as child processes, to show what
 the in-process cases cannot, since those make no system calls: what the reads
@@ -1128,17 +1128,17 @@ and that write's text once encoded as the CLI encodes it), with `--gc` after
 a forced collection at each, so that live data can be told apart from
 garbage; its header states what each figure is:
 
-```
+<pre>
 node out/tester/bench/run-fvi-memory.js out/flan-js [--gc] \
-    <input-file> [<fvi-arg>...]
-```
+    <i>input-file</i> [<i>fvi-arg</i>...]
+</pre>
 
 ### Comparing two builds
 
-```
-scripts/dev-bench --baseline=<tree-dir> [--build] [--rounds=<n>] \
-    [--time=<ms>] [--warm=<text>] [--styled] [--only=<text>]...
-```
+<pre>
+scripts/dev-bench --baseline=<i>tree-dir</i> [--build] [--rounds=<i>n</i>] \
+    [--time=<i>ms</i>] [--warm=<i>text</i>] [--styled] [--only=<i>text</i>]...
+</pre>
 
 Compares the built tree `out/flan-js` with a baseline tree: a copy of
 `out/flan-js` saved before a change (`cp -R out/flan-js <dir>/`),
@@ -1159,10 +1159,10 @@ Which way is better follows from the unit: higher `MB/s` is, lower
 
 ### Comparing hashing with `labs`
 
-```
-scripts/dev-bench --labs[=<dir>] [--build] [--rounds=<n>] [--time=<ms>] \
-    [--only=<text>]
-```
+<pre>
+scripts/dev-bench --labs[=<i>dir</i>] [--build] [--rounds=<i>n</i>] [--time=<i>ms</i>] \
+    [--only=<i>text</i>]
+</pre>
 
 Compares flan's `fid1` hashing with that of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project, which runs under Deno.
@@ -1219,14 +1219,14 @@ for short inputs, which the backend table shows. The runner is
 
 ## Comparing two builds' behavior
 
-```
-scripts/dev-diff --baseline=<build> [--tree=<build>] [--build] \
-    [--corpus-from=<dir>|none] [--corpus=<dir>] [--read-format=<format>] \
-    [--generate=<kind>[,<kind>...]|all] [--seed=<n>] [--count=<n>] \
-    [--only=<mode>[,<mode>...]] [--program=<text>]... [--programs=<file>] \
-    [--expect=<file>] [--via=fvj1|fval1 | --map=<side>:<file>...] \
-    [--show=<n>|all] [--out=<dir>] [--jobs=<n>]
-```
+<pre>
+scripts/dev-diff --baseline=<i>build</i> [--tree=<i>build</i>] [--build] \
+    [--corpus-from=<i>dir</i>|none] [--corpus=<i>dir</i>] [--read-format=<i>format</i>] \
+    [--generate=<i>kind</i>[,<i>kind</i>...]|all] [--seed=<i>n</i>] [--count=<i>n</i>] \
+    [--only=<i>mode</i>[,<i>mode</i>...]] [--program=<i>text</i>]... [--programs=<i>file</i>] \
+    [--expect=<i>file</i>] [--via=fvj1|fval1 | --map=<i>side</i>:<i>file</i>...] \
+    [--show=<i>n</i>|all] [--out=<i>dir</i>] [--jobs=<i>n</i>]
+</pre>
 
 Runs a corpus through two builds of `fvi`, compares what they do, and
 reports where they differ. A change to syntax, to types, or to output is

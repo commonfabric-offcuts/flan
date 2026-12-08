@@ -9,12 +9,12 @@ evaluates it against values; this page covers the command.
 
 ## Synopsis
 
-```
-flan [<option> ...] [--] <program-path> [<arg> ...]
-flan [<option> ...] --eval [--] <program> [<arg> ...]
+<pre>
+flan [<i>option</i> ...] [--] <i>program-path</i> [<i>arg</i> ...]
+flan [<i>option</i> ...] --eval [--] <i>program</i> [<i>arg</i> ...]
 flan --help
 flan --version
-```
+</pre>
 
 Options:
 

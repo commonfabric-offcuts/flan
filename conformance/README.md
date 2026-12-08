@@ -129,11 +129,11 @@ when it applies to the whole file, and otherwise just above the command:
 
 ### File sections
 
-```
-<name>:
-<content lines>
+<pre>
+<i>name</i>:
+&lt;content lines>
 --
-```
+</pre>
 
 A file section names a file which the commands may read, and gives its
 content: the lines between the header and the terminator, each followed by a
@@ -148,11 +148,11 @@ holding FVJ1 text takes `.fvj1`, one holding JSON or JSONC takes `.json` or
 takes `.txt`. A `.flan` section may also be fed as FVAL1 input, to show that
 the same text is not FVAL1.
 
-```
-<name>: values
-<values>
+<pre>
+<i>name</i>: values
+<i>values</i>
 --
-```
+</pre>
 
 A `values` section gives its content as a sequence of values in the value
 syntax, each a `blob` or a `string`, concatenated: the bytes as they are, a
@@ -318,9 +318,9 @@ and in a browser, where no shell can be forked
 (`src/flan-js/flan/test/conformance.test.js`). That run recognizes
 command lines of exactly this shape, and no other:
 
-```
-[<NAME>=<value> ...] fvi|flan [<argument> ...] [< <name>] [| quote]
-```
+<pre>
+[<i>NAME</i>=<i>value</i> ...] fvi|flan [<i>argument</i> ...] [&lt; <i>name</i>] [| quote]
+</pre>
 
 with arguments plain words or quoted the shell's way (`'...'` literal; `"..."`
 with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping the next

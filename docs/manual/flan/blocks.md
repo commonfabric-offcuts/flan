@@ -10,9 +10,9 @@ every delimiter and comment, or by a `;`), and a `}`. Its last statement may be
 a
 **result**, `=>` and an expression:
 
-```
-{ <statement>; ...; => <expression> }
-```
+<pre>
+{ <i>statement</i>; ...; => <i>expression</i> }
+</pre>
 
 The block evaluates its statements in order, each once, and then its
 result, and it produces the result's value; without a result, or if the
@@ -122,11 +122,11 @@ rules together:
 
 An **`if`** is an expression which chooses between two others by a test:
 
-```
-if (<test>) <block>
-if (<test>) <block> else <block>
-if (<test>) <block> else if (<test>) <block> ...
-```
+<pre>
+if (<i>test</i>) <i>block</i>
+if (<i>test</i>) <i>block</i> else <i>block</i>
+if (<i>test</i>) <i>block</i> else if (<i>test</i>) <i>block</i> ...
+</pre>
 
 It evaluates the test, an expression in parentheses, which must produce a
 `boolean`: if it produces `void`, or a value of another type, that is a
@@ -163,11 +163,11 @@ program:1:5: If test must be a value of type `boolean`; got `int`.
 A **`block`** is an expression which evaluates a block that may end early,
 with a value or with none; a **named `break`** ends it:
 
-```
-block <name> { ... }
-break <name> => <expression>
-break <name> => void
-```
+<pre>
+block <i>name</i> { ... }
+break <i>name</i> => <i>expression</i>
+break <i>name</i> => void
+</pre>
 
 A `block` makes a new breaker, an object of class `Breaker` (see
 [breakers](../runtime/breaker.md)), binds it for the block, and evaluates the
@@ -233,13 +233,13 @@ block k { => (breaker k).class.name }'
 A **`while`** is an expression which evaluates a block again and again, for
 as long as a condition is `true`:
 
-```
-while (<condition>) <block>
+<pre>
+while (<i>condition</i>) <i>block</i>
 break
-break <expression>
+break <i>expression</i>
 break void
 continue
-```
+</pre>
 
 Before each time round, it evaluates the condition, which must produce a
 `boolean`, as an `if`'s test must: if it is `true`, the block is evaluated,

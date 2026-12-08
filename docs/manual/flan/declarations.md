@@ -6,10 +6,10 @@ Declarations and assignments
 A **`const` declaration** is a statement, not an expression: the word
 `const`, a name, an `=`, and an expression.
 
-```
-const <name> = <expression>
-const ?<name> = <expression>
-```
+<pre>
+const <i>name</i> = <i>expression</i>
+const ?<i>name</i> = <i>expression</i>
+</pre>
 
 It evaluates the expression and binds the name to its value, and it yields no
 result of its own. It stands only where a statement does, in a statement
@@ -98,14 +98,14 @@ A **`let` declaration** declares a **variable**: a name bound to a value
 which an **assignment** may later change. Both are statements, not
 expressions.
 
-```
-let <name> = <expression>
-let ?<name> = <expression>
-let ?<name>
-<name> = <expression>
-<name> = ?<operand>
-<name> <op>= <expression>
-```
+<pre>
+let <i>name</i> = <i>expression</i>
+let ?<i>name</i> = <i>expression</i>
+let ?<i>name</i>
+<i>name</i> = <i>expression</i>
+<i>name</i> = ?<i>operand</i>
+<i>name</i> <i>op</i>= <i>expression</i>
+</pre>
 
 * **A `let` declaration** is a [`const` declaration](#const-declarations)
   but for the word, with the same rules for its name, its expression, its

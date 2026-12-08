@@ -4,10 +4,10 @@ Imports
 An **import** binds names to what a **source** binds them to, or imports a
 source as a **namespace**:
 
-```
-import { <name>, <key>: <name>, ... } from <scheme>:<path>
-import <namespace> from <scheme>:<path>
-```
+<pre>
+import { <i>name</i>, <i>key</i>: <i>name</i>, ... } from <i>scheme</i>:<i>path</i>
+import <i>namespace</i> from <i>scheme</i>:<i>path</i>
+</pre>
 
 Each `<name>` alone binds that name to the source's binding of it; each
 `<key>: <name>` binds `<name>` to the source's binding of `<key>`, renaming

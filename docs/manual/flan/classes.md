@@ -8,13 +8,13 @@ operate on that state. An object's instance variables are its own: only its
 class's code names them, and other code reaches the object only through its
 methods.
 
-```
-class <name> {
-  <member>
+<pre>
+class <i>name</i> {
+  <i>member</i>
   ...
 }
-final class <name> { ... }
-```
+final class <i>name</i> { ... }
+</pre>
 
 Each member is on a line of its own, or ended by a `;`, and is one of:
 

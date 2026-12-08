@@ -119,6 +119,13 @@ of its own.
 * A fenced block whose first line begins with `$ ` is a command example, which
   `scripts/dev-lint --docs` runs: see "Command examples" in
   [building](./building.md#command-examples).
+* A syntax synopsis, a block showing the form of a construct with
+  metavariables, is an HTML `<pre>` block with each metavariable in `<i>`
+  (`try { <i>body</i> } catch { <i>handler</i> }`), not a fenced block with
+  `<angle>` metavariables. Code, examples, and output stay in fenced blocks.
+  Inside `<pre>`, a literal `<` is written `&lt;` and a literal `&` is written
+  `&amp;`, and Markdown is not interpreted. A synopsis wraps at 80 columns as
+  rendered, so its source lines may be longer.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

@@ -825,13 +825,13 @@ methods and intrinsics each form calls.
   block as `then`, and as `else` a `Call` of `break` on the `VarRef` of
   `break break` with no argument:
 
-  ```
+  <pre>
   Block { breaker: @"break break", statements: [Loop { expr:
     Block { breaker: @"break continue", statements: [
-      If { test: <condition>, then: <block>,
+      If { test: <i>condition</i>, then: <i>block</i>,
         else: Call { target: VarRef @"break break", name: @break,
           args: [] } }] }] }
-  ```
+  </pre>
 
   The `while`'s value is the outer `Block`'s, which only a `break` gives,
   and the value of its block is never used.

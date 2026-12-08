@@ -32,9 +32,9 @@ Flan, and this page does not specify them.
 
 A syntax error's message has the form
 
-```
-<line>:<column>: <message>
-```
+<pre>
+<i>line</i>:<i>column</i>: <i>message</i>
+</pre>
 
 where `<line>` and `<column>` locate the problem in the text and `<message>` is
 one of the texts in the [syntax error catalog](#syntax-error-catalog) below.
@@ -1100,9 +1100,9 @@ stays on one line.
 A runtime error arises while evaluating an [expression](./README.md) in an
 environment, and evaluation stops there. Its message has the form
 
-```
-<location>: <message>
-```
+<pre>
+<i>location</i>: <i>message</i>
+</pre>
 
 where `<message>` is one of the texts in the
 [catalog](#runtime-error-catalog) below, and `<location>` is where in the
