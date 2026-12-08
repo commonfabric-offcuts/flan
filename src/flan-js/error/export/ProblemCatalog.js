@@ -102,6 +102,31 @@ export class ProblemCatalog {
   }
 
   /**
+   * Gets the names of the problems in the catalog, in order by name. For
+   * tooling, such as the manual's generated reference.
+   *
+   * @returns {Array<string>} The names.
+   */
+  static names() {
+    return [...ProblemCatalog.#TEMPLATES.keys()].sort();
+  }
+
+  /**
+   * Renders a problem's message template from facts as given, without
+   * normalizing them, so that text may stand for any fact. For tooling,
+   * such as the manual's generated reference, which renders a template with
+   * a placeholder for each field; {@link #messageOf} renders a problem.
+   *
+   * @param {string} name The problem's name.
+   * @param {Readonly<Record<string, *>>} facts The facts.
+   * @returns {?string} The text, or `null` if the catalog has no problem of
+   *   the name.
+   */
+  static templateTextOf(name, facts) {
+    return ProblemCatalog.#TEMPLATES.get(name)?.render(facts) ?? null;
+  }
+
+  /**
    * Gets the hint an unbound variable's message gives for a name which was
    * once bound in every program's global environment, and is now imported:
    * how to import it, to add to the message just before its final period.

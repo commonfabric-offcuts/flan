@@ -540,7 +540,7 @@ coding guidelines), and that the package diagram's source,
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
-Docs: three checks over the project's Markdown files (every `*.md` outside
+Docs: four checks over the project's Markdown files (every `*.md` outside
 `out/`), each a script in `src/tester/lint/`:
 
 * `check-docs.js`: the manual quotes code exactly where it does so. The
@@ -554,9 +554,15 @@ Docs: three checks over the project's Markdown files (every `*.md` outside
 * `check-examples.js`: the command examples show what the commands do (see
   "Command examples" below). They run against the built JS CLI, so the docs
   check needs `scripts/dev-build --js` first, and reports it if not built.
+* `problem-reference.js --check`: the manual's runtime error catalog, the
+  generated part of `docs/manual/flan/errors.md`, is what the code makes of
+  `ProblemCatalog` and `ProblemDocs` (in `src/flan-js/error/export/`): each
+  problem's tag, fields, message templates, and description. It reads the
+  built JS tree. After changing a problem or its description, regenerate the
+  catalog with `scripts/dev-lint --docs --fix`.
 
 `--js`, `--rust`, or `--docs` runs just that part. `--fix` applies ESLint's
-automatic fixes and runs `rustfmt`. See the coding guidelines under
+automatic fixes, runs `rustfmt`, and regenerates the runtime error catalog. See the coding guidelines under
 `docs/development/coding-guidelines/` for what the rules mean.
 
 ### Command examples
