@@ -149,7 +149,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  '-1 == - 1; - 1 :<: 0; 2 <- 1; 2 <-1; -2 :==: -(2); (- 1) ?? 2; -1 ?? 2'
+  '-1 == - 1; (- 1) :<: 0; 2 <- 1; 2 <-1; -2 :==: -(2); (- 1) ?? 2; -1 ?? 2'
 true
 true
 false

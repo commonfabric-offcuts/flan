@@ -233,8 +233,10 @@ form, or call, or in an operand of a `void` wrangler which is evaluated) is
 an error for the whole expression; nothing after it is evaluated.
 In a top-level program, evaluation stops at the failing statement: the
 results emitted before it stand, and no statement after it is evaluated.
-An error in a declaration's expression names the declaration's value, as
-``In `const` value `<text>`: ...``.
+An error in a declaration's expression is reported as any runtime error
+is, at the part of the expression being evaluated when it arose (see
+[runtime errors](./errors.md#runtime-errors)), with no prefix naming the
+declaration.
 The exact text of every runtime error is specified in the
 [errors](./errors.md#runtime-errors) page. A program can catch some of
 them, and raise its own, with [`try` and

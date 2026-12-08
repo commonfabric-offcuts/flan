@@ -1,0 +1,242 @@
+import { FlanInternalError } from '@this/error';
+
+import { Class } from '#x/Class';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
+
+/**
+ * A walk of a tree of AST nodes, depth first in each node's field order,
+ * with the names declared around each node (which hide what is outside),
+ * for the checks made of a parsed or read tree (`ClassChecks`,
+ * `LoopBreaks`).
+ */
+export class AstWalk {
+  // @defaultConstructor
+
+  //
+  // Static members
+  //
+
+  /**
+   * Walks a tree depth first in each node's field order, with the names
+   * declared around each node (which hide what is outside), calling a
+   * visitor on each node until it finds something.
+   *
+   * A walk which only needs to know whether there is something keeps no
+   * path (`path` `null`), so that nothing is made for an error's sake; a
+   * check walks that way first, and again with a path (`[]` at the root)
+   * only once it has found something, to say where. A walk whose visitor
+   * does not use the names in scope keeps none (`shadow` `null`).
+   *
+   * @param {FlanNode} node The node.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` to keep
+   *   none.
+   * @param {?Set<string>} shadow The names declared around it, or `null` to
+   *   keep none.
+   * @param {?FlanSpan} outerSpan The nearest span around it.
+   * @param {(node: *, path: ?ReadonlyArray<string|number>,
+   *   shadow: ?Set<string>, span: ?FlanSpan) => *} visit The visitor, which
+   *   gives what it found, or `null` for nothing.
+   * @returns {*} What the visitor found first, or `null`.
+   */
+  static firstOf(node, path, shadow, outerSpan, visit) {
+    const span  = node.span ?? outerSpan;
+    const found = visit(node, path, shadow, span);
+
+    if (found !== null) {
+      return found;
+    }
+
+    const walk = (/** @type {*} */ n, /** @type {?Set<string>} */ s,
+        /** @type {string|number} */ a,
+        /** @type {string|number|undefined} */ b = undefined,
+        /** @type {string|number|undefined} */ c = undefined) =>
+      AstWalk.firstOf(n, AstWalk.step(path, a, b, c), s, span, visit);
+    const walkAll = (/** @type {ReadonlyArray<*>} */ list,
+        /** @type {string} */ field, /** @type {?Set<string>} */ s) => {
+      for (let i = 0; i < list.length; i++) {
+        const got = walk(list[i], s, field, i);
+
+        if (got !== null) {
+          return got;
+        }
+      }
+
+      return null;
+    };
+    const plus = (/** @type {() => Iterable<string>} */ namesOf) =>
+      (shadow === null) ? null : new Set([...shadow, ...namesOf()]);
+
+    switch (node.kind) {
+      case 'apply': {
+        return walk(node.target, shadow, 'target')
+          ?? walk(node.args, shadow, 'args')
+          ?? ((node.keywords === null)
+            ? null
+            : walk(node.keywords, shadow, 'keywords'));
+      }
+
+      case 'block': {
+        const inner = plus(() => [
+          ...node.vars.map((/** @type {*} */ v) => v.name),
+          ...node.funcs.map((/** @type {*} */ f) => f.name)]);
+
+        for (let i = 0; i < node.vars.length; i++) {
+          const got = walk(node.vars[i].expr, inner, 'vars', i, 'expr');
+
+          if (got !== null) {
+            return got;
+          }
+        }
+
+        return walkAll(node.funcs, 'funcs', inner)
+          ?? walkAll(node.statements, 'statements', inner)
+          ?? ((node.result === null)
+            ? null
+            : walk(node.result, inner, 'result'));
+      }
+
+      case 'call': {
+        const got = walk(node.target, shadow, 'target')
+          ?? (node.argsAreLiterals ? null : walkAll(node.args, 'args', shadow));
+
+        if (got !== null) {
+          return got;
+        }
+
+        const { keywords } = node;
+
+        if (keywords !== null) {
+          for (let i = 1; i < keywords.length; i += 2) {
+            const kwGot = walk(keywords[i], shadow, 'keywords', i);
+
+            if (kwGot !== null) {
+              return kwGot;
+            }
+          }
+        }
+
+        return null;
+      }
+
+      case 'class': {
+        const inner = plus(() => [Class.THIS_NAME,
+          ...node.vars.map((/** @type {*} */ v) => v.name),
+          ...node.funcs.map((/** @type {*} */ f) => f.name)]);
+
+        for (let i = 0; i < node.vars.length; i++) {
+          const { expr } = node.vars[i];
+
+          if (expr !== undefined) {
+            const got = walk(expr, inner, 'vars', i, 'expr');
+
+            if (got !== null) {
+              return got;
+            }
+          }
+        }
+
+        return ((node.construct === null)
+          ? null
+          : walk(node.construct, inner, 'construct'))
+          ?? walkAll(node.methods, 'methods', inner)
+          ?? walkAll(node.funcs, 'funcs', inner);
+      }
+
+      case 'function': {
+        const inner = plus(() => {
+          const names = node.params.map((/** @type {*} */ p) => p.name);
+
+          if (node.name !== null) {
+            names.push(node.name);
+          }
+
+          return names;
+        });
+
+        return walk(node.expr, inner, 'expr');
+      }
+
+      case 'if': {
+        return walk(node.test, shadow, 'test')
+          ?? walk(node.then, shadow, 'then')
+          ?? ((node.else === null) ? null : walk(node.else, shadow, 'else'));
+      }
+
+      case 'isVoid':
+      case 'loop':
+      case 'varDef':
+      case 'varSet': {
+        return walk(node.expr, shadow, 'expr');
+      }
+
+      case 'program': {
+        return walk(node.body, plus(() => node.importedNames), 'body');
+      }
+
+      case 'throw': {
+        return walk(node.problem, shadow, 'problem')
+          ?? ((node.keywords === null)
+            ? null
+            : walk(node.keywords, shadow, 'keywords'));
+      }
+
+      case 'try': {
+        return walk(node.body, shadow, 'body')
+          ?? ((node.handler === null)
+            ? null
+            : walk(node.handler,
+              (node.catchName === null)
+                ? shadow
+                : plus(() => /** @type {Array<string>} */ ([node.catchName])),
+              'handler'))
+          ?? ((node.finally === null)
+            ? null
+            : walk(node.finally, shadow, 'finally'));
+      }
+
+      case 'voidWrangler': {
+        return walkAll(node.operands, 'operands', shadow);
+      }
+
+      case 'import':
+      case 'intrinsics':
+      case 'literal':
+      case 'varRef': {
+        return null;
+      }
+
+      default: {
+        throw FlanInternalError.unexpectedNodeKind(
+          /** @type {{ kind: string }} */ (node).kind);
+      }
+    }
+  }
+
+  /**
+   * Extends a path by up to three steps, when it is kept; for a walk which
+   * keeps none (`path` is `null`), gives `null` and makes nothing.
+   *
+   * @param {?ReadonlyArray<string|number>} path The path.
+   * @param {string|number} a A step.
+   * @param {string|number} [b] Another step, if any.
+   * @param {string|number} [c] A third step, if any.
+   * @returns {?Array<string|number>} The extended path, or `null`.
+   */
+  static step(path, a, b = undefined, c = undefined) {
+    if (path === null) {
+      return null;
+    } else if (b === undefined) {
+      return [...path, a];
+    } else if (c === undefined) {
+      return [...path, a, b];
+    }
+
+    return [...path, a, b, c];
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

@@ -1,6 +1,8 @@
 import { FabricUserObject } from '@this/data-model';
-import { FlanArgError, FlanInternalError } from '@this/error';
+import { FlanArgError } from '@this/error';
+import { IdentifierUtil } from '@this/text-syntax';
 
+import { AstWalk } from '#p/AstWalk';
 import { Class } from '#x/Class';
 import { FreeVariables } from '#x/FreeVariables';
 
@@ -36,6 +38,11 @@ import { FreeVariables } from '#x/FreeVariables';
  * * A method's name is no instance variable's, no other method's, and none
  *   of the methods every object has; a helper function's is no instance
  *   variable's.
+ * * A method named for a getter (`get <name>`) takes no parameters; one
+ *   named for an operator (`op <operator>`) is one of the operators a class
+ *   may define for its objects, with the parameters that operator passes
+ *   where it passes a fixed number; and none is a class's own method (`op
+ *   new`, `op instanceof from`, `op as from`).
  * * An instance variable's initializer uses only instance variables declared
  *   before it with initializers, and neither `this` nor a helper function.
  * * The constructor's parameters named like instance variables are those
@@ -69,6 +76,46 @@ export class ClassChecks {
 
   /** @type {string} The prefix of a getter's name in the model protocol. */
   static #GETTER_PREFIX = 'get ';
+
+  /** @type {string} The prefix of an operator's method's name. */
+  static #OPERATOR_PREFIX = 'op ';
+
+  /**
+   * @type {Readonly<Set<string>>} The operators' methods which are a class's
+   * own (the class object's), which an object's methods may not be.
+   */
+  static #CLASS_SIDE_OPERATORS = new Set([
+    'op new', 'op instanceof from', 'op as from'
+  ]);
+
+  /**
+   * @type {ReadonlyMap<string, ?{ min: number, max: number }>} The
+   * operators' methods a class may define for its objects, each with how
+   * many positional parameters it takes where its operator passes a fixed
+   * number of arguments (none of them a rest or keyword parameter), or
+   * `null` where it does not: the bracket and slice forms, which take what
+   * the class says, and a call, which takes anything.
+   */
+  static #OBJECT_OPERATORS = new Map([
+    ['op ()',    null],
+    ['op []',    null],
+    ['op ?[]',   null],
+    ['op [..]',  null],
+    ['op [..!]', null],
+    ['op as',    { min: 1, max: 1 }],
+    ['op +',     { min: 0, max: 1 }],
+    ['op -',     { min: 0, max: 1 }],
+    ['op ~',     { min: 0, max: 0 }],
+    ['op *',     { min: 1, max: 1 }],
+    ['op /',     { min: 1, max: 1 }],
+    ['op %',     { min: 1, max: 1 }],
+    ['op **',    { min: 1, max: 1 }],
+    ['op <<',    { min: 1, max: 1 }],
+    ['op >>',    { min: 1, max: 1 }],
+    ['op &',     { min: 1, max: 1 }],
+    ['op ^',     { min: 1, max: 1 }],
+    ['op |',     { min: 1, max: 1 }]
+  ]);
 
   /**
    * Finds the first rule of a class statement a tree breaks, depth first in
@@ -127,18 +174,25 @@ export class ClassChecks {
     const methodNames = new Set();
 
     for (const [i, m] of node.methods.entries()) {
-      const name = /** @type {string} */ (m.name);
-      const at   = ClassChecks.#step(path, 'methods', i);
+      const name  = /** @type {string} */ (m.name);
+      const shown = IdentifierUtil.nameTextOf(name);
+      const at    = AstWalk.step(path, 'methods', i);
 
       if (methodNames.has(name)) {
-        return problem(`Cannot define method \`${name}\` twice.`, m.span, at);
+        return problem(`Cannot define method \`${shown}\` twice.`, m.span, at);
       } else if (ivars.has(name)) {
         return problem(
-          `Cannot name method \`${name}\` like an instance variable.`,
+          `Cannot name method \`${shown}\` like an instance variable.`,
           m.span, at);
       } else if (ClassChecks.#universalNames().has(name)) {
-        return problem(`Cannot define method \`${name}\`: every object has `
+        return problem(`Cannot define method \`${shown}\`: every object has `
           + 'a method of that name.', m.span, at);
+      }
+
+      const kindProblem = ClassChecks.#methodKindProblemOf(m, shown);
+
+      if (kindProblem !== null) {
+        return problem(kindProblem, m.span, at);
       }
 
       methodNames.add(name);
@@ -149,7 +203,7 @@ export class ClassChecks {
 
       if (ivars.has(name)) {
         return problem(`Cannot name helper function \`${name}\` like an `
-          + 'instance variable.', f.span, ClassChecks.#step(path, 'funcs', i));
+          + 'instance variable.', f.span, AstWalk.step(path, 'funcs', i));
       }
     }
 
@@ -160,7 +214,7 @@ export class ClassChecks {
       if (v.expr !== undefined) {
         for (const ref of FreeVariables.occurrencesOf(v.expr)) {
           const name = ref.name;
-          const at   = ClassChecks.#step(path, 'vars', i, 'expr');
+          const at   = AstWalk.step(path, 'vars', i, 'expr');
 
           if (name === Class.THIS_NAME) {
             return problem('Cannot use `this` in an instance variable\'s '
@@ -185,9 +239,9 @@ export class ClassChecks {
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
         [['methods', node.methods], ['funcs', node.funcs]])) {
       for (const [i, f] of list.entries()) {
-        const found = ClassChecks.#assignmentIn(f,
-          ClassChecks.#step(path, field, i), ivars,
-          'Cannot assign to instance variable `%` outside the constructor.');
+        const found = ClassChecks.#assignmentIn(f, AstWalk.step(path, field, i),
+          ivars, 'Cannot assign to instance variable `%` outside the '
+          + 'constructor.');
 
         if (found !== null) {
           return found;
@@ -228,14 +282,14 @@ export class ClassChecks {
       };
     }
 
-    const ctorPath = ClassChecks.#step(path, 'construct');
+    const ctorPath = AstWalk.step(path, 'construct');
     /** @type {AssignState} */
     const state    = { assigned: new Set(), maybe: new Set(), done: false };
     const locals   = new Set();
 
     for (const [i, p] of ctor.params.entries()) {
       const v  = ivars.get(p.name);
-      const at = ClassChecks.#step(ctorPath, 'params', i);
+      const at = AstWalk.step(ctorPath, 'params', i);
 
       if (v === undefined) {
         locals.add(p.name);
@@ -266,7 +320,7 @@ export class ClassChecks {
         locals)
     };
     const found   = ClassChecks.#analyze(ctor.expr,
-      ClassChecks.#step(ctorPath, 'expr'), state, context, ctor.span);
+      AstWalk.step(ctorPath, 'expr'), state, context, ctor.span);
 
     if (found !== null) {
       return found;
@@ -325,7 +379,7 @@ export class ClassChecks {
               message: `Cannot declare \`${name}\` in the constructor: it is `
                 + 'an instance variable\'s name.',
               span: here,
-              path: ClassChecks.#step(path,
+              path: AstWalk.step(path,
                 (i < node.vars.length) ? 'vars' : 'funcs',
                 (i < node.vars.length) ? i : (i - node.vars.length))
             };
@@ -337,8 +391,7 @@ export class ClassChecks {
 
         for (const [i, v] of node.vars.entries()) {
           const found = ClassChecks.#uses(v.expr,
-            ClassChecks.#step(path, 'vars', i, 'expr'),
-            state, inner, here, true);
+            AstWalk.step(path, 'vars', i, 'expr'), state, inner, here, true);
 
           if (found !== null) {
             return found;
@@ -346,8 +399,8 @@ export class ClassChecks {
         }
 
         for (const [i, f] of node.funcs.entries()) {
-          const found = ClassChecks.#uses(f,
-            ClassChecks.#step(path, 'funcs', i), state, inner, here, true);
+          const found = ClassChecks.#uses(f, AstWalk.step(path, 'funcs', i),
+            state, inner, here, true);
 
           if (found !== null) {
             return found;
@@ -356,8 +409,7 @@ export class ClassChecks {
 
         for (const [i, s] of node.statements.entries()) {
           const found = ClassChecks.#statement(s,
-            ClassChecks.#step(path, 'statements', i),
-            state, inner, here);
+            AstWalk.step(path, 'statements', i), state, inner, here);
 
           if (found !== null) {
             return found;
@@ -371,11 +423,11 @@ export class ClassChecks {
           // begins (the rest of the body, in a scope of its own), is more of
           // the body, in order.
           return ClassChecks.#analyze(node.result,
-            ClassChecks.#step(path, 'result'), state, inner, here);
+            AstWalk.step(path, 'result'), state, inner, here);
         }
 
-        return ClassChecks.#uses(node.result,
-          ClassChecks.#step(path, 'result'), state, inner, here, true);
+        return ClassChecks.#uses(node.result, AstWalk.step(path, 'result'),
+          state, inner, here, true);
       }
 
       default: {
@@ -410,8 +462,8 @@ export class ClassChecks {
           return ClassChecks.#uses(node, path, state, context, here, true);
         }
 
-        const found = ClassChecks.#uses(node.expr,
-          ClassChecks.#step(path, 'expr'), state, context, here, true);
+        const found = ClassChecks.#uses(node.expr, AstWalk.step(path, 'expr'),
+          state, context, here, true);
 
         if (found !== null) {
           return found;
@@ -436,8 +488,8 @@ export class ClassChecks {
       }
 
       case 'if': {
-        const found = ClassChecks.#uses(node.test,
-          ClassChecks.#step(path, 'test'), state, context, here, true);
+        const found = ClassChecks.#uses(node.test, AstWalk.step(path, 'test'),
+          state, context, here, true);
 
         if (found !== null) {
           return found;
@@ -447,12 +499,12 @@ export class ClassChecks {
         const elseState = ClassChecks.#copy(state);
 
         const branchFound =
-          ClassChecks.#analyze(node.then, ClassChecks.#step(path, 'then'),
-            thenState, context, here)
+          ClassChecks.#analyze(node.then, AstWalk.step(path, 'then'), thenState,
+            context, here)
           ?? ((node.else === null)
             ? null
-            : ClassChecks.#analyze(node.else,
-              ClassChecks.#step(path, 'else'), elseState, context, here));
+            : ClassChecks.#analyze(node.else, AstWalk.step(path, 'else'),
+              elseState, context, here));
 
         if (branchFound !== null) {
           return branchFound;
@@ -599,9 +651,7 @@ export class ClassChecks {
   }
 
   /**
-   * Walks a tree depth first in each node's field order, with the names
-   * declared around each node (which hide what is outside), calling a
-   * visitor on each node until it finds something.
+   * Walks a tree (see {@link AstWalk}).
    *
    * @param {FlanNode} node The node.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
@@ -615,218 +665,65 @@ export class ClassChecks {
    * @returns {?ClassProblem} What the visitor found first, or `null`.
    */
   static #walk(node, path, shadow, outerSpan, visit) {
-    const span  = node.span ?? outerSpan;
-    const found = visit(node, path, shadow, span);
-
-    if (found !== null) {
-      return found;
-    }
-
-    const walk = (/** @type {*} */ n, /** @type {?Set<string>} */ s,
-        /** @type {string|number} */ a,
-        /** @type {string|number|undefined} */ b = undefined,
-        /** @type {string|number|undefined} */ c = undefined) =>
-      ClassChecks.#walk(n, ClassChecks.#step(path, a, b, c), s, span, visit);
-    const walkAll = (/** @type {ReadonlyArray<*>} */ list,
-        /** @type {string} */ field, /** @type {?Set<string>} */ s) => {
-      for (let i = 0; i < list.length; i++) {
-        const got = walk(list[i], s, field, i);
-
-        if (got !== null) {
-          return got;
-        }
-      }
-
-      return null;
-    };
-
-    switch (node.kind) {
-      case 'apply': {
-        return walk(node.target, shadow, 'target')
-          ?? walk(node.args, shadow, 'args')
-          ?? ((node.keywords === null)
-            ? null
-            : walk(node.keywords, shadow, 'keywords'));
-      }
-
-      case 'block': {
-        const inner = (shadow === null)
-          ? null
-          : ClassChecks.#plus(shadow,
-            [...node.vars.map((/** @type {*} */ v) => v.name),
-              ...node.funcs.map((/** @type {*} */ f) => f.name)]);
-
-        for (let i = 0; i < node.vars.length; i++) {
-          const got = walk(node.vars[i].expr, inner, 'vars', i, 'expr');
-
-          if (got !== null) {
-            return got;
-          }
-        }
-
-        return walkAll(node.funcs, 'funcs', inner)
-          ?? walkAll(node.statements, 'statements', inner)
-          ?? ((node.result === null)
-            ? null
-            : walk(node.result, inner, 'result'));
-      }
-
-      case 'call': {
-        const got = walk(node.target, shadow, 'target')
-          ?? (node.argsAreLiterals ? null : walkAll(node.args, 'args', shadow));
-
-        if (got !== null) {
-          return got;
-        }
-
-        const { keywords } = node;
-
-        if (keywords !== null) {
-          for (let i = 1; i < keywords.length; i += 2) {
-            const kwGot = walk(keywords[i], shadow, 'keywords', i);
-
-            if (kwGot !== null) {
-              return kwGot;
-            }
-          }
-        }
-
-        return null;
-      }
-
-      case 'class': {
-        const inner = (shadow === null)
-          ? null
-          : ClassChecks.#plus(shadow, [Class.THIS_NAME,
-            ...node.vars.map((/** @type {*} */ v) => v.name),
-            ...node.funcs.map((/** @type {*} */ f) => f.name)]);
-
-        for (let i = 0; i < node.vars.length; i++) {
-          const { expr } = node.vars[i];
-
-          if (expr !== undefined) {
-            const got = walk(expr, inner, 'vars', i, 'expr');
-
-            if (got !== null) {
-              return got;
-            }
-          }
-        }
-
-        return ((node.construct === null)
-          ? null
-          : walk(node.construct, inner, 'construct'))
-          ?? walkAll(node.methods, 'methods', inner)
-          ?? walkAll(node.funcs, 'funcs', inner);
-      }
-
-      case 'function': {
-        let inner = null;
-
-        if (shadow !== null) {
-          const names = node.params.map((/** @type {*} */ p) => p.name);
-
-          if (node.name !== null) {
-            names.push(node.name);
-          }
-
-          inner = ClassChecks.#plus(shadow, names);
-        }
-
-        return walk(node.expr, inner, 'expr');
-      }
-
-      case 'if': {
-        return walk(node.test, shadow, 'test')
-          ?? walk(node.then, shadow, 'then')
-          ?? ((node.else === null) ? null : walk(node.else, shadow, 'else'));
-      }
-
-      case 'isVoid':
-      case 'loop':
-      case 'varDef':
-      case 'varSet': {
-        return walk(node.expr, shadow, 'expr');
-      }
-
-      case 'program': {
-        const inner = (shadow === null)
-          ? null
-          : ClassChecks.#plus(shadow, node.importedNames);
-
-        return walk(node.body, inner, 'body');
-      }
-
-      case 'throw': {
-        return walk(node.problem, shadow, 'problem')
-          ?? ((node.keywords === null)
-            ? null
-            : walk(node.keywords, shadow, 'keywords'));
-      }
-
-      case 'try': {
-        return walk(node.body, shadow, 'body')
-          ?? ((node.handler === null)
-            ? null
-            : walk(node.handler,
-              ((shadow === null) || (node.catchName === null))
-                ? shadow
-                : ClassChecks.#plus(shadow, [node.catchName]),
-              'handler'))
-          ?? ((node.finally === null)
-            ? null
-            : walk(node.finally, shadow, 'finally'));
-      }
-
-      case 'voidWrangler': {
-        return walkAll(node.operands, 'operands', shadow);
-      }
-
-      case 'import':
-      case 'intrinsics':
-      case 'literal':
-      case 'varRef': {
-        return null;
-      }
-
-      default: {
-        throw FlanInternalError.unexpectedNodeKind(
-          /** @type {{ kind: string }} */ (node).kind);
-      }
-    }
+    return AstWalk.firstOf(node, path, shadow, outerSpan, visit);
   }
 
   /**
-   * Gets a set of names in scope with more names added.
+   * Gets the message for a method whose name says what kind of method it
+   * is, a getter's (`get <name>`) or an operator's (`op <operator>`), if it
+   * breaks that kind's rules: a getter takes no parameters; an operator's
+   * method is one a class may define for its objects (not a class's own),
+   * with as many positional parameters as its operator passes, where that
+   * is a fixed number (`op +` and `op -`, both prefix and binary, one or
+   * none).
    *
-   * @param {Set<string>} shadow The names in scope.
-   * @param {Iterable<string>} names The names to add.
-   * @returns {Set<string>} The new set.
+   * @param {FlanFunction} method The method.
+   * @param {string} shown Its name, as a message writes it.
+   * @returns {?string} The message, or `null` if it breaks no such rule.
    */
-  static #plus(shadow, names) {
-    return new Set([...shadow, ...names]);
-  }
+  static #methodKindProblemOf(method, shown) {
+    const name   = /** @type {string} */ (method.name);
+    const params = method.params;
 
-  /**
-   * Extends a path by up to three steps, when saying where; when only
-   * finding (`path` is `null`), gives `null` and makes nothing.
-   *
-   * @param {?ReadonlyArray<string|number>} path The path.
-   * @param {string|number} a A step.
-   * @param {string|number} [b] Another step, if any.
-   * @param {string|number} [c] A third step, if any.
-   * @returns {?Array<string|number>} The extended path, or `null`.
-   */
-  static #step(path, a, b = undefined, c = undefined) {
-    if (path === null) {
+    if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
+      return (params.length === 0)
+        ? null
+        : `Cannot define getter \`${shown}\` with parameters: a getter call `
+          + 'passes none.';
+    } else if (!name.startsWith(ClassChecks.#OPERATOR_PREFIX)) {
       return null;
-    } else if (b === undefined) {
-      return [...path, a];
-    } else if (c === undefined) {
-      return [...path, a, b];
+    } else if (ClassChecks.#CLASS_SIDE_OPERATORS.has(name)) {
+      return `Cannot define method \`${shown}\`: it is a class's own `
+        + 'method, not an object\'s.';
+    } else if (!ClassChecks.#OBJECT_OPERATORS.has(name)) {
+      return `Cannot define method \`${shown}\`: no operator a class may `
+        + 'define for its objects calls it.';
     }
 
-    return [...path, a, b, c];
+    const arity = ClassChecks.#OBJECT_OPERATORS.get(name);
+
+    if (arity === null) {
+      return null;
+    }
+
+    const { min, max } = /** @type {{ min: number, max: number }} */ (arity);
+    const positional   = params.every((p) =>
+      (p.kind === 'required') || (p.kind === 'opt'));
+
+    if (positional && (params.length >= min) && (params.length <= max)) {
+      return null;
+    }
+
+    const count  = (/** @type {number} */ n) => (n === 0)
+      ? 'none'
+      : `${n} argument${(n === 1) ? '' : 's'}`;
+    const passes = (min === max)
+      ? count(min)
+      : `${count(min)} or ${count(max)}`;
+    const how    = (max === 0) ? '' : ', positionally';
+
+    return `Cannot define method \`${shown}\` with these parameters: its `
+      + `operator passes ${passes}${how}.`;
   }
 
   /**
@@ -843,13 +740,16 @@ export class ClassChecks {
       while (proto !== null) {
         for (const key of Object.getOwnPropertyNames(proto)) {
           if (key.startsWith(ClassChecks.#MEMBER_PREFIX)) {
-            // A getter's name is its own, without `get `: `get class` takes
-            // `class`.
+            // Both the member's own name (`get class`, which a method named
+            // by the string `"get class"` would be) and, for a getter, its
+            // name without `get ` (`class`, which `p.class` reads).
             const name = key.slice(ClassChecks.#MEMBER_PREFIX.length);
 
-            names.add(name.startsWith(ClassChecks.#GETTER_PREFIX)
-              ? name.slice(ClassChecks.#GETTER_PREFIX.length)
-              : name);
+            names.add(name);
+
+            if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
+              names.add(name.slice(ClassChecks.#GETTER_PREFIX.length));
+            }
           }
         }
 

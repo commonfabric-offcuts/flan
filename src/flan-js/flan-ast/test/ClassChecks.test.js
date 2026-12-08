@@ -109,6 +109,66 @@ describe('ClassChecks.firstOf()', () => {
     expect(messageOf(root)).toMatch(message);
   });
 
+  // A method with parameters, for the getter and operator rules.
+  const method = (/** @type {string} */ name, /** @type {Array<*>} */ params) =>
+    FunctionNode.of(name, params, lit(1));
+
+  test.each([
+    ['a getter', method('get size', [])],
+    ['a binary operator\'s method', method('op *', [param('k')])],
+    ['an optional-parameter binary operator\'s method',
+      method('op *', [param('k', 'opt')])],
+    ['`op +` as a prefix operator', method('op +', [])],
+    ['`op -` as a binary operator', method('op -', [param('o')])],
+    ['`op ~`', method('op ~', [])],
+    ['`op as`', method('op as', [param('c')])],
+    ['`op []` with two parameters', method('op []', [param('a'), param('b')])],
+    ['`op ()` with a rest parameter', method('op ()', [param('r', 'rest')])],
+    ['a name which is no identifier', method('a b', [])]
+  ])('passes %s', (label_unused, m) => {
+    expect(messageOf(cls([], null, [m]))).toBeNull();
+  });
+
+  test.each([
+    ['a getter with a parameter', method('get size', [param('z')]),
+      'Cannot define getter `"get size"` with parameters: a getter call '
+        + 'passes none.'],
+    ['a class\'s own `op new`', method('op new', []),
+      'Cannot define method `"op new"`: it is a class\'s own method, not an '
+        + 'object\'s.'],
+    ['a class\'s own `op as from`', method('op as from', [param('v')]),
+      'Cannot define method `"op as from"`: it is a class\'s own method, not '
+        + 'an object\'s.'],
+    ['a class\'s own `op instanceof from`',
+      method('op instanceof from', [param('v')]),
+      'Cannot define method `"op instanceof from"`: it is a class\'s own '
+        + 'method, not an object\'s.'],
+    ['an `op` name no operator calls', method('op !=', [param('o')]),
+      'Cannot define method `"op !="`: no operator a class may define for '
+        + 'its objects calls it.'],
+    ['a universal getter\'s full name', method('get class', []),
+      'Cannot define method `"get class"`: every object has a method of '
+        + 'that name.'],
+    ['a universal comparison', method('op ==', [param('o')]),
+      'Cannot define method `"op =="`: every object has a method of that '
+        + 'name.'],
+    ['a binary operator with none', method('op *', []),
+      'Cannot define method `"op *"` with these parameters: its operator '
+        + 'passes 1 argument, positionally.'],
+    ['a binary operator with a keyword',
+      method('op *', [{ name: 'k', kind: 'keyword', key: 'k' }]),
+      'Cannot define method `"op *"` with these parameters: its operator '
+        + 'passes 1 argument, positionally.'],
+    ['`op ~` with one', method('op ~', [param('a')]),
+      'Cannot define method `"op ~"` with these parameters: its operator '
+        + 'passes none.'],
+    ['`op +` with two', method('op +', [param('a'), param('b')]),
+      'Cannot define method `"op +"` with these parameters: its operator '
+        + 'passes none or 1 argument, positionally.']
+  ])('finds %s', (label_unused, m, message) => {
+    expect(messageOf(cls([], null, [m]))).toBe(message);
+  });
+
   test('gives the path to the problem', () => {
     const root  = Block.of([], null, null, null, [], [
       cls([{ name: 'x', expr: lit(1) }], null,

@@ -10,7 +10,6 @@ import { BlockExec } from '#p/BlockExec';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
 import { ClassExec } from '#p/ClassExec';
-import { Evaluation } from '#p/Evaluation';
 import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
@@ -18,7 +17,6 @@ import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
-import { MethodCaller } from '#p/MethodCaller';
 import { ThrowExec } from '#p/ThrowExec';
 import { TryExec } from '#p/TryExec';
 import { VarDefExec } from '#p/VarDefExec';
@@ -398,7 +396,7 @@ export class Translator {
             exec: new LiteralExec(
               /** @type {BaseFabricValue} */ (items.element), span),
             opt:  false,
-            use:  null,
+            method: null,
             span
           });
         }
@@ -416,7 +414,7 @@ export class Translator {
         pieces.push({
           exec: this.translateExpression(operand, inner),
           opt:  true,
-          use:  null,
+          method: null,
           span
         });
 
@@ -441,13 +439,11 @@ export class Translator {
             this.#addArgPieces(arg, inner, pieces));
         }
 
-        const use = Translator.#argUseOf(name);
-
         for (const arg of args) {
           pieces.push({
-            exec: this.translateExpression(arg, inner),
-            opt:  false,
-            use,
+            exec:   this.translateExpression(arg, inner),
+            opt:    false,
+            method: name,
             span
           });
         }
@@ -532,8 +528,6 @@ export class Translator {
           return false;
         }
 
-        const use = Translator.#argUseOf(name);
-
         for (let i = 0; i < args.length; i += 2) {
           const key = Translator.#keywordOf(args[i]);
 
@@ -543,9 +537,9 @@ export class Translator {
 
           pieces.push({
             key,
-            exec: this.translateExpression(args[i + 1], inner),
-            opt:  false,
-            use,
+            exec:   this.translateExpression(args[i + 1], inner),
+            opt:    false,
+            method: name,
             span
           });
         }
@@ -576,7 +570,7 @@ export class Translator {
           key:  /** @type {FabricSymbol} */ (args[0].exec.value).string,
           exec,
           opt:  true,
-          use:  null,
+          method: null,
           span: valueSpan
         });
 
@@ -736,7 +730,7 @@ export class Translator {
         key,
         exec: new LiteralExec(entry, span),
         opt:  false,
-        use:  null,
+        method: null,
         span
       });
     }
@@ -755,17 +749,6 @@ export class Translator {
     return ((node.kind === 'literal') && (node.value.typeName === 'symbol'))
       ? /** @type {FabricSymbol} */ (node.value).string
       : null;
-  }
-
-  /**
-   * Gets what an argument of a call of the method of the given name is for,
-   * as the error for one which produces `void` says (as `CallExec` has it).
-   *
-   * @param {string} name The method's name.
-   * @returns {string} What the argument is for.
-   */
-  static #argUseOf(name) {
-    return Evaluation.withArticle(new MethodCaller(name).argName);
   }
 
   /**

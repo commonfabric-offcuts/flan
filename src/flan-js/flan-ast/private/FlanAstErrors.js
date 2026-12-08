@@ -53,6 +53,19 @@ export class FlanAstErrors {
   }
 
   /**
+   * An unnamed `break` or `continue` (a reference to a loop's breaker) in a
+   * function no loop in which encloses it (see `LoopBreaks`), as the parser
+   * reports it of the text.
+   *
+   * @param {string} path Where: the function.
+   * @param {string} message What, as `LoopBreaks` words it.
+   * @returns {FlanAstError} The error.
+   */
+  static loopBreakOutsideFunctionLoop(path, message) {
+    return FlanAstErrors.#error(path, message);
+  }
+
+  /**
    * A reference, in a `Program`'s body, to the name of one of its namespace
    * imports, which is no value: nothing binds it.
    *

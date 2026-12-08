@@ -611,6 +611,12 @@ above and read as their nodes:
   message the parse of a class's text gives (``At `body.funcs[0]`:
   Instance variable `x` is not assigned on every path through the
   constructor.``). This is checked after the results which go nowhere.
+* No `Function` refers to a loop's breaker (`break break` or `break
+  continue`, which a `while` binds) from outside itself, as an unnamed
+  `break` or `continue` in a function's text may not (see
+  [`while`](./blocks.md#while)): ``At `<path>`: Cannot use `break` here: no
+  loop encloses it in this function.``, at the `Function`. This is checked
+  after the rules of classes.
 
 The nodes are checked depth first, each node's fields in the order its type
 lists them above, and the first problem is a

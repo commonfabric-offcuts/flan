@@ -179,9 +179,9 @@ describe('KeywordListExec', () => {
     const b    = counted(null);
     const a    = counted(two);
     const list = new KeywordListExec([
-      { key: 'z', exec: z.exec, opt: false, use: 'an argument', span: null },
-      { key: 'b', exec: b.exec, opt: true,  use: null,          span: null },
-      { key: 'a', exec: a.exec, opt: true,  use: null,          span: null }
+      { key: 'z', exec: z.exec, opt: false, method: 'm',  span: null },
+      { key: 'b', exec: b.exec, opt: true,  method: null, span: null },
+      { key: 'a', exec: a.exec, opt: true,  method: null, span: null }
     ], span);
     const map  = list.mapOf(/** @type {*} */ (null));
 
@@ -192,10 +192,11 @@ describe('KeywordListExec', () => {
 
   test('throws for a plain keyword which produces `void`, at its place', () => {
     const list = new KeywordListExec([
-      { key: 'k', exec: counted(null).exec, opt: false, use: 'an argument', span }
+      { key: 'k', exec: counted(null).exec, opt: false, method: 'm', span }
     ], null);
 
     expect(() => list.mapOf(/** @type {*} */ (null))).toThrow(
-      'p@5+3: Cannot use an expression which produces `void` as an argument.');
+      'p@5+3: Cannot use an expression which produces `void` as a method '
+        + 'argument.');
   });
 });

@@ -163,6 +163,65 @@ const p = new Point(1, 2)
   });
 });
 
+const VEC = `
+  class Vec {
+    const x
+    const y
+
+    constructor(x, y) {}
+
+    public "get x"() => x
+    public "get y"() => y
+    public "op +"(?o) => o? ? new Vec(x + o.x, y + o.y) : this
+    public "op -"(?o) => o? ? new Vec(x - o.x, y - o.y) : new Vec(-x, -y)
+    public "op *"(k) => new Vec(x * k, y * k)
+    public "op ~"() => new Vec(y, x)
+    public "op []"(i) => (i == 0) ? x : y
+    public "op ?[]"(i) => ?((i == 0) ? x : void)
+    public "op [..]"(?a, ?b) => [a ?? -1, b ?? -1]
+    public "op ()"(...args) => args
+    public "a b"() => 7
+  }
+`;
+
+describe('getters and operators\' methods, named by strings', () => {
+  test.each([
+    ['a getter call', '=> new Vec(1, 2).y', 2n],
+    ['a method named by a string', '=> new Vec(1, 2)."a b"()', 7n],
+    ['a binary operator', '=> (new Vec(1, 2) + new Vec(3, 4)).x', 4n],
+    ['`op -` as binary', '=> (new Vec(1, 2) - new Vec(3, 5)).y', -3n],
+    ['`op -` as prefix', '=> (-new Vec(1, 2)).x', -1n],
+    ['`op +` as prefix', '=> (+new Vec(1, 2)).y', 2n],
+    ['`op *`', '=> (new Vec(1, 2) * 10).y', 20n],
+    ['`op ~`', '=> (~new Vec(1, 2)).x', 2n],
+    ['the bracket form', '=> new Vec(5, 6)[1]', 6n],
+    ['the lenient bracket form', '=> new Vec(5, 6)[1] ?? 99', 99n],
+    ['a call', '=> new Vec(1, 2)(3, 4)[1]', 4n]
+  ])('%s calls the class\'s method', (label_unused, text, expected) => {
+    expect(runJs(`${VEC}\n${text}`)).toBe(expected);
+  });
+
+  test('the slice form calls the class\'s method', () => {
+    expect(runJs(`${VEC}\n=> new Vec(1, 2)[3..4]`)).toStrictEqual([3n, 4n]);
+  });
+
+  test('a getter is not the method of its bare name', () => {
+    expect(() => run(`${VEC}\n=> new Vec(1, 2).x()`))
+      .toThrow(FlanRuntimeError);
+  });
+
+  test.each([
+    ['a getter with a parameter', 'public "get q"(z) => z', /getter/],
+    ['a class\'s own method', 'public "op new"() => 1', /class's own/],
+    ['an unknown operator', 'public "op foo"() => 1', /no operator/],
+    ['a wrong count', 'public "op *"() => 1', /these parameters/],
+    ['a quoted helper', 'fn "h"() => 1', /expected an identifier/]
+  ])('rejects %s', (label_unused, member, message) => {
+    expect(() => FlanParser.parseBlock(`class C { ${member} }`))
+      .toThrow(message);
+  });
+});
+
 describe('class statements, parsed', () => {
   test('parse to a `Class` among the block\'s `funcs`', () => {
     const block = /** @type {*} */ (FlanParser.parseBlock(POINT));

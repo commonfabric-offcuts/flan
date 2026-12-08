@@ -1,5 +1,6 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
+import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 import { Loop } from '#x/Loop';
 
@@ -271,7 +272,7 @@ export class IgnoredResults {
   static #visitAll(nodes, discard, path, scope, span) {
     for (let i = 0; i < nodes.length; i++) {
       const found = IgnoredResults.#visit(nodes[i], discard,
-        IgnoredResults.#step(path, i), scope, span);
+        AstWalk.step(path, i), scope, span);
 
       if (found !== null) {
         return found;
@@ -302,7 +303,7 @@ export class IgnoredResults {
         /** @type {?Scope} */ s, /** @type {string|number} */ a,
         /** @type {string|number|undefined} */ b = undefined,
         /** @type {string|number|undefined} */ c = undefined) =>
-      IgnoredResults.#visit(n, d, IgnoredResults.#step(path, a, b, c), s,
+      IgnoredResults.#visit(n, d, AstWalk.step(path, a, b, c), s,
         span);
 
     switch (node.kind) {
@@ -327,7 +328,7 @@ export class IgnoredResults {
           ?? (node.argsAreLiterals
             ? null
             : IgnoredResults.#visitAll(node.args, null,
-              IgnoredResults.#step(path, 'args'), scope, span));
+              AstWalk.step(path, 'args'), scope, span));
 
         if (found !== null) {
           return found;
@@ -380,9 +381,9 @@ export class IgnoredResults {
           ? null
           : visit(node.construct, null, inner, 'construct'))
           ?? IgnoredResults.#visitAll(node.methods, null,
-            IgnoredResults.#step(path, 'methods'), inner, span)
+            AstWalk.step(path, 'methods'), inner, span)
           ?? IgnoredResults.#visitAll(node.funcs, null,
-            IgnoredResults.#step(path, 'funcs'), inner, span);
+            AstWalk.step(path, 'funcs'), inner, span);
       }
 
       case 'function': {
@@ -402,7 +403,7 @@ export class IgnoredResults {
 
         return (expr.kind === 'block')
           ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (expr), null,
-            IgnoredResults.#step(path, 'expr'), inner, expr.span ?? span, true)
+            AstWalk.step(path, 'expr'), inner, expr.span ?? span, true)
           : visit(expr, null, inner, 'expr');
       }
 
@@ -481,7 +482,7 @@ export class IgnoredResults {
 
       case 'voidWrangler': {
         return IgnoredResults.#visitAll(node.operands, null,
-          IgnoredResults.#step(path, 'operands'), scope, span);
+          AstWalk.step(path, 'operands'), scope, span);
       }
 
       case 'import':
@@ -596,9 +597,9 @@ export class IgnoredResults {
     }
 
     const found = IgnoredResults.#visitAll(vars, null,
-      IgnoredResults.#step(path, 'vars'), inner, span)
+      AstWalk.step(path, 'vars'), inner, span)
       ?? IgnoredResults.#visitAll(funcs, null,
-        IgnoredResults.#step(path, 'funcs'), inner, span);
+        AstWalk.step(path, 'funcs'), inner, span);
 
     if (found !== null) {
       return found;
@@ -621,7 +622,7 @@ export class IgnoredResults {
             && (result === null)
         };
       const stFound = IgnoredResults.#visit(statement, stDiscard,
-        IgnoredResults.#step(path, 'statements', i), inner, span);
+        AstWalk.step(path, 'statements', i), inner, span);
 
       if (stFound !== null) {
         return stFound;
@@ -631,7 +632,7 @@ export class IgnoredResults {
     return (result === null)
       ? null
       : IgnoredResults.#visit(result, null,
-        IgnoredResults.#step(path, 'result'), inner, span);
+        AstWalk.step(path, 'result'), inner, span);
   }
 
   /**
@@ -647,28 +648,6 @@ export class IgnoredResults {
     return (path === null)
       ? IgnoredResults.#DISCARDED
       : { construct, lastInFunction };
-  }
-
-  /**
-   * Extends a path by up to three steps, when explaining; when only finding
-   * (`path` is `null`), gives `null` and makes nothing.
-   *
-   * @param {?Array<string|number>} path The path.
-   * @param {string|number} a A step.
-   * @param {string|number} [b] Another step, if any.
-   * @param {string|number} [c] A third step, if any.
-   * @returns {?Array<string|number>} The extended path, or `null`.
-   */
-  static #step(path, a, b = undefined, c = undefined) {
-    if (path === null) {
-      return null;
-    } else if (b === undefined) {
-      return [...path, a];
-    } else if (c === undefined) {
-      return [...path, a, b];
-    }
-
-    return [...path, a, b, c];
   }
 
   static {

@@ -43,9 +43,9 @@ ended as a statement is, by a `;` or a line break. An import anywhere else
 (after another statement, inside a block or a function, or in text which is
 a lone expression) is a syntax error. So every import is known before
 anything is evaluated, written where a reader sees it, with no hoisting.
-`import` is no reserved word: only at the start of a statement, followed by
-a `{` or a word, does it begin an import; anywhere else it is a name like
-any other.
+`import` is a [reserved word](./grammar.md#reserved-words), and every
+statement that begins with it is an import: it names no variable, and
+anywhere an operand is wanted it is the misplaced-import error above.
 
 A source is `<scheme>:<path>`: the scheme, an identifier; a `:`; and the
 path, an identifier, or nothing at all for the scheme's root (`cap:`,

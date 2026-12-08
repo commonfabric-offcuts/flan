@@ -1,7 +1,6 @@
 import { FlanRuntimeError } from '@this/error';
 
 import { ArgListExec } from '#p/ArgListExec';
-import { Evaluation } from '#p/Evaluation';
 import { Frames } from '#p/Frames';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { MethodCaller } from '#p/MethodCaller';
@@ -50,9 +49,6 @@ export class ApplyExec {
    */
   #args;
 
-  /** @type {string} What the arguments' value is for, as an error says. */
-  #argsUse;
-
   /**
    * @type {?(ExpressionExec|KeywordListExec)} The keyword arguments'
    * expression, translated, or the keyword arguments as a list to evaluate
@@ -82,7 +78,6 @@ export class ApplyExec {
     this.#target   = target;
     this.#caller   = caller;
     this.#args     = args;
-    this.#argsUse  = `the arguments of a ${caller.formName}`;
     this.#keywords = keywords;
     this.#span     = span;
     Object.freeze(this);
@@ -160,7 +155,14 @@ export class ApplyExec {
    */
   #argsArray(env) {
     const exec  = /** @type {ExpressionExec} */ (this.#args);
-    const value = Evaluation.valueOf(exec, env, this.#argsUse);
+    const value = exec.evaluateElseNull(env);
+
+    if (value === null) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.voidFor(
+          MethodCaller.argsUseOf(this.#caller.name, false)),
+        exec.span);
+    }
 
     if (value.typeName !== 'array') {
       throw FlanRuntimeError.withSpan(
@@ -207,8 +209,14 @@ export class ApplyExec {
       return exec.mapOf(env);
     }
 
-    const value = Evaluation.valueOf(exec, env,
-      `the keyword arguments of a ${this.#caller.formName}`);
+    const value = exec.evaluateElseNull(env);
+
+    if (value === null) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.voidFor(
+          MethodCaller.argsUseOf(this.#caller.name, true)),
+        exec.span);
+    }
 
     if (value.typeName !== 'record') {
       throw FlanRuntimeError.withSpan(

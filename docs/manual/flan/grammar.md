@@ -19,6 +19,26 @@ parenthesized expression; `property` also takes `"void"` as its value, a
 `formPayload`, a pickle's payload, takes an `expression` between its
 parentheses.
 
+## Reserved words
+
+A reserved word names nothing a program names with an identifier: no
+variable, parameter, function, class, keyword, or block. Written where a
+name is wanted, one is a syntax error (``Cannot declare `<word>`: it is a
+reserved word.``, and the like); a name of any text at all, a reserved word
+included, can still be written
+[`#ident("<name>")`](./expressions.md#expressions). This table is the one
+list of them; the implementation's list is checked against it.
+
+| Kind | Words |
+|---|---|
+| Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void` |
+| Statements and keyword forms | `import`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
+| Errors as values | `try`, `catch`, `finally`, `throw` |
+| Construction and classes | `new`, `class`, `final`, `public`, `this` |
+| Operator words | `as`, `instanceof` |
+
+## Productions
+
 ```
 topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
 import         ::= "import" "{" binding ("," binding)* ","? "}" "from" source
@@ -39,7 +59,7 @@ classStmt      ::= "final"? "class" identifier "{" (member (";" member)*
                    ";"?)? "}"
 member         ::= "const" "?"? identifier ("=" expression)?
                  | "constructor" "(" params? ")" block
-                 | "public" identifier "(" params? ")" (block | "=>" result)
+                 | "public" name "(" params? ")" (block | "=>" result)
                  | "fn" identifier "(" params? ")" (block | "=>" result)
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
@@ -251,9 +271,8 @@ delimiter and every comment ends the statement it follows and stands for a
 line break is
 whitespace. An `import` comes only at the top of a program: first in a
 `topLevelProgram`, or first in a block without braces, as `flan` runs one
-(see [imports](./imports.md#imports)), never in a `block`; `import` begins one
-only
-directly followed by a `{` or a word, and is not a reserved word. In a
+(see [imports](./imports.md#imports)), never in a `block`; `import` is a
+reserved word. In a
 `binding`, the `identifier` after the `:`, or the only one, is the name
 bound, which is not a reserved word; so is a namespace import's
 `identifier`, the namespace's name. A `namespaceRef` is a `variable` which

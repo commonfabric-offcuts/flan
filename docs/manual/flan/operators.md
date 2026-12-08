@@ -646,9 +646,9 @@ class.``), located at `C`.
 cluster: comparisons do not chain, so `x instanceof C == true` is a syntax
 error, written `(x instanceof C) == true`; and a comparison is an operand of
 `&&` and `||` as it stands. A [prefix operator](#prefix-operators)'s form as
-its left operand must be in parentheses: `!x instanceof C` would be
-`(!x) instanceof C`, a test of a `boolean`, where `!(x instanceof C)` is
-what was most likely meant, so it is a syntax error, as mixing operators is.
+its left operand must be in parentheses, as for every comparison:
+`!x instanceof C` would be `(!x) instanceof C`, a test of a `boolean`,
+where `!(x instanceof C)` is as likely meant.
 The word `instanceof` is reserved, and is no operand.
 
 ```
@@ -657,6 +657,9 @@ $ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1
 
 $ fvi --no-read '!true instanceof Boolean'
 program:1:7: Cannot mix `!` with `instanceof` without parentheses.
+
+$ fvi --no-read '!true == false'
+program:1:7: Cannot mix `!` with `==` without parentheses.
 ```
 
 ## Prefix operators
@@ -692,19 +695,21 @@ have.
   `~a[0]` is `~(a[0])`, and `!f(x)` is `!(f(x))`. One which applies to less
   of it is written with that in parentheses: `(!a).type`.
 * A prefix operator is part of an operand, not a binary operator, and binds
-  tighter than every binary operator: `!a == b` is `(!a) == b`. So in an
-  expression, the getter calls, method calls, bracket forms, and calls apply
-  first, then the prefix operators, from the one nearest its operand
-  outward, and the binary operators last. A prefix operator belongs to no
-  [cluster](#operator-clusters), and it needs no parentheses beside a binary
-  operator but `??` (below). One
-  which applies to a comparison or a `void` wrangler takes it in
-  parentheses: `!(a == b)`, `!(a ?? b)`.
-* A prefix operator's form directly before a `??` is a syntax error, since
-  it reads as what it is not: `!a ?? b` would be `(!a) ?? b`, whose
-  alternative is never used (`!a` produces a value or is an error). It is
-  written `!(a ?? b)`, or, for the other meaning, `(!a) ?? b`. After a `??`
-  the form stands as it is: `a ?? !b`.
+  tighter than every binary operator. So in an expression, the getter calls,
+  method calls, bracket forms, and calls apply first, then the prefix
+  operators, from the one nearest its operand outward, and the binary
+  operators last. A prefix operator belongs to no
+  [cluster](#operator-clusters). One which applies to a comparison or a
+  `void` wrangler takes it in parentheses: `!(a == b)`, `!(a ?? b)`.
+* A prefix operator's form as the left operand of a comparison (`==`, `<`,
+  `:==:`, `instanceof`, and the rest), of `as`, or of `??` is a syntax error,
+  since it reads as what it may well not be: `!a == b` would be
+  `(!a) == b`, `-x as Float` `(-x) as Float`, and `!a ?? b` `(!a) ?? b`,
+  whose alternative is never used. It is written with parentheses for the
+  meaning wanted: `!(a == b)` or `(!a) == b`. Beside an arithmetic, bitwise,
+  or boolean operator, the form stands as it is (`-a + b`, `~a & b`, `!a &&
+  b`), and so it does as a right operand (`a == -b`, `a ?? !b`). A number's
+  sign is no prefix operator (below), so `-1 < 2` is a comparison of `-1`.
 * Prefix operators may be repeated and mixed, each applying to the operand
   after it: `!!a` is `!(!a)`, `!~a` is `!(~a)`, and `-~a` is `-(~a)`.
 * Each operator is one token, and whitespace and comments may stand between
@@ -752,7 +757,7 @@ $ fvi --no-read --write-format=compact 'const x = 5; [-x, +x, - -x, -[x][0]]; -1
 $ fvi '-it.type' <<<'5'
 stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
 
-$ fvi --no-read --write-format=compact '!true == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
+$ fvi --no-read --write-format=compact '(!true) == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
 true
 -3
 true

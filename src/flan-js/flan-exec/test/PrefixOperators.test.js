@@ -114,7 +114,7 @@ describe('the prefix operators', () => {
     ${'~~n'}               | ${5n}
     ${'~0x10'}             | ${-17n}
     ${'~18446744073709551616'} | ${-18446744073709551617n}
-    ${'!(~1 == -2)'}       | ${false}
+    ${'!((~1) == -2)'}     | ${false}
     ${'-n'}                | ${-5n}
     ${'+n'}                | ${5n}
     ${'- n'}               | ${-5n}
@@ -188,7 +188,7 @@ describe('the prefix operators', () => {
 
   test('refer to no variable of their own', () => {
     expect(FreeVariables.of(FlanParser.parseExpression('!t'))).toStrictEqual(['t']);
-    expect(FreeVariables.of(FlanParser.parseExpression('~n == ~m')))
+    expect(FreeVariables.of(FlanParser.parseExpression('(~n) == ~m')))
       .toStrictEqual(['n', 'm']);
     expect(FreeVariables.of(FlanParser.parseExpression('!true'))).toStrictEqual([]);
   });
@@ -202,9 +202,11 @@ describe('the prefix operators', () => {
   });
 
   test('bind tighter than every binary operator', () => {
-    expect(run('~1 == -2')?.value).toBe(true);
+    expect(run('(~1) == -2')?.value).toBe(true);
     expect(run('-2 == ~1')?.value).toBe(true);
-    expect(run('~1 :<: ~2')?.value).toBe(false);
+    expect(run('(~1) :<: ~2')?.value).toBe(false);
+    expect(run('~1 & 3')?.value).toBe(2n);
+    expect(run('-n + 1')?.value).toBe(-4n);
     expect(run('(!t) ?? 1')?.value).toBe(false);
     expect(run('iota().name ?? ~n')?.value).toBe(-6n);
     expect(run('!(iota().name ?? t)')?.value).toBe(false);
@@ -228,7 +230,8 @@ describe('the prefix operators', () => {
     expect(value('[void * -(-2)].length')).toBe(2n);
     expect(value('[10, 20][-(-1)]')).toBe(20n);
     expect(value('n <- 1')).toBe(false);
-    expect(value('-n == -5')).toBe(true);
+    expect(value('(-n) == -5')).toBe(true);
+    expect(value('5 == -(-n)')).toBe(true);
   });
 
   test('are expressions of a top-level program, on one line or in delimiters', () => {
@@ -305,7 +308,7 @@ describe('the prefix operators', () => {
     ${'!~n'}                   | ${'`!~n`: Cannot call `."op !"()` on a value of type `int`.'}
     ${'! [1]'}                 | ${'`! [1]`: Cannot call `."op !"()` on a value of type `array`.'}
     ${'!stdout'}               | ${'`!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.'}
-    ${'!n == t'}               | ${'`!n`: Cannot call `."op !"()` on a value of type `int`.'}
+    ${'(!n) == t'}             | ${'`!n`: Cannot call `."op !"()` on a value of type `int`.'}
     ${'(~iota().name) ?? 1'}   | ${'`~iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
     ${'![1][5]'}               | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'t."op !"(1)'}           | ${'`t."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
@@ -325,4 +328,17 @@ describe('the prefix operators', () => {
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(message);
   });
+
+  test.each`
+    source              | message
+    ${'!t == t'}        | ${'Cannot mix `!` with `==` without parentheses.'}
+    ${'~n < 1'}         | ${'Cannot mix `~` with `<` without parentheses.'}
+    ${'-n :==: -5'}     | ${'Cannot mix `-` with `:==:` without parentheses.'}
+    ${'!t instanceof t'} | ${'Cannot mix `!` with `instanceof` without parentheses.'}
+    ${'-n as t'}        | ${'Cannot mix `-` with `as` without parentheses.'}
+    ${'t && !t != t'}   | ${'Cannot mix `!` with `!=` without parentheses.'}
+  `('refuses a prefix form as a comparison\'s or `as`\'s left operand: $source',
+    ({ source, message }) => {
+      expect(() => FlanParser.parseExpression(source)).toThrow(message);
+    });
 });
