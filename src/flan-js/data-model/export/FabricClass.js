@@ -414,7 +414,8 @@ export class FabricClass extends FabricObject {
    */
   static #metaclassFor(cls, iota) {
     const superclass = cls.#superclass;
-    const meta       = new FabricClass(iota, FabricClass.metaclassNameOf(cls.#className),
+    const meta       = new FabricClass(iota,
+      FabricClass.metaclassNameOf(cls.#className),
       (superclass === null) ? FabricClass.CLASS : superclass.metaclass);
 
     meta.#instance = cls;
