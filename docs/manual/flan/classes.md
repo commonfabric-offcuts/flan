@@ -272,13 +272,14 @@ them. In it, `this` is the class, and the class variables and static helper
 functions are named by their bare names. A class's other code (its
 constructor, methods, helper functions, and instance variables'
 initializers) is its objects', in which the instance variables and helper
-functions are named so. Neither names the other's: the class's code names
-the state of only the object it is the code of, as an object's names only
-its own. An object's code reaches its class's static side with a
-[class-side reference](#class-side-references), `class.<name>`, which names
-a class variable, a static helper function, or a static method
-(`class.origin()`), and through the class itself, by its name
-(`Point.origin()`) or as `this.class`.
+functions are named so. Neither names the other's by bare name: the
+class's code names the state of only the object it is the code of, as an
+object's names only its own. An object's code reaches its class's static
+side with a [class-side reference](#class-side-references), `class.<name>`
+(`class.ORIGIN`, `class.origin()`), and any of the class's code reaches it
+through the class's own name (`Point.ORIGIN`, `Point.origin()`), which
+inside the class's body reaches its class variables and static helper
+functions too; or, for its methods only, as `this.class`.
 Every bare name means the one thing everywhere in the class:
 no two of the instance variables, helper functions, class variables, and
 static helper functions have the same name.
@@ -308,8 +309,10 @@ const o = Point.origin()
 A class variable is declared by a `static const` in the class's body,
 `static const x = <expression>` or `static const ?x = <expression>`, and
 always has an initializer. Its value is the class's, one for the class,
-never changing after it is assigned, and only the class's static code reads
-it.
+never changing after it is assigned, and only the class's own code reads
+it: its static code by its bare name, and any of its code through a
+reference to the class (see [class-side
+references](#class-side-references)).
 
 A class statement's class variables are initialized when it is evaluated,
 once the names of its run (see [the class
@@ -341,9 +344,9 @@ which takes one argument, the value to convert. A class's other methods,
 those every class has (`name`, `superclass`, `op new`, `op instanceof
 from`, and those every object has), are found first, and no static method
 has one's name. No two static methods have the same name, and none is
-named like a class variable or a static helper function (so that a
-[class-side reference](#class-side-references) names one member). A static method and a method of the class's
-objects may have the same name: they are methods of different objects.
+named like a class variable or a static helper function. A static method
+and a method of the class's objects may have the same name: they are
+methods of different objects.
 
 ```
 $ flan --eval 'class Celsius {
@@ -365,23 +368,51 @@ object with the object's. It is a function like any other.
 
 ### Class-side references
 
-In an object's code, `class.<name>` names a class variable, a static
-helper function, or a static method of the class. It is a **class-side
-reference**: a class variable's value, a static helper function, or a
-static method as a function bound to the class (so that `class.origin()`
-calls `origin` with the class as `this`). Which class it refers to is
-decided by where it is written: the class in whose body it is, the nearest
-one where one class statement is inside another's code. The name after
-the `.` is an identifier, or a string literal as after any `.`, and is the
-member's whole name: a static getter is `class."get count"`, which
-`class."get count"()` calls (where `Temperature.count` calls it through
-the class).
+In an object's code, `class.<name>` and `class.<name>(<args>)` are a
+getter call and a method call (as on any value) whose target is the class
+whose body they are written in, the nearest one where one class statement
+is inside another's code. Each is a **class-side reference**, which
+reaches the class's private state too: where the class object has no
+method the call would call, `class.x` gives the class variable `x`'s value,
+or the static helper function `x`, and `class.m(<args>)` calls the static
+helper function `m`. So what `class.x` reaches is resolved from the
+class's body, at parse time, in this order:
+
+1. The getter `get x` of the class object, if it has one: a static getter
+   the class defines (`static public "get x"()`), or one every class has
+   (`class.name`).
+2. Otherwise, the class variable or static helper function `x`.
+3. Otherwise, nothing, which is a syntax error.
+
+And `class.m(<args>)` calls the static method `m` (or one every class
+has), or otherwise the static helper function `m`, or else is a syntax
+error. A call of an operator's method, written with its name
+(`class."op ()"(x)`), is that call, whatever the class defines.
+
+Inside the class's body, the class's own name works the same way,
+wherever it refers to the class (where nothing between the class
+statement and the reference declares the name anew): `Point.ORIGIN`
+reaches `Point`'s class variable `ORIGIN`, and `Point.counted(1)` its
+static helper function `counted`. Unlike `class.`, this works in the
+class's static code too, and in the code of a class inside it, which is how
+an inner class reaches an outer class's state (`Outer.count`); it never
+reaches an object's state. Outside the class's body, or where the name is
+declared anew, `Point.x` is the ordinary getter call it always is. Since a
+getter the class defines is the one reached wherever there is one, the two
+readings agree wherever both could apply. Java is the precedent here, as
+best we know: its
+[access rule](https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html#jls-6.6.1)
+(_The Java Language Specification_, section 6.6.1) lets code anywhere
+within the body of the top-level class around a `private` member's
+declaration reach it, so that a nested class reads `Outer.PRIVATE_STATIC`.
 
 ```
 $ flan --eval 'class Temperature {
   static const FREEZING = 32
+  static const scale = @fahrenheit
   static fn toCelsius(f) => (f - 32) * 5 / 9
   static public of(degrees) => new Temperature(degrees)
+  static public "get scale"() => @celsius
 
   const degrees
   constructor(degrees) {}
@@ -389,13 +420,18 @@ $ flan --eval 'class Temperature {
   public isFreezing() => degrees <= class.FREEZING
   public celsius() => class.toCelsius(degrees)
   public warmer() => class.of(degrees + 10)
+  public scales() => [class.scale, Temperature.scale]
 }
 const t = new Temperature(50)
-=> [t.isFreezing(), t.celsius(), t.warmer().celsius()]'
+=> [t.isFreezing(), t.celsius(), t.warmer().celsius(), t.scales()]'
 [
   false,
   10,
-  15
+  15,
+  [
+    @celsius,
+    @celsius
+  ]
 ]
 ```
 
@@ -405,16 +441,26 @@ calls the `of` of the class whose body the call is written in, and
 call is evaluated. The two are the same class for now, while a class has
 no subclasses (see [not yet](#not-yet)).
 
+The order has two consequences, both accepted. A getter hides the state of
+the same name, so that defining `get x` on a class which has a class
+variable `x` turns its code's reads `class.x` (and `Point.x`) from the
+variable's value into calls of the getter (with no other change to that
+code). And so code which wants to reach both a getter's result and the
+state behind it, from outside the class's static code, gives the state a
+different name from the getter.
+
 The word `class` is no value: in an expression it is a syntax error but
 before `.` and a name. A class-side reference is used only in an object's
 code. The class's static code names its class variables and static helper
-functions bare, and its static methods through `this`, and a class-side
-reference there is a syntax error; so is one outside every class's body,
-or one naming anything but a class variable, a static helper function, or
-a static method of the class. Nothing assigns a class variable, by a
-class-side reference or otherwise. A class variable read by a class-side
-reference before its initializer has run is the same runtime error as one
-read by its bare name.
+functions bare, and its static methods through `this` (or the class's
+name), and a class-side reference there is a syntax error, since `class`
+there would mean the class's own class; so is one outside every class's
+body, or an assignment to one. Nothing assigns a class variable, by any
+name. A class variable read through a reference to the class before its
+initializer has run is the same runtime error as one read by its bare
+name, and one named so in a class variable's initializer, by the class's
+name, before it is initialized, is the same syntax error as one named
+bare.
 
 ## The class as an object
 
@@ -598,8 +644,10 @@ is broken:
 * ``Cannot use helper function `<name>` in the class's static code.``
 * ``Cannot assign to class variable `<name>`.``
 * ``Cannot use `class.<name>` in the class's static code.``
-* ``Cannot use `class.<name>`: class `<class>` has no class variable,
-  static helper function, or static method `<name>`.``
+* ``Cannot use `<target>.<name>`: class `<class>` has no static method,
+  class variable, or static helper function `<name>`.``, where `<target>`
+  is `class` or the class's name.
+* ``Cannot assign to `class.<name>`.``
 
 ```
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'

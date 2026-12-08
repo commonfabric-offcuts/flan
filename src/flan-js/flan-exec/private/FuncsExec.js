@@ -59,6 +59,11 @@ export class FuncsExec {
     Object.freeze(this);
   }
 
+  /** @returns {Array<string>} The functions' (and classes') names. */
+  get names() {
+    return this.#functions.map((f) => /** @type {string} */ (f.name));
+  }
+
   /**
    * Makes the functions and binds their names.
    *

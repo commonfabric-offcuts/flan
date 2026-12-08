@@ -352,6 +352,56 @@ describe('static members', () => {
       => new P().m()`)).toStrictEqual([1n, 2n]);
   });
 
+  test('`class.<name>` calls a static getter before reaching state', () => {
+    expect(runJs(`
+      class P {
+        static const count = 3
+        static const raw = 4
+        static public "get count"() => count * 10
+        static fn h(x) => x + 1
+        public m() => [class.count, class.raw, class.h(1), (class.h)(2),
+          class.name]
+      }
+      => new P().m()`)).toStrictEqual([30n, 4n, 2n, 3n,
+      new FabricSymbol('P')]);
+  });
+
+  test('the class\'s name, inside its body, reaches its state', () => {
+    expect(runJs(`
+      class P {
+        static const count = 3
+        static const total = P.count + 1
+        static public "get scaled"() => 100
+        static public sum() => P.count + P.total
+        public m() => [P.count, P.total, P.sum(), P.scaled]
+      }
+      => new P().m()`)).toStrictEqual([3n, 4n, 7n, 100n]);
+  });
+
+  test('a class inside a class reaches the outer one\'s state by name', () => {
+    expect(runJs(`
+      class Outer {
+        static const count = 7
+        public m() {
+          class Inner {
+            static const count = 1
+            public n() => [Outer.count, Inner.count, class.count]
+          }
+          => new Inner().n()
+        }
+      }
+      => new Outer().m()`)).toStrictEqual([7n, 1n, 1n]);
+  });
+
+  test('a hidden class name is an ordinary value, not the class', () => {
+    expect(() => run(`
+      class P {
+        static const k = 1
+        public m(P) => P.k
+      }
+      => new P().m(new P())`)).toThrow('Cannot get `.k` of `P`');
+  });
+
   test('a class variable read early through `class.` is a runtime error', () => {
     expect(() => run('class A { static const a = new A().f(); '
       + 'static const b = 1; public f() => class.b }')).toThrow(
@@ -408,11 +458,17 @@ describe('static members', () => {
     ['class A { static const y = 1; static public f() => class.y }',
       /Cannot use `class.y` in the class's static code/],
     ['class A { static const y = 1; public f() => class.z }',
-      /class `A` has no class variable, static helper function, or static method `z`/],
+      /class `A` has no static method, class variable, or static helper function `z`/],
+    ['class A { static const y = 1; public f() => A.z }',
+      /Cannot use `A.z`: class `A` has no static method/],
+    ['class A { static const y = 1; public f() => class.y(1) }',
+      /Cannot use `class.y`: class `A` has no static method/],
+    ['class A { static const a = A.b; static const b = 1 }',
+      /Cannot use class variable `b` in an initializer before it has a value/],
     ['class A { static fn h() => 1; static public h() => 2 }',
       /Cannot name static method `h` like a static helper function/],
     ['class A { static const y = 1; public f() { class.y = 2 } }',
-      /Cannot assign to class variable `class.y`/],
+      /Cannot assign to `class.y`/],
     ['class A { public f() => class }', /or `class.<name>`/],
     ['const a = class.y', /outside a class's body/]
   ])('reject `%s`', (text, message) => {

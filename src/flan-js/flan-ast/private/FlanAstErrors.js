@@ -80,16 +80,15 @@ export class FlanAstErrors {
   }
 
   /**
-   * A class-side reference (`class.<name>`), in a `Program`'s body, outside
-   * every class, where there is no class for it to refer to the members of.
+   * A reference to `class` (the target of `class.<name>`), in a `Program`'s
+   * body, outside every class, where there is no class for it to refer to.
    *
    * @param {string} path Where: the body.
-   * @param {string} name The reference's name, `class.<name>`.
    * @returns {FlanAstError} The error.
    */
-  static sideRefOutsideClass(path, name) {
+  static sideRefOutsideClass(path) {
     return FlanAstErrors.#error(path,
-      `Cannot use \`${name}\` outside a class.`);
+      'Cannot use `class.<name>` outside a class\'s body.');
   }
 
   /**

@@ -264,6 +264,15 @@ the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
 * The methods `new`, `as`, and `instanceof` call on the class, `op new`,
   `op as from`, and `op instanceof from`, are the class's own, not its
   objects'.
+* A [class-side reference](./classes.md#class-side-references),
+  `class.x` or `class.m(...)`, is the getter call or method call `x.y` or
+  `x.m(...)` would be, on a reference to the variable `class` (bound, in an
+  object's code, to the class), as is `C.x` or `C.m(...)` on the class's
+  name inside its body. Where the class object has no such method, the
+  call is resolved, from the class's body, to its private state instead:
+  `class.x` to the class variable or static helper function `x`, and
+  `class.m(...)` to a call of the static helper function `m`. The node
+  stays the call either way; the resolution is the translation's.
 
 ## Programs and imports
 

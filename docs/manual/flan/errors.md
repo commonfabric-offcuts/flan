@@ -781,6 +781,8 @@ given as data too.
 * ``Cannot use `class.<name>` outside a class's body.`` -- a [class-side
   reference](./classes.md#class-side-references) anywhere but in a class's
   body. Located at the word `class`.
+* ``Cannot assign to `class.<name>`.`` -- an assignment to a class-side
+  reference, which is a getter call. Located at the word `class`.
 * ``Cannot declare class variable `<name>` without an initializer.`` -- a
   `static const` with no `=`. Located at the name.
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
@@ -875,15 +877,21 @@ given as data too.
   at the use.
 * ``Cannot assign to class variable `<name>`.`` -- an assignment of a class
   variable, anywhere. Located at the assignment.
-* ``Cannot use `class.<name>` in the class's static code.``, and ``Cannot
-  use `class.<name>`: class `<class>` has no class variable, static helper
-  function, or static method `<name>`.`` -- a [class-side
-  reference](./classes.md#class-side-references) in the class's static
-  code, which names its members otherwise, or one naming no class
-  variable, static helper function, or static method of the class. ``Cannot assign to `class.<name>`.``
-  is the AST reader's alone (in text, ``Cannot assign to class variable
-  `class.<name>`.`` is found as the assignment is read). Located at the
+* ``Cannot use `class.<name>` in the class's static code.`` -- a
+  [class-side reference](./classes.md#class-side-references) in the
+  class's static code, which names its members otherwise. Located at the
   use.
+* ``Cannot use `<target>.<name>`: class `<class>` has no static method,
+  class variable, or static helper function `<name>`.`` -- a class-side
+  reference, or a getter call or method call on the class's name inside
+  its body, which reaches no method of the class object and no class
+  variable or static helper function (see [class-side
+  references](./classes.md#class-side-references)); `<target>` is `class`
+  or the class's name. Located at the use.
+* ``Cannot use `class` except to begin a class statement or
+  `class.<name>`.`` -- the AST reader's too, for a `VarRef` of `class`
+  which is not the `target` of a `Call` or an `Apply`. Located at the
+  reference.
 
 ## Flan AST errors
 
@@ -946,8 +954,8 @@ keyword:
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
   one of its namespace imports, which nothing binds; located at the body.
-* ``Cannot use `class.<name>` outside a class.`` -- a class-side reference
-  (a `VarRef` named `class.<name>`) in a `Program`'s `body` but not in a
+* ``Cannot use `class.<name>` outside a class's body.`` -- a class-side
+  reference (a `VarRef` of `class`) in a `Program`'s `body` but not in a
   class's code; located at the body.
 * ``Cannot declare the keyword parameter `<key>` twice.`` -- two keyword
   parameters of one keyword.

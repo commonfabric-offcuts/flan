@@ -114,14 +114,14 @@ export class FreeVariables {
       }
 
       case 'class': {
-        // In a class's code, `this`, the instance variables, the helper
-        // functions, the class variables, the static helper functions, and
-        // the class-side references (`class.<name>`, which `ClassChecks`
-        // says what of the class's code may make and what they may name)
-        // are bound; the class's own name is bound where its statement is
-        // (among a block's `funcs`).
+        // In a class's code, `this`, `class` (the target of the calls
+        // `class.<name>`, which `ClassChecks` says what of the class's code
+        // may make and what they may reach), the instance variables, the
+        // helper functions, the class variables, and the static helper
+        // functions are bound; the class's own name is bound where its
+        // statement is (among a block's `funcs`).
         const inner = new FreeVariables();
-        const bound = new Set([Class.THIS_NAME,
+        const bound = new Set([Class.THIS_NAME, Class.KEYWORD,
           ...node.vars.map((v) => v.name),
           ...node.funcs.map((f) => /** @type {string} */ (f.name)),
           ...node.classVars.map((v) => v.name),
@@ -143,8 +143,7 @@ export class FreeVariables {
         }
 
         for (const [name, variable] of inner.#variables) {
-          if (!bound.has(name) && !this.#variables.has(name)
-              && (Class.sideMemberElseNull(name) === null)) {
+          if (!bound.has(name) && !this.#variables.has(name)) {
             this.#variables.set(name, variable);
           }
         }

@@ -616,6 +616,18 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * An assignment to a class-side reference (`class.<name> = ...`), which is
+   * a getter call, as `x.<name>` is, and assigns nothing.
+   *
+   * @param {string} text The reference, as written (`class.<name>`).
+   * @param {object} location Where the assignment operator is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static sideRefAssigned(text, location) {
+    return new FlanSyntaxError(`Cannot assign to \`${text}\`.`, location);
+  }
+
+  /**
    * A class-side reference (`class.<name>`) outside every class's body,
    * where there is no class for it to refer to the members of.
    *

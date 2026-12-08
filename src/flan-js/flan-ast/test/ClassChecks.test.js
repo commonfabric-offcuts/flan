@@ -2,6 +2,7 @@ import { FabricInt } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { Block } from '#x/Block';
+import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 import { ClassChecks } from '#x/ClassChecks';
 import { Function as FunctionNode } from '#x/Function';
@@ -285,31 +286,69 @@ describe('ClassChecks.firstOf(), of static members', () => {
         + 'constructor.');
   });
 
-  describe('class-side references', () => {
+  describe('references to the class', () => {
     const statics = { classVars: [{ name: 'k', expr: lit(1) }],
       staticFuncs: [named('h', lit(1))],
-      staticMethods: [named('s', lit(1))] };
+      staticMethods: [named('s', lit(1)), named('get g', lit(2))] };
+    const get     = (/** @type {string} */ target,
+        /** @type {string} */ name) => Call.of(ref(target), `get ${name}`, []);
+    const call    = (/** @type {string} */ target,
+        /** @type {string} */ name, /** @type {Array<*>} */ args = []) =>
+      Call.of(ref(target), name, args);
 
-    test('passes an object\'s code naming the class\'s side', () => {
-      expect(messageOf(sCls(statics, [{ name: 'x', expr: ref('class.k') }],
-        [named('m', ref('class.k')), named('n', ref('class.s'))],
-        [named('f', ref('class.h'))])))
+    test('passes an object\'s code reaching the class\'s side', () => {
+      expect(messageOf(sCls(statics, [{ name: 'x', expr: get('class', 'k') }],
+        [named('m', get('class', 'h')), named('n', call('class', 's')),
+          named('o', get('class', 'g')), named('p', call('class', 'h')),
+          named('q', get('class', 'name'))],
+        [named('f', get('C', 'k'))])))
         .toBeNull();
     });
 
-    test('finds one naming no member of the class\'s side', () => {
-      expect(messageOf(sCls(statics, [], [named('m', ref('class.z'))])))
-        .toBe('Cannot use `class.z`: class `C` has no class variable, '
-          + 'static helper function, or static method `z`.');
-      expect(messageOf(cls([], null, [named('m', ref('class.k'))])))
-        .toBe('Cannot use `class.k`: class `C` has no class variable, '
-          + 'static helper function, or static method `k`.');
+    test('passes the class\'s static code reaching it by name', () => {
+      expect(messageOf(sCls({ ...statics,
+        staticMethods: [named('t', get('C', 'k'))] })))
+        .toBeNull();
     });
 
-    test('finds one in the class\'s static code', () => {
+    test('finds one reaching nothing', () => {
+      expect(messageOf(sCls(statics, [], [named('m', get('class', 'z'))])))
+        .toBe('Cannot use `class.z`: class `C` has no static method, class '
+          + 'variable, or static helper function `z`.');
+      expect(messageOf(sCls(statics, [], [named('m', call('C', 'z'))])))
+        .toBe('Cannot use `C.z`: class `C` has no static method, class '
+          + 'variable, or static helper function `z`.');
+      expect(messageOf(sCls(statics, [], [named('m', call('class', 'k'))])))
+        .toBe('Cannot use `class.k`: class `C` has no static method, class '
+          + 'variable, or static helper function `k`.');
+      expect(messageOf(cls([], null, [named('m', get('class', 'k'))])))
+        .toBe('Cannot use `class.k`: class `C` has no static method, class '
+          + 'variable, or static helper function `k`.');
+    });
+
+    test('passes a reference by a name a nearer declaration hides', () => {
+      const hides = sMethod('m', [param('C')], call('C', 'z'));
+
+      expect(messageOf(sCls(statics, [], [hides]))).toBeNull();
+    });
+
+    test('finds `class` in the class\'s static code', () => {
       expect(messageOf(sCls({ ...statics,
-        staticMethods: [named('t', ref('class.k'))] })))
+        staticMethods: [named('t', get('class', 'k'))] })))
         .toBe('Cannot use `class.k` in the class\'s static code.');
+    });
+
+    test('finds `class` other than as a call\'s target', () => {
+      expect(messageOf(sCls(statics, [], [named('m', ref('class'))])))
+        .toBe('Cannot use `class` except to begin a class statement or '
+          + '`class.<name>`.');
+    });
+
+    test('finds a class variable named before it has a value', () => {
+      expect(messageOf(sCls({ classVars: [{ name: 'a', expr: get('C', 'b') },
+        { name: 'b', expr: lit(1) }] })))
+        .toBe('Cannot use class variable `b` in an initializer before it has '
+          + 'a value.');
     });
 
     test('finds a static method named like a static helper function', () => {
@@ -318,18 +357,21 @@ describe('ClassChecks.firstOf(), of static members', () => {
         .toBe('Cannot name static method `h` like a static helper function.');
     });
 
-    test('finds an assignment to one', () => {
-      expect(messageOf(sCls(statics, [],
-        [named('m', block([set('class.k', lit(2))]))])))
-        .toBe('Cannot assign to `class.k`.');
-    });
-
-    test('leaves one of a class inside the class to that class', () => {
-      const inner = Class.of('D', [], null, [named('g', ref('class.j'))], [],
-        null, false, null, { classVars: [{ name: 'j', expr: lit(1) }] });
-      const body  = Block.of([], ref('class.k'), null, null, [], [inner]);
+    test('leaves `class` in a class inside the class to that class', () => {
+      const inner = Class.of('D', [], null, [named('g', get('class', 'j'))],
+        [], null, false, null, { classVars: [{ name: 'j', expr: lit(1) }] });
+      const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
+    });
+
+    test('checks a reference by name in a class inside the class', () => {
+      const inner = Class.of('D', [], null, [named('g', get('C', 'z'))], []);
+      const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
+
+      expect(messageOf(sCls(statics, [], [named('m', body)])))
+        .toBe('Cannot use `C.z`: class `C` has no static method, class '
+          + 'variable, or static helper function `z`.');
     });
   });
 

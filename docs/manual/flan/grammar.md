@@ -128,7 +128,7 @@ docComment     ::= dashes lineBreak docLine* indentation dashes
 block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 variable       ::= identifier | "#" "ident" "(" string ")"
 namespaceRef   ::= variable "." name
-sideRef        ::= "class" "." name
+sideRef        ::= "class" "." name ("(" arguments? ")")?
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)* ("," keywordArg)*
@@ -303,10 +303,12 @@ name alike. A `primary` which is `this` is in a `classStmt`'s
 `constructor`, `public`, or `fn` member, or in any `static` member (a
 `functionExpr` in between included), and nowhere else. A `sideRef` is in a
 `classStmt`'s body, and a statement which begins with one is an expression
-statement, not a `classStmt`; which of the class's code it may be in, and
-what its `name` may be (a class variable's, a static helper function's, or
-a static method's, of the nearest `classStmt` around it), are among the
-rules checked of the parsed `classStmt`. A `classStmt` stands where a `functionStmt`
+statement, not a `classStmt`; it is the getter call or, with arguments,
+the method call that `postfixed "." name` (`"(" arguments? ")"`) is, and
+no `=` follows it. Which of the class's code it may be in, and what its
+`name` may reach (a method of the class object, or a class variable or
+static helper function, of the nearest `classStmt` around it), are among
+the rules checked of the parsed `classStmt`. A `classStmt` stands where a `functionStmt`
 may; its `member`s are each on a line of their own or ended by a `;`
 (their line breaks end them as a statement's do), at most one is a
 `constructor`, and a `constructor` member is the word `constructor`

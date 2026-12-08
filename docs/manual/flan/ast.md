@@ -279,17 +279,14 @@ every definition of the block's `funcs` is bound, the class's static side is
 made: a scope inside the block's, in which `this` is bound to the class, each
 of `classVars` to a variable of its own (the class's slot of it), and each of
 `staticFuncs` made as a block's `funcs` are; each of `staticMethods` made in
-that scope as a `Function` would be, bound to the class under its name; the
-[class-side references](./classes.md#class-side-references) of the class's
-objects' code bound, in the scope that code runs in (the block's, with them),
-each `class.<name>` to the variable of `<name>` of `classVars`, the function
-of `<name>` of `staticFuncs`, or the method of `<name>` of `staticMethods` (as
-bound to the class); and, once every class of the `funcs` is that far, each of
+that scope as a `Function` would be, bound to the class under its name; and,
+once every class of the `funcs` is that far, each of
 `classVars`' `expr`s evaluated in that scope, in order, and assigned to its
 class variable, class by class in the order of the `funcs`. The class's `op
 new` makes an object of it: a new object (taking the next `iota` sequence
 number, named `name` too); a scope inside the one its objects' code runs in,
-in which `this` is bound to the object, each instance variable to a variable
+in which `this` is bound to the object (and `class` to the class), each
+instance variable to a variable
 of its own (the object's slot of it), and each helper function made as a
 block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
@@ -326,14 +323,25 @@ assigning that instance variable; and the object given. With no `construct`,
 No name is the name of two among `vars`, `funcs`, `classVars`, and
 `staticFuncs`, nor of one of `staticMethods` and one of `staticFuncs`. In the
 code of `vars`' `expr`s, `construct`, `methods`, and `funcs`, the names
-`this`, each of `vars`' names, and each of `funcs`' names are bound as above,
-and `class.<name>` for each `<name>` of `classVars`, `staticMethods`, and
-`staticFuncs`; in the code of `classVars`' `expr`s, `staticMethods`, and
+`this`, `class`, each of `vars`' names, and each of `funcs`' names are bound
+as above; in the code of `classVars`' `expr`s, `staticMethods`, and
 `staticFuncs`, the names `this`, each of `classVars`' names, and each of
-`staticFuncs`' names are. A `class.<name>` reference in the code of a class
-inside this one's is that class's. The rules of the [classes](./classes.md)
-page hold of them as they do of a class statement's text (see [ASTs from
-data](#asts-from-data)).
+`staticFuncs`' names are. A `VarRef` of `class` is only the `target` of a
+`Call` or an `Apply`, in the first of those; one in the code of a class
+inside this one's is that class's.
+
+A `Call` or an `Apply` whose `target` is a `VarRef` of `class`, or of the
+class's `name` where that refers to this class (no node between declares the
+name anew), is a [class-side
+reference](./classes.md#class-side-references), resolved from the class's
+members: one whose `name` is a method of the class object (one of
+`staticMethods`, one every class has, or an operator's, `op ...`) is that
+call; otherwise a `Call` of `get <x>`, with no arguments, gives the value of
+the class variable `<x>` or the static helper function `<x>`, and one of
+another `name` calls the static helper function of that name, with its
+arguments; anything else is an error. The rules of the
+[classes](./classes.md) page hold of them as they do of a class statement's
+text (see [ASTs from data](#asts-from-data)).
 
 ### Function
 
@@ -766,8 +774,10 @@ methods and intrinsics each form calls.
   <name>(...)`'s is; and its `funcs` those of its `fn` members, in order.
   Its `classVars`, `staticMethods`, and `staticFuncs` are the same of its
   `static const`, `static public`, and `static fn` members. `this` is a
-  `VarRef` of `this`, and a class-side reference, `class.<name>`, a
-  `VarRef` of `class.<name>` (spanning the reference).
+  `VarRef` of `this`, and a class-side reference, `class.<name>` or
+  `class.<name>(<args>)`, the getter call or method call on a `VarRef` of
+  `class` (spanning the word) that `<x>.<name>` or `<x>.<name>(<args>)`
+  is on `<x>`, resolved as above.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the

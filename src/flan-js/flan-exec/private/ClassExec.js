@@ -28,13 +28,9 @@ import { Variable } from '#x/Variable';
 /**
  * @typedef {{ vars: ReadonlyArray<VarExec>,
  *   methods: ReadonlyArray<FunctionExec>,
- *   helpers: ReadonlyArray<FunctionExec>,
- *   sideRefs: ReadonlyArray<string> }} StaticsExec
+ *   helpers: ReadonlyArray<FunctionExec> }} StaticsExec
  * A class's static members, translated: its class variables (each with an
- * initializer), its static methods, and its static helper functions; and
- * the names of those of its class variables, static helper functions, and
- * static methods which its objects' code refers to, with class-side
- * references (`class.<name>`).
+ * initializer), its static methods, and its static helper functions.
  */
 
 /**
@@ -52,16 +48,16 @@ import { Variable } from '#x/Variable';
  * class of the run has that much, the class variables' initializers, in
  * order. A class variable read before its initializer has run (by code an
  * initializer calls) is an error, which {@link #pendingErrorElseNull} finds,
- * only once a reference has found `void`. The class-side references of its
- * objects' code (`class.<name>`) are bound then too, in the scope its
- * objects' code runs in, each to the class variable's slot, the static
- * helper function, or the static method (a function bound to the class, as
- * the class's own call of it would find).
+ * only once a reference has found `void`. The class keeps its class
+ * variables' slots and its static helper functions, for its code's
+ * references to its private state (see `ClassStateExec`).
  *
  * Making an object: a fresh `FabricUserObject`, with an `iota` from the
  * class's vat; an environment for its code, the class's scope with `this`
- * bound to the object, each instance variable bound to a variable (its
- * slot, holding `void` until assigned), and the helper functions; the
+ * bound to the object (and `class` to the class, if the objects' code
+ * makes class-side references, `class.<name>`), each instance variable
+ * bound to a variable (its slot, holding `void` until assigned), and the
+ * helper functions; the
  * methods, each made in that environment, so bound to the object; then the
  * initializers, in order, and the constructor. What the parser checks of a
  * class (see `ClassChecks`) holds here: that each instance variable is
@@ -97,11 +93,10 @@ export class ClassExec {
   #staticHelpers;
 
   /**
-   * @type {ReadonlyArray<string>} The class variables, static helper
-   * functions, and static methods its objects' code refers to with
-   * class-side references.
+   * @type {boolean} Whether its objects' code makes class-side references
+   * (`class.<name>`), for which `class` is bound to the class.
    */
-  #sideRefs;
+  #usesClass;
 
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
@@ -120,9 +115,11 @@ export class ClassExec {
    * @param {?FlanSpan} span The span, or `null` for none.
    * @param {?StaticsExec} [statics] The static members, or `null` (the
    *   default) for none.
+   * @param {boolean} [usesClass] Whether its objects' code makes class-side
+   *   references (`class.<name>`); `false` by default.
    */
   constructor(name, vars, construct, methods, helpers, isFinal, span,
-      statics = null) {
+      statics = null, usesClass = false) {
     this.#name      = name;
     this.#vars      = Object.freeze([...vars]);
     this.#construct = construct;
@@ -138,7 +135,7 @@ export class ClassExec {
     this.#staticHelpers = ((statics === null) || (statics.helpers.length === 0))
       ? null
       : new FuncsExec(statics.helpers, span);
-    this.#sideRefs      = Object.freeze([...(statics?.sideRefs ?? [])]);
+    this.#usesClass     = usesClass;
     Object.freeze(this);
   }
 
@@ -183,18 +180,15 @@ export class ClassExec {
       throw FlanArgError.mustBe('env', 'an environment of a vat');
     }
 
-    const self     = this;
+    const self = this;
     /** @type {?FabricUserClass} */
-    let   cls      = null;
-    // The scope its objects' code runs in: the run's, or, with class-side
-    // references to bind, that with them, once the static side is set up.
-    const objScope = (this.#sideRefs.length === 0) ? scope : { env: null };
+    let   cls  = null;
 
     const construct = (
         /** @type {Array<BaseFabricValue>} */ args,
         /** @type {ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
       self.#makeObject(/** @type {FabricUserClass} */ (cls),
-        /** @type {Environment} */ (objScope.env), iotaFactory, args,
+        /** @type {Environment} */ (scope.env), iotaFactory, args,
         keywords);
 
     // The class's `iota`, then its metaclass's, each taking the next
@@ -204,10 +198,6 @@ export class ClassExec {
     cls = new FabricUserClass(iota, this.#name,
       this.#vars.map((v) => v.name), this.#final, construct,
       iotaFactory.makeIota(FabricClass.metaclassNameOf(this.#name)));
-
-    if (objScope !== scope) {
-      ClassExec.#objectScopes.set(cls, objScope);
-    }
 
     return cls;
   }
@@ -254,30 +244,15 @@ export class ClassExec {
         m.makeFunction(cenv, scope));
     }
 
-    cls.setUp(slots, methods);
+    /** @type {Map<string, FabricFunction>} */
+    const helpers = new Map();
 
-    if (this.#sideRefs.length !== 0) {
-      const objScope = /** @type {{ env: ?Environment }} */ (
-        ClassExec.#objectScopes.get(cls));
-      let   oenv     = env;
-
-      for (const name of this.#sideRefs) {
-        const slot     = slots.get(name);
-        const sideName = Class.sideNameOf(name);
-
-        if (slot !== undefined) {
-          oenv = oenv.withVariable(sideName, slot);
-        } else {
-          // A static helper function, or else a static method, each a
-          // function bound to the class.
-          oenv = oenv.with(sideName, /** @type {BaseFabricValue} */ (
-            methods.get(name) ?? cenv.lookup(name)));
-        }
-      }
-
-      objScope.env = oenv;
-      ClassExec.#objectScopes.delete(cls);
+    for (const name of this.#staticHelpers?.names ?? []) {
+      helpers.set(name,
+        /** @type {FabricFunction} */ (cenv.lookup(name)));
     }
+
+    cls.setUp(slots, methods, helpers);
 
     if (this.#classVars.length === 0) {
       return null;
@@ -320,6 +295,10 @@ export class ClassExec {
     /** @type {Map<string, Variable>} */
     const slots = new Map();
     let   env   = base.with(Class.THIS_NAME, obj);
+
+    if (this.#usesClass) {
+      env = env.with(Class.KEYWORD, cls);
+    }
 
     for (const v of this.#vars) {
       // Each slot may hold `void` until assigned; the parser's checks keep
@@ -408,14 +387,6 @@ export class ClassExec {
   static #NEW_METHOD = 'op new';
 
   /**
-   * @type {WeakMap<FabricUserClass, { env: ?Environment }>} For each class
-   * made whose static side is not yet set up and whose objects' code makes
-   * class-side references, the scope its objects' code runs in, whose
-   * environment setting it up binds.
-   */
-  static #objectScopes = new WeakMap();
-
-  /**
    * Gets the error for a reference which found `void` in a variable, if
    * that is a class variable whose initializer has not yet run. Called only
    * once a reference has found `void`.
@@ -434,6 +405,28 @@ export class ClassExec {
     const pending  = (variable === null)
       ? undefined
       : ClassExec.#pending.get(variable);
+
+    return (pending === undefined)
+      ? null
+      : FlanRuntimeError.classVariableNotInitialized(pending.className,
+        pending.name);
+  }
+
+  /**
+   * Gets the error for a reference which found `void` in a class variable's
+   * slot, if its initializer has not yet run. Called only once a reference
+   * has found `void`.
+   *
+   * @param {object} slot The slot.
+   * @returns {?FlanRuntimeError} The error, or `null` if the initializer has
+   *   run.
+   */
+  static pendingErrorOfSlotElseNull(slot) {
+    if (ClassExec.#pendingCount === 0) {
+      return null;
+    }
+
+    const pending = ClassExec.#pending.get(/** @type {Variable} */ (slot));
 
     return (pending === undefined)
       ? null

@@ -1003,13 +1003,11 @@ export class AstReader {
           }
         }
 
-        // A class-side reference is made only in a class's code (inside
-        // which it is no free name), as in a program's text.
-        const side = free.find((n) => (Class.sideMemberElseNull(n) !== null));
-
-        if (side !== undefined) {
+        // `class` (as in `class.<name>`) is written only in a class's code
+        // (inside which it is no free name), as in a program's text.
+        if (free.includes(Class.KEYWORD)) {
           throw FlanAstErrors.sideRefOutsideClass(
-            FlanAstErrors.pathText(at('body')), side);
+            FlanAstErrors.pathText(at('body')));
         }
 
         // A name the program declares at its top (its body's own, or the
