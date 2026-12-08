@@ -527,7 +527,7 @@ log line, or anywhere else a value is shown) never uses `JSON.stringify()`.
 The project's own output forms can differ from JSON's, and even where they
 agree, the project is consistent with itself, not with JSON: render with the
 project's own writer, or quote a literal plainly in backticks, as the manual's
-[errors page](../../manual/flan/errors.md#syntax-error-catalog) states.
+[errors page](../../manual/flan/errors.md#general-and-token-errors) states.
 Reading and writing actual JSON, such as a `package.json` or a report passed
 between tools, is a different matter, and so is reproducing another tool's own
 output format, which is not rendering a value in this project's manner: the

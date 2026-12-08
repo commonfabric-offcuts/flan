@@ -88,3 +88,41 @@ stdin:2:1: Cannot have a blank line between a doc comment and what it documents.
 $ flan --eval '1 --- 2'
 program:1:6: Expected a line break after the opening dashes of a doc comment.
 ```
+
+## Errors
+
+The syntax errors of doc comments, each with where it is located. See [syntax
+errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* `Unterminated doc comment.` -- A [doc comment](#doc-comments)
+  with no line which begins with its closing run of dashes. Located at the
+  end of the text.
+* <code>Cannot begin a line of a doc comment with <i>count</i> dashes; the doc
+  comment opens with <i>opening</i>.</code> -- A line of a doc comment begins,
+  after any spaces and tabs, with a longer run of dashes than the doc comment
+  opens with. Located at the run.
+* `A line of a doc comment must match the indentation of its closing
+  dashes.` -- A line of a doc comment which holds more than spaces and tabs
+  does not begin with the indentation of the closing run. Located at the
+  start of the line.
+* ``Cannot have control character `\u{<hex>}` in a doc comment.`` -- A
+  control character other than a tab in a doc comment, which has no
+  escapes. Located at the character.
+* ``Unexpected doc comment; a doc comment documents a file, a file-level
+  `const`, `let`, function, or class statement, a class's member, or a
+  function's parameter.`` -- A
+  doc comment where none may be: within an expression; in a block; before
+  an import, a `=>` statement, a `?` statement, an expression statement, or
+  an assignment; before a class's constructor; or, at the top of a program,
+  before anything but a declaration, a function statement, or a class
+  statement, unless it is first in the program
+  with a blank line after it (the file's). Located at the doc comment.
+* `Cannot have a blank line between a doc comment and what it documents.`
+  -- A doc comment followed by a blank line, but for the file's, first in a
+  program. Located at the doc comment.
+* `Cannot have a comment between a doc comment and what it documents.` --
+  A doc comment with a comment between it and what follows it. Located at
+  the doc comment.
+* `A doc comment must be followed by what it documents.` -- A doc comment
+  followed by nothing it can document: the end of the text, a `)` closing a
+  parameter list, or another doc comment. Located at the doc comment.

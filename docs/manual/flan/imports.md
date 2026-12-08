@@ -90,3 +90,18 @@ $ fvi --no-read --write-format=compact 'import { Function: F } from core:base; [
 $ flan --eval 'stdout = 1'
 program:1:1: Cannot assign to import `stdout`.
 ```
+
+## Errors
+
+The syntax errors of imports, each with where it is located. See [syntax
+errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* ``Cannot use namespace `<name>` as a value; name one of its bindings,
+  `<name>.<name>`.`` -- The name of a
+  [namespace import](#imports) anywhere but before a `.` and the
+  name of one of its source's bindings: alone, as a keyword argument's
+  shorthand, or assigned to. Located at the name.
+* ``Cannot use `import` except at the top of a program, before its other
+  statements.`` -- An [import](#imports) after another statement
+  of a program, inside a block or a function, or in text which is not a
+  program (a lone expression). Located at the `import`.

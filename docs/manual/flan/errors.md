@@ -37,7 +37,8 @@ A syntax error's message has the form
 </pre>
 
 where _line_ and _column_ locate the problem in the text and _message_ is
-one of the texts in the [syntax error catalog](#syntax-error-catalog) below.
+one of the syntax error texts: those [below](#general-and-token-errors),
+and those on each construct's page.
 When the text came from a named source, such as a file, the message begins
 with that name and a colon instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
 <i>message</i></code>. The location (path if any, line, and column) is also
@@ -173,7 +174,16 @@ would take next. Where nothing is required and a token is simply out of
 place, the message says so by itself: a token after the one value which was
 wanted, or a closing delimiter with nothing open (see the catalog).
 
-### Syntax error catalog
+### General and token errors
+
+The syntax errors of each construct are listed on the construct's own page:
+[declarations](./declarations.md#errors), [blocks and control
+flow](./blocks.md#errors), [`try` and `throw`](./try-and-throw.md#errors),
+[functions](./functions.md#errors), [classes](./classes.md#errors), [doc
+comments](./doc-comments.md#errors), [expressions](./expressions.md#errors),
+[operators](./operators.md#errors), [templates](./templates.md#errors), and
+[imports](./imports.md#errors). This section lists the rest: the errors of
+tokens and literals, and those of no one construct.
 
 Each entry gives the message template, with `<...>` standing for a part filled
 in from the text, and states when it arises and where it is located. Backticks
@@ -311,12 +321,6 @@ _what_ is one of the following, each used in the situation it describes:
   [template](./templates.md#templates) with no closing backtick on its line,
   or a multi-line one with no closing run. Located at the end of the line
   or of the text, where the template would have had to close.
-* `A template hole must begin with its value.` -- A template's hole with
-  nothing in it, or whose first argument is a keyword argument. Located at
-  the hole's `$`.
-* `A template hole holds one value, then any keyword arguments.` -- A
-  template's hole with a second argument which is not a keyword argument.
-  Located at the hole's `$`.
 * `Unterminated block comment.` -- A `/*` with no `*/`. Located at the `/*`.
 
 #### Something present but wrong
@@ -357,54 +361,6 @@ Each of these is located at the start of the offending token.
   closing quotes.` -- A line of a multi-line string which holds more than
   spaces and tabs does not begin with the indentation of the closing run.
   Located at the start of the line.
-* ``Control character `\u{<hex>}` cannot appear in a template.`` -- The same
-  control characters as in a string, raw in a
-  [template](./templates.md#templates)'s text, which has no escapes. Located
-  at the character.
-* <code>Cannot begin a line of a multi-line template with <i>count</i>
-  backticks; the template opens with <i>opening</i>.</code>, ``Cannot use `-` to
-  end a multi-line template with no lines.``, and `Cannot begin a line of a
-  multi-line template without the indentation of its closing backticks.` -- The
-  multi-line string's errors above, for a multi-line template, located
-  likewise (with ``with `-` and <count> backticks`` where a `-` is directly
-  before the run).
-* ``A declared hole marker must be two or more `$`.`` -- A multi-line
-  [template](./templates.md#templates)'s opening backticks followed by a
-  single `$`. Located at the `$`.
-* ``Cannot use a spread as a template hole's value.`` -- A template's hole
-  whose value is a spread. Located at the `...`.
-* `Unterminated doc comment.` -- A [doc comment](./doc-comments.md#doc-comments)
-  with no line which begins with its closing run of dashes. Located at the
-  end of the text.
-* <code>Cannot begin a line of a doc comment with <i>count</i> dashes; the doc
-  comment opens with <i>opening</i>.</code> -- A line of a doc comment begins,
-  after any spaces and tabs, with a longer run of dashes than the doc comment
-  opens with. Located at the run.
-* `A line of a doc comment must match the indentation of its closing
-  dashes.` -- A line of a doc comment which holds more than spaces and tabs
-  does not begin with the indentation of the closing run. Located at the
-  start of the line.
-* ``Cannot have control character `\u{<hex>}` in a doc comment.`` -- A
-  control character other than a tab in a doc comment, which has no
-  escapes. Located at the character.
-* ``Unexpected doc comment; a doc comment documents a file, a file-level
-  `const`, `let`, function, or class statement, a class's member, or a
-  function's parameter.`` -- A
-  doc comment where none may be: within an expression; in a block; before
-  an import, a `=>` statement, a `?` statement, an expression statement, or
-  an assignment; before a class's constructor; or, at the top of a program,
-  before anything but a declaration, a function statement, or a class
-  statement, unless it is first in the program
-  with a blank line after it (the file's). Located at the doc comment.
-* `Cannot have a blank line between a doc comment and what it documents.`
-  -- A doc comment followed by a blank line, but for the file's, first in a
-  program. Located at the doc comment.
-* `Cannot have a comment between a doc comment and what it documents.` --
-  A doc comment with a comment between it and what follows it. Located at
-  the doc comment.
-* `A doc comment must be followed by what it documents.` -- A doc comment
-  followed by nothing it can document: the end of the text, a `)` closing a
-  parameter list, or another doc comment. Located at the doc comment.
 * ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
@@ -494,248 +450,6 @@ Each of these is located at the start of the offending token.
   [indexed entry](./expressions.md#expressions) whose index is a negative `int`
   literal, as in `[-1: 1]`. A computed one is the runtime error of arrays'
   `.with()` instead. Located at the index.
-* ``A slice needs a start, an end, or both; `x[<separator>]` would be `x`
-  itself.`` -- A [slice
-  form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  with neither a start nor an end (`it[..]`, `it[..!]`). _separator_ is
-  `..` or `..!`, as written. Located at the separator.
-* ``Cannot use a spread in a bracket form; write it in a method call,
-  `."op []"(...)`.`` -- A `...` at the start of a
-  bracket form's key (`it[...k]`), where an
-  [argument spread](./expressions.md#expressions) is not allowed. Located at the
-  `...`.
-* ``Cannot mix `<operator>` with `<operator>` without parentheses.`` -- An
-  expression with binary operators of two
-  [clusters](./operators.md#operator-clusters), or with both `as` and
-  `instanceof`, and no parentheses to say which operands each takes: `??`
-  and a [comparison operator](./operators.md#comparison-operators), in
-  either order (`a ?? b :==: c`, `a :==: b ?? c`); the
-  [coercion operator](./operators.md#the-coercion-operator-as) `as` and any
-  other (`x as Int + 1`, `x as Int instanceof Value`); or the
-  [instance-test operator](./operators.md#the-instance-test-operator-instanceof)
-  `instanceof` and any other but `&&` and `||` (`x instanceof C == true`,
-  `a == b instanceof C`). The operators are named in the order
-  written. Located at the second. Also a
-  [prefix operator](./operators.md#prefix-operators)'s form as the left
-  operand of a comparison, of `as` or `instanceof`, or of `??` (`!a == b`,
-  `-x as Float`, `!a ?? b`), which is written with parentheses for the
-  meaning wanted
-  (`!(a == b)` or `(!a) == b`), and a
-  [presence test](./operators.md#the--operator) directly before a `??` (`a?
-  ?? b`). Located at the operator after the form.
-* ``Cannot use `<operator>` in an operand marked with `?` without
-  parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
-  marked with a prefix `?`: an
-  [optional argument, element, or entry](./expressions.md#expressions), or a
-  [marked result or statement](./evaluation.md#producing-void) (`=> ?x`,
-  `return ?x`, `?x`), which is one operand, so that what the `?` applies to
-  is plain (`f(?a + 1)`, `=> ?a ?? b`). It is written `f(?(a + 1))`,
-  `=> ?(a ?? b)`. Located at the operator.
-* ``Cannot use `<token>` after a `?` test without parentheses.`` -- A `.`,
-  `[`, or `(` directly after a [presence test](./operators.md#the--operator)
-  (`x?.y`, `x?[0]`, `x?(1)`), which ends its operand: `x?.y` would call `y`
-  on the test's `boolean`. It is written `(x?).y`. A `[` or `(` after a `?`
-  begins a conditional's second part, so for those the error is reported
-  when the conditional's `:` is missing. Located at the `.`, `[`, or `(`.
-* ``Cannot use a signed operand as the base of `**` without parentheses.``
-  -- A base of the [arithmetic operator](./operators.md#arithmetic-operators)
-  `**` (its first operand) which begins with a sign or a
-  [prefix operator](./operators.md#prefix-operators), outside parentheses:
-  `-2 ** 2`, `+2 ** 2`, `-a ** 2`, `2 ** -a ** 2`. `-2 ** 2` reads as the
-  negation of `2 ** 2`, but would be `(-2) ** 2`; it is written
-  `(-2) ** 2` or `-(2 ** 2)`. Located at the `**`.
-* `Cannot chain comparison operators.` -- A second
-  [comparison operator](./operators.md#comparison-operators) after the two
-  operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison
-  has two operands, and one which is itself a comparison is written in
-  parentheses. Located at the second operator.
-* ``Cannot chain `instanceof`.`` -- A second
-  [`instanceof`](./operators.md#the-instance-test-operator-instanceof) after
-  the two operands of a first (`x instanceof C instanceof D`): one whose
-  left operand is itself a test is written with it in parentheses. Located
-  at the second `instanceof`.
-* ``Cannot assign to `const <name>`.``, ``Cannot assign to parameter
-  `<name>`.``, ``Cannot assign to function `<name>`.``, ``Cannot assign to
-  import `<name>`.``, and ``Cannot assign to undeclared variable
-  `<name>`.`` -- An
-  [assignment](./declarations.md#let-declarations-and-assignments) to a name
-  which
-  is no `let`'s variable where the assignment is: a `const`, a parameter, a
-  function's name, an [import](./imports.md#imports)'s name, or a name which
-  no `let` visible there declares (one never declared, one a later `let`
-  declares, and one the environment binds, such as `stdout`). Located at the
-  name.
-* `Cannot assign to an expression; only to a variable.` -- An `=`, or a
-  compound assignment operator such as `+=`, after an expression
-  statement's whole expression when that expression is no variable's name
-  alone (`x.y = 1`, `(x) += 1`, `1 = 1`, `a + b = 1`): only a variable is
-  assigned. Located at the operator.
-* ``Cannot assign with `?` to `<name>`: it is declared without `?`, so it
-  may not hold `void`.`` -- An optional assignment, <code><i>name</i> =
-  ?<i>operand</i></code>, to a variable declared <code>let <i>name</i></code>
-  rather than <code>let ?<i>name</i></code>. Located at the `?`.
-* ``Cannot declare `<name>` twice.`` -- A
-  [`const` declaration](./declarations.md#const-declarations), a
-  [`let` declaration](./declarations.md#let-declarations-and-assignments), a
-  [function statement](./functions.md#function-statements), or an
-  [import](./imports.md#imports)'s name (a namespace import's included), of a
-  name which an earlier statement of the same list or block declares (by
-  any of them, the imports of a command-line program's
-  [prelude](../runtime/imports.md#the-command-line-prelude) included), in a
-  run of function statements or not, or which the same import binds
-  already. Located at the second declaration's name.
-* ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration
-  (of a variable, a parameter, a function, or a class) whose name is a
-  [reserved word](./grammar.md#reserved-words). Located at the word.
-* ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
-  it.`` -- A `let` declaration with no `=` and expression, of a name not
-  marked with `?`. Located at the name.
-* ``Cannot declare the keyword parameter `<keyword>` twice.`` -- A
-  [function](./functions.md#functions) with two keyword parameters of the same
-  keyword. Located at the second one.
-* ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
-  [keyword arguments](./functions.md#keyword-arguments) of the same keyword.
-  Located at the second one.
-* ``Cannot put a positional argument after a keyword argument.`` -- A call
-  with a positional argument (an expression, a spread, or an optional
-  argument) after one of its [keyword
-  arguments](./functions.md#keyword-arguments), which come after all the
-  positional ones. Located at the positional argument.
-* ``Cannot put the positional parameter `<name>` after a keyword
-  parameter.`` -- A [function](./functions.md#functions)'s positional
-  parameter after one of its keyword parameters, which come after all the
-  positional ones. Located at the positional parameter's name.
-* ``Cannot put the required parameter `<name>` after an optional one.`` --
-  A [function](./functions.md#functions)'s required parameter after one of its
-  optional parameters: the optional ones come after all the required ones.
-  Located at the required parameter's name.
-* ``Cannot use a `=>` statement except as the last of a block.`` -- A
-  [block](./blocks.md#blocks)'s `=>` statement, its result, followed by
-  anything but an optional `;` and the block's `}` (or the end of the text,
-  for a block without braces). Located at what follows.
-* ``Cannot use a `=>` statement outside a block.`` -- A `=>` statement in a
-  top-level program, which has no result. Located at the `=>`.
-* ``Cannot use a `=>` statement in an `if` whose value is not used.``;
-  ``Cannot use a `=>` statement in a block whose value is not used.``;
-  ``Cannot use a `=>` statement in `block <name>`, whose value is not
-  used.``; ``Cannot use a `=>` statement in the block of a `while`, whose
-  value is never used.``; ``Cannot use a `=>` statement in a `try` whose
-  value is not used.``; ``Cannot use a `=>` statement in the `finally` of a
-  `try`, whose value is never used.`` -- A `=>` statement which gives the
-  value of an expression whose value is not used (see
-  [blocks](./blocks.md#blocks)): an `if`, a `try`, a block, or a named
-  `block` which is a statement (or inside one, as an `if`'s blocks and a
-  `try`'s body and handler are), the block of a `while`, or a `try`'s
-  `finally`. Where the expression is the last statement of a function's
-  body, which has no `=>` of its own, the message ends ``; to give the
-  function's result, use `return`.`` in place of its `.`. Located at the
-  value after the `=>`.
-* ``Cannot `break` with a value out of a `while` whose value is not
-  used.``; ``Cannot `break <name>` with a value out of `block <name>`,
-  whose value is not used.`` -- A `break` with a value whose `while` or
-  named `block` is a statement, whose value is not used. Located at the
-  `break`.
-* ``Cannot use namespace `<name>` as a value; name one of its bindings,
-  `<name>.<name>`.`` -- The name of a
-  [namespace import](./imports.md#imports) anywhere but before a `.` and the
-  name of one of its source's bindings: alone, as a keyword argument's
-  shorthand, or assigned to. Located at the name.
-* ``Cannot use `import` except at the top of a program, before its other
-  statements.`` -- An [import](./imports.md#imports) after another statement
-  of a program, inside a block or a function, or in text which is not a
-  program (a lone expression). Located at the `import`.
-* ``Cannot use `else` except after the `}` of an `if`, on the same line.``
-  -- The word `else` anywhere but directly after the `}` of an
-  [`if`](./blocks.md#if)'s block on the same line: in particular, one which
-  begins a line after that `}`, since the line break ended the `if` (and
-  its statement) there. Located at the `else`.
-* ``Cannot use an `if` as an operand without parentheses.`` -- An
-  [`if`](./blocks.md#if) with an access or a binary operator after it, or as
-  the operand of an operator (`if (c) { => 1 }.type`,
-  `1 == if (c) { => 1 }`, `!if (c) { => true }`): an `if` ends the expression
-  it begins, and is an operand only in parentheses,
-  `(if (c) { => 1 }).type`. Located at what follows the `if`, or, for an
-  operator before it, at the `if`.
-* ``Cannot use a `block` as an operand without parentheses.`` -- The same,
-  for a [`block`](./blocks.md#named-blocks-and-break), which likewise ends
-  the expression it begins.
-* ``Cannot use a `while` as an operand without parentheses.`` -- The same,
-  for a [`while`](./blocks.md#while), and, with `break`, `continue`, or
-  `return` in place of `while`, for those (a named `break` included).
-* ``Cannot use `<word>` outside a loop.`` -- A `break` (not a named one) or
-  `continue` (_word_) with no [`while`](./blocks.md#while) around it, in
-  its condition or block. Located at the word. When the `break`'s value is
-  just the name of a [`block`](./blocks.md#named-blocks-and-break) around
-  it (parentheses around the name aside), the message instead ends ``; to
-  break the block `<name>`, write `break <name> => <value>` or `break <name>
-  => void`.`` Found once the whole text is parsed, so a syntax error later
-  in the text is reported first.
-* ``Cannot use `<word>` here: no loop encloses it in this function.`` -- A
-  `break` (not a named one) or `continue` (_word_) in a function with no
-  [`while`](./blocks.md#while) around it within the function, though one
-  encloses the function: an unnamed `break`'s or `continue`'s scope stops at
-  a function's boundary. Located at the word. (A named `break` reaches out
-  of a function.) Found once the whole text is parsed, as the one above
-  is.
-* ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
-  same line.`` -- The word `catch` or `finally` (_word_) anywhere but
-  after a [`try`](./try-and-throw.md#errors-as-values-try-and-throw)'s block
-  (and,
-  for `finally`, its `catch`'s block, if any), on the same line as its `}`.
-  Located at the word.
-* ``A `try` must be followed by a `catch`, a `finally`, or both.`` -- A
-  `try` whose block has neither after it. Located at the `try`.
-* ``Cannot use a `try` as an operand without parentheses.``; ``Cannot use a
-  `throw` as an operand without parentheses.`` -- As for an `if`, above.
-* ``A `throw` must be followed by what it throws.`` -- A `throw` followed by
-  what ends it, or by `void`. Located at the `throw`.
-* ``A `new` must be followed by a class, as a name or in parentheses, and
-  its arguments: `new <class>(<args>)`.`` -- A
-  [`new`](./expressions.md#construction-new) followed by neither a name (a
-  variable's, or a namespace's binding, `ns.name`) nor a parenthesized
-  expression. Located at the `new`.
-* ``A `new`'s class must be a name or be in parentheses: write `new
-  (<class>)(<args>)`.`` -- A `new` whose class goes on with a getter call, a
-  method call, or a bracket form before its arguments (`new a.b(1)`).
-  Located at the `new`.
-* ``A `new` must give its class's arguments in parentheses, even none:
-  `new <class>(<args>)`.`` -- A `new` whose class has no argument list after
-  it (`new Error`). Located at the `new`.
-* ``A braced `throw` must begin with its problem.`` -- A braced
-  [`throw`](./try-and-throw.md#errors-as-values-try-and-throw), `throw { ... }`,
-  which is empty, or whose first item is a keyword argument, a spread, or a
-  `?`-marked value. Located at the `throw`.
-* ``A braced `throw` holds one problem, then any keyword arguments.`` -- A
-  braced `throw` with a second item which is not a keyword argument.
-  Located at the `throw`.
-* ``Cannot use `<key>` in a `throw`: it takes the keyword arguments `cause`
-  and `stack`, each at most once.`` -- A braced `throw`'s keyword argument
-  other than `cause` and `stack`, or a keyword spread (_key_ `...:`).
-  Located at the keyword. (One given twice is the general ``Cannot give the
-  keyword argument `<key>` twice.``)
-* ``Cannot use `return` outside a function.`` -- A `return` with no
-  [function](./functions.md#functions) around it, in its body. Located at the
-  word.
-* ``Cannot give a value to `continue`.`` -- A `continue` followed by
-  anything but what ends it (see [`while`](./blocks.md#while)). Located at
-  what follows the word.
-* ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
-  `break` or a `return` (_form_) followed directly by `=>`: its value
-  follows it directly (a named `break`'s `=>` follows its name). Located at
-  the `=>`.
-* ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
-  assignment operator such as `+=` (_op_), inside an expression: an
-  [assignment](./declarations.md#let-declarations-and-assignments) is a
-  statement,
-  not an expression (`if (x = 1)`, `f(x += 1)`, `a = b = c`,
-  `const c = x = 1`, `return x = 1`, `fn () => x = 1`). Located at the
-  operator.
-* ``Cannot use `const` except to begin a statement.`` -- The word `const`
-  anywhere an expression is read: inside an expression, where a declaration
-  cannot be; as a variable, which it cannot name; and where one expression
-  alone is wanted, as from the library's `FlanParser.parseExpression()`.
-  Likewise ``Cannot use `let` except to begin a statement.`` for the word
-  `let`. Located at the word.
 * ``Cannot use the format prefix `<prefix>` in an expression.`` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). _prefix_ is as
@@ -768,164 +482,6 @@ Each of these is located at the start of the offending token.
   * `Padding is not allowed.` -- the payload contains `=`.
   * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
   * `Non-canonical base64url: leftover bits are not zero.`
-#### Classes
-
-The rules of [classes](./classes.md) which a class's text breaks. The
-first nine are found as the class is read; the rest are found of the whole
-parsed class, after the [results which go nowhere](#syntax-error-catalog)
-are, and are what the [AST reader](#flan-ast-errors) reports of a class
-given as data too.
-
-* ``Cannot use `this` except in a class's constructor, methods, helper
-  functions, and static members.`` -- `this` anywhere else, an instance
-  variable's initializer included. Located at the word.
-* ``Cannot use `class` except to begin a class statement or
-  `class.<name>`.``, ``Cannot use `final` except to begin a class
-  statement.``, ``Cannot use `public` except to begin a method in a class's
-  body.``, and ``Cannot use `static` except to begin a static member in a
-  class's body.`` -- the word where an expression is read. Located at the
-  word.
-* ``Cannot use `class.<name>` outside a class's body.`` -- a [class-side
-  reference](./classes.md#class-side-references) anywhere but in a class's
-  body. Located at the word `class`.
-* ``Cannot assign to `class.<name>`.`` -- an assignment to a class-side
-  reference, which is a getter call. Located at the word `class`.
-* ``Cannot use `static` after `<word>`: it comes first, as in `static
-  <word>`.`` -- `public static`, `const static`, or `fn static`. Located
-  at `static`.
-* ``Cannot define a class's constructor twice.`` -- a second
-  `constructor`. Located at it.
-* ``Cannot use `return` in a constructor.`` -- a `return` in the
-  constructor's body (not counting the functions inside it). Located at
-  the word `constructor`.
-* ``Cannot use `return` in a static block.`` -- a `return` in a [static
-  block](./classes.md#static-blocks) (not counting the functions inside
-  it). Located at the block's `static`.
-* ``Cannot declare `<name>` twice.`` (the
-  [declaration](./declarations.md) error) -- two instance variables, or an
-  instance variable and a helper function, or two helper functions, of one
-  name; or a class's name declared twice in its scope. Located at the
-  second.
-* ``Cannot assign to parameter `<name>`.`` -- an assignment in the
-  constructor to a parameter which is an instance variable (which the
-  argument has assigned).
-* ``Cannot define method `<name>` twice.``, ``Cannot name method `<name>`
-  like an instance variable.``, ``Cannot define method `<name>`: every
-  object has a method of that name.``, and ``Cannot name helper function
-  `<name>` like an instance variable.`` -- a method's or a helper
-  function's name. Located at the method or function. A name which is not
-  an identifier is written as the string literal that names it
-  (``Cannot define method `"get class"`: …``).
-* ``Cannot define getter `<name>` with parameters: a getter call passes
-  none.``, ``Cannot define method `<name>`: it is a class's own method, not
-  an object's.`` (`op new`, `op instanceof from`, `op as from`), ``Cannot
-  define method `<name>`: no operator a class may define for its objects
-  calls it.``, and ``Cannot define method `<name>` with these parameters:
-  its operator passes <count>.`` -- a method named for a getter or an
-  operator (see [getters and
-  operators](./classes.md#getters-and-operators)) which breaks that kind's
-  rules. Located at the method.
-* ``Cannot use `<name>` in an instance variable's initializer: the
-  constructor has a parameter of that name.`` -- an initializer's use of a
-  name which a parameter of the constructor declares and which is not an
-  instance variable (the initializer is an assignment at the start of the
-  constructor's body, where the name would refer to the parameter).
-  Located at the use.
-* ``Cannot use instance variable `<name>` in an initializer: only the
-  constructor assigns it.`` -- an initializer's use (directly, or in a
-  function inside it) of an instance variable which a parameter of the
-  constructor assigns. An initializer uses only the instance variables
-  whose initializers come before it in the text. A rule of the text alone:
-  an AST read as data may have the assignment an initializer becomes use
-  such a variable, since the constructor's parameters are bound before its
-  body's statements. Located at the use.
-* ``Cannot assign to instance variable `<name>` outside the
-  constructor.`` -- an assignment of an instance variable in a method or a
-  helper function. Located at the assignment.
-* ``Instance variable `<name>` has no initializer, and no constructor
-  assigns it.`` -- an instance variable without an initializer which no
-  parameter or assignment of the constructor assigns, or a class with no
-  constructor. Located at the class statement.
-* ``Cannot bind instance variable `<name>` to an optional parameter:
-  declare it `const ?<name>`.`` -- a constructor's optional parameter
-  named like an instance variable which may not hold `void`. Located at
-  the constructor.
-* ``Cannot declare `<name>` in the constructor: it is an instance
-  variable's name.`` -- a declaration in the constructor (a `const`, a
-  `let`, or a function statement) of an instance variable's name.
-* ``Cannot assign instance variable `<name>` twice.`` -- an assignment in
-  the constructor (an initializer included) of an instance variable which
-  its parameter, its initializer, or an assignment before it (on some
-  path) has assigned. Located at the assignment.
-* ``Cannot assign instance variable `<name>` here: a constructor assigns
-  one only in a statement of its body, or of a block of an `if` there.``
-  -- an assignment of an instance variable in the constructor anywhere
-  else: in a loop, a `try`, a named block, an expression, or a function.
-  Located at the assignment.
-* ``Instance variable `<name>` is not assigned on every path through the
-  constructor.`` -- a path through the constructor which reaches its end
-  without assigning it. Located at the constructor.
-* ``Cannot use `this` before every instance variable is assigned.``,
-  ``Cannot use helper function `<name>` before every instance variable is
-  assigned.``, and ``Cannot use instance variable `<name>` before it is
-  assigned.`` -- a use in the constructor (a function inside it included)
-  which comes before what it needs is assigned, on some path. Located at
-  the use.
-* ``Cannot define static method `<name>` twice.``, ``Cannot name static
-  method `<name>` like a static variable.``, ``Cannot name static method
-  `<name>` like a static helper function.``, and ``Cannot define static
-  method `<name>`: every class has a method of that name.`` -- a static
-  method's name; and the getter and operator errors above as they are for
-  a static method named for a getter or an operator (``Cannot define
-  static method `<name>`: no operator a class may define for itself calls
-  it.``, and the like). Located at the method.
-* ``Static variable `<name>` has no initializer, and no static block
-  assigns it.`` -- a static variable with no initializer which no static
-  block assigns. Located at the class.
-* ``Static variable `<name>` is not assigned on every path through the
-  static blocks.`` -- one which a static block assigns on some paths
-  through the class's static initialization but not all (see [static
-  blocks](./classes.md#static-blocks)). Located at the static
-  initialization.
-* ``Cannot assign static variable `<name>` twice.`` -- a second assignment
-  of a static variable on a path, which includes an assignment of one which
-  has an initializer. Located at the assignment.
-* ``Cannot assign static variable `<name>` here: a static block assigns one
-  only in a statement of its body, or of a block of an `if` there.`` -- an
-  assignment of a static variable in a static block's loop, `try`, named
-  block, expression, or function. Located at the assignment.
-* ``Cannot declare `<name>` in a static block: it is a static variable's
-  name.`` -- a declaration in a static block (not counting the functions
-  inside it) of a static variable's name. Located at the block declaring it.
-* ``Cannot use static variable `<name>` before it is assigned.`` -- an
-  initializer or a static block reading a static variable, by its name or
-  through a reference to the class, before the static initialization
-  assigns it. Located at the use.
-* ``Cannot use instance variable `<name>` in the class's static code.``,
-  ``Cannot use helper function `<name>` in the class's static code.``,
-  ``Cannot use static variable `<name>` outside the class's static
-  code.``, and ``Cannot use static helper function `<name>` outside the
-  class's static code.`` -- one side of a class's code naming a member of
-  the other's (see [static members](./classes.md#static-members)). Located
-  at the use.
-* ``Cannot assign to static variable `<name>` outside a static block.`` --
-  an assignment of a static variable in the class's other code. Located at
-  the assignment.
-* ``Cannot use `class.<name>` in the class's static code.`` -- a
-  [class-side reference](./classes.md#class-side-references) in the
-  class's static code, which names its members otherwise. Located at the
-  use.
-* ``Cannot use `<target>.<name>`: class `<class>` has no static method,
-  static variable, or static helper function `<name>`.`` -- a class-side
-  reference, or a getter call or method call on the class's name inside
-  its body, which reaches no method of the class object and no static
-  variable or static helper function (see [class-side
-  references](./classes.md#class-side-references)); _target_ is `class`
-  or the class's name. Located at the use.
-* ``Cannot use `class` except to begin a class statement or
-  `class.<name>`.`` -- the AST reader's too, for a `VarRef` of `class`
-  which is not the `target` of a `Call` or an `Apply`. Located at the
-  reference.
 
 ## Flan AST errors
 
@@ -1010,11 +566,12 @@ keyword:
 * A stated result which goes nowhere (see
   [ASTs from data](./ast.md#asts-from-data)), with the message the syntax
   error for the same program's text has (``Cannot use a `=>` statement in
-  an `if` whose value is not used.`` and the rest, above); located at the
-  `Block`'s `result`, or at the `Call` or `Apply` of `break`.
-* A rule of a `Class` broken (see [classes](#classes)), with the message
-  the syntax error for the same class's text has; located at the node the
-  syntax error is located at (a `VarSet`, a `VarRef`, a member's
+  an `if` whose value is not used.`` and the rest, in
+  [blocks](./blocks.md#errors)); located at the `Block`'s `result`, or at
+  the `Call` or `Apply` of `break`.
+* A rule of a `Class` broken (see [classes](./classes.md#errors)), with the
+  message the syntax error for the same class's text has; located at the
+  node the syntax error is located at (a `VarSet`, a `VarRef`, a member's
   `Function`, the `Class` itself), or the nearest one with a path.
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
   variables and helper functions of one name.
@@ -1904,9 +1461,9 @@ system problem's:
 
 The syntax errors past the limits end the run the same way, when a data
 format a program calls raises one: `` `int` too large ``, `Array too long`,
-`Nesting too deep`, `Payload too long`, and `Token too long` (see the [syntax
-error catalog](#syntax-error-catalog)). So does the engine's own failure past
-a bound of its own (its stack, its heap), as it did before.
+`Nesting too deep`, `Payload too long`, and `Token too long` (see [general
+and token errors](#general-and-token-errors)). So does the engine's own
+failure past a bound of its own (its stack, its heap), as it did before.
 
 The limits themselves are values a program can read, in
 [`core:implementation`](../runtime/implementation.md)'s `limits`.
