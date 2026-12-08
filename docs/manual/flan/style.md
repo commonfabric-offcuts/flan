@@ -148,6 +148,38 @@ const unit = @cm
 ]
 ```
 
+## Classes
+
+* **A class's members come in this order:** its instance variables, its
+  constructor, its public methods, and its helper functions, with a blank
+  line between those groups.
+* **An instance variable a constructor's argument gives is named as its
+  parameter,** `constructor(x, y) {}`, rather than assigned from a
+  parameter of another name.
+* **A class's name is capitalized** (`Point`), as the built-in classes'
+  are; its members' names are as a variable's and a function's.
+* **Another object's state is read through its methods,** `other.getX()`:
+  there is no other way.
+
+```
+$ flan --eval 'class Point {
+  const x
+  const y
+
+  constructor(x, y) {}
+
+  public getX() => x
+  public getY() => y
+  public plus(other) => new Point(x + other.getX(), y + other.getY())
+}
+
+=> new Point(1, 2).plus(new Point(3, 4))'
+#object(Point) {
+  x: 4,
+  y: 6
+}
+```
+
 ## Results and early exits
 
 * **A function's result is given with `return`.** Where a `=>` and a

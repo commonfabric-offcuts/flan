@@ -50,6 +50,11 @@ capitalized:
 
 The classes under `Object`:
 
+* A class a program defines with a [class statement](../flan/classes.md)
+  -- each is directly under `Object`, and is no built-in object: it has a
+  name, its `iota` named after it, and its `iota` takes the next sequence
+  number when the statement is evaluated, which makes a new class each
+  time. Its objects' `iota`s are named after it too.
 * `Class` -- The class of classes.
 * `Iota` -- [`iota`s](./iota.md).
 * `Function` -- [Functions](./function.md).
@@ -122,6 +127,8 @@ which may be written out.
 
 * `Error` makes an error from a problem, with an optional cause and stack:
   `new Error(problem, cause: c, stack: s)` (see [`Error`](./error.md#how-errors-are-made)).
+* A class a program defines makes an object, of the arguments its
+  constructor takes (see [classes](../flan/classes.md#objects)).
 * Every other class makes no instance this way, and its `op new` is an
   error, ``Cannot make an instance of class `<class>` with `new`.``:
   `Base`, `Value`, and `Object`, which are abstract; the classes of the data
@@ -149,7 +156,9 @@ compare them, equal only when they are the same class.
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes a
-class as it writes any object, by its name. The interchange formats do not
+class as it writes any object, by its name; and so an object of a class a
+program defines, by its class's name, its `iota`'s (see
+[classes](../flan/classes.md#output-forms)). The interchange formats do not
 write one, and a value's written form never mentions its class.
 
 ```

@@ -68,3 +68,11 @@ object-capability model it embodies:
   and a vat can resolve only the imports it is handed.
 * The motto above, "Death before confusion!", comes from the same
   community.
+
+Flan's classes draw on one other language:
+
+* CoffeeScript, whose class constructors may assign a parameter straight
+  to an instance variable (`constructor: (@x, @y) ->`): the precedent for
+  the parameters of a Flan class's
+  [constructor](./flan/classes.md#the-constructor) named like its instance
+  variables, which are those variables.

@@ -709,7 +709,10 @@ another program line by line, or compared textually.
 form](../formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
 write, and otherwise the same layout with the tags FVAL1 cannot carry written
 anyway. It takes `indented` (the default) and `compact`, but not
-`prefixed`.
+`prefixed`. As the tool's own rendering of results, it writes an object of
+a [class a program defines](../flan/classes.md#output-forms) with its
+instance variables, `#object(P) {x:1}`, which what a program writes in the
+`debug` form does not.
 
 ```
 $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'

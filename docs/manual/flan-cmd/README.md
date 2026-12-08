@@ -88,7 +88,10 @@ program's value. What the program prints to `stdout` and `stderr` (see
 [streams](../runtime/streams.md)) is its output; a program run from a file
 prints nothing more. With `--eval`, the program's value, if it has one, is
 printed to `stdout` as the program's own `debug.write(stdout, <value>)`
-(`debug` from `core:dataFormats`) would print it with no options: the value of the one expression, or of
+(`debug` from `core:dataFormats`) would print it with no options, but for
+an object of a [class the program defines](../flan/classes.md#output-forms),
+which is printed with its instance variables (`#object(P) { x: 1 }`), as
+`flan`'s own rendering, tooling's: the value of the one expression, or of
 the block's `=>` statement. A block with no `=>` statement, or whose result
 produces `void`, prints nothing, so `--eval 'a; b'` prints nothing where `--eval
 'a; => b'` prints `b`'s value. Whether the program's value may be `void` is for

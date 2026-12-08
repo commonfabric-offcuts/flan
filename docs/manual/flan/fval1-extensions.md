@@ -16,7 +16,7 @@ chapter specifies them. The additions:
   methods are Flan's, and each type's page lists the ones its type has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves or one of Flan's own reserved words (`const`,
-  `let`, `if`, `fn`, and the rest), is a variable: a reference to a binding,
+  `let`, `if`, `fn`, `class`, `this`, and the rest), is a variable: a reference to a binding,
   such
   as `it` or `stdout`. In FVAL1, such a word is a syntax error. A variable
   of any name, an identifier or not, is also written `#ident("<name>")`.

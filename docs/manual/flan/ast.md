@@ -101,7 +101,7 @@ the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
 `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
 `Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node which evaluates to
 a value (or, for some, to `void`, and for a `Throw`, to nothing). The others are a `VarDef` and a `VarSet`, each of which
-stands only in a block; an `Import`, which stands only in a `Program`; and a
+stands only in a block; a `Class`, which stands only in a block's `funcs`; an `Import`, which stands only in a `Program`; and a
 `Program`, which stands only at the root of a tree.
 
 ### Apply
@@ -201,9 +201,11 @@ caught. A block with no breaker makes none.
   name. Not present if the block has no breaker. The syntax binds it under
   the name `break <name>`; the node itself binds whatever name it holds.
 * `vars`: an `array` of `VarDef`s, in order. Not present if there are none.
-* `funcs`: an `array` of `Function`s, in order, each with a `name`. Not
-  present if there are none. No name is bound twice among the `VarDef`s and
-  `Function`s.
+* `funcs`: an `array` of `Function`s, each with a `name`, and `Class`es, in
+  order. Not present if there are none. No name is bound twice among the
+  `VarDef`s, `Function`s, and `Class`es. Making a class from a `Class` here
+  is as making a function from a `Function`: each closes over the block's
+  scope with all of its names bound.
 * `statements`: an `array` of expressions and `VarSet`s, in order, possibly
   none.
 * `result`: an expression, the expression of the block's `=>` statement. Not
@@ -264,6 +266,48 @@ or record literal with an expression in it is calls too, as
 [below](#arrays). A chain of forms nests: in
 `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
 `@"get a"`.
+
+### Class
+
+`core.flan.ast.Class@1`: a [class statement](./classes.md), which stands
+only in a block's `funcs` (see [`Block`](#block)), and whose evaluation
+makes a new class (an [identity-bearing object](../runtime/class.md), so it
+takes the next `iota` sequence number, named `name`), under `Object`, bound
+under `name` in the block. The class's `op new` makes an object of it: a
+new object (taking the next `iota` sequence number, named `name` too); a
+scope inside the block's, in which `this` is bound to the object, each
+instance variable to a variable of its own (the object's slot of it), and
+each helper function made as a block's `funcs` are, so that they can call
+each other; each method made in that scope as a `Function` would be,
+bound to the object under its name; then each of `vars`' `expr`s
+evaluated in that scope, in order, and assigned to its instance variable;
+then `construct` made in that scope and called with `new`'s arguments, its
+parameters named like an instance variable with no `expr` assigning that
+instance variable; and the object given. With no `construct`, `new` takes
+no arguments.
+
+* `name`: a `symbol`, the class's name.
+* `doc`: optional; a `string`, the text of the class statement's
+  [doc comment](./doc-comments.md#doc-comments).
+* `final`: optional; the `boolean` `true`, for a class declared `final`;
+  not present otherwise.
+* `vars`: an `array` of `record`s, the instance variables, in order, each
+  with `name`, a `symbol`; optionally `expr`, an expression, its
+  initializer; `opt`, absent or `true`, for one which may hold `void`
+  (`const ?x`); and optionally `doc`, a `string`. Not present if there are
+  none.
+* `construct`: a `Function` with no `name`, the constructor. Not present if
+  there is none.
+* `methods`: an `array` of `Function`s, each with a `name`, the public
+  methods. Not present if there are none.
+* `funcs`: an `array` of `Function`s, each with a `name`, the helper
+  functions. Not present if there are none.
+
+No name is the name of two among `vars` and `funcs`. In the code of `vars`'
+`expr`s, `construct`, `methods`, and `funcs`, the names `this`, each of
+`vars`' names, and each of `funcs`' names are bound as above; the rules of
+the [classes](./classes.md) page hold of them as they do of a class
+statement's text (see [ASTs from data](#asts-from-data)).
 
 ### Function
 
@@ -525,13 +569,15 @@ above and read as their nodes:
 * Each field holds what its type says: a `symbol` for a name, an `array`
   (with no holes) of the nodes it lists, a node of a kind which may stand
   there (an expression where an expression must be, a `VarDef` in a block's
-  `vars`, a `Function` with a `name` in its `funcs`, an `Import` in a
-  program's `imports`), and so on. A `Program` stands only at the root.
+  `vars`, a `Function` with a `name` or a `Class` in its `funcs`, an
+  `Import` in a program's `imports`), and so on. A `Program` stands only at the root.
 * An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
-  `mutable`, a `VarSet`'s `opt`) is absent or `true`, never `false`; and one
+  `mutable`, a `VarSet`'s `opt`, a `Class`'s `final` and its instance
+  variables' `opt`) is absent or `true`, never `false`; and one
   which is "not present if there are none" (a program's `imports`, a
   block's `vars` and `funcs`, a `Call`'s `keywords`, a namespace import's
-  `bindings`) is absent or non-empty. So a valid AST has one way to be written, the way a parse
+  `bindings`, a `Class`'s `vars`, `methods`, and `funcs`) is absent or
+  non-empty. So a valid AST has one way to be written, the way a parse
   writes it.
 * The rules which span fields hold: no name defined twice in a block's
   `vars` and `funcs`, nor in a program's `imports` (a namespace's name
@@ -559,6 +605,12 @@ above and read as their nodes:
   unless a declaration, a parameter, or an import of the name is nearer. This
   is checked once the tree has passed the rules above, and the first such
   result found, depth first, is the error.
+* The rules of [classes](./classes.md) hold of each `Class`: what its
+  constructor assigns and when, what its initializers use, and its
+  methods' and helper functions' names, each broken one an error with the
+  message the parse of a class's text gives (``At `body.funcs[0]`:
+  Instance variable `x` is not assigned on every path through the
+  constructor.``). This is checked after the results which go nowhere.
 
 The nodes are checked depth first, each node's fields in the order its type
 lists them above, and the first problem is a
@@ -589,7 +641,9 @@ Each form of the [grammar](./grammar.md#grammar) parses to nodes as follows:
   is in the `Program`'s span alone, and the nodes inside it inherit it.
 * A [doc comment](./doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
-  function statement's `Function`, or the parameter's record), and only
+  function statement's `Function`, the `Class`, a class's instance
+  variable's record or method's or helper function's `Function`, or the
+  parameter's record), and only
   when the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](./programs.md#top-level-programs)'s body is a
   `Function` with no `name`, whose `params` are the `required` parameter
@@ -626,8 +680,8 @@ Each form of the [grammar](./grammar.md#grammar) parses to nodes as follows:
   and a declaration at its top of one of the names an import binds (its
   own or the universal prelude's) is an error, as in text.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
-  declarations, whose `funcs` are the function statements right after
-  those, whose `statements` are the statements after those (expressions
+  declarations, whose `funcs` are the function and class statements right
+  after those, whose `statements` are the statements after those (expressions
   and assignments), and whose `result` is its `=>` statement's expression.
   A declaration after a statement, or a `const` or `let` after a function
   statement, begins a `Block` nested in it, which has all the rest (that
@@ -662,6 +716,14 @@ Each form of the [grammar](./grammar.md#grammar) parses to nodes as follows:
   its one argument. A body which does not use `return` has no such
   `Block`. A function statement is the same `Function`, in a `Block`'s
   `funcs`.
+* `class <name> { ... }` is a `Class`, in a `Block`'s `funcs` as a
+  function statement is, with `final` for `final class`: its `vars` its
+  `const` members in order, each `?` giving `opt` and each `= <expression>`
+  `expr`; its `construct` the `Function` of `constructor(<params>)
+  <block>`, made as `fn(<params>) <block>`'s is (with no `name`); its
+  `methods` the `Function`s of its `public` members, each made as `fn
+  <name>(...)`'s is; and its `funcs` those of its `fn` members, in order.
+  `this` is a `VarRef` of `this`.
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the

@@ -22,8 +22,10 @@ one expression is wanted.
   `void`, the keyword values (`true`, `false`, `null`, `undefined`,
   `infinity`, `nan`), and the words of Flan's statements and keyword forms
   (`const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`,
-  `continue`, `fn`, `return`), and the operator words `as` and
-  `instanceof`, name no variable. Or it is written
+  `continue`, `fn`, `return`, `try`, `catch`, `finally`, `throw`, `new`),
+  the words of [classes](./classes.md) (`class`, `final`, `public`,
+  `this`), and the operator words `as` and `instanceof`, name no
+  variable. Or it is written
   [`#ident("<name>")`](./expressions.md#expressions), which declares any name at
   all, those
   included: `const #ident("a b") = 1` and `const #ident("void") = 2`, each

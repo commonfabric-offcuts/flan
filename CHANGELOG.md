@@ -2,6 +2,20 @@ Changelog
 ==
 ## Unreleased
 
+* **Classes**: a class statement, `class Point { ... }` (or `final class`),
+  defines a class under `Object`, wherever a function statement may stand.
+  Its members are `const` instance variables, each with an optional
+  initializer; a `constructor(...)`, whose parameters named like instance
+  variables are those variables, and which the parser checks assigns each
+  of the others exactly once on every path, Java `final`-style; `public`
+  methods; and `fn` helper functions, bound to each object. `new Point(...)`
+  makes an object, compared by identity; its state is its own, read by its
+  class's code by bare name. `this` is the object in the class's code. A
+  program's `debug` writes one as `#object(Point)`; `flan --eval` and `fvi`
+  show its state too, `#object(Point) { x: 3, y: 4 }`. The words `class`,
+  `final`, `public`, and `this` are now reserved. The AST has a new node,
+  `core.flan.ast.Class@1`, which an AST read as data is checked for as text
+  is.
 * **Every program has the universal prelude**: the classes `Base`, `Value`,
   `Object`, the data types' classes (`Array`, `Blob`, `Boolean`, `Float`,
   `Hash`, `Int`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`,

@@ -47,7 +47,17 @@ its type's name, and in parentheses what tells it from others of its type:
   `#iota(<sequence>)`, with its sequence number in decimal: `#iota(0)`.
 * An [`object`](../runtime/object.md) is `#object(...)`, with what its
   `iota` is written with: `#object(iota)`, `#object(stdout)`. A function is
-  written this way, like any other object.
+  written this way, like any other object, and so is an object of a
+  [class a program defines](../flan/classes.md#output-forms), by its
+  class's name: `#object(Point)`.
+
+A host's own rendering of the results it is given (what
+[`fvi`](../fvi/README.md#debug) writes in this form, and the value
+[`flan --eval`](../flan-cmd/README.md) prints) writes an object of a class
+a program defines with its state after it, a record of its instance
+variables: `#object(Point) { x: 3, y: 4 }`. That is tooling's view of the
+object; what a program writes in this form (with `core:dataFormats`'
+`debug`) never has it.
 
 ```
 $ fvi --no-read --write-format=debug:compact '[iota, iota(), { a: iota() }, iota.iota]'

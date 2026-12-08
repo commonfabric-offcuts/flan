@@ -26,8 +26,10 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   binds `it` to the value that was read (not with `--no-read`), as its
   [manual](../fvi/README.md#expressions) describes. The words of Flan's
   statements and keyword forms (`const`, `let`, `if`, and the rest; see
-  [`const` declarations](./declarations.md#const-declarations)) are never
-  variables, and nor
+  [`const` declarations](./declarations.md#const-declarations)), and the
+  words of [classes](./classes.md) (`class`, `final`, `public`, and `this`,
+  which in a class's code is the object, and is a syntax error elsewhere),
+  are never variables, and nor
   are the words the value syntax reserves (`true`, `false`, `null`,
   `undefined`, `infinity`, `nan`, and `void`): the first six are literals,
   and `void` is an expression which produces `void` (the empty
@@ -519,8 +521,10 @@ static methods, in other languages' words).
 * `new` is a reserved word.
 
 Which classes make instances, and of what arguments, is a matter of the class
-(see [construction](../runtime/class.md#construction)); today the one is
-[`Error`](../runtime/error.md). A `new` of a class which makes none (the
+(see [construction](../runtime/class.md#construction)): of the built-in
+classes, today the one is [`Error`](../runtime/error.md); and a class a
+program defines with a [class statement](./classes.md) makes its objects
+this way. A `new` of a class which makes none (the
 abstract classes, the classes of the data types, and the classes of objects
 only the system makes) is a runtime error, and so is a `new` of a value
 which is not a class.

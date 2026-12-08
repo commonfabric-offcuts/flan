@@ -238,8 +238,14 @@ between the backticks instead, so a string shows with its double quotes, as in
     since the name must immediately follow the `@` to be part of the
     symbol. Also after `const`, where a
     [declaration](./declarations.md#const-declarations)'s name is required and
-    what is there is not a word.
+    what is there is not a word; and in a [class](./classes.md)'s body,
+    after `public` or `fn`, where a method's or a helper function's name
+    is required.
   * `` `=` `` -- after the name in a declaration.
+  * `` `class` `` -- after `final`, which begins a class statement only.
+  * ``a class member (`const`, `constructor`, `public`, or `fn`) or `}` ``
+    -- in a [class](./classes.md)'s body, where a member or the body's end
+    is required.
   * `a number` -- where a number is required: the count in `void * <N>` (in
     a program, where what follows the `*` can begin no expression), and
     the value of a `quant` (`#quant[si.meter@1: "1"]`, `#quant[si.meter@1: (1)]`).
@@ -378,11 +384,13 @@ Each of these is located at the start of the offending token.
   control character other than a tab in a doc comment, which has no
   escapes. Located at the character.
 * ``Unexpected doc comment; a doc comment documents a file, a file-level
-  `const`, `let`, or function statement, or a function's parameter.`` -- A
+  `const`, `let`, function, or class statement, a class's member, or a
+  function's parameter.`` -- A
   doc comment where none may be: within an expression; in a block; before
   an import, a `=>` statement, a `?` statement, an expression statement, or
-  an assignment; or, at the top of a program, before anything but a
-  declaration or a function statement, unless it is first in the program
+  an assignment; before a class's constructor; or, at the top of a program,
+  before anything but a declaration, a function statement, or a class
+  statement, unless it is first in the program
   with a blank line after it (the file's). Located at the doc comment.
 * `Cannot have a blank line between a doc comment and what it documents.`
   -- A doc comment followed by a blank line, but for the file's, first in a
@@ -734,6 +742,79 @@ Each of these is located at the start of the offending token.
   * `Padding is not allowed.` -- the payload contains `=`.
   * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
   * `Non-canonical base64url: leftover bits are not zero.`
+#### Classes
+
+The rules of [classes](./classes.md) which a class's text breaks. The
+first six are found as the class is read; the rest are found of the whole
+parsed class, after the [results which go nowhere](#syntax-error-catalog)
+are, and are what the [AST reader](#flan-ast-errors) reports of a class
+given as data too.
+
+* ``Cannot use `this` except in a class's constructor, methods, and helper
+  functions.`` -- `this` anywhere else, an instance variable's initializer
+  included. Located at the word.
+* ``Cannot use `class` except to begin a class statement.``, and likewise
+  for `final`; ``Cannot use `public` except to begin a method in a class's
+  body.`` -- the word where an expression is read. Located at the word.
+* ``Cannot define a class's constructor twice.`` -- a second
+  `constructor`. Located at it.
+* ``Cannot use `return` in a constructor.`` -- a `return` in the
+  constructor's body (not counting the functions inside it). Located at
+  the word `constructor`.
+* ``Cannot declare `<name>` twice.`` (the
+  [declaration](./declarations.md) error) -- two instance variables, or an
+  instance variable and a helper function, or two helper functions, of one
+  name; or a class's name declared twice in its scope. Located at the
+  second.
+* ``Cannot assign to parameter `<name>`.`` -- an assignment in the
+  constructor to a parameter which is an instance variable (which the
+  argument has assigned).
+* ``Cannot define method `<name>` twice.``, ``Cannot name method `<name>`
+  like an instance variable.``, ``Cannot define method `<name>`: every
+  object has a method of that name.``, and ``Cannot name helper function
+  `<name>` like an instance variable.`` -- a method's or a helper
+  function's name. Located at the method or function.
+* ``Cannot use helper function `<name>` in an instance variable's
+  initializer.``, and ``Cannot use instance variable `<name>` in an
+  initializer before it has a value.`` -- an initializer's use of a helper
+  function, or of an instance variable which is not declared before it
+  with an initializer. (``Cannot use `this` in an instance variable's
+  initializer.`` is the AST reader's alone; in text, the first error above
+  is first.) Located at the use.
+* ``Cannot assign to instance variable `<name>` outside the
+  constructor.`` -- an assignment of an instance variable in a method or a
+  helper function. Located at the assignment.
+* ``Instance variable `<name>` has no initializer, and no constructor
+  assigns it.`` -- a class with no constructor, and an instance variable
+  without an initializer. Located at the class statement.
+* ``Cannot name constructor parameter `<name>` like an instance variable
+  with an initializer.``, and ``Cannot bind instance variable `<name>` to
+  an optional parameter: declare it `const ?<name>`.`` -- a constructor's
+  parameter named like an instance variable it cannot be. Located at the
+  constructor.
+* ``Cannot declare `<name>` in the constructor: it is an instance
+  variable's name.`` -- a declaration in the constructor (a `const`, a
+  `let`, or a function statement) of an instance variable's name.
+* ``Cannot assign instance variable `<name>`, which has an
+  initializer.``, and ``Cannot assign instance variable `<name>`
+  twice.`` -- an assignment in the constructor of an instance variable
+  which its initializer, its parameter, or an assignment before it (on
+  some path) has assigned. Located at the assignment.
+* ``Cannot assign instance variable `<name>` here: a constructor assigns
+  one only in a statement of its body, or of a block of an `if` there.``
+  -- an assignment of an instance variable in the constructor anywhere
+  else: in a loop, a `try`, a named block, an expression, or a function.
+  Located at the assignment.
+* ``Instance variable `<name>` is not assigned on every path through the
+  constructor.`` -- a path through the constructor which reaches its end
+  without assigning it. Located at the constructor.
+* ``Cannot use `this` before every instance variable is assigned.``,
+  ``Cannot use helper function `<name>` before every instance variable is
+  assigned.``, and ``Cannot use instance variable `<name>` before it is
+  assigned.`` -- a use in the constructor (a function inside it included)
+  which comes before what it needs is assigned, on some path. Located at
+  the use.
+
 ## Flan AST errors
 
 A program may be given not as text but as its [AST](./ast.md), a value
@@ -814,6 +895,13 @@ keyword:
   error for the same program's text has (``Cannot use a `=>` statement in
   an `if` whose value is not used.`` and the rest, above); located at the
   `Block`'s `result`, or at the `Call` or `Apply` of `break`.
+* A rule of a `Class` broken (see [classes](#classes)), with the message
+  the syntax error for the same class's text has, and ``Cannot use `this`
+  in an instance variable's initializer.``; located at the node the
+  syntax error is located at (a `VarSet`, a `VarRef`, a member's
+  `Function`, the `Class` itself), or the nearest one with a path.
+* ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
+  variables and helper functions of one name.
 
 ## JSON syntax errors
 

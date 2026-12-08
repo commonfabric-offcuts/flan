@@ -25,8 +25,8 @@ import         ::= "import" "{" binding ("," binding)* ","? "}" "from" source
                  | "import" identifier "from" source
 binding        ::= identifier (":" identifier)?
 source         ::= identifier ":" identifier?
-statement      ::= declaration | assignment | functionStmt | expression
-                 | "?" operand
+statement      ::= declaration | assignment | functionStmt | classStmt
+                 | expression | "?" operand
 declaration    ::= ("const" | "let") "?"? variable "=" expression
                  | "let" "?" variable
 assignment     ::= variable "=" (expression | "?" operand)
@@ -35,6 +35,12 @@ compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
                  | "&=" | "^=" | "|="
 functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" result)
 result         ::= expression | "?" operand
+classStmt      ::= "final"? "class" identifier "{" (member (";" member)*
+                   ";"?)? "}"
+member         ::= "const" "?"? identifier ("=" expression)?
+                 | "constructor" "(" params? ")" block
+                 | "public" identifier "(" params? ")" (block | "=>" result)
+                 | "fn" identifier "(" params? ")" (block | "=>" result)
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr | tryExpr | throwExpr
@@ -88,7 +94,7 @@ newExpr        ::= "new" (variable | namespaceRef | "(" expression ")")
                    "(" arguments? ")"
 primary        ::= variable | namespaceRef | literal | template
                  | "(" expression ")" | block
-                 | "breaker" identifier
+                 | "breaker" identifier | "this"
 template       ::= "`" (templateText | templateHole)* "`"
                  | ticks ("$" "$"+)? lineBreak templateLine* indentation "-"? ticks
 templateHole   ::= marker identifier? "{" (expression | "?" operand)
@@ -288,9 +294,18 @@ nothing else (with nothing after it in the statement, and not in
 parentheses), and is that rather than an `expression`.
 A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
 `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return`,
-`try`, `catch`, `finally`, `throw`, or `new`, nor a
+`try`, `catch`, `finally`, `throw`, `new`, `class`, `final`, `public`, or
+`this`, nor a
 word the value syntax reserves, in an expression and as a `declaration`'s
-name alike. A `tryExpr` has a `catch`, a `finally`, or both. In a
+name alike. A `primary` which is `this` is in a `classStmt`'s
+`constructor`, `public`, or `fn` member (a `functionExpr` in between
+included), and nowhere else. A `classStmt` stands where a `functionStmt`
+may; its `member`s are each on a line of their own or ended by a `;`
+(their line breaks end them as a statement's do), at most one is a
+`constructor`, and a `constructor` member is the word `constructor`
+directly followed by its `(`, which is not otherwise a reserved word. The
+rules of [classes](./classes.md) beyond these are checked of the parsed
+`classStmt`. A `tryExpr` has a `catch`, a `finally`, or both. In a
 `throwExpr`'s braced form, the `keywordArg`s are `cause` and `stack`, each at
 most once, and no keyword spread.
 In the other form of a `variable`, the `ident` directly follows the `#`.

@@ -5,7 +5,7 @@ Flan is the language that the [`flan` command](../flan-cmd/README.md) runs,
 that [`fvi`](../fvi/README.md) evaluates against each value it reads, and
 that the `flan` library evaluates for any context embedding it. A Flan
 **program** is statements, evaluated in order: expressions, declarations
-(`const` and `let`), assignments, and function statements, with blocks, `if`,
+(`const` and `let`), assignments, and function and class statements, with blocks, `if`,
 named blocks, `while`, and functions directing what is evaluated. An **expression**
 starts from variables and literals and applies methods to their values:
 every getter call, bracket form, call, and operator is a method call. Flan's
@@ -60,6 +60,11 @@ The specification is in these pages, in this order:
 * [Errors as values: `try` and `throw`](./try-and-throw.md)
 * [Functions](./functions.md)
   * [Keyword arguments](./functions.md#keyword-arguments)
+* [Classes](./classes.md)
+  * [Instance variables](./classes.md#instance-variables)
+  * [The constructor](./classes.md#the-constructor)
+  * [Methods](./classes.md#methods)
+  * [Helper functions](./classes.md#helper-functions)
 * [Doc comments](./doc-comments.md)
 * [Expressions](./expressions.md)
   * [Core syntax and
