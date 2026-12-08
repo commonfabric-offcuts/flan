@@ -36,10 +36,10 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
  */
 
 /**
- * @typedef {FlanExpression|VarDef|VarSet} FlanStatement A statement as
+ * @typedef {FlanExpression|VarDef|VarSet|Class} FlanStatement A statement as
  * parsed: an expression (a function statement among them, a named `fn`
  * which {@link LanguageParser#isFunctionStatement} tells apart), a
- * declaration, or an assignment.
+ * declaration, an assignment, or a class statement.
  */
 
 /**
@@ -174,8 +174,8 @@ export class LanguageParser extends LanguageValueParser {
   #namedFunctions = new WeakMap();
 
   /**
-   * @type {WeakSet<FlanFunction>} The function statements this parser has
-   * parsed, which {@link #blockOf} makes a block's `funcs`.
+   * @type {WeakSet<FlanFunction|Class>} The function and class statements
+   * this parser has parsed, which {@link #blockOf} makes a block's `funcs`.
    */
   #functionStatements = new WeakSet();
 
@@ -3027,7 +3027,7 @@ export class LanguageParser extends LanguageValueParser {
    * <expr>`. Its name is declared for the members after it.
    *
    * @param {?string} doc The text of its doc comment, or `null`.
-   * @returns {import('@this/flan-ast').ClassVar} The instance variable.
+   * @returns {Class['vars'][number]} The instance variable.
    */
   #parseInstanceVarRest(doc) {
     this._prot_endAtLineBreaks();

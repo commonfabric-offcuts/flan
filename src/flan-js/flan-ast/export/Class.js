@@ -108,6 +108,7 @@ export class Class extends FabricPickle {
     const theMethods = Object.freeze([...methods]);
     const theFuncs   = Object.freeze([...funcs]);
     const theSpan    = AstPayload.spanOf(span);
+    /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
     const fields     = [['name', AstPayload.symbol(name)]];
 
     if (doc !== null) {
@@ -188,7 +189,7 @@ export class Class extends FabricPickle {
     return this.#final;
   }
 
-  /** @returns {string} The kind of node, `class`. */
+  /** @returns {'class'} The kind of node this is. */
   get kind() {
     return 'class';
   }
@@ -232,7 +233,7 @@ export class Class extends FabricPickle {
   /** @type {string} The name `this` is bound under. */
   static THIS_NAME = 'this';
 
-  /** @type {string} The tag of this type, as a string. */
+  /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Class');
 
   /**

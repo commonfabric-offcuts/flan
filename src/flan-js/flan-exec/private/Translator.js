@@ -190,10 +190,6 @@ export class Translator {
               : this.translateExpression(/** @type {*} */ (k), inner)));
       }
 
-      case 'class': {
-        return this.#translateClass(/** @type {*} */ (node), span, inner);
-      }
-
       case 'function': {
         return new FunctionExec(node.name, node.params,
           this.translateExpression(node.expr, inner), span);
@@ -600,11 +596,13 @@ export class Translator {
    * binding the argument is the variable's one assignment.
    *
    * @param {Class} node The class statement.
-   * @param {?FlanSpan} span Its span.
-   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @param {?string} outerPath The path its span inherits, or `null` for
+   *   none.
    * @returns {ClassExec} The translation.
    */
-  #translateClass(node, span, path) {
+  #translateClass(node, outerPath) {
+    const span = Translator.#spanOf(node, outerPath);
+    const path = span?.path ?? outerPath;
     const uninitialized = new Set(node.vars
       .filter((v) => (v.expr === undefined)).map((v) => v.name));
     const vars = node.vars.map((v) => ({
@@ -653,7 +651,8 @@ export class Translator {
   /**
    * Translates a block's `funcs`.
    *
-   * @param {ReadonlyArray<FlanFunction>} funcs The functions.
+   * @param {ReadonlyArray<FlanFunction|Class>} funcs The functions and
+   *   classes.
    * @param {?FlanSpan} span The block's span, to report errors with.
    * @param {?string} path The path their spans inherit, or `null` for none.
    * @returns {?FuncsExec} Their translation, or `null` if there are none.
@@ -661,8 +660,9 @@ export class Translator {
   #translateFuncs(funcs, span, path) {
     return (funcs.length === 0)
       ? null
-      : new FuncsExec(funcs.map((f) =>
-        /** @type {FunctionExec} */ (this.translateExpression(f, path))),
+      : new FuncsExec(funcs.map((f) => (f.kind === 'class')
+        ? this.#translateClass(f, path)
+        : /** @type {FunctionExec} */ (this.translateExpression(f, path))),
       span);
   }
 

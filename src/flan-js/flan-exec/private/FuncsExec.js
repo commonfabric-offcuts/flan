@@ -2,6 +2,14 @@ import { FlanRuntimeError } from '@this/error';
 
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
+
+/** @typedef {import('#p/ClassExec').ClassExec} ClassExec */
+
+/**
+ * @typedef {FunctionExec|ClassExec} DefinitionExec
+ * A definition of a block's `funcs`, translated: a function statement's, or
+ * a class statement's.
+ */
 /** @typedef {import('#p/FunctionExec').FunctionScope} FunctionScope */
 /** @typedef {import('#x/Environment').Environment} Environment */
 
@@ -16,7 +24,7 @@ import { FlanRuntimeError } from '@this/error';
  * environment {@link #bind} gives.
  */
 export class FuncsExec {
-  /** @type {ReadonlyArray<FunctionExec>} The functions, translated. */
+  /** @type {ReadonlyArray<DefinitionExec>} The functions, translated. */
   #functions;
 
   /** @type {?FlanSpan} The span to report errors with. */
@@ -25,7 +33,8 @@ export class FuncsExec {
   /**
    * Constructs an instance.
    *
-   * @param {Array<FunctionExec>} functions The functions, translated, each
+   * @param {ReadonlyArray<DefinitionExec>} functions The functions (and
+   *   classes), translated, each
    *   with a name, no two with the same one.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.

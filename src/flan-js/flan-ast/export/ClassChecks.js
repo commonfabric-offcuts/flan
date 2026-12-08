@@ -6,7 +6,7 @@ import { FreeVariables } from '#x/FreeVariables';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
-/** @typedef {import('#x/Call').FlanNode} FlanNode */
+/** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /** @typedef {import('#x/Function').Function} FlanFunction */
 

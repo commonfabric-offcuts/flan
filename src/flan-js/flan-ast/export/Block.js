@@ -8,6 +8,8 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 /** @typedef {import('#x/Call').FlanStatement} FlanStatement */
 /** @typedef {import('#x/Function').Function} FlanFunction */
+
+/** @typedef {import('#x/Class').Class} Class */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 
 /**
@@ -56,7 +58,7 @@ export class Block extends FabricPickle {
   /** @type {ReadonlyArray<VarDef>} The variable definitions, in order. */
   #vars;
 
-  /** @type {ReadonlyArray<FlanFunction>} The functions, in order. */
+  /** @type {ReadonlyArray<FlanFunction|Class>} The functions, in order. */
   #funcs;
 
   /**
@@ -80,9 +82,9 @@ export class Block extends FabricPickle {
    *   `null` (the default) for a block with no breaker.
    * @param {Array<VarDef>} [vars] The variable definitions, in order,
    *   possibly none (the default).
-   * @param {Array<FlanFunction>} [funcs] The functions, in order, each with
-   *   a name, possibly none (the default). No name may be both a variable's
-   *   and a function's, nor any one's twice.
+   * @param {ReadonlyArray<FlanFunction|Class>} [funcs] The functions, each
+   *   with a name, and classes, in order, possibly none (the default). No
+   *   name may be both a variable's and a function's, nor any one's twice.
    */
   constructor(statements, result = null, span = null, breaker = null,
       vars = [], funcs = []) {
@@ -166,8 +168,8 @@ export class Block extends FabricPickle {
   }
 
   /**
-   * @returns {ReadonlyArray<FlanFunction>} The functions, in order, each
-   * with a name.
+   * @returns {ReadonlyArray<FlanFunction|Class>} The functions, each with
+   * a name, and classes, in order.
    */
   get funcs() {
     return this.#funcs;
@@ -258,8 +260,8 @@ export class Block extends FabricPickle {
    *   `null` (the default) for a block with no breaker.
    * @param {Array<VarDef>} [vars] The variable definitions, in order,
    *   possibly none (the default).
-   * @param {Array<FlanFunction>} [funcs] The functions, in order, each with
-   *   a name, possibly none (the default).
+   * @param {ReadonlyArray<FlanFunction|Class>} [funcs] The functions, each
+   *   with a name, and classes, in order, possibly none (the default).
    * @returns {Block} The instance.
    */
   static of(statements, result = null, span = null, breaker = null,

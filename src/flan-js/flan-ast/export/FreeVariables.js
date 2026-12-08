@@ -21,8 +21,8 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|FlanFunction|If|Import|Intrinsics|IsVoid|Literal
- *   |Loop|Program|Throw|Try|VarDef|VarRef|VarSet|VoidWrangler}
+ * @typedef {Apply|Block|Call|Class|FlanFunction|If|Import|Intrinsics|IsVoid
+ *   |Literal|Loop|Program|Throw|Try|VarDef|VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
