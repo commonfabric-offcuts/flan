@@ -72,7 +72,8 @@ export class AstReader {
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
-      'name doc? final? vars? construct? methods? funcs?')],
+      'name doc? final? vars? construct? methods? funcs? classVars? '
+      + 'staticMethods? staticFuncs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
@@ -393,15 +394,18 @@ export class AstReader {
   }
 
   /**
-   * Reads a `Class`'s `vars`: records of `name`, and optionally `opt`,
-   * `expr`, and `doc`, with no name twice.
+   * Reads a `Class`'s `vars` or `classVars`: records of `name`, and
+   * optionally `opt`, `expr`, and `doc`, with no name twice; `expr` is
+   * required of a class variable.
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
-   * @returns {Array<*>} The instance variables, as `Class.of()` takes them.
+   * @param {boolean} [isClassSide] Whether these are class variables.
+   * @returns {Array<*>} The variables, as `Class.of()` takes them.
    */
-  static #classVars(value, path) {
-    const expected = 'a non-empty `array` of instance variable records';
+  static #classVars(value, path, isClassSide = false) {
+    const what     = isClassSide ? 'class variable' : 'instance variable';
+    const expected = `a non-empty \`array\` of ${what} records`;
     const elements = AstReader.#elements(value, path, expected);
     const result   = [];
 
@@ -416,7 +420,8 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          'an instance variable record `{ name, opt?, expr?, doc? }`',
+          `a ${what} record \`{ name, opt?, expr${isClassSide ? '' : '?'}, `
+          + 'doc? }`',
           AstReader.#got(element));
       }
 
@@ -424,20 +429,22 @@ export class AstReader {
         if (!['doc', 'expr', 'name', 'opt'].includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
-            'no such field (an instance variable has `name`, `opt`, `expr`, '
-            + 'and `doc`)',
+            `no such field (a${isClassSide ? '' : 'n'} ${what} has \`name\`, `
+            + '`opt`, `expr`, and `doc`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
         }
       }
 
       const name = AstReader.#symbol(
-        AstReader.#required(element, 'name', here, 'instance variable'),
+        AstReader.#required(element, 'name', here, what),
         AstReader.#step(here, 'name'));
 
       /** @type {*} */
       const entry = { name };
       const opt   = element.getElseNull('opt');
-      const expr  = element.getElseNull('expr');
+      const expr  = isClassSide
+        ? AstReader.#required(element, 'expr', here, what)
+        : element.getElseNull('expr');
       const doc   = element.getElseNull('doc');
 
       if ((opt !== null)
@@ -857,8 +864,38 @@ export class AstReader {
           names.add(f.name);
         }
 
+        const classVars     = (get('classVars') === null)
+          ? []
+          : AstReader.#classVars(req('classVars'), at('classVars'), true);
+        const staticMethods = AstReader.#nodes(get('staticMethods'),
+          at('staticMethods'), 'namedFunction',
+          'a non-empty `array` of named `Function`s (or no such field)', true);
+        const staticFuncs   = AstReader.#nodes(get('staticFuncs'),
+          at('staticFuncs'), 'namedFunction',
+          'a non-empty `array` of named `Function`s (or no such field)', true);
+
+        // One namespace of bare names: the instance variables, the helper
+        // functions, the class variables, and the static helper functions.
+        for (const [field, list] of
+          /** @type {Array<[string, ReadonlyArray<*>]>} */ (
+            [['classVars', classVars], ['staticFuncs', staticFuncs]])) {
+          for (const [i, d] of list.entries()) {
+            if (names.has(d.name)) {
+              throw FlanAstErrors.declaredTwice(
+                FlanAstErrors.pathText(AstReader.#step(at(field), i)),
+                d.name);
+            }
+            names.add(d.name);
+          }
+        }
+
         return Class.of(name, vars, construct, /** @type {*} */ (methods),
-          /** @type {*} */ (funcs), span, flag('final'), doc());
+          /** @type {*} */ (funcs), span, flag('final'), doc(),
+          {
+            classVars,
+            staticMethods: /** @type {*} */ (staticMethods),
+            staticFuncs:   /** @type {*} */ (staticFuncs)
+          });
       }
 
       case 'Function': {

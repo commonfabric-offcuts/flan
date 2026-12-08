@@ -360,19 +360,27 @@ export class IgnoredResults {
           inner = { name: v.name, entry: null, parent: inner };
         }
 
-        for (const f of node.funcs) {
+        for (const f of [...node.funcs, ...node.staticFuncs]) {
           inner = { name: /** @type {string} */ (f.name), entry: null,
             parent: inner };
         }
 
-        for (let i = 0; i < node.vars.length; i++) {
-          const { expr } = node.vars[i];
+        for (const v of node.classVars) {
+          inner = { name: v.name, entry: null, parent: inner };
+        }
 
-          if (expr !== undefined) {
-            const found = visit(expr, null, inner, 'vars', i, 'expr');
+        for (const [field, vars] of
+          /** @type {Array<[string, ReadonlyArray<*>]>} */ (
+            [['vars', node.vars], ['classVars', node.classVars]])) {
+          for (let i = 0; i < vars.length; i++) {
+            const { expr } = vars[i];
 
-            if (found !== null) {
-              return found;
+            if (expr !== undefined) {
+              const found = visit(expr, null, inner, field, i, 'expr');
+
+              if (found !== null) {
+                return found;
+              }
             }
           }
         }
@@ -383,7 +391,11 @@ export class IgnoredResults {
           ?? IgnoredResults.#visitAll(node.methods, null,
             AstWalk.step(path, 'methods'), inner, span)
           ?? IgnoredResults.#visitAll(node.funcs, null,
-            AstWalk.step(path, 'funcs'), inner, span);
+            AstWalk.step(path, 'funcs'), inner, span)
+          ?? IgnoredResults.#visitAll(node.staticMethods, null,
+            AstWalk.step(path, 'staticMethods'), inner, span)
+          ?? IgnoredResults.#visitAll(node.staticFuncs, null,
+            AstWalk.step(path, 'staticFuncs'), inner, span);
       }
 
       case 'function': {

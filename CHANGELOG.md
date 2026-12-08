@@ -2,6 +2,25 @@ Changelog
 ==
 ## Unreleased
 
+* **Static members and metaclasses**: a class's body may hold static
+  members, each after the word `static` (now reserved), which always comes
+  first: class variables, `static const n = <expr>`, each with an
+  initializer, run once in order when the class statement is evaluated
+  (after its run's names are bound); static methods, `static public
+  origin() => ...`, the class object's own methods, a quoted name included
+  (`static public "op as from"(v)`); and static helper functions, `static
+  fn h(...)`. In static code `this` is the class; it names the class
+  variables and static helper functions bare, and names no instance
+  variable or helper function, and an object's code names no class variable
+  or static helper function. Every class, built-ins included, is the one
+  instance of its own metaclass, `C class` (`Int.class.name` is
+  `@"Int class"`), whose superclass is the metaclass of `C`'s superclass
+  (`Class` for `Base`'s), and which is of the class `Class`: so
+  `Class.class` is now `Class class`, not `Class`. A class variable read
+  before its initializer has run is a runtime error,
+  `core.problem.ClassVariableNotInitialized@1 { class, name }`. The `Class`
+  AST node gains `classVars`, `staticMethods`, and `staticFuncs`. A class
+  statement's metaclass takes the `iota` sequence number after its class's.
 * **Class getters and operators**: a class's public method may be named by
   a string literal, `public "get size"() => ...` or `public "op +"(other)
   => ...`, which gives a class getters (`p.size`) and the methods its

@@ -232,8 +232,8 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {boolean} Whether `this` may be used where the text being parsed
-   * is: in a class's constructor, methods, and helper functions (and the
-   * functions inside them), and nowhere else.
+   * is: in a class's constructor, methods, helper functions, and static
+   * members (and the functions inside them), and nowhere else.
    */
   #thisAllowed = false;
 
@@ -2953,8 +2953,11 @@ export class LanguageParser extends LanguageValueParser {
    * `const ?<name>`, with an optional initializer `= <expr>`; the
    * constructor, `constructor(<params>) <body>`, at most one; a public
    * method, `public <name>(<params>) <body>`; and a helper function, `fn
-   * <name>(<params>) <body>`. Each member but the constructor may have a doc
-   * comment. The class's name is declared as a function statement's is (in
+   * <name>(<params>) <body>`; and the static members, each one of the
+   * last three forms after the word `static`: a class variable, `static
+   * const <name> = <expr>` (whose initializer is required), a static method,
+   * and a static helper function. Each member but the constructor may have a
+   * doc comment. The class's name is declared as a function statement's is (in
    * the statement's own run, so the run may refer to it); the instance
    * variables and helper functions are declared in the class's body, for the
    * members after them; `this` may be used in the constructor, the methods,
@@ -3003,6 +3006,12 @@ export class LanguageParser extends LanguageValueParser {
     const methods    = [];
     /** @type {Array<FlanFunction>} */
     const funcs      = [];
+    /** @type {Array<*>} */
+    const classVars  = [];
+    /** @type {Array<FlanFunction>} */
+    const staticMeth = [];
+    /** @type {Array<FlanFunction>} */
+    const staticFns  = [];
     /** @type {?FlanFunction} */
     let   construct  = null;
     const outerThis  = this.#thisAllowed;
@@ -3032,7 +3041,23 @@ export class LanguageParser extends LanguageValueParser {
         const word      = (token.kind === 'word') ? token.text : null;
 
         if (word === VarDef.KEYWORD) {
-          vars.push(this.#parseInstanceVarRest(memberDoc));
+          vars.push(this.#parseInstanceVarRest(memberDoc, false));
+        } else if (word === Class.STATIC_KEYWORD) {
+          this._prot_endAtLineBreaks();
+
+          const next     = this._prot_next();
+          const nextWord = (next.kind === 'word') ? next.text : null;
+
+          if (nextWord === VarDef.KEYWORD) {
+            classVars.push(this.#parseInstanceVarRest(memberDoc, true));
+          } else if (nextWord === Class.PUBLIC_KEYWORD) {
+            staticMeth.push(this.#parseMemberRest(next, memberDoc, false));
+          } else if (nextWord === FunctionNode.KEYWORD) {
+            staticFns.push(this.#parseMemberRest(next, memberDoc, true));
+          } else {
+            throw this._prot_mismatch(next,
+              'a static member (`const`, `public`, or `fn`) after `static`');
+          }
         } else if ((word === Class.CONSTRUCTOR_WORD)
             && this._prot_peek().isPunctuation('(')) {
           if (docToken !== null) {
@@ -3048,8 +3073,8 @@ export class LanguageParser extends LanguageValueParser {
           funcs.push(this.#parseMemberRest(token, memberDoc, true));
         } else {
           throw this._prot_mismatch(token,
-            'a class member (`const`, `constructor`, `public`, or `fn`) or '
-            + '`}`');
+            'a class member (`const`, `constructor`, `public`, `fn`, or '
+            + '`static`) or `}`');
         }
 
         this._prot_consumePunctuation(';');
@@ -3061,8 +3086,13 @@ export class LanguageParser extends LanguageValueParser {
         this.#outerScopes.pop());
     }
 
-    const node = Class.of(name, vars, construct, methods, funcs,
-      this.#spanOf(first.position), isFinal, doc);
+    const hasStatics = (classVars.length !== 0) || (staticMeth.length !== 0)
+      || (staticFns.length !== 0);
+    const node       = Class.of(name, vars, construct, methods, funcs,
+      this.#spanOf(first.position), isFinal, doc,
+      hasStatics
+        ? { classVars, staticMethods: staticMeth, staticFuncs: staticFns }
+        : null);
 
     this.#functionStatements.add(node);
 
@@ -3072,16 +3102,22 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses an instance variable of a class's body, after its `const`:
    * `?` if it may hold `void`, its name, and an optional initializer, `=
-   * <expr>`. Its name is declared for the members after it.
+   * <expr>`; or a class variable, after its `static const`, the same but
+   * with its initializer required, in which `this` (the class) may be used.
+   * Its name is declared for the members after it.
    *
    * @param {?string} doc The text of its doc comment, or `null`.
-   * @returns {Class['vars'][number]} The instance variable.
+   * @param {boolean} isClassVar Whether it is a class variable.
+   * @returns {Class['vars'][number]} The variable.
    */
-  #parseInstanceVarRest(doc) {
+  #parseInstanceVarRest(doc, isClassVar) {
     this._prot_endAtLineBreaks();
 
     const opt       = this._prot_consumePunctuation('?') !== null;
     const nameToken = this._prot_next();
+
+    this.#checkStaticNotAfter(VarDef.KEYWORD, nameToken);
+
     const name      = this.#parameterNameOf(nameToken);
 
     if (this.#declared.has(name)) {
@@ -3102,18 +3138,35 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
       this._prot_tokenizer.atEnd();
 
-      const expr = this.expressionOf(this.parseExpression(true, '}'));
+      this.#thisAllowed = isClassVar;
+
+      let expr;
+
+      try {
+        expr = this.expressionOf(this.parseExpression(true, '}'));
+      } finally {
+        this.#thisAllowed = false;
+      }
 
       result.expr = opt ? this.#acceptVoid(expr) : expr;
+    } else if (isClassVar) {
+      throw FlanSyntaxError.classVarWithoutInitializer(name,
+        nameToken.location);
     }
 
     if (doc !== null) {
       result.doc = doc;
     }
 
-    this.#declared.set(name, opt
+    let kind = opt
       ? LanguageParser.#INSTANCE_OPT_DECLARATION
-      : LanguageParser.#INSTANCE_DECLARATION);
+      : LanguageParser.#INSTANCE_DECLARATION;
+
+    if (isClassVar) {
+      kind = LanguageParser.#CLASS_VAR_DECLARATION;
+    }
+
+    this.#declared.set(name, kind);
 
     return result;
   }
@@ -3142,6 +3195,8 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
 
       const next = this._prot_peek();
+
+      this.#checkStaticNotAfter(keyword.text, next);
 
       if ((next.kind === 'string') && !isHelper) {
         quotedName = this._prot_next();
@@ -3184,6 +3239,20 @@ export class LanguageParser extends LanguageValueParser {
     return (doc === null)
       ? func
       : FunctionNode.of(name, func.params, func.expr, func.span, doc);
+  }
+
+  /**
+   * Checks that the word `static` does not follow another word which begins
+   * a class member: `static`, when there, comes first (`static const`, not
+   * `const static`).
+   *
+   * @param {string} word The member's first word.
+   * @param {Token} next The token after it.
+   */
+  #checkStaticNotAfter(word, next) {
+    if ((next.kind === 'word') && (next.text === Class.STATIC_KEYWORD)) {
+      throw FlanSyntaxError.staticNotFirst(word, next.location);
+    }
   }
 
   /**
@@ -3849,7 +3918,8 @@ export class LanguageParser extends LanguageValueParser {
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)
-            || (token.text === Class.PUBLIC_KEYWORD)) {
+            || (token.text === Class.PUBLIC_KEYWORD)
+            || (token.text === Class.STATIC_KEYWORD)) {
           throw FlanSyntaxError.classWordMisplaced(token.text, token.location);
         } else if (token.text === LanguageParser.#VOID_WORD) {
           // `void` as an expression produces `void`: the empty block.
@@ -4834,6 +4904,12 @@ export class LanguageParser extends LanguageValueParser {
   static #INSTANCE_OPT_DECLARATION = 'instance?';
 
   /**
+   * @type {string} What {@link #declared} notes for a class variable
+   * (`static const`).
+   */
+  static #CLASS_VAR_DECLARATION = 'classVar';
+
+  /**
    * @type {string} What declares a name, as {@link #declared} notes it, for
    * a `let ?`, whose variable may hold `void`.
    */
@@ -4866,6 +4942,7 @@ export class LanguageParser extends LanguageValueParser {
     [VarDef.KEYWORD,                          'const'],
     [LanguageParser.#FUNCTION_DECLARATION,    'function'],
     [LanguageParser.#CLASS_DECLARATION,       'class'],
+    [LanguageParser.#CLASS_VAR_DECLARATION,   'class variable'],
     [LanguageParser.#IMPORT_DECLARATION,      'import'],
     [LanguageParser.#NAMESPACE_DECLARATION,   'import'],
     [LanguageParser.#PARAMETER_DECLARATION,   'parameter'],

@@ -57,16 +57,17 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# A class's class is `Class`, which is its own class. The classes of objects
+# A class's class is its metaclass, whose class is `Class` (so `Class`'s
+# class is `Class class`, whose class is `Class`). The classes of objects
 # (`Class` included) are under `Object`; `Object` and `Value` are under
 # `Base`, which has no superclass.
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Class } from core:base; stdout.class.class == Class; Class.class == Class; Class.class.class.name; Function.superclass == Object; Class.superclass == Object; [Object.superclass == Base, Value.superclass == Base]; Base.superclass ?? @none'
+  'import { Class } from core:base; stdout.class.class.class == Class; Class.class.class == Class; Class.class.name; Function.superclass == Object; Class.superclass == Object; [Object.superclass == Base, Value.superclass == Base]; Base.superclass ?? @none'
 true
 true
-@Class
+@"Class class"
 true
 true
 [true,true]

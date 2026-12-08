@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricObject, FabricUserObject
+  BaseFabricValue, FabricObject, FabricUserClass, FabricUserObject
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
@@ -182,17 +182,19 @@ export class MethodCaller {
 
   /**
    * Gets a method of an object of a user-defined class, by this caller's
-   * name, if the receiver is such an object and its class has the method:
-   * whatever the form, as a class may define a getter (`get <name>`) and
-   * the methods of the bracket, slice, and call forms (`op []`, `op ()`,
-   * and the like) as well as plain methods.
+   * name, if the receiver is such an object and its class has the method;
+   * or a static method of a user-defined class, if the receiver is such a
+   * class and has it: whatever the form, as a class may define a getter
+   * (`get <name>`) and the methods of the bracket, slice, and call forms
+   * (`op []`, `op ()`, and the like) as well as plain methods.
    *
    * @param {BaseFabricValue} receiver The receiver.
    * @returns {?import('@this/data-model').FabricFunction} The method, or
    *   `null`.
    */
   #userMethodElseNull(receiver) {
-    return (receiver instanceof FabricUserObject)
+    return ((receiver instanceof FabricUserObject)
+        || (receiver instanceof FabricUserClass))
       ? receiver.methodElseNull(this.#name)
       : null;
   }

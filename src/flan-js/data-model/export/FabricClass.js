@@ -1,4 +1,5 @@
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanInternalError, FlanRuntimeError }
+  from '@this/error';
 
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricIota } from '#x/FabricIota';
@@ -25,6 +26,15 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * `iota`s, is made here, and registered with `BaseFabricValue` by type name
  * (whose `get class` finds it there), since this module cannot import every
  * value class.
+ *
+ * Every class but a metaclass has a **metaclass**, a class of its own of
+ * which it is the one instance (its `.class`), as in Smalltalk-80: the
+ * metaclass of `C` is named `C class`, and its superclass is the metaclass
+ * of `C`'s superclass, or `Class` for the root's. A metaclass is itself a
+ * class, of the class `Class`, and has no metaclass. A built-in class's
+ * metaclass is made when first asked for, with a fixed sequence number (see
+ * {@link #METACLASS_SEQUENCES}); a user-defined class's, with the class,
+ * with an `iota` from the vat which made the class.
  */
 export class FabricClass extends FabricObject {
   /** @type {string} The class's name. */
@@ -34,18 +44,38 @@ export class FabricClass extends FabricObject {
   #superclass;
 
   /**
+   * @type {?FabricClass} The metaclass, or `null` if it is not made yet (a
+   * built-in class's), or for a metaclass, which has none.
+   */
+  #metaclass = null;
+
+  /**
+   * @type {?FabricClass} For a metaclass, its one instance, the class whose
+   * metaclass it is; `null` for any other class.
+   */
+  #instance = null;
+
+  /**
    * Constructs an instance. Classes are made only by this class's statics
-   * and {@link FabricClass.define}.
+   * and {@link FabricClass.define}, and as a user-defined class's by its
+   * own (`FabricUserClass`).
    *
    * @param {FabricIota} iota The class's `iota`, whose name is the class's.
    * @param {string} className The class's name.
    * @param {?FabricClass} superclass The superclass, or `null` for the root.
+   * @param {?FabricIota} [metaclassIota] The `iota` of the class's
+   *   metaclass, to make it now (a user-defined class's), or `null` to make
+   *   it when it is first asked for (a built-in class's).
    */
-  constructor(iota, className, superclass) {
+  constructor(iota, className, superclass, metaclassIota = null) {
     super(iota);
 
     this.#className  = className;
     this.#superclass = superclass;
+
+    if (metaclassIota !== null) {
+      this.#metaclass = FabricClass.#metaclassFor(this, metaclassIota);
+    }
   }
 
   //
@@ -55,6 +85,45 @@ export class FabricClass extends FabricObject {
   /** @returns {string} The class's name, as a plain JS string. */
   get classNameString() {
     return this.#className;
+  }
+
+  /**
+   * @override
+   * @returns {string} The name of this class's class: its metaclass's, or
+   * `Class` for a metaclass.
+   */
+  get className() {
+    return FabricClass.classOf(this).#className;
+  }
+
+  /** @returns {boolean} Whether this class is a metaclass. */
+  get isMetaclass() {
+    return this.#instance !== null;
+  }
+
+  /**
+   * @returns {FabricClass} This class's metaclass, of which it is the one
+   * instance. A metaclass has none.
+   */
+  get metaclass() {
+    if (this.#metaclass === null) {
+      if (this.#instance !== null) {
+        throw FlanInternalError.unexpectedState('a metaclass has no metaclass');
+      }
+
+      const sequence =
+        FabricClass.#METACLASS_SEQUENCES.get(this.iota.sequence);
+
+      if (sequence === undefined) {
+        throw FlanInternalError.unexpectedState(
+          `no metaclass sequence for class \`${this.#className}\``);
+      }
+
+      this.#metaclass = FabricClass.#metaclassFor(this,
+        new FabricIota(sequence, FabricClass.#metaclassNameOf(this)));
+    }
+
+    return this.#metaclass;
   }
 
   /** @returns {?FabricClass} The superclass, or `null` for the root. */
@@ -82,6 +151,15 @@ export class FabricClass extends FabricObject {
     }
 
     return false;
+  }
+
+  /**
+   * @override
+   * @returns {FabricClass} The model method `get class`: this class's class,
+   * its metaclass, or `Class` for a metaclass.
+   */
+  ['_model_get class']() {
+    return FabricClass.classOf(this);
   }
 
   /**
@@ -159,6 +237,19 @@ export class FabricClass extends FabricObject {
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
 
+  /**
+   * @type {ReadonlyMap<bigint, bigint>} The sequence numbers of the built-in
+   * classes' metaclasses, by their classes' sequence numbers: after those of
+   * all the built-in objects and classes before them, in the order of their
+   * classes' numbers (see "Built-in objects' sequence numbers" in
+   * `docs/development/implementation-notes.md`).
+   */
+  static #METACLASS_SEQUENCES = new Map([
+    -6n, -7n, -8n, -9n, -10n, -11n, -12n, -13n, -17n, -22n,
+    -25n, -26n, -27n, -28n, -29n, -30n, -31n, -32n, -33n, -34n, -35n, -36n,
+    -37n, -38n, -39n, -40n
+  ].map((n, i) => [n, -41n - BigInt(i)]));
+
   /** @type {FabricClass} The root class, `Base`. */
   static BASE = new FabricClass(new FabricIota(-6n, 'Base'), 'Base', null);
 
@@ -226,7 +317,10 @@ export class FabricClass extends FabricObject {
    * @returns {FabricClass} Its class.
    */
   static classOf(value) {
-    if (value instanceof FabricObject) {
+    if (value instanceof FabricClass) {
+      // A class's class is its metaclass; a metaclass's is `Class`.
+      return (value.#instance === null) ? value.metaclass : FabricClass.CLASS;
+    } else if (value instanceof FabricObject) {
       // An object of a user-defined class knows its class (`userClass`);
       // any other's is its JS class's static `CLASS`.
       const own = /** @type {{ userClass?: FabricClass }} */ (value).userClass;
@@ -298,6 +392,33 @@ export class FabricClass extends FabricObject {
 
     return new FabricClass(
       new FabricIota(sequence, className), className, FabricClass.OBJECT);
+  }
+
+  /**
+   * Makes a class's metaclass.
+   *
+   * @param {FabricClass} cls The class.
+   * @param {FabricIota} iota The metaclass's `iota`.
+   * @returns {FabricClass} The metaclass.
+   */
+  static #metaclassFor(cls, iota) {
+    const superclass = cls.#superclass;
+    const meta       = new FabricClass(iota, FabricClass.#metaclassNameOf(cls),
+      (superclass === null) ? FabricClass.CLASS : superclass.metaclass);
+
+    meta.#instance = cls;
+
+    return meta;
+  }
+
+  /**
+   * Gets the name of a class's metaclass: the class's name, then ` class`.
+   *
+   * @param {FabricClass} cls The class.
+   * @returns {string} The name.
+   */
+  static #metaclassNameOf(cls) {
+    return `${cls.#className} class`;
   }
 
   static {

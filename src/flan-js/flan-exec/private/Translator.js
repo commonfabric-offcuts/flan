@@ -633,13 +633,26 @@ export class Translator {
         FunctionNode.of(null, params, body, ctor.span), path));
     }
 
-    const methods = node.methods.map((m) =>
-      /** @type {FunctionExec} */ (this.translateExpression(m, path)));
-    const helpers = node.funcs.map((f) =>
-      /** @type {FunctionExec} */ (this.translateExpression(f, path)));
+    const functionsOf = (/** @type {ReadonlyArray<FlanFunction>} */ list) =>
+      list.map((f) =>
+        /** @type {FunctionExec} */ (this.translateExpression(f, path)));
+    const methods = functionsOf(node.methods);
+    const helpers = functionsOf(node.funcs);
+    const statics = node.hasStatics
+      ? {
+        vars: node.classVars.map((v) => ({
+          name: v.name,
+          opt:  v.opt ?? false,
+          init: this.translateExpression(
+            /** @type {FlanExpression} */ (v.expr), path)
+        })),
+        methods: functionsOf(node.staticMethods),
+        helpers: functionsOf(node.staticFuncs)
+      }
+      : null;
 
     return new ClassExec(node.name, vars, construct, methods, helpers,
-      node.isFinal, span);
+      node.isFinal, span, statics);
   }
 
   /**

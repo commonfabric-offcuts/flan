@@ -757,9 +757,9 @@ parsed class, after the [results which go nowhere](#syntax-error-catalog)
 are, and are what the [AST reader](#flan-ast-errors) reports of a class
 given as data too.
 
-* ``Cannot use `this` except in a class's constructor, methods, and helper
-  functions.`` -- `this` anywhere else, an instance variable's initializer
-  included. Located at the word.
+* ``Cannot use `this` except in a class's constructor, methods, helper
+  functions, and static members.`` -- `this` anywhere else, an instance
+  variable's initializer included. Located at the word.
 * ``Cannot use `class` except to begin a class statement.``, and likewise
   for `final`; ``Cannot use `public` except to begin a method in a class's
   body.`` -- the word where an expression is read. Located at the word.
@@ -1200,13 +1200,20 @@ evaluated:
 * ``Cannot make an instance of class `<class>` with `new`.`` -- A `new` of a
   class which makes no instances that way (see
   [construction](../runtime/class.md#construction)): an abstract class
-  (`Base`, `Value`, `Object`), a data type's class, or a class of objects
-  only the system makes. Its problem is
+  (`Base`, `Value`, `Object`), a data type's class, a class of objects
+  only the system makes, or a metaclass. Its problem is
   `core.problem.NotConstructable@1 { class }`. A class which does make
   instances checks its arguments as any method does: `new Error(...)`'s are
   the method `op new`'s, reported as ``Argument 1 of `."op new"()` ...``,
   ``Method `."op new"()` takes 1 argument; got 0.``, and the keyword
   arguments' errors.
+* ``Cannot use class variable `<name>` of class `<class>` before it is
+  initialized.`` -- A reference to a [class
+  variable](./classes.md#class-variables) before its initializer has run,
+  from code which an earlier initializer called (located at the
+  reference). Its problem is
+  `core.problem.ClassVariableNotInitialized@1 { class, name }`, both
+  symbols.
 * When the receiver is an [`object`](../runtime/object.md), a method it
   lacks is reported of the object, by its name, and not of its type, since
   which methods an object has is a matter of the object:

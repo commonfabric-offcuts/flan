@@ -56,7 +56,8 @@ $ fvi --no-read --write-format=compact 'import { Iota } from core:base; const va
 [[true,false,false,false,false],[false,true,false,false,false],[false,false,true,false,false],[false,false,false,true,false],[false,false,false,false,true],[true,true,true,false,false],[false,false,false,true,true],[true,true,true,true,true]]
 --
 
-# A class is an object of class `Class`, so an instance of `Object`.
+# A class is an object, an instance of `Class` (through its metaclass), so an
+# instance of `Object`.
 $ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int instanceof Class, Int instanceof Object, Int instanceof Value, Int instanceof Int]'
 [true,true,false,false]
 --

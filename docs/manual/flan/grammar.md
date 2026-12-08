@@ -34,7 +34,7 @@ list of them; the implementation's list is checked against it.
 | Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void` |
 | Statements and keyword forms | `import`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
-| Construction and classes | `new`, `class`, `final`, `public`, `this` |
+| Construction and classes | `new`, `class`, `final`, `public`, `static`, `this` |
 | Operator words | `as`, `instanceof` |
 
 ## Productions
@@ -61,6 +61,10 @@ member         ::= "const" "?"? identifier ("=" expression)?
                  | "constructor" "(" params? ")" block
                  | "public" name "(" params? ")" (block | "=>" result)
                  | "fn" identifier "(" params? ")" (block | "=>" result)
+                 | "static" "const" "?"? identifier "=" expression
+                 | "static" "public" name "(" params? ")" (block | "=>" result)
+                 | "static" "fn" identifier "(" params? ")"
+                   (block | "=>" result)
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr | tryExpr | throwExpr
@@ -286,12 +290,12 @@ nothing else (with nothing after it in the statement, and not in
 parentheses), and is that rather than an `expression`.
 A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
 `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return`,
-`try`, `catch`, `finally`, `throw`, `new`, `class`, `final`, `public`, or
-`this`, nor a
+`try`, `catch`, `finally`, `throw`, `new`, `class`, `final`, `public`,
+`static`, or `this`, nor a
 word the value syntax reserves, in an expression and as a `declaration`'s
 name alike. A `primary` which is `this` is in a `classStmt`'s
-`constructor`, `public`, or `fn` member (a `functionExpr` in between
-included), and nowhere else. A `classStmt` stands where a `functionStmt`
+`constructor`, `public`, or `fn` member, or in any `static` member (a
+`functionExpr` in between included), and nowhere else. A `classStmt` stands where a `functionStmt`
 may; its `member`s are each on a line of their own or ended by a `;`
 (their line breaks end them as a statement's do), at most one is a
 `constructor`, and a `constructor` member is the word `constructor`

@@ -1601,6 +1601,20 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A reference to a class variable before its initializer has run: from
+   * code an earlier class variable's initializer (or another class's, in the
+   * same run of definitions) called.
+   *
+   * @param {string} className The class's name.
+   * @param {string} name The class variable's name.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static classVariableNotInitialized(className, name) {
+    return FlanRuntimeError.ofProblem('ClassVariableNotInitialized',
+      { class: className, name });
+  }
+
+  /**
    * A variable reference whose name is not bound in the environment the
    * expression is evaluated in.
    *

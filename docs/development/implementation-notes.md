@@ -251,6 +251,17 @@ changes no existing number or case:
   (`-29`), `Float` (`-30`), `Hash` (`-31`), `Int` (`-32`), `Null` (`-33`),
   `Pickle` (`-34`), `Quant` (`-35`), `Record` (`-36`), `String` (`-37`),
   `Symbol` (`-38`), `Undefined` (`-39`), and `Iota` (`-40`).
+* Then the built-in classes' metaclasses, in the order of their classes'
+  numbers (each made when first asked for, with its number): `Base class`
+  (`-41`), `Class class` (`-42`), `Function class` (`-43`), `OutputStream
+  class` (`-44`), `InputStream class` (`-45`), `Intrinsics class` (`-46`),
+  `Breaker class` (`-47`), `FileSystem class` (`-48`), `Terminal class`
+  (`-49`), `Error class` (`-50`), `Value class` (`-51`), `Object class`
+  (`-52`), `Array class` (`-53`), `Blob class` (`-54`), `Boolean class`
+  (`-55`), `Float class` (`-56`), `Hash class` (`-57`), `Int class` (`-58`),
+  `Null class` (`-59`), `Pickle class` (`-60`), `Quant class` (`-61`),
+  `Record class` (`-62`), `String class` (`-63`), `Symbol class` (`-64`),
+  `Undefined class` (`-65`), and `Iota class` (`-66`).
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS

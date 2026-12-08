@@ -22,6 +22,11 @@ import { FlanRuntimeError } from '@this/error';
  * the internal objects that `Translator` makes from a parsed program or
  * expression; the block which holds one evaluates what follows in the
  * environment {@link #bind} gives.
+ *
+ * A class with a static side has it set up once all the names are bound,
+ * so that its static code sees them all, the class's own included: first
+ * every such class's static methods and helper functions, and then, class
+ * by class in order, the class variables' initializers (see `ClassExec`).
  */
 export class FuncsExec {
   /** @type {ReadonlyArray<DefinitionExec>} The functions, translated. */
@@ -29,6 +34,12 @@ export class FuncsExec {
 
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
+
+  /**
+   * @type {ReadonlyArray<number>} The indexes in {@link #functions} of the
+   * classes with a static side to set up.
+   */
+  #classSides;
 
   /**
    * Constructs an instance.
@@ -40,8 +51,11 @@ export class FuncsExec {
    *   with any path it inherits filled in, or `null` if it has none.
    */
   constructor(functions, span) {
-    this.#functions = Object.freeze([...functions]);
-    this.#span      = span;
+    this.#functions  = Object.freeze([...functions]);
+    this.#span       = span;
+    this.#classSides = Object.freeze(this.#functions
+      .map((f, i) => ((/** @type {*} */ (f)).hasClassSide === true) ? i : -1)
+      .filter((i) => (i >= 0)));
     Object.freeze(this);
   }
 
@@ -63,13 +77,42 @@ export class FuncsExec {
         result = result.with(/** @type {string} */ (f.name),
           f.makeFunction(env, scope));
       }
+
+      scope.env = result;
+
+      if (this.#classSides.length !== 0) {
+        this.#setUpClassSides(result);
+      }
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
 
-    scope.env = result;
-
     return result;
+  }
+
+  /**
+   * Sets up the static sides of the classes which have them, once all the
+   * names are bound: each one's static methods and helper functions, and
+   * then each one's class variables.
+   *
+   * @param {Environment} env The environment the names are bound in.
+   */
+  #setUpClassSides(env) {
+    /** @type {Array<() => void>} */
+    const inits = [];
+
+    for (const i of this.#classSides) {
+      const cls  = /** @type {ClassExec} */ (this.#functions[i]);
+      const init = cls.setUpClassSide(env.lookup(cls.name), env);
+
+      if (init !== null) {
+        inits.push(init);
+      }
+    }
+
+    for (const init of inits) {
+      init();
+    }
   }
 
   static {

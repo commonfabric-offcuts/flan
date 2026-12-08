@@ -65,6 +65,8 @@ The specification is in these pages, in this order:
   * [The constructor](./classes.md#the-constructor)
   * [Methods](./classes.md#methods)
   * [Helper functions](./classes.md#helper-functions)
+  * [Static members](./classes.md#static-members)
+  * [The class as an object](./classes.md#the-class-as-an-object)
 * [Doc comments](./doc-comments.md)
 * [Expressions](./expressions.md)
   * [Getter calls, method calls, bracket forms, and
