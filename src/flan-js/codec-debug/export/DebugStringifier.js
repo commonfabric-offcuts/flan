@@ -52,13 +52,16 @@ export class DebugStringifier {
    * @param {number} [indent] The number of spaces per level of the indented
    *   form, a positive integer. Default
    *   {@link DebugStringifier.DEFAULT_INDENT}.
+   * @param {boolean} [showsState] Whether to write an object's state (a
+   *   user-defined class's object's instance variables) after its
+   *   identity, as a host's own rendering of results does. Default `false`.
    * @returns {string} The text, with no trailing newline.
    */
   static stringify(value, format = DebugStringifier.INDENTED,
-      indent = DebugStringifier.DEFAULT_INDENT) {
+      indent = DebugStringifier.DEFAULT_INDENT, showsState = false) {
     const out = new TextSink();
 
-    DebugStringifier.#write(value, format, out, indent);
+    DebugStringifier.#write(value, format, out, indent, showsState);
     return out.text;
   }
 
@@ -72,13 +75,16 @@ export class DebugStringifier {
    * @param {number} [indent] The number of spaces per level of the indented
    *   form, a positive integer. Default
    *   {@link DebugStringifier.DEFAULT_INDENT}.
+   * @param {boolean} [showsState] Whether to write an object's state (a
+   *   user-defined class's object's instance variables) after its
+   *   identity, as a host's own rendering of results does. Default `false`.
    * @returns {ReadonlyArray<Span>} The spans.
    */
   static spans(value, format = DebugStringifier.INDENTED,
-      indent = DebugStringifier.DEFAULT_INDENT) {
+      indent = DebugStringifier.DEFAULT_INDENT, showsState = false) {
     const out = new SpanSink();
 
-    DebugStringifier.#write(value, format, out, indent);
+    DebugStringifier.#write(value, format, out, indent, showsState);
     return out.spans;
   }
 
@@ -96,14 +102,17 @@ export class DebugStringifier {
    * @param {number} [indent] The number of spaces per level of the indented
    *   form, a positive integer. Default
    *   {@link DebugStringifier.DEFAULT_INDENT}.
+   * @param {boolean} [showsState] Whether to write an object's state (a
+   *   user-defined class's object's instance variables) after its
+   *   identity, as a host's own rendering of results does. Default `false`.
    */
   static write(value, format, out,
-      indent = DebugStringifier.DEFAULT_INDENT) {
+      indent = DebugStringifier.DEFAULT_INDENT, showsState = false) {
     if (typeof out?.emit !== 'function') {
       throw FlanArgError.mustBe('out', 'IntfOutputSink');
     }
 
-    DebugStringifier.#write(value, format, out, indent);
+    DebugStringifier.#write(value, format, out, indent, showsState);
   }
 
   /**
@@ -114,16 +123,20 @@ export class DebugStringifier {
    * @param {IntfOutputSink} out Where to write.
    * @param {number} indent The number of spaces per level of the indented
    *   form.
+   * @param {boolean} showsState Whether to write an object's state (a
+   *   user-defined class's object's instance variables) after its
+   *   identity, as a host's own rendering of results does.
    * @throws {FlanArgError} Thrown if the format is not one of
    *   {@link #FORMATS}.
    */
-  static #write(value, format, out, indent) {
+  static #write(value, format, out, indent, showsState) {
     if (!DebugStringifier.FORMATS.includes(format)) {
       throw FlanArgError.unknownFormat(format);
     }
 
     const writer =
-      new Fval1Writer(out, Infinity, DebugStringifier.#tagText, true);
+      new Fval1Writer(out, Infinity, DebugStringifier.#tagText, true,
+        showsState);
 
     if (format === DebugStringifier.COMPACT) {
       writer.writeCompact(value);

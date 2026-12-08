@@ -13,7 +13,7 @@ import { PrintFormat } from '#x/PrintFormat';
 /** @typedef {import('@this/output').IntfOutputSink} IntfOutputSink */
 /**
  * @typedef {{ format: string, indented: boolean, prefixed: boolean,
- *   indent?: number }} TypeFormat
+ *   indent?: number, showsState?: boolean }} TypeFormat
  * What says how a value is written: a `PrintFormat`, or anything with its
  * properties; with no `indent`, the indented layout has
  * `PrintFormat.DEFAULT_INDENT` spaces per level.
@@ -189,7 +189,7 @@ export class ValueFormatter {
       case PrintFormat.DEBUG: {
         return DebugStringifier.spans(value, indented
           ? Fval1Stringifier.INDENTED
-          : Fval1Stringifier.COMPACT, indent);
+          : Fval1Stringifier.COMPACT, indent, format.showsState ?? false);
       }
 
       default: {
@@ -227,7 +227,7 @@ export class ValueFormatter {
       case PrintFormat.DEBUG: {
         return DebugStringifier.stringify(value, indented
           ? Fval1Stringifier.INDENTED
-          : Fval1Stringifier.COMPACT, indent);
+          : Fval1Stringifier.COMPACT, indent, format.showsState ?? false);
       }
 
       default: {
@@ -272,7 +272,7 @@ export class ValueFormatter {
       case PrintFormat.DEBUG: {
         DebugStringifier.write(value, indented
           ? Fval1Stringifier.INDENTED
-          : Fval1Stringifier.COMPACT, out, indent);
+          : Fval1Stringifier.COMPACT, out, indent, format.showsState ?? false);
         return;
       }
 

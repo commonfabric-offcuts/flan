@@ -49,6 +49,12 @@ export class FlanRunner {
    */
   static #ENDED_SOURCE = Object.freeze({ read: () => 0 });
 
+  /**
+   * @type {PrintFormat} The format `--eval` prints the program's value in:
+   * the default (`debug`, indented), showing an object's state.
+   */
+  static #RESULT_FORMAT = PrintFormat.DEFAULT.withState();
+
   /** @type {CliTool} The tool, for usage errors and `--tty`. */
   static #TOOL = new CliTool('flan');
 
@@ -380,8 +386,9 @@ failed as it ran; 2 for a usage error.`;
 
     // With `--eval`, the program's value, if it produces one, is printed to
     // `stdout` as the program's own `core.dataFormats.debug.write(stdout, v)`
-    // would with no options: the expression's, or the block's (its `=>`
-    // result). A program run from a file prints only what it prints itself.
+    // would with no options, except that an object of a user-defined class
+    // shows its state (the host's own rendering, as tooling, may): the
+    // expression's, or the block's (its `=>` result). A program run from a file prints only what it prints itself.
     // The files the program opened and left open are closed when it ends,
     // however it ends. A call of `exit.break(...)` ends it at once, with the
     // status given (and prints no value).
@@ -391,7 +398,7 @@ failed as it ran; 2 for a usage error.`;
       const value = prepared.evaluateElseNull(env);
 
       if (evaluate && (value !== null)) {
-        stdout.printValue(value, PrintFormat.DEFAULT);
+        stdout.printValue(value, FlanRunner.#RESULT_FORMAT);
       }
     } catch (e) {
       const status = vat.exitStatusOf(e);

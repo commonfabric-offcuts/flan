@@ -469,7 +469,9 @@ export class FviRunner {
    * format) a program would hand to a data format's `write()` to print as
    * the results are printed; the record becomes a format and then a printer
    * exactly as a program's would (`PrintFormat.fromOptions()`, and a
-   * `ValuePrinter`). The one thing this can find wrong is a palette that
+   * `ValuePrinter`), but for one thing a program cannot ask for: the `debug`
+   * format shows an object's state (`PrintFormat#withState()`), the host's
+   * own rendering being tooling. The one thing this can find wrong is a palette that
    * names `border` with no width to draw it at, a usage error.
    *
    * @param {Options} options The options.
@@ -488,7 +490,7 @@ export class FviRunner {
         queryBackground
       });
 
-      return new ValuePrinter(PrintFormat.fromOptions(record, null, 'print'));
+      return new ValuePrinter(PrintFormat.fromOptions(record, null, 'print').withState());
     } catch (e) {
       if (e instanceof FlanRuntimeError) {
         return CommandLine.TOOL.usageError(io, `--tty: ${e.message}`);

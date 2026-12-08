@@ -57,6 +57,14 @@ export class PrintFormat {
   #unspecified;
 
   /**
+   * @type {boolean} Whether the `debug` format shows an object's state (a
+   * user-defined class's object's instance variables): a host's own
+   * rendering of results may ({@link #withState}); what a program writes
+   * does not.
+   */
+  #showsState;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} format The format, one of {@link PrintFormat.FORMATS}.
@@ -75,10 +83,13 @@ export class PrintFormat {
    * @param {number} [indent] The number of spaces per level of the indented
    *   layout, {@link PrintFormat.MIN_INDENT} through
    *   {@link PrintFormat.MAX_INDENT}.
+   * @param {boolean} [showsState] Whether the `debug` format shows an
+   *   object's state: see {@link #withState}. Default `false`.
    */
   constructor(format, indented, prefixed, style = null,
       width = PrintFormat.UNLIMITED_WIDTH, incrementalWrites = false,
-      unspecified = [], indent = PrintFormat.DEFAULT_INDENT) {
+      unspecified = [], indent = PrintFormat.DEFAULT_INDENT,
+      showsState = false) {
     if (!PrintFormat.FORMATS.includes(format)) {
       throw FlanArgError.mustBeOneOf('format', PrintFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
@@ -106,6 +117,8 @@ export class PrintFormat {
         && (indent >= PrintFormat.MIN_INDENT)
         && (indent <= PrintFormat.MAX_INDENT))) {
       throw FlanArgError.mustBe('indent', 'integer in range');
+    } else if (typeof showsState !== 'boolean') {
+      throw FlanArgError.mustBe('showsState', 'boolean');
     }
 
     this.#format   = format;
@@ -114,6 +127,8 @@ export class PrintFormat {
     this.#style    = style;
     this.#width    = width;
     this.#indent   = indent;
+
+    this.#showsState        = showsState;
 
     this.#incrementalWrites = incrementalWrites;
     this.#unspecified       = Object.freeze([...unspecified]);
@@ -153,6 +168,14 @@ export class PrintFormat {
   /** @returns {boolean} Whether the output has the format's prefix. */
   get prefixed() {
     return this.#prefixed;
+  }
+
+  /**
+   * @returns {boolean} Whether the `debug` format shows an object's state:
+   * see {@link #withState}.
+   */
+  get showsState() {
+    return this.#showsState;
   }
 
   /**
@@ -204,7 +227,26 @@ export class PrintFormat {
     }
 
     return new PrintFormat(this.#format, this.#indented, this.#prefixed,
-      newStyle, newWidth, this.#incrementalWrites, [], this.#indent);
+      newStyle, newWidth, this.#incrementalWrites, [], this.#indent,
+      this.#showsState);
+  }
+
+  /**
+   * Gets this format showing, in the `debug` format, an object's state: the
+   * instance variables of an object of a user-defined class, as
+   * `#object(<name>) { <name>: <value>, ... }`. Only a host's own rendering
+   * of results (the value `flan --eval` prints, what `fvi` writes) asks for
+   * this, as tooling; no option of a program's gives it, so what a program
+   * writes shows an object as `#object(<name>)` only.
+   *
+   * @returns {PrintFormat} The format, showing state.
+   */
+  withState() {
+    return this.#showsState
+      ? this
+      : new PrintFormat(this.#format, this.#indented, this.#prefixed,
+        this.#style, this.#width, this.#incrementalWrites,
+        [...this.#unspecified], this.#indent, true);
   }
 
   //

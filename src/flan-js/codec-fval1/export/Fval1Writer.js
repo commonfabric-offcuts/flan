@@ -1,4 +1,4 @@
-import { BaseFabricValue } from '@this/data-model';
+import { BaseFabricValue, FabricRecord } from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
 import {
@@ -53,6 +53,13 @@ export class Fval1Writer {
   #writesIdentity;
 
   /**
+   * @type {boolean} Whether to write an object's state, after its identity,
+   * if it has one to show (an object of a user-defined class): see the
+   * constructor.
+   */
+  #writesState;
+
+  /**
    * @type {string} One level of indentation of the indented form, as set by
    * {@link #writeIndented}.
    */
@@ -80,13 +87,21 @@ export class Fval1Writer {
    *   if it has no name, and an `object` as `#object(...)` with its
    *   `iota`'s name or number likewise. Default `false`, FVAL1's, which
    *   throws a runtime error for one.
+   * @param {boolean} [writesState] Whether, writing an object of a
+   *   user-defined class (one with `stateEntries`), to write after its
+   *   identity its state, as a record of its instance variables:
+   *   `#object(<name>) { ... }`. Default `false`: a host's
+   *   own rendering of results (tooling) shows it; a program's own `debug`
+   *   rendering does not.
    */
   constructor(out, maxDepth = FormatLimits.MAX_DEPTH,
-      tagText = Fval1Writer.#fval1TagText, writesIdentity = false) {
+      tagText = Fval1Writer.#fval1TagText, writesIdentity = false,
+      writesState = false) {
     this.#out            = out;
     this.#maxDepth       = maxDepth;
     this.#tagText        = tagText;
     this.#writesIdentity = writesIdentity;
+    this.#writesState    = writesState;
   }
 
   //
@@ -148,6 +163,11 @@ export class Fval1Writer {
    */
   #compact(value, levels) {
     const out = this.#out;
+
+    if (this.#writesState && Fval1Writer.#hasState(value)) {
+      this.#stateful(value, null, levels);
+      return;
+    }
 
     switch (value.typeName) {
       case 'array': {
@@ -246,6 +266,11 @@ export class Fval1Writer {
    */
   #indented(value, indent, levels) {
     const out = this.#out;
+
+    if (this.#writesState && Fval1Writer.#hasState(value)) {
+      this.#stateful(value, indent, levels);
+      return;
+    }
 
     switch (value.typeName) {
       case 'array': {
@@ -609,6 +634,34 @@ export class Fval1Writer {
   }
 
   /**
+   * Writes an object of a user-defined class with its state: its identity,
+   * then a record of its instance variables (those holding `void` left
+   * out).
+   *
+   * @param {*} value The object.
+   * @param {?string} indent The indentation of the value's nesting level, or
+   *   `null` for compact form.
+   * @param {number} levels How many more levels of nesting may open.
+   */
+  #stateful(value, indent, levels) {
+    const out     = this.#out;
+    const spaced  = (indent !== null);
+    const entries = /** @type {Array<[string, ?BaseFabricValue]>} */ (
+      value.stateEntries).filter(([, v]) => (v !== null));
+    const state   = new FabricRecord(
+      /** @type {Array<[string, BaseFabricValue]>} */ (entries));
+
+    this.#identity(value, value.iota, spaced);
+    out.emit(SpanKind.WHITESPACE, ' ');
+
+    if (spaced) {
+      this.#indented(state, indent, levels);
+    } else {
+      this.#compact(state, levels);
+    }
+  }
+
+  /**
    * Writes a run of holes: `void` for one, `void * <N>` (indented) or
    * `void*<N>` (compact) for more.
    *
@@ -739,6 +792,18 @@ export class Fval1Writer {
    * staying on the form's single line.
    */
   static #HASH_CHARS_PER_LINE = 48;
+
+  /**
+   * Tells whether a value is an object with state to show: one of a
+   * user-defined class (see {@link #stateful}).
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {boolean} Whether it is.
+   */
+  static #hasState(value) {
+    return (value.typeName === 'object')
+      && (/** @type {*} */ (value).stateEntries !== undefined);
+  }
 
   /**
    * Makes FVAL1's output text of a tag: the tag itself, if it fits the type
