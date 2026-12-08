@@ -17,13 +17,21 @@
  * variable, with literal keys and arguments, the common case, and with keys
  * and arguments computed from variables, in an environment binding them. It
  * reports nanoseconds per evaluation.
+ *
+ * `lang-class-eval` calls (without parsing) a function which makes a
+ * call on an object of a class a program defines, or makes one: a method
+ * of its own class, one it inherits, one which calls its superclass's with
+ * `super.<name>`, and `new` of a class and of a class under another. It
+ * reports nanoseconds per call of the function.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricRecord, FabricString
 } from '@this/data-model';
-import { Environment, FlanRuntime } from '@this/flan-exec';
+import {
+  Environment, FlanRuntime, ImportSources, Vat
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /**
@@ -183,6 +191,45 @@ const ACCESS_EXPRESSIONS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {string} The classes and objects `lang-class-eval` uses: a class,
+ * and a class under it which inherits a method, replaces one, and calls its
+ * superclass's.
+ */
+const CLASSES = `
+  class Base {
+    const x
+    constructor(x) {}
+    public own() => x
+    public shared() => x
+  }
+
+  class Sub extends Base {
+    const y
+    constructor(x, y) {
+      super(x)
+    }
+    public own() => y
+    public viaSuper() => super.own()
+  }
+
+  const base = new Base(1)
+  const sub  = new Sub(1, 2)
+`;
+
+/**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The expressions
+ *   `lang-class-eval` evaluates, each with its name for the report.
+ */
+const CLASS_EXPRESSIONS = Object.freeze([
+  { name: 'own-method', input: 'base.own()' },
+  { name: 'sub-own-method', input: 'sub.own()' },
+  { name: 'inherited-method', input: 'sub.shared()' },
+  { name: 'super-method', input: 'sub.viaSuper()' },
+  { name: 'new', input: 'new Base(1)' },
+  { name: 'new-sub', input: 'new Sub(1, 2)' }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -230,6 +277,23 @@ export const CASES = Object.freeze([
 
       for (let i = 0; i < count; i++) {
         result += expression.evaluate(STEP_ENVIRONMENT).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-class-eval',
+    kind:   'call',
+    inputs: CLASS_EXPRESSIONS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+        FlanParser.parseBlock(`${CLASSES}\n=> fn () => ${text}`))
+        .evaluate(vat.globalEnvironment));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
       }
       return result;
     }
