@@ -95,11 +95,14 @@ describe('imports in a program as `flan` runs one', () => {
     expect(() => FlanParser.parseProgram(text)).toThrow(message);
   });
 
-  test('takes `import` as a name, not followed by `{`', () => {
-    const program = FlanParser.parseProgram('const import = 1\n=> import');
+  test('refuses `import` as a name: it is a reserved word', () => {
+    expect(() => FlanParser.parseProgram('const import = 1\n=> 1'))
+      .toThrow('Cannot declare `import`: it is a reserved word.');
+  });
 
-    expect(program.imports.length).toBe(0);
-    expect(/** @type {Block} */ (program.body).vars[0].name).toBe('import');
+  test('refuses `import` where an operand is wanted', () => {
+    expect(() => FlanParser.parseProgram('=> 1 + import'))
+      .toThrow('Cannot use `import` except at the top of a program');
   });
 
   test('gives the root\'s path to the program, which its body inherits', () => {

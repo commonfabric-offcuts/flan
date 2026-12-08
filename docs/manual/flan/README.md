@@ -92,6 +92,15 @@ The specification is in these pages, in this order:
   * [Producing `void`](./evaluation.md#producing-void)
   * [Errors](./evaluation.md#errors)
 * [Grammar](./grammar.md)
+  * [Reserved words](./grammar.md#reserved-words)
+  * [Productions](./grammar.md#productions)
+
+Beside the specification, these pages cover what Flan's programs are as
+data, its error messages, and how to write it:
+
+* [Flan AST types](./ast.md)
+* [Errors of the formats and Flan](./errors.md)
+* [Flan code style](./style.md)
 
 ## References
 

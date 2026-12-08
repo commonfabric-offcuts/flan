@@ -366,10 +366,10 @@ stdin: program:1:12-17: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
-$ fvi --no-read '!1 == true'
+$ fvi --no-read '(!1) == true'
 --
 stderr:
-program:1:1-2: Cannot call `."op !"()` on a value of type `int`.
+program:1:2-3: Cannot call `."op !"()` on a value of type `int`.
 --
 exit 1
 
@@ -454,6 +454,54 @@ stderr:
 program:1:2-13: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
+
+#
+# A prefix operator's form as the left operand of a comparison or of `as`
+# is a syntax error: `!a == b` would be `(!a) == b`, where `!(a == b)` is as
+# likely meant. In parentheses, either way, it is fine; so is the form as a
+# right operand, a number's sign, and a presence test (written after its
+# operand); and beside an arithmetic, bitwise, or boolean operator the form
+# stands.
+#
+$ fvi --no-read '!true == false'
+--
+stderr:
+program:1:7: Cannot mix `!` with `==` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '~1 < 0'
+--
+stderr:
+program:1:4: Cannot mix `~` with `<` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const x = 1; -x :<=>: 0'
+--
+stderr:
+program:1:17: Cannot mix `-` with `:<=>:` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'true && !false != true'
+--
+stderr:
+program:1:16: Cannot mix `!` with `!=` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'const x = 1; -x as Float'
+--
+stderr:
+program:1:17: Cannot mix `-` with `as` without parentheses.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact \
+  '[(!true) == false, !(true == false), 1 == -1, -1 < 0, 1? == true, -(1) + 2, !true && false, (- 1) as Float]'
+[true,true,false,true,true,1,false,-1.]
+--
 
 #
 # A prefix operator's form directly before a `??` is a syntax error: its

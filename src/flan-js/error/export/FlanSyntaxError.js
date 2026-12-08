@@ -642,6 +642,22 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A `break` or `continue` with no name, in a function which no loop
+   * encloses within it, though one encloses the function: an unnamed
+   * `break` or `continue` refers only to a loop in its own function, its
+   * scope stopping at the function's boundary.
+   *
+   * @param {string} word The word: `break` or `continue`.
+   * @param {object} location Where the word is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static loopEscapeOutsideFunctionLoop(word, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${word}\` here: no loop encloses it in this function.`,
+      location);
+  }
+
+  /**
    * A `catch` or a `finally` with no `try` before it.
    *
    * @param {string} word The word, `catch` or `finally`.

@@ -18,18 +18,11 @@ among
 arguments, and so on) is a syntax error, and so is a declaration given where
 one expression is wanted.
 
-* **The name** is an identifier (not a string), and not a reserved word:
-  `void`, the keyword values (`true`, `false`, `null`, `undefined`,
-  `infinity`, `nan`), and the words of Flan's statements and keyword forms
-  (`const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`,
-  `continue`, `fn`, `return`, `try`, `catch`, `finally`, `throw`, `new`),
-  the words of [classes](./classes.md) (`class`, `final`, `public`,
-  `this`), and the operator words `as` and `instanceof`, name no
-  variable. Or it is written
-  [`#ident("<name>")`](./expressions.md#expressions), which declares any name at
-  all, those
-  included: `const #ident("a b") = 1` and `const #ident("void") = 2`, each
-  then referred to by the same form.
+* **The name** is an identifier (not a string), and not a
+  [reserved word](./grammar.md#reserved-words), which names no variable. Or
+  it is written [`#ident("<name>")`](./expressions.md#expressions), which
+  declares any name at all, those included: `const #ident("a b") = 1` and
+  `const #ident("void") = 2`, each then referred to by the same form.
 * **The expression** is any expression, to the end of the statement: in
   `const x = a ?? b`, the name is bound to what the whole `void` wrangler
   produces. It must produce a value: one which

@@ -109,10 +109,10 @@ program:1:41: Cannot `break` with a value out of a `while` whose value is not us
 --
 exit 1
 
-$ flan --eval 'while (true) { [1].forEach(fn (i, v) { break v }) }; => 3'
+$ flan --eval 'block k { [1].forEach(fn (i, v) { break k => v }) }; => 3'
 --
 stderr:
-program:1:40: Cannot `break` with a value out of a `while` whose value is not used.
+program:1:35: Cannot `break k` with a value out of `block k`, whose value is not used.
 --
 exit 1
 

@@ -140,12 +140,38 @@ $ flan --eval 'import { Breaker } from core:base; Breaker.name'
 --
 
 #
-# `import` is no reserved word: it is a variable's name anywhere else.
+# `import` is a reserved word: it names no variable, every statement which
+# begins with it is an import, and anywhere an operand is wanted it is
+# misplaced.
 #
 
-$ flan --eval 'const import = 5; => import + 1'
-6
+$ flan --eval 'const import = 5'
 --
+stderr:
+program:1:7: Cannot declare `import`: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'import = 3'
+--
+stderr:
+program:1:8: Unexpected token `=`; expected an identifier.
+--
+exit 1
+
+$ flan --eval '1 + import'
+--
+stderr:
+program:1:5: Cannot use `import` except at the top of a program, before its other statements.
+--
+exit 1
+
+$ flan --eval 'fn f(import) => 1'
+--
+stderr:
+program:1:6: Cannot declare `import`: it is a reserved word.
+--
+exit 1
 
 #
 # A program which only imports lacks a statement, as an empty one does.

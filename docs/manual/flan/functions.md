@@ -191,20 +191,24 @@ $ fvi --no-read 'return 1'
 program:1:1: Cannot use `return` outside a function.
 ```
 
-A `break` reaches out of a function: a function made inside a `block` can
-end it with `break <name> => ...`, and one made inside a `while` can end
-the loop with `break`, or go round again with `continue`, wherever the
-function is called from, as long as the `block` or `while` is still being
-evaluated. A call after that is the runtime error of a finished breaker.
+A named `break` reaches out of a function: a function made inside a
+`block` can end it with `break <name> => ...`, wherever the function is
+called from, as long as the `block` is still being evaluated (its breaker is
+a value the function closes over). A call after that is the runtime error
+of a finished breaker. An unnamed `break` or `continue` does not: its scope
+stops at the function's boundary, so in a function with no `while` of its
+own around it, it is a syntax error, even when a `while` encloses the
+function (see [`while`](./blocks.md#while)).
 
 ```
 $ fvi --no-read --write-format=compact 'block k { const f = fn () { break k => @out }; f(); => @never }
-while (true) { const stop = fn () { break @done }; stop() }
 const late = block k { => fn () { break k => 1 } }
 late()'
 @out
-@done
-program:3:35-46: Cannot `break`: its block has finished.
+program:2:35-46: Cannot `break`: its block has finished.
+
+$ fvi --no-read 'while (true) { const stop = fn () { break @done }; stop() }'
+program:1:37: Cannot use `break` here: no loop encloses it in this function.
 ```
 
 # Function statements

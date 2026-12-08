@@ -14,11 +14,10 @@ chapter specifies them. The additions:
   method call's or a call's arguments and a bracket form's key are
   expressions: `it[@items][it[@n]]`. FVAL1 has none of these; the
   methods are Flan's, and each type's page lists the ones its type has.
-* **Variables.** An identifier where a value could begin, other than a word
-  the value syntax reserves or one of Flan's own reserved words (`const`,
-  `let`, `if`, `fn`, `class`, `this`, and the rest), is a variable: a reference to a binding,
-  such
-  as `it` or `stdout`. In FVAL1, such a word is a syntax error. A variable
+* **Variables.** An identifier where a value could begin, other than one of
+  the [reserved words](./grammar.md#reserved-words) (the value syntax's and
+  Flan's own), is a variable: a reference to a binding, such as `it` or
+  `stdout`. In FVAL1, such a word is a syntax error. A variable
   of any name, an identifier or not, is also written `#ident("<name>")`.
 * **Environments.** An expression is evaluated in an environment, which binds
   names to values. The [global

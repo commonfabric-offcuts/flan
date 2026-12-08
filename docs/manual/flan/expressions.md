@@ -518,7 +518,7 @@ static methods, in other languages' words).
   arguments, and keyword arguments.
 * **What follows** the `)` goes on with the new instance, as after any call:
   `new Error(p).problem` is `(new Error(p)).problem`.
-* `new` is a reserved word.
+* `new` is a [reserved word](./grammar.md#reserved-words).
 
 Which classes make instances, and of what arguments, is a matter of the class
 (see [construction](../runtime/class.md#construction)): of the built-in
