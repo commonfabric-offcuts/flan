@@ -322,15 +322,32 @@ write. Where a problem is none of the last four kinds, it is one of the first
 two. The manual's [errors page](../../manual/flan/errors.md) holds the texts
 themselves and the conventions of their writing.
 
-## Checks that exist for the sake of an error message
+## Work and data that exist for the sake of an error
 
-A check whose only purpose is a nicer error message must be free when nothing
-is wrong. Checks that improve an error at no measurable cost on the no-error
-path are welcome: a comparison against a size the code already has, a test
-on a path that is already slow or rare, a count the code keeps anyway. A check
-that costs something measurable on ordinary input, and exists only so that a
-failure reads better, does not belong: make it free, or remove it and let the
-underlying error show through.
+Anything whose only purpose is a better error report must be free when
+nothing is wrong. That covers checks, and equally work and data: wording,
+locations, names, descriptions, or "what kind of thing is this", computed on
+the no-error path; and fields kept on objects (exec nodes, parser state,
+tokens, the walks of an analysis) only so that an error can use them later.
+Compute such things in the code that makes the error, from what is already at
+hand: by re-deriving them then, or by doing the work again (an analysis can
+walk a second time, saying where, only once it has found something). Keep only
+what the no-error path needs anyway.
+
+Stored data is a particular red flag, even when cheap to make, because it adds
+up: every node, value, or token which carries a field for a maybe-error pays
+for it whether or not the error ever happens. The narrow, accepted exception is
+the position information attached to ASTs (spans): it is limited and narrowly
+defined, and it is what better error reports are derived from when one is
+needed. Other data is not kept for an error's sake.
+
+Checks that improve an error at no measurable cost are welcome: a comparison
+against a size the code already has, a test on a path that is already slow or
+rare, a count the code keeps anyway. Anything that costs something measurable
+on ordinary input, and exists only so that a failure reads better, does not
+belong: make it free, or remove it and let the underlying error show through.
+Beyond measurability, prefer the lazy form anyway where it is no less clear:
+precomputed error wording is a red flag even when it is cheap.
 
 "Measurable" means that it shows in the benchmarks on ordinary input
 (`scripts/dev-bench --baseline=<tree>` compares two builds; see

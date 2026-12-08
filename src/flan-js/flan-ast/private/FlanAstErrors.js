@@ -264,12 +264,16 @@ export class FlanAstErrors {
    * from the root, joined by `.`, an array's index as `[<index>]`
    * (`statements[1].args[0]`), in backticks; or `the root` for the root.
    *
-   * @param {ReadonlyArray<string|number>} steps The steps from the root: a
-   *   field's name, or an array index.
+   * @param {?ReadonlyArray<string|number>} steps The steps from the root: a
+   *   field's name, or an array index; or `null` for a reading which keeps
+   *   no paths (whose error is never shown: the reading is done again with
+   *   paths, to say where), which gives a placeholder.
    * @returns {string} The text.
    */
   static pathText(steps) {
-    if (steps.length === 0) {
+    if (steps === null) {
+      return '(somewhere)';
+    } else if (steps.length === 0) {
       return 'the root';
     }
 
