@@ -154,7 +154,7 @@ start of the bad number).
 When the parser requires something and does not find it, which of two messages
 it reports depends on whether a token is present in its place:
 
-* `Unexpected token `<token><code>; expected <i>what</i>.</code> -- A token is
+* ``Unexpected token `<token>`; expected <what>.`` -- A token is
   present but is not what is required. _token_ is the token's source text. This
   is always the report when a wrong token is present, even when what was
   required is a single specific token (`{a}` reports ``Unexpected token `}`;
@@ -187,7 +187,7 @@ between the backticks instead, so a string shows with its double quotes, as in
 
 #### Something missing or out of place
 
-* `Unexpected token `<token><code>; expected <i>what</i>.</code> -- A token
+* ``Unexpected token `<token>`; expected <what>.`` -- A token
   which is not what is required where it is. Located at the start of the token.
 * <code>Expected <i>what</i>.</code> -- Something required is missing at the end
   of the text (or, where a phrase below states so, right after a marker).
@@ -285,14 +285,14 @@ _what_ is one of the following, each used in the situation it describes:
     `-` opens one, so this is also the error for `---` within an
     expression (`a---b`). Always the `Expected` form, located just past the
     run.
-* `Unexpected token `<token>` after the value.` -- A token after the one
+* ``Unexpected token `<token>` after the value.`` -- A token after the one
   value, where exactly one value is required, in FVAL1, JSON, JSONC, and
   FVJ1 alike. Located at the start of the token. (A closing delimiter there
   is `Unmatched`, below.)
-* `Unexpected token `<token>` after the expression.` -- The same, after the
+* ``Unexpected token `<token>` after the expression.`` -- The same, after the
   one expression, where a single expression is required and not a list of
   statements (in the library; `fvi` takes a top-level program).
-* `Unmatched `<closer>`.` -- A `)`, `]`, or `}` outside every delimiter,
+* ``Unmatched `<closer>`.`` -- A `)`, `]`, or `}` outside every delimiter,
   where nothing is open for it to close: where a statement, an expression, or
   a value would begin (`)`, `1 ?? ]`), or after a complete one (`1 )`,
   `[1]]`, `{ a: 1 }}`). It is the same in a program and in FVAL1, JSON,
@@ -328,14 +328,14 @@ Each of these is located at the start of the offending token.
   encoding](../formats/fval1/README.md#text-encoding)). _offset_ is the
   zero-based offset of the sequence's first byte, in plain decimal; the location
   is where that sequence begins in the text decoded up to it.
-* `Unexpected character: `<char>`.` -- A character which begins no token at
+* ``Unexpected character: `<char>`.`` -- A character which begins no token at
   all, such as `'`, `$`, `=`, or a `/` that does not begin a comment (`/x`,
   `/ x`). (A `]` or a `:` where a value is required is a token, and so an
   `Unexpected token`.) A character that is
   not graphic (a control,
   format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
   escape.
-* `Control character `\u{<hex>}` in a string must be escaped.` -- An ASCII
+* ``Control character `\u{<hex>}` in a string must be escaped.`` -- An ASCII
   control character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
   one of a line break, appearing raw inside a string literal. _hex_ is
   the code point in minimal lower case hex. Located at the character.
@@ -357,7 +357,7 @@ Each of these is located at the start of the offending token.
   closing quotes.` -- A line of a multi-line string which holds more than
   spaces and tabs does not begin with the indentation of the closing run.
   Located at the start of the line.
-* `Control character `\u{<hex>}` cannot appear in a template.` -- The same
+* ``Control character `\u{<hex>}` cannot appear in a template.`` -- The same
   control characters as in a string, raw in a
   [template](./templates.md#templates)'s text, which has no escapes. Located
   at the character.
@@ -405,28 +405,28 @@ Each of these is located at the start of the offending token.
 * `A doc comment must be followed by what it documents.` -- A doc comment
   followed by nothing it can document: the end of the text, a `)` closing a
   parameter list, or another doc comment. Located at the doc comment.
-* `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
+* ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
   reserved word and not a variable, and for `as` (`[as]`), the
   [coercion operator](./operators.md#the-coercion-operator-as), which is no
   operand. Includes a keyword run together with
   more word characters, such as `truefalse`.
-* `Invalid number: `<token>`.` -- A number token which is not a valid `int`
+* ``Invalid number: `<token>`.`` -- A number token which is not a valid `int`
   or float, such as `007`, `1e`, or `1.0_`, where a value or a hole count is
   expected.
-* `Not an identifier: `<word>`.` -- A word where an identifier is required
+* ``Not an identifier: `<word>`.`` -- A word where an identifier is required
   (after `.` or as a variable in an expression) but which does not fit the
   identifier syntax, such as `abc@1`, `a@b`, or a word of more than 100
   characters. (After `.`, a string literal is the way to write such a name.)
-* `Invalid symbol: `@<name>`.` -- An unquoted symbol whose name is not a
+* ``Invalid symbol: `@<name>`.`` -- An unquoted symbol whose name is not a
   `.`-joined sequence of identifiers, such as `@1abc`, `@a.1`, or `@1_`.
   Located just past the `@`.
-* `Invalid symbol version: `@<name>`.` -- An unquoted symbol whose
+* ``Invalid symbol version: `@<name>`.`` -- An unquoted symbol whose
   <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
   leading zero, such as `@sym@0`, `@sym@01`, or `@sym@`. Located just past the
   `@`.
-* `Invalid record key: `<word>`.` -- An unquoted record key (a word or number
+* ``Invalid record key: `<word>`.`` -- An unquoted record key (a word or number
   token) which is neither in the tag syntax nor a minimal whole number, such
   as `01`, `a.b` (a prefixed name with no version), or `a@0`.
 * `` Duplicate key: `<key>`. `` -- A record literal naming one key twice,
@@ -437,7 +437,7 @@ Each of these is located at the start of the offending token.
   expression or a `void` entry in it may repeat a key, the later winning;
   see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
   objects have the same message, [below](#json-syntax-errors).
-* `Invalid tag: `<word>`.` -- An unquoted pickle or hash tag, or `quant`
+* ``Invalid tag: `<word>`.`` -- An unquoted pickle or hash tag, or `quant`
   unit (for a pickle or a unit, a word or number token; for a hash, the
   first run inside the brackets, which a `:` follows) whose name is not a
   `.`-joined sequence of identifiers, such as `a.1` or `a.1_`, or, for a
@@ -448,11 +448,11 @@ Each of these is located at the start of the offending token.
   other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there _word_
   is the run of letters, digits, and `_` after the `#`, located just past the
   `#`.
-* `Invalid tag version: `<word>`.` -- A pickle or hash tag, or `quant`
+* ``Invalid tag version: `<word>`.`` -- A pickle or hash tag, or `quant`
   unit, whose
   <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
   leading zero, such as `Abc@0`, `Abc@01`, or `Abc@`.
-* `Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid type tag.`
+* ``Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid type tag.``
   -- In FVAL1, a pickle tag outside the
   [type tag syntax](../data-model/README.md#tags): any quoted tag
   (`"Odd Tag"`, and `"Abc@1"` too), which Flan reads; or an unquoted one
@@ -469,14 +469,14 @@ Each of these is located at the start of the offending token.
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such a pickle tag is written
   quoted (see [`pickle`](../data-model/pickle.md#flan-syntax)). _word_
   is as written.
-* `Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.` -- The
+* ``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.`` -- The
   same, for a hash's algorithm tag outside the
   [tag syntax](../data-model/README.md#tags), such as `"x-y"` or `a.b`.
-* `Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.` -- The
+* ``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.`` -- The
   same, for a
   [`quant`](../data-model/quant.md#fval1-syntax)'s unit outside the tag
   syntax, such as `"x-y"` or `a.b`.
-* `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
+* ``Unknown format prefix `<prefix>`.`` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. _prefix_ is as written, colon
   included. Located at the identifier.
@@ -736,24 +736,24 @@ Each of these is located at the start of the offending token.
   alone is wanted, as from the library's `FlanParser.parseExpression()`.
   Likewise ``Cannot use `let` except to begin a statement.`` for the word
   `let`. Located at the word.
-* `Cannot use the format prefix `<prefix>` in an expression.` -- An
+* ``Cannot use the format prefix `<prefix>` in an expression.`` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). _prefix_ is as
   written, colon included. Located at the identifier.
-* `Invalid escape: `\<char>`.` -- A backslash followed by a character that is
+* ``Invalid escape: `\<char>`.`` -- A backslash followed by a character that is
   not one of the recognized escapes, such as `\q`.
-* `Invalid `\u{...}` escape.` -- A `\u{` not followed by one or more code
+* ``Invalid `\u{...}` escape.`` -- A `\u{` not followed by one or more code
   points of hex digits, separated by commas with only spaces around them, and
   then a `}`: for example `\u{}`, `\u{ 1b}`, `\u{1b,}`, `\u{1b,,5b}`, or a
   `\u{1b` with no closing `}`.
-* `Code point out of range: `\u{<hex>}`.` -- A code point in a `\u{...}`
+* ``Code point out of range: `\u{<hex>}`.`` -- A code point in a `\u{...}`
   escape beyond `10ffff`, with its digits as written. An escape of several
   code points is checked for this once it is otherwise valid, and the message
   gives the first one out of range.
-* `Invalid hex digits: `<run>`.` -- A run of word characters among the hex
+* ``Invalid hex digits: `<run>`.`` -- A run of word characters among the hex
   digits of a `blob` or `hash` value which are not all hex digits, such as
   `gg`, or a hash's tag left without its `:` (`#0x[fid1 0102]`).
-* `Odd number of hex digits: `<run>`.` -- The hex digits of a `blob` or
+* ``Odd number of hex digits: `<run>`.`` -- The hex digits of a `blob` or
   `hash` value, taken together across whitespace and comments, with an odd
   count; _run_ is all of them. Located at the first digit.
 * `Hole count must be a positive integer.` -- The _N_ of <code>void &#42;
@@ -1163,7 +1163,7 @@ located at `it[5]`: `program:1:2-6`, `program:1:9-13`, `program:1:16-20`, and
 The one runtime error that is about a name rather than an operation is an
 unbound variable:
 
-* `Unbound variable: `<reference>`.` -- A variable with no binding in scope:
+* ``Unbound variable: `<reference>`.`` -- A variable with no binding in scope:
   no [declaration](./declarations.md#const-declarations) of the name in a
   statement
   before the one it is in (or [function
@@ -1223,7 +1223,7 @@ evaluated:
 
 ### Runtime error catalog
 
-* `Cannot get `.<name>` of a value of type `<type>`.` -- A getter call on a
+* ``Cannot get `.<name>` of a value of type `<type>`.`` -- A getter call on a
   value whose type has no getter of that _name_: the method <code>get
   <i>name</i></code> is not one of its methods, reported in words for a getter
   call. (There is no separate notion of a name being "not a getter at all": a
@@ -1233,15 +1233,15 @@ evaluated:
   method entries, _name_ is written as an identifier when it is one and as a
   string literal otherwise: `."op []"`.
   Its problem is `core.problem.TypeLacksGetter@1 { name, type }`.
-* `Cannot index a value of type `<type>`.` -- A bracket form on a value
+* ``Cannot index a value of type `<type>`.`` -- A bracket form on a value
   whose type does not take one: the method `op []` is not one of its methods,
   reported in words for the bracket form. (The same method call written
   `."op []"(key)` reports the method entry below instead.)
   Its problem is `core.problem.NotIndexable@1 { type }`.
-* `Index must be an `int`; got a value of type `<keyType>`.` -- A
+* ``Index must be an `int`; got a value of type `<keyType>`.`` -- A
   bracket form on an array, string, or `blob` whose key is not an `int`.
   Its problem is `core.problem.IndexNotInt@1 { type }`.
-* `Cannot slice a value of type `<type>`.` -- A
+* ``Cannot slice a value of type `<type>`.`` -- A
   [slice
   form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
   or a call of the method `op [..]` or `op [..!]`, on a value whose type has
@@ -1273,21 +1273,21 @@ evaluated:
 * <code>Cannot get index <i>index</i>: it is a hole.</code> -- An in-range array
   index at which the array has a hole.
   Its problem is `core.problem.IndexIsHole@1 { index }`.
-* `Record key must be a `symbol` or `string`; got a value of type
-  `<keyType>`.` -- A bracket form on a record whose key is neither a symbol
+* ``Record key must be a `symbol` or `string`; got a value of type
+  `<keyType>`.`` -- A bracket form on a record whose key is neither a symbol
   nor a string. (A record's keys are symbols; a string names the key of the
   same name.)
   Its problem is `core.problem.RecordKeyWrongType@1 { type }`.
-* `No such key: `<key>`.` -- A key not present in the record. _key_ is the
+* ``No such key: `<key>`.`` -- A key not present in the record. _key_ is the
   key's name.
   Its problem is `core.problem.NoSuchKey@1 { key }`.
-* `Cannot call `.<name>()` on a value of type `<type>`.` -- A method call
+* ``Cannot call `.<name>()` on a value of type `<type>`.`` -- A method call
   whose _name_ is not a method the value's type has. (A method exists only
   as a type's method, under its whole name: a method call with the name from
   a getter call, such as `.length()`, is this error, since the type's method is
   `get length`.)
   Its problem is `core.problem.TypeLacksMethod@1 { name, type }`.
-* `Cannot call a value of type `<type>`.` -- A call of a value whose
+* ``Cannot call a value of type `<type>`.`` -- A call of a value whose
   type cannot be called: the method `op ()` is not one of its methods,
   reported in words for a call. (The same method call written
   `."op ()"(...)` reports the method entry above instead.)
@@ -1349,18 +1349,18 @@ evaluated:
   [`intrinsics`](../runtime/intrinsics.md), [arrays](./ast.md#arrays), and
   [records](./ast.md#records).)
   Its problem is `core.problem.VoidUsed@1 { use }`, `use` a string.
-* `Function `<name><code> takes <i>expected</i> argument(s); got
-  <i>actual</i>.</code> -- A call of a [function](../runtime/function.md) with
-  the wrong number of arguments. _name_ is the function's name, and the rest is
-  as in the next entry: `` Function `iota` takes 0 arguments; got 1. `` For a
+* ``Function `<name>` takes <expected> argument(s); got <actual>.`` -- A
+  call of a [function](../runtime/function.md) with the wrong number of
+  arguments. _name_ is the function's name, and the rest is as in the next
+  entry: `` Function `iota` takes 0 arguments; got 1. `` For a
   function with no name (one a function expression made without one), it is
   `Function takes ...`, with no name. For a function with a rest parameter,
-  called with fewer arguments than its required ones, it is `Function
-  `<name><code> takes at least <i>least</i> argument(s); got
-  <i>actual</i>.</code> For one with optional parameters and no rest parameter,
-  it is `Function `<name><code> takes <i>least</i> or <i>most</i> arguments; got
-  <i>actual</i>.</code> when it has one optional parameter, and <code>... takes
-  <i>least</i> through <i>most</i> arguments ...</code> when it has more, as ``
+  called with fewer arguments than its required ones, it is ``Function
+  `<name>` takes at least <least> argument(s); got <actual>.`` For one with
+  optional parameters and no rest parameter, it is ``Function `<name>` takes
+  <least> or <most> arguments; got <actual>.`` when it has one optional
+  parameter, and <code>... takes <i>least</i> through <i>most</i> arguments
+  ...</code> when it has more, as ``
   Function `f` takes 1 through 3 arguments; got 4. `` Its problem is
   `core.problem.ArgCount@1 { callee, name?, min, max?, actual }`, `callee`
   `@function`, `name` absent for a function with none, `min` and `max` the same
@@ -1384,27 +1384,27 @@ evaluated:
   call.
   Its problem is `core.problem.KeywordUnknown@1 { callee, name?, key }`,
   `callee` `@method`.
-* `Method `.<name>()<code> takes <i>expected</i> argument(s); got
-  <i>actual</i>.</code> -- A method call with the wrong number of arguments. The
-  word is `argument` when _expected_ is 1 and `arguments` otherwise; both counts
-  are plain decimal. A getter takes none, so `."get length"(1)` is
+* ``Method `.<name>()` takes <expected> argument(s); got <actual>.`` -- A
+  method call with the wrong number of arguments. The word is `argument`
+  when _expected_ is 1 and `arguments` otherwise; both counts are plain
+  decimal. A getter takes none, so `."get length"(1)` is
   `` Method `."get length"()` takes 0 arguments; got 1. `` A method with an
   optional argument says <code>takes <i>least</i> or <i>most</i>
   arguments</code>, as `` Method `.break()` takes 0 or 1 arguments; got 2. ``
   Its problem is `core.problem.ArgCount@1 { callee, name?, min, max?,
   actual }`, `callee` `@method`, as for a function.
-* `Method `.<name>()<code> takes an even number of arguments; got
-  <i>actual</i>.</code> -- A call of a method which takes its arguments in
-  pairs, the intrinsics object's `.record()`, with an odd number of them:
-  `intrinsics.record(@a)` is `` Method `.record()` takes an even number of
-  arguments; got 1. `` A method which also takes one argument alone, a record's
-  or an array's `.with()`, says `takes one argument or an even number of them`,
+* ``Method `.<name>()` takes an even number of arguments; got <actual>.``
+  -- A call of a method which takes its arguments in pairs, the intrinsics
+  object's `.record()`, with an odd number of them: `intrinsics.record(@a)`
+  is `` Method `.record()` takes an even number of arguments; got 1. ``
+  A method which also takes one argument alone, a record's or an array's
+  `.with()`, says `takes one argument or an even number of them`,
   as `` Method `.with()` takes one argument or an even number of them; got
   3. ``
   Its problem is `core.problem.ArgsUnpaired@1 { callee, name, actual, single
   }`, `single` whether the method also takes one argument alone.
-* `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
-  `<actual>`.` -- A method argument of the wrong type. _index_ is the
+* ``Argument <index> of `.<name>()` must be a value of type `<expected>`; got
+  `<actual>`.`` -- A method argument of the wrong type. _index_ is the
   argument's position, counting from 1. `.hash()` expects a `symbol`, so
   `.hash("fid1")` is `` Argument 1 of `.hash()` must be a value of
   type `symbol`; got `string`. `` Where an argument may be of more than one
@@ -1412,8 +1412,8 @@ evaluated:
   `.with()` is ``must be a value of type `symbol` or `string` ``.
   Its problem is `core.problem.ArgWrongType@1 { callee, name, index, expected,
   type }`, `expected` an array of the type names.
-* `Argument <index> of `.<name>()` must be an object of class `<class>`; got
-  <what>.` -- A method argument which must be an object of a class, but is
+* ``Argument <index> of `.<name>()` must be an object of class `<class>`; got
+  <what>.`` -- A method argument which must be an object of a class, but is
   not: _what_ is `` a value of type `<type>` `` or, for an object of
   another class, `` an object of class `<other>` ``. The function given to
   `.forEach()` is such an argument: `[1].forEach(5)` is
@@ -1424,13 +1424,13 @@ evaluated:
   Its problem is `core.problem.ArgWrongClass@1 { callee, name, index,
   expectedClass, type, class? }`, `class` absent for a value which is not an
   object.
-* `Argument <index> of `.<name>()` must not be negative; got `<value>`.` --
+* ``Argument <index> of `.<name>()` must not be negative; got `<value>`.`` --
   A method argument which is a count, of an `int` less than 0. _value_ is
   the argument in plain decimal: `intrinsics.emptyArray(-1)` is
   `` Argument 1 of `.emptyArray()` must not be negative; got `-1`. ``
   Its problem is `core.problem.ArgNegative@1 { callee, name, index, value }`.
-* `Argument <index> of `.<name>()` must be from <least> to <most>; got
-  `<value>`.` -- A method argument which is an `int` outside the range the
+* ``Argument <index> of `.<name>()` must be from <least> to <most>; got
+  `<value>`.`` -- A method argument which is an `int` outside the range the
   method takes. _value_ is the argument in plain decimal:
   `exit.break(256)`, whose status is from 0 to 255, is
   `` Argument 1 of `.break()` must be from 0 to 255; got `256`. ``, and so
@@ -1438,7 +1438,7 @@ evaluated:
   `` Argument 1 of `.locate()` must be from 0 to 255; got `256`. ``
   Its problem is `core.problem.ArgOutOfRange@1 { callee, name, index, min,
   max, value }`.
-* `Argument <index> of `.<name>()` must be <expected>; got <what>.` -- A
+* ``Argument <index> of `.<name>()` must be <expected>; got <what>.`` -- A
   method argument of the right type which is not a value the method takes
   in that place. A string's search methods take a one-code-point string as
   an item: `"abc".startsWith("ab")` is `` Argument 1 of `.startsWith()` must
@@ -1452,7 +1452,7 @@ evaluated:
   Its problem is `core.problem.ArgWrongValue@1 { callee, name, index,
   expected, actual }`, `expected` and `actual` strings, the phrases the
   message reads.
-* `Argument <index> of `.<name>()` must be <expected>: <problem>` -- A
+* ``Argument <index> of `.<name>()` must be <expected>: <problem>`` -- A
   method argument of the right type which is not well-formed as what the
   method takes, where what is wrong with it is a sentence of its own,
   _problem_. The palettes and colors of [`core:tty`](../runtime/tty.md)
@@ -1465,14 +1465,14 @@ evaluated:
   Its problem is `core.problem.ArgNotWellFormed@1 { callee, name, index,
   expected, why }`, `expected` and `why` strings, `why` the sentence
   _problem_.
-* `Argument <index> of `.<name>()` must not have holes; index <hole> is a
-  hole.` -- An array argument with a hole where the method takes only
+* ``Argument <index> of `.<name>()` must not have holes; index <hole> is a
+  hole.`` -- An array argument with a hole where the method takes only
   elements, as the run an array's `.locateSeq()` and its kin look for:
   `[1, 2].locateSeq([1, void])` is `` Argument 1 of `.locateSeq()` must
   not have holes; index 1 is a hole. ``
   Its problem is `core.problem.ArgHasHole@1 { callee, name, index, hole }`.
-* `The result of the function given to `.<name>()<code> must be <i>expected</i>;
-  got <i>what</i>.</code> -- A result of the function given to a method, which
+* ``The result of the function given to `.<name>()` must be <expected>; got
+  <what>.`` -- A result of the function given to a method, which
   is not what the method needs of it, located at the method's call. _what_ is
   `` `void` ``, the result's type, a string's length, or an out-of-range
   `int` in plain decimal. A string's and a `blob`'s `.map()` need an element
@@ -1485,19 +1485,19 @@ evaluated:
   given to `.filter()` must be a `boolean`; got `int`. ``
   Its problem is `core.problem.GivenFunctionResult@1 { method, expected,
   actual }`, `expected` and `actual` strings, the phrases the message reads.
-* `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
+* ``Unknown hash algorithm: `<name>`.`` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. _name_ is
   that string, not the symbol's syntax: `.hash(@md5)` reports
   `` Unknown hash algorithm: `md5`. ``
   Its problem is `core.problem.HashAlgorithmUnknown@1 { algorithm }`.
-* `Cannot hash a value of type `<type>` with `<name>`.` -- `.hash()` on a
+* ``Cannot hash a value of type `<type>` with `<name>`.`` -- `.hash()` on a
   value the algorithm is not defined for, as `sha256` is defined only for
   `blob`, and `fid1` only for data: _type_ is then the type of the
   [identity-bearing object](../runtime/README.md#identity-bearing-objects)
   the walk reached, which may be inside the value hashed.
   Its problem is `core.problem.NotHashable@1 { type, algorithm }`.
-* <code><i>Part</i> must be a value of type </code><expected>`; got `<actual>`.`
-  -- A part of a construct whose result is of the wrong type. An `Apply` built
+* ``<Part> must be a value of type `<expected>`; got `<actual>`.`` -- A part
+  of a construct whose result is of the wrong type. An `Apply` built
   otherwise than by parsing whose `args` is not an `array` reports
   _Part_ as `Arguments`, and one whose `keywords` is not a `record` as
   `Keyword arguments`, at that expression. (A spread is not such a part: an
