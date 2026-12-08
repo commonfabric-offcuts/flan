@@ -22,7 +22,10 @@ Each member is on a line of its own, or ended by a `;`, and is one of:
   optional initializer, `= <expression>`.
 * The **constructor**, `constructor(<params>) <block>`, at most one.
 * A **public method**, `public <name>(<params>) <block>`, or `=>` and an
-  expression in place of the block.
+  expression in place of the block. Its name is an identifier, or a string
+  literal for one which is not, as a method call names a method: that is how
+  a class defines a getter (`public "get size"()`) or an operator's method
+  (`public "op +"(other)`).
 * A **helper function**, `fn <name>(<params>) <block>`, or `=>` and an
   expression in place of the block.
 
@@ -163,6 +166,53 @@ is called on: an object's state is private to it, so code in a class reads
 another object's state through that object's methods (`other.getX()`), not
 its instance variables.
 
+### Getters and operators
+
+A method may be named by a string literal, as a method call may name one
+(`p."a b"()`), for a name which is not an identifier. With it, a class
+defines the methods the other forms call, under the names those forms use:
+
+* A **getter**, a method named `get <name>`: `p.size` calls `p`'s method
+  `get size`, as for any value. A getter takes no parameters, since a getter
+  call passes none.
+* An **operator's method**, named `op <operator>`, which the operator calls
+  on its left (or only) operand, as for any value: `op +`, `op -`, `op *`,
+  `op /`, `op %`, `op **`, `op <<`, `op >>`, `op &`, `op ^`, `op |`, and `op
+  ~`; `op []` and `op ?[]` for the bracket forms, `op [..]` and `op [..!]`
+  for the slice forms, `op ()` for a call of the object, and `op as` for the
+  value's side of [`as`](./operators.md#the-coercion-operator-as). Where the
+  operator passes a fixed number of arguments, the method takes that many
+  positional parameters: one for a binary operator and for `op as`, none for
+  `op ~`, and none or one for `op +` and `op -`, which are both prefix and
+  binary operators.
+
+The comparisons and the other methods every object has are fixed (they are
+found first), and a class's own methods (`op new`, `op instanceof from`,
+`op as from`) are not an object's, so a class defines none of those; nor an
+`op` name no operator calls.
+
+```
+$ flan --eval 'class Vec {
+  const x
+  const y
+  constructor(x, y) {}
+  public "get size"() => (x * x) + (y * y)
+  public "op +"(other) => new Vec(x + other.x, y + other.y)
+  public "get x"() => x
+  public "get y"() => y
+}
+const v = new Vec(1, 2) + new Vec(3, 4)
+=> [v.x, v.y, v.size]'
+[
+  4,
+  6,
+  52
+]
+```
+
+A helper function's name is always an identifier, as a function
+statement's is.
+
 ## Helper functions
 
 A helper function, `fn <name>(<params>) <body>`, is a function of the
@@ -292,6 +342,15 @@ is broken:
 * ``Cannot name method `<name>` like an instance variable.``
 * ``Cannot define method `<name>`: every object has a method of that
   name.``
+* ``Cannot define getter `<name>` with parameters: a getter call passes
+  none.``
+* ``Cannot define method `<name>`: it is a class's own method, not an
+  object's.`` (`op new`, `op instanceof from`, `op as from`)
+* ``Cannot define method `<name>`: no operator a class may define for its
+  objects calls it.`` (an `op` name not listed above)
+* ``Cannot define method `<name>` with these parameters: its operator passes
+  <count>.``, the count being `none`, `1 argument, positionally`, or `none
+  or 1 argument, positionally`.
 * ``Cannot name helper function `<name>` like an instance variable.``
 * ``Cannot use `this` in an instance variable's initializer.`` (in an AST
   read as data; in text, `this` there is the first error above)
@@ -329,7 +388,7 @@ program:1:20: Cannot name method `x` like an instance variable.
 
 ## Not yet
 
-These are to come: getters, operator methods, class-side (`static`)
-methods, subclasses (`extends` and `super`), instance variables which
-change (`let`), and a written form for an object of a class through a
-codec.
+These are to come: a shorter way to write getters and operator methods,
+class-side (`static`) methods, subclasses (`extends` and `super`), instance
+variables which change (`let`), and a written form for an object of a class
+through a codec.

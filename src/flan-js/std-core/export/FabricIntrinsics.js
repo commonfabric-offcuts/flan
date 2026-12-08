@@ -1,6 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
-  FabricInt, FabricIota, FabricObject, FabricPickle, FabricRecord, FabricSymbol
+  FabricInt, FabricIota, FabricObject, FabricPickle, FabricRecord, FabricSymbol,
+  FabricUserObject
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -333,7 +334,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix +'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op +', b);
@@ -345,7 +347,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix -'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op -', b);
@@ -357,7 +360,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix *'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op *', b);
@@ -369,7 +373,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix /'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op /', b);
@@ -381,7 +386,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix %'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op %', b);
@@ -393,7 +399,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix **'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op **', b);
@@ -405,7 +412,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix <<'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op <<', b);
@@ -417,7 +425,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix >>'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op >>', b);
@@ -429,7 +438,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix &'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op &', b);
@@ -441,7 +451,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix ^'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op ^', b);
@@ -453,7 +464,8 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {BaseFabricValue} The result.
+   * @returns {?BaseFabricValue} The result, or `null` for `void` (which only a
+   *   user-defined class's method may produce).
    */
   ['_model_infix |'](a, b) {
     return FabricIntrinsics.#callBinary(a, 'op |', b);
@@ -723,17 +735,29 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * Calls a value's model method with one argument, as a method call of it
-   * in Flan would: an error if the value has no such method, or if the
-   * method takes no argument (a value whose `op +` is only the prefix
-   * operator's, say).
+   * in Flan would (an object of a user-defined class's method included): an
+   * error if the value has no such method, or if the method takes no
+   * argument (a value whose `op +` is only the prefix operator's, say).
    *
    * @param {BaseFabricValue} target The value.
    * @param {string} name The method's name.
    * @param {BaseFabricValue} arg The argument.
-   * @returns {BaseFabricValue} What the method returns.
+   * @returns {?BaseFabricValue} What the method returns (`null` for `void`,
+   *   which only a user-defined class's method may produce).
    */
   static #callBinary(target, name, arg) {
     const method = /** @type {*} */ (target)[`_model_${name}`];
+
+    if ((typeof method !== 'function')
+        && (target instanceof FabricUserObject)) {
+      // An object of a user-defined class: its class's method, if it has
+      // one, which checks its own arguments.
+      const user = target.methodElseNull(name);
+
+      if (user !== null) {
+        return user.call([arg]);
+      }
+    }
 
     // An error names the method by its bare name, which its message writes
     // as a method call in Flan does (as the runtime's own errors for a method

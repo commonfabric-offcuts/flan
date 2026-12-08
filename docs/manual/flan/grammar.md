@@ -39,7 +39,7 @@ classStmt      ::= "final"? "class" identifier "{" (member (";" member)*
                    ";"?)? "}"
 member         ::= "const" "?"? identifier ("=" expression)?
                  | "constructor" "(" params? ")" block
-                 | "public" identifier "(" params? ")" (block | "=>" result)
+                 | "public" name "(" params? ")" (block | "=>" result)
                  | "fn" identifier "(" params? ")" (block | "=>" result)
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall

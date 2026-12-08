@@ -1,0 +1,234 @@
+#
+# Getters and operators' methods: a public method named by a string
+# literal, `get <name>` (which a getter call calls) or `op <operator>`
+# (which its operator calls), and the rules of those kinds of method.
+#
+
+vec.flan:
+class Vec {
+  const x
+  const y
+
+  constructor(x, y) {}
+
+  public "get x"() => x
+  public "get y"() => y
+  public "get size"() => (x * x) + (y * y)
+  public "op +"(?other) => other? ? new Vec(x + other.x, y + other.y) : this
+  public "op -"(?other) => other? ? new Vec(x - other.x, y - other.y) : new Vec(-x, -y)
+  public "op *"(k) => new Vec(x * k, y * k)
+  public "op ~"() => new Vec(y, x)
+  public "op as"(cls) => (cls == Array) ? [x, y] : void
+  public "a b"() => @spaced
+}
+
+const a = new Vec(1, 2)
+const b = new Vec(3, 4)
+[a.x, a.y, a.size, a."a b"()]
+[(a + b) as Array, (a - b) as Array, (a * 3) as Array]
+[(-a) as Array, (+a) as Array, (~a) as Array]
+--
+
+brackets.flan:
+class Table {
+  const pairs
+
+  constructor(pairs) {}
+
+  public "op []"(key) => pairs[key]
+  public "op ?[]"(key) => ?pairs[key]
+  public "op [..]"(?from, ?to) => [@slice, from ?? @none, to ?? @none]
+  public "op [..!]"(?from, ?to) => [@exclusive, from ?? @none, to ?? @none]
+  public "op ()"(...args) => [@called, args]
+}
+
+const t = new Table({ a: 1 })
+[t[@a], t[@b] ?? @absent]
+[t[1..2], t[..!3]]
+[t(), t(1, 2)]
+--
+
+#
+# Each form finds the method a class defines, on an object of the class.
+#
+
+$ fvi --no-read --load-from=vec.flan --write-format=compact
+[1,2,5,@spaced]
+[[4,6],[-2,-2],[3,6]]
+[[-1,-2],[1,2],[2,1]]
+--
+
+$ fvi --no-read --load-from=brackets.flan --write-format=compact
+[1,@absent]
+[[@slice,1,2],[@exclusive,0,3]]
+[[@called,[]],[@called,[1,2]]]
+--
+
+#
+# `as` asks the object's `op as` first; `void` from it is no answer.
+#
+
+$ flan --eval 'class V { public "op as"(cls) => (cls == String) ? "v" : void }; const v = new V(); => [v as String, try { => v as Int } catch (e) { => e.problem.tag }]'
+[
+  "v",
+  @core.problem.NotConvertible@1
+]
+--
+
+#
+# A getter's name is never an object's other names: a method `size` and a
+# getter `get size` are two methods, and each is called its own way.
+#
+
+$ flan --eval 'class S { public size() => @method; public "get size"() => @getter }; const s = new S(); => [s.size(), s.size]'
+[
+  @method,
+  @getter
+]
+--
+
+#
+# The rules: a getter takes no parameters; an operator's method is one a
+# class may define for its objects, with as many positional parameters as
+# its operator passes (where that is fixed); and none is a class's own
+# method or one every object has.
+#
+
+$ flan --eval 'class C { public "get q"(z) => z }'
+--
+stderr:
+program:1:11: Cannot define getter `"get q"` with parameters: a getter call passes none.
+--
+exit 1
+
+$ flan --eval 'class C { public "op new"() => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op new"`: it is a class's own method, not an object's.
+--
+exit 1
+
+$ flan --eval 'class C { public "op as from"(v) => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op as from"`: it is a class's own method, not an object's.
+--
+exit 1
+
+$ flan --eval 'class C { public "op instanceof from"(v) => true }'
+--
+stderr:
+program:1:11: Cannot define method `"op instanceof from"`: it is a class's own method, not an object's.
+--
+exit 1
+
+$ flan --eval 'class C { public "op =="(o) => true }'
+--
+stderr:
+program:1:11: Cannot define method `"op =="`: every object has a method of that name.
+--
+exit 1
+
+$ flan --eval 'class C { public "get class"() => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"get class"`: every object has a method of that name.
+--
+exit 1
+
+$ flan --eval 'class C { public "op !="(o) => true }'
+--
+stderr:
+program:1:11: Cannot define method `"op !="`: no operator a class may define for its objects calls it.
+--
+exit 1
+
+$ flan --eval 'class C { public "op nope"() => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op nope"`: no operator a class may define for its objects calls it.
+--
+exit 1
+
+$ flan --eval 'class C { public "op *"() => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.
+--
+exit 1
+
+$ flan --eval 'class C { public "op *"(a, b) => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.
+--
+exit 1
+
+$ flan --eval 'class C { public "op *"(...r) => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.
+--
+exit 1
+
+$ flan --eval 'class C { public "op *"(k: k) => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.
+--
+exit 1
+
+$ flan --eval 'class C { public "op ~"(a) => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op ~"` with these parameters: its operator passes none.
+--
+exit 1
+
+$ flan --eval 'class C { public "op +"(a, b) => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op +"` with these parameters: its operator passes none or 1 argument, positionally.
+--
+exit 1
+
+$ flan --eval 'class C { public "op as"() => 1 }'
+--
+stderr:
+program:1:11: Cannot define method `"op as"` with these parameters: its operator passes 1 argument, positionally.
+--
+exit 1
+
+$ flan --eval 'class C { public "a b"() => 1; public "a b"() => 2 }'
+--
+stderr:
+program:1:32: Cannot define method `"a b"` twice.
+--
+exit 1
+
+$ flan --eval 'class C { const x = 1; public "x"() => x }'
+--
+stderr:
+program:1:24: Cannot name method `x` like an instance variable.
+--
+exit 1
+
+#
+# A helper function's name is an identifier, as a function statement's is.
+#
+
+$ flan --eval 'class C { fn "h"() => 1 }'
+--
+stderr:
+program:1:14: Unexpected token `"h"`; expected an identifier.
+--
+exit 1
+
+#
+# The values of the other types are as they were: their methods are found
+# as before.
+#
+
+$ fvi --no-read --write-format=compact '[1 + 2, -(3), [1, 2][1], "ab"[0], 2 as Float, [1, 2, 3][1..2]]'
+[3,-3,2,"a",2.,[2,3]]
+--

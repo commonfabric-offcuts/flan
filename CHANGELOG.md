@@ -2,6 +2,14 @@ Changelog
 ==
 ## Unreleased
 
+* **Class getters and operators**: a class's public method may be named by
+  a string literal, `public "get size"() => ...` or `public "op +"(other)
+  => ...`, which gives a class getters (`p.size`) and the methods its
+  objects' operators, bracket and slice forms, calls, and `as` call. A
+  getter takes no parameters; an operator's method takes as many positional
+  parameters as its operator passes, where that is fixed; a class's own
+  methods (`op new`, `op instanceof from`, `op as from`), the methods every
+  object has, and `op` names no operator calls are errors.
 * **Classes**: a class statement, `class Point { ... }` (or `final class`),
   defines a class under `Object`, wherever a function statement may stand.
   Its members are `const` instance variables, each with an optional

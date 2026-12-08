@@ -1,5 +1,6 @@
 import { FabricUserObject } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { Class } from '#x/Class';
 import { FreeVariables } from '#x/FreeVariables';
@@ -34,6 +35,11 @@ import { FreeVariables } from '#x/FreeVariables';
  * * A method's name is no instance variable's, no other method's, and none
  *   of the methods every object has; a helper function's is no instance
  *   variable's.
+ * * A method named for a getter (`get <name>`) takes no parameters; one
+ *   named for an operator (`op <operator>`) is one of the operators a class
+ *   may define for its objects, with the parameters that operator passes
+ *   where it passes a fixed number; and none is a class's own method (`op
+ *   new`, `op instanceof from`, `op as from`).
  * * An instance variable's initializer uses only instance variables declared
  *   before it with initializers, and neither `this` nor a helper function.
  * * The constructor's parameters named like instance variables are those
@@ -67,6 +73,46 @@ export class ClassChecks {
 
   /** @type {string} The prefix of a getter's name in the model protocol. */
   static #GETTER_PREFIX = 'get ';
+
+  /** @type {string} The prefix of an operator's method's name. */
+  static #OPERATOR_PREFIX = 'op ';
+
+  /**
+   * @type {ReadonlySet<string>} The operators' methods which are a class's
+   * own (the class object's), which an object's methods may not be.
+   */
+  static #CLASS_SIDE_OPERATORS = new Set([
+    'op new', 'op instanceof from', 'op as from'
+  ]);
+
+  /**
+   * @type {ReadonlyMap<string, ?{ min: number, max: number }>} The
+   * operators' methods a class may define for its objects, each with how
+   * many positional parameters it takes where its operator passes a fixed
+   * number of arguments (none of them a rest or keyword parameter), or
+   * `null` where it does not: the bracket and slice forms, which take what
+   * the class says, and a call, which takes anything.
+   */
+  static #OBJECT_OPERATORS = new Map([
+    ['op ()',    null],
+    ['op []',    null],
+    ['op ?[]',   null],
+    ['op [..]',  null],
+    ['op [..!]', null],
+    ['op as',    { min: 1, max: 1 }],
+    ['op +',     { min: 0, max: 1 }],
+    ['op -',     { min: 0, max: 1 }],
+    ['op ~',     { min: 0, max: 0 }],
+    ['op *',     { min: 1, max: 1 }],
+    ['op /',     { min: 1, max: 1 }],
+    ['op %',     { min: 1, max: 1 }],
+    ['op **',    { min: 1, max: 1 }],
+    ['op <<',    { min: 1, max: 1 }],
+    ['op >>',    { min: 1, max: 1 }],
+    ['op &',     { min: 1, max: 1 }],
+    ['op ^',     { min: 1, max: 1 }],
+    ['op |',     { min: 1, max: 1 }]
+  ]);
 
   /**
    * Finds the first rule of a class statement a tree breaks, depth first in
@@ -107,18 +153,25 @@ export class ClassChecks {
     const methodNames = new Set();
 
     for (const [i, m] of node.methods.entries()) {
-      const name = /** @type {string} */ (m.name);
-      const at   = [...path, 'methods', i];
+      const name  = /** @type {string} */ (m.name);
+      const shown = IdentifierUtil.nameTextOf(name);
+      const at    = [...path, 'methods', i];
 
       if (methodNames.has(name)) {
-        return problem(`Cannot define method \`${name}\` twice.`, m.span, at);
+        return problem(`Cannot define method \`${shown}\` twice.`, m.span, at);
       } else if (ivars.has(name)) {
         return problem(
-          `Cannot name method \`${name}\` like an instance variable.`,
+          `Cannot name method \`${shown}\` like an instance variable.`,
           m.span, at);
       } else if (ClassChecks.#universalNames().has(name)) {
-        return problem(`Cannot define method \`${name}\`: every object has `
+        return problem(`Cannot define method \`${shown}\`: every object has `
           + 'a method of that name.', m.span, at);
+      }
+
+      const kindProblem = ClassChecks.#methodKindProblemOf(m, shown);
+
+      if (kindProblem !== null) {
+        return problem(kindProblem, m.span, at);
       }
 
       methodNames.add(name);
@@ -738,6 +791,64 @@ export class ClassChecks {
   }
 
   /**
+   * Gets the message for a method whose name says what kind of method it
+   * is, a getter's (`get <name>`) or an operator's (`op <operator>`), if it
+   * breaks that kind's rules: a getter takes no parameters; an operator's
+   * method is one a class may define for its objects (not a class's own),
+   * with as many positional parameters as its operator passes, where that
+   * is a fixed number (`op +` and `op -`, both prefix and binary, one or
+   * none).
+   *
+   * @param {FlanFunction} method The method.
+   * @param {string} shown Its name, as a message writes it.
+   * @returns {?string} The message, or `null` if it breaks no such rule.
+   */
+  static #methodKindProblemOf(method, shown) {
+    const name   = /** @type {string} */ (method.name);
+    const params = method.params;
+
+    if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
+      return (params.length === 0)
+        ? null
+        : `Cannot define getter \`${shown}\` with parameters: a getter call `
+          + 'passes none.';
+    } else if (!name.startsWith(ClassChecks.#OPERATOR_PREFIX)) {
+      return null;
+    } else if (ClassChecks.#CLASS_SIDE_OPERATORS.has(name)) {
+      return `Cannot define method \`${shown}\`: it is a class's own `
+        + 'method, not an object\'s.';
+    } else if (!ClassChecks.#OBJECT_OPERATORS.has(name)) {
+      return `Cannot define method \`${shown}\`: no operator a class may `
+        + 'define for its objects calls it.';
+    }
+
+    const arity = ClassChecks.#OBJECT_OPERATORS.get(name);
+
+    if (arity === null) {
+      return null;
+    }
+
+    const { min, max } = /** @type {{ min: number, max: number }} */ (arity);
+    const positional   = params.every((p) =>
+      (p.kind === 'required') || (p.kind === 'opt'));
+
+    if (positional && (params.length >= min) && (params.length <= max)) {
+      return null;
+    }
+
+    const count  = (/** @type {number} */ n) => (n === 0)
+      ? 'none'
+      : `${n} argument${(n === 1) ? '' : 's'}`;
+    const passes = (min === max)
+      ? count(min)
+      : `${count(min)} or ${count(max)}`;
+    const how    = (max === 0) ? '' : ', positionally';
+
+    return `Cannot define method \`${shown}\` with these parameters: its `
+      + `operator passes ${passes}${how}.`;
+  }
+
+  /**
    * Gets the names of the methods every object has, which no class's
    * methods may take: those of a user-defined class's objects as such.
    *
@@ -751,13 +862,16 @@ export class ClassChecks {
       while (proto !== null) {
         for (const key of Object.getOwnPropertyNames(proto)) {
           if (key.startsWith(ClassChecks.#MEMBER_PREFIX)) {
-            // A getter's name is its own, without `get `: `get class` takes
-            // `class`.
+            // Both the member's own name (`get class`, which a method named
+            // by the string `"get class"` would be) and, for a getter, its
+            // name without `get ` (`class`, which `p.class` reads).
             const name = key.slice(ClassChecks.#MEMBER_PREFIX.length);
 
-            names.add(name.startsWith(ClassChecks.#GETTER_PREFIX)
-              ? name.slice(ClassChecks.#GETTER_PREFIX.length)
-              : name);
+            names.add(name);
+
+            if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
+              names.add(name.slice(ClassChecks.#GETTER_PREFIX.length));
+            }
           }
         }
 

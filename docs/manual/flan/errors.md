@@ -773,7 +773,18 @@ given as data too.
   like an instance variable.``, ``Cannot define method `<name>`: every
   object has a method of that name.``, and ``Cannot name helper function
   `<name>` like an instance variable.`` -- a method's or a helper
-  function's name. Located at the method or function.
+  function's name. Located at the method or function. A name which is not
+  an identifier is written as the string literal that names it
+  (``Cannot define method `"get class"`: …``).
+* ``Cannot define getter `<name>` with parameters: a getter call passes
+  none.``, ``Cannot define method `<name>`: it is a class's own method, not
+  an object's.`` (`op new`, `op instanceof from`, `op as from`), ``Cannot
+  define method `<name>`: no operator a class may define for its objects
+  calls it.``, and ``Cannot define method `<name>` with these parameters:
+  its operator passes <count>.`` -- a method named for a getter or an
+  operator (see [getters and
+  operators](./classes.md#getters-and-operators)) which breaks that kind's
+  rules. Located at the method.
 * ``Cannot use helper function `<name>` in an instance variable's
   initializer.``, and ``Cannot use instance variable `<name>` in an
   initializer before it has a value.`` -- an initializer's use of a helper

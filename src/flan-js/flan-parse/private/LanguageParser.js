@@ -2661,13 +2661,20 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} [bindsName] Whether a named function's name is bound in
    *   its body (`true`, the default): not a method's, whose name is no
    *   variable.
+   * @param {?Token} [quotedName] A string literal, already read, which is
+   *   the function's name (a class's method named by one), or `null` (the
+   *   default) to read an optional name here.
    * @returns {FunctionNode} The function.
    */
-  #parseFunctionRest(keyword, inList, closer, commaEnds, bindsName = true) {
+  #parseFunctionRest(keyword, inList, closer, commaEnds, bindsName = true,
+      quotedName = null) {
     let name         = null;
     let nameLocation = null;
 
-    if (this._prot_peek().kind === 'word') {
+    if (quotedName !== null) {
+      name         = /** @type {string} */ (quotedName.value);
+      nameLocation = quotedName.location;
+    } else if (this._prot_peek().kind === 'word') {
       const nameToken = this._prot_next();
 
       name         = this.#parameterNameOf(nameToken);
@@ -3072,8 +3079,11 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses a member of a class's body which is code: the constructor (from
-   * the word `constructor`), a public method (from `public`, then its name),
-   * or a helper function (from `fn`, then its name); then its parameters and
+   * the word `constructor`), a public method (from `public`, then its name,
+   * an identifier or a string literal, as a method call names a method:
+   * `public "get size"()` defines the getter `size`, and `public "op +"(x)`
+   * the method the operator `+` calls), or a helper function (from `fn`,
+   * then its name, an identifier); then its parameters and
    * its body, as a function's are. `this` may be used in its body. A helper
    * function's name is declared for the members after it.
    *
@@ -3085,14 +3095,18 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseMemberRest(keyword, doc, isHelper) {
     const isConstructor = (keyword.text === Class.CONSTRUCTOR_WORD);
+    let   quotedName    = null;
 
     if (!isConstructor) {
       this._prot_endAtLineBreaks();
 
       const next = this._prot_peek();
 
-      if (next.kind !== 'word') {
-        throw this._prot_mismatch(next, 'an identifier');
+      if ((next.kind === 'string') && !isHelper) {
+        quotedName = this._prot_next();
+      } else if (next.kind !== 'word') {
+        throw this._prot_mismatch(next,
+          isHelper ? 'an identifier' : 'an identifier or a string');
       }
     }
 
@@ -3101,7 +3115,8 @@ export class LanguageParser extends LanguageValueParser {
     let func;
 
     try {
-      func = this.#parseFunctionRest(keyword, true, '}', false, isHelper);
+      func = this.#parseFunctionRest(keyword, true, '}', false, isHelper,
+        quotedName);
     } finally {
       this.#thisAllowed = false;
     }

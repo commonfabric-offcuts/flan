@@ -197,17 +197,17 @@ export class MethodCaller {
 
   /**
    * Gets a method of an object of a user-defined class, by this caller's
-   * name, if the receiver is such an object and its class has the method.
-   * Only a method call's form finds one: a getter, bracket, slice, call, or
-   * `new` form does not (classes define none of those yet).
+   * name, if the receiver is such an object and its class has the method:
+   * whatever the form, as a class may define a getter (`get <name>`) and
+   * the methods of the bracket, slice, and call forms (`op []`, `op ()`,
+   * and the like) as well as plain methods.
    *
    * @param {BaseFabricValue} receiver The receiver.
    * @returns {?import('@this/data-model').FabricFunction} The method, or
    *   `null`.
    */
   #userMethodElseNull(receiver) {
-    return ((this.#form === 'method')
-        && (receiver instanceof FabricUserObject))
+    return (receiver instanceof FabricUserObject)
       ? receiver.methodElseNull(this.#name)
       : null;
   }
