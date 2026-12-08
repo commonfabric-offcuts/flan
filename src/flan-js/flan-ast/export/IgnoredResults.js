@@ -1,5 +1,6 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
+import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 import { Loop } from '#x/Loop';
 
@@ -38,13 +39,13 @@ import { Loop } from '#x/Loop';
 /**
  * @typedef {{
  *   name:   string,
- *   entry:  ?{ discarded: boolean, construct: IgnoredConstruct,
- *             name: ?string },
+ *   entry:  ?{ discarded: boolean },
  *   parent: ?Scope
  * }} Scope
  * A link of the chain of names in scope, as far as breakers go: a breaker
- * bound by a block (`entry`, whether that block's value is discarded, and
- * how to name it), or any other binding of the name (`entry` `null`), which
+ * bound by a block (`entry`, whether that block's value is discarded; how to
+ * name the block is worked out from the breaker's name, only when a finding
+ * is explained), or any other binding of the name (`entry` `null`), which
  * hides a breaker of the name around it.
  */
 
@@ -94,6 +95,33 @@ export class IgnoredResults {
   static #BREAK_CONTINUE = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
 
   /**
+   * @type {Discard} The discarding used when only finding: discarded, with
+   * nothing said of by what (worked out only when explaining a finding).
+   */
+  static #DISCARDED = Object.freeze({ construct: null, lastInFunction: false });
+
+  /**
+   * @type {IgnoredResult} What a finding is when only finding: a stand-in,
+   * the finding being made in full by a walk which explains it.
+   */
+  static #FOUND = Object.freeze({
+    kind: 'result', construct: 'block', name: null, lastInFunction: false,
+    path: Object.freeze([]), span: null
+  });
+
+  /**
+   * @type {{ discarded: boolean }} A breaker's entry, for a block whose value
+   * is discarded.
+   */
+  static #DISCARDED_ENTRY = Object.freeze({ discarded: true });
+
+  /**
+   * @type {{ discarded: boolean }} A breaker's entry, for a block whose value
+   * is used.
+   */
+  static #USED_ENTRY = Object.freeze({ discarded: false });
+
+  /**
    * Finds the first stated result in a tree (a program's, an expression's,
    * or any node's) which goes nowhere, depth first in each node's field
    * order, as the class header describes them.
@@ -106,7 +134,11 @@ export class IgnoredResults {
       throw FlanArgError.mustBe('node', 'a node of a parsed program');
     }
 
-    return IgnoredResults.#visit(node, null, [], null, null);
+    // Find, making nothing for an error's sake; then, only if there is a
+    // finding, walk again explaining it (its construct, wording, and path).
+    return (IgnoredResults.#visit(node, null, null, null, null) === null)
+      ? null
+      : IgnoredResults.#visit(node, null, [], null, null);
   }
 
   /**
@@ -231,15 +263,16 @@ export class IgnoredResults {
    *
    * @param {ReadonlyArray<FlanNode>} nodes The nodes.
    * @param {Discard} discard How their values are discarded.
-   * @param {ReadonlyArray<string|number>} path The list's path.
+   * @param {?Array<string|number>} path The list's path, when explaining;
+   *   `null` when only finding.
    * @param {?Scope} scope The scope.
    * @param {?FlanSpan} span The nearest span around.
    * @returns {?IgnoredResult} The first found, or `null`.
    */
   static #visitAll(nodes, discard, path, scope, span) {
     for (let i = 0; i < nodes.length; i++) {
-      const found =
-        IgnoredResults.#visit(nodes[i], discard, [...path, i], scope, span);
+      const found = IgnoredResults.#visit(nodes[i], discard,
+        AstWalk.step(path, i), scope, span);
 
       if (found !== null) {
         return found;
@@ -251,10 +284,15 @@ export class IgnoredResults {
 
   /**
    * Visits a node: finds the first stated result in it which goes nowhere.
+   * When only finding (`path` is `null`), nothing is made for an error's
+   * sake: a discarding is the shared {@link #DISCARDED}, and a finding is
+   * {@link #FOUND}; when explaining (`path` is the node's path), the same
+   * walk gives the finding in full.
    *
    * @param {FlanNode} node The node.
    * @param {Discard} discard Whether its value is discarded, and by what.
-   * @param {ReadonlyArray<string|number>} path Its path from the root.
+   * @param {?Array<string|number>} path Its path from the root, when
+   *   explaining; `null` when only finding.
    * @param {?Scope} scope The names in scope around it.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @returns {?IgnoredResult} The first found, or `null`.
@@ -262,17 +300,20 @@ export class IgnoredResults {
   static #visit(node, discard, path, scope, outerSpan) {
     const span  = node.span ?? outerSpan;
     const visit = (/** @type {FlanNode} */ n, /** @type {Discard} */ d,
-        /** @type {Array<string|number>} */ steps, s = scope) =>
-      IgnoredResults.#visit(n, d, [...path, ...steps], s, span);
+        /** @type {?Scope} */ s, /** @type {string|number} */ a,
+        /** @type {string|number|undefined} */ b = undefined,
+        /** @type {string|number|undefined} */ c = undefined) =>
+      IgnoredResults.#visit(n, d, AstWalk.step(path, a, b, c), s,
+        span);
 
     switch (node.kind) {
       case 'apply': {
         return IgnoredResults.#breakIn(node, true, path, scope, span)
-          ?? visit(node.target, null, ['target'])
-          ?? visit(node.args, null, ['args'])
+          ?? visit(node.target, null, scope, 'target')
+          ?? visit(node.args, null, scope, 'args')
           ?? ((node.keywords === null)
             ? null
-            : visit(node.keywords, null, ['keywords']));
+            : visit(node.keywords, null, scope, 'keywords'));
       }
 
       case 'block': {
@@ -283,11 +324,11 @@ export class IgnoredResults {
         const found =
           IgnoredResults.#breakIn(node, node.args.length !== 0, path, scope,
             span)
-          ?? visit(node.target, null, ['target'])
+          ?? visit(node.target, null, scope, 'target')
           ?? (node.argsAreLiterals
             ? null
-            : IgnoredResults.#visitAll(node.args, null, [...path, 'args'],
-              scope, span));
+            : IgnoredResults.#visitAll(node.args, null,
+              AstWalk.step(path, 'args'), scope, span));
 
         if (found !== null) {
           return found;
@@ -298,8 +339,8 @@ export class IgnoredResults {
         if (keywords !== null) {
           // The keyword arguments' expressions, the odd elements.
           for (let i = 1; i < keywords.length; i += 2) {
-            const kwFound =
-              visit(/** @type {*} */ (keywords[i]), null, ['keywords', i]);
+            const kwFound = visit(/** @type {*} */ (keywords[i]), null, scope,
+              'keywords', i);
 
             if (kwFound !== null) {
               return kwFound;
@@ -313,18 +354,22 @@ export class IgnoredResults {
       case 'class': {
         // In a class's code, `this`, the instance variables, and the helper
         // functions hide breakers of those names.
-        let inner = scope;
+        let inner = { name: 'this', entry: null, parent: scope };
 
-        for (const name of ['this', ...node.vars.map((v) => v.name),
-          ...node.funcs.map((f) => /** @type {string} */ (f.name))]) {
-          inner = { name, entry: null, parent: inner };
+        for (const v of node.vars) {
+          inner = { name: v.name, entry: null, parent: inner };
+        }
+
+        for (const f of node.funcs) {
+          inner = { name: /** @type {string} */ (f.name), entry: null,
+            parent: inner };
         }
 
         for (let i = 0; i < node.vars.length; i++) {
           const { expr } = node.vars[i];
 
           if (expr !== undefined) {
-            const found = visit(expr, null, ['vars', i, 'expr'], inner);
+            const found = visit(expr, null, inner, 'vars', i, 'expr');
 
             if (found !== null) {
               return found;
@@ -334,11 +379,11 @@ export class IgnoredResults {
 
         return ((node.construct === null)
           ? null
-          : visit(node.construct, null, ['construct'], inner))
+          : visit(node.construct, null, inner, 'construct'))
           ?? IgnoredResults.#visitAll(node.methods, null,
-            [...path, 'methods'], inner, span)
-          ?? IgnoredResults.#visitAll(node.funcs, null, [...path, 'funcs'],
-            inner, span);
+            AstWalk.step(path, 'methods'), inner, span)
+          ?? IgnoredResults.#visitAll(node.funcs, null,
+            AstWalk.step(path, 'funcs'), inner, span);
       }
 
       case 'function': {
@@ -358,36 +403,38 @@ export class IgnoredResults {
 
         return (expr.kind === 'block')
           ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (expr), null,
-            [...path, 'expr'], inner, expr.span ?? span, true)
-          : visit(expr, null, ['expr'], inner);
+            AstWalk.step(path, 'expr'), inner, expr.span ?? span, true)
+          : visit(expr, null, inner, 'expr');
       }
 
       case 'if': {
         // An `if` whose value is discarded discards its blocks' values, which
         // a stated result in them would give as the `if`'s.
-        const branch = (discard === null)
-          ? null
+        const branch = ((discard === null) || (path === null))
+          ? discard
           : {
             construct:      discard.construct ?? 'if',
             lastInFunction: discard.lastInFunction
           };
 
-        return visit(node.test, null, ['test'])
-          ?? visit(node.then, branch, ['then'])
-          ?? ((node.else === null) ? null : visit(node.else, branch, ['else']));
+        return visit(node.test, null, scope, 'test')
+          ?? visit(node.then, branch, scope, 'then')
+          ?? ((node.else === null)
+            ? null
+            : visit(node.else, branch, scope, 'else'));
       }
 
       case 'isVoid':
       case 'varDef':
       case 'varSet': {
-        return visit(node.expr, null, ['expr']);
+        return visit(node.expr, null, scope, 'expr');
       }
 
       case 'throw': {
-        return visit(node.problem, null, ['problem'])
+        return visit(node.problem, null, scope, 'problem')
           ?? ((node.keywords === null)
             ? null
-            : visit(node.keywords, null, ['keywords']));
+            : visit(node.keywords, null, scope, 'keywords'));
       }
 
       case 'try': {
@@ -395,8 +442,8 @@ export class IgnoredResults {
         // values, as an `if` does its blocks'; its `finally`'s value goes
         // nowhere always. The catch name hides a breaker of its name in the
         // handler.
-        const branch = (discard === null)
-          ? null
+        const branch = ((discard === null) || (path === null))
+          ? discard
           : {
             construct:      discard.construct ?? 'try',
             lastInFunction: discard.lastInFunction
@@ -405,21 +452,22 @@ export class IgnoredResults {
           ? scope
           : { name: node.catchName, entry: null, parent: scope };
 
-        return visit(node.body, branch, ['body'])
+        return visit(node.body, branch, scope, 'body')
           ?? ((node.handler === null)
             ? null
-            : visit(node.handler, branch, ['handler'], inner))
+            : visit(node.handler, branch, inner, 'handler'))
           ?? ((node.finally === null)
             ? null
             : visit(node.finally,
-              { construct: 'finally', lastInFunction: false }, ['finally']));
+              IgnoredResults.#discarding(path, 'finally', false), scope,
+              'finally'));
       }
 
       case 'loop': {
         // A loop's block is evaluated time and again, and its value each time
         // goes nowhere.
-        return visit(node.expr, { construct: null, lastInFunction: false },
-          ['expr']);
+        return visit(node.expr,
+          IgnoredResults.#discarding(path, null, false), scope, 'expr');
       }
 
       case 'program': {
@@ -429,12 +477,12 @@ export class IgnoredResults {
           inner = { name, entry: null, parent: inner };
         }
 
-        return visit(node.body, null, ['body'], inner);
+        return visit(node.body, null, inner, 'body');
       }
 
       case 'voidWrangler': {
         return IgnoredResults.#visitAll(node.operands, null,
-          [...path, 'operands'], scope, span);
+          AstWalk.step(path, 'operands'), scope, span);
       }
 
       case 'import':
@@ -457,7 +505,8 @@ export class IgnoredResults {
    *
    * @param {import('#x/Call').Call|import('#x/Apply').Apply} node The call.
    * @param {boolean} hasValue Whether it passes a value.
-   * @param {ReadonlyArray<string|number>} path Its path from the root.
+   * @param {?Array<string|number>} path Its path from the root, when
+   *   explaining; `null` when only finding.
    * @param {?Scope} scope The names in scope around it.
    * @param {?FlanSpan} span Its span, or the nearest around it.
    * @returns {?IgnoredResult} The finding, or `null`.
@@ -474,14 +523,18 @@ export class IgnoredResults {
 
     if ((entry === null) || !entry.discarded) {
       return null;
+    } else if (path === null) {
+      return IgnoredResults.#FOUND;
     }
+
+    const naming = IgnoredResults.#namingOf(target.name);
 
     return Object.freeze({
       kind:           'break',
-      construct:      entry.construct,
-      name:           entry.name,
+      construct:      naming.construct,
+      name:           naming.name,
       lastInFunction: false,
-      path:           Object.freeze([...path]),
+      path:           Object.freeze(path),
       span
     });
   }
@@ -493,7 +546,8 @@ export class IgnoredResults {
    *
    * @param {BlockNode} node The block.
    * @param {Discard} discard Whether its value is discarded, and by what.
-   * @param {ReadonlyArray<string|number>} path Its path from the root.
+   * @param {?Array<string|number>} path Its path from the root, when
+   *   explaining; `null` when only finding.
    * @param {?Scope} scope The names in scope around it.
    * @param {?FlanSpan} span Its span, or the nearest around it.
    * @param {boolean} [isFunctionBody] Whether it is a function's body.
@@ -501,11 +555,14 @@ export class IgnoredResults {
    */
   static #visitBlock(node, discard, path, scope, span, isFunctionBody = false) {
     const { breaker, funcs, result, statements, vars } = node;
-    const naming = IgnoredResults.#namingOf(breaker);
 
     if ((discard !== null) && (result !== null)) {
+      if (path === null) {
+        return IgnoredResults.#FOUND;
+      }
+
       const named = (discard.construct === null)
-        ? naming
+        ? IgnoredResults.#namingOf(breaker)
         : { construct: discard.construct, name: null };
 
       return Object.freeze({
@@ -523,7 +580,9 @@ export class IgnoredResults {
     if (breaker !== null) {
       inner = {
         name:   breaker,
-        entry:  { discarded: discard !== null, ...naming },
+        entry:  (discard !== null)
+          ? IgnoredResults.#DISCARDED_ENTRY
+          : IgnoredResults.#USED_ENTRY,
         parent: inner
       };
     }
@@ -537,10 +596,10 @@ export class IgnoredResults {
         parent: inner };
     }
 
-    const found =
-      IgnoredResults.#visitAll(vars, null, [...path, 'vars'], inner, span)
-      ?? IgnoredResults.#visitAll(funcs, null, [...path, 'funcs'], inner,
-        span);
+    const found = IgnoredResults.#visitAll(vars, null,
+      AstWalk.step(path, 'vars'), inner, span)
+      ?? IgnoredResults.#visitAll(funcs, null,
+        AstWalk.step(path, 'funcs'), inner, span);
 
     if (found !== null) {
       return found;
@@ -549,19 +608,21 @@ export class IgnoredResults {
     // A `while`'s inner block's statement is the `if` whose `then` is the
     // `while`'s block, which a stated result in it would give as the
     // `while`'s.
-    const statementConstruct =
-      (breaker === IgnoredResults.#BREAK_CONTINUE) ? 'while' : null;
-    const lastIndex = statements.length - 1;
+    const isContinue = (breaker === IgnoredResults.#BREAK_CONTINUE);
+    const lastIndex  = statements.length - 1;
 
     for (let i = 0; i <= lastIndex; i++) {
       const statement = statements[i];
-      const isLast    = (i === lastIndex) && (result === null);
-      const stFound   = IgnoredResults.#visit(statement,
-        {
-          construct:      ((statement.kind === 'if') ? statementConstruct : null),
-          lastInFunction: isFunctionBody && isLast
-        },
-        [...path, 'statements', i], inner, span);
+      const stDiscard = (path === null)
+        ? IgnoredResults.#DISCARDED
+        : {
+          construct:      /** @type {?IgnoredConstruct} */ (
+            (isContinue && (statement.kind === 'if')) ? 'while' : null),
+          lastInFunction: isFunctionBody && (i === lastIndex)
+            && (result === null)
+        };
+      const stFound = IgnoredResults.#visit(statement, stDiscard,
+        AstWalk.step(path, 'statements', i), inner, span);
 
       if (stFound !== null) {
         return stFound;
@@ -570,7 +631,23 @@ export class IgnoredResults {
 
     return (result === null)
       ? null
-      : IgnoredResults.#visit(result, null, [...path, 'result'], inner, span);
+      : IgnoredResults.#visit(result, null,
+        AstWalk.step(path, 'result'), inner, span);
+  }
+
+  /**
+   * Makes a discarding: the shared {@link #DISCARDED} when only finding,
+   * else one which says by what.
+   *
+   * @param {?Array<string|number>} path The path, `null` when only finding.
+   * @param {?IgnoredConstruct} construct The construct.
+   * @param {boolean} lastInFunction Whether it is last in a function's body.
+   * @returns {Discard} The discarding.
+   */
+  static #discarding(path, construct, lastInFunction) {
+    return (path === null)
+      ? IgnoredResults.#DISCARDED
+      : { construct, lastInFunction };
   }
 
   static {

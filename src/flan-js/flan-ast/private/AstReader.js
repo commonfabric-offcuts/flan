@@ -123,7 +123,7 @@ export class AstReader {
    *   not a Flan AST.
    */
   static read(value) {
-    return AstReader.#checked(AstReader.#node(value, [], 'any'));
+    return AstReader.#read(value, 'any');
   }
 
   /**
@@ -135,7 +135,7 @@ export class AstReader {
    *   not a Flan AST, or its root is not an expression.
    */
   static readExpression(value) {
-    return AstReader.#checked(AstReader.#node(value, [], 'expression'));
+    return AstReader.#read(value, 'expression');
   }
 
   /**
@@ -147,7 +147,30 @@ export class AstReader {
    *   not a Flan AST, or its root is not a `Program`.
    */
   static readProgram(value) {
-    return AstReader.#checked(AstReader.#node(value, [], 'program'));
+    return AstReader.#read(value, 'program');
+  }
+
+  /**
+   * Reads a value as a Flan AST, and checks it whole. It reads first making
+   * no paths for an error's sake; only if that reading fails does it read
+   * again with paths, to say where (the second reading failing the same way,
+   * in full).
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {Want} want What the root may be.
+   * @returns {FlanNode} The tree, as typed nodes.
+   */
+  static #read(value, want) {
+    let root;
+
+    try {
+      root = AstReader.#node(value, null, want);
+    } catch (e) {
+      AstReader.#node(value, [], want);
+      throw e;
+    }
+
+    return AstReader.#checked(root);
   }
 
   /**
@@ -221,7 +244,7 @@ export class AstReader {
    * Checks that a field holds `true`, as a flag field must when present.
    *
    * @param {BaseFabricValue} value The field's value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @returns {boolean} `true`.
    */
   static #flag(value, path) {
@@ -251,7 +274,7 @@ export class AstReader {
    * Gets the elements of an array field, which may have no holes.
    *
    * @param {BaseFabricValue} value The field's value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @param {string} expected What the field must be, as words.
    * @returns {Array<BaseFabricValue>} The elements.
    */
@@ -268,7 +291,7 @@ export class AstReader {
     while (items.next()) {
       if (items.holeCount !== 0) {
         throw FlanAstErrors.fieldForm(
-          FlanAstErrors.pathText([...path, result.length]),
+          FlanAstErrors.pathText(AstReader.#step(path, result.length)),
           'an element (no hole)', 'a hole');
       }
 
@@ -283,7 +306,7 @@ export class AstReader {
    * `object` and no `iota`, at any depth.
    *
    * @param {BaseFabricValue} value The value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    */
   static #checkLiteralValue(value, path) {
     const { typeName } = value;
@@ -297,7 +320,8 @@ export class AstReader {
       while (items.next()) {
         if (items.holeCount === 0) {
           AstReader.#checkLiteralValue(
-            /** @type {BaseFabricValue} */ (items.element), [...path, at]);
+            /** @type {BaseFabricValue} */ (items.element),
+            AstReader.#step(path, at));
           at++;
         } else {
           at += items.holeCount;
@@ -305,10 +329,11 @@ export class AstReader {
       }
     } else if (value instanceof FabricRecord) {
       for (const [key, v] of value.entries()) {
-        AstReader.#checkLiteralValue(v, [...path, key]);
+        AstReader.#checkLiteralValue(v, AstReader.#step(path, key));
       }
     } else if (value instanceof FabricPickle) {
-      AstReader.#checkLiteralValue(value.payload, [...path, 'payload']);
+      AstReader.#checkLiteralValue(value.payload,
+        AstReader.#step(path, 'payload'));
     }
   }
 
@@ -316,7 +341,7 @@ export class AstReader {
    * Reads an `Import`'s `bindings`.
    *
    * @param {BaseFabricValue} value The field's value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @returns {Array<{ key: string, name: string }>} The bindings.
    */
   static #bindings(value, path) {
@@ -332,7 +357,7 @@ export class AstReader {
     }
 
     for (let i = 0; i < elements.length; i++) {
-      const here    = [...path, i];
+      const here    = AstReader.#step(path, i);
       const element = elements[i];
 
       if (!(element instanceof FabricRecord)) {
@@ -343,7 +368,7 @@ export class AstReader {
       for (const field of element.keys()) {
         if (!['key', 'name'].includes(field)) {
           throw FlanAstErrors.fieldForm(
-            FlanAstErrors.pathText([...here, field]),
+            FlanAstErrors.pathText(AstReader.#step(here, field)),
             'no such field (a binding has `key` and `name`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
         }
@@ -351,10 +376,10 @@ export class AstReader {
 
       const key  = AstReader.#symbol(
         AstReader.#required(element, 'key', here, 'binding'),
-        [...here, 'key']);
+        AstReader.#step(here, 'key'));
       const name = AstReader.#symbol(
         AstReader.#required(element, 'name', here, 'binding'),
-        [...here, 'name']);
+        AstReader.#step(here, 'name'));
 
       if (names.has(name)) {
         throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here), name);
@@ -372,7 +397,7 @@ export class AstReader {
    * `expr`, and `doc`, with no name twice.
    *
    * @param {BaseFabricValue} value The field's value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @returns {Array<*>} The instance variables, as `Class.of()` takes them.
    */
   static #classVars(value, path) {
@@ -386,7 +411,7 @@ export class AstReader {
     }
 
     for (let i = 0; i < elements.length; i++) {
-      const here    = [...path, i];
+      const here    = AstReader.#step(path, i);
       const element = elements[i];
 
       if (!(element instanceof FabricRecord)) {
@@ -398,7 +423,7 @@ export class AstReader {
       for (const field of element.keys()) {
         if (!['doc', 'expr', 'name', 'opt'].includes(field)) {
           throw FlanAstErrors.fieldForm(
-            FlanAstErrors.pathText([...here, field]),
+            FlanAstErrors.pathText(AstReader.#step(here, field)),
             'no such field (an instance variable has `name`, `opt`, `expr`, '
             + 'and `doc`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
@@ -407,7 +432,7 @@ export class AstReader {
 
       const name = AstReader.#symbol(
         AstReader.#required(element, 'name', here, 'instance variable'),
-        [...here, 'name']);
+        AstReader.#step(here, 'name'));
 
       /** @type {*} */
       const entry = { name };
@@ -415,16 +440,18 @@ export class AstReader {
       const expr  = element.getElseNull('expr');
       const doc   = element.getElseNull('doc');
 
-      if ((opt !== null) && AstReader.#flag(opt, [...here, 'opt'])) {
+      if ((opt !== null)
+          && AstReader.#flag(opt, AstReader.#step(here, 'opt'))) {
         entry.opt = true;
       }
 
       if (expr !== null) {
-        entry.expr = AstReader.#node(expr, [...here, 'expr'], 'expression');
+        entry.expr = AstReader.#node(expr, AstReader.#step(here, 'expr'),
+          'expression');
       }
 
       if (doc !== null) {
-        entry.doc = AstReader.#string(doc, [...here, 'doc']);
+        entry.doc = AstReader.#string(doc, AstReader.#step(here, 'doc'));
       }
 
       result.push(Object.freeze(entry));
@@ -437,7 +464,7 @@ export class AstReader {
    * Reads a `Function`'s `params`.
    *
    * @param {BaseFabricValue} value The field's value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @returns {Array<FunctionParam>} The parameters.
    */
   static #params(value, path) {
@@ -450,7 +477,7 @@ export class AstReader {
     let   prevKind = null;
 
     for (let i = 0; i < elements.length; i++) {
-      const here    = [...path, i];
+      const here    = AstReader.#step(path, i);
       const element = elements[i];
 
       if (!(element instanceof FabricRecord)) {
@@ -462,7 +489,7 @@ export class AstReader {
       for (const field of element.keys()) {
         if (!['doc', 'key', 'kind', 'name'].includes(field)) {
           throw FlanAstErrors.fieldForm(
-            FlanAstErrors.pathText([...here, field]),
+            FlanAstErrors.pathText(AstReader.#step(here, field)),
             'no such field (a parameter has `name`, `kind`, `key`, and `doc`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
         }
@@ -470,7 +497,7 @@ export class AstReader {
 
       const name = AstReader.#symbol(
         AstReader.#required(element, 'name', here, 'parameter'),
-        [...here, 'name']);
+        AstReader.#step(here, 'name'));
       const kindValue = AstReader.#required(element, 'kind', here,
         'parameter');
       const kind = (kindValue instanceof FabricSymbol)
@@ -479,7 +506,7 @@ export class AstReader {
 
       if ((kind === null) || !AstReader.#KIND_RANKS.has(kind)) {
         throw FlanAstErrors.fieldForm(
-          FlanAstErrors.pathText([...here, 'kind']),
+          FlanAstErrors.pathText(AstReader.#step(here, 'kind')),
           'one of `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, '
           + 'and `@keywordRest`', AstReader.#got(kindValue));
       }
@@ -492,7 +519,7 @@ export class AstReader {
           'parameter', 'key');
       } else if (!isKeyword && (keyValue !== null)) {
         throw FlanAstErrors.fieldForm(
-          FlanAstErrors.pathText([...here, 'key']),
+          FlanAstErrors.pathText(AstReader.#step(here, 'key')),
           'no `key` (only a keyword parameter has one)',
           AstReader.#got(keyValue));
       }
@@ -520,7 +547,7 @@ export class AstReader {
 
       if (isKeyword) {
         const key = AstReader.#symbol(/** @type {BaseFabricValue} */ (keyValue),
-          [...here, 'key']);
+          AstReader.#step(here, 'key'));
 
         if (keys.has(key)) {
           throw FlanAstErrors.paramKeyTwice(FlanAstErrors.pathText(here), key);
@@ -533,7 +560,7 @@ export class AstReader {
       const docValue = element.getElseNull('doc');
 
       if (docValue !== null) {
-        param.doc = AstReader.#string(docValue, [...here, 'doc']);
+        param.doc = AstReader.#string(docValue, AstReader.#step(here, 'doc'));
       }
 
       result.push(Object.freeze(param));
@@ -547,22 +574,21 @@ export class AstReader {
    * Reads a value as a node.
    *
    * @param {BaseFabricValue} value The value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @param {Want} want What may stand there.
    * @returns {FlanNode} The node.
    */
   static #node(value, path, want) {
-    const pathText = FlanAstErrors.pathText(path);
-
     if (!(value instanceof FabricPickle)) {
-      throw FlanAstErrors.notANode(pathText, AstReader.#got(value));
+      throw FlanAstErrors.notANode(FlanAstErrors.pathText(path),
+        AstReader.#got(value));
     }
 
     const tag   = value.tag.string;
     const match = tag.match(AstReader.#TAG_REGEX);
 
     if (match === null) {
-      throw FlanAstErrors.notANode(pathText,
+      throw FlanAstErrors.notANode(FlanAstErrors.pathText(path),
         `a pickle tagged \`${tag}\``);
     }
 
@@ -570,40 +596,44 @@ export class AstReader {
     const type = (version === '1') ? AstReader.#TYPES.get(typeName) : null;
 
     if (!type) {
-      throw FlanAstErrors.unknownType(pathText, tag);
+      throw FlanAstErrors.unknownType(FlanAstErrors.pathText(path), tag);
     }
 
-    AstReader.#checkWant(want, type.kind, typeName, value, pathText);
+    AstReader.#checkWant(want, type.kind, typeName, value, path);
 
     const { payload } = value;
 
     if (typeName === 'Intrinsics') {
       if (payload.typeName !== 'null') {
-        throw FlanAstErrors.payloadForm(pathText, typeName, '`null`',
+        throw FlanAstErrors.payloadForm(FlanAstErrors.pathText(path), typeName,
+          '`null`',
           AstReader.#got(payload));
       }
 
       return Intrinsics.of();
     } else if (!(payload instanceof FabricRecord)) {
-      throw FlanAstErrors.payloadForm(pathText, typeName, 'a `record`',
+      throw FlanAstErrors.payloadForm(FlanAstErrors.pathText(path), typeName,
+        'a `record`',
         AstReader.#got(payload));
     }
 
     for (const field of payload.keys()) {
       if ((field !== 'span') && !type.fields.includes(field)) {
-        throw FlanAstErrors.unexpectedField(pathText, typeName, field);
+        throw FlanAstErrors.unexpectedField(FlanAstErrors.pathText(path),
+          typeName, field);
       }
     }
 
     for (const field of type.required) {
       if (payload.getElseNull(field) === null) {
-        throw FlanAstErrors.missingField(pathText, typeName, field);
+        throw FlanAstErrors.missingField(FlanAstErrors.pathText(path),
+          typeName, field);
       }
     }
 
     const fields = /** @type {FabricRecord} */ (payload);
     const get    = (/** @type {string} */ name) => fields.getElseNull(name);
-    const at     = (/** @type {string} */ name) => [...path, name];
+    const at     = (/** @type {string} */ name) => AstReader.#step(path, name);
     const span   = AstReader.#span(get('span'), at('span'));
 
     try {
@@ -612,7 +642,7 @@ export class AstReader {
       // A rule the reading above did not check, which the node's own
       // constructor did: reported at the node, with the constructor's words.
       if (e instanceof FlanArgError) {
-        throw FlanAstErrors.fieldForm(pathText,
+        throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path),
           `a valid \`${typeName}\``, `one where ${e.message}`);
       }
       throw e;
@@ -626,22 +656,24 @@ export class AstReader {
    * @param {string} kind The node's kind.
    * @param {string} typeName The node's type.
    * @param {FabricPickle} value The node, as a value.
-   * @param {string} pathText Where.
+   * @param {?Array<string|number>} path Where, or `null` while only reading
+   *   (see {@link #read}).
    */
-  static #checkWant(want, kind, typeName, value, pathText) {
+  static #checkWant(want, kind, typeName, value, path) {
     const isExpression = AstPayload.EXPRESSION_KINDS.includes(kind);
 
     switch (want) {
       case 'expression': {
         if (!isExpression) {
-          throw FlanAstErrors.wrongKind(pathText, 'an expression', typeName);
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'an expression', typeName);
         }
         break;
       }
 
       case 'statement': {
         if (!isExpression && (kind !== 'varSet')) {
-          throw FlanAstErrors.wrongKind(pathText,
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
             'an expression or a `VarSet`', typeName);
         }
         break;
@@ -649,21 +681,24 @@ export class AstReader {
 
       case 'varDef': {
         if (kind !== 'varDef') {
-          throw FlanAstErrors.wrongKind(pathText, 'a `VarDef`', typeName);
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `VarDef`', typeName);
         }
         break;
       }
 
       case 'import': {
         if (kind !== 'import') {
-          throw FlanAstErrors.wrongKind(pathText, 'an `Import`', typeName);
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'an `Import`', typeName);
         }
         break;
       }
 
       case 'program': {
         if (kind !== 'program') {
-          throw FlanAstErrors.wrongKind(pathText, 'a `Program`', typeName);
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `Program`', typeName);
         }
         break;
       }
@@ -672,10 +707,11 @@ export class AstReader {
         const payload = value.payload;
 
         if (kind !== 'function') {
-          throw FlanAstErrors.wrongKind(pathText, 'a `Function`', typeName);
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `Function`', typeName);
         } else if ((payload instanceof FabricRecord)
             && (payload.getElseNull('name') !== null)) {
-          throw FlanAstErrors.fieldForm(`${pathText}.name`,
+          throw FlanAstErrors.fieldForm(`${FlanAstErrors.pathText(path)}.name`,
             'no `name` (a constructor has none)',
             AstReader.#got(/** @type {*} */ (payload.getElseNull('name'))));
         }
@@ -688,7 +724,7 @@ export class AstReader {
         }
 
         // Otherwise, as a named function.
-        AstReader.#checkWant('namedFunction', kind, typeName, value, pathText);
+        AstReader.#checkWant('namedFunction', kind, typeName, value, path);
         break;
       }
 
@@ -696,11 +732,11 @@ export class AstReader {
         const payload = value.payload;
 
         if (kind !== 'function') {
-          throw FlanAstErrors.wrongKind(pathText,
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
             'a `Function` with a `name`', typeName);
         } else if ((payload instanceof FabricRecord)
             && (payload.getElseNull('name') === null)) {
-          throw FlanAstErrors.unnamedFunction(pathText);
+          throw FlanAstErrors.unnamedFunction(FlanAstErrors.pathText(path));
         }
         break;
       }
@@ -717,7 +753,7 @@ export class AstReader {
    *
    * @param {string} typeName The type.
    * @param {(name: string) => ?BaseFabricValue} get Gets a field.
-   * @param {(name: string) => Array<string|number>} at Gets a field's path.
+   * @param {(name: string) => ?Array<string|number>} at Gets a field's path.
    * @param {?FlanSpan} span The span.
    * @returns {FlanNode} The node.
    */
@@ -755,8 +791,8 @@ export class AstReader {
           + '(or no such field)', true);
         const names      = new Set();
         const defs       = [
-          ...vars.map((n, i) => [n.name, [...at('vars'), i]]),
-          ...funcs.map((n, i) => [n.name, [...at('funcs'), i]])
+          ...vars.map((n, i) => [n.name, AstReader.#step(at('vars'), i)]),
+          ...funcs.map((n, i) => [n.name, AstReader.#step(at('funcs'), i)])
         ];
 
         for (const [name, where] of defs) {
@@ -808,7 +844,7 @@ export class AstReader {
         for (const [i, v] of vars.entries()) {
           if (names.has(v.name)) {
             throw FlanAstErrors.declaredTwice(
-              FlanAstErrors.pathText([...at('vars'), i]), v.name);
+              FlanAstErrors.pathText(AstReader.#step(at('vars'), i)), v.name);
           }
           names.add(v.name);
         }
@@ -816,7 +852,7 @@ export class AstReader {
         for (const [i, f] of funcs.entries()) {
           if (names.has(f.name)) {
             throw FlanAstErrors.declaredTwice(
-              FlanAstErrors.pathText([...at('funcs'), i]), f.name);
+              FlanAstErrors.pathText(AstReader.#step(at('funcs'), i)), f.name);
           }
           names.add(f.name);
         }
@@ -857,8 +893,8 @@ export class AstReader {
 
         if ((namespace === null) && (get('bindings') === null)) {
           throw FlanAstErrors.missingField(
-            FlanAstErrors.pathText(at('bindings').slice(0, -1)), 'Import',
-            'bindings');
+            FlanAstErrors.pathText(AstReader.#parentOf(at('bindings'))),
+            'Import', 'bindings');
         }
 
         const bindings = (get('bindings') === null)
@@ -892,7 +928,7 @@ export class AstReader {
           // A `try` needs a handler or a `finally`, and a catch name needs a
           // handler to be bound in.
           throw FlanAstErrors.missingField(
-            FlanAstErrors.pathText(at('handler').slice(0, -1)), 'Try',
+            FlanAstErrors.pathText(AstReader.#parentOf(at('handler'))), 'Try',
             'handler');
         }
 
@@ -909,7 +945,8 @@ export class AstReader {
           for (const name of Program.declaredNamesOf([node])) {
             if (names.has(name)) {
               throw FlanAstErrors.declaredTwice(
-                FlanAstErrors.pathText([...at('imports'), i]), name);
+                FlanAstErrors.pathText(AstReader.#step(at('imports'), i)),
+                name);
             }
             names.add(name);
           }
@@ -1002,7 +1039,7 @@ export class AstReader {
       default: {
         // Not reached: every type in `#TYPES` has a case.
         throw FlanAstErrors.unknownType(
-          FlanAstErrors.pathText(at('').slice(0, -1)), typeName);
+          FlanAstErrors.pathText(AstReader.#parentOf(at(''))), typeName);
       }
     }
   }
@@ -1012,7 +1049,7 @@ export class AstReader {
    * expression, no keyword twice.
    *
    * @param {BaseFabricValue} value The field's value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @returns {Array<string|FlanNode>} The pairs, keywords as strings.
    */
   static #keywords(value, path) {
@@ -1029,16 +1066,17 @@ export class AstReader {
     const keys   = new Set();
 
     for (let i = 0; i < elements.length; i += 2) {
-      const key = AstReader.#symbol(elements[i], [...path, i]);
+      const key = AstReader.#symbol(elements[i], AstReader.#step(path, i));
 
       if (keys.has(key)) {
-        throw FlanAstErrors.keywordTwice(FlanAstErrors.pathText([...path, i]),
-          key);
+        throw FlanAstErrors.keywordTwice(
+          FlanAstErrors.pathText(AstReader.#step(path, i)), key);
       }
 
       keys.add(key);
       result.push(key,
-        AstReader.#node(elements[i + 1], [...path, i + 1], 'expression'));
+        AstReader.#node(elements[i + 1], AstReader.#step(path, i + 1),
+          'expression'));
     }
 
     return result;
@@ -1049,7 +1087,7 @@ export class AstReader {
    *
    * @param {?BaseFabricValue} value The field's value, or `null` if the field
    *   is absent (only for an optional one).
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @param {Want} want What each node may be.
    * @param {string} expected What the field must be, as words.
    * @param {boolean} nonEmpty Whether the field, if present, may not be
@@ -1068,7 +1106,8 @@ export class AstReader {
         'an empty `array`');
     }
 
-    return elements.map((e, i) => AstReader.#node(e, [...path, i], want));
+    return elements.map((e, i) => AstReader.#node(e, AstReader.#step(path, i),
+      want));
   }
 
   /**
@@ -1076,7 +1115,7 @@ export class AstReader {
    *
    * @param {FabricRecord} record The record.
    * @param {string} field The field.
-   * @param {Array<string|number>} path Where the record is.
+   * @param {?Array<string|number>} path Where the record is.
    * @param {string} what What the record is, for the message.
    * @returns {BaseFabricValue} The field's value.
    */
@@ -1095,7 +1134,7 @@ export class AstReader {
    * Reads a node's `span`.
    *
    * @param {?BaseFabricValue} value The field's value, or `null` if absent.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @returns {?FlanSpan} The span, or `null` for none.
    */
   static #span(value, path) {
@@ -1110,7 +1149,7 @@ export class AstReader {
     const span = {};
 
     for (const [field, v] of value.entries()) {
-      const here = [...path, field];
+      const here = AstReader.#step(path, field);
 
       if (field === 'path') {
         if (!(v instanceof FabricString)) {
@@ -1139,7 +1178,7 @@ export class AstReader {
    * Reads a `string` field.
    *
    * @param {BaseFabricValue} value The field's value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @returns {string} The string.
    */
   static #string(value, path) {
@@ -1155,7 +1194,7 @@ export class AstReader {
    * Reads a `symbol` field.
    *
    * @param {BaseFabricValue} value The field's value.
-   * @param {Array<string|number>} path Where.
+   * @param {?Array<string|number>} path Where.
    * @returns {string} The symbol's string.
    */
   static #symbol(value, path) {
@@ -1184,6 +1223,30 @@ export class AstReader {
       fields:   Object.freeze(all.map((f) => f.replace(/[?]$/, ''))),
       required: Object.freeze(all.filter((f) => !f.endsWith('?')))
     });
+  }
+
+  /**
+   * Gets the path of what a path is in (the path less its last step), when
+   * saying where; while only reading (`path` is `null`), gives `null`.
+   *
+   * @param {?ReadonlyArray<string|number>} path The path.
+   * @returns {?ReadonlyArray<string|number>} The path of what it is in, or
+   *   `null`.
+   */
+  static #parentOf(path) {
+    return (path === null) ? null : path.slice(0, -1);
+  }
+
+  /**
+   * Extends a path by one step, when saying where; while only reading
+   * (`path` is `null`), gives `null` and makes nothing.
+   *
+   * @param {?ReadonlyArray<string|number>} path The path.
+   * @param {string|number} step The step.
+   * @returns {?Array<string|number>} The extended path, or `null`.
+   */
+  static #step(path, step) {
+    return (path === null) ? null : [...path, step];
   }
 
   static {

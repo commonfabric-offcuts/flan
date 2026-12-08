@@ -11,14 +11,15 @@ import { Loop } from '#x/Loop';
 /**
  * @typedef {{
  *   word: string,
- *   path: ReadonlyArray<string|number>,
+ *   path: ?ReadonlyArray<string|number>,
  *   span: ?FlanSpan
  * }} LoopBreakProblem
  * An unnamed `break` or `continue` which no loop in its own function
  * encloses: `word`, which one; `path`, the steps from the root to the
- * function it is in (as an AST error's path is written); and `span`, the
- * span of the reference to the loop's breaker, or of the nearest node
- * around it with one, or `null`.
+ * function it is in (as an AST error's path is written; `null` only within
+ * the check, while only finding, before a second walk says where); and
+ * `span`, the span of the reference to the loop's breaker, or of the
+ * nearest node around it with one, or `null`.
  */
 
 /**
@@ -56,10 +57,12 @@ export class LoopBreaks {
       throw FlanArgError.mustBe('root', 'a node of a parsed program');
     }
 
-    return AstWalk.firstOf(root, [], new Set(), null,
-      (node, path, shadow_unused, span) => (node.kind === 'function')
-        ? LoopBreaks.#checkFunction(node, path, span)
-        : null);
+    // Find, making no paths for an error's sake (and keeping no names in
+    // scope, which nothing here needs); then, only if something is found,
+    // walk again with paths, to say where.
+    return (LoopBreaks.#find(root, null) === null)
+      ? null
+      : LoopBreaks.#find(root, []);
   }
 
   /**
@@ -75,10 +78,27 @@ export class LoopBreaks {
   }
 
   /**
+   * Walks a tree for the first `break` or `continue` with no loop around it
+   * in its function.
+   *
+   * @param {FlanNode} root The tree's root.
+   * @param {?Array<string|number>} path The root's path (`[]`) when saying
+   *   where, or `null` when only finding.
+   * @returns {?LoopBreakProblem} The first such, or `null` if none.
+   */
+  static #find(root, path) {
+    return AstWalk.firstOf(root, path, null, null,
+      (node, at, shadow_unused, span) => (node.kind === 'function')
+        ? LoopBreaks.#checkFunction(node, at, span)
+        : null);
+  }
+
+  /**
    * Checks one function.
    *
    * @param {FlanNode} node The function.
-   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
    * @param {?FlanSpan} span The nearest span around it, its own included.
    * @returns {?LoopBreakProblem} The problem, or `null` if none.
    */
