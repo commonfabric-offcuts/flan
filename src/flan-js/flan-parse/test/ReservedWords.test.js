@@ -1,8 +1,8 @@
-import { FlanParser } from '@this/flan-parse';
 import {
   Block, Call, Class, Function as FunctionNode, If, Import, Intrinsics, Loop,
   Throw, Try, VarDef
 } from '@this/flan-ast';
+import { FlanParser } from '@this/flan-parse';
 import { BaseValueParser } from '@this/fval-syntax';
 
 import { ReservedWords } from '#x/ReservedWords';

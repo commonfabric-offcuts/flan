@@ -10,14 +10,13 @@ import {
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
-import { ReservedWords } from '#x/ReservedWords';
-
 import { KeywordItem } from '#p/KeywordItem';
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 import { OptItem } from '#p/OptItem';
 import { SpreadItem } from '#p/SpreadItem';
 import { TemplateTokenizer } from '#p/TemplateTokenizer';
+import { ReservedWords } from '#x/ReservedWords';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */

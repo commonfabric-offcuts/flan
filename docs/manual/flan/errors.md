@@ -566,10 +566,9 @@ Each of these is located at the start of the offending token.
   [prelude](../runtime/imports.md#the-command-line-prelude) included), in a
   run of function statements or not, or which the same import binds
   already. Located at the second declaration's name.
-* ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration whose
-  name is `const`, `let`, `if`, `else`, `block`, `breaker`, `while`,
-  `break`, `continue`, `fn`, `return`, `as`, `void`, or a keyword value. Located at
-  the word.
+* ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration
+  (of a variable, a parameter, a function, or a class) whose name is a
+  [reserved word](./grammar.md#reserved-words). Located at the word.
 * ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
   it.`` -- A `let` declaration with no `=` and expression, of a name not
   marked with `?`. Located at the name.
