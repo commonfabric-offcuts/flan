@@ -632,9 +632,9 @@ export class Translator {
 
     const span = Translator.#spanOf(node, outerPath);
     const path = span?.path ?? outerPath;
-    const uninitialized = new Set(node.vars
+    const uninitialized = new Set(node.instanceVars
       .filter((v) => (v.expr === undefined)).map((v) => v.name));
-    const vars = node.vars.map((v) => ({
+    const vars = node.instanceVars.map((v) => ({
       name: v.name,
       opt:  v.opt ?? false,
       init: (v.expr === undefined)
@@ -644,8 +644,8 @@ export class Translator {
 
     let construct = null;
 
-    if (node.construct !== null) {
-      const ctor   = node.construct;
+    if (node.constructorFunction !== null) {
+      const ctor   = node.constructorFunction;
       const sets   = [];
       const params = ctor.params.map((p) => {
         if (!uninitialized.has(p.name)) {
@@ -671,11 +671,11 @@ export class Translator {
     const functionsOf = (/** @type {ReadonlyArray<FlanFunction>} */ list) =>
       list.map((f) =>
         /** @type {FunctionExec} */ (this.translateExpression(f, path)));
-    const methods = functionsOf(node.methods);
-    const helpers = functionsOf(node.funcs);
+    const methods = functionsOf(node.instanceMethods);
+    const helpers = functionsOf(node.instanceFuncs);
     const statics = node.hasStatics
       ? {
-        vars: node.classVars.map((v) => ({
+        vars: node.staticVars.map((v) => ({
           name: v.name,
           opt:  v.opt ?? false,
           init: this.translateExpression(
@@ -697,7 +697,7 @@ export class Translator {
 
   /**
    * Translates a class's reference to itself which reaches its private state
-   * (see `ClassRefs`): what gives the class variable's value or the static
+   * (see `ClassRefs`): what gives the static variable's value or the static
    * helper function, from the class its target evaluates to.
    *
    * @param {Call|Apply} node The reference.

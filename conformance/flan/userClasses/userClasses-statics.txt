@@ -1,7 +1,7 @@
 #
 # Static members (`static const`, `static public`, `static fn`): the class's
 # own state, methods, and helper functions. In the class's static code,
-# `this` is the class, and the class variables and static helper functions
+# `this` is the class, and the static variables and static helper functions
 # are named bare.
 #
 
@@ -69,7 +69,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: "3\n" } }
         ],
         staticMethods: [
@@ -104,10 +104,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
@@ -133,10 +133,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: "3\n" } }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
@@ -176,7 +176,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
         ],
         staticMethods: [
@@ -213,10 +213,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
@@ -236,10 +236,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [
+        staticVars: [
           { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
@@ -263,7 +263,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        classVars: [ { name: @k } ]
+        staticVars: [ { name: @k } ]
       }
     ],
     statements: []
@@ -276,8 +276,8 @@ $ fvi --no-read --load-from=points.flan --write-format=compact
 --
 
 #
-# Class variables are initialized in order, once the class's run is bound;
-# each initializer may use the class variables before it.
+# Static variables are initialized in order, once the class's run is bound;
+# each initializer may use the static variables before it.
 #
 
 $ fvi --no-read --load-from=order.flan --write-format=compact
@@ -317,7 +317,7 @@ $ flan --eval 'class A { static public f() => @class; public f() => @object }; =
 --
 
 #
-# The run's classes are all set up before any class variable is initialized,
+# The run's classes are all set up before any static variable is initialized,
 # so one class's initializer may call another's static methods; but a class
 # variable read before its initializer has run is an error.
 #
@@ -329,12 +329,12 @@ $ flan --eval 'class A { static const a = B.get() + 1; static public get() => a 
 $ flan --eval 'class A { static const a = B.get() }; class B { static const b = 10; static public get() => b }'
 --
 stderr:
-program:1:93: Cannot use class variable `b` of class `B` before it is initialized.
+program:1:93: Cannot use static variable `b` of class `B` before it is initialized.
 --
 exit 1
 
 $ flan --eval 'try { class A { static const a = A.f(); static public f() => b; static const b = 1 } } catch (e) { => e.problem }'
-#core.problem.ClassVariableNotInitialized@1 {
+#core.problem.StaticVariableNotInitialized@1 {
   class: @A,
   name: @b
 }
@@ -344,7 +344,7 @@ $ flan --eval 'try { class A { static const a = A.f(); static public f() => b; s
 # A class-side reference, `class.<name>`, in an object's code, is a getter or
 # method call on the class whose body it is in (the nearest): lexically,
 # where `this.class` is the object's class. Where the class object has no
-# such method, `class.x` reaches the class variable or static helper
+# such method, `class.x` reaches the static variable or static helper
 # function `x`, and `class.m(...)` calls the static helper function `m`. A
 # getter the class defines wins over state of the same name.
 #
@@ -414,21 +414,21 @@ exit 1
 $ flan --eval 'class P { static const k = 1; public m() => P.z }'
 --
 stderr:
-program:1:45: Cannot use `P.z`: class `P` has no static method, class variable, or static helper function `z`.
+program:1:45: Cannot use `P.z`: class `P` has no static method, static variable, or static helper function `z`.
 --
 exit 1
 
 $ flan --eval 'class P { static const k = 1; public m() => class.k(1) }'
 --
 stderr:
-program:1:45: Cannot use `class.k`: class `P` has no static method, class variable, or static helper function `k`.
+program:1:45: Cannot use `class.k`: class `P` has no static method, static variable, or static helper function `k`.
 --
 exit 1
 
 $ flan --eval 'class P { static const a = P.b; static const b = 1 }'
 --
 stderr:
-program:1:28: Cannot use class variable `b` in an initializer before it has a value.
+program:1:28: Cannot use static variable `b` in an initializer before it has a value.
 --
 exit 1
 
@@ -461,7 +461,7 @@ $ flan --eval 'class P { static fn h() => 1; public m() { class.h(); => 2 } }; =
 $ flan --eval 'class A { static const a = new A().f(); static const b = 1; public f() => class.b }'
 --
 stderr:
-program:1:75-81: Cannot use class variable `b` of class `A` before it is initialized.
+program:1:75-81: Cannot use static variable `b` of class `A` before it is initialized.
 --
 exit 1
 
@@ -495,7 +495,7 @@ program:1:13-27: Cannot make an instance of class `metaclass P` with `new`.
 exit 1
 
 #
-# The host's own rendering shows a class's class variables, as an object's
+# The host's own rendering shows a class's static variables, as an object's
 # instance variables; a program's `debug` shows the class by name.
 #
 
@@ -521,7 +521,7 @@ $ fvi --no-read --write-format=compact \
 $ flan --eval 'class A { static const y }'
 --
 stderr:
-program:1:24: Cannot declare class variable `y` without an initializer.
+program:1:24: Cannot declare static variable `y` without an initializer.
 --
 exit 1
 
@@ -563,7 +563,7 @@ exit 1
 $ flan --eval 'class A { static const y = 1; public f() => y }'
 --
 stderr:
-program:1:45: Cannot use class variable `y` outside the class's static code.
+program:1:45: Cannot use static variable `y` outside the class's static code.
 --
 exit 1
 
@@ -591,14 +591,14 @@ exit 1
 $ flan --eval 'class A { static const y = 1; static public f() { y = 2 } }'
 --
 stderr:
-program:1:51: Cannot assign to class variable `y`.
+program:1:51: Cannot assign to static variable `y`.
 --
 exit 1
 
 $ flan --eval 'class A { static const a = b; static const b = 1 }'
 --
 stderr:
-program:1:28: Cannot use class variable `b` in an initializer before it has a value.
+program:1:28: Cannot use static variable `b` in an initializer before it has a value.
 --
 exit 1
 
@@ -612,7 +612,7 @@ exit 1
 $ flan --eval 'class A { static const f = 1; static public f() => 2 }'
 --
 stderr:
-program:1:38: Cannot name static method `f` like a class variable.
+program:1:38: Cannot name static method `f` like a static variable.
 --
 exit 1
 
@@ -654,14 +654,14 @@ exit 1
 $ flan --eval 'class A { static const k = 1; public f() => class.z }'
 --
 stderr:
-program:1:45: Cannot use `class.z`: class `A` has no static method, class variable, or static helper function `z`.
+program:1:45: Cannot use `class.z`: class `A` has no static method, static variable, or static helper function `z`.
 --
 exit 1
 
 $ flan --eval 'class A { public f() => class.k }'
 --
 stderr:
-program:1:25: Cannot use `class.k`: class `A` has no static method, class variable, or static helper function `k`.
+program:1:25: Cannot use `class.k`: class `A` has no static method, static variable, or static helper function `k`.
 --
 exit 1
 
@@ -687,7 +687,7 @@ program:1:11: Cannot use `class.<name>` outside a class's body.
 exit 1
 
 #
-# An AST read as data: static members are a `Class`'s `classVars`,
+# An AST read as data: static members are a `Class`'s `staticVars`,
 # `staticMethods`, and `staticFuncs`, checked for the same rules as text.
 #
 
@@ -698,7 +698,7 @@ $ flan statics.fval1
 $ flan crossed.fval1
 --
 stderr:
-crossed.fval1: At `body.funcs[0].methods[0].expr`: Cannot use class variable `k` outside the class's static code.
+crossed.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use static variable `k` outside the class's static code.
 --
 exit 1
 
@@ -723,20 +723,20 @@ exit 1
 $ flan sideRefBare.fval1
 --
 stderr:
-sideRefBare.fval1: At `body.funcs[0].methods[0].expr`: Cannot use `class` except to begin a class statement or `class.<name>`.
+sideRefBare.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `class` except to begin a class statement or `class.<name>`.
 --
 exit 1
 
 $ flan sideRefUnknown.fval1
 --
 stderr:
-sideRefUnknown.fval1: At `body.funcs[0].methods[0].expr`: Cannot use `P.z`: class `P` has no static method, class variable, or static helper function `z`.
+sideRefUnknown.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `P.z`: class `P` has no static method, static variable, or static helper function `z`.
 --
 exit 1
 
 $ flan noExpr.fval1
 --
 stderr:
-noExpr.fval1: At `body.funcs[0].classVars[0]`: Missing field `expr` of a `class variable`.
+noExpr.fval1: At `body.funcs[0].staticVars[0]`: Missing field `expr` of a `static variable`.
 --
 exit 1

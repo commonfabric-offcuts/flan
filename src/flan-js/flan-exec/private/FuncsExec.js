@@ -26,7 +26,7 @@ import { FlanRuntimeError } from '@this/error';
  * A class with a static side has it set up once all the names are bound,
  * so that its static code sees them all, the class's own included: first
  * every such class's static methods and helper functions, and then, class
- * by class in order, the class variables' initializers (see `ClassExec`).
+ * by class in order, the static variables' initializers (see `ClassExec`).
  */
 export class FuncsExec {
   /** @type {ReadonlyArray<DefinitionExec>} The functions, translated. */
@@ -98,7 +98,7 @@ export class FuncsExec {
   /**
    * Sets up the static sides of the classes which have them, once all the
    * names are bound: each one's static methods and helper functions, and
-   * then each one's class variables.
+   * then each one's static variables.
    *
    * @param {Environment} env The environment the names are bound in.
    */

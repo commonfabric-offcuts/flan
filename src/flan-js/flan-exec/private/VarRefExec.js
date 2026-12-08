@@ -64,7 +64,7 @@ export class VarRefExec {
           this.#span);
       }
 
-      // A class variable whose initializer has not yet run holds `void`
+      // A static variable whose initializer has not yet run holds `void`
       // until it has; reading it before is an error.
       const pending = ClassExec.pendingErrorElseNull(env, this.#name);
 

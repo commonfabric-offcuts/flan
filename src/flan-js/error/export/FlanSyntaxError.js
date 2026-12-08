@@ -549,16 +549,16 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A class variable (`static const`) without an initializer, which every
-   * class variable has.
+   * A static variable (`static const`) without an initializer, which every
+   * static variable has.
    *
-   * @param {string} name The class variable's name.
+   * @param {string} name The static variable's name.
    * @param {object} location Where its name is.
    * @returns {FlanSyntaxError} The error.
    */
-  static classVarWithoutInitializer(name, location) {
+  static staticVarWithoutInitializer(name, location) {
     return new FlanSyntaxError(
-      `Cannot declare class variable \`${name}\` without an initializer.`,
+      `Cannot declare static variable \`${name}\` without an initializer.`,
       location);
   }
 

@@ -29,11 +29,16 @@ Each member is on a line of its own, or ended by a `;`, and is one of:
 * A **helper function**, `fn <name>(<params>) <block>`, or `=>` and an
   expression in place of the block.
 * A **static member**, the class's own rather than its objects': one of
-  the forms above but the constructor, after the word `static`. A **class
+  the forms above but the constructor, after the word `static`. A **static
   variable** is `static const <name> = <expression>`, a **static method**
   `static public <name>(<params>) <block>`, and a **static helper
   function** `static fn <name>(<params>) <block>` (see [static
   members](#static-members)).
+
+The manual calls a class's own members **static** throughout: static
+variables, static methods, and static helper functions. This is deliberate.
+The classic object-oriented term for a static variable is "class variable",
+but Flan follows JavaScript's `static`, in its prose as in its syntax.
 
 ```
 class Point {
@@ -267,8 +272,8 @@ functions. Each is written as the member it parallels, after the word
 static`).
 
 The class's **static code** is its static methods, its static helper
-functions, and its class variables' initializers, and the functions inside
-them. In it, `this` is the class, and the class variables and static helper
+functions, and its static variables' initializers, and the functions inside
+them. In it, `this` is the class, and the static variables and static helper
 functions are named by their bare names. A class's other code (its
 constructor, methods, helper functions, and instance variables'
 initializers) is its objects', in which the instance variables and helper
@@ -278,10 +283,10 @@ object's names only its own. An object's code reaches its class's static
 side with a [class-side reference](#class-side-references), `class.<name>`
 (`class.ORIGIN`, `class.origin()`), and any of the class's code reaches it
 through the class's own name (`Point.ORIGIN`, `Point.origin()`), which
-inside the class's body reaches its class variables and static helper
+inside the class's body reaches its static variables and static helper
 functions too; or, for its methods only, as `this.class`.
 Every bare name means the one thing everywhere in the class:
-no two of the instance variables, helper functions, class variables, and
+no two of the instance variables, helper functions, static variables, and
 static helper functions have the same name.
 
 ```
@@ -304,9 +309,9 @@ const o = Point.origin()
 // o.getX() is 0, and Point.origin() is o.
 ```
 
-### Class variables
+### Static variables
 
-A class variable is declared by a `static const` in the class's body,
+A static variable is declared by a `static const` in the class's body,
 `static const x = <expression>` or `static const ?x = <expression>`, and
 always has an initializer. Its value is the class's, one for the class,
 never changing after it is assigned, and only the class's own code reads
@@ -314,20 +319,20 @@ it: its static code by its bare name, and any of its code through a
 reference to the class (see [class-side
 references](#class-side-references)).
 
-A class statement's class variables are initialized when it is evaluated,
+A class statement's static variables are initialized when it is evaluated,
 once the names of its run (see [the class
 statement](#classes)) are all bound, and once every class of the run has its
 static methods and static helper functions: class by class, in the order
 of the run, each class's initializers evaluated in the order they are
 declared, in its static scope. So an initializer may use the run's
 functions and classes, its own class included (`new Point(0, 0)` above), the
-class's static methods and static helper functions, `this`, and the class
-variables declared before it. It does not name the class variable it
+class's static methods and static helper functions, `this`, and the static
+variables declared before it. It does not name the static variable it
 initializes, or one declared after it, which do not have values yet. A
-class variable read before its initializer has run (which only code called
-from an initializer can do) is a runtime error, ``Cannot use class variable
+static variable read before its initializer has run (which only code called
+from an initializer can do) is a runtime error, ``Cannot use static variable
 `<name>` of class `<class>` before it is initialized.``, whose problem is
-`core.problem.ClassVariableNotInitialized@1 { class, name }`. An
+`core.problem.StaticVariableNotInitialized@1 { class, name }`. An
 initializer which fails ends the evaluation of the run, as any statement's
 error does.
 
@@ -344,7 +349,7 @@ which takes one argument, the value to convert. A class's other methods,
 those every class has (`name`, `superclass`, `op new`, `op instanceof
 from`, and those every object has), are found first, and no static method
 has one's name. No two static methods have the same name, and none is
-named like a class variable or a static helper function. A static method
+named like a static variable or a static helper function. A static method
 and a method of the class's objects may have the same name: they are
 methods of different objects.
 
@@ -363,7 +368,7 @@ $ flan --eval 'class Celsius {
 
 A static helper function, `static fn <name>(<params>) <body>`, is a
 function of the class's static code, made once, with the class as `this`
-and the class variables in scope, as a helper function is made for each
+and the static variables in scope, as a helper function is made for each
 object with the object's. It is a function like any other.
 
 ### Class-side references
@@ -373,7 +378,7 @@ getter call and a method call (as on any value) whose target is the class
 whose body they are written in, the nearest one where one class statement
 is inside another's code. Each is a **class-side reference**, which
 reaches the class's private state too: where the class object has no
-method the call would call, `class.x` gives the class variable `x`'s value,
+method the call would call, `class.x` gives the static variable `x`'s value,
 or the static helper function `x`, and `class.m(<args>)` calls the static
 helper function `m`. So what `class.x` reaches is resolved from the
 class's body, at parse time, in this order:
@@ -381,7 +386,7 @@ class's body, at parse time, in this order:
 1. The getter `get x` of the class object, if it has one: a static getter
    the class defines (`static public "get x"()`), or one every class has
    (`class.name`).
-2. Otherwise, the class variable or static helper function `x`.
+2. Otherwise, the static variable or static helper function `x`.
 3. Otherwise, nothing, which is a syntax error.
 
 And `class.m(<args>)` calls the static method `m` (or one every class
@@ -392,7 +397,7 @@ error. A call of an operator's method, written with its name
 Inside the class's body, the class's own name works the same way,
 wherever it refers to the class (where nothing between the class
 statement and the reference declares the name anew): `Point.ORIGIN`
-reaches `Point`'s class variable `ORIGIN`, and `Point.counted(1)` its
+reaches `Point`'s static variable `ORIGIN`, and `Point.counted(1)` its
 static helper function `counted`. Unlike `class.`, this works in the
 class's static code too, and in the code of a class inside it, which is how
 an inner class reaches an outer class's state (`Outer.count`); it never
@@ -442,7 +447,7 @@ call is evaluated. The two are the same class for now, while a class has
 no subclasses (see [not yet](#not-yet)).
 
 The order has two consequences, both accepted. A getter hides the state of
-the same name, so that defining `get x` on a class which has a class
+the same name, so that defining `get x` on a class which has a static
 variable `x` turns its code's reads `class.x` (and `Point.x`) from the
 variable's value into calls of the getter (with no other change to that
 code). And so code which wants to reach both a getter's result and the
@@ -451,14 +456,14 @@ different name from the getter.
 
 The word `class` is no value: in an expression it is a syntax error but
 before `.` and a name. A class-side reference is used only in an object's
-code. The class's static code names its class variables and static helper
+code. The class's static code names its static variables and static helper
 functions bare, and its static methods through `this` (or the class's
 name), and a class-side reference there is a syntax error, since `class`
 there would mean the class's own class; so is one outside every class's
-body, or an assignment to one. Nothing assigns a class variable, by any
-name. A class variable read through a reference to the class before its
+body, or an assignment to one. Nothing assigns a static variable, by any
+name. A static variable read through a reference to the class before its
 initializer has run is the same runtime error as one read by its bare
-name, and one named so in a class variable's initializer, by the class's
+name, and one named so in a static variable's initializer, by the class's
 name, before it is initialized, is the same syntax error as one named
 bare.
 
@@ -527,7 +532,7 @@ $ flan --eval 'class P { const x; const y = 2; constructor(x) {} }; => new P(1)'
 }
 ```
 
-A host renders a class with class variables the same way, with its class
+A host renders a class with static variables the same way, with its static
 variables as its state: `#object(Point) { ORIGIN: ... }`.
 
 FVAL1 and FVJ1 write no object, and so none of a class's.
@@ -536,7 +541,7 @@ FVAL1 and FVJ1 write no object, and so none of a class's.
 
 A [doc comment](./doc-comments.md) may stand before a class statement where
 it may stand before a function statement, and in a class's body, before an
-instance or class variable, a method or static method, or a helper or static
+instance or static variable, a method or static method, or a helper or static
 helper function (before its `static`), and before a parameter of the
 constructor, a method, or a function, as before any function's parameter.
 None stands before the constructor itself.
@@ -624,9 +629,9 @@ is broken:
 * ``Cannot use helper function `<name>` before every instance variable is
   assigned.``
 * ``Cannot use instance variable `<name>` before it is assigned.``
-* ``Cannot declare class variable `<name>` without an initializer.``
+* ``Cannot declare static variable `<name>` without an initializer.``
 * ``Cannot define static method `<name>` twice.``
-* ``Cannot name static method `<name>` like a class variable.``
+* ``Cannot name static method `<name>` like a static variable.``
 * ``Cannot name static method `<name>` like a static helper function.``
 * ``Cannot define static method `<name>`: every class has a method of that
   name.`` (`name`, `superclass`, `op new`, `op instanceof from`, and those
@@ -635,17 +640,17 @@ is broken:
   for itself calls it.``
 * ``Cannot define static method `<name>` with these parameters: its
   operator passes <count>.``
-* ``Cannot use class variable `<name>` in an initializer before it has a
+* ``Cannot use static variable `<name>` in an initializer before it has a
   value.``
-* ``Cannot use class variable `<name>` outside the class's static code.``
+* ``Cannot use static variable `<name>` outside the class's static code.``
 * ``Cannot use static helper function `<name>` outside the class's static
   code.``
 * ``Cannot use instance variable `<name>` in the class's static code.``
 * ``Cannot use helper function `<name>` in the class's static code.``
-* ``Cannot assign to class variable `<name>`.``
+* ``Cannot assign to static variable `<name>`.``
 * ``Cannot use `class.<name>` in the class's static code.``
 * ``Cannot use `<target>.<name>`: class `<class>` has no static method,
-  class variable, or static helper function `<name>`.``, where `<target>`
+  static variable, or static helper function `<name>`.``, where `<target>`
   is `class` or the class's name.
 * ``Cannot assign to `class.<name>`.``
 
@@ -660,6 +665,6 @@ program:1:20: Cannot name method `x` like an instance variable.
 ## Not yet
 
 These are to come: a shorter way to write getters and operator methods,
-subclasses (`extends` and `super`), instance and class variables which
+subclasses (`extends` and `super`), instance and static variables which
 change (`let`), and a written form for an object of a class through a
 codec.

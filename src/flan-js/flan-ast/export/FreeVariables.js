@@ -117,27 +117,27 @@ export class FreeVariables {
         // In a class's code, `this`, `class` (the target of the calls
         // `class.<name>`, which `ClassChecks` says what of the class's code
         // may make and what they may reach), the instance variables, the
-        // helper functions, the class variables, and the static helper
+        // helper functions, the static variables, and the static helper
         // functions are bound; the class's own name is bound where its
         // statement is (among a block's `funcs`).
         const inner = new FreeVariables();
         const bound = new Set([Class.THIS_NAME, Class.KEYWORD,
-          ...node.vars.map((v) => v.name),
-          ...node.funcs.map((f) => /** @type {string} */ (f.name)),
-          ...node.classVars.map((v) => v.name),
+          ...node.instanceVars.map((v) => v.name),
+          ...node.instanceFuncs.map((f) => /** @type {string} */ (f.name)),
+          ...node.staticVars.map((v) => v.name),
           ...node.staticFuncs.map((f) => /** @type {string} */ (f.name))]);
 
-        for (const v of [...node.vars, ...node.classVars]) {
+        for (const v of [...node.instanceVars, ...node.staticVars]) {
           if (v.expr !== undefined) {
             inner.#add(v.expr);
           }
         }
 
-        if (node.construct !== null) {
-          inner.#add(node.construct);
+        if (node.constructorFunction !== null) {
+          inner.#add(node.constructorFunction);
         }
 
-        for (const m of [...node.methods, ...node.funcs,
+        for (const m of [...node.instanceMethods, ...node.instanceFuncs,
           ...node.staticMethods, ...node.staticFuncs]) {
           inner.#add(m);
         }

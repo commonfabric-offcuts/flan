@@ -9,7 +9,7 @@ import { FabricIota } from '#x/FabricIota';
 
 /**
  * @typedef {{ readonly value: ?BaseFabricValue }} Slot
- * One class variable's slot: what it holds (`null` for `void`).
+ * One static variable's slot: what it holds (`null` for `void`).
  */
 
 /**
@@ -25,7 +25,7 @@ import { FabricIota } from '#x/FabricIota';
  * Flan classes): a class under `Object`, whose objects are
  * `FabricUserObject`s, and which knows the names of its instance variables
  * (the state each of its objects has) and how to make an object (`op new`).
- * Its metaclass is made with it. Its own state is its class variables'
+ * Its metaclass is made with it. Its own state is its static variables'
  * slots, and its static methods are its own methods, each bound to it,
  * found only after the methods every class has (`get name`, `op new`, and
  * the rest), which a class cannot override.
@@ -41,7 +41,7 @@ export class FabricUserClass extends FabricClass {
   #construct;
 
   /**
-   * @type {?ReadonlyMap<string, Slot>} The class variables' slots, by name,
+   * @type {?ReadonlyMap<string, Slot>} The static variables' slots, by name,
    * once set.
    */
   #slots = null;
@@ -110,8 +110,8 @@ export class FabricUserClass extends FabricClass {
 
   /**
    * @returns {Array<[string, ?BaseFabricValue]>|undefined} The class's own
-   * state, if it has any: each class variable's name and what its slot holds,
-   * in the order the class declares them; or `undefined` if it has no class
+   * state, if it has any: each static variable's name and what its slot holds,
+   * in the order the class declares them; or `undefined` if it has no static
    * variables. For tools (the host's `debug` rendering, which shows the state
    * of a value which has this), not for programs.
    */
@@ -148,12 +148,12 @@ export class FabricUserClass extends FabricClass {
   }
 
   /**
-   * Gets one of the class's class variables' slots, by name: private state
+   * Gets one of the class's static variables' slots, by name: private state
    * of the class, for the class's own code's references to it (see the
    * manual's page on Flan classes), not a method.
    *
-   * @param {string} name The class variable's name.
-   * @returns {?Slot} The slot, or `null` if the class has no class variable
+   * @param {string} name The static variable's name.
+   * @returns {?Slot} The slot, or `null` if the class has no static variable
    *   of the name.
    */
   slotElseNull(name) {
@@ -161,12 +161,12 @@ export class FabricUserClass extends FabricClass {
   }
 
   /**
-   * Gives the class its class variables' slots, its static methods, and its
+   * Gives the class its static variables' slots, its static methods, and its
    * static helper functions, once, as its definition makes them (before its
-   * class variables' initializers run, so that a static method called from
+   * static variables' initializers run, so that a static method called from
    * one is found).
    *
-   * @param {ReadonlyMap<string, Slot>} slots The class variables' slots, by
+   * @param {ReadonlyMap<string, Slot>} slots The static variables' slots, by
    *   name.
    * @param {ReadonlyMap<string, FabricFunction>} methods The static methods,
    *   by name, each bound to this class.

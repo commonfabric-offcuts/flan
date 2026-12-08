@@ -30,12 +30,12 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        vars: [ { name: @x } ],
-        construct: #core.flan.ast.Function@1 {
+        instanceVars: [ { name: @x } ],
+        constructor: #core.flan.ast.Function@1 {
           params: [ { kind: @required, name: @x } ],
           expr: #core.flan.ast.Block@1 { statements: [] }
         },
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @show,
             params: [],
@@ -69,8 +69,8 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        vars: [ { name: @x } ],
-        construct: #core.flan.ast.Function@1 {
+        instanceVars: [ { name: @x } ],
+        constructor: #core.flan.ast.Function@1 {
           params: [],
           expr: #core.flan.ast.Block@1 { statements: [] }
         }
@@ -87,7 +87,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        vars: [ { name: @x, expr: #core.flan.ast.VarRef@1 { name: @this } } ]
+        instanceVars: [ { name: @x, expr: #core.flan.ast.VarRef@1 { name: @this } } ]
       }
     ],
     statements: []
@@ -101,8 +101,8 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        vars: [ { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } } ],
-        methods: [
+        instanceVars: [ { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } } ],
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @m,
             params: [],
@@ -138,8 +138,8 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        vars: [ { name: @h, expr: #core.flan.ast.Literal@1 { value: 1 } } ],
-        funcs: [
+        instanceVars: [ { name: @h, expr: #core.flan.ast.Literal@1 { value: 1 } } ],
+        instanceFuncs: [
           #core.flan.ast.Function@1 {
             name: @h,
             params: [],
@@ -158,7 +158,7 @@ $ flan --debug-ast small.flan
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        construct: #core.flan.ast.Function@1 {
+        constructor: #core.flan.ast.Function@1 {
           expr: #core.flan.ast.Block@1 {
             span: {
               length: 2,
@@ -178,7 +178,7 @@ $ flan --debug-ast small.flan
           }
         },
         final: true,
-        funcs: [
+        instanceFuncs: [
           #core.flan.ast.Function@1 {
             expr: #core.flan.ast.VarRef@1 {
               name: @x,
@@ -195,7 +195,7 @@ $ flan --debug-ast small.flan
             }
           }
         ],
-        methods: [
+        instanceMethods: [
           #core.flan.ast.Function@1 {
             expr: #core.flan.ast.VarRef@1 {
               name: @this,
@@ -212,12 +212,7 @@ $ flan --debug-ast small.flan
             }
           }
         ],
-        name: @P,
-        span: {
-          length: 102,
-          start: 0
-        },
-        vars: [
+        instanceVars: [
           {
             name: @x
           },
@@ -232,7 +227,12 @@ $ flan --debug-ast small.flan
             name: @y,
             opt: true
           }
-        ]
+        ],
+        name: @P,
+        span: {
+          length: 102,
+          start: 0
+        }
       }
     ],
     span: {
@@ -260,21 +260,21 @@ hi
 $ flan unassigned.fval1
 --
 stderr:
-unassigned.fval1: At `body.funcs[0].construct`: Instance variable `x` is not assigned on every path through the constructor.
+unassigned.fval1: At `body.funcs[0].constructor`: Instance variable `x` is not assigned on every path through the constructor.
 --
 exit 1
 
 $ flan thisInit.fval1
 --
 stderr:
-thisInit.fval1: At `body.funcs[0].vars[0].expr`: Cannot use `this` in an instance variable's initializer.
+thisInit.fval1: At `body.funcs[0].instanceVars[0].expr`: Cannot use `this` in an instance variable's initializer.
 --
 exit 1
 
 $ flan methodAssigns.fval1
 --
 stderr:
-methodAssigns.fval1: At `body.funcs[0].methods[0].expr.statements[0]`: Cannot assign to instance variable `x` outside the constructor.
+methodAssigns.fval1: At `body.funcs[0].instanceMethods[0].expr.statements[0]`: Cannot assign to instance variable `x` outside the constructor.
 --
 exit 1
 
@@ -288,7 +288,7 @@ exit 1
 $ flan twice.fval1
 --
 stderr:
-twice.fval1: At `body.funcs[0].funcs[0]`: Cannot declare `h` twice.
+twice.fval1: At `body.funcs[0].instanceFuncs[0]`: Cannot declare `h` twice.
 --
 exit 1
 

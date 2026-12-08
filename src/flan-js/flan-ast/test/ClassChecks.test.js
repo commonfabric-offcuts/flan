@@ -182,7 +182,8 @@ describe('ClassChecks.firstOf()', () => {
     const found = ClassChecks.firstOf(root);
 
     expect(found?.path)
-      .toStrictEqual(['funcs', 0, 'methods', 0, 'expr', 'statements', 0]);
+      .toStrictEqual(
+        ['funcs', 0, 'instanceMethods', 0, 'expr', 'statements', 0]);
   });
 });
 
@@ -203,7 +204,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
   test('passes a class whose static code names its own side', () => {
     expect(messageOf(sCls({
-      classVars:     [{ name: 'a', expr: lit(1) },
+      staticVars:     [{ name: 'a', expr: lit(1) },
         { name: 'b', expr: ref('a') }],
       staticMethods: [named('m', ref('b')), named('t', ref('this'))],
       staticFuncs:   [named('h', ref('a'))]
@@ -214,10 +215,10 @@ describe('ClassChecks.firstOf(), of static members', () => {
     ['a static method twice',
       { staticMethods: [named('m', lit(1)), named('m', lit(2))] },
       'Cannot define static method `m` twice.'],
-    ['a static method named like a class variable',
-      { classVars: [{ name: 'm', expr: lit(1) }],
+    ['a static method named like a static variable',
+      { staticVars: [{ name: 'm', expr: lit(1) }],
         staticMethods: [named('m', lit(1))] },
-      'Cannot name static method `m` like a class variable.'],
+      'Cannot name static method `m` like a static variable.'],
     ['a static method every class has',
       { staticMethods: [named('superclass', lit(1))] },
       'Cannot define static method `superclass`: every class has a method '
@@ -238,18 +239,19 @@ describe('ClassChecks.firstOf(), of static members', () => {
       { staticMethods: [sMethod('get g', [param('a')])] },
       'Cannot define getter `"get g"` with parameters: a getter call passes '
         + 'none.'],
-    ['a class variable used before its initializer',
-      { classVars: [{ name: 'a', expr: ref('b') }, { name: 'b', expr: lit(1) }] },
-      'Cannot use class variable `b` in an initializer before it has a '
+    ['a static variable used before its initializer',
+      { staticVars: [{ name: 'a', expr: ref('b') },
+        { name: 'b', expr: lit(1) }] },
+      'Cannot use static variable `b` in an initializer before it has a '
         + 'value.'],
-    ['a class variable used in its own initializer',
-      { classVars: [{ name: 'a', expr: ref('a') }] },
-      'Cannot use class variable `a` in an initializer before it has a '
+    ['a static variable used in its own initializer',
+      { staticVars: [{ name: 'a', expr: ref('a') }] },
+      'Cannot use static variable `a` in an initializer before it has a '
         + 'value.'],
-    ['a class variable assigned',
-      { classVars: [{ name: 'a', expr: lit(1) }],
+    ['a static variable assigned',
+      { staticVars: [{ name: 'a', expr: lit(1) }],
         staticMethods: [named('m', block([set('a', lit(2))]))] },
-      'Cannot assign to class variable `a`.']
+      'Cannot assign to static variable `a`.']
   ])('finds %s', (label_unused, statics, message) => {
     expect(messageOf(sCls(statics))).toBe(message);
   });
@@ -261,23 +263,23 @@ describe('ClassChecks.firstOf(), of static members', () => {
   });
 
   test('finds an object\'s code naming the class\'s side', () => {
-    const statics = { classVars: [{ name: 'k', expr: lit(1) }],
+    const statics = { staticVars: [{ name: 'k', expr: lit(1) }],
       staticFuncs: [named('h', lit(1))] };
 
     expect(messageOf(sCls(statics, [], [named('m', ref('k'))])))
-      .toBe('Cannot use class variable `k` outside the class\'s static code.');
+      .toBe('Cannot use static variable `k` outside the class\'s static code.');
     expect(messageOf(sCls(statics, [], [], [named('f', ref('h'))])))
       .toBe('Cannot use static helper function `h` outside the class\'s '
         + 'static code.');
     expect(messageOf(sCls(statics, [{ name: 'x', expr: ref('k') }])))
-      .toBe('Cannot use class variable `k` outside the class\'s static code.');
+      .toBe('Cannot use static variable `k` outside the class\'s static code.');
   });
 
   test('finds the class\'s code naming an object\'s side', () => {
     expect(messageOf(sCls({ staticMethods: [named('m', ref('x'))] },
       [{ name: 'x', expr: lit(1) }])))
       .toBe('Cannot use instance variable `x` in the class\'s static code.');
-    expect(messageOf(sCls({ classVars: [{ name: 'k', expr: ref('f') }] },
+    expect(messageOf(sCls({ staticVars: [{ name: 'k', expr: ref('f') }] },
       [], [], [named('f', lit(1))])))
       .toBe('Cannot use helper function `f` in the class\'s static code.');
     expect(messageOf(sCls({ staticMethods: [named('m',
@@ -287,7 +289,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
   });
 
   describe('references to the class', () => {
-    const statics = { classVars: [{ name: 'k', expr: lit(1) }],
+    const statics = { staticVars: [{ name: 'k', expr: lit(1) }],
       staticFuncs: [named('h', lit(1))],
       staticMethods: [named('s', lit(1)), named('get g', lit(2))] };
     const get     = (/** @type {string} */ target,
@@ -313,16 +315,16 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('finds one reaching nothing', () => {
       expect(messageOf(sCls(statics, [], [named('m', get('class', 'z'))])))
-        .toBe('Cannot use `class.z`: class `C` has no static method, class '
+        .toBe('Cannot use `class.z`: class `C` has no static method, static '
           + 'variable, or static helper function `z`.');
       expect(messageOf(sCls(statics, [], [named('m', call('C', 'z'))])))
-        .toBe('Cannot use `C.z`: class `C` has no static method, class '
+        .toBe('Cannot use `C.z`: class `C` has no static method, static '
           + 'variable, or static helper function `z`.');
       expect(messageOf(sCls(statics, [], [named('m', call('class', 'k'))])))
-        .toBe('Cannot use `class.k`: class `C` has no static method, class '
+        .toBe('Cannot use `class.k`: class `C` has no static method, static '
           + 'variable, or static helper function `k`.');
       expect(messageOf(cls([], null, [named('m', get('class', 'k'))])))
-        .toBe('Cannot use `class.k`: class `C` has no static method, class '
+        .toBe('Cannot use `class.k`: class `C` has no static method, static '
           + 'variable, or static helper function `k`.');
     });
 
@@ -344,10 +346,10 @@ describe('ClassChecks.firstOf(), of static members', () => {
           + '`class.<name>`.');
     });
 
-    test('finds a class variable named before it has a value', () => {
-      expect(messageOf(sCls({ classVars: [{ name: 'a', expr: get('C', 'b') },
+    test('finds a static variable named before it has a value', () => {
+      expect(messageOf(sCls({ staticVars: [{ name: 'a', expr: get('C', 'b') },
         { name: 'b', expr: lit(1) }] })))
-        .toBe('Cannot use class variable `b` in an initializer before it has '
+        .toBe('Cannot use static variable `b` in an initializer before it has '
           + 'a value.');
     });
 
@@ -359,7 +361,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('leaves `class` in a class inside the class to that class', () => {
       const inner = Class.of('D', [], null, [named('g', get('class', 'j'))],
-        [], null, false, null, { classVars: [{ name: 'j', expr: lit(1) }] });
+        [], null, false, null, { staticVars: [{ name: 'j', expr: lit(1) }] });
       const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
@@ -370,7 +372,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)])))
-        .toBe('Cannot use `C.z`: class `C` has no static method, class '
+        .toBe('Cannot use `C.z`: class `C` has no static method, static '
           + 'variable, or static helper function `z`.');
     });
   });
@@ -384,11 +386,11 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
   test('gives the path to the problem', () => {
     const root  = Block.of([], null, null, null, [], [
-      sCls({ classVars: [{ name: 'k', expr: lit(1) }] }, [],
+      sCls({ staticVars: [{ name: 'k', expr: lit(1) }] }, [],
         [named('m', ref('k'))])
     ]);
 
     expect(ClassChecks.firstOf(root)?.path)
-      .toStrictEqual(['funcs', 0, 'methods', 0, 'expr']);
+      .toStrictEqual(['funcs', 0, 'instanceMethods', 0, 'expr']);
   });
 });

@@ -57,22 +57,22 @@ import { FreeVariables } from '#x/FreeVariables';
  *   function used, before it (or, for `this` and a helper, every one) is
  *   assigned.
  * * Nothing outside the constructor assigns an instance variable.
- * * A static method's name is no class variable's, no static helper
+ * * A static method's name is no static variable's, no static helper
  *   function's, no other static method's, and none of the methods every
  *   class has; the static methods
  *   named for getters and operators follow the same rules as an object's,
  *   but for `op as from`, which a class may define (and which takes one
  *   argument).
- * * A class variable's initializer names no class variable declared after
+ * * A static variable's initializer names no static variable declared after
  *   it, nor its own, by its name or by a reference to the class.
  * * The class's static code (its static methods, its static helper
- *   functions, and its class variables' initializers) names no instance
+ *   functions, and its static variables' initializers) names no instance
  *   variable or helper function, which are an object's; the rest of its
- *   code names no class variable or static helper function, which are the
- *   class's. Nothing assigns a class variable.
+ *   code names no static variable or static helper function, which are the
+ *   class's. Nothing assigns a static variable.
  * * A reference of the class's code to the class itself (see `ClassRefs`),
  *   a getter or method call on `class` or on the class's name where that
- *   refers to the class, reaches a method of the class object, a class
+ *   refers to the class, reaches a method of the class object, a static
  *   variable, or a static helper function. `class` is written only in an
  *   object's code (not in the class's static code), and only as such a
  *   call's target. (A `class` in the code of a class inside the class's is
@@ -184,9 +184,9 @@ export class ClassChecks {
    */
   static #checkClass(node, path) {
     const span    = node.span;
-    const ivars   = new Map(node.vars.map((v) => [v.name, v]));
-    const helpers = new Set(node.funcs.map((f) => /** @type {string} */ (
-      f.name)));
+    const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
+    const helpers = new Set(node.instanceFuncs.map(
+      (f) => /** @type {string} */ (f.name)));
     const problem = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
@@ -195,10 +195,10 @@ export class ClassChecks {
     // The methods' and helper functions' names.
     const methodNames = new Set();
 
-    for (const [i, m] of node.methods.entries()) {
+    for (const [i, m] of node.instanceMethods.entries()) {
       const name  = /** @type {string} */ (m.name);
       const shown = IdentifierUtil.nameTextOf(name);
-      const at    = AstWalk.step(path, 'methods', i);
+      const at    = AstWalk.step(path, 'instanceMethods', i);
 
       if (methodNames.has(name)) {
         return problem(`Cannot define method \`${shown}\` twice.`, m.span, at);
@@ -220,12 +220,13 @@ export class ClassChecks {
       methodNames.add(name);
     }
 
-    for (const [i, f] of node.funcs.entries()) {
+    for (const [i, f] of node.instanceFuncs.entries()) {
       const name = /** @type {string} */ (f.name);
 
       if (ivars.has(name)) {
         return problem(`Cannot name helper function \`${name}\` like an `
-          + 'instance variable.', f.span, AstWalk.step(path, 'funcs', i));
+          + 'instance variable.', f.span,
+        AstWalk.step(path, 'instanceFuncs', i));
       }
     }
 
@@ -246,11 +247,11 @@ export class ClassChecks {
     // The initializers.
     const initialized = new Set();
 
-    for (const [i, v] of node.vars.entries()) {
+    for (const [i, v] of node.instanceVars.entries()) {
       if (v.expr !== undefined) {
         for (const ref of FreeVariables.occurrencesOf(v.expr)) {
           const name = ref.name;
-          const at   = AstWalk.step(path, 'vars', i, 'expr');
+          const at   = AstWalk.step(path, 'instanceVars', i, 'expr');
 
           if (name === Class.THIS_NAME) {
             return problem('Cannot use `this` in an instance variable\'s '
@@ -273,7 +274,8 @@ export class ClassChecks {
     // Nothing but the constructor assigns an instance variable.
     for (const [field, list] of
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
-        [['methods', node.methods], ['funcs', node.funcs],
+        [['instanceMethods', node.instanceMethods],
+          ['instanceFuncs', node.instanceFuncs],
           ['staticMethods', node.staticMethods],
           ['staticFuncs', node.staticFuncs]])) {
       for (const [i, f] of list.entries()) {
@@ -291,7 +293,7 @@ export class ClassChecks {
   }
 
   /**
-   * Checks a class's static members: their names, and what the class
+   * Checks a class's static members: their names, and what the static
    * variables' initializers name (see the class's doc).
    *
    * @param {Class} node The class statement.
@@ -300,7 +302,7 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #checkStatics(node, path) {
-    const cvars        = new Set(node.classVars.map((v) => v.name));
+    const cvars        = new Set(node.staticVars.map((v) => v.name));
     const staticFuncs  = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
     const problem      = (/** @type {string} */ message,
@@ -319,7 +321,7 @@ export class ClassChecks {
           m.span, at);
       } else if (cvars.has(name)) {
         return problem(
-          `Cannot name static method \`${shown}\` like a class variable.`,
+          `Cannot name static method \`${shown}\` like a static variable.`,
           m.span, at);
       } else if (staticFuncs.has(name)) {
         // One name, one member, as a class-side reference names it.
@@ -339,16 +341,16 @@ export class ClassChecks {
       methodNames.add(name);
     }
 
-    // The class variables' initializers name no class variable not yet
+    // The static variables' initializers name no static variable not yet
     // initialized: by its name, or by a reference to the class
     // (`<class>.<name>`).
     const initialized = new Set();
     const resolve     = ClassRefs.resolverOf(node);
 
-    for (const [i, v] of node.classVars.entries()) {
+    for (const [i, v] of node.staticVars.entries()) {
       const expr  = /** @type {*} */ (v.expr);
       const found = ClassChecks.#walk(expr,
-        AstWalk.step(path, 'classVars', i, 'expr'), new Set(),
+        AstWalk.step(path, 'staticVars', i, 'expr'), new Set(),
         expr.span ?? node.span,
         (n, at, sh, where) => {
           const shadow = /** @type {Set<string>} */ (sh);
@@ -365,7 +367,7 @@ export class ClassChecks {
 
           return ((name !== null) && cvars.has(name)
             && !initialized.has(name))
-            ? problem(`Cannot use class variable \`${name}\` in an `
+            ? problem(`Cannot use static variable \`${name}\` in an `
               + 'initializer before it has a value.', n.span ?? where, at)
             : null;
         });
@@ -392,13 +394,13 @@ export class ClassChecks {
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {ReadonlyMap<string, import('#x/Class').ClassVar>} ivars The
+   * @param {ReadonlyMap<string, import('#x/Class').MemberVar>} ivars The
    *   instance variables, by name.
    * @param {Readonly<Set<string>>} helpers The helper functions' names.
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #checkSides(node, path, ivars, helpers) {
-    const cvars       = new Set(node.classVars.map((v) => v.name));
+    const cvars       = new Set(node.staticVars.map((v) => v.name));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
     const problem     = (/** @type {string} */ message,
@@ -424,7 +426,7 @@ export class ClassChecks {
     }
 
     for (const name of cvars) {
-      ofClass.set(name, `Cannot use class variable \`${name}\` outside the `
+      ofClass.set(name, `Cannot use static variable \`${name}\` outside the `
         + 'class\'s static code.');
     }
 
@@ -464,7 +466,7 @@ export class ClassChecks {
 
             return (ref.kind === 'unknown')
               ? problem(`Cannot use \`${shown}\`: class \`${node.name}\` `
-                + 'has no static method, class variable, or static helper '
+                + 'has no static method, static variable, or static helper '
                 + `function \`${IdentifierUtil.nameTextOf(ref.member)}\`.`,
               n.span ?? where, nAt)
               : null;
@@ -473,7 +475,7 @@ export class ClassChecks {
           } else if (shadow.has(n.name)) {
             return null;
           } else if ((n.kind === 'varSet') && cvars.has(n.name)) {
-            return problem(`Cannot assign to class variable \`${n.name}\`.`,
+            return problem(`Cannot assign to static variable \`${n.name}\`.`,
               n.span ?? where, nAt);
           } else if ((n.kind === 'varRef') && others.has(n.name)) {
             return problem(/** @type {string} */ (others.get(n.name)),
@@ -504,7 +506,7 @@ export class ClassChecks {
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {ReadonlyMap<string, import('#x/Class').ClassVar>} ivars The
+   * @param {ReadonlyMap<string, import('#x/Class').MemberVar>} ivars The
    *   instance variables, by name.
    * @param {Readonly<Set<string>>} helpers The helper functions' names.
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
@@ -512,7 +514,7 @@ export class ClassChecks {
   static #checkConstructor(node, path, ivars, helpers) {
     const uninitialized = [...ivars.values()]
       .filter((v) => (v.expr === undefined)).map((v) => v.name);
-    const ctor          = node.construct;
+    const ctor          = node.constructorFunction;
 
     if (ctor === null) {
       if (uninitialized.length === 0) {
@@ -527,7 +529,7 @@ export class ClassChecks {
       };
     }
 
-    const ctorPath = AstWalk.step(path, 'construct');
+    const ctorPath = AstWalk.step(path, 'constructor');
     /** @type {AssignState} */
     const state    = { assigned: new Set(), maybe: new Set(), done: false };
     const locals   = new Set();

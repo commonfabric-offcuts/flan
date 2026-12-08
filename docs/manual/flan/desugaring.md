@@ -270,7 +270,7 @@ the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
   object's code, to the class), as is `C.x` or `C.m(...)` on the class's
   name inside its body. Where the class object has no such method, the
   call is resolved, from the class's body, to its private state instead:
-  `class.x` to the class variable or static helper function `x`, and
+  `class.x` to the static variable or static helper function `x`, and
   `class.m(...)` to a call of the static helper function `m`. The node
   stays the call either way; the resolution is the translation's.
 

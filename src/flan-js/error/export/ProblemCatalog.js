@@ -413,8 +413,8 @@ export class ProblemCatalog {
           }
         }],
 
-      ['ClassVariableNotInitialized', 'class:symbol name:symbol',
-        (f) => `Cannot use class variable \`${f.name}\` of class`
+      ['StaticVariableNotInitialized', 'class:symbol name:symbol',
+        (f) => `Cannot use static variable \`${f.name}\` of class`
           + ` \`${f.class}\` before it is initialized.`],
 
       ['ColorUnknown', 'subject:symbol name:symbol',

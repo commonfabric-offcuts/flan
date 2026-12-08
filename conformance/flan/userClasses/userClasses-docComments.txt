@@ -46,13 +46,13 @@ class P {
 
 docs.flan:
 const c = it.payload[@body].payload[@funcs][0].payload
-[c[@doc], c[@vars][0][@doc], c[@construct].payload[@params][0][@doc]]
-[c[@methods][0].payload[@doc], c[@funcs][0].payload[@doc]]
+[c[@doc], c[@instanceVars][0][@doc], c[@constructor].payload[@params][0][@doc]]
+[c[@instanceMethods][0].payload[@doc], c[@instanceFuncs][0].payload[@doc]]
 --
 
 noDocs.flan:
 const c = it.payload[@body].payload[@funcs][0].payload
-[c[@doc]?, c[@vars][0][@doc]?]
+[c[@doc]?, c[@instanceVars][0][@doc]?]
 --
 
 $ flan --debug-ast=docs documented.flan | fvi --write-format=compact --load-from=docs.flan
