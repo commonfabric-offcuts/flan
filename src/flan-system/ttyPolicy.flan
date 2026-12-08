@@ -48,12 +48,27 @@ Whether the output is treated as a terminal: it is one, unless the options
 say to treat it as not one. Everything here which depends on the output
 being a terminal goes by this.
 ---
-fn isTerminal(tty, facts) => !(tty[@notTerminal] ?? false) && facts[@isTerminal]
+fn isTerminal(
+  ---
+  The tty options, as the module's doc comment describes them.
+  ---
+  tty,
+  ---
+  The facts about the output, as the module's doc comment describes
+  them.
+  ---
+  facts
+) => !(tty[@notTerminal] ?? false) && facts[@isTerminal]
 
 ---
 A terminal's column count, clamped to `minWidth` through `maxWidth`.
 ---
-fn clampWidth(columns) {
+fn clampWidth(
+  ---
+  The terminal's column count, a positive `int`.
+  ---
+  columns
+) {
   if (columns < minWidth) {
     return minWidth
   } else if (columns > maxWidth) {
@@ -68,7 +83,17 @@ The output width: the `width` option when it gives one (an `int`, or
 `@none` for no limit). Otherwise, for a terminal, its column count when it
 reports a positive one, clamped, else `defaultWidth`. Otherwise, `@none`.
 ---
-fn widthOf(tty, facts) {
+fn widthOf(
+  ---
+  The tty options, as the module's doc comment describes them.
+  ---
+  tty,
+  ---
+  The facts about the output, as the module's doc comment describes
+  them.
+  ---
+  facts
+) {
   const width = tty[@width] ?? @auto
 
   // `:!=:`, not `!=`: `width` may be an `int` or a symbol.
@@ -88,7 +113,17 @@ Whether each result's text is written as it is made (else it is made
 whole, and then written): `@on` always, `@off` never, and `@auto` exactly
 when the output is treated as a terminal.
 ---
-fn incrementalWritesOf(tty, facts) {
+fn incrementalWritesOf(
+  ---
+  The tty options, as the module's doc comment describes them.
+  ---
+  tty,
+  ---
+  The facts about the output, as the module's doc comment describes
+  them.
+  ---
+  facts
+) {
   const mode = tty[@incrementalWrites] ?? @auto
 
   if (mode == @on) {
@@ -103,7 +138,17 @@ fn incrementalWritesOf(tty, facts) {
 ---
 An environment variable's value, or the empty string when it is unset.
 ---
-fn envVar(facts, name) {
+fn envVar(
+  ---
+  The facts about the output, as the module's doc comment describes
+  them.
+  ---
+  facts,
+  ---
+  The variable's name, as a symbol.
+  ---
+  name
+) {
   const ?env = facts[@env]
 
   if (!env?) {
@@ -120,7 +165,17 @@ treated as a terminal, `TERM` is not exactly `dumb`, and `NO_COLOR` is
 unset or empty; then `@rgb` if `COLORTERM` is exactly `truecolor` or
 `24bit`, else `@xterm256` if `TERM` contains `256color`, else `@ansi16`.
 ---
-fn depthOf(tty, facts) {
+fn depthOf(
+  ---
+  The tty options, as the module's doc comment describes them.
+  ---
+  tty,
+  ---
+  The facts about the output, as the module's doc comment describes
+  them.
+  ---
+  facts
+) {
   const color = tty[@color] ?? @auto
 
   if (color != @auto) {
@@ -152,7 +207,17 @@ exactly when the output is colored, the `colorMode` option is `@auto`, and
 the output is treated as a terminal. The caller asks the terminal only
 then, and passes the answer, if any, as the fact `background`.
 ---
-fn needsBackground(tty, facts) {
+fn needsBackground(
+  ---
+  The tty options, as the module's doc comment describes them.
+  ---
+  tty,
+  ---
+  The facts about the output, as the module's doc comment describes
+  them.
+  ---
+  facts
+) {
   return (((tty[@colorMode] ?? @auto) == @auto)
     && (depthOf(tty, facts) != @none)
     && isTerminal(tty, facts))
@@ -165,7 +230,17 @@ when it is `@light` or `@dark`. For `@auto`: the judgment of the
 terminal's background color by its luma (`core:tty`'s `modeOf()`) when
 the background is needed and known, else `@light`.
 ---
-fn colorModeOf(tty, facts) {
+fn colorModeOf(
+  ---
+  The tty options, as the module's doc comment describes them.
+  ---
+  tty,
+  ---
+  The facts about the output, as the module's doc comment describes
+  them.
+  ---
+  facts
+) {
   const mode = tty[@colorMode] ?? @auto
 
   if (depthOf(tty, facts) == @none) {
@@ -189,7 +264,17 @@ fn colorModeOf(tty, facts) {
 All the decisions, as a record of `colorMode`, `depth`,
 `incrementalWrites`, `isTerminal`, and `width`.
 ---
-fn decide(tty, facts) => {
+fn decide(
+  ---
+  The tty options, as the module's doc comment describes them.
+  ---
+  tty,
+  ---
+  The facts about the output, as the module's doc comment describes
+  them.
+  ---
+  facts
+) => {
   colorMode:         colorModeOf(tty, facts),
   depth:             depthOf(tty, facts),
   incrementalWrites: incrementalWritesOf(tty, facts),
