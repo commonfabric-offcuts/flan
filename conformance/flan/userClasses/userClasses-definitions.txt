@@ -245,12 +245,12 @@ $ fvi --no-read --load-from=after.flan --write-format=compact
 #
 # An object is of its class, under `Object`, and is compared by identity:
 # equal only to itself. Its class's `.name` is its name, and its
-# `.superclass` is `Object`.
+# `.superclass` is `Object`. The class's own class is its metaclass.
 #
 
 $ fvi --no-read --load-from=identity.flan --write-format=compact
 [true,true,true,@P]
-[true,@Class]
+[true,@"metaclass P"]
 [true,false,true,true]
 --
 

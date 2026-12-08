@@ -1,9 +1,16 @@
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { FabricClass } from '#x/FabricClass';
 import { FabricIota } from '#x/FabricIota';
 
 /** @typedef {import('#x/BaseFabricValue').BaseFabricValue} BaseFabricValue */
+
+/** @typedef {import('#x/FabricFunction').FabricFunction} FabricFunction */
+
+/**
+ * @typedef {{ readonly value: ?BaseFabricValue }} Slot
+ * One class variable's slot: what it holds (`null` for `void`).
+ */
 
 /**
  * @typedef {(args: Array<BaseFabricValue>,
@@ -18,6 +25,10 @@ import { FabricIota } from '#x/FabricIota';
  * Flan classes): a class under `Object`, whose objects are
  * `FabricUserObject`s, and which knows the names of its instance variables
  * (the state each of its objects has) and how to make an object (`op new`).
+ * Its metaclass is made with it. Its own state is its class variables'
+ * slots, and its static methods are its own methods, each bound to it,
+ * found only after the methods every class has (`get name`, `op new`, and
+ * the rest), which a class cannot override.
  */
 export class FabricUserClass extends FabricClass {
   /** @type {ReadonlyArray<string>} The instance variables' names, in order. */
@@ -30,6 +41,18 @@ export class FabricUserClass extends FabricClass {
   #construct;
 
   /**
+   * @type {?ReadonlyMap<string, Slot>} The class variables' slots, by name,
+   * once set.
+   */
+  #slots = null;
+
+  /**
+   * @type {?ReadonlyMap<string, FabricFunction>} The static methods, by name,
+   * once set.
+   */
+  #methods = null;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The class's `iota`, from the vat which made it.
@@ -38,10 +61,14 @@ export class FabricUserClass extends FabricClass {
    *   order.
    * @param {boolean} isFinal Whether the class is declared `final`.
    * @param {UserConstruct} construct What `new` does.
+   * @param {FabricIota} metaclassIota The `iota` of the class's metaclass,
+   *   from the same vat.
    */
-  constructor(iota, className, varNames, isFinal, construct) {
+  constructor(iota, className, varNames, isFinal, construct, metaclassIota) {
     if (!(iota instanceof FabricIota)) {
       throw FlanArgError.mustBe('iota', 'FabricIota');
+    } else if (!(metaclassIota instanceof FabricIota)) {
+      throw FlanArgError.mustBe('metaclassIota', 'FabricIota');
     } else if (!Array.isArray(varNames)
         || !varNames.every((n) => (typeof n === 'string'))) {
       throw FlanArgError.mustBe('varNames', 'Array<string>');
@@ -51,7 +78,7 @@ export class FabricUserClass extends FabricClass {
       throw FlanArgError.mustBe('construct', 'function');
     }
 
-    super(iota, className, FabricClass.OBJECT);
+    super(iota, className, FabricClass.OBJECT, metaclassIota);
 
     this.#varNames  = Object.freeze([...varNames]);
     this.#final     = isFinal;
@@ -73,6 +100,51 @@ export class FabricUserClass extends FabricClass {
    */
   get instanceVariableNames() {
     return this.#varNames;
+  }
+
+  /**
+   * @returns {Array<[string, ?BaseFabricValue]>|undefined} The class's own
+   * state, if it has any: each class variable's name and what its slot holds,
+   * in the order the class declares them; or `undefined` if it has no class
+   * variables. For tools (the host's `debug` rendering, which shows the state
+   * of a value which has this), not for programs.
+   */
+  get stateEntries() {
+    const slots = this.#slots;
+
+    return ((slots === null) || (slots.size === 0))
+      ? undefined
+      : [...slots].map(([name, slot]) => [name, slot.value]);
+  }
+
+  /**
+   * Gets one of the class's static methods, by name.
+   *
+   * @param {string} name The method's name.
+   * @returns {?FabricFunction} The method, bound to this class, or `null` if
+   *   the class has none of the name.
+   */
+  methodElseNull(name) {
+    return this.#methods?.get(name) ?? null;
+  }
+
+  /**
+   * Gives the class its class variables' slots and its static methods, once,
+   * as its definition makes them (before its class variables' initializers
+   * run, so that a static method called from one is found).
+   *
+   * @param {ReadonlyMap<string, Slot>} slots The class variables' slots, by
+   *   name.
+   * @param {ReadonlyMap<string, FabricFunction>} methods The static methods,
+   *   by name, each bound to this class.
+   */
+  setUp(slots, methods) {
+    if (this.#slots !== null) {
+      throw FlanInternalError.unexpectedState('class already set up');
+    }
+
+    this.#slots   = slots;
+    this.#methods = methods;
   }
 
   /**

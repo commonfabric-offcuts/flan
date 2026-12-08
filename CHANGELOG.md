@@ -18,6 +18,33 @@ Changelog
   leaving "construction" to `new`; its conformance tests are in
   `flan/computedValues/`. The pages that list what calls the intrinsics
   object now all include `instanceof`, templates, and spreads.
+* **Static members and metaclasses**: a class's body may hold static
+  members, each after the word `static` (now reserved), which always comes
+  first: class variables, `static const n = <expr>`, each with an
+  initializer, run once in order when the class statement is evaluated
+  (after its run's names are bound); static methods, `static public
+  origin() => ...`, the class object's own methods, a quoted name included
+  (`static public "op as from"(v)`); and static helper functions, `static
+  fn h(...)`. In static code `this` is the class; it names the class
+  variables and static helper functions bare, and names no instance
+  variable or helper function, and an object's code names no class variable
+  or static helper function. Every class, built-ins included, is the one
+  instance of its own metaclass, `metaclass C` (`Int.class.name` is
+  `@"metaclass Int"`), whose superclass is the metaclass of `C`'s
+  superclass (`Class` for `Base`'s), and which is of the class `Class`: so
+  `Class.class` is now `metaclass Class`, not `Class`. A class variable read
+  before its initializer has run is a runtime error,
+  `core.problem.ClassVariableNotInitialized@1 { class, name }`. In an
+  object's code, a class-side reference, `class.<name>`, names a class
+  variable, static helper function, or static method (`class.origin()`,
+  bound to the class) of the class whose body it is in (the nearest,
+  lexically, where `this.class` is the object's class), parsing to the
+  `VarRef` of `class.<name>`; a static method is not named like a static
+  helper function; it is a syntax error
+  in static code, outside a class's body, or naming anything else, and
+  `class` alone is no value. The `Class` AST node gains `classVars`,
+  `staticMethods`, and `staticFuncs`. A class
+  statement's metaclass takes the `iota` sequence number after its class's.
 * **Class getters and operators**: a class's public method may be named by
   a string literal, `public "get size"() => ...` or `public "op +"(other)
   => ...`, which gives a class getters (`p.size`) and the methods its

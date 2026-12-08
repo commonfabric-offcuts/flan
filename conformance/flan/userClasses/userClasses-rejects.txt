@@ -6,9 +6,10 @@
 #
 
 #
-# The words `class`, `final`, `public`, and `this` are reserved; `this` is
-# only in a class's constructor, methods, and helper functions, and a class
-# statement is a statement, not an expression.
+# The words `class`, `final`, `public`, `static`, and `this` are reserved;
+# `this` is only in a class's constructor, methods, helper functions, and
+# static members, and a class statement is a statement, not an
+# expression.
 #
 
 $ flan --eval 'const public = 1'
@@ -28,21 +29,21 @@ exit 1
 $ flan --eval 'this'
 --
 stderr:
-program:1:1: Cannot use `this` except in a class's constructor, methods, and helper functions.
+program:1:1: Cannot use `this` except in a class's constructor, methods, helper functions, and static members.
 --
 exit 1
 
 $ flan --eval 'class A { const x = this }'
 --
 stderr:
-program:1:21: Cannot use `this` except in a class's constructor, methods, and helper functions.
+program:1:21: Cannot use `this` except in a class's constructor, methods, helper functions, and static members.
 --
 exit 1
 
 $ flan --eval 'const a = class A {}'
 --
 stderr:
-program:1:11: Cannot use `class` except to begin a class statement.
+program:1:11: Cannot use `class` except to begin a class statement or `class.<name>`.
 --
 exit 1
 
@@ -75,7 +76,7 @@ exit 1
 $ flan --eval 'class A { let x = 1 }'
 --
 stderr:
-program:1:11: Unexpected token `let`; expected a class member (`const`, `constructor`, `public`, or `fn`) or `}`.
+program:1:11: Unexpected token `let`; expected a class member (`const`, `constructor`, `public`, `fn`, or `static`) or `}`.
 --
 exit 1
 

@@ -525,20 +525,56 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A class statement's word (`class`, `final`, or `public`) where an
-   * expression is: a class statement is a statement, and `public` begins a
-   * method in a class's body only.
+   * A class statement's word (`class`, `final`, `public`, or `static`) where
+   * an expression is: a class statement is a statement (and `class` begins
+   * an expression only as a class-side reference, `class.<name>`), and
+   * `public` and `static` begin members of a class's body only.
    *
    * @param {string} word The word.
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
   static classWordMisplaced(word, location) {
-    const where = (word === 'public')
-      ? 'except to begin a method in a class\'s body'
-      : 'except to begin a class statement';
+    let where = 'except to begin a class statement';
+
+    if (word === 'class') {
+      where = 'except to begin a class statement or `class.<name>`';
+    } else if (word === 'public') {
+      where = 'except to begin a method in a class\'s body';
+    } else if (word === 'static') {
+      where = 'except to begin a static member in a class\'s body';
+    }
 
     return new FlanSyntaxError(`Cannot use \`${word}\` ${where}.`, location);
+  }
+
+  /**
+   * A class variable (`static const`) without an initializer, which every
+   * class variable has.
+   *
+   * @param {string} name The class variable's name.
+   * @param {object} location Where its name is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static classVarWithoutInitializer(name, location) {
+    return new FlanSyntaxError(
+      `Cannot declare class variable \`${name}\` without an initializer.`,
+      location);
+  }
+
+  /**
+   * The word `static` after another word which begins a class member
+   * (`public static`, `const static`, `fn static`): `static` comes first.
+   *
+   * @param {string} word The other word.
+   * @param {object} location Where `static` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static staticNotFirst(word, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`static\` after \`${word}\`: it comes first, as in `
+        + `\`static ${word}\`.`,
+      location);
   }
 
   /**
@@ -565,17 +601,30 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * `this` outside a class's constructor, methods, and helper functions (and
-   * the functions inside them), where there is no object for it to be.
+   * `this` outside a class's constructor, methods, helper functions, and
+   * static members (and the functions inside them), where there is no object
+   * (or class) for it to be.
    *
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
   static thisNotAllowed(location) {
     return new FlanSyntaxError(
-      'Cannot use `this` except in a class\'s constructor, methods, and '
-        + 'helper functions.',
+      'Cannot use `this` except in a class\'s constructor, methods, helper '
+        + 'functions, and static members.',
       location);
+  }
+
+  /**
+   * A class-side reference (`class.<name>`) outside every class's body,
+   * where there is no class for it to refer to the members of.
+   *
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static sideRefOutsideClass(location) {
+    return new FlanSyntaxError(
+      'Cannot use `class.<name>` outside a class\'s body.', location);
   }
 
   /**

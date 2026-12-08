@@ -132,9 +132,14 @@ export class AstWalk {
       }
 
       case 'class': {
+        // The names of a class's members, instance and static alike, are
+        // all declared around its code (each is the one meaning of its name
+        // in the class).
         const inner = plus(() => [Class.THIS_NAME,
           ...node.vars.map((/** @type {*} */ v) => v.name),
-          ...node.funcs.map((/** @type {*} */ f) => f.name)]);
+          ...node.funcs.map((/** @type {*} */ f) => f.name),
+          ...node.classVars.map((/** @type {*} */ v) => v.name),
+          ...node.staticFuncs.map((/** @type {*} */ f) => f.name)]);
 
         for (let i = 0; i < node.vars.length; i++) {
           const { expr } = node.vars[i];
@@ -148,11 +153,27 @@ export class AstWalk {
           }
         }
 
-        return ((node.construct === null)
+        const got = ((node.construct === null)
           ? null
           : walk(node.construct, inner, 'construct'))
           ?? walkAll(node.methods, 'methods', inner)
           ?? walkAll(node.funcs, 'funcs', inner);
+
+        if ((got !== null) || !node.hasStatics) {
+          return got;
+        }
+
+        for (let i = 0; i < node.classVars.length; i++) {
+          const varGot = walk(node.classVars[i].expr, inner, 'classVars', i,
+            'expr');
+
+          if (varGot !== null) {
+            return varGot;
+          }
+        }
+
+        return walkAll(node.staticMethods, 'staticMethods', inner)
+          ?? walkAll(node.staticFuncs, 'staticFuncs', inner);
       }
 
       case 'function': {

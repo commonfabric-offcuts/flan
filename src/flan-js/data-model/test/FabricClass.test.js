@@ -3,7 +3,7 @@ import {
   FabricInt, FabricIota, FabricNull, FabricObject, FabricPickle,
   FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanInternalError } from '@this/error';
 
 const aFunction =
   new FabricFunction(new FabricIota(-1n, 'f'), 0, () => null);
@@ -23,16 +23,74 @@ describe('FabricClass', () => {
     expect(base.iota.name).toBe('Base');
   });
 
-  test('`Class` is the class of classes, its own class, numbered -7', () => {
+  test('`Class` is the class of classes, numbered -7', () => {
     const cls = FabricClass.CLASS;
 
     expect(cls.classNameString).toBe('Class');
     expect(cls.superclass).toBe(FabricClass.OBJECT);
-    expect(cls['_model_get class']()).toBe(cls);
-    expect(FabricClass.BASE['_model_get class']()).toBe(cls);
-    expect(FabricFunction.CLASS['_model_get class']()).toBe(cls);
-    expect(cls.className).toBe('Class');
+    expect(cls['_model_get class']()).toBe(cls.metaclass);
+    expect(cls.metaclass['_model_get class']()).toBe(cls);
+    expect(FabricClass.BASE.metaclass['_model_get class']()).toBe(cls);
+    expect(cls.className).toBe('metaclass Class');
     expect(cls.iota.sequence).toBe(-7n);
+  });
+
+  test('each class is the one instance of its metaclass', () => {
+    const { BASE, CLASS, OBJECT, VALUE } = FabricClass;
+    const intClass = /** @type {FabricClass} */ (
+      FabricClass.typeClassForNameElseNull('Int'));
+    const fnClass  = FabricFunction.CLASS;
+
+    for (const cls of [BASE, CLASS, OBJECT, VALUE, intClass, fnClass]) {
+      const meta = cls.metaclass;
+
+      expect(cls.metaclass).toBe(meta);
+      expect(FabricClass.classOf(cls)).toBe(meta);
+      expect(meta.isMetaclass).toBe(true);
+      expect(cls.isMetaclass).toBe(false);
+      expect(meta.classNameString).toBe(`metaclass ${cls.classNameString}`);
+      expect(meta.iota.name).toBe(`metaclass ${cls.classNameString}`);
+      expect(FabricClass.classOf(meta)).toBe(CLASS);
+      expect(meta.isInstance(cls)).toBe(true);
+      expect(CLASS.isInstance(cls)).toBe(true);
+      expect(CLASS.isInstance(meta)).toBe(true);
+      expect(() => meta.metaclass).toThrow(FlanInternalError);
+    }
+
+    expect(BASE.metaclass.superclass).toBe(CLASS);
+    expect(VALUE.metaclass.superclass).toBe(BASE.metaclass);
+    expect(intClass.metaclass.superclass).toBe(VALUE.metaclass);
+    expect(fnClass.metaclass.superclass).toBe(OBJECT.metaclass);
+    expect(VALUE.isInstance(intClass)).toBe(false);
+    expect(intClass.metaclass.isInstance(fnClass)).toBe(false);
+  });
+
+  test('the built-in metaclasses have fixed numbers, from -41', () => {
+    const intClass = /** @type {FabricClass} */ (
+      FabricClass.typeClassForNameElseNull('Int'));
+    const iotaClass = /** @type {FabricClass} */ (
+      FabricClass.typeClassForNameElseNull('Iota'));
+
+    expect(FabricClass.BASE.metaclass.iota.sequence).toBe(-41n);
+    expect(FabricClass.CLASS.metaclass.iota.sequence).toBe(-42n);
+    expect(FabricFunction.CLASS.metaclass.iota.sequence).toBe(-43n);
+    expect(FabricClass.OBJECT.metaclass.iota.sequence).toBe(-52n);
+    expect(intClass.metaclass.iota.sequence).toBe(-58n);
+    expect(iotaClass.metaclass.iota.sequence).toBe(-66n);
+  });
+
+  test('a metaclass is not constructable', () => {
+    /** @type {*} */
+    let error = null;
+
+    try {
+      FabricClass.BASE.metaclass['_model_op new']();
+    } catch (e) {
+      error = e;
+    }
+
+    expect(error.problem).toEqual(
+      { name: 'NotConstructable', facts: { class: 'metaclass Base' } });
   });
 
   test('`Value` and `Object` are under `Base`, numbered -25 and -26', () => {

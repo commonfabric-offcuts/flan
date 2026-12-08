@@ -265,3 +265,158 @@ describe('class statements, parsed', () => {
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
   });
 });
+
+describe('static members', () => {
+  const COUNTER = `
+    class Counter {
+      static const start = 10
+      static const twice = double(start)
+
+      const n
+
+      constructor(n) {}
+
+      static public make() => new Counter(start)
+      static public "get origin"() => twice
+      static public me() => this
+      static fn double(k) => k * 2
+
+      public get() => n
+    }
+  `;
+
+  test('static methods are the class\'s, bound to it', () => {
+    expect(runJs(`${COUNTER}
+=> [Counter.make().get(), Counter.origin, Counter.me() == Counter]`))
+      .toStrictEqual([10n, 20n, true]);
+  });
+
+  test('the class holds its class variables as its state', () => {
+    const cls = run(`${COUNTER}
+=> Counter`);
+
+    expect(cls.stateEntries).toStrictEqual([
+      ['start', new FabricInt(10n)], ['twice', new FabricInt(20n)]]);
+  });
+
+  test('a class\'s class is its metaclass, of the class `Class`', () => {
+    const cls = run(`${COUNTER}
+=> Counter`);
+    const meta = cls['_model_get class']();
+
+    expect(meta).toBe(cls.metaclass);
+    expect(meta.classNameString).toBe('metaclass Counter');
+    expect(meta.superclass).toBe(FabricClass.OBJECT.metaclass);
+    expect(meta['_model_get class']()).toBe(FabricClass.CLASS);
+    expect(meta.iota.sequence).toBe(cls.iota.sequence + 1n);
+  });
+
+  test('an object\'s code reaches the class\'s side as `class.<name>`', () => {
+    expect(runJs(`
+      class P {
+        static const k = 10
+        static fn twice(x) => x * 2
+        const a = class.k
+        public m() {
+          fn g() => class.twice(a)
+          => [a, g(), class.k]
+        }
+      }
+      => new P().m()`)).toStrictEqual([10n, 20n, 10n]);
+  });
+
+  test('`class.<name>` calls a static method, bound to the class', () => {
+    expect(runJs(`
+      class P {
+        static const k = 3
+        static public twice(n) => n * 2
+        static public me() => this
+        static public "get size"() => k
+        public m() => [class.twice(4), class.me() == P, class."get size"()]
+      }
+      => new P().m()`)).toStrictEqual([8n, true, 3n]);
+  });
+
+  test('`class.<name>` is the nearest class\'s', () => {
+    expect(runJs(`
+      class P {
+        static const k = 1
+        public m() {
+          class Q {
+            static const k = 2
+            public n() => class.k
+          }
+          => [class.k, new Q().n()]
+        }
+      }
+      => new P().m()`)).toStrictEqual([1n, 2n]);
+  });
+
+  test('a class variable read early through `class.` is a runtime error', () => {
+    expect(() => run('class A { static const a = new A().f(); '
+      + 'static const b = 1; public f() => class.b }')).toThrow(
+      'Cannot use class variable `b` of class `A` before it is initialized.');
+  });
+
+  test('a class variable read early is a runtime error', () => {
+    const text = `
+      class A {
+        static const a = A.f()
+        static public f() => b
+        static const b = 1
+      }
+    `;
+
+    expect(() => run(text)).toThrow(FlanRuntimeError);
+    expect(() => run(text)).toThrow(
+      'Cannot use class variable `b` of class `A` before it is initialized.');
+  });
+
+  test('a `void` read is still a `void` read, after a failed initializer', () => {
+    expect(() => run('class A { static const a = A.f(); '
+      + 'static public f() => b; static const b = 1 }')).toThrow();
+    expect(run('let ?x = void; => x ?? @none'))
+      .toStrictEqual(new FabricSymbol('none'));
+  });
+
+  test('parse to a `Class` with its static members', () => {
+    const block = /** @type {*} */ (FlanParser.parseBlock(COUNTER));
+    const node  = block.funcs[0];
+
+    expect(node.classVars.map((/** @type {*} */ v) => v.name))
+      .toStrictEqual(['start', 'twice']);
+    expect(node.staticMethods.map((/** @type {*} */ m) => m.name))
+      .toStrictEqual(['make', 'get origin', 'me']);
+    expect(node.staticFuncs.map((/** @type {*} */ f) => f.name))
+      .toStrictEqual(['double']);
+    expect(node.hasStatics).toBe(true);
+    expect(FlanAst.fromValue(block)).toStrictEqual(block);
+  });
+
+  test.each([
+    ['class A { static const x }', /without an initializer/],
+    ['class A { public static f() => 1 }', /`static` after `public`/],
+    ['class A { fn static() => 1 }', /`static` after `fn`/],
+    ['class A { static const y = 1; public f() => y }',
+      /outside the class's static code/],
+    ['class A { const x = 1; static public f() => x }',
+      /in the class's static code/],
+    ['class A { static const y = 1; public f() { y = 2 } }',
+      /Cannot assign to class variable `y`/],
+    ['const static = 1', /reserved word/],
+    ['static', /except to begin a static member/],
+    ['class A { static const y = 1; static public f() => class.y }',
+      /Cannot use `class.y` in the class's static code/],
+    ['class A { static const y = 1; public f() => class.z }',
+      /class `A` has no class variable, static helper function, or static method `z`/],
+    ['class A { static fn h() => 1; static public h() => 2 }',
+      /Cannot name static method `h` like a static helper function/],
+    ['class A { static const y = 1; public f() { class.y = 2 } }',
+      /Cannot assign to class variable `class.y`/],
+    ['class A { public f() => class }', /or `class.<name>`/],
+    ['const a = class.y', /outside a class's body/]
+  ])('reject `%s`', (text, message) => {
+    expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
+    expect(() => FlanParser.parseBlock(text)).toThrow(message);
+  });
+});

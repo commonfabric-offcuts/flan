@@ -190,16 +190,26 @@ export class FlanAst {
       }
 
       case 'class': {
-        return Class.of(node.name,
-          node.vars.map((v) => (v.expr === undefined)
+        const mapVars = (/** @type {ReadonlyArray<*>} */ vars) =>
+          vars.map((v) => (v.expr === undefined)
             ? v
-            : { ...v, expr: /** @type {*} */ (map(v.expr)) }),
+            : { ...v, expr: /** @type {*} */ (map(v.expr)) });
+
+        return Class.of(node.name,
+          mapVars(node.vars),
           (node.construct === null)
             ? null
             : /** @type {*} */ (map(node.construct)),
           /** @type {*} */ (mapAll(node.methods)),
           /** @type {*} */ (mapAll(node.funcs)),
-          span, node.isFinal, node.doc);
+          span, node.isFinal, node.doc,
+          node.hasStatics
+            ? {
+              classVars:     mapVars(node.classVars),
+              staticMethods: /** @type {*} */ (mapAll(node.staticMethods)),
+              staticFuncs:   /** @type {*} */ (mapAll(node.staticFuncs))
+            }
+            : null);
       }
 
       case 'function': {

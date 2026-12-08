@@ -1,6 +1,8 @@
 import { FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 
+import { ClassExec } from '#p/ClassExec';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#x/Environment').Environment} Environment */
 
@@ -54,11 +56,21 @@ export class VarRefExec {
   evaluateElseNull(env) {
     const result = env.lookupElseNull(this.#name);
 
-    if ((result === null) && !env.has(this.#name)) {
-      throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.unboundVariable(
-          VarRef.referenceTextOf(this.#name)),
-        this.#span);
+    if (result === null) {
+      if (!env.has(this.#name)) {
+        throw FlanRuntimeError.withSpan(
+          FlanRuntimeError.unboundVariable(
+            VarRef.referenceTextOf(this.#name)),
+          this.#span);
+      }
+
+      // A class variable whose initializer has not yet run holds `void`
+      // until it has; reading it before is an error.
+      const pending = ClassExec.pendingErrorElseNull(env, this.#name);
+
+      if (pending !== null) {
+        throw FlanRuntimeError.withSpan(pending, this.#span);
+      }
     }
 
     return result;

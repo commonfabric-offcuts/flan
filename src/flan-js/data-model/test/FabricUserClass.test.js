@@ -31,7 +31,7 @@ const pointClass = (calls = []) => {
         new FabricFunction(new FabricIota(12n), 0, () => slot.value)]]));
 
       return obj;
-    });
+    }, new FabricIota(13n, 'metaclass P'));
 
   return cls;
 };
@@ -44,7 +44,12 @@ describe('FabricUserClass', () => {
     expect(cls.classNameString).toBe('P');
     expect(cls.superclass).toBe(FabricClass.OBJECT);
     expect(cls['_model_get name']()).toStrictEqual(new FabricSymbol('P'));
-    expect(cls['_model_get class']()).toBe(FabricClass.CLASS);
+    expect(cls['_model_get class']()).toBe(cls.metaclass);
+    expect(cls.metaclass.classNameString).toBe('metaclass P');
+    expect(cls.metaclass.iota.sequence).toBe(13n);
+    expect(cls.metaclass.superclass).toBe(FabricClass.OBJECT.metaclass);
+    expect(cls.metaclass['_model_get class']()).toBe(FabricClass.CLASS);
+    expect(cls.className).toBe('metaclass P');
     expect(cls.instanceVariableNames).toStrictEqual(['x']);
     expect(Object.isFrozen(cls.instanceVariableNames)).toBe(true);
     expect(cls.isFinal).toBe(false);
@@ -67,18 +72,45 @@ describe('FabricUserClass', () => {
 
   test('records `final`', () => {
     const cls = new FabricUserClass(new FabricIota(1n, 'F'), 'F', [], true,
-      () => ONE);
+      () => ONE, new FabricIota(2n, 'metaclass F'));
 
     expect(cls.isFinal).toBe(true);
   });
 
+  test('has its class variables and static methods once set up', () => {
+    const cls  = pointClass();
+    const slot = { value: TWO };
+    const m    = new FabricFunction(new FabricIota(14n), 0, () => ONE);
+
+    expect(cls.stateEntries).toBeUndefined();
+    expect(cls.methodElseNull('m')).toBeNull();
+
+    cls.setUp(new Map([['k', slot]]), new Map([['m', m]]));
+    expect(cls.stateEntries).toStrictEqual([['k', TWO]]);
+    expect(cls.methodElseNull('m')).toBe(m);
+    expect(cls.methodElseNull('nope')).toBeNull();
+    expect(() => cls.setUp(new Map(), new Map()))
+      .toThrow(FlanInternalError);
+  });
+
+  test('has no state to show with no class variables', () => {
+    const cls = pointClass();
+
+    cls.setUp(new Map(), new Map());
+    expect(cls.stateEntries).toBeUndefined();
+  });
+
+  const IOTA = new FabricIota(1n);
+  const META = new FabricIota(2n);
+
   test.each([
-    ['iota', [null, 'P', [], false, () => ONE]],
-    ['varNames', [new FabricIota(1n), 'P', [1], false, () => ONE]],
-    ['isFinal', [new FabricIota(1n), 'P', [], 'no', () => ONE]],
-    ['construct', [new FabricIota(1n), 'P', [], false, null]]
+    ['iota', [null, 'P', [], false, () => ONE, META]],
+    ['varNames', [IOTA, 'P', [1], false, () => ONE, META]],
+    ['isFinal', [IOTA, 'P', [], 'no', () => ONE, META]],
+    ['construct', [IOTA, 'P', [], false, null, META]],
+    ['metaclassIota', [IOTA, 'P', [], false, () => ONE, null]]
   ])('rejects a bad `%s`', (name_unused, args) => {
-    expect(() => new FabricUserClass(...(/** @type {[*, *, *, *, *]} */ (
+    expect(() => new FabricUserClass(...(/** @type {[*, *, *, *, *, *]} */ (
       args)))).toThrow(FlanArgError);
   });
 });

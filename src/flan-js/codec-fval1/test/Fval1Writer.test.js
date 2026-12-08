@@ -47,7 +47,7 @@ describe('Fval1Writer, writing state', () => {
    */
   const objectWith = (entries) => {
     const cls = new FabricUserClass(new FabricIota(4n, 'P'), 'P', [], false,
-      () => FabricNull.INSTANCE);
+      () => FabricNull.INSTANCE, new FabricIota(6n, 'metaclass P'));
     const obj = new FabricUserObject(new FabricIota(5n, 'P'), cls);
 
     obj.setUp(new Map(entries.map(([k, value]) => [k, { value }])),

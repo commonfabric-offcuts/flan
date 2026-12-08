@@ -28,6 +28,12 @@ Each member is on a line of its own, or ended by a `;`, and is one of:
   (`public "op +"(other)`).
 * A **helper function**, `fn <name>(<params>) <block>`, or `=>` and an
   expression in place of the block.
+* A **static member**, the class's own rather than its objects': one of
+  the forms above but the constructor, after the word `static`. A **class
+  variable** is `static const <name> = <expression>`, a **static method**
+  `static public <name>(<params>) <block>`, and a **static helper
+  function** `static fn <name>(<params>) <block>` (see [static
+  members](#static-members)).
 
 ```
 class Point {
@@ -58,7 +64,8 @@ of a class statement makes a new class, with an
 superclass is `Object`. Nothing extends a class yet; `final` marks one which
 nothing will ever extend, and does nothing more for now.
 
-The words `class`, `final`, `public`, and `this` are reserved. The word
+The words `class`, `final`, `public`, `static`, and `this` are reserved.
+The word
 `constructor` is not: it begins the constructor only in a class's body,
 directly followed by a `(`.
 
@@ -189,8 +196,9 @@ defines the methods the other forms call, under the names those forms use:
 
 The comparisons and the other methods every object has are fixed (they are
 found first), and a class's own methods (`op new`, `op instanceof from`,
-`op as from`) are not an object's, so a class defines none of those; nor an
-`op` name no operator calls.
+`op as from`) are not an object's, so a class defines none of those for its
+objects (`op as from` it may define for itself, with a [static
+method](#static-methods)); nor an `op` name no operator calls.
 
 ```
 $ flan --eval 'class Vec {
@@ -243,14 +251,197 @@ function's.
 ## `this`
 
 In the constructor, the methods, and the helper functions, and the
-functions inside them, `this` is the object whose code is running. It is
-lexical, as any variable is: a function made inside a method, and called
-later, has the same `this`. Anywhere else, including an instance variable's
-initializer, `this` is a syntax error.
+functions inside them, `this` is the object whose code is running. In the
+class's [static code](#static-members), it is the class. It is lexical, as
+any variable is: a function made inside a method, and called later, has the
+same `this`. Anywhere else, including an instance variable's initializer,
+`this` is a syntax error.
+
+## Static members
+
+A class is an object too (see [the class as an
+object](#the-class-as-an-object)), and its static members are its own, as
+the other members are each object's: its state, its methods, and its helper
+functions. Each is written as the member it parallels, after the word
+`static`, which always comes first (`static public`, never `public
+static`).
+
+The class's **static code** is its static methods, its static helper
+functions, and its class variables' initializers, and the functions inside
+them. In it, `this` is the class, and the class variables and static helper
+functions are named by their bare names. A class's other code (its
+constructor, methods, helper functions, and instance variables'
+initializers) is its objects', in which the instance variables and helper
+functions are named so. Neither names the other's: the class's code names
+the state of only the object it is the code of, as an object's names only
+its own. An object's code reaches its class's static side with a
+[class-side reference](#class-side-references), `class.<name>`, which names
+a class variable, a static helper function, or a static method
+(`class.origin()`), and through the class itself, by its name
+(`Point.origin()`) or as `this.class`.
+Every bare name means the one thing everywhere in the class:
+no two of the instance variables, helper functions, class variables, and
+static helper functions have the same name.
+
+```
+class Point {
+  static const ORIGIN = new Point(0, 0)
+
+  const x
+  const y
+
+  constructor(x, y) {}
+
+  static public origin() => ORIGIN
+  static public "get count"() => counted(1)
+  static fn counted(n) => n
+
+  public getX() => x
+}
+
+const o = Point.origin()
+// o.getX() is 0, and Point.origin() is o.
+```
+
+### Class variables
+
+A class variable is declared by a `static const` in the class's body,
+`static const x = <expression>` or `static const ?x = <expression>`, and
+always has an initializer. Its value is the class's, one for the class,
+never changing after it is assigned, and only the class's static code reads
+it.
+
+A class statement's class variables are initialized when it is evaluated,
+once the names of its run (see [the class
+statement](#classes)) are all bound, and once every class of the run has its
+static methods and static helper functions: class by class, in the order
+of the run, each class's initializers evaluated in the order they are
+declared, in its static scope. So an initializer may use the run's
+functions and classes, its own class included (`new Point(0, 0)` above), the
+class's static methods and static helper functions, `this`, and the class
+variables declared before it. It does not name the class variable it
+initializes, or one declared after it, which do not have values yet. A
+class variable read before its initializer has run (which only code called
+from an initializer can do) is a runtime error, ``Cannot use class variable
+`<name>` of class `<class>` before it is initialized.``, whose problem is
+`core.problem.ClassVariableNotInitialized@1 { class, name }`. An
+initializer which fails ends the evaluation of the run, as any statement's
+error does.
+
+### Static methods
+
+A static method, `static public <name>(<params>) <body>`, is a method of
+the class: `Point.origin()` calls `Point`'s `origin`. Its name is an
+identifier or a string literal, as a method's is, so that a class defines
+a getter of its own (`static public "get count"()`, which `Point.count`
+calls), or an operator's method on its own side, under the same rules as a
+method of an object's: those an object may define, and `op as from`, the
+class's side of the [coercion operator](./operators.md#the-coercion-operator-as),
+which takes one argument, the value to convert. A class's other methods,
+those every class has (`name`, `superclass`, `op new`, `op instanceof
+from`, and those every object has), are found first, and no static method
+has one's name. No two static methods have the same name, and none is
+named like a class variable or a static helper function (so that a
+[class-side reference](#class-side-references) names one member). A static method and a method of the class's
+objects may have the same name: they are methods of different objects.
+
+```
+$ flan --eval 'class Celsius {
+  const degrees
+  constructor(degrees) {}
+  static public "op as from"(value) => new Celsius(value)
+  public "get degrees"() => degrees
+}
+=> (21 as Celsius).degrees'
+21
+```
+
+### Static helper functions
+
+A static helper function, `static fn <name>(<params>) <body>`, is a
+function of the class's static code, made once, with the class as `this`
+and the class variables in scope, as a helper function is made for each
+object with the object's. It is a function like any other.
+
+### Class-side references
+
+In an object's code, `class.<name>` names a class variable, a static
+helper function, or a static method of the class. It is a **class-side
+reference**: a class variable's value, a static helper function, or a
+static method as a function bound to the class (so that `class.origin()`
+calls `origin` with the class as `this`). Which class it refers to is
+decided by where it is written: the class in whose body it is, the nearest
+one where one class statement is inside another's code. The name after
+the `.` is an identifier, or a string literal as after any `.`, and is the
+member's whole name: a static getter is `class."get count"`, which
+`class."get count"()` calls (where `Temperature.count` calls it through
+the class).
+
+```
+$ flan --eval 'class Temperature {
+  static const FREEZING = 32
+  static fn toCelsius(f) => (f - 32) * 5 / 9
+  static public of(degrees) => new Temperature(degrees)
+
+  const degrees
+  constructor(degrees) {}
+
+  public isFreezing() => degrees <= class.FREEZING
+  public celsius() => class.toCelsius(degrees)
+  public warmer() => class.of(degrees + 10)
+}
+const t = new Temperature(50)
+=> [t.isFreezing(), t.celsius(), t.warmer().celsius()]'
+[
+  false,
+  10,
+  15
+]
+```
+
+A class-side reference is lexical, where `this.class` is not: `class.of()`
+calls the `of` of the class whose body the call is written in, and
+`this.class.of()` calls the `of` of the object's class, found when the
+call is evaluated. The two are the same class for now, while a class has
+no subclasses (see [not yet](#not-yet)).
+
+The word `class` is no value: in an expression it is a syntax error but
+before `.` and a name. A class-side reference is used only in an object's
+code. The class's static code names its class variables and static helper
+functions bare, and its static methods through `this`, and a class-side
+reference there is a syntax error; so is one outside every class's body,
+or one naming anything but a class variable, a static helper function, or
+a static method of the class. Nothing assigns a class variable, by a
+class-side reference or otherwise. A class variable read by a class-side
+reference before its initializer has run is the same runtime error as one
+read by its bare name.
+
+## The class as an object
+
+A class is an [object](../runtime/object.md), of a class of its own: its
+**metaclass**, which `.class` of the class gives, a class whose one
+instance is the class (see [metaclasses](../runtime/class.md#metaclasses)).
+The metaclass of `Point` is named `metaclass Point`; its superclass is
+`Object`'s metaclass, `metaclass Object`; and it is of the class `Class`.
+`new` of a metaclass is an error, as its one instance already exists.
+
+```
+$ flan --eval 'import { Class } from core:base
+class P {}
+=> [P.class.name, P.class.superclass.name, P.class.class == Class, P instanceof P.class, P instanceof Class]'
+[
+  @"metaclass P",
+  @"metaclass Object",
+  true,
+  true,
+  true
+]
+```
 
 ## Objects
 
-`new <class>(<args>)` calls the class's `op new`, which makes a fresh
+`new <class>(<args>)` calls the class's `op new` (its metaclass's method,
+which the class defines with its constructor), which makes a fresh
 object with an `iota` of its own named the class's name, assigns its
 instance variables (their initializers, then the constructor), and gives
 it. A class with no constructor takes no arguments.
@@ -290,15 +481,19 @@ $ flan --eval 'class P { const x; const y = 2; constructor(x) {} }; => new P(1)'
 }
 ```
 
+A host renders a class with class variables the same way, with its class
+variables as its state: `#object(Point) { ORIGIN: ... }`.
+
 FVAL1 and FVJ1 write no object, and so none of a class's.
 
 ## Doc comments
 
 A [doc comment](./doc-comments.md) may stand before a class statement where
 it may stand before a function statement, and in a class's body, before an
-instance variable, a method, or a helper function, and before a parameter
-of the constructor, a method, or a helper function, as before any
-function's parameter. None stands before the constructor itself.
+instance or class variable, a method or static method, or a helper or static
+helper function (before its `static`), and before a parameter of the
+constructor, a method, or a function, as before any function's parameter.
+None stands before the constructor itself.
 
 ```
 ---
@@ -332,11 +527,16 @@ path.
 Each rule above which a class's text breaks is a syntax error, at where it
 is broken:
 
-* ``Cannot use `this` except in a class's constructor, methods, and helper
-  functions.``
-* ``Cannot use `<word>` except to begin a class statement.``, for `class`
-  and `final` in an expression; and for `public`, ``… except to begin a
-  method in a class's body.``
+* ``Cannot use `this` except in a class's constructor, methods, helper
+  functions, and static members.``
+* ``Cannot use `class` except to begin a class statement or
+  `class.<name>`.``; ``Cannot use `final` except to begin a class
+  statement.``; for `public`, ``Cannot use `public` except to begin a
+  method in a class's body.``; and for `static`, ``… except to begin a
+  static member in a class's body.``
+* ``Cannot use `class.<name>` outside a class's body.``
+* ``Cannot use `static` after `<word>`: it comes first, as in `static
+  <word>`.``
 * ``Cannot define a class's constructor twice.``
 * ``Cannot use `return` in a constructor.``
 * ``Cannot define method `<name>` twice.``
@@ -378,6 +578,28 @@ is broken:
 * ``Cannot use helper function `<name>` before every instance variable is
   assigned.``
 * ``Cannot use instance variable `<name>` before it is assigned.``
+* ``Cannot declare class variable `<name>` without an initializer.``
+* ``Cannot define static method `<name>` twice.``
+* ``Cannot name static method `<name>` like a class variable.``
+* ``Cannot name static method `<name>` like a static helper function.``
+* ``Cannot define static method `<name>`: every class has a method of that
+  name.`` (`name`, `superclass`, `op new`, `op instanceof from`, and those
+  every object has)
+* ``Cannot define static method `<name>`: no operator a class may define
+  for itself calls it.``
+* ``Cannot define static method `<name>` with these parameters: its
+  operator passes <count>.``
+* ``Cannot use class variable `<name>` in an initializer before it has a
+  value.``
+* ``Cannot use class variable `<name>` outside the class's static code.``
+* ``Cannot use static helper function `<name>` outside the class's static
+  code.``
+* ``Cannot use instance variable `<name>` in the class's static code.``
+* ``Cannot use helper function `<name>` in the class's static code.``
+* ``Cannot assign to class variable `<name>`.``
+* ``Cannot use `class.<name>` in the class's static code.``
+* ``Cannot use `class.<name>`: class `<class>` has no class variable,
+  static helper function, or static method `<name>`.``
 
 ```
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'
@@ -390,6 +612,6 @@ program:1:20: Cannot name method `x` like an instance variable.
 ## Not yet
 
 These are to come: a shorter way to write getters and operator methods,
-class-side (`static`) methods, subclasses (`extends` and `super`), instance
-variables which change (`let`), and a written form for an object of a class
-through a codec.
+subclasses (`extends` and `super`), instance and class variables which
+change (`let`), and a written form for an object of a class through a
+codec.

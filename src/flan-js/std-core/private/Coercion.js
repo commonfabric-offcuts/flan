@@ -1,5 +1,6 @@
 import {
-  BaseFabricValue, FabricClass, FabricObject, FabricSymbol, FabricUserObject
+  BaseFabricValue, FabricClass, FabricObject, FabricSymbol, FabricUserClass,
+  FabricUserObject
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
@@ -85,9 +86,11 @@ export class Coercion {
 
     if (typeof method === 'function') {
       result = method.call(target, arg);
-    } else if (target instanceof FabricUserObject) {
-      // An object of a user-defined class: its class's method, if it has
-      // one, which checks its own arguments.
+    } else if ((target instanceof FabricUserObject)
+        || (target instanceof FabricUserClass)) {
+      // An object of a user-defined class (its class's method), or such a
+      // class (its static method), if it has one, which checks its own
+      // arguments.
       const user = target.methodElseNull(name);
 
       if (user === null) {

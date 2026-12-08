@@ -269,22 +269,35 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 
 ### Class
 
-`core.flan.ast.Class@1`: a [class statement](./classes.md), which stands
-only in a block's `funcs` (see [`Block`](#block)), and whose evaluation
-makes a new class (an [identity-bearing object](../runtime/class.md), so it
-takes the next `iota` sequence number, named `name`), under `Object`, bound
-under `name` in the block. The class's `op new` makes an object of it: a
-new object (taking the next `iota` sequence number, named `name` too); a
-scope inside the block's, in which `this` is bound to the object, each
-instance variable to a variable of its own (the object's slot of it), and
-each helper function made as a block's `funcs` are, so that they can call
-each other; each method made in that scope as a `Function` would be,
-bound to the object under its name; then each of `vars`' `expr`s
-evaluated in that scope, in order, and assigned to its instance variable;
-then `construct` made in that scope and called with `new`'s arguments, its
-parameters named like an instance variable with no `expr` assigning that
-instance variable; and the object given. With no `construct`, `new` takes
-no arguments.
+`core.flan.ast.Class@1`: a [class statement](./classes.md), which stands only
+in a block's `funcs` (see [`Block`](#block)), and whose evaluation makes a new
+class (an [identity-bearing object](../runtime/class.md), so it takes the next
+`iota` sequence number, named `name`), under `Object`, and its
+[metaclass](../runtime/class.md#metaclasses) (taking the number after it,
+named `metaclass ` and then `name`), bound under `name` in the block. Once
+every definition of the block's `funcs` is bound, the class's static side is
+made: a scope inside the block's, in which `this` is bound to the class, each
+of `classVars` to a variable of its own (the class's slot of it), and each of
+`staticFuncs` made as a block's `funcs` are; each of `staticMethods` made in
+that scope as a `Function` would be, bound to the class under its name; the
+[class-side references](./classes.md#class-side-references) of the class's
+objects' code bound, in the scope that code runs in (the block's, with them),
+each `class.<name>` to the variable of `<name>` of `classVars`, the function
+of `<name>` of `staticFuncs`, or the method of `<name>` of `staticMethods` (as
+bound to the class); and, once every class of the `funcs` is that far, each of
+`classVars`' `expr`s evaluated in that scope, in order, and assigned to its
+class variable, class by class in the order of the `funcs`. The class's `op
+new` makes an object of it: a new object (taking the next `iota` sequence
+number, named `name` too); a scope inside the one its objects' code runs in,
+in which `this` is bound to the object, each instance variable to a variable
+of its own (the object's slot of it), and each helper function made as a
+block's `funcs` are, so that they can call each other; each method made in
+that scope as a `Function` would be, bound to the object under its name; then
+each of `vars`' `expr`s evaluated in that scope, in order, and assigned to its
+instance variable; then `construct` made in that scope and called with `new`'s
+arguments, its parameters named like an instance variable with no `expr`
+assigning that instance variable; and the object given. With no `construct`,
+`new` takes no arguments.
 
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
@@ -302,12 +315,25 @@ no arguments.
   methods. Not present if there are none.
 * `funcs`: an `array` of `Function`s, each with a `name`, the helper
   functions. Not present if there are none.
+* `classVars`: an `array` of `record`s, the class variables, in order, each
+  as in `vars` but with `expr` always present. Not present if there are
+  none.
+* `staticMethods`: an `array` of `Function`s, each with a `name`, the
+  static methods. Not present if there are none.
+* `staticFuncs`: an `array` of `Function`s, each with a `name`, the static
+  helper functions. Not present if there are none.
 
-No name is the name of two among `vars` and `funcs`. In the code of `vars`'
-`expr`s, `construct`, `methods`, and `funcs`, the names `this`, each of
-`vars`' names, and each of `funcs`' names are bound as above; the rules of
-the [classes](./classes.md) page hold of them as they do of a class
-statement's text (see [ASTs from data](#asts-from-data)).
+No name is the name of two among `vars`, `funcs`, `classVars`, and
+`staticFuncs`, nor of one of `staticMethods` and one of `staticFuncs`. In the
+code of `vars`' `expr`s, `construct`, `methods`, and `funcs`, the names
+`this`, each of `vars`' names, and each of `funcs`' names are bound as above,
+and `class.<name>` for each `<name>` of `classVars`, `staticMethods`, and
+`staticFuncs`; in the code of `classVars`' `expr`s, `staticMethods`, and
+`staticFuncs`, the names `this`, each of `classVars`' names, and each of
+`staticFuncs`' names are. A `class.<name>` reference in the code of a class
+inside this one's is that class's. The rules of the [classes](./classes.md)
+page hold of them as they do of a class statement's text (see [ASTs from
+data](#asts-from-data)).
 
 ### Function
 
@@ -577,7 +603,8 @@ above and read as their nodes:
   variables' `opt`) is absent or `true`, never `false`; and one
   which is "not present if there are none" (a program's `imports`, a
   block's `vars` and `funcs`, a `Call`'s `keywords`, a namespace import's
-  `bindings`, a `Class`'s `vars`, `methods`, and `funcs`) is absent or
+  `bindings`, a `Class`'s `vars`, `methods`, `funcs`, `classVars`,
+  `staticMethods`, and `staticFuncs`) is absent or
   non-empty. So a valid AST has one way to be written, the way a parse
   writes it.
 * The rules which span fields hold: no name defined twice in a block's
@@ -615,8 +642,10 @@ above and read as their nodes:
   is checked after the references to loops' breakers, and the first such
   result found, depth first, is the error.
 * The rules of [classes](./classes.md) hold of each `Class`: what its
-  constructor assigns and when, what its initializers use, and its
-  methods' and helper functions' names, each broken one an error with the
+  constructor assigns and when, what its initializers use, what its static
+  code and the rest of its code name of each other's, and its methods',
+  static methods', and helper functions' names, each broken one an error
+  with the
   message the parse of a class's text gives (``At `body.funcs[0]`:
   Instance variable `x` is not assigned on every path through the
   constructor.``). This is checked after the results which go nowhere.
@@ -652,8 +681,9 @@ methods and intrinsics each form calls.
   is in the `Program`'s span alone, and the nodes inside it inherit it.
 * A [doc comment](./doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
-  function statement's `Function`, the `Class`, a class's instance
-  variable's record or method's or helper function's `Function`, or the
+  function statement's `Function`, the `Class`, a class's instance or class
+  variable's record or method's, static method's, helper function's, or
+  static helper function's `Function`, or the
   parameter's record), and only
   when the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](./programs.md#top-level-programs)'s body is a
@@ -734,7 +764,10 @@ methods and intrinsics each form calls.
   <block>`, made as `fn(<params>) <block>`'s is (with no `name`); its
   `methods` the `Function`s of its `public` members, each made as `fn
   <name>(...)`'s is; and its `funcs` those of its `fn` members, in order.
-  `this` is a `VarRef` of `this`.
+  Its `classVars`, `staticMethods`, and `staticFuncs` are the same of its
+  `static const`, `static public`, and `static fn` members. `this` is a
+  `VarRef` of `this`, and a class-side reference, `class.<name>`, a
+  `VarRef` of `class.<name>` (spanning the reference).
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the

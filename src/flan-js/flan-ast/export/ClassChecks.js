@@ -1,4 +1,4 @@
-import { FabricUserObject } from '@this/data-model';
+import { FabricUserClass, FabricUserObject } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -57,6 +57,24 @@ import { FreeVariables } from '#x/FreeVariables';
  *   function used, before it (or, for `this` and a helper, every one) is
  *   assigned.
  * * Nothing outside the constructor assigns an instance variable.
+ * * A static method's name is no class variable's, no static helper
+ *   function's, no other static method's, and none of the methods every
+ *   class has; the static methods
+ *   named for getters and operators follow the same rules as an object's,
+ *   but for `op as from`, which a class may define (and which takes one
+ *   argument).
+ * * A class variable's initializer names no class variable declared after
+ *   it, nor its own.
+ * * The class's static code (its static methods, its static helper
+ *   functions, and its class variables' initializers) names no instance
+ *   variable or helper function, which are an object's; the rest of its
+ *   code names no class variable or static helper function, which are the
+ *   class's. Nothing assigns a class variable.
+ * * A class-side reference, `class.<name>`, is made only in an object's
+ *   code (not in the class's static code), and names a class variable, a
+ *   static helper function, or a static method of the class; nothing
+ *   assigns one. (One in the
+ *   code of a class inside the class's is that class's.)
  */
 export class ClassChecks {
   // @defaultConstructor
@@ -70,6 +88,22 @@ export class ClassChecks {
    * which a class's methods may not take. Made on first use.
    */
   static #universal = null;
+
+  /**
+   * @type {?Readonly<Set<string>>} The names of the methods every class has,
+   * which a class's static methods may not take. Made on first use.
+   */
+  static #universalForClasses = null;
+
+  /**
+   * @type {ReadonlyMap<string, ?{ min: number, max: number }>} The
+   * operators' methods a class may define for itself, with a static method,
+   * beyond those it may define for its objects; as for
+   * {@link #OBJECT_OPERATORS}.
+   */
+  static #CLASS_OPERATORS = new Map([
+    ['op as from', { min: 1, max: 1 }]
+  ]);
 
   /** @type {string} The prefix of the members of the model protocol. */
   static #MEMBER_PREFIX = '_model_';
@@ -190,7 +224,7 @@ export class ClassChecks {
           + 'a method of that name.', m.span, at);
       }
 
-      const kindProblem = ClassChecks.#methodKindProblemOf(m, shown);
+      const kindProblem = ClassChecks.#methodKindProblemOf(m, shown, false);
 
       if (kindProblem !== null) {
         return problem(kindProblem, m.span, at);
@@ -206,6 +240,20 @@ export class ClassChecks {
         return problem(`Cannot name helper function \`${name}\` like an `
           + 'instance variable.', f.span, AstWalk.step(path, 'funcs', i));
       }
+    }
+
+    if (node.hasStatics) {
+      const found = ClassChecks.#checkStatics(node, path);
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    const sidesFound = ClassChecks.#checkSides(node, path, ivars, helpers);
+
+    if (sidesFound !== null) {
+      return sidesFound;
     }
 
     // The initializers.
@@ -238,7 +286,9 @@ export class ClassChecks {
     // Nothing but the constructor assigns an instance variable.
     for (const [field, list] of
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
-        [['methods', node.methods], ['funcs', node.funcs]])) {
+        [['methods', node.methods], ['funcs', node.funcs],
+          ['staticMethods', node.staticMethods],
+          ['staticFuncs', node.staticFuncs]])) {
       for (const [i, f] of list.entries()) {
         const found = ClassChecks.#assignmentIn(f, AstWalk.step(path, field, i),
           ivars, 'Cannot assign to instance variable `%` outside the '
@@ -251,6 +301,234 @@ export class ClassChecks {
     }
 
     return ClassChecks.#checkConstructor(node, path, ivars, helpers);
+  }
+
+  /**
+   * Checks a class's static members: their names, and what the class
+   * variables' initializers name (see the class's doc).
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static #checkStatics(node, path) {
+    const cvars        = new Set(node.classVars.map((v) => v.name));
+    const staticFuncs  = new Set(node.staticFuncs.map((f) =>
+      /** @type {string} */ (f.name)));
+    const problem      = (/** @type {string} */ message,
+        /** @type {?FlanSpan} */ where,
+        /** @type {?ReadonlyArray<string|number>} */ at) =>
+      ({ message, span: where ?? node.span, path: at });
+    const methodNames  = new Set();
+
+    for (const [i, m] of node.staticMethods.entries()) {
+      const name  = /** @type {string} */ (m.name);
+      const shown = IdentifierUtil.nameTextOf(name);
+      const at    = AstWalk.step(path, 'staticMethods', i);
+
+      if (methodNames.has(name)) {
+        return problem(`Cannot define static method \`${shown}\` twice.`,
+          m.span, at);
+      } else if (cvars.has(name)) {
+        return problem(
+          `Cannot name static method \`${shown}\` like a class variable.`,
+          m.span, at);
+      } else if (staticFuncs.has(name)) {
+        // One name, one member, as a class-side reference names it.
+        return problem(`Cannot name static method \`${shown}\` like a `
+          + 'static helper function.', m.span, at);
+      } else if (ClassChecks.#universalClassNames().has(name)) {
+        return problem(`Cannot define static method \`${shown}\`: every `
+          + 'class has a method of that name.', m.span, at);
+      }
+
+      const kindProblem = ClassChecks.#methodKindProblemOf(m, shown, true);
+
+      if (kindProblem !== null) {
+        return problem(kindProblem, m.span, at);
+      }
+
+      methodNames.add(name);
+    }
+
+    // The class variables' initializers name no class variable not yet
+    // initialized.
+    const initialized = new Set();
+
+    for (const [i, v] of node.classVars.entries()) {
+      const expr  = /** @type {*} */ (v.expr);
+      const found = ClassChecks.#walk(expr,
+        AstWalk.step(path, 'classVars', i, 'expr'), new Set(),
+        expr.span ?? node.span,
+        (n, at, sh, where) =>
+          ((n.kind === 'varRef') && cvars.has(n.name)
+            && !initialized.has(n.name)
+            && !(/** @type {Set<string>} */ (sh)).has(n.name))
+            ? problem(`Cannot use class variable \`${n.name}\` in an `
+              + 'initializer before it has a value.', n.span ?? where, at)
+            : null);
+
+      if (found !== null) {
+        return found;
+      }
+
+      initialized.add(v.name);
+    }
+
+    return null;
+  }
+
+  /**
+   * Checks what each side of a class's code names of the other's (see the
+   * class's doc): the class's static code (its static members) and the
+   * rest of its code, an object's; including the class-side references
+   * (`class.<name>`) the class's own code makes, not counting those a
+   * class inside it makes, which are that class's.
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
+   * @param {ReadonlyMap<string, import('#x/Class').ClassVar>} ivars The
+   *   instance variables, by name.
+   * @param {Readonly<Set<string>>} helpers The helper functions' names.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static #checkSides(node, path, ivars, helpers) {
+    const cvars       = new Set(node.classVars.map((v) => v.name));
+    const staticFuncs = new Set(node.staticFuncs.map((f) =>
+      /** @type {string} */ (f.name)));
+    const staticMeths = new Set(node.staticMethods.map((m) =>
+      /** @type {string} */ (m.name)));
+    const problem     = (/** @type {string} */ message,
+        /** @type {?FlanSpan} */ where,
+        /** @type {?ReadonlyArray<string|number>} */ at) =>
+      ({ message, span: where ?? node.span, path: at });
+
+    // What each side's code names of the other's.
+    /** @type {Map<string, string>} */
+    const ofObjects = new Map();
+    /** @type {Map<string, string>} */
+    const ofClass   = new Map();
+
+    for (const name of ivars.keys()) {
+      ofObjects.set(name, `Cannot use instance variable \`${name}\` in the `
+        + 'class\'s static code.');
+    }
+
+    for (const name of helpers) {
+      ofObjects.set(name, `Cannot use helper function \`${name}\` in the `
+        + 'class\'s static code.');
+    }
+
+    for (const name of cvars) {
+      ofClass.set(name, `Cannot use class variable \`${name}\` outside the `
+        + 'class\'s static code.');
+    }
+
+    for (const name of staticFuncs) {
+      ofClass.set(name, `Cannot use static helper function \`${name}\` `
+        + 'outside the class\'s static code.');
+    }
+
+    /**
+     * @type {Array<[ReadonlyMap<string, string>, *,
+     *   ?ReadonlyArray<string|number>]>}
+     */
+    const parts = [];
+
+    for (const [i, v] of node.vars.entries()) {
+      if (v.expr !== undefined) {
+        parts.push([ofClass, v.expr, AstWalk.step(path, 'vars', i, 'expr')]);
+      }
+    }
+
+    if (node.construct !== null) {
+      parts.push([ofClass, node.construct, AstWalk.step(path, 'construct')]);
+    }
+
+    for (const [field, list] of
+      /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
+        [['methods', node.methods], ['funcs', node.funcs]])) {
+      for (const [i, f] of list.entries()) {
+        parts.push([ofClass, f, AstWalk.step(path, field, i)]);
+      }
+    }
+
+    for (const [i, v] of node.classVars.entries()) {
+      parts.push([ofObjects, v.expr, AstWalk.step(path, 'classVars', i,
+        'expr')]);
+    }
+
+    for (const [field, list] of
+      /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
+        [['staticMethods', node.staticMethods],
+          ['staticFuncs', node.staticFuncs]])) {
+      for (const [i, f] of list.entries()) {
+        parts.push([ofObjects, f, AstWalk.step(path, field, i)]);
+      }
+    }
+
+    // A class-side reference names a class variable, a static helper
+    // function, or a static method, in an object's code.
+    const sideProblemOf = (/** @type {string} */ name,
+        /** @type {string} */ member, /** @type {boolean} */ isStatic) => {
+      if (isStatic) {
+        return `Cannot use \`${name}\` in the class's static code.`;
+      } else if (!cvars.has(member) && !staticFuncs.has(member)
+          && !staticMeths.has(member)) {
+        return `Cannot use \`${name}\`: class \`${node.name}\` has no class `
+          + 'variable, static helper function, or static method '
+          + `\`${member}\`.`;
+      }
+
+      return null;
+    };
+
+    for (const [others, part, at] of parts) {
+      const isStatic = (others === ofObjects);
+      const found    = ClassChecks.#walk(part, at, new Set(),
+        part.span ?? node.span,
+        (n, nAt, sh, where) => {
+          const shadow = /** @type {Set<string>} */ (sh);
+
+          if ((n.kind !== 'varRef') && (n.kind !== 'varSet')) {
+            return null;
+          } else if (shadow.has(n.name)) {
+            return null;
+          } else if ((n.kind === 'varSet') && cvars.has(n.name)) {
+            return problem(`Cannot assign to class variable \`${n.name}\`.`,
+              n.span ?? where, nAt);
+          } else if ((n.kind === 'varRef') && others.has(n.name)) {
+            return problem(/** @type {string} */ (others.get(n.name)),
+              n.span ?? where, nAt);
+          }
+
+          const member = Class.sideMemberElseNull(n.name);
+
+          if ((member === null) || shadow.has(Class.THIS_NAME)) {
+            // No class-side reference, or one of a class inside this one
+            // (around whose code `this` is declared), which is that
+            // class's to check.
+            return null;
+          } else if (n.kind === 'varSet') {
+            return problem(`Cannot assign to \`${n.name}\`.`,
+              n.span ?? where, nAt);
+          }
+
+          const message = sideProblemOf(n.name, member, isStatic);
+
+          return (message === null)
+            ? null
+            : problem(message, n.span ?? where, nAt);
+        });
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -678,13 +956,20 @@ export class ClassChecks {
    * is a fixed number (`op +` and `op -`, both prefix and binary, one or
    * none).
    *
+   * A static method (one of the class's own) follows the same rules, but
+   * for the class's own operators' methods: `op as from` is one a class may
+   * define, and the others are among the methods every class has (which the
+   * caller checks).
+   *
    * @param {FlanFunction} method The method.
    * @param {string} shown Its name, as a message writes it.
+   * @param {boolean} isStatic Whether it is a static method.
    * @returns {?string} The message, or `null` if it breaks no such rule.
    */
-  static #methodKindProblemOf(method, shown) {
+  static #methodKindProblemOf(method, shown, isStatic) {
     const name   = /** @type {string} */ (method.name);
     const params = method.params;
+    const what   = isStatic ? 'static method' : 'method';
 
     if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
       return (params.length === 0)
@@ -693,15 +978,21 @@ export class ClassChecks {
           + 'passes none.';
     } else if (!name.startsWith(ClassChecks.#OPERATOR_PREFIX)) {
       return null;
-    } else if (ClassChecks.#CLASS_SIDE_OPERATORS.has(name)) {
+    } else if (!isStatic && ClassChecks.#CLASS_SIDE_OPERATORS.has(name)) {
       return `Cannot define method \`${shown}\`: it is a class's own `
         + 'method, not an object\'s.';
-    } else if (!ClassChecks.#OBJECT_OPERATORS.has(name)) {
-      return `Cannot define method \`${shown}\`: no operator a class may `
-        + 'define for its objects calls it.';
+    } else if (!ClassChecks.#OBJECT_OPERATORS.has(name)
+        && !(isStatic && ClassChecks.#CLASS_OPERATORS.has(name))) {
+      return isStatic
+        ? `Cannot define static method \`${shown}\`: no operator a class may `
+          + 'define for itself calls it.'
+        : `Cannot define method \`${shown}\`: no operator a class may `
+          + 'define for its objects calls it.';
     }
 
-    const arity = ClassChecks.#OBJECT_OPERATORS.get(name);
+    const arity = ClassChecks.#OBJECT_OPERATORS.get(name)
+      ?? ClassChecks.#CLASS_OPERATORS.get(name)
+      ?? null;
 
     if (arity === null) {
       return null;
@@ -723,7 +1014,7 @@ export class ClassChecks {
       : `${count(min)} or ${count(max)}`;
     const how    = (max === 0) ? '' : ', positionally';
 
-    return `Cannot define method \`${shown}\` with these parameters: its `
+    return `Cannot define ${what} \`${shown}\` with these parameters: its `
       + `operator passes ${passes}${how}.`;
   }
 
@@ -735,34 +1026,61 @@ export class ClassChecks {
    */
   static #universalNames() {
     if (ClassChecks.#universal === null) {
-      const names = new Set();
-      let   proto = FabricUserObject.prototype;
-
-      while (proto !== null) {
-        for (const key of Object.getOwnPropertyNames(proto)) {
-          if (key.startsWith(ClassChecks.#MEMBER_PREFIX)) {
-            // Both the member's own name (`get class`, which a method named
-            // by the string `"get class"` would be) and, for a getter, its
-            // name without `get ` (`class`, which `p.class` reads).
-            const name = key.slice(ClassChecks.#MEMBER_PREFIX.length);
-
-            names.add(name);
-
-            if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
-              names.add(name.slice(ClassChecks.#GETTER_PREFIX.length));
-            }
-          }
-        }
-
-        proto = Object.getPrototypeOf(proto);
-      }
-
-      ClassChecks.#universal = names;
+      ClassChecks.#universal =
+        ClassChecks.#memberNamesOf(FabricUserObject.prototype);
     }
 
     return ClassChecks.#universal;
   }
 
+  /**
+   * Gets the names of the methods every class has, which no class's static
+   * methods may take: those of a user-defined class as such.
+   *
+   * @returns {Readonly<Set<string>>} The names.
+   */
+  static #universalClassNames() {
+    if (ClassChecks.#universalForClasses === null) {
+      ClassChecks.#universalForClasses =
+        ClassChecks.#memberNamesOf(FabricUserClass.prototype);
+    }
+
+    return ClassChecks.#universalForClasses;
+  }
+
+  /**
+   * Gets the names of the model protocol's methods of the values with a
+   * given JS prototype.
+   *
+   * @param {object} prototype The prototype.
+   * @returns {Readonly<Set<string>>} The names.
+   */
+  static #memberNamesOf(prototype) {
+    const names = new Set();
+    /** @type {?object} */
+    let   proto = prototype;
+
+    while (proto !== null) {
+      for (const key of Object.getOwnPropertyNames(proto)) {
+        if (key.startsWith(ClassChecks.#MEMBER_PREFIX)) {
+          // Both the member's own name (`get class`, which a method named by
+          // the string `"get class"` would be) and, for a getter, its name
+          // without `get ` (`class`, which `p.class` reads).
+          const name = key.slice(ClassChecks.#MEMBER_PREFIX.length);
+
+          names.add(name);
+
+          if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
+            names.add(name.slice(ClassChecks.#GETTER_PREFIX.length));
+          }
+        }
+      }
+
+      proto = Object.getPrototypeOf(proto);
+    }
+
+    return names;
+  }
 
   static {
     Object.freeze(this);

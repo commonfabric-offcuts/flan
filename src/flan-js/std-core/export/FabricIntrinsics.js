@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
   FabricInt, FabricIota, FabricObject, FabricPickle, FabricRecord, FabricSymbol,
-  FabricUserObject
+  FabricUserClass, FabricUserObject
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -749,9 +749,11 @@ export class FabricIntrinsics extends FabricObject {
     const method = /** @type {*} */ (target)[`_model_${name}`];
 
     if ((typeof method !== 'function')
-        && (target instanceof FabricUserObject)) {
-      // An object of a user-defined class: its class's method, if it has
-      // one, which checks its own arguments.
+        && ((target instanceof FabricUserObject)
+          || (target instanceof FabricUserClass))) {
+      // An object of a user-defined class (its class's method), or such a
+      // class (its static method), if it has one, which checks its own
+      // arguments.
       const user = target.methodElseNull(name);
 
       if (user !== null) {

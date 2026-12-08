@@ -28,7 +28,7 @@ export class ReservedWords {
     'import', 'const', 'let', 'if', 'else', 'block', 'breaker', 'while',
     'break', 'continue', 'fn', 'return',
     'try', 'catch', 'finally', 'throw',
-    'new', 'class', 'final', 'public', 'this',
+    'new', 'class', 'final', 'public', 'static', 'this',
     'as', 'instanceof'
   ]);
 

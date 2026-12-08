@@ -114,15 +114,20 @@ export class FreeVariables {
       }
 
       case 'class': {
-        // In a class's code, `this`, the instance variables, and the helper
-        // functions are bound; the class's own name is bound where its
-        // statement is (among a block's `funcs`).
+        // In a class's code, `this`, the instance variables, the helper
+        // functions, the class variables, the static helper functions, and
+        // the class-side references (`class.<name>`, which `ClassChecks`
+        // says what of the class's code may make and what they may name)
+        // are bound; the class's own name is bound where its statement is
+        // (among a block's `funcs`).
         const inner = new FreeVariables();
         const bound = new Set([Class.THIS_NAME,
           ...node.vars.map((v) => v.name),
-          ...node.funcs.map((f) => /** @type {string} */ (f.name))]);
+          ...node.funcs.map((f) => /** @type {string} */ (f.name)),
+          ...node.classVars.map((v) => v.name),
+          ...node.staticFuncs.map((f) => /** @type {string} */ (f.name))]);
 
-        for (const v of node.vars) {
+        for (const v of [...node.vars, ...node.classVars]) {
           if (v.expr !== undefined) {
             inner.#add(v.expr);
           }
@@ -132,12 +137,14 @@ export class FreeVariables {
           inner.#add(node.construct);
         }
 
-        for (const m of [...node.methods, ...node.funcs]) {
+        for (const m of [...node.methods, ...node.funcs,
+          ...node.staticMethods, ...node.staticFuncs]) {
           inner.#add(m);
         }
 
         for (const [name, variable] of inner.#variables) {
-          if (!bound.has(name) && !this.#variables.has(name)) {
+          if (!bound.has(name) && !this.#variables.has(name)
+              && (Class.sideMemberElseNull(name) === null)) {
             this.#variables.set(name, variable);
           }
         }

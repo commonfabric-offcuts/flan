@@ -4,8 +4,9 @@ Runtime library: classes
 A **class** is the [object](./object.md) that `.class` yields: every value
 is of a class, which says what the value does, as its methods. A class is
 itself an object, so it has an [`iota`](./iota.md), is
-[equal](../data-model/README.md#equality) only to itself, and is of a class,
-`Class`, the class of classes, which is its own class.
+[equal](../data-model/README.md#equality) only to itself, and is of a class:
+its [metaclass](#metaclasses), a class of its own whose one instance it is,
+and which is of the class `Class`, the class of classes.
 
 A value's class and its [type](../data-model/README.md) answer different
 questions. `.type`, a [`symbol`](../data-model/symbol.md), says what a value
@@ -55,7 +56,8 @@ The classes under `Object`:
   name, its `iota` named after it, and its `iota` takes the next sequence
   number when the statement is evaluated, which makes a new class each
   time. Its objects' `iota`s are named after it too.
-* `Class` -- The class of classes.
+* `Class` -- The class of classes: every class is an instance of it, a
+  metaclass directly and any other class through its metaclass.
 * `Iota` -- [`iota`s](./iota.md).
 * `Function` -- [Functions](./function.md).
 * `OutputStream` -- [Output streams](./streams.md).
@@ -102,7 +104,7 @@ A class has what every object has, and:
   usually written.
 
 ```
-$ fvi --no-read --write-format=compact 'import { Class } from core:base; iota.class == Function; Function.name; Class.class == Class; Function.superclass == Object'
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; iota.class == Function; Function.name; Function.class.class == Class; Function.superclass == Object'
 true
 @Function
 true
@@ -115,15 +117,54 @@ $ fvi --no-read --write-format=compact 'import { Class } from core:base; [stdout
 [true,true,true,false]
 ```
 
+## Metaclasses
+
+Every class but a metaclass has a **metaclass**: a class whose one
+instance it is, which its `.class` gives. The metaclass of a class `C` is
+named `metaclass C` (`.name` gives `@"metaclass C"`), with a prefix as
+other made names have one (`get x`, `op +`). As in Smalltalk-80 (which
+names it with a suffix instead, `C class`), its superclass is the metaclass
+of `C`'s superclass, and for `Base`, which has none, `Class`; so the
+metaclasses form a tree as their classes do, under `Class`. A metaclass is
+of the class `Class`, and has no metaclass of its own: so `Class.class` is
+`metaclass Class`, whose class is `Class`.
+
+```
+Class
+└── metaclass Base
+    ├── metaclass Value     metaclass Array, metaclass Int, and the rest
+    └── metaclass Object    metaclass Class, metaclass Function, ..., and
+                            those of the classes a program defines
+```
+
+So a class is an instance of its metaclass, of the metaclasses above it,
+of `Class`, and of `Object` and `Base`, and of nothing else: `Int
+instanceof Class` and `Int instanceof Int.class` are `true`, and `Int
+instanceof Value` is `false`, as `Int` is an object. A class's own
+methods, the ones which [static methods](../flan/classes.md#static-methods)
+define for a class a program defines, are its metaclass's. A metaclass
+makes no instance with `new`: its one instance already exists.
+
+Each built-in class's metaclass is a built-in object, the same in every
+vat, as its class is. A class a program defines has its metaclass made with
+it, whose `iota` takes the sequence number after the class's.
+
+```
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int.class.name, Int.class.superclass.name, Base.class.superclass == Class, Class.class.name, Class.class.class == Class]; [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]'
+[@"metaclass Int",@"metaclass Value",true,@"metaclass Class",true]
+[true,true,false,true]
+```
+
 ## Construction
 
 A class's own methods are the class object's methods, as `.name` and
-`op instanceof from` are; there is no separate kind of method for a class.
-Among them, every class has `op new`, which
-[`new <class>(<arguments>)`](../flan/expressions.md#construction-new) calls to
-make
-an instance: `new C(a)` is `C."op new"(a)`, a method call like any other,
-which may be written out.
+`op instanceof from` are: its metaclass's, as an object's methods are its
+class's. `Class` has `.name`, `.superclass`, and `op instanceof from`, which
+every class shares. Every class has `op new` too (its metaclass's own, for a
+class which makes instances, and otherwise `Class`'s), which
+[`new <class>(<arguments>)`](../flan/expressions.md#construction-new) calls
+to make an instance: `new C(a)` is `C."op new"(a)`, a method call like any
+other, which may be written out.
 
 * `Error` makes an error from a problem, with an optional cause and stack:
   `new Error(problem, cause: c, stack: s)` (see [`Error`](./error.md#how-errors-are-made)).
@@ -132,9 +173,9 @@ which may be written out.
 * Every other class makes no instance this way, and its `op new` is an
   error, ``Cannot make an instance of class `<class>` with `new`.``:
   `Base`, `Value`, and `Object`, which are abstract; the classes of the data
-  types, whose values are written as literals or made by their methods; and
-  the classes of objects which only the system makes (`Function`,
-  `OutputStream`, `Iota`, `Class`, and the rest).
+  types, whose values are written as literals or made by their methods; the
+  classes of objects which only the system makes (`Function`,
+  `OutputStream`, `Iota`, `Class`, and the rest); and the metaclasses.
 * A `new` of a value which is not a class is an error too, ``Cannot use
   `new` with <value>: it is not a class.``, as is an `instanceof` whose
   right-hand side is not a class (``Cannot use `instanceof` with …``).
@@ -149,9 +190,8 @@ $ fvi --no-read --write-format=compact '[new Error(#my.P@1(1)).problem, Error."o
 #core.problem.NotConstructable@1{class:@Int}
 ```
 
-Classes are compared as objects are: two classes are of the one class,
-`Class`, so the [intra-type comparisons](./comparison.md#the-intra-type-comparisons)
-compare them, equal only when they are the same class.
+Classes are compared as objects are, by identity, whatever their classes
+(see [objects](./object.md)): equal only when they are the same class.
 
 ## Output forms
 

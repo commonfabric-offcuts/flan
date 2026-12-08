@@ -56,8 +56,9 @@ fn add(
     a
     program, not in a block; and likewise before a file-level
     [class statement](./classes.md).
-  * In a class's body, before an instance variable, a method, or a helper
-    function (not before the constructor).
+  * In a class's body, before an instance or class variable, a method or
+    static method, or a helper or static helper function (before its
+    `static`; not before the constructor).
   * Before a parameter of a function, in its parameter list.
 
   A doc comment anywhere else is a syntax error, and so is one with a blank
@@ -76,8 +77,9 @@ library's parse, and [`flan --debug-ast=docs`](../flan-cmd/README.md)):
 then it is the `doc` of the [`Program`](./ast.md#program) (the file's), of
 the [`VarDef`](./ast.md#vardef) or [`Function`](./ast.md#function) a
 declaration or function statement is, of the [`Class`](./ast.md#class) a
-class statement is, of a class's instance variable's record or its method's
-or helper function's `Function`, and of the parameter's record.
+class statement is, of a class's instance or class variable's record or its
+method's, static method's, helper function's, or static helper function's
+`Function`, and of the parameter's record.
 
 ```
 $ printf 'const a = 1\n---\nDoc.\n---\n\nconst b = 2\n' | flan -

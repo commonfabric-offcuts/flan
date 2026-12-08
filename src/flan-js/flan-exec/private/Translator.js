@@ -633,13 +633,27 @@ export class Translator {
         FunctionNode.of(null, params, body, ctor.span), path));
     }
 
-    const methods = node.methods.map((m) =>
-      /** @type {FunctionExec} */ (this.translateExpression(m, path)));
-    const helpers = node.funcs.map((f) =>
-      /** @type {FunctionExec} */ (this.translateExpression(f, path)));
+    const functionsOf = (/** @type {ReadonlyArray<FlanFunction>} */ list) =>
+      list.map((f) =>
+        /** @type {FunctionExec} */ (this.translateExpression(f, path)));
+    const methods = functionsOf(node.methods);
+    const helpers = functionsOf(node.funcs);
+    const statics = node.hasStatics
+      ? {
+        vars: node.classVars.map((v) => ({
+          name: v.name,
+          opt:  v.opt ?? false,
+          init: this.translateExpression(
+            /** @type {FlanExpression} */ (v.expr), path)
+        })),
+        methods:  functionsOf(node.staticMethods),
+        helpers:  functionsOf(node.staticFuncs),
+        sideRefs: Translator.#sideRefsOf(node)
+      }
+      : null;
 
     return new ClassExec(node.name, vars, construct, methods, helpers,
-      node.isFinal, span);
+      node.isFinal, span, statics);
   }
 
   /**
@@ -789,6 +803,36 @@ export class Translator {
     }
 
     return def.expr;
+  }
+
+  /**
+   * Gets the members of a class's static side which its objects' code
+   * refers to with class-side references (`class.<name>`), which
+   * `ClassChecks` has checked are its class variables, static helper
+   * functions, and static methods.
+   *
+   * @param {Class} node The class statement.
+   * @returns {Array<string>} The members' names, each once.
+   */
+  static #sideRefsOf(node) {
+    /** @type {Set<string>} */
+    const result = new Set();
+    const parts  = [
+      ...node.vars.flatMap((v) => (v.expr === undefined) ? [] : [v.expr]),
+      ...((node.construct === null) ? [] : [node.construct]),
+      ...node.methods, ...node.funcs];
+
+    for (const part of parts) {
+      for (const name of FreeVariables.of(part)) {
+        const member = Class.sideMemberElseNull(name);
+
+        if (member !== null) {
+          result.add(member);
+        }
+      }
+    }
+
+    return [...result];
   }
 
   /**

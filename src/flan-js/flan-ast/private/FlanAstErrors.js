@@ -80,6 +80,19 @@ export class FlanAstErrors {
   }
 
   /**
+   * A class-side reference (`class.<name>`), in a `Program`'s body, outside
+   * every class, where there is no class for it to refer to the members of.
+   *
+   * @param {string} path Where: the body.
+   * @param {string} name The reference's name, `class.<name>`.
+   * @returns {FlanAstError} The error.
+   */
+  static sideRefOutsideClass(path, name) {
+    return FlanAstErrors.#error(path,
+      `Cannot use \`${name}\` outside a class.`);
+  }
+
+  /**
    * A field whose value is not of the form its node requires.
    *
    * @param {string} path Where: the field.
