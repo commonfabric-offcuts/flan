@@ -4,7 +4,6 @@ import { IdentifierUtil } from '@this/text-syntax';
 import { AstWalk } from '#p/AstWalk';
 import { Class } from '#x/Class';
 import { ClassRefs } from '#x/ClassRefs';
-import { FreeVariables } from '#x/FreeVariables';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -58,19 +57,18 @@ import { FreeVariables } from '#x/FreeVariables';
  *   may define for its objects, with the parameters that operator passes
  *   where it passes a fixed number; and none is a class's own method (`op
  *   new`, `op instanceof from`, `op as from`).
- * * An instance variable's initializer uses only instance variables declared
- *   before it with initializers, and neither `this` nor a helper function.
- * * The constructor's parameters named like instance variables are those
- *   without initializers (which binding the argument assigns), and an
- *   optional one only an optional variable's (`const ?x`); nothing else in
- *   it declares an instance variable's name.
- * * Every instance variable without an initializer is assigned exactly once
- *   by the constructor, on every path through it: by a parameter, or by an
- *   assignment which is a statement of its body or of a block of an `if`
- *   there (nowhere else: not in a loop, a `try`, or a function inside it).
- *   An instance variable is not read, and neither `this` nor a helper
- *   function used, before it (or, for `this` and a helper, every one) is
- *   assigned.
+ * * A constructor's parameter named like an instance variable assigns it
+ *   (binding the argument is the assignment), and an optional one only an
+ *   optional variable (`const ?x`); nothing else in the constructor declares
+ *   an instance variable's name.
+ * * Every instance variable is assigned exactly once by the constructor
+ *   (which holds the instance variables' initializers, as assignments
+ *   before the rest of its body), on every path through it: by a
+ *   parameter, or by an assignment which is a statement of its body, of a
+ *   block there, or of a block of an `if` there (nowhere else: not in a
+ *   loop, a `try`, or a function inside it). An instance variable is not
+ *   read, and neither `this` nor a helper function used, before it (or, for
+ *   `this` and a helper, every one) is assigned.
  * * Nothing outside the constructor assigns an instance variable.
  * * A static method's name is no static variable's, no static helper
  *   function's, no other static method's, and none of the methods every
@@ -263,33 +261,6 @@ export class ClassChecks {
 
     if (sidesFound !== null) {
       return sidesFound;
-    }
-
-    // The initializers.
-    const initialized = new Set();
-
-    for (const [i, v] of node.instanceVars.entries()) {
-      if (v.expr !== undefined) {
-        for (const ref of FreeVariables.occurrencesOf(v.expr)) {
-          const name = ref.name;
-          const at   = AstWalk.step(path, 'instanceVars', i, 'expr');
-
-          if (name === Class.THIS_NAME) {
-            return problem('Cannot use `this` in an instance variable\'s '
-              + 'initializer.', ref.span ?? v.expr.span, at);
-          } else if (helpers.has(name)) {
-            return problem(`Cannot use helper function \`${name}\` in an `
-              + 'instance variable\'s initializer.', ref.span ?? v.expr.span,
-            at);
-          } else if (ivars.has(name) && !initialized.has(name)) {
-            return problem(`Cannot use instance variable \`${name}\` in an `
-              + 'initializer before it has a value.', ref.span ?? v.expr.span,
-            at);
-          }
-        }
-
-        initialized.add(v.name);
-      }
     }
 
     // Nothing but the constructor assigns an instance variable.
@@ -515,21 +486,17 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
   static #checkConstructor(node, path, ivars, helpers) {
-    const uninitialized = [...ivars.values()]
-      .filter((v) => (v.expr === undefined)).map((v) => v.name);
-    const ctor          = node.instanceConstructor;
+    const all  = [...ivars.keys()];
+    const ctor = node.instanceConstructor;
+    const neverAssigned = (/** @type {string} */ name) => ({
+      message: `Instance variable \`${name}\` has no initializer, and no `
+        + 'constructor assigns it.',
+      span: node.span,
+      path
+    });
 
     if (ctor === null) {
-      if (uninitialized.length === 0) {
-        return null;
-      }
-
-      return {
-        message: `Instance variable \`${uninitialized[0]}\` has no `
-          + 'initializer, and no constructor assigns it.',
-        span: node.span,
-        path
-      };
+      return (all.length === 0) ? null : neverAssigned(all[0]);
     }
 
     const ctorPath = AstWalk.step(path, 'instanceConstructor');
@@ -544,13 +511,6 @@ export class ClassChecks {
       if (v === undefined) {
         locals.add(p.name);
         continue;
-      } else if (v.expr !== undefined) {
-        return {
-          message: `Cannot name constructor parameter \`${p.name}\` like `
-            + 'an instance variable with an initializer.',
-          span: ctor.span,
-          path: at
-        };
       } else if (((p.kind === 'opt') || (p.kind === 'optKeyword'))
           && !v.opt) {
         return {
@@ -567,24 +527,25 @@ export class ClassChecks {
 
     /** @type {AssignContext} */
     const context = {
-      ivars, helpers, all: uninitialized, shadow: locals, isStatic: false,
-      resolve: null
+      ivars, helpers, all, shadow: locals, isStatic: false, resolve: null
     };
     const found   = ClassChecks.#analyze(ctor.expr,
-      AstWalk.step(ctorPath, 'expr'), state, context, ctor.span);
+      AstWalk.step(ctorPath, 'expr'), state, context, ctor.span ?? node.span);
 
-    if (found !== null) {
+    if ((found !== null) || state.done) {
       return found;
-    } else if (!state.done) {
-      for (const name of uninitialized) {
-        if (!state.assigned.has(name)) {
-          return {
-            message: `Instance variable \`${name}\` is not assigned on every `
-              + 'path through the constructor.',
-            span: ctor.span,
-            path: ctorPath
-          };
-        }
+    }
+
+    for (const name of all) {
+      if (!state.maybe.has(name)) {
+        return neverAssigned(name);
+      } else if (!state.assigned.has(name)) {
+        return {
+          message: `Instance variable \`${name}\` is not assigned on every `
+            + 'path through the constructor.',
+          span: ctor.span ?? node.span,
+          path: ctorPath
+        };
       }
     }
 
@@ -777,13 +738,6 @@ export class ClassChecks {
 
         if (found !== null) {
           return found;
-        } else if (context.ivars.get(name).expr !== undefined) {
-          return {
-            message: `Cannot assign instance variable \`${name}\`, which has `
-              + 'an initializer.',
-            span: here,
-            path
-          };
         } else if (state.maybe.has(name)) {
           return {
             message: `Cannot assign ${context.isStatic ? 'static' : 'instance'} `
@@ -930,8 +884,7 @@ export class ClassChecks {
             span: n.span ?? where,
             path: at
           };
-        } else if (ivars.has(name) && !state.assigned.has(name)
-            && (ivars.get(name).expr === undefined)) {
+        } else if (ivars.has(name) && !state.assigned.has(name)) {
           return unassigned(name, n, where, at);
         }
 

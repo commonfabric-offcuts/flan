@@ -232,7 +232,16 @@ describe('class statements, parsed', () => {
     expect(node.instanceVars.map((/** @type {*} */ v) => v.name))
       .toStrictEqual(['x', 'y', 'label', 'size']);
     expect(node.instanceVars[2].opt).toBe(true);
-    expect(node.instanceVars[3].expr).toBeDefined();
+    expect(node.instanceVars[3].expr).toBeUndefined();
+
+    // The initializer is an assignment at the start of the constructor's
+    // body, before the body of the class's `constructor`.
+    const body = node.instanceConstructor.expr;
+
+    expect(body.kind).toBe('block');
+    expect(body.statements.map((/** @type {*} */ st) => [st.kind, st.name]))
+      .toStrictEqual([['varSet', 'size']]);
+    expect(body.result.kind).toBe('block');
     expect(node.instanceConstructor.params.map((/** @type {*} */ p) => p.name))
       .toStrictEqual(['x', 'y', 'label']);
     expect(node.instanceMethods.map((/** @type {*} */ m) => m.name))

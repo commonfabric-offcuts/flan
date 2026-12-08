@@ -120,10 +120,10 @@ export class ClassRefs {
   }
 
   /**
-   * Gets the parts of a class's code, in order: an object's (its instance
-   * variables' initializers, its constructor, its methods, its helper
-   * functions), then the class's static code (its static constructor, its
-   * static methods, its static helper functions).
+   * Gets the parts of a class's code, in order: an object's (its
+   * constructor, which holds its instance variables' initializers, its
+   * methods, its helper functions), then the class's static code (its
+   * static constructor, its static methods, its static helper functions).
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` to keep
@@ -138,12 +138,6 @@ export class ClassRefs {
         /** @type {string|undefined} */ c = undefined) => {
       parts.push({ part, at: AstWalk.step(path, a, b, c), isStatic });
     };
-
-    for (const [i, v] of node.instanceVars.entries()) {
-      if (v.expr !== undefined) {
-        add(v.expr, false, 'instanceVars', i, 'expr');
-      }
-    }
 
     if (node.instanceConstructor !== null) {
       add(node.instanceConstructor, false, 'instanceConstructor');

@@ -394,8 +394,8 @@ export class AstReader {
 
   /**
    * Reads a `Class`'s `instanceVars` or `staticVars`: records of `name`, and
-   * optionally `opt`, `expr` (an instance variable's only), and `doc`, with
-   * no name twice.
+   * optionally `opt` and `doc`, with no name twice. (A variable's
+   * initializer is an assignment in its side's constructor.)
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
@@ -419,26 +419,18 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          isClassSide
-            ? `a ${what} record \`{ name, opt?, doc? }\``
-            : `a ${what} record \`{ name, opt?, expr?, doc? }\``,
+          `a ${what} record \`{ name, opt?, doc? }\``,
           AstReader.#got(element));
       }
 
-      const fields = isClassSide
-        ? ['doc', 'name', 'opt']
-        : ['doc', 'expr', 'name', 'opt'];
-
       for (const field of element.keys()) {
-        if (!fields.includes(field)) {
+        if (!['doc', 'name', 'opt'].includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
-            isClassSide
-              ? `no such field (a ${what} has \`name\`, \`opt\`, and `
-                + '`doc`; its initializer is an assignment in the class\'s '
-                + '`staticConstructor`)'
-              : `no such field (an ${what} has \`name\`, \`opt\`, \`expr\`, `
-                + 'and `doc`)',
+            `no such field (a${isClassSide ? '' : 'n'} ${what} has \`name\`, `
+              + '`opt`, and `doc`; its initializer is an assignment in the '
+              + `class's \`${isClassSide ? 'static' : 'instance'}`
+              + 'Constructor`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
         }
       }
@@ -450,17 +442,11 @@ export class AstReader {
       /** @type {*} */
       const entry = { name };
       const opt   = element.getElseNull('opt');
-      const expr  = element.getElseNull('expr');
       const doc   = element.getElseNull('doc');
 
       if ((opt !== null)
           && AstReader.#flag(opt, AstReader.#step(here, 'opt'))) {
         entry.opt = true;
-      }
-
-      if (expr !== null) {
-        entry.expr = AstReader.#node(expr, AstReader.#step(here, 'expr'),
-          'expression');
       }
 
       if (doc !== null) {

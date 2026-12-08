@@ -114,12 +114,12 @@ export class Translator {
   #stateRefs = new WeakMap();
 
   /**
-   * @type {WeakSet<VarSet>} The assignments which are static variables'
-   * initializers (the statements of a class's static constructor's body
-   * which assign its static variables), noted as each class is translated,
-   * whose errors say so.
+   * @type {WeakMap<VarSet, string>} The assignments of classes' instance and
+   * static variables (in their constructors and static constructors), each
+   * with what its value is for, noted as each class is translated, whose
+   * errors say so.
    */
-  #staticInits = new WeakSet();
+  #memberSets = new WeakMap();
 
   /**
    * Constructs an instance.
@@ -624,9 +624,12 @@ export class Translator {
 
   /**
    * Translates a class statement. Its constructor is translated as a function
-   * whose parameters named like instance variables without initializers are
-   * renamed, each assigning its instance variable before the body runs: so
-   * binding the argument is the variable's one assignment.
+   * whose parameters named like instance variables are renamed, each
+   * assigning its instance variable before the body runs: so binding the
+   * argument is the variable's one assignment. A constructor which is
+   * assignments of instance variables alone (its initializers), with no
+   * parameters, is translated as those assignments, which `ClassExec` runs
+   * with no function.
    *
    * @param {Class} node The class statement.
    * @param {?string} outerPath The path its span inherits, or `null` for
@@ -638,25 +641,30 @@ export class Translator {
       this.#stateRefs.set(n, ref);
     }
 
-    const span = Translator.#spanOf(node, outerPath);
-    const path = span?.path ?? outerPath;
-    const uninitialized = new Set(node.instanceVars
-      .filter((v) => (v.expr === undefined)).map((v) => v.name));
-    const vars = node.instanceVars.map((v) => ({
+    const span  = Translator.#spanOf(node, outerPath);
+    const path  = span?.path ?? outerPath;
+    const names = new Set(node.instanceVars.map((v) => v.name));
+    const vars  = node.instanceVars.map((v) => ({
       name: v.name,
-      opt:  v.opt ?? false,
-      init: (v.expr === undefined)
-        ? null
-        : this.translateExpression(v.expr, path)
+      opt:  v.opt ?? false
     }));
+    const ctor  = node.instanceConstructor;
 
+    /** @type {Array<VarSetExec>} */
+    let inits     = [];
     let construct = null;
 
-    if (node.instanceConstructor !== null) {
-      const ctor   = node.instanceConstructor;
+    if (ctor !== null) {
+      this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE);
+    }
+
+    if ((ctor !== null) && Translator.#isInitsOnly(ctor, names)) {
+      inits = /** @type {Block} */ (ctor.expr).statements.map((st) =>
+        /** @type {VarSetExec} */ (this.#blockStatements([st], path)[0]));
+    } else if (ctor !== null) {
       const sets   = [];
       const params = ctor.params.map((p) => {
-        if (!uninitialized.has(p.name)) {
+        if (!names.has(p.name)) {
           return p;
         }
 
@@ -681,24 +689,17 @@ export class Translator {
         /** @type {FunctionExec} */ (this.translateExpression(f, path)));
     const methods = functionsOf(node.instanceMethods);
     const helpers = functionsOf(node.instanceFuncs);
-    const staticBody = node.staticConstructor?.expr ?? null;
 
-    if (staticBody?.kind === 'block') {
-      const names = new Set(node.staticVars.map((v) => v.name));
-
-      for (const st of /** @type {*} */ (staticBody).statements) {
-        if ((st.kind === 'varSet') && names.has(st.name)) {
-          this.#staticInits.add(st);
-        }
-      }
+    if (node.staticConstructor !== null) {
+      this.#noteMemberSets(node.staticConstructor.expr,
+        new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
     }
 
     const statics = node.hasStatics
       ? {
         vars: node.staticVars.map((v) => ({
           name: v.name,
-          opt:  v.opt ?? false,
-          init: null
+          opt:  v.opt ?? false
         })),
         construct: (node.staticConstructor === null)
           ? null
@@ -714,8 +715,57 @@ export class Translator {
       ({ part, isStatic }) =>
         !isStatic && FreeVariables.of(part).includes(Class.KEYWORD));
 
-    return new ClassExec(node.name, vars, construct, methods, helpers,
+    return new ClassExec(node.name, vars, inits, construct, methods, helpers,
       node.isFinal, span, statics, usesClass);
+  }
+
+  /**
+   * Notes the assignments of a class's instance or static variables in its
+   * constructor's or static constructor's body, where `ClassChecks` lets
+   * them be: the statements of the body, of a block there, or of a block of
+   * an `if` there (and, as more of a block, its result if that is a block).
+   *
+   * @param {*} node The body, or a part of it.
+   * @param {Readonly<Set<string>>} names The variables' names.
+   * @param {string} use What their values are for, in the error for an
+   *   expression which produces none.
+   */
+  #noteMemberSets(node, names, use) {
+    switch (node.kind) {
+      case 'block': {
+        const block = /** @type {Block} */ (node);
+
+        for (const st of block.statements) {
+          this.#noteMemberSets(st, names, use);
+        }
+
+        if (block.result?.kind === 'block') {
+          this.#noteMemberSets(block.result, names, use);
+        }
+
+        break;
+      }
+
+      case 'if': {
+        const ifNode = /** @type {*} */ (node);
+
+        this.#noteMemberSets(ifNode.then, names, use);
+
+        if (ifNode.else !== null) {
+          this.#noteMemberSets(ifNode.else, names, use);
+        }
+
+        break;
+      }
+
+      case 'varSet': {
+        if (names.has(/** @type {VarSet} */ (node).name)) {
+          this.#memberSets.set(/** @type {VarSet} */ (node), use);
+        }
+
+        break;
+      }
+    }
   }
 
   /**
@@ -786,9 +836,7 @@ export class Translator {
           this.translateExpression(
             statement.expr, setSpan?.path ?? path),
           setSpan, statement.opt,
-          this.#staticInits.has(statement)
-            ? Translator.#STATIC_INIT_USE
-            : null);
+          this.#memberSets.get(statement) ?? null);
       }
 
       return this.translateExpression(statement, path);
@@ -806,10 +854,37 @@ export class Translator {
   static #PARAM_PREFIX = 'param ';
 
   /**
-   * @type {string} What a static variable's initializer's value is for, in
-   * the error for an expression which produces none.
+   * @type {string} What the value of an assignment of an instance variable
+   * (an initializer's included) is for, in the error for an expression
+   * which produces none.
    */
-  static #STATIC_INIT_USE = 'the value of a static variable';
+  static #INSTANCE_USE = 'the value of an instance variable';
+
+  /**
+   * @type {string} What the value of an assignment of a static variable (an
+   * initializer's included) is for, in the error for an expression which
+   * produces none.
+   */
+  static #STATIC_USE = 'the value of a static variable';
+
+  /**
+   * Indicates whether a class's constructor is its instance variables'
+   * initializers alone: no parameters, and a body which is a plain block of
+   * nothing but assignments of instance variables.
+   *
+   * @param {FlanFunction} ctor The constructor.
+   * @param {Readonly<Set<string>>} names The instance variables' names.
+   * @returns {boolean} Whether it is.
+   */
+  static #isInitsOnly(ctor, names) {
+    const body = /** @type {*} */ (ctor.expr);
+
+    return (ctor.params.length === 0) && (body.kind === 'block')
+      && (body.breaker === null) && (body.result === null)
+      && (body.vars.length === 0) && (body.funcs.length === 0)
+      && body.statements.every((/** @type {*} */ st) =>
+        (st.kind === 'varSet') && names.has(st.name));
+  }
 
   /**
    * Adds the entries of a record literal, as plain keyword arguments of

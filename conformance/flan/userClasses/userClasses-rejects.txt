@@ -153,41 +153,45 @@ program:1:18: Cannot declare `class`: it is a reserved word.
 exit 1
 
 #
-# Initializers use only the instance variables with initializers declared
-# before them, and no helper function.
+# Initializers are assignments at the start of the constructor's body,
+# after its parameters are bound: they use only the instance variables
+# assigned before them (by earlier initializers or by parameters), and no
+# helper function; and they name no parameter of the constructor which is
+# not an instance variable.
 #
 
 $ flan --eval 'class A { const y = x; const x = 1 }'
 --
 stderr:
-program:1:21: Cannot use instance variable `x` in an initializer before it has a value.
+program:1:21: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { const x; const y = x; constructor(x) {} }'
+$ flan --eval 'const n = 1; class A { const y = n; constructor(n) {} }'
 --
 stderr:
-program:1:30: Cannot use instance variable `x` in an initializer before it has a value.
+program:1:34: Cannot use `n` in an instance variable's initializer: the constructor has a parameter of that name.
 --
 exit 1
 
 $ flan --eval 'class A { const y = h(); fn h() => 1 }'
 --
 stderr:
-program:1:21: Cannot use helper function `h` in an instance variable's initializer.
+program:1:21: Cannot use helper function `h` before every instance variable is assigned.
 --
 exit 1
 
 #
-# The constructor: its parameters named like instance variables are those
-# without initializers, an optional one only a `const ?` one's; nothing
-# else in it declares an instance variable's name.
+# The constructor: its parameters named like instance variables assign
+# them, an optional one only a `const ?` one's, so one named like a variable
+# with an initializer assigns it twice; nothing else in it declares an
+# instance variable's name.
 #
 
 $ flan --eval 'class A { const x = 1; constructor(x) {} }'
 --
 stderr:
-program:1:24: Cannot name constructor parameter `x` like an instance variable with an initializer.
+program:1:11: Cannot assign instance variable `x` twice.
 --
 exit 1
 
@@ -206,9 +210,9 @@ program:1:35: Cannot declare `x` in the constructor: it is an instance variable'
 exit 1
 
 #
-# Every instance variable without an initializer is assigned exactly once,
-# on every path through the constructor, in a statement of its body or of a
-# block of an `if` there; and a class with one has a constructor.
+# Every instance variable is assigned exactly once, on every path through
+# the constructor (its initializers included), in a statement of its body or
+# of a block of an `if` there.
 #
 
 $ flan --eval 'class A { const x }'
@@ -221,7 +225,7 @@ exit 1
 $ flan --eval 'class A { const x; constructor() {} }'
 --
 stderr:
-program:1:20: Instance variable `x` is not assigned on every path through the constructor.
+program:1:1: Instance variable `x` has no initializer, and no constructor assigns it.
 --
 exit 1
 
@@ -249,7 +253,7 @@ exit 1
 $ flan --eval 'class A { const x = 1; constructor() { x = 2 } }'
 --
 stderr:
-program:1:40: Cannot assign instance variable `x`, which has an initializer.
+program:1:40: Cannot assign instance variable `x` twice.
 --
 exit 1
 
@@ -323,5 +327,25 @@ $ flan --eval 'class A { const x; constructor(x) {}; fn h() { x = 1 } }'
 --
 stderr:
 program:1:48: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 1
+
+#
+# An expression which produces `void` as the value of an instance variable
+# which may not hold it is an error, from an initializer or an assignment in
+# the constructor alike.
+#
+
+$ flan --eval 'class A { const x = void }; new A()'
+--
+stderr:
+program:1:21-24: Cannot use an expression which produces `void` as the value of an instance variable.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor() { x = void } }; new A()'
+--
+stderr:
+program:1:40-43: Cannot use an expression which produces `void` as the value of an instance variable.
 --
 exit 1

@@ -4,9 +4,9 @@ import {
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, Class, FlanAst, Function as FunctionNode, If, Import,
-  Intrinsics, IsVoid, Literal, Loop, Throw, Try, VarDef, VarRef, VarSet,
-  VoidWrangler
+  Apply, Block, Call, Class, FlanAst, FreeVariables, Function as FunctionNode,
+  If, Import, Intrinsics, IsVoid, Literal, Loop, Throw, Try, VarDef, VarRef,
+  VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -2943,13 +2943,18 @@ export class LanguageParser extends LanguageValueParser {
    * the class's body, for the members after them; `this` may be used in all
    * of the class's code but its instance variables' initializers.
    *
-   * The static variables' initializers and the static blocks make the
-   * class's static constructor, in the order the text has them: each
-   * initializer an assignment of its variable, and each static block the
-   * block it is. What the parser checks of a class beyond its syntax (that
-   * the constructor assigns each instance variable exactly once, and the
-   * static constructor each static variable, and the rest) is
-   * `ClassChecks`'s, which a parse runs on the whole tree.
+   * The instance variables' initializers, each an assignment of its
+   * variable, in the order the text declares the variables, come first in
+   * the class's constructor, before the body of its `constructor`, if it has
+   * one (whose parameters stay the constructor's); a class with initializers
+   * and no `constructor` has a constructor of them alone. The static
+   * variables' initializers and the static blocks make the class's static
+   * constructor, in the order the text has them: each initializer an
+   * assignment of its variable, and each static block the block it is.
+   * What the parser checks of a class beyond its syntax (that the
+   * constructor assigns each instance variable exactly once, and the static
+   * constructor each static variable, and the rest) is `ClassChecks`'s,
+   * which a parse runs on the whole tree.
    *
    * @param {Token} first The statement's first word, just read.
    * @param {?string} doc The text of the doc comment before it, or `null`.
@@ -2987,6 +2992,12 @@ export class LanguageParser extends LanguageValueParser {
 
     /** @type {Array<*>} */
     const vars       = [];
+    /** @type {Array<*>} */
+    const varInit    = [];
+    /** @type {?number} */
+    let   varFrom    = null;
+    /** @type {*} */
+    let   varSpan    = null;
     /** @type {Array<FlanFunction>} */
     const methods    = [];
     /** @type {Array<FlanFunction>} */
@@ -3034,7 +3045,19 @@ export class LanguageParser extends LanguageValueParser {
         const word      = (token.kind === 'word') ? token.text : null;
 
         if (word === VarDef.KEYWORD) {
-          vars.push(this.#parseInstanceVarRest(memberDoc, false));
+          const v = this.#parseInstanceVarRest(memberDoc, false);
+
+          if (v.expr === undefined) {
+            vars.push(v);
+          } else {
+            const { expr, ...rest } = v;
+
+            vars.push(rest);
+            varFrom ??= token.position;
+            varInit.push(VarSet.of(v.name, expr,
+              this.#spanOf(token.position), v.opt ?? false));
+            varSpan = this.#spanOf(varFrom);
+          }
         } else if (word === Class.STATIC_KEYWORD) {
           this._prot_endAtLineBreaks();
 
@@ -3101,13 +3124,25 @@ export class LanguageParser extends LanguageValueParser {
         this.#outerScopes.pop());
     }
 
+    if ((varInit.length !== 0) && (construct !== null)) {
+      this.#checkInitializersNotCaptured(varInit, construct, vars);
+    }
+
+    let instanceCtor = construct;
+
+    if (varInit.length !== 0) {
+      instanceCtor = (construct === null)
+        ? FunctionNode.of(null, [], Block.of(varInit, null, varSpan), varSpan)
+        : FunctionNode.of(null, construct.params,
+          Block.of(varInit, construct.expr, construct.span), construct.span);
+    }
     const staticCtor = (staticInit.length === 0)
       ? null
       : FunctionNode.of(null, [], Block.of(staticInit, null, staticSpan),
         staticSpan);
     const hasStatics = (staticVars.length !== 0) || (staticCtor !== null)
       || (staticMeth.length !== 0) || (staticFns.length !== 0);
-    const node       = Class.of(name, vars, construct, methods, funcs,
+    const node       = Class.of(name, vars, instanceCtor, methods, funcs,
       this.#spanOf(first.position), isFinal, doc,
       hasStatics
         ? {
@@ -3124,6 +3159,40 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Checks that no instance variable's initializer names a parameter of the
+   * class's `constructor` which is not an instance variable. The
+   * initializers are the first statements of the constructor's body, where
+   * such a name would mean the parameter, not what it means where the
+   * initializer is written.
+   *
+   * @param {ReadonlyArray<VarSet>} inits The initializers, as assignments.
+   * @param {FlanFunction} construct The `constructor`, as parsed.
+   * @param {ReadonlyArray<*>} vars The instance variables without
+   *   initializers.
+   */
+  #checkInitializersNotCaptured(inits, construct, vars) {
+    const ivarNames = new Set([...vars.map((v) => v.name),
+      ...inits.map((v) => v.name)]);
+    const params    = new Set(construct.params
+      .map((p) => p.name).filter((n) => !ivarNames.has(n)));
+
+    if (params.size === 0) {
+      return;
+    }
+
+    for (const init of inits) {
+      for (const ref of FreeVariables.occurrencesOf(init.expr)) {
+        if (params.has(ref.name)) {
+          throw FlanSyntaxError.classRule(`Cannot use \`${ref.name}\` in an `
+            + 'instance variable\'s initializer: the constructor has a '
+            + 'parameter of that name.',
+          this.locationOfSpan(/** @type {*} */ (ref.span ?? init.span)));
+        }
+      }
+    }
+  }
+
+  /**
    * Parses an instance variable of a class's body, after its `const`:
    * `?` if it may hold `void`, its name, and an optional initializer, `=
    * <expr>`; or a static variable, after its `static const`, the same, but
@@ -3132,7 +3201,8 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {?string} doc The text of its doc comment, or `null`.
    * @param {boolean} isStaticVar Whether it is a static variable.
-   * @returns {Class['instanceVars'][number]} The variable.
+   * @returns {Class['instanceVars'][number] & { expr?: FlanExpression }} The
+   *   variable, with its initializer, if it has one.
    */
   #parseInstanceVarRest(doc, isStaticVar) {
     this._prot_endAtLineBreaks();

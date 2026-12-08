@@ -264,6 +264,12 @@ the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
 * The methods `new`, `as`, and `instanceof` call on the class, `op new`,
   `op as from`, and `op instanceof from`, are the class's own, not its
   objects'.
+* On each side of a class, initializers are sugar for assignments in that
+  side's constructor. The making of an object is one function, the class's
+  constructor: each instance variable's initializer, `const x =
+  <expression>`, is the assignment `x = <expression>` at the start of its
+  body, in the order of the declarations, before the body of `constructor`
+  (see [instance variables](./classes.md#instance-variables)).
 * A class's static initialization, its static variables' initializers and
   its static blocks (`static { ... }`), is one function, the class's static
   constructor, called once when the class is made: each initializer, `static

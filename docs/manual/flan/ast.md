@@ -290,11 +290,13 @@ instance variable to a variable
 of its own (the object's slot of it), and each helper function made as a
 block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
-each of `instanceVars`' `expr`s evaluated in that scope, in order, and
-assigned to its instance variable; then `instanceConstructor` made in that
-scope and called with `new`'s arguments, its parameters named like an instance
-variable with no `expr` assigning that instance variable; and the object
-given. With no `instanceConstructor`, `new` takes no arguments.
+`instanceConstructor` made in that scope and called with `new`'s arguments,
+its parameters named like an instance variable assigning that instance
+variable; and the object given. With no `instanceConstructor`, `new` takes no
+arguments. An `instanceConstructor` with no `params` whose `expr` is a
+`Block` of nothing but `VarSet`s of instance variables (the initializers of a
+class with no `constructor`) runs as those assignments, and `new` given
+arguments is then an error after they run.
 
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
@@ -302,18 +304,18 @@ given. With no `instanceConstructor`, `new` takes no arguments.
 * `final`: optional; the `boolean` `true`, for a class declared `final`;
   not present otherwise.
 * `instanceVars`: an `array` of `record`s, the instance variables, in order,
-  each with `name`, a `symbol`; optionally `expr`, an expression, its
-  initializer; `opt`, absent or `true`, for one which may hold `void`
-  (`const ?x`); and optionally `doc`, a `string`. Not present if there are
-  none.
-* `instanceConstructor`: a `Function` with no `name`, the constructor. Not
-  present if there is none.
+  each with `name`, a `symbol`; `opt`, absent or `true`, for one which may
+  hold `void` (`const ?x`); and optionally `doc`, a `string`. Not present if
+  there are none.
+* `instanceConstructor`: a `Function` with no `name`, the constructor, which
+  assigns each of `instanceVars` (an instance variable's initializer is a
+  `VarSet` of it there). Not present if there is none.
 * `instanceMethods`: an `array` of `Function`s, each with a `name`, the
   public methods. Not present if there are none.
 * `instanceFuncs`: an `array` of `Function`s, each with a `name`, the helper
   functions. Not present if there are none.
 * `staticVars`: an `array` of `record`s, the static variables, in order, each
-  as in `instanceVars` but with no `expr`. Not present if there are none.
+  as in `instanceVars`. Not present if there are none.
 * `staticConstructor`: a `Function` with no `name` and no `params`, the
   class's static initialization, which assigns each of `staticVars` (a
   static variable's initializer is a `VarSet` of it there). Not present if
@@ -327,8 +329,8 @@ A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also
 be in `staticFuncs`; a duplicate name is an error.
 
-In the code of `instanceVars`' `expr`s, `instanceConstructor`,
-`instanceMethods`, and `instanceFuncs`, these names are bound as described
+In the code of `instanceConstructor`, `instanceMethods`, and
+`instanceFuncs`, these names are bound as described
 above: `this`, `class`, the names in `instanceVars`, and the names in
 `instanceFuncs`. In the code of `staticConstructor`, `staticMethods`, and
 `staticFuncs`, these names are bound: `this`, the names in `staticVars`, and
@@ -658,7 +660,7 @@ above and read as their nodes:
   result found, depth first, is the error.
 * The rules of [classes](./classes.md) hold of each `Class`: what its
   constructor and its static constructor assign and when, what its
-  initializers use, what its static code and the rest of its code name of
+  static code and the rest of its code name of
   each other's, and its methods',
   static methods', and helper functions' names, each broken one an error
   with the
@@ -775,19 +777,26 @@ methods and intrinsics each form calls.
   `funcs`.
 * `class <name> { ... }` is a `Class`, in a `Block`'s `funcs` as a
   function statement is, with `final` for `final class`: its `instanceVars`
-  its `const` members in order, each `?` giving `opt` and each `=
-  <expression>` `expr`; its `instanceConstructor` the `Function` of
-  `constructor(<params>) <block>`, made as `fn(<params>) <block>`'s is (with
-  no `name`); its `instanceMethods` the `Function`s of its `public` members,
-  each made as `fn <name>(...)`'s is; and its `instanceFuncs` those of its
-  `fn` members, in order. Its `staticVars`, `staticMethods`, and
-  `staticFuncs` are the same of its `static const`, `static public`, and
-  `static fn` members, but a static variable's initializer is not in
-  `staticVars`: its `staticConstructor` is a `Function` with no `name` and
-  no `params` whose `expr` is a `Block` of, in the order of the text, a
-  `VarSet` of each static variable with an initializer (with `opt` for
-  `static const ?<name>`), and the `Block` of each static block, `static {
-  <statements> }`; there is none if the class has neither. `this` is a
+  its `const` members in order, each `?` giving `opt`; its
+  `instanceMethods` the `Function`s of its `public` members, each made as
+  `fn <name>(...)`'s is; and its `instanceFuncs` those of its `fn` members,
+  in order. Its `staticVars`, `staticMethods`, and `staticFuncs` are the
+  same of its `static const`, `static public`, and `static fn` members.
+
+  Initializers are sugar for assignments in the constructor of their side.
+  Its `instanceConstructor` is the `Function` of `constructor(<params>)
+  <block>`, made as `fn(<params>) <block>`'s is (with no `name`), when no
+  instance variable has an initializer. When some do, it is a `Function`
+  with no `name` whose `expr` is a `Block` whose `statements` are a `VarSet`
+  of each instance variable with an initializer, `= <expression>`, in the
+  order of the text (with `opt` for `const ?<name>`), and whose `result` is
+  `constructor`'s `<block>`, with `constructor`'s `params`; with no
+  `constructor`, it has no `params` and no `result`. Its `staticConstructor`
+  is a `Function` with no `name` and no `params` whose `expr` is a `Block`
+  of, in the order of the text, a `VarSet` of each static variable with an
+  initializer (with `opt` for `static const ?<name>`), and the `Block` of
+  each static block, `static { <statements> }`; there is none if the class
+  has neither. `this` is a
   `VarRef` of `this`, and a class-side reference, `class.<name>` or
   `class.<name>(<args>)`, the getter call or method call on a `VarRef` of
   `class` (spanning the word) that `<x>.<name>` or `<x>.<name>(<args>)`

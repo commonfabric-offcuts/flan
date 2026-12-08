@@ -3,7 +3,6 @@ import { FabricClass, FabricUserClass, FabricUserObject }
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
-import { Evaluation } from '#p/Evaluation';
 import { FuncsExec } from '#p/FuncsExec';
 import { Variable } from '#x/Variable';
 
@@ -15,23 +14,23 @@ import { Variable } from '#x/Variable';
 
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
 
-/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
-
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * @typedef {{ name: string, opt: boolean, init: ?ExpressionExec }} VarExec
- * An instance variable, translated: its name, whether it may hold `void`,
- * and its initializer, or `null` for none.
+ * @typedef {{ name: string, opt: boolean }} VarExec
+ * An instance or static variable, translated: its name, and whether it may
+ * hold `void`.
  */
+
+/** @typedef {import('#p/VarSetExec').VarSetExec} VarSetExec */
 
 /**
  * @typedef {{ vars: ReadonlyArray<VarExec>, construct: ?FunctionExec,
  *   methods: ReadonlyArray<FunctionExec>,
  *   helpers: ReadonlyArray<FunctionExec> }} StaticsExec
- * A class's static members, translated: its static variables (each with no
- * initializer of its own), its static constructor (which assigns them) or
- * `null` for none, its static methods, and its static helper functions.
+ * A class's static members, translated: its static variables, its static
+ * constructor (which assigns them) or `null` for none, its static methods,
+ * and its static helper functions.
  */
 
 /**
@@ -59,12 +58,15 @@ import { Variable } from '#x/Variable';
  * bound to the object (and `class` to the class, if the objects' code
  * makes class-side references, `class.<name>`), each instance variable
  * bound to a variable (its slot, holding `void` until assigned), and the
- * helper functions; the
- * methods, each made in that environment, so bound to the object; then the
- * initializers, in order, and the constructor. What the parser checks of a
- * class (see `ClassChecks`) holds here: that each instance variable is
- * assigned exactly once, that nothing else assigns one, and that `this` is
- * not used before all are assigned.
+ * helper functions; the methods, each made in that environment, so bound to
+ * the object; then the constructor, which holds the initializers, as
+ * assignments before the rest of its body. A constructor which is the
+ * initializers alone, with no parameters, is run as those assignments, with
+ * no function made or called (its translation's `inits`), and `new` given
+ * arguments is then an error after they run, as for a class with no
+ * constructor. What the parser checks of a class (see `ClassChecks`) holds
+ * here: that each instance variable is assigned exactly once, that nothing
+ * else assigns one, and that `this` is not used before all are assigned.
  */
 export class ClassExec {
   /** @type {string} The class's name. */
@@ -72,6 +74,12 @@ export class ClassExec {
 
   /** @type {ReadonlyArray<VarExec>} The instance variables. */
   #vars;
+
+  /**
+   * @type {ReadonlyArray<VarSetExec>} The initializers run with no
+   * constructor function (see the class's doc), or none.
+   */
+  #inits;
 
   /** @type {?FunctionExec} The constructor, or `null` for none. */
   #construct;
@@ -111,6 +119,9 @@ export class ClassExec {
    *
    * @param {string} name The class's name.
    * @param {ReadonlyArray<VarExec>} vars The instance variables.
+   * @param {ReadonlyArray<VarSetExec>} inits The initializers run with no
+   *   constructor function (a constructor which is the initializers alone,
+   *   with no parameters), or none.
    * @param {?FunctionExec} construct The constructor, translated so that its
    *   parameters named like instance variables assign them, or `null` for
    *   none.
@@ -123,10 +134,11 @@ export class ClassExec {
    * @param {boolean} [usesClass] Whether its objects' code makes class-side
    *   references (`class.<name>`); `false` by default.
    */
-  constructor(name, vars, construct, methods, helpers, isFinal, span,
+  constructor(name, vars, inits, construct, methods, helpers, isFinal, span,
       statics = null, usesClass = false) {
     this.#name      = name;
     this.#vars      = Object.freeze([...vars]);
+    this.#inits     = Object.freeze([...inits]);
     this.#construct = construct;
     this.#methods   = Object.freeze([...methods]);
     this.#helpers   = (helpers.length === 0)
@@ -331,12 +343,8 @@ export class ClassExec {
 
     obj.setUp(slots, methods);
 
-    for (const v of this.#vars) {
-      if (v.init !== null) {
-        /** @type {Variable} */ (slots.get(v.name)).value = v.opt
-          ? v.init.evaluateElseNull(env)
-          : Evaluation.valueOf(v.init, env, ClassExec.#INIT_USE);
-      }
+    for (const init of this.#inits) {
+      init.execute(env);
     }
 
     if (this.#construct === null) {
@@ -365,9 +373,6 @@ export class ClassExec {
   //
   // Static members
   //
-
-  /** @type {string} The use of an initializer's value, for its error. */
-  static #INIT_USE = 'the value of an instance variable';
 
   /**
    * @type {WeakMap<Variable, { className: string, name: string }>} The

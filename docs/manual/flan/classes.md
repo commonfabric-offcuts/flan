@@ -91,11 +91,16 @@ its bare name, and is the object's own: a method of `p` reading `x` reads
 `p`'s `x`. A name declared nearer, such as a method's parameter, hides it,
 as a nearer declaration hides any variable.
 
-An initializer is evaluated as the object is made, before the constructor
-runs, in the order the instance variables are declared. It may use what is
-in scope around the class statement, and the instance variables declared
-before it which have initializers; not `this`, a helper function, or an
-instance variable without an initializer.
+An initializer is an assignment of its instance variable at the start of
+the [constructor](#the-constructor)'s body. It runs as the object is made,
+after the constructor's parameters are bound and before the rest of the
+constructor, in the order the instance variables are declared. It may use
+what is in scope around the class statement, and the instance variables
+assigned before it, by an earlier initializer or by a parameter of the
+constructor; not `this`, a helper function, or an instance variable not yet
+assigned. It does not name a parameter of the constructor which is not an
+instance variable: in the constructor's body, that name would refer to the
+parameter.
 
 Every instance variable is assigned exactly once, when the object is made,
 and never changes after:
@@ -110,19 +115,19 @@ variable.
 
 ## The constructor
 
-The constructor is what `new` runs on a fresh object, to assign the
-instance variables which have no initializer. It is written as a
+The constructor is what `new` runs on a fresh object, to assign its
+instance variables: the initializers first, then the constructor's own
+body. It is written as a
 function is, with `constructor` in place of `fn` and its name; it has no
 name, and is no method: nothing names it but `new`.
 
-A parameter of the constructor named like an instance variable without an
-initializer **is** that instance variable: the argument in its place
-assigns it, and nothing else in the constructor does.
-`constructor(x, y) {}` makes a `Point` of its arguments. A parameter named
-like an instance variable with an initializer is a syntax error; an
-optional one (`?x`, or a keyword parameter `x: ?x`) is that only for an
-instance variable declared `const ?x`. Any other parameter is the
-constructor's own, as a function's is, and no other declaration in the
+A parameter of the constructor named like an instance variable **is** that
+instance variable: the argument in its place assigns it, and nothing else in the
+constructor does. `constructor(x, y) {}` makes a `Point` of its arguments. A
+parameter named like an instance variable with an initializer assigns it twice,
+which is an error; an optional one (`?x`, or a keyword parameter `x: ?x`) is
+that only for an instance variable declared `const ?x`. Any other parameter is
+the constructor's own, as a function's is, and no other declaration in the
 constructor has an instance variable's name.
 
 The constructor's body assigns each other instance variable without an
@@ -564,11 +569,11 @@ class P {}
 
 ## Objects
 
-`new <class>(<args>)` calls the class's `op new` (its metaclass's method,
-which the class defines with its constructor), which makes a fresh
-object with an `iota` of its own named the class's name, assigns its
-instance variables (their initializers, then the constructor), and gives
-it. A class with no constructor takes no arguments.
+`new <class>(<args>)` calls the class's `op new` (its metaclass's method, which
+the class defines with its constructor), which makes a fresh object with an
+`iota` of its own named the class's name, assigns its instance variables (by the
+constructor's parameters, then the initializers, then the rest of the
+constructor), and gives it. A class with no constructor takes no arguments.
 
 An object of a class is an [object](../runtime/object.md): it is compared,
 ordered, and hashed by identity, equal only to itself. It has the
@@ -640,15 +645,19 @@ class Point {
 
 ## The AST
 
-A class statement is a [`Class`](./ast.md#class) node, among its block's
-`funcs` as a function statement is. Its static initialization is one
-function in it, its `staticConstructor`, in which each static variable's
-initializer is an assignment of the variable and each static block a block,
-in the order of the class's text; so `static const k = 1` and `static const
-k` with `static { k = 1 }` make the same node. An AST read as data (with the
-`flanCode` format's [AST reading](./ast.md#asts-from-data)) is checked for
-the rules above as a program's text is, each broken rule an error at its
-path.
+A class statement is a [`Class`](./ast.md#class) node, among its block's `funcs`
+as a function statement is. On each side, initializers are sugar for assignments
+in that side's constructor. The making of an object is one function in it, its
+`instanceConstructor`, whose body is each instance variable's initializer, as an
+assignment of the variable, in the order of the declarations, then the body of
+`constructor`; so `const x = 1` and `const x` with `constructor() { x = 1 }`
+make the same node. Its static initialization is one function in it, its
+`staticConstructor`, in which each static variable's initializer is an
+assignment of the variable and each static block a block, in the order of the
+class's text; so `static const k = 1` and `static const k` with `static { k = 1
+}` make the same node. An AST read as data (with the `flanCode` format's [AST
+reading](./ast.md#asts-from-data)) is checked for the rules above as a program's
+text is, each broken rule an error at its path.
 
 ## Errors
 
@@ -682,25 +691,19 @@ is broken:
   <count>.``, the count being `none`, `1 argument, positionally`, or `none
   or 1 argument, positionally`.
 * ``Cannot name helper function `<name>` like an instance variable.``
-* ``Cannot use `this` in an instance variable's initializer.`` (in an AST
-  read as data; in text, `this` there is the first error above)
-* ``Cannot use helper function `<name>` in an instance variable's
-  initializer.``
-* ``Cannot use instance variable `<name>` in an initializer before it has a
-  value.``
+* ``Cannot use `<name>` in an instance variable's initializer: the
+  constructor has a parameter of that name.``
 * ``Cannot assign to instance variable `<name>` outside the constructor.``
 * ``Instance variable `<name>` has no initializer, and no constructor
   assigns it.``
-* ``Cannot name constructor parameter `<name>` like an instance variable
-  with an initializer.``
 * ``Cannot bind instance variable `<name>` to an optional parameter:
   declare it `const ?<name>`.``
 * ``Instance variable `<name>` is not assigned on every path through the
   constructor.``
 * ``Cannot declare `<name>` in the constructor: it is an instance
   variable's name.``
-* ``Cannot assign instance variable `<name>`, which has an initializer.``
-* ``Cannot assign instance variable `<name>` twice.``
+* ``Cannot assign instance variable `<name>` twice.`` (an instance variable
+  with an initializer included)
 * ``Cannot assign instance variable `<name>` here: a constructor assigns
   one only in a statement of its body, or of a block of an `if` there.``
 * ``Cannot use `this` before every instance variable is assigned.``

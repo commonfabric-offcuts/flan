@@ -141,18 +141,6 @@ export class AstWalk {
           ...node.staticVars.map((/** @type {*} */ v) => v.name),
           ...node.staticFuncs.map((/** @type {*} */ f) => f.name)]);
 
-        for (let i = 0; i < node.instanceVars.length; i++) {
-          const { expr } = node.instanceVars[i];
-
-          if (expr !== undefined) {
-            const got = walk(expr, inner, 'instanceVars', i, 'expr');
-
-            if (got !== null) {
-              return got;
-            }
-          }
-        }
-
         const got = ((node.instanceConstructor === null)
           ? null
           : walk(node.instanceConstructor, inner, 'instanceConstructor'))

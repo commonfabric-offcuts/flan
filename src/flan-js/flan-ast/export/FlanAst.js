@@ -190,13 +190,8 @@ export class FlanAst {
       }
 
       case 'class': {
-        const mapVars = (/** @type {ReadonlyArray<*>} */ vars) =>
-          vars.map((v) => (v.expr === undefined)
-            ? v
-            : { ...v, expr: /** @type {*} */ (map(v.expr)) });
-
         return Class.of(node.name,
-          mapVars(node.instanceVars),
+          node.instanceVars,
           (node.instanceConstructor === null)
             ? null
             : /** @type {*} */ (map(node.instanceConstructor)),
@@ -205,7 +200,7 @@ export class FlanAst {
           span, node.isFinal, node.doc,
           node.hasStatics
             ? {
-              staticVars:    mapVars(node.staticVars),
+              staticVars:    node.staticVars,
               staticConstructor: (node.staticConstructor === null)
                 ? null
                 : /** @type {*} */ (map(node.staticConstructor)),

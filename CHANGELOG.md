@@ -20,6 +20,37 @@ Changelog
   name and no parameters holding the static variables' initializers (each a
   `VarSet` of its variable) and the static blocks (each a `Block`), in
   order; `staticVars` records no longer have `expr`.
+* **Instance variables' initializers are assignments in the constructor**,
+  as static variables' are in the static constructor. In the AST, a
+  `Class`'s `instanceConstructor` holds them: its body is a `Block` of a
+  `VarSet` of each instance variable with an initializer, in the order of
+  the declarations, whose `result` is the body of `constructor` (a class
+  with initializers and no `constructor` has a constructor of them alone);
+  `instanceVars` records no longer have `expr`, which the AST reader
+  rejects. An initializer now runs after the constructor's parameters are
+  bound, so it may use an instance variable a parameter assigns; it may not
+  name a parameter which is not an instance variable (``Cannot use `<name>`
+  in an instance variable's initializer: the constructor has a parameter
+  of that name.``). With a `constructor`, `new` given the wrong number of
+  arguments now fails before the initializers run. Errors which named
+  initializers are now those of any assignment in the constructor: ``Cannot
+  use `this` before every instance variable is assigned.`` (was ``... in an
+  instance variable's initializer.``), ``Cannot use helper function
+  `<name>` before every instance variable is assigned.`` (was ``... in an
+  instance variable's initializer.``), ``Cannot use instance variable
+  `<name>` before it is assigned.`` (was ``... in an initializer before it
+  has a value.``), and ``Cannot assign instance variable `<name>` twice.``,
+  for a parameter or an assignment of a variable with an initializer
+  (``Cannot name constructor parameter `<name>` like an instance variable
+  with an initializer.`` and ``Cannot assign instance variable `<name>`,
+  which has an initializer.`` are gone). A constructor which assigns an
+  instance variable on no path now gives ``Instance variable `<name>` has
+  no initializer, and no constructor assigns it.``, at the class. An
+  expression which produces `void` as the value of an instance or static
+  variable, in an initializer or any assignment in the constructor or the
+  static blocks, gives ``... as the value of an instance variable.`` (or
+  ``static variable``), where an assignment in the constructor's body gave
+  ``... as the value of an assignment.``
 * **A `Class` node's constructor is its field `instanceConstructor`**: the
   field of the `core.flan.ast.Class@1` pickle holding the constructor's
   `Function` was `construct`, and is now `instanceConstructor`, paired with

@@ -820,32 +820,30 @@ given as data too.
   operator (see [getters and
   operators](./classes.md#getters-and-operators)) which breaks that kind's
   rules. Located at the method.
-* ``Cannot use helper function `<name>` in an instance variable's
-  initializer.``, and ``Cannot use instance variable `<name>` in an
-  initializer before it has a value.`` -- an initializer's use of a helper
-  function, or of an instance variable which is not declared before it
-  with an initializer. (``Cannot use `this` in an instance variable's
-  initializer.`` is the AST reader's alone; in text, the first error above
-  is first.) Located at the use.
+* ``Cannot use `<name>` in an instance variable's initializer: the
+  constructor has a parameter of that name.`` -- an initializer's use of a
+  name which a parameter of the constructor declares and which is not an
+  instance variable (the initializer is an assignment at the start of the
+  constructor's body, where the name would refer to the parameter).
+  Located at the use.
 * ``Cannot assign to instance variable `<name>` outside the
   constructor.`` -- an assignment of an instance variable in a method or a
   helper function. Located at the assignment.
 * ``Instance variable `<name>` has no initializer, and no constructor
-  assigns it.`` -- a class with no constructor, and an instance variable
-  without an initializer. Located at the class statement.
-* ``Cannot name constructor parameter `<name>` like an instance variable
-  with an initializer.``, and ``Cannot bind instance variable `<name>` to
-  an optional parameter: declare it `const ?<name>`.`` -- a constructor's
-  parameter named like an instance variable it cannot be. Located at the
-  constructor.
+  assigns it.`` -- an instance variable without an initializer which no
+  parameter or assignment of the constructor assigns, or a class with no
+  constructor. Located at the class statement.
+* ``Cannot bind instance variable `<name>` to an optional parameter:
+  declare it `const ?<name>`.`` -- a constructor's optional parameter
+  named like an instance variable which may not hold `void`. Located at
+  the constructor.
 * ``Cannot declare `<name>` in the constructor: it is an instance
   variable's name.`` -- a declaration in the constructor (a `const`, a
   `let`, or a function statement) of an instance variable's name.
-* ``Cannot assign instance variable `<name>`, which has an
-  initializer.``, and ``Cannot assign instance variable `<name>`
-  twice.`` -- an assignment in the constructor of an instance variable
-  which its initializer, its parameter, or an assignment before it (on
-  some path) has assigned. Located at the assignment.
+* ``Cannot assign instance variable `<name>` twice.`` -- an assignment in
+  the constructor (an initializer included) of an instance variable which
+  its parameter, its initializer, or an assignment before it (on some
+  path) has assigned. Located at the assignment.
 * ``Cannot assign instance variable `<name>` here: a constructor assigns
   one only in a statement of its body, or of a block of an `if` there.``
   -- an assignment of an instance variable in the constructor anywhere
@@ -1000,8 +998,7 @@ keyword:
   an `if` whose value is not used.`` and the rest, above); located at the
   `Block`'s `result`, or at the `Call` or `Apply` of `break`.
 * A rule of a `Class` broken (see [classes](#classes)), with the message
-  the syntax error for the same class's text has, and ``Cannot use `this`
-  in an instance variable's initializer.``; located at the node the
+  the syntax error for the same class's text has; located at the node the
   syntax error is located at (a `VarSet`, a `VarRef`, a member's
   `Function`, the `Class` itself), or the nearest one with a path.
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance

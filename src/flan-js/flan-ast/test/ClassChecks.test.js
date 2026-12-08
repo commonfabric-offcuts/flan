@@ -28,9 +28,35 @@ const ctor  = (/** @type {Array<*>} */ params, /** @type {*} */ body) =>
   FunctionNode.of(null, params, body);
 const named = (/** @type {string} */ name, /** @type {*} */ body) =>
   FunctionNode.of(name, [], body);
+
+/**
+ * Makes a class's instance variables and constructor as the parser does
+ * from text: each variable given with an initializer (`expr`) is assigned
+ * by it at the start of the constructor's body, in order (with no
+ * constructor, the initializers are the constructor).
+ *
+ * @param {Array<*>} vars The variables, each with an optional `expr`.
+ * @param {*} construct The constructor, or `null` for none.
+ * @returns {[Array<*>, *]} The variables without `expr`, and the
+ *   constructor.
+ */
+const desugared = (vars, construct) => {
+  const sets = vars.filter((v) => v.expr !== undefined)
+    .map((v) => set(v.name, v.expr));
+  const bare = vars.map(({ expr: expr_unused, ...v }) => v);
+
+  if (sets.length === 0) {
+    return [bare, construct];
+  }
+
+  return [bare, (construct === null)
+    ? ctor([], block(sets))
+    : ctor(construct.params, block(sets, construct.expr))];
+};
+
 const cls   = (/** @type {Array<*>} */ vars, /** @type {*} */ construct,
     methods = [], funcs = []) =>
-  Class.of('C', vars, construct, methods, funcs);
+  Class.of('C', ...desugared(vars, construct), methods, funcs);
 
 /**
  * Gets the message of the first problem in a tree.
@@ -89,10 +115,16 @@ describe('ClassChecks.firstOf()', () => {
       cls([{ name: 'x' }, { name: 'y' }], ctor([],
         block([set('y', ref('x')), set('x', lit(1))]))), /`x` before/],
     ['an initializer using `this`',
-      cls([{ name: 'x', expr: ref('this') }], null), /`this` in an instance/],
+      cls([{ name: 'x', expr: ref('this') }], null), /`this` before/],
     ['an initializer using a later variable',
       cls([{ name: 'y', expr: ref('x') }, { name: 'x', expr: lit(1) }], null),
-      /before it has a value/],
+      /`x` before it is assigned/],
+    ['an initializer and a parameter alike',
+      cls([{ name: 'x', expr: lit(1) }], ctor([param('x')], block([]))),
+      /`x` twice/],
+    ['a variable no constructor assigns, with initializers',
+      cls([{ name: 'x', expr: lit(1) }, { name: 'y' }], null),
+      /`y` has no initializer, and no constructor assigns/],
     ['a method assigning',
       cls([{ name: 'x', expr: lit(1) }], null,
         [named('m', block([set('x', lit(2))]))]), /outside the constructor/],
@@ -104,9 +136,9 @@ describe('ClassChecks.firstOf()', () => {
     ['an optional parameter for a required variable',
       cls([{ name: 'x' }], ctor([param('x', 'opt')], block([]))),
       /`const \?x`/],
-    ['a parameter for an initialized variable',
-      cls([{ name: 'x', expr: lit(1) }], ctor([param('x')], block([]))),
-      /with an initializer/]
+    ['a variable with an initializer assigned again',
+      cls([{ name: 'x', expr: lit(1) }], ctor([], block([set('x', lit(2))]))),
+      /`x` twice/]
   ])('finds %s', (label_unused, root, message) => {
     expect(messageOf(root)).toMatch(message);
   });
@@ -199,7 +231,8 @@ describe('ClassChecks.firstOf(), of static members', () => {
    * @returns {Class} The class.
    */
   const sCls = (statics, vars = [], methods = [], funcs = []) =>
-    Class.of('C', vars, null, methods, funcs, null, false, null, statics);
+    Class.of('C', ...desugared(vars, null), methods, funcs, null, false,
+      null, statics);
   const sMethod = (/** @type {string} */ name, /** @type {Array<*>} */ params,
       /** @type {*} */ body = lit(1)) => FunctionNode.of(name, params, body);
 

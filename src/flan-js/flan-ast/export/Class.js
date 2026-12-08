@@ -5,18 +5,15 @@ import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
-/** @typedef {import('#x/Call').FlanExpression} FlanExpression */
-
 /** @typedef {import('#x/Function').Function} FlanFunction */
 
 /**
- * @typedef {{ name: string, opt?: boolean, expr?: FlanExpression,
- *   doc?: string }} MemberVar
- * One instance variable of a class: its name; whether it may hold `void`
- * (`const ?x`); its initializer, if it has one; and its doc comment's text,
- * if it has one and the parser kept it. A static variable (`static const`) is
- * the same, but never has an initializer here: its initializer, if it has
- * one, is an assignment in the class's static constructor.
+ * @typedef {{ name: string, opt?: boolean, doc?: string }} MemberVar
+ * One instance variable or static variable of a class: its name; whether
+ * it may hold `void` (`const ?x`); and its doc comment's text, if it has one
+ * and the parser kept it. Its initializer, if it has one, is an assignment
+ * in the class's constructor (`instanceConstructor`) or static constructor
+ * (`staticConstructor`).
  */
 
 /**
@@ -37,11 +34,14 @@ import { AstPayload } from '#p/AstPayload';
  * refer to each other. Its members:
  *
  * * Its instance variables (`instanceVars`), the `const` declarations of
- *   its body, each with an optional initializer: the state every object of
- *   the class has, named bare in the class's code.
+ *   its body: the state every object of the class has, named bare in the
+ *   class's code.
  * * Its constructor (`instanceConstructor`), a `Function` with no name, or
- *   none: what `new` runs on a fresh object. A parameter of it named like
- *   an instance variable without an initializer is that variable.
+ *   none: what `new` runs on a fresh object, which is its instance
+ *   variables' initializers (each an assignment of its variable, in the
+ *   order the variables are declared) and then the body of the class's
+ *   `constructor`, if it has one. A parameter of it named like an instance
+ *   variable is that variable.
  * * Its methods (`instanceMethods`), each a named `Function`: what its objects
  *   answer to, by name.
  * * Its helper functions (`instanceFuncs`), each a named `Function`:
@@ -71,8 +71,8 @@ import { AstPayload } from '#p/AstPayload';
  * staticVars?, staticConstructor?, staticMethods?, staticFuncs? }` (see the
  * manual's page on Flan AST types), whose `name` is a `symbol`; whose
  * `final`, the `boolean` `true`, is there only for a class declared
- * `final`; whose `instanceVars` are records `{ name, opt?, expr?, doc? }`
- * and `staticVars` records `{ name, opt?, doc? }`; and whose lists are there
+ * `final`; whose `instanceVars` and `staticVars` are records `{ name, opt?,
+ * doc? }`; and whose lists are there
  * only if not empty. Make one with {@link Class.of}.
  */
 export class Class extends FabricPickle {
@@ -172,10 +172,8 @@ export class Class extends FabricPickle {
         'Array<Function>, each named');
     }
 
-    const theVars       =
-      Class.#checkVars(instanceVars, 'instanceVars', true);
-    const theStaticVars =
-      Class.#checkVars(staticVars, 'statics.staticVars', false);
+    const theVars       = Class.#checkVars(instanceVars, 'instanceVars');
+    const theStaticVars = Class.#checkVars(staticVars, 'statics.staticVars');
     const theStaticMeth = Object.freeze([...staticMethods]);
     const theStaticFns  = Object.freeze([...staticFuncs]);
     const theMethods = Object.freeze([...instanceMethods]);
@@ -390,14 +388,11 @@ export class Class extends FabricPickle {
    *
    * @param {*} vars The variables.
    * @param {string} argName The name of the argument, for an error.
-   * @param {boolean} allowsExpr Whether each may have an initializer (as an
-   *   instance variable may, and a static variable may not).
    * @returns {ReadonlyArray<MemberVar>} The same, checked and frozen.
    */
-  static #checkVars(vars, argName, allowsExpr) {
-    const what = 'array of `{ name: string, opt?: boolean, '
-      + `${allowsExpr ? 'expr?: expression, ' : ''}doc?: string }\`, no `
-      + 'name twice';
+  static #checkVars(vars, argName) {
+    const what = 'array of `{ name: string, opt?: boolean, doc?: string }`, '
+      + 'no name twice';
 
     if (!Array.isArray(vars)) {
       throw FlanArgError.mustBe(argName, what);
@@ -410,8 +405,7 @@ export class Class extends FabricPickle {
 
       if ((typeof name !== 'string') || names.has(name)
           || ((opt !== undefined) && (typeof opt !== 'boolean'))
-          || ((expr !== undefined)
-            && (!allowsExpr || !AstPayload.isExpression(expr)))
+          || (expr !== undefined)
           || ((doc !== undefined) && (typeof doc !== 'string'))) {
         throw FlanArgError.mustBe(argName, what);
       }
@@ -425,10 +419,6 @@ export class Class extends FabricPickle {
         checked.opt = true;
       }
 
-      if (expr !== undefined) {
-        checked.expr = expr;
-      }
-
       if (doc !== undefined) {
         checked.doc = doc;
       }
@@ -439,7 +429,7 @@ export class Class extends FabricPickle {
 
   /**
    * Makes the value of a class's `instanceVars` or `staticVars` field: an
-   * `array` of records `{ name, opt?, expr?, doc? }`.
+   * `array` of records `{ name, opt?, doc? }`.
    *
    * @param {ReadonlyArray<MemberVar>} vars The variables.
    * @returns {import('@this/data-model').FabricArray} The value.
@@ -451,10 +441,6 @@ export class Class extends FabricPickle {
 
       if (v.doc !== undefined) {
         varFields.push(['doc', AstPayload.string(v.doc)]);
-      }
-
-      if (v.expr !== undefined) {
-        varFields.push(['expr', v.expr]);
       }
 
       varFields.push(['name', AstPayload.symbol(v.name)]);

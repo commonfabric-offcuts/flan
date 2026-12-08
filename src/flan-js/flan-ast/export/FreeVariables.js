@@ -127,12 +127,6 @@ export class FreeVariables {
           ...node.staticVars.map((v) => v.name),
           ...node.staticFuncs.map((f) => /** @type {string} */ (f.name))]);
 
-        for (const v of node.instanceVars) {
-          if (v.expr !== undefined) {
-            inner.#add(v.expr);
-          }
-        }
-
         for (const ctor of [node.instanceConstructor,
           node.staticConstructor]) {
           if (ctor !== null) {

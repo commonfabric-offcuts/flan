@@ -87,7 +87,18 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        instanceVars: [ { name: @x, expr: #core.flan.ast.VarRef@1 { name: @this } } ]
+        instanceVars: [ { name: @x } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @x,
+                expr: #core.flan.ast.VarRef@1 { name: @this }
+              }
+            ]
+          }
+        }
       }
     ],
     statements: []
@@ -101,7 +112,18 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        instanceVars: [ { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } } ],
+        instanceVars: [ { name: @x } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @x,
+                expr: #core.flan.ast.Literal@1 { value: 1 }
+              }
+            ]
+          }
+        },
         instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @m,
@@ -138,7 +160,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
-        instanceVars: [ { name: @h, expr: #core.flan.ast.Literal@1 { value: 1 } } ],
+        instanceVars: [ { name: @h } ],
         instanceFuncs: [
           #core.flan.ast.Function@1 {
             name: @h,
@@ -146,6 +168,20 @@ fval1: #core.flan.ast.Program@1 {
             expr: #core.flan.ast.Literal@1 { value: 1 }
           }
         ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+instanceExpr.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        instanceVars: [ { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } } ]
       }
     ],
     statements: []
@@ -161,11 +197,34 @@ $ flan --debug-ast small.flan
         final: true,
         instanceConstructor: #core.flan.ast.Function@1 {
           expr: #core.flan.ast.Block@1 {
-            span: {
-              length: 2,
-              start: 59
+            result: #core.flan.ast.Block@1 {
+              span: {
+                length: 2,
+                start: 59
+              },
+              statements: []
             },
-            statements: []
+            span: {
+              length: 17,
+              start: 44
+            },
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                expr: #core.flan.ast.Literal@1 {
+                  span: {
+                    length: 1,
+                    start: 39
+                  },
+                  value: 2
+                },
+                name: @y,
+                opt: true,
+                span: {
+                  length: 12,
+                  start: 28
+                }
+              }
+            ]
           },
           params: [
             {
@@ -217,13 +276,6 @@ $ flan --debug-ast small.flan
             name: @x
           },
           {
-            expr: #core.flan.ast.Literal@1 {
-              span: {
-                length: 1,
-                start: 39
-              },
-              value: 2
-            },
             name: @y,
             opt: true
           }
@@ -260,14 +312,14 @@ hi
 $ flan unassigned.fval1
 --
 stderr:
-unassigned.fval1: At `body.funcs[0].instanceConstructor`: Instance variable `x` is not assigned on every path through the constructor.
+unassigned.fval1: At `body.funcs[0]`: Instance variable `x` has no initializer, and no constructor assigns it.
 --
 exit 1
 
 $ flan thisInit.fval1
 --
 stderr:
-thisInit.fval1: At `body.funcs[0].instanceVars[0].expr`: Cannot use `this` in an instance variable's initializer.
+thisInit.fval1: At `body.funcs[0].instanceConstructor.expr.statements[0].expr`: Cannot use `this` before every instance variable is assigned.
 --
 exit 1
 
@@ -282,6 +334,13 @@ $ flan falseFinal.fval1
 --
 stderr:
 falseFinal.fval1: At `body.funcs[0].final`: Expected `true` (or no such field); got `false`.
+--
+exit 1
+
+$ flan instanceExpr.fval1
+--
+stderr:
+instanceExpr.fval1: At `body.funcs[0].instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class's `instanceConstructor`); got a value of type `pickle`.
 --
 exit 1
 

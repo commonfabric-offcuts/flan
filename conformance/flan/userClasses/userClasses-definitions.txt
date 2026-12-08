@@ -213,9 +213,10 @@ new Q(4).both()
 
 #
 # A class's instance variables are assigned once each: by a parameter of the
-# constructor named like one, by an initializer (in order, each using those
-# before it), or by an assignment in the constructor, on every path through
-# it. A path which throws need not assign them.
+# constructor named like one, by an initializer (an assignment at the start
+# of the constructor's body, after the parameters are bound, in order, each
+# using those assigned before it), or by an assignment in the constructor,
+# on every path through it. A path which throws need not assign them.
 #
 
 $ fvi --no-read --load-from=point.flan --write-format=compact
@@ -225,6 +226,13 @@ $ fvi --no-read --load-from=point.flan --write-format=compact
 $ fvi --no-read --load-from=initializers.flan --write-format=compact
 [@a,10,100,@none]
 [@b,10,100,@big]
+--
+
+$ flan --eval 'class P { const b; const a = b * 2; constructor(b) {} public both() => [a, b] }; => new P(4).both()'
+[
+  8,
+  4
+]
 --
 
 $ fvi --no-read --load-from=paths.flan --write-format=compact

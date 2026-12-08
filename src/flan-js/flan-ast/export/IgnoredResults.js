@@ -371,18 +371,6 @@ export class IgnoredResults {
           inner = { name: v.name, entry: null, parent: inner };
         }
 
-        for (let i = 0; i < node.instanceVars.length; i++) {
-          const { expr } = node.instanceVars[i];
-
-          if (expr !== undefined) {
-            const found = visit(expr, null, inner, 'instanceVars', i, 'expr');
-
-            if (found !== null) {
-              return found;
-            }
-          }
-        }
-
         return ((node.instanceConstructor === null)
           ? null
           : visit(node.instanceConstructor, null, inner,
