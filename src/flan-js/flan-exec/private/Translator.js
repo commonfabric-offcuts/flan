@@ -114,6 +114,14 @@ export class Translator {
   #stateRefs = new WeakMap();
 
   /**
+   * @type {WeakSet<VarSet>} The assignments which are static variables'
+   * initializers (the statements of a class's static constructor's body
+   * which assign its static variables), noted as each class is translated,
+   * whose errors say so.
+   */
+  #staticInits = new WeakSet();
+
+  /**
    * Constructs an instance.
    *
    * @param {ImportSources} sources The import resolution, which gives the
@@ -673,6 +681,18 @@ export class Translator {
         /** @type {FunctionExec} */ (this.translateExpression(f, path)));
     const methods = functionsOf(node.instanceMethods);
     const helpers = functionsOf(node.instanceFuncs);
+    const staticBody = node.staticConstructor?.expr ?? null;
+
+    if (staticBody?.kind === 'block') {
+      const names = new Set(node.staticVars.map((v) => v.name));
+
+      for (const st of /** @type {*} */ (staticBody).statements) {
+        if ((st.kind === 'varSet') && names.has(st.name)) {
+          this.#staticInits.add(st);
+        }
+      }
+    }
+
     const statics = node.hasStatics
       ? {
         vars: node.staticVars.map((v) => ({
@@ -765,7 +785,10 @@ export class Translator {
         return new VarSetExec(statement.name,
           this.translateExpression(
             statement.expr, setSpan?.path ?? path),
-          setSpan, statement.opt);
+          setSpan, statement.opt,
+          this.#staticInits.has(statement)
+            ? Translator.#STATIC_INIT_USE
+            : null);
       }
 
       return this.translateExpression(statement, path);
@@ -781,6 +804,12 @@ export class Translator {
    * named like an instance variable is bound under (unwritable as a name).
    */
   static #PARAM_PREFIX = 'param ';
+
+  /**
+   * @type {string} What a static variable's initializer's value is for, in
+   * the error for an expression which produces none.
+   */
+  static #STATIC_INIT_USE = 'the value of a static variable';
 
   /**
    * Adds the entries of a record literal, as plain keyword arguments of

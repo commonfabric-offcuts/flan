@@ -15,9 +15,7 @@ Changelog
   variable read before it is assigned is now ``Cannot use static variable
   `<name>` before it is assigned.`` (it was ``... in an initializer before
   it has a value.``); an assignment of one outside a static block is
-  ``Cannot assign to static variable `<name>` outside a static block.``;
-  and an initializer which produces `void` for a static variable which may
-  not hold it is reported as an assignment's value, as an assignment's is.
+  ``Cannot assign to static variable `<name>` outside a static block.``.
   In the AST, a `Class` has a `staticConstructor`, a `Function` with no
   name and no parameters holding the static variables' initializers (each a
   `VarSet` of its variable) and the static blocks (each a `Block`), in

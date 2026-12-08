@@ -30,6 +30,12 @@ export class VarSetExec {
   #span;
 
   /**
+   * @type {string} What the value is for, with its article, in the error for
+   * an expression which produces none.
+   */
+  #use;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} name The name assigned.
@@ -38,12 +44,16 @@ export class VarSetExec {
    *   with any path it inherits filled in, or `null` if it has none.
    * @param {boolean} [opt] Whether the assignment may give the variable
    *   `void` (`false` by default).
+   * @param {?string} [use] What the value is for, with its article, in the
+   *   error for an expression which produces none, or `null` (the default)
+   *   for an assignment's.
    */
-  constructor(name, expr, span, opt = false) {
+  constructor(name, expr, span, opt = false, use = null) {
     this.#name = name;
     this.#expr = expr;
     this.#span = span;
     this.#opt  = opt;
+    this.#use  = use ?? VarSetExec.#VALUE_USE;
     Object.freeze(this);
   }
 
@@ -76,7 +86,7 @@ export class VarSetExec {
       } else {
         const use = this.#opt
           ? VarSetExec.#NOT_OPT_USE
-          : VarSetExec.#VALUE_USE;
+          : this.#use;
 
         variable.value = Evaluation.valueOf(this.#expr, env, use);
       }
