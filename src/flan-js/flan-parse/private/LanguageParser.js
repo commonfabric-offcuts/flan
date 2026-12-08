@@ -3125,7 +3125,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     if ((varInit.length !== 0) && (construct !== null)) {
-      this.#checkInitializersNotCaptured(varInit, construct, vars);
+      this.#checkInitializerNames(varInit, construct, vars);
     }
 
     let instanceCtor = construct;
@@ -3159,22 +3159,33 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Checks that no instance variable's initializer names a parameter of the
-   * class's `constructor` which is not an instance variable. The
-   * initializers are the first statements of the constructor's body, where
-   * such a name would mean the parameter, not what it means where the
-   * initializer is written.
+   * Checks the names an instance variable's initializer uses which are
+   * parameters of the class's `constructor`. The initializers are the first
+   * statements of the constructor's body, so in the AST such a name means the
+   * parameter, or the instance variable the parameter assigns; in the text,
+   * neither is what the name means where the initializer is written.
+   *
+   * * A parameter which is not an instance variable may not be used: the
+   *   name would mean the parameter, not what it means where the initializer
+   *   is written.
+   * * An instance variable which the constructor assigns may not be used: in
+   *   the text, an initializer uses only the instance variables whose
+   *   initializers come before it. (Instance variables which the
+   *   constructor's body assigns are already refused, by `ClassChecks`, as
+   *   used before they are assigned; one which a parameter assigns is
+   *   assigned before the initializers run, and only the text refuses it.)
    *
    * @param {ReadonlyArray<VarSet>} inits The initializers, as assignments.
    * @param {FlanFunction} construct The `constructor`, as parsed.
-   * @param {ReadonlyArray<*>} vars The instance variables without
-   *   initializers.
+   * @param {ReadonlyArray<*>} vars The instance variables, all of them.
    */
-  #checkInitializersNotCaptured(inits, construct, vars) {
-    const ivarNames = new Set([...vars.map((v) => v.name),
-      ...inits.map((v) => v.name)]);
+  #checkInitializerNames(inits, construct, vars) {
+    const initNames = new Set(inits.map((v) => v.name));
+    const ivarNames = new Set(vars.map((v) => v.name));
+    // A parameter named like an instance variable with an initializer is
+    // `ClassChecks`'s to refuse (as assigning it twice).
     const params    = new Set(construct.params
-      .map((p) => p.name).filter((n) => !ivarNames.has(n)));
+      .map((p) => p.name).filter((n) => !initNames.has(n)));
 
     if (params.size === 0) {
       return;
@@ -3182,12 +3193,22 @@ export class LanguageParser extends LanguageValueParser {
 
     for (const init of inits) {
       for (const ref of FreeVariables.occurrencesOf(init.expr)) {
-        if (params.has(ref.name)) {
-          throw FlanSyntaxError.classRule(`Cannot use \`${ref.name}\` in an `
-            + 'instance variable\'s initializer: the constructor has a '
-            + 'parameter of that name.',
-          this.locationOfSpan(/** @type {*} */ (ref.span ?? init.span)));
+        const name = ref.name;
+
+        if (!params.has(name)) {
+          continue;
         }
+
+        const location =
+          this.locationOfSpan(/** @type {*} */ (ref.span ?? init.span));
+
+        throw ivarNames.has(name)
+          ? FlanSyntaxError.classRule('Cannot use instance variable '
+            + `\`${name}\` in an initializer: only the constructor `
+            + 'assigns it.', location)
+          : FlanSyntaxError.classRule(`Cannot use \`${name}\` in an `
+            + 'instance variable\'s initializer: the constructor has a '
+            + 'parameter of that name.', location);
       }
     }
   }

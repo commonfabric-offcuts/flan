@@ -63,6 +63,58 @@ fval1: #core.flan.ast.Program@1 {
 }
 --
 
+paramFirst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @stdout } ]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        instanceVars: [ { name: @b }, { name: @a } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [ { kind: @required, name: @b } ],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @a,
+                expr: #core.flan.ast.VarRef@1 { name: @b }
+              }
+            ]
+          }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @show,
+            params: [],
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @stdout },
+              name: @printStr,
+              args: [ #core.flan.ast.VarRef@1 { name: @a } ]
+            }
+          }
+        ]
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.Apply@1 {
+          target: #core.flan.ast.VarRef@1 { name: @P },
+          name: @"op new",
+          args: #core.flan.ast.Literal@1 { value: ["hi\n"] }
+        },
+        name: @show,
+        args: []
+      }
+    ]
+  }
+}
+--
+
 unassigned.fval1:
 fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
@@ -302,6 +354,18 @@ $ flan --debug-ast small.flan
 --
 
 $ flan good.fval1
+hi
+--
+
+#
+# In an AST, a constructor's parameters are bound before the statements of
+# its body, so an assignment there (which is what an initializer becomes)
+# may use an instance variable a parameter assigns. The text of a class
+# cannot say this: there an initializer uses only the instance variables
+# whose initializers come before it.
+#
+
+$ flan paramFirst.fval1
 hi
 --
 

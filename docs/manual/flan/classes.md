@@ -96,11 +96,18 @@ the [constructor](#the-constructor)'s body. It runs as the object is made,
 after the constructor's parameters are bound and before the rest of the
 constructor, in the order the instance variables are declared. It may use
 what is in scope around the class statement, and the instance variables
-assigned before it, by an earlier initializer or by a parameter of the
-constructor; not `this`, a helper function, or an instance variable not yet
-assigned. It does not name a parameter of the constructor which is not an
-instance variable: in the constructor's body, that name would refer to the
-parameter.
+whose initializers come before it in the text. It may not use `this`, a
+helper function, or any other instance variable, including one which the
+constructor assigns, by a parameter or in its body, wherever the
+constructor is written. It does not name a parameter of the constructor
+which is not an instance variable: in the constructor's body, that name
+would refer to the parameter.
+
+The rule on the constructor's instance variables is a rule of the text. In
+an AST, the constructor's parameters are bound before the assignments the
+initializers become, so an AST read as data may have one of those
+assignments use an instance variable which a parameter assigns (see [the
+AST](#the-ast)).
 
 Every instance variable is assigned exactly once, when the object is made,
 and never changes after:
@@ -657,7 +664,10 @@ assignment of the variable and each static block a block, in the order of the
 class's text; so `static const k = 1` and `static const k` with `static { k = 1
 }` make the same node. An AST read as data (with the `flanCode` format's [AST
 reading](./ast.md#asts-from-data)) is checked for the rules above as a program's
-text is, each broken rule an error at its path.
+text is, each broken rule an error at its path, except the rule that an
+initializer uses no instance variable which the constructor assigns: the AST
+has no initializers as such, and its constructor's parameters are bound before
+its body's statements.
 
 ## Errors
 
@@ -693,6 +703,8 @@ is broken:
 * ``Cannot name helper function `<name>` like an instance variable.``
 * ``Cannot use `<name>` in an instance variable's initializer: the
   constructor has a parameter of that name.``
+* ``Cannot use instance variable `<name>` in an initializer: only the
+  constructor assigns it.``
 * ``Cannot assign to instance variable `<name>` outside the constructor.``
 * ``Instance variable `<name>` has no initializer, and no constructor
   assigns it.``

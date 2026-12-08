@@ -153,17 +153,45 @@ program:1:18: Cannot declare `class`: it is a reserved word.
 exit 1
 
 #
-# Initializers are assignments at the start of the constructor's body,
-# after its parameters are bound: they use only the instance variables
-# assigned before them (by earlier initializers or by parameters), and no
-# helper function; and they name no parameter of the constructor which is
-# not an instance variable.
+# An initializer uses only the instance variables whose initializers come
+# before it in the text, and no helper function. It uses no instance
+# variable which the constructor assigns, by a parameter or in its body,
+# wherever the constructor is written. It names no parameter of the
+# constructor which is not an instance variable.
 #
 
 $ flan --eval 'class A { const y = x; const x = 1 }'
 --
 stderr:
 program:1:21: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { const x; const y = x * 2; constructor(x) {} }'
+--
+stderr:
+program:1:30: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(x) {}; const y = x * 2 }'
+--
+stderr:
+program:1:49: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { const x; const y = (fn () => x)(); constructor(x) {} }'
+--
+stderr:
+program:1:40: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { const x; const y = x; constructor() { x = 1 } }'
+--
+stderr:
+program:1:30: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 

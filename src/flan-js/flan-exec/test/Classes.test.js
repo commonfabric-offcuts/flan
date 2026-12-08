@@ -268,10 +268,34 @@ describe('class statements, parsed', () => {
     ['class A { const x = 1; public x() => 1 }', /like an instance variable/],
     ['class A { public hash() => 1 }', /every object has/],
     ['class A { const x; constructor(x) { return } }', /`return` in a constructor/],
+    ['class A { const x; const y = x; constructor(x) {} }',
+      /instance variable `x` in an initializer: only the constructor/],
+    ['class A { const x; constructor(x) {}; const y = x }',
+      /instance variable `x` in an initializer: only the constructor/],
+    ['class A { const x; const y = (fn () => x)(); constructor(x) {} }',
+      /instance variable `x` in an initializer: only the constructor/],
+    ['const n = 1; class A { const y = n; constructor(n) {} }',
+      /`n` in an instance variable's initializer/],
     ['const c = class A {}', /`class` except/]
   ])('reject `%s`', (text, message) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
+  });
+});
+
+describe('initializers, in text', () => {
+  test('use the instance variables whose initializers come before them', () => {
+    expect(runJs(
+      'class P { const b = 4; const a = b * 2; constructor(c) {}; '
+      + 'public both() => [a, b] }; => new P(0).both()'))
+      .toStrictEqual([8n, 4n]);
+  });
+
+  test('may use a name a nested function\'s parameter shadows', () => {
+    expect(runJs(
+      'class P { const b; const a = (fn (b) => b)(5); constructor(b) {}; '
+      + 'public both() => [a, b] }; => new P(1).both()'))
+      .toStrictEqual([5n, 1n]);
   });
 });
 

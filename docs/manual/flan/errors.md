@@ -826,6 +826,14 @@ given as data too.
   instance variable (the initializer is an assignment at the start of the
   constructor's body, where the name would refer to the parameter).
   Located at the use.
+* ``Cannot use instance variable `<name>` in an initializer: only the
+  constructor assigns it.`` -- an initializer's use (directly, or in a
+  function inside it) of an instance variable which a parameter of the
+  constructor assigns. An initializer uses only the instance variables
+  whose initializers come before it in the text. A rule of the text alone:
+  an AST read as data may have the assignment an initializer becomes use
+  such a variable, since the constructor's parameters are bound before its
+  body's statements. Located at the use.
 * ``Cannot assign to instance variable `<name>` outside the
   constructor.`` -- an assignment of an instance variable in a method or a
   helper function. Located at the assignment.

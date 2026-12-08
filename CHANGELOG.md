@@ -28,12 +28,16 @@ Changelog
   with initializers and no `constructor` has a constructor of them alone);
   `instanceVars` records no longer have `expr`, which the AST reader
   rejects. An initializer now runs after the constructor's parameters are
-  bound, so it may use an instance variable a parameter assigns; it may not
-  name a parameter which is not an instance variable (``Cannot use `<name>`
-  in an instance variable's initializer: the constructor has a parameter
-  of that name.``). With a `constructor`, `new` given the wrong number of
-  arguments now fails before the initializers run. Errors which named
-  initializers are now those of any assignment in the constructor: ``Cannot
+  bound. In the text, an initializer still uses only the instance variables
+  whose initializers come before it: a use of one which a parameter assigns
+  is ``Cannot use instance variable `<name>` in an initializer: only the
+  constructor assigns it.`` (an AST read as data may have such a use). An
+  initializer may not name a parameter which is not an instance variable
+  (``Cannot use `<name>` in an instance variable's initializer: the
+  constructor has a parameter of that name.``). With a `constructor`,
+  `new` given the wrong number of arguments now fails before the
+  initializers run. Errors which named initializers are now those of any
+  assignment in the constructor: ``Cannot
   use `this` before every instance variable is assigned.`` (was ``... in an
   instance variable's initializer.``), ``Cannot use helper function
   `<name>` before every instance variable is assigned.`` (was ``... in an
