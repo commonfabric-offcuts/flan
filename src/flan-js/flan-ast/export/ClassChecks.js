@@ -741,7 +741,13 @@ export class ClassChecks {
       while (proto !== null) {
         for (const key of Object.getOwnPropertyNames(proto)) {
           if (key.startsWith(ClassChecks.#MEMBER_PREFIX)) {
-            names.add(key.slice(ClassChecks.#MEMBER_PREFIX.length));
+            // A getter's name is its own, without `get `: `get class` takes
+            // `class`.
+            const name = key.slice(ClassChecks.#MEMBER_PREFIX.length);
+
+            names.add(name.startsWith(ClassChecks.#GETTER_PREFIX)
+              ? name.slice(ClassChecks.#GETTER_PREFIX.length)
+              : name);
           }
         }
 
@@ -756,6 +762,9 @@ export class ClassChecks {
 
   /** @type {string} The prefix of the members of the model protocol. */
   static #MEMBER_PREFIX = '_model_';
+
+  /** @type {string} The prefix of a getter's name in the model protocol. */
+  static #GETTER_PREFIX = 'get ';
 
   static {
     Object.freeze(this);

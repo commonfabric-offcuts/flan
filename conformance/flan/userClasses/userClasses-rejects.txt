@@ -135,6 +135,10 @@ exit 1
 
 $ flan --eval 'class A { public iota() => 1 }'
 --
+stderr:
+program:1:11: Cannot define method `iota`: every object has a method of that name.
+--
+exit 1
 
 #
 # A method's name is no reserved word, as no function's is.
