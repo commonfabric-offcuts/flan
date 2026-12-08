@@ -69,7 +69,7 @@ expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr | tryExpr | throwExpr
 operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
-                 | sum | bitwise | coercion
+                 | sum | bitwise | coercion | instanceTest
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 namedBlock     ::= "block" identifier block
 namedBreak     ::= "break" identifier "=>" (result | "void")
@@ -91,9 +91,9 @@ keywordParam   ::= identifier ":" "?"? identifier
                  | ":" "?"? identifier
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
-conjunct       ::= comparison | operand
+conjunct       ::= comparison | instanceTest | operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
-                 | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>" | "instanceof"
+                 | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
 sum            ::= product (("+" | "-") product)+ | product ("*" | "/" | "%") power
                  | postfixed "**" power
 product        ::= power | product ("*" | "/" | "%") power
@@ -104,6 +104,7 @@ bitXor         ::= bitAnd ("^" bitAnd)*
 bitAnd         ::= shift ("&" shift)*
 shift          ::= operand (("<<" | ">>") operand)*
 coercion       ::= operand ("as" operand)+
+instanceTest   ::= operand "instanceof" operand
 operand        ::= prefixOp operand | postfixed | postfixed "?"
 prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
@@ -182,7 +183,9 @@ A `comparison` has one
 second
 `operand` (but a [boolean operator](./operators.md#boolean-operators) may,
 making the
-comparison a `conjunct`). A `logical` has at least one `&&` or `||`, `&&`
+comparison a `conjunct`). An `instanceTest` has one `instanceof`, and,
+as for a `comparison`, no operator but a boolean one follows its second
+`operand`. A `logical` has at least one `&&` or `||`, `&&`
 binding tighter, each joining from the left; `&&` and `||` are each one
 token. Each `comparisonOp` and `prefixOp` is one token, and a `!`
 directly followed by `=` is the `comparisonOp` `!=`. A `sum` has at least
@@ -197,8 +200,10 @@ each level joining from the left; `<<`, `>>`, `&`, `^`, and `|` are each
 one token, the longest that matches (`&&` and `||` before `&` and `|`,
 `<<` before `<=` and `<`, `>>` before `>=` and `>`, and a `compoundOp`
 before the operator it begins with). A `coercion` has at
-least one `as`, each joining from the left; `as` is a reserved word, and no
-`operand`. A `+` or `-` directly
+least one `as`, each joining from the left. A `coercion` and an
+`instanceTest` are the [class-operand
+cluster](./operators.md#operator-clusters)'s forms; `as` and `instanceof`
+are reserved words, and no `operand`. A `+` or `-` directly
 after the end of an `operand`
 is the binary operator; otherwise, directly before a digit, a `.` and a
 digit, or the word `infinity` or `nan`, it is the sign of a number, part of

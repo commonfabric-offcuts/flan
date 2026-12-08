@@ -1817,12 +1817,14 @@ export class LanguageParser extends LanguageValueParser {
    * can come to bind tighter than another by how this is written.)
    *
    * A chain of `??` is a `void` wrangler ({@link VoidWrangler}); a chain of
-   * comparison and boolean operators makes calls and `if`s by their
+   * boolean operators, with comparisons or `instanceof`s as their operands,
+   * or one comparison or `instanceof` alone, makes calls and `if`s by their
    * precedence ({@link #parseLogical}); and a chain of arithmetic operators,
-   * or of bitwise ones, makes calls by their precedence
-   * ({@link #parseLeveled}). Comparison
-   * operators are the one cluster whose operators may stand in another's
-   * chain: a comparison is an operand of `&&` and `||` as it stands.
+   * or of bitwise ones, or of `as`, makes calls by their precedence
+   * ({@link #parseLeveled}). A comparison operator, and `instanceof` of the
+   * class-operand cluster, are the operators which may stand in another
+   * cluster's chain: their forms are operands of `&&` and `||` as they stand
+   * (see {@link #isConjunct}).
    *
    * A prefix operator's form is in no cluster, and may be an operand of a
    * comparison as it stands. Before a `??`, though, it must be in
@@ -1842,15 +1844,18 @@ export class LanguageParser extends LanguageValueParser {
   #parseOperatorChain(first, inList, closer, commaEnds) {
     const operator = /** @type {string} */ (first.operator);
 
+    if (LanguageParser.#isConjunct(operator)) {
+      return this.#parseLogical(first, inList, closer, commaEnds);
+    }
+
     switch (LanguageParser.#BINARY_OPERATORS.get(operator)?.cluster) {
-      case 'boolean':
-      case 'comparison': {
+      case 'boolean': {
         return this.#parseLogical(first, inList, closer, commaEnds);
       }
 
       case 'arithmetic':
       case 'bitwise':
-      case 'coercion': {
+      case 'classOperand': {
         return this.#parseLeveled(first, inList, closer, commaEnds);
       }
     }
@@ -1919,22 +1924,25 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of an expression whose first operand ended at a
-   * comparison or boolean operator: the operators and operands that follow,
-   * each operator a comparison operator or one of `&&` and `||`, joined by
-   * precedence: comparisons binding tightest, then `&&`, then `||`, the last
-   * two from the left. Comparison operators do not chain: two with only an
-   * operand between them (`a == b == c`) is a syntax error, as is an
-   * operator of another cluster.
+   * comparison operator, `instanceof`, or a boolean operator: the operators
+   * and operands that follow, each operator a comparison operator,
+   * `instanceof`, or one of `&&` and `||`, joined by precedence: comparisons
+   * and `instanceof` binding tightest, then `&&`, then `||`, the last two
+   * from the left. Two comparisons or `instanceof`s with only an operand
+   * between them are a syntax error: a chain, of two comparisons
+   * (`a == b == c`) or two `instanceof`s, or else a mix of the two clusters
+   * (`x instanceof C == true`). An operator of another cluster (`as`
+   * included) is a syntax error too.
    *
-   * A comparison makes a call of the intrinsics object's method the operator
-   * names, which is how the manual defines the form: `a :==: b` is
-   * `intrinsics."infix :==:"(a, b)`, but with the intrinsics object itself
-   * as the target (an `Intrinsics` node), not a variable. `&&` and `||` make
-   * `If`s, which both evaluate only what they need and require a `boolean`
-   * on each side: `a && b` is `if (a) { if (b) { true } else { false } }
-   * else { false }`, and `a || b` is `if (a) { true } else { if (b) { true }
-   * else { false } }`. Each node's span covers its two operands and the
-   * operator.
+   * A comparison or `instanceof` makes a call of the intrinsics object's
+   * method the operator names, which is how the manual defines the form:
+   * `a :==: b` is `intrinsics."infix :==:"(a, b)`, but with the intrinsics
+   * object itself as the target (an `Intrinsics` node), not a variable.
+   * `&&` and `||` make `If`s, which both evaluate only what they need and
+   * require a `boolean` on each side: `a && b` is `if (a) { if (b) { true }
+   * else { false } } else { false }`, and `a || b` is `if (a) { true } else
+   * { if (b) { true } else { false } }`. Each node's span covers its two
+   * operands and the operator.
    *
    * @param {ParsedExpression & { operator: ?string }} first The first
    *   operand, as {@link #parseOperand} returned it, with its operator.
@@ -1957,15 +1965,27 @@ export class LanguageParser extends LanguageValueParser {
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
       const { location } = this._prot_next();
-      const cluster      = operators.get(operand.operator)?.cluster;
+      const operator     = operand.operator;
+      const conjunct     = LanguageParser.#isConjunct(operator);
+      const previous     = (ops.length === 0) ? null : ops[ops.length - 1];
 
-      if ((cluster !== 'comparison') && (cluster !== 'boolean')) {
-        throw FlanSyntaxError.mixedOperators(
-          firstOp, operand.operator, location);
-      } else if ((cluster === 'comparison') && (ops.length !== 0)
-        && (operators.get(ops[ops.length - 1])?.cluster === 'comparison')) {
-        throw FlanSyntaxError.chainedComparisons(location);
-      } else if (cluster === 'comparison') {
+      if (!conjunct && (operators.get(operator)?.cluster !== 'boolean')) {
+        throw FlanSyntaxError.mixedOperators(firstOp, operator, location);
+      } else if (conjunct && LanguageParser.#isConjunct(previous)) {
+        // Two comparisons or `instanceof`s with only an operand between
+        // them: of one cluster, a chain; of two, a mix.
+        const cluster = operators.get(operator)?.cluster;
+
+        if (operators.get(/** @type {string} */ (previous))?.cluster
+            !== cluster) {
+          throw FlanSyntaxError.mixedOperators(
+            /** @type {string} */ (previous), operator, location);
+        }
+
+        throw (cluster === 'comparison')
+          ? FlanSyntaxError.chainedComparisons(location)
+          : FlanSyntaxError.chainedInstanceTests(location);
+      } else if (conjunct) {
         // A prefix operator's form as the left operand of a comparison must
         // be in parentheses: `!a == b` would be `(!a) == b`, and `!x
         // instanceof C` `(!x) instanceof C`, where `!(a == b)` is as likely
@@ -2032,7 +2052,7 @@ export class LanguageParser extends LanguageValueParser {
       }
     };
 
-    join((op) => operators.get(op)?.cluster === 'comparison');
+    join((op) => LanguageParser.#isConjunct(op));
     join((op) => op === '&&');
     join((op) => op === '||');
 
@@ -2043,16 +2063,18 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of an expression whose first operand ended at an
-   * arithmetic or bitwise operator: the operators and operands that follow,
-   * all of them of that operator's cluster, joined by precedence and, within
-   * a level, from the left, but for `**`, which joins from the right
-   * (`a ** b ** c` is `a ** (b ** c)`). Arithmetic: `**` binds tighter than
-   * `*` and `/`, which bind tighter than `+` and `-`. Bitwise, as in JS:
-   * `<<` and `>>` bind tighter than `&`, which binds tighter than `^`, which
-   * binds tighter than `|`. A base of `**` whose text begins with a sign or a
-   * prefix operator (`-2 ** 2`, `-a ** 2`) is a syntax error, as it would
-   * read as the negation of the power but be the power of the negation; it
-   * goes in parentheses. Each operator makes a call
+   * arithmetic or bitwise operator, or `as`: the operators and operands that
+   * follow, all of them of that operator's cluster (for `as`, all of them
+   * `as`, an `instanceof` standing beside it only in parentheses), joined by
+   * precedence and, within a level, from the left, but for `**`, which joins
+   * from the right (`a ** b ** c` is `a ** (b ** c)`). Arithmetic: `**`
+   * binds tighter than `*` and `/`, which bind tighter than `+` and `-`.
+   * Bitwise, as in JS: `<<` and `>>` bind tighter than `&`, which binds
+   * tighter than `^`, which binds tighter than `|`. `as` joins from the
+   * left. A base of `**` whose text begins with a sign or a prefix operator
+   * (`-2 ** 2`, `-a ** 2`) is a syntax error, as it would read as the
+   * negation of the power but be the power of the negation; it goes in
+   * parentheses. Each operator makes a call
    * of the intrinsics object's method it names, as for a comparison (see
    * {@link #parseLogical}): `a + b` is `intrinsics."infix +"(a, b)`, with
    * an `Intrinsics` node as the target. An operator of another cluster is a
@@ -2090,12 +2112,16 @@ export class LanguageParser extends LanguageValueParser {
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
       const token = this._prot_next();
+      const info  = operators.get(operand.operator);
 
-      if (operators.get(operand.operator)?.cluster !== cluster) {
+      // An operator of the cluster with no level here is `instanceof`, which
+      // is of `as`'s cluster but stands beside it only in parentheses
+      // (`(x as C) instanceof D`).
+      if ((info?.cluster !== cluster) || (info?.level === undefined)) {
         throw FlanSyntaxError.mixedOperators(
           /** @type {string} */ (first.operator), operand.operator,
           token.location);
-      } else if (cluster === 'coercion') {
+      } else if (cluster === 'classOperand') {
         // As for a comparison (see `#parseLogical`): `!x as C` would be
         // `(!x) as C`. An arithmetic operand may be signed (`-a + b`).
         this.#checkNoPrefixLeft(operand, token.location);
@@ -4779,17 +4805,19 @@ export class LanguageParser extends LanguageValueParser {
    *   level?: number, fromRight?: boolean }>}
    * The binary operators: for each, the cluster it belongs to, the name of the
    * intrinsics object's method it calls, or `null` if it is not defined as a
-   * call, and for an arithmetic or bitwise operator its precedence level within
-   * its cluster (the higher binding tighter) and whether it joins from the
-   * right (`**` alone). An expression has operators of one cluster only (see
-   * {@link #parseOperatorChain}), but that comparison operators may be
-   * operands' operators in a boolean chain. The clusters are the `void`
-   * wrangler, which is `??` alone; the comparison operators; the boolean
-   * operators `&&` and `||`, which make `If`s; the arithmetic operators; the
-   * bitwise operators; and the coercion operator `as`, which is written as a
-   * word; each comparison, arithmetic, bitwise, and coercion operator is
-   * defined as a call of the intrinsics object's method named `infix ` and then
-   * the operator.
+   * call, and for an arithmetic or bitwise operator, and `as`, its precedence
+   * level within its cluster (the higher binding tighter) and whether it
+   * joins from the right (`**` alone). An expression has operators of one
+   * cluster only (see {@link #parseOperatorChain}), but that a comparison
+   * operator or `instanceof` may be an operand's operator in a boolean chain
+   * (see {@link #isConjunct}). The clusters are the `void` wrangler, which
+   * is `??` alone; the comparison operators; the boolean operators `&&` and
+   * `||`, which make `If`s; the arithmetic operators; the bitwise operators;
+   * and the class-operand operators `as` and `instanceof`, each written as a
+   * word, whose right operand is a class.
+   * Each comparison, arithmetic, bitwise, and class-operand operator is
+   * defined as a call of the intrinsics object's method named `infix ` and
+   * then the operator.
    */
   static #BINARY_OPERATORS = new Map([
     [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', methodName: null }],
@@ -4808,7 +4836,7 @@ export class LanguageParser extends LanguageValueParser {
     ['>=',                  { cluster: 'comparison', methodName: 'infix >=' }],
     ['<=>',                 { cluster: 'comparison', methodName: 'infix <=>' }],
     [Intrinsics.INSTANCEOF_KEYWORD,
-      { cluster: 'comparison', methodName: Intrinsics.INSTANCEOF_METHOD }],
+      { cluster: 'classOperand', methodName: Intrinsics.INSTANCEOF_METHOD }],
     ['&&',                  { cluster: 'boolean', methodName: null }],
     ['||',                  { cluster: 'boolean', methodName: null }],
     ['+',          { cluster: 'arithmetic', methodName: 'infix +', level: 1 }],
@@ -4824,7 +4852,7 @@ export class LanguageParser extends LanguageValueParser {
     ['^',          { cluster: 'bitwise', methodName: 'infix ^', level: 2 }],
     ['|',          { cluster: 'bitwise', methodName: 'infix |', level: 1 }],
     [Intrinsics.AS_KEYWORD,
-      { cluster: 'coercion', methodName: Intrinsics.AS_METHOD, level: 1 }]
+      { cluster: 'classOperand', methodName: Intrinsics.AS_METHOD, level: 1 }]
   ]);
 
   /**
@@ -5128,6 +5156,21 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #methodOf(operator) {
     return LanguageParser.#BINARY_OPERATORS.get(operator)?.methodName ?? null;
+  }
+
+  /**
+   * Indicates whether a binary operator's form may be an operand of `&&` and
+   * `||` as it stands: whether it is a comparison operator, or `instanceof`,
+   * which is of the class-operand cluster, but is a test, as a comparison is.
+   * (`as`, of the same cluster, is not.)
+   *
+   * @param {?string} operator The operator, or `null` for none.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isConjunct(operator) {
+    return (operator === Intrinsics.INSTANCEOF_KEYWORD)
+      || (LanguageParser.#BINARY_OPERATORS.get(/** @type {string} */ (operator))
+        ?.cluster === 'comparison');
   }
 
 

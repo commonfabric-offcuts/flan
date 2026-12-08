@@ -499,16 +499,21 @@ Each of these is located at the start of the offending token.
   [argument spread](./expressions.md#expressions) is not allowed. Located at the
   `...`.
 * ``Cannot mix `<operator>` with `<operator>` without parentheses.`` -- An
-  expression with binary operators of two clusters and no parentheses to say
-  which operands each takes: `??` and a
-  [comparison operator](./operators.md#comparison-operators), in either order
-  (`a ?? b :==: c`, `a :==: b ?? c`), or the
+  expression with binary operators of two
+  [clusters](./operators.md#operator-clusters), or with both `as` and
+  `instanceof`, and no parentheses to say which operands each takes: `??`
+  and a [comparison operator](./operators.md#comparison-operators), in
+  either order (`a ?? b :==: c`, `a :==: b ?? c`); the
   [coercion operator](./operators.md#the-coercion-operator-as) `as` and any
-  other (`x as Int + 1`). The operators are named in the order
+  other (`x as Int + 1`, `x as Int instanceof Value`); or the
+  [instance-test operator](./operators.md#the-instance-test-operator-instanceof)
+  `instanceof` and any other but `&&` and `||` (`x instanceof C == true`,
+  `a == b instanceof C`). The operators are named in the order
   written. Located at the second. Also a
   [prefix operator](./operators.md#prefix-operators)'s form as the left
-  operand of a comparison, of `as`, or of `??` (`!a == b`, `-x as Float`,
-  `!a ?? b`), which is written with parentheses for the meaning wanted
+  operand of a comparison, of `as` or `instanceof`, or of `??` (`!a == b`,
+  `-x as Float`, `!a ?? b`), which is written with parentheses for the
+  meaning wanted
   (`!(a == b)` or `(!a) == b`), and a
   [presence test](./operators.md#the--operator) directly before a `??` (`a?
   ?? b`). Located at the operator after the form.
@@ -538,6 +543,11 @@ Each of these is located at the start of the offending token.
   operands of a first (`a :==: b :==: c`, `a < b < c`): a comparison
   has two operands, and one which is itself a comparison is written in
   parentheses. Located at the second operator.
+* ``Cannot chain `instanceof`.`` -- A second
+  [`instanceof`](./operators.md#the-instance-test-operator-instanceof) after
+  the two operands of a first (`x instanceof C instanceof D`): one whose
+  left operand is itself a test is written with it in parentheses. Located
+  at the second `instanceof`.
 * ``Cannot assign to `const <name>`.``, ``Cannot assign to parameter
   `<name>`.``, ``Cannot assign to function `<name>`.``, ``Cannot assign to
   import `<name>`.``, and ``Cannot assign to undeclared variable

@@ -2,6 +2,18 @@ Changelog
 ==
 ## Unreleased
 
+* **The class-operand cluster**: `as` and `instanceof`, the operators whose
+  right operand is a class, are now one cluster of operators, and
+  `instanceof` is no longer a comparison operator. What is legal is
+  unchanged: a chain of `as` joins from the left; `instanceof` does not
+  chain, and stands beside `as` only in parentheses
+  (`(x as Int) instanceof Value`); and an `instanceof`, as a comparison, is
+  an operand of `&&` and `||` as it stands. Two messages change:
+  `instanceof` beside a comparison (`x instanceof C == true`) is now
+  ``Cannot mix `instanceof` with `==` without parentheses.``, and a second
+  `instanceof` (`x instanceof C instanceof D`) ``Cannot chain
+  `instanceof`.``, each where it was ``Cannot chain comparison
+  operators.``. Its conformance tests are in `flan/classOperand/`.
 * **One check for `break` and `continue`**: whether an unnamed `break` or
   `continue` has a `while` around it in its function is now checked of the
   parsed tree, by the same check (`LoopBreaks` in `flan-ast`) as an AST

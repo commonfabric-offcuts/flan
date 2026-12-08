@@ -1,0 +1,170 @@
+#
+# The class-operand cluster: `as` and `instanceof`, the binary operators
+# whose right operand is a class. A chain of `as` joins from the left;
+# `instanceof` does not chain, and does not stand beside `as` without
+# parentheses. Neither stands beside an operator of another cluster, but
+# that an `instanceof`, as a comparison does, stands as an operand of `&&`
+# and `||`.
+#
+
+#
+# `as` chains, from the left.
+#
+
+$ fvi --no-read --write-format=compact '[4.0 as Int as Float, (4.0 as Int) as Float, 4 as Int as Int]'
+[4.,4.,4]
+--
+
+#
+# An `instanceof` is an operand of `&&` and `||` as it stands, binding
+# tighter than both, beside comparisons or not.
+#
+
+$ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof String, 1 instanceof String || 1 == 1, 1 == 2 || 1 instanceof Int && true, false && 1 instanceof Int || 2 instanceof Value]'
+[true,true,true,true]
+--
+
+#
+# In parentheses, the two operators, and the class-operand operators and
+# other clusters' operators, stand beside each other.
+#
+
+$ fvi --no-read --write-format=compact '[(4.0 as Int) instanceof Int, (1 instanceof Int) as Boolean, (1 instanceof Int) == true, (1 + 1) instanceof Int, (5 as Float) + 1.5, ((1 as Int) instanceof Int) && true]'
+[true,true,true,true,6.5,true]
+--
+
+#
+# `instanceof` does not chain.
+#
+
+$ fvi --no-read '1 instanceof Int instanceof Boolean'
+--
+stderr:
+program:1:18: Cannot chain `instanceof`.
+--
+exit 2
+
+$ fvi --no-read 'true && 1 instanceof Int instanceof Boolean'
+--
+stderr:
+program:1:26: Cannot chain `instanceof`.
+--
+exit 2
+
+#
+# `as` and `instanceof` together need parentheses, in either order.
+#
+
+$ fvi --no-read '4.0 as Int instanceof Int'
+--
+stderr:
+program:1:12: Cannot mix `as` with `instanceof` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 instanceof Int as Boolean'
+--
+stderr:
+program:1:18: Cannot mix `instanceof` with `as` without parentheses.
+--
+exit 2
+
+#
+# `instanceof` and a comparison together need parentheses, in either
+# order, inside a boolean chain or not.
+#
+
+$ fvi --no-read '1 instanceof Int == true'
+--
+stderr:
+program:1:18: Cannot mix `instanceof` with `==` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'true :==: 1 instanceof Int'
+--
+stderr:
+program:1:13: Cannot mix `:==:` with `instanceof` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'false || 1 instanceof Int != false'
+--
+stderr:
+program:1:27: Cannot mix `instanceof` with `!=` without parentheses.
+--
+exit 2
+
+#
+# `as` is no operand of `&&` or `||`, nor of a comparison.
+#
+
+$ fvi --no-read 'true as Boolean && true'
+--
+stderr:
+program:1:17: Cannot mix `as` with `&&` without parentheses.
+--
+exit 2
+
+$ fvi --no-read 'true || true as Boolean'
+--
+stderr:
+program:1:14: Cannot mix `||` with `as` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 == 1. as Int'
+--
+stderr:
+program:1:9: Cannot mix `==` with `as` without parentheses.
+--
+exit 2
+
+#
+# Neither stands beside an arithmetic, bitwise, or `void`-wrangler
+# operator.
+#
+
+$ fvi --no-read '1 + 1 instanceof Int'
+--
+stderr:
+program:1:7: Cannot mix `+` with `instanceof` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 instanceof Int | 2'
+--
+stderr:
+program:1:18: Cannot mix `instanceof` with `|` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 instanceof Int ?? false'
+--
+stderr:
+program:1:18: Cannot mix `instanceof` with `??` without parentheses.
+--
+exit 2
+
+$ fvi --no-read '1 ?? 2 as Float'
+--
+stderr:
+program:1:8: Cannot mix `??` with `as` without parentheses.
+--
+exit 2
+
+#
+# A prefix operator's form as the left operand of either needs parentheses;
+# as a right operand, it stands.
+#
+
+$ fvi --no-read '-(1.) as Int'
+--
+stderr:
+program:1:7: Cannot mix `-` with `as` without parentheses.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanceof Int), (-(1.)) as Int]'
+[true,false,-1]
+--

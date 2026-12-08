@@ -402,8 +402,9 @@ program:1:9: If test must be a value of type `boolean`; got `int`.
 ```
 
 `&&` binds tighter than `||`, and each joins from the left: `a || b && c`
-is `a || (b && c)`. The comparison operators bind tighter than both, and
-may be their operands as they stand (see
+is `a || (b && c)`. The comparison operators and
+[`instanceof`](#the-instance-test-operator-instanceof) bind tighter than
+both, and may be their operands as they stand (see
 [operator clusters](#operator-clusters)).
 
 ## The conditional operator
@@ -522,11 +523,16 @@ pages), and between arrays and the types whose elements or entries an
 array can hold (see [spreads and `as`](#spreads-and-as)). Converting between
 text and numbers is not coercion, and `as` does not do it.
 
-`as` is its own cluster of operators (see
-[operator clusters](#operator-clusters)), so `x as Int + 1` is a syntax
-error, written `(x as Int) + 1`; a chain of `as` joins from the left
-(`x as Int as Float` is `(x as Int) as Float`). The word `as` is
-reserved, and is no operand.
+`as` and [`instanceof`](#the-instance-test-operator-instanceof), the
+operators whose right operand is a class, are the class-operand cluster of
+operators (see [operator clusters](#operator-clusters)). A chain of `as`
+joins from the left (`x as Int as Float` is `(x as Int) as Float`). With an
+operator of any other cluster, `as` needs parentheses, so `x as Int + 1` is
+a syntax error, written `(x as Int) + 1`, as is `x as Boolean && y`; and
+with `instanceof` too: `x as Int instanceof Value` is written
+`(x as Int) instanceof Value`. A [prefix operator](#prefix-operators)'s
+form as its left operand must be in parentheses: `-x as Float` would be
+`(-x) as Float`. The word `as` is reserved, and is no operand.
 
 ```
 $ fvi --no-read --write-format=compact '[5 as Float, 4.0 as Int, 1.5 as Float, (2 as Float) / 4.0]'
@@ -592,18 +598,30 @@ be tested: `1 instanceof Int`, `1 instanceof Value`, and `1 instanceof Base` are
 which is not a class is a runtime error (``Cannot use `instanceof` with a value
 of type `int`: it is not a class.``), located at `C`.
 
-`instanceof` is a [comparison operator](#comparison-operators) in its
-cluster: comparisons do not chain, so `x instanceof C == true` is a syntax
-error, written `(x instanceof C) == true`; and a comparison is an operand of
-`&&` and `||` as it stands. A [prefix operator](#prefix-operators)'s form as
-its left operand must be in parentheses, as for every comparison:
+`instanceof` is of the class-operand cluster of operators, with
+[`as`](#the-coercion-operator-as) (see
+[operator clusters](#operator-clusters)). It does not chain:
+`x instanceof C instanceof D` is a syntax error. With `as`, or with an
+operator of another cluster, it needs parentheses, so
+`x instanceof C == true` is a syntax error, written
+`(x instanceof C) == true`, and `x as Int instanceof Value` is written
+`(x as Int) instanceof Value`; but for `&&` and `||`, of which an
+`instanceof` is an operand as it stands, as a comparison is:
+`x instanceof C && y`. A [prefix operator](#prefix-operators)'s form as its
+left operand must be in parentheses, as for a comparison:
 `!x instanceof C` would be `(!x) instanceof C`, a test of a `boolean`,
-where `!(x instanceof C)` is as likely meant.
-The word `instanceof` is reserved, and is no operand.
+where `!(x instanceof C)` is as likely meant. The word `instanceof` is
+reserved, and is no operand.
 
 ```
 $ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1 instanceof Object, stdout instanceof Object]'
 [true,true,false,true]
+
+$ fvi --no-read --write-format=compact '[1 instanceof Int && 1 == 1, (4.0 as Int) instanceof Int]'
+[true,true]
+
+$ fvi --no-read '1 instanceof Int == true'
+program:1:18: Cannot mix `instanceof` with `==` without parentheses.
 
 $ fvi --no-read '!true instanceof Boolean'
 program:1:7: Cannot mix `!` with `instanceof` without parentheses.
@@ -652,7 +670,7 @@ may the binary operators' methods.
   [cluster](#operator-clusters). One which applies to a comparison or a
   `void` wrangler takes it in parentheses: `!(a == b)`, `!(a ?? b)`.
 * A prefix operator's form as the left operand of a comparison (`==`, `<`,
-  `:==:`, `instanceof`, and the rest), of `as`, or of `??` is a syntax error,
+  `:==:`, and the rest), of `as` or `instanceof`, or of `??` is a syntax error,
   since it reads as what it may well not be: `!a == b` would be
   `(!a) == b`, `-x as Float` `(-x) as Float`, and `!a ?? b` `(!a) ?? b`,
   whose alternative is never used. It is written with parentheses for the
@@ -728,13 +746,20 @@ program:1:14: Cannot mix `!` with `??` without parentheses.
 The binary operators come in **clusters**: `??` (the
 [`void` wrangler](#the-void-wrangler)); the
 [comparison](#comparison-operators) and [boolean](#boolean-operators)
-operators; the [arithmetic](#arithmetic-operators) operators; and the
-[bitwise](#bitwise-operators) operators; and the
-[coercion operator](#the-coercion-operator-as) `as`. Outside
-parentheses, the binary operators of an expression are of one cluster; an
-expression with operators of two is a syntax error, which parentheses
-resolve. The one combination allowed is a comparison as an operand of `&&`
-or `||`, as the comparison and boolean operators are one cluster. The
+operators; the [arithmetic](#arithmetic-operators) operators; the
+[bitwise](#bitwise-operators) operators; and the **class-operand**
+operators, those whose right operand is a class, the
+[coercion operator](#the-coercion-operator-as) `as` and the
+[instance-test operator](#the-instance-test-operator-instanceof)
+`instanceof`. Outside parentheses, the binary operators of an expression
+are of one cluster; an expression with operators of two is a syntax error,
+which parentheses resolve. The one combination allowed is a comparison or
+an `instanceof` as an operand of `&&` or `||`: the comparison and boolean
+operators are one cluster, and an `instanceof`, a test whose result is a
+`boolean` as a comparison's is, is allowed there too. Within the
+class-operand cluster, `as` chains, and `instanceof` stands alone:
+`x as Int instanceof Value` is a syntax error, written
+`(x as Int) instanceof Value`. The
 [conditional operator](#the-conditional-operator) is in no cluster: it binds
 loosest of all, so that each of its three parts may be an expression of any
 cluster's operators, and it is an operand of an operator only in
@@ -744,8 +769,8 @@ parentheses. Within a cluster, from the tightest-binding:
 |:--------|:--------------------------|:--------|
 | arithmetic | `**`; then `*`, `/`, `%`; then `+`, `-` | `**` from the right; the others from the left |
 | bitwise | `<<`, `>>`; then `&`; then `^`; then `|` | from the left |
-| coercion | `as` | from the left |
-| comparison and boolean | the comparison operators, `instanceof` among them; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
+| class-operand | `as` or `instanceof`, not both | `as` from the left; `instanceof` does not chain |
+| comparison and boolean | the comparison operators (and `instanceof`, as an operand); then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
 | `void` wrangler | `??` | a chain of any length |
 
 A prefix operator (`!`, `~`, `+`, `-`), or a presence test (`a?`), is in no

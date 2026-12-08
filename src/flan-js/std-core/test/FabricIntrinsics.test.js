@@ -284,7 +284,7 @@ describe('FabricIntrinsics', () => {
       expect(as(new FabricString('ab'), ARRAY_CLASS).typeName).toBe('array');
     });
 
-    test('the operator `as` is a call of it, in a cluster of its own', () => {
+    test('the operator `as` is a call of it, a class-operand operator', () => {
       const vat = newVat();
 
       expect(evaluate(vat, '4.0 as (0).class').value).toBe(4n);
@@ -292,6 +292,10 @@ describe('FabricIntrinsics', () => {
       expect(evaluate(vat, '4.0 as (0).class as (0.).class').value).toBe(4);
       expect(() => prepare('5 as x + 1'))
         .toThrow('Cannot mix `as` with `+` without parentheses.');
+      expect(() => prepare('5 as x instanceof y'))
+        .toThrow('Cannot mix `as` with `instanceof` without parentheses.');
+      expect(() => prepare('5 as x && true'))
+        .toThrow('Cannot mix `as` with `&&` without parentheses.');
       expect(() => prepare('[as]')).toThrow('Unexpected word: `as`.');
     });
 
@@ -840,15 +844,23 @@ describe('FabricIntrinsics', () => {
           + ' class.');
     });
 
-    test('the operator `instanceof` is a call of it, among the comparisons', () => {
+    test('the operator `instanceof` is a call of it, a class-operand operator', () => {
       const vat = newVat();
 
       expect(evaluate(vat, '1 instanceof (0).class').value).toBe(true);
       expect(evaluate(vat, '"a" instanceof (0).class').value).toBe(false);
       expect(evaluate(vat, '(1 instanceof (0).class) && true').value)
         .toBe(true);
-      expect(() => prepare('x instanceof y == true'))
-        .toThrow('Cannot chain comparison operators.');
+      expect(evaluate(vat, '1 instanceof (0).class && true').value)
+        .toBe(true);
+      expect(evaluate(vat, '(4.0 as (0).class) instanceof (0).class').value)
+        .toBe(true);
+      expect(() => prepare('x instanceof y == true')).toThrow(
+        'Cannot mix `instanceof` with `==` without parentheses.');
+      expect(() => prepare('x instanceof y instanceof z'))
+        .toThrow('Cannot chain `instanceof`.');
+      expect(() => prepare('x instanceof y as z')).toThrow(
+        'Cannot mix `instanceof` with `as` without parentheses.');
       expect(() => prepare('!x instanceof y'))
         .toThrow('Cannot mix `!` with `instanceof` without parentheses.');
       expect(() => prepare('-x instanceof y'))

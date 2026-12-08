@@ -270,8 +270,8 @@ $ flan --eval 'fn twice(x) {
   or a conditional's test: `(n > 0) && (n < 10)`, `(n > 0) ? n : 0`. The
   language does not need them there; they show the parts at a glance.
   Operators of two [clusters](./operators.md#operator-clusters) need them
-  anyway. `instanceof` is a comparison, so the same goes for it:
-  `(x instanceof Error) && …`.
+  anyway. `instanceof` stands beside `&&` and `||` as a comparison does, so
+  the same goes for it: `(x instanceof Error) && …`.
 * **`x instanceof C` to ask whether a value is of a kind**, which a class
   under `C` satisfies too; `x.class == C` only when the exact class is the
   point.

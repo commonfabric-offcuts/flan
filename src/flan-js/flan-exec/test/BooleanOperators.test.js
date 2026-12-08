@@ -1,6 +1,6 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
-import { FlanAst, If, Literal, VarRef } from '@this/flan-ast';
+import { Call, FlanAst, If, Intrinsics, Literal, VarRef } from '@this/flan-ast';
 import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
@@ -86,12 +86,34 @@ describe('boolean operators', () => {
       expect(node.span?.length).toBe(6);
     });
 
+    test('takes an `instanceof` as an operand as it stands', () => {
+      const node = FlanAst.withoutSpans(
+        FlanParser.parseExpression('a instanceof b && c || d == e'));
+      const t    = Literal.of(FabricBoolean.TRUE);
+      const f    = Literal.of(FabricBoolean.FALSE);
+      const test = Call.of(Intrinsics.of(), Intrinsics.INSTANCEOF_METHOD,
+        [VarRef.of('a'), VarRef.of('b')]);
+      const eq   = Call.of(Intrinsics.of(), 'infix ==',
+        [VarRef.of('d'), VarRef.of('e')]);
+
+      expect(node).toEqual(
+        If.of(If.of(test, If.of(VarRef.of('c'), t, f), f), t,
+          If.of(eq, t, f)));
+    });
+
     test.each`
     text                       | mixed
     ${'1 + 1 && true'}         | ${'+'}
     ${'true && 1 + 1 == 2'}    | ${'&&'}
     ${'a && b ?? c'}           | ${'&&'}
     ${'a ?? b || c'}           | ${'??'}
+    ${'a instanceof b == c'}   | ${'instanceof` with `=='}
+    ${'a == b instanceof c'}   | ${'==` with `instanceof'}
+    ${'a && b instanceof c < d'} | ${'instanceof` with `<'}
+    ${'a as b && c'}           | ${'as` with `&&'}
+    ${'a || b as c'}           | ${'||` with `as'}
+    ${'a as b instanceof c'}   | ${'as` with `instanceof'}
+    ${'a instanceof b as c'}   | ${'instanceof` with `as'}
     `('rejects $text, mixing clusters', ({ text, mixed }) => {
       const message = messageOf(
         () => FlanParser.parseExpression(text), FlanSyntaxError);
@@ -105,6 +127,17 @@ describe('boolean operators', () => {
         FlanSyntaxError);
 
       expect(message).toContain('Cannot chain comparison operators.');
+    });
+
+    test.each`
+    text
+    ${'a instanceof b instanceof c'}
+    ${'a && b instanceof c instanceof d'}
+    `('rejects $text, chaining `instanceof`', ({ text }) => {
+      const message = messageOf(
+        () => FlanParser.parseExpression(text), FlanSyntaxError);
+
+      expect(message).toContain('Cannot chain `instanceof`.');
     });
   });
 
