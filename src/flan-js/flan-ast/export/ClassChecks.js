@@ -514,7 +514,7 @@ export class ClassChecks {
   static #checkConstructor(node, path, ivars, helpers) {
     const uninitialized = [...ivars.values()]
       .filter((v) => (v.expr === undefined)).map((v) => v.name);
-    const ctor          = node.constructorFunction;
+    const ctor          = node.instanceConstructor;
 
     if (ctor === null) {
       if (uninitialized.length === 0) {
@@ -529,7 +529,7 @@ export class ClassChecks {
       };
     }
 
-    const ctorPath = AstWalk.step(path, 'constructor');
+    const ctorPath = AstWalk.step(path, 'instanceConstructor');
     /** @type {AssignState} */
     const state    = { assigned: new Set(), maybe: new Set(), done: false };
     const locals   = new Set();

@@ -46,7 +46,7 @@ class P {
 
 docs.flan:
 const c = it.payload[@body].payload[@funcs][0].payload
-[c[@doc], c[@instanceVars][0][@doc], c[@constructor].payload[@params][0][@doc]]
+[c[@doc], c[@instanceVars][0][@doc], c[@instanceConstructor].payload[@params][0][@doc]]
 [c[@instanceMethods][0].payload[@doc], c[@instanceFuncs][0].payload[@doc]]
 --
 

@@ -145,8 +145,8 @@ export class ClassRefs {
       }
     }
 
-    if (node.constructorFunction !== null) {
-      add(node.constructorFunction, false, 'constructor');
+    if (node.instanceConstructor !== null) {
+      add(node.instanceConstructor, false, 'instanceConstructor');
     }
 
     for (const [i, f] of node.instanceMethods.entries()) {

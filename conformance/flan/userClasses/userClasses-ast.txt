@@ -31,7 +31,7 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @P,
         instanceVars: [ { name: @x } ],
-        constructor: #core.flan.ast.Function@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
           params: [ { kind: @required, name: @x } ],
           expr: #core.flan.ast.Block@1 { statements: [] }
         },
@@ -70,7 +70,7 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @P,
         instanceVars: [ { name: @x } ],
-        constructor: #core.flan.ast.Function@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
           params: [],
           expr: #core.flan.ast.Block@1 { statements: [] }
         }
@@ -158,7 +158,8 @@ $ flan --debug-ast small.flan
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        constructor: #core.flan.ast.Function@1 {
+        final: true,
+        instanceConstructor: #core.flan.ast.Function@1 {
           expr: #core.flan.ast.Block@1 {
             span: {
               length: 2,
@@ -177,7 +178,6 @@ $ flan --debug-ast small.flan
             start: 44
           }
         },
-        final: true,
         instanceFuncs: [
           #core.flan.ast.Function@1 {
             expr: #core.flan.ast.VarRef@1 {
@@ -260,7 +260,7 @@ hi
 $ flan unassigned.fval1
 --
 stderr:
-unassigned.fval1: At `body.funcs[0].constructor`: Instance variable `x` is not assigned on every path through the constructor.
+unassigned.fval1: At `body.funcs[0].instanceConstructor`: Instance variable `x` is not assigned on every path through the constructor.
 --
 exit 1
 

@@ -291,10 +291,10 @@ of its own (the object's slot of it), and each helper function made as a
 block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
 each of `instanceVars`' `expr`s evaluated in that scope, in order, and
-assigned to its instance variable; then `constructor` made in that scope and
-called with `new`'s arguments, its parameters named like an instance
+assigned to its instance variable; then `instanceConstructor` made in that
+scope and called with `new`'s arguments, its parameters named like an instance
 variable with no `expr` assigning that instance variable; and the object
-given. With no `constructor`, `new` takes no arguments.
+given. With no `instanceConstructor`, `new` takes no arguments.
 
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
@@ -306,8 +306,8 @@ given. With no `constructor`, `new` takes no arguments.
   initializer; `opt`, absent or `true`, for one which may hold `void`
   (`const ?x`); and optionally `doc`, a `string`. Not present if there are
   none.
-* `constructor`: a `Function` with no `name`, the constructor. Not present
-  if there is none.
+* `instanceConstructor`: a `Function` with no `name`, the constructor. Not
+  present if there is none.
 * `instanceMethods`: an `array` of `Function`s, each with a `name`, the
   public methods. Not present if there are none.
 * `instanceFuncs`: an `array` of `Function`s, each with a `name`, the helper
@@ -324,9 +324,10 @@ A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also
 be in `staticFuncs`; a duplicate name is an error.
 
-In the code of `instanceVars`' `expr`s, `constructor`, `instanceMethods`, and
-`instanceFuncs`, these names are bound as described above: `this`, `class`,
-the names in `instanceVars`, and the names in `instanceFuncs`. In the code of
+In the code of `instanceVars`' `expr`s, `instanceConstructor`,
+`instanceMethods`, and `instanceFuncs`, these names are bound as described
+above: `this`, `class`, the names in `instanceVars`, and the names in
+`instanceFuncs`. In the code of
 `staticVars`' `expr`s, `staticMethods`, and `staticFuncs`, these names are
 bound: `this`, the names in `staticVars`, and the names in `staticFuncs`.
 A `VarRef` of `class` may appear only as the `target` of a `Call` or an
@@ -771,7 +772,7 @@ methods and intrinsics each form calls.
 * `class <name> { ... }` is a `Class`, in a `Block`'s `funcs` as a
   function statement is, with `final` for `final class`: its `instanceVars`
   its `const` members in order, each `?` giving `opt` and each `=
-  <expression>` `expr`; its `constructor` the `Function` of
+  <expression>` `expr`; its `instanceConstructor` the `Function` of
   `constructor(<params>) <block>`, made as `fn(<params>) <block>`'s is (with
   no `name`); its `instanceMethods` the `Function`s of its `public` members,
   each made as `fn <name>(...)`'s is; and its `instanceFuncs` those of its

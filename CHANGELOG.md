@@ -2,11 +2,12 @@ Changelog
 ==
 ## Unreleased
 
-* **A `Class` node's constructor is its field `constructor`**: the field of
-  the `core.flan.ast.Class@1` pickle holding the constructor's `Function`
-  was `construct`, and is now `constructor`, the word that writes it, in
-  `--debug-ast` output, ASTs read from data, and error paths
-  (``At `body.funcs[0].constructor`: ...``).
+* **A `Class` node's constructor is its field `instanceConstructor`**: the
+  field of the `core.flan.ast.Class@1` pickle holding the constructor's
+  `Function` was `construct`, and is now `instanceConstructor`, paired with
+  the other `instance*` fields, in `--debug-ast` output, ASTs read from
+  data, and error paths (``At `body.funcs[0].instanceConstructor`:
+  ...``).
 * **A `Class` node's member fields name their side**: `vars`, `methods`, and
   `funcs` are now `instanceVars`, `instanceMethods`, and `instanceFuncs`, and
   `classVars` is now `staticVars`, beside `staticMethods` and `staticFuncs`,

@@ -133,8 +133,8 @@ export class FreeVariables {
           }
         }
 
-        if (node.constructorFunction !== null) {
-          inner.#add(node.constructorFunction);
+        if (node.instanceConstructor !== null) {
+          inner.#add(node.instanceConstructor);
         }
 
         for (const m of [...node.instanceMethods, ...node.instanceFuncs,

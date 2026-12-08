@@ -37,9 +37,9 @@ import { AstPayload } from '#p/AstPayload';
  * * Its instance variables (`instanceVars`), the `const` declarations of
  *   its body, each with an optional initializer: the state every object of
  *   the class has, named bare in the class's code.
- * * Its constructor (`constructor`), a `Function` with no name, or none: what
- *   `new` runs on a fresh object. A parameter of it named like an instance
- *   variable without an initializer is that variable.
+ * * Its constructor (`instanceConstructor`), a `Function` with no name, or
+ *   none: what `new` runs on a fresh object. A parameter of it named like
+ *   an instance variable without an initializer is that variable.
  * * Its methods (`instanceMethods`), each a named `Function`: what its objects
  *   answer to, by name.
  * * Its helper functions (`instanceFuncs`), each a named `Function`:
@@ -61,7 +61,7 @@ import { AstPayload } from '#p/AstPayload';
  * `ClassChecks`'s.
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { name, doc?, final?,
- * instanceVars?, constructor?, instanceMethods?, instanceFuncs?,
+ * instanceVars?, instanceConstructor?, instanceMethods?, instanceFuncs?,
  * staticVars?, staticMethods?, staticFuncs? }` (see the manual's page on
  * Flan AST types), whose `name` is a `symbol`; whose `final`, the `boolean`
  * `true`, is there only for a class declared `final`; whose `instanceVars`
@@ -80,7 +80,7 @@ export class Class extends FabricPickle {
   #instanceVars;
 
   /** @type {?FlanFunction} The constructor, or `null` for none. */
-  #constructorFunction;
+  #instanceConstructor;
 
   /** @type {ReadonlyArray<FlanFunction>} The methods. */
   #instanceMethods;
@@ -109,7 +109,7 @@ export class Class extends FabricPickle {
    *
    * @param {string} name The name.
    * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
-   * @param {?FlanFunction} constructorFunction The constructor, or `null`
+   * @param {?FlanFunction} instanceConstructor The constructor, or `null`
    *   for none.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
@@ -121,15 +121,15 @@ export class Class extends FabricPickle {
    * @param {?ClassStatics} [statics] The static members, or `null` (the
    *   default) for none.
    */
-  constructor(name, instanceVars, constructorFunction, instanceMethods,
+  constructor(name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
       isFinal = false, doc = null, statics = null) {
     if (typeof name !== 'string') {
       throw FlanArgError.mustBe('name', 'string');
-    } else if ((constructorFunction !== null)
-        && ((constructorFunction?.kind !== 'function')
-          || (constructorFunction.name !== null))) {
-      throw FlanArgError.mustBe('constructorFunction',
+    } else if ((instanceConstructor !== null)
+        && ((instanceConstructor?.kind !== 'function')
+          || (instanceConstructor.name !== null))) {
+      throw FlanArgError.mustBe('instanceConstructor',
         'Function with no name, or null');
     } else if (!Class.#isNamedFunctions(instanceMethods)) {
       throw FlanArgError.mustBe('instanceMethods',
@@ -180,8 +180,8 @@ export class Class extends FabricPickle {
       fields.push(['instanceVars', Class.#varsValueOf(theVars)]);
     }
 
-    if (constructorFunction !== null) {
-      fields.push(['constructor', constructorFunction]);
+    if (instanceConstructor !== null) {
+      fields.push(['instanceConstructor', instanceConstructor]);
     }
 
     if (theMethods.length !== 0) {
@@ -214,7 +214,7 @@ export class Class extends FabricPickle {
     this.#doc             = doc;
     this.#span            = theSpan;
 
-    this.#constructorFunction = constructorFunction;
+    this.#instanceConstructor = instanceConstructor;
 
     this.#staticVars    = theStaticVars;
     this.#staticMethods = theStaticMeth;
@@ -225,13 +225,9 @@ export class Class extends FabricPickle {
   // Instance members
   //
 
-  /**
-   * @returns {?FlanFunction} The constructor, or `null` for none: the field
-   * `constructor` of the node as a value. (JavaScript reserves the name
-   * `constructor` in a class body, hence this getter's longer name.)
-   */
-  get constructorFunction() {
-    return this.#constructorFunction;
+  /** @returns {?FlanFunction} The constructor, or `null` for none. */
+  get instanceConstructor() {
+    return this.#instanceConstructor;
   }
 
   /** @returns {?string} The doc comment's text, or `null` for none. */
@@ -337,7 +333,7 @@ export class Class extends FabricPickle {
    *
    * @param {string} name The name.
    * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
-   * @param {?FlanFunction} constructorFunction The constructor, or `null`
+   * @param {?FlanFunction} instanceConstructor The constructor, or `null`
    *   for none.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
@@ -350,11 +346,11 @@ export class Class extends FabricPickle {
    *   default) for none.
    * @returns {Class} The node.
    */
-  static of(name, instanceVars, constructorFunction, instanceMethods,
+  static of(name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
       isFinal = false, doc = null, statics = null) {
     return new Class(
-      name, instanceVars, constructorFunction, instanceMethods,
+      name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span, isFinal, doc,
       statics);
   }

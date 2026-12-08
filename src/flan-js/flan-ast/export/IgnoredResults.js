@@ -386,9 +386,10 @@ export class IgnoredResults {
           }
         }
 
-        return ((node.constructorFunction === null)
+        return ((node.instanceConstructor === null)
           ? null
-          : visit(node.constructorFunction, null, inner, 'constructor'))
+          : visit(node.instanceConstructor, null, inner,
+            'instanceConstructor'))
           ?? IgnoredResults.#visitAll(node.instanceMethods, null,
             AstWalk.step(path, 'instanceMethods'), inner, span)
           ?? IgnoredResults.#visitAll(node.instanceFuncs, null,

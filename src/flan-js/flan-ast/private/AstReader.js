@@ -72,7 +72,7 @@ export class AstReader {
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
-      'name doc? final? instanceVars? constructor? instanceMethods? '
+      'name doc? final? instanceVars? instanceConstructor? instanceMethods? '
       + 'instanceFuncs? staticVars? staticMethods? staticFuncs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
@@ -834,10 +834,10 @@ export class AstReader {
         const vars      = (get('instanceVars') === null)
           ? []
           : AstReader.#varRecords(req('instanceVars'), at('instanceVars'));
-        const ctor      = (get('constructor') === null)
+        const ctor      = (get('instanceConstructor') === null)
           ? null
-          : /** @type {*} */ (AstReader.#node(req('constructor'),
-            at('constructor'), 'unnamedFunction'));
+          : /** @type {*} */ (AstReader.#node(req('instanceConstructor'),
+            at('instanceConstructor'), 'unnamedFunction'));
         const methods   = AstReader.#nodes(get('instanceMethods'),
           at('instanceMethods'),
           'namedFunction',
