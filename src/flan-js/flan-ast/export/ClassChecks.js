@@ -262,7 +262,8 @@ export class ClassChecks {
   /**
    * Analyzes part of a constructor's body, in order, for what it assigns and
    * uses: a block, statement by statement (an `if` among them branch by
-   * branch); and anything else, as an expression which may assign nothing.
+   * branch, and a block which is its result as more of it); and anything
+   * else as one statement.
    *
    * @param {FlanNode} node The part.
    * @param {ReadonlyArray<string|number>} path Its path.
@@ -332,10 +333,18 @@ export class ClassChecks {
           }
         }
 
-        return (node.result === null)
-          ? null
-          : ClassChecks.#uses(node.result, [...path, 'result'], state, inner,
-            here, true);
+        if (node.result === null) {
+          return null;
+        } else if (node.result.kind === 'block') {
+          // A block as the result, as a declaration after a statement
+          // begins (the rest of the body, in a scope of its own), is more of
+          // the body, in order.
+          return ClassChecks.#analyze(node.result, [...path, 'result'], state,
+            inner, here);
+        }
+
+        return ClassChecks.#uses(node.result, [...path, 'result'], state,
+          inner, here, true);
       }
 
       default: {

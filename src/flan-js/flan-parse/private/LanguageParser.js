@@ -3093,7 +3093,7 @@ export class LanguageParser extends LanguageValueParser {
       const next = this._prot_peek();
 
       if (next.kind !== 'word') {
-        throw this._prot_mismatch(next, 'a name');
+        throw this._prot_mismatch(next, 'an identifier');
       }
     }
 
