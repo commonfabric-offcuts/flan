@@ -41,7 +41,7 @@ import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
  *   a matter of the value called, and the intrinsics object's `array`. This
  *   base class
  *   defines only `['_model_get type']()`, `['_model_get class']()`,
- *   `_model_hash()`,
+ *   `['_model_get objectReady']()`, `_model_hash()`,
  *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
  *   and `['_model_op <=>']()`, the methods every value has. The runtime is
  *   the one reader of these members on a value other than `this`, which the
@@ -151,6 +151,15 @@ export class BaseFabricValue {
   //
   // Instance members
   //
+
+  /**
+   * @returns {boolean} Whether this value is ready for use: `true`, but for
+   * an object of a user-defined class whose construction is not complete
+   * (see `FabricUserObject`).
+   */
+  get objectReady() {
+    return true;
+  }
 
   /**
    * @returns {string} The name of this value's type, as a plain JS string, one
@@ -338,6 +347,14 @@ export class BaseFabricValue {
    */
   ['_model_get class']() {
     return BaseFabricValue.typeClassOf(this.typeName);
+  }
+
+  /**
+   * @returns {BaseFabricValue} The model method `get objectReady`: whether
+   * this value is ready for use, a `boolean` (see {@link #objectReady}).
+   */
+  ['_model_get objectReady']() {
+    return BaseFabricValue.#booleanValueFor(this.objectReady);
   }
 
   /**

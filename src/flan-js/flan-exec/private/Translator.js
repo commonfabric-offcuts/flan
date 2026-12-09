@@ -713,11 +713,15 @@ export class Translator {
     // `class` is bound in it.
     const usesClass = parts.some(({ isStatic, refs }) =>
       !isStatic && refs.includes(Class.KEYWORD));
-    // Whether its code (but a constructor run with no function, see
-    // `ClassExec`) refers to `super`, for which `super` is bound in it.
+    // Whether its code refers to `super`, for which `super` is bound in it.
+    // Of a constructor run with no function (see `ClassExec`), only its
+    // assignments count, its call of the superclass's construction being
+    // run directly.
     const usesSuper = parts.some(({ part, refs }) =>
-      !((simple !== null) && (part === ctor))
-        && refs.includes(Class.SUPER_NAME));
+      ((simple !== null) && (part === ctor))
+        ? [...simple.inits, ...simple.post].some((st) =>
+          FreeVariables.of(st.expr).includes(Class.SUPER_NAME))
+        : refs.includes(Class.SUPER_NAME));
     // Whether its code refers to its own name, which a class expression
     // then binds around it.
     const bindsSelf = parts.some(({ refs }) => refs.includes(node.ownName));

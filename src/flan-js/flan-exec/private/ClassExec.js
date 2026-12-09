@@ -720,6 +720,7 @@ export class ClassExec {
       obj.setUp(level.slots, level.methods);
       level.run(args, keywords);
       level.check();
+      obj.markReady();
       return obj;
     }
 
@@ -755,6 +756,7 @@ export class ClassExec {
       level.check();
     }
 
+    obj.markReady();
     return obj;
   }
 

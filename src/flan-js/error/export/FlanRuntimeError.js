@@ -1668,6 +1668,19 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A use of an object of a user-defined class (a call of one of its
+   * methods, a getter included, or of `super.<name>` on it) before its
+   * construction is complete: before `new` returns it. It ends the run (see
+   * `ProblemCatalog.endsRun()`).
+   *
+   * @param {string} className The object's class's name.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static objectNotReady(className) {
+    return FlanRuntimeError.ofProblem('ObjectNotReady', { class: className });
+  }
+
+  /**
    * A reference to a static variable before its initializer has run: from
    * code an earlier static variable's initializer (or another class's, in the
    * same run of definitions) called.

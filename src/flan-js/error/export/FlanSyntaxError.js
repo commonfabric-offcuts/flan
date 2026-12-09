@@ -619,19 +619,17 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * `this` outside a class's code (its constructor, methods, helper
-   * functions, and static members, and the functions inside them), where
-   * there is no object (or class) for it to be. (In the constructor, where
-   * the object is not yet made, the checks of a parsed class refuse it,
-   * with a message of their own.)
+   * `this` outside a class's code (its constructor and its instance
+   * variables' initializers, its methods, helper functions, and static
+   * members, and the functions inside them), where there is no object (or
+   * class) for it to be.
    *
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
   static thisNotAllowed(location) {
     return new FlanSyntaxError(
-      'Cannot use `this` except in a class\'s methods, helper functions, '
-        + 'and static members.',
+      'Cannot use `this` outside a class\'s code.',
       location);
   }
 

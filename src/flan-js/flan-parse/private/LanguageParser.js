@@ -3569,7 +3569,7 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
       this._prot_tokenizer.atEnd();
 
-      this.#thisAllowed = isStaticVar;
+      this.#thisAllowed = true;
 
       let expr;
 

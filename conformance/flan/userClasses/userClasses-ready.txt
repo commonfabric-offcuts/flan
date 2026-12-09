@@ -1,0 +1,126 @@
+#
+# Readiness: an object of a user-defined class is ready once its
+# construction is complete, when `new` returns it. Its constructor may use
+# `this` anywhere (store it, pass it, capture it), but a call of one of its
+# methods (a getter included), or of `super.<name>` on it, before it is
+# ready ends the run: no `catch` catches it, and no `finally` runs. The
+# universal getter `.objectReady` says whether a value is ready.
+#
+
+escaped.flan:
+let ?seen
+class A {
+  const x
+  constructor(x) { seen = this }
+  public get() => x
+}
+const a = new A(5)
+[seen == a, seen.get(), a.objectReady, (1).objectReady]
+--
+
+$ fvi --no-read --load-from=escaped.flan --write-format=compact
+[true,5,true,true]
+--
+
+# A call of a method of the object before it is ready ends the run: the
+# `catch` does not catch it, and the `finally` does not run.
+
+early.flan:
+import { stdout } from cap:
+class A {
+  constructor() { this.m() }
+  public m() => 1
+}
+const r = try { => new A() } catch { => @caught } finally {
+  stdout.printStr("finally\n")
+}
+stdout.printStr("after\n")
+--
+
+$ flan early.flan
+--
+stderr:
+early.flan:3:19-26: Cannot use an object of class `A` before its construction is complete.
+--
+exit 1
+
+# So a superclass's constructor which calls a method a subclass replaces
+# ends the run, rather than running the subclass's method before the
+# subclass's state is assigned.
+
+overridden.flan:
+class A {
+  constructor() { this.label() }
+  public label() => @a
+}
+class B extends A {
+  const own = @b
+  public label() => own
+}
+new B()
+--
+
+$ fvi --no-read --load-from=overridden.flan --write-format=compact
+--
+stderr:
+overridden.flan:2:19-30: Cannot use an object of class `B` before its construction is complete.
+--
+exit 1
+
+$ flan --eval 'class A { public m() => 1 }; class B extends A { const v = super.m() }; new B()'
+--
+stderr:
+program:1:60-68: Cannot use an object of class `B` before its construction is complete.
+--
+exit 1
+
+# An object is not ready while its construction runs, and one whose
+# construction failed never is: a reference to it may still be compared,
+# stored, and asked its class and its readiness.
+
+failed.flan:
+let ?kept
+let during = null
+class A {
+  constructor() {
+    during = this.objectReady
+    kept = this
+    throw #my.Failed@1(1)
+  }
+  public m() => 1
+}
+const r = try { => new A() } catch { => @failed }
+const k = kept
+[r, during, k.objectReady, k == k, k :==: k, k <=> k, k.class.name,
+  k instanceof A, k.type, [k][0] == k]
+--
+
+$ fvi --no-read --load-from=failed.flan --write-format=compact
+[@failed,false,false,true,true,@"==",@A,true,@object,true]
+--
+
+$ flan --eval 'let ?kept; class A { constructor() { kept = this; throw #my.Failed@1(1) }; public m() => 1 }; const r = try { => new A() } catch { => 0 }; kept.m()'
+--
+stderr:
+program:1:140-147: Cannot use an object of class `A` before its construction is complete.
+--
+exit 1
+
+# A constructor may use a helper function or a member class (whose code
+# reads the instance variables) once every instance variable is assigned.
+
+members.flan:
+class O {
+  const n
+  class Twice { public of(v) => v * 2 }
+  let doubled = 0
+  constructor(n) { doubled = new Twice().of(n) + h() }
+  fn h() => n
+  public get() => doubled
+}
+new O(4).get()
+--
+
+$ fvi --no-read --load-from=members.flan --write-format=compact
+12
+--

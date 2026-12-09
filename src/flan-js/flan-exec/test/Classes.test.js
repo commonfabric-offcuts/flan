@@ -149,21 +149,51 @@ const p = new Point(1, 2)
         .toStrictEqual([4n, 4n]);
     });
 
-  test('the constructor uses no `this`; a static method works with the '
-    + 'made object', () => {
-    expect(() => FlanParser.parseBlock(
-      'class R { const x; constructor(x) { this.m() } public m() => x }'))
-      .toThrow('Cannot use `this` in a constructor.');
-    expect(runJs(`class R {
+  test('an object is not ready until `new` returns it', () => {
+    // Its use before is the error which ends the run: no `catch` catches
+    // it.
+    expect(() => run(`class R {
         const x
-        constructor(x) {}
+        constructor(x) { this.m() }
+        public m() => x
+      }
+      => try { => new R(1) } catch { => @caught }`))
+      .toThrow('Cannot use an object of class `R` before its construction is '
+        + 'complete.');
+    expect(runJs(`let ?seen
+      let during = null
+      class R {
+        const x
+        constructor(x) { during = this.objectReady; seen = this }
         static public made(x) {
           const r = new R(x)
-          return [r.m(), r.m()]
+          return [r.m(), seen.m(), r.objectReady]
         }
         public m() => x
       }
-      => R.made(3)`)).toStrictEqual([3n, 3n]);
+      => [R.made(3), during]`)).toStrictEqual([[3n, 3n, true], false]);
+  });
+
+  test('`this` and members may be used in a constructor', () => {
+    expect(runJs(`class O {
+        const n
+        class Twice { public of(v) => v * 2 }
+        let doubled = 0
+        constructor(n) { doubled = new Twice().of(n) + h(); const me = this }
+        fn h() => n
+        public get() => doubled
+      }
+      => new O(4).get()`)).toBe(12n);
+    expect(runJs(`class O {
+        const k = 7
+        class I {
+          static const made = new I()
+          static public madeK() => made.get()
+          public get() => k
+        }
+        public f() => I.madeK()
+      }
+      => new O().f()`)).toBe(7n);
   });
 
   test('a class with no constructor takes no arguments', () => {
@@ -284,13 +314,13 @@ describe('class statements, parsed', () => {
   });
 
   test.each([
-    ['this', /`this` except/],
+    ['this', /`this` outside a class's code/],
     ['class A { const x }', /no constructor assigns it/],
     ['class A { const x; constructor(a) { if (a) { x = 1 } } }',
       /not assigned on every path/],
     ['class A { const x; constructor(a) { x = 1; x = 2 } }', /twice/],
-    ['class A { const x; constructor(a) { this; x = a } }',
-      /`this` in a constructor/],
+    ['class A { const x; constructor(a) { x = h(a) }; fn h(v) => v }',
+      /helper function `h` before every instance variable is assigned/],
     ['class A { const x = 1; public m() { x = 2 } }', /outside the constructor/],
     ['class A { const x = 1; public x() => 1 }', /like an instance variable/],
     ['class A { public hash() => 1 }', /every object has/],
@@ -743,8 +773,6 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
       /on every path/],
     ['class A {}; class B extends A { constructor() { super(); super() } }',
       /twice/],
-    ['class A {}; class B extends A { constructor() { super(); this } }',
-      /Cannot use `this` in a constructor/],
     ['super.x', /outside a class's body/],
     ['const super = 1', /reserved word/],
     ['const extends = 1', /reserved word/]
@@ -1112,8 +1140,8 @@ describe('member classes', () => {
   });
 
   test.each([
-    ['class O { class I {}; constructor() { const x = I } }',
-      /Cannot use member class `I` in a constructor/],
+    ['class O { class I {}; const k; constructor() { const x = I; k = 1 } }',
+      /Cannot use member class `I` before every instance variable is assigned/],
     ['class O { class I {}; static public f() => I }',
       /Cannot use member class `I` in the class's static code/],
     ['class O { static class I {}; public f() => I }',
@@ -1123,20 +1151,18 @@ describe('member classes', () => {
     ['class O { const I; class I {} }', /Cannot declare `I` twice/],
     ['class O { class J extends I {}; class I {} }',
       /Cannot use member class `I` before it is made/],
-    ['class O { class I {}; class J extends I.k {} }',
-      /Cannot use member class `I` in a constructor/],
+    ['class O { class I {}; class J extends I.k {}; const k = 1 }',
+      /Cannot use member class `I` before every instance variable is assigned/],
     ['class O { class I { static const s = k }; const k = 3 }',
       /Cannot use instance variable `k` before it is assigned/],
     ['class O { const n; class I { static const s = n }; constructor(n) {} }',
       /Cannot use instance variable `n` as member class `I` is made: only the constructor assigns it/],
-    ['class O { fn h() => 1; class I { static const s = h() } }',
-      /Cannot use helper function `h` in a constructor/],
-    ['class O { class I { static fn g() => 1; static { g() } } }',
-      /Cannot use static helper function `g` in a constructor/],
-    ['class O { class I { static { this } } }',
-      /Cannot use `this` in a constructor/],
-    ['class O { class I { static const i = new I() } }',
-      /Cannot use member class `I` in a constructor/],
+    ['class O { class I { static const s = h() }; const k = 1; fn h() => k }',
+      /Cannot use helper function `h` before every instance variable is assigned/],
+    ['class O { class I { static fn g() => 1; static { g() } }; const k = 1 }',
+      /Cannot use static helper function `g` before every instance variable is assigned/],
+    ['class O { class I { static const i = new I() }; const k = 1 }',
+      /Cannot use member class `I` before every instance variable is assigned/],
     ['class O { class I { public f() => y }; constructor(y) {} }',
       /Cannot use `y` in member class `I`: the constructor has a parameter/],
     ['class O { class I {}; constructor(I) {} }',

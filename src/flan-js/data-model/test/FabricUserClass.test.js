@@ -1,9 +1,26 @@
 import {
-  FabricClass, FabricFunction, FabricInt, FabricIota, FabricObject,
-  FabricSymbol, FabricUserClass, FabricUserObject
+  FabricBoolean, FabricClass, FabricFunction, FabricInt, FabricIota,
+  FabricObject, FabricSymbol, FabricUserClass, FabricUserObject
 } from '@this/data-model';
-import { FlanArgError, FlanInternalError } from '@this/error';
+import {
+  FlanArgError, FlanInternalError, FlanRuntimeError, ProblemCatalog
+} from '@this/error';
 
+/**
+ * Gets the name of the problem of what a function throws.
+ *
+ * @param {() => *} func The function.
+ * @returns {?string} The problem's name, or `null` if it throws none.
+ */
+const problemNameOf = (func) => {
+  try {
+    func();
+  } catch (e) {
+    return (e instanceof FlanRuntimeError) ? (e.problem?.name ?? null) : null;
+  }
+
+  return null;
+};
 const ONE = new FabricInt(1n);
 const TWO = new FabricInt(2n);
 
@@ -29,6 +46,7 @@ const pointClass = (calls = []) => {
 
       obj.setUp(new Map([['x', slot]]), new Map([['get',
         new FabricFunction(new FabricIota(12n), 0, () => slot.value)]]));
+      obj.markReady();
 
       return obj;
     }, new FabricIota(13n, 'metaclass P'));
@@ -130,16 +148,42 @@ describe('FabricUserObject', () => {
     expect(obj.methodElseNull('nope')).toBeNull();
   });
 
-  test('has no state or methods before it is set up, and is set up once', () => {
+  test('has no state before it is set up, and is set up once', () => {
     const cls = pointClass();
     const obj = new FabricUserObject(new FabricIota(20n), cls);
 
     expect(obj.stateEntries).toStrictEqual([]);
-    expect(obj.methodElseNull('get')).toBeNull();
 
     obj.setUp(new Map(), new Map());
     expect(() => obj.setUp(new Map(), new Map()))
       .toThrow(FlanInternalError);
+  });
+
+  test('is not ready until marked so, its methods refused until then', () => {
+    const cls = pointClass();
+    const obj = new FabricUserObject(new FabricIota(21n), cls);
+    const get = new FabricFunction(new FabricIota(22n), 0, () => ONE);
+
+    expect(obj.objectReady).toBe(false);
+    expect(obj['_model_get objectReady']()).toBe(FabricBoolean.FALSE);
+    expect(() => obj.markReady()).toThrow(FlanInternalError);
+
+    obj.setUp(new Map(), new Map([['get', get]]));
+    expect(obj.objectReady).toBe(false);
+    expect(() => obj.methodElseNull('get')).toThrow(FlanRuntimeError);
+    expect(() => obj.methodElseNull('nope')).toThrow(FlanRuntimeError);
+    expect(() => obj.superMethodElseNull(FabricClass.OBJECT, 'get'))
+      .toThrow(FlanRuntimeError);
+    expect(problemNameOf(() => obj.methodElseNull('get')))
+      .toBe('ObjectNotReady');
+    expect(ProblemCatalog.endsRun('ObjectNotReady')).toBe(true);
+
+    obj.markReady();
+    expect(obj.objectReady).toBe(true);
+    expect(obj['_model_get objectReady']()).toBe(FabricBoolean.TRUE);
+    expect(obj.methodElseNull('get')).toBe(get);
+    expect(obj.methodElseNull('nope')).toBeNull();
+    expect(obj.superMethodElseNull(FabricClass.OBJECT, 'get')).toBeNull();
   });
 
   test('needs a class', () => {

@@ -148,22 +148,9 @@ describe('ClassChecks.firstOf()', () => {
     ['an assignment in a loop',
       cls([{ name: 'x' }], ctor([], block([Loop.of(block([set('x', lit(1))]))]))),
       /here: a constructor assigns/],
-    ['`this` in a constructor',
-      cls([{ name: 'x' }], ctor([], block([ref('this'), set('x', lit(1))]))),
-      /`this` in a constructor/],
-    ['`this` in a constructor, every variable assigned',
-      cls([{ name: 'x' }], ctor([], block([set('x', lit(1)), ref('this')]))),
-      /`this` in a constructor/],
-    ['`this` in a function made in a constructor',
-      cls([{ name: 'x' }], ctor([], block([set('x', lit(1)),
-        FunctionNode.of(null, [], ref('this'))]))),
-      /`this` in a constructor/],
     ['a read too early',
       cls([{ name: 'x' }, { name: 'y' }], ctor([],
         block([set('y', ref('x')), set('x', lit(1))]))), /`x` before/],
-    ['an initializer using `this`',
-      cls([{ name: 'x', expr: ref('this') }], null),
-      /`this` in a constructor/],
     ['an initializer using a later variable',
       cls([{ name: 'y', expr: ref('x') }, { name: 'x', expr: lit(1) }], null),
       /`x` before it is assigned/],
@@ -604,13 +591,6 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
       () => sub([], ctor([], block([Loop.of(block([superCall()]))]))),
       'Cannot call `super(...)` here: a constructor calls it only in a '
         + 'statement of its body, or of a block of an `if` there.'],
-    ['`this` after the call',
-      () => sub([], ctor([], block([superCall(), ref('this')]))),
-      'Cannot use `this` in a constructor.'],
-    ['`super.<name>` in the constructor',
-      () => sub([], ctor([], block([superCall(),
-        Call.of(Super.of(), 'm', [])]))),
-      'Cannot use `super.m` in a constructor.'],
     ['a call in a method',
       () => sub([], null, [named('m', block([superCall()]))]),
       'Cannot call `super(...)` outside the constructor.'],
@@ -620,6 +600,24 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
   ])('finds %s', (label_unused, make, message) => {
     expect(messageOf(make())).toBe(message);
   });
+
+  test.each([
+    ['`this` in a constructor',
+      () => cls([{ name: 'x' }], ctor([], block([ref('this'),
+        set('x', lit(1))])))],
+    ['`this` in a function made in a constructor',
+      () => cls([{ name: 'x' }], ctor([], block([
+        FunctionNode.of(null, [], ref('this')), set('x', lit(1))])))],
+    ['an initializer using `this`',
+      () => cls([{ name: 'x', expr: ref('this') }], null)],
+    ['`this` and `super.<name>` before and after the call',
+      () => sub([], ctor([], block([ref('this'),
+        Call.of(Super.of(), 'm', []), superCall(), ref('this'),
+        Call.of(Super.of(), 'm', [])])))]
+  ])('passes %s (refused as it runs, if the object is used)',
+    (label_unused, make) => {
+      expect(messageOf(make())).toBeNull();
+    });
 
   test('passes `super.<name>` in a class with no `extends`', () => {
     expect(messageOf(cls([], null,

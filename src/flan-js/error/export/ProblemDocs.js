@@ -646,6 +646,15 @@ export class ProblemDocs {
         ]
       }],
 
+      ['ObjectNotReady', {
+        doc:
+          'A call of a method (a getter included) of an object of a '
+          + 'user-defined class, or of `super.<name>` on one, before the '
+          + 'object is [ready](./classes.md#readiness): before `new` returns '
+          + 'it. An object whose construction failed is never ready. '
+          + 'Located at the call.'
+      }],
+
       ['OperandTypesDiffer', {
         doc:
           'An [arithmetic operator](./operators.md#arithmetic-operators) '

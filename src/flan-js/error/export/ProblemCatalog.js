@@ -82,12 +82,13 @@ export class ProblemCatalog {
   static #SELF_LOCATED = new Set(['NotWellFormed']);
 
   /**
-   * @type {Set<string>} The problems which end the run, past one of this
-   * implementation's limits (see {@link #endsRun}).
+   * @type {Set<string>} The problems which end the run: past one of this
+   * implementation's limits, or the use of an object whose construction has
+   * not completed (see {@link #endsRun}).
    */
   static #ENDS_RUN = new Set([
-    'ArrayTooLong', 'ComparedTooDeep', 'IntTooLarge', 'TextTooLong',
-    'WrittenTooDeep', 'WrittenTooLong'
+    'ArrayTooLong', 'ComparedTooDeep', 'IntTooLarge', 'ObjectNotReady',
+    'TextTooLong', 'WrittenTooDeep', 'WrittenTooLong'
   ]);
 
   /**
@@ -211,8 +212,10 @@ export class ProblemCatalog {
   /**
    * Indicates whether a problem ends the run: it says a value or text is
    * past one of this implementation's limits, which is outside the
-   * contract, so a `try` in the vat which raised it does not catch it (see
-   * the manual's errors as values, "What can be caught").
+   * contract, or that an object was used before its construction
+   * completed, which no use site should have to defend against; so a `try`
+   * in the vat which raised it does not catch it (see the manual's errors as
+   * values, "What can be caught").
    *
    * @param {string} name The problem's name.
    * @returns {boolean} `true` if it does.
@@ -437,6 +440,10 @@ export class ProblemCatalog {
             }
           }
         }],
+
+      ['ObjectNotReady', 'class:symbol',
+        (f) => `Cannot use an object of class \`${f.class}\` before its`
+          + ' construction is complete.'],
 
       ['StaticVariableNotInitialized', 'class:symbol name:symbol',
         (f) => `Cannot use static variable \`${f.name}\` of class`

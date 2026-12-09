@@ -83,10 +83,6 @@ exit 1
 
 $ flan --eval 'class O { class I {}; class J extends I.k {} }'
 --
-stderr:
-program:1:39: Cannot use member class `I` in a constructor.
---
-exit 1
 
 #
 # The constructor makes a member class where the text has it, among the
@@ -115,10 +111,12 @@ $ fvi --no-read --load-from=order.flan --write-format=compact
 [@a,@I,@s,@block,@b,@body]
 --
 
-# As constructor code, what runs as a member class is made uses only the
-# instance variables assigned before it, and no `this`, helper function,
-# member class, or static helper function of its own (through any of which
-# code which may reach the object could run).
+# As constructor code, what runs as a member class is made reads only the
+# instance variables assigned before it, and uses a helper function, a member
+# class (itself included), or a static helper function of its own only once
+# every other instance variable is assigned, since their code reads the
+# instance variables. `this` may be used, as anywhere in a constructor (see
+# `userClasses-ready.txt`).
 
 $ flan --eval 'class O { class I { static const s = k }; const k = 3 }'
 --
@@ -136,34 +134,49 @@ exit 1
 
 $ flan --eval 'class O { fn h() => 1; class I { static const s = h() } }'
 --
-stderr:
-program:1:51: Cannot use helper function `h` in a constructor.
---
-exit 1
 
 $ flan --eval 'class O { class I { static fn g() => 1; static { g() } } }'
 --
-stderr:
-program:1:50: Cannot use static helper function `g` in a constructor.
---
-exit 1
 
 $ flan --eval 'class O { class I { static { this } } }'
 --
-stderr:
-program:1:30: Cannot use `this` in a constructor.
---
-exit 1
 
 $ flan --eval 'class O { class I { static const i = new I() } }'
 --
+
+$ flan --eval 'class O { class I { static const s = h() }; const k = 1; fn h() => k }'
+--
 stderr:
-program:1:42: Cannot use member class `I` in a constructor.
+program:1:38: Cannot use helper function `h` before every instance variable is assigned.
 --
 exit 1
 
-# The rest of a member class's code runs only once the object is made, and
-# may use the object's helper functions and any of its instance variables.
+$ flan --eval 'class O { class I { static const i = new I() }; const k = 1 }'
+--
+stderr:
+program:1:42: Cannot use member class `I` before every instance variable is assigned.
+--
+exit 1
+
+selfMade.flan:
+class O {
+  const k = 7
+  class I {
+    static const made = new I()
+    static public madeK() => made.get()
+    public get() => k
+  }
+  public f() => I.madeK()
+}
+new O().f()
+--
+
+$ fvi --no-read --load-from=selfMade.flan --write-format=compact
+7
+--
+
+# The rest of a member class's code runs when it is called, and may use the
+# object's helper functions and any of its instance variables.
 
 later.flan:
 class O {
@@ -191,16 +204,19 @@ program:1:35: Cannot use `y` in member class `I`: the constructor has a paramete
 exit 1
 
 #
-# Where a member class may not be used: in the constructor (whose code
-# reaches no part of the object), in the static code (an instance member
-# class), and outside the static code (a static member class, which an
-# object's code reaches as `class.<name>`).
+# Where a member class may not be used: in the constructor before every
+# instance variable is assigned (its code reads them), in the static code
+# (an instance member class), and outside the static code (a static member
+# class, which an object's code reaches as `class.<name>`).
 #
 
 $ flan --eval 'class O { class I {}; constructor() { const x = I } }'
 --
+
+$ flan --eval 'class O { class I {}; const k; constructor() { const x = I; k = 1 } }'
+--
 stderr:
-program:1:49: Cannot use member class `I` in a constructor.
+program:1:58: Cannot use member class `I` before every instance variable is assigned.
 --
 exit 1
 
