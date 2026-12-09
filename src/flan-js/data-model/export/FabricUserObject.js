@@ -117,7 +117,7 @@ class NotReadyTable {
   /**
    * Raises the error for a use of an object which is not ready.
    *
-   * @throws {FlanRuntimeError} Always.
+   * @returns {never} Never: it throws.
    */
   methodElseNull() {
     throw FlanRuntimeError.objectNotReady(this.#className);
@@ -126,7 +126,7 @@ class NotReadyTable {
   /**
    * Raises the error for a use of an object which is not ready.
    *
-   * @throws {FlanRuntimeError} Always.
+   * @returns {never} Never: it throws.
    */
   superMethodElseNull() {
     throw FlanRuntimeError.objectNotReady(this.#className);
@@ -365,6 +365,7 @@ export class FabricUserObject extends FabricObject {
    * @returns {MethodTable} The table.
    */
   static #notReadyTableFor(cls) {
+    /** @type {MethodTable|undefined} */
     let table = FabricUserObject.#notReadyTables.get(cls);
 
     if (table === undefined) {
