@@ -40,6 +40,9 @@ where the function is described. A call may produce
 
 Besides [an object's](./object.md#methods):
 
+* `.name :: Symbol` -- The function's name: the name its `fn` gives, the
+  name of a built-in function (`@iota`), or `@"(anonymous)"` for a function
+  with no name.
 * `."op ()"(...arguments :: [...Any]) :: Any` -- What a call
   (<code><i>function</i>(<i>arguments</i>)</code>) calls: calls the function
   with the arguments, and yields its result. It takes as many arguments as the

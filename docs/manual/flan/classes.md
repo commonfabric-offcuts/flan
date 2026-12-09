@@ -1,7 +1,9 @@
 Classes
 =======
 
-A **class statement** defines a class: a [class](../runtime/class.md) whose
+A **class statement** defines a class, and a **class expression** makes one
+where an operand is wanted (see [class expressions](#class-expressions)): a
+[class](../runtime/class.md) whose
 objects a program makes with [`new`](./expressions.md#construction-new),
 each with state of its own (its **instance variables**) and methods which
 operate on that state. An object's instance variables are its own: only its
@@ -65,9 +67,8 @@ const p = new Point(1, 2).plus(new Point(10, 20))
 ```
 
 The class statement stands wherever a
-[function statement](./functions.md#function-statements) may: it is a
-statement, never an expression, and binds the class's name as a function
-statement binds a function's, as a `const` does. Class statements and
+[function statement](./functions.md#function-statements) may, and binds the
+class's name as a function statement binds a function's, as a `const` does. Class statements and
 function statements next to one another form one run, whose members may
 refer to each other, as a run of function statements' may. Each evaluation
 of a class statement makes a new class, with an
@@ -85,6 +86,48 @@ The words `class`, `final`, `public`, `static`, `this`, `extends`, and
 The word
 `constructor` is not: it begins the constructor only in a class's body,
 directly followed by a `(`.
+
+## Class expressions
+
+A class written where an operand is wanted is a **class expression**, as a
+`fn` written there is a function expression:
+
+<pre>
+class <i>name</i>? extends <i>superclass</i>? { ... }
+final class <i>name</i>? ... { ... }
+</pre>
+
+* Its name is optional. A class with none is named `(anonymous)`: that is
+  its `.name`, and its metaclass is `metaclass (anonymous)`.
+* It is evaluated where it stands, each time making a new class, its
+  `extends` expression evaluated then too. It takes no part in a run: it
+  binds no name outside itself.
+* Its own code (its constructor, methods, helper functions, and static
+  members) binds its name, `(anonymous)` for an anonymous class, as a function
+  expression's body binds the function's name. So a class's code reaches the
+  class as `#ident("(anonymous)")`, for its static state too (see [class-side
+  references](#class-side-references)).
+* As a `fn` does, a bare class expression ends the expression it begins:
+  `(class {}).name`, not `class {}.name`.
+* A named class standing bare at the start of a statement is a class
+  statement. A class with no name there is a class expression, whose value
+  is the statement's.
+
+```
+fn withName(Super) => class extends Super {
+  public name() => @named
+}
+
+const Named = withName(Object)
+const Plain = class {}
+```
+
+`withName` makes a new class each time it is called (a "mixin"), and
+`Plain.name` is `@"(anonymous)"`.
+
+An anonymous class's [`iota`](../runtime/iota.md), and its metaclass's and
+its objects', has no name, so its written form shows its sequence number
+(`#object(3)`), as an anonymous function's does.
 
 ## Instance variables
 
@@ -901,12 +944,12 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   static members.`` -- `this` anywhere else, an instance variable's
   initializer included (in the constructor, it is ``Cannot use `this` in a
   constructor.``). Located at the word.
-* ``Cannot use `class` except to begin a class statement or
-  `class.<name>`.``, ``Cannot use `final` except to begin a class
-  statement.``, ``Cannot use `public` except to begin a method in a class's
-  body.``, and ``Cannot use `static` except to begin a static member in a
-  class's body.`` -- the word where an expression is read. Located at the
-  word.
+* ``Cannot use `public` except to begin a method in a class's body.`` and
+  ``Cannot use `static` except to begin a static member in a class's
+  body.`` -- the word where an expression is read. Located at the word.
+* ``Unexpected token `<token>`; expected a class's name, `extends`, or
+  `{`.`` -- `class` followed by something else, as where `class` stands
+  alone in an expression (`f(class)`). Located at the token.
 * ``Cannot use `class.<name>` outside a class's body.`` -- a [class-side
   reference](#class-side-references) anywhere but in a class's
   body. Located at the word `class`.
@@ -919,9 +962,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   initializer. Located at the word.
 * ``Cannot assign to `super.<name>`.`` -- an assignment to a call on
   `super`, which assigns nothing. Located at `super`.
-* ``Cannot use `extends` except after a class's name in a class
-  statement.`` -- the word where an expression is read. Located at the
-  word.
+* ``Cannot use `extends` except after `class` or a class's name.`` -- the
+  word where an expression is read. Located at the word.
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
   <word>`.`` -- `public static`, `const static`, or `fn static`. Located
   at `static`.
@@ -1049,8 +1091,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   [class-side reference](#class-side-references) in the
   class's static code, which names its members otherwise. Located at the
   use.
-* ``Cannot use `class` except to begin a class statement or
-  `class.<name>`.`` -- the AST reader's too, for a `VarRef` of `class`
+* ``Cannot use `class` except to begin a class or `class.<name>`.`` -- the
+  AST reader's, for a `VarRef` of `class`
   which is not the `target` of a `Call` or an `Apply`. Located at the
   reference.
 * ``Cannot use `super` except as `super(...)` or `super.<name>`.`` --

@@ -113,7 +113,8 @@ describe('FlanAst.fromValue()', () => {
       ['compound literals', '[1, ...xs, 2: ?y]; { ...r, a: 1, b: ?c }; #Tag@1(x)'],
       ['returns', 'fn f(x) { if (x) { return ?x[0] }; => 1 }'],
       ['class-side references', 'class P { static const k = 1; public m() => class.k }'],
-      ['static blocks', 'class P { static const a = 1; static const b; static { b = a + 1 }; static public m() => b }']
+      ['static blocks', 'class P { static const a = 1; static const b; static { b = a + 1 }; static public m() => b }'],
+      ['class expressions', 'const P = class { public m() => 1 }; const Q = (class N extends P {}); => Q']
     ])('%s', (label_unused, text) => {
       const ast    = FlanParser.parseBlock(text, 'prog.flan');
       const asText = Fval1Stringifier.stringify(ast);
@@ -213,6 +214,7 @@ describe('FlanAst.fromValue()', () => {
     ['a class-side reference outside a class', null, () => node('Program', { body: node('Call', { target: ref('class'), name: '@"get k"', args: [] }) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
     ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [{ name: '@x', expr: lit(1) }], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class\'s `instanceConstructor`); got a value of type `pickle`.'],
     ['a static variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticVars: [{ name: '@k', expr: lit(1) }], staticConstructor: staticNode() }), 'At `staticVars[0].expr`: Expected no such field (a static variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class\'s `staticConstructor`); got a value of type `pickle`.'],
+    ['an unnamed class in `funcs`', null, () => node('Block', { funcs: [node('Class', { superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: staticNode() })], statements: [] }), 'At `funcs[0]`: Expected a `Class` with a `name`; got one without.'],
     ['a class with no `superclass`', null, () => node('Class', { name: '@P', instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At the root: Missing field `superclass` of a `Class`.'],
     ['a class with no `instanceConstructor`', null, () => node('Class', { name: '@P', superclass: ref('Object'), staticConstructor: staticNode() }), 'At the root: Missing field `instanceConstructor` of a `Class`.'],
     ['a class with no `staticConstructor`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode() }), 'At the root: Missing field `staticConstructor` of a `Class`.'],

@@ -604,7 +604,7 @@ exit 1
 $ flan --eval 'extends'
 --
 stderr:
-program:1:1: Cannot use `extends` except after a class's name in a class statement.
+program:1:1: Cannot use `extends` except after `class` or a class's name.
 --
 exit 1
 

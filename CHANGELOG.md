@@ -2,6 +2,25 @@ Changelog
 ==
 ## Unreleased
 
+* **Class expressions**: `class <name>? extends <superclass>? { ... }`
+  (and `final class ...`) where an operand is wanted makes a class where it
+  stands, as `fn` makes a function: its `extends` evaluated then, its name
+  bound in its own code only, outside any run. A class with no name is named
+  `(anonymous)` (its metaclass `metaclass (anonymous)`), which its own code
+  binds too (`#ident("(anonymous)")`); its `iota`s have no name, so its
+  written forms show sequence numbers. A bare named class beginning a
+  statement is a class statement, as before. In the AST, a `Class` may stand
+  where an expression does, and its `name` is optional (required among a
+  block's `funcs`, ``Expected a `Class` with a `name`; got one without.``).
+  Error wording: `class` followed by something else is ``Unexpected token
+  `<token>`; expected a class's name, `extends`, or `{`.``; ``Cannot use
+  `final` except to begin a class statement.`` became the same `Unexpected
+  token` error (``expected `class` ``); the AST reader's bare `class` is
+  ``Cannot use `class` except to begin a class or `class.<name>`.``; and
+  ``Cannot use `extends` except after `class` or a class's name.``
+* **Functions have `.name`**: a function's name, as a `symbol`, or
+  `@"(anonymous)"` for one with no name.
+
 * **Class-side references to static state are explicit in the AST**: the
   parser, once a class's body is complete, writes a `class.x` or `C.x`
   which reaches the class's static variable or static helper function as a

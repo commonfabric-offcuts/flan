@@ -95,10 +95,9 @@ export class Block extends FabricPickle {
         || !vars.every((v) => v?.kind === 'varDef')) {
       throw FlanArgError.mustBe('vars', 'Array<VarDef>');
     } else if (!Array.isArray(funcs)
-        || !funcs.every((f) => ((f?.kind === 'function') && (f.name !== null))
-          || (f?.kind === 'class'))) {
-      throw FlanArgError.mustBe('funcs',
-        'Array<Function|Class>, each function named');
+        || !funcs.every((f) => (((f?.kind === 'function')
+          || (f?.kind === 'class')) && (f.name !== null)))) {
+      throw FlanArgError.mustBe('funcs', 'Array<Function|Class>, each named');
     } else if ((result !== null) && !AstPayload.isExpression(result)) {
       throw FlanArgError.mustBe('result', Block.#RESULT);
     } else if ((breaker !== null) && (typeof breaker !== 'string')) {

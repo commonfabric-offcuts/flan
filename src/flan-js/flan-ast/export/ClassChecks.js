@@ -499,7 +499,7 @@ export class ClassChecks {
                 `Cannot use \`${shown}\` in the class's static code.`,
                 n.span ?? where, nAt);
             } else if (!cvars.has(n.name) && !staticFuncs.has(n.name)) {
-              return problem(`Cannot use \`${shown}\`: class \`${node.name}\` `
+              return problem(`Cannot use \`${shown}\`: class \`${node.ownName}\` `
                 + 'has no static variable or static helper function '
                 + `\`${n.name}\`.`, n.span ?? where, nAt);
             } else if (getters.has(`${ClassChecks.#GETTER_PREFIX}${n.name}`)) {

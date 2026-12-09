@@ -3,6 +3,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricClass } from '#x/FabricClass';
 import { FabricObject } from '#x/FabricObject';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
 
@@ -204,6 +205,14 @@ export class FabricFunction extends FabricObject {
       : this.#body(...args, this.#checkedKeywords(keywords));
 
     return (result === null) ? null : BaseFabricValue.mustBeValue(result);
+  }
+
+  /**
+   * @returns {FabricSymbol} The model method `get name`: the function's name,
+   * as a `symbol`, or `(anonymous)` for an anonymous one.
+   */
+  ['_model_get name']() {
+    return new FabricSymbol(this.name ?? FabricObject.ANONYMOUS_NAME);
   }
 
   /**

@@ -75,7 +75,7 @@ export class AstReader {
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
-      'name doc? final? superclass instanceVars? instanceConstructor '
+      'name? doc? final? superclass instanceVars? instanceConstructor '
       + 'instanceMethods? '
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
       + 'staticFuncs?')],
@@ -726,6 +726,13 @@ export class AstReader {
 
       case 'definition': {
         if (kind === 'class') {
+          const payload = value.payload;
+
+          if ((payload instanceof FabricRecord)
+              && (payload.getElseNull('name') === null)) {
+            throw FlanAstErrors.unnamedClass(FlanAstErrors.pathText(path));
+          }
+
           break;
         }
 
@@ -831,7 +838,7 @@ export class AstReader {
       }
 
       case 'Class': {
-        const name      = symbol('name');
+        const name      = (get('name') === null) ? null : symbol('name');
         const vars      = (get('instanceVars') === null)
           ? []
           : AstReader.#varRecords(req('instanceVars'), at('instanceVars'));
