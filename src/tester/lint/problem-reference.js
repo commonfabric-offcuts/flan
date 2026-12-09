@@ -46,7 +46,7 @@ function wrap(text, first, rest) {
   let   line  = first;
   let   empty = true;
 
-  for (const word of text.split(/ +/)) {
+  for (const word of wordsOf(text)) {
     if (!empty && ((line.length + 1 + word.length) > WIDTH)) {
       lines.push(line);
       line  = rest + word;
@@ -60,6 +60,30 @@ function wrap(text, first, rest) {
   lines.push(line);
 
   return lines;
+}
+
+/**
+ * Splits text into the words {@link #wrap} may break between. A type
+ * requirement (`name :: Type`) is one word, so a line never breaks inside
+ * one.
+ *
+ * @param {string} text The text.
+ * @returns {Array<string>} The words.
+ */
+function wordsOf(text) {
+  const words = [];
+  const parts = text.split(/ +/);
+
+  for (let i = 0; i < parts.length; i++) {
+    if ((parts[i] === '::') && (words.length !== 0) && (i + 1 < parts.length)) {
+      words[words.length - 1] += ` :: ${parts[i + 1]}`;
+      i++;
+    } else {
+      words.push(parts[i]);
+    }
+  }
+
+  return words;
 }
 
 /**
@@ -81,6 +105,35 @@ function codeSpan(text) {
 }
 
 /**
+ * The type a payload field's kind is written as in the docs: the class
+ * name of its values, after `::` (see the documentation guidelines' type
+ * requirements).
+ */
+const TYPE_NAMES = Object.freeze(new Map([
+  ['boolean', 'Boolean'],
+  ['int',     'Int'],
+  ['string',  'String'],
+  ['symbol',  'Symbol'],
+  ['symbols', '[...Symbol]']
+]));
+
+/**
+ * Gets the type a payload field's kind is written as.
+ *
+ * @param {string} kind The field's kind.
+ * @returns {string} Its type, as written.
+ */
+function typeNameOf(kind) {
+  const result = TYPE_NAMES.get(kind);
+
+  if (result === undefined) {
+    throw new Error(`Unknown field kind: ${kind}`);
+  }
+
+  return result;
+}
+
+/**
  * Makes the generated part's lines.
  *
  * @param {*} ProblemCatalog The catalog class.
@@ -95,7 +148,7 @@ function referenceLines(ProblemCatalog, ProblemDocs) {
 
   for (const name of ProblemCatalog.names()) {
     const fields = ProblemCatalog.fieldsOf(name)
-      .map((f) => `${f.name}${f.optional ? '?' : ''}: ${f.kind}`);
+      .map((f) => `${f.name}${f.optional ? '?' : ''} :: ${typeNameOf(f.kind)}`);
     const tag    = ProblemCatalog.tagOf(name);
     const sig    = (fields.length === 0)
       ? `${tag} {}`

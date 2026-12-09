@@ -135,6 +135,13 @@ of its own.
   standing alone is in italics (`_name_`). Error-message templates, whose
   text has backticks of its own, are still written in double backticks with
   `<angle>` metavariables.
+* A type requirement (a trial) is written `::` and then the class of the
+  values required, capitalized as the class is named: `index :: Int`,
+  `why? :: String` (`?` after the name for one which may be absent), and
+  `[...Symbol]` for an array of them. `::` reads as "such that", and is
+  distinct from the `:` of TypeScript and of Flan's own records and keyword
+  arguments. The runtime error catalog's generator writes its fields this
+  way.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the
