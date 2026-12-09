@@ -18,6 +18,7 @@ import { FlanRuntimeError } from '@this/error';
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
 /** @typedef {import('#p/ThrowExec').ThrowExec} ThrowExec */
 /** @typedef {import('#p/TryExec').TryExec} TryExec */
+/** @typedef {import('#p/ClassExec').ClassExec} ClassExec */
 /** @typedef {import('#p/VarRefExec').VarRefExec} VarRefExec */
 /**
  * @typedef {import('#p/VoidWranglerExec').VoidWranglerExec} VoidWranglerExec
@@ -32,7 +33,7 @@ import { FlanRuntimeError } from '@this/error';
 /**
  * @typedef {LiteralExec|VarRefExec|CallExec|ApplyExec|VoidWranglerExec
  *   |BlockExec|IfExec|BreakerExec|LoopExec|FunctionExec|IsVoidExec|TryExec
- *   |ThrowExec|ClassStateExec|SuperTargetExec|SuperConstructExec}
+ *   |ThrowExec|ClassExec|ClassStateExec|SuperTargetExec|SuperConstructExec}
  *   ExpressionExec
  * An expression node, translated: each has `evaluateElseNull(env)`, which
  * gives its value or `null` if it produces none, and `span`, the span an

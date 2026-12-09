@@ -32,8 +32,8 @@ import { ReservedWords } from '#x/ReservedWords';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
- *   FlanExpression
+ *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct
+ *   |StaticRef} FlanExpression
  * An expression node.
  */
 

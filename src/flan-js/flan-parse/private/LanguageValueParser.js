@@ -26,6 +26,7 @@ import { VoidItem } from '#p/VoidItem';
  *   |import('@this/flan-ast').Block
  *   |import('@this/flan-ast').If
  *   |import('@this/flan-ast').Loop|import('@this/flan-ast').Function
+ *   |import('@this/flan-ast').Class
  *   |import('@this/flan-ast').IsVoid|import('@this/flan-ast').Try
  *   |import('@this/flan-ast').Throw|import('@this/flan-ast').Super
  *   |import('@this/flan-ast').SuperConstruct
