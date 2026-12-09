@@ -138,7 +138,7 @@ describe('imports of a top-level program', () => {
 
   test('lets the function\'s parameter hide an import of its name', () => {
     const program = Program.of(
-      [Import.of('core:base', [{ key: 'Base', name: 'it' }])],
+      [Import.of('core:base', [{ key: 'Any', name: 'it' }])],
       /** @type {*} */ (FlanParser.parseTopLevelProgram('it', 'test', 'it')
         .body));
 

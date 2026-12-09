@@ -1476,7 +1476,7 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A `new` (`new <class>(<args>)`, a call of the class's method `op new`)
    * of a class which makes no instances that way: an abstract class
-   * (`Base`, `Value`, `Object`), the class of a data type, or a class of
+   * (`Any`, `Value`, `Object`), the class of a data type, or a class of
    * objects which only the system makes.
    *
    * @param {string} className The class's name.
@@ -1491,7 +1491,7 @@ export class FlanRuntimeError extends FlanError {
    * A class statement whose superclass (what its `extends` expression gives)
    * is a class which no class may extend: one declared `final`, a built-in
    * class (all but `Object` are final), or a metaclass; or `Value` or
-   * `Base`, which are sealed (their subclasses are the built-in ones alone).
+   * `Any`, which are sealed (their subclasses are the built-in ones alone).
    *
    * @param {string} className The superclass's name.
    * @param {boolean} [sealed] Whether the class is sealed, not final;

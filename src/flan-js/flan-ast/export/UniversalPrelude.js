@@ -3,7 +3,7 @@ import { Import } from '#x/Import';
 /**
  * The universal prelude: the imports every program has without writing
  * them, whatever runs it (see the manual's imports page): the bases of the
- * class tree (`Base`, `Value`, `Object`), the classes of the data types,
+ * class tree (`Any`, `Value`, `Object`), the classes of the data types,
  * and `Error` and `Function`, from `core:base`, by their names. A parse
  * of a program gives the program these imports first, before any other
  * prelude's and its own, as `FlanParser` does; and reading a program from
@@ -27,7 +27,7 @@ export class UniversalPrelude {
    * class tree, the classes of the data types, and `Error` and `Function`.
    */
   static NAMES = Object.freeze([
-    'Base', 'Value', 'Object',
+    'Any', 'Value', 'Object',
     'Array', 'Blob', 'Boolean', 'Float', 'Hash', 'Int', 'Null', 'Pickle',
     'Quant', 'Record', 'String', 'Symbol', 'Undefined',
     'Error', 'Function'

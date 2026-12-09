@@ -37,12 +37,12 @@ export class CoreSources {
   static SCHEME = 'core';
 
   /**
-   * @type {FabricRecord} `core:base`: the built-in classes, by name: `Base`,
+   * @type {FabricRecord} `core:base`: the built-in classes, by name: `Any`,
    * `Value`, `Object`, the class of each data type's values and of
    * `iota`s, and each object class's static `CLASS`.
    */
   static #BASE = new FabricRecord([
-    ['Base',         FabricClass.BASE],
+    ['Any',          FabricClass.ANY],
     ['Breaker',      FabricBreaker.CLASS],
     ['Class',        FabricClass.CLASS],
     ['Error',        FabricError.CLASS],

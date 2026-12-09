@@ -168,7 +168,7 @@ states what it grants; `ImportSources.CORE`, the `core:` sources alone, is
 the least, a `cap:` of `iota` only.
 
 The universal prelude (the imports every program has without writing them:
-`Base`, `Value`, `Object`, the data types' classes, `Error`, and
+`Any`, `Value`, `Object`, the data types' classes, `Error`, and
 `Function`, from `core:base`) is `@this/flan-ast`'s `UniversalPrelude`,
 the one list of its names. Every program parse in `FlanParser`
 (`parseProgram()`, `parseTopLevelProgram()`, `parseEvalProgram()`) puts
@@ -230,7 +230,7 @@ changes no existing number or case:
 * The built-in objects first: `iota` (`-1`), `stdout` (`-2`), `stderr`
   (`-3`), `intrinsics` (`-4`), `stdin` (`-5`).
 * Then the built-in classes, shared by every vat as the intrinsics object
-  is: `Base` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
+  is: `Any` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
   (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Breaker` (`-12`),
   `FileSystem` (`-13`).
 * Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
@@ -252,7 +252,7 @@ changes no existing number or case:
   `Pickle` (`-34`), `Quant` (`-35`), `Record` (`-36`), `String` (`-37`),
   `Symbol` (`-38`), `Undefined` (`-39`), and `Iota` (`-40`).
 * Then the built-in classes' metaclasses, in the order of their classes'
-  numbers (each made when first asked for, with its number): `metaclass Base`
+  numbers (each made when first asked for, with its number): `metaclass Any`
   (`-41`), `metaclass Class` (`-42`), `metaclass Function` (`-43`), `metaclass
   OutputStream` (`-44`), `metaclass InputStream` (`-45`), `metaclass
   Intrinsics` (`-46`), `metaclass Breaker` (`-47`), `metaclass FileSystem`

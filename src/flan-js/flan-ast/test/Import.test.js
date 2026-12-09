@@ -92,7 +92,7 @@ describe('Import', () => {
 
   test('allows one key bound under two names', () => {
     const node = Import.of('core:base',
-      [{ key: 'Base', name: 'a' }, { key: 'Base', name: 'b' }]);
+      [{ key: 'Any', name: 'a' }, { key: 'Any', name: 'b' }]);
 
     expect(node.bindings.length).toBe(2);
   });

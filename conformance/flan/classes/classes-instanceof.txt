@@ -6,7 +6,7 @@
 # may be tested.
 #
 
-$ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1 instanceof Base, 1 instanceof Object]'
+$ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1 instanceof Any, 1 instanceof Object]'
 [true,true,true,false]
 --
 

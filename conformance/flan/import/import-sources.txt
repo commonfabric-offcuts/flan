@@ -21,9 +21,9 @@ $ flan --eval 'import { Breaker, OutputStream } from core:base; => [Breaker, Out
 ]
 --
 
-$ flan --eval 'import { Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal } from core:base; => [Base, Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal]'
+$ flan --eval 'import { Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal } from core:base; => [Any, Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal]'
 [
-  #object(Base),
+  #object(Any),
   #object(Breaker),
   #object(Class),
   #object(FileSystem),

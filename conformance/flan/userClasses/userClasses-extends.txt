@@ -365,7 +365,7 @@ program:1:17-21: Cannot extend class `Error`: it is final.
 exit 1
 
 #
-# `Value` and `Base` are sealed: their subclasses are the built-in ones
+# `Value` and `Any` are sealed: their subclasses are the built-in ones
 # alone.
 #
 
@@ -376,10 +376,10 @@ program:1:17-21: Cannot extend class `Value`: it is sealed.
 --
 exit 1
 
-$ flan --eval 'class B extends Base {}'
+$ flan --eval 'class B extends Any {}'
 --
 stderr:
-program:1:17-20: Cannot extend class `Base`: it is sealed.
+program:1:17-19: Cannot extend class `Any`: it is sealed.
 --
 exit 1
 

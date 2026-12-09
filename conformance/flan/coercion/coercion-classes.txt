@@ -15,19 +15,19 @@ $ fvi --no-read --write-format=compact '[[1, 2] as Array, #0x[01] as Blob, true 
 --
 
 #
-# A data value as `Value` or `Base`, which every one is under, is itself.
+# A data value as `Value` or `Any`, which every one is under, is itself.
 #
 
-$ fvi --no-read --write-format=compact '[1 as Value, "x" as Value, [1] as Base, { a: [1] } as Value]'
+$ fvi --no-read --write-format=compact '[1 as Value, "x" as Value, [1] as Any, { a: [1] } as Value]'
 [1,"x",[1],{a:[1]}]
 --
 
 #
-# An `iota` is an instance of `Iota`, `Object`, and `Base`; so is an object
-# of `Object` and `Base`.
+# An `iota` is an instance of `Iota`, `Object`, and `Any`; so is an object
+# of `Object` and `Any`.
 #
 
-$ fvi --no-read --write-format=debug:compact 'import { Iota } from core:base; const i = iota(); [i as Iota, i as Object, i as Base, stdout as Object]'
+$ fvi --no-read --write-format=debug:compact 'import { Iota } from core:base; const i = iota(); [i as Iota, i as Object, i as Any, stdout as Object]'
 [#iota(0),#iota(0),#iota(0),#object(stdout)]
 --
 

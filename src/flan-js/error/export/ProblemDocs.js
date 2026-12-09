@@ -543,7 +543,7 @@ export class ProblemDocs {
         doc:
           'A `new` of a class which makes no instances that way (see '
           + '[construction](../runtime/class.md#construction)): an abstract '
-          + 'class (`Base`, `Value`, `Object`), a data type\'s class, a class '
+          + 'class (`Any`, `Value`, `Object`), a data type\'s class, a class '
           + 'of objects only the system makes, or a metaclass.'
       }],
 
@@ -575,7 +575,7 @@ export class ProblemDocs {
           'A class statement\'s `extends` which gives a class no class may '
           + 'extend (see [subclasses](./classes.md#subclasses)): one declared '
           + '`final`, a built-in class but `Object`, or a metaclass, which '
-          + 'are final; or `Value` or `Base`, which are sealed (their '
+          + 'are final; or `Value` or `Any`, which are sealed (their '
           + 'subclasses are the built-in ones alone), for which _sealed_ is '
           + '`true`.',
         forms: [{}, { sealed: true }]

@@ -18,14 +18,14 @@ says what it does. Each data type's values are of one class, `Int` for
 ## The class tree
 
 ```
-Base
+Any
 ├── Value     Array, Blob, Boolean, Float, Hash, Int, Null,
 │             Pickle, Quant, Record, String, Symbol, Undefined
 └── Object    Breaker, Class, Error, FileSystem, Function, InputStream,
               Intrinsics, Iota, OutputStream, Terminal
 ```
 
-* `Base` -- The root: every class is under it, and it has no
+* `Any` -- The root: every class is under it, and it has no
   superclass.
 * `Value` -- The values without identity, which are
   [compared](./comparison.md) by their contents: the classes of the data
@@ -38,7 +38,7 @@ Base
   values: `Iota`, and the classes of objects.
 
 `Value` and `Object` are abstract: no value's class is either of them.
-`Base` and `Value` are **sealed**: their subclasses are the built-in classes
+`Any` and `Value` are **sealed**: their subclasses are the built-in classes
 alone, and a class statement may not extend them (see
 [subclasses](../flan/classes.md#subclasses)). A class statement extends
 `Object`, or a class under it.
@@ -76,7 +76,7 @@ The classes under `Object`:
 
 Each class is reached by name in [`core:base`](./imports.md#core), one of
 the system's namespaces for general use. A program names some of them with
-no import: `Base`, `Value`, `Object`, the data types' classes, `Error`, and
+no import: `Any`, `Value`, `Object`, the data types' classes, `Error`, and
 `Function`, which are in every program's
 [universal prelude](./imports.md#the-universal-prelude); the others it
 imports. The classes are built-in objects:
@@ -100,7 +100,7 @@ A class has what every object has, and:
 
 * `.name` -- The class's name, a [`symbol`](../data-model/symbol.md):
   `@Function`, `@Int`, and so on.
-* `.superclass` -- The class's superclass, or `void` for `Base`.
+* `.superclass` -- The class's superclass, or `void` for `Any`.
 * <code>."op instanceof from"(<i>value</i>)</code> -- Whether the value's class
   is this class or a class under it, a [`boolean`](../data-model/boolean.md):
   the class's side of the
@@ -118,7 +118,7 @@ true
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'import { Class } from core:base; [stdout instanceof Base, stdout instanceof Function, Function instanceof Class]; [1 instanceof Int, 1 instanceof Value, 1 instanceof Base, 1 instanceof Object]'
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; [stdout instanceof Any, stdout instanceof Function, Function instanceof Class]; [1 instanceof Int, 1 instanceof Value, 1 instanceof Any, 1 instanceof Object]'
 [true,false,true]
 [true,true,true,false]
 ```
@@ -130,14 +130,14 @@ instance it is, which its `.class` gives. The metaclass of a class `C` is
 named `metaclass C` (`.name` gives `@"metaclass C"`), with a prefix as
 other made names have one (`get x`, `op +`). As in Smalltalk-80 (which
 names it with a suffix instead, `C class`), its superclass is the metaclass
-of `C`'s superclass, and for `Base`, which has none, `Class`; so the
+of `C`'s superclass, and for `Any`, which has none, `Class`; so the
 metaclasses form a tree as their classes do, under `Class`. A metaclass is
 of the class `Class`, and has no metaclass of its own: so `Class.class` is
 `metaclass Class`, whose class is `Class`.
 
 ```
 Class
-└── metaclass Base
+└── metaclass Any
     ├── metaclass Value     metaclass Array, metaclass Int, and the rest
     └── metaclass Object    metaclass Class, metaclass Function, ..., and
                             those of the classes a program defines
@@ -149,7 +149,7 @@ superclass's static methods, those it defines replacing those of the same
 name.
 
 So a class is an instance of its metaclass, of the metaclasses above it,
-of `Class`, and of `Object` and `Base`, and of nothing else: `Int
+of `Class`, and of `Object` and `Any`, and of nothing else: `Int
 instanceof Class` and `Int instanceof Int.class` are `true`, and `Int
 instanceof Value` is `false`, as `Int` is an object. A class's own
 methods, the ones which [static methods](../flan/classes.md#static-methods)
@@ -161,7 +161,7 @@ vat, as its class is. A class a program defines has its metaclass made with
 it, whose `iota` takes the sequence number after the class's.
 
 ```
-$ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int.class.name, Int.class.superclass.name, Base.class.superclass == Class, Class.class.name, Class.class.class == Class]; [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]'
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int.class.name, Int.class.superclass.name, Any.class.superclass == Class, Class.class.name, Class.class.class == Class]; [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]'
 [@"metaclass Int",@"metaclass Value",true,@"metaclass Class",true]
 [true,true,false,true]
 ```
@@ -184,7 +184,7 @@ other, which may be written out.
   constructor takes (see [classes](../flan/classes.md#objects)).
 * Every other class makes no instance this way, and its `op new` is an
   error, ``Cannot make an instance of class `<class>` with `new`.``:
-  `Base`, `Value`, and `Object`, which are abstract; the classes of the data
+  `Any`, `Value`, and `Object`, which are abstract; the classes of the data
   types, whose values are written as literals or made by their methods; the
   classes of objects which only the system makes (`Function`,
   `OutputStream`, `Iota`, `Class`, and the rest); and the metaclasses.
@@ -214,6 +214,6 @@ program defines, by its class's name, its `iota`'s (see
 write one, and a value's written form never mentions its class.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[stdout.class, Base, (1).class]'
-[#object(OutputStream),#object(Base),#object(Int)]
+$ fvi --no-read --write-format=debug:compact '[stdout.class, Any, (1).class]'
+[#object(OutputStream),#object(Any),#object(Int)]
 ```

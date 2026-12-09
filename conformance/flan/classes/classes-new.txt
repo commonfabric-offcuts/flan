@@ -110,8 +110,8 @@ $ fvi --no-read --write-format=compact 'try { new Error(1) } catch (e) { => e.pr
 # makes. A `new` of a value which is not a class is an error too.
 #
 
-$ fvi --no-read --write-format=compact 'import { Class, Iota, OutputStream } from core:base; [Base, Value, Object, Int, Record, Pickle, Function, OutputStream, Iota, Class].map(fn (i, c) => try { new (c)() } catch (e) { => e.problem })'
-[#core.problem.NotConstructable@1{class:@Base},#core.problem.NotConstructable@1{class:@Value},#core.problem.NotConstructable@1{class:@Object},#core.problem.NotConstructable@1{class:@Int},#core.problem.NotConstructable@1{class:@Record},#core.problem.NotConstructable@1{class:@Pickle},#core.problem.NotConstructable@1{class:@Function},#core.problem.NotConstructable@1{class:@OutputStream},#core.problem.NotConstructable@1{class:@Iota},#core.problem.NotConstructable@1{class:@Class}]
+$ fvi --no-read --write-format=compact 'import { Class, Iota, OutputStream } from core:base; [Any, Value, Object, Int, Record, Pickle, Function, OutputStream, Iota, Class].map(fn (i, c) => try { new (c)() } catch (e) { => e.problem })'
+[#core.problem.NotConstructable@1{class:@Any},#core.problem.NotConstructable@1{class:@Value},#core.problem.NotConstructable@1{class:@Object},#core.problem.NotConstructable@1{class:@Int},#core.problem.NotConstructable@1{class:@Record},#core.problem.NotConstructable@1{class:@Pickle},#core.problem.NotConstructable@1{class:@Function},#core.problem.NotConstructable@1{class:@OutputStream},#core.problem.NotConstructable@1{class:@Iota},#core.problem.NotConstructable@1{class:@Class}]
 --
 
 $ fvi --no-read 'new Int(1)'
