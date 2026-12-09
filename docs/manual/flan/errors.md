@@ -260,11 +260,13 @@ _what_ is one of the following, each used in the situation it describes:
     is required.
   * `` `=` `` -- after the name in a declaration.
   * `` `class` `` -- after `final`, which begins a class statement only.
-  * ``a class member (`const`, `constructor`, `public`, `fn`, or `static`)
-    or `}` `` -- in a [class](./classes.md)'s body, where a member or the
-    body's end is required.
-  * ``a static member (`const`, `public`, `fn`, or `{`) after `static` `` --
-    in a class's body, after `static`.
+  * ``a class member (`const`, `let`, `constructor`, `public`, `fn`,
+    `class`, `final`, or `static`) or `}` `` -- in a [class](./classes.md)'s
+    body, where a member or the body's end is required.
+  * ``a static member (`const`, `let`, `public`, `fn`, `class`, `final`, or
+    `{`) after `static` `` -- in a class's body, after `static`.
+  * ``` `public` or `class` after `final` ``` -- in a class's body, after
+    `final`.
   * `a number` -- where a number is required: the count in <code>void &#42;
     <i>N</i></code> (in a program, where what follows the `*` can begin no
     expression), and the value of a `quant` (`#quant[si.meter@1: "1"]`,
@@ -1377,6 +1379,21 @@ A call of a [function](../runtime/function.md) with a [keyword
 argument](./functions.md#keyword-arguments) it has no keyword parameter for, and
 no keyword rest parameter (`Function takes ...` for a function with no name).
 Located at the call.
+
+#### MethodNotOverridable
+
+Problem: `core.problem.MethodNotOverridable@1 { class :: Symbol, name :: Symbol,
+superclass :: Symbol, static? :: Boolean }`.
+
+* ``Cannot override final method `<name>` of class `<superclass>` in class
+  `<class>`.``
+* ``Cannot override final static method `<name>` of class `<superclass>` in
+  class `<class>`.``
+
+A class which defines a method, or a static method (for which _static_ is
+`true`), that a class over it (_superclass_) declares
+[`final`](./classes.md#final-methods): found as the class is made. Located at
+the class.
 
 #### NegativeExponent
 

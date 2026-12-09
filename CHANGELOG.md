@@ -2,6 +2,23 @@ Changelog
 ==
 ## Unreleased
 
+* **`final` methods**: a class's method declared `final public m(...)`
+  (`static final public` for a static method) is one no class under it may
+  define. A class which defines one is an error as the class is made,
+  ``Cannot override final method `m` of class `A` in class `B`.``, problem
+  `core.problem.MethodNotOverridable@1`. `final` comes after `static` and
+  before `public` (`public final` and `final static` are syntax errors).
+  In the AST, `Class` gains `finalMethods` and `staticFinalMethods`, the
+  names so declared.
+
+* **Member classes**: `class Inner { ... }` in a class's body is a member
+  class, private to the class and made for each object (once the object is
+  made), with the object's instance variables and helper functions in
+  scope, as a helper function's are; `static class Inner { ... }` is made
+  with the class's static side. In the AST they are named `Class`es among
+  `instanceFuncs` and `staticFuncs`. The class-member syntax errors list
+  `class` and `final` among the members expected.
+
 * **Class statements are parsed as function statements are**: a statement
   is parsed as an expression, and one which is a named class and nothing
   else is a class statement. So `class C {} + 1` and `class C {}.name` are

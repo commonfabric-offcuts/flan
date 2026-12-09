@@ -32,16 +32,27 @@ Each member is on a line of its own, or ended by a `;`, and is one of:
   is an identifier, or a string literal for one which is not, as a method call
   names a method: that is how a class defines a getter (`public "get size"()`)
   or an operator's method (`public "op +"(other)`).
+  A method may be declared `final`, <code>final public <i>name</i>(...)
+  ...</code>, so that no subclass defines it (see [`final`
+  methods](#final-methods)).
 * A **helper function**, <code>fn <i>name</i>(<i>params</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block.
+* A **member class**, <code>class <i>name</i> { ... }</code>, with an
+  optional `extends`, and `final` before it if no class extends it (see
+  [member classes](#member-classes)).
 * A **static member**, the class's own rather than its objects': one of the
   forms above but the constructor, after the word `static`, or a static block. A
   **static variable** is <code>static const <i>name</i></code> or <code>static
   let <i>name</i></code>, with an optional initializer, a **static method**
   <code>static public <i>name</i>(<i>params</i>) <i>block</i></code>, a **static
   helper function** <code>static fn <i>name</i>(<i>params</i>)
-  <i>block</i></code>, and a **static block** <code>static { <i>statements</i>
-  }</code>, any number of them (see [static members](#static-members)).
+  <i>block</i></code>, a **static member class** <code>static class
+  <i>name</i> { ... }</code>, and a **static block** <code>static {
+  <i>statements</i> }</code>, any number of them (see [static
+  members](#static-members)).
+
+The words before a member come in this order: `static`, then `final`, then
+`public` or `class` (`static final public`, not `final static public`).
 
 The manual calls a class's own members **static** throughout: static
 variables, static methods, static helper functions, and static blocks. This
@@ -388,6 +399,29 @@ const v = new Vec(1, 2) + new Vec(3, 4)
 A helper function's name is always an identifier, as a function
 statement's is.
 
+### Final methods
+
+A method declared `final`, <code>final public <i>name</i>(<i>params</i>)
+<i>body</i></code>, is one which no class under its class defines: a
+subclass inherits it, and may not replace it. A static method may be
+declared so too, <code>static final public <i>name</i>(...) ...</code>, and
+then no subclass defines a static method of that name. The rule is checked
+as a class is made, since its superclass is known only then (see
+[subclasses](#subclasses)): a class which defines a method that a class over
+it declares `final` is an error, ``Cannot override final method `<name>` of
+class `<superclass>` in class `<class>`.`` (``final static method`` for a
+static one), whose problem is
+[`MethodNotOverridable`](./errors.md#methodnotoverridable). A method and a
+static method are different objects' methods, so a static method may share a
+`final` method's name.
+
+```
+$ flan --eval 'class A { final public id() => @a }
+class B extends A {}
+=> new B().id()'
+@a
+```
+
 ## Helper functions
 
 A helper function, <code>fn <i>name</i>(<i>params</i>) <i>body</i></code>, is a
@@ -413,6 +447,53 @@ const by3 = new Counter(3).adder()
 
 A helper function's name is not an instance variable's, nor another helper
 function's.
+
+## Member classes
+
+A member class, <code>class <i>name</i> { ... }</code> in a class's body, is
+to a class what a helper function is: private to the class, named only bare
+in its code, and made for each object. Its code has the object's instance
+variables and helper functions in scope, as a helper function's code does;
+`this` in its code is its own object (or, in its static code, itself). It may
+have any members a class has, an `extends` (evaluated as the member class is
+made), and `final` before it.
+
+Each object has its own member class: two objects' `Inner`s are different
+classes, so an object made by one object's `Inner` is no `instanceof` the
+other's. A member class is made once its object is made (after the
+constructor returns), so that none of its code (its superclass expression,
+its static initialization) runs on an object not yet made; so the
+constructor does not use it, as it does no helper function. Its name is the
+name it is declared with.
+
+```
+$ flan --eval 'class Outer {
+  const n
+  constructor(n) {}
+  class Inner { public get() => n }
+  public make() => new Inner()
+  public innerClass() => Inner
+}
+const a = new Outer(1)
+const b = new Outer(2)
+=> [a.make().get(), b.make().get(), a.innerClass() == b.innerClass()]'
+[
+  1,
+  2,
+  false
+]
+```
+
+A **static member class**, <code>static class <i>name</i> { ... }</code>, is
+to a static helper function what a member class is to a helper function: made
+with the class's static side, once for the class (and once for each subclass
+whose inherited static methods use it, as a static helper function is made
+for each such subclass), with the static variables and static helper
+functions in scope. The class's static code names it bare; the objects' code
+reaches it as `class.<name>` (see [class-side
+references](#class-side-references)).
+
+A member class's name, like a helper function's, is not another member's.
 
 ## `this`
 
@@ -996,7 +1077,7 @@ its body's statements.
 ## Errors
 
 Each rule above which a class's text breaks is a syntax error, at where it
-is broken. The first thirteen below are found as the class is read; the rest
+is broken. The first sixteen below are found as the class is read; the rest
 are found of the whole parsed class, after the [results which go
 nowhere](./blocks.md#errors) are, and are what the [AST
 reader](./errors.md#flan-ast-errors) reports of a class given as data too.
@@ -1026,8 +1107,15 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Cannot use `extends` except after `class` or a class's name.`` -- the
   word where an expression is read. Located at the word.
 * ``Cannot use `static` after `<word>`: it comes first, as in `static
-  <word>`.`` -- `public static`, `const static`, or `fn static`. Located
-  at `static`.
+  <word>`.`` -- `public static`, `const static`, `fn static`, `final
+  static`, or `class static`. Located at `static`.
+* ``Cannot use `final` after `public`: it comes first, as in `final
+  public`.`` -- `public final`. Located at `final`.
+* ``Unexpected token `<token>`; expected `public` or `class` after
+  `final`.`` -- `final` before any other member (`final fn`, `final
+  const`). Located at the token.
+* ``Cannot declare a member class without a name.`` -- a [member
+  class](#member-classes) with no name. Located at its first word.
 * ``Cannot define a class's constructor twice.`` -- a second
   `constructor`. Located at it.
 * ``Cannot use `return` in a constructor.`` -- a `return` in the
@@ -1038,17 +1126,17 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   it). Located at the block's `static`.
 * ``Cannot declare `<name>` twice.`` (the
   [declaration](./declarations.md) error) -- two instance variables, or an
-  instance variable and a helper function, or two helper functions, of one
-  name; or a class's name declared twice in its scope. Located at the
-  second.
+  instance variable and a helper function or member class, or two helper
+  functions or member classes, of one name; or a class's name declared
+  twice in its scope. Located at the second.
 * ``Cannot assign to parameter `<name>`.`` -- an assignment in the
   constructor to a parameter which is an instance variable (which the
   argument has assigned).
 * ``Cannot define method `<name>` twice.``, ``Cannot name method `<name>`
   like an instance variable.``, ``Cannot define method `<name>`: every
   object has a method of that name.``, and ``Cannot name helper function
-  `<name>` like an instance variable.`` -- a method's or a helper
-  function's name. Located at the method or function. A name which is not
+  `<name>` like an instance variable.`` (or ``member class``) -- a
+  method's, a helper function's, or a member class's name. Located at the method or function. A name which is not
   an identifier is written as the string literal that names it
   (``Cannot define method `"get class"`: …``).
 * ``Cannot define getter `<name>` with parameters: a getter call passes
@@ -1101,8 +1189,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   constructor.`` -- a path through the constructor which reaches its end
   without assigning it. Located at the constructor.
 * ``Cannot use `this` in a constructor.``, ``Cannot use helper function
-  `<name>` in a constructor.``, and ``Cannot use `super.<name>` in a
-  constructor.`` -- a use of the object in the constructor (its
+  `<name>` in a constructor.`` (or ``member class``), and ``Cannot use
+  `super.<name>` in a constructor.`` -- a use of the object in the constructor (its
   initializers and the functions made in it included), which no code
   reaches until `new` gives it. Located at the use.
 * ``Cannot use instance variable `<name>` before it is assigned.`` -- a
@@ -1139,10 +1227,11 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   through a reference to the class, before the static initialization
   assigns it. Located at the use.
 * ``Cannot use instance variable `<name>` in the class's static code.``,
-  ``Cannot use helper function `<name>` in the class's static code.``,
-  ``Cannot use static variable `<name>` outside the class's static
-  code.``, and ``Cannot use static helper function `<name>` outside the
-  class's static code.`` -- one side of a class's code naming a member of
+  ``Cannot use helper function `<name>` in the class's static code.``
+  (or ``member class``), ``Cannot use static variable `<name>` outside the
+  class's static code.``, and ``Cannot use static helper function `<name>`
+  outside the class's static code.`` (or ``static member class``) -- one
+  side of a class's code naming a member of
   the other's (see [static members](#static-members)). Located
   at the use.
 * ``Cannot assign to static variable `<name>` outside a static block.`` --
@@ -1188,6 +1277,5 @@ program:1:20: Cannot name method `x` like an instance variable.
 
 ## Not yet
 
-These are to come: a shorter way to write getters and operator methods,
-methods which no subclass may replace (`final` methods), and a written form
-for an object of a class through a codec.
+These are to come: a shorter way to write getters and operator methods, and
+a written form for an object of a class through a codec.

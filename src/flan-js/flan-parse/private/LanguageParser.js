@@ -3048,7 +3048,7 @@ export class LanguageParser extends LanguageValueParser {
     let   varSpan    = null;
     /** @type {Array<FlanFunction>} */
     const methods    = [];
-    /** @type {Array<FlanFunction>} */
+    /** @type {Array<FlanFunction|Class>} */
     const funcs      = [];
     /** @type {Array<*>} */
     const staticVars = [];
@@ -3060,8 +3060,12 @@ export class LanguageParser extends LanguageValueParser {
     let   staticSpan = null;
     /** @type {Array<FlanFunction>} */
     const staticMeth = [];
-    /** @type {Array<FlanFunction>} */
+    /** @type {Array<FlanFunction|Class>} */
     const staticFns  = [];
+    /** @type {Array<string>} */
+    const finals     = [];
+    /** @type {Array<string>} */
+    const staticFin  = [];
     /** @type {?FlanFunction} */
     let   construct  = null;
     const outerThis  = this.#thisAllowed;
@@ -3147,10 +3151,15 @@ export class LanguageParser extends LanguageValueParser {
             staticMeth.push(this.#parseMemberRest(next, memberDoc, false));
           } else if (nextWord === FunctionNode.KEYWORD) {
             staticFns.push(this.#parseMemberRest(next, memberDoc, true));
+          } else if (nextWord === Class.KEYWORD) {
+            staticFns.push(this.#parseMemberClassRest(next, memberDoc));
+          } else if (nextWord === Class.FINAL_KEYWORD) {
+            this.#parseFinalMemberRest(next, memberDoc, staticMeth,
+              staticFns, staticFin);
           } else {
             throw this._prot_mismatch(next,
-              'a static member (`const`, `let`, `public`, `fn`, or `{`) '
-              + 'after `static`');
+              'a static member (`const`, `let`, `public`, `fn`, `class`, '
+              + '`final`, or `{`) after `static`');
           }
         } else if ((word === Class.CONSTRUCTOR_WORD)
             && this._prot_peek().isPunctuation('(')) {
@@ -3165,10 +3174,14 @@ export class LanguageParser extends LanguageValueParser {
           methods.push(this.#parseMemberRest(token, memberDoc, false));
         } else if (word === FunctionNode.KEYWORD) {
           funcs.push(this.#parseMemberRest(token, memberDoc, true));
+        } else if (word === Class.KEYWORD) {
+          funcs.push(this.#parseMemberClassRest(token, memberDoc));
+        } else if (word === Class.FINAL_KEYWORD) {
+          this.#parseFinalMemberRest(token, memberDoc, methods, funcs, finals);
         } else {
           throw this._prot_mismatch(token,
             'a class member (`const`, `let`, `constructor`, `public`, `fn`, '
-            + 'or `static`) or `}`');
+            + '`class`, `final`, or `static`) or `}`');
         }
 
         this._prot_consumePunctuation(';');
@@ -3199,7 +3212,9 @@ export class LanguageParser extends LanguageValueParser {
         staticVars,
         staticConstructor: staticCtor,
         staticMethods:     staticMeth,
-        staticFuncs:       staticFns
+        staticFuncs:       staticFns,
+        finalMethods:       finals,
+        staticFinalMethods: staticFin
       },
       superclass);
     const node         = LanguageParser.#withStateRefs(parsed);
@@ -3567,6 +3582,10 @@ export class LanguageParser extends LanguageValueParser {
 
       this.#checkStaticNotAfter(keyword.text, next);
 
+      if ((next.kind === 'word') && (next.text === Class.FINAL_KEYWORD)) {
+        throw FlanSyntaxError.finalNotBefore(keyword.text, next.location);
+      }
+
       if ((next.kind === 'string') && !isHelper) {
         quotedName = this._prot_next();
       } else if (next.kind !== 'word') {
@@ -3608,6 +3627,75 @@ export class LanguageParser extends LanguageValueParser {
     return (doc === null)
       ? func
       : FunctionNode.of(name, func.params, func.expr, func.span, doc);
+  }
+
+  /**
+   * Parses a member class of a class's body (`class <name> ...`, or `final
+   * class <name> ...`, after `static` for a static one), after its first
+   * word: a class, as a class expression is parsed, which must be named, and
+   * whose name is declared in the class's body, as a helper function's is.
+   *
+   * @param {Token} keyword The member's first word (`class` or `final`),
+   *   just read.
+   * @param {?string} doc The text of the doc comment before the member, or
+   *   `null` for none.
+   * @returns {Class} The member class.
+   */
+  #parseMemberClassRest(keyword, doc) {
+    this._prot_endAtLineBreaks();
+
+    this.#checkStaticNotAfter(keyword.text, this._prot_peek());
+
+    const node = this.#parseClassRest(keyword, doc);
+    const name = node.name;
+
+    if (name === null) {
+      throw FlanSyntaxError.classRule(
+        'Cannot declare a member class without a name.', keyword.location);
+    } else if (this.#declared.has(name)) {
+      throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(name),
+        keyword.location);
+    }
+
+    this.#declared.set(name, LanguageParser.#CLASS_DECLARATION);
+
+    return node;
+  }
+
+  /**
+   * Parses a class member which begins with `final`, after the word: a
+   * method declared `final` (`final public ...`), whose name is noted in
+   * the given list of `final` methods, or a member class declared `final`
+   * (`final class ...`). `final` comes after `static` and before `public`
+   * or `class`.
+   *
+   * @param {Token} keyword The word `final`, just read.
+   * @param {?string} doc The text of the doc comment before the member, or
+   *   `null` for none.
+   * @param {Array<FlanFunction>} methods The side's methods, to add to.
+   * @param {Array<FlanFunction|Class>} funcs The side's helper members, to
+   *   add to.
+   * @param {Array<string>} finals The names of the side's `final` methods,
+   *   to add to.
+   */
+  #parseFinalMemberRest(keyword, doc, methods, funcs, finals) {
+    this._prot_endAtLineBreaks();
+
+    const next     = this._prot_peek();
+    const nextWord = (next.kind === 'word') ? next.text : null;
+
+    this.#checkStaticNotAfter(keyword.text, next);
+
+    if (nextWord === Class.KEYWORD) {
+      funcs.push(this.#parseMemberClassRest(keyword, doc));
+    } else if (nextWord === Class.PUBLIC_KEYWORD) {
+      const method = this.#parseMemberRest(this._prot_next(), doc, false);
+
+      methods.push(method);
+      finals.push(/** @type {string} */ (method.name));
+    } else {
+      throw this._prot_mismatch(next, '`public` or `class` after `final`');
+    }
   }
 
   /**

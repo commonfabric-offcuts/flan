@@ -569,6 +569,21 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * The word `final` after another word which begins a class member
+   * (`public final`): `final` comes before `public` (and after `static`).
+   *
+   * @param {string} word The other word.
+   * @param {object} location Where `final` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static finalNotBefore(word, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`final\` after \`${word}\`: it comes first, as in `
+        + `\`final ${word}\`.`,
+      location);
+  }
+
+  /**
    * A second constructor in a class's body: a class has at most one.
    *
    * @param {object} location Where the second is.

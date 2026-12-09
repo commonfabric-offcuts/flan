@@ -1,4 +1,5 @@
-import { FlanArgError, FlanInternalError } from '@this/error';
+import { FlanArgError, FlanInternalError, FlanRuntimeError }
+  from '@this/error';
 
 import { FabricClass } from '#x/FabricClass';
 import { FabricIota } from '#x/FabricIota';
@@ -87,6 +88,20 @@ export class FabricUserClass extends FabricClass {
   #makeLevel;
 
   /**
+   * @type {ReadonlyMap<string, string>} The methods declared `final` by this
+   * class or one over it: each name, and the name of the class which
+   * declares it so.
+   */
+  #finalMethods;
+
+  /**
+   * @type {ReadonlyMap<string, string>} The static methods declared `final`
+   * by this class or one over it: each name, and the name of the class
+   * which declares it so.
+   */
+  #finalStatics;
+
+  /**
    * @type {?StaticMethodsFor} What makes this class's own static methods for
    * a class which inherits them, once set; `null` if it has none.
    */
@@ -135,9 +150,16 @@ export class FabricUserClass extends FabricClass {
    * @param {?MakeLevel} [makeLevel] What makes this class's part of an
    *   object of it or of a class under it; `null` (the default) if none is
    *   ever made of a class under it.
+   * @param {?{ finalMethods?: ReadonlyArray<string>,
+   *   finalStatics?: ReadonlyArray<string> }} [finals] The names of the
+   *   class's own methods and static methods declared `final`, or `null`
+   *   (the default) for none. A method a class over it declares `final` is
+   *   one the class may not define (see {@link #checkStaticOverrides} for
+   *   static methods).
    */
   constructor(iota, className, varNames, isFinal, construct, metaclassIota,
-      superclass = FabricClass.OBJECT, methodNames = [], makeLevel = null) {
+      superclass = FabricClass.OBJECT, methodNames = [], makeLevel = null,
+      finals = null) {
     if (!(iota instanceof FabricIota)) {
       throw FlanArgError.mustBe('iota', 'FabricIota');
     } else if (!(metaclassIota instanceof FabricIota)) {
@@ -165,9 +187,32 @@ export class FabricUserClass extends FabricClass {
     /** @type {Map<string, FabricUserClass>} */
     const table = new Map((over === null) ? [] : over.#methodTable);
 
+    const overFinals  = (over === null) ? null : over.#finalMethods;
+    const overStatics = (over === null) ? null : over.#finalStatics;
+
     for (const name of methodNames) {
+      const finalIn = overFinals?.get(name);
+
+      if (finalIn !== undefined) {
+        throw FlanRuntimeError.methodNotOverridable(className, name, finalIn);
+      }
+
       table.set(name, this);
     }
+
+    const finalMethods = new Map(overFinals ?? []);
+    const finalStatics = new Map(overStatics ?? []);
+
+    for (const name of finals?.finalMethods ?? []) {
+      finalMethods.set(name, className);
+    }
+
+    for (const name of finals?.finalStatics ?? []) {
+      finalStatics.set(name, className);
+    }
+
+    this.#finalMethods = finalMethods;
+    this.#finalStatics = finalStatics;
 
     this.#varNames    = Object.freeze([...varNames]);
     this.#final       = isFinal;
@@ -290,6 +335,30 @@ export class FabricUserClass extends FabricClass {
    */
   methodElseNull(name) {
     return this.#methods?.get(name) ?? null;
+  }
+
+  /**
+   * Checks that none of the given static methods, the class's own, is one a
+   * class over it declares `final`, as the class's static side is set up.
+   *
+   * @param {Iterable<string>} names The names of the class's own static
+   *   methods.
+   */
+  checkStaticOverrides(names) {
+    const over = this.superclass;
+
+    if (!(over instanceof FabricUserClass)) {
+      return;
+    }
+
+    for (const name of names) {
+      const finalIn = over.#finalStatics.get(name);
+
+      if (finalIn !== undefined) {
+        throw FlanRuntimeError.methodNotOverridable(this.classNameString,
+          name, finalIn, true);
+      }
+    }
   }
 
   /**

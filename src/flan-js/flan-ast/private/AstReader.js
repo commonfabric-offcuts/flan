@@ -76,9 +76,9 @@ export class AstReader {
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
       'name? doc? final? superclass instanceVars? instanceConstructor '
-      + 'instanceMethods? '
+      + 'instanceMethods? finalMethods? '
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
-      + 'staticFuncs?')],
+      + 'staticFinalMethods? staticFuncs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
@@ -397,6 +397,50 @@ export class AstReader {
     }
 
     return result;
+  }
+
+  /**
+   * Reads a class's `finalMethods` or `staticFinalMethods`: a non-empty
+   * `array` of `symbol`s, no name twice, each the name of one of that side's
+   * methods; or nothing.
+   *
+   * @param {?BaseFabricValue} value The field's value, or `null` for none.
+   * @param {?Array<string|number>} path Where it is.
+   * @param {ReadonlyArray<*>} methods The side's methods.
+   * @returns {Array<string>} The names.
+   */
+  static #finalNames(value, path, methods) {
+    if (value === null) {
+      return [];
+    }
+
+    const methodNames = new Set(methods.map((m) => m.name));
+    const what        = 'a non-empty `array` of `symbol`s, each the name of '
+      + 'one of the class\'s methods of that side, no name twice '
+      + '(or no such field)';
+
+    const elements = AstReader.#elements(value, path, what);
+
+    if (elements.length === 0) {
+      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path), what,
+        'an empty `array`');
+    }
+
+    /** @type {Array<string>} */
+    const names = [];
+
+    for (const [i, item] of elements.entries()) {
+      if (!(item instanceof FabricSymbol) || !methodNames.has(item.string)
+          || names.includes(item.string)) {
+        throw FlanAstErrors.fieldForm(
+          FlanAstErrors.pathText(AstReader.#step(path, i)), what,
+          AstReader.#got(item));
+      }
+
+      names.push(item.string);
+    }
+
+    return names;
   }
 
   /**
@@ -858,8 +902,9 @@ export class AstReader {
           'a non-empty `array` of named `Function`s (or no such field)', true);
         const funcs     = AstReader.#nodes(get('instanceFuncs'),
           at('instanceFuncs'),
-          'namedFunction',
-          'a non-empty `array` of named `Function`s (or no such field)', true);
+          'definition',
+          'a non-empty `array` of named `Function`s and `Class`es '
+          + '(or no such field)', true);
         const names     = new Set();
 
         for (const [i, v] of vars.entries()) {
@@ -900,8 +945,13 @@ export class AstReader {
           at('staticMethods'), 'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
         const staticFuncs   = AstReader.#nodes(get('staticFuncs'),
-          at('staticFuncs'), 'namedFunction',
-          'a non-empty `array` of named `Function`s (or no such field)', true);
+          at('staticFuncs'), 'definition',
+          'a non-empty `array` of named `Function`s and `Class`es '
+          + '(or no such field)', true);
+        const finals        = AstReader.#finalNames(get('finalMethods'),
+          at('finalMethods'), methods);
+        const staticFinals  = AstReader.#finalNames(
+          get('staticFinalMethods'), at('staticFinalMethods'), staticMethods);
 
         // One namespace of bare names: the instance variables, the helper
         // functions, the static variables, and the static helper functions.
@@ -924,7 +974,9 @@ export class AstReader {
             staticVars,
             staticConstructor: staticCtor,
             staticMethods: /** @type {*} */ (staticMethods),
-            staticFuncs:   /** @type {*} */ (staticFuncs)
+            staticFuncs:   /** @type {*} */ (staticFuncs),
+            finalMethods:       finals,
+            staticFinalMethods: staticFinals
           },
           expr('superclass'));
       }

@@ -30,7 +30,8 @@ import { ClassRefs } from '#x/ClassRefs';
  */
 
 /**
- * @typedef {{ ivars: ReadonlyMap<string, *>, helpers: Readonly<Set<string>>,
+ * @typedef {{ ivars: ReadonlyMap<string, *>,
+ *   helpers: ReadonlyMap<string, string>,
  *   all: ReadonlyArray<string>, shadow: Set<string>, isStatic: boolean,
  *   targetOf: ?((target: *, shadow: Readonly<Set<string>>) => *),
  *   hasSuper: boolean }} AssignContext
@@ -271,8 +272,12 @@ export class ClassChecks {
   static #checkClass(node, path, claimed) {
     const span    = node.span;
     const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
-    const helpers = new Set(node.instanceFuncs.map(
-      (f) => /** @type {string} */ (f.name)));
+    // The helper functions' and member classes' names, each with what it is.
+    const helpers = new Map(node.instanceFuncs.map((f) => {
+      const name = /** @type {string} */ (f.name);
+
+      return [name, ClassChecks.#memberWordOf(f)];
+    }));
     const problem = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
@@ -310,8 +315,8 @@ export class ClassChecks {
       const name = /** @type {string} */ (f.name);
 
       if (ivars.has(name)) {
-        return problem(`Cannot name helper function \`${name}\` like an `
-          + 'instance variable.', f.span,
+        return problem(`Cannot name ${ClassChecks.#memberWordOf(f)} `
+          + `\`${name}\` like an instance variable.`, f.span,
         AstWalk.step(path, 'instanceFuncs', i));
       }
     }
@@ -405,8 +410,11 @@ export class ClassChecks {
           m.span, at);
       } else if (staticFuncs.has(name)) {
         // One name, one member, as a class-side reference names it.
+        const f = /** @type {*} */ (
+          node.staticFuncs.find((sf) => sf.name === name));
+
         return problem(`Cannot name static method \`${shown}\` like a `
-          + 'static helper function.', m.span, at);
+          + `static ${ClassChecks.#memberWordOf(f)}.`, m.span, at);
       } else if (ClassRefs.classMethodNames().has(name)) {
         return problem(`Cannot define static method \`${shown}\`: every `
           + 'class has a method of that name.', m.span, at);
@@ -438,7 +446,9 @@ export class ClassChecks {
    *   only finding.
    * @param {ReadonlyMap<string, import('#x/Class').MemberVar>} ivars The
    *   instance variables, by name.
-   * @param {Readonly<Set<string>>} helpers The helper functions' names.
+   * @param {ReadonlyMap<string, string>} helpers The helper functions' and
+   *   member classes' names, each with what it is (`helper function` or
+   *   `member class`).
    * @param {Set<object>} claimed The `StaticRef`s found to refer to a class,
    *   added to.
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
@@ -471,8 +481,8 @@ export class ClassChecks {
         + 'class\'s static code.');
     }
 
-    for (const name of helpers) {
-      ofObjects.set(name, `Cannot use helper function \`${name}\` in the `
+    for (const [name, word] of helpers) {
+      ofObjects.set(name, `Cannot use ${word} \`${name}\` in the `
         + 'class\'s static code.');
     }
 
@@ -481,9 +491,11 @@ export class ClassChecks {
         + 'class\'s static code.');
     }
 
-    for (const name of staticFuncs) {
-      ofClass.set(name, `Cannot use static helper function \`${name}\` `
-        + 'outside the class\'s static code.');
+    for (const f of node.staticFuncs) {
+      const name = /** @type {string} */ (f.name);
+
+      ofClass.set(name, `Cannot use static ${ClassChecks.#memberWordOf(f)} `
+        + `\`${name}\` outside the class's static code.`);
     }
 
     for (const { part, at, isStatic } of ClassRefs.partsOf(node, path)) {
@@ -609,7 +621,9 @@ export class ClassChecks {
    *   only finding.
    * @param {ReadonlyMap<string, import('#x/Class').MemberVar>} ivars The
    *   instance variables, by name.
-   * @param {Readonly<Set<string>>} helpers The helper functions' names.
+   * @param {ReadonlyMap<string, string>} helpers The helper functions' and
+   *   member classes' names, each with what it is (`helper function` or
+   *   `member class`).
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
   static #checkConstructor(node, path, ivars, helpers) {
@@ -707,7 +721,7 @@ export class ClassChecks {
     /** @type {AssignContext} */
     const context  = {
       ivars: new Map(node.staticVars.map((v) => [v.name, v])),
-      helpers: new Set(), all, shadow: new Set(), isStatic: true,
+      helpers: new Map(), all, shadow: new Set(), isStatic: true,
       targetOf: ClassRefs.targetResolverOf(node), hasSuper: false
     };
     const found    = ClassChecks.#analyze(ctor.expr,
@@ -1073,7 +1087,7 @@ export class ClassChecks {
           };
         } else if (helpers.has(name) && !isStatic) {
           return {
-            message: `Cannot use helper function \`${name}\` in a `
+            message: `Cannot use ${helpers.get(name)} \`${name}\` in a `
               + 'constructor.',
             span: n.span ?? where,
             path: at
@@ -1282,6 +1296,17 @@ export class ClassChecks {
 
     return `Cannot define ${what} \`${shown}\` with these parameters: its `
       + `operator passes ${passes}${how}.`;
+  }
+
+  /**
+   * Gives what a class's helper member is, in words, for a message: a
+   * helper function, or a member class.
+   *
+   * @param {*} member The member, a `Function` or a `Class`.
+   * @returns {string} The words.
+   */
+  static #memberWordOf(member) {
+    return (member.kind === 'class') ? 'member class' : 'helper function';
   }
 
   static {

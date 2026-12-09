@@ -1055,7 +1055,7 @@ exit 1
 $ flan --eval 'class A { static var x = 1 }'
 --
 stderr:
-program:1:18: Unexpected token `var`; expected a static member (`const`, `let`, `public`, `fn`, or `{`) after `static`.
+program:1:18: Unexpected token `var`; expected a static member (`const`, `let`, `public`, `fn`, `class`, `final`, or `{`) after `static`.
 --
 exit 1
 

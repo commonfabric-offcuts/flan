@@ -173,7 +173,10 @@ vat, as its class is. A class a program defines has its metaclass made with
 it, whose `iota` takes the sequence number after the class's. An anonymous
 [class expression](../flan/classes.md#class-expressions)'s class is named
 `(anonymous)`, and its metaclass `metaclass (anonymous)`; their `iota`s have
-no name, so their written forms show their sequence numbers.
+no name, so their written forms show their sequence numbers. A [member
+class](../flan/classes.md#member-classes) is named the name it is declared
+with, and one is made for each object of its outer class, each with an
+`iota` of its own.
 
 ```
 $ flan --eval 'import { Class } from core:base; => [[Int.class.name, Int.class.superclass.name, Any.class.superclass == Class, Class.class.name, Class.class.class == Class], [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]]'

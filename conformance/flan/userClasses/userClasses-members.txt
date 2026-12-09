@@ -1,0 +1,245 @@
+#
+# Member classes, parallel to helper functions: `class Inner { ... }` in a
+# class's body is private to the class, named bare in its code, and made for
+# each object (once the object is made), with the object's instance
+# variables and helper functions in scope; `static class Inner { ... }` is
+# made with the class's static side, with its static state in scope.
+#
+
+perObject.flan:
+class Outer {
+  const n
+  constructor(n) {}
+  fn twice() => n * 2
+  class Inner {
+    public get() => [n, twice()]
+  }
+  public make() => new Inner()
+  public cls() => Inner
+}
+
+const a = new Outer(1)
+const b = new Outer(2)
+
+[a.make().get(), b.make().get(), a.cls() == b.cls(), a.cls() == a.cls(),
+  a.make() instanceof a.cls(), a.make() instanceof b.cls(), a.cls().name]
+--
+
+$ fvi --no-read --load-from=perObject.flan --write-format=compact
+[[1,2],[2,4],false,true,true,false,@Inner]
+--
+
+statics.flan:
+class Outer {
+  static const k = 5
+  static class S {
+    public get() => k
+  }
+  static public make() => new S()
+  public viaClass() => class.S
+}
+
+[Outer.make().get(), new Outer().viaClass() == Outer.make().class]
+--
+
+$ fvi --no-read --load-from=statics.flan --write-format=compact
+[5,true]
+--
+
+# Member classes may extend each other, in the order written, and may be
+# `final`; `this` in a member class's code is its own object.
+siblings.flan:
+class O {
+  const tag = @o
+  class A {
+    public m() => [this.class.name, tag]
+  }
+  class B extends A {}
+  public f() => new B().m()
+}
+
+new O().f()
+--
+
+$ fvi --no-read --load-from=siblings.flan --write-format=compact
+[@B,@o]
+--
+
+$ flan --eval 'class O { final class I {}; class J extends I {}; public f() => 1 }; new O(); => 1'
+--
+stderr:
+program:1:45: Cannot extend class `I`: it is final.
+--
+exit 1
+
+#
+# Where a member class may not be used: in the constructor (whose code
+# reaches no part of the object), in the static code (an instance member
+# class), and outside the static code (a static member class, which an
+# object's code reaches as `class.<name>`).
+#
+
+$ flan --eval 'class O { class I {}; constructor() { const x = I } }'
+--
+stderr:
+program:1:49: Cannot use member class `I` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class O { class I {}; static public f() => I }'
+--
+stderr:
+program:1:44: Cannot use member class `I` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class O { static class I {}; public f() => I }'
+--
+stderr:
+program:1:44: Cannot use static member class `I` outside the class's static code.
+--
+exit 1
+
+$ flan --eval 'class O { class {} }'
+--
+stderr:
+program:1:11: Cannot declare a member class without a name.
+--
+exit 1
+
+$ flan --eval 'class O { class I {}; fn I() => 1 }'
+--
+stderr:
+program:1:23: Cannot declare `I` twice.
+--
+exit 1
+
+$ flan --eval 'class O { class static I {} }'
+--
+stderr:
+program:1:17: Cannot use `static` after `class`: it comes first, as in `static class`.
+--
+exit 1
+
+#
+# In the AST, member classes are among a class's helper members
+# (`instanceFuncs`, `staticFuncs`).
+#
+
+small.flan:
+class O { fn h() => 1; class I {}; static class S {} }
+--
+
+$ flan --debug-ast small.flan | grep -c 'core.flan.ast.Class@1'
+3
+--
+
+memberAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @stdout } ]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @O,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+        },
+        instanceFuncs: [
+          #core.flan.ast.Class@1 {
+            name: @I,
+            superclass: #core.flan.ast.VarRef@1 { name: @Object },
+            staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+            instanceConstructor: #core.flan.ast.Function@1 {
+              params: [],
+              expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+            },
+            instanceMethods: [
+              #core.flan.ast.Function@1 { name: @hi, params: [], expr: #core.flan.ast.Literal@1 { value: "hello\n" } }
+            ]
+          }
+        ],
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @make,
+            params: [],
+            expr: #core.flan.ast.Apply@1 {
+              target: #core.flan.ast.VarRef@1 { name: @I },
+              name: @"op new",
+              args: #core.flan.ast.Literal@1 { value: [] }
+            }
+          }
+        ]
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @stdout },
+        name: @printStr,
+        args: [
+          #core.flan.ast.Call@1 {
+            target: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.Apply@1 {
+                target: #core.flan.ast.VarRef@1 { name: @O },
+                name: @"op new",
+                args: #core.flan.ast.Literal@1 { value: [] }
+              },
+              name: @make,
+              args: []
+            },
+            name: @hi,
+            args: []
+          }
+        ]
+      }
+    ]
+  }
+}
+--
+
+$ flan memberAst.fval1
+hello
+--
+
+unnamedMember.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @O,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+        },
+        instanceFuncs: [
+          #core.flan.ast.Class@1 {
+            superclass: #core.flan.ast.VarRef@1 { name: @Object },
+            staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+            instanceConstructor: #core.flan.ast.Function@1 {
+              params: [],
+              expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+            }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+$ flan unnamedMember.fval1
+--
+stderr:
+unnamedMember.fval1: At `body.funcs[0].instanceFuncs[0]`: Expected a `Class` with a `name`; got one without.
+--
+exit 1

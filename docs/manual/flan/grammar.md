@@ -61,13 +61,19 @@ classExpr      ::= "final"? "class" identifier? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 member         ::= ("const" | "let") "?"? identifier ("=" expression)?
                  | "constructor" "(" params? ")" block
-                 | "public" name "(" params? ")" (block | "=>" result)
+                 | "final"? "public" name "(" params? ")"
+                   (block | "=>" result)
                  | "fn" identifier "(" params? ")" (block | "=>" result)
+                 | "final"? "class" identifier ("extends" postfixed)?
+                   "{" (member (";" member)* ";"?)? "}"
                  | "static" ("const" | "let") "?"? identifier
                    ("=" expression)?
-                 | "static" "public" name "(" params? ")" (block | "=>" result)
+                 | "static" "final"? "public" name "(" params? ")"
+                   (block | "=>" result)
                  | "static" "fn" identifier "(" params? ")"
                    (block | "=>" result)
+                 | "static" "final"? "class" identifier
+                   ("extends" postfixed)? "{" (member (";" member)* ";"?)? "}"
                  | "static" block
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall

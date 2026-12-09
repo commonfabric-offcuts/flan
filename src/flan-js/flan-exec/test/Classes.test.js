@@ -953,3 +953,138 @@ describe('mutable (`let`) instance and static variables', () => {
     expect(node.staticVars[0].mutable).toBe(true);
   });
 });
+
+describe('`final` methods', () => {
+  test('are inherited and callable', () => {
+    expect(runJs(
+      'class A { final public m() => 1; public n() => 2 }; '
+      + 'class B extends A { public n() => 3 }; '
+      + '=> [new B().m(), new B().n()]'))
+      .toStrictEqual([1n, 3n]);
+  });
+
+  test('are noted in the AST, by side', () => {
+    const node = /** @type {*} */ (FlanParser.parseBlock(
+      'class C { final public m() => 1; public n() => 2; '
+      + 'static final public "get s"() => 3 }')).funcs[0];
+
+    expect(node.finalMethods).toStrictEqual(['m']);
+    expect(node.staticFinalMethods).toStrictEqual(['get s']);
+  });
+
+  test.each([
+    ['class A { final public m() => 1 }; class B extends A { public m() => 2 }',
+      /Cannot override final method `m` of class `A` in class `B`/],
+    ['class A { final public m() => 1 }; class B extends A {}; '
+      + 'class C extends B { public m() => 2 }',
+    /Cannot override final method `m` of class `A` in class `C`/],
+    ['class A { static final public s() => 1 }; '
+      + 'class B extends A { static public s() => 2 }',
+    /Cannot override final static method `s` of class `A` in class `B`/]
+  ])('reject overriding, as the class is made: `%s`', (text, message) => {
+    expect(() => run(text)).toThrow(FlanRuntimeError);
+    expect(() => run(text)).toThrow(message);
+  });
+
+  test('a static method may share a `final` method\'s name', () => {
+    expect(runJs(
+      'class A { final public m() => 1 }; '
+      + 'class B extends A { static public m() => 2 }; '
+      + '=> [new B().m(), B.m()]'))
+      .toStrictEqual([1n, 2n]);
+  });
+
+  test.each([
+    ['class A { public final m() => 1 }', /`final` after `public`/],
+    ['class A { final static public m() => 1 }', /`static` after `final`/],
+    ['class A { final fn m() => 1 }', /expected `public` or `class` after/]
+  ])('reject the modifiers out of order: `%s`', (text, message) => {
+    expect(() => run(text)).toThrow(FlanSyntaxError);
+    expect(() => run(text)).toThrow(message);
+  });
+});
+
+describe('member classes', () => {
+  const OUTER = `
+    class Outer {
+      const n
+      constructor(n) {}
+      fn twice() => n * 2
+      class Inner { public get() => [n, twice()] }
+      public make() => new Inner()
+      public cls() => Inner
+    }
+  `;
+
+  test('see the outer object\'s variables and helpers', () => {
+    expect(runJs(`${OUTER}
+      => new Outer(3).make().get()`))
+      .toStrictEqual([3n, 6n]);
+  });
+
+  test('are made per object', () => {
+    expect(runJs(`${OUTER}
+      const a = new Outer(1)
+      const b = new Outer(2)
+      => [a.cls() == b.cls(), a.cls() == a.cls(),
+        a.make() instanceof a.cls(), a.make() instanceof b.cls()]`))
+      .toStrictEqual([false, true, true, false]);
+  });
+
+  test('are named by their names', () => {
+    expect(run(`${OUTER}
+      => new Outer(1).cls().name`))
+      .toStrictEqual(new FabricSymbol('Inner'));
+  });
+
+  test('static ones are made once per class, with its static state', () => {
+    expect(runJs(`
+      class Outer {
+        static const k = 5
+        static class S { public get() => k }
+        static public make() => new S()
+        public viaClass() => class.S
+      }
+      => [Outer.make().get(), new Outer().viaClass() == Outer.make().class]`))
+      .toStrictEqual([5n, true]);
+  });
+
+  test('may extend each other, and be `final`', () => {
+    expect(runJs(`
+      class O {
+        class A { public m() => 1 }
+        class B extends A { public n() => 2 }
+        public f() => [new B().m(), new B().n()]
+      }
+      => new O().f()`))
+      .toStrictEqual([1n, 2n]);
+    expect(() => run(
+      'class O { final class I {}; class J extends I {}; public f() => 1 }; '
+      + 'new O()'))
+      .toThrow(/Cannot extend class `I`: it is final/);
+  });
+
+  test('are folded into the helper lists of the AST', () => {
+    const node = /** @type {*} */ (FlanParser.parseBlock(
+      'class C { fn h() => 1; class I {}; static class S {} }')).funcs[0];
+
+    expect(node.instanceFuncs.map((f) => f.kind))
+      .toStrictEqual(['function', 'class']);
+    expect(node.staticFuncs.map((f) => [f.kind, f.name]))
+      .toStrictEqual([['class', 'S']]);
+  });
+
+  test.each([
+    ['class O { class I {}; constructor() { const x = I } }',
+      /Cannot use member class `I` in a constructor/],
+    ['class O { class I {}; static public f() => I }',
+      /Cannot use member class `I` in the class's static code/],
+    ['class O { static class I {}; public f() => I }',
+      /Cannot use static member class `I` outside the class's static code/],
+    ['class O { class {} }', /Cannot declare a member class without a name/],
+    ['class O { class I {}; fn I() => 1 }', /Cannot declare `I` twice/],
+    ['class O { const I; class I {} }', /Cannot declare `I` twice/]
+  ])('reject `%s`', (text, message) => {
+    expect(() => run(text)).toThrow(message);
+  });
+});

@@ -23,11 +23,14 @@ import { Variable } from '#x/Variable';
  *   methods: ReadonlyMap<string, FabricFunction>,
  *   run: (args: Array<BaseFabricValue>,
  *     keywords: ReadonlyMap<string, BaseFabricValue>) => void,
- *   check: () => void }} Level
+ *   check: () => void, finish: ?(() => void),
+ *   abandon: ?(() => void) }} Level
  * A class's part of an object being made (see `FabricUserClass`), with what
  * runs the class's construction on it (its initializers and constructor,
- * given the arguments) and what checks, once the object is made, that its
- * instance variables are assigned.
+ * given the arguments), what checks, once the object is made, that its
+ * instance variables are assigned, and (for a class with member classes)
+ * what makes its member classes once the object is made (`finish`), or
+ * gives up on making them if its construction fails (`abandon`).
  */
 
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -55,7 +58,7 @@ import { Variable } from '#x/Variable';
 /**
  * @typedef {{ vars: ReadonlyArray<VarExec>, construct: ?FunctionExec,
  *   methods: ReadonlyArray<FunctionExec>,
- *   helpers: ReadonlyArray<FunctionExec> }} StaticsExec
+ *   helpers: ReadonlyArray<FunctionExec|ClassExec> }} StaticsExec
  * A class's static members, translated: its static variables, its static
  * constructor (which assigns them) or `null` for none, its static methods,
  * and its static helper functions.
@@ -151,6 +154,24 @@ export class ClassExec {
   /** @type {?FuncsExec} The helper functions, or `null` for none. */
   #helpers;
 
+  /**
+   * @type {?FuncsExec} The member classes (not static ones), or `null` for
+   * none: made for each object, once it is made (see {@link #makeLevel}).
+   */
+  #memberClasses;
+
+  /**
+   * @type {ReadonlyArray<string>} The names of the methods declared
+   * `final`.
+   */
+  #finalMethods;
+
+  /**
+   * @type {ReadonlyArray<string>} The names of the static methods declared
+   * `final`.
+   */
+  #finalStatics;
+
   /** @type {boolean} Whether the class is declared `final`. */
   #final;
 
@@ -202,7 +223,8 @@ export class ClassExec {
    * @param {?FunctionExec} construct The constructor, or `null` if it is
    *   run with no function made or called.
    * @param {ReadonlyArray<FunctionExec>} methods The methods.
-   * @param {ReadonlyArray<FunctionExec>} helpers The helper functions.
+   * @param {ReadonlyArray<FunctionExec|ClassExec>} helpers The helper
+   *   functions and member classes.
    * @param {boolean} isFinal Whether the class is declared `final`.
    * @param {?FlanSpan} span The span, or `null` for none.
    * @param {ExpressionExec} superclass The superclass expression.
@@ -214,19 +236,30 @@ export class ClassExec {
    *   `false` by default.
    * @param {boolean} [bindsSelf] Whether its code refers to its own name;
    *   `true` by default.
+   * @param {?{ instance: ReadonlyArray<string>,
+   *   static: ReadonlyArray<string> }} [finals] The names of its methods and
+   *   static methods declared `final`, or `null` (the default) for none.
    */
   constructor(name, vars, simple, construct, methods, helpers, isFinal, span,
       superclass, statics = null, usesClass = false, usesSuper = false,
-      bindsSelf = true) {
+      bindsSelf = true, finals = null) {
+    const helperFns = helpers.filter((h) => !(h instanceof ClassExec));
+    const members   = helpers.filter((h) => (h instanceof ClassExec));
+
     this.#name      = name ?? FabricObject.ANONYMOUS_NAME;
     this.#iotaName  = name;
     this.#vars      = Object.freeze([...vars]);
     this.#simple    = simple;
     this.#construct = construct;
     this.#methods   = Object.freeze([...methods]);
-    this.#helpers   = (helpers.length === 0)
+    this.#helpers   = (helperFns.length === 0)
       ? null
-      : new FuncsExec(helpers, span);
+      : new FuncsExec(helperFns, span);
+    this.#memberClasses = (members.length === 0)
+      ? null
+      : new FuncsExec(members, span);
+    this.#finalMethods  = Object.freeze([...(finals?.instance ?? [])]);
+    this.#finalStatics  = Object.freeze([...(finals?.static ?? [])]);
     this.#final     = isFinal;
     this.#span      = span;
 
@@ -355,13 +388,19 @@ export class ClassExec {
     // sequence number.
     const iota = iotaFactory.makeIota(this.#iotaName);
 
-    cls = new FabricUserClass(iota, this.#name,
-      this.#vars.map((v) => v.name), this.#final, construct,
-      iotaFactory.makeIota((this.#iotaName === null)
-        ? null
-        : FabricClass.metaclassNameOf(this.#iotaName)),
-      superclass, this.#methods.map((m) => /** @type {string} */ (m.name)),
-      makeLevel);
+    try {
+      cls = new FabricUserClass(iota, this.#name,
+        this.#vars.map((v) => v.name), this.#final, construct,
+        iotaFactory.makeIota((this.#iotaName === null)
+          ? null
+          : FabricClass.metaclassNameOf(this.#iotaName)),
+        superclass, this.#methods.map((m) => /** @type {string} */ (m.name)),
+        makeLevel,
+        { finalMethods: this.#finalMethods, finalStatics: this.#finalStatics });
+    } catch (e) {
+      // A method a class over it declares `final`.
+      throw FlanRuntimeError.withSpan(e, this.#span);
+    }
 
     return cls;
   }
@@ -427,6 +466,13 @@ export class ClassExec {
 
       return own;
     };
+
+    try {
+      cls.checkStaticOverrides(
+        this.#staticMethods.map((m) => /** @type {string} */ (m.name)));
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, this.#span);
+    }
 
     const over    = cls.superclass;
     /** @type {Map<string, FabricFunction>} */
@@ -558,6 +604,25 @@ export class ClassExec {
       env = env.withVariable(v.name, slot);
     }
 
+    const members = this.#memberClasses;
+    /** @type {?Array<Variable>} */
+    let   pending = null;
+
+    if (members !== null) {
+      // The member classes are made once the object is made (see
+      // `finish`), so that no code of theirs (a superclass expression, a
+      // static constructor) runs on an object not yet made. Until then,
+      // their names are pending, an error to read (which the parser's
+      // checks keep the constructor from doing).
+      const names = members.names;
+
+      pending = PendingVariables.definitions(names);
+
+      for (const [i, name] of names.entries()) {
+        env = env.withVariable(name, pending[i]);
+      }
+    }
+
     if (this.#helpers !== null) {
       env = this.#helpers.bind(env);
     }
@@ -570,11 +635,32 @@ export class ClassExec {
       methods.set(/** @type {string} */ (m.name), m.makeFunction(env, scope));
     }
 
+    const settle = () => {
+      for (const variable of /** @type {Array<Variable>} */ (pending)) {
+        PendingVariables.settle(variable);
+      }
+    };
+
     return {
       cls, slots, methods,
-      run:   (args, keywords) =>
+      run:     (args, keywords) =>
         this.#runLevel(cls, env, scope, obj, args, keywords),
-      check: () => this.#checkLevel(slots)
+      check:   () => this.#checkLevel(slots),
+      finish:  (members === null)
+        ? null
+        : () => {
+          try {
+            const made = members.bind(env);
+
+            for (const [i, name] of members.names.entries()) {
+              /** @type {Array<Variable>} */ (pending)[i].value =
+                made.lookup(name);
+            }
+          } finally {
+            settle();
+          }
+        },
+      abandon: (members === null) ? null : settle
     };
   }
 
@@ -678,8 +764,16 @@ export class ClassExec {
       const level = this.#makeLevel(cls, base, obj);
 
       obj.setUp(level.slots, level.methods);
-      level.run(args, keywords);
-      level.check();
+
+      try {
+        level.run(args, keywords);
+        level.check();
+      } catch (e) {
+        level.abandon?.();
+        throw e;
+      }
+
+      level.finish?.();
       return obj;
     }
 
@@ -707,12 +801,24 @@ export class ClassExec {
 
     try {
       own.run(args, keywords);
+
+      for (const level of levels.values()) {
+        level.check();
+      }
+    } catch (e) {
+      for (const level of levels.values()) {
+        level.abandon?.();
+      }
+
+      throw e;
     } finally {
       ClassExec.#constructing.delete(obj);
     }
 
+    // The object is made; its member classes are made now, its topmost
+    // class's first.
     for (const level of levels.values()) {
-      level.check();
+      level.finish?.();
     }
 
     return obj;

@@ -493,6 +493,15 @@ export class ProblemDocs {
         forms: [{}, { callee: 'function' }]
       }],
 
+      ['MethodNotOverridable', {
+        doc:
+          'A class which defines a method, or a static method (for which '
+          + '_static_ is `true`), that a class over it (_superclass_) '
+          + 'declares [`final`](./classes.md#final-methods): found as the '
+          + 'class is made. Located at the class.',
+        forms: [{}, { static: true }]
+      }],
+
       ['NegativeExponent', {
         doc:
           'The arithmetic operator `**`, or the method `op **`, of an `int` '

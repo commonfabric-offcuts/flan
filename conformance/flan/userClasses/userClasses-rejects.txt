@@ -73,7 +73,7 @@ exit 1
 $ flan --eval 'class A { var x = 1 }'
 --
 stderr:
-program:1:11: Unexpected token `var`; expected a class member (`const`, `let`, `constructor`, `public`, `fn`, or `static`) or `}`.
+program:1:11: Unexpected token `var`; expected a class member (`const`, `let`, `constructor`, `public`, `fn`, `class`, `final`, or `static`) or `}`.
 --
 exit 1
 

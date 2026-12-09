@@ -1,0 +1,185 @@
+#
+# `final` methods: a method (or a static method) declared `final`, which no
+# class under its class may define. `final` comes after `static` and before
+# `public`. Overriding one is an error found as the class under it is made.
+#
+
+$ flan --eval 'class A { final public m() => @a; public n() => @an }; class B extends A { public n() => @bn }; => [new B().m(), new B().n()]'
+[
+  @a,
+  @bn
+]
+--
+
+$ flan --eval 'class A { final public "get size"() => 1 }; class B extends A {}; => new B().size'
+1
+--
+
+$ flan --eval 'class A { static final public make() => @made }; class B extends A {}; => B.make()'
+@made
+--
+
+# A static method and a method are different objects' methods: a static
+# method may share a `final` method's name.
+$ flan --eval 'class A { final public m() => 1 }; class B extends A { static public m() => 2 }; => [new B().m(), B.m()]'
+[
+  1,
+  2
+]
+--
+
+#
+# Overriding a `final` method, at any depth under its class.
+#
+
+$ flan --eval 'class A { final public m() => 1 }; class B extends A { public m() => 2 }'
+--
+stderr:
+program:1:36-72: Cannot override final method `m` of class `A` in class `B`.
+--
+exit 1
+
+$ flan --eval 'class A { final public m() => 1 }; class B extends A {}; class C extends B { public m() => 2 }'
+--
+stderr:
+program:1:58-94: Cannot override final method `m` of class `A` in class `C`.
+--
+exit 1
+
+$ flan --eval 'class A { static final public s() => 1 }; class B extends A { static public s() => 2 }'
+--
+stderr:
+program:1:43-86: Cannot override final static method `s` of class `A` in class `B`.
+--
+exit 1
+
+# It is an error a program may catch, with a problem of its own.
+$ flan --eval 'class A { final public m() => 1 }; => try { => (class extends A { public m() => 2 }) } catch (e) { => e.problem }'
+#core.problem.MethodNotOverridable@1 {
+  class: @"(anonymous)",
+  name: @m,
+  superclass: @A
+}
+--
+
+#
+# The modifiers, in order: `static`, then `final`, then `public` (or
+# `class`).
+#
+
+$ flan --eval 'class A { public final m() => 1 }'
+--
+stderr:
+program:1:18: Cannot use `final` after `public`: it comes first, as in `final public`.
+--
+exit 1
+
+$ flan --eval 'class A { final static public m() => 1 }'
+--
+stderr:
+program:1:17: Cannot use `static` after `final`: it comes first, as in `static final`.
+--
+exit 1
+
+$ flan --eval 'class A { final fn m() => 1 }'
+--
+stderr:
+program:1:17: Unexpected token `fn`; expected `public` or `class` after `final`.
+--
+exit 1
+
+$ flan --eval 'class A { final const x = 1 }'
+--
+stderr:
+program:1:17: Unexpected token `const`; expected `public` or `class` after `final`.
+--
+exit 1
+
+#
+# In the AST, a class lists its `final` methods' names, by side.
+#
+
+small.flan:
+class A { final public m() => 1; static final public s() => 2 }
+--
+
+$ flan --debug-ast small.flan | grep -c -E 'finalMethods|staticFinalMethods'
+2
+--
+
+finalAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
+            ]
+          }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 { name: @m, params: [], expr: #core.flan.ast.Literal@1 { value: 1 } }
+        ],
+        finalMethods: [ @m ]
+      },
+      #core.flan.ast.Class@1 {
+        name: @B,
+        superclass: #core.flan.ast.VarRef@1 { name: @A },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
+            ]
+          }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 { name: @m, params: [], expr: #core.flan.ast.Literal@1 { value: 2 } }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+$ flan finalAst.fval1
+--
+stderr:
+Cannot override final method `m` of class `A` in class `B`.
+--
+exit 1
+
+badFinal.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+        },
+        finalMethods: [ @m ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+$ flan badFinal.fval1
+--
+stderr:
+badFinal.fval1: At `body.funcs[0].finalMethods[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class's methods of that side, no name twice (or no such field); got a value of type `symbol`.
+--
+exit 1

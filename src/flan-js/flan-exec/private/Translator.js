@@ -670,8 +670,14 @@ export class Translator {
     const functionsOf = (/** @type {ReadonlyArray<FlanFunction>} */ list) =>
       list.map((f) =>
         /** @type {FunctionExec} */ (this.translateExpression(f, path)));
+    // A helper member is a function or a member class, which is translated
+    // as a class statement is (each made, as a run's definitions are).
+    const membersOf = (/** @type {ReadonlyArray<*>} */ list) =>
+      list.map((f) => (f.kind === 'class')
+        ? this.#translateClass(f, path)
+        : /** @type {FunctionExec} */ (this.translateExpression(f, path)));
     const methods = functionsOf(node.instanceMethods);
-    const helpers = functionsOf(node.instanceFuncs);
+    const helpers = membersOf(node.instanceFuncs);
 
     this.#noteMemberSets(node.staticConstructor.expr,
       new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
@@ -687,7 +693,7 @@ export class Translator {
           : /** @type {FunctionExec} */ (this.translateExpression(
             node.staticConstructor, path)),
         methods: functionsOf(node.staticMethods),
-        helpers: functionsOf(node.staticFuncs)
+        helpers: membersOf(node.staticFuncs)
       }
       : null;
     // The names each part of its code refers to.
@@ -713,7 +719,8 @@ export class Translator {
 
     return new ClassExec(node.name, vars, simpleExec, construct, methods,
       helpers, node.isFinal, span, superclass, statics, usesClass, usesSuper,
-      bindsSelf);
+      bindsSelf,
+      { instance: node.finalMethods, static: node.staticFinalMethods });
   }
 
   /**

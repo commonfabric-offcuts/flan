@@ -28,14 +28,25 @@ import { Function as FunctionNode } from '#x/Function';
  */
 
 /**
+ * @typedef {FlanFunction|Class} MemberDef
+ * A class's helper member: a helper function, or a member class (see
+ * {@link Class}), each named.
+ */
+
+/**
  * @typedef {{ staticVars?: ReadonlyArray<MemberVar>,
  *   staticConstructor?: ?FlanFunction,
  *   staticMethods?: ReadonlyArray<FlanFunction>,
- *   staticFuncs?: ReadonlyArray<FlanFunction> }} ClassStatics
+ *   staticFuncs?: ReadonlyArray<MemberDef>,
+ *   finalMethods?: ReadonlyArray<string>,
+ *   staticFinalMethods?: ReadonlyArray<string> }} ClassStatics
  * A class's static members, for {@link Class.of}: its static variables, its
  * static constructor (one with an empty body if omitted or `null`), its
- * static methods, and its static helper functions, each list empty if
- * omitted.
+ * static methods, and its static helper functions and static member classes,
+ * each list empty if omitted. Also (though not static members) the names of
+ * its methods declared `final` (`finalMethods`), and of its static methods
+ * declared so (`staticFinalMethods`), each a name of one of its methods of
+ * that side, none if omitted.
  */
 
 /**
@@ -69,8 +80,13 @@ import { Function as FunctionNode } from '#x/Function';
  *   this function has an instance variable's name.
  * * Its methods (`instanceMethods`), each a named `Function`: what its objects
  *   answer to, by name.
- * * Its helper functions (`instanceFuncs`), each a named `Function`:
- *   functions bound to each object, which the class's code calls by name.
+ * * Its helper functions and member classes (`instanceFuncs`), each a named
+ *   `Function` or a named `Class`: functions bound to each object, which the
+ *   class's code calls by name; and classes made for each object (once it
+ *   is made), in whose code the object's instance variables and helpers are
+ *   in scope, as they are in a helper function's.
+ * * The names of its methods declared `final` (`finalMethods`), which no
+ *   class under it may define.
  * * Its static members, the class's own: its static variables
  *   (`staticVars`, the `static const` declarations); its static constructor
  *   (`staticConstructor`), a `Function` with no name and no parameters,
@@ -79,8 +95,9 @@ import { Function as FunctionNode } from '#x/Function';
  *   initializers (each an assignment of its variable) and its static blocks
  *   (`static { ... }`, each a block), in the order the class's text has
  *   them; its static methods (`staticMethods`, the class object's own
- *   methods); and its static helper functions (`staticFuncs`, bound to the
- *   class).
+ *   methods), those declared `final` named in `staticFinalMethods`; and its
+ *   static helper functions and static member classes (`staticFuncs`, bound
+ *   to the class, and made with its static side).
  *
  * In the code of the constructor, the methods, and the helper functions,
  * `this` is the object (a reference to the name `this`), and an instance
@@ -94,8 +111,10 @@ import { Function as FunctionNode } from '#x/Function';
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { name?, doc?, final?,
  * superclass, instanceVars?, instanceConstructor, instanceMethods?,
- * instanceFuncs?, staticVars?, staticConstructor, staticMethods?, staticFuncs?
- * }` (see the manual's page on Flan AST types), whose `name`, a `symbol`, is
+ * finalMethods?, instanceFuncs?, staticVars?, staticConstructor,
+ * staticMethods?, staticFinalMethods?, staticFuncs? }` (see the manual's page
+ * on Flan AST types), whose `finalMethods` and `staticFinalMethods` are arrays
+ * of `symbol`s, there only if not empty; whose `name`, a `symbol`, is
  * absent for an anonymous class; whose `final`, the `boolean` `true`, is there
  * only for a class declared `final`; whose `superclass` is an expression; whose
  * `instanceVars` and `staticVars` are records `{ name, opt?, mutable?, doc? }`;
@@ -117,8 +136,19 @@ export class Class extends FabricPickle {
   /** @type {ReadonlyArray<FlanFunction>} The methods. */
   #instanceMethods;
 
-  /** @type {ReadonlyArray<FlanFunction>} The helper functions. */
+  /**
+   * @type {ReadonlyArray<MemberDef>} The helper functions and member
+   * classes.
+   */
   #instanceFuncs;
+
+  /** @type {ReadonlyArray<string>} The names of the `final` methods. */
+  #finalMethods;
+
+  /**
+   * @type {ReadonlyArray<string>} The names of the `final` static methods.
+   */
+  #staticFinalMethods;
 
   /** @type {boolean} Whether the class is declared `final`. */
   #final;
@@ -140,7 +170,10 @@ export class Class extends FabricPickle {
   /** @type {ReadonlyArray<FlanFunction>} The static methods. */
   #staticMethods;
 
-  /** @type {ReadonlyArray<FlanFunction>} The static helper functions. */
+  /**
+   * @type {ReadonlyArray<MemberDef>} The static helper functions and static
+   * member classes.
+   */
   #staticFuncs;
 
   /**
@@ -152,8 +185,8 @@ export class Class extends FabricPickle {
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
-   * @param {ReadonlyArray<FlanFunction>} instanceFuncs The helper
-   *   functions, each named.
+   * @param {ReadonlyArray<MemberDef>} instanceFuncs The helper functions
+   *   and member classes, each named.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {boolean} [isFinal] Whether the class is declared `final`.
    * @param {?string} [doc] The doc comment's text, or `null` for none.
@@ -175,8 +208,9 @@ export class Class extends FabricPickle {
     } else if (!Class.#isNamedFunctions(instanceMethods)) {
       throw FlanArgError.mustBe('instanceMethods',
         'Array<Function>, each named');
-    } else if (!Class.#isNamedFunctions(instanceFuncs)) {
-      throw FlanArgError.mustBe('instanceFuncs', 'Array<Function>, each named');
+    } else if (!Class.#isNamedMembers(instanceFuncs)) {
+      throw FlanArgError.mustBe('instanceFuncs',
+        'Array<Function|Class>, each named');
     } else if (typeof isFinal !== 'boolean') {
       throw FlanArgError.mustBe('isFinal', 'boolean');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
@@ -189,7 +223,8 @@ export class Class extends FabricPickle {
     }
 
     const {
-      staticVars = [], staticMethods = [], staticFuncs = []
+      staticVars = [], staticMethods = [], staticFuncs = [],
+      finalMethods = [], staticFinalMethods = []
     } = statics ?? {};
     const staticConstructor = statics?.staticConstructor
       ?? FunctionNode.of(null, [], Block.of([], null, null), null);
@@ -202,10 +237,15 @@ export class Class extends FabricPickle {
     } else if (!Class.#isNamedFunctions(staticMethods)) {
       throw FlanArgError.mustBe('statics.staticMethods',
         'Array<Function>, each named');
-    } else if (!Class.#isNamedFunctions(staticFuncs)) {
+    } else if (!Class.#isNamedMembers(staticFuncs)) {
       throw FlanArgError.mustBe('statics.staticFuncs',
-        'Array<Function>, each named');
+        'Array<Function|Class>, each named');
     }
+
+    const theFinals       = Class.#checkFinals(finalMethods, instanceMethods,
+      'statics.finalMethods');
+    const theStaticFinals = Class.#checkFinals(staticFinalMethods,
+      staticMethods, 'statics.staticFinalMethods');
 
     const theVars       = Class.#checkVars(instanceVars, 'instanceVars');
     const theStaticVars = Class.#checkVars(staticVars, 'statics.staticVars');
@@ -243,6 +283,11 @@ export class Class extends FabricPickle {
       fields.push(['instanceMethods', AstPayload.array(theMethods)]);
     }
 
+    if (theFinals.length !== 0) {
+      fields.push(['finalMethods',
+        AstPayload.array(theFinals.map((n) => AstPayload.symbol(n)))]);
+    }
+
     if (theFuncs.length !== 0) {
       fields.push(['instanceFuncs', AstPayload.array(theFuncs)]);
     }
@@ -255,6 +300,11 @@ export class Class extends FabricPickle {
 
     if (theStaticMeth.length !== 0) {
       fields.push(['staticMethods', AstPayload.array(theStaticMeth)]);
+    }
+
+    if (theStaticFinals.length !== 0) {
+      fields.push(['staticFinalMethods',
+        AstPayload.array(theStaticFinals.map((n) => AstPayload.symbol(n)))]);
     }
 
     if (theStaticFns.length !== 0) {
@@ -279,10 +329,17 @@ export class Class extends FabricPickle {
     this.#staticMethods     = theStaticMeth;
     this.#staticFuncs       = theStaticFns;
 
+    this.#finalMethods       = theFinals;
+    this.#staticFinalMethods = theStaticFinals;
+
     for (const f of [instanceConstructor, staticConstructor, ...theMethods,
       ...theFuncs, ...theStaticMeth, ...theStaticFns]) {
-      // Its members bind no names of their own in their expressions.
-      OwnlessFunctions.note(f);
+      // Its function members bind no names of their own in their
+      // expressions. (A member class binds its own name in its code, as any
+      // class does.)
+      if (f.kind === 'function') {
+        OwnlessFunctions.note(/** @type {FlanFunction} */ (f));
+      }
     }
   }
 
@@ -312,7 +369,15 @@ export class Class extends FabricPickle {
       || (this.#staticFuncs.length !== 0);
   }
 
-  /** @returns {ReadonlyArray<FlanFunction>} The helper functions. */
+  /** @returns {ReadonlyArray<string>} The names of the `final` methods. */
+  get finalMethods() {
+    return this.#finalMethods;
+  }
+
+  /**
+   * @returns {ReadonlyArray<MemberDef>} The helper functions and member
+   * classes.
+   */
   get instanceFuncs() {
     return this.#instanceFuncs;
   }
@@ -360,7 +425,18 @@ export class Class extends FabricPickle {
     return this.#staticConstructor;
   }
 
-  /** @returns {ReadonlyArray<FlanFunction>} The static helper functions. */
+  /**
+   * @returns {ReadonlyArray<string>} The names of the `final` static
+   * methods.
+   */
+  get staticFinalMethods() {
+    return this.#staticFinalMethods;
+  }
+
+  /**
+   * @returns {ReadonlyArray<MemberDef>} The static helper functions and
+   * static member classes.
+   */
   get staticFuncs() {
     return this.#staticFuncs;
   }
@@ -458,8 +534,8 @@ export class Class extends FabricPickle {
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
-   * @param {ReadonlyArray<FlanFunction>} instanceFuncs The helper
-   *   functions, each named.
+   * @param {ReadonlyArray<MemberDef>} instanceFuncs The helper functions
+   *   and member classes, each named.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {boolean} [isFinal] Whether the class is declared `final`.
    * @param {?string} [doc] The doc comment's text, or `null` for none.
@@ -557,6 +633,41 @@ export class Class extends FabricPickle {
 
       return new FabricRecord(varFields);
     }));
+  }
+
+  /**
+   * Checks the names of a side's `final` methods: an array of distinct
+   * strings, each a name of one of that side's methods.
+   *
+   * @param {*} names The names.
+   * @param {ReadonlyArray<FlanFunction>} methods The side's methods.
+   * @param {string} argName The name of the argument, for an error.
+   * @returns {ReadonlyArray<string>} The names, checked and frozen.
+   */
+  static #checkFinals(names, methods, argName) {
+    const methodNames = new Set(methods.map((m) => m?.name));
+
+    if (!Array.isArray(names)
+        || !names.every((n) => (typeof n === 'string') && methodNames.has(n))
+        || (new Set(names).size !== names.length)) {
+      throw FlanArgError.mustBe(argName,
+        'Array<string>, each the name of a method, no name twice');
+    }
+
+    return Object.freeze([...names]);
+  }
+
+  /**
+   * Tells whether something is an array of named `Function`s and named
+   * `Class`es (helper members).
+   *
+   * @param {*} list The something.
+   * @returns {boolean} Whether it is.
+   */
+  static #isNamedMembers(list) {
+    return Array.isArray(list)
+      && list.every((f) => ((f?.kind === 'function') || (f?.kind === 'class'))
+        && (f.name !== null));
   }
 
   /**

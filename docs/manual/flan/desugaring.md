@@ -289,6 +289,12 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <pre>
   constructor(<i>p</i>) { x = <i>p</i>; y = 1; super(); <i>body</i> }
   </pre>
+* A class's member classes are among its helper members: a [member
+  class](./classes.md#member-classes) is a `Class` node in the class's
+  `instanceFuncs`, beside its helper functions, and a static member class in
+  its `staticFuncs`. A method or static method declared `final` is an
+  ordinary method, whose name is in the class's `finalMethods` or
+  `staticFinalMethods`.
 * A class's static initialization, its static variables' initializers and
   its static blocks (`static { ... }`), is one function, the class's static
   constructor, called once when the class is made: each initializer,

@@ -308,11 +308,11 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
   instanceVars? :: [...{
     name :: Symbol, opt? :: true, mutable? :: true, doc? :: String }],
   instanceConstructor :: Any, instanceMethods? :: [...Any],
-  instanceFuncs? :: [...Any],
+  finalMethods? :: [...Symbol], instanceFuncs? :: [...Any],
   staticVars? :: [...{
     name :: Symbol, opt? :: true, mutable? :: true, doc? :: String }],
   staticConstructor :: Any, staticMethods? :: [...Any],
-  staticFuncs? :: [...Any]
+  staticFinalMethods? :: [...Symbol], staticFuncs? :: [...Any]
 }
 ```
 
@@ -352,7 +352,10 @@ of its own (the object's slot of it), and each helper function made as a
 block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
 `instanceConstructor` made in that scope and called with `new`'s arguments;
-and the object given.
+then (once every part of the object is made, see below) the member classes
+among `instanceFuncs` made in that scope as a block's `funcs` are, their
+names bound there (until then, pending: an error to read); and the object
+given.
 
 A class's superclass is what its `superclass` evaluates to when the class
 is made, in the block's scope as it is then: the block's `funcs` are made in order, and a `VarRef` of the name of
@@ -360,7 +363,10 @@ one not yet made is an error. Its value is `Object` or a class of a `Class`
 which is not `final`. In the class's code, `super` is bound to the
 superclass. Its objects' methods are
 the superclass's objects', and its own, which replace those of the same
-name; its static methods likewise, the superclass's bound to the class. An
+name; its static methods likewise, the superclass's bound to the class. A
+name in the `finalMethods` (or `staticFinalMethods`) of a class over it is
+an error among its `instanceMethods` (or `staticMethods`), found as it is
+made. An
 object of it is made with a part of each class of a `Class` from the
 topmost one down: each part's scope, slots, helper functions, and methods
 made as above, by its own class's code. Then the class's
@@ -394,8 +400,10 @@ it, and for a class, the superclass's static method bound to the class.
   name. Every class has one.
 * `instanceMethods`: `Function`s, each with a `name`, the public methods. Not
   present if there are none.
-* `instanceFuncs`: `Function`s, each with a `name`, the helper functions. Not
-  present if there are none.
+* `finalMethods`: the names of the `instanceMethods` declared `final`, which
+  no class under it may define. Not present if there are none.
+* `instanceFuncs`: `Function`s and `Class`es, each with a `name`, the helper
+  functions and the member classes. Not present if there are none.
 * `staticVars`: the static variables, in order, each as in `instanceVars`. Not
   present if there are none.
 * `staticConstructor`: a `Function` with no `name` and no `params`, the
@@ -404,8 +412,11 @@ it, and for a class, the superclass's static method bound to the class.
   one; its `expr` is an empty `Block` if there is nothing to run.
 * `staticMethods`: `Function`s, each with a `name`, the static methods. Not
   present if there are none.
-* `staticFuncs`: `Function`s, each with a `name`, the static helper
-  functions. Not present if there are none.
+* `staticFinalMethods`: the names of the `staticMethods` declared `final`.
+  Not present if there are none.
+* `staticFuncs`: `Function`s and `Class`es, each with a `name`, the static
+  helper functions and the static member classes. Not present if there are
+  none.
 
 A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also

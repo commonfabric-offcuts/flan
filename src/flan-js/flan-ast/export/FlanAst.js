@@ -224,7 +224,9 @@ export class FlanAst {
             staticVars:        node.staticVars,
             staticConstructor: /** @type {*} */ (map(node.staticConstructor)),
             staticMethods:     /** @type {*} */ (mapAll(node.staticMethods)),
-            staticFuncs:       /** @type {*} */ (mapAll(node.staticFuncs))
+            staticFuncs:       /** @type {*} */ (mapAll(node.staticFuncs)),
+            finalMethods:       node.finalMethods,
+            staticFinalMethods: node.staticFinalMethods
           },
           /** @type {*} */ (map(node.superclass)));
       }

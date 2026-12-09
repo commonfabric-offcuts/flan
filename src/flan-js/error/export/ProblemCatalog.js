@@ -556,6 +556,12 @@ export class ProblemCatalog {
         (f) => `Cannot convert ${aType(f.type)} to \`${f.toType}\`:`
           + ` ${f.why}.`],
 
+      ['MethodNotOverridable',
+        'class:symbol name:symbol superclass:symbol static?:boolean',
+        (f) => `Cannot override final ${(f.static === true) ? 'static ' : ''}`
+          + `method \`${method(f.name)}\` of class \`${f.superclass}\` in `
+          + `class \`${f.class}\`.`],
+
       ['NotExtendable', 'class:symbol sealed?:boolean',
         (f) => `Cannot extend class \`${f.class}\`: it is `
           + `${(f.sealed === true) ? 'sealed' : 'final'}.`],

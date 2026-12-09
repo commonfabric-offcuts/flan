@@ -1488,6 +1488,31 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A class which defines a method (or a static method) that a class over it
+   * declares `final`, which no class under that one may define; found as
+   * the class is made.
+   *
+   * @param {string} className The class's name.
+   * @param {string} name The method's name.
+   * @param {string} superclassName The name of the class which declares the
+   *   method `final`.
+   * @param {boolean} [isStatic] Whether it is a static method; `false` by
+   *   default.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static methodNotOverridable(className, name, superclassName,
+      isStatic = false) {
+    /** @type {Record<string, *>} */
+    const facts = { class: className, name, superclass: superclassName };
+
+    if (isStatic) {
+      facts.static = true;
+    }
+
+    return FlanRuntimeError.ofProblem('MethodNotOverridable', facts);
+  }
+
+  /**
    * A class statement whose superclass (what its `extends` expression gives)
    * is a class which no class may extend: one declared `final`, a built-in
    * class (all but `Object` are final), or a metaclass; or `Value` or
