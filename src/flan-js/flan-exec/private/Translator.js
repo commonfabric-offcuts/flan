@@ -19,6 +19,7 @@ import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
+import { SuperConstructExec } from '#p/SuperConstructExec';
 import { SuperTargetExec } from '#p/SuperTargetExec';
 import { ThrowExec } from '#p/ThrowExec';
 import { TryExec } from '#p/TryExec';
@@ -212,6 +213,11 @@ export class Translator {
 
         if ((ref !== undefined) && (ref.kind !== 'helperCall')) {
           return this.#stateExecOf(node, ref, span, inner);
+        } else if ((keywords === null) && Translator.#isSuperConstruct(node)) {
+          // `super(<args>)`, which every constructor makes.
+          return new SuperConstructExec(
+            node.args.map((arg) => this.translateExpression(arg, inner)),
+            span);
         }
 
         // A call of a static helper function, in place of the class's
@@ -952,6 +958,19 @@ export class Translator {
   }
 
   /**
+   * Indicates whether a node is a call of the superclass's construction,
+   * `super(<args>)`: a `Call` (or `Apply`) of `op new` on `super`.
+   *
+   * @param {*} node The node.
+   * @returns {boolean} Whether it is.
+   */
+  static #isSuperConstruct(node) {
+    return (node.name === Class.SUPER_CONSTRUCT_METHOD)
+      && (node.target.kind === 'varRef')
+      && (node.target.name === Class.SUPER_NAME);
+  }
+
+  /**
    * Indicates whether a node is the call `super()` of the superclass's
    * construction, with no arguments: a `Call` of `op new` on `super`.
    *
@@ -959,10 +978,7 @@ export class Translator {
    * @returns {boolean} Whether it is.
    */
   static #isBareSuperCall(node) {
-    return (node.kind === 'call')
-      && (node.name === Class.SUPER_CONSTRUCT_METHOD)
-      && (node.target.kind === 'varRef')
-      && (node.target.name === Class.SUPER_NAME)
+    return (node.kind === 'call') && Translator.#isSuperConstruct(node)
       && (node.args.length === 0) && (node.keywords === null);
   }
 

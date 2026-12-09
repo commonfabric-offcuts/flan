@@ -276,16 +276,23 @@ export class ClassExec {
     const self = this;
     /** @type {?FabricUserClass} */
     let   cls  = null;
+    /**
+     * @type {?Environment} The scope the class's objects' code runs in,
+     * once made (on the first object): its run's scope, binding `class` and
+     * `super` if the code uses them.
+     */
+    let   base = null;
+    const baseOf = () => base ??= self.#objectBaseOf(
+      /** @type {FabricUserClass} */ (cls),
+      /** @type {Environment} */ (scope.env));
 
     const construct = (
         /** @type {Array<BaseFabricValue>} */ args,
         /** @type {ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
-      self.#makeObject(/** @type {FabricUserClass} */ (cls),
-        /** @type {Environment} */ (scope.env), iotaFactory, args,
-        keywords);
+      self.#makeObject(/** @type {FabricUserClass} */ (cls), baseOf(),
+        iotaFactory, args, keywords);
     const makeLevel = (/** @type {BaseFabricValue} */ obj) =>
-      self.#makeLevel(/** @type {FabricUserClass} */ (cls),
-        /** @type {Environment} */ (scope.env),
+      self.#makeLevel(/** @type {FabricUserClass} */ (cls), baseOf(),
         /** @type {FabricUserObject} */ (obj));
 
     // The class's `iota`, then its metaclass's, each taking the next
@@ -444,19 +451,17 @@ export class ClassExec {
   }
 
   /**
-   * Makes the class's part of an object (see the class's doc): its
-   * environment, slots, helper functions, and methods, and what runs its
-   * construction and checks it.
+   * Makes the scope the class's objects' code runs in, around each object's
+   * own (see {@link #makeLevel}): the class's run's scope, with `class`
+   * bound to the class if its objects' code makes class-side references,
+   * and `super` to its superclass if the code refers to it.
    *
    * @param {FabricUserClass} cls The class.
-   * @param {Environment} base The scope the class's code runs in.
-   * @param {FabricUserObject} obj The object.
-   * @returns {Level} The part.
+   * @param {Environment} runScope The scope of the class's run.
+   * @returns {Environment} The scope.
    */
-  #makeLevel(cls, base, obj) {
-    /** @type {Map<string, Variable>} */
-    const slots = new Map();
-    let   env   = base.with(Class.THIS_NAME, obj);
+  #objectBaseOf(cls, runScope) {
+    let env = runScope;
 
     if (this.#usesClass) {
       env = env.with(Class.KEYWORD, cls);
@@ -466,6 +471,25 @@ export class ClassExec {
       env = env.with(Class.SUPER_NAME,
         /** @type {FabricClass} */ (cls.superclass));
     }
+
+    return env;
+  }
+
+  /**
+   * Makes the class's part of an object (see the class's doc): its
+   * environment, slots, helper functions, and methods, and what runs its
+   * construction and checks it.
+   *
+   * @param {FabricUserClass} cls The class.
+   * @param {Environment} base The scope the class's objects' code runs in
+   *   (see {@link #objectBaseOf}).
+   * @param {FabricUserObject} obj The object.
+   * @returns {Level} The part.
+   */
+  #makeLevel(cls, base, obj) {
+    /** @type {Map<string, Variable>} */
+    const slots = new Map();
+    let   env   = base.with(Class.THIS_NAME, obj);
 
     for (const v of this.#vars) {
       // Each slot may hold `void` until assigned; the parser's checks keep
@@ -575,7 +599,8 @@ export class ClassExec {
    * Makes an object of the class: see the class's doc.
    *
    * @param {FabricUserClass} cls The class.
-   * @param {Environment} base The scope the class's code runs in.
+   * @param {Environment} base The scope the class's objects' code runs in
+   *   (see {@link #objectBaseOf}).
    * @param {import('@this/data-model').IotaFactory} iotaFactory The vat's
    *   identities.
    * @param {Array<BaseFabricValue>} args The positional arguments of `new`.
