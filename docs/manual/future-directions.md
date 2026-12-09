@@ -171,9 +171,9 @@ Open: the grouping, and how the names are written in imports.
 
 "Void contagion" is a `void` mooting the expression it is in: the whole
 expression evaluates to `void`. In its general form it applies nearly
-everywhere. A language built that way (one that Flan's author worked on
-earlier) evaluated `foo(x, y, z)` by stopping at a `y` that produced
-`void`, skipping `z`, and producing `void` for the whole call.
+everywhere: in a call `foo(x, y, z)`, a `y` that produced `void` would
+stop the call before `z` is evaluated, and the whole call would produce
+`void`.
 
 Flan has no void contagion. A `void` is accepted only where a position
 [accepts `void`](./flan/evaluation.md#producing-void), explicitly, and is
@@ -198,12 +198,12 @@ contagion, with `null` and `undefined` in the place of `void`:
   to one chain.
 
 Decided so far: any void contagion in Flan would be opt-in only, written
-where it applies, never a general rule. And accepting a `void` *result* (as the lenient bracket form
-does) is not to be conflated with allowing a `void` *operand* (as
-JavaScript's short-circuit does, in effect). So a per-link spelling of the
-lenient lookup (`?[`, after JavaScript's `?.[`) would not, alone, make a
-chain lenient: in `x?[a]?[b]`, a missing `a` would give the second link a
-`void` operand, which is an error.
+where it applies, never a general rule. And accepting a `void` *result* (as
+the lenient bracket form does) is not to be conflated with allowing a `void`
+*operand* (as JavaScript's short-circuit does, in effect). So a per-link
+spelling of the lenient lookup (`?[`, after JavaScript's `?.[`) would not,
+alone, make a chain lenient: in `x?[a]?[b]`, a missing `a` would give the
+second link a `void` operand, which is an error.
 
 Open:
 
