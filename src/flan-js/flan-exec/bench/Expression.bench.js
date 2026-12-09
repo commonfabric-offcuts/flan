@@ -21,9 +21,12 @@
  * `lang-class-eval` calls (without parsing) a function which makes a
  * call on an object of a class a program defines, or makes one: a method
  * of its own class, one it inherits, one which calls its superclass's with
- * `super.<name>`, one which assigns a mutable (`let`) instance variable,
- * and `new` of a class and of a class under another. It reports
- * nanoseconds per call of the function.
+ * `super.<name>`, and `new` of a class and of a class under another. It
+ * reports nanoseconds per call of the function. `lang-class-let-eval` does
+ * the same for a method which assigns a mutable (`let`) instance variable,
+ * of a class in a program of its own, run after `lang-class-eval`'s cases so
+ * that its class's shapes do not reach theirs (a program with more classes
+ * slows their calls, by the engine's inline caches, not by more work).
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -193,8 +196,8 @@ const ACCESS_EXPRESSIONS = Object.freeze([
 
 /**
  * @type {string} The classes and objects `lang-class-eval` uses: a class,
- * a class under it which inherits a method, replaces one, and calls its
- * superclass's, and a class with a mutable (`let`) instance variable.
+ * and a class under it which inherits a method, replaces one, and calls its
+ * superclass's.
  */
 const CLASSES = `
   class Base {
@@ -213,6 +216,15 @@ const CLASSES = `
     public viaSuper() => super.own()
   }
 
+  const base = new Base(1)
+  const sub  = new Sub(1, 2)
+`;
+
+/**
+ * @type {string} The class and object `lang-class-let-eval` uses: a class
+ * with a mutable (`let`) instance variable, which a method assigns.
+ */
+const LET_CLASSES = `
   class Tally {
     let n = 0
     public bump() {
@@ -221,8 +233,6 @@ const CLASSES = `
     }
   }
 
-  const base  = new Base(1)
-  const sub   = new Sub(1, 2)
   const tally = new Tally()
 `;
 
@@ -235,7 +245,6 @@ const CLASS_EXPRESSIONS = Object.freeze([
   { name: 'sub-own-method', input: 'sub.own()' },
   { name: 'inherited-method', input: 'sub.shared()' },
   { name: 'super-method', input: 'sub.viaSuper()' },
-  { name: 'let-assigning-method', input: 'tally.bump()' },
   { name: 'new', input: 'new Base(1)' },
   { name: 'new-sub', input: 'new Sub(1, 2)' }
 ].map((i) => Object.freeze(i)));
@@ -303,6 +312,27 @@ export const CASES = Object.freeze([
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (FlanRuntime.prepareExpression(
         FlanParser.parseBlock(`${CLASSES}\n=> fn () => ${text}`))
+        .evaluate(env));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-class-let-eval',
+    kind:   'call',
+    inputs: Object.freeze([
+      Object.freeze({ name: 'let-assigning-method', input: 'tally.bump()' })
+    ]),
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      // `Object`, as for `lang-class-eval`.
+      const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
+      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+        FlanParser.parseBlock(`${LET_CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
       let   result = 0;
 
