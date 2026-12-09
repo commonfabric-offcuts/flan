@@ -48,7 +48,7 @@ What the [prefix operator](../flan/operators.md#prefix-operators) `!` calls
 ### Examples
 
 ```
-$ flan --eval '=> [!true, !false, !!true, true."op !"()]'
+$ flan --eval '[!true, !false, !!true, true."op !"()]'
 [
   false,
   true,

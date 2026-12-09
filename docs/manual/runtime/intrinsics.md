@@ -148,7 +148,7 @@ of one argument: the receiver's own comparison with another value. (An
 arithmetic method calls the operand's method named with `op `.)
 
 ```
-$ flan --eval '=> [intrinsics."infix :<:"(1, 2), intrinsics."infix =="("a", "a"), intrinsics.pickle(@Pair@1, [1, 2])]'
+$ flan --eval '[intrinsics."infix :<:"(1, 2), intrinsics."infix =="("a", "a"), intrinsics.pickle(@Pair@1, [1, 2])]'
 [
   true,
   true,
@@ -161,7 +161,7 @@ $ flan --eval '=> [intrinsics."infix :<:"(1, 2), intrinsics."infix =="("a", "a")
 $ flan --eval 'intrinsics."infix =="(1)'
 program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 
-$ flan --eval '=> [intrinsics.array(1, ...[2, 3]), intrinsics.emptyArray(2)]'
+$ flan --eval '[intrinsics.array(1, ...[2, 3]), intrinsics.emptyArray(2)]'
 [
   [
     1,

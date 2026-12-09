@@ -99,7 +99,7 @@ identifier follows, `@sym.string` is the one symbol whose string is
 getter call to a symbol literal, parenthesize it:
 
 ```
-$ flan --eval '=> [(@sym).string, @sym.string]'
+$ flan --eval '[(@sym).string, @sym.string]'
 [
   "sym",
   @sym.string

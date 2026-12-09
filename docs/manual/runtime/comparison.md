@@ -30,7 +30,7 @@ model](../data-model/README.md#equality) defines:
   compared as their values are.
 
 ```
-$ flan --eval '=> [[nan :==: nan, nan == nan], [-0. :==: 0., -0. == 0.], [1. :==: 1.0, 1. == 1.0]]'
+$ flan --eval '[[nan :==: nan, nan == nan], [-0. :==: 0., -0. == 0.], [1. :==: 1.0, 1. == 1.0]]'
 [
   [
     true,
@@ -61,14 +61,14 @@ program:1:12-18: Cannot compare values of different types: `int`, `float`.
   equal, and `true` if not. It is the opposite of `:==:` for every pair.
 
 ```
-$ flan --eval '=> [[1, "a"] :==: [1, "a"], 1 :==: 2, 1 :!=: 2]'
+$ flan --eval '[[1, "a"] :==: [1, "a"], 1 :==: 2, 1 :!=: 2]'
 [
   true,
   false,
   true
 ]
 
-$ flan --eval '=> [intrinsics."infix :==:"([1, "a"], [1, "a"]), intrinsics."infix :!=:"(1, 2)]'
+$ flan --eval '[intrinsics."infix :==:"([1, "a"], [1, "a"]), intrinsics."infix :!=:"(1, 2)]'
 [
   true,
   true
@@ -97,7 +97,7 @@ is a [`boolean`](../data-model/boolean.md).
 `op :!=:`.
 
 ```
-$ flan --eval '=> [1 :==: 1., "abc" :==: @abc, null :==: undefined, iota :==: iota.iota]'
+$ flan --eval '[1 :==: 1., "abc" :==: @abc, null :==: undefined, iota :==: iota.iota]'
 [
   false,
   false,
@@ -112,7 +112,7 @@ are not equal, and that is not an error; two of one type are compared by the
 method `op :==:` of the first.
 
 ```
-$ flan --eval '=> [{ a: [1, 2.] } :==: { a: [1, 2] }, { a: [1, 2.], b: nan } :==: { b: nan, a: [1, 2.0] }]'
+$ flan --eval '[{ a: [1, 2.] } :==: { a: [1, 2] }, { a: [1, 2.], b: nan } :==: { b: nan, a: [1, 2.0] }]'
 [
   false,
   true
@@ -147,7 +147,7 @@ argument, and yields whether the receiver and the argument are
 another type is not equal to the receiver, so the answer for it is `false`.
 
 ```
-$ flan --eval '=> [[1, 2]."op :==:"([1, 2]), "a"."op :==:"("b"), "a"."op :==:"(1)]'
+$ flan --eval '[[1, 2]."op :==:"([1, 2]), "a"."op :==:"("b"), "a"."op :==:"(1)]'
 [
   true,
   false,
@@ -176,14 +176,14 @@ Each says how its two operands stand in the
   to it, and `false` if not.
 
 ```
-$ flan --eval '=> [1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2]'
+$ flan --eval '[1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2]'
 [
   @"<",
   @"==",
   @">"
 ]
 
-$ flan --eval '=> [[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2], [2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2]]'
+$ flan --eval '[[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2], [2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2]]'
 [
   [
     true,
@@ -234,7 +234,7 @@ two values:
   `:>:` for `@">"`, and `:>=:` for `@">"` and `@"=="`.
 
 ```
-$ flan --eval '=> [
+$ flan --eval '[
   [2. :<=>: 1, 1 :<=>: 2., [9] :<=>: "a", "z" :<=>: @a, null :<=>: undefined],
   [2. :<: 1, 1 :<: 2., [9] :<: "a", "z" :<: @a, null :<: undefined]
 ]'
@@ -263,7 +263,7 @@ are in the order of their types' names, which is not an error, and two of
 one type are ordered by the method `op :<=>:` of the first.
 
 ```
-$ flan --eval '=> [
+$ flan --eval '[
   [[1, 2] :<: [1, 3], [1] :<: [1, 0], [void, 5] :<: [0, 5], [1, "a"] :<: [1, 2]],
   [{ a: 1 } :<: { a: 2 }, { a: 9 } :<: { b: 0 }, { a: 1 } :<: { a: 1, b: 0 }],
   ["abc" :<: "abd", "ab" :<: "abc", #quant[m: 2.] :<: #quant[m: 1]]
@@ -314,7 +314,7 @@ An argument of another type is a
 two types is what the comparisons do, and the method does not do it over.
 
 ```
-$ flan --eval '=> [(1)."op :<=>:"(2), "b"."op :<=>:"("a"), nan."op :<=>:"(nan), [1]."op :<=>:"([1, 0])]'
+$ flan --eval '[(1)."op :<=>:"(2), "b"."op :<=>:"("a"), nan."op :<=>:"(nan), [1]."op :<=>:"([1, 0])]'
 [
   @"<",
   @">",
@@ -376,7 +376,7 @@ are `false` for an unordered pair, and "not before" does not mean "equal or
 after."
 
 ```
-$ flan --eval '=> ["a" == "a", 1 == 2, 1 != 2, [1, 2] == [1, 2]]'
+$ flan --eval '["a" == "a", 1 == 2, 1 != 2, [1, 2] == [1, 2]]'
 [
   true,
   false,
@@ -384,7 +384,7 @@ $ flan --eval '=> ["a" == "a", 1 == 2, 1 != 2, [1, 2] == [1, 2]]'
   true
 ]
 
-$ flan --eval '=> [
+$ flan --eval '[
   [1 < 2, 1 >= 2, 1 <=> 2, 2 <=> 2, 3 <=> 2],
   [nan < 1., nan >= 1., (nan <=> 1.) ?? @unordered]
 ]'
@@ -452,7 +452,7 @@ Two values of one type, type by type:
   [classes](./object.md#the-value).
 
 ```
-$ flan --eval '=> [
+$ flan --eval '[
   [[1, 2] == [1, 2, 3], [1, 2] == [], [] == [], [1, "x"] == [2, 5]],
   [[1] < [1, 0], { a: 9 } < { b: 0 }, #T@1(9) < #U@1(0), [1, "x"] < [2, 5]],
   [[nan] == [nan], [-0.] == [0.], [-0.] < [0.], ([nan, 1] <=> [nan, 2]) ?? @unordered]
@@ -478,7 +478,7 @@ $ flan --eval '=> [
   ]
 ]
 
-$ flan --eval '=> [
+$ flan --eval '[
   [[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [void, 1] == [void, 1], [void, 1] == [0, 1]],
   [[1, 2] < [1, 3], { a: 1, b: 9 } < { a: 2, b: 0 }, [void, 2] < [0, 1], #T@1(2) <=> #T@1(1)]
 ]'
@@ -511,7 +511,7 @@ program:1:1-15: Cannot compare values of different types: `array`, `record`.
 comparisons say of them:
 
 ```
-$ flan --eval '=> [
+$ flan --eval '[
   [nan :==: nan, nan == nan, nan != nan],
   [-0. :==: 0., -0. == 0.],
   [#quant[m: nan] :==: #quant[m: nan], #quant[m: nan] == #quant[m: nan]],
@@ -585,7 +585,7 @@ exactly when `op ==` yields `true`. An argument of another type is the
 runtime error the comparisons give.
 
 ```
-$ flan --eval '=> ["a"."op =="("a"), "a"."op <=>"("b"), nan."op =="(nan), nan."op <=>"(nan) ?? @unordered]'
+$ flan --eval '["a"."op =="("a"), "a"."op <=>"("b"), nan."op =="(nan), nan."op <=>"(nan) ?? @unordered]'
 [
   true,
   @"<",

@@ -225,7 +225,7 @@ Each is a catchable [problem](../flan/errors.md#runtime-errors),
 `core.problem.NotAClass@1 { type, class?, operator }`.
 
 ```
-$ flan --eval '=> [[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem], try { new Int(1) } catch (e) { => e.problem }]'
+$ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem], try { new Int(1) } catch (e) { => e.problem }]'
 [
   [
     #my.P@1(1),

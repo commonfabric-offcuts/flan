@@ -95,7 +95,7 @@ Because an `int` literal is a token, one followed by a getter call needs care:
 or `(-42).type`, or put whitespace before the `.`, `1 .type`.
 
 ```
-$ flan --eval '=> [(1).type, (-42).type]'
+$ flan --eval '[(1).type, (-42).type]'
 [
   @int,
   @int
@@ -275,7 +275,7 @@ $ flan --eval 'const n = 5; => [[-n, +n, - -n, -(0), -(-0x10)], (5)."op -"()]'
   -5
 ]
 
-$ flan --eval '=> [[~5, ~-6, ~0, ~-1, ~0xff], ~~18446744073709551616, (5)."op ~"()]'
+$ flan --eval '[[~5, ~-6, ~0, ~-1, ~0xff], ~~18446744073709551616, (5)."op ~"()]'
 [
   [
     -6,

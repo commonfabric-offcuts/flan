@@ -67,7 +67,7 @@ messages.
   name.
 
 ```
-$ flan --eval '=> [stdout.type, iota.type, stdout.iota.sequence < 0, stdout.iota.name]'
+$ flan --eval '[stdout.type, iota.type, stdout.iota.sequence < 0, stdout.iota.name]'
 [
   @object,
   @object,
@@ -77,7 +77,7 @@ $ flan --eval '=> [stdout.type, iota.type, stdout.iota.sequence < 0, stdout.iota
 ```
 
 ```
-$ flan --eval '=> [iota.class == Function, stdout.class == stderr.class, stdout.class.name]'
+$ flan --eval '[iota.class == Function, stdout.class == stderr.class, stdout.class.name]'
 [
   true,
   true,

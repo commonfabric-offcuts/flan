@@ -39,13 +39,13 @@ expression after the `??` is the **alternative**.
   an operand that may produce `void` goes in parentheses.
 
 ```
-$ flan --eval '=> [stdout.iota.name ?? "(unnamed)", iota().name ?? "(unnamed)"]'
+$ flan --eval '[stdout.iota.name ?? "(unnamed)", iota().name ?? "(unnamed)"]'
 [
   "stdout",
   "(unnamed)"
 ]
 
-$ flan --eval '=> [null ?? 1, iota().name ?? iota().name ?? 3, (iota().name ?? [1, 2]).length]'
+$ flan --eval '[null ?? 1, iota().name ?? iota().name ?? 3, (iota().name ?? [1, 2]).length]'
 [
   null,
   3,
@@ -223,7 +223,7 @@ What follows holds for all fourteen:
   one for an argument of a call, which it is.
 
 ```
-$ flan --eval '=> [1 :==: 1, 1 :==: 1., 1 :!=: 1., [1, "a"] :==: [1, "a"], nan :==: nan]'
+$ flan --eval '[1 :==: 1, 1 :==: 1., 1 :!=: 1., [1, "a"] :==: [1, "a"], nan :==: nan]'
 [
   true,
   false,
@@ -247,7 +247,7 @@ $ flan --eval 'const a = { b: [1, 2] }
   ]
 ]
 
-$ flan --eval '=> [
+$ flan --eval '[
   [1 :<: 2, 2 :<=: 2, 1 :>: 2, 1 :>=: 2],
   [1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2],
   "a" :<: "b",
@@ -281,7 +281,7 @@ yes'
 [true,false,false,false,true,true]
 true
 
-$ flan --eval '=> [
+$ flan --eval '[
   [1 < 2, 2 <= 2, 1 > 2, 1 >= 2],
   [1 <=> 2, 2 <=> 2, 3 <=> 2],
   "a" < "b",
@@ -314,7 +314,7 @@ $ flan --eval '=> [
 $ flan --eval '1 == 1.'
 program:1:1-7: Cannot compare values of different types: `int`, `float`.
 
-$ flan --eval '=> [[1] < [1, 2], [1, 2] == [], [nan] == [nan]]'
+$ flan --eval '[[1] < [1, 2], [1, 2] == [], [nan] == [nan]]'
 [
   true,
   false,
@@ -811,7 +811,7 @@ may the binary operators' methods.
   one for the receiver of a method call, which it is.
 
 ```
-$ flan --eval '=> [!true, !false, [~0, ~5, ~-1, ~~5]]'
+$ flan --eval '[!true, !false, [~0, ~5, ~-1, ~~5]]'
 [
   false,
   true,
@@ -851,7 +851,7 @@ $ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .type]'
 $ fvi '-it.type' <<<'5'
 stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
 
-$ flan --eval '=> [(!true) == false, ~[1, 2].length, !(1 == 2), !(iota().name ?? false)]'
+$ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(iota().name ?? false)]'
 [
   true,
   -3,

@@ -155,7 +155,7 @@ parenthesize it, `(1.5).type`, or put whitespace before the `.`,
 `1.5 .type`.
 
 ```
-$ flan --eval '=> [(1.5).type, (-0.).type]'
+$ flan --eval '[(1.5).type, (-0.).type]'
 [
   @float,
   @float

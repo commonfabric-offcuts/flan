@@ -491,7 +491,7 @@ $ fvi '(it[@a]).length
 2
 2
 
-$ flan --eval '=> [(@sym).string, @sym.string]'
+$ flan --eval '[(@sym).string, @sym.string]'
 [
   "sym",
   @sym.string

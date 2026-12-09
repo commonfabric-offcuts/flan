@@ -53,7 +53,7 @@ Besides [an object's](./object.md#methods):
   keyword spreads included (`f(1, ...: opts)`).
 
 ```
-$ flan --eval '=> [iota.type, iota.iota.name, iota.iota.sequence < 0]'
+$ flan --eval '[iota.type, iota.iota.name, iota.iota.sequence < 0]'
 [
   @object,
   "iota",
