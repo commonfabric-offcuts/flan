@@ -2,6 +2,8 @@ import { FabricBoolean, FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { Block } from '#x/Block';
+import { Function as FunctionNode } from '#x/Function';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -27,8 +29,9 @@ import { AstPayload } from '#p/AstPayload';
  *   staticMethods?: ReadonlyArray<FlanFunction>,
  *   staticFuncs?: ReadonlyArray<FlanFunction> }} ClassStatics
  * A class's static members, for {@link Class.of}: its static variables, its
- * static constructor (`null` if omitted), its static methods, and its static
- * helper functions, each list empty if omitted.
+ * static constructor (one with an empty body if omitted or `null`), its
+ * static methods, and its static helper functions, each list empty if
+ * omitted.
  */
 
 /**
@@ -43,20 +46,25 @@ import { AstPayload } from '#p/AstPayload';
  * * Its instance variables (`instanceVars`), the `const` declarations of
  *   its body: the state every object of the class has, named bare in the
  *   class's code.
- * * Its constructor (`instanceConstructor`), a `Function` with no name, or
- *   none: what `new` runs on a fresh object, which is its instance
- *   variables' initializers (each an assignment of its variable, in the
- *   order the variables are declared) and then the body of the class's
- *   `constructor`, if it has one. A parameter of it named like an instance
- *   variable is that variable.
+ * * Its constructor (`instanceConstructor`), a `Function` with no name,
+ *   which every class has: what `new` runs on a fresh object, which is its
+ *   instance variables' initializers (each an assignment of its variable,
+ *   in the order the variables are declared) and then the body of the
+ *   class's `constructor`. It calls the superclass's construction,
+ *   `super(<args>)`, exactly once on every path: the parser writes that
+ *   call in where the text does not (`super()`, after the initializers),
+ *   and makes the constructor of a class whose text has none (which takes
+ *   any arguments, and passes them all to `super(...)`). A parameter of it
+ *   named like an instance variable is that variable.
  * * Its methods (`instanceMethods`), each a named `Function`: what its objects
  *   answer to, by name.
  * * Its helper functions (`instanceFuncs`), each a named `Function`:
  *   functions bound to each object, which the class's code calls by name.
  * * Its static members, the class's own: its static variables
  *   (`staticVars`, the `static const` declarations); its static constructor
- *   (`staticConstructor`), a `Function` with no name and no parameters, or
- *   none: what runs once the class is made, which is its static variables'
+ *   (`staticConstructor`), a `Function` with no name and no parameters,
+ *   which every class has (its body empty if there is nothing to run):
+ *   what runs once the class is made, which is its static variables'
  *   initializers (each an assignment of its variable) and its static blocks
  *   (`static { ... }`, each a block), in the order the class's text has
  *   them; its static methods (`staticMethods`, the class object's own
@@ -74,8 +82,8 @@ import { AstPayload } from '#p/AstPayload';
  * its static constructor, among other things) is `ClassChecks`'s.
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { name, doc?, final?,
- * superclass?, instanceVars?, instanceConstructor?, instanceMethods?,
- * instanceFuncs?, staticVars?, staticConstructor?, staticMethods?,
+ * superclass?, instanceVars?, instanceConstructor, instanceMethods?,
+ * instanceFuncs?, staticVars?, staticConstructor, staticMethods?,
  * staticFuncs? }` (see the manual's page on Flan AST types), whose `name`
  * is a `symbol`; whose `final`, the `boolean` `true`, is there only for a
  * class declared `final`; whose `superclass` is an expression, there only
@@ -93,7 +101,7 @@ export class Class extends FabricPickle {
   /** @type {ReadonlyArray<MemberVar>} The instance variables. */
   #instanceVars;
 
-  /** @type {?FlanFunction} The constructor, or `null` for none. */
+  /** @type {FlanFunction} The constructor. */
   #instanceConstructor;
 
   /** @type {ReadonlyArray<FlanFunction>} The methods. */
@@ -116,7 +124,7 @@ export class Class extends FabricPickle {
   /** @type {ReadonlyArray<MemberVar>} The static variables. */
   #staticVars;
 
-  /** @type {?FlanFunction} The static constructor, or `null` for none. */
+  /** @type {FlanFunction} The static constructor. */
   #staticConstructor;
 
   /** @type {ReadonlyArray<FlanFunction>} The static methods. */
@@ -131,8 +139,7 @@ export class Class extends FabricPickle {
    *
    * @param {string} name The name.
    * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
-   * @param {?FlanFunction} instanceConstructor The constructor, or `null`
-   *   for none.
+   * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
    * @param {ReadonlyArray<FlanFunction>} instanceFuncs The helper
@@ -141,7 +148,7 @@ export class Class extends FabricPickle {
    * @param {boolean} [isFinal] Whether the class is declared `final`.
    * @param {?string} [doc] The doc comment's text, or `null` for none.
    * @param {?ClassStatics} [statics] The static members, or `null` (the
-   *   default) for none.
+   *   default) for none (and a static constructor with an empty body).
    * @param {?FlanExpression} [superclass] The superclass expression, or
    *   `null` (the default) for none.
    */
@@ -150,11 +157,10 @@ export class Class extends FabricPickle {
       isFinal = false, doc = null, statics = null, superclass = null) {
     if (typeof name !== 'string') {
       throw FlanArgError.mustBe('name', 'string');
-    } else if ((instanceConstructor !== null)
-        && ((instanceConstructor?.kind !== 'function')
-          || (instanceConstructor.name !== null))) {
+    } else if ((instanceConstructor?.kind !== 'function')
+        || (instanceConstructor.name !== null)) {
       throw FlanArgError.mustBe('instanceConstructor',
-        'Function with no name, or null');
+        'Function with no name');
     } else if (!Class.#isNamedFunctions(instanceMethods)) {
       throw FlanArgError.mustBe('instanceMethods',
         'Array<Function>, each named');
@@ -172,16 +178,16 @@ export class Class extends FabricPickle {
     }
 
     const {
-      staticVars = [], staticConstructor = null, staticMethods = [],
-      staticFuncs = []
+      staticVars = [], staticMethods = [], staticFuncs = []
     } = statics ?? {};
+    const staticConstructor = statics?.staticConstructor
+      ?? FunctionNode.of(null, [], Block.of([], null, null), null);
 
-    if ((staticConstructor !== null)
-        && ((staticConstructor?.kind !== 'function')
-          || (staticConstructor.name !== null)
-          || (staticConstructor.params.length !== 0))) {
+    if ((staticConstructor?.kind !== 'function')
+        || (staticConstructor.name !== null)
+        || (staticConstructor.params.length !== 0)) {
       throw FlanArgError.mustBe('statics.staticConstructor',
-        'Function with no name and no parameters, or null');
+        'Function with no name and no parameters');
     } else if (!Class.#isNamedFunctions(staticMethods)) {
       throw FlanArgError.mustBe('statics.staticMethods',
         'Array<Function>, each named');
@@ -218,9 +224,7 @@ export class Class extends FabricPickle {
       fields.push(['instanceVars', Class.#varsValueOf(theVars)]);
     }
 
-    if (instanceConstructor !== null) {
-      fields.push(['instanceConstructor', instanceConstructor]);
-    }
+    fields.push(['instanceConstructor', instanceConstructor]);
 
     if (theMethods.length !== 0) {
       fields.push(['instanceMethods', AstPayload.array(theMethods)]);
@@ -234,9 +238,7 @@ export class Class extends FabricPickle {
       fields.push(['staticVars', Class.#varsValueOf(theStaticVars)]);
     }
 
-    if (staticConstructor !== null) {
-      fields.push(['staticConstructor', staticConstructor]);
-    }
+    fields.push(['staticConstructor', staticConstructor]);
 
     if (theStaticMeth.length !== 0) {
       fields.push(['staticMethods', AstPayload.array(theStaticMeth)]);
@@ -269,7 +271,7 @@ export class Class extends FabricPickle {
   // Instance members
   //
 
-  /** @returns {?FlanFunction} The constructor, or `null` for none. */
+  /** @returns {FlanFunction} The constructor. */
   get instanceConstructor() {
     return this.#instanceConstructor;
   }
@@ -281,12 +283,12 @@ export class Class extends FabricPickle {
 
   /**
    * @returns {boolean} Whether the class has any static members (static
-   * variables, a static constructor, static methods, or static helper
-   * functions).
+   * variables, a static constructor with something to run, static methods,
+   * or static helper functions).
    */
   get hasStatics() {
     return (this.#staticVars.length !== 0)
-      || (this.#staticConstructor !== null)
+      || !Class.isEmptyFunction(this.#staticConstructor)
       || (this.#staticMethods.length !== 0)
       || (this.#staticFuncs.length !== 0);
   }
@@ -326,7 +328,7 @@ export class Class extends FabricPickle {
     return this.#span;
   }
 
-  /** @returns {?FlanFunction} The static constructor, or `null` for none. */
+  /** @returns {FlanFunction} The static constructor. */
   get staticConstructor() {
     return this.#staticConstructor;
   }
@@ -409,12 +411,27 @@ export class Class extends FabricPickle {
   static TAG = AstPayload.tag('Class');
 
   /**
+   * Tells whether a function's body is an empty block (with no statements,
+   * declarations, result, or breaker), as a class's static constructor is
+   * when the class has nothing for it to run.
+   *
+   * @param {FlanFunction} func The function.
+   * @returns {boolean} Whether its body is empty.
+   */
+  static isEmptyFunction(func) {
+    const body = /** @type {*} */ (func.expr);
+
+    return (body.kind === 'block') && (body.statements.length === 0)
+      && (body.result === null) && (body.breaker === null)
+      && (body.vars.length === 0) && (body.funcs.length === 0);
+  }
+
+  /**
    * Makes a class statement.
    *
    * @param {string} name The name.
    * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
-   * @param {?FlanFunction} instanceConstructor The constructor, or `null`
-   *   for none.
+   * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
    * @param {ReadonlyArray<FlanFunction>} instanceFuncs The helper
@@ -423,7 +440,7 @@ export class Class extends FabricPickle {
    * @param {boolean} [isFinal] Whether the class is declared `final`.
    * @param {?string} [doc] The doc comment's text, or `null` for none.
    * @param {?ClassStatics} [statics] The static members, or `null` (the
-   *   default) for none.
+   *   default) for none (and a static constructor with an empty body).
    * @param {?FlanExpression} [superclass] The superclass expression, or
    *   `null` (the default) for none.
    * @returns {Class} The node.

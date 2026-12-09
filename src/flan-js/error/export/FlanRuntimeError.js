@@ -1490,13 +1490,17 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A class statement whose superclass (what its `extends` expression gives)
    * is a class which no class may extend: one declared `final`, a built-in
-   * class (all but `Object` are final), or a metaclass.
+   * class (all but `Object` are final), or a metaclass; or `Value` or
+   * `Base`, which are sealed (their subclasses are the built-in ones alone).
    *
    * @param {string} className The superclass's name.
+   * @param {boolean} [sealed] Whether the class is sealed, not final;
+   *   `false` by default.
    * @returns {FlanRuntimeError} The error.
    */
-  static notExtendable(className) {
-    return FlanRuntimeError.ofProblem('NotExtendable', { class: className });
+  static notExtendable(className, sealed = false) {
+    return FlanRuntimeError.ofProblem('NotExtendable',
+      sealed ? { class: className, sealed: true } : { class: className });
   }
 
   /**

@@ -364,6 +364,39 @@ program:1:17-21: Cannot extend class `Error`: it is final.
 --
 exit 1
 
+#
+# `Value` and `Base` are sealed: their subclasses are the built-in ones
+# alone.
+#
+
+$ flan --eval 'class B extends Value {}'
+--
+stderr:
+program:1:17-21: Cannot extend class `Value`: it is sealed.
+--
+exit 1
+
+$ flan --eval 'class B extends Base {}'
+--
+stderr:
+program:1:17-20: Cannot extend class `Base`: it is sealed.
+--
+exit 1
+
+#
+# A class with no `extends` is a subclass of `Object`, as one with `extends
+# Object` is: `super.<name>` reaches `Object`'s methods, those every object
+# has, and its constructor may call `super()`.
+#
+
+$ flan --eval 'class A { const x; constructor(x) { super() }; public m() => [super.type, super.class == A, x] }; => new A(1).m()'
+[
+  @object,
+  true,
+  1
+]
+--
+
 $ flan --eval 'fn f() => void; class B extends f() {}'
 --
 stderr:
@@ -446,10 +479,10 @@ program:1:1: Cannot use `super` outside a class's body.
 --
 exit 1
 
-$ flan --eval 'class A { public m() => super.m() }'
+$ flan --eval 'class A { public m() => super.m() }; => new A().m()'
 --
 stderr:
-program:1:25: Cannot use `super` in a class with no superclass.
+program:1:25-33: Cannot call `super.m()`: class `Object` has no such method.
 --
 exit 1
 
@@ -481,17 +514,20 @@ program:1:54: Cannot call `super(...)` outside the constructor.
 --
 exit 1
 
-$ flan --eval 'class A {}; class B extends A { constructor(x) {} }'
---
-stderr:
-program:1:33: The constructor does not call `super(...)`.
---
-exit 1
+#
+# A constructor which calls no `super(...)` calls `super()`, with no
+# arguments, after the initializers: so a superclass whose constructor
+# takes arguments needs `super(<args>)` written.
+#
 
-$ flan --eval 'class A {}; class B extends A { constructor() {} }'
+$ flan --eval 'class A {}; class B extends A { const x; constructor(x) {}; public g() => x }; => new B(7).g()'
+7
+--
+
+$ flan --eval 'class A { const n; constructor(n) {} }; class B extends A { constructor() {} }; => new B()'
 --
 stderr:
-program:1:33: The constructor does not call `super(...)`.
+program:1:84-90: Function takes 1 argument; got 0.
 --
 exit 1
 
@@ -593,10 +629,48 @@ $ flan --debug-ast small.flan
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.Apply@1 {
+                args: #core.flan.ast.VarRef@1 {
+                  name: @"new args"
+                },
+                keywords: #core.flan.ast.VarRef@1 {
+                  name: @"new keywords"
+                },
+                name: @"op new",
+                target: #core.flan.ast.VarRef@1 {
+                  name: @super
+                }
+              }
+            ]
+          },
+          params: [
+            {
+              kind: @rest,
+              name: @"new args"
+            },
+            {
+              kind: @keywordRest,
+              name: @"new keywords"
+            }
+          ],
+          span: {
+            length: 10,
+            start: 0
+          }
+        },
         name: @A,
         span: {
           length: 10,
           start: 0
+        },
+        staticConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            statements: []
+          },
+          params: []
         }
       },
       #core.flan.ast.Class@1 {
@@ -665,6 +739,12 @@ $ flan --debug-ast small.flan
           length: 83,
           start: 11
         },
+        staticConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            statements: []
+          },
+          params: []
+        },
         superclass: #core.flan.ast.VarRef@1 {
           name: @A,
           span: {
@@ -689,11 +769,16 @@ $ flan --debug-ast small.flan
 --
 
 #
-# An AST given as data is checked as text is. A constructor with no
-# parameters which makes no `super(...)` is of the implicit sort.
+# An AST given as data is checked as text is. Every class has a constructor
+# (`instanceConstructor`) and a static constructor (`staticConstructor`),
+# and the constructor calls `super(...)` exactly once on every path: the
+# parser writes those in where the text has none, and an AST says them.
+# Here, a constructor which passes all its arguments to `super(...)`, as the
+# parser makes for a class whose text has no `constructor`; one which calls
+# no `super(...)`; and a class with no constructor at all.
 #
 
-implicitAst.fval1:
+passAst.fval1:
 fval1: #core.flan.ast.Program@1 {
   imports: [
     #core.flan.ast.Import@1 {
@@ -708,8 +793,9 @@ fval1: #core.flan.ast.Program@1 {
         instanceVars: [ { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [ { kind: @required, name: @x } ],
-          expr: #core.flan.ast.Block@1 { statements: [] }
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
         },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @show,
@@ -726,9 +812,22 @@ fval1: #core.flan.ast.Program@1 {
         name: @B,
         superclass: #core.flan.ast.VarRef@1 { name: @A },
         instanceConstructor: #core.flan.ast.Function@1 {
-          params: [],
-          expr: #core.flan.ast.Block@1 { statements: [] }
-        }
+          params: [
+            { kind: @rest, name: @args },
+            { kind: @keywordRest, name: @keywords }
+          ],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.Apply@1 {
+                target: #core.flan.ast.VarRef@1 { name: @super },
+                name: @"op new",
+                args: #core.flan.ast.VarRef@1 { name: @args },
+                keywords: #core.flan.ast.VarRef@1 { name: @keywords }
+              }
+            ]
+          }
+        },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } }
       }
     ],
     statements: [
@@ -736,7 +835,7 @@ fval1: #core.flan.ast.Program@1 {
         target: #core.flan.ast.Call@1 {
           target: #core.flan.ast.VarRef@1 { name: @B },
           name: @"op new",
-          args: [ #core.flan.ast.Literal@1 { value: "implicit\n" } ]
+          args: [ #core.flan.ast.Literal@1 { value: "passed\n" } ]
         },
         name: @show,
         args: []
@@ -751,7 +850,12 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        name: @A
+        name: @A,
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
+        },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } }
       },
       #core.flan.ast.Class@1 {
         name: @B,
@@ -759,7 +863,8 @@ fval1: #core.flan.ast.Program@1 {
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [ { kind: @required, name: @x } ],
           expr: #core.flan.ast.Block@1 { statements: [] }
-        }
+        },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } }
       }
     ],
     statements: []
@@ -767,12 +872,13 @@ fval1: #core.flan.ast.Program@1 {
 }
 --
 
-noSuperclassAst.fval1:
+noCtorAst.fval1:
 fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @A,
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @m,
@@ -805,8 +911,8 @@ fval1: #core.flan.ast.Program@1 {
 }
 --
 
-$ flan implicitAst.fval1
-implicit
+$ flan passAst.fval1
+passed
 --
 
 $ flan noSuperAst.fval1
@@ -816,10 +922,10 @@ noSuperAst.fval1: At `body.funcs[1].instanceConstructor`: The constructor does n
 --
 exit 1
 
-$ flan noSuperclassAst.fval1
+$ flan noCtorAst.fval1
 --
 stderr:
-noSuperclassAst.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `super` in a class with no superclass.
+noCtorAst.fval1: At `body.funcs[0]`: Missing field `instanceConstructor` of a `Class`.
 --
 exit 1
 

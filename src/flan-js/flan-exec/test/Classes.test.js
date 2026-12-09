@@ -687,6 +687,42 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
     }
   });
 
+  test('a class with no `extends` has `Object` as its superclass', () => {
+    expect(runJs(`class A { public m() => [super.type == @object,
+  super.class == A] }
+=> new A().m()`)).toStrictEqual([true, true]);
+    expect(runJs(`class A { const x; constructor(x) { super() }; public g() => x }
+=> new A(3).g()`)).toBe(3n);
+  });
+
+  test('a constructor with no `super(...)` calls `super()` after the '
+      + 'initializers', () => {
+    expect(() => run(`class A { const n; constructor(n) {}; public g() => n }
+class B extends A { const x = 1; constructor(y) {}; public g2() => x }
+=> new B(5)`)).toThrow('takes 1 argument; got 0');
+    expect(runJs(`class A { }
+class B extends A { const x; constructor(x) {}; public g() => x }
+=> new B(7).g()`)).toBe(7n);
+  });
+
+  test('a class with no `constructor` passes `new`\'s arguments on', () => {
+    expect(runJs(`class A { const n; constructor(n) {}; public g() => n }
+class B extends A { const x = 2; public g2() => [this.g(), x] }
+=> new B(5).g2()`)).toStrictEqual([5n, 2n]);
+    expect(() => run('class P {}\n=> new P(1)'))
+      .toThrow('Method `."op new"()` takes 0 arguments; got 1.');
+  });
+
+  test.each([
+    // `Int`, `Value`, and `Base`, reached with no prelude.
+    ['class V extends (1).class.superclass {}', 'it is sealed'],
+    ['class V extends (1).class.superclass.superclass {}', 'it is sealed'],
+    ['class V extends (1).class {}', 'it is final'],
+    ['final class A {}; class B extends A {}', 'it is final']
+  ])('`%s` is refused: %s', (text, words) => {
+    expect(() => run(text)).toThrow(words);
+  });
+
   test('a call on `super` which finds nothing is a runtime error', () => {
     expect(() => run('class A {}\n'
       + 'class B extends A { public m() => super.z() }\n=> new B().m()'))
@@ -694,13 +730,10 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
   });
 
   test.each([
-    ['class A { public m() => super.m() }', /class with no superclass/],
     ['class A {}; class B extends A { public m() => super }',
       /except as `super\(...\)` or `super.<name>`/],
     ['class A {}; class B extends A { public m() { super() } }',
       /outside the constructor/],
-    ['class A {}; class B extends A { constructor(x) {} }',
-      /does not call `super\(...\)`\./],
     ['class A {}; class B extends A { constructor(x) { if (x) { super() } } }',
       /on every path/],
     ['class A {}; class B extends A { constructor() { super(); super() } }',

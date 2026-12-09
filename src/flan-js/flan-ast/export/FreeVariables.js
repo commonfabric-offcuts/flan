@@ -137,9 +137,7 @@ export class FreeVariables {
 
         for (const ctor of [node.instanceConstructor,
           node.staticConstructor]) {
-          if (ctor !== null) {
-            inner.#add(ctor);
-          }
+          inner.#add(ctor);
         }
 
         for (const m of [...node.instanceMethods, ...node.instanceFuncs,

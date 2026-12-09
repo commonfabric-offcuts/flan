@@ -30,10 +30,11 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [ { kind: @required, name: @x } ],
-          expr: #core.flan.ast.Block@1 { statements: [] }
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
         },
         instanceMethods: [
           #core.flan.ast.Function@1 {
@@ -75,11 +76,13 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @b }, { name: @a } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [ { kind: @required, name: @b } ],
           expr: #core.flan.ast.Block@1 {
             statements: [
+              #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] },
               #core.flan.ast.VarSet@1 {
                 name: @a,
                 expr: #core.flan.ast.VarRef@1 { name: @b }
@@ -121,10 +124,11 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [],
-          expr: #core.flan.ast.Block@1 { statements: [] }
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
         }
       }
     ],
@@ -139,11 +143,13 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
+              #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] },
               #core.flan.ast.VarSet@1 {
                 name: @x,
                 expr: #core.flan.ast.VarRef@1 { name: @this }
@@ -164,11 +170,13 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
+              #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] },
               #core.flan.ast.VarSet@1 {
                 name: @x,
                 expr: #core.flan.ast.Literal@1 { value: 1 }
@@ -200,7 +208,14 @@ fval1: #core.flan.ast.Program@1 {
 falseFinal.fval1:
 fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
-    funcs: [ #core.flan.ast.Class@1 { name: @P, final: false } ],
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        final: false,
+        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } }
+      }
+    ],
     statements: []
   }
 }
@@ -212,6 +227,8 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @h } ],
         instanceFuncs: [
           #core.flan.ast.Function@1 {
@@ -233,6 +250,8 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } } ]
       }
     ],
@@ -250,11 +269,26 @@ $ flan --debug-ast small.flan
         instanceConstructor: #core.flan.ast.Function@1 {
           expr: #core.flan.ast.Block@1 {
             result: #core.flan.ast.Block@1 {
-              span: {
-                length: 2,
-                start: 59
+              result: #core.flan.ast.Block@1 {
+                span: {
+                  length: 2,
+                  start: 59
+                },
+                statements: []
               },
-              statements: []
+              span: {
+                length: 17,
+                start: 44
+              },
+              statements: [
+                #core.flan.ast.Call@1 {
+                  args: [],
+                  name: @"op new",
+                  target: #core.flan.ast.VarRef@1 {
+                    name: @super
+                  }
+                }
+              ]
             },
             span: {
               length: 17,
@@ -336,6 +370,12 @@ $ flan --debug-ast small.flan
         span: {
           length: 102,
           start: 0
+        },
+        staticConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            statements: []
+          },
+          params: []
         }
       }
     ],
@@ -383,7 +423,7 @@ exit 1
 $ flan thisInit.fval1
 --
 stderr:
-thisInit.fval1: At `body.funcs[0].instanceConstructor.expr.statements[0].expr`: Cannot use `this` in a constructor.
+thisInit.fval1: At `body.funcs[0].instanceConstructor.expr.statements[1].expr`: Cannot use `this` in a constructor.
 --
 exit 1
 

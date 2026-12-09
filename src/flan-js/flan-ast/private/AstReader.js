@@ -72,9 +72,9 @@ export class AstReader {
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
-      'name doc? final? superclass? instanceVars? instanceConstructor? '
+      'name doc? final? superclass? instanceVars? instanceConstructor '
       + 'instanceMethods? '
-      + 'instanceFuncs? staticVars? staticConstructor? staticMethods? '
+      + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
       + 'staticFuncs?')],
     ['Function',     AstReader.#type('function', 'name? params expr doc?')],
     ['If',           AstReader.#type('if', 'test then else?')],
@@ -829,10 +829,9 @@ export class AstReader {
         const vars      = (get('instanceVars') === null)
           ? []
           : AstReader.#varRecords(req('instanceVars'), at('instanceVars'));
-        const ctor      = (get('instanceConstructor') === null)
-          ? null
-          : /** @type {*} */ (AstReader.#node(req('instanceConstructor'),
-            at('instanceConstructor'), 'unnamedFunction'));
+        const ctor      = /** @type {*} */ (AstReader.#node(
+          req('instanceConstructor'), at('instanceConstructor'),
+          'unnamedFunction'));
         const methods   = AstReader.#nodes(get('instanceMethods'),
           at('instanceMethods'),
           'namedFunction',
@@ -864,12 +863,11 @@ export class AstReader {
         const staticVars    = (get('staticVars') === null)
           ? []
           : AstReader.#varRecords(req('staticVars'), at('staticVars'), true);
-        const staticCtor    = (get('staticConstructor') === null)
-          ? null
-          : /** @type {*} */ (AstReader.#node(req('staticConstructor'),
-            at('staticConstructor'), 'unnamedFunction'));
+        const staticCtor    = /** @type {*} */ (AstReader.#node(
+          req('staticConstructor'), at('staticConstructor'),
+          'unnamedFunction'));
 
-        if ((staticCtor !== null) && (staticCtor.params.length !== 0)) {
+        if (staticCtor.params.length !== 0) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(
               AstReader.#step(at('staticConstructor'), 'params')),

@@ -94,15 +94,14 @@ import { ClassRefs } from '#x/ClassRefs';
  *   function, which are an object's; the rest of its code names no static
  *   variable or static helper function, which are the class's. Nothing but
  *   the static constructor assigns a static variable.
- * * In a class with a superclass, `super` is written only as the target of
- *   a call: `super(<args>)` (a call of `op new` on `super`), which only the
- *   constructor makes, exactly once on every path, as a statement where it
- *   may assign an instance variable; or `super.<name>`, a call of the
- *   superclass's method, which uses the object (or, in static code, the
- *   class) as `this` does, and so is not in the constructor. A constructor
- *   with no parameters which makes no `super(<args>)` is of the implicit
- *   sort: its body, then the superclass's construction with the arguments
- *   of `new`. In a class with no superclass, `super` is not written.
+ * * Every class has a superclass (`Object`, for a class with no `extends`),
+ *   and `super` is written only as the target of a call: `super(<args>)` (a
+ *   call of `op new` on `super`), which only the constructor makes, exactly
+ *   once on every path, as a statement where it may assign an instance
+ *   variable (the parser writes it in where the text does not); or
+ *   `super.<name>`, a call of the superclass's method, which uses the object
+ *   (or, in static code, the class) as `this` does, and so is not in the
+ *   constructor.
  * * A reference of the class's code to the class itself (see `ClassRefs`),
  *   a getter or method call on `class` or on the class's name where that
  *   refers to the class, reaches a method of the class object, a static
@@ -138,8 +137,6 @@ export class ClassChecks {
    */
   static #SUPER_CALLED = '\u0000super';
 
-  /** @type {string} The message for `super` in a class with no superclass. */
-  static #NO_SUPERCLASS = 'Cannot use `super` in a class with no superclass.';
 
   /** @type {string} The prefix of an operator's method's name. */
   static #OPERATOR_PREFIX = 'op ';
@@ -314,10 +311,8 @@ export class ClassChecks {
       }
     }
 
-    if (node.staticConstructor !== null) {
-      elsewhere.push({ f: node.staticConstructor,
-        at: AstWalk.step(path, 'staticConstructor') });
-    }
+    elsewhere.push({ f: node.staticConstructor,
+      at: AstWalk.step(path, 'staticConstructor') });
 
     for (const [field, list] of
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
@@ -463,11 +458,7 @@ export class ClassChecks {
               && ((n.kind === 'call') || (n.kind === 'apply'))) {
             targets.add(n.target);
 
-            if (node.superclass === null) {
-              return problem(ClassChecks.#NO_SUPERCLASS, n.span ?? where,
-                nAt);
-            } else if ((n.name === Class.SUPER_CONSTRUCT_METHOD)
-                && !isCtor) {
+            if ((n.name === Class.SUPER_CONSTRUCT_METHOD) && !isCtor) {
               return problem(
                 'Cannot call `super(...)` outside the constructor.',
                 n.span ?? where, nAt);
@@ -476,10 +467,8 @@ export class ClassChecks {
             return null;
           } else if ((n.kind === 'varRef')
               && ClassChecks.#isSuperRef(n, shadow) && !targets.has(n)) {
-            return problem((node.superclass === null)
-              ? ClassChecks.#NO_SUPERCLASS
-              : 'Cannot use `super` except as `super(...)` or '
-                + '`super.<name>`.', n.span ?? where, nAt);
+            return problem('Cannot use `super` except as `super(...)` or '
+              + '`super.<name>`.', n.span ?? where, nAt);
           } else if ((n.kind === 'call') || (n.kind === 'apply')) {
             const ref = resolve(n, shadow);
 
@@ -556,10 +545,6 @@ export class ClassChecks {
       path
     });
 
-    if (ctor === null) {
-      return (all.length === 0) ? null : neverAssigned(all[0]);
-    }
-
     const ctorPath = AstWalk.step(path, 'instanceConstructor');
     /** @type {AssignState} */
     const state    = { assigned: new Set(), maybe: new Set(), done: false };
@@ -586,18 +571,11 @@ export class ClassChecks {
       state.maybe.add(p.name);
     }
 
-    // In a class with a superclass, a constructor with parameters, or one
-    // which calls `super(<args>)` anywhere, calls it exactly once on every
-    // path; any other is of the implicit sort, whose superclass's
-    // construction comes after its body, which so uses nothing which needs
-    // it.
-    const hasSuper = (node.superclass !== null);
-    const explicit = hasSuper
-      && ((ctor.params.length !== 0) || ClassChecks.callsSuper(ctor));
+    // The constructor calls `super(<args>)` exactly once on every path.
     /** @type {AssignContext} */
     const context = {
       ivars, helpers, all, shadow: locals, isStatic: false, resolve: null,
-      hasSuper
+      hasSuper: true
     };
     const found   = ClassChecks.#analyze(ctor.expr,
       AstWalk.step(ctorPath, 'expr'), state, context, ctor.span ?? node.span);
@@ -619,7 +597,7 @@ export class ClassChecks {
       }
     }
 
-    if (explicit && !state.assigned.has(ClassChecks.#SUPER_CALLED)) {
+    if (!state.assigned.has(ClassChecks.#SUPER_CALLED)) {
       return {
         message: state.maybe.has(ClassChecks.#SUPER_CALLED)
           ? 'The constructor does not call `super(...)` on every path.'
@@ -633,7 +611,7 @@ export class ClassChecks {
   }
 
   /**
-   * Checks a class's static constructor (or its lack of one): that it
+   * Checks a class's static constructor: that it
    * assigns each static variable exactly once on every path, and reads none
    * before (see the class's doc).
    *
@@ -651,10 +629,6 @@ export class ClassChecks {
       span: node.span,
       path
     });
-
-    if (ctor === null) {
-      return (all.length === 0) ? null : neverAssigned(all[0]);
-    }
 
     const ctorPath = AstWalk.step(path, 'staticConstructor');
     /** @type {AssignState} */

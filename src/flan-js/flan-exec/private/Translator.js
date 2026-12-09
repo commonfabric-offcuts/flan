@@ -1,6 +1,6 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  Block as BlockNode, Call as CallNode, Class, ClassChecks, ClassRefs,
+  Block as BlockNode, Call as CallNode, Class, ClassRefs,
   FreeVariables, Function as FunctionNode, VarRef as VarRefNode,
   VarSet as VarSetNode
 } from '@this/flan-ast';
@@ -47,6 +47,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Try} Try */
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
+/** @typedef {import('#p/ClassExec').SimpleConstructor} SimpleConstructor */
 /** @typedef {import('@this/flan-ast').VarSet} VarSet */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -657,18 +658,24 @@ export class Translator {
     }));
     const ctor  = node.instanceConstructor;
 
-    /** @type {Array<VarSetExec>} */
-    let inits     = [];
     let construct = null;
 
-    if (ctor !== null) {
-      this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE);
-    }
+    this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE);
 
-    if ((ctor !== null) && Translator.#isInitsOnly(ctor, names)) {
-      inits = /** @type {Block} */ (ctor.expr).statements.map((st) =>
-        /** @type {VarSetExec} */ (this.#blockStatements([st], path)[0]));
-    } else if (ctor !== null) {
+    const simple = Translator.#simpleConstructorElseNull(ctor, names);
+    const setsOf = (/** @type {ReadonlyArray<*>} */ list) => list.map((st) =>
+      /** @type {VarSetExec} */ (this.#blockStatements([st], path)[0]));
+    /** @type {?SimpleConstructor} */
+    let simpleExec = null;
+
+    if (simple !== null) {
+      simpleExec = {
+        inits:     setsOf(simple.inits),
+        post:      setsOf(simple.post),
+        pass:      simple.pass,
+        superSpan: Translator.#spanOf(simple.call, path)
+      };
+    } else {
       const sets   = [];
       const params = ctor.params.map((p) => {
         if (!names.has(p.name)) {
@@ -697,10 +704,8 @@ export class Translator {
     const methods = functionsOf(node.instanceMethods);
     const helpers = functionsOf(node.instanceFuncs);
 
-    if (node.staticConstructor !== null) {
-      this.#noteMemberSets(node.staticConstructor.expr,
-        new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
-    }
+    this.#noteMemberSets(node.staticConstructor.expr,
+      new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
 
     const statics = node.hasStatics
       ? {
@@ -708,7 +713,7 @@ export class Translator {
           name: v.name,
           opt:  v.opt ?? false
         })),
-        construct: (node.staticConstructor === null)
+        construct: Class.isEmptyFunction(node.staticConstructor)
           ? null
           : /** @type {FunctionExec} */ (this.translateExpression(
             node.staticConstructor, path)),
@@ -721,20 +726,20 @@ export class Translator {
     const usesClass = ClassRefs.partsOf(node, null).some(
       ({ part, isStatic }) =>
         !isStatic && FreeVariables.of(part).includes(Class.KEYWORD));
+    // Whether its code (but a constructor run with no function, see
+    // `ClassExec`) refers to `super`, for which `super` is bound in it.
+    const usesSuper = ClassRefs.partsOf(node, null).some(({ part }) =>
+      !((simple !== null) && (part === ctor))
+        && FreeVariables.of(part).includes(Class.SUPER_NAME));
 
-    // A class with a superclass: its superclass expression, evaluated as the
-    // class statement is; and whether its constructor calls the
-    // superclass's construction itself (`super(<args>)`), or is of the
-    // implicit sort, after which the construction is called with the
-    // arguments of `new`.
+    // A class with a superclass expression: the expression, evaluated as
+    // the class statement is.
     const superclass = (node.superclass === null)
       ? null
       : this.translateExpression(/** @type {*} */ (node.superclass), path);
-    const callsSuper = (ctor !== null) && (superclass !== null)
-      && ClassChecks.callsSuper(ctor);
 
-    return new ClassExec(node.name, vars, inits, construct, methods, helpers,
-      node.isFinal, span, statics, usesClass, superclass, callsSuper);
+    return new ClassExec(node.name, vars, simpleExec, construct, methods,
+      helpers, node.isFinal, span, statics, usesClass, superclass, usesSuper);
   }
 
   /**
@@ -886,22 +891,102 @@ export class Translator {
   static #STATIC_USE = 'the value of a static variable';
 
   /**
-   * Indicates whether a class's constructor is its instance variables'
-   * initializers alone: no parameters, and a body which is a plain block of
-   * nothing but assignments of instance variables.
+   * Gets the parts of a constructor simple enough to run with no function
+   * made or called (see `ClassExec`): one which passes all its arguments to
+   * the superclass's construction after its instance variables'
+   * initializers, as the constructor the parser makes for a class whose
+   * text has no `constructor` does (a rest parameter and a keyword rest
+   * parameter, and the call `super(...<rest>, ...: <keyword rest>)` after
+   * nothing but assignments of instance variables); or one with no
+   * parameters which makes nothing but assignments of instance variables
+   * and the call `super()`, with no arguments, in plain blocks (as the
+   * parser makes of a `constructor()` whose body only assigns instance
+   * variables, with or without `super()` written).
    *
    * @param {FlanFunction} ctor The constructor.
    * @param {Readonly<Set<string>>} names The instance variables' names.
+   * @returns {?{ inits: ReadonlyArray<*>, post: ReadonlyArray<*>,
+   *   pass: boolean, call: * }} The assignments before the call (`inits`)
+   *   and after it (`post`), whether the call passes all the arguments
+   *   (`pass`), and the call (`call`); or `null` if the constructor is not of
+   *   either sort.
+   */
+  static #simpleConstructorElseNull(ctor, names) {
+    const params = ctor.params;
+    const pass   = (params.length === 2) && (params[0].kind === 'rest')
+      && (params[1].kind === 'keywordRest')
+      && !names.has(params[0].name) && !names.has(params[1].name);
+
+    if (!pass && (params.length !== 0)) {
+      return null;
+    }
+
+    /** @type {Array<*>} */
+    const inits = [];
+    /** @type {Array<*>} */
+    const post  = [];
+    let   calls = 0;
+    let   call  = null;
+
+    for (let b = /** @type {*} */ (ctor.expr); b !== null; b = b.result) {
+      if ((b.kind !== 'block') || (b.breaker !== null)
+          || (b.vars.length !== 0) || (b.funcs.length !== 0)) {
+        return null;
+      }
+
+      for (const st of b.statements) {
+        if ((st.kind === 'varSet') && names.has(st.name)) {
+          ((calls === 0) ? inits : post).push(st);
+        } else if (pass
+          ? Translator.#isPassCall(st, params[0].name, params[1].name)
+          : Translator.#isBareSuperCall(st)) {
+          calls++;
+          call = st;
+        } else {
+          return null;
+        }
+      }
+    }
+
+    return ((calls !== 1) || (pass && (post.length !== 0)))
+      ? null
+      : { inits, post, pass, call };
+  }
+
+  /**
+   * Indicates whether a node is the call `super()` of the superclass's
+   * construction, with no arguments: a `Call` of `op new` on `super`.
+   *
+   * @param {*} node The node.
    * @returns {boolean} Whether it is.
    */
-  static #isInitsOnly(ctor, names) {
-    const body = /** @type {*} */ (ctor.expr);
+  static #isBareSuperCall(node) {
+    return (node.kind === 'call')
+      && (node.name === Class.SUPER_CONSTRUCT_METHOD)
+      && (node.target.kind === 'varRef')
+      && (node.target.name === Class.SUPER_NAME)
+      && (node.args.length === 0) && (node.keywords === null);
+  }
 
-    return (ctor.params.length === 0) && (body.kind === 'block')
-      && (body.breaker === null) && (body.result === null)
-      && (body.vars.length === 0) && (body.funcs.length === 0)
-      && body.statements.every((/** @type {*} */ st) =>
-        (st.kind === 'varSet') && names.has(st.name));
+  /**
+   * Indicates whether a node is the call `super(...<args>, ...: <keywords>)`
+   * of the superclass's construction, with all of a constructor's
+   * arguments: an `Apply` of `op new` on `super`, whose arguments and
+   * keyword arguments are references to the given names.
+   *
+   * @param {*} node The node.
+   * @param {string} argsName The name of the rest parameter.
+   * @param {string} keywordsName The name of the keyword rest parameter.
+   * @returns {boolean} Whether it is.
+   */
+  static #isPassCall(node, argsName, keywordsName) {
+    return (node.kind === 'apply')
+      && (node.name === Class.SUPER_CONSTRUCT_METHOD)
+      && (node.target.kind === 'varRef')
+      && (node.target.name === Class.SUPER_NAME)
+      && (node.args.kind === 'varRef') && (node.args.name === argsName)
+      && (node.keywords !== null) && (node.keywords.kind === 'varRef')
+      && (node.keywords.name === keywordsName);
   }
 
   /**

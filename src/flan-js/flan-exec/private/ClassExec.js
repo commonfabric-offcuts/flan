@@ -41,6 +41,18 @@ import { Variable } from '#x/Variable';
 /** @typedef {import('#p/VarSetExec').VarSetExec} VarSetExec */
 
 /**
+ * @typedef {{ inits: ReadonlyArray<VarSetExec>,
+ *   post: ReadonlyArray<VarSetExec>, pass: boolean,
+ *   superSpan: ?FlanSpan }} SimpleConstructor
+ * A constructor run with no function made or called (see `ClassExec`): the
+ * assignments of instance variables it makes before its call of the
+ * superclass's construction (`inits`) and after it (`post`); whether that
+ * call passes all of `new`'s arguments (`pass`), or is `super()`, with none
+ * (so that `new` takes none); and the call's span (`superSpan`), or `null`
+ * for none (a call the parser wrote in).
+ */
+
+/**
  * @typedef {{ vars: ReadonlyArray<VarExec>, construct: ?FunctionExec,
  *   methods: ReadonlyArray<FunctionExec>,
  *   helpers: ReadonlyArray<FunctionExec> }} StaticsExec
@@ -90,14 +102,14 @@ import { Variable } from '#x/Variable';
  * bound to a variable (its slot, holding `void` until assigned), and the
  * helper functions; the methods, each made in that environment, so bound to
  * the object; then the constructor, which holds the initializers, as
- * assignments before the rest of its body. A constructor which is the
- * initializers alone, with no parameters, is run as those assignments, with
- * no function made or called (its translation's `inits`), and `new` given
- * arguments is then an error after they run, as for a class with no
- * constructor. In a class with a superclass whose constructor makes no
- * `super(<args>)` (it is the initializers, or has no parameters), or which
- * has none, the superclass's construction is run after it with the
- * arguments of `new`. What the parser checks of a class (see
+ * assignments before the rest of its body, and calls the superclass's
+ * construction, `super(<args>)`, exactly once. A constructor which does
+ * nothing but that and assign instance variables, either passing all its
+ * arguments to `super(...)` (as the one the parser makes for a class whose
+ * text has no `constructor` does) or taking none and calling `super()`, is
+ * run as those assignments and the superclass's construction, with no
+ * function made or called (its translation's `SimpleConstructor`). What the
+ * parser checks of a class (see
  * `ClassChecks`) holds here: that each instance variable is assigned exactly
  * once, that nothing else assigns one, and that no constructor uses `this`
  * (so no reference to the object is made before `new` gives it).
@@ -110,12 +122,15 @@ export class ClassExec {
   #vars;
 
   /**
-   * @type {ReadonlyArray<VarSetExec>} The initializers run with no
-   * constructor function (see the class's doc), or none.
+   * @type {?SimpleConstructor} The constructor, if it is run with no
+   * function made or called (see the class's doc), or `null` if not.
    */
-  #inits;
+  #simple;
 
-  /** @type {?FunctionExec} The constructor, or `null` for none. */
+  /**
+   * @type {?FunctionExec} The constructor, or `null` if it is run with no
+   * function made or called (see the class's doc).
+   */
   #construct;
 
   /** @type {ReadonlyArray<FunctionExec>} The methods. */
@@ -152,10 +167,10 @@ export class ClassExec {
   #superclass;
 
   /**
-   * @type {boolean} Whether the constructor calls the superclass's
-   * construction (`super(<args>)`) itself.
+   * @type {boolean} Whether its code refers to `super`, for which `super`
+   * is bound in it (to the superclass).
    */
-  #callsSuper;
+  #usesSuper;
 
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
@@ -165,12 +180,11 @@ export class ClassExec {
    *
    * @param {string} name The class's name.
    * @param {ReadonlyArray<VarExec>} vars The instance variables.
-   * @param {ReadonlyArray<VarSetExec>} inits The initializers run with no
-   *   constructor function (a constructor which is the initializers alone,
-   *   with no parameters), or none.
+   * @param {?SimpleConstructor} simple The constructor, if it is run with
+   *   no function made or called (see the class's doc), or `null` if not.
    * @param {?FunctionExec} construct The constructor, translated so that its
-   *   parameters named like instance variables assign them, or `null` for
-   *   none.
+   *   parameters named like instance variables assign them, or `null` if it
+   *   is run with no function made or called.
    * @param {ReadonlyArray<FunctionExec>} methods The methods.
    * @param {ReadonlyArray<FunctionExec>} helpers The helper functions.
    * @param {boolean} isFinal Whether the class is declared `final`.
@@ -181,16 +195,15 @@ export class ClassExec {
    *   references (`class.<name>`); `false` by default.
    * @param {?ExpressionExec} [superclass] The superclass expression, or
    *   `null` (the default) for none.
-   * @param {boolean} [callsSuper] Whether the constructor calls the
-   *   superclass's construction (`super(<args>)`) itself; `false` by
-   *   default.
+   * @param {boolean} [usesSuper] Whether its code refers to `super`;
+   *   `false` by default.
    */
-  constructor(name, vars, inits, construct, methods, helpers, isFinal, span,
+  constructor(name, vars, simple, construct, methods, helpers, isFinal, span,
       statics = null, usesClass = false, superclass = null,
-      callsSuper = false) {
+      usesSuper = false) {
     this.#name      = name;
     this.#vars      = Object.freeze([...vars]);
-    this.#inits     = Object.freeze([...inits]);
+    this.#simple    = simple;
     this.#construct = construct;
     this.#methods   = Object.freeze([...methods]);
     this.#helpers   = (helpers.length === 0)
@@ -207,7 +220,7 @@ export class ClassExec {
     this.#staticConstruct = statics?.construct ?? null;
     this.#usesClass     = usesClass;
     this.#superclass    = superclass;
-    this.#callsSuper    = callsSuper;
+    this.#usesSuper     = usesSuper;
     Object.freeze(this);
   }
 
@@ -328,7 +341,7 @@ export class ClassExec {
     const envFor = (/** @type {FabricUserClass} */ thisClass) => {
       let cenv = env.with(Class.THIS_NAME, thisClass);
 
-      if (this.#superclass !== null) {
+      if (this.#usesSuper) {
         cenv = cenv.with(Class.SUPER_NAME,
           /** @type {FabricClass} */ (cls.superclass));
       }
@@ -426,8 +439,9 @@ export class ClassExec {
       } else if ((value !== FabricClass.OBJECT)
           && (!(value instanceof FabricUserClass) || value.isFinal)) {
         // A built-in class (but `Object`) or a metaclass is final, as is a
-        // class declared so.
-        throw FlanRuntimeError.notExtendable(value.classNameString);
+        // class declared so; `Value` and `Base` are sealed.
+        throw FlanRuntimeError.notExtendable(value.classNameString,
+          (value === FabricClass.VALUE) || (value === FabricClass.BASE));
       }
 
       return value;
@@ -455,7 +469,7 @@ export class ClassExec {
       env = env.with(Class.KEYWORD, cls);
     }
 
-    if (this.#superclass !== null) {
+    if (this.#usesSuper) {
       env = env.with(Class.SUPER_NAME,
         /** @type {FabricClass} */ (cls.superclass));
     }
@@ -491,8 +505,8 @@ export class ClassExec {
 
   /**
    * Runs the class's construction on its part of an object: its
-   * initializers and its constructor, and, if its constructor does not
-   * itself, the superclass's construction (see the class's doc).
+   * initializers and its constructor, which runs the superclass's
+   * construction (see the class's doc).
    *
    * @param {FabricUserClass} cls The class.
    * @param {Environment} env The environment of the class's part.
@@ -503,32 +517,48 @@ export class ClassExec {
    *   arguments.
    */
   #runLevel(cls, env, scope, obj, args, keywords) {
-    for (const init of this.#inits) {
+    const simple = this.#simple;
+
+    if (simple === null) {
+      /** @type {FunctionExec} */ (this.#construct).makeFunction(env, scope)
+        .call(args, (keywords.size === 0) ? null : keywords);
+      return;
+    }
+
+    const superclass = /** @type {FabricClass} */ (cls.superclass);
+
+    if (simple.pass) {
+      for (const init of simple.inits) {
+        init.execute(env);
+      }
+
+      ClassExec.superConstruct(obj, superclass, args, keywords);
+      return;
+    }
+
+    // It takes no arguments, as `super()` gives none.
+    if (keywords.size !== 0) {
+      throw FlanRuntimeError.methodNoKeyword(ClassExec.NEW_METHOD,
+        /** @type {string} */ (keywords.keys().next().value));
+    } else if (args.length !== 0) {
+      throw FlanRuntimeError.methodArgCount(ClassExec.NEW_METHOD, 0,
+        args.length);
+    }
+
+    for (const init of simple.inits) {
       init.execute(env);
     }
 
-    const construct = this.#construct;
-    const kwOrNull  = (keywords.size === 0) ? null : keywords;
-
-    if (this.#superclass === null) {
-      if (construct !== null) {
-        construct.makeFunction(env, scope).call(args, kwOrNull);
-      } else if ((args.length !== 0) || (keywords.size !== 0)) {
-        throw FlanRuntimeError.methodArgCount(ClassExec.NEW_METHOD, 0,
-          args.length);
+    if (superclass instanceof FabricUserClass) {
+      try {
+        ClassExec.superConstruct(obj, superclass, [], ClassExec.#NO_KEYWORDS);
+      } catch (e) {
+        throw FlanRuntimeError.withSpan(e, simple.superSpan);
       }
-    } else if (this.#callsSuper) {
-      /** @type {FunctionExec} */ (construct).makeFunction(env, scope)
-        .call(args, kwOrNull);
-    } else {
-      // The implicit sort: the constructor's body (which has no
-      // parameters), then the superclass's construction, with the arguments.
-      if (construct !== null) {
-        construct.makeFunction(env, scope).call([], null);
-      }
+    }
 
-      ClassExec.superConstruct(obj,
-        /** @type {FabricClass} */ (cls.superclass), args, keywords);
+    for (const set of simple.post) {
+      set.execute(env);
     }
   }
 
@@ -630,10 +660,13 @@ export class ClassExec {
    */
   static #constructing = new WeakMap();
 
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
+
   /**
    * Runs a superclass's construction on an object being made, as
-   * `super(<args>)` in a class's constructor (or the implicit sort of
-   * constructor) does: the superclass's part's (see {@link #makeObject});
+   * `super(<args>)` in a class's constructor does: the superclass's part's
+   * (see {@link #makeObject});
    * or, for `Object`, nothing, given no arguments.
    *
    * @param {FabricUserObject} obj The object.

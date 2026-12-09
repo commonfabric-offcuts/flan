@@ -2,6 +2,25 @@ Changelog
 ==
 ## Unreleased
 
+* **Every class has a superclass and both constructors**: a class with no
+  `extends` is the same as one with `extends Object`, so `super.<name>`
+  (reaching the methods every object has) and `super(...)` are allowed in
+  it; ``Cannot use `super` in a class with no superclass.`` is gone. A
+  constructor which calls no `super(...)` calls `super()`, with no
+  arguments, after the initializers (Java's rule), so a subclass's
+  `constructor` need not write it; ``The constructor does not call
+  `super(...)`.`` remains only for ASTs read as data. A class with no
+  `constructor` has one which passes all of `new`'s arguments to
+  `super(...)`. The parser writes these into the AST, which now always has
+  `instanceConstructor` (calling `super(...)` exactly once on every path)
+  and `staticConstructor` (with an empty body if there is nothing to run):
+  both fields are required in an AST read as data. `new` of a class with no
+  `constructor`, given a keyword argument, now says ``Method `."op new"()`
+  takes no keyword argument `<key>`.`` (it said ``... takes 0 arguments;
+  got 0.``).
+* **Sealed `Value` and `Base`**: `extends Value` and `extends Base` are
+  refused with ``Cannot extend class `<class>`: it is sealed.``
+  (`NotExtendable`, with `sealed` `true`), not "it is final".
 * **No `this` in a constructor**: a constructor (its initializers, and the
   functions made in it, included) uses no `this`, helper function, or
   `super.<name>`, so no reference to an object exists until `new` gives it,

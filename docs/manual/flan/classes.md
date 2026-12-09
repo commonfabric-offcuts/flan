@@ -72,8 +72,10 @@ function statements next to one another form one run, whose members may
 refer to each other, as a run of function statements' may. Each evaluation
 of a class statement makes a new class, with an
 [`iota`](../runtime/iota.md) of its own named the class's name, whose
-superclass is `Object`, or the class its `extends` gives (see
-[subclasses](#subclasses)). `final` marks a class which no class extends.
+superclass is the class its `extends` gives (see
+[subclasses](#subclasses)), or `Object` for a class with no `extends`: a
+class statement with no `extends` is the same as one with `extends Object`.
+`final` marks a class which no class extends.
 
 The words `class`, `final`, `public`, `static`, `this`, `extends`, and
 `super` are reserved.
@@ -131,7 +133,18 @@ The constructor is what `new` runs on a fresh object, to assign its
 instance variables: the initializers first, then the constructor's own
 body. It is written as a
 function is, with `constructor` in place of `fn` and its name; it has no
-name, and is no method: nothing names it but `new`.
+name, and is no method: nothing names it but `new`. It calls the
+superclass's construction, <code>super(<i>args</i>)</code>, exactly once on
+every path (see [subclasses](#subclasses)); one which calls no
+`super(...)` calls `super()`, with no arguments, after the initializers,
+before its body, as Java's constructors do, as best we know. For a class
+with no `extends`, whose superclass is `Object`, that does nothing, so its
+constructor need not say it.
+
+A class with no `constructor` has one which takes any arguments, and passes
+them all to `super(...)` after the initializers. For a class with no
+`extends`, `Object`'s construction takes none, so `new` given arguments is
+an error.
 
 A parameter of the constructor named like an instance variable **is** that
 instance variable: the argument in its place assigns it, and nothing else in the
@@ -613,8 +626,12 @@ problem is `core.problem.DefinitionNotEvaluated@1 { name }`. The value is
 `Object` or a class of a class statement which is not `final`: a value which
 is not a class is ``Cannot use `extends` with <value>: it is not a
 class.`` (`core.problem.NotAClass@1`), and a `final` class is ``Cannot extend
-class `<class>`: it is final.`` (`core.problem.NotExtendable@1 { class }`).
-Every built-in class but `Object` is final, and so is every metaclass.
+class `<class>`: it is final.`` (`core.problem.NotExtendable@1 { class,
+sealed? }`). Every built-in class but `Object` is final, and so is every
+metaclass, except `Value` and `Base`, which are **sealed**: their subclasses
+are the built-in classes alone, so no class statement extends them either,
+and the error says ``Cannot extend class `<class>`: it is sealed.``, with
+`sealed` `true` in its problem.
 
 ```
 $ flan --eval 'class Shape {
@@ -681,9 +698,12 @@ or of a block of an `if` there, as an instance variable is assigned (see
 [the constructor](#the-constructor)). As any constructor, it uses no
 `this`, helper function, or <code>super.<i>name</i></code>, and it assigns
 each of its class's instance variables exactly once on every path, before
-`super(...)` or after it. A constructor in a class with `extends` calls
-`super(...)`. A subclass with no constructor has the implicit one: its
-initializers, then `super(...)` with the arguments of `new`. An instance
+`super(...)` or after it. A constructor which calls no `super(...)` calls
+`super()` after the initializers, with no arguments, so a superclass whose
+constructor takes arguments needs <code>super(<i>args</i>)</code> written
+(else `new` is an error, of the superclass's constructor's arguments). A
+subclass with no constructor has one which runs its initializers, then
+`super(...)` with all the arguments of `new`. An instance
 variable's value cannot be derived from `this` (from a method of the
 object) after `super(...)`, as the variables are `const` and the
 constructor uses no `this`; instance variables which change (`let`) are
@@ -718,9 +738,11 @@ body, its superclass's name is no class-side reference, and
 class and every class over it, and a subclass's `.superclass` is its
 superclass.
 
-`super` is a syntax error in a class with no superclass, in an instance
-variable's initializer, outside every class's body, and anywhere but before
-`(` or `.`.
+Every class has a superclass, so `super` may be written in any class's
+code, a class with no `extends` included: there <code>super.<i>name</i></code>
+reaches `Object`'s methods, which are those every object has. `super` is a
+syntax error in an instance variable's initializer, outside every class's
+body, and anywhere but before `(` or `.`.
 
 ## The class as an object
 
@@ -846,11 +868,15 @@ in that side's constructor. The making of an object is one function in it, its
 `instanceConstructor`, whose body is each instance variable's initializer, as an
 assignment of the variable, in the order of the declarations, then the body of
 `constructor`; so `const x = 1` and `const x` with `constructor() { x = 1 }`
-make the same node. Its static initialization is one function in it, its
+make the same node. Every class's node has one: the parser writes in the
+`super()` a `constructor` does not call, and makes the constructor of a
+class whose text has none (see [desugaring](./desugaring.md#classes)). Its
+static initialization is one function in it, its
 `staticConstructor`, in which each static variable's initializer is an
 assignment of the variable and each static block a block, in the order of the
 class's text; so `static const k = 1` and `static const k` with `static { k = 1
-}` make the same node. An AST read as data (with the `flanCode` format's [AST
+}` make the same node. Every class's node has one too, empty if there is
+nothing to run. An AST read as data (with the `flanCode` format's [AST
 reading](./ast.md#asts-from-data)) is checked for the rules above as a program's
 text is, each broken rule an error at its path, except the rule that an
 initializer uses no instance variable which the constructor assigns: the AST
@@ -1028,8 +1054,6 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   `class.<name>`.`` -- the AST reader's too, for a `VarRef` of `class`
   which is not the `target` of a `Call` or an `Apply`. Located at the
   reference.
-* ``Cannot use `super` in a class with no superclass.`` -- `super` in the
-  code of a class with no `extends`. Located at the word.
 * ``Cannot use `super` except as `super(...)` or `super.<name>`.`` --
   `super` other than as the target of a call. Located at the word.
 * ``Cannot call `super(...)` outside the constructor.`` -- `super(...)` in a
@@ -1040,10 +1064,13 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   Located at the call.
 * ``Cannot call `super(...)` twice.`` -- a second `super(...)` on a path.
   Located at the call.
-* ``The constructor does not call `super(...)`.`` and ``The constructor
-  does not call `super(...)` on every path.`` -- a constructor of a class
-  with `extends` which calls it on no path, or not on all. Located at the
+* ``The constructor does not call `super(...)` on every path.`` -- a
+  constructor which calls it on some paths, but not on all. Located at the
   constructor.
+* ``The constructor does not call `super(...)`.`` -- a constructor in an
+  AST read as data which calls it on no path. (The parser writes in
+  `super()` where the text calls none, so text never breaks this rule.)
+  Located at the constructor.
 
 ```
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'

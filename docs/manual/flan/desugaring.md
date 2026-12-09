@@ -289,15 +289,40 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   `class.x` to the static variable or static helper function `x`, and
   `class.m(...)` to a call of the static helper function `m`. The node
   stays the call either way; the resolution is the translation's.
-* In a [subclass](./classes.md#subclasses), `super(args)` is the call of
-  `op new` on a reference to the variable `super` (bound, in the class's
-  code, to its superclass), as `new C(args)` is on `C`; on `super`, it runs
-  the superclass's construction on the object being made, rather than
-  making a new one. `super.x` and `super.m(...)` are the getter call and
-  method call on the same reference, which call the superclass's method
-  with `this` unchanged. A constructor with no `super(...)` (a class with
-  initializers and no `constructor`, or with neither) is followed by
-  `super(...)` with the arguments of `new`.
+* In a class's code, `super(args)` is the call of `op new` on a reference
+  to the variable `super` (bound, in the class's code, to its superclass,
+  `Object` for a class with no `extends`), as `new C(args)` is on `C`; on
+  `super`, it runs the superclass's construction on the object being made,
+  rather than making a new one. `super.x` and `super.m(...)` are the getter
+  call and method call on the same reference, which call the superclass's
+  method with `this` unchanged.
+* Every class has a constructor, which calls `super(...)` exactly once on
+  every path. A `constructor` which calls no `super(...)` has `super()`
+  written in after the initializers, before its body:
+
+  <pre>
+  class B extends A { const x = 1; constructor(y) { <i>body</i> } }
+  </pre>
+
+  has the constructor that this would have:
+
+  <pre>
+  constructor(y) { x = 1; super(); <i>body</i> }
+  </pre>
+
+  A class with no `constructor` has one which takes any arguments and
+  passes them all to `super(...)`, after the initializers. With _args_ and
+  _keywords_ standing for names no identifier can be (`new args` and `new
+  keywords`), `class B extends A { const x = 1 }` has the constructor that
+  this would have:
+
+  <pre>
+  constructor(...<i>args</i>, ...: <i>keywords</i>) { x = 1; super(...<i>args</i>, ...: <i>keywords</i>) }
+  </pre>
+
+  A class's static constructor runs its static variables' initializers and
+  its static blocks, in the order of the text; every class has one, which
+  does nothing if the class has neither.
 
 ## Programs and imports
 

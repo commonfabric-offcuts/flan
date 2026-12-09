@@ -556,8 +556,9 @@ export class ProblemCatalog {
         (f) => `Cannot convert ${aType(f.type)} to \`${f.toType}\`:`
           + ` ${f.why}.`],
 
-      ['NotExtendable', 'class:symbol',
-        (f) => `Cannot extend class \`${f.class}\`: it is final.`],
+      ['NotExtendable', 'class:symbol sealed?:boolean',
+        (f) => `Cannot extend class \`${f.class}\`: it is `
+          + `${(f.sealed === true) ? 'sealed' : 'final'}.`],
 
       ['NotHashable', 'type:symbol algorithm:symbol',
         (f) => `Cannot hash a value of type \`${f.type}\` with`

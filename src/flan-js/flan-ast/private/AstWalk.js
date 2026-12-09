@@ -151,9 +151,8 @@ export class AstWalk {
           ...node.staticVars.map((/** @type {*} */ v) => v.name),
           ...node.staticFuncs.map((/** @type {*} */ f) => f.name)]);
 
-        const got = ((node.instanceConstructor === null)
-          ? null
-          : walk(node.instanceConstructor, inner, 'instanceConstructor'))
+        const got = walk(node.instanceConstructor, inner,
+          'instanceConstructor')
           ?? walkAll(node.instanceMethods, 'instanceMethods', inner)
           ?? walkAll(node.instanceFuncs, 'instanceFuncs', inner);
 
@@ -161,9 +160,7 @@ export class AstWalk {
           return got;
         }
 
-        return ((node.staticConstructor === null)
-          ? null
-          : walk(node.staticConstructor, inner, 'staticConstructor'))
+        return walk(node.staticConstructor, inner, 'staticConstructor')
           ?? walkAll(node.staticMethods, 'staticMethods', inner)
           ?? walkAll(node.staticFuncs, 'staticFuncs', inner);
       }

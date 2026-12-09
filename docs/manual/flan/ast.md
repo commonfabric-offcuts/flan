@@ -294,17 +294,14 @@ block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
 `instanceConstructor` made in that scope and called with `new`'s arguments,
 its parameters named like an instance variable assigning that instance
-variable; and the object given. With no `instanceConstructor`, `new` takes no
-arguments. An `instanceConstructor` with no `params` whose `expr` is a
-`Block` of nothing but `VarSet`s of instance variables (the initializers of a
-class with no `constructor`) runs as those assignments, and `new` given
-arguments is then an error after they run.
+variable; and the object given.
 
-A class with a `superclass` evaluates it when the class is made, in the
-block's scope as it is then: the block's `funcs` are made in order, and a
-`VarRef` of the name of one not yet made is an error. Its value is the
-superclass, `Object` or a class of a `Class` which is not `final`. In the
-class's code, `super` is bound to the superclass. Its objects' methods are
+A class's superclass is `Object`, or, for a class with a `superclass`, what
+that evaluates to when the class is made, in the block's scope as it is
+then: the block's `funcs` are made in order, and a `VarRef` of the name of
+one not yet made is an error. Its value is `Object` or a class of a `Class`
+which is not `final`. In the class's code, `super` is bound to the
+superclass. Its objects' methods are
 the superclass's objects', and its own, which replace those of the same
 name; its static methods likewise, the superclass's bound to the class. An
 object of it is made with a part of each class of a `Class` from the
@@ -313,13 +310,12 @@ made as above, by its own class's code. Then the class's
 `instanceConstructor` runs. A `Call` (or `Apply`) of `op new` on a `VarRef`
 of `super`, in it, runs the superclass's `instanceConstructor` on the same
 object, in the superclass's part, with the call's arguments; for `Object`,
-it takes none and does nothing. An `instanceConstructor` with no `params`
-which makes no such call (or none at all) is followed by such a call with
-`new`'s arguments. Another `Call` or `Apply` on a `VarRef` of `super` calls
-the superclass's method of its `name` with `this` unchanged: one every value
-has, `this`'s own; otherwise, for an object, the one the superclass's
-objects have, in the object's part of the class which defines it, and for a
-class, the superclass's static method bound to the class.
+it takes none and does nothing. Every `instanceConstructor` makes that call
+exactly once on every path. Another `Call` or `Apply` on a `VarRef` of
+`super` calls the superclass's method of its `name` with `this` unchanged:
+one every value has, `this`'s own; otherwise, for an object, the one the
+superclass's objects have, in the object's part of the class which defines
+it, and for a class, the superclass's static method bound to the class.
 
 * `name`: a `symbol`, the class's name.
 * `doc`: optional; a `string`, the text of the class statement's
@@ -327,14 +323,16 @@ class, the superclass's static method bound to the class.
 * `final`: optional; the `boolean` `true`, for a class declared `final`;
   not present otherwise.
 * `superclass`: optional; an expression, the superclass. Not present for a
-  class under `Object` with no `extends`.
+  class with no `extends`, whose superclass is `Object` (the class itself,
+  not what the name `Object` is bound to).
 * `instanceVars`: an `array` of `record`s, the instance variables, in order,
   each with `name`, a `symbol`; `opt`, absent or `true`, for one which may
   hold `void` (`const ?x`); and optionally `doc`, a `string`. Not present if
   there are none.
 * `instanceConstructor`: a `Function` with no `name`, the constructor, which
   assigns each of `instanceVars` (an instance variable's initializer is a
-  `VarSet` of it there). Not present if there is none.
+  `VarSet` of it there), and calls `super(...)` exactly once on every path.
+  Every class has one.
 * `instanceMethods`: an `array` of `Function`s, each with a `name`, the
   public methods. Not present if there are none.
 * `instanceFuncs`: an `array` of `Function`s, each with a `name`, the helper
@@ -343,8 +341,8 @@ class, the superclass's static method bound to the class.
   as in `instanceVars`. Not present if there are none.
 * `staticConstructor`: a `Function` with no `name` and no `params`, the
   class's static initialization, which assigns each of `staticVars` (a
-  static variable's initializer is a `VarSet` of it there). Not present if
-  there is none.
+  static variable's initializer is a `VarSet` of it there). Every class has
+  one; its `expr` is an empty `Block` if there is nothing to run.
 * `staticMethods`: an `array` of `Function`s, each with a `name`, the
   static methods. Not present if there are none.
 * `staticFuncs`: an `array` of `Function`s, each with a `name`, the static
@@ -359,12 +357,11 @@ In the code of `instanceConstructor`, `instanceMethods`, and
 above: `this`, `class`, the names in `instanceVars`, and the names in
 `instanceFuncs`. In the code of `staticConstructor`, `staticMethods`, and
 `staticFuncs`, these names are bound: `this`, the names in `staticVars`, and
-the names in `staticFuncs`; and, in both, for a class with a `superclass`,
-`super`.
+the names in `staticFuncs`; and, in both, `super`.
 A `VarRef` of `class` may appear only as the `target` of a `Call` or an
 `Apply`, and only in the first of those (the instance code); inside a class
 nested in this one's code, it refers to the nested class. So may a `VarRef`
-of `super`, in either, for a class with a `superclass`, under the rules of
+of `super`, in either, under the rules of
 [subclasses](./classes.md#subclasses).
 
 A `Call` or an `Apply` whose `target` is a `VarRef` of `class`, or of the
@@ -820,21 +817,29 @@ methods and intrinsics each form calls.
   are the same of its `static const`, `static public`, and `static fn` members.
   Its `superclass` is the expression after <code>extends</code>, if it has one.
 
-  Initializers are sugar for assignments in the constructor of their side.
-  Its `instanceConstructor` is the `Function` of
-  <code>constructor(<i>params</i>) <i>block</i></code>, made as
-  <code>fn(<i>params</i>) <i>block</i></code>'s is (with no `name`), when no
-  instance variable has an initializer. When some do, it is a `Function` with no
-  `name` whose `expr` is a `Block` whose `statements` are a `VarSet` of each
-  instance variable with an initializer, <code>= <i>expression</i></code>, in
-  the order of the text (with `opt` for <code>const ?<i>name</i></code>), and
-  whose `result` is `constructor`'s _block_, with `constructor`'s `params`; with
-  no `constructor`, it has no `params` and no `result`. Its `staticConstructor`
-  is a `Function` with no `name` and no `params` whose `expr` is a `Block` of,
-  in the order of the text, a `VarSet` of each static variable with an
-  initializer (with `opt` for <code>static const ?<i>name</i></code>), and the
-  `Block` of each static block, <code>static { <i>statements</i> }</code>; there
-  is none if the class has neither. `this` is a `VarRef` of `this`, and a
+  Initializers are sugar for assignments in the constructor of their side,
+  and every class has both constructors. Its `instanceConstructor` is the
+  `Function` of <code>constructor(<i>params</i>) <i>block</i></code>, made
+  as <code>fn(<i>params</i>) <i>block</i></code>'s is (with no `name`), when
+  no instance variable has an initializer and _block_ calls `super(...)`.
+  When _block_ calls no `super(...)`, the `expr` is a `Block` whose one
+  statement is `super()`, the call of `op new` on a `VarRef` of `super` with
+  no arguments, and whose `result` is _block_. When some instance variables
+  have initializers, the `expr` is a `Block` whose `statements` are a
+  `VarSet` of each of them, <code>= <i>expression</i></code>, in the order of
+  the text (with `opt` for <code>const ?<i>name</i></code>), and whose
+  `result` is the `expr` made as above. With no `constructor`, its `params`
+  are a rest parameter and a keyword rest parameter, named `new args` and
+  `new keywords` (names no identifier can be), and its `expr` (after the
+  initializers' `VarSet`s, as above) is a `Block` whose one statement is the
+  `Apply` of `op new` on a `VarRef` of `super`, with those as its `args`
+  and `keywords`: it passes all of `new`'s arguments to `super(...)`. Its
+  `staticConstructor` is a `Function` with no `name` and no `params` whose
+  `expr` is a `Block` of, in the order of the text, a `VarSet` of each static
+  variable with an initializer (with `opt` for <code>static const
+  ?<i>name</i></code>), and the `Block` of each static block,
+  <code>static { <i>statements</i> }</code>; the `Block` is empty if the
+  class has neither. `this` is a `VarRef` of `this`, and a
   class-side reference, <code>class.<i>name</i></code> or
   <code>class.<i>name</i>(<i>args</i>)</code>, the getter call or method call on
   a `VarRef` of `class` (spanning the word) that

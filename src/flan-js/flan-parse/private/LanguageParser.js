@@ -3133,45 +3133,72 @@ export class LanguageParser extends LanguageValueParser {
       this.#checkInitializerNames(varInit, construct, vars);
     }
 
-    if ((superclass !== null) && (construct !== null)
-        && !ClassChecks.callsSuper(construct)) {
-      // A rule of the text: a `constructor` written in a class with a
-      // superclass calls `super(...)`. (In an AST, a constructor with no
-      // parameters which calls none is of the implicit sort.)
-      throw FlanSyntaxError.classRule(
-        'The constructor does not call `super(...)`.',
-        this.locationOfSpan(/** @type {*} */ (construct.span)));
-    }
-
-    let instanceCtor = construct;
-
-    if (varInit.length !== 0) {
-      instanceCtor = (construct === null)
-        ? FunctionNode.of(null, [], Block.of(varInit, null, varSpan), varSpan)
-        : FunctionNode.of(null, construct.params,
-          Block.of(varInit, construct.expr, construct.span), construct.span);
-    }
-    const staticCtor = (staticInit.length === 0)
-      ? null
-      : FunctionNode.of(null, [], Block.of(staticInit, null, staticSpan),
-        staticSpan);
-    const hasStatics = (staticVars.length !== 0) || (staticCtor !== null)
-      || (staticMeth.length !== 0) || (staticFns.length !== 0);
-    const node       = Class.of(name, vars, instanceCtor, methods, funcs,
-      this.#spanOf(first.position), isFinal, doc,
-      hasStatics
-        ? {
-          staticVars,
-          staticConstructor: staticCtor,
-          staticMethods:     staticMeth,
-          staticFuncs:       staticFns
-        }
-        : null,
+    const classSpan    = this.#spanOf(first.position);
+    const instanceCtor = this.#instanceConstructorOf(construct, varInit,
+      varSpan, classSpan);
+    const staticCtor   = FunctionNode.of(null, [],
+      Block.of(staticInit, null, (staticInit.length === 0) ? null : staticSpan),
+      (staticInit.length === 0) ? null : staticSpan);
+    const node         = Class.of(name, vars, instanceCtor, methods, funcs,
+      classSpan, isFinal, doc,
+      {
+        staticVars,
+        staticConstructor: staticCtor,
+        staticMethods:     staticMeth,
+        staticFuncs:       staticFns
+      },
       superclass);
 
     this.#functionStatements.add(node);
 
     return node;
+  }
+
+  /**
+   * Makes a class's constructor (its `instanceConstructor`), which every
+   * class has, and which calls the superclass's construction, `super(...)`,
+   * exactly once on every path: its instance variables' initializers (each
+   * an assignment), then the `constructor` the class's text has, if any.
+   * Where the text has none, the constructor takes any arguments, and passes
+   * them all to `super(...)` after the initializers; where the text's
+   * `constructor` calls no `super(...)`, `super()` (with no arguments) is
+   * called after the initializers, before its body.
+   *
+   * @param {?FlanFunction} construct The `constructor` the text has, or
+   *   `null` if none.
+   * @param {Array<*>} varInit The initializers, each an assignment.
+   * @param {*} varSpan The span of the initializers, if any.
+   * @param {*} classSpan The span of the class statement.
+   * @returns {FlanFunction} The constructor.
+   */
+  #instanceConstructorOf(construct, varInit, varSpan, classSpan) {
+    const superRef = VarRef.of(Class.SUPER_NAME, null);
+    const inits    = (/** @type {*} */ body, /** @type {*} */ span) =>
+      ((varInit.length === 0) ? body : Block.of(varInit, body, span));
+
+    if (construct === null) {
+      const argsName     = LanguageParser.#PASS_ARGS_NAME;
+      const keywordsName = LanguageParser.#PASS_KEYWORDS_NAME;
+      const pass         = Apply.of(superRef, Class.SUPER_CONSTRUCT_METHOD,
+        VarRef.of(argsName, null), null, VarRef.of(keywordsName, null));
+      const body         = Block.of([pass], null, null);
+
+      return FunctionNode.of(null,
+        [
+          { kind: 'rest', name: argsName },
+          { kind: 'keywordRest', name: keywordsName }
+        ],
+        inits(body, varSpan ?? classSpan), classSpan);
+    }
+
+    const body = ClassChecks.callsSuper(construct)
+      ? construct.expr
+      : Block.of(
+        [Call.of(superRef, Class.SUPER_CONSTRUCT_METHOD, [], null)],
+        construct.expr, construct.span);
+
+    return FunctionNode.of(null, construct.params, inits(body, construct.span),
+      construct.span);
   }
 
   /**
@@ -3211,8 +3238,7 @@ export class LanguageParser extends LanguageValueParser {
    * `super`), or `super.<name>` and `super.<name>(<args>)`, a getter call
    * or a method call of the superclass's method (with `this` unchanged).
    * Only a class's code where `this` may be used may write it; which of
-   * that code may make which call, and that the class has a superclass, is
-   * `ClassChecks`'s.
+   * that code may make which call is `ClassChecks`'s.
    *
    * @param {Token} keyword The word `super`, just read.
    * @returns {Call|Apply} The call.
@@ -5278,6 +5304,21 @@ export class LanguageParser extends LanguageValueParser {
    * entry of a literal is an optional argument of a call of `with`.)
    */
   static #OPT_VALUE_NAME = 'opt value';
+
+  /**
+   * @type {string} The name of the rest parameter of the constructor the
+   * parser makes for a class whose text has no `constructor` (see {@link
+   * #instanceConstructorOf}): not an identifier, so no variable written as
+   * one is shadowed.
+   */
+  static #PASS_ARGS_NAME = 'new args';
+
+  /**
+   * @type {string} The name of the keyword rest parameter of the constructor
+   * the parser makes for a class whose text has no `constructor`, as {@link
+   * #PASS_ARGS_NAME}.
+   */
+  static #PASS_KEYWORDS_NAME = 'new keywords';
 
   /** @type {string} The key of a template hole's record for its keywords. */
   static #HOLE_KEYWORDS = 'keywords';

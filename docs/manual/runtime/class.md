@@ -38,6 +38,10 @@ Base
   values: `Iota`, and the classes of objects.
 
 `Value` and `Object` are abstract: no value's class is either of them.
+`Base` and `Value` are **sealed**: their subclasses are the built-in classes
+alone, and a class statement may not extend them (see
+[subclasses](../flan/classes.md#subclasses)). A class statement extends
+`Object`, or a class under it.
 
 The classes under `Value`, one per data type, each its type's name
 capitalized:

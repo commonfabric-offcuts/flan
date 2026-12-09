@@ -7,7 +7,7 @@ import { FabricUserClass, FabricUserObject } from '@this/data-model';
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 
 /**
- * What a call on `super` (in the code of a class with a superclass) calls
+ * What a call on `super` (in a class's code) calls
  * its method on: the object (or, in static code, the class) the code is
  * running for, `this`, seen through the superclass of the class whose code
  * it is. The method of a name is the superclass's for `this`: the method of

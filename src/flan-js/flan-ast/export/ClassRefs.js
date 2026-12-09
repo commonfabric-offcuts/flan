@@ -55,7 +55,7 @@ import { Class } from '#x/Class';
  *   calls the static helper function `m`.
  * * A call of an operator's method (`op ...`) is that call, as written.
  * * Anything else reaches nothing, which is an error (`ClassChecks`'s);
- *   but in a class with a superclass, whose static methods it may inherit
+ *   but in a class with an `extends`, whose static methods it may inherit
  *   (which its body does not show), it is the call as written, of a method
  *   the class object may have.
  *
@@ -142,9 +142,7 @@ export class ClassRefs {
       parts.push({ part, at: AstWalk.step(path, a, b, c), isStatic });
     };
 
-    if (node.instanceConstructor !== null) {
-      add(node.instanceConstructor, false, 'instanceConstructor');
-    }
+    add(node.instanceConstructor, false, 'instanceConstructor');
 
     for (const [i, f] of node.instanceMethods.entries()) {
       add(f, false, 'instanceMethods', i);
@@ -154,9 +152,7 @@ export class ClassRefs {
       add(f, false, 'instanceFuncs', i);
     }
 
-    if (node.staticConstructor !== null) {
-      add(node.staticConstructor, true, 'staticConstructor');
-    }
+    add(node.staticConstructor, true, 'staticConstructor');
 
     for (const [i, f] of node.staticMethods.entries()) {
       add(f, true, 'staticMethods', i);
@@ -190,8 +186,9 @@ export class ClassRefs {
     const staticMeths = new Set(node.staticMethods.map((m) =>
       /** @type {string} */ (m.name)));
     const classMeths  = ClassRefs.classMethodNames();
-    // In a class with a superclass, a call of a method its body does not
-    // show is of one it may inherit: the call as written.
+    // In a class with an `extends`, a call of a method its body does not
+    // show is of one it may inherit: the call as written. (`Object`, the
+    // superclass of a class with none, has no static methods.)
     const unknown     = (node.superclass === null) ? 'unknown' : 'method';
     // A member named like the class hides the class's name in its code.
     const nameHidden  = node.instanceVars.some((v) => v.name === name)

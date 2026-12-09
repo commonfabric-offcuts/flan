@@ -10,7 +10,7 @@ import { SuperReceiver } from '#p/SuperReceiver';
 
 /**
  * The executable form of `super` as the target of a call (a `VarRef` of the
- * name `super`, which the code of a class with a superclass writes only so;
+ * name `super`, which a class's code writes only so;
  * see `ClassChecks`): what evaluating it does, which is to make the
  * receiver of the call, `this` seen through the superclass (see
  * `SuperReceiver`), from the environment of the class's code, which binds

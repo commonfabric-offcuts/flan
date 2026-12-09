@@ -1,6 +1,7 @@
 import { FabricInt } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
+import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
@@ -32,8 +33,10 @@ const named = (/** @type {string} */ name, /** @type {*} */ body) =>
 /**
  * Makes a class's instance variables and constructor as the parser does
  * from text: each variable given with an initializer (`expr`) is assigned
- * by it at the start of the constructor's body, in order (with no
- * constructor, the initializers are the constructor).
+ * by it at the start of the constructor's body, in order; a constructor
+ * which calls no `super(...)` calls `super()` after them; and with no
+ * constructor, the constructor takes any arguments, and passes them all to
+ * `super(...)` after them.
  *
  * @param {Array<*>} vars The variables, each with an optional `expr`.
  * @param {*} construct The constructor, or `null` for none.
@@ -41,17 +44,26 @@ const named = (/** @type {string} */ name, /** @type {*} */ body) =>
  *   constructor.
  */
 const desugared = (vars, construct) => {
-  const sets = vars.filter((v) => v.expr !== undefined)
+  const sets  = vars.filter((v) => v.expr !== undefined)
     .map((v) => set(v.name, v.expr));
-  const bare = vars.map(({ expr: expr_unused, ...v }) => v);
+  const bare  = vars.map(({ expr: expr_unused, ...v }) => v);
+  const inits = (/** @type {Array<*>} */ params, /** @type {*} */ body) =>
+    ctor(params, (sets.length === 0) ? body : block(sets, body));
 
-  if (sets.length === 0) {
-    return [bare, construct];
+  if (construct === null) {
+    const pass = Apply.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD,
+      ref('new args'), null, ref('new keywords'));
+
+    return [bare, inits(
+      [param('new args', 'rest'), param('new keywords', 'keywordRest')],
+      block([pass]))];
   }
 
-  return [bare, (construct === null)
-    ? ctor([], block(sets))
-    : ctor(construct.params, block(sets, construct.expr))];
+  return [bare, inits(construct.params,
+    ClassChecks.callsSuper(construct)
+      ? construct.expr
+      : block([Call.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD,
+        [])], construct.expr))];
 };
 
 const cls   = (/** @type {Array<*>} */ vars, /** @type {*} */ construct,
@@ -449,7 +461,8 @@ describe('ClassChecks.firstOf(), of static members', () => {
     });
 
     test('leaves `class` in a class inside the class to that class', () => {
-      const inner = Class.of('D', [], null, [named('g', get('class', 'j'))],
+      const inner = Class.of('D', ...desugared([], null),
+        [named('g', get('class', 'j'))],
         [], null, false, null, withVars([['j', lit(1)]]));
       const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
 
@@ -457,7 +470,8 @@ describe('ClassChecks.firstOf(), of static members', () => {
     });
 
     test('checks a reference by name in a class inside the class', () => {
-      const inner = Class.of('D', [], null, [named('g', get('C', 'z'))], []);
+      const inner = Class.of('D', ...desugared([], null),
+        [named('g', get('C', 'z'))], []);
       const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)])))
@@ -513,8 +527,12 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
   });
 
   test.each([
-    ['a constructor with parameters which calls none',
-      () => sub([], ctor([param('a')], block([]))),
+    ['a constructor which calls none (as only an AST can have)',
+      () => Class.of('C', [], ctor([param('a')], block([])), [], [], null,
+        false, null, null, ref('A')),
+      'The constructor does not call `super(...)`.'],
+    ['a constructor of a class with no `extends` which calls none',
+      () => Class.of('C', [], ctor([], block([])), [], []),
       'The constructor does not call `super(...)`.'],
     ['a call on one path only',
       () => sub([], ctor([param('a')],
@@ -539,13 +557,18 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
       'Cannot call `super(...)` outside the constructor.'],
     ['a bare `super`',
       () => sub([], null, [named('m', ref(Class.SUPER_NAME))]),
-      'Cannot use `super` except as `super(...)` or `super.<name>`.'],
-    ['`super` in a class with no superclass',
-      () => cls([], null,
-        [named('m', Call.of(ref(Class.SUPER_NAME), 'm', []))]),
-      'Cannot use `super` in a class with no superclass.']
+      'Cannot use `super` except as `super(...)` or `super.<name>`.']
   ])('finds %s', (label_unused, make, message) => {
     expect(messageOf(make())).toBe(message);
+  });
+
+  test('passes `super.<name>` in a class with no `extends`', () => {
+    expect(messageOf(cls([], null,
+      [named('m', Call.of(ref(Class.SUPER_NAME), 'm', []))]))).toBeNull();
+  });
+
+  test('passes `super(...)` in a class with no `extends`', () => {
+    expect(messageOf(cls([], ctor([], block([superCall()]))))).toBeNull();
   });
 
   test('`callsSuper()` finds a call anywhere in a constructor', () => {

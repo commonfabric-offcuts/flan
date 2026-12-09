@@ -52,6 +52,20 @@ const ref   = (name) => node('VarRef', { name: `@${name}` });
 const intr  = () => new FabricPickle(
   new FabricSymbol('core.flan.ast.Intrinsics@1'), FabricNull.INSTANCE);
 
+// A class's constructor which calls `super()` and does nothing else, and a
+// static constructor which does nothing.
+const ctorNode   = () => node('Function', {
+  params: [],
+  expr:   node('Block', {
+    statements: [
+      node('Call', { target: ref('super'), name: '@op new', args: [] })
+    ]
+  })
+});
+const staticNode = () => node('Function', {
+  params: [], expr: node('Block', { statements: [] })
+});
+
 /**
  * Makes an array of two literals with a hole between them.
  *
@@ -197,9 +211,11 @@ describe('FlanAst.fromValue()', () => {
     ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of type `int`.'],
     ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
     ['a class-side reference outside a class', null, () => node('Program', { body: node('Call', { target: ref('class'), name: '@"get k"', args: [] }) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
-    ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', instanceVars: [{ name: '@x', expr: lit(1) }] }), 'At `instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class\'s `instanceConstructor`); got a value of type `pickle`.'],
-    ['a static variable with an `expr`', null, () => node('Class', { name: '@P', staticVars: [{ name: '@k', expr: lit(1) }] }), 'At `staticVars[0].expr`: Expected no such field (a static variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class\'s `staticConstructor`); got a value of type `pickle`.'],
-    ['a static constructor with parameters', null, () => node('Class', { name: '@P', staticConstructor: node('Function', { params: [{ name: '@a', kind: '@required' }], expr: lit(1) }) }), 'At `staticConstructor.params`: Expected an empty `array` (a static constructor has no parameters); got a value of type `array`.'],
+    ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', instanceVars: [{ name: '@x', expr: lit(1) }], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class\'s `instanceConstructor`); got a value of type `pickle`.'],
+    ['a static variable with an `expr`', null, () => node('Class', { name: '@P', instanceConstructor: ctorNode(), staticVars: [{ name: '@k', expr: lit(1) }], staticConstructor: staticNode() }), 'At `staticVars[0].expr`: Expected no such field (a static variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class\'s `staticConstructor`); got a value of type `pickle`.'],
+    ['a class with no `instanceConstructor`', null, () => node('Class', { name: '@P', staticConstructor: staticNode() }), 'At the root: Missing field `instanceConstructor` of a `Class`.'],
+    ['a class with no `staticConstructor`', null, () => node('Class', { name: '@P', instanceConstructor: ctorNode() }), 'At the root: Missing field `staticConstructor` of a `Class`.'],
+    ['a static constructor with parameters', null, () => node('Class', { name: '@P', instanceConstructor: ctorNode(), staticConstructor: node('Function', { params: [{ name: '@a', kind: '@required' }], expr: lit(1) }) }), 'At `staticConstructor.params`: Expected an empty `array` (a static constructor has no parameters); got a value of type `array`.'],
     ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of type `iota`.']
   ])('reports %s', (label_unused, base, make, message) => {
     const value = (base === null) ? make() : make(base);

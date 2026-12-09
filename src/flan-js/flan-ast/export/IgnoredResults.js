@@ -381,18 +381,14 @@ export class IgnoredResults {
           inner = { name: v.name, entry: null, parent: inner };
         }
 
-        return ((node.instanceConstructor === null)
-          ? null
-          : visit(node.instanceConstructor, null, inner,
-            'instanceConstructor'))
+        return visit(node.instanceConstructor, null, inner,
+          'instanceConstructor')
           ?? IgnoredResults.#visitAll(node.instanceMethods, null,
             AstWalk.step(path, 'instanceMethods'), inner, span)
           ?? IgnoredResults.#visitAll(node.instanceFuncs, null,
             AstWalk.step(path, 'instanceFuncs'), inner, span)
-          ?? ((node.staticConstructor === null)
-            ? null
-            : IgnoredResults.#visitStaticConstructor(node.staticConstructor,
-              AstWalk.step(path, 'staticConstructor'), inner, span))
+          ?? IgnoredResults.#visitStaticConstructor(node.staticConstructor,
+            AstWalk.step(path, 'staticConstructor'), inner, span)
           ?? IgnoredResults.#visitAll(node.staticMethods, null,
             AstWalk.step(path, 'staticMethods'), inner, span)
           ?? IgnoredResults.#visitAll(node.staticFuncs, null,

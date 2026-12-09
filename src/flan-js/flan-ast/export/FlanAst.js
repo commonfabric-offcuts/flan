@@ -192,22 +192,16 @@ export class FlanAst {
       case 'class': {
         return Class.of(node.name,
           node.instanceVars,
-          (node.instanceConstructor === null)
-            ? null
-            : /** @type {*} */ (map(node.instanceConstructor)),
+          /** @type {*} */ (map(node.instanceConstructor)),
           /** @type {*} */ (mapAll(node.instanceMethods)),
           /** @type {*} */ (mapAll(node.instanceFuncs)),
           span, node.isFinal, node.doc,
-          node.hasStatics
-            ? {
-              staticVars:    node.staticVars,
-              staticConstructor: (node.staticConstructor === null)
-                ? null
-                : /** @type {*} */ (map(node.staticConstructor)),
-              staticMethods: /** @type {*} */ (mapAll(node.staticMethods)),
-              staticFuncs:   /** @type {*} */ (mapAll(node.staticFuncs))
-            }
-            : null,
+          {
+            staticVars:        node.staticVars,
+            staticConstructor: /** @type {*} */ (map(node.staticConstructor)),
+            staticMethods:     /** @type {*} */ (mapAll(node.staticMethods)),
+            staticFuncs:       /** @type {*} */ (mapAll(node.staticFuncs))
+          },
           (node.superclass === null)
             ? null
             : /** @type {*} */ (map(node.superclass)));

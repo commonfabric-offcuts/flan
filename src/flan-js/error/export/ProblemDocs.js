@@ -574,7 +574,11 @@ export class ProblemDocs {
         doc:
           'A class statement\'s `extends` which gives a class no class may '
           + 'extend (see [subclasses](./classes.md#subclasses)): one declared '
-          + '`final`, a built-in class but `Object`, or a metaclass.'
+          + '`final`, a built-in class but `Object`, or a metaclass, which '
+          + 'are final; or `Value` or `Base`, which are sealed (their '
+          + 'subclasses are the built-in ones alone), for which _sealed_ is '
+          + '`true`.',
+        forms: [{}, { sealed: true }]
       }],
 
       ['NotHashable', {
@@ -811,10 +815,11 @@ export class ProblemDocs {
 
       ['SuperLacksMethod', {
         doc:
-          'A call on `super`, in the code of a class with a superclass (see '
+          'A call on `super`, in a class\'s code (see '
           + '[subclasses](./classes.md#subclasses)), of a method the '
-          + 'superclass has none of: _name_ is the method\'s, `get <name>` '
-          + 'for a getter call.',
+          + 'superclass has none of (`Object`, for a class with no '
+          + '`extends`): _name_ is the method\'s, `get <name>` for a getter '
+          + 'call.',
         forms: [{ name: 'get ZQnameQZ' }, {}]
       }],
 
