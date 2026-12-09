@@ -149,9 +149,9 @@ value of type `hash` is of; `Hash` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 a hash's `.type` is `@hash`, a hash has:
 
-* `.tag` -- Gets the algorithm tag, as a [`symbol`](symbol.md) whose string is
-  the algorithm name; `.tag.string` gets that name as a string.
-* `.blob` -- Gets the payload, as a [`blob`](blob.md).
+* `.tag :: Symbol` -- Gets the algorithm tag, a [`symbol`](symbol.md) whose
+  string is the algorithm name; `.tag.string` gets that name as a string.
+* `.blob :: Blob` -- Gets the payload, a [`blob`](blob.md).
 
 ```
 $ fvi 'it.tag' <<<'#base64[goodHash7: AAECAwQFBgcI]'

@@ -269,9 +269,9 @@ Besides the [universal methods](README.md#universal-methods), under which
 a pickle's `.type` is `@pickle` (and notably not its tag), a pickle
 has:
 
-* `.tag` -- Gets the type tag, as a [`symbol`](symbol.md) whose string is the
-  whole tag, the version included. `.tag.string` gets the tag as a string.
-* `.payload` -- Gets the payload.
+* `.tag :: Symbol` -- Gets the type tag, a [`symbol`](symbol.md) whose string is
+  the whole tag, the version included. `.tag.string` gets the tag as a string.
+* `.payload :: Any` -- Gets the payload.
 
 ```
 $ fvi 'it.tag' <<<'#Donut@2 { filled: false, coated: true }'

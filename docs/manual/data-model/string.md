@@ -297,52 +297,55 @@ every value of type `string` is of; `String` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 a string's `.type` is `@string`, a string has:
 
-* `[index]` -- Gets the code point at the given zero-based index, as a
+* `."op []"(index :: Int) :: String` -- What the bracket form `[index]`
+  calls: the code point at the given zero-based index, as a
   single-character string. An index that is negative or at or beyond the length
   is an error, and so is a key that is not an `int`.
-* `."op ?[]"(index)` -- Gets the code point at the given index, as
-  `[index]` does, or, where the index is negative or at or beyond the length,
-  [produces `void`](../flan/evaluation.md#producing-void) rather than failing,
-  so
-  that `??` gives a default. A key that is not an `int` is still an error. A
-  bracket form calls it in place of `op []` where it stands in a position
-  which [accepts `void`](../flan/evaluation.md#producing-void) (as in
+* `."op ?[]"(index :: Int) :: String | void` -- Gets the code point at the given
+  index, as `[index]` does, or, where the index is negative or at or beyond the
+  length, [produces `void`](../flan/evaluation.md#producing-void) rather than
+  failing, so that `??` gives a default. A key that is not an `int` is still an
+  error. A bracket form calls it in place of `op []` where it stands in a
+  position which [accepts `void`](../flan/evaluation.md#producing-void) (as in
   `it[i] ?? d`); it has no syntax of its own.
-* <code><i>value</i> as Array</code> -- The method `op as`, of one argument,
-  which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-  `as` calls, and a [spread](../flan/operators.md#spreads-and-as) of a string
-  uses: given the class `Array`, the string's code points, in order, each a
-  one-code-point `string`, as `[i]` and `forEach` give them (a lone surrogate is
-  one), so `"a😀b" as Array` is `["a", "😀", "b"]` and `[..."ab", "c"]` is
-  `["a", "b", "c"]`. Given anything else, `op as` produces `void`, which is
-  no answer. (An array of one-code-point strings converts back with
-  `as String`; see [`array`](./array.md#methods).)
-* `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
-  which the [slice
+* `."op as"(class :: Class) :: Array | void` -- What the [coercion
+  operator](../flan/operators.md#the-coercion-operator-as) `as` calls
+  (<code><i>value</i> as Array</code>), and a
+  [spread](../flan/operators.md#spreads-and-as) of a string uses: given the
+  class `Array`, the string's code points, in order, each a one-code-point
+  `string`, as `[i]` and `forEach` give them (a lone surrogate is one), so
+  `"a😀b" as Array` is `["a", "😀", "b"]` and `[..."ab", "c"]` is `["a", "b",
+  "c"]`. Given anything else, `op as` produces `void`, which is no answer. (An
+  array of one-code-point strings converts back with `as String`; see
+  [`array`](./array.md#methods).)
+* `."op [..]"(start :: Int, end? :: Int) :: String`, `."op [..!]"(start :: Int,
+  end? :: Int) :: String` -- What the [slice
   forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  call: make a string of this one's code points (counting code points as `[index]` does, so that a slice never splits a surrogate pair) from index `start` through
-  `end`, `end` included (`..`) or not (`..!`). With the start alone (written
-  `[start..]` or `[start..!]`), the slice runs to the end. The start must be
-  a non-negative `int` and the end an `int` not less than the start (each
-  an error otherwise); see [slices](README.md#methods) for how the ends are
-  clamped. A slice of the whole value is the value itself.
-* `.forEach(function)` -- Calls the function once for each code point, in
-  order, with two arguments: the index (an `int`, counting code points, as
-  `[index]` does) and the code point (as `[index]` gives it, a string of
-  one code point). It is a call like any other, as with an
-  [array](array.md#methods)'s `forEach`, and it
-  [produces `void`](../flan/evaluation.md#producing-void).
-* `.keys()` -- Makes an array of this string's indices, `0` through one
-  less than the length, as `int`s.
-* `.map(function)` -- Makes a string of the results of calling the function
-  as `forEach` does, each result in its code point's place. Each result must
-  be a string of one code point (a lone surrogate counting as one); `void`
-  and anything else are errors. Where every result is the code point it was
-  called with, the result is this string itself.
-* `.length` -- Gets the length in code points (notably, not UTF-8 or UTF-16
-  length).
-* `.size` -- Also gets the length in code points (the same as `.length`).
-* `.displayWidth` -- Gets the display width in columns, as an `int`: the
+  `[start..end]` and `[start..!end]` call: make a string of this one's code
+  points (counting code points as `[index]` does, so that a slice never splits a
+  surrogate pair) from index `start` through `end`, `end` included (`..`) or not
+  (`..!`). With the start alone (written `[start..]` or `[start..!]`), the slice
+  runs to the end. The start must be a non-negative `int` and the end an `int`
+  not less than the start (each an error otherwise); see
+  [slices](README.md#methods) for how the ends are clamped. A slice of the whole
+  value is the value itself.
+* `.forEach(function :: Function)` -- Calls the function once for each code
+  point, in order, with two arguments: the index (an `int`, counting code
+  points, as `[index]` does) and the code point (as `[index]` gives it, a string
+  of one code point). It is a call like any other, as with an
+  [array](array.md#methods)'s `forEach`, and it [produces
+  `void`](../flan/evaluation.md#producing-void).
+* `.keys() :: [...Int]` -- Makes an array of this string's indices, `0`
+  through one less than the length.
+* `.map(function :: Function) :: String` -- Makes a string of the results of
+  calling the function as `forEach` does, each result in its code point's place.
+  Each result must be a string of one code point (a lone surrogate counting as
+  one); `void` and anything else are errors. Where every result is the code
+  point it was called with, the result is this string itself.
+* `.length :: Int` -- Gets the length in code points (notably, not UTF-8 or
+  UTF-16 length).
+* `.size :: Int` -- Also gets the length in code points (the same as `.length`).
+* `.displayWidth :: Int` -- Gets the display width in columns: the
   number of monospace cells the string occupies when written on one line,
   measured as the `fvi` manual's [terminal output
   page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme
@@ -361,16 +364,19 @@ a string's `.type` is `@string`, a string has:
   an operating system command), or else just before the next `ESC`, `CAN`, or
   `SUB`, or else the end of the string. An unterminated title or hyperlink
   sequence thus counts none, payload and all.
-* `.locate(item)`, `.locateLast(item)`, `.locateSeq(string)`,
-  `.locateLastSeq(string)` -- The index of the first or the last place the
+* `.locate(item :: String, from: ?from :: Int) :: Int | void`, `.locateLast(item
+  :: String, from: ?from :: Int) :: Int | void`, `.locateSeq(string :: String,
+  from: ?from :: Int) :: Int | void`, `.locateLastSeq(string :: String, from:
+  ?from :: Int) :: Int | void` -- The index of the first or the last place the
   given code point (a one-code-point string) or string occurs in this one,
-  as an `int` counting code points, as `[index]` does; or, where it does not
-  occur, `void`, so that `??` gives a default and `?` makes a test
-  (`s.locateSeq(t)?` is whether `s` holds `t`). Each takes the keyword
-  argument `from:`, where the search starts.
-* `.startsWith(item)`, `.endsWith(item)`, `.startsWithSeq(string)`,
-  `.endsWithSeq(string)` -- Whether this string begins or ends with the
-  given code point or string, a `boolean`. Every string begins and ends
+  counting code points, as `[index]` does; or, where it does not occur, `void`,
+  so that `??` gives a default and `?` makes a test (`s.locateSeq(t)?` is
+  whether `s` holds `t`). Each takes the keyword argument `from:`, where the
+  search starts.
+* `.startsWith(item :: String) :: Boolean`, `.endsWith(item :: String) ::
+  Boolean`, `.startsWithSeq(string :: String) :: Boolean`,
+  `.endsWithSeq(string :: String) :: Boolean` -- Whether this string begins
+  or ends with the given code point or string. Every string begins and ends
   with `""`.
 
 These are the [search methods](README.md#methods) of the array-like types,
@@ -380,8 +386,9 @@ found in a string holding the whole pair, though an unpaired surrogate is
 found where it stands alone. An item that is not a one-code-point string,
 and a sequence that is not a `string`, are errors.
 
-* `.split(separator)` -- Makes an array of the pieces of this string between
-  the occurrences of `separator`, which must be a `string`, as JavaScript's
+* `.split(separator :: String) :: [...String]` -- Makes an array of the
+  pieces of this string between the occurrences of `separator`, as
+  JavaScript's
   `split()` does: empty pieces are kept (`"a,,b"` gives `"a"`, `""`, and
   `"b"`; a leading or trailing separator gives an empty first or last
   piece), and a string with no occurrence gives itself, alone. As with the

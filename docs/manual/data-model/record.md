@@ -212,69 +212,68 @@ every value of type `record` is of; `Record` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 a record's `.type` is `@record`, a record has:
 
-* `["key"]` -- Gets the value of the property with the given key, which must
-  be a `symbol` or, for familiarity, a `string` naming the key: `it[@x]` and
+* `."op []"(key :: Symbol | String) :: Any` -- What the bracket form
+  `["key"]` calls: the value of the property with the given key, which is a
+  `symbol` or, for familiarity, a `string` naming the key: `it[@x]` and
   `it["x"]` are the same property. A key that isn't present is an error.
   Nothing else names a key, so an `int` in the brackets is an error:
   `it[10]` on a record is not the same as `it["10"]` (or `it[@"10"]`), but an
   error.
-* `."op ?[]"(key)` -- Gets the value of the property with the given key, as
-  `[key]` does, or, where the key isn't present,
+* `."op ?[]"(key :: Symbol | String) :: Any | void` -- Gets the value of the
+  property with the given key, as `[key]` does, or, where the key isn't present,
   [produces `void`](../flan/evaluation.md#producing-void) rather than failing,
-  so
-  that `??` gives a default. A key that is neither a `symbol` nor a `string`
-  is still an error. A bracket form calls it in place of `op []` where it
-  stands in a position which
-  [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[k] ?? d`);
-  it has no syntax of its own.
-* `.filter(function)` -- Makes a record of the properties for which the
-  function, called as `forEach` calls it, yields `true`, each with its key.
-  The function must yield a `boolean`; anything else, `void` included, is an
-  error. Where nothing is left out, the result is this record itself.
-* `.forEach(function)` -- Calls the function once for each property, in the
-  order of the keys' names (Unicode code point order, the order in which
-  records are written), with two arguments: the key (a `symbol`) and the
-  value. It is a call like any other: the function must take two arguments,
-  an escape from it (`break`, `return`, and the like) passes through, and
-  calls made one after another do not deepen the
-  [recursion](../limits.md) the way nested calls do. It
-  [produces `void`](../flan/evaluation.md#producing-void). (A record is
+  so that `??` gives a default. A key that is neither a `symbol` nor a `string`
+  is still an error. A bracket form calls it in place of `op []` where it stands
+  in a position which [accepts `void`](../flan/evaluation.md#producing-void) (as
+  in `it[k] ?? d`); it has no syntax of its own.
+* `.filter(function :: Function) :: Record` -- Makes a record of the properties
+  for which the function, called as `forEach` calls it, yields `true`, each with
+  its key. The function must yield a `boolean`; anything else, `void` included,
+  is an error. Where nothing is left out, the result is this record itself.
+* `.forEach(function :: Function)` -- Calls the function once for each property,
+  in the order of the keys' names (Unicode code point order, the order in which
+  records are written), with two arguments: the key (a `symbol`) and the value.
+  It is a call like any other: the function must take two arguments, an escape
+  from it (`break`, `return`, and the like) passes through, and calls made one
+  after another do not deepen the [recursion](../limits.md) the way nested calls
+  do. It [produces `void`](../flan/evaluation.md#producing-void). (A record is
   immutable, so nothing the function does can change what is visited.)
-* `.keys()` -- Makes an array of this record's keys, as `symbol`s, in the
+* `.keys() :: [...Symbol]` -- Makes an array of this record's keys, in the
   order of their names, as `.forEach()` visits them.
-* `.map(function)` -- Makes a record of the results of calling the function
-  as `forEach` does, each result the value of its property's key. A result of
-  `void` leaves the key out. (A function's result is `void` only by an
-  explicit `?`, as in `=> ?d[k]`; see
-  [producing `void`](../flan/evaluation.md#producing-void).) Where every result
-  is the value it was called with, the result is this record itself.
-* `.overlay(record, ...)` -- Makes a record of this one's properties with
-  each argument's laid over them, in order, so that a later record's property
-  wins over an earlier one's of the same key. It takes any number of
-  arguments, none included, each of which must be a record (it converts
-  nothing: a record spread's conversion is the syntax's, before the call).
-* `.size` -- Gets the count of properties.
-* `.with(key, value, ...)` -- Makes a record of this one's properties with the
-  given ones laid over them. The arguments are pairs, a key (a `symbol`, or a
-  `string` naming the key) and its value, any number of them, none included;
-  a later pair wins over an earlier one of the same key. Exactly one
-  argument, a key alone, is that key paired with no value, which lays
+* `.map(function :: Function) :: Record` -- Makes a record of the results of
+  calling the function as `forEach` does, each result the value of its
+  property's key. A result of `void` leaves the key out. (A function's result is
+  `void` only by an explicit `?`, as in `=> ?d[k]`; see [producing
+  `void`](../flan/evaluation.md#producing-void).) Where every result is the
+  value it was called with, the result is this record itself.
+* `.overlay(...records :: [...Record]) :: Record` -- Makes a record of this
+  one's properties with each argument's laid over them, in order, so that a
+  later record's property wins over an earlier one's of the same key. It takes
+  any number of arguments, none included (it converts nothing: a record spread's
+  conversion is the syntax's, before the call).
+* `.size :: Int` -- Gets the count of properties.
+* `.with(...pairs :: [...Any]) :: Record` -- Makes a record of this one's
+  properties with the given ones laid over them. The arguments are pairs, a key
+  (a `symbol`, or a `string` naming the key) and its value, any number of them,
+  none included; a later pair wins over an earlier one of the same key. Exactly
+  one argument, a key alone, is that key paired with no value, which lays
   nothing: the result is this record (the key must still be a `symbol` or a
-  `string`). Any other odd number of arguments is an error. (An optional
-  entry of a record literal, `k: ?v`, is a call of `.with(@k, ?v)`, so where
-  `v` produces `void` it is `.with(@k)`.)
-* `.without(key, ...)` -- Makes a record of this one's properties but those
-  of the given keys (each a `symbol`, or a `string` naming the key). It takes
-  any number of arguments, none included; a key the record lacks is no
-  matter.
-* <code><i>value</i> as Array</code> -- The method `op as`, of one argument,
-  which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-  `as` calls, and an [array spread](../flan/operators.md#spreads-and-as) of a
-  record uses: given the class `Array`, the record's properties, in key order, each
-  a record <code>{ key: <i>symbol</i>, value: <i>value</i> }</code>, so `{ b: 2,
-  a: 1 } as @array` is `[{ key: @a, value: 1 }, { key: @b, value: 2 }]`. Given
-  anything else, `op as` produces `void`, which is no answer. (Such an
-  array converts back with `as Record`; see [`array`](./array.md#methods).)
+  `string`). Any other odd number of arguments is an error. (An optional entry
+  of a record literal, `k: ?v`, is a call of `.with(@k, ?v)`, so where `v`
+  produces `void` it is `.with(@k)`.)
+* `.without(...keys :: [...(Symbol | String)]) :: Record` -- Makes a record of
+  this one's properties but those of the given keys (each a `symbol`, or a
+  `string` naming the key). It takes any number of arguments, none included; a
+  key the record lacks is no matter.
+* `."op as"(class :: Class) :: Array | void` -- What the [coercion
+  operator](../flan/operators.md#the-coercion-operator-as) `as` calls
+  (<code><i>value</i> as Array</code>), and an [array
+  spread](../flan/operators.md#spreads-and-as) of a record uses: given the class
+  `Array`, the record's properties, in key order, each a record <code>{ key:
+  <i>symbol</i>, value: <i>value</i> }</code>, so `{ b: 2, a: 1 } as @array` is
+  `[{ key: @a, value: 1 }, { key: @b, value: 2 }]`. Given anything else, `op as`
+  produces `void`, which is no answer. (Such an array converts back with `as
+  Record`; see [`array`](./array.md#methods).)
 
 The intrinsics object's [`record()`](../runtime/intrinsics.md) makes a record
 from pairs as `.with()` does, starting from an empty record.

@@ -117,7 +117,7 @@ every value of type `symbol` is of; `Symbol` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 a symbol's `.type` is `@symbol`, a symbol has:
 
-* `.string` -- Gets the symbol's string (its "key string").
+* `.string :: String` -- Gets the symbol's string (its "key string").
 
 ```
 $ fvi 'it.string' <<<'@florp'

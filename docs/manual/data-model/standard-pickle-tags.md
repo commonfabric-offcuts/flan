@@ -89,6 +89,11 @@ a value is expected, so that a consumer can tell "not yet" from "never" from
 
 The payload is a [`record`](record.md) of [`string`](string.md)s:
 
+```
+{ reason :: "pending" | "syncing" | "error", errorKind? :: String,
+  message? :: String }
+```
+
 * `reason`, which is always present, is one of:
   * `"pending"`: the data has not arrived yet.
   * `"syncing"`: the data exists but is being brought up to date.

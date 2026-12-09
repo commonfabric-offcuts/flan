@@ -437,11 +437,13 @@ Each type's page lists the methods its type has, each in the form a program
 writes, and a method the type does not have is a runtime error. A method
 means the same wherever it applies:
 
-* `[key]`, the method `op []`, gets an element or property by key or index:
+* `."op []"(key :: Any) :: Any`, which the bracket form `[key]` calls, gets
+  an element or property by key or index:
   a record's by its key, a `symbol` (or a `string` naming it), and an
   array's, a string's, or a `blob`'s by a zero-based index, an `int`. A key
   or index that does not exist is an error, and so is one of the wrong type.
-* `."op ?[]"(key)`, the method a bracket form calls in place of `op []`
+* `."op ?[]"(key :: Any) :: Any | void`, the method a bracket form calls in
+  place of `op []`
   where it stands in a position which
   [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[k] ?? d`),
   gets what `[key]` does, from the same types, except that where the key or
@@ -450,13 +452,14 @@ means the same wherever it applies:
   rather than failing. A key of the wrong type is still the error it is for
   `[key]`. It has no syntax of its own: an AST, or a method call by name,
   names it directly.
-* `.length`, the method `get length`, is the length of a value whose
+* `.length :: Int`, the method `get length`, is the length of a value whose
   elements have a defined order: an array, a string, or a `blob`.
-* `.size`, the method `get size`, is the count of elements in a value that
-  has a variable number of them, ordered or not: a record, an array, a
+* `.size :: Int`, the method `get size`, is the count of elements in a value
+  that has a variable number of them, ordered or not: a record, an array, a
   string, or a `blob`.
-* `.with(key, value, ...)`, `.without(key, ...)`, and
-  `.overlay(other, ...)` make a changed copy of a record or an array: `with`
+* `.with(...pairs :: [...Any]) :: Record | Array`, `.without(...keys ::
+  [...Any]) :: Record | Array`, and `.overlay(...others :: [...Any]) ::
+  Record | Array` make a changed copy of a record or an array: `with`
   sets each key or index given (in pairs, a later pair winning) to its
   value, `without` takes each away (a record's property; an array's element,
   leaving a hole), and `overlay` lays each argument's properties or elements
@@ -469,21 +472,24 @@ means the same wherever it applies:
   for an array, as `without` makes. (An optional entry of a literal is a
   `with` of the entry's key or index and its value, `?` and all, so that one
   whose value produces `void` is such a `with`.)
-* `.keys()` and `.forEach(function)` visit a record's properties, or the
+* `.keys() :: [...Symbol] | [...Int]` and `.forEach(function :: Function)`
+  visit a record's properties, or the
   elements of an array, a string, or a `blob` (the array-like types), in
   order: a record's by its keys' names, the others' by index, an array's
   skipping holes. Each element is what `[key]` gives for its key or index.
   `keys` makes an array of the keys (`symbol`s) or indices (`int`s), and
   `forEach` calls the function with two arguments, each key or index and
   its value, producing `void`.
-* `.map(function)` calls the function as `forEach` does, and makes a value
+* `.map(function :: Function) :: Record | Array | String | Blob` calls the
+  function as `forEach` does, and makes a value
   of the same type of the results, each in its key's or index's place.
   What a result of `void` means is the type's: a record leaves the key out,
   and an array makes a hole (a hole of the original stays one); for a string
   or a `blob` it is an error, as is a result not of the type's element (a
   one-code-point string; an `int` from 0 to 255). Where every result is the
   element it was called with, the result is the value itself.
-* `.filter(function)`, on a record or an array only, calls the function as
+* `.filter(function :: Function) :: Record | Array`, on a record or an array
+  only, calls the function as
   `forEach` does and keeps the entries for which it yields `true`, which
   must be a `boolean` (anything else, `void` included, is an error): a
   record keeps their keys, and an array is made of them in order, with no
@@ -537,7 +543,7 @@ first, and `forEach` always produces `void`.
 
 Every type has these seven:
 
-* `.type` -- The method `get type`: the name of the value's type, as a
+* `.type :: Symbol` -- The method `get type`: the name of the value's type, as a
   [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
   `@hash`, `@pickle`, `@int`, `@null`, `@quant`, `@record`, `@string`,
   `@symbol`, or `@undefined`; or, for the
@@ -545,25 +551,24 @@ Every type has these seven:
   for an [`iota`](../runtime/iota.md) and `@object` for an
   [object](../runtime/object.md). `.type.string` gets the name as a string.
   The type of a pickle is `@pickle` and not its tag.
-* `.class` -- The method `get class`: the value's
+* `.class :: Class` -- The method `get class`: the value's
   [class](../runtime/class.md), which says what it does, as its methods:
   for a value of a data type, its type's class (`Int` for an `int`, and so
   on; `Pickle` for every pickle, whatever its tag), and for an `iota`,
   `Iota`. A value's class and its type answer different questions: `.type`
   is what the value is as data, and `.class` what it does.
-* <code>.hash(<i>algorithm</i>)</code> -- The value's hash under the named
-  algorithm, the method `hash`, whose one argument is a `symbol` naming an
-  algorithm (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.
+* `.hash(algorithm :: Symbol) :: Hash` -- The value's hash under the named
+  algorithm (`.hash(@fid1)`), a `hash` value whose tag is that symbol.
   Any other name, or an argument of another type (a string included), is an
   error.
-* <code>."op :==:"(<i>other</i>)</code> -- The method `op :==:`: whether the
-  value is [equal](#equality) to _other_, as a [`boolean`](boolean.md). For an
+* `."op :==:"(other :: Any) :: Boolean` -- Whether the value is
+  [equal](#equality) to _other_. For an
   argument of another type, that is `false`. The
   [comparison](../runtime/comparison.md) `:==:` calls this method when its
   two operands are of one type, and the method of a value with parts
   compares each pair of parts as that comparison does.
-* <code>."op :&lt;=>:"(<i>other</i>)</code> -- The method `op :<=>:`, the
-  trinary compare: how the value and _other_ stand in the [order](#order), as a
+* `."op :<=>:"(other :: Any) :: Symbol` -- The trinary compare: how the
+  value and _other_ stand in the [order](#order), as a
   [`symbol`](symbol.md): `@"<"` if the value is before _other_, `@"=="` if
   the two are equal, and `@">"` if the value is after it. _other_ must be
   of the value's type: an argument of another type is an error. (The
@@ -572,21 +577,19 @@ Every type has these seven:
   [comparisons](../runtime/comparison.md) call this method when their two
   operands are of one type, and the method of a value with parts orders
   each pair of parts as those comparisons do.
-* <code>."op =="(<i>other</i>)</code> -- The method `op ==`: whether the value
-  is [equal to _other_ by the intra-type
-  comparison](#the-intra-type-comparisons), as a `boolean`. _other_ must be of
+* `."op =="(other :: Any) :: Boolean` -- Whether the value is [equal to _other_
+  by the intra-type comparison](#the-intra-type-comparisons). _other_ must be of
   the value's type (and of its unit, for a `quant`): an argument of another type
   is an error. The comparisons `==` and `!=` call this method, the second for
   the opposite of what it yields. (There is no method `op !=`.)
-* <code>."op &lt;=>"(<i>other</i>)</code> -- The method `op <=>`, the quaternary
-  compare: how the value and _other_ stand in the
-  [intra-type order](#the-intra-type-comparisons), as a `symbol`: `@"<"` if
-  the value is before _other_, `@"=="` if the two are equal, and `@">"` if
-  the value is after it; and `void` if the two are unordered (which only
-  `float`s and `quant`s can be). _other_ must be as for `op ==`. The
-  answer is `@"=="` exactly when the method `op ==` yields `true`. The
-  comparisons `<`, `<=`, `>`, `>=`, and `<=>` call this method. (There are
-  no methods `op <`, `op <=`, `op >`, or `op >=`.)
+* `."op <=>"(other :: Any) :: Symbol | void` -- The quaternary compare: how the
+  value and _other_ stand in the [intra-type
+  order](#the-intra-type-comparisons), as a `symbol`: `@"<"` if the value is
+  before _other_, `@"=="` if the two are equal, and `@">"` if the value is after
+  it; and `void` if the two are unordered (which only `float`s and `quant`s can
+  be). _other_ must be as for `op ==`. The answer is `@"=="` exactly when the
+  method `op ==` yields `true`. The comparisons `<`, `<=`, `>`, `>=`, and `<=>`
+  call this method. (There are no methods `op <`, `op <=`, `op >`, or `op >=`.)
 
 The methods `op ==` and `op <=>` of an array, a record, or a pickle
 compare each pair of parts as the methods `op :==:` and `op :<=>:` do; those
