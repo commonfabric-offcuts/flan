@@ -2,6 +2,15 @@ Changelog
 ==
 ## Unreleased
 
+* **The `int` limit is portable**: an integer's magnitude is held to 2^19
+  bits (was 2^29), half the 2^20-bit bound on a `bigint` in SpiderMonkey
+  (Firefox) and JavaScriptCore (Safari), so a value within the limits can be
+  held in any major JavaScript engine. `core:implementation`'s
+  `limits[@intBits]` is `524288`, and the FVJ1 guarantee for an integer's
+  state is 2^16 bytes (2^19 bits; was 2^21 bytes). `limits.md` says the
+  limits on values are chosen to be portable across V8, SpiderMonkey, and
+  JavaScriptCore.
+
 * **`final` methods**: a class's method declared `final public m(...)`
   (`static final public` for a static method) is one no class under it may
   define. A class which defines one is an error as the class is made,

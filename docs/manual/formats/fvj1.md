@@ -168,7 +168,8 @@ Section 12 of the wire-format specification has an implementation state how
 large a value it guarantees to encode and decode, by six measures, each with
 a floor. This implementation guarantees exactly the floors, and states one
 further guarantee of its own, for the size of an `int`'s state, which it
-intends for the specification as a seventh measure with the same floor:
+intends for the specification as a seventh measure, with a floor that every
+major JavaScript engine's `bigint` holds:
 
 | Measure | Guarantee |
 |---------|-----------|
@@ -178,7 +179,7 @@ intends for the specification as a seventh measure with the same floor:
 | Length of a byte sequence | 2^24 (16,777,216) bytes |
 | Length of a symbol's key, in code points | 2^10 (1,024) |
 | Depth, in containers | 2^9 (512) |
-| Size of an integer's minimal two's-complement state, in bytes | 2^21 (2,097,152) bytes (2^24 bits) |
+| Size of an integer's minimal two's-complement state, in bytes | 2^16 (65,536) bytes (2^19 bits) |
 
 A program can read these figures as values: `core:implementation`'s
 [`limits[@fvj1]`](../runtime/implementation.md) holds each, by the names

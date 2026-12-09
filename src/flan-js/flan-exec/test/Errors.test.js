@@ -309,7 +309,7 @@ describe('evaluation', () => {
   });
 
   test('an error past a limit is no `Error` and ends the run', () => {
-    const error = FlanRuntimeError.intTooLarge(536870912);
+    const error = FlanRuntimeError.intTooLarge(524288);
 
     expect(ErrorValues.endsRun(error)).toBe(true);
     expect(ErrorValues.carrierOf(error, new IotaFactory())).toBe(error);

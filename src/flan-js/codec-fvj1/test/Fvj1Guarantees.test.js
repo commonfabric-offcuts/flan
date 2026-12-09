@@ -6,7 +6,7 @@ describe('the guarantees', () => {
     name                   | figure
     ${'ARRAY_LENGTH'}      | ${2 ** 24}
     ${'BLOB_LENGTH'}       | ${2 ** 24}
-    ${'INT_BITS'}          | ${2 ** 24}
+    ${'INT_BITS'}          | ${2 ** 19}
     ${'NESTING_DEPTH'}     | ${2 ** 9}
     ${'RECORD_PROPERTIES'} | ${2 ** 14}
     ${'STRING_LENGTH'}     | ${2 ** 24}

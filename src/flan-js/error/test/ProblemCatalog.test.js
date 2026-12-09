@@ -367,8 +367,8 @@ describe('the errors past the limits', () => {
     [() => FlanRuntimeError.cannotWriteTooLong(99), 'WrittenTooLong',
       'Cannot write the value: its text would be more than 99 UTF-16 code'
         + ' units.'],
-    [() => FlanRuntimeError.intTooLarge(536870912), 'IntTooLarge',
-      '`int` too large: more than 536870912 bits.'],
+    [() => FlanRuntimeError.intTooLarge(524288), 'IntTooLarge',
+      '`int` too large: more than 524288 bits.'],
     [() => FlanRuntimeError.textTooLong(99), 'TextTooLong',
       'Text too long: more than 99 UTF-16 code units.']
   ])('%# is a problem the catalog renders, which ends the run',
