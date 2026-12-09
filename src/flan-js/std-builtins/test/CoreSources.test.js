@@ -23,14 +23,14 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('base');
 
     expect([...record.keys()].sort()).toStrictEqual([
-      'Array', 'Base', 'Blob', 'Boolean', 'Breaker', 'Class', 'Error',
+      'Any', 'Array', 'Blob', 'Boolean', 'Breaker', 'Class', 'Error',
       'FileSystem', 'Float', 'Function', 'Hash', 'InputStream', 'Int',
       'Intrinsics', 'Iota', 'Null', 'Object', 'OutputStream', 'Pickle',
       'Quant', 'Record', 'String', 'Symbol', 'Terminal', 'Undefined', 'Value'
     ]);
     expect([...record.values()].every((v) => v instanceof FabricClass))
       .toBe(true);
-    expect(record.getElseNull('Base')).toBe(FabricClass.BASE);
+    expect(record.getElseNull('Any')).toBe(FabricClass.ANY);
     expect(record.getElseNull('Value')).toBe(FabricClass.VALUE);
     expect(record.getElseNull('Object')).toBe(FabricClass.OBJECT);
     expect(record.getElseNull('Int'))
@@ -99,6 +99,6 @@ describe('CoreSources.recordElseNull()', () => {
 
   test('has no other sources', () => {
     expect(CoreSources.recordElseNull('nope', STD)).toBeNull();
-    expect(CoreSources.recordElseNull('Base', STD)).toBeNull();
+    expect(CoreSources.recordElseNull('Any', STD)).toBeNull();
   });
 });

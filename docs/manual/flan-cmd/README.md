@@ -57,7 +57,7 @@ prefix, so the two never clash.
 
 Every program has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports
-of the classes `Base`, `Value`, `Object`, the data types' classes, `Error`,
+of the classes `Any`, `Value`, `Object`, the data types' classes, `Error`,
 and `Function`, so that `x as Float` needs no import. A program given with
 `--eval` (as text, not an AST) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:

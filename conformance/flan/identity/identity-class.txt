@@ -60,11 +60,11 @@ $ fvi --no-read --write-format=compact \
 # A class's class is its metaclass, whose class is `Class` (so `Class`'s
 # class is `metaclass Class`, whose class is `Class`). The classes of objects
 # (`Class` included) are under `Object`; `Object` and `Value` are under
-# `Base`, which has no superclass.
+# `Any`, which has no superclass.
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Class } from core:base; stdout.class.class.class == Class; Class.class.class == Class; Class.class.name; Function.superclass == Object; Class.superclass == Object; [Object.superclass == Base, Value.superclass == Base]; Base.superclass ?? @none'
+  'import { Class } from core:base; stdout.class.class.class == Class; Class.class.class == Class; Class.class.name; Function.superclass == Object; Class.superclass == Object; [Object.superclass == Any, Value.superclass == Any]; Any.superclass ?? @none'
 true
 true
 @"metaclass Class"
@@ -77,20 +77,20 @@ true
 #
 # `instanceof` (the class's method `op instanceof from`) says whether a
 # value's class is the class or a class under it. Every value has a class,
-# so `Base` holds of every value.
+# so `Any` holds of every value.
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Class, InputStream, OutputStream } from core:base; import { json } from core:dataFormats; [iota instanceof Function, stdout instanceof Function, stderr instanceof OutputStream, stdout instanceof InputStream]; [iota instanceof Base, intrinsics instanceof Base, Base instanceof Base, Base instanceof Class, iota instanceof Class]; [1 instanceof Base, iota.iota instanceof Base, json instanceof Base, @Function instanceof Function, @Function instanceof Symbol]'
+  'import { Class, InputStream, OutputStream } from core:base; import { json } from core:dataFormats; [iota instanceof Function, stdout instanceof Function, stderr instanceof OutputStream, stdout instanceof InputStream]; [iota instanceof Any, intrinsics instanceof Any, Any instanceof Any, Any instanceof Class, iota instanceof Class]; [1 instanceof Any, iota.iota instanceof Any, json instanceof Any, @Function instanceof Function, @Function instanceof Symbol]'
 [true,false,true,false]
 [true,true,true,true,false]
 [true,true,true,false,true]
 --
 
-$ fvi --no-read 'Base."op instanceof from"()'
+$ fvi --no-read 'Any."op instanceof from"()'
 --
 stderr:
-program:1:1-27: Method `."op instanceof from"()` takes 1 argument; got 0.
+program:1:1-26: Method `."op instanceof from"()` takes 1 argument; got 0.
 --
 exit 1
 
@@ -100,7 +100,7 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Class } from core:base; [Base == Base, Base == Class, Base :==: Base, Base :<: Class, Base > Class]'
+  'import { Class } from core:base; [Any == Any, Any == Class, Any :==: Any, Any :<: Class, Any > Class]'
 [true,false,true,false,true]
 --
 
@@ -121,7 +121,7 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { base: classes } from core:; classes.type; [classes[@Function] == intrinsics.Function, classes[@Class] == intrinsics.Class, classes[@Base] == intrinsics.Base, classes[@OutputStream] == intrinsics.OutputStream, classes[@InputStream] == intrinsics.InputStream, classes[@Intrinsics] == intrinsics.Intrinsics]'
+  'import { base: classes } from core:; classes.type; [classes[@Function] == intrinsics.Function, classes[@Class] == intrinsics.Class, classes[@Any] == intrinsics.Any, classes[@OutputStream] == intrinsics.OutputStream, classes[@InputStream] == intrinsics.InputStream, classes[@Intrinsics] == intrinsics.Intrinsics]'
 @record
 [true,true,true,true,true,true]
 --

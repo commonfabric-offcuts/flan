@@ -717,7 +717,7 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
   });
 
   test.each([
-    // `Int`, `Value`, and `Base`, reached with no prelude.
+    // `Int`, `Value`, and `Any`, reached with no prelude.
     ['class V extends (1).class.superclass {}', 'it is sealed'],
     ['class V extends (1).class.superclass.superclass {}', 'it is sealed'],
     ['class V extends (1).class {}', 'it is final'],

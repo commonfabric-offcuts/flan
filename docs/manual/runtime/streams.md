@@ -104,7 +104,7 @@ to the standard error
 
 The keyword argument of `printStr`, which it may be given or not, is:
 
-* `style`: A record: the style. Without it, the output is plain.
+* `style? :: Record`: the style. Without it, the output is plain.
 
 In detail:
 

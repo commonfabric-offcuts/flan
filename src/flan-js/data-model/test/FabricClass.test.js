@@ -9,18 +9,18 @@ const aFunction =
   new FabricFunction(new FabricIota(-1n, 'f'), 0, () => null);
 
 describe('FabricClass', () => {
-  test('`Base` is the root, a class named `Base`, numbered -6', () => {
-    const base = FabricClass.BASE;
+  test('`Any` is the root, a class named `Any`, numbered -6', () => {
+    const any = FabricClass.ANY;
 
-    expect(base).toBeInstanceOf(FabricObject);
-    expect(base.typeName).toBe('object');
-    expect(base.classNameString).toBe('Base');
-    expect(base.superclass).toBeNull();
-    expect(base['_model_get superclass']()).toBeNull();
-    expect(base['_model_get name']())
-      .toStrictEqual(new FabricSymbol('Base'));
-    expect(base.iota.sequence).toBe(-6n);
-    expect(base.iota.name).toBe('Base');
+    expect(any).toBeInstanceOf(FabricObject);
+    expect(any.typeName).toBe('object');
+    expect(any.classNameString).toBe('Any');
+    expect(any.superclass).toBeNull();
+    expect(any['_model_get superclass']()).toBeNull();
+    expect(any['_model_get name']())
+      .toStrictEqual(new FabricSymbol('Any'));
+    expect(any.iota.sequence).toBe(-6n);
+    expect(any.iota.name).toBe('Any');
   });
 
   test('`Class` is the class of classes, numbered -7', () => {
@@ -30,18 +30,18 @@ describe('FabricClass', () => {
     expect(cls.superclass).toBe(FabricClass.OBJECT);
     expect(cls['_model_get class']()).toBe(cls.metaclass);
     expect(cls.metaclass['_model_get class']()).toBe(cls);
-    expect(FabricClass.BASE.metaclass['_model_get class']()).toBe(cls);
+    expect(FabricClass.ANY.metaclass['_model_get class']()).toBe(cls);
     expect(cls.className).toBe('metaclass Class');
     expect(cls.iota.sequence).toBe(-7n);
   });
 
   test('each class is the one instance of its metaclass', () => {
-    const { BASE, CLASS, OBJECT, VALUE } = FabricClass;
+    const { ANY, CLASS, OBJECT, VALUE } = FabricClass;
     const intClass = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull('Int'));
     const fnClass  = FabricFunction.CLASS;
 
-    for (const cls of [BASE, CLASS, OBJECT, VALUE, intClass, fnClass]) {
+    for (const cls of [ANY, CLASS, OBJECT, VALUE, intClass, fnClass]) {
       const meta = cls.metaclass;
 
       expect(cls.metaclass).toBe(meta);
@@ -57,8 +57,8 @@ describe('FabricClass', () => {
       expect(() => meta.metaclass).toThrow(FlanInternalError);
     }
 
-    expect(BASE.metaclass.superclass).toBe(CLASS);
-    expect(VALUE.metaclass.superclass).toBe(BASE.metaclass);
+    expect(ANY.metaclass.superclass).toBe(CLASS);
+    expect(VALUE.metaclass.superclass).toBe(ANY.metaclass);
     expect(intClass.metaclass.superclass).toBe(VALUE.metaclass);
     expect(fnClass.metaclass.superclass).toBe(OBJECT.metaclass);
     expect(VALUE.isInstance(intClass)).toBe(false);
@@ -71,7 +71,7 @@ describe('FabricClass', () => {
     const iotaClass = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull('Iota'));
 
-    expect(FabricClass.BASE.metaclass.iota.sequence).toBe(-41n);
+    expect(FabricClass.ANY.metaclass.iota.sequence).toBe(-41n);
     expect(FabricClass.CLASS.metaclass.iota.sequence).toBe(-42n);
     expect(FabricFunction.CLASS.metaclass.iota.sequence).toBe(-43n);
     expect(FabricClass.OBJECT.metaclass.iota.sequence).toBe(-52n);
@@ -84,23 +84,23 @@ describe('FabricClass', () => {
     let error = null;
 
     try {
-      FabricClass.BASE.metaclass['_model_op new']();
+      FabricClass.ANY.metaclass['_model_op new']();
     } catch (e) {
       error = e;
     }
 
     expect(error.problem).toEqual(
-      { name: 'NotConstructable', facts: { class: 'metaclass Base' } });
+      { name: 'NotConstructable', facts: { class: 'metaclass Any' } });
   });
 
-  test('`Value` and `Object` are under `Base`, numbered -25 and -26', () => {
-    const { BASE, OBJECT, VALUE } = FabricClass;
+  test('`Value` and `Object` are under `Any`, numbered -25 and -26', () => {
+    const { ANY, OBJECT, VALUE } = FabricClass;
 
     expect(VALUE.classNameString).toBe('Value');
-    expect(VALUE.superclass).toBe(BASE);
+    expect(VALUE.superclass).toBe(ANY);
     expect(VALUE.iota.sequence).toBe(-25n);
     expect(OBJECT.classNameString).toBe('Object');
-    expect(OBJECT.superclass).toBe(BASE);
+    expect(OBJECT.superclass).toBe(ANY);
     expect(OBJECT.iota.sequence).toBe(-26n);
   });
 
@@ -186,19 +186,19 @@ describe('FabricClass', () => {
   });
 
   test('`isInstance()` follows the superclass chain', () => {
-    const { BASE, CLASS } = FabricClass;
+    const { ANY, CLASS } = FabricClass;
     const fnClass         = FabricFunction.CLASS;
 
     expect(fnClass.isInstance(aFunction)).toBe(true);
-    expect(BASE.isInstance(aFunction)).toBe(true);
+    expect(ANY.isInstance(aFunction)).toBe(true);
     expect(CLASS.isInstance(aFunction)).toBe(false);
     expect(CLASS.isInstance(fnClass)).toBe(true);
-    expect(BASE.isInstance(CLASS)).toBe(true);
+    expect(ANY.isInstance(CLASS)).toBe(true);
     expect(fnClass.isInstance(CLASS)).toBe(false);
   });
 
   test('`isInstance()` covers values which are not objects', () => {
-    const { BASE, OBJECT, VALUE } = FabricClass;
+    const { ANY, OBJECT, VALUE } = FabricClass;
     const intClass  = FabricClass.typeClassForNameElseNull('Int');
     const iotaClass = FabricClass.typeClassForNameElseNull('Iota');
     const one       = new FabricInt(1n);
@@ -206,7 +206,7 @@ describe('FabricClass', () => {
 
     expect(intClass?.isInstance(one)).toBe(true);
     expect(VALUE.isInstance(one)).toBe(true);
-    expect(BASE.isInstance(one)).toBe(true);
+    expect(ANY.isInstance(one)).toBe(true);
     expect(OBJECT.isInstance(one)).toBe(false);
     expect(FabricFunction.CLASS.isInstance(new FabricSymbol('Function')))
       .toBe(false);
@@ -218,14 +218,14 @@ describe('FabricClass', () => {
   });
 
   test('`op instanceof from` gives a `boolean`', () => {
-    expect(FabricClass.BASE['_model_op instanceof from'](aFunction))
+    expect(FabricClass.ANY['_model_op instanceof from'](aFunction))
       .toBe(FabricBoolean.TRUE);
     expect(FabricClass.OBJECT['_model_op instanceof from'](new FabricInt(1n)))
       .toBe(FabricBoolean.FALSE);
   });
 
   test('has no method `isInstance` (`op instanceof from` replaces it)', () => {
-    expect(/** @type {*} */ (FabricClass.BASE)._model_isInstance)
+    expect(/** @type {*} */ (FabricClass.ANY)._model_isInstance)
       .toBeUndefined();
   });
 
@@ -236,12 +236,12 @@ describe('FabricClass', () => {
   });
 
   test('a class is equal only to itself, and ordered by its `iota`', () => {
-    const { BASE, CLASS } = FabricClass;
+    const { ANY, CLASS } = FabricClass;
 
-    expect(BASE.equals(BASE)).toBe(true);
-    expect(BASE.equals(CLASS)).toBe(false);
-    expect(BASE.compare(CLASS)).toBe(1);
-    expect(CLASS.compare(BASE)).toBe(-1);
+    expect(ANY.equals(ANY)).toBe(true);
+    expect(ANY.equals(CLASS)).toBe(false);
+    expect(ANY.compare(CLASS)).toBe(1);
+    expect(CLASS.compare(ANY)).toBe(-1);
   });
 
   test('`op new` of a class with no constructor is not constructable', () => {

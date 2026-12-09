@@ -41,6 +41,11 @@ Changelog
   class's text does not use, `#ident(...)` included, adding a number where
   needed (`new args 2`), so none hides or is hidden by a name of the text.
 
+* **The root class is `Any`, renamed from `Base`**: `Any.name` is `@Any`,
+  its metaclass `metaclass Any`, and the universal prelude and `core:base`
+  bind it as `Any` (the module `core:base` keeps its name). The name reads
+  as a type, for the places types will be named explicitly, such as
+  arguments' types. Its sequence number is unchanged (`-6`).
 * **Every class has a superclass and both constructors**: a class with no
   `extends` is the same as one with `extends Object`, the parser writing
   the reference `Object` as its superclass (found as any name is: the

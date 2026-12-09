@@ -617,9 +617,9 @@ export class FabricIntrinsics extends FabricObject {
     return /** @type {FabricClass} */ (BaseFabricValue.typeClassOf('array'));
   }
 
-  /** @returns {FabricClass} The model method `get Base`: the root class. */
-  ['_model_get Base']() {
-    return FabricClass.BASE;
+  /** @returns {FabricClass} The model method `get Any`: the root class. */
+  ['_model_get Any']() {
+    return FabricClass.ANY;
   }
 
   /**

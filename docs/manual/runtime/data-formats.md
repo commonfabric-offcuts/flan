@@ -102,10 +102,10 @@ of `fvi`'s
 in the form of the [print keyword arguments](#the-print-keyword-arguments).
 The format is not among them: it is the format whose `read` is called.
 
-* `split`: A symbol: `@newlineSeparated`, `@newlineTerminated`,
+* `split? :: Symbol`: `@newlineSeparated`, `@newlineTerminated`,
   `@nullSeparated`, or `@nullTerminated`. Without it: `@newlineSeparated`.
   Only `string`'s `read` takes it, and not with `toEnd: true`.
-* `toEnd`: A boolean. Without it: `false`.
+* `toEnd? :: Boolean`: Without it: `false`.
 
 In detail:
 
@@ -237,8 +237,8 @@ the text itself (so <code>string.parse(<i>blob</i>)</code> decodes a blob); and
 for `flanCode`, it is the program's AST, as from
 [reading Flan code](#reading-flan-code).
 
-The only keyword argument, `path`, optional, is a `string` designating the
-text's source, as a stream's name does: a syntax error in the text is
+The only keyword argument, `path? :: String`, designates the text's
+source, as a stream's name does: a syntax error in the text is
 located in it, under that designation (`text` without it), as one in a
 stream's input is located under the stream's name; and the spans of a
 `flanCode` AST carry it as their `path`.
@@ -279,13 +279,13 @@ The keyword arguments of `write`, each optional, are these, and the
 [style keyword arguments](#the-style-keyword-arguments). The format is not
 among them: it is the format whose `write` is called.
 
-* `layout`: A symbol: `@compact` or `@indented`. Without it:
+* `layout? :: Symbol`: `@compact` or `@indented`. Without it:
   `@indented`.
-* `indent`: An `int` from 1 through 16: the number of spaces per level of
+* `indent? :: Int`: from 1 through 16, the number of spaces per level of
   the indented layout. Without it: `2`.
-* `prefixed`: A boolean: whether to write the format's prefix. Without it:
+* `prefixed? :: Boolean`: whether to write the format's prefix. Without it:
   `false`.
-* `incrementalWrites`: A boolean: whether to write the text as it is made.
+* `incrementalWrites? :: Boolean`: whether to write the text as it is made.
   Without it: `false`.
 
 In detail:
@@ -391,10 +391,10 @@ from another.
 
 The style keyword arguments are two more of `write`'s:
 
-* `palette`: A record: the palette. Without it, the host's palette for the
+* `palette? :: Record`: the palette. Without it, the host's palette for the
   stream, if it has one; else the output is plain.
-* `width`: An `int`, 50 through 10000; or the symbol `@none`. Without it,
-  the host's width for the stream, if it has one; else `@none`.
+* `width? :: Any`: an `int`, 50 through 10000, or the symbol `@none`. Without
+  it, the host's width for the stream, if it has one; else `@none`.
 
 In detail:
 

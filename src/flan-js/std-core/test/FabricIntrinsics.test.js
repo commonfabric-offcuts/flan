@@ -100,9 +100,9 @@ class ThingClass extends FabricClass {
   }
 }
 
-/** The class of `Thing` objects, a subclass of `Base`. */
+/** The class of `Thing` objects, a subclass of `Any`. */
 const THING_CLASS = new ThingClass(
-  new FabricIota(-900n, 'Thing'), 'Thing', FabricClass.BASE);
+  new FabricIota(-900n, 'Thing'), 'Thing', FabricClass.ANY);
 
 /** The objects of {@link THING_CLASS}. */
 class Thing extends FabricObject {
@@ -234,7 +234,7 @@ describe('FabricIntrinsics', () => {
 
       expect(as(five, INT_CLASS)).toBe(five);
       expect(as(thing, THING_CLASS)).toBe(thing);
-      expect(as(thing, FabricClass.BASE)).toBe(thing);
+      expect(as(thing, FabricClass.ANY)).toBe(thing);
     });
 
     test('an inexact conversion is the value\'s side\'s error', () => {

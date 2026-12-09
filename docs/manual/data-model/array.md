@@ -193,14 +193,14 @@ an array's `.type` is `@array`, an array has:
 * `[index]` -- Gets the element at the given zero-based index. An index that is
   negative, at or beyond the length, or at a hole is an error, and so is a key
   that is not an `int`.
-* `."op ?[]"(index)` -- Gets the element at the given index, as `[index]`
-  does, or, where there is none (the index is negative, at or beyond the
-  length, or at a hole), [produces `void`](../flan/evaluation.md#producing-void)
-  rather than failing, so that `??` gives a default. A key that is not an
-  `int` is still an error. A bracket form calls it in place of `op []` where
-  it stands in a position which
-  [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`);
-  it has no syntax of its own.
+* `."op ?[]"(index :: Int) :: Any` -- Gets the element at the given index, as
+  `[index]` does, or, where there is none (the index is negative, at or beyond
+  the length, or at a hole), [produces
+  `void`](../flan/evaluation.md#producing-void) rather than failing, so that
+  `??` gives a default. A key that is not an `int` is still an error. A bracket
+  form calls it in place of `op []` where it stands in a position which [accepts
+  `void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`); it has no
+  syntax of its own.
 * <code><i>value</i> as String</code>, <code><i>value</i> as Blob</code>,
   <code><i>value</i> as Record</code> -- The method `op as`, of one argument,
   which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
@@ -226,42 +226,42 @@ an array's `.type` is `@array`, an array has:
   a non-negative `int` and the end an `int` not less than the start (each
   an error otherwise); see [slices](README.md#methods) for how the ends are
   clamped. A slice of the whole value is the value itself.
-* `.length` -- Gets the length, which includes holes.
-* `.size` -- Gets the count of elements, which _does not_ include holes.
-* `.append(item, ...)` -- Makes an array of this one's elements and holes
-  followed by each argument, in order, as an element. It takes any number of
-  arguments, none included; an array argument is one element, not flattened.
-  A result longer than an array may be (see [limits](../limits.md)) is an
-  error.
-* `.concat(array, ...)` -- Makes an array of this one's elements and holes
-  followed by those of each argument, in order. It takes any number of
-  arguments, none included, each of which must be an array (it converts
-  nothing: a spread's conversion is the syntax's, before the call); a hole
-  stays a hole, and an array within one is an element, not flattened. A
-  result longer
-  than an array may be (see [limits](../limits.md)) is an error.
-* `.filter(function)` -- Makes an array of the elements for which the
-  function, called as `forEach` calls it, yields `true`, in order and with no
-  holes, so that indices are renumbered. Holes are skipped. The function must
-  yield a `boolean`; anything else, `void` included, is an error. Where
-  nothing is left out and there are no holes, the result is this array
-  itself.
-* `.endsWith(item)`, `.endsWithSeq(array)` -- Whether this array ends with
-  an element equal to the given value, or with the elements of the given
-  array (which may not have holes), a `boolean`. A hole matches nothing.
-  Every array ends with `[]`.
-* `.forEach(function)` -- Calls the function once for each element, in order
-  of index, with two arguments: the index (an `int`) and the element. Holes
-  are skipped. It is a call like any other: the function must take two
-  arguments, an escape from it (`break`, `return`, and the like) passes
-  through, and calls made one after another do not deepen the
-  [recursion](../limits.md) the way nested calls do. It
-  [produces `void`](../flan/evaluation.md#producing-void). (An array is
-  immutable, so nothing the function does can change what is visited.)
-* `.keys()` -- Makes an array of the indices of this one's elements, as
-  `int`s, in order; holes are skipped.
-* `.locate(item)`, `.locateLast(item)`, `.locateSeq(array)`,
-  `.locateLastSeq(array)` -- The index of the first or the last element
+* `.length :: Int` -- Gets the length, which includes holes.
+* `.size :: Int` -- Gets the count of elements, which _does not_ include holes.
+* `.append(...items :: [...Any]) :: Array` -- Makes an array of this one's
+  elements and holes followed by each argument, in order, as an element. It
+  takes any number of arguments, none included; an array argument is one
+  element, not flattened. A result longer than an array may be (see
+  [limits](../limits.md)) is an error.
+* `.concat(...arrays :: [...Array]) :: Array` -- Makes an array of this one's
+  elements and holes followed by those of each argument, in order. It takes any
+  number of arguments, none included (it converts nothing: a spread's conversion
+  is the syntax's, before the call); a hole stays a hole, and an array within
+  one is an element, not flattened. A result longer than an array may be (see
+  [limits](../limits.md)) is an error.
+* `.filter(function :: Function) :: Array` -- Makes an array of the elements for
+  which the function, called as `forEach` calls it, yields `true`, in order and
+  with no holes, so that indices are renumbered. Holes are skipped. The function
+  must yield a `boolean`; anything else, `void` included, is an error. Where
+  nothing is left out and there are no holes, the result is this array itself.
+* `.endsWith(item :: Any) :: Boolean`, `.endsWithSeq(array :: Array) :: Boolean`
+  -- Whether this array ends with an element equal to the given value, or with
+  the elements of the given array (which may not have holes). A hole matches
+  nothing. Every array ends with `[]`.
+* `.forEach(function :: Function)` -- Calls the function once for each element,
+  in order of index, with two arguments: the index (an `int`) and the element.
+  Holes are skipped. It is a call like any other: the function must take two
+  arguments, an escape from it (`break`, `return`, and the like) passes through,
+  and calls made one after another do not deepen the [recursion](../limits.md)
+  the way nested calls do. It [produces
+  `void`](../flan/evaluation.md#producing-void). (An array is immutable, so
+  nothing the function does can change what is visited.)
+* `.keys() :: [...Int]` -- Makes an array of the indices of this one's
+  elements, in order; holes are skipped.
+* `.locate(item :: Any, from: ?from :: Int) :: Int`, `.locateLast(item ::
+  Any, from: ?from :: Int) :: Int`, `.locateSeq(array :: Array, from: ?from ::
+  Int) :: Int`, `.locateLastSeq(array :: Array, from: ?from :: Int) :: Int` --
+  The index of the first or the last element
   equal to the given value, or of the first or the last place the elements
   of the given array (which may not have holes) occur in this one, in order
   and with no hole among them; or, where there is none, `void`. Each takes
@@ -270,36 +270,36 @@ an array's `.type` is `@array`, an array has:
   overview gives `from:` and the edge cases. Elements are compared by the
   data model's equality, so a value of another type is simply unequal: the
   `int` `1` is not found looking for the string `"1"`.
-* `.map(function)` -- Makes an array of the results of calling the function
-  as `forEach` does, each result at its element's index. Holes are skipped
-  and stay holes, and a result of `void` makes a hole. (A function's result
-  is `void` only by an explicit `?`, as in `=> ?d[k]`; see
+* `.map(function :: Function) :: Array` -- Makes an array of the results of
+  calling the function as `forEach` does, each result at its element's index.
+  Holes are skipped and stay holes, and a result of `void` makes a hole. (A
+  function's result is `void` only by an explicit `?`, as in `=> ?d[k]`; see
   [producing `void`](../flan/evaluation.md#producing-void).) Where every result
   is the element it was called with, the result is this array itself.
-* `.overlay(array, ...)` -- Makes an array of this one's elements and holes
-  with each argument's elements laid over them at their own indices, in
-  order, so that a later array's element wins over an earlier one's at the
-  same index; an argument's holes lay nothing. The result is as long as the
-  longest of this array and the arguments. It takes any number of arguments,
-  none included, each of which must be an array.
-* `.startsWith(item)`, `.startsWithSeq(array)` -- Whether this array starts
-  with an element equal to the given value, or with the elements of the
-  given array, as `endsWith` and `endsWithSeq` ask of its end.
-* `.with(index, value, ...)` -- Makes an array of this one's elements and
-  holes with the given elements set at their indices. The arguments are
-  pairs, an index (an `int`, not negative) and its element, any number of
-  them, none included; a later pair wins over an earlier one of the same
-  index. An index at or beyond the length lengthens the result, with holes
-  before it. Exactly one argument, an index alone, is that index paired with
-  no element: a hole there, as `.without()` makes. Any other odd number of
-  arguments is an error, as are a negative index and one that would make the
-  result longer than an array may be (see [limits](../limits.md)). (Unlike
-  JavaScript's `Array.prototype.with()`, which takes one pair and fails past
-  the end.)
-* `.without(index, ...)` -- Makes an array of this one's elements and holes
-  with a hole at each given index (each an `int`, not negative). An index at
-  or beyond the length lengthens the result to include it, with holes. It
-  takes any number of arguments, none included.
+* `.overlay(...arrays :: [...Array]) :: Array` -- Makes an array of this one's
+  elements and holes with each argument's elements laid over them at their own
+  indices, in order, so that a later array's element wins over an earlier one's
+  at the same index; an argument's holes lay nothing. The result is as long as
+  the longest of this array and the arguments. It takes any number of arguments,
+  none included.
+* `.startsWith(item :: Any) :: Boolean`, `.startsWithSeq(array :: Array) ::
+  Boolean` -- Whether this array starts with an element equal to the given
+  value, or with the elements of the given array, as `endsWith` and
+  `endsWithSeq` ask of its end.
+* `.with(...pairs :: [...Any]) :: Array` -- Makes an array of this one's
+  elements and holes with the given elements set at their indices. The arguments
+  are pairs, an index (an `int`, not negative) and its element, any number of
+  them, none included; a later pair wins over an earlier one of the same index.
+  An index at or beyond the length lengthens the result, with holes before it.
+  Exactly one argument, an index alone, is that index paired with no element: a
+  hole there, as `.without()` makes. Any other odd number of arguments is an
+  error, as are a negative index and one that would make the result longer than
+  an array may be (see [limits](../limits.md)). (Unlike JavaScript's
+  `Array.prototype.with()`, which takes one pair and fails past the end.)
+* `.without(...indices :: [...Int]) :: Array` -- Makes an array of this one's
+  elements and holes with a hole at each given index (each not negative). An
+  index at or beyond the length lengthens the result to include it, with holes.
+  It takes any number of arguments, none included.
 
 ```
 $ fvi 'it[2]' <<<'["a", "b", "c", "d"]'

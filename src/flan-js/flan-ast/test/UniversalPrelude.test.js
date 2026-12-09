@@ -38,7 +38,7 @@ describe('UniversalPrelude', () => {
   test('names the bases, the data types\' classes, `Error`, and `Function`',
     () => {
       expect(UniversalPrelude.NAMES).toStrictEqual([
-        'Base', 'Value', 'Object',
+        'Any', 'Value', 'Object',
         'Array', 'Blob', 'Boolean', 'Float', 'Hash', 'Int', 'Null', 'Pickle',
         'Quant', 'Record', 'String', 'Symbol', 'Undefined',
         'Error', 'Function'
@@ -61,7 +61,7 @@ describe('UniversalPrelude', () => {
     name              | expected
     ${'Int'}          | ${true}
     ${'Error'}        | ${true}
-    ${'Base'}         | ${true}
+    ${'Any'}         | ${true}
     ${'OutputStream'} | ${false}
     ${'Iota'}         | ${false}
     ${'int'}          | ${false}

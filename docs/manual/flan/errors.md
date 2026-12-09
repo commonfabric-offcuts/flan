@@ -741,8 +741,8 @@ unbound variable:
   what is used from a `core:` source, such as `import { json } from
   core:dataFormats` ``; and for `globals`, ``; import `args`, `argv`, or
   `env` from `cap:` ``.
-  Its problem is `core.problem.UnboundVariable@1 { reference }`, `reference` a
-  string. A program can catch it where it arises as the program runs (from an
+  Its problem is `core.problem.UnboundVariable@1 { reference :: String }`. A
+  program can catch it where it arises as the program runs (from an
   AST made otherwise than by parsing); one found before the program runs is
   not catchable by the program.
 
@@ -775,14 +775,15 @@ evaluated:
   to a variable not declared optional, is
   ``Cannot use an expression which produces `void` as the value of a
   variable not declared with `?`.``
-  Its problem is `core.problem.NotAVariable@1 { reference }`, `reference` a
-  string.
+  Its problem is `core.problem.NotAVariable@1 { reference :: String }`.
 
 ### Runtime error catalog
 
 Each runtime error's problem is one of these, by name: its tag and fields
-(each field's kind, and `?` for one which may be absent), the templates of
-its message, with `<...>` standing for a part filled in from a field, and
+(each field as <code><i>name</i> :: <i>Type</i></code>, the class of its
+values, with `?` after the name for one which may be absent, and
+<code>[...<i>Type</i>]</code> for an array of them), the templates of its
+message, with `<...>` standing for a part filled in from a field, and
 when it is raised. A program reads the fields of an `Error`'s problem (see
 [errors as values](#errors-as-values)); `core:errors`' `messageOf()` renders
 the message.
@@ -887,8 +888,8 @@ Some objects' methods raise several of these, as follows:
 
 #### ArgCount
 
-Problem: `core.problem.ArgCount@1 { callee: symbol, name?: symbol, min: int,
-max?: int, actual: int }`.
+Problem: `core.problem.ArgCount@1 { callee :: Symbol, name? :: Symbol,
+min :: Int, max? :: Int, actual :: Int }`.
 
 * ``Method `.<name>()` takes at least <min> arguments; got <actual>.``
 * ``Method `.<name>()` takes <min> arguments; got <actual>.``
@@ -910,8 +911,8 @@ arguments; got 4. ``
 
 #### ArgHasHole
 
-Problem: `core.problem.ArgHasHole@1 { callee: symbol, name: symbol, index: int,
-hole: int }`.
+Problem: `core.problem.ArgHasHole@1 { callee :: Symbol, name :: Symbol,
+index :: Int, hole :: Int }`.
 
 * ``Argument <index> of `.<name>()` must not have holes; index <hole> is a
   hole.``
@@ -922,8 +923,8 @@ an array's `.locateSeq()` and its kin look for: `[1, 2].locateSeq([1, void])` is
 
 #### ArgNegative
 
-Problem: `core.problem.ArgNegative@1 { callee: symbol, name: symbol, index: int,
-value: int }`.
+Problem: `core.problem.ArgNegative@1 { callee :: Symbol, name :: Symbol,
+index :: Int, value :: Int }`.
 
 * ``Argument <index> of `.<name>()` must not be negative; got `<value>`.``
 
@@ -933,8 +934,8 @@ argument in plain decimal: `intrinsics.emptyArray(-1)` is `` Argument 1 of
 
 #### ArgNotWellFormed
 
-Problem: `core.problem.ArgNotWellFormed@1 { callee: symbol, name: symbol, index:
-int, expected: string, why: string }`.
+Problem: `core.problem.ArgNotWellFormed@1 { callee :: Symbol, name :: Symbol,
+index :: Int, expected :: String, why :: String }`.
 
 * ``Argument <index> of `.<name>()` must be <expected>: <why>``
 
@@ -949,8 +950,8 @@ Argument 2 of `overlayPalette()` must be a palette record: Unknown span kind:
 
 #### ArgOutOfRange
 
-Problem: `core.problem.ArgOutOfRange@1 { callee: symbol, name: symbol, index:
-int, min: int, max: int, value: int }`.
+Problem: `core.problem.ArgOutOfRange@1 { callee :: Symbol, name :: Symbol,
+index :: Int, min :: Int, max :: Int, value :: Int }`.
 
 * ``Argument <index> of `.<name>()` must be from <min> to <max>; got
   `<value>`.``
@@ -963,8 +964,8 @@ is a byte to search a `blob` for: `#0x[01].locate(256)` is `` Argument 1 of
 
 #### ArgWrongClass
 
-Problem: `core.problem.ArgWrongClass@1 { callee: symbol, name: symbol, index:
-int, expectedClass: symbol, type: symbol, class?: symbol }`.
+Problem: `core.problem.ArgWrongClass@1 { callee :: Symbol, name :: Symbol,
+index :: Int, expectedClass :: Symbol, type :: Symbol, class? :: Symbol }`.
 
 * ``Argument <index> of `.<name>()` must be an object of class
   `<expectedClass>`; got a value of type `<type>`.``
@@ -981,8 +982,8 @@ of `forEach`.)
 
 #### ArgWrongType
 
-Problem: `core.problem.ArgWrongType@1 { callee: symbol, name: symbol, index:
-int, expected: symbols, type: symbol }`.
+Problem: `core.problem.ArgWrongType@1 { callee :: Symbol, name :: Symbol,
+index :: Int, expected :: [...Symbol], type :: Symbol }`.
 
 * ``Argument <index> of `.<name>()` must be a value of type `<expected>`; got
   `<type>`.``
@@ -996,8 +997,8 @@ record key given to `.with()` is ``must be a value of type `symbol` or `string`
 
 #### ArgWrongValue
 
-Problem: `core.problem.ArgWrongValue@1 { callee: symbol, name: symbol, index:
-int, expected: string, actual: string }`.
+Problem: `core.problem.ArgWrongValue@1 { callee :: Symbol, name :: Symbol,
+index :: Int, expected :: String, actual :: String }`.
 
 * ``Argument <index> of `.<name>()` must be <expected>; got <actual>.``
 
@@ -1013,7 +1014,7 @@ must be one of three symbols, so `resolvePalette({}, @none)` is `` Argument 2 of
 
 #### ArgsHaveHole
 
-Problem: `core.problem.ArgsHaveHole@1 { index: int }`.
+Problem: `core.problem.ArgsHaveHole@1 { index :: Int }`.
 
 * `Arguments must not have holes; index <index> is a hole.`
 
@@ -1027,8 +1028,8 @@ argument list, `(0, ...[1, void])`.
 
 #### ArgsUnpaired
 
-Problem: `core.problem.ArgsUnpaired@1 { callee: symbol, name: symbol, actual:
-int, single: boolean }`.
+Problem: `core.problem.ArgsUnpaired@1 { callee :: Symbol, name :: Symbol,
+actual :: Int, single :: Boolean }`.
 
 * ``Method `.<name>()` takes an even number of arguments; got <actual>.``
 * ``Method `.<name>()` takes one argument or an even number of them; got
@@ -1043,7 +1044,7 @@ or an even number of them; got 3. ``
 
 #### ArrayTooLong
 
-Problem: `core.problem.ArrayTooLong@1 { max: int }`.
+Problem: `core.problem.ArrayTooLong@1 { max :: Int }`.
 
 * `Array too long: more than <max> elements.`
 
@@ -1054,7 +1055,7 @@ It ends the run (see [errors past the limits](#errors-past-the-limits)).
 
 #### AsSymbolTarget
 
-Problem: `core.problem.AsSymbolTarget@1 { symbol: symbol, class?: symbol }`.
+Problem: `core.problem.AsSymbolTarget@1 { symbol :: Symbol, class? :: Symbol }`.
 
 * ``Cannot use `as` with the symbol `@<symbol>`: write `as <class>`.``
 * ``Cannot use `as` with the symbol `@<symbol>`: `as` takes a class.``
@@ -1066,7 +1067,7 @@ right-hand side.
 
 #### AsTargetNotClass
 
-Problem: `core.problem.AsTargetNotClass@1 { type: symbol, class?: symbol }`.
+Problem: `core.problem.AsTargetNotClass@1 { type :: Symbol, class? :: Symbol }`.
 
 * ``The target of an `as` must be a class; got a value of type `<type>`.``
 * ``The target of an `as` must be a class; got an object of class `<class>`.``
@@ -1076,8 +1077,8 @@ Located at the right-hand side.
 
 #### AsWrongResult
 
-Problem: `core.problem.AsWrongResult@1 { method: symbol, toClass: symbol, type:
-symbol, class?: symbol }`.
+Problem: `core.problem.AsWrongResult@1 { method :: Symbol, toClass :: Symbol,
+type :: Symbol, class? :: Symbol }`.
 
 * ``The method `<method>` converting to class `<toClass>` produced a value of
   type `<type>`.``
@@ -1099,7 +1100,7 @@ columns.
 
 #### BreakerFinished
 
-Problem: `core.problem.BreakerFinished@1 { breaker?: symbol }`.
+Problem: `core.problem.BreakerFinished@1 { breaker? :: Symbol }`.
 
 * `Cannot return: its function call has finished.`
 * ``Cannot `break`: its loop has finished.``
@@ -1118,7 +1119,7 @@ program has finished.``
 
 #### ColorUnknown
 
-Problem: `core.problem.ColorUnknown@1 { subject: symbol, name: symbol }`.
+Problem: `core.problem.ColorUnknown@1 { subject :: Symbol, name :: Symbol }`.
 
 * ``Unknown print color: `<name>`.``
 
@@ -1127,7 +1128,7 @@ An option naming a color which names none. _subject_ is what the options are of
 
 #### ComparedTooDeep
 
-Problem: `core.problem.ComparedTooDeep@1 { max: int }`.
+Problem: `core.problem.ComparedTooDeep@1 { max :: Int }`.
 
 * `Cannot compare the values: nesting too deep: more than <max> levels.`
 
@@ -1140,7 +1141,8 @@ It ends the run (see [errors past the limits](#errors-past-the-limits)).
 
 #### ComparedTypesDiffer
 
-Problem: `core.problem.ComparedTypesDiffer@1 { first: symbol, second: symbol }`.
+Problem: `core.problem.ComparedTypesDiffer@1 { first :: Symbol, second :: Symbol
+}`.
 
 * ``Cannot compare values of different types: `<first>`, `<second>`.``
 
@@ -1160,7 +1162,8 @@ values of any two types.)
 
 #### ComparedUnitsDiffer
 
-Problem: `core.problem.ComparedUnitsDiffer@1 { first: symbol, second: symbol }`.
+Problem: `core.problem.ComparedUnitsDiffer@1 { first :: Symbol, second :: Symbol
+}`.
 
 * ``Cannot compare quants of different units: `<first>`, `<second>`.``
 
@@ -1172,7 +1175,7 @@ whose values are an `int` and a `float` report
 
 #### DefinitionNotEvaluated
 
-Problem: `core.problem.DefinitionNotEvaluated@1 { name: symbol }`.
+Problem: `core.problem.DefinitionNotEvaluated@1 { name :: Symbol }`.
 
 * ``Cannot use `<name>` before its definition is evaluated.``
 
@@ -1191,7 +1194,7 @@ with a divisor of zero: `1 / 0`.
 
 #### FileOpenFailed
 
-Problem: `core.problem.FileOpenFailed@1 { why?: string }`.
+Problem: `core.problem.FileOpenFailed@1 { why? :: String }`.
 
 * `Cannot open file: <why>.`
 * `Cannot open file.`
@@ -1201,7 +1204,8 @@ host's error code (`ENOENT`, say), absent when the host gave none.
 
 #### Fvj1PayloadInvalid
 
-Problem: `core.problem.Fvj1PayloadInvalid@1 { tag: symbol, detail: string }`.
+Problem: `core.problem.Fvj1PayloadInvalid@1 { tag :: Symbol, detail :: String
+}`.
 
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: <detail>``
 
@@ -1212,8 +1216,8 @@ reads it.
 
 #### Fvj1QuantUnitUnsupported
 
-Problem: `core.problem.Fvj1QuantUnitUnsupported@1 { unit: symbol, units: symbols
-}`.
+Problem: `core.problem.Fvj1QuantUnitUnsupported@1 { unit :: Symbol,
+units :: [...Symbol] }`.
 
 * ``Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only
   for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.``
@@ -1223,7 +1227,8 @@ _units_ lists those.
 
 #### Fvj1QuantValueNotInt
 
-Problem: `core.problem.Fvj1QuantValueNotInt@1 { unit: symbol, type: symbol }`.
+Problem: `core.problem.Fvj1QuantValueNotInt@1 { unit :: Symbol, type :: Symbol
+}`.
 
 * ``Cannot write a `quant` with the unit `<unit>` as FVJ1: expected a value of
   type `int`; got `<type>`.``
@@ -1233,7 +1238,7 @@ Writing as FVJ1 a `quant` under one of the standard quant units whose value is a
 
 #### Fvj1TagIsQuantForm
 
-Problem: `core.problem.Fvj1TagIsQuantForm@1 { tag: symbol, unit: symbol }`.
+Problem: `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit :: Symbol }`.
 
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag is FVJ1's form of a
   `quant`, written `#quant[<unit>: <int>]`.``
@@ -1245,7 +1250,7 @@ units](../data-model/quant.md#overview-and-semantics) (`EpochNsec@1`,
 
 #### Fvj1TagIsStandardType
 
-Problem: `core.problem.Fvj1TagIsStandardType@1 { tag: symbol }`.
+Problem: `core.problem.Fvj1TagIsStandardType@1 { tag :: Symbol }`.
 
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with an FVJ1
   standard type.``
@@ -1256,8 +1261,8 @@ another type there (`BigInt@1`, `Bytes@1`, `Hash@1`, `SpecialNumber@1`,
 
 #### GivenFunctionResult
 
-Problem: `core.problem.GivenFunctionResult@1 { method: symbol, expected: string,
-actual: string }`.
+Problem: `core.problem.GivenFunctionResult@1 { method :: Symbol,
+expected :: String, actual :: String }`.
 
 * ``The result of the function given to `.<method>()` must be <expected>; got
   <actual>.``
@@ -1275,7 +1280,7 @@ the function given to `.filter()` must be a `boolean`; got `int`. ``
 
 #### HashAlgorithmUnknown
 
-Problem: `core.problem.HashAlgorithmUnknown@1 { algorithm: symbol }`.
+Problem: `core.problem.HashAlgorithmUnknown@1 { algorithm :: Symbol }`.
 
 * ``Unknown hash algorithm: `<algorithm>`.``
 
@@ -1285,7 +1290,7 @@ defines. _name_ is that string, not the symbol's syntax: `.hash(@md5)` reports
 
 #### IndexIsHole
 
-Problem: `core.problem.IndexIsHole@1 { index: int }`.
+Problem: `core.problem.IndexIsHole@1 { index :: Int }`.
 
 * `Cannot get index <index>: it is a hole.`
 
@@ -1293,7 +1298,7 @@ An in-range array index at which the array has a hole.
 
 #### IndexNotInt
 
-Problem: `core.problem.IndexNotInt@1 { type: symbol }`.
+Problem: `core.problem.IndexNotInt@1 { type :: Symbol }`.
 
 * ``Index must be an `int`; got a value of type `<type>`.``
 
@@ -1301,7 +1306,7 @@ A bracket form on an array, string, or `blob` whose key is not an `int`.
 
 #### IndexOutOfRange
 
-Problem: `core.problem.IndexOutOfRange@1 { index: int, length: int }`.
+Problem: `core.problem.IndexOutOfRange@1 { index :: Int, length :: Int }`.
 
 * `Index <index> out of range (length <length>).`
 
@@ -1313,7 +1318,7 @@ missing key ([`NoSuchKey`](#nosuchkey)).)
 
 #### IntTooLarge
 
-Problem: `core.problem.IntTooLarge@1 { max: int }`.
+Problem: `core.problem.IntTooLarge@1 { max :: Int }`.
 
 * `` `int` too large: more than <max> bits. ``
 
@@ -1325,7 +1330,7 @@ It ends the run (see [errors past the limits](#errors-past-the-limits)).
 
 #### JsonFloatNotWritable
 
-Problem: `core.problem.JsonFloatNotWritable@1 { text: string }`.
+Problem: `core.problem.JsonFloatNotWritable@1 { text :: String }`.
 
 * ``Cannot write the float `<text>` as JSON.``
 
@@ -1342,8 +1347,8 @@ Writing as JSON an array with holes, which JSON has no form for.
 
 #### KeywordMissing
 
-Problem: `core.problem.KeywordMissing@1 { callee: symbol, name?: symbol, key:
-symbol }`.
+Problem: `core.problem.KeywordMissing@1 { callee :: Symbol, name? :: Symbol,
+key :: Symbol }`.
 
 * ``Method `.<name>()` requires the keyword argument `<key>`.``
 * ``Function `<name>` requires the keyword argument `<key>`.``
@@ -1354,8 +1359,8 @@ at the call.
 
 #### KeywordUnknown
 
-Problem: `core.problem.KeywordUnknown@1 { callee: symbol, name?: symbol, key:
-symbol }`.
+Problem: `core.problem.KeywordUnknown@1 { callee :: Symbol, name? :: Symbol,
+key :: Symbol }`.
 
 * ``Method `.<name>()` takes no keyword argument `<key>`.``
 * ``Function `<name>` takes no keyword argument `<key>`.``
@@ -1367,7 +1372,7 @@ Located at the call.
 
 #### NegativeExponent
 
-Problem: `core.problem.NegativeExponent@1 { exponent: int }`.
+Problem: `core.problem.NegativeExponent@1 { exponent :: Int }`.
 
 * ``Exponent must not be negative; got `<exponent>`.``
 
@@ -1376,7 +1381,7 @@ exponent, whose power an `int` cannot hold: `2 ** -1`.
 
 #### NoSuchKey
 
-Problem: `core.problem.NoSuchKey@1 { key: symbol }`.
+Problem: `core.problem.NoSuchKey@1 { key :: Symbol }`.
 
 * ``No such key: `<key>`.``
 
@@ -1384,8 +1389,8 @@ A key not present in the record. _key_ is the key's name.
 
 #### NotAClass
 
-Problem: `core.problem.NotAClass@1 { type: symbol, class?: symbol, operator:
-symbol }`.
+Problem: `core.problem.NotAClass@1 { type :: Symbol, class? :: Symbol,
+operator :: Symbol }`.
 
 * ``Cannot use `<operator>` with a value of type `<type>`: it is not a class.``
 * ``Cannot use `<operator>` with an object of class `<class>`: it is not a
@@ -1402,7 +1407,7 @@ written `."op new"(...)` reports this too.)
 
 #### NotAVariable
 
-Problem: `core.problem.NotAVariable@1 { reference: string }`.
+Problem: `core.problem.NotAVariable@1 { reference :: String }`.
 
 * ``Cannot assign to `<reference>`: it is not a `let` variable.``
 
@@ -1415,7 +1420,7 @@ value of a variable not declared with `?`.``
 
 #### NotCallable
 
-Problem: `core.problem.NotCallable@1 { type: symbol }`.
+Problem: `core.problem.NotCallable@1 { type :: Symbol }`.
 
 * ``Cannot call a value of type `<type>`.``
 
@@ -1425,19 +1430,19 @@ its methods, reported in words for a call. (The same method call written `."op
 
 #### NotConstructable
 
-Problem: `core.problem.NotConstructable@1 { class: symbol }`.
+Problem: `core.problem.NotConstructable@1 { class :: Symbol }`.
 
 * ``Cannot make an instance of class `<class>` with `new`.``
 
 A `new` of a class which makes no instances that way (see
-[construction](../runtime/class.md#construction)): an abstract class (`Base`,
+[construction](../runtime/class.md#construction)): an abstract class (`Any`,
 `Value`, `Object`), a data type's class, a class of objects only the system
 makes, or a metaclass.
 
 #### NotConvertible
 
-Problem: `core.problem.NotConvertible@1 { type: symbol, class?: symbol, toClass:
-symbol }`.
+Problem: `core.problem.NotConvertible@1 { type :: Symbol, class? :: Symbol,
+toClass :: Symbol }`.
 
 * ``Cannot convert a value of type `<type>` to class `<toClass>`.``
 * ``Cannot convert an object of class `<class>` to class `<toClass>`.``
@@ -1453,8 +1458,8 @@ or ``an object of class `<class>` ``, and _target_ is ``class `<class>` ``:
 
 #### NotConvertibleExactly
 
-Problem: `core.problem.NotConvertibleExactly@1 { type: symbol, toType: symbol,
-why: string }`.
+Problem: `core.problem.NotConvertibleExactly@1 { type :: Symbol,
+toType :: Symbol, why :: String }`.
 
 * ``Cannot convert a `<type>` to `<toType>`: <why>.``
 
@@ -1464,20 +1469,20 @@ not hold exactly, to `float`.
 
 #### NotExtendable
 
-Problem: `core.problem.NotExtendable@1 { class: symbol, sealed?: boolean }`.
+Problem: `core.problem.NotExtendable@1 { class :: Symbol, sealed? :: Boolean }`.
 
 * ``Cannot extend class `<class>`: it is final.``
 * ``Cannot extend class `<class>`: it is sealed.``
 
 A class statement's `extends` which gives a class no class may extend (see
 [subclasses](./classes.md#subclasses)): one declared `final`, a built-in class
-but `Object`, or a metaclass, which are final; or `Value` or `Base`, which are
+but `Object`, or a metaclass, which are final; or `Value` or `Any`, which are
 sealed (their subclasses are the built-in ones alone), for which _sealed_ is
 `true`.
 
 #### NotHashable
 
-Problem: `core.problem.NotHashable@1 { type: symbol, algorithm: symbol }`.
+Problem: `core.problem.NotHashable@1 { type :: Symbol, algorithm :: Symbol }`.
 
 * ``Cannot hash a value of type `<type>` with `<algorithm>`.``
 
@@ -1488,7 +1493,7 @@ walk reached, which may be inside the value hashed.
 
 #### NotIndexable
 
-Problem: `core.problem.NotIndexable@1 { type: symbol }`.
+Problem: `core.problem.NotIndexable@1 { type :: Symbol }`.
 
 * ``Cannot index a value of type `<type>`.``
 
@@ -1499,7 +1504,7 @@ instead.)
 
 #### NotSliceable
 
-Problem: `core.problem.NotSliceable@1 { type: symbol }`.
+Problem: `core.problem.NotSliceable@1 { type :: Symbol }`.
 
 * ``Cannot slice a value of type `<type>`.``
 
@@ -1510,8 +1515,8 @@ method (one which is not an array, a string, or a `blob`).
 
 #### NotWellFormed
 
-Problem: `core.problem.NotWellFormed@1 { format?: symbol, message: string,
-path?: string, line?: int, column?: int }`.
+Problem: `core.problem.NotWellFormed@1 { format? :: Symbol, message :: String,
+path? :: String, line? :: Int, column? :: Int }`.
 
 * `<path>:<line>:<column>: <message>`
 * `<line>:<column>: <message>`
@@ -1523,8 +1528,8 @@ errors](#syntax-errors).
 
 #### ObjectLacksMethod
 
-Problem: `core.problem.ObjectLacksMethod@1 { form: symbol, object?: symbol,
-name?: symbol }`.
+Problem: `core.problem.ObjectLacksMethod@1 { form :: Symbol, object? :: Symbol,
+name? :: Symbol }`.
 
 * ``Cannot get `.<name>` of `<object>`: it has no such getter.``
 * ``Cannot call `.<name>()` on `<object>`: it has no such method.``
@@ -1544,8 +1549,8 @@ object which has no method `op ()`. ``, and likewise for the others.
 
 #### OperandTypesDiffer
 
-Problem: `core.problem.OperandTypesDiffer@1 { verb: string, first: symbol,
-second: symbol }`.
+Problem: `core.problem.OperandTypesDiffer@1 { verb :: String, first :: Symbol,
+second :: Symbol }`.
 
 * ``Cannot <verb> values of different types: `<first>`, `<second>`.``
 
@@ -1564,8 +1569,8 @@ reports ``Cannot call `."op +"()` on a value of type `string`.``
 
 #### OptionExcluded
 
-Problem: `core.problem.OptionExcluded@1 { subject: symbol, key: symbol, other:
-string }`.
+Problem: `core.problem.OptionExcluded@1 { subject :: Symbol, key :: Symbol,
+other :: String }`.
 
 * ``Cannot use the print option `<key>` with `<other>`.``
 * ``Cannot use the keyword argument `<key>` with `<other>`.``
@@ -1575,8 +1580,8 @@ as the message writes it (`toEnd: true`).
 
 #### OptionNegative
 
-Problem: `core.problem.OptionNegative@1 { subject: symbol, key: symbol, value:
-int }`.
+Problem: `core.problem.OptionNegative@1 { subject :: Symbol, key :: Symbol,
+value :: Int }`.
 
 * ``Print option `<key>` must not be negative; got `<value>`.``
 * ``Keyword argument `<key>` must not be negative; got `<value>`.``
@@ -1585,8 +1590,8 @@ An option which is a count, given an `int` less than 0.
 
 #### OptionNotForFormat
 
-Problem: `core.problem.OptionNotForFormat@1 { subject: symbol, key: symbol,
-format: symbol }`.
+Problem: `core.problem.OptionNotForFormat@1 { subject :: Symbol, key :: Symbol,
+format :: Symbol }`.
 
 * ``Cannot use the print option `<key>` with the format `<format>`.``
 * ``Cannot use the keyword argument `<key>` with the format `<format>`.``
@@ -1595,8 +1600,8 @@ An option which the format in use does not take.
 
 #### OptionNotWellFormed
 
-Problem: `core.problem.OptionNotWellFormed@1 { subject: symbol, key: symbol,
-expected: string, why: string }`.
+Problem: `core.problem.OptionNotWellFormed@1 { subject :: Symbol, key :: Symbol,
+expected :: String, why :: String }`.
 
 * ``Print option `<key>` must be <expected>: <why>``
 * ``Keyword argument `<key>` must be <expected>: <why>``
@@ -1606,7 +1611,7 @@ what is wrong, a sentence of its own.
 
 #### OptionUnknown
 
-Problem: `core.problem.OptionUnknown@1 { subject: symbol, key: symbol }`.
+Problem: `core.problem.OptionUnknown@1 { subject :: Symbol, key :: Symbol }`.
 
 * ``Unknown print option: `<key>`.``
 * ``Unknown keyword argument: `<key>`.``
@@ -1615,8 +1620,8 @@ An option key which is not one of the options.
 
 #### OptionWrongType
 
-Problem: `core.problem.OptionWrongType@1 { subject: symbol, key: symbol,
-expected: symbols, type: symbol }`.
+Problem: `core.problem.OptionWrongType@1 { subject :: Symbol, key :: Symbol,
+expected :: [...Symbol], type :: Symbol }`.
 
 * ``Print option `<key>` must be a value of type `<expected>`; got `<type>`.``
 * ``Keyword argument `<key>` must be a value of type `<expected>`; got
@@ -1627,8 +1632,8 @@ lists the types the option takes.
 
 #### OptionWrongValue
 
-Problem: `core.problem.OptionWrongValue@1 { subject: symbol, key: symbol,
-expected: string, actual: string }`.
+Problem: `core.problem.OptionWrongValue@1 { subject :: Symbol, key :: Symbol,
+expected :: String, actual :: String }`.
 
 * ``Print option `<key>` must be <expected>; got <actual>.``
 * ``Keyword argument `<key>` must be <expected>; got <actual>.``
@@ -1638,8 +1643,8 @@ _actual_ are the phrases the message reads.
 
 #### PartWrongType
 
-Problem: `core.problem.PartWrongType@1 { part: string, expected: symbols, type:
-symbol }`.
+Problem: `core.problem.PartWrongType@1 { part :: String,
+expected :: [...Symbol], type :: Symbol }`.
 
 * ``<part> must be a value of type `<expected>`; got `<type>`.``
 
@@ -1667,7 +1672,7 @@ value of type `boolean`; got `int`. ``
 
 #### PrintFormatUnknown
 
-Problem: `core.problem.PrintFormatUnknown@1 { name: symbol }`.
+Problem: `core.problem.PrintFormatUnknown@1 { name :: Symbol }`.
 
 * ``Unknown print format: `<name>`.``
 
@@ -1675,7 +1680,7 @@ A print format name which names none.
 
 #### PrintLayoutUnknown
 
-Problem: `core.problem.PrintLayoutUnknown@1 { name: symbol }`.
+Problem: `core.problem.PrintLayoutUnknown@1 { name :: Symbol }`.
 
 * ``Unknown print layout: `<name>`.``
 
@@ -1683,7 +1688,8 @@ A print layout name which names none.
 
 #### QuantUnitNotWritable
 
-Problem: `core.problem.QuantUnitNotWritable@1 { format: symbol, unit: symbol }`.
+Problem: `core.problem.QuantUnitNotWritable@1 { format :: Symbol, unit :: Symbol
+}`.
 
 * ``Cannot write the quant unit `<unit>` as <format>.``
 
@@ -1692,7 +1698,7 @@ errors](#fval1-encoding-errors)).
 
 #### ReadFailed
 
-Problem: `core.problem.ReadFailed@1 { why: string }`.
+Problem: `core.problem.ReadFailed@1 { why :: String }`.
 
 * `Cannot read: <why>.`
 
@@ -1701,7 +1707,7 @@ A tool's own input failing, which the tool names before the message (see [In
 
 #### ReadSplitUnknown
 
-Problem: `core.problem.ReadSplitUnknown@1 { name: symbol }`.
+Problem: `core.problem.ReadSplitUnknown@1 { name :: Symbol }`.
 
 * ``Unknown read split: `<name>`.``
 
@@ -1709,7 +1715,7 @@ A read split name which names none.
 
 #### RecordKeyWrongType
 
-Problem: `core.problem.RecordKeyWrongType@1 { type: symbol }`.
+Problem: `core.problem.RecordKeyWrongType@1 { type :: Symbol }`.
 
 * ``Record key must be a `symbol` or `string`; got a value of type `<type>`.``
 
@@ -1718,7 +1724,7 @@ record's keys are symbols; a string names the key of the same name.)
 
 #### SliceBoundNotInt
 
-Problem: `core.problem.SliceBoundNotInt@1 { bound: symbol, type: symbol }`.
+Problem: `core.problem.SliceBoundNotInt@1 { bound :: Symbol, type :: Symbol }`.
 
 * ``Slice <bound> must be an `int`; got a value of type `<type>`.``
 
@@ -1727,7 +1733,7 @@ Located at that bound.
 
 #### SliceEndBeforeStart
 
-Problem: `core.problem.SliceEndBeforeStart@1 { start: int, end: int }`.
+Problem: `core.problem.SliceEndBeforeStart@1 { start :: Int, end :: Int }`.
 
 * ``Slice end must not be less than its start (`<start>`); got `<end>`.``
 
@@ -1737,7 +1743,7 @@ Located at the end.
 
 #### SliceStartNegative
 
-Problem: `core.problem.SliceStartNegative@1 { start: int }`.
+Problem: `core.problem.SliceStartNegative@1 { start :: Int }`.
 
 * ``Slice start must not be negative; got `<start>`.``
 
@@ -1745,8 +1751,8 @@ A slice whose start is less than `0`. Located at the start.
 
 #### StaticVariableNotInitialized
 
-Problem: `core.problem.StaticVariableNotInitialized@1 { class: symbol, name:
-symbol }`.
+Problem: `core.problem.StaticVariableNotInitialized@1 { class :: Symbol,
+name :: Symbol }`.
 
 * ``Cannot use static variable `<name>` of class `<class>` before it is
   initialized.``
@@ -1757,7 +1763,7 @@ the reference).
 
 #### StreamClosed
 
-Problem: `core.problem.StreamClosed@1 { object?: symbol, kind: symbol }`.
+Problem: `core.problem.StreamClosed@1 { object? :: Symbol, kind :: Symbol }`.
 
 * ``Cannot read from `<object>`: it is closed.``
 * ``Cannot write to `<object>`: it is closed.``
@@ -1768,7 +1774,7 @@ program has [closed](../runtime/streams.md#methods). Located at the method call.
 
 #### StreamReadFailed
 
-Problem: `core.problem.StreamReadFailed@1 { object?: symbol, why: string }`.
+Problem: `core.problem.StreamReadFailed@1 { object? :: Symbol, why :: String }`.
 
 * ``Cannot read from `<object>`: <why>.``
 * `Cannot read from an input stream: <why>.`
@@ -1779,7 +1785,7 @@ the host's error code.
 
 #### SuperLacksMethod
 
-Problem: `core.problem.SuperLacksMethod@1 { class: symbol, name: symbol }`.
+Problem: `core.problem.SuperLacksMethod@1 { class :: Symbol, name :: Symbol }`.
 
 * ``Cannot call `super.<name>`: class `<class>` has no such method.``
 * ``Cannot call `super.<name>()`: class `<class>` has no such method.``
@@ -1791,8 +1797,8 @@ for a getter call.
 
 #### TagNotWritable
 
-Problem: `core.problem.TagNotWritable@1 { format: symbol, kind: symbol, tag:
-symbol }`.
+Problem: `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol,
+tag :: Symbol }`.
 
 * ``Cannot write the <kind> tag `<tag>` as <format>.``
 
@@ -1802,7 +1808,7 @@ encoding errors](#fvj1-encoding-errors)).
 
 #### TemplateHoleCount
 
-Problem: `core.problem.TemplateHoleCount@1 { pieces: int, holes: int }`.
+Problem: `core.problem.TemplateHoleCount@1 { pieces :: Int, holes :: Int }`.
 
 * ``Method `.interpolate()` needs one more piece than holes; got <pieces> and
   <holes>.``
@@ -1815,8 +1821,8 @@ Its other arguments' shapes are checked as any method's are, with ``Argument
 
 #### TemplateKeywordUnknown
 
-Problem: `core.problem.TemplateKeywordUnknown@1 { directive?: symbol, key:
-symbol }`.
+Problem: `core.problem.TemplateKeywordUnknown@1 { directive? :: Symbol,
+key :: Symbol }`.
 
 * ``Template directive `<directive>` takes no keyword argument `<key>`.``
 * ``A template hole without a directive takes no keyword argument `<key>`.``
@@ -1826,7 +1832,7 @@ _directive_ is absent for a hole without one. Located at the hole.
 
 #### TemplateMaxBelowMin
 
-Problem: `core.problem.TemplateMaxBelowMin@1 { min: int, max: int }`.
+Problem: `core.problem.TemplateMaxBelowMin@1 { min :: Int, max :: Int }`.
 
 * ``Keyword argument `maxWidth` must not be less than `minWidth` (`<min>`); got
   `<max>`.``
@@ -1836,8 +1842,8 @@ hole.
 
 #### TemplateQuoteNotString
 
-Problem: `core.problem.TemplateQuoteNotString@1 { type: symbol, class?: symbol
-}`.
+Problem: `core.problem.TemplateQuoteNotString@1 { type :: Symbol,
+class? :: Symbol }`.
 
 * ``Template directive `quote` needs a `string`; got a value of type `<type>`.``
 * ``Template directive `quote` needs a `string`; got an object of class
@@ -1848,7 +1854,7 @@ Located at the hole.
 
 #### TemplateUnknownDirective
 
-Problem: `core.problem.TemplateUnknownDirective@1 { directive: symbol }`.
+Problem: `core.problem.TemplateUnknownDirective@1 { directive :: Symbol }`.
 
 * ``Unknown template directive: `<directive>`.``
 
@@ -1857,7 +1863,7 @@ hole.
 
 #### TextTooLong
 
-Problem: `core.problem.TextTooLong@1 { max: int }`.
+Problem: `core.problem.TextTooLong@1 { max :: Int }`.
 
 * `Text too long: more than <max> UTF-16 code units.`
 
@@ -1868,7 +1874,7 @@ It ends the run (see [errors past the limits](#errors-past-the-limits)).
 
 #### TypeLacksGetter
 
-Problem: `core.problem.TypeLacksGetter@1 { name: symbol, type: symbol }`.
+Problem: `core.problem.TypeLacksGetter@1 { name :: Symbol, type :: Symbol }`.
 
 * ``Cannot get `.<name>` of a value of type `<type>`.``
 
@@ -1883,7 +1889,7 @@ and as a string literal otherwise: `."op []"`.
 
 #### TypeLacksMethod
 
-Problem: `core.problem.TypeLacksMethod@1 { name: symbol, type: symbol }`.
+Problem: `core.problem.TypeLacksMethod@1 { name :: Symbol, type :: Symbol }`.
 
 * ``Cannot call `.<name>()` on a value of type `<type>`.``
 
@@ -1894,7 +1900,7 @@ method is `get length`.)
 
 #### TypeNotWritable
 
-Problem: `core.problem.TypeNotWritable@1 { format: symbol, type: symbol }`.
+Problem: `core.problem.TypeNotWritable@1 { format :: Symbol, type :: Symbol }`.
 
 * ``Cannot write a value of type `<type>` as <format>.``
 
@@ -1904,7 +1910,7 @@ _type_ is `iota` or `object`.
 
 #### UnboundVariable
 
-Problem: `core.problem.UnboundVariable@1 { reference: string }`.
+Problem: `core.problem.UnboundVariable@1 { reference :: String }`.
 
 * ``Unbound variable: `<reference>`.``
 
@@ -1937,7 +1943,7 @@ Printing a string which has an unpaired surrogate.
 
 #### VoidUsed
 
-Problem: `core.problem.VoidUsed@1 { use: string }`.
+Problem: `core.problem.VoidUsed@1 { use :: String }`.
 
 * ``Cannot use an expression which produces `void` as <use>.``
 
@@ -1956,7 +1962,7 @@ arguments: see [`intrinsics`](../runtime/intrinsics.md),
 
 #### WidthUnknown
 
-Problem: `core.problem.WidthUnknown@1 { subject: symbol, name: symbol }`.
+Problem: `core.problem.WidthUnknown@1 { subject :: Symbol, name :: Symbol }`.
 
 * ``Unknown print width: `<name>`.``
 
@@ -1965,7 +1971,7 @@ An option naming a width which names none. _subject_ is what the options are of
 
 #### WrittenTooDeep
 
-Problem: `core.problem.WrittenTooDeep@1 { max: int }`.
+Problem: `core.problem.WrittenTooDeep@1 { max :: Int }`.
 
 * `Cannot write the value: nesting too deep: more than <max> levels.`
 
@@ -1976,7 +1982,7 @@ It ends the run (see [errors past the limits](#errors-past-the-limits)).
 
 #### WrittenTooLong
 
-Problem: `core.problem.WrittenTooLong@1 { max: int }`.
+Problem: `core.problem.WrittenTooLong@1 { max :: Int }`.
 
 * `Cannot write the value: its text would be more than <max> UTF-16 code units.`
 
@@ -2131,20 +2137,19 @@ The [runtime library](../runtime)'s values are errors this way. The [`debug`
 form](../formats/debug.md) writes all of them. The message has a location only
 when it comes from a method call, such as a data format's `write`:
 
-* `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag.
-  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
-  `format: @fval1` and `kind: @pickle`.
+* `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag. Its
+  problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol,
+  tag :: Symbol }`, with `format: @fval1` and `kind: @pickle`.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
-  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
-  `format: @fval1` and `kind: @hash`.
-* `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit.
-  Its problem is `core.problem.QuantUnitNotWritable@1 { format, unit }`, with
-  `format: @fval1`.
-* `` Cannot write a value of type `<type>` as FVAL1. `` -- An
-  [identity-bearing object](../runtime/README.md#identity-bearing-objects),
-  which is not data: _type_ is `iota` or `object`.
-  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
-  `format: @fval1`.
+  Its problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind ::
+  Symbol, tag :: Symbol }`, with `format: @fval1` and `kind: @hash`.
+* `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit. Its
+  problem is `core.problem.QuantUnitNotWritable@1 { format :: Symbol, unit ::
+  Symbol }`, with `format: @fval1`.
+* `` Cannot write a value of type `<type>` as FVAL1. `` -- An [identity-bearing
+  object](../runtime/README.md#identity-bearing-objects), which is not data:
+  _type_ is `iota` or `object`. Its problem is `core.problem.TypeNotWritable@1 {
+  format :: Symbol, type :: Symbol }`, with `format: @fval1`.
 
 ### FVJ1 encoding errors
 
@@ -2155,14 +2160,13 @@ message has a location only when it comes from a method call:
 * `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
   of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
-  this way, and so are the [runtime library](../runtime)'s values.
-  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
-  `format: @fvj1` and `kind: @pickle`.
-* `` Cannot write a value of type `<type>` as FVJ1. `` -- An
-  [identity-bearing object](../runtime/README.md#identity-bearing-objects),
-  as for FVAL1 above.
-  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
-  `format: @fvj1`.
+  this way, and so are the [runtime library](../runtime)'s values. Its problem
+  is `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol, tag ::
+  Symbol }`, with `format: @fvj1` and `kind: @pickle`.
+* `` Cannot write a value of type `<type>` as FVJ1. `` -- An [identity-bearing
+  object](../runtime/README.md#identity-bearing-objects), as for FVAL1 above.
+  Its problem is `core.problem.TypeNotWritable@1 { format :: Symbol, type ::
+  Symbol }`, with `format: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
@@ -2182,12 +2186,12 @@ message has a location only when it comes from a method call:
   (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`),
   which reads back as a `quant` rather than as a pickle. _unit_ is the
   unit whose tag it is.
-  Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag, unit }`.
+  Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit ::
+  Symbol }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
-  outside the [tag syntax](../data-model/README.md#tags), as for
-  FVAL1 above.
-  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
-  `format: @fvj1` and `kind: @hash`.
+  outside the [tag syntax](../data-model/README.md#tags), as for FVAL1 above.
+  Its problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind ::
+  Symbol, tag :: Symbol }`, with `format: @fvj1` and `kind: @hash`.
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only
   for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`. `` -- A
   `quant` whose unit is not one of the standard quant units.
@@ -2228,15 +2232,14 @@ JSON has no form for; nothing is converted (death before confusion). The message
 has a location only when it comes from a method call:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
-  form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
-  `hash`, `pickle` (the [runtime library](../runtime)'s values
-  included), `iota`, and `object`.
-  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
-  `format: @json`.
+  form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`, `hash`,
+  `pickle` (the [runtime library](../runtime)'s values included), `iota`, and
+  `object`. Its problem is `core.problem.TypeNotWritable@1 { format :: Symbol,
+  type :: Symbol }`, with `format: @json`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
-  Its problem is `core.problem.JsonFloatNotWritable@1 { text }`, `text` a
-  string, the float as Flan writes it.
+  Its problem is `core.problem.JsonFloatNotWritable@1 { text :: String }`,
+  `text` the float as Flan writes it.
 * `Cannot write an array with holes as JSON.`
   Its problem is `core.problem.JsonHolesNotWritable@1 {}`.
 
