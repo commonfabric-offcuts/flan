@@ -2,21 +2,35 @@ Runtime library: the implementation
 ===================================
 
 `core:implementation` holds what the implementation running a program says
-of itself, as values a program can read:
+of itself, as values a program can read. Its bindings, as a record's shape:
 
-* `build`: a [`record`](../data-model/record.md) of this build's `name`, a
-  `string` (`"flan-js"`, for the JavaScript implementation), and its
-  `version`, a `string` (the version of the build's packages).
-* `limits`: a `record` of the implementation's [limits](../limits.md), each
-  an `int` but `fvj1`:
+```
+{
+  build :: { name :: String, version :: String },
+  limits :: {
+    arrayLength :: Int, comparisonDepth :: Int,
+    fvj1 :: {
+      arrayLength :: Int, blobLength :: Int, intBits :: Int,
+      nestingDepth :: Int, recordProperties :: Int, stringLength :: Int,
+      symbolLength :: Int
+    },
+    intBits :: Int, nestingDepth :: Int, recursionDepth :: Int,
+    sourceNestingDepth :: Int, stringLength :: Int
+  }
+}
+```
+
+* `build`: this build's `name` (`"flan-js"`, for the JavaScript
+  implementation) and its `version` (the version of the build's packages).
+* `limits`: the implementation's [limits](../limits.md):
   * `arrayLength`: the most elements an array holds, holes counted (see
     [sizes](../limits.md#sizes)).
   * `comparisonDepth`: the most levels of nesting a comparison goes through
     (see [nesting depth](../limits.md#nesting-depth)).
-  * `fvj1`: a `record` of the implementation's FVJ1 guarantees (see
-    [implementation guarantees](../formats/fvj1.md#implementation-guarantees)),
-    each an `int`: how large a value it guarantees to encode and decode as
-    FVJ1, by each measure.
+  * `fvj1`: the implementation's FVJ1 guarantees (see
+    [implementation guarantees](../formats/fvj1.md#implementation-guarantees)):
+    how large a value it guarantees to encode and decode as FVJ1, by each
+    measure.
     * `arrayLength`: an array's length, holes counted, in elements.
     * `blobLength`: a `blob`'s length, in bytes.
     * `intBits`: the bits of an `int`'s minimal two's-complement state.

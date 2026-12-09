@@ -741,8 +741,8 @@ unbound variable:
   what is used from a `core:` source, such as `import { json } from
   core:dataFormats` ``; and for `globals`, ``; import `args`, `argv`, or
   `env` from `cap:` ``.
-  Its problem is `core.problem.UnboundVariable@1 { reference }`, `reference` a
-  string. A program can catch it where it arises as the program runs (from an
+  Its problem is `core.problem.UnboundVariable@1 { reference :: String }`. A
+  program can catch it where it arises as the program runs (from an
   AST made otherwise than by parsing); one found before the program runs is
   not catchable by the program.
 
@@ -775,8 +775,7 @@ evaluated:
   to a variable not declared optional, is
   ``Cannot use an expression which produces `void` as the value of a
   variable not declared with `?`.``
-  Its problem is `core.problem.NotAVariable@1 { reference }`, `reference` a
-  string.
+  Its problem is `core.problem.NotAVariable@1 { reference :: String }`.
 
 ### Runtime error catalog
 
@@ -2138,20 +2137,19 @@ The [runtime library](../runtime)'s values are errors this way. The [`debug`
 form](../formats/debug.md) writes all of them. The message has a location only
 when it comes from a method call, such as a data format's `write`:
 
-* `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag.
-  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
-  `format: @fval1` and `kind: @pickle`.
+* `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag. Its
+  problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol,
+  tag :: Symbol }`, with `format: @fval1` and `kind: @pickle`.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
-  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
-  `format: @fval1` and `kind: @hash`.
-* `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit.
-  Its problem is `core.problem.QuantUnitNotWritable@1 { format, unit }`, with
-  `format: @fval1`.
-* `` Cannot write a value of type `<type>` as FVAL1. `` -- An
-  [identity-bearing object](../runtime/README.md#identity-bearing-objects),
-  which is not data: _type_ is `iota` or `object`.
-  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
-  `format: @fval1`.
+  Its problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind ::
+  Symbol, tag :: Symbol }`, with `format: @fval1` and `kind: @hash`.
+* `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit. Its
+  problem is `core.problem.QuantUnitNotWritable@1 { format :: Symbol, unit ::
+  Symbol }`, with `format: @fval1`.
+* `` Cannot write a value of type `<type>` as FVAL1. `` -- An [identity-bearing
+  object](../runtime/README.md#identity-bearing-objects), which is not data:
+  _type_ is `iota` or `object`. Its problem is `core.problem.TypeNotWritable@1 {
+  format :: Symbol, type :: Symbol }`, with `format: @fval1`.
 
 ### FVJ1 encoding errors
 
@@ -2162,14 +2160,13 @@ message has a location only when it comes from a method call:
 * `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
   of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
-  this way, and so are the [runtime library](../runtime)'s values.
-  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
-  `format: @fvj1` and `kind: @pickle`.
-* `` Cannot write a value of type `<type>` as FVJ1. `` -- An
-  [identity-bearing object](../runtime/README.md#identity-bearing-objects),
-  as for FVAL1 above.
-  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
-  `format: @fvj1`.
+  this way, and so are the [runtime library](../runtime)'s values. Its problem
+  is `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol, tag ::
+  Symbol }`, with `format: @fvj1` and `kind: @pickle`.
+* `` Cannot write a value of type `<type>` as FVJ1. `` -- An [identity-bearing
+  object](../runtime/README.md#identity-bearing-objects), as for FVAL1 above.
+  Its problem is `core.problem.TypeNotWritable@1 { format :: Symbol, type ::
+  Symbol }`, with `format: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
@@ -2189,12 +2186,12 @@ message has a location only when it comes from a method call:
   (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`),
   which reads back as a `quant` rather than as a pickle. _unit_ is the
   unit whose tag it is.
-  Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag, unit }`.
+  Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit ::
+  Symbol }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
-  outside the [tag syntax](../data-model/README.md#tags), as for
-  FVAL1 above.
-  Its problem is `core.problem.TagNotWritable@1 { format, kind, tag }`, with
-  `format: @fvj1` and `kind: @hash`.
+  outside the [tag syntax](../data-model/README.md#tags), as for FVAL1 above.
+  Its problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind ::
+  Symbol, tag :: Symbol }`, with `format: @fvj1` and `kind: @hash`.
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only
   for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`. `` -- A
   `quant` whose unit is not one of the standard quant units.
@@ -2235,15 +2232,14 @@ JSON has no form for; nothing is converted (death before confusion). The message
 has a location only when it comes from a method call:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
-  form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
-  `hash`, `pickle` (the [runtime library](../runtime)'s values
-  included), `iota`, and `object`.
-  Its problem is `core.problem.TypeNotWritable@1 { format, type }`, with
-  `format: @json`.
+  form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`, `hash`,
+  `pickle` (the [runtime library](../runtime)'s values included), `iota`, and
+  `object`. Its problem is `core.problem.TypeNotWritable@1 { format :: Symbol,
+  type :: Symbol }`, with `format: @json`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
-  Its problem is `core.problem.JsonFloatNotWritable@1 { text }`, `text` a
-  string, the float as Flan writes it.
+  Its problem is `core.problem.JsonFloatNotWritable@1 { text :: String }`,
+  `text` the float as Flan writes it.
 * `Cannot write an array with holes as JSON.`
   Its problem is `core.problem.JsonHolesNotWritable@1 {}`.
 
