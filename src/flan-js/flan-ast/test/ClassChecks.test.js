@@ -68,7 +68,8 @@ const desugared = (vars, construct) => {
 
 const cls   = (/** @type {Array<*>} */ vars, /** @type {*} */ construct,
     methods = [], funcs = []) =>
-  Class.of('C', ...desugared(vars, construct), methods, funcs);
+  Class.of('C', ...desugared(vars, construct), methods, funcs, null, false,
+    null, null, ref('Object'));
 
 /**
  * Gets the message of the first problem in a tree.
@@ -252,7 +253,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
    */
   const sCls = (statics, vars = [], methods = [], funcs = []) =>
     Class.of('C', ...desugared(vars, null), methods, funcs, null, false,
-      null, statics);
+      null, statics, ref('Object'));
   const sMethod = (/** @type {string} */ name, /** @type {Array<*>} */ params,
       /** @type {*} */ body = lit(1)) => FunctionNode.of(name, params, body);
 
@@ -408,19 +409,16 @@ describe('ClassChecks.firstOf(), of static members', () => {
         .toBeNull();
     });
 
-    test('finds one reaching nothing', () => {
+    test('passes one its body does not show, as a call of a method the '
+        + 'class may inherit', () => {
       expect(messageOf(sCls(statics, [], [named('m', get('class', 'z'))])))
-        .toBe('Cannot use `class.z`: class `C` has no static method, static '
-          + 'variable, or static helper function `z`.');
+        .toBeNull();
       expect(messageOf(sCls(statics, [], [named('m', call('C', 'z'))])))
-        .toBe('Cannot use `C.z`: class `C` has no static method, static '
-          + 'variable, or static helper function `z`.');
+        .toBeNull();
       expect(messageOf(sCls(statics, [], [named('m', call('class', 'k'))])))
-        .toBe('Cannot use `class.k`: class `C` has no static method, static '
-          + 'variable, or static helper function `k`.');
+        .toBeNull();
       expect(messageOf(cls([], null, [named('m', get('class', 'k'))])))
-        .toBe('Cannot use `class.k`: class `C` has no static method, static '
-          + 'variable, or static helper function `k`.');
+        .toBeNull();
     });
 
     test('passes a reference by a name a nearer declaration hides', () => {
@@ -463,20 +461,19 @@ describe('ClassChecks.firstOf(), of static members', () => {
     test('leaves `class` in a class inside the class to that class', () => {
       const inner = Class.of('D', ...desugared([], null),
         [named('g', get('class', 'j'))],
-        [], null, false, null, withVars([['j', lit(1)]]));
+        [], null, false, null, withVars([['j', lit(1)]]), ref('Object'));
       const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
     });
 
-    test('checks a reference by name in a class inside the class', () => {
+    test('passes a reference by name in a class inside the class', () => {
       const inner = Class.of('D', ...desugared([], null),
-        [named('g', get('C', 'z'))], []);
+        [named('g', get('C', 'z'))], [], null, false, null, null,
+        ref('Object'));
       const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
 
-      expect(messageOf(sCls(statics, [], [named('m', body)])))
-        .toBe('Cannot use `C.z`: class `C` has no static method, static '
-          + 'variable, or static helper function `z`.');
+      expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
     });
   });
 
@@ -531,8 +528,9 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
       () => Class.of('C', [], ctor([param('a')], block([])), [], [], null,
         false, null, null, ref('A')),
       'The constructor does not call `super(...)`.'],
-    ['a constructor of a class with no `extends` which calls none',
-      () => Class.of('C', [], ctor([], block([])), [], []),
+    ['a constructor of a class extending `Object` which calls none',
+      () => Class.of('C', [], ctor([], block([])), [], [], null, false, null,
+        null, ref('Object')),
       'The constructor does not call `super(...)`.'],
     ['a call on one path only',
       () => sub([], ctor([param('a')],

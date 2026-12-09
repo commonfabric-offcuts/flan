@@ -124,9 +124,7 @@ export class FreeVariables {
         // the class statement; in its code, `super` is bound too (to its
         // superclass, which `ClassChecks` says what of the class's code may
         // use, and how).
-        if (node.superclass !== null) {
-          this.#add(node.superclass);
-        }
+        this.#add(node.superclass);
 
         const inner = new FreeVariables();
         const bound = new Set([Class.THIS_NAME, Class.KEYWORD, Class.SUPER_NAME,

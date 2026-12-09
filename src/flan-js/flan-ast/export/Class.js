@@ -37,8 +37,10 @@ import { Function as FunctionNode } from '#x/Function';
 /**
  * A class statement, per the manual's page on Flan classes:
  * `class <name> { <members> }` or `class <name> extends <superclass> {
- * <members> }`, which defines a class, under `Object` or under the class
- * its superclass expression (`superclass`) gives, and binds its name, as a
+ * <members> }`, which defines a class, under the class its superclass
+ * expression (`superclass`) gives (which the parser makes a reference to
+ * `Object`, bound as any name is, for a class with no `extends`), and
+ * binds its name, as a
  * function statement binds a function's: it stands among a block's
  * `funcs`, so that the classes and functions of one run may refer to each
  * other. Its members:
@@ -82,12 +84,12 @@ import { Function as FunctionNode } from '#x/Function';
  * its static constructor, among other things) is `ClassChecks`'s.
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { name, doc?, final?,
- * superclass?, instanceVars?, instanceConstructor, instanceMethods?,
+ * superclass, instanceVars?, instanceConstructor, instanceMethods?,
  * instanceFuncs?, staticVars?, staticConstructor, staticMethods?,
  * staticFuncs? }` (see the manual's page on Flan AST types), whose `name`
  * is a `symbol`; whose `final`, the `boolean` `true`, is there only for a
- * class declared `final`; whose `superclass` is an expression, there only
- * for a class declared with `extends`; whose `instanceVars` and
+ * class declared `final`; whose `superclass` is an expression; whose
+ * `instanceVars` and
  * `staticVars` are records `{ name, opt?, doc? }`; and whose lists are
  * there only if not empty. Make one with {@link Class.of}.
  */
@@ -117,7 +119,7 @@ export class Class extends FabricPickle {
   #doc;
 
   /**
-   * @type {?FlanExpression} The superclass expression, or `null` for none.
+   * @type {FlanExpression} The superclass expression.
    */
   #superclass;
 
@@ -149,8 +151,9 @@ export class Class extends FabricPickle {
    * @param {?string} [doc] The doc comment's text, or `null` for none.
    * @param {?ClassStatics} [statics] The static members, or `null` (the
    *   default) for none (and a static constructor with an empty body).
-   * @param {?FlanExpression} [superclass] The superclass expression, or
-   *   `null` (the default) for none.
+   * @param {?FlanExpression} [superclass] The superclass expression, which
+   *   must be given (a class's superclass is required), though the argument
+   *   comes after optional ones.
    */
   constructor(name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
@@ -172,9 +175,9 @@ export class Class extends FabricPickle {
       throw FlanArgError.mustBe('doc', 'string|null');
     } else if ((statics !== null) && (typeof statics !== 'object')) {
       throw FlanArgError.mustBe('statics', 'object|null');
-    } else if ((superclass !== null)
-        && (typeof (/** @type {*} */ (superclass)).kind !== 'string')) {
-      throw FlanArgError.mustBe('superclass', 'expression|null');
+    } else if ((superclass === null)
+        || (typeof (/** @type {*} */ (superclass)).kind !== 'string')) {
+      throw FlanArgError.mustBe('superclass', 'expression');
     }
 
     const {
@@ -214,11 +217,9 @@ export class Class extends FabricPickle {
       fields.push(['final', FabricBoolean.TRUE]);
     }
 
-    if (superclass !== null) {
-      fields.push(['superclass',
-        /** @type {import('@this/data-model').BaseFabricValue} */ (
-          /** @type {*} */ (superclass))]);
-    }
+    fields.push(['superclass',
+      /** @type {import('@this/data-model').BaseFabricValue} */ (
+        /** @type {*} */ (superclass))]);
 
     if (theVars.length !== 0) {
       fields.push(['instanceVars', Class.#varsValueOf(theVars)]);
@@ -348,10 +349,7 @@ export class Class extends FabricPickle {
     return this.#staticVars;
   }
 
-  /**
-   * @returns {?FlanExpression} The superclass expression, or `null` for none
-   * (a class under `Object`).
-   */
+  /** @returns {FlanExpression} The superclass expression. */
   get superclass() {
     return this.#superclass;
   }
@@ -441,8 +439,9 @@ export class Class extends FabricPickle {
    * @param {?string} [doc] The doc comment's text, or `null` for none.
    * @param {?ClassStatics} [statics] The static members, or `null` (the
    *   default) for none (and a static constructor with an empty body).
-   * @param {?FlanExpression} [superclass] The superclass expression, or
-   *   `null` (the default) for none.
+   * @param {?FlanExpression} [superclass] The superclass expression, which
+   *   must be given (a class's superclass is required), though the argument
+   *   comes after optional ones.
    * @returns {Class} The node.
    */
   static of(name, instanceVars, instanceConstructor, instanceMethods,

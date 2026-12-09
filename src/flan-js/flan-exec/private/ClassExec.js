@@ -81,13 +81,14 @@ import { Variable } from '#x/Variable';
  * variables' slots and its static helper functions, for its code's
  * references to its private state (see `ClassStateExec`).
  *
- * A class with a superclass (an `extends`) evaluates its superclass
- * expression as the class is made, in the scope of its run, where the
- * run's definitions after it are not yet evaluated (see `FuncsExec`); the
- * value is the superclass, which is `Object` or a class of a class
- * statement, not `final`. Its code's environments bind `super` to the
- * superclass. The class's tables are flat (see `FabricUserClass`): its
- * static methods are the superclass's, made for the class, and its own.
+ * A class evaluates its superclass expression (which the parser makes a
+ * reference to `Object` for a class with no `extends`) as the class is
+ * made, in the scope of its run, where the run's definitions after it are
+ * not yet evaluated (see `FuncsExec`); the value is the superclass, which
+ * is `Object` or a class of a class statement, not `final`. Its code's
+ * environments bind `super` to the superclass (where the code uses it). The
+ * class's tables are flat (see `FabricUserClass`): its static methods are
+ * the superclass's, made for the class, and its own.
  *
  * Making an object: a fresh `FabricUserObject`, with an `iota` from the
  * class's vat; for each class from the topmost one defined by a class
@@ -160,10 +161,7 @@ export class ClassExec {
    */
   #usesClass;
 
-  /**
-   * @type {?ExpressionExec} The superclass expression, or `null` for a
-   * class with none.
-   */
+  /** @type {ExpressionExec} The superclass expression. */
   #superclass;
 
   /**
@@ -189,18 +187,16 @@ export class ClassExec {
    * @param {ReadonlyArray<FunctionExec>} helpers The helper functions.
    * @param {boolean} isFinal Whether the class is declared `final`.
    * @param {?FlanSpan} span The span, or `null` for none.
+   * @param {ExpressionExec} superclass The superclass expression.
    * @param {?StaticsExec} [statics] The static members, or `null` (the
    *   default) for none.
    * @param {boolean} [usesClass] Whether its objects' code makes class-side
    *   references (`class.<name>`); `false` by default.
-   * @param {?ExpressionExec} [superclass] The superclass expression, or
-   *   `null` (the default) for none.
    * @param {boolean} [usesSuper] Whether its code refers to `super`;
    *   `false` by default.
    */
   constructor(name, vars, simple, construct, methods, helpers, isFinal, span,
-      statics = null, usesClass = false, superclass = null,
-      usesSuper = false) {
+      superclass, statics = null, usesClass = false, usesSuper = false) {
     this.#name      = name;
     this.#vars      = Object.freeze([...vars]);
     this.#simple    = simple;
@@ -230,23 +226,21 @@ export class ClassExec {
 
   /**
    * @returns {boolean} Whether the class has a static side to set up once it
-   * is made (see {@link #setUpClassSide}): static variables, a static
-   * constructor, static methods, or static helper functions.
+   * is made (see {@link #setUpClassSide}), which every class has: its
+   * static methods include those it inherits, which only its superclass's
+   * value says.
    */
   get hasClassSide() {
-    return (this.#staticVars.length !== 0)
-      || (this.#staticConstruct !== null)
-      || (this.#staticMethods.length !== 0)
-      || (this.#staticHelpers !== null)
-      || (this.#superclass !== null);
+    return true;
   }
 
   /**
    * @returns {boolean} Whether the class has a superclass expression, which
-   * is evaluated as the class is made (see {@link #makeFunction}).
+   * is evaluated as the class is made (see {@link #makeFunction}): every
+   * class has one.
    */
   get hasSuperclass() {
-    return this.#superclass !== null;
+    return true;
   }
 
   /** @returns {string} The class's name. */
@@ -277,9 +271,8 @@ export class ClassExec {
       throw FlanArgError.mustBe('env', 'an environment of a vat');
     }
 
-    const superclass = (this.#superclass === null)
-      ? FabricClass.OBJECT
-      : this.#superclassOf(/** @type {Environment} */ (scope.env ?? env));
+    const superclass =
+      this.#superclassOf(/** @type {Environment} */ (scope.env ?? env));
     const self = this;
     /** @type {?FabricUserClass} */
     let   cls  = null;
@@ -549,12 +542,10 @@ export class ClassExec {
       init.execute(env);
     }
 
-    if (superclass instanceof FabricUserClass) {
-      try {
-        ClassExec.superConstruct(obj, superclass, [], ClassExec.#NO_KEYWORDS);
-      } catch (e) {
-        throw FlanRuntimeError.withSpan(e, simple.superSpan);
-      }
+    try {
+      ClassExec.superConstruct(obj, superclass, [], ClassExec.#NO_KEYWORDS);
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, simple.superSpan);
     }
 
     for (const set of simple.post) {

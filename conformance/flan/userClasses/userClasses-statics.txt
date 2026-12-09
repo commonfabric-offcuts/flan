@@ -69,6 +69,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticVars: [ { name: @k } ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -111,6 +112,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticVars: [ { name: @k } ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -147,6 +149,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticVars: [ { name: @k } ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -197,6 +200,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticVars: [ { name: @k } ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -241,6 +245,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticVars: [ { name: @k } ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -271,6 +276,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticVars: [ { name: @k } ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -311,6 +317,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticVars: [ { name: @k } ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -360,6 +367,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticVars: [ { name: @k } ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -390,6 +398,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         staticVars: [
@@ -408,6 +417,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticConstructor: #core.flan.ast.Function@1 {
           params: [ { name: @a, kind: @required } ],
@@ -426,6 +436,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] } },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         staticVars: [ { name: @k } ]
@@ -576,17 +587,23 @@ program:1:36-38: Cannot get `.k` of `P`: it has no such getter.
 --
 exit 1
 
-$ flan --eval 'class P { static const k = 1; public m() => P.z }'
+#
+# A reference the class's body does not show is the call as written, of a
+# method the class may inherit; one which reaches none is an error only
+# when it is made.
+#
+
+$ flan --eval 'class P { static const k = 1; public m() => P.z }; => new P().m()'
 --
 stderr:
-program:1:45: Cannot use `P.z`: class `P` has no static method, static variable, or static helper function `z`.
+program:1:45-47: Cannot get `.z` of `P`: it has no such getter.
 --
 exit 1
 
-$ flan --eval 'class P { static const k = 1; public m() => class.k(1) }'
+$ flan --eval 'class P { static const k = 1; public m() => class.k(1) }; => new P().m()'
 --
 stderr:
-program:1:45: Cannot use `class.k`: class `P` has no static method, static variable, or static helper function `k`.
+program:1:45-54: Cannot call `.k()` on `P`: it has no such method.
 --
 exit 1
 
@@ -821,7 +838,10 @@ $ flan --debug-ast --eval 'class P { static const a = 1; static const b; static 
           {
             name: @b
           }
-        ]
+        ],
+        superclass: #core.flan.ast.VarRef@1 {
+          name: @Object
+        }
       }
     ],
     span: {
@@ -830,6 +850,17 @@ $ flan --debug-ast --eval 'class P { static const a = 1; static const b; static 
     },
     statements: []
   },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        }
+      ],
+      source: "core:base"
+    }
+  ],
   span: {
     length: 64,
     path: "program",
@@ -1049,17 +1080,17 @@ program:1:52: Cannot use `class.k` in the class's static code.
 --
 exit 1
 
-$ flan --eval 'class A { static const k = 1; public f() => class.z }'
+$ flan --eval 'class A { static const k = 1; public f() => class.z }; => new A().f()'
 --
 stderr:
-program:1:45: Cannot use `class.z`: class `A` has no static method, static variable, or static helper function `z`.
+program:1:45-51: Cannot get `.z` of `A`: it has no such getter.
 --
 exit 1
 
-$ flan --eval 'class A { public f() => class.k }'
+$ flan --eval 'class A { public f() => class.k }; => new A().f()'
 --
 stderr:
-program:1:25: Cannot use `class.k`: class `A` has no static method, static variable, or static helper function `k`.
+program:1:25-31: Cannot get `.k` of `A`: it has no such getter.
 --
 exit 1
 
@@ -1129,10 +1160,6 @@ exit 1
 
 $ flan sideRefUnknown.fval1
 --
-stderr:
-sideRefUnknown.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `P.z`: class `P` has no static method, static variable, or static helper function `z`.
---
-exit 1
 
 $ flan staticBlocks.fval1
 4

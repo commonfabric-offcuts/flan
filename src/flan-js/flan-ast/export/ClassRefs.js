@@ -19,14 +19,13 @@ import { Class } from '#x/Class';
  */
 
 /**
- * @typedef {'method'|'variable'|'helper'|'helperCall'|'unknown'}
- *   ClassRefKind
+ * @typedef {'method'|'variable'|'helper'|'helperCall'} ClassRefKind
  * What a reference to a class in its own code reaches: a method of the
  * class object (`method`), which the call is, as written; a static
  * variable's value (`variable`) or a static helper function (`helper`), in
- * place of a getter call the class object has no method for; a call of a
- * static helper function with the call's arguments (`helperCall`), in place
- * of a method call likewise; or nothing (`unknown`), which is an error.
+ * place of a getter call the class object has no method for; or a call of
+ * a static helper function with the call's arguments (`helperCall`), in
+ * place of a method call likewise.
  */
 
 /**
@@ -54,14 +53,14 @@ import { Class } from '#x/Class';
  * * A method call, `<C>.m(...)`, for which the class object has no method,
  *   calls the static helper function `m`.
  * * A call of an operator's method (`op ...`) is that call, as written.
- * * Anything else reaches nothing, which is an error (`ClassChecks`'s);
- *   but in a class with an `extends`, whose static methods it may inherit
- *   (which its body does not show), it is the call as written, of a method
- *   the class object may have.
+ * * Anything else is the call as written, of a method the class object may
+ *   have: it may inherit static methods (which its body does not show) from
+ *   its superclass, whose value only evaluation says, so a call which
+ *   reaches no method is an error only when it is made.
  *
  * So a getter the class defines wins over its state of the same name. Both
- * `ClassChecks` (which reports what reaches nothing, and the rules of where
- * `class` may be written) and the translation to executable form (which
+ * `ClassChecks` (which reports the rules of where `class` may be
+ * written) and the translation to executable form (which
  * makes what reaches the state) resolve references here, so that they
  * agree.
  */
@@ -186,10 +185,6 @@ export class ClassRefs {
     const staticMeths = new Set(node.staticMethods.map((m) =>
       /** @type {string} */ (m.name)));
     const classMeths  = ClassRefs.classMethodNames();
-    // In a class with an `extends`, a call of a method its body does not
-    // show is of one it may inherit: the call as written. (`Object`, the
-    // superclass of a class with none, has no static methods.)
-    const unknown     = (node.superclass === null) ? 'unknown' : 'method';
     // A member named like the class hides the class's name in its code.
     const nameHidden  = node.instanceVars.some((v) => v.name === name)
       || node.instanceFuncs.some((f) => f.name === name)
@@ -237,14 +232,12 @@ export class ClassRefs {
           return { viaKeyword, kind: 'helper', member };
         }
 
-        return (unknown === 'method')
-          ? { viaKeyword, kind: 'method', member: method }
-          : { viaKeyword, kind: 'unknown', member };
+        return { viaKeyword, kind: 'method', member: method };
       } else if (staticFuncs.has(method)) {
         return { viaKeyword, kind: 'helperCall', member: method };
       }
 
-      return { viaKeyword, kind: unknown, member: method };
+      return { viaKeyword, kind: 'method', member: method };
     };
   }
 
@@ -273,8 +266,7 @@ export class ClassRefs {
       AstWalk.firstOf(part, null, new Set(), null, (n, at_unused, shadow) => {
         const ref = resolve(n, /** @type {Set<string>} */ (shadow));
 
-        if ((ref !== null) && (ref.kind !== 'method')
-            && (ref.kind !== 'unknown')) {
+        if ((ref !== null) && (ref.kind !== 'method')) {
           result.set(n, ref);
         }
 

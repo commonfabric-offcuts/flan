@@ -289,9 +289,11 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   `class.x` to the static variable or static helper function `x`, and
   `class.m(...)` to a call of the static helper function `m`. The node
   stays the call either way; the resolution is the translation's.
+* A class statement with no `extends` is one with `extends Object`: its
+  superclass is the reference `Object`, found as any name is.
 * In a class's code, `super(args)` is the call of `op new` on a reference
-  to the variable `super` (bound, in the class's code, to its superclass,
-  `Object` for a class with no `extends`), as `new C(args)` is on `C`; on
+  to the variable `super` (bound, in the class's code, to its superclass),
+  as `new C(args)` is on `C`; on
   `super`, it runs the superclass's construction on the object being made,
   rather than making a new one. `super.x` and `super.m(...)` are the getter
   call and method call on the same reference, which call the superclass's

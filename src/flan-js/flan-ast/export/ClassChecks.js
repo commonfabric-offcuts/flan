@@ -488,12 +488,7 @@ export class ClassChecks {
               }
             }
 
-            return (ref.kind === 'unknown')
-              ? problem(`Cannot use \`${shown}\`: class \`${node.name}\` `
-                + 'has no static method, static variable, or static helper '
-                + `function \`${IdentifierUtil.nameTextOf(ref.member)}\`.`,
-              n.span ?? where, nAt)
-              : null;
+            return null;
           } else if ((n.kind !== 'varRef') && (n.kind !== 'varSet')) {
             return null;
           } else if (shadow.has(n.name)) {

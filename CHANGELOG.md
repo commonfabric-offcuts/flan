@@ -3,18 +3,25 @@ Changelog
 ## Unreleased
 
 * **Every class has a superclass and both constructors**: a class with no
-  `extends` is the same as one with `extends Object`, so `super.<name>`
-  (reaching the methods every object has) and `super(...)` are allowed in
-  it; ``Cannot use `super` in a class with no superclass.`` is gone. A
+  `extends` is the same as one with `extends Object`, the parser writing
+  the reference `Object` as its superclass (found as any name is: the
+  universal prelude's `Object`, unless the program binds the name
+  otherwise), so `super.<name>` and `super(...)` are allowed in it;
+  ``Cannot use `super` in a class with no superclass.`` is gone. As the
+  parser cannot know what a class inherits, a class-side reference to a
+  name its body does not show is the call as written in every class, and
+  ``Cannot use `<target>.<name>`: class `<class>` has no static method,
+  static variable, or static helper function `<name>`.`` is gone: such a
+  call which reaches no method is an error when it is made. A
   constructor which calls no `super(...)` calls `super()`, with no
   arguments, after the initializers (Java's rule), so a subclass's
   `constructor` need not write it; ``The constructor does not call
   `super(...)`.`` remains only for ASTs read as data. A class with no
   `constructor` has one which passes all of `new`'s arguments to
   `super(...)`. The parser writes these into the AST, which now always has
-  `instanceConstructor` (calling `super(...)` exactly once on every path)
-  and `staticConstructor` (with an empty body if there is nothing to run):
-  both fields are required in an AST read as data. `new` of a class with no
+  `superclass`, `instanceConstructor` (calling `super(...)` exactly once on
+  every path), and `staticConstructor` (with an empty body if there is
+  nothing to run): all three fields are required in an AST read as data. `new` of a class with no
   `constructor`, given a keyword argument, now says ``Method `."op new"()`
   takes no keyword argument `<key>`.`` (it said ``... takes 0 arguments;
   got 0.``).

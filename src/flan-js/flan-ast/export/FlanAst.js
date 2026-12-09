@@ -202,9 +202,7 @@ export class FlanAst {
             staticMethods:     /** @type {*} */ (mapAll(node.staticMethods)),
             staticFuncs:       /** @type {*} */ (mapAll(node.staticFuncs))
           },
-          (node.superclass === null)
-            ? null
-            : /** @type {*} */ (map(node.superclass)));
+          /** @type {*} */ (map(node.superclass)));
       }
 
       case 'function': {

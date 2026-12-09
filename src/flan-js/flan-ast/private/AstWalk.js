@@ -134,9 +134,7 @@ export class AstWalk {
       case 'class': {
         // Its superclass expression is outside its code, in the scope
         // around the class statement.
-        const superGot = (node.superclass === null)
-          ? null
-          : walk(node.superclass, shadow, 'superclass');
+        const superGot = walk(node.superclass, shadow, 'superclass');
 
         if (superGot !== null) {
           return superGot;

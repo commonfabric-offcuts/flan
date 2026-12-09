@@ -671,6 +671,9 @@ $ flan --debug-ast small.flan
             statements: []
           },
           params: []
+        },
+        superclass: #core.flan.ast.VarRef@1 {
+          name: @Object
         }
       },
       #core.flan.ast.Class@1 {
@@ -760,6 +763,17 @@ $ flan --debug-ast small.flan
     },
     statements: []
   },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        }
+      ],
+      source: "core:base"
+    }
+  ],
   span: {
     length: 94,
     path: "small.flan",
@@ -790,6 +804,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceVars: [ { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [ { kind: @required, name: @x } ],
@@ -851,6 +866,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [],
           expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
@@ -878,6 +894,7 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceMethods: [
           #core.flan.ast.Function@1 {

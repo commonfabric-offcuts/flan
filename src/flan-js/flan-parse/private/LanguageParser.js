@@ -2991,7 +2991,10 @@ export class LanguageParser extends LanguageValueParser {
     this.#declared.set(name, LanguageParser.#CLASS_DECLARATION);
     this._prot_endAtLineBreaks();
 
-    const superclass = this.#parseExtendsElseNull();
+    // With no `extends`, the superclass is a reference to `Object`, bound
+    // as any name is.
+    const superclass = this.#parseExtendsElseNull()
+      ?? VarRef.of(LanguageParser.#OBJECT_NAME, null);
 
     this._prot_expectPunctuation('{');
 
@@ -5319,6 +5322,12 @@ export class LanguageParser extends LanguageValueParser {
    * #PASS_ARGS_NAME}.
    */
   static #PASS_KEYWORDS_NAME = 'new keywords';
+
+  /**
+   * @type {string} The name a class with no `extends` has as its superclass
+   * expression, a reference to it.
+   */
+  static #OBJECT_NAME = 'Object';
 
   /** @type {string} The key of a template hole's record for its keywords. */
   static #HOLE_KEYWORDS = 'keywords';

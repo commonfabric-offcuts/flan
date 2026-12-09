@@ -732,14 +732,12 @@ export class Translator {
       !((simple !== null) && (part === ctor))
         && FreeVariables.of(part).includes(Class.SUPER_NAME));
 
-    // A class with a superclass expression: the expression, evaluated as
-    // the class statement is.
-    const superclass = (node.superclass === null)
-      ? null
-      : this.translateExpression(/** @type {*} */ (node.superclass), path);
+    // The superclass expression, evaluated as the class statement is.
+    const superclass =
+      this.translateExpression(/** @type {*} */ (node.superclass), path);
 
     return new ClassExec(node.name, vars, simpleExec, construct, methods,
-      helpers, node.isFinal, span, statics, usesClass, superclass, usesSuper);
+      helpers, node.isFinal, span, superclass, statics, usesClass, usesSuper);
   }
 
   /**

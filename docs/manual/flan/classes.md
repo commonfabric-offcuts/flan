@@ -73,8 +73,11 @@ refer to each other, as a run of function statements' may. Each evaluation
 of a class statement makes a new class, with an
 [`iota`](../runtime/iota.md) of its own named the class's name, whose
 superclass is the class its `extends` gives (see
-[subclasses](#subclasses)), or `Object` for a class with no `extends`: a
-class statement with no `extends` is the same as one with `extends Object`.
+[subclasses](#subclasses)). A class statement with no `extends` is the same
+as one with `extends Object`: `Object` there is a name, found as any name
+is, so it is the class `Object` of the [universal
+prelude](../runtime/imports.md#the-universal-prelude) unless the program
+binds the name otherwise.
 `final` marks a class which no class extends.
 
 The words `class`, `final`, `public`, `static`, `this`, `extends`, and
@@ -523,11 +526,13 @@ order:
    the class defines (`static public "get x"()`), or one every class has
    (`class.name`).
 2. Otherwise, the static variable or static helper function `x`.
-3. Otherwise, nothing, which is a syntax error.
+3. Otherwise, the getter call as written, of a getter the class may
+   inherit from its superclass, which only evaluation says: one it does not
+   have is an error when the call is made.
 
 And <code>class.m(<i>args</i>)</code> calls the static method `m` (or one every
-class has), or otherwise the static helper function `m`, or else is a syntax
-error. A call of an operator's method, written with its name
+class has), or otherwise the static helper function `m`, or else is the call as
+written, likewise. A call of an operator's method, written with its name
 (`class."op ()"(x)`), is that call, whatever the class defines.
 
 Inside the class's body, the class's own name works the same way,
@@ -580,10 +585,11 @@ A class-side reference is lexical, where `this.class` is not: `class.of()`
 calls the `of` of the class whose body the call is written in, and
 `this.class.of()` calls the `of` of the object's class, found when the
 call is evaluated, which for an object of a [subclass](#subclasses) is the
-subclass's. In a class with a superclass, a class-side reference to a name
-its body does not show is the call as written, of a static method it may
-inherit, found when the call is evaluated; in any other class, it is a
-syntax error, as above.
+subclass's. A class-side reference to a name its body does not show is the
+call as written, of a static method it may inherit, found when the call is
+evaluated (a class's superclass is whatever its `extends`, or `Object` for
+one with none, evaluates to, so the parser cannot know what the class
+inherits).
 
 The order has two consequences, both accepted. A getter hides the state of
 the same name, so that defining `get x` on a class which has a static
@@ -1043,13 +1049,6 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   [class-side reference](#class-side-references) in the
   class's static code, which names its members otherwise. Located at the
   use.
-* ``Cannot use `<target>.<name>`: class `<class>` has no static method,
-  static variable, or static helper function `<name>`.`` -- a class-side
-  reference, or a getter call or method call on the class's name inside
-  its body, which reaches no method of the class object and no static
-  variable or static helper function (see [class-side
-  references](#class-side-references)); _target_ is `class`
-  or the class's name. Located at the use.
 * ``Cannot use `class` except to begin a class statement or
   `class.<name>`.`` -- the AST reader's too, for a `VarRef` of `class`
   which is not the `target` of a `Call` or an `Apply`. Located at the

@@ -72,7 +72,7 @@ export class AstReader {
       'breaker? vars? funcs? statements result?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
-      'name doc? final? superclass? instanceVars? instanceConstructor '
+      'name doc? final? superclass instanceVars? instanceConstructor '
       + 'instanceMethods? '
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
       + 'staticFuncs?')],
@@ -906,7 +906,7 @@ export class AstReader {
             staticMethods: /** @type {*} */ (staticMethods),
             staticFuncs:   /** @type {*} */ (staticFuncs)
           },
-          optExpr('superclass'));
+          expr('superclass'));
       }
 
       case 'Function': {

@@ -273,8 +273,8 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 `core.flan.ast.Class@1`: a [class statement](./classes.md), which stands only
 in a block's `funcs` (see [`Block`](#block)), and whose evaluation makes a new
 class (an [identity-bearing object](../runtime/class.md), so it takes the next
-`iota` sequence number, named `name`), under `Object` or under the class
-`superclass` gives, and its
+`iota` sequence number, named `name`), under the class `superclass`
+gives, and its
 [metaclass](../runtime/class.md#metaclasses) (taking the number after it,
 named `metaclass ` and then `name`), bound under `name` in the block. Once
 every definition of the block's `funcs` is bound, the class's static side is
@@ -296,9 +296,8 @@ that scope as a `Function` would be, bound to the object under its name; then
 its parameters named like an instance variable assigning that instance
 variable; and the object given.
 
-A class's superclass is `Object`, or, for a class with a `superclass`, what
-that evaluates to when the class is made, in the block's scope as it is
-then: the block's `funcs` are made in order, and a `VarRef` of the name of
+A class's superclass is what its `superclass` evaluates to when the class
+is made, in the block's scope as it is then: the block's `funcs` are made in order, and a `VarRef` of the name of
 one not yet made is an error. Its value is `Object` or a class of a `Class`
 which is not `final`. In the class's code, `super` is bound to the
 superclass. Its objects' methods are
@@ -322,9 +321,8 @@ it, and for a class, the superclass's static method bound to the class.
   [doc comment](./doc-comments.md#doc-comments).
 * `final`: optional; the `boolean` `true`, for a class declared `final`;
   not present otherwise.
-* `superclass`: optional; an expression, the superclass. Not present for a
-  class with no `extends`, whose superclass is `Object` (the class itself,
-  not what the name `Object` is bound to).
+* `superclass`: an expression, the superclass: for a class with no
+  `extends`, a `VarRef` of `Object`.
 * `instanceVars`: an `array` of `record`s, the instance variables, in order,
   each with `name`, a `symbol`; `opt`, absent or `true`, for one which may
   hold `void` (`const ?x`); and optionally `doc`, a `string`. Not present if
@@ -815,7 +813,8 @@ methods and intrinsics each form calls.
   <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those of its
   `fn` members, in order. Its `staticVars`, `staticMethods`, and `staticFuncs`
   are the same of its `static const`, `static public`, and `static fn` members.
-  Its `superclass` is the expression after <code>extends</code>, if it has one.
+  Its `superclass` is the expression after <code>extends</code>, or, with
+  no `extends`, a `VarRef` of `Object` (with no span).
 
   Initializers are sugar for assignments in the constructor of their side,
   and every class has both constructors. Its `instanceConstructor` is the

@@ -8,7 +8,9 @@ import { FlanParser } from '@this/flan-parse';
 
 /**
  * Evaluates a block's text, without its braces, in a new vat's standard
- * global environment, giving the result, or `null` for `void`.
+ * global environment, giving the result, or `null` for `void`. The
+ * environment binds `Object`, which a class with no `extends` refers to, as
+ * a program's universal prelude does.
  *
  * @param {string} text The block's statements.
  * @returns {*} The result.
@@ -17,7 +19,8 @@ const run = (text) => {
   const vat = new Vat(ImportSources.CORE);
 
   return FlanRuntime.prepareExpression(FlanParser.parseBlock(text))
-    .evaluateElseNull(vat.globalEnvironment);
+    .evaluateElseNull(
+      vat.globalEnvironment.with('Object', FabricClass.OBJECT));
 };
 
 /**
@@ -592,12 +595,6 @@ describe('static members', () => {
     ['static', /except to begin a static member/],
     ['class A { static const y = 1; static public f() => class.y }',
       /Cannot use `class.y` in the class's static code/],
-    ['class A { static const y = 1; public f() => class.z }',
-      /class `A` has no static method, static variable, or static helper function `z`/],
-    ['class A { static const y = 1; public f() => A.z }',
-      /Cannot use `A.z`: class `A` has no static method/],
-    ['class A { static const y = 1; public f() => class.y(1) }',
-      /Cannot use `class.y`: class `A` has no static method/],
     ['class A { static const a = A.b; static const b = 1 }',
       /Cannot use static variable `b` before it is assigned/],
     ['class A { static fn h() => 1; static public h() => 2 }',

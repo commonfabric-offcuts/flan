@@ -356,9 +356,7 @@ export class IgnoredResults {
       case 'class': {
         // Its superclass expression is a value used, in the scope around the
         // class statement.
-        const superFound = (node.superclass === null)
-          ? null
-          : visit(node.superclass, null, scope, 'superclass');
+        const superFound = visit(node.superclass, null, scope, 'superclass');
 
         if (superFound !== null) {
           return superFound;
