@@ -274,7 +274,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   constructor: each instance variable's initializer, <code>const x =
   <i>expression</i></code>, is the assignment <code>x = <i>expression</i></code>
   at the start of its body, in the order of the declarations, before the body of
-  `constructor` (see [instance variables](./classes.md#instance-variables)).
+  `constructor` (see [instance variables](./classes.md#instance-variables)),
+  and likewise for `let`. A `let ?x` without an initializer has as its
+  initializer an empty block, which produces `void`, so it starts out holding
+  `void`, as a local `let ?x` does; so does a `static let ?k`.
 * A parameter of `constructor` named like an instance variable is renamed,
   to a name the text does not write (`param x` for `x`, or `param x 2` if
   the text writes `#ident("param x")`, and so on; a keyword parameter keeps its

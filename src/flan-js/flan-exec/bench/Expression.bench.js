@@ -21,8 +21,9 @@
  * `lang-class-eval` calls (without parsing) a function which makes a
  * call on an object of a class a program defines, or makes one: a method
  * of its own class, one it inherits, one which calls its superclass's with
- * `super.<name>`, and `new` of a class and of a class under another. It
- * reports nanoseconds per call of the function.
+ * `super.<name>`, one which assigns a mutable (`let`) instance variable,
+ * and `new` of a class and of a class under another. It reports
+ * nanoseconds per call of the function.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -192,8 +193,8 @@ const ACCESS_EXPRESSIONS = Object.freeze([
 
 /**
  * @type {string} The classes and objects `lang-class-eval` uses: a class,
- * and a class under it which inherits a method, replaces one, and calls its
- * superclass's.
+ * a class under it which inherits a method, replaces one, and calls its
+ * superclass's, and a class with a mutable (`let`) instance variable.
  */
 const CLASSES = `
   class Base {
@@ -212,8 +213,17 @@ const CLASSES = `
     public viaSuper() => super.own()
   }
 
-  const base = new Base(1)
-  const sub  = new Sub(1, 2)
+  class Tally {
+    let n = 0
+    public bump() {
+      n += 1
+      return n
+    }
+  }
+
+  const base  = new Base(1)
+  const sub   = new Sub(1, 2)
+  const tally = new Tally()
 `;
 
 /**
@@ -225,6 +235,7 @@ const CLASS_EXPRESSIONS = Object.freeze([
   { name: 'sub-own-method', input: 'sub.own()' },
   { name: 'inherited-method', input: 'sub.shared()' },
   { name: 'super-method', input: 'sub.viaSuper()' },
+  { name: 'let-assigning-method', input: 'tally.bump()' },
   { name: 'new', input: 'new Base(1)' },
   { name: 'new-sub', input: 'new Sub(1, 2)' }
 ].map((i) => Object.freeze(i)));

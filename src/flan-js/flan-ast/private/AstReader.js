@@ -401,7 +401,7 @@ export class AstReader {
 
   /**
    * Reads a `Class`'s `instanceVars` or `staticVars`: records of `name`, and
-   * optionally `opt` and `doc`, with no name twice. (A variable's
+   * optionally `opt`, `mutable`, and `doc`, with no name twice. (A variable's
    * initializer is an assignment in its side's constructor.)
    *
    * @param {BaseFabricValue} value The field's value.
@@ -426,16 +426,17 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          `a ${what} record \`{ name, opt?, doc? }\``,
+          `a ${what} record \`{ name, opt?, mutable?, doc? }\``,
           AstReader.#got(element));
       }
 
       for (const field of element.keys()) {
-        if (!['doc', 'name', 'opt'].includes(field)) {
+        if (!['doc', 'mutable', 'name', 'opt'].includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
             `no such field (a${isClassSide ? '' : 'n'} ${what} has \`name\`, `
-              + '`opt`, and `doc`; its initializer is an assignment in the '
+              + '`opt`, `mutable`, and `doc`; its initializer is an '
+              + 'assignment in the '
               + `class's \`${isClassSide ? 'static' : 'instance'}`
               + 'Constructor`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
@@ -448,12 +449,18 @@ export class AstReader {
 
       /** @type {*} */
       const entry = { name };
-      const opt   = element.getElseNull('opt');
-      const doc   = element.getElseNull('doc');
+      const opt     = element.getElseNull('opt');
+      const mutable = element.getElseNull('mutable');
+      const doc     = element.getElseNull('doc');
 
       if ((opt !== null)
           && AstReader.#flag(opt, AstReader.#step(here, 'opt'))) {
         entry.opt = true;
+      }
+
+      if ((mutable !== null)
+          && AstReader.#flag(mutable, AstReader.#step(here, 'mutable'))) {
+        entry.mutable = true;
       }
 
       if (doc !== null) {

@@ -589,7 +589,7 @@ describe('static members', () => {
       /Cannot assign to undeclared variable `x`/],
     ['class A { static { return 1 } }',
       /Cannot use `return` in a static block/],
-    ['class A { static let x }', /expected a static member/],
+    ['class A { static var x }', /expected a static member/],
     ['class A { public static f() => 1 }', /`static` after `public`/],
     ['class A { fn static() => 1 }', /`static` after `fn`/],
     ['class A { static const y = 1; public f() => y }',
@@ -822,5 +822,80 @@ describe('functions\' names', () => {
     expect(runJs(
       '=> [(fn f() => 1).name == @f, (fn () => 1).name == @"(anonymous)"]'))
       .toStrictEqual([true, true]);
+  });
+});
+
+describe('mutable (`let`) instance and static variables', () => {
+  test('are assigned by the class\'s methods, and keep their values', () => {
+    expect(runJs(
+      'class C { let n = 0; public bump(k) { n += k; return n } }; '
+      + 'const c = new C(); c.bump(2); => [c.bump(3), new C().bump(1)]'))
+      .toStrictEqual([5n, 1n]);
+  });
+
+  test('are seen live by functions made in methods', () => {
+    expect(runJs(
+      'class C { let n = 0; public reader() => fn () => n; '
+      + 'public set(v) { n = v } }; '
+      + 'const c = new C(); const r = c.reader(); c.set(7); => r()'))
+      .toStrictEqual(7n);
+  });
+
+  test('start out holding `void` for `let ?x` without an initializer', () => {
+    expect(runJs(
+      'class C { let ?x; public get() => [?x]; public set(v) { x = ?v } }; '
+      + 'const c = new C(); const before = c.get(); c.set(1); '
+      + '=> [before, c.get()]'))
+      .toStrictEqual([[], [1n]]);
+  });
+
+  test('may be assigned more than once in the constructor', () => {
+    expect(runJs(
+      'class C { let n; constructor(k) { n = 0; let i = k; '
+      + 'while (i > 0) { n += i; i -= 1 } }; public get() => n }; '
+      + '=> new C(3).get()'))
+      .toStrictEqual(6n);
+  });
+
+  test('on the static side, are assigned by the static code', () => {
+    expect(runJs(
+      'class C { static let made = 0; '
+      + 'static public make() { made += 1; return new C() }; '
+      + 'static public count() => made }; '
+      + 'C.make(); C.make(); => C.count()'))
+      .toStrictEqual(2n);
+  });
+
+  test.each([
+    ['class A { let x; public m() => x }',
+      /Instance variable `x` has no initializer, and no constructor assigns/],
+    ['class A { let x; constructor(a) { while (a) { x = 1 } } }',
+      /Cannot assign instance variable `x` here/],
+    ['class A { let x = 1; public m(v) { x = ?v } }',
+      /Cannot assign with `\?` to `x`/],
+    ['class A { const x = 1; public m() { x = 2 } }',
+      /Cannot assign to instance variable `x` outside the constructor/],
+    ['class A { let x = 1; static public m() { x = 2 } }',
+      /Cannot use instance variable `x` in the class's static code/],
+    ['class A { static let k = 1; public m() { k = 2 } }',
+      /Cannot use static variable `k` outside the class's static code/],
+    ['class A { static const k = 1; static public m() { k = 2 } }',
+      /Cannot assign to static variable `k` outside a static block/],
+    ['class A { let n = 0 }; class B extends A { public m() { n = 1 } }',
+      /Cannot assign to undeclared variable `n`/],
+    ['class A { let n = 0; public m() { class.n = 1 } }',
+      /Cannot assign to `class.n`/],
+    ['class A { let static x = 1 }', /`static` after `let`/]
+  ])('reject `%s`', (text, message) => {
+    expect(() => run(text)).toThrow(message);
+  });
+
+  test('are marked `mutable` in the AST', () => {
+    const node = /** @type {*} */ (FlanParser.parseBlock(
+      'class C { let a = 1; const b = 2; static let k = 3 }')).funcs[0];
+
+    expect(node.instanceVars.map((v) => v.mutable ?? false))
+      .toStrictEqual([true, false]);
+    expect(node.staticVars[0].mutable).toBe(true);
   });
 });

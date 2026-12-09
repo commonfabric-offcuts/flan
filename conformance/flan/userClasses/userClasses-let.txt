@@ -1,0 +1,283 @@
+#
+# Mutable (`let`) instance and static variables: assigned when the object
+# (or the class) is made, as `const` ones are, and after by the class's own
+# code only: an instance `let` by its methods and helper functions, a
+# `static let` by its static code. `let ?x` may hold `void`, and without an
+# initializer starts out holding it.
+#
+
+counter.flan:
+class Counter {
+  let count = 0
+  let ?last
+
+  public bump(n) {
+    count += n
+    last = n
+    return count
+  }
+
+  public get() => [count, ?last]
+  public reader() => fn () => count
+}
+
+const c = new Counter()
+const read = c.reader()
+const before = c.get()
+const b1 = c.bump(2)
+const b2 = c.bump(3)
+[before, c.get(), read(), new Counter().get()]
+--
+
+$ fvi --no-read --load-from=counter.flan --write-format=compact
+[[0],[5,3],5,[0]]
+--
+exit 0
+
+helper.flan:
+class Stack {
+  let items = []
+
+  public push(x) {
+    store([...items, x])
+  }
+
+  public all() => items
+
+  fn store(xs) {
+    items = xs
+  }
+}
+
+const s = new Stack()
+s.push(@a)
+s.push(@b)
+s.all()
+--
+
+$ fvi --no-read --load-from=helper.flan --write-format=compact
+[@a,@b]
+--
+exit 0
+
+#
+# In the constructor, a `let` is assigned at least once on every path, by the
+# rules for a `const` one's single assignment; once assigned, it may be
+# assigned again anywhere in the constructor's code.
+#
+
+ctor.flan:
+class Sum {
+  let total
+
+  constructor(n) {
+    total = 0
+    let i = n
+    while (i > 0) {
+      total += i
+      i -= 1
+    }
+  }
+
+  public get() => total
+}
+
+new Sum(4).get()
+--
+
+$ fvi --no-read --load-from=ctor.flan --write-format=compact
+10
+--
+exit 0
+
+$ flan --eval 'class A { let x; public m() => x }'
+--
+stderr:
+program:1:1: Instance variable `x` has no initializer, and no constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { let x; constructor(a) { if (a) { x = 1 } } }'
+--
+stderr:
+program:1:18: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { let x; constructor(a) { while (a) { x = 1 } } }'
+--
+stderr:
+program:1:47: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+--
+exit 1
+
+$ flan --eval 'class A { let x = 1; public m(v) { x = ?v } }'
+--
+stderr:
+program:1:40: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
+--
+exit 1
+
+#
+# Nothing else assigns one: not a `const` one outside the constructor, not
+# the static code an instance variable, not the objects' code a static one,
+# not a subclass, and not through `class.<name>`.
+#
+
+$ flan --eval 'class A { const x = 1; public m() { x = 2 } }'
+--
+stderr:
+program:1:37: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { let x = 1; static public m() { x = 2 } }'
+--
+stderr:
+program:1:42: Cannot use instance variable `x` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static let k = 1; public m() { k = 2 } }'
+--
+stderr:
+program:1:42: Cannot use static variable `k` outside the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { let n = 0 }; class B extends A { public m() { n = 1 } }'
+--
+stderr:
+program:1:57: Cannot assign to undeclared variable `n`.
+--
+exit 1
+
+$ flan --eval 'class A { static let n = 0; public m() { class.n = 1 } }'
+--
+stderr:
+program:1:42: Cannot assign to `class.n`.
+--
+exit 1
+
+$ flan --eval 'class A { let static x = 1 }'
+--
+stderr:
+program:1:15: Cannot use `static` after `let`: it comes first, as in `static let`.
+--
+exit 1
+
+#
+# The static side: a `static let` is assigned by the static initialization,
+# and after by the class's static code. The objects' code reads it through
+# a reference to the class.
+#
+
+statics.flan:
+class Made {
+  static let count = 0
+  static let ?latest
+
+  static {
+    count = 0
+  }
+
+  static public make(tag) {
+    count += 1
+    latest = tag
+    return new Made()
+  }
+
+  static public seen() => [count, ?latest]
+  public total() => class.count
+}
+
+const first = Made.seen()
+const a = Made.make(@a)
+const m = Made.make(@b)
+[first, Made.seen(), m.total()]
+--
+
+$ fvi --no-read --load-from=statics.flan --write-format=compact
+[[0],[2,@b],2]
+--
+exit 0
+
+#
+# In the AST, a `let` variable is marked `mutable`.
+#
+
+small.flan:
+class A { let ?x; static let k = 1 }
+--
+
+$ flan --debug-ast small.flan | grep -c 'mutable: true'
+2
+--
+exit 0
+
+letMethod.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @stdout } ]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceVars: [ { name: @x, mutable: true } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @x,
+                expr: #core.flan.ast.Literal@1 { value: "before\n" }
+              },
+              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
+            ]
+          }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @show,
+            params: [],
+            expr: #core.flan.ast.Block@1 {
+              statements: [
+                #core.flan.ast.VarSet@1 {
+                  name: @x,
+                  expr: #core.flan.ast.Literal@1 { value: "after\n" }
+                },
+                #core.flan.ast.Call@1 {
+                  target: #core.flan.ast.VarRef@1 { name: @stdout },
+                  name: @printStr,
+                  args: [ #core.flan.ast.VarRef@1 { name: @x } ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.Apply@1 {
+          target: #core.flan.ast.VarRef@1 { name: @P },
+          name: @"op new",
+          args: #core.flan.ast.Literal@1 { value: [] }
+        },
+        name: @show,
+        args: []
+      }
+    ]
+  }
+}
+--
+
+$ flan letMethod.fval1
+after
+--

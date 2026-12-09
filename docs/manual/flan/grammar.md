@@ -59,11 +59,12 @@ classStmt      ::= "final"? "class" identifier ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 classExpr      ::= "final"? "class" identifier? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-member         ::= "const" "?"? identifier ("=" expression)?
+member         ::= ("const" | "let") "?"? identifier ("=" expression)?
                  | "constructor" "(" params? ")" block
                  | "public" name "(" params? ")" (block | "=>" result)
                  | "fn" identifier "(" params? ")" (block | "=>" result)
-                 | "static" "const" "?"? identifier ("=" expression)?
+                 | "static" ("const" | "let") "?"? identifier
+                   ("=" expression)?
                  | "static" "public" name "(" params? ")" (block | "=>" result)
                  | "static" "fn" identifier "(" params? ")"
                    (block | "=>" result)

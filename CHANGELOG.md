@@ -2,6 +2,22 @@ Changelog
 ==
 ## Unreleased
 
+* **Mutable (`let`) instance and static variables**: a class's body may
+  declare `let x`, `let x = <expr>`, and `let ?x` (and `static let ...`),
+  besides `const`. A `let` is assigned when the object (or the class) is
+  made, by the same definite-assignment rules (at least once on every path;
+  once assigned, again anywhere in the constructor's code), and after by the
+  class's own code only: an instance `let` by its methods and helper
+  functions, a `static let` by its static code, with `=`, the compound
+  forms, and `= ?` for `let ?x`. `let ?x` without an initializer starts out
+  holding `void`. Functions made in methods see the live variable. In the
+  AST, the variable's record has `mutable: true`. Error wording: the class
+  member lists now name `let`; an assignment of an instance variable in the
+  class's static code is ``Cannot use instance variable `<name>` in the
+  class's static code.`` (was ``Cannot assign to instance variable `<name>`
+  outside the constructor.``), and the AST reader's list of a variable
+  record's fields names `mutable`.
+
 * **Class expressions**: `class <name>? extends <superclass>? { ... }`
   (and `final class ...`) where an operand is wanted makes a class where it
   stands, as `fn` makes a function: its `extends` evaluated then, its name

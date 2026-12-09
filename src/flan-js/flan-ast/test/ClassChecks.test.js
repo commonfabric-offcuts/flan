@@ -412,8 +412,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       .toBe('Cannot use helper function `f` in the class\'s static code.');
     expect(messageOf(sCls({ staticMethods: [named('m',
       block([set('x', lit(2))]))] }, [{ name: 'x', expr: lit(1) }])))
-      .toBe('Cannot assign to instance variable `x` outside the '
-        + 'constructor.');
+      .toBe('Cannot use instance variable `x` in the class\'s static code.');
   });
 
   describe('references to the class', () => {

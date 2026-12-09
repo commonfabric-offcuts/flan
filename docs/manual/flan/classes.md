@@ -23,7 +23,8 @@ Each member is on a line of its own, or ended by a `;`, and is one of:
 
 * An **instance variable**, <code>const <i>name</i></code> or <code>const
   ?<i>name</i></code>, with an optional initializer, <code>=
-  <i>expression</i></code>.
+  <i>expression</i></code>; or a mutable one, the same with `let` in place
+  of `const`.
 * The **constructor**, <code>constructor(<i>params</i>) <i>block</i></code>, at
   most one.
 * A **public method**, <code>public <i>name</i>(<i>params</i>)
@@ -33,14 +34,14 @@ Each member is on a line of its own, or ended by a `;`, and is one of:
   or an operator's method (`public "op +"(other)`).
 * A **helper function**, <code>fn <i>name</i>(<i>params</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block.
-* A **static member**, the class's own rather than its objects': one of
-  the forms above but the constructor, after the word `static`, or a
-  static block. A **static variable** is <code>static const <i>name</i></code>,
-  with an optional initializer, a **static method** <code>static public
-  <i>name</i>(<i>params</i>) <i>block</i></code>, a **static helper function**
-  <code>static fn <i>name</i>(<i>params</i>) <i>block</i></code>, and a **static
-  block** <code>static { <i>statements</i> }</code>, any number of them (see
-  [static members](#static-members)).
+* A **static member**, the class's own rather than its objects': one of the
+  forms above but the constructor, after the word `static`, or a static block. A
+  **static variable** is <code>static const <i>name</i></code> or <code>static
+  let <i>name</i></code>, with an optional initializer, a **static method**
+  <code>static public <i>name</i>(<i>params</i>) <i>block</i></code>, a **static
+  helper function** <code>static fn <i>name</i>(<i>params</i>)
+  <i>block</i></code>, and a **static block** <code>static { <i>statements</i>
+  }</code>, any number of them (see [static members](#static-members)).
 
 The manual calls a class's own members **static** throughout: static
 variables, static methods, static helper functions, and static blocks. This
@@ -131,12 +132,15 @@ its objects', has no name, so its written form shows its sequence number
 
 ## Instance variables
 
-An instance variable is declared by a `const` at the top level of the
-class's body: `const x`, or <code>const x = <i>expression</i></code> with an
-initializer. `const ?x` declares one which may hold `void`, as a `const ?`
-declaration's variable may. The instance variables a class declares are its
-metadata, fixed by its text: each of its objects has the same ones, in the order
-declared.
+An instance variable is declared by a `const` or a `let` at the top level
+of the class's body: `const x`, or <code>const x = <i>expression</i></code>
+with an initializer. `const ?x` declares one which may hold `void`, as a
+`const ?` declaration's variable may. A `let` declares a **mutable** one,
+which the class's methods and helper functions may assign after the object
+is made (see [mutable instance variables](#mutable-instance-variables)); a
+`const` one never changes after the constructor assigns it. The instance
+variables a class declares are its metadata, fixed by its text: each of its
+objects has the same ones, in the order declared.
 
 In the class's code (its constructor, its methods, and its helper
 functions, and the functions inside them), an instance variable is named by
@@ -162,16 +166,59 @@ initializers become, so an AST read as data may have one of those
 assignments use an instance variable which a parameter assigns (see [the
 AST](#the-ast)).
 
-Every instance variable is assigned exactly once, when the object is made,
-and never changes after:
+Every `const` instance variable is assigned exactly once, when the object
+is made, and never changes after:
 
 * One with an initializer is assigned by it, and by nothing else.
 * One without is assigned by the constructor, on every path through it
   (see [the constructor](#the-constructor)).
 
 A class with an instance variable without an initializer has a
-constructor. A method or a helper function never assigns an instance
-variable.
+constructor. A method or a helper function never assigns a `const`
+instance variable.
+
+### Mutable instance variables
+
+A `let` instance variable, `let x` or <code>let x = <i>expression</i></code>,
+is assigned when the object is made, as a `const` one is, and may be
+assigned again after: `let x` is assigned by its initializer or by the
+constructor, on every path, and never holds `void`; `let ?x` may hold
+`void`, and without an initializer starts out holding it, as a local `let
+?x` does.
+
+* In the constructor, a `let` instance variable is assigned at least once
+  on every path, by the same rules as a `const` one's single assignment.
+  Once assigned, it may be assigned again, anywhere in the constructor's
+  code.
+* The class's methods and helper functions, and the functions inside them,
+  assign it as a function assigns a local `let`: <code>x =
+  <i>expression</i></code>, a compound assignment such as `x += 1`, and
+  <code>x = ?<i>operand</i></code> for one declared `let ?x`. A function
+  made in a method sees the variable itself, not a copy: a later assignment
+  changes what it reads.
+* Nothing else assigns it: not code outside the class, not a subclass's
+  code (to which it is private, as every instance variable is), and not the
+  class's static code. A class which lets other code change the state
+  defines a method which does.
+
+```
+$ flan --eval 'class Counter {
+  let count = 0
+
+  public bump(n) {
+    count += n
+    return count
+  }
+
+  public reader() => fn () => count
+}
+const c = new Counter()
+const read = c.reader()
+c.bump(2)
+c.bump(3)
+=> read()'
+5
+```
 
 ## The constructor
 
@@ -427,22 +474,33 @@ const o = Point.origin()
 
 ### Static variables
 
-A static variable is declared by a `static const` in the class's body,
-`static const x` or `static const ?x`, with an optional initializer, <code>=
-<i>expression</i></code>. Its value is the class's, one for the class, never
-changing after it is assigned, and only the class's own code reads it: its
-static code by its bare name, and any of its code through a reference to the
-class (see [class-side references](#class-side-references)).
+A static variable is declared by a `static const` or a `static let` in the
+class's body, `static const x` or `static const ?x` (and likewise with
+`let`), with an optional initializer, <code>= <i>expression</i></code>. Its
+value is the class's, one for the class, and only the class's own code
+reads it: its static code by its bare name, and any of its code through a
+reference to the class (see [class-side
+references](#class-side-references)).
 
-Every static variable is assigned exactly once, when the class is made, and
-never changes after:
+Every `static const` variable is assigned exactly once, when the class is
+made, and never changes after:
 
 * One with an initializer is assigned by it, and by nothing else.
 * One without is assigned by the class's static blocks, on every path
   through them (see [static blocks](#static-blocks)).
 
-A static variable with neither is an error, as is an assignment of one
-anywhere else.
+A static variable with neither is an error, as is an assignment of a
+`static const` one anywhere else.
+
+A `static let` variable is assigned when the class is made, as a `static
+const` one is, on every path through the static initialization (a `static
+let ?x` without an initializer starts out holding `void`), and may be
+assigned again after, by the class's static code only: its static blocks,
+static methods, and static helper functions, by the rules for a local
+`let`. The objects' code reads it through a reference to the class
+(`class.count`), and changes it by calling a static method which does; it
+does not assign it, not even through `class.count`, which reads (see
+[class-side references](#class-side-references)).
 
 ### Static blocks
 
@@ -1014,8 +1072,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   such a variable, since the constructor's parameters are bound before its
   body's statements. Located at the use.
 * ``Cannot assign to instance variable `<name>` outside the
-  constructor.`` -- an assignment of an instance variable in a method or a
-  helper function. Located at the assignment.
+  constructor.`` -- an assignment of a `const` instance variable in a method
+  or a helper function. Located at the assignment.
 * ``Instance variable `<name>` has no initializer, and no constructor
   assigns it.`` -- an instance variable without an initializer which no
   parameter or assignment of the constructor assigns, or a class with no
@@ -1028,8 +1086,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   variable's name.`` -- a declaration in the constructor (a `const`, a
   `let`, or a function statement) of an instance variable's name.
 * ``Cannot assign instance variable `<name>` twice.`` -- an assignment in
-  the constructor (an initializer included) of an instance variable which
-  its parameter, its initializer, or an assignment before it (on some
+  the constructor (an initializer included) of a `const` instance variable
+  which its parameter, its initializer, or an assignment before it (on some
   path) has assigned. Located at the assignment.
 * ``Cannot assign instance variable `<name>` here: a constructor assigns
   one only in a statement of its body, or of a block of an `if` there.``
@@ -1064,8 +1122,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   blocks](#static-blocks)). Located at the static
   initialization.
 * ``Cannot assign static variable `<name>` twice.`` -- a second assignment
-  of a static variable on a path, which includes an assignment of one which
-  has an initializer. Located at the assignment.
+  of a `static const` variable on a path, which includes an assignment of
+  one which has an initializer. Located at the assignment.
 * ``Cannot assign static variable `<name>` here: a static block assigns one
   only in a statement of its body, or of a block of an `if` there.`` -- an
   assignment of a static variable in a static block's loop, `try`, named
@@ -1085,8 +1143,12 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   the other's (see [static members](#static-members)). Located
   at the use.
 * ``Cannot assign to static variable `<name>` outside a static block.`` --
-  an assignment of a static variable in the class's other code. Located at
-  the assignment.
+  an assignment of a `static const` variable in the class's other code.
+  Located at the assignment. An assignment of a `static let` one in the
+  objects' code is ``Cannot use static variable `<name>` outside the class's
+  static code.``, and of an instance variable in the static code is
+  ``Cannot use instance variable `<name>` in the class's static code.``,
+  above.
 * ``Cannot use `class.<name>` in the class's static code.`` -- a
   [class-side reference](#class-side-references) in the
   class's static code, which names its members otherwise. Located at the
@@ -1124,6 +1186,5 @@ program:1:20: Cannot name method `x` like an instance variable.
 ## Not yet
 
 These are to come: a shorter way to write getters and operator methods,
-instance and static variables which change (`let`), methods which no
-subclass may replace (`final` methods), and a written form for an object of
-a class through a codec.
+methods which no subclass may replace (`final` methods), and a written form
+for an object of a class through a codec.

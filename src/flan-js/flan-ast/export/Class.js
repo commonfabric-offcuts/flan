@@ -16,12 +16,14 @@ import { Function as FunctionNode } from '#x/Function';
  */
 
 /**
- * @typedef {{ name: string, opt?: boolean, doc?: string }} MemberVar
- * One instance variable or static variable of a class: its name; whether
- * it may hold `void` (`const ?x`); and its doc comment's text, if it has one
- * and the parser kept it. Its initializer, if it has one, is an assignment
- * in the class's constructor (`instanceConstructor`) or static constructor
- * (`staticConstructor`).
+ * @typedef {{ name: string, opt?: boolean, mutable?: boolean, doc?: string }}
+ *   MemberVar
+ * One instance variable or static variable of a class: its name; whether it may
+ * hold `void` (`const ?x`, `let ?x`); whether it is mutable (a `let`, which the
+ * class's own code may assign after construction); and its doc comment's text,
+ * if it has one and the parser kept it. Its initializer, if it has one, is an
+ * assignment in the class's constructor (`instanceConstructor`) or static
+ * constructor (`staticConstructor`).
  */
 
 /**
@@ -91,13 +93,12 @@ import { Function as FunctionNode } from '#x/Function';
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { name?, doc?, final?,
  * superclass, instanceVars?, instanceConstructor, instanceMethods?,
- * instanceFuncs?, staticVars?, staticConstructor, staticMethods?,
- * staticFuncs? }` (see the manual's page on Flan AST types), whose `name`,
- * a `symbol`, is absent for an anonymous class; whose `final`, the
- * `boolean` `true`, is there only for a class declared `final`; whose
- * `superclass` is an expression; whose `instanceVars` and `staticVars` are
- * records `{ name, opt?, doc? }`; and whose lists are there only if not
- * empty. Make one with {@link Class.of}.
+ * instanceFuncs?, staticVars?, staticConstructor, staticMethods?, staticFuncs?
+ * }` (see the manual's page on Flan AST types), whose `name`, a `symbol`, is
+ * absent for an anonymous class; whose `final`, the `boolean` `true`, is there
+ * only for a class declared `final`; whose `superclass` is an expression; whose
+ * `instanceVars` and `staticVars` are records `{ name, opt?, mutable?, doc? }`;
+ * and whose lists are there only if not empty. Make one with {@link Class.of}.
  */
 export class Class extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -480,8 +481,8 @@ export class Class extends FabricPickle {
    * @returns {ReadonlyArray<MemberVar>} The same, checked and frozen.
    */
   static #checkVars(vars, argName) {
-    const what = 'array of `{ name: string, opt?: boolean, doc?: string }`, '
-      + 'no name twice';
+    const what = 'array of `{ name: string, opt?: boolean, mutable?: '
+      + 'boolean, doc?: string }`, no name twice';
 
     if (!Array.isArray(vars)) {
       throw FlanArgError.mustBe(argName, what);
@@ -490,10 +491,11 @@ export class Class extends FabricPickle {
     const names = new Set();
 
     return Object.freeze(vars.map((v) => {
-      const { name, opt, expr, doc } = v ?? {};
+      const { name, opt, mutable, expr, doc } = v ?? {};
 
       if ((typeof name !== 'string') || names.has(name)
           || ((opt !== undefined) && (typeof opt !== 'boolean'))
+          || ((mutable !== undefined) && (typeof mutable !== 'boolean'))
           || (expr !== undefined)
           || ((doc !== undefined) && (typeof doc !== 'string'))) {
         throw FlanArgError.mustBe(argName, what);
@@ -508,6 +510,10 @@ export class Class extends FabricPickle {
         checked.opt = true;
       }
 
+      if (mutable) {
+        checked.mutable = true;
+      }
+
       if (doc !== undefined) {
         checked.doc = doc;
       }
@@ -518,7 +524,7 @@ export class Class extends FabricPickle {
 
   /**
    * Makes the value of a class's `instanceVars` or `staticVars` field: an
-   * `array` of records `{ name, opt?, doc? }`.
+   * `array` of records `{ name, opt?, mutable?, doc? }`.
    *
    * @param {ReadonlyArray<MemberVar>} vars The variables.
    * @returns {import('@this/data-model').FabricArray} The value.
@@ -530,6 +536,10 @@ export class Class extends FabricPickle {
 
       if (v.doc !== undefined) {
         varFields.push(['doc', AstPayload.string(v.doc)]);
+      }
+
+      if (v.mutable) {
+        varFields.push(['mutable', FabricBoolean.TRUE]);
       }
 
       varFields.push(['name', AstPayload.symbol(v.name)]);
