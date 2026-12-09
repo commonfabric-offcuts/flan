@@ -68,6 +68,9 @@ The specification is in these pages, in this order:
   * [Helper functions](./classes.md#helper-functions)
   * [Static members](./classes.md#static-members)
   * [The class as an object](./classes.md#the-class-as-an-object)
+* [Initialization](./initialization.md)
+  * [Instance initialization](./initialization.md#instance-initialization)
+  * [Class initialization](./initialization.md#class-initialization)
 * [Doc comments](./doc-comments.md)
 * [Expressions](./expressions.md)
   * [Getter calls, method calls, bracket forms, and

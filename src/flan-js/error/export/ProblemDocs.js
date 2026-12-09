@@ -648,11 +648,16 @@ export class ProblemDocs {
 
       ['ObjectNotReady', {
         doc:
-          'A call of a method (a getter included) of an object of a '
-          + 'user-defined class, or of `super.<name>` on one, before the '
-          + 'object is [ready](./classes.md#readiness): before `new` returns '
-          + 'it. An object whose construction failed is never ready. '
-          + 'Located at the call.'
+          'A use of an object of a user-defined class before it is '
+          + '[ready](./initialization.md#readiness), before `new` returns it: '
+          + 'a call of one of its methods (a getter included), or of '
+          + '`super.<name>` on it. Or, with _static_ `true`, a use of a '
+          + 'user-defined class before it is ready, before its static '
+          + 'initialization is complete: a call of one of its static '
+          + 'methods, or a read of its private static state from outside its '
+          + 'own static code. An object or class whose initialization failed '
+          + 'is never ready. Located at the use.',
+        forms: [{}, { static: true }]
       }],
 
       ['OperandTypesDiffer', {
@@ -800,13 +805,6 @@ export class ProblemDocs {
       ['SliceStartNegative', {
         doc:
           'A slice whose start is less than `0`. Located at the start.'
-      }],
-
-      ['StaticVariableNotInitialized', {
-        doc:
-          'A reference to a [static variable](./classes.md#static-variables) '
-          + 'before it is assigned, from code which the class\'s static '
-          + 'initialization called (located at the reference).'
       }],
 
       ['StreamClosed', {

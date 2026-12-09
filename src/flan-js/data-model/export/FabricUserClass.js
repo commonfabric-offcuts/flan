@@ -44,6 +44,140 @@ import { FabricIota } from '#x/FabricIota';
  */
 
 /**
+ * @typedef {{
+ *   methodElseNull: (name: string) => ?FabricFunction,
+ *   stateElseNull: (name: string) => ?(Slot|FabricFunction),
+ *   superMethodElseNull: (receiver: FabricUserClass, superclass: FabricClass,
+ *     name: string) => ?FabricFunction
+ * }} StaticTable
+ * A class's static table (see `FabricUserClass`): how its static methods,
+ * those `super.<name>` calls in its static code, and its private static
+ * state, read from outside its static code, are found.
+ */
+
+/**
+ * The static table of a class which is ready: its own static methods and
+ * state.
+ */
+class OwnStaticTable {
+  /** @type {ReadonlyMap<string, FabricFunction>} The static methods. */
+  #methods;
+
+  /** @type {ReadonlyMap<string, Slot>} The static variables' slots. */
+  #slots;
+
+  /** @type {ReadonlyMap<string, FabricFunction>} The static helpers. */
+  #helpers;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {ReadonlyMap<string, FabricFunction>} methods The static methods,
+   *   by name, flattened, each bound to the class.
+   * @param {ReadonlyMap<string, Slot>} slots The static variables' slots, by
+   *   name.
+   * @param {ReadonlyMap<string, FabricFunction>} helpers The static helper
+   *   functions (and static member classes), by name.
+   */
+  constructor(methods, slots, helpers) {
+    this.#methods = methods;
+    this.#slots   = slots;
+    this.#helpers = helpers;
+    Object.freeze(this);
+  }
+
+  /**
+   * Gets a static method, by name.
+   *
+   * @param {string} name The method's name.
+   * @returns {?FabricFunction} The method, or `null` if there is none.
+   */
+  methodElseNull(name) {
+    return this.#methods.get(name) ?? null;
+  }
+
+  /**
+   * Gets a static variable's slot, else a static helper function, by name.
+   *
+   * @param {string} name The name.
+   * @returns {?(Slot|FabricFunction)} The slot or function, or `null` if
+   *   there is neither.
+   */
+  stateElseNull(name) {
+    return this.#slots.get(name) ?? this.#helpers.get(name) ?? null;
+  }
+
+  /**
+   * Gets the static method `super.<name>` calls in the static code of the
+   * class whose table this is: the superclass's, bound to that class.
+   *
+   * @param {FabricUserClass} receiver The class whose table this is.
+   * @param {FabricClass} superclass The superclass.
+   * @param {string} name The method's name.
+   * @returns {?FabricFunction} The method, or `null` if there is none.
+   */
+  superMethodElseNull(receiver, superclass, name) {
+    return (superclass instanceof FabricUserClass)
+      ? (superclass.staticMethodsFor(receiver).get(name) ?? null)
+      : null;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}
+
+/**
+ * The static table of a class which is not ready, one per class: every
+ * lookup raises the error which ends the run.
+ */
+class NotReadyStaticTable {
+  /** @type {string} The class's name. */
+  #className;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string} className The class's name.
+   */
+  constructor(className) {
+    this.#className = className;
+    Object.freeze(this);
+  }
+
+  /**
+   * Raises the error for a use of a class which is not ready.
+   *
+   * @returns {never} Never: it throws.
+   */
+  methodElseNull() {
+    throw FlanRuntimeError.objectNotReady(this.#className, true);
+  }
+
+  /**
+   * Raises the error for a use of a class which is not ready.
+   *
+   * @returns {never} Never: it throws.
+   */
+  stateElseNull() {
+    throw FlanRuntimeError.objectNotReady(this.#className, true);
+  }
+
+  /**
+   * Raises the error for a use of a class which is not ready.
+   *
+   * @returns {never} Never: it throws.
+   */
+  superMethodElseNull() {
+    throw FlanRuntimeError.objectNotReady(this.#className, true);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}
+
+/**
  * A class defined by a program's class statement (see the manual's page on
  * Flan classes): a class under `Object`, or under another such class (its
  * superclass), whose objects are `FabricUserObject`s, and which knows the
@@ -60,6 +194,18 @@ import { FabricIota } from '#x/FabricIota';
  * class, likewise replaced by its own. An object of the class has a part of
  * each class from the topmost one defined by a class statement down to its
  * own (see {@link #levels}), each made by that class's {@link MakeLevel}.
+ *
+ * A class is **ready** once its static initialization is complete, when its
+ * static constructor returns (see {@link #markReady}); a class with no
+ * static side is ready as it is made. Until then, looking up any of its
+ * static methods, `super.<name>`'s in its static code included, or reading
+ * its private static state from outside its own static code, raises the
+ * error which ends the run (see the manual's page on initialization). As for
+ * an object (see `FabricUserObject`), the lookups go through the class's
+ * current static table, swapped once, so readiness costs no check per call;
+ * and the methods every class has (`op new`, `op instanceof from`, `get
+ * name`, `get superclass`, and the methods every value has) are the JS
+ * class's own members, found before the table.
  */
 export class FabricUserClass extends FabricClass {
   /** @type {ReadonlyArray<string>} The instance variables' names, in order. */
@@ -131,6 +277,15 @@ export class FabricUserClass extends FabricClass {
    * functions, by name, once set.
    */
   #helpers = null;
+
+  /**
+   * @type {StaticTable} The class's current static table: a not-ready one
+   * until the class is ready, then its own (see the class's doc).
+   */
+  #table;
+
+  /** @type {?StaticTable} The class's own static table, once ready. */
+  #ownTable = null;
 
   /**
    * Constructs an instance.
@@ -221,6 +376,7 @@ export class FabricUserClass extends FabricClass {
       Object.freeze([...((over === null) ? [] : over.#levels), this]);
     this.#methodTable = table;
     this.#makeLevel   = makeLevel;
+    this.#table       = new NotReadyStaticTable(className);
   }
 
   //
@@ -271,6 +427,61 @@ export class FabricUserClass extends FabricClass {
     return ((slots === null) || (slots.size === 0))
       ? undefined
       : [...slots].map(([name, slot]) => [name, slot.value]);
+  }
+
+  /**
+   * @override
+   * @returns {boolean} Whether the class is ready: whether its static
+   * initialization is complete (see the class's doc).
+   */
+  get objectReady() {
+    return this.#table === this.#ownTable;
+  }
+
+  /**
+   * Marks the class ready, once its static initialization is complete (as
+   * its static constructor returns, or as it is made, if it has no static
+   * side): its own static table replaces the not-ready one.
+   */
+  markReady() {
+    if (this.#ownTable !== null) {
+      throw FlanInternalError.unexpectedState('class already ready');
+    }
+
+    this.#ownTable = new OwnStaticTable(
+      this.#methods ?? FabricUserClass.#NO_FUNCTIONS,
+      this.#slots ?? FabricUserClass.#NO_SLOTS,
+      this.#helpers ?? FabricUserClass.#NO_FUNCTIONS);
+    this.#table = this.#ownTable;
+  }
+
+  /**
+   * Gets one of the class's static variables' slots, else one of its static
+   * helper functions, by name, for a reference to its private static state
+   * from outside its own static code (see the class's doc). Raises the error
+   * which ends the run if the class is not ready.
+   *
+   * @param {string} name The name.
+   * @returns {?(Slot|FabricFunction)} The slot or function, or `null` if
+   *   the class has neither of the name.
+   */
+  guardedStateElseNull(name) {
+    return this.#table.stateElseNull(name);
+  }
+
+  /**
+   * Gets the static method `super.<name>` calls in this class's static code
+   * (or a class's under it which inherits that code; see
+   * {@link #staticMethodsFor}): the superclass's, bound to this class.
+   * Raises the error which ends the run if this class is not ready.
+   *
+   * @param {FabricClass} superclass The superclass of the class whose code
+   *   makes the call.
+   * @param {string} name The method's name.
+   * @returns {?FabricFunction} The method, or `null` if there is none.
+   */
+  superMethodElseNull(superclass, name) {
+    return this.#table.superMethodElseNull(this, superclass, name);
   }
 
   /**
@@ -327,14 +538,15 @@ export class FabricUserClass extends FabricClass {
   }
 
   /**
-   * Gets one of the class's static methods, by name.
+   * Gets one of the class's static methods, by name. Raises the error which
+   * ends the run if the class is not ready.
    *
    * @param {string} name The method's name.
    * @returns {?FabricFunction} The method, bound to this class, or `null` if
    *   the class has none of the name.
    */
   methodElseNull(name) {
-    return this.#methods?.get(name) ?? null;
+    return this.#table.methodElseNull(name);
   }
 
   /**
@@ -439,6 +651,12 @@ export class FabricUserClass extends FabricClass {
 
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
+
+  /** @type {ReadonlyMap<string, FabricFunction>} No functions. */
+  static #NO_FUNCTIONS = new Map();
+
+  /** @type {ReadonlyMap<string, Slot>} No slots. */
+  static #NO_SLOTS = new Map();
 
   static {
     this._prot_variadic('op new');

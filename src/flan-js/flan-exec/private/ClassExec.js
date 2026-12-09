@@ -76,11 +76,14 @@ import { Variable } from '#x/Variable';
  * each made in that environment, so bound to the class; and then, once every
  * class of the run has that much, the static constructor (the static
  * variables' initializers and the static blocks, in the order of the class's
- * text). A static variable read before it is assigned (by code the static
- * constructor calls) is an error, which {@link #pendingErrorElseNull} finds,
- * only once a reference has found `void`. The class keeps its static
- * variables' slots and its static helper functions, for its code's
- * references to its private state (see `ClassStateExec`).
+ * text). The class is ready once the static constructor returns (see
+ * `FabricUserClass`, and the manual's page on initialization): until then,
+ * its static methods, and its private static state read from outside its
+ * own static code, are refused, and the static code's own reads of its
+ * static variables are those definite assignment allows (see
+ * `ClassChecks`). The class keeps its static variables' slots and its
+ * static helper functions, for its code's references to its private state
+ * (see `ClassStateExec`).
  *
  * A class evaluates its superclass expression (which the parser makes a
  * reference to `Object` for a class with no `extends`) as the class is
@@ -410,12 +413,9 @@ export class ClassExec {
     const slots = new Map();
 
     for (const v of this.#staticVars) {
-      // Each slot holds `void` until it is assigned, and is pending until
-      // then.
-      const slot = new ClassExec.#StaticSlot();
-
-      slots.set(v.name, slot);
-      PendingVariables.mark(slot, this.#name, v.name);
+      // Each slot holds `void` until it is assigned, which the static
+      // constructor does before anything reads it (see `ClassChecks`).
+      slots.set(v.name, new Variable(null, true));
     }
 
     // The environment of the class's static code, with a given class as
@@ -485,23 +485,17 @@ export class ClassExec {
 
     if (construct === null) {
       // The parser's checks guarantee there are no static variables, which
-      // only the static constructor assigns.
+      // only the static constructor assigns. The class is ready now.
+      cls.markReady();
       return null;
     }
-
-    PendingVariables.addCount(this.#staticVars.length);
 
     return () => {
       construct.makeFunction(cenv, scope).call([], null);
 
-      for (const v of this.#staticVars) {
-        if (PendingVariables.has(
-          /** @type {Variable} */ (slots.get(v.name)))) {
-          // The parser's checks guarantee every slot is assigned.
-          throw FlanInternalError.unexpectedState(
-            `static variable \`${v.name}\` not assigned`);
-        }
-      }
+      // Its static initialization is complete: the class is ready. (If the
+      // static constructor throws, the class is never ready.)
+      cls.markReady();
     };
   }
 
@@ -820,62 +814,17 @@ export class ClassExec {
 
   /**
    * Gets the error for a reference which found `void` in a variable, if
-   * that is a static variable whose initializer has not yet run. Called only
-   * once a reference has found `void`.
+   * that stands for a name of a run of definitions not yet evaluated (see
+   * `FuncsExec`). Called only once a reference has found `void`.
    *
    * @param {Environment} env The environment the reference is in.
    * @param {string} name The name referred to.
    * @returns {?FlanRuntimeError} The error, or `null` if the variable is no
-   *   such static variable.
+   *   such one.
    */
   static pendingErrorElseNull(env, name) {
     return PendingVariables.errorElseNull(env.variableElseNull(name));
   }
-
-  /**
-   * Gets the error for a reference which found `void` in a static variable's
-   * slot, if its initializer has not yet run. Called only once a reference
-   * has found `void`.
-   *
-   * @param {object} slot The slot.
-   * @returns {?FlanRuntimeError} The error, or `null` if the initializer has
-   *   run.
-   */
-  static pendingErrorOfSlotElseNull(slot) {
-    return PendingVariables.errorElseNull(slot);
-  }
-
-  /**
-   * A static variable's slot: a variable which holds `void` until it is
-   * assigned, and is pending until then (see `PendingVariables`), whatever
-   * the value assigned, `void` included.
-   */
-  static #StaticSlot = class StaticSlot extends Variable {
-    /** Constructs an instance, holding `void`. */
-    constructor() {
-      super(null, true);
-    }
-
-    /** @returns {?BaseFabricValue} The value, or `null` for `void`. */
-    get value() {
-      return super.value;
-    }
-
-    /**
-     * Sets the value, which settles the slot if it was pending.
-     *
-     * @param {?BaseFabricValue} value The value, or `null` for `void`.
-     */
-    set value(value) {
-      super.value = value;
-
-      PendingVariables.settle(this);
-    }
-
-    static {
-      Object.freeze(this);
-    }
-  };
 
   static {
     Object.freeze(this);

@@ -163,33 +163,12 @@ its bare name, and is the object's own: a method of `p` reading `x` reads
 as a nearer declaration hides any variable.
 
 An initializer is an assignment of its instance variable at the start of
-the [constructor](#the-constructor)'s body. It runs as the object is made,
-after the constructor's parameters are bound and before the rest of the
-constructor, in the order the instance variables are declared. It may use
-what is in scope around the class statement, and the instance variables
-whose initializers come before it in the text. It may not use `this`, a
-helper function, or any other instance variable, including one which the
-constructor assigns, by a parameter or in its body, wherever the
-constructor is written. It does not name a parameter of the constructor
-which is not an instance variable: in the constructor's body, that name
-would refer to the parameter.
-
-The rule on the constructor's instance variables is a rule of the text. In
-an AST, the constructor's parameters are bound before the assignments the
-initializers become, so an AST read as data may have one of those
-assignments use an instance variable which a parameter assigns (see [the
-AST](#the-ast)).
-
-Every `const` instance variable is assigned exactly once, when the object
-is made, and never changes after:
-
-* One with an initializer is assigned by it, and by nothing else.
-* One without is assigned by the constructor, on every path through it
-  (see [the constructor](#the-constructor)).
-
-A class with an instance variable without an initializer has a
-constructor. A method or a helper function never assigns a `const`
-instance variable.
+the [constructor](#the-constructor)'s body, run as the object is made, in
+the order of the class's text. Every `const` instance variable is assigned
+exactly once when the object is made, by its initializer or by the
+constructor, and never changes after; a method or a helper function never
+assigns one. What an initializer may use, and the rules for the
+assignments, are on the [initialization](./initialization.md) page.
 
 ### Mutable instance variables
 
@@ -201,9 +180,9 @@ constructor, on every path, and never holds `void`; `let ?x` may hold
 ?x` does.
 
 * In the constructor, a `let` instance variable is assigned at least once
-  on every path, by the same rules as a `const` one's single assignment.
-  Once assigned, it may be assigned again, anywhere in the constructor's
-  code.
+  on every path (see [definite
+  assignment](./initialization.md#definite-assignment)), and once assigned
+  may be assigned again.
 * The class's methods and helper functions, and the functions inside them,
   assign it as a function assigns a local `let`: <code>x =
   <i>expression</i></code>, a compound assignment such as `x += 1`, and
@@ -265,15 +244,10 @@ the constructor's own, as a function's is, and no other declaration in the
 constructor has an instance variable's name.
 
 The constructor's body assigns each other instance variable without an
-initializer with an assignment, <code><i>name</i> = <i>expression</i></code>,
-exactly once on every path through it: which the parser checks, as Java checks a
-`final` field. An assignment of an instance variable is a statement of the
-constructor's body, or of a block of an `if` there (and so on, an `if`'s
-blocks nested in an `if`'s); never inside a loop, a `try`, a named block,
-an expression, or a function. An `if` without an `else`, or one whose
-blocks assign different instance variables, leaves those it does not
-assign on every path unassigned. A path which ends in a `throw` makes no
-object, and need not assign any.
+initializer, <code><i>name</i> = <i>expression</i></code>, exactly once on
+every path through it (at least once, for a `let` one), in a statement of
+its body or of a block of an `if` there, which the parser checks (see
+[definite assignment](./initialization.md#definite-assignment)).
 
 ```
 class Range {
@@ -292,69 +266,18 @@ class Range {
 }
 ```
 
-The constructor reads an instance variable only once it is assigned, and
-uses a helper function or a [member class](#member-classes), whose code
-reads the instance variables, only once every instance variable is
-assigned: not in its body, not in the initializers, and not in a function
-made in either, which could run later. The parser checks both. The
-constructor may also use its arguments, its own declarations, `this`
-(see [readiness](#readiness)), the class's static methods and static helper
-functions (through a [class-side reference](#class-side-references)), and
-anything in scope around the class. The constructor has no `return`, and
-gives no value: `new` gives the object.
+In what order the pieces of an object's initialization run, and what the
+constructor's code may use, are on the
+[initialization](./initialization.md#instance-initialization) page. The
+constructor has no `return`, and gives no value: `new` gives the object.
 
 ### Readiness
 
-An object is **ready** once its construction is complete: when `new`
-returns it, after its own class's constructor and every superclass's have
-run. A call of one of its methods (a getter included), or of
-<code>super.<i>name</i></code> on it, before then is an error which **ends
-the run**: no `catch` catches it, and no `finally` runs (see [errors which
-end the run](./errors.md#errors-which-end-the-run)). An object whose
-construction fails, by a `throw`, is never ready. The error is
-``Cannot use an object of class `<class>` before its construction is
-complete.``, whose problem is [`ObjectNotReady`](./errors.md#objectnotready).
-
-So the constructor may use `this` anywhere: store it, pass it, capture it
-in a function. What it may not do is use the object before it is ready. A
-method which a superclass's constructor called on `this` could otherwise be
-a subclass's, reading state the subclass had not yet assigned, and quietly
-give a wrong result. The error is not catchable because a reference to an
-object which is not ready may outlive the construction that failed to
-finish it, and no code which is handed an object should have to defend
-against it.
-
-A reference to an object which is not ready may still be compared (`==`,
-`:==:`, `<=>`, and the rest), stored and passed, and asked what every value
-answers: `.class`, `.type`, `.iota`, `instanceof`, and `.objectReady`, the
-universal getter which says whether a value is ready (`true` for every
-value but an object of a user-defined class whose construction is not
-complete).
-
-Work which needs the whole object, such as calling its methods, goes in a
-static method which calls `new` and then works with the result:
-
-```
-$ flan --eval 'class Account {
-  const owner
-  const balance
-
-  constructor(owner, balance) {}
-
-  static public opened(owner) {
-    const a = new Account(owner, 0)
-    a.audit()
-    return a
-  }
-
-  public audit() => [owner, balance]
-}
-=> Account.opened(@ann).audit()'
-[
-  @ann,
-  0
-]
-```
+An object is **ready** once `new` returns it. Its constructor may refer to
+`this` anywhere, but a call of one of its methods (or of `super.<name>` on
+it) before it is ready ends the run, and `.objectReady` says whether a
+value is ready. The rules, and why the error is not catchable, are on the
+[initialization](./initialization.md#readiness) page.
 
 ## Methods
 
@@ -490,22 +413,11 @@ classes, so an object made by one object's `Inner` is no `instanceof` the
 other's. Its name is the name it is declared with.
 
 The constructor makes each member class where the text has it, among the
-instance variables' initializers, before the `constructor`'s own body. So
-what runs as it is made, its superclass expression and its static
-initialization (its static variables' initializers and its static blocks),
-is constructor code, under the constructor's rules: it reads only the
-instance variables assigned before it, and uses a helper function, a member
-class (itself included), or a static helper function of its own only once
-every other instance variable is assigned, since their code reads the
-instance variables. It may use `this` (in its static code, the member class
-itself). Its superclass expression may be the name of a member class made
-before it at any time, since making a subclass runs none of the
-superclass's code. The rest of its code runs when it is called, and may use
-any of the object's instance variables and helper functions. The
-constructor's own code may use a member class once every instance variable
-is assigned, as it may a helper function. As for an initializer, no name in a member
-class's code may be a parameter of the `constructor`, since the member class
-is made in the constructor's scope.
+instance variables' initializers, so what runs as it is made follows the
+constructor's rules (see [member
+classes](./initialization.md#member-classes) on the initialization page).
+The rest of its code runs when it is called, and may use any of the
+object's instance variables and helper functions.
 
 ```
 $ flan --eval 'let log = []
@@ -551,7 +463,10 @@ whose inherited static methods use it, as a static helper function is made
 for each such subclass), with the static variables and static helper
 functions in scope. The class's static code names it bare; the objects' code
 reaches it as `class.<name>` (see [class-side
-references](#class-side-references)).
+references](#class-side-references)). It is made before the class's static
+constructor runs, so what runs as it is made uses none of the class's
+static variables (see [static member
+classes](./initialization.md#static-member-classes)).
 
 A member class's name, like a helper function's, is not another member's.
 
@@ -629,24 +544,18 @@ reference to the class (see [class-side
 references](#class-side-references)).
 
 Every `static const` variable is assigned exactly once, when the class is
-made, and never changes after:
-
-* One with an initializer is assigned by it, and by nothing else.
-* One without is assigned by the class's static blocks, on every path
-  through them (see [static blocks](#static-blocks)).
-
-A static variable with neither is an error, as is an assignment of a
-`static const` one anywhere else.
-
-A `static let` variable is assigned when the class is made, as a `static
-const` one is, on every path through the static initialization (a `static
-let ?x` without an initializer starts out holding `void`), and may be
-assigned again after, by the class's static code only: its static blocks,
-static methods, and static helper functions, by the rules for a local
-`let`. The objects' code reads it through a reference to the class
-(`class.count`), and changes it by calling a static method which does; it
-does not assign it, not even through `class.count`, which reads (see
-[class-side references](#class-side-references)).
+made, by its initializer or by the [static blocks](#static-blocks), and
+never changes after; a static variable with neither is an error. A `static
+let` one is assigned at least once, and may be assigned again after, by
+the class's static code only (its static blocks, static methods, and
+static helper functions), by the rules for a local `let`. [Static definite
+assignment](./initialization.md#static-definite-assignment) has the rules.
+The objects' code reads a static variable through a reference to the class
+(`class.count`), once the class is
+[ready](./initialization.md#class-readiness), and changes a `static let`
+one by calling a static method which does; it does not assign it, not even
+through `class.count`, which reads (see [class-side
+references](#class-side-references)).
 
 ### Static blocks
 
@@ -655,15 +564,10 @@ once, when the class is made, as a block does, with `this` the class. A class
 has any number of them. Each is a block of its own: what it declares is its own,
 and the next one does not see it.
 
-A class's **static initialization** is its static variables' initializers
-and its static blocks, evaluated in the order the class's text has them. It
-runs when the class statement is evaluated, once the names of its run (see
-[the class statement](#classes)) are all bound, and once every class of the
-run has its static methods and static helper functions: class by class, in
-the order of the run, each in its static scope. So an initializer or a
-static block may use the run's functions and classes, its own class
-included (`new Point(0, 0)` above), the class's static methods and static
-helper functions, `this`, and the static variables assigned before it.
+A class's **static constructor** is its static variables' initializers and
+its static blocks, in the order of the class's text, which runs once, when
+the class is made. When it runs, and what it may use, are on the
+[initialization](./initialization.md#class-initialization) page.
 
 ```
 $ flan --eval 'class Counter {
@@ -691,30 +595,15 @@ $ flan --eval 'class Counter {
 ]
 ```
 
-A static block assigns a static variable without an initializer with an
-assignment, <code><i>name</i> = <i>expression</i></code>, exactly once on every
-path through the static initialization, as the constructor assigns an instance
-variable (see [the constructor](#the-constructor)): the assignment is a
-statement of a static block's body, or of a block of an `if` there (and so on),
-never inside a loop, a `try`, a named block, an expression, or a function. The
-paths run through the static blocks in order, as one: a variable which one
-block assigns is assigned for the blocks after it, and a second assignment
-of it, in the same block or a later one, is an error. A static block comes
-after the declaration of each static variable it assigns, as an assignment
-comes after its variable's declaration. A static block has no `return`,
-and gives no value. A static block declares no name which is a static
-variable's.
-
-The static initialization reads no static variable before it is assigned,
-by its bare name or through a reference to the class (`Point.UNIT`): which
-the parser checks, as for the constructor. Unlike the constructor, it may
-use `this`, the static methods, and the static helper functions before
-every static variable is assigned, and a static variable read before it is
-assigned (which only code it calls can do) is a runtime error, ``Cannot use
-static variable `<name>` of class `<class>` before it is initialized.``,
-whose problem is `core.problem.StaticVariableNotInitialized@1 { class, name
-}`. An initializer or a static block which fails ends the evaluation of the
-run, as any statement's error does.
+A static block assigns a static variable without an initializer as the
+constructor assigns an instance variable, on every path through the static
+blocks, which run in order as one (see [static definite
+assignment](./initialization.md#static-definite-assignment)). A static
+block has no `return`, gives no value, and declares no name which is a
+static variable's. Until the static constructor returns, the class is not
+[ready](./initialization.md#class-readiness): its static methods may not be
+called. An initializer or a static block which fails ends the evaluation of
+the run, as any statement's error does, and the class is never ready.
 
 JavaScript is the precedent for static blocks, as best we know: ECMAScript
 2022 added class static blocks, `static { ... }`, any number of which run
@@ -1306,6 +1195,20 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   initializer or a static block reading a static variable, by its name or
   through a reference to the class, before the static initialization
   assigns it. Located at the use.
+* ``Cannot use static helper function `<name>` before every static
+  variable is assigned.`` (or ``static member class``) -- a use in the
+  static constructor (the functions made in it included) of code which
+  reads the static variables, before every one is assigned on some path.
+  Located at the use.
+* ``Cannot use static variable `<name>` as static member class `<class>` is
+  made: it is made before the class's static variables are assigned.`` (or
+  ``static helper function``, or ``static member class``) -- a use, in what
+  runs as a static member class is made (its superclass expression and its
+  static initialization), of the class's static variables, or of its
+  static helper functions or static member classes when it has static
+  variables (see [static member
+  classes](./initialization.md#static-member-classes)). Located at the
+  static member class.
 * ``Cannot use instance variable `<name>` in the class's static code.``,
   ``Cannot use helper function `<name>` in the class's static code.``
   (or ``member class``), ``Cannot use static variable `<name>` outside the

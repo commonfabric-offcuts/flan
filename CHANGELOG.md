@@ -15,6 +15,32 @@ Changelog
   `core:implementation`'s `limits` gains `symbolLength` (`1024`), and the FVJ1
   guarantee for a symbol's key is now also the format's limit.
 
+* **Classes are ready once their static initialization completes**, as
+  objects are once `new` returns them: until a class's static constructor
+  (its static variables' initializers and static blocks) returns, a call of
+  one of its static methods (`super.<name>` in its static code included),
+  or a read of its private static state from outside its own static code
+  (`class.x`, or the class's name, in its objects' code), is
+  ``Cannot use class `<class>` before its initialization is complete.``,
+  problem `core.problem.ObjectNotReady@1 { class, static? }` with `static`
+  `true`, which ends the run. The methods every class has (`op new`, `op
+  instanceof from`, `.name`, `.superclass`) and every value has work on a
+  class which is not ready, so `new C()` in `C`'s static initialization
+  still makes an object. A class whose static initialization throws is
+  never ready; `.objectReady` says. `StaticVariableNotInitialized` is gone:
+  the static code's own reads are checked by definite assignment, and every
+  other early read ends the run. Static helper functions and static member
+  classes may be used in static code only once every static variable is
+  assigned (``Cannot use static helper function `<name>` before every
+  static variable is assigned.``), and what runs as a static member class
+  is made may use none of the class's static variables (``Cannot use
+  static variable `<name>` as static member class `<class>` is made: it is
+  made before the class's static variables are assigned.``).
+* **A manual page on initialization**, `docs/manual/flan/initialization.md`,
+  collects the rules for initializing objects and classes: the order of
+  their pieces, definite assignment, what each piece may use, and
+  readiness. The classes page summarizes them and links there.
+
 * **The `int` limit is portable**: an integer's magnitude is held to 2^19
   bits (was 2^29), half the 2^20-bit bound on a `bigint` in SpiderMonkey
   (Firefox) and JavaScriptCore (Safari), so a value within the limits can be

@@ -1682,28 +1682,21 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A use of an object of a user-defined class (a call of one of its
    * methods, a getter included, or of `super.<name>` on it) before its
-   * construction is complete: before `new` returns it. It ends the run (see
+   * construction is complete: before `new` returns it; or a use of a
+   * user-defined class itself (a call of one of its static methods, or a
+   * read of its private static state from outside its own static code)
+   * before its static initialization is complete. It ends the run (see
    * `ProblemCatalog.endsRun()`).
    *
-   * @param {string} className The object's class's name.
+   * @param {string} className The class's name: the object's class's, or the
+   *   class's own.
+   * @param {boolean} [isClass] Whether it is the class itself which is not
+   *   ready; `false` (the default) for an object of it.
    * @returns {FlanRuntimeError} The error.
    */
-  static objectNotReady(className) {
-    return FlanRuntimeError.ofProblem('ObjectNotReady', { class: className });
-  }
-
-  /**
-   * A reference to a static variable before its initializer has run: from
-   * code an earlier static variable's initializer (or another class's, in the
-   * same run of definitions) called.
-   *
-   * @param {string} className The class's name.
-   * @param {string} name The static variable's name.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static staticVariableNotInitialized(className, name) {
-    return FlanRuntimeError.ofProblem('StaticVariableNotInitialized',
-      { class: className, name });
+  static objectNotReady(className, isClass = false) {
+    return FlanRuntimeError.ofProblem('ObjectNotReady',
+      isClass ? { class: className, static: true } : { class: className });
   }
 
   /**

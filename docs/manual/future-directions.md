@@ -30,7 +30,8 @@ Decided so far:
 
 Open: the names and shapes of the reflective methods, what a capability
 for private reflection looks like and where it comes from, and how
-reflection interacts with [object readiness](./flan/classes.md).
+reflection interacts with [object
+readiness](./flan/initialization.md#readiness).
 
 ## A `Metaclass` class
 

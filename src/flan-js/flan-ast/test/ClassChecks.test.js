@@ -493,11 +493,27 @@ describe('ClassChecks.firstOf(), of static members', () => {
         .toBe('Cannot use static variable `b` before it is assigned.');
     });
 
-    test('passes the static constructor using the class\'s code early', () => {
+    test('passes the static constructor using the class early', () => {
+      // A static method called before the class is ready ends the run (a
+      // check of the run, not this one's).
       expect(messageOf(sCls(withVars([['a', call('C', 's')],
-        ['b', ref('this')], ['c', ref('h')]], {
-        staticFuncs: [named('h', lit(1))],
+        ['b', ref('this')]], {
         staticMethods: [named('s', lit(1))] }))))
+        .toBeNull();
+    });
+
+    test('finds a static helper used before every static variable is '
+      + 'assigned', () => {
+      expect(messageOf(sCls(withVars([['a', lit(1)], ['c', ref('h')]], {
+        staticFuncs: [named('h', lit(1))] }))))
+        .toBe('Cannot use static helper function `h` before every static '
+          + 'variable is assigned.');
+    });
+
+    test('passes a static helper used once every static variable is '
+      + 'assigned', () => {
+      expect(messageOf(sCls(withVars([['a', lit(1)]], {
+        staticFuncs: [named('h', lit(1))] }, [ref('h')]))))
         .toBeNull();
     });
 
