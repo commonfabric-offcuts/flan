@@ -151,3 +151,29 @@ stderr:
 program:1:24: Cannot declare `g` twice.
 --
 exit 1
+
+#
+# An anonymous function's body binds `(anonymous)` to the function, as a
+# named function's binds its name; an inner anonymous function's hides an
+# outer one's.
+#
+
+$ flan --eval 'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1); => fact(5)'
+120
+--
+
+$ flan --eval 'const g = fn () => [#ident("(anonymous)"), (fn () => #ident("(anonymous)"))()]; const r = g(); => [r[0] == g, r[1] == g]'
+[
+  true,
+  false
+]
+--
+
+#
+# A class's constructor is a function of no name, but binds no
+# `(anonymous)`: there, the name is the one around the class.
+#
+
+$ flan --eval 'const g = fn () { class K { const v; constructor() { v = #ident("(anonymous)") }; public get() => v }; return new K().get() }; => g() == g'
+true
+--

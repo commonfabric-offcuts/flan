@@ -326,7 +326,11 @@ environment of the expression, its code in that environment with its name
 (`(anonymous)` for an anonymous class) bound to the class, and its static
 side made, and its `staticConstructor` called, then; it evaluates to the
 class. An anonymous class's `iota`, its metaclass's, and its objects' have
-no name. For a class statement, evaluation makes a new
+no name. Unlike a function expression, a class's member `Function`s (its
+constructors, methods, and helper functions) bind no name of their own in
+their `expr`: a method's name is no variable, a helper function's is bound
+around the class's code with the other members' names, and a constructor
+binds no `(anonymous)`. For a class statement, evaluation makes a new
 class (an [identity-bearing object](../runtime/class.md), so it takes the next
 `iota` sequence number, named `name`), under the class `superclass`
 gives, and its
@@ -462,9 +466,11 @@ to an array of the positional arguments after those; a `keyword` one to
 the keyword argument of its `key`; an `optKeyword` one to that if
 the call gives it, and otherwise to `void`; and a `keywordRest` one to a
 record of the keyword arguments of no `key` among the parameters, empty if
-there are none) and, if there is a `name`, so
-is the function itself under it; it produces what `expr` produces, a value
-or `void`. A call with too few positional arguments, or with too many and
+there are none), and so is the function itself, under its `name`, or
+`(anonymous)` if it has none (but for a class's member, see
+[`Class`](#class), and for a top-level program's function, see
+[`Program`](#program), which bind no name of their own); it produces what
+`expr` produces, a value or `void`. A call with too few positional arguments, or with too many and
 no `rest` parameter, is a runtime error, as is one with a keyword argument
 of no `key` among the parameters (with no `keywordRest` parameter), or
 without one which a `keyword` parameter takes.
@@ -620,7 +626,8 @@ What the body is depends on how the program is run: the
 `flan --eval`, a lone expression); or the [`Function`](#function) a
 [top-level program](./programs.md#top-level-programs), as `fvi` runs one, is,
 which is called with each value the program runs against (so its imports are
-around the function, found once for all of the values).
+around the function, found once for all of the values). That function binds
+its parameters, and no name of its own.
 
 * `imports`: `Import`s, in order. Not present if there are
   none. No name is bound twice among them.

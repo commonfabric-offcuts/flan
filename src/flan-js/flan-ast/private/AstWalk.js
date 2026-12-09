@@ -166,11 +166,15 @@ export class AstWalk {
       }
 
       case 'function': {
+        // The parameters, and the function's own name (`(anonymous)` for an
+        // anonymous one), are declared in its expression; a class's member,
+        // and a top-level program's function, declare no name of their own
+        // there.
         const inner = plus(() => {
           const names = node.params.map((/** @type {*} */ p) => p.name);
 
-          if (node.name !== null) {
-            names.push(node.name);
+          if (node.bindsOwnName) {
+            names.push(node.ownName);
           }
 
           return names;

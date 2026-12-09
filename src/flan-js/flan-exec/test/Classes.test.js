@@ -815,6 +815,17 @@ describe('class expressions', () => {
     expect(node.name).toBeNull();
     expect(node.ownName).toBe('(anonymous)');
   });
+
+  test('bind their own name only where their code refers to it', () => {
+    // Either way, the code sees the class: bound where it refers to it, and
+    // with nothing to see where it does not.
+    expect(runJs('const C = class { public n() => 1 }; => new C().n()'))
+      .toBe(1n);
+    expect(runJs(
+      'const C = class N { const k; constructor() { k = N }; '
+      + 'public get() => k }; => new C().get() == C'))
+      .toBe(true);
+  });
 });
 
 describe('functions\' names', () => {
@@ -822,6 +833,31 @@ describe('functions\' names', () => {
     expect(runJs(
       '=> [(fn f() => 1).name == @f, (fn () => 1).name == @"(anonymous)"]'))
       .toStrictEqual([true, true]);
+  });
+
+  test('bind `(anonymous)` in an anonymous function\'s body', () => {
+    expect(runJs(
+      'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1); '
+      + '=> fact(5)'))
+      .toBe(120n);
+  });
+
+  test('let an inner anonymous function\'s `(anonymous)` hide an outer\'s', () => {
+    expect(runJs(
+      'const g = fn () => (fn () => #ident("(anonymous)"))(); => g() == g'))
+      .toBe(false);
+  });
+
+  test('are bound by no constructor, a function of no name', () => {
+    expect(runJs(
+      'const g = fn () { class K { const v; '
+      + 'constructor() { v = #ident("(anonymous)") }; public get() => v }; '
+      + 'return new K().get() }; => g() == g'))
+      .toBe(true);
+  });
+
+  test('a parameter of the same name hides', () => {
+    expect(runJs('fn f(f) => f; => f(3)')).toBe(3n);
   });
 });
 

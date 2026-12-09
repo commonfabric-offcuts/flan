@@ -203,8 +203,16 @@ export class Translator {
       }
 
       case 'function': {
+        // A function expression's own name is bound around its expression
+        // where the expression refers to it; a block's function statement's
+        // is the block's (see `FuncsExec`), and a class's member binds none.
+        const selfName = (node.bindsOwnName
+            && Translator.#refersToOwnName(node))
+          ? node.ownName
+          : null;
+
         return new FunctionExec(node.name, node.params,
-          this.translateExpression(node.expr, inner), span);
+          this.translateExpression(node.expr, inner), span, selfName);
       }
 
       case 'if': {
@@ -682,23 +690,30 @@ export class Translator {
         helpers: functionsOf(node.staticFuncs)
       }
       : null;
+    // The names each part of its code refers to.
+    const parts     = ClassRefs.partsOf(node, null).map(
+      ({ part, isStatic }) =>
+        ({ part, isStatic, refs: FreeVariables.of(part) }));
     // Whether its objects' code makes class-side references, for which
     // `class` is bound in it.
-    const usesClass = ClassRefs.partsOf(node, null).some(
-      ({ part, isStatic }) =>
-        !isStatic && FreeVariables.of(part).includes(Class.KEYWORD));
+    const usesClass = parts.some(({ isStatic, refs }) =>
+      !isStatic && refs.includes(Class.KEYWORD));
     // Whether its code (but a constructor run with no function, see
     // `ClassExec`) refers to `super`, for which `super` is bound in it.
-    const usesSuper = ClassRefs.partsOf(node, null).some(({ part }) =>
+    const usesSuper = parts.some(({ part, refs }) =>
       !((simple !== null) && (part === ctor))
-        && FreeVariables.of(part).includes(Class.SUPER_NAME));
+        && refs.includes(Class.SUPER_NAME));
+    // Whether its code refers to its own name, which a class expression
+    // then binds around it.
+    const bindsSelf = parts.some(({ refs }) => refs.includes(node.ownName));
 
     // The superclass expression, evaluated as the class statement is.
     const superclass =
       this.translateExpression(/** @type {*} */ (node.superclass), path);
 
     return new ClassExec(node.name, vars, simpleExec, construct, methods,
-      helpers, node.isFinal, span, superclass, statics, usesClass, usesSuper);
+      helpers, node.isFinal, span, superclass, statics, usesClass, usesSuper,
+      bindsSelf);
   }
 
   /**
@@ -1086,6 +1101,23 @@ export class Translator {
   static #unexpected(node) {
     return FlanInternalError.unexpectedNodeKind(
       /** @type {*} */ (node).kind);
+  }
+
+  /**
+   * Tells whether a function's expression refers to the function's own name
+   * (`(anonymous)` for an anonymous one), so that evaluating the `fn` must
+   * bind it: where a parameter of that name hides it, it does not. This is
+   * a fact of the function's text, its expression's free variables, and
+   * nothing about what is bound around it.
+   *
+   * @param {FlanFunction} node The function.
+   * @returns {boolean} Whether it refers to its own name.
+   */
+  static #refersToOwnName(node) {
+    const own = node.ownName;
+
+    return !node.params.some((p) => (p.name === own))
+      && FreeVariables.of(node.expr).includes(own);
   }
 
   static {

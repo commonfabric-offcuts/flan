@@ -256,10 +256,17 @@ x)` is a function, bound to no name outside its own body. So `flan --eval
 prints the function.
 
 A function with no name is named `(anonymous)`: that is its `.name` (see
-[functions](../runtime/function.md)). Its `iota` has no name, so its written
-form shows its sequence number (`#object(0)`). Unlike an anonymous [class
-expression](./classes.md#class-expressions), an anonymous function's body
-does not bind `(anonymous)`.
+[functions](../runtime/function.md)). Its body binds `(anonymous)` to the
+function, as a named function's body binds its name, so an anonymous
+function can call itself as `#ident("(anonymous)")`, as an anonymous [class
+expression](./classes.md#class-expressions)'s code reaches the class. Its
+`iota` has no name, so its written form shows its sequence number
+(`#object(0)`).
+
+```
+$ flan --eval 'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1); => fact(5)'
+120
+```
 
 How deeply calls can nest is bounded: see [the limit on recursion
 depth](../limits.md#recursion-depth).

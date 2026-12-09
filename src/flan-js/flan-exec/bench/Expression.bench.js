@@ -27,6 +27,11 @@
  * of a class in a program of its own, run after `lang-class-eval`'s cases so
  * that its class's shapes do not reach theirs (a program with more classes
  * slows their calls, by the engine's inline caches, not by more work).
+ *
+ * `lang-fn-eval` calls (without parsing) a function which evaluates a
+ * function expression, anonymous or named, which refers to its own name or
+ * not, or calls `.map()` with an anonymous one: what evaluating an `fn`
+ * costs, its own name bound or not. It reports nanoseconds per call.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -250,6 +255,17 @@ const CLASS_EXPRESSIONS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The expressions
+ *   `lang-fn-eval` evaluates, each with its name for the report.
+ */
+const FN_EXPRESSIONS = Object.freeze([
+  { name: 'anonymous-fn', input: '(fn (x) => x)' },
+  { name: 'named-fn', input: '(fn f(x) => x)' },
+  { name: 'self-referring-fn', input: '(fn (x) => #ident("(anonymous)"))' },
+  { name: 'map-anonymous-fn', input: 'xs.map(fn (x) => x)' }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -313,6 +329,23 @@ export const CASES = Object.freeze([
       const func = /** @type {*} */ (FlanRuntime.prepareExpression(
         FlanParser.parseBlock(`${CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-fn-eval',
+    kind:   'call',
+    inputs: FN_EXPRESSIONS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+        FlanParser.parseBlock(`const xs = [1, 2, 3]\n=> fn () => ${text}`))
+        .evaluate(vat.globalEnvironment));
       let   result = 0;
 
       for (let i = 0; i < count; i++) {

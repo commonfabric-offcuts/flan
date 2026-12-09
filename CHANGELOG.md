@@ -2,6 +2,17 @@ Changelog
 ==
 ## Unreleased
 
+* **An anonymous function's body binds `(anonymous)`** to the function, as
+  a named function's binds its name and an anonymous class's code binds
+  `(anonymous)`: `#ident("(anonymous)")` reaches it. Evaluating an `fn` or
+  a class expression binds its own name only where its code refers to it,
+  a fact of its text; so a function which does not refer to itself (the
+  common case) costs no more than before. In the AST passes (`AstWalk`,
+  `FreeVariables`), a class's member functions, and a top-level program's
+  function, bind no name of their own in their expressions (a method's name
+  is no variable), as at run time; `Function` gains `ownName` and
+  `bindsOwnName`.
+
 * **Mutable (`let`) instance and static variables**: a class's body may
   declare `let x`, `let x = <expr>`, and `let ?x` (and `static let ...`),
   besides `const`. A `let` is assigned when the object (or the class) is

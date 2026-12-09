@@ -2,6 +2,7 @@ import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { OwnlessFunctions } from '#p/OwnlessFunctions';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -94,6 +95,12 @@ export class Program extends FabricPickle {
     this.#body    = body;
     this.#doc     = doc;
     this.#span    = theSpan;
+
+    if (body.kind === 'function') {
+      // A top-level program's function, whose parameters its run binds,
+      // binds no name of its own.
+      OwnlessFunctions.note(/** @type {*} */ (body));
+    }
   }
 
   //

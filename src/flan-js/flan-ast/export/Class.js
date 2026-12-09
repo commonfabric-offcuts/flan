@@ -3,6 +3,7 @@ import { FabricBoolean, FabricObject, FabricPickle, FabricRecord }
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { OwnlessFunctions } from '#p/OwnlessFunctions';
 import { Block } from '#x/Block';
 import { Function as FunctionNode } from '#x/Function';
 
@@ -277,6 +278,12 @@ export class Class extends FabricPickle {
     this.#staticConstructor = staticConstructor;
     this.#staticMethods     = theStaticMeth;
     this.#staticFuncs       = theStaticFns;
+
+    for (const f of [instanceConstructor, staticConstructor, ...theMethods,
+      ...theFuncs, ...theStaticMeth, ...theStaticFns]) {
+      // Its members bind no names of their own in their expressions.
+      OwnlessFunctions.note(f);
+    }
   }
 
   //

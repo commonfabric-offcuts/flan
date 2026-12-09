@@ -24,6 +24,29 @@ describe('of()', () => {
     expect(FreeVariables.of(program)).toStrictEqual(['a']);
   });
 
+  test('leaves out a function\'s own name, `(anonymous)` for none', () => {
+    expect(FreeVariables.of(FlanParser.parseExpression(
+      '(fn f() => [f, g])'))).toStrictEqual(['g']);
+    expect(FreeVariables.of(FlanParser.parseExpression(
+      '(fn () => [#ident("(anonymous)"), g])'))).toStrictEqual(['g']);
+  });
+
+  test('gives a name a class\'s member uses as its own, which it binds not', () => {
+    const node = FlanParser.parseExpression(
+      '(class P { public m() => m; '
+      + 'constructor() { const z = #ident("(anonymous)") } })');
+
+    expect(FreeVariables.of(node))
+      .toStrictEqual(['Object', '(anonymous)', 'm']);
+  });
+
+  test('gives `(anonymous)` from a top-level program, which binds it not', () => {
+    const program = FlanParser.parseTopLevelProgram(
+      '#ident("(anonymous)")', 'test');
+
+    expect(FreeVariables.of(program)).toStrictEqual(['(anonymous)']);
+  });
+
   test('gives a frozen empty list for a node with no variables', () => {
     const result = FreeVariables.of(FlanParser.parseExpression('[1, 2]'));
 

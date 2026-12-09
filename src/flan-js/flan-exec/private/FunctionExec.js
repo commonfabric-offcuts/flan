@@ -31,9 +31,11 @@ import { Frames } from '#p/Frames';
  * `void`), each keyword parameter to the keyword argument of its keyword
  * (an optional one the call does not give to `void`), a keyword rest
  * parameter to a record of the keyword arguments no keyword parameter takes,
- * and the function's own name to the function if it has one, in a
- * scope inside that environment, and evaluates the expression there. One
- * of the internal objects that `Translator` makes from a parsed expression.
+ * in a scope inside that environment, and evaluates the expression there.
+ * Evaluating the `fn` binds its own name (`(anonymous)` for an anonymous
+ * one) to the function around the expression, where the expression refers
+ * to it (see {@link #evaluateElseNull}). One of the internal objects that
+ * `Translator` makes from a parsed expression.
  */
 export class FunctionExec {
   /** @type {?string} The function's name, or `null` for none. */
@@ -67,6 +69,13 @@ export class FunctionExec {
   #span;
 
   /**
+   * @type {?string} The name evaluating the `fn` binds to the function
+   * around its expression (its own name, `(anonymous)` for an anonymous
+   * one), or `null` to bind none, where the expression does not refer to it.
+   */
+  #selfName;
+
+  /**
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
@@ -77,8 +86,10 @@ export class FunctionExec {
    *   translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
+   * @param {?string} [selfName] The name evaluating the `fn` binds to the
+   *   function around its expression, or `null` (the default) for none.
    */
-  constructor(name, params, expr, span) {
+  constructor(name, params, expr, span, selfName = null) {
     const restParam        = params.find((p) => (p.kind === 'rest'));
     const keywordRestParam = params.find((p) => (p.kind === 'keywordRest'));
 
@@ -98,6 +109,7 @@ export class FunctionExec {
     this.#keywordRest = keywordRestParam?.name ?? null;
     this.#expr     = expr;
     this.#span     = span;
+    this.#selfName = selfName;
     Object.freeze(this);
   }
 
@@ -120,7 +132,8 @@ export class FunctionExec {
 
   /**
    * Makes a new function closing over the environment, which binds its own
-   * name, if it has one, in the scope of its expression.
+   * name (`(anonymous)` for an anonymous one) in the scope of its
+   * expression, where the expression refers to it.
    *
    * @param {Environment} env The environment, which must be of a vat.
    * @returns {FabricFunction} The function.
@@ -129,7 +142,7 @@ export class FunctionExec {
     /** @type {FunctionScope} */
     const scope = { env: null };
     const self  = this.makeFunction(env, scope);
-    const name  = this.#name;
+    const name  = this.#selfName;
 
     scope.env = (name === null) ? env : env.with(name, self);
 

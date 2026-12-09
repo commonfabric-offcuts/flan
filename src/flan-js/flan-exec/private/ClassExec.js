@@ -181,6 +181,13 @@ export class ClassExec {
    */
   #usesSuper;
 
+  /**
+   * @type {boolean} Whether its code refers to its own name (`(anonymous)`
+   * for an anonymous class), for which a class expression binds that name
+   * around its code (see {@link #evaluateElseNull}).
+   */
+  #bindsSelf;
+
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -205,9 +212,12 @@ export class ClassExec {
    *   references (`class.<name>`); `false` by default.
    * @param {boolean} [usesSuper] Whether its code refers to `super`;
    *   `false` by default.
+   * @param {boolean} [bindsSelf] Whether its code refers to its own name;
+   *   `true` by default.
    */
   constructor(name, vars, simple, construct, methods, helpers, isFinal, span,
-      superclass, statics = null, usesClass = false, usesSuper = false) {
+      superclass, statics = null, usesClass = false, usesSuper = false,
+      bindsSelf = true) {
     this.#name      = name ?? FabricObject.ANONYMOUS_NAME;
     this.#iotaName  = name;
     this.#vars      = Object.freeze([...vars]);
@@ -229,6 +239,7 @@ export class ClassExec {
     this.#usesClass     = usesClass;
     this.#superclass    = superclass;
     this.#usesSuper     = usesSuper;
+    this.#bindsSelf     = bindsSelf;
     Object.freeze(this);
   }
 
@@ -282,7 +293,9 @@ export class ClassExec {
     try {
       const cls = this.makeFunction(env, scope);
 
-      scope.env = env.with(this.#name, cls);
+      // Its own name is bound around its code only where the code refers
+      // to it, as the class's text says.
+      scope.env = this.#bindsSelf ? env.with(this.#name, cls) : env;
 
       const init = this.setUpClassSide(cls, scope.env);
 

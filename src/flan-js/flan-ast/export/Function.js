@@ -1,7 +1,8 @@
-import { FabricPickle, FabricRecord } from '@this/data-model';
+import { FabricObject, FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { OwnlessFunctions } from '#p/OwnlessFunctions';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -158,6 +159,25 @@ export class Function extends FabricPickle {
   /** @returns {?string} The function's name, or `null` for none. */
   get name() {
     return this.#name;
+  }
+
+  /**
+   * @returns {boolean} Whether the function binds its own name (see {@link
+   * #ownName}) in its expression, as a function expression or statement
+   * does; a class's member (its constructor, a method, or a helper
+   * function) and a top-level program's function do not.
+   */
+  get bindsOwnName() {
+    return !OwnlessFunctions.has(this);
+  }
+
+  /**
+   * @returns {string} The name the function has, which its expression binds
+   * if it binds one (see {@link #bindsOwnName}): its `name`, or
+   * `(anonymous)` for an anonymous function.
+   */
+  get ownName() {
+    return this.#name ?? FabricObject.ANONYMOUS_NAME;
   }
 
   /** @returns {ReadonlyArray<FunctionParam>} The parameters, in order. */

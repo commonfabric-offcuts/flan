@@ -2873,14 +2873,17 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#returnUses.push(false);
 
-    // The parameters, and a named function's own name, are in scope in the
-    // body (and none of them is a variable an assignment may change).
+    // The parameters, and the function's own name (`(anonymous)` for an
+    // anonymous one), are in scope in the body (and none of them is a
+    // variable an assignment may change).
     this.#outerScopes.push(this.#declared);
     this.#declared = new Map(params.map((p) =>
       [p.name, LanguageParser.#PARAMETER_DECLARATION]));
 
-    if (bindsName && (name !== null) && !this.#declared.has(name)) {
-      this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
+    const ownName = name ?? FabricObject.ANONYMOUS_NAME;
+
+    if (bindsName && !this.#declared.has(ownName)) {
+      this.#declared.set(ownName, LanguageParser.#FUNCTION_DECLARATION);
     }
 
     this.#nesting++;
