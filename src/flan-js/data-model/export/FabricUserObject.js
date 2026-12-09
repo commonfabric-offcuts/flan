@@ -236,7 +236,7 @@ export class FabricUserObject extends FabricObject {
 
     super(iota);
     this.#class = cls;
-    this.#table = FabricUserObject.#notReadyTableFor(cls);
+    this.#table = /** @type {*} */ (cls).notReadyTable;
   }
 
   //
@@ -417,10 +417,20 @@ export class FabricUserObject extends FabricObject {
   static CLASS_NAME = 'Object';
 
   /**
-   * @type {WeakMap<FabricUserClass, MethodTable>} The not-ready method table
-   * of each class, made as its first object is.
+   * Makes the not-ready method table of a class (see the class's doc), which
+   * the class holds, made with it (see `FabricUserClass`): one naming the
+   * class of the objects, or, for a metaclass, whose one object is a class,
+   * that class.
+   *
+   * @param {string} name The name of the objects' class, or, for a
+   *   metaclass, of its one instance.
+   * @param {boolean} isClass Whether the objects are classes (the class is
+   *   a metaclass).
+   * @returns {MethodTable} The table.
    */
-  static #notReadyTables = new WeakMap();
+  static makeNotReadyTable(name, isClass) {
+    return new NotReadyTable(name, isClass);
+  }
 
   /**
    * Gets a slot, else a helper function, of one of an object's parts.
@@ -452,29 +462,6 @@ export class FabricUserObject extends FabricObject {
    */
   static #partNameOf(cls) {
     return (cls.metaclassInstance ?? cls).classNameString;
-  }
-
-  /**
-   * Gets a class's not-ready method table (see the class's doc). That of a
-   * metaclass, whose one object is a class, names the class.
-   *
-   * @param {FabricUserClass} cls The class.
-   * @returns {MethodTable} The table.
-   */
-  static #notReadyTableFor(cls) {
-    /** @type {MethodTable|undefined} */
-    let table = FabricUserObject.#notReadyTables.get(cls);
-
-    if (table === undefined) {
-      const instance = cls.metaclassInstance;
-
-      table = (instance === null)
-        ? new NotReadyTable(cls.classNameString, false)
-        : new NotReadyTable(instance.classNameString, true);
-      FabricUserObject.#notReadyTables.set(cls, table);
-    }
-
-    return table;
   }
 
   static {

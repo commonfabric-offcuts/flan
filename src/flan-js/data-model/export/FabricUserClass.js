@@ -149,6 +149,12 @@ export class FabricUserClass extends FabricClass {
   #self;
 
   /**
+   * @type {import('#x/FabricUserObject').MethodTable} The method table of
+   * the class's objects until each is ready (see `FabricUserObject`).
+   */
+  #notReadyTable;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The class's `iota`, from the vat which made it.
@@ -237,27 +243,47 @@ export class FabricUserClass extends FabricClass {
 
     super(iota, className, superclass, meta);
 
-    /** @type {Map<string, FabricUserClass>} */
-    const table = new Map((over === null) ? [] : over.#methodTable);
+    // A class which adds no methods (or finals) shares its superclass's
+    // table.
+    /** @type {ReadonlyMap<string, FabricUserClass>} */
+    let table =
+      (over === null) ? FabricUserClass.#NO_METHODS : over.#methodTable;
 
-    for (const name of methodNames) {
-      table.set(name, this);
+    if (methodNames.length !== 0) {
+      const own = new Map(table);
+
+      for (const name of methodNames) {
+        own.set(name, this);
+      }
+
+      table = own;
     }
 
-    const finalMethods = new Map(overFinals ?? []);
+    const ownFinals = finals?.finalMethods ?? [];
+    /** @type {ReadonlyMap<string, string>} */
+    let finalMethods = overFinals ?? FabricUserClass.#NO_FINALS;
 
-    for (const name of finals?.finalMethods ?? []) {
-      finalMethods.set(name, label);
+    if (ownFinals.length !== 0) {
+      const all = new Map(finalMethods);
+
+      for (const name of ownFinals) {
+        all.set(name, label);
+      }
+
+      finalMethods = all;
     }
 
     this.#finalMethods = finalMethods;
-    this.#varNames     = Object.freeze([...varNames]);
+    this.#varNames     =
+      Object.isFrozen(varNames) ? varNames : Object.freeze([...varNames]);
     this.#final        = isFinal;
     this.#construct    = construct;
     this.#levels       =
       Object.freeze([...((over === null) ? [] : over.#levels), this]);
     this.#methodTable  = table;
     this.#makeLevel    = makeLevel;
+    this.#notReadyTable =
+      FabricUserObject.makeNotReadyTable(label, (metaOf !== null));
     this.#self         =
       (meta === null) ? null : new FabricUserObject(iota, meta);
   }
@@ -291,6 +317,14 @@ export class FabricUserClass extends FabricClass {
     }
 
     return this.#self;
+  }
+
+  /**
+   * @returns {import('#x/FabricUserObject').MethodTable} The method table of
+   * the class's objects until each is ready (see `FabricUserObject`).
+   */
+  get notReadyTable() {
+    return this.#notReadyTable;
   }
 
   /**
@@ -449,6 +483,12 @@ export class FabricUserClass extends FabricClass {
 
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
+
+  /** @type {ReadonlyMap<string, FabricUserClass>} No methods. */
+  static #NO_METHODS = new Map();
+
+  /** @type {ReadonlyMap<string, string>} No `final` methods. */
+  static #NO_FINALS = new Map();
 
   static {
     this._prot_variadic('op new');

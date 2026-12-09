@@ -223,6 +223,17 @@ export class ClassExec {
   #span;
 
   /**
+   * @type {{ vars: ReadonlyArray<string>, methods: ReadonlyArray<string>,
+   *   finals: { finalMethods: ReadonlyArray<string> },
+   *   staticVars: ReadonlyArray<string>,
+   *   staticMethods: ReadonlyArray<string> }} The names the class's
+   * `FabricUserClass` is made with (see {@link #makeFunction}): its instance
+   * and static variables' (member classes' slots left out), its methods' and
+   * static methods', and its `final` methods'.
+   */
+  #names;
+
+  /**
    * Constructs an instance.
    *
    * @param {?string} name The class's name, or `null` for an anonymous
@@ -276,6 +287,19 @@ export class ClassExec {
     this.#superclass    = superclass;
     this.#usesSuper     = usesSuper;
     this.#bindsSelf     = bindsSelf;
+
+    const varNames = (/** @type {ReadonlyArray<VarExec>} */ vs) =>
+      Object.freeze(vs.filter((v) => !v.memberClass).map((v) => v.name));
+    const funcNames = (/** @type {ReadonlyArray<FunctionExec>} */ fs) =>
+      Object.freeze(fs.map((f) => /** @type {string} */ (f.name)));
+
+    this.#names = Object.freeze({
+      vars:          varNames(this.#vars),
+      methods:       funcNames(this.#methods),
+      finals:        Object.freeze({ finalMethods: this.#finalMethods }),
+      staticVars:    varNames(this.#staticVars),
+      staticMethods: funcNames(this.#staticMethods)
+    });
     Object.freeze(this);
   }
 
@@ -386,14 +410,11 @@ export class ClassExec {
     const makeLevel = (/** @type {BaseFabricValue} */ obj) =>
       self.#makeLevel(/** @type {FabricUserClass} */ (cls), baseOf(),
         /** @type {FabricUserObject} */ (obj));
-    /**
-     * @type {{ env: ?Environment }} The scope the class's static code runs
-     * in, once its run's names are all bound (see {@link #setUpClassSide}).
-     */
-    const staticScope = { env: null };
+    // A part of a class is made only once the run's names are all bound
+    // (see {@link #setUpClassSide}), in the scope they are bound in.
     const makeStaticLevel = (/** @type {BaseFabricValue} */ receiver) =>
       self.#makeStaticLevel(/** @type {FabricUserClass} */ (cls),
-        /** @type {Environment} */ (staticScope.env),
+        /** @type {Environment} */ (scope.env),
         /** @type {FabricUserClass} */ (receiver));
 
     // The class's `iota`, then its metaclass's, each taking the next
@@ -401,20 +422,17 @@ export class ClassExec {
     const iota = iotaFactory.makeIota(this.#iotaName);
 
     try {
-      cls = new FabricUserClass(iota, this.#name,
-        this.#vars.filter((v) => !v.memberClass).map((v) => v.name),
-        this.#final, construct,
+      const names = this.#names;
+
+      cls = new FabricUserClass(iota, this.#name, names.vars, this.#final,
+        construct,
         iotaFactory.makeIota((this.#iotaName === null)
           ? null
           : FabricClass.metaclassNameOf(this.#iotaName)),
-        superclass, this.#methods.map((m) => /** @type {string} */ (m.name)),
-        makeLevel,
-        { finalMethods: this.#finalMethods },
+        superclass, names.methods, makeLevel, names.finals,
         {
-          varNames:     this.#staticVars.filter((v) => !v.memberClass)
-            .map((v) => v.name),
-          methodNames:  this.#staticMethods.map((m) =>
-            /** @type {string} */ (m.name)),
+          varNames:     names.staticVars,
+          methodNames:  names.staticMethods,
           finalMethods: this.#finalStatics,
           makeLevel:    makeStaticLevel
         });
@@ -423,7 +441,6 @@ export class ClassExec {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
 
-    ClassExec.#staticScopes.set(cls, staticScope);
     return cls;
   }
 
@@ -446,15 +463,7 @@ export class ClassExec {
    *   there are none (the class being ready already).
    */
   setUpClassSide(value, env) {
-    const cls   = /** @type {FabricUserClass} */ (value);
-    const scope = ClassExec.#staticScopes.get(cls);
-
-    if (scope === undefined) {
-      throw FlanInternalError.unexpectedState('class not made here');
-    }
-
-    scope.env = env;
-
+    const cls    = /** @type {FabricUserClass} */ (value);
     const levels = ClassExec.#setUpParts(cls.metaclassObject,
       /** @type {FabricUserClass} */ (cls.metaclass), cls,
       this.#makeStaticLevel(cls, env, cls));
@@ -806,13 +815,6 @@ export class ClassExec {
 
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
-
-  /**
-   * @type {WeakMap<FabricUserClass, { env: ?Environment }>} The scope each
-   * class's static code runs in, by class, set once its run's names are all
-   * bound (see {@link #setUpClassSide}).
-   */
-  static #staticScopes = new WeakMap();
 
   /**
    * Runs a superclass's construction on an object being made, as
