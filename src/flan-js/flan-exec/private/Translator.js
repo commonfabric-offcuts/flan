@@ -32,6 +32,8 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
+/** @typedef {import('@this/flan-ast').Super} Super */
+/** @typedef {import('@this/flan-ast').SuperConstruct} SuperConstruct */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Import} Import */
@@ -61,7 +63,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|IsVoid|Try|Throw}
+ *   |Loop|FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct}
  *   FlanExpression
  * An expression node.
  */
@@ -210,11 +212,6 @@ export class Translator {
 
         if ((ref !== undefined) && (ref.kind !== 'helperCall')) {
           return this.#stateExecOf(node, ref, span, inner);
-        } else if ((keywords === null) && Translator.#isSuperConstruct(node)) {
-          // `super(<args>)`, which every constructor makes.
-          return new SuperConstructExec(
-            node.args.map((arg) => this.translateExpression(arg, inner)),
-            span);
         }
 
         // A call of a static helper function, in place of the class's
@@ -286,13 +283,18 @@ export class Translator {
           optional(node.handler), optional(node.finally), span);
       }
 
+      case 'super': {
+        // Only the target of a call (see `ClassChecks`), whose receiver is
+        // `this` seen through the superclass.
+        return new SuperTargetExec(span);
+      }
+
+      case 'superConstruct': {
+        return this.#translateSuperConstruct(node, span, inner);
+      }
+
       case 'varRef': {
-        // `super` is written only as the target of a call (see
-        // `ClassChecks`), whose receiver is `this` seen through the
-        // superclass.
-        return (node.name === Class.SUPER_NAME)
-          ? new SuperTargetExec(span)
-          : new VarRefExec(node, span);
+        return new VarRefExec(node, span);
       }
 
       case 'voidWrangler': {
@@ -790,6 +792,42 @@ export class Translator {
   }
 
   /**
+   * Translates the call of a superclass's construction, `super(<args>)` (a
+   * `SuperConstruct`). One whose arguments are a list of plain values (as the
+   * parser makes of positional arguments, with the standard intrinsics) runs
+   * the construction with them directly; any other passes its arguments and
+   * keyword arguments as an `Apply` does.
+   *
+   * @param {SuperConstruct} node The call.
+   * @param {?FlanSpan} span Its span, with its path filled in.
+   * @param {?string} path The path its parts' spans inherit, or `null` for
+   *   none.
+   * @returns {ExpressionExec} The translation.
+   */
+  #translateSuperConstruct(node, span, path) {
+    const { args, keywords } = node;
+
+    if ((keywords === null) && this.#standard) {
+      /** @type {Array<ArgPiece>} */
+      const pieces = [];
+
+      if (this.#addArgPieces(args, path, pieces)
+          && !pieces.some((p) => p.opt)) {
+        return new SuperConstructExec(pieces.map((p) => p.exec), span);
+      }
+    }
+
+    return new ApplyExec(new SuperTargetExec(span),
+      Class.SUPER_CONSTRUCT_METHOD,
+      this.#argListOf(args, path) ?? this.translateExpression(args, path),
+      span,
+      (keywords === null)
+        ? null
+        : (this.#keywordListOf(keywords, path)
+          ?? this.translateExpression(keywords, path)));
+  }
+
+  /**
    * Translates a block's `funcs`.
    *
    * @param {ReadonlyArray<FlanFunction|Class>} funcs The functions and
@@ -929,35 +967,25 @@ export class Translator {
   }
 
   /**
-   * Indicates whether a node is a call of the superclass's construction,
-   * `super(<args>)`: a `Call` (or `Apply`) of `op new` on `super`.
-   *
-   * @param {*} node The node.
-   * @returns {boolean} Whether it is.
-   */
-  static #isSuperConstruct(node) {
-    return (node.name === Class.SUPER_CONSTRUCT_METHOD)
-      && (node.target.kind === 'varRef')
-      && (node.target.name === Class.SUPER_NAME);
-  }
-
-  /**
    * Indicates whether a node is the call `super()` of the superclass's
-   * construction, with no arguments: a `Call` of `op new` on `super`.
+   * construction, with no arguments: a `SuperConstruct` whose arguments are
+   * an empty array literal.
    *
    * @param {*} node The node.
    * @returns {boolean} Whether it is.
    */
   static #isBareSuperCall(node) {
-    return (node.kind === 'call') && Translator.#isSuperConstruct(node)
-      && (node.args.length === 0) && (node.keywords === null);
+    return (node.kind === 'superConstruct') && (node.keywords === null)
+      && (node.args.kind === 'literal')
+      && (node.args.value.typeName === 'array')
+      && (/** @type {*} */ (node.args.value).length === 0);
   }
 
   /**
    * Indicates whether a node is the call `super(...<args>, ...: <keywords>)`
    * of the superclass's construction, with all of a constructor's
-   * arguments: an `Apply` of `op new` on `super`, whose arguments and
-   * keyword arguments are references to the given names.
+   * arguments: a `SuperConstruct` whose arguments and keyword arguments are
+   * references to the given names.
    *
    * @param {*} node The node.
    * @param {string} argsName The name of the rest parameter.
@@ -965,10 +993,7 @@ export class Translator {
    * @returns {boolean} Whether it is.
    */
   static #isPassCall(node, argsName, keywordsName) {
-    return (node.kind === 'apply')
-      && (node.name === Class.SUPER_CONSTRUCT_METHOD)
-      && (node.target.kind === 'varRef')
-      && (node.target.name === Class.SUPER_NAME)
+    return (node.kind === 'superConstruct')
       && (node.args.kind === 'varRef') && (node.args.name === argsName)
       && (node.keywords !== null) && (node.keywords.kind === 'varRef')
       && (node.keywords.name === keywordsName);

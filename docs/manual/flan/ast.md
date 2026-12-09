@@ -100,7 +100,12 @@ one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
 `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
 `Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node which evaluates to
-a value (or, for some, to `void`, and for a `Throw`, to nothing). The others are a `VarDef` and a `VarSet`, each of which
+a value (or, for some, to `void`, and for a `Throw`, to nothing). A `Super`
+and a `SuperConstruct` are expressions too, which stand only in a class's
+code, where the rules of [subclasses](./classes.md#subclasses) let them
+(a `Super` only as the `target` of a `Call` or an `Apply`, and a
+`SuperConstruct` only as a statement of an `instanceConstructor`). The
+others are a `VarDef` and a `VarSet`, each of which
 stands only in a block; a `Class`, which stands only in a block's `funcs`; an `Import`, which stands only in a `Program`; and a
 `Program`, which stands only at the root of a tree.
 
@@ -305,12 +310,12 @@ name; its static methods likewise, the superclass's bound to the class. An
 object of it is made with a part of each class of a `Class` from the
 topmost one down: each part's scope, slots, helper functions, and methods
 made as above, by its own class's code. Then the class's
-`instanceConstructor` runs. A `Call` (or `Apply`) of `op new` on a `VarRef`
-of `super`, in it, runs the superclass's `instanceConstructor` on the same
-object, in the superclass's part, with the call's arguments; for `Object`,
-it takes none and does nothing. Every `instanceConstructor` makes that call
-exactly once on every path. Another `Call` or `Apply` on a `VarRef` of
-`super` calls the superclass's method of its `name` with `this` unchanged:
+`instanceConstructor` runs. A `SuperConstruct` in it runs the superclass's
+`instanceConstructor` on the same object, in the superclass's part, with its
+arguments; for `Object`, it takes none and does nothing. Every
+`instanceConstructor` makes that call exactly once on every path. A `Call`
+or `Apply` on a `Super` calls the superclass's method of its `name` with
+`this` unchanged:
 one every value has, `this`'s own; otherwise, for an object, the one the
 superclass's objects have, in the object's part of the class which defines
 it, and for a class, the superclass's static method bound to the class.
@@ -356,12 +361,13 @@ In the code of `instanceConstructor`, `instanceMethods`, and
 above: `this`, `class`, the names in `instanceVars`, and the names in
 `instanceFuncs`. In the code of `staticConstructor`, `staticMethods`, and
 `staticFuncs`, these names are bound: `this`, the names in `staticVars`, and
-the names in `staticFuncs`; and, in both, `super`.
+the names in `staticFuncs`.
 A `VarRef` of `class` may appear only as the `target` of a `Call` or an
 `Apply`, and only in the first of those (the instance code); inside a class
-nested in this one's code, it refers to the nested class. So may a `VarRef`
-of `super`, in either, under the rules of
-[subclasses](./classes.md#subclasses).
+nested in this one's code, it refers to the nested class. So may a `Super`,
+in either, under the rules of [subclasses](./classes.md#subclasses), and
+a `SuperConstruct`, as a statement of `instanceConstructor`; inside a class
+nested in this one's code, each is the nested class's.
 
 A `Call` or an `Apply` whose `target` is a `VarRef` of `class`, or of the
 class's `name` where that refers to this class (no node between declares the
@@ -526,6 +532,29 @@ around the function, found once for all of the values).
 * `body`: an expression.
 * `doc`: optional; a `string`, the text of the file's
   [doc comment](./doc-comments.md#doc-comments).
+
+### Super
+
+`core.flan.ast.Super@1`, whose payload has no fields (but `span`): the
+target of a call of a superclass's method, `super.<name>` or
+`super.<name>(<args>)`: the object (or, in static code, the class) whose
+code it is, seen through its class's superclass, so that a `Call` or an
+`Apply` on it calls the superclass's method of its `name` with `this`
+unchanged. It stands only as the `target` of a `Call` or an `Apply`, in a
+class's code (see [`Class`](#class)).
+
+### SuperConstruct
+
+`core.flan.ast.SuperConstruct@1`: the call of a superclass's construction,
+`super(<args>)`, which runs the superclass's `instanceConstructor` on the
+object being made, rather than making a new one (as `new` does). It passes
+its arguments as an `Apply` passes its own. It stands only as a statement
+of a class's `instanceConstructor` (see [`Class`](#class)).
+
+* `args`: an expression, which evaluates to an `array`: the positional
+  arguments.
+* `keywords`: optional; an expression, which evaluates to a `record`: the
+  keyword arguments.
 
 ### Throw
 
@@ -824,8 +853,8 @@ methods and intrinsics each form calls.
   no instance variable has an initializer, no parameter is named like an
   instance variable, and _block_ calls `super(...)`.
   When _block_ calls no `super(...)`, the `expr` is a `Block` whose one
-  statement is `super()`, the call of `op new` on a `VarRef` of `super` with
-  no arguments, and whose `result` is _block_. When some instance variables
+  statement is `super()`, a `SuperConstruct` whose `args` is an empty
+  array `Literal`, and whose `result` is _block_. When some instance variables
   have initializers, the `expr` is a `Block` whose `statements` are a
   `VarSet` of each of them, <code>= <i>expression</i></code>, in the order of
   the text (with `opt` for <code>const ?<i>name</i></code>), and whose
@@ -836,8 +865,7 @@ methods and intrinsics each form calls.
   keeps its keyword, as `key`. With no `constructor`, its `params`
   are a rest parameter and a keyword rest parameter, and its `expr` (after the
   initializers' `VarSet`s, as above) is a `Block` whose one statement is the
-  `Apply` of `op new` on a `VarRef` of `super`, with those as its `args`
-  and `keywords`: it passes all of `new`'s arguments to `super(...)`. The
+  `SuperConstruct` with references to those as its `args` and `keywords`: it passes all of `new`'s arguments to `super(...)`. The
   parser makes up the names of these parameters, and of a renamed one, as
   names the class's text does not use (written or declared anywhere in it,
   `#ident(...)` included): `new args`, `new keywords`, and <code>param
@@ -854,10 +882,11 @@ methods and intrinsics each form calls.
   a `VarRef` of `class` (spanning the word) that
   <code><i>x</i>.<i>name</i></code> or
   <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_, resolved as above.
-  <code>super(<i>args</i>)</code> is the call of `op new` on a `VarRef` of
-  `super` that <code>new <i>x</i>(<i>args</i>)</code> is on _x_, and
-  <code>super.<i>name</i></code> and <code>super.<i>name</i>(<i>args</i>)</code>
-  the getter call and method call on it.
+  <code>super(<i>args</i>)</code> is a `SuperConstruct` (spanning from the
+  word), whose `args` and `keywords` are the expressions an `Apply` of the
+  same arguments would have, and <code>super.<i>name</i></code> and
+  <code>super.<i>name</i>(<i>args</i>)</code> the getter call and method
+  call on a `Super` (spanning the word).
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the

@@ -29,7 +29,8 @@ export class AstPayload {
    */
   static EXPRESSION_KINDS = Object.freeze([
     'literal', 'varRef', 'call', 'apply', 'voidWrangler', 'intrinsics', 'block',
-    'if', 'loop', 'function', 'isVoid', 'try', 'throw'
+    'if', 'loop', 'function', 'isVoid', 'try', 'throw', 'super',
+    'superConstruct'
   ]);
 
   /**
@@ -38,7 +39,7 @@ export class AstPayload {
    */
   static EXPRESSION_TYPES =
     'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
-    + '|Function|IsVoid|Try|Throw';
+    + '|Function|IsVoid|Try|Throw|Super|SuperConstruct';
 
   /**
    * @type {string} The types of the statement nodes (the expression nodes

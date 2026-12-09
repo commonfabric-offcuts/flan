@@ -751,7 +751,7 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
   });
 
-  test('the AST has the superclass, and `super(...)` is `op new` on `super`',
+  test('the AST has the superclass, and `super(...)` is a `SuperConstruct`',
     () => {
       const node = FlanParser.parseBlock(
         'class A {}; class B extends A { constructor() { super() } }');
@@ -760,8 +760,8 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
       const call = ctor.expr.statements[0];
 
       expect(b.superclass?.kind).toBe('varRef');
-      expect(call.name).toBe('op new');
-      expect(call.target.name).toBe(Class.SUPER_NAME);
+      expect(call.kind).toBe('superConstruct');
+      expect(call.args.kind).toBe('literal');
       expect(/** @type {Class} */ (FlanAst.fromValue(b)).superclass?.kind)
         .toBe('varRef');
     });

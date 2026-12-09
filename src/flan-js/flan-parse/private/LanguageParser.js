@@ -6,7 +6,7 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, Class, ClassChecks, FlanAst, FreeVariables,
   Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
-  Throw, Try, VarDef, VarRef, VarSet, VoidWrangler
+  Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -31,7 +31,7 @@ import { ReservedWords } from '#x/ReservedWords';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|IsVoid|Try|Throw}
+ *   |Loop|FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct}
  *   FlanExpression
  * An expression node.
  */
@@ -3205,7 +3205,6 @@ export class LanguageParser extends LanguageValueParser {
    */
   #instanceConstructorOf(construct, vars, varInit, varSpan, classSpan,
       usedNames) {
-    const superRef = VarRef.of(Class.SUPER_NAME, null);
     const inits    = (/** @type {Array<*>} */ sets, /** @type {*} */ body,
         /** @type {*} */ span) =>
       (((sets.length === 0) && (varInit.length === 0))
@@ -3217,8 +3216,8 @@ export class LanguageParser extends LanguageValueParser {
         LanguageParser.#PASS_ARGS_NAME, usedNames());
       const keywordsName = LanguageParser.#freshName(
         LanguageParser.#PASS_KEYWORDS_NAME, usedNames());
-      const pass         = Apply.of(superRef, Class.SUPER_CONSTRUCT_METHOD,
-        VarRef.of(argsName, null), null, VarRef.of(keywordsName, null));
+      const pass         = SuperConstruct.of(VarRef.of(argsName, null), null,
+        VarRef.of(keywordsName, null));
       const body         = Block.of([pass], null, null);
 
       return FunctionNode.of(null,
@@ -3264,7 +3263,7 @@ export class LanguageParser extends LanguageValueParser {
     const body = ClassChecks.callsSuper(construct)
       ? construct.expr
       : Block.of(
-        [Call.of(superRef, Class.SUPER_CONSTRUCT_METHOD, [], null)],
+        [SuperConstruct.of(Literal.of(new FabricArray([]), null))],
         construct.expr, construct.span);
 
     return FunctionNode.of(null, params, inits(sets, body, construct.span),
@@ -3304,14 +3303,14 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of a use of `super`, after the word: `super(<args>)`,
-   * the call of the superclass's construction (the method `op new` on
-   * `super`), or `super.<name>` and `super.<name>(<args>)`, a getter call
-   * or a method call of the superclass's method (with `this` unchanged).
+   * the call of the superclass's construction (a `SuperConstruct`), or
+   * `super.<name>` and `super.<name>(<args>)`, a getter call or a method
+   * call on a `Super`, the superclass's method (with `this` unchanged).
    * Only a class's code where `this` may be used may write it; which of
    * that code may make which call is `ClassChecks`'s.
    *
    * @param {Token} keyword The word `super`, just read.
-   * @returns {Call|Apply} The call.
+   * @returns {Call|Apply|SuperConstruct} The call.
    */
   #parseSuperRest(keyword) {
     if (!this.#inClass) {
@@ -3321,14 +3320,28 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const start  = keyword.position;
-    const target = VarRef.of(Class.SUPER_NAME, this.#spanOf(start));
+    const target = Super.of(this.#spanOf(start));
     const call   = this._prot_consumePunctuation('(');
 
     if (call !== null) {
       const { args, spans } = this.#parseArgs();
+      const keywords        = /** @type {Array<KeywordItem>} */ (
+        args.filter((arg) => (arg instanceof KeywordItem)));
+      const count           = args.length - keywords.length;
+      const argsSpan        = this.#spanOf(call.position);
 
-      return this.#callNodeOf(target, Class.SUPER_CONSTRUCT_METHOD, args,
-        spans, call.position, start);
+      // Its arguments and keyword arguments are each one expression, as an
+      // `Apply`'s are.
+      return SuperConstruct.of(
+        (count === 0)
+          ? Literal.of(new FabricArray([]), argsSpan)
+          : this.#argsNodeOf(
+            /** @type {Array<FlanExpression|SpreadItem|OptItem>} */
+            (args.slice(0, count)), spans.slice(0, count), argsSpan),
+        this.#spanOf(start),
+        (keywords.length === 0)
+          ? null
+          : this.#keywordsNodeOf(keywords, argsSpan));
     } else if (this._prot_consumePunctuation('.') === null) {
       throw FlanSyntaxError.superBare(keyword.location);
     }

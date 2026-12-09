@@ -58,7 +58,7 @@ const ctorNode   = () => node('Function', {
   params: [],
   expr:   node('Block', {
     statements: [
-      node('Call', { target: ref('super'), name: '@op new', args: [] })
+      node('SuperConstruct', { args: lit([]) })
     ]
   })
 });

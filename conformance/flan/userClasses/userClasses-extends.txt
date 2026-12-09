@@ -632,16 +632,12 @@ $ flan --debug-ast small.flan
         instanceConstructor: #core.flan.ast.Function@1 {
           expr: #core.flan.ast.Block@1 {
             statements: [
-              #core.flan.ast.Apply@1 {
+              #core.flan.ast.SuperConstruct@1 {
                 args: #core.flan.ast.VarRef@1 {
                   name: @"new args"
                 },
                 keywords: #core.flan.ast.VarRef@1 {
                   name: @"new keywords"
-                },
-                name: @"op new",
-                target: #core.flan.ast.VarRef@1 {
-                  name: @super
                 }
               }
             ]
@@ -684,19 +680,17 @@ $ flan --debug-ast small.flan
               start: 48
             },
             statements: [
-              #core.flan.ast.Call@1 {
-                args: [],
-                name: @"op new",
+              #core.flan.ast.SuperConstruct@1 {
+                args: #core.flan.ast.Literal@1 {
+                  span: {
+                    length: 2,
+                    start: 59
+                  },
+                  value: []
+                },
                 span: {
                   length: 7,
                   start: 54
-                },
-                target: #core.flan.ast.VarRef@1 {
-                  name: @super,
-                  span: {
-                    length: 5,
-                    start: 54
-                  }
                 }
               }
             ]
@@ -721,8 +715,7 @@ $ flan --debug-ast small.flan
                 length: 9,
                 start: 83
               },
-              target: #core.flan.ast.VarRef@1 {
-                name: @super,
+              target: #core.flan.ast.Super@1 {
                 span: {
                   length: 5,
                   start: 83
@@ -814,7 +807,7 @@ fval1: #core.flan.ast.Program@1 {
                 name: @x,
                 expr: #core.flan.ast.VarRef@1 { name: @"param x" }
               },
-              #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] }
+              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
             ]
           }
         },
@@ -841,9 +834,7 @@ fval1: #core.flan.ast.Program@1 {
           ],
           expr: #core.flan.ast.Block@1 {
             statements: [
-              #core.flan.ast.Apply@1 {
-                target: #core.flan.ast.VarRef@1 { name: @super },
-                name: @"op new",
+              #core.flan.ast.SuperConstruct@1 {
                 args: #core.flan.ast.VarRef@1 { name: @args },
                 keywords: #core.flan.ast.VarRef@1 { name: @keywords }
               }
@@ -877,7 +868,7 @@ fval1: #core.flan.ast.Program@1 {
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [],
-          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
         },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } }
       },
@@ -909,11 +900,55 @@ fval1: #core.flan.ast.Program@1 {
             name: @m,
             params: [],
             expr: #core.flan.ast.Call@1 {
-              target: #core.flan.ast.VarRef@1 { name: @super },
+              target: #core.flan.ast.Super@1 {},
               name: @m,
               args: []
             }
           }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+superInMethodAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+        },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceMethods: [
+          #core.flan.ast.Function@1 { name: @m, params: [], expr: #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+bareSuperAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+        },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceMethods: [
+          #core.flan.ast.Function@1 { name: @m, params: [], expr: #core.flan.ast.Super@1 {} }
         ]
       }
     ],
@@ -927,7 +962,7 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     statements: [
       #core.flan.ast.Call@1 {
-        target: #core.flan.ast.VarRef@1 { name: @super },
+        target: #core.flan.ast.Super@1 {},
         name: @m,
         args: []
       }
@@ -958,5 +993,24 @@ $ flan freeSuperAst.fval1
 --
 stderr:
 freeSuperAst.fval1: At `body`: Cannot use `super` outside a class's body.
+--
+exit 1
+
+#
+# A `SuperConstruct` stands only as a statement of a constructor, and a
+# `Super` only as the target of a call, as in a class's text.
+#
+
+$ flan superInMethodAst.fval1
+--
+stderr:
+superInMethodAst.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot call `super(...)` outside the constructor.
+--
+exit 1
+
+$ flan bareSuperAst.fval1
+--
+stderr:
+bareSuperAst.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `super` except as `super(...)` or `super.<name>`.
 --
 exit 1

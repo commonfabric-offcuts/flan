@@ -13,6 +13,8 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { Program } from '#x/Program';
+import { Super } from '#x/Super';
+import { SuperConstruct } from '#x/SuperConstruct';
 import { Throw } from '#x/Throw';
 import { Try } from '#x/Try';
 import { VarDef } from '#x/VarDef';
@@ -266,6 +268,17 @@ export class FlanAst {
 
       case 'literal': {
         return Literal.of(node.value, span);
+      }
+
+      case 'super': {
+        return Super.of(span);
+      }
+
+      case 'superConstruct': {
+        return SuperConstruct.of(/** @type {*} */ (map(node.args)), span,
+          (node.keywords === null)
+            ? null
+            : /** @type {*} */ (map(node.keywords)));
       }
 
       case 'varRef': {

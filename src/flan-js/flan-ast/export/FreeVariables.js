@@ -15,6 +15,8 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
 /** @typedef {import('#x/Program').Program} Program */
+/** @typedef {import('#x/Super').Super} Super */
+/** @typedef {import('#x/SuperConstruct').SuperConstruct} SuperConstruct */
 /** @typedef {import('#x/Throw').Throw} Throw */
 /** @typedef {import('#x/Try').Try} Try */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
@@ -23,7 +25,8 @@ import { VarRef } from '#x/VarRef';
 
 /**
  * @typedef {Apply|Block|Call|Class|FlanFunction|If|Import|Intrinsics|IsVoid
- *   |Literal|Loop|Program|Throw|Try|VarDef|VarRef|VarSet|VoidWrangler}
+ *   |Literal|Loop|Program|Super|SuperConstruct|Throw|Try|VarDef|VarRef
+ *   |VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
@@ -250,6 +253,25 @@ export class FreeVariables {
       case 'varRef': {
         if (!this.#variables.has(node.name)) {
           this.#variables.set(node.name, node);
+        }
+        break;
+      }
+
+      case 'super':
+      case 'superConstruct': {
+        // Each refers to `super`, the binding of a class's superclass in its
+        // code (which no text can write as a name, `super` being reserved).
+        if (!this.#variables.has(Class.SUPER_NAME)) {
+          this.#variables.set(Class.SUPER_NAME,
+            VarRef.of(Class.SUPER_NAME, node.span));
+        }
+
+        if (node.kind === 'superConstruct') {
+          this.#add(node.args);
+
+          if (node.keywords !== null) {
+            this.#add(node.keywords);
+          }
         }
         break;
       }

@@ -302,13 +302,12 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   stays the call either way; the resolution is the translation's.
 * A class statement with no `extends` is one with `extends Object`: its
   superclass is the reference `Object`, found as any name is.
-* In a class's code, `super(args)` is the call of `op new` on a reference
-  to the variable `super` (bound, in the class's code, to its superclass),
-  as `new C(args)` is on `C`; on
-  `super`, it runs the superclass's construction on the object being made,
-  rather than making a new one. `super.x` and `super.m(...)` are the getter
-  call and method call on the same reference, which call the superclass's
-  method with `this` unchanged.
+* In a class's code, `super(args)` is a node of its own, a
+  [`SuperConstruct`](./ast.md#superconstruct), which runs the superclass's
+  construction on the object being made, rather than making a new one, with
+  its arguments passed as a call's are. `super.x` and `super.m(...)` are the
+  getter call and method call on a [`Super`](./ast.md#super), which call
+  the superclass's method with `this` unchanged.
 * Every class has a constructor, which calls `super(...)` exactly once on
   every path. A `constructor` which calls no `super(...)` has `super()`
   written in after the initializers, before its body:

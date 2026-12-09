@@ -17,13 +17,16 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
 /** @typedef {import('@this/flan-ast').Throw} Throw */
+/** @typedef {import('@this/flan-ast').Super} Super */
+/** @typedef {import('@this/flan-ast').SuperConstruct} SuperConstruct */
 /** @typedef {import('@this/flan-ast').Try} Try */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|IsVoid|Try|Throw} FlanExpression An expression node.
+ *   |Loop|FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct} FlanExpression
+ *   An expression node.
  */
 /** @typedef {FlanExpression|Program} ParseRoot What a parse can produce. */
 

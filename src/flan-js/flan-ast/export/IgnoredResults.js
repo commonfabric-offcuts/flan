@@ -437,6 +437,13 @@ export class IgnoredResults {
         return visit(node.expr, null, scope, 'expr');
       }
 
+      case 'superConstruct': {
+        return visit(node.args, null, scope, 'args')
+          ?? ((node.keywords === null)
+            ? null
+            : visit(node.keywords, null, scope, 'keywords'));
+      }
+
       case 'throw': {
         return visit(node.problem, null, scope, 'problem')
           ?? ((node.keywords === null)
@@ -495,6 +502,7 @@ export class IgnoredResults {
       case 'import':
       case 'intrinsics':
       case 'literal':
+      case 'super':
       case 'varRef': {
         return null;
       }

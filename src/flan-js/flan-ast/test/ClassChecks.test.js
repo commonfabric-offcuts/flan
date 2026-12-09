@@ -1,15 +1,17 @@
-import { FabricInt } from '@this/data-model';
+import { FabricArray, FabricInt } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
-import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 import { ClassChecks } from '#x/ClassChecks';
 import { Function as FunctionNode } from '#x/Function';
 import { If } from '#x/If';
+import { Intrinsics } from '#x/Intrinsics';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
+import { Super } from '#x/Super';
+import { SuperConstruct } from '#x/SuperConstruct';
 import { Throw } from '#x/Throw';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
@@ -29,6 +31,12 @@ const ctor  = (/** @type {Array<*>} */ params, /** @type {*} */ body) =>
   FunctionNode.of(null, params, body);
 const named = (/** @type {string} */ name, /** @type {*} */ body) =>
   FunctionNode.of(name, [], body);
+// `super(<args>)`, its arguments an array: a literal one when they are
+// none, else as `intrinsics.array(...)` makes one.
+const superOf = (/** @type {Array<*>} */ args) => SuperConstruct.of(
+  (args.length === 0)
+    ? Literal.of(new FabricArray([]))
+    : Call.of(Intrinsics.of(), 'array', args));
 
 /**
  * Makes a class's instance variables and constructor as the parser does
@@ -57,8 +65,7 @@ const desugared = (vars, construct) => {
   };
 
   if (construct === null) {
-    const pass = Apply.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD,
-      ref('new args'), null, ref('new keywords'));
+    const pass = SuperConstruct.of(ref('new args'), null, ref('new keywords'));
 
     return [bare, inits(
       [param('new args', 'rest'), param('new keywords', 'keywordRest')], [],
@@ -82,8 +89,7 @@ const desugared = (vars, construct) => {
   return [bare, inits(params, first,
     ClassChecks.callsSuper(construct)
       ? construct.expr
-      : block([Call.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD,
-        [])], construct.expr))];
+      : block([superOf([])], construct.expr))];
 };
 
 const cls   = (/** @type {Array<*>} */ vars, /** @type {*} */ construct,
@@ -179,7 +185,7 @@ describe('ClassChecks.firstOf()', () => {
       /Cannot assign with `\?` to `x`/],
     ['a parameter named like an instance variable (as only an AST can have)',
       Class.of('C', [{ name: 'x' }], ctor([param('x')], block([
-        Call.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD, [])])),
+        superOf([])])),
       [], [], null, false, null, null, ref('Object')),
       /Cannot declare `x` in the constructor/],
     ['a variable with an initializer assigned again',
@@ -520,8 +526,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
 });
 
 describe('ClassChecks.firstOf(), of subclasses', () => {
-  const superCall = (/** @type {Array<*>} */ args = []) =>
-    Call.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD, args);
+  const superCall = (/** @type {Array<*>} */ args = []) => superOf(args);
   const sub = (/** @type {Array<*>} */ vars, /** @type {*} */ construct,
       methods = []) =>
     Class.of('C', ...desugared(vars, construct), methods, [], null, false,
@@ -545,7 +550,7 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
 
   test('passes `super.<name>` in a method', () => {
     expect(messageOf(sub([], null,
-      [named('m', Call.of(ref(Class.SUPER_NAME), 'm', []))]))).toBeNull();
+      [named('m', Call.of(Super.of(), 'm', []))]))).toBeNull();
   });
 
   test.each([
@@ -573,13 +578,13 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
       'Cannot use `this` in a constructor.'],
     ['`super.<name>` in the constructor',
       () => sub([], ctor([], block([superCall(),
-        Call.of(ref(Class.SUPER_NAME), 'm', [])]))),
+        Call.of(Super.of(), 'm', [])]))),
       'Cannot use `super.m` in a constructor.'],
     ['a call in a method',
       () => sub([], null, [named('m', block([superCall()]))]),
       'Cannot call `super(...)` outside the constructor.'],
     ['a bare `super`',
-      () => sub([], null, [named('m', ref(Class.SUPER_NAME))]),
+      () => sub([], null, [named('m', Super.of())]),
       'Cannot use `super` except as `super(...)` or `super.<name>`.']
   ])('finds %s', (label_unused, make, message) => {
     expect(messageOf(make())).toBe(message);
@@ -587,7 +592,7 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
 
   test('passes `super.<name>` in a class with no `extends`', () => {
     expect(messageOf(cls([], null,
-      [named('m', Call.of(ref(Class.SUPER_NAME), 'm', []))]))).toBeNull();
+      [named('m', Call.of(Super.of(), 'm', []))]))).toBeNull();
   });
 
   test('passes `super(...)` in a class with no `extends`', () => {

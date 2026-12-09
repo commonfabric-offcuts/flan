@@ -194,6 +194,13 @@ export class AstWalk {
         return walk(node.body, plus(() => node.importedNames), 'body');
       }
 
+      case 'superConstruct': {
+        return walk(node.args, shadow, 'args')
+          ?? ((node.keywords === null)
+            ? null
+            : walk(node.keywords, shadow, 'keywords'));
+      }
+
       case 'throw': {
         return walk(node.problem, shadow, 'problem')
           ?? ((node.keywords === null)
@@ -222,6 +229,7 @@ export class AstWalk {
       case 'import':
       case 'intrinsics':
       case 'literal':
+      case 'super':
       case 'varRef': {
         return null;
       }

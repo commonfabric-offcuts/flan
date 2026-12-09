@@ -454,19 +454,16 @@ export class ClassChecks {
         (n, nAt, sh, where) => {
           const shadow = /** @type {Set<string>} */ (sh);
 
-          if (ClassChecks.#isSuperRef(n.target, shadow)
+          if (ClassChecks.#isSuperConstruct(n, shadow)) {
+            return isCtor
+              ? null
+              : problem('Cannot call `super(...)` outside the constructor.',
+                n.span ?? where, nAt);
+          } else if (ClassChecks.#isSuperRef(n.target, shadow)
               && ((n.kind === 'call') || (n.kind === 'apply'))) {
             targets.add(n.target);
-
-            if ((n.name === Class.SUPER_CONSTRUCT_METHOD) && !isCtor) {
-              return problem(
-                'Cannot call `super(...)` outside the constructor.',
-                n.span ?? where, nAt);
-            }
-
             return null;
-          } else if ((n.kind === 'varRef')
-              && ClassChecks.#isSuperRef(n, shadow) && !targets.has(n)) {
+          } else if (ClassChecks.#isSuperRef(n, shadow) && !targets.has(n)) {
             return problem('Cannot use `super` except as `super(...)` or '
               + '`super.<name>`.', n.span ?? where, nAt);
           } else if ((n.kind === 'call') || (n.kind === 'apply')) {
@@ -870,7 +867,7 @@ export class ClassChecks {
    * a statement of a constructor's body: its arguments are used before it,
    * and it comes at most once on a path.
    *
-   * @param {*} node The call, a `Call` or an `Apply`.
+   * @param {*} node The call, a `SuperConstruct`.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
    * @param {AssignState} state What is assigned before it, updated to after.
@@ -880,22 +877,10 @@ export class ClassChecks {
    */
   static #superConstruct(node, path, state, context, here) {
     /** @type {Array<[*, ?ReadonlyArray<string|number>]>} */
-    const parts = [];
+    const parts = [[node.args, AstWalk.step(path, 'args')]];
 
-    if (node.kind === 'call') {
-      for (const [i, arg] of node.args.entries()) {
-        parts.push([arg, AstWalk.step(path, 'args', i)]);
-      }
-
-      for (let i = 1; i < (node.keywords?.length ?? 0); i += 2) {
-        parts.push([node.keywords[i], AstWalk.step(path, 'keywords', i)]);
-      }
-    } else {
-      parts.push([node.args, AstWalk.step(path, 'args')]);
-
-      if (node.keywords !== null) {
-        parts.push([node.keywords, AstWalk.step(path, 'keywords')]);
-      }
+    if (node.keywords !== null) {
+      parts.push([node.keywords, AstWalk.step(path, 'keywords')]);
     }
 
     for (const [part, at] of parts) {
@@ -1041,9 +1026,9 @@ export class ClassChecks {
   }
 
   /**
-   * Tells whether a node is a reference to `super` of the class whose code
-   * is being walked: `super` where no class inside that one (around whose
-   * code `this` is declared) makes it that class's.
+   * Tells whether a node is a `Super` (the target of `super.<name>`) of the
+   * class whose code is being walked: one where no class inside that one
+   * (around whose code `this` is declared) makes it that class's.
    *
    * @param {*} n The node.
    * @param {Readonly<Set<string>>} shadow The names declared around it,
@@ -1051,23 +1036,20 @@ export class ClassChecks {
    * @returns {boolean} Whether it is.
    */
   static #isSuperRef(n, shadow) {
-    return (n?.kind === 'varRef') && (n.name === Class.SUPER_NAME)
-      && !shadow.has(Class.THIS_NAME);
+    return (n?.kind === 'super') && !shadow.has(Class.THIS_NAME);
   }
 
   /**
    * Tells whether a node is a call of the superclass's construction,
-   * `super(<args>)` (the method `op new` on `super`), of the class whose
-   * code is being walked.
+   * `super(<args>)` (a `SuperConstruct`), of the class whose code is being
+   * walked.
    *
    * @param {*} n The node.
    * @param {Readonly<Set<string>>} shadow The names declared around it.
    * @returns {boolean} Whether it is.
    */
   static #isSuperConstruct(n, shadow) {
-    return ((n.kind === 'call') || (n.kind === 'apply'))
-      && (n.name === Class.SUPER_CONSTRUCT_METHOD)
-      && ClassChecks.#isSuperRef(n.target, shadow);
+    return (n.kind === 'superConstruct') && !shadow.has(Class.THIS_NAME);
   }
 
   /**

@@ -2,6 +2,15 @@ Changelog
 ==
 ## Unreleased
 
+* **`super` has AST nodes of its own**: `super(<args>)` is a
+  `core.flan.ast.SuperConstruct@1 { args, keywords? }`, with its arguments
+  as an `Apply`'s, and the target of `super.<name>` and
+  `super.<name>(<args>)` is a `core.flan.ast.Super@1`, in place of a `Call`
+  or `Apply` of `op new` on, and calls on, a `VarRef` of `super` (which
+  read like `new` of the superclass). Text programs behave as before; an AST
+  given as data uses the new nodes, under the same rules of where each may
+  stand.
+
 * **A constructor's parameter named like an instance variable is explicit
   in the AST**: the parser renames it (`param x` for `x`, a keyword
   parameter keeping its keyword) and writes the assignment `x = <param>` at
