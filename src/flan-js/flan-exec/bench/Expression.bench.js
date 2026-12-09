@@ -250,6 +250,21 @@ const LET_CLASSES = `
 `;
 
 /**
+ * @type {string} The classes `lang-class-static-eval` uses: a class with a
+ * static variable, a static helper function, and a static method using
+ * both, and a subclass, which has a part of the class of its own.
+ */
+const STATIC_CLASSES = `
+  class Base {
+    static const k = 1
+    static fn twice(x) => x * 2
+    static public get() => twice(k)
+  }
+
+  class Sub extends Base {}
+`;
+
+/**
  * @type {string} The classes and object `lang-class-member-eval` uses: a
  * class with a member class, whose code uses the outer object's instance
  * variable.
@@ -418,6 +433,29 @@ export const CASES = Object.freeze([
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (FlanRuntime.prepareExpression(
         FlanParser.parseBlock(`${LET_CLASSES}\n=> fn () => ${text}`))
+        .evaluate(env));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-class-static-eval',
+    kind:   'call',
+    inputs: Object.freeze([
+      Object.freeze({ name: 'static-own', input: 'Base.get()' }),
+      Object.freeze({ name: 'static-inherited', input: 'Sub.get()' }),
+      Object.freeze({ name: 'subclass-made', input: '(class extends Base {})' })
+    ]),
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      // `Object`, as for `lang-class-eval`.
+      const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
+      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+        FlanParser.parseBlock(`${STATIC_CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
       let   result = 0;
 
