@@ -325,11 +325,18 @@ These rules are provisional, as errors as values are new.
 * **No trailing comma:** it is a syntax error.
 
 ```
-$ fvi --no-read --write-format=compact 'const r = { a: 1, b: 2 }
-r[@a] + r[@b]
-r'
-3
-{a:1,b:2}
+$ flan --eval 'const r = { a: 1, b: 2 }
+=> [
+  r[@a] + r[@b],
+  r
+]'
+[
+  3,
+  {
+    a: 1,
+    b: 2
+  }
+]
 ```
 
 ## Strings and templates

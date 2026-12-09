@@ -109,17 +109,30 @@ A class has what every object has, and:
   is how it is usually written.
 
 ```
-$ fvi --no-read --write-format=compact 'import { Class } from core:base; iota.class == Function; Function.name; Function.class.class == Class; Function.superclass == Object'
-true
-@Function
-true
-true
+$ flan --eval 'import { Class } from core:base; => [iota.class == Function, Function.name, Function.class.class == Class, Function.superclass == Object]'
+[
+  true,
+  @Function,
+  true,
+  true
+]
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'import { Class } from core:base; [stdout instanceof Any, stdout instanceof Function, Function instanceof Class]; [1 instanceof Int, 1 instanceof Value, 1 instanceof Any, 1 instanceof Object]'
-[true,false,true]
-[true,true,true,false]
+$ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdout instanceof Function, Function instanceof Class], [1 instanceof Int, 1 instanceof Value, 1 instanceof Any, 1 instanceof Object]]'
+[
+  [
+    true,
+    false,
+    true
+  ],
+  [
+    true,
+    true,
+    true,
+    false
+  ]
+]
 ```
 
 ## Metaclasses
@@ -163,9 +176,22 @@ it, whose `iota` takes the sequence number after the class's. An anonymous
 no name, so their written forms show their sequence numbers.
 
 ```
-$ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int.class.name, Int.class.superclass.name, Any.class.superclass == Class, Class.class.name, Class.class.class == Class]; [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]'
-[@"metaclass Int",@"metaclass Value",true,@"metaclass Class",true]
-[true,true,false,true]
+$ flan --eval 'import { Class } from core:base; => [[Int.class.name, Int.class.superclass.name, Any.class.superclass == Class, Class.class.name, Class.class.class == Class], [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]]'
+[
+  [
+    @"metaclass Int",
+    @"metaclass Value",
+    true,
+    @"metaclass Class",
+    true
+  ],
+  [
+    true,
+    true,
+    false,
+    true
+  ]
+]
 ```
 
 ## Construction
@@ -199,9 +225,16 @@ Each is a catchable [problem](../flan/errors.md#runtime-errors),
 `core.problem.NotAClass@1 { type, class?, operator }`.
 
 ```
-$ fvi --no-read --write-format=compact '[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem]; try { new Int(1) } catch (e) { => e.problem }'
-[#my.P@1(1),#my.P@1(2)]
-#core.problem.NotConstructable@1{class:@Int}
+$ flan --eval '=> [[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem], try { new Int(1) } catch (e) { => e.problem }]'
+[
+  [
+    #my.P@1(1),
+    #my.P@1(2)
+  ],
+  #core.problem.NotConstructable@1 {
+    class: @Int
+  }
+]
 ```
 
 Classes are compared as objects are, by identity, whatever their classes

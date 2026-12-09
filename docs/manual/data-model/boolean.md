@@ -48,11 +48,13 @@ What the [prefix operator](../flan/operators.md#prefix-operators) `!` calls
 ### Examples
 
 ```
-$ fvi --no-read --write-format=compact '!true; !false; !!true; true."op !"()'
-false
-true
-true
-false
+$ flan --eval '=> [!true, !false, !!true, true."op !"()]'
+[
+  false,
+  true,
+  true,
+  false
+]
 ```
 
 ## References

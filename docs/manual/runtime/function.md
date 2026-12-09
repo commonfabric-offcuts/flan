@@ -53,10 +53,12 @@ Besides [an object's](./object.md#methods):
   keyword spreads included (`f(1, ...: opts)`).
 
 ```
-$ fvi --no-read --write-format=compact 'iota.type; iota.iota.name; iota.iota.sequence < 0'
-@object
-"iota"
-true
+$ flan --eval '=> [iota.type, iota.iota.name, iota.iota.sequence < 0]'
+[
+  @object,
+  "iota",
+  true
+]
 ```
 
 ```

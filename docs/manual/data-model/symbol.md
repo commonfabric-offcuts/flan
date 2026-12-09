@@ -99,9 +99,11 @@ identifier follows, `@sym.string` is the one symbol whose string is
 getter call to a symbol literal, parenthesize it:
 
 ```
-$ fvi --no-read '(@sym).string; @sym.string'
-"sym"
-@sym.string
+$ flan --eval '=> [(@sym).string, @sym.string]'
+[
+  "sym",
+  @sym.string
+]
 ```
 
 A symbol is what a [part](../flan/expressions.md#expressions) at the tag

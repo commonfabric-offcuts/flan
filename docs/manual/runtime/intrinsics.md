@@ -148,17 +148,30 @@ of one argument: the receiver's own comparison with another value. (An
 arithmetic method calls the operand's method named with `op `.)
 
 ```
-$ fvi --no-read --write-format=compact 'intrinsics."infix :<:"(1, 2); intrinsics."infix =="("a", "a"); intrinsics.pickle(@Pair@1, [1, 2])'
-true
-true
-#Pair@1[1,2]
+$ flan --eval '=> [intrinsics."infix :<:"(1, 2), intrinsics."infix =="("a", "a"), intrinsics.pickle(@Pair@1, [1, 2])]'
+[
+  true,
+  true,
+  #Pair@1 [
+    1,
+    2
+  ]
+]
 
 $ flan --eval 'intrinsics."infix =="(1)'
 program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 
-$ fvi --no-read --write-format=compact 'intrinsics.array(1, ...[2, 3]); intrinsics.emptyArray(2)'
-[1,2,3]
-[void*2]
+$ flan --eval '=> [intrinsics.array(1, ...[2, 3]), intrinsics.emptyArray(2)]'
+[
+  [
+    1,
+    2,
+    3
+  ],
+  [
+    void * 2
+  ]
+]
 
 $ flan --eval 'intrinsics.emptyArray(-1)'
 program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.

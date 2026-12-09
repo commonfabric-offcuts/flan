@@ -95,9 +95,11 @@ Because an `int` literal is a token, one followed by a getter call needs care:
 or `(-42).type`, or put whitespace before the `.`, `1 .type`.
 
 ```
-$ fvi --no-read '(1).type; (-42).type'
-@int
-@int
+$ flan --eval '=> [(1).type, (-42).type]'
+[
+  @int,
+  @int
+]
 ```
 
 ## Methods
@@ -261,14 +263,30 @@ produces `void`, which is no answer (see the coercion operator).
 ### Examples
 
 ```
-$ fvi --no-read --write-format=compact 'const n = 5; [-n, +n, - -n, -(0), -(-0x10)]; (5)."op -"()'
-[-5,5,5,0,16]
--5
+$ flan --eval 'const n = 5; => [[-n, +n, - -n, -(0), -(-0x10)], (5)."op -"()]'
+[
+  [
+    -5,
+    5,
+    5,
+    0,
+    16
+  ],
+  -5
+]
 
-$ fvi --no-read --write-format=compact '[~5, ~-6, ~0, ~-1, ~0xff]; ~~18446744073709551616; (5)."op ~"()'
-[-6,5,-1,0,-256]
-18446744073709551616
--6
+$ flan --eval '=> [[~5, ~-6, ~0, ~-1, ~0xff], ~~18446744073709551616, (5)."op ~"()]'
+[
+  [
+    -6,
+    5,
+    -1,
+    0,
+    -256
+  ],
+  18446744073709551616,
+  -6
+]
 
 $ flan --eval '[5 as Float, -9007199254740992 as Float, (5)."op as"(String) ?? @none]'
 [

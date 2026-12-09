@@ -73,9 +73,14 @@ $ fvi --no-read --write-format=compact 'const mine = iota(); [mine.iota == mine,
 arguments, which a program imports from [`cap:`](./imports.md#cap).
 
 ```
-$ fvi --no-read --write-format=compact 'iota().type; [iota().sequence, iota().sequence]'
-@iota
-[1,2]
+$ flan --eval '=> [iota().type, [iota().sequence, iota().sequence]]'
+[
+  @iota,
+  [
+    1,
+    2
+  ]
+]
 
 $ flan --eval 'iota(1)'
 program:1:1-7: Function `iota` takes 0 arguments; got 1.

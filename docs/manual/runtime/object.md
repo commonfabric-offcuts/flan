@@ -67,18 +67,22 @@ messages.
   name.
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.type; iota.type; stdout.iota.sequence < 0; stdout.iota.name'
-@object
-@object
-true
-"stdout"
+$ flan --eval '=> [stdout.type, iota.type, stdout.iota.sequence < 0, stdout.iota.name]'
+[
+  @object,
+  @object,
+  true,
+  "stdout"
+]
 ```
 
 ```
-$ fvi --no-read --write-format=compact 'iota.class == Function; stdout.class == stderr.class; stdout.class.name'
-true
-true
-@OutputStream
+$ flan --eval '=> [iota.class == Function, stdout.class == stderr.class, stdout.class.name]'
+[
+  true,
+  true,
+  @OutputStream
+]
 ```
 
 ## Output forms

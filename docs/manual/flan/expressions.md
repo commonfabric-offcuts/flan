@@ -491,9 +491,11 @@ $ fvi '(it[@a]).length
 2
 2
 
-$ fvi --no-read '(@sym).string; @sym.string'
-"sym"
-@sym.string
+$ flan --eval '=> [(@sym).string, @sym.string]'
+[
+  "sym",
+  @sym.string
+]
 ```
 
 Expressions in a literal make it a computed value, built when it is evaluated:

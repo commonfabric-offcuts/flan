@@ -155,9 +155,11 @@ parenthesize it, `(1.5).type`, or put whitespace before the `.`,
 `1.5 .type`.
 
 ```
-$ fvi --no-read '(1.5).type; (-0.).type'
-@float
-@float
+$ flan --eval '=> [(1.5).type, (-0.).type]'
+[
+  @float,
+  @float
+]
 ```
 
 ## Methods
@@ -295,9 +297,19 @@ operator).
 ### Examples
 
 ```
-$ fvi --no-read --write-format=compact 'const z = 0.; [-z, - -z, -(1.5), +(-1.5), - infinity, -(-infinity), - nan]; (1.5)."op -"()'
-[-0.,0.,-1.5,-1.5,-infinity,infinity,nan]
--1.5
+$ flan --eval 'const z = 0.; => [[-z, - -z, -(1.5), +(-1.5), - infinity, -(-infinity), - nan], (1.5)."op -"()]'
+[
+  [
+    -0.,
+    0.,
+    -1.5,
+    -1.5,
+    -infinity,
+    infinity,
+    nan
+  ],
+  -1.5
+]
 $ flan --eval '[1.5 + 2.25, 7. / 2., 1. / 0., 0. / 0., 2. ** -1.]'
 [
   3.75,

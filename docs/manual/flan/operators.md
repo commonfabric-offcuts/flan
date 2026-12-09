@@ -39,14 +39,18 @@ expression after the `??` is the **alternative**.
   an operand that may produce `void` goes in parentheses.
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"'
-"stdout"
-"(unnamed)"
+$ flan --eval '=> [stdout.iota.name ?? "(unnamed)", iota().name ?? "(unnamed)"]'
+[
+  "stdout",
+  "(unnamed)"
+]
 
-$ fvi --no-read --write-format=compact 'null ?? 1; iota().name ?? iota().name ?? 3; (iota().name ?? [1, 2]).length'
-null
-3
-2
+$ flan --eval '=> [null ?? 1, iota().name ?? iota().name ?? 3, (iota().name ?? [1, 2]).length]'
+[
+  null,
+  3,
+  2
+]
 
 $ flan --eval '"a" ?? stdout.printStr("not printed\n")'
 "a"
@@ -219,35 +223,57 @@ What follows holds for all fourteen:
   one for an argument of a call, which it is.
 
 ```
-$ fvi --no-read --write-format=compact '1 :==: 1; 1 :==: 1.; 1 :!=: 1.; [1, "a"] :==: [1, "a"]; nan :==: nan'
-true
-false
-true
-true
-true
+$ flan --eval '=> [1 :==: 1, 1 :==: 1., 1 :!=: 1., [1, "a"] :==: [1, "a"], nan :==: nan]'
+[
+  true,
+  false,
+  true,
+  true,
+  true
+]
 
-$ fvi --no-read --write-format=compact 'const a = { b: [1, 2] }
-a[@b].length :==: 2
-(a[@b][0] :==: 1) :!=: false
-[1 :==: 1, 2:!=:2]'
-true
-true
-[true,false]
+$ flan --eval 'const a = { b: [1, 2] }
+=> [
+  a[@b].length :==: 2,
+  (a[@b][0] :==: 1) :!=: false,
+  [1 :==: 1, 2:!=:2]
+]'
+[
+  true,
+  true,
+  [
+    true,
+    false
+  ]
+]
 
-$ fvi --no-read --write-format=compact '[1 :<: 2, 2 :<=: 2, 1 :>: 2, 1 :>=: 2]
-[1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2]
-"a" :<: "b"
-[1] :<: [1, 0]
-1. :<: 1
-nan :<=>: nan
--0. :<=>: 0.'
-[true,true,false,false]
-[@"<",@"==",@">"]
-true
-true
-true
-@"=="
-@"<"
+$ flan --eval '=> [
+  [1 :<: 2, 2 :<=: 2, 1 :>: 2, 1 :>=: 2],
+  [1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2],
+  "a" :<: "b",
+  [1] :<: [1, 0],
+  1. :<: 1,
+  nan :<=>: nan,
+  -0. :<=>: 0.
+]'
+[
+  [
+    true,
+    true,
+    false,
+    false
+  ],
+  [
+    @"<",
+    @"==",
+    @">"
+  ],
+  true,
+  true,
+  true,
+  @"==",
+  @"<"
+]
 
 $ fvi --no-read --write-format=compact '[1 == 1, 1 != 1, "a" == "b", nan == nan, nan != nan, -0. == 0.]
 const yes = 1 == 1
@@ -255,30 +281,45 @@ yes'
 [true,false,false,false,true,true]
 true
 
-$ fvi --no-read --write-format=compact '[1 < 2, 2 <= 2, 1 > 2, 1 >= 2]
-[1 <=> 2, 2 <=> 2, 3 <=> 2]
-"a" < "b"
-[1, 2] < [1, 3]
-nan < 1.
-nan >= 1.
-(nan <=> 1.) ?? @unordered
-(1. <=> 2.) ?? @unordered'
-[true,true,false,false]
-[@"<",@"==",@">"]
-true
-true
-false
-false
-@unordered
-@"<"
+$ flan --eval '=> [
+  [1 < 2, 2 <= 2, 1 > 2, 1 >= 2],
+  [1 <=> 2, 2 <=> 2, 3 <=> 2],
+  "a" < "b",
+  [1, 2] < [1, 3],
+  nan < 1.,
+  nan >= 1.,
+  (nan <=> 1.) ?? @unordered,
+  (1. <=> 2.) ?? @unordered
+]'
+[
+  [
+    true,
+    true,
+    false,
+    false
+  ],
+  [
+    @"<",
+    @"==",
+    @">"
+  ],
+  true,
+  true,
+  false,
+  false,
+  @unordered,
+  @"<"
+]
 
 $ flan --eval '1 == 1.'
 program:1:1-7: Cannot compare values of different types: `int`, `float`.
 
-$ fvi --no-read --write-format=compact '[1] < [1, 2]; [1, 2] == []; [nan] == [nan]'
-true
-false
-true
+$ flan --eval '=> [[1] < [1, 2], [1, 2] == [], [nan] == [nan]]'
+[
+  true,
+  false,
+  true
+]
 
 $ flan --eval '#quant[m: 1] < #quant[s: 2]'
 program:1:1-27: Cannot compare quants of different units: `m`, `s`.
@@ -770,10 +811,17 @@ may the binary operators' methods.
   one for the receiver of a method call, which it is.
 
 ```
-$ fvi --no-read --write-format=compact '!true; !false; [~0, ~5, ~-1, ~~5]'
-false
-true
-[-1,-6,0,5]
+$ flan --eval '=> [!true, !false, [~0, ~5, ~-1, ~~5]]'
+[
+  false,
+  true,
+  [
+    -1,
+    -6,
+    0,
+    5
+  ]
+]
 
 $ flan --eval '[-1, - 1, --1, +1, -+1, -~1, -.5, - 0., -infinity, +infinity]'
 [
@@ -789,18 +837,27 @@ $ flan --eval '[-1, - 1, --1, +1, -+1, -~1, -.5, - 0., -infinity, +infinity]'
   infinity
 ]
 
-$ fvi --no-read --write-format=compact 'const x = 5; [-x, +x, - -x, -[x][0]]; -1 .type'
-[-5,5,5,-5]
-@int
+$ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .type]'
+[
+  [
+    -5,
+    5,
+    5,
+    -5
+  ],
+  @int
+]
 
 $ fvi '-it.type' <<<'5'
 stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
 
-$ fvi --no-read --write-format=compact '(!true) == false; ~[1, 2].length; !(1 == 2); !(iota().name ?? false)'
-true
--3
-true
-true
+$ flan --eval '=> [(!true) == false, ~[1, 2].length, !(1 == 2), !(iota().name ?? false)]'
+[
+  true,
+  -3,
+  true,
+  true
+]
 
 $ flan --eval '!1'
 program:1:1-2: Cannot call `."op !"()` on a value of type `int`.

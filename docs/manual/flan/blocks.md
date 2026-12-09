@@ -218,15 +218,19 @@ A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is an
 identifier, not a reserved word.
 
 ```
-$ fvi --no-read --write-format=compact 'const items = [3, 1, 4]
-block found { if (items[1] == 1) { break found => @one }; => @none }
-block k { => [1, break k => 9, 3] }
-block a { => [block b { break a => 1 }, 2] }
-block k { => (breaker k).class.name }'
-@one
-9
-1
-@Breaker
+$ flan --eval 'const items = [3, 1, 4]
+=> [
+  block found { if (items[1] == 1) { break found => @one }; => @none },
+  block k { => [1, break k => 9, 3] },
+  block a { => [block b { break a => 1 }, 2] },
+  block k { => (breaker k).class.name }
+]'
+[
+  @one,
+  9,
+  1,
+  @Breaker
+]
 ```
 
 ## `while`

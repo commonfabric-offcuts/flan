@@ -30,10 +30,21 @@ model](../data-model/README.md#equality) defines:
   compared as their values are.
 
 ```
-$ fvi --no-read --write-format=compact '[nan :==: nan, nan == nan]; [-0. :==: 0., -0. == 0.]; [1. :==: 1.0, 1. == 1.0]'
-[true,false]
-[false,true]
-[true,true]
+$ flan --eval '=> [[nan :==: nan, nan == nan], [-0. :==: 0., -0. == 0.], [1. :==: 1.0, 1. == 1.0]]'
+[
+  [
+    true,
+    false
+  ],
+  [
+    false,
+    true
+  ],
+  [
+    true,
+    true
+  ]
+]
 
 $ fvi --no-read --write-format=compact '1 :==: 1.; 1 == 1.'
 false
@@ -50,14 +61,18 @@ program:1:12-18: Cannot compare values of different types: `int`, `float`.
   equal, and `true` if not. It is the opposite of `:==:` for every pair.
 
 ```
-$ fvi --no-read --write-format=compact '[1, "a"] :==: [1, "a"]; 1 :==: 2; 1 :!=: 2'
-true
-false
-true
+$ flan --eval '=> [[1, "a"] :==: [1, "a"], 1 :==: 2, 1 :!=: 2]'
+[
+  true,
+  false,
+  true
+]
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"([1, "a"], [1, "a"]); intrinsics."infix :!=:"(1, 2)'
-true
-true
+$ flan --eval '=> [intrinsics."infix :==:"([1, "a"], [1, "a"]), intrinsics."infix :!=:"(1, 2)]'
+[
+  true,
+  true
+]
 ```
 
 ### What the inter-type equality comparisons do
@@ -82,11 +97,13 @@ is a [`boolean`](../data-model/boolean.md).
 `op :!=:`.
 
 ```
-$ fvi --no-read --write-format=compact '1 :==: 1.; "abc" :==: @abc; null :==: undefined; iota :==: iota.iota'
-false
-false
-false
-false
+$ flan --eval '=> [1 :==: 1., "abc" :==: @abc, null :==: undefined, iota :==: iota.iota]'
+[
+  false,
+  false,
+  false,
+  false
+]
 ```
 
 The values inside an array, a record, or a pickle are compared the same
@@ -95,24 +112,30 @@ are not equal, and that is not an error; two of one type are compared by the
 method `op :==:` of the first.
 
 ```
-$ fvi --no-read --write-format=compact '{ a: [1, 2.] } :==: { a: [1, 2] }; { a: [1, 2.], b: nan } :==: { b: nan, a: [1, 2.0] }'
-false
-true
+$ flan --eval '=> [{ a: [1, 2.] } :==: { a: [1, 2] }, { a: [1, 2.], b: nan } :==: { b: nan, a: [1, 2.0] }]'
+[
+  false,
+  true
+]
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is equal
 only to itself:
 
 ```
-$ fvi --no-read --write-format=compact 'const mine = iota()
-mine :==: mine
-mine :==: iota()
-stdout :==: stdout
-stdout :==: stderr'
-true
-false
-true
-false
+$ flan --eval 'const mine = iota()
+=> [
+  mine :==: mine,
+  mine :==: iota(),
+  stdout :==: stdout,
+  stdout :==: stderr
+]'
+[
+  true,
+  false,
+  true,
+  false
+]
 ```
 
 ### The method `op :==:`
@@ -124,10 +147,12 @@ argument, and yields whether the receiver and the argument are
 another type is not equal to the receiver, so the answer for it is `false`.
 
 ```
-$ fvi --no-read --write-format=compact '[1, 2]."op :==:"([1, 2]); "a"."op :==:"("b"); "a"."op :==:"(1)'
-true
-false
-false
+$ flan --eval '=> [[1, 2]."op :==:"([1, 2]), "a"."op :==:"("b"), "a"."op :==:"(1)]'
+[
+  true,
+  false,
+  false
+]
 ```
 
 ## The inter-type ordering comparisons
@@ -151,14 +176,28 @@ Each says how its two operands stand in the
   to it, and `false` if not.
 
 ```
-$ fvi --no-read --write-format=compact '1 :<=>: 2; 2 :<=>: 2; 3 :<=>: 2'
-@"<"
-@"=="
-@">"
+$ flan --eval '=> [1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2]'
+[
+  @"<",
+  @"==",
+  @">"
+]
 
-$ fvi --no-read --write-format=compact '[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2]; [2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2]'
-[true,true,false,false]
-[false,true,false,true]
+$ flan --eval '=> [[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2], [2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2]]'
+[
+  [
+    true,
+    true,
+    false,
+    false
+  ],
+  [
+    false,
+    true,
+    false,
+    true
+  ]
+]
 ```
 
 The order is total, so the trinary compare has an answer for every two
@@ -195,10 +234,26 @@ two values:
   `:>:` for `@">"`, and `:>=:` for `@">"` and `@"=="`.
 
 ```
-$ fvi --no-read --write-format=compact '[2. :<=>: 1, 1 :<=>: 2., [9] :<=>: "a", "z" :<=>: @a, null :<=>: undefined]
-[2. :<: 1, 1 :<: 2., [9] :<: "a", "z" :<: @a, null :<: undefined]'
-[@"<",@">",@"<",@"<",@"<"]
-[true,false,true,true,true]
+$ flan --eval '=> [
+  [2. :<=>: 1, 1 :<=>: 2., [9] :<=>: "a", "z" :<=>: @a, null :<=>: undefined],
+  [2. :<: 1, 1 :<: 2., [9] :<: "a", "z" :<: @a, null :<: undefined]
+]'
+[
+  [
+    @"<",
+    @">",
+    @"<",
+    @"<",
+    @"<"
+  ],
+  [
+    true,
+    false,
+    true,
+    true,
+    true
+  ]
+]
 ```
 
 The [data model](../data-model/README.md#order) states the order within
@@ -208,12 +263,29 @@ are in the order of their types' names, which is not an error, and two of
 one type are ordered by the method `op :<=>:` of the first.
 
 ```
-$ fvi --no-read --write-format=compact '[[1, 2] :<: [1, 3], [1] :<: [1, 0], [void, 5] :<: [0, 5], [1, "a"] :<: [1, 2]]
-[{ a: 1 } :<: { a: 2 }, { a: 9 } :<: { b: 0 }, { a: 1 } :<: { a: 1, b: 0 }]
-["abc" :<: "abd", "ab" :<: "abc", #quant[m: 2.] :<: #quant[m: 1]]'
-[true,true,true,false]
-[true,true,true]
-[true,true,true]
+$ flan --eval '=> [
+  [[1, 2] :<: [1, 3], [1] :<: [1, 0], [void, 5] :<: [0, 5], [1, "a"] :<: [1, 2]],
+  [{ a: 1 } :<: { a: 2 }, { a: 9 } :<: { b: 0 }, { a: 1 } :<: { a: 1, b: 0 }],
+  ["abc" :<: "abd", "ab" :<: "abc", #quant[m: 2.] :<: #quant[m: 1]]
+]'
+[
+  [
+    true,
+    true,
+    true,
+    false
+  ],
+  [
+    true,
+    true,
+    true
+  ],
+  [
+    true,
+    true,
+    true
+  ]
+]
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is
@@ -242,11 +314,13 @@ An argument of another type is a
 two types is what the comparisons do, and the method does not do it over.
 
 ```
-$ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); "b"."op :<=>:"("a"); nan."op :<=>:"(nan); [1]."op :<=>:"([1, 0])'
-@"<"
-@">"
-@"=="
-@"<"
+$ flan --eval '=> [(1)."op :<=>:"(2), "b"."op :<=>:"("a"), nan."op :<=>:"(nan), [1]."op :<=>:"([1, 0])]'
+[
+  @"<",
+  @">",
+  @"==",
+  @"<"
+]
 
 $ flan --eval '(1)."op :<=>:"(2.)'
 program:1:1-18: Cannot compare values of different types: `int`, `float`.
@@ -302,16 +376,32 @@ are `false` for an unordered pair, and "not before" does not mean "equal or
 after."
 
 ```
-$ fvi --no-read --write-format=compact '"a" == "a"; 1 == 2; 1 != 2; [1, 2] == [1, 2]'
-true
-false
-true
-true
+$ flan --eval '=> ["a" == "a", 1 == 2, 1 != 2, [1, 2] == [1, 2]]'
+[
+  true,
+  false,
+  true,
+  true
+]
 
-$ fvi --no-read --write-format=compact '[1 < 2, 1 >= 2, 1 <=> 2, 2 <=> 2, 3 <=> 2]
-[nan < 1., nan >= 1., (nan <=> 1.) ?? @unordered]'
-[true,false,@"<",@"==",@">"]
-[false,false,@unordered]
+$ flan --eval '=> [
+  [1 < 2, 1 >= 2, 1 <=> 2, 2 <=> 2, 3 <=> 2],
+  [nan < 1., nan >= 1., (nan <=> 1.) ?? @unordered]
+]'
+[
+  [
+    true,
+    false,
+    @"<",
+    @"==",
+    @">"
+  ],
+  [
+    false,
+    false,
+    @unordered
+  ]
+]
 ```
 
 An operator and a `??` together need parentheses, so the quaternary compare
@@ -362,17 +452,50 @@ Two values of one type, type by type:
   [classes](./object.md#the-value).
 
 ```
-$ fvi --no-read --write-format=compact '[[1, 2] == [1, 2, 3], [1, 2] == [], [] == [], [1, "x"] == [2, 5]]
-[[1] < [1, 0], { a: 9 } < { b: 0 }, #T@1(9) < #U@1(0), [1, "x"] < [2, 5]]
-[[nan] == [nan], [-0.] == [0.], [-0.] < [0.], ([nan, 1] <=> [nan, 2]) ?? @unordered]'
-[false,false,true,false]
-[true,true,true,true]
-[true,false,true,@"<"]
+$ flan --eval '=> [
+  [[1, 2] == [1, 2, 3], [1, 2] == [], [] == [], [1, "x"] == [2, 5]],
+  [[1] < [1, 0], { a: 9 } < { b: 0 }, #T@1(9) < #U@1(0), [1, "x"] < [2, 5]],
+  [[nan] == [nan], [-0.] == [0.], [-0.] < [0.], ([nan, 1] <=> [nan, 2]) ?? @unordered]
+]'
+[
+  [
+    false,
+    false,
+    true,
+    false
+  ],
+  [
+    true,
+    true,
+    true,
+    true
+  ],
+  [
+    true,
+    false,
+    true,
+    @"<"
+  ]
+]
 
-$ fvi --no-read --write-format=compact '[[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [void, 1] == [void, 1], [void, 1] == [0, 1]]
-[[1, 2] < [1, 3], { a: 1, b: 9 } < { a: 2, b: 0 }, [void, 2] < [0, 1], #T@1(2) <=> #T@1(1)]'
-[true,true,true,false]
-[true,true,true,@">"]
+$ flan --eval '=> [
+  [[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [void, 1] == [void, 1], [void, 1] == [0, 1]],
+  [[1, 2] < [1, 3], { a: 1, b: 9 } < { a: 2, b: 0 }, [void, 2] < [0, 1], #T@1(2) <=> #T@1(1)]
+]'
+[
+  [
+    true,
+    true,
+    true,
+    false
+  ],
+  [
+    true,
+    true,
+    true,
+    @">"
+  ]
+]
 
 $ flan --eval '#quant[m: 1.] == #quant[s: 1.]'
 program:1:1-30: Cannot compare quants of different units: `m`, `s`.
@@ -388,14 +511,31 @@ program:1:1-15: Cannot compare values of different types: `array`, `record`.
 comparisons say of them:
 
 ```
-$ fvi --no-read --write-format=compact '[nan :==: nan, nan == nan, nan != nan]
-[-0. :==: 0., -0. == 0.]
-[#quant[m: nan] :==: #quant[m: nan], #quant[m: nan] == #quant[m: nan]]
-[#quant[m: -0.] :==: #quant[m: 0.], #quant[m: -0.] == #quant[m: 0.]]'
-[true,false,true]
-[false,true]
-[true,false]
-[false,true]
+$ flan --eval '=> [
+  [nan :==: nan, nan == nan, nan != nan],
+  [-0. :==: 0., -0. == 0.],
+  [#quant[m: nan] :==: #quant[m: nan], #quant[m: nan] == #quant[m: nan]],
+  [#quant[m: -0.] :==: #quant[m: 0.], #quant[m: -0.] == #quant[m: 0.]]
+]'
+[
+  [
+    true,
+    false,
+    true
+  ],
+  [
+    false,
+    true
+  ],
+  [
+    true,
+    false
+  ],
+  [
+    false,
+    true
+  ]
+]
 ```
 
 Two [hashes](../data-model/hash.md) of different algorithm tags are
@@ -413,19 +553,23 @@ only to itself, and is ordered by its sequence number, an object by that of
 its `iota`, whatever its class:
 
 ```
-$ fvi --no-read --write-format=compact 'const mine = iota()
-mine == mine
-mine == iota()
-stdout == stdout
-stdout == stderr
-stderr < stdout
-stdout == iota'
-true
-false
-true
-false
-true
-false
+$ flan --eval 'const mine = iota()
+=> [
+  mine == mine,
+  mine == iota(),
+  stdout == stdout,
+  stdout == stderr,
+  stderr < stdout,
+  stdout == iota
+]'
+[
+  true,
+  false,
+  true,
+  false,
+  true,
+  false
+]
 ```
 
 ### The methods `op ==` and `op <=>`
@@ -441,11 +585,13 @@ exactly when `op ==` yields `true`. An argument of another type is the
 runtime error the comparisons give.
 
 ```
-$ fvi --no-read --write-format=compact '"a"."op =="("a"); "a"."op <=>"("b"); nan."op =="(nan); nan."op <=>"(nan) ?? @unordered'
-true
-@"<"
-false
-@unordered
+$ flan --eval '=> ["a"."op =="("a"), "a"."op <=>"("b"), nan."op =="(nan), nan."op <=>"(nan) ?? @unordered]'
+[
+  true,
+  @"<",
+  false,
+  @unordered
+]
 
 $ flan --eval '"a"."op =="(1)'
 program:1:1-14: Cannot compare values of different types: `string`, `int`.

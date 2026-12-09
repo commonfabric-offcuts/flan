@@ -175,17 +175,21 @@ the breaker `return` invokes (taking the next sequence number) on each
 call; one whose body does not makes none.
 
 ```
-$ fvi --no-read --write-format=compact 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
-sign(-5)
-sign(0)
-sign(7)
-(fn () { while (true) { return @fromLoop } })()
-(fn () { return })() ?? @none'
-@negative
-@zero
-@positive
-@fromLoop
-@none
+$ flan --eval 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
+=> [
+  sign(-5),
+  sign(0),
+  sign(7),
+  (fn () { while (true) { return @fromLoop } })(),
+  (fn () { return })() ?? @none
+]'
+[
+  @negative,
+  @zero,
+  @positive,
+  @fromLoop,
+  @none
+]
 
 $ flan --eval 'return 1'
 program:1:1: Cannot use `return` outside a function.

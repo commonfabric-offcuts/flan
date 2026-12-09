@@ -175,10 +175,12 @@ none has the number of an `iota` a program makes. Within a vat, no two
 `iota`s have the same number.
 
 ```
-$ fvi --no-read --write-format=compact 'iota().sequence; iota().sequence; iota.iota.sequence < 0'
-0
-1
-true
+$ flan --eval '=> [iota().sequence, iota().sequence, iota.iota.sequence < 0]'
+[
+  0,
+  1,
+  true
+]
 ```
 
 An identity-bearing object is a value like any other in most respects: it
