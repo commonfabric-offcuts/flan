@@ -308,7 +308,7 @@ describe('a block with a breaker', () => {
   });
 
   describe('FabricBreaker', () => {
-    test('is of class `Breaker`, under `Base`', () => {
+    test('is of class `Breaker`, under `Any`', () => {
       expect(FabricBreaker.CLASS.name).toBe('Breaker');
       expect(FabricBreaker.CLASS.iota.sequence).toBe(-12n);
       expect(/** @type {*} */ (CoreSources.recordElseNull(

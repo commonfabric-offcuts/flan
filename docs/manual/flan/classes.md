@@ -634,7 +634,7 @@ is not a class is ``Cannot use `extends` with <value>: it is not a
 class.`` (`core.problem.NotAClass@1`), and a `final` class is ``Cannot extend
 class `<class>`: it is final.`` (`core.problem.NotExtendable@1 { class,
 sealed? }`). Every built-in class but `Object` is final, and so is every
-metaclass, except `Value` and `Base`, which are **sealed**: their subclasses
+metaclass, except `Value` and `Any`, which are **sealed**: their subclasses
 are the built-in classes alone, so no class statement extends them either,
 and the error says ``Cannot extend class `<class>`: it is sealed.``, with
 `sealed` `true` in its problem.

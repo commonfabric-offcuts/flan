@@ -105,7 +105,7 @@ A program's **global environment** binds no names: a program
 system's namespaces from `core:`, and an evaluating context binds its own
 names beside the imports, as `fvi` binds `it`. Every program has the
 [universal prelude](./imports.md#the-universal-prelude): imports of the
-classes `Base`, `Value`, `Object`, the data types' classes, `Error`, and
+classes `Any`, `Value`, `Object`, the data types' classes, `Error`, and
 `Function`, which it has without writing them. A program given on a command
 line has the
 [command-line prelude](./imports.md#the-command-line-prelude) too: imports

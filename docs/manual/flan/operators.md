@@ -592,7 +592,7 @@ The **instance-test operator** `instanceof`, written between two expressions as
 `x instanceof C`, says whether a value is an instance of a
 [class](../runtime/class.md): whether its class is `C` or a class under it, a
 [`boolean`](../data-model/boolean.md). Every value has a class, so any value may
-be tested: `1 instanceof Int`, `1 instanceof Value`, and `1 instanceof Base` are
+be tested: `1 instanceof Int`, `1 instanceof Value`, and `1 instanceof Any` are
 `true`, and `1 instanceof Object` is `false`. The class answers the test (see
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)). A `C`
 which is not a class is a runtime error (``Cannot use `instanceof` with a value

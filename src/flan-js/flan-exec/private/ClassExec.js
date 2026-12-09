@@ -439,9 +439,9 @@ export class ClassExec {
       } else if ((value !== FabricClass.OBJECT)
           && (!(value instanceof FabricUserClass) || value.isFinal)) {
         // A built-in class (but `Object`) or a metaclass is final, as is a
-        // class declared so; `Value` and `Base` are sealed.
+        // class declared so; `Value` and `Any` are sealed.
         throw FlanRuntimeError.notExtendable(value.classNameString,
-          (value === FabricClass.VALUE) || (value === FabricClass.BASE));
+          (value === FabricClass.VALUE) || (value === FabricClass.ANY));
       }
 
       return value;

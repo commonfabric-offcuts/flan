@@ -23,7 +23,7 @@ $ fvi --no-read --write-format=compact '[5 as Int, 1.5 as Float, "x" as String, 
 [5,1.5,"x",[1]]
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { OutputStream } from core:base; [stdout as OutputStream, stdout as Base, stdout as Object]'
+$ fvi --no-read --write-format=debug:compact 'import { OutputStream } from core:base; [stdout as OutputStream, stdout as Any, stdout as Object]'
 [#object(stdout),#object(stdout),#object(stdout)]
 --
 

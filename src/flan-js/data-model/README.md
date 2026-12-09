@@ -5,7 +5,7 @@ The in-memory representation of `FabricValue`s: `BaseFabricValue`, its
 thirteen concrete datatype classes, and the classes of the two types of
 identity-bearing object, which are values and are not data: `FabricIota` and
 `FabricFunction`; `FabricClass`, the class of classes (an object's class is
-its JS class's static `CLASS`, made by `FabricClass.define()`; `Base`, the
+its JS class's static `CLASS`, made by `FabricClass.define()`; `Any`, the
 root, and `Class` are `FabricClass`'s own statics); and `IotaFactory`, the
 maker of the `iota`s a program makes, of which a vat has one.
 

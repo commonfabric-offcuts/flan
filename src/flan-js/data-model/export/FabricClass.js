@@ -12,7 +12,7 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * A class, per the manual's runtime chapter: an object which is the class of
  * values, which `.class` yields; every value has one. Its own class is
  * `Class`, the class of classes, which is its own class. Every class but
- * `Base`, the root, has a superclass. Under `Base` are the two abstract
+ * `Any`, the root, has a superclass. Under `Any` are the two abstract
  * classes `Value` (the classes of the data types, whose values are compared
  * by their contents) and `Object` (the classes of identity-bearing values:
  * `Iota` and the object classes).
@@ -250,22 +250,22 @@ export class FabricClass extends FabricObject {
     -37n, -38n, -39n, -40n
   ].map((n, i) => [n, -41n - BigInt(i)]));
 
-  /** @type {FabricClass} The root class, `Base`. */
-  static BASE = new FabricClass(new FabricIota(-6n, 'Base'), 'Base', null);
+  /** @type {FabricClass} The root class, `Any`. */
+  static ANY = new FabricClass(new FabricIota(-6n, 'Any'), 'Any', null);
 
   /**
    * @type {FabricClass} The abstract class of the values without identity,
    * `Value`, whose classes are the data types'.
    */
   static VALUE =
-    new FabricClass(new FabricIota(-25n, 'Value'), 'Value', FabricClass.BASE);
+    new FabricClass(new FabricIota(-25n, 'Value'), 'Value', FabricClass.ANY);
 
   /**
    * @type {FabricClass} The abstract class of the identity-bearing values,
    * `Object`.
    */
   static OBJECT = new FabricClass(
-    new FabricIota(-26n, 'Object'), 'Object', FabricClass.BASE);
+    new FabricIota(-26n, 'Object'), 'Object', FabricClass.ANY);
 
   /** @type {FabricClass} The class of classes, `Class`. */
   static CLASS = new FabricClass(

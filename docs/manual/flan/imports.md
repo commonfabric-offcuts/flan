@@ -64,7 +64,7 @@ when the program is prepared, before any of it is evaluated. Every program
 has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports
 it has without writing them, the first of its imports, of the classes
-`Base`, `Value`, `Object`, the data types' classes (`Int`, `String`, and so
+`Any`, `Value`, `Object`, the data types' classes (`Int`, `String`, and so
 on), `Error`, and `Function`. A program given on a command line
 (`fvi '...'`, `flan --eval '...'`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:

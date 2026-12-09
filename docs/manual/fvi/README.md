@@ -476,7 +476,7 @@ with `--no-read`, where the program has no such parameter; see
 
 Every program has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports
-of the classes `Base`, `Value`, `Object`, the data types' classes, `Error`,
+of the classes `Any`, `Value`, `Object`, the data types' classes, `Error`,
 and `Function`, so that `it as Float` needs no import. A program given on
 the command line (not loaded with `--load-from`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
