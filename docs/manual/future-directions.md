@@ -166,3 +166,50 @@ Decided so far: `core:` may be split up later; the design waits until
 `core:base` has grown enough to want it.
 
 Open: the grouping, and how the names are written in imports.
+
+## Void contagion
+
+"Void contagion" is a `void` mooting the expression it is in: the whole
+expression evaluates to `void`. In its general form it applies nearly
+everywhere. A language built that way (one that Flan's author worked on
+earlier) evaluated `foo(x, y, z)` by stopping at a `y` that produced
+`void`, skipping `z`, and producing `void` for the whole call.
+
+Flan has no void contagion. A `void` is accepted only where a position
+[accepts `void`](./flan/evaluation.md#producing-void), explicitly, and is
+an error anywhere else. The [bracket form](./flan/expressions.md) shows
+the consequence: in an accepting position it is lenient, producing `void`
+for a missing key, but only that one bracket form is in the accepting
+position, so `x[a][b] ?? d` fails on a missing `a` and gives `d` for a
+missing `b`. Writing it down takes a table of positions, which suggests
+room for improvement.
+
+JavaScript's optional chaining is a narrow, opt-in form of void
+contagion, with `null` and `undefined` in the place of `void`:
+
+* `?.` (and `?.[`, `?.(`) is written per link. A link is lenient only
+  where it is written, and later links don't inherit it: with `x = [1]`,
+  `x?.[0][1][2]` throws, because `x` is not nullish, `x?.[0][1]` is
+  `undefined` by JavaScript's ordinary reading of a missing property, and
+  the `[2]` after it has no `?.`.
+* When the value before a `?.` is nullish, the rest of the chain is
+  skipped, and the chain produces `undefined`: `a?.b.c` is `undefined`
+  for a nullish `a`, with no error at `.c`. That is the contagion, bounded
+  to one chain.
+
+Decided so far: any void contagion in Flan would be opt-in only, written
+where it applies, never a general rule. And accepting a `void` *result* (as the lenient bracket form
+does) is not to be conflated with allowing a `void` *operand* (as
+JavaScript's short-circuit does, in effect). So a per-link spelling of the
+lenient lookup (`?[`, after JavaScript's `?.[`) would not, alone, make a
+chain lenient: in `x?[a]?[b]`, a missing `a` would give the second link a
+`void` operand, which is an error.
+
+Open:
+
+* Whether Flan should have an opt-in form of void contagion at all, and
+  how it is written: for example, a marker that makes one postfix chain
+  contagious, so that a missing `a` in `x[a][b]` gives `void` for the
+  whole chain and `?? d` gives `d`.
+* Whether the lenient lookup should get its own spelling (`?[`), instead
+  of or as well as depending on the position it is written in.
