@@ -307,7 +307,7 @@ half of a pair is not found in a string holding the whole pair, though an
 unpaired surrogate is found where it stands alone. An item to look for that is
 not a one-code-point string, and a sequence that is not a `string`, are errors.
 
-### Index
+### Index operator `x[i]`
 
 ```
 ."op []"(index :: Int) :: String
@@ -317,7 +317,7 @@ What the bracket form `[index]` calls: the code point at the given index. An
 index that is negative or at or beyond the length is an error, and so is a key
 that is not an `int`.
 
-### Optional index
+### Optional index operator `x[i] ?? d`
 
 ```
 ."op ?[]"(index :: Int) :: String | void
@@ -331,7 +331,7 @@ form calls it in place of `op []` where it stands in a position which [accepts
 `void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`); it has no
 syntax of its own.
 
-### Coercion
+### Coercion operator `x as C`
 
 ```
 ."op as"(class :: Class) :: Array | void
@@ -345,7 +345,7 @@ class `Array`, the string's code points, in order, so `"a😀b" as Array` is
 else, it produces `void`, which is no answer. (An array of one-code-point
 strings converts back with `as String`; see [`array`](./array.md#methods).)
 
-### Inclusive slice
+### Inclusive slice operator `x[i..j]`
 
 ```
 ."op [..]"(start :: Int, end? :: Int) :: String
@@ -358,7 +358,7 @@ through `end`, `end` included. With the start alone (written `[start..]`), the
 slice runs to the end. The start must be a non-negative `int` and the end an
 `int` not less than the start. A slice of the whole value is the value itself.
 
-### Exclusive slice
+### Exclusive slice operator `x[i..!j]`
 
 ```
 ."op [..!]"(start :: Int, end? :: Int) :: String
@@ -411,7 +411,7 @@ Whether this string ends with the given string. Every string ends with `""`.
 ### `.forEach()`
 
 ```
-.forEach(function :: Function)
+.forEach(function :: Function) :: void
 ```
 
 Calls the function once for each code point, in order, with two arguments:

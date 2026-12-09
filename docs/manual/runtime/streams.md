@@ -31,17 +31,17 @@ a stream it gives none for is not bound. A stream a
 
 Besides [an object's](./object.md#methods):
 
-* `.printStr(string :: String, style: ?style :: Record)` -- Prints a
+* `.printStr(string :: String, style: ?style :: Record) :: void` -- Prints a
   [`string`](../data-model/string.md)'s content as it is: no quotes, no escapes,
   and nothing added, so no newline but one the string has. A string with an
   unpaired surrogate is an error, since text is written as UTF-8. The optional
   [keyword argument](../flan/functions.md#keyword-arguments) `style` asks for
   the text to be [in a style](#the-style-of-a-printed-string).
-* `.writeBytes(blob :: Blob)` -- Writes a
+* `.writeBytes(blob :: Blob) :: void` -- Writes a
   [`blob`](../data-model/blob.md)'s bytes as they are: nothing added, and in no
   style. (Where the evaluating context has no way to write bytes to the stream,
   they go to it as text, and must then be UTF-8.)
-* `.close()` -- Closes the stream: after it, printing or writing to the
+* `.close() :: void` -- Closes the stream: after it, printing or writing to the
   stream is a [runtime error](../flan/errors.md#runtime-error-catalog),
   located at the call. Closing a closed stream does nothing. Any stream may
   be closed, `stdout` and `stderr` included, with what follows from that
@@ -165,7 +165,7 @@ Besides [an object's](./object.md#methods):
   least `0`; with `0`, the result is an empty `blob`, and nothing is read.
 * `.readAll() :: Blob` -- The rest of the input, empty if the input has
   already ended.
-* `.close()` -- Closes the stream: after it, reading from it is a
+* `.close() :: void` -- Closes the stream: after it, reading from it is a
   [runtime error](../flan/errors.md#runtime-error-catalog), located at the
   call, and what was read but not yet handed out is let go of. Closing a
   closed stream does nothing, and any input stream may be closed, `stdin`

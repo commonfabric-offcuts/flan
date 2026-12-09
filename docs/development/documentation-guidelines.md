@@ -156,8 +156,11 @@ of its own.
     `opt? :: true`, `@light | @dark`.
   * `x | y` is a union, either type, as in TypeScript: `width? :: Int |
     @none`. A result which may be `void` is written `:: T | void`, as in
-    `.locate(item :: Any, from: ?from :: Int) :: Int | void`. Parentheses
-    group a union within an array: `[...(Symbol | String)]`.
+    `.locate(item :: Any, from: ?from :: Int) :: Int | void`, and one which
+    always produces `void`, a method called for its effect, is written `::
+    void`: `.forEach(function :: Function) :: void`. Every signature states
+    its result. Parentheses group a union within an array: `[...(Symbol |
+    String)]`.
 * A method reference (the data model's "Methods" sections) gives each method
   an entry of its own, in one shape, which is meant to become generated from
   doc comments (in Flan code, or in declaration skeletons for classes written
@@ -166,14 +169,23 @@ of its own.
   paragraph, minimal but sufficient. The heading is the method's name as
   called, with `()` for a method and without for a getter (`.filter()`,
   `.length`); a method whose name is not an identifier (an operator's or a
-  bracket form's) is headed by its name in words (Index, Optional index,
-  Coercion, Inclusive slice, Plus, Bitwise and, and so on), so that its
-  anchor is a word, and its signature names it (`."op []"(index :: Int) ::
-  Any`). Entries are in the order the type's page has them, one method per
-  entry, with no other per-entry variation. What applies to a whole type or
-  to several of its methods (shared rules, the order a method visits in) is
-  stated once, in the section's opening paragraphs, and the section's
-  examples follow its entries under an "Examples" heading.
+  bracket form's) is headed by the operator's name in words, then its uses,
+  with simple variable names: Index operator `x[i]`, Coercion operator
+  `x as C`, Division operator `x / y`, Plus operators `+x` and `x + y`. The
+  words come from a fixed table of the operator methods' names (Index,
+  Optional index, Coercion, Inclusive slice, Exclusive slice, Plus, Minus,
+  Multiplication, Division, Remainder, Exponentiation, Left shift, Right
+  shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise not, Logical
+  not, and, for the comparison methods, Data-model equality, Trinary compare,
+  Intra-type equality, Quaternary compare), which a generator uses too; with
+  the words leading, each heading's anchor is unique on its page
+  (`#division-operator-x--y`). The signature names the method
+  (`."op /"(other :: Int) :: Int`). Entries are in the order the type's page
+  has them, one method per entry, with no other per-entry variation. What
+  applies to a whole type or to several of its methods (shared rules, the
+  order a method visits in) is stated once, in the section's opening
+  paragraphs, and the section's examples follow its entries under an
+  "Examples" heading.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

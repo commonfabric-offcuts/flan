@@ -68,7 +68,7 @@ Besides [a pickle's](../data-model/pickle.md#methods):
 * `.write(stream :: OutputStream, value :: Any, layout: ?layout :: Symbol,
   indent: ?indent :: Int, prefixed: ?prefixed :: Boolean, incrementalWrites:
   ?incrementalWrites :: Boolean, palette: ?palette :: Record, width: ?width ::
-  Int | @none)` -- Prints a value to an output stream, in the format, and
+  Int | @none) :: void` -- Prints a value to an output stream, in the format, and
   then a newline, producing `void`. It takes the keyword arguments
   [below](#the-print-keyword-arguments), all optional, which may also ask
   for the value to be [styled](#the-style-keyword-arguments). A value which the format cannot write is

@@ -26,7 +26,7 @@ but only a live one can break.
 
 Besides [an object's](./object.md#methods):
 
-* `.break(value? :: Any)` -- Ends the evaluation of the
+* `.break(value? :: Any) :: void` -- Ends the evaluation of the
   `block` which made this breaker, which then produces the value, or `void` if
   none is given. It never returns: whatever was being evaluated inside that
   `block`, however deeply, is abandoned, including any inner `block`. If
@@ -54,8 +54,8 @@ the breaker of the program as a whole, made when the vat is. `flan` and
 program at once, from wherever it is called, and the context ends with an
 exit status:
 
-* `.break(status? :: Int)` -- Ends the program, with the status, from 0 to
-  255, or 0 if none is given. A status of another
+* `.break(status? :: Int) :: void` -- Ends the program, with the status, from 0
+  to 255, or 0 if none is given. A status of another
   type, or outside that range, is a
   [runtime error](../flan/errors.md#runtime-error-catalog), located at the
   argument, and ends nothing.

@@ -142,7 +142,7 @@ overview gives `from:`, the clamping of a slice's ends, and the edge cases. An
 item to look for that is not an `int` from 0 to 255, and a sequence that is not
 a `blob`, are errors.
 
-### Index
+### Index operator `x[i]`
 
 ```
 ."op []"(index :: Int) :: Int
@@ -152,7 +152,7 @@ What the bracket form `[index]` calls: the byte at the given index. An index
 that is negative or at or beyond the length is an error, and so is a key that
 is not an `int`.
 
-### Optional index
+### Optional index operator `x[i] ?? d`
 
 ```
 ."op ?[]"(index :: Int) :: Int | void
@@ -166,7 +166,7 @@ form calls it in place of `op []` where it stands in a position which [accepts
 `void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`); it has no
 syntax of its own.
 
-### Coercion
+### Coercion operator `x as C`
 
 ```
 ."op as"(class :: Class) :: Array | void
@@ -179,7 +179,7 @@ What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
 Given anything else, it produces `void`, which is no answer. (An array of
 bytes converts back with `as Blob`; see [`array`](./array.md#methods).)
 
-### Inclusive slice
+### Inclusive slice operator `x[i..j]`
 
 ```
 ."op [..]"(start :: Int, end? :: Int) :: Blob
@@ -192,7 +192,7 @@ form](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 runs to the end. The start must be a non-negative `int` and the end an `int`
 not less than the start. A slice of the whole value is the value itself.
 
-### Exclusive slice
+### Exclusive slice operator `x[i..!j]`
 
 ```
 ."op [..!]"(start :: Int, end? :: Int) :: Blob
@@ -221,7 +221,7 @@ Whether this blob ends with the bytes of the given blob. Every blob ends with
 ### `.forEach()`
 
 ```
-.forEach(function :: Function)
+.forEach(function :: Function) :: void
 ```
 
 Calls the function once for each byte, in order, with two arguments: the

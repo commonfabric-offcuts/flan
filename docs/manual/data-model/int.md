@@ -118,7 +118,7 @@ read an `int` as an unbounded two's complement, as a JS `bigint` is: a
 non-negative value has infinitely many leading zero bits, and a negative one
 infinitely many leading one bits.
 
-### Plus
+### Plus operators `+x` and `x + y`
 
 ```
 ."op +"(other? :: Int) :: Int
@@ -129,7 +129,7 @@ With no argument, what the prefix operator `+` calls
 operator `+` calls (<code><i>value</i> + <i>other</i></code>): the sum of the
 two.
 
-### Minus
+### Minus operators `-x` and `x - y`
 
 ```
 ."op -"(other? :: Int) :: Int
@@ -140,7 +140,7 @@ With no argument, what the prefix operator `-` calls
 one, what the arithmetic operator `-` calls (<code><i>value</i> -
 <i>other</i></code>): the difference of the two.
 
-### Multiplication
+### Multiplication operator `x * y`
 
 ```
 ."op *"(other :: Int) :: Int
@@ -149,7 +149,7 @@ one, what the arithmetic operator `-` calls (<code><i>value</i> -
 What the arithmetic operator `*` calls (<code><i>value</i> &#42;
 <i>other</i></code>): the product of the two.
 
-### Division
+### Division operator `x / y`
 
 ```
 ."op /"(other :: Int) :: Int
@@ -160,7 +160,7 @@ What the arithmetic operator `/` calls (<code><i>value</i> /
 `7 / 2` is `3`, `-7 / 2` is `-3`, and `7 / -2` is `-3`. An argument of `0` is
 a runtime error.
 
-### Remainder
+### Remainder operator `x % y`
 
 ```
 ."op %"(other :: Int) :: Int
@@ -172,7 +172,7 @@ with the value's sign (the quotient being truncated toward zero, as for `/`),
 so that `7 % 2` is `1`, `-7 % 2` is `-1`, and `7 % -2` is `1`. An argument of
 `0` is a runtime error.
 
-### Exponentiation
+### Exponentiation operator `x ** y`
 
 ```
 ."op **"(other :: Int) :: Int
@@ -184,7 +184,7 @@ What the arithmetic operator `**` calls (<code><i>value</i> &#42;&#42;
 error (``Exponent must not be negative; got `-1`.``), since an `int` cannot
 hold the result.
 
-### Left shift
+### Left shift operator `x << y`
 
 ```
 ."op <<"(other :: Int) :: Int
@@ -195,7 +195,7 @@ What the bitwise operator `<<` calls (<code><i>value</i> &lt;&lt;
 bits, so that `1 << 4` is `16`. A negative argument shifts right: `1 << -1`
 is `0`.
 
-### Right shift
+### Right shift operator `x >> y`
 
 ```
 ."op >>"(other :: Int) :: Int
@@ -205,7 +205,7 @@ What the bitwise operator `>>` calls (<code><i>value</i> >>
 <i>other</i></code>): the value shifted right by the argument's number of
 bits, so that `-5 >> 1` is `-3`. A negative argument shifts left.
 
-### Bitwise and
+### Bitwise and operator `x & y`
 
 ```
 ."op &"(other :: Int) :: Int
@@ -214,7 +214,7 @@ bits, so that `-5 >> 1` is `-3`. A negative argument shifts left.
 What the bitwise operator `&` calls (<code><i>value</i> &amp;
 <i>other</i></code>): the bitwise "and" of the two, so that `12 & 10` is `8`.
 
-### Bitwise exclusive or
+### Bitwise exclusive or operator `x ^ y`
 
 ```
 ."op ^"(other :: Int) :: Int
@@ -224,7 +224,7 @@ What the bitwise operator `^` calls (<code><i>value</i> ^
 <i>other</i></code>): the bitwise "exclusive or" of the two, so that `-1 ^ 5`
 is `-6`.
 
-### Bitwise or
+### Bitwise or operator `x | y`
 
 ```
 ."op |"(other :: Int) :: Int
@@ -233,7 +233,7 @@ is `-6`.
 What the bitwise operator `|` calls (<code><i>value</i> |
 <i>other</i></code>): the bitwise "or" of the two, so that `-8 | 3` is `-5`.
 
-### Bitwise not
+### Bitwise not operator `~x`
 
 ```
 ."op ~"() :: Int
@@ -244,7 +244,7 @@ bitwise "not", or ones' complement, of the value. The complement inverts
 every bit, and so `~n` is `-n - 1`: `~5` is `-6`, `~-6` is `5`, `~0` is `-1`,
 and `~-1` is `0`.
 
-### Coercion
+### Coercion operator `x as C`
 
 ```
 ."op as"(class :: Class) :: Float | void

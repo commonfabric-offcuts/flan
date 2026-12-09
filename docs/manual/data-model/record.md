@@ -222,7 +222,7 @@ methods which visit properties do so in the order of the keys' names
 intrinsics object's [`record()`](../runtime/intrinsics.md) makes a record from
 pairs as `.with()` does, starting from an empty record.
 
-### Index
+### Index operator `x[k]`
 
 ```
 ."op []"(key :: Symbol | String) :: Any
@@ -233,7 +233,7 @@ given key. A key that isn't present is an error. Nothing else names a key, so
 an `int` in the brackets is an error: `it[10]` on a record is not the same as
 `it["10"]` (or `it[@"10"]`), but an error.
 
-### Optional index
+### Optional index operator `x[k] ?? d`
 
 ```
 ."op ?[]"(key :: Symbol | String) :: Any | void
@@ -247,7 +247,7 @@ where it stands in a position which [accepts
 `void`](../flan/evaluation.md#producing-void) (as in `it[k] ?? d`); it has no
 syntax of its own.
 
-### Coercion
+### Coercion operator `x as C`
 
 ```
 ."op as"(class :: Class) :: Array | void
@@ -276,7 +276,7 @@ result is this record itself.
 ### `.forEach()`
 
 ```
-.forEach(function :: Function)
+.forEach(function :: Function) :: void
 ```
 
 Calls the function once for each property, in key order, with two arguments:
