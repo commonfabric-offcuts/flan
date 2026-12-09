@@ -255,7 +255,9 @@ an error.
 
 A parameter of the constructor named like an instance variable **is** that
 instance variable: the argument in its place assigns it, and nothing else in the
-constructor does. `constructor(x, y) {}` makes a `Point` of its arguments. A
+constructor does. `constructor(x, y) {}` makes a `Point` of its arguments.
+(CoffeeScript's class constructors have a similar form, `constructor: (@x,
+@y) ->`, which assigns a parameter straight to an instance variable.) A
 parameter named like an instance variable with an initializer assigns it twice,
 which is an error; an optional one (`?x`, or a keyword parameter `x: ?x`) is
 that only for an instance variable declared `const ?x`. Any other parameter is

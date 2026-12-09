@@ -7,11 +7,12 @@ Manual for the `flan` library and the `fvi` and `flan` CLI tools.
 the system. It is also the name of a tasty treat loved by @danfuzz, which is
 not entirely a coincidence.
 
-This project's motto, borrowed from the object-capability community, is
-**"Death before confusion!"**: when something cannot be done exactly, the
-outcome is an error, never an approximation. It is why a value is read or
-written as what it is or not at all, and why an error is reported rather than
-guessed around.
+This project's motto, from the object-capability community, is **"Death
+before confusion!"**: a computation that can no longer be sure of its own
+state stops, rather than carrying on and acting on that uncertainty.
+Stopping is a failure that can be seen and recovered from, from outside: by
+the caller, or by another vat. Carrying on confused can quietly corrupt
+everything it touches afterward.
 
 Contents:
 
@@ -50,8 +51,13 @@ Contents:
 
 ## References
 
-Flan, and the runtime around it, draws on the E language and the
-object-capability model it embodies:
+Flan takes design direction and inspiration from a number of languages,
+among them JavaScript, Smalltalk, Scheme, Erlang, Java, TypeScript,
+Haskell, Perl, and CoffeeScript. Where a particular mechanism follows one
+of them, the page describing it says so.
+
+More than an inspiration, the E language and the object-capability model
+it embodies are the foundation of Flan and the runtime around it:
 
 * The [E language](http://www.erights.org/), a language for secure
   distributed computing: the [vat](./runtime/README.md#vats), a single
@@ -70,11 +76,3 @@ object-capability model it embodies:
   and a vat can resolve only the imports it is handed.
 * The motto above, "Death before confusion!", comes from the same
   community.
-
-Flan's classes draw on one other language:
-
-* CoffeeScript, whose class constructors may assign a parameter straight
-  to an instance variable (`constructor: (@x, @y) ->`): the precedent for
-  the parameters of a Flan class's
-  [constructor](./flan/classes.md#the-constructor) named like its instance
-  variables, which are those variables.
