@@ -20,7 +20,7 @@ Tags and type names are symbols: the `.tag` of a [`pickle`](pickle.md)
 (its type tag) and of a [`hash`](hash.md) (its algorithm tag) is a symbol
 whose string is the tag's text, the `.type` of every value is a symbol whose
 string is the type's name (`@int`), and
-[`.hash()`](./hashing.md#methods) names its algorithm with a
+[`.hash()`](./hashing.md#hash) names its algorithm with a
 symbol. A tag is written in its own syntax after a pickle's `#` and
 before a hash's `:`, never as a symbol literal there.
 
@@ -112,20 +112,25 @@ takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 ## Methods
 
 These are the methods of the [class](../runtime/class.md) `Symbol`, which
-every value of type `symbol` is of; `Symbol` is under `Value`.
+every value of type `symbol` is of; `Symbol` is under `Value`. Besides the
+[universal methods](README.md#universal-methods), under which a symbol's
+`.type` is `@symbol`, a symbol has these. A symbol has no `.length`, `.size`,
+or bracket form; use `.string` and then access the resulting string.
 
-Besides the [universal methods](README.md#universal-methods), under which
-a symbol's `.type` is `@symbol`, a symbol has:
+### `.string`
 
-* `.string :: String` -- Gets the symbol's string (its "key string").
+```
+.string :: String
+```
+
+The symbol's string (its "key string").
+
+### Examples
 
 ```
 $ fvi 'it.string' <<<'@florp'
 "florp"
 ```
-
-A symbol has no `.length`, `.size`, or bracket form; use `.string` and then
-access the resulting string.
 
 ## References
 

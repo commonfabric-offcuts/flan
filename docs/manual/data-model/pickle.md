@@ -263,15 +263,30 @@ program:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 ## Methods
 
 These are the methods of the [class](../runtime/class.md) `Pickle`, which
-every pickle is of, whatever its tag; `Pickle` is under `Value`.
+every pickle is of, whatever its tag; `Pickle` is under `Value`. Besides the
+[universal methods](README.md#universal-methods), under which a pickle's
+`.type` is `@pickle` (and notably not its tag), a pickle has these. A pickle
+has no `.length`, `.size`, or bracket form of its own; use `.payload` and
+then access the resulting value.
 
-Besides the [universal methods](README.md#universal-methods), under which
-a pickle's `.type` is `@pickle` (and notably not its tag), a pickle
-has:
+### `.tag`
 
-* `.tag :: Symbol` -- Gets the type tag, a [`symbol`](symbol.md) whose string is
-  the whole tag, the version included. `.tag.string` gets the tag as a string.
-* `.payload :: Any` -- Gets the payload.
+```
+.tag :: Symbol
+```
+
+The type tag, a [`symbol`](symbol.md) whose string is the whole tag, the
+version included. `.tag.string` gets the tag as a string.
+
+### `.payload`
+
+```
+.payload :: Any
+```
+
+The payload.
+
+### Examples
 
 ```
 $ fvi 'it.tag' <<<'#Donut@2 { filled: false, coated: true }'
@@ -286,9 +301,6 @@ $ fvi 'it.tag.string' <<<'#Donut@2 { filled: false, coated: true }'
 $ fvi 'it.payload[@filled]' <<<'#Donut@2 { filled: false, coated: true }'
 false
 ```
-
-A pickle has no `.length`, `.size`, or bracket form of its own; use
-`.payload` and then access the resulting value.
 
 ## References
 

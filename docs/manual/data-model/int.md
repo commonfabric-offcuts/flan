@@ -103,78 +103,162 @@ $ fvi --no-read '(1).type; (-42).type'
 ## Methods
 
 These are the methods of the [class](../runtime/class.md) `Int`, which every
-value of type `int` is of; `Int` is under `Value`.
+value of type `int` is of; `Int` is under `Value`. Besides the [universal
+methods](README.md#universal-methods), under which its `.type` is `@int`, an
+`int` has these.
 
-Besides the [universal methods](README.md#universal-methods), under which
-its `.type` is `@int`, an `int` has:
+The operators' methods are what the [arithmetic
+operators](../flan/operators.md#arithmetic-operators), the [bitwise
+operators](../flan/operators.md#bitwise-operators), and the [prefix
+operators](../flan/operators.md#prefix-operators) call. The argument of each
+binary one must be an `int`: one of another type is a runtime error
+(``Cannot multiply values of different types: `int`, `float`.``), as is a
+result too large for an `int` (see [limits](../limits.md)). The bitwise ones
+read an `int` as an unbounded two's complement, as a JS `bigint` is: a
+non-negative value has infinitely many leading zero bits, and a negative one
+infinitely many leading one bits.
 
-* `."op +"(other? :: Int) :: Int` -- With no argument, which the [prefix
-  operator](../flan/operators.md#prefix-operators) `+` calls
-  (<code>+<i>value</i></code>), the value itself; with one, which the
-  [arithmetic operator](../flan/operators.md#arithmetic-operators) `+` calls
-  (<code><i>value</i> + <i>other</i></code>), the sum of the two.
-* `."op -"(other? :: Int) :: Int` -- With no argument, which the [prefix
-  operator](../flan/operators.md#prefix-operators) `-` calls
-  (<code>-<i>value</i></code>), the negation of the value (`-0` is `0`); with
-  one, which the [arithmetic
-  operator](../flan/operators.md#arithmetic-operators) `-` calls
-  (<code><i>value</i> - <i>other</i></code>), the difference of the two.
-* `."op *"(other :: Int) :: Int` -- What the [arithmetic
-  operator](../flan/operators.md#arithmetic-operators) `*` calls
-  (<code><i>value</i> &#42; <i>other</i></code>): the product of the two.
-* `."op /"(other :: Int) :: Int` -- What the [arithmetic
-  operator](../flan/operators.md#arithmetic-operators) `/` calls
-  (<code><i>value</i> / <i>other</i></code>): the quotient of the two, truncated
-  toward zero, so that `7 / 2` is `3`, `-7 / 2` is `-3`, and `7 / -2` is `-3`.
-  An argument of `0` is a runtime error.
-* `."op %"(other :: Int) :: Int` -- What the [arithmetic
-  operator](../flan/operators.md#arithmetic-operators) `%` calls
-  (<code><i>value</i> % <i>other</i></code>): the remainder
-  of dividing the value by the argument, with the value's sign (the quotient
-  being truncated toward zero, as for `/`), so that `7 % 2` is `1`, `-7 % 2` is
-  `-1`, and `7 % -2` is `1`. An argument of `0` is a runtime error.
-* `."op **"(other :: Int) :: Int` -- What the [arithmetic
-  operator](../flan/operators.md#arithmetic-operators) `**` calls
-  (<code><i>value</i> &#42;&#42; <i>other</i></code>): the value
-  raised to the power of the argument, so that `2 ** 10` is `1024`, and `0 ** 0`
-  is `1`. A negative argument is a runtime error (``Exponent must not be
-  negative; got `-1`.``), since an `int` cannot hold the result.
-* `."op <<"(other :: Int) :: Int`, `."op >>"(other :: Int) :: Int` -- What the
-  [bitwise operators](../flan/operators.md#bitwise-operators) `<<` and `>>` call
-  (<code><i>value</i> &lt;&lt; <i>other</i></code>, <code><i>value</i> >>
-  <i>other</i></code>): the value shifted left (or right) by the argument's
-  number of bits, read as an unbounded two's complement, as a JS `bigint` is, so
-  that `1 << 4` is `16` and `-5 >> 1` is `-3`. A negative argument shifts the
-  other way: `1 << -1` is `0`.
-* `."op &"(other :: Int) :: Int`, `."op ^"(other :: Int) :: Int`, `."op |"(other
-  :: Int) :: Int` -- What the bitwise operators of those names call
-  (<code><i>value</i> &amp; <i>other</i></code>, <code><i>value</i> ^
-  <i>other</i></code>, <code><i>value</i> | <i>other</i></code>): the bitwise
-  "and", "exclusive or", and "or" of the two, read as unbounded two's
-  complements, so that `12 & 10` is `8`, `-1 ^ 5` is `-6`, and `-8 | 3` is `-5`.
+### Plus
 
-The argument of `op +`, `op -`, `op *`, `op /`, `op %`, `op **`, `op <<`,
-`op >>`, `op &`, `op ^`, and `op |` must be an `int`: one of another type is
-a runtime error (``Cannot multiply values of different
-types: `int`, `float`.``), as is a result too large for an `int` (see
-[limits](../limits.md)).
-* `."op ~"() :: Int` -- What the [prefix
-  operator](../flan/operators.md#prefix-operators) `~` calls
-  (<code>&#126;<i>value</i></code>): the
-  bitwise "not", or ones' complement, of the value. An `int` has no fixed
-  width, so its bits are those of an unbounded two's complement, in which a
-  non-negative value has infinitely many leading zero bits and a negative
-  one infinitely many leading one bits; the complement inverts every bit,
-  and so `~n` is `-n - 1`. `~5` is `-6`, `~-6` is `5`, `~0` is `-1`, and
-  `~-1` is `0`.
-* `."op as"(class :: Class) :: Float | void` -- What the [coercion
-  operator](../flan/operators.md#the-coercion-operator-as) `as` calls
-  (<code><i>value</i> as Float</code>): given the class `Float`, the value as a
-  `float`, exactly, so `5 as Float` is `5.`. A value which a `float` cannot hold
-  exactly is a runtime error (``Cannot convert an `int` to `float`: it is too
-  large to be exact.``): every `int` from `-(2 ** 53)` through `2 ** 53`
-  converts, and beyond them only some do. Given anything else, `op as` produces
-  `void`, which is no answer (see the coercion operator).
+```
+."op +"(other? :: Int) :: Int
+```
+
+With no argument, what the prefix operator `+` calls
+(<code>+<i>value</i></code>): the value itself. With one, what the arithmetic
+operator `+` calls (<code><i>value</i> + <i>other</i></code>): the sum of the
+two.
+
+### Minus
+
+```
+."op -"(other? :: Int) :: Int
+```
+
+With no argument, what the prefix operator `-` calls
+(<code>-<i>value</i></code>): the negation of the value (`-0` is `0`). With
+one, what the arithmetic operator `-` calls (<code><i>value</i> -
+<i>other</i></code>): the difference of the two.
+
+### Multiplication
+
+```
+."op *"(other :: Int) :: Int
+```
+
+What the arithmetic operator `*` calls (<code><i>value</i> &#42;
+<i>other</i></code>): the product of the two.
+
+### Division
+
+```
+."op /"(other :: Int) :: Int
+```
+
+What the arithmetic operator `/` calls (<code><i>value</i> /
+<i>other</i></code>): the quotient of the two, truncated toward zero, so that
+`7 / 2` is `3`, `-7 / 2` is `-3`, and `7 / -2` is `-3`. An argument of `0` is
+a runtime error.
+
+### Remainder
+
+```
+."op %"(other :: Int) :: Int
+```
+
+What the arithmetic operator `%` calls (<code><i>value</i> %
+<i>other</i></code>): the remainder of dividing the value by the argument,
+with the value's sign (the quotient being truncated toward zero, as for `/`),
+so that `7 % 2` is `1`, `-7 % 2` is `-1`, and `7 % -2` is `1`. An argument of
+`0` is a runtime error.
+
+### Exponentiation
+
+```
+."op **"(other :: Int) :: Int
+```
+
+What the arithmetic operator `**` calls (<code><i>value</i> &#42;&#42;
+<i>other</i></code>): the value raised to the power of the argument, so that
+`2 ** 10` is `1024`, and `0 ** 0` is `1`. A negative argument is a runtime
+error (``Exponent must not be negative; got `-1`.``), since an `int` cannot
+hold the result.
+
+### Left shift
+
+```
+."op <<"(other :: Int) :: Int
+```
+
+What the bitwise operator `<<` calls (<code><i>value</i> &lt;&lt;
+<i>other</i></code>): the value shifted left by the argument's number of
+bits, so that `1 << 4` is `16`. A negative argument shifts right: `1 << -1`
+is `0`.
+
+### Right shift
+
+```
+."op >>"(other :: Int) :: Int
+```
+
+What the bitwise operator `>>` calls (<code><i>value</i> >>
+<i>other</i></code>): the value shifted right by the argument's number of
+bits, so that `-5 >> 1` is `-3`. A negative argument shifts left.
+
+### Bitwise and
+
+```
+."op &"(other :: Int) :: Int
+```
+
+What the bitwise operator `&` calls (<code><i>value</i> &amp;
+<i>other</i></code>): the bitwise "and" of the two, so that `12 & 10` is `8`.
+
+### Bitwise exclusive or
+
+```
+."op ^"(other :: Int) :: Int
+```
+
+What the bitwise operator `^` calls (<code><i>value</i> ^
+<i>other</i></code>): the bitwise "exclusive or" of the two, so that `-1 ^ 5`
+is `-6`.
+
+### Bitwise or
+
+```
+."op |"(other :: Int) :: Int
+```
+
+What the bitwise operator `|` calls (<code><i>value</i> |
+<i>other</i></code>): the bitwise "or" of the two, so that `-8 | 3` is `-5`.
+
+### Bitwise not
+
+```
+."op ~"() :: Int
+```
+
+What the prefix operator `~` calls (<code>&#126;<i>value</i></code>): the
+bitwise "not", or ones' complement, of the value. The complement inverts
+every bit, and so `~n` is `-n - 1`: `~5` is `-6`, `~-6` is `5`, `~0` is `-1`,
+and `~-1` is `0`.
+
+### Coercion
+
+```
+."op as"(class :: Class) :: Float | void
+```
+
+What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
+`as` calls (<code><i>value</i> as Float</code>): given the class `Float`, the
+value as a `float`, exactly, so `5 as Float` is `5.`. A value which a `float`
+cannot hold exactly is a runtime error (``Cannot convert an `int` to `float`:
+it is too large to be exact.``): every `int` from `-(2 ** 53)` through
+`2 ** 53` converts, and beyond them only some do. Given anything else, it
+produces `void`, which is no answer (see the coercion operator).
+
+### Examples
 
 ```
 $ fvi --no-read --write-format=compact 'const n = 5; [-n, +n, - -n, -(0), -(-0x10)]; (5)."op -"()'

@@ -144,14 +144,29 @@ program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 ## Methods
 
 These are the methods of the [class](../runtime/class.md) `Hash`, which every
-value of type `hash` is of; `Hash` is under `Value`.
+value of type `hash` is of; `Hash` is under `Value`. Besides the [universal
+methods](README.md#universal-methods), under which a hash's `.type` is
+`@hash`, a hash has these. A hash has no `.length`, `.size`, `.payload`, or
+bracket form; use `.blob` and then access the resulting `blob`.
 
-Besides the [universal methods](README.md#universal-methods), under which
-a hash's `.type` is `@hash`, a hash has:
+### `.tag`
 
-* `.tag :: Symbol` -- Gets the algorithm tag, a [`symbol`](symbol.md) whose
-  string is the algorithm name; `.tag.string` gets that name as a string.
-* `.blob :: Blob` -- Gets the payload, a [`blob`](blob.md).
+```
+.tag :: Symbol
+```
+
+The algorithm tag, a [`symbol`](symbol.md) whose string is the algorithm
+name; `.tag.string` gets that name as a string.
+
+### `.blob`
+
+```
+.blob :: Blob
+```
+
+The payload, a [`blob`](blob.md).
+
+### Examples
 
 ```
 $ fvi 'it.tag' <<<'#base64[goodHash7: AAECAwQFBgcI]'
@@ -166,9 +181,6 @@ $ fvi 'it.blob' <<<'#base64[goodHash7: AAECAwQFBgcI]'
 $ fvi 'it.blob.length' <<<'#base64[goodHash7: AAECAwQFBgcI]'
 9
 ```
-
-A hash has no `.length`, `.size`, `.payload`, or bracket form; use `.blob`
-and then access the resulting `blob`.
 
 ## References
 

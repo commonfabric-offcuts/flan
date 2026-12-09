@@ -188,14 +188,29 @@ program:1:20: Unexpected token `(`; expected a number.
 ## Methods
 
 These are the methods of the [class](../runtime/class.md) `Quant`, which every
-value of type `quant` is of; `Quant` is under `Value`.
+value of type `quant` is of; `Quant` is under `Value`. Besides the [universal
+methods](README.md#universal-methods), under which its `.type` is `@quant`, a
+`quant` has these. A `quant` has no `.length`, `.size`, `.tag`, `.payload`,
+or bracket form.
 
-Besides the [universal methods](README.md#universal-methods), under which
-its `.type` is `@quant`, a `quant` has:
+### `.unit`
 
-* `.unit :: Symbol` -- Gets the unit, as a [`symbol`](symbol.md) whose string is
-  the unit's name; `.unit.string` gets that name as a string.
-* `.value :: Int | Float` -- Gets the value.
+```
+.unit :: Symbol
+```
+
+The unit, as a [`symbol`](symbol.md) whose string is the unit's name;
+`.unit.string` gets that name as a string.
+
+### `.value`
+
+```
+.value :: Int | Float
+```
+
+The value.
+
+### Examples
 
 ```
 $ fvi --write-format=compact 'it.type; it.unit; it.value' <<<'#quant[durationNsec: 123123456]'
@@ -206,8 +221,6 @@ $ fvi --write-format=compact 'it.type; it.unit; it.value' <<<'#quant[durationNse
 $ fvi 'it.value.type' <<<'#quant[epochDay: 7.]'
 @float
 ```
-
-A `quant` has no `.length`, `.size`, `.tag`, `.payload`, or bracket form.
 
 ## References
 

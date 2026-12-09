@@ -18,29 +18,25 @@ $ fvi 'it.hash(@fid1)' <<<'{ a: 1, b: "two" }'
 
 ## Methods
 
-One method exposes hashing, and every type supports it:
+One method exposes hashing, and every type supports it. There is no default
+algorithm: the method call always names one, so a hash written down with it
+means the same thing wherever it is read. An algorithm's name is the string
+of the symbol that names it and of the tag of the hashes it makes. The names
+are case-sensitive: `@fid1` names `fid1`, and `@FID1` names nothing.
 
-* `.hash(algorithm :: Symbol) :: Hash` -- Computes the value's hash with the
-  named algorithm, a
-  [method
-  call](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  whose one argument is a [`symbol`](./symbol.md) whose string is the algorithm's name, as in
-  `.hash(@fid1)`. The result is a `hash` whose
-  tag is that symbol and whose payload is the digest. A name that is not an
-  algorithm Flan defines is an error
-  (`` Unknown hash algorithm: `<name>`. ``), and so is an argument that is not
-  a symbol, a string included.
+### `.hash()`
 
-There is no default algorithm: the method call always names one, so a hash
-written down with it means the same thing wherever it is read.
+```
+.hash(algorithm :: Symbol) :: Hash
+```
 
-The result is an ordinary `hash` value, so `.hash(@fid1).tag` is the
-algorithm's symbol (`@fid1`), `.hash(@fid1).tag.string` its name,
-`.hash(@fid1).blob` the digest, and a hash can itself be hashed.
-
-An algorithm's name is the string of the symbol that names it and of the tag
-of the hashes it makes. The names are case-sensitive: `@fid1` names `fid1`,
-and `@FID1` names nothing.
+The value's hash with the named algorithm, as in `.hash(@fid1)`: a `hash`
+whose tag is that symbol and whose payload is the digest. A name that is not
+an algorithm Flan defines is an error (`` Unknown hash algorithm: `<name>`.
+``), and so is an argument that is not a symbol, a string included. The
+result is an ordinary `hash` value, so `.hash(@fid1).tag` is the algorithm's
+symbol (`@fid1`), `.hash(@fid1).tag.string` its name, `.hash(@fid1).blob`
+the digest, and a hash can itself be hashed.
 
 ## The `fid1` algorithm
 
