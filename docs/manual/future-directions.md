@@ -72,3 +72,96 @@ Open: how a codec learns of a better interpretation (registration, and by
 whom); whether and how a user-defined class takes part, an object giving
 its state as a pickle and decoding making an object of the class from one;
 and what authority, if any, such registration needs.
+
+## A bytecode
+
+Compiling Flan programs to a bytecode of Flan's own, and running that,
+rather than evaluating prepared ASTs as the JS implementation does today.
+
+The reasons, most important first:
+
+* Performance. Today evaluation walks a tree of objects, one per AST node,
+  with a fixed cost on every call besides; a bytecode removes much of that.
+* Narrower requirements on new implementations. With one bytecode shared
+  by implementations, a new implementation can be bootstrapped from an
+  existing one (an existing implementation compiles, the new one need only
+  run the bytecode), so fewer parts have to be written anew for each.
+* Deeper recursion. [Recursion depth](./limits.md#recursion-depth) is
+  guaranteed to 256 calls, set to what the JS platform allows today: each
+  Flan call costs a JS stack frame per node between a function's body and
+  its recursive call. A bytecode would no longer ride on the host's stack,
+  and the guarantee could rise toward 1000.
+
+Decided so far:
+
+* The JS implementation would compile to the bytecode and run it; a Rust
+  implementation would run the same bytecode; a WASM implementation would
+  compile to WASM directly, not run a bytecode interpreter in WASM.
+* Until then, the recursion guarantee stays at 256 calls.
+
+Open: the bytecode's design; and, as a stopgap for depth alone, a larger
+stack for evaluation (in the JS implementation, a worker thread with a
+larger stack, since raising the main thread's stack size past what the
+platform provides crashes instead of failing cleanly).
+
+## Opt-in tail calls
+
+A way for a call site to declare itself an eliminated tail call: the
+calling function's frame is replaced, so the call takes no further stack
+and does not count toward the [recursion
+guarantee](./limits.md#recursion-depth).
+
+Today tail-call elimination is neither guaranteed nor allowed: an error's
+[stack](./runtime/error.md) shows every call, so eliminating one would be
+visible to a program. Every call is a call.
+
+Decided so far:
+
+* Elimination would be opt-in at the call site, with syntax yet to be
+  designed, and an implementation would be required to honor it; there
+  would be no implicit elimination.
+* `while` stays as surface syntax either way. Its AST form might become
+  a loop written in tail-call style, with the preparation of a program
+  (or a bytecode compiler, see above) turning tail calls into loops.
+
+Open: the opt-in syntax, and what it may mark (a call only in tail
+position, an error elsewhere); and what a stack shows for an eliminated
+call, if anything.
+
+## Comparison chaining
+
+Writing `a < b < c` to mean `a < b && b < c`. Today chaining comparison
+operators is a syntax error (see [operator
+clusters](./flan/operators.md#operator-clusters)).
+
+Decided so far: not yet, since it raises questions of evaluating the
+middle operand twice. If chaining comes, the compare operators `<=>` and
+`:<=>:` stay unchained.
+
+Open: whether to have it at all; and, if so, how the middle operand is
+evaluated (once, by definition, is the likely answer).
+
+## Operators on bare `class`
+
+Inside a class's body, [`class.x`](./flan/classes.md#class-side-references)
+names the enclosing class's getter or static state, and `class` alone is
+an error. Allowing `class` alone as a value, with operators applied to it
+calling the class's operator methods (`class + x` calling its `op +`),
+would be a compatible change.
+
+Decided so far: probably not useful, but not ruled out.
+
+Open: whether there is a need.
+
+## Sub-namespaces of `core:`
+
+`core:` holds only namespaces today (`base`, `dataFormats`, `errors`,
+`implementation`, `intrinsics`, `tty`), and `core:base` holds every base
+and core class (see [import sources](./runtime/imports.md)). As
+`core:base` grows, it may be split into sub-namespaces, such as an `io`
+namespace for the stream classes.
+
+Decided so far: `core:` may be split up later; the design waits until
+`core:base` has grown enough to want it.
+
+Open: the grouping, and how the names are written in imports.
