@@ -35,7 +35,7 @@ every value of type `boolean` is of; `Boolean` is under `Value`. Besides the
 [universal methods](README.md#universal-methods), under which its `.type` is
 `@boolean`, a `boolean` has these.
 
-### Logical not
+### Logical not operator `!x`
 
 ```
 ."op !"() :: Boolean

@@ -175,7 +175,7 @@ is: nothing is an error, so dividing by zero gives an infinity or `nan`
 (`1. / 0.` is `infinity`, `0. / 0.` is `nan`), a result too large gives an
 infinity, and `-0.` is kept (`-0. * 1.` is `-0.`).
 
-### Plus
+### Plus operators `+x` and `x + y`
 
 ```
 ."op +"(other? :: Float) :: Float
@@ -185,7 +185,7 @@ With no argument, what the prefix operator `+` calls
 (<code>+<i>value</i></code>): the value itself. With one, what the arithmetic
 operator `+` calls (<code><i>value</i> + <i>other</i></code>): the sum.
 
-### Minus
+### Minus operators `-x` and `x - y`
 
 ```
 ."op -"(other? :: Float) :: Float
@@ -198,7 +198,7 @@ other's negation, as are `infinity` and `-infinity`, and the negation of
 `nan` is `nan`. With one argument (<code><i>value</i> - <i>other</i></code>):
 the difference.
 
-### Multiplication
+### Multiplication operator `x * y`
 
 ```
 ."op *"(other :: Float) :: Float
@@ -207,7 +207,7 @@ the difference.
 What the arithmetic operator `*` calls (<code><i>value</i> &#42;
 <i>other</i></code>): the product.
 
-### Division
+### Division operator `x / y`
 
 ```
 ."op /"(other :: Float) :: Float
@@ -216,7 +216,7 @@ What the arithmetic operator `*` calls (<code><i>value</i> &#42;
 What the arithmetic operator `/` calls (<code><i>value</i> /
 <i>other</i></code>): the quotient.
 
-### Remainder
+### Remainder operator `x % y`
 
 ```
 ."op %"(other :: Float) :: Float
@@ -227,7 +227,7 @@ What the arithmetic operator `%` calls (<code><i>value</i> %
 sign, `nan` for a divisor of zero or an infinite value, and the value itself
 for an infinite divisor, so `5.5 % 2.` is `1.5` and `-5.5 % 2.` is `-1.5`.
 
-### Exponentiation
+### Exponentiation operator `x ** y`
 
 ```
 ."op **"(other :: Float) :: Float
@@ -277,7 +277,7 @@ value halfway between two whole numbers goes to the greater (so `2.5` gives
 The whole number toward zero from the value, as JS's `Math.trunc()` gives
 it, with `nan`, the infinities, and zeros as for `.floor()`.
 
-### Coercion
+### Coercion operator `x as C`
 
 ```
 ."op as"(class :: Class) :: Int | void

@@ -448,7 +448,7 @@ produces `void`. The types that have parts get them through getters named for
 the parts: a pickle's `.tag` and `.payload`, a `hash`'s `.tag` and `.blob`, a
 `quant`'s `.unit` and `.value`, and a `symbol`'s `.string`.
 
-#### Index
+#### Index operator `x[k]`
 
 ```
 ."op []"(key :: Any) :: Any
@@ -459,7 +459,7 @@ a record's by its key, a `symbol` (or a `string` naming it), and an array's,
 a string's, or a `blob`'s by a zero-based index, an `int`. A key or index that
 does not exist is an error, and so is one of the wrong type.
 
-#### Optional index
+#### Optional index operator `x[k] ?? d`
 
 ```
 ."op ?[]"(key :: Any) :: Any | void
@@ -660,7 +660,7 @@ whose tag is that symbol. Any other name, or an argument of another type (a
 string included), is an error. The [hashing](./hashing.md) page specifies
 `.hash()` and how each algorithm hashes each type.
 
-#### Data-model equality
+#### Data-model equality operator `x :==: y`
 
 ```
 ."op :==:"(other :: Any) :: Boolean
@@ -672,7 +672,7 @@ another type, that is `false`. The [comparison](../runtime/comparison.md)
 method of a value with parts compares each pair of parts as that comparison
 does.
 
-#### Trinary compare
+#### Trinary compare operator `x :<=>: y`
 
 ```
 ."op :<=>:"(other :: Any) :: Symbol
@@ -688,7 +688,7 @@ method `op :==:` yields `true`. The ordering
 operands are of one type, and the method of a value with parts orders each
 pair of parts as those comparisons do.
 
-#### Intra-type equality
+#### Intra-type equality operators `x == y` and `x != y`
 
 ```
 ."op =="(other :: Any) :: Boolean
@@ -700,7 +700,7 @@ comparison](#the-intra-type-comparisons). _other_ must be of the value's type
 The comparisons `==` and `!=` call this method, the second for the opposite
 of what it yields. (There is no method `op !=`.)
 
-#### Quaternary compare
+#### Quaternary compare operators `x <=> y`, `x < y`, and the like
 
 ```
 ."op <=>"(other :: Any) :: Symbol | void
