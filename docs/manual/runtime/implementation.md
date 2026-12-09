@@ -63,7 +63,7 @@ $ flan --eval 'import { build, limits } from core:implementation; [build[@name],
 Each limit but `recursionDepth`, `sourceNestingDepth`, and those in `fvj1`
 is one the implementation checks: past it, the value or text is an error
 which ends the run (see [errors past the
-limits](../flan/errors.md#errors-past-the-limits)), and the figure here is the
+limits](../flan/errors.md#errors-which-end-the-run)), and the figure here is the
 very one it checks against. `recursionDepth` and `sourceNestingDepth` are what
 is guaranteed, which the conformance suite tests: deeper may work, unchecked,
 until the engine's own bound ends the run. The figures in `fvj1` are

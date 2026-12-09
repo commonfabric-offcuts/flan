@@ -46,7 +46,7 @@ syntax error's own, location and all (see [syntax
 errors](../flan/errors.md#syntax-errors)); and the errors past the
 implementation's limits, which no `catch` catches, but whose problems
 `messageOf()` renders all the same (see [errors past the
-limits](../flan/errors.md#errors-past-the-limits)).
+limits](../flan/errors.md#errors-which-end-the-run)).
 
 ## Errors
 

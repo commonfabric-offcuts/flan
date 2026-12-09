@@ -290,19 +290,44 @@ class Range {
 }
 ```
 
-The constructor reads an instance variable only once it is assigned. It
-uses no `this`, no helper function (each of which carries `this`), and no
-<code>super.<i>name</i></code> (see [subclasses](#subclasses)): not in its
-body, not in the initializers, and not in a function made in either, which
-could run later. So no reference to an object exists until `new` gives it,
-and no method of the object runs before its construction is done. A method
-which a superclass's constructor called could otherwise be a subclass's,
-reading state the subclass had not yet assigned, and quietly give a wrong
-result. The constructor may use its arguments, its own declarations, the
-instance variables it has assigned, the class's static methods and static
-helper functions (through a [class-side reference](#class-side-references)),
-and anything in scope around the class. The constructor has no `return`,
-and gives no value: `new` gives the object.
+The constructor reads an instance variable only once it is assigned, and
+uses a helper function or a [member class](#member-classes), whose code
+reads the instance variables, only once every instance variable is
+assigned: not in its body, not in the initializers, and not in a function
+made in either, which could run later. The parser checks both. The
+constructor may also use its arguments, its own declarations, `this`
+(see [readiness](#readiness)), the class's static methods and static helper
+functions (through a [class-side reference](#class-side-references)), and
+anything in scope around the class. The constructor has no `return`, and
+gives no value: `new` gives the object.
+
+### Readiness
+
+An object is **ready** once its construction is complete: when `new`
+returns it, after its own class's constructor and every superclass's have
+run. A call of one of its methods (a getter included), or of
+<code>super.<i>name</i></code> on it, before then is an error which **ends
+the run**: no `catch` catches it, and no `finally` runs (see [errors which
+end the run](./errors.md#errors-which-end-the-run)). An object whose
+construction fails, by a `throw`, is never ready. The error is
+``Cannot use an object of class `<class>` before its construction is
+complete.``, whose problem is [`ObjectNotReady`](./errors.md#objectnotready).
+
+So the constructor may use `this` anywhere: store it, pass it, capture it
+in a function. What it may not do is use the object before it is ready. A
+method which a superclass's constructor called on `this` could otherwise be
+a subclass's, reading state the subclass had not yet assigned, and quietly
+give a wrong result. The error is not catchable because a reference to an
+object which is not ready may outlive the construction that failed to
+finish it, and no code which is handed an object should have to defend
+against it.
+
+A reference to an object which is not ready may still be compared (`==`,
+`:==:`, `<=>`, and the rest), stored and passed, and asked what every value
+answers: `.class`, `.type`, `.iota`, `instanceof`, and `.objectReady`, the
+universal getter which says whether a value is ready (`true` for every
+value but an object of a user-defined class whose construction is not
+complete).
 
 Work which needs the whole object, such as calling its methods, goes in a
 static method which calls `new` and then works with the result:
@@ -466,16 +491,17 @@ The constructor makes each member class where the text has it, among the
 instance variables' initializers, before the `constructor`'s own body. So
 what runs as it is made, its superclass expression and its static
 initialization (its static variables' initializers and its static blocks),
-is constructor code, under the constructor's rules: it uses only the
-instance variables assigned before it, and no `this`, helper function,
-member class, or `super.<name>`; and, of the member class's own, no `this`
-(the member class), static helper function, or its own name. Its superclass
-expression may be the name of a member class made before it, and nothing
-more. None of the rest of its code can run until the object is made, and
-that code may use any of the object's instance variables and helper
-functions. The constructor's own code does not use a member class, as it
-does no helper function: an object of the member class can reach the object
-through its helper functions. As for an initializer, no name in a member
+is constructor code, under the constructor's rules: it reads only the
+instance variables assigned before it, and uses a helper function, a member
+class (itself included), or a static helper function of its own only once
+every other instance variable is assigned, since their code reads the
+instance variables. It may use `this` (in its static code, the member class
+itself). Its superclass expression may be the name of a member class made
+before it at any time, since making a subclass runs none of the
+superclass's code. The rest of its code runs when it is called, and may use
+any of the object's instance variables and helper functions. The
+constructor's own code may use a member class once every instance variable
+is assigned, as it may a helper function. As for an initializer, no name in a member
 class's code may be a parameter of the `constructor`, since the member class
 is made in the constructor's scope.
 
@@ -533,8 +559,10 @@ In the methods and the helper functions, and the functions inside them,
 `this` is the object whose code is running. In the class's [static
 code](#static-members), static blocks included, it is the class. It is
 lexical, as any variable is: a function made inside a method, and called
-later, has the same `this`. Anywhere else, including the constructor and
-an instance variable's initializer, `this` is a syntax error.
+later, has the same `this`. In the constructor and the instance variables'
+initializers, it is the object being made, which may be referred to but
+not used until it is [ready](#readiness). Outside a class's code, `this` is
+a syntax error.
 
 ## Static members
 
@@ -918,19 +946,19 @@ construction (its initializers and constructor) on the same object, with
 the arguments; for `Object`, it takes none and does nothing. The
 constructor calls it exactly once on every path, as a statement of its body,
 or of a block of an `if` there, as an instance variable is assigned (see
-[the constructor](#the-constructor)). As any constructor, it uses no
-`this`, helper function, or <code>super.<i>name</i></code>, and it assigns
-each of its class's instance variables exactly once on every path, before
-`super(...)` or after it. A constructor which calls no `super(...)` calls
+[the constructor](#the-constructor)). As any constructor, it assigns each
+of its class's instance variables exactly once on every path, before
+`super(...)` or after it, and uses the object only once it is
+[ready](#readiness). A constructor which calls no `super(...)` calls
 `super()` after the initializers, with no arguments, so a superclass whose
 constructor takes arguments needs <code>super(<i>args</i>)</code> written
 (else `new` is an error, of the superclass's constructor's arguments). A
 subclass with no constructor has one which runs its initializers, then
 `super(...)` with all the arguments of `new`. An instance
-variable's value cannot be derived from `this` (from a method of the
-object) after `super(...)`, as the variables are `const` and the
-constructor uses no `this`; instance variables which change (`let`) are
-planned.
+variable's value cannot be derived from a method of the object during its
+construction, as the object is not yet ready; a [mutable instance
+variable](#mutable-instance-variables) may be given its value afterward,
+by a method a static method calls once `new` returns.
 
 This follows JavaScript's `class ... extends` and `super`, as best we know,
 with one difference. In JavaScript, the object comes from the topmost
@@ -938,8 +966,9 @@ class's constructor, so a subclass's constructor does nothing with `this`
 before `super()`, and its field initializers run after `super()` returns.
 In Flan, `new` makes the whole object first, so a subclass's initializers,
 and its constructor's statements before `super(...)`, may assign its
-instance variables before the superclass's construction runs; and no
-constructor uses `this` at all.
+instance variables before the superclass's construction runs; and a
+constructor may use `this` anywhere, but not the object until it is
+[ready](#readiness).
 
 **The static side.** A subclass's metaclass is under its superclass's (see
 [the class as an object](#the-class-as-an-object)), and the subclass has
@@ -1114,10 +1143,9 @@ are found of the whole parsed class, after the [results which go
 nowhere](./blocks.md#errors) are, and are what the [AST
 reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 
-* ``Cannot use `this` except in a class's methods, helper functions, and
-  static members.`` -- `this` anywhere else, an instance variable's
-  initializer included (in the constructor, it is ``Cannot use `this` in a
-  constructor.``). Located at the word.
+* ``Cannot use `this` outside a class's code.`` -- `this` anywhere but a
+  class's constructor, initializers, methods, helper functions, and static
+  members (and the functions inside them). Located at the word.
 * ``Cannot use `public` except to begin a method in a class's body.`` and
   ``Cannot use `static` except to begin a static member in a class's
   body.`` -- the word where an expression is read. Located at the word.
@@ -1235,15 +1263,14 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   `<name>` twice.``, ``Member class `<name>` is not made by the
   constructor.``, and ``Member class `<name>` is not made on every path
   through the constructor.``
-* ``Cannot use `this` in a constructor.``, ``Cannot use helper function
-  `<name>` in a constructor.`` (or ``member class``, or ``static helper
-  function``), and ``Cannot use `super.<name>` in a constructor.`` -- a use
-  of the object in the constructor (its initializers, the functions made in
-  it, and what runs as its member classes are made included), which no code
-  reaches until `new` gives it; or, in what runs as a member class is made,
-  a use of the member class itself (its `this`, its own static helper
-  function, its name), through which code which may reach the object could
-  run. Located at the use.
+* ``Cannot use helper function `<name>` before every instance variable is
+  assigned.`` (or ``member class``, or ``static helper function``) -- a use
+  in the constructor (its initializers, the functions made in it, and what
+  runs as its member classes are made included) of code which reads the
+  instance variables, before every one is assigned on some path; in what
+  runs as a member class is made, the member class itself and its own
+  static helper functions count, and its own slot does not. Located at the
+  use.
 * ``Cannot use instance variable `<name>` before it is assigned.`` -- a
   read in the constructor (a function inside it included) which comes
   before the variable is assigned, on some path. Located at the use.
