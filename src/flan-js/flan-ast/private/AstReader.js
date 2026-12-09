@@ -445,9 +445,9 @@ export class AstReader {
 
   /**
    * Reads a `Class`'s `instanceVars` or `staticVars`: records of `name`, and
-   * optionally `opt`, `mutable`, and `doc`, and (an instance variable only)
-   * `memberClass`, with no name twice. (A variable's initializer is an
-   * assignment in its side's constructor, as is a member class's making.)
+   * optionally `opt`, `mutable`, `memberClass`, and `doc`, with no name
+   * twice. (A variable's initializer is an assignment in its side's
+   * constructor, as is a member class's making.)
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
@@ -471,24 +471,19 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          isClassSide
-            ? `a ${what} record \`{ name, opt?, mutable?, doc? }\``
-            : `a ${what} record \`{ name, opt?, mutable?, memberClass?, `
-              + 'doc? }`',
+          `a ${what} record \`{ name, opt?, mutable?, memberClass?, doc? }\``,
           AstReader.#got(element));
       }
 
-      const fields = isClassSide
-        ? ['doc', 'mutable', 'name', 'opt']
-        : ['doc', 'memberClass', 'mutable', 'name', 'opt'];
+      const fields = ['doc', 'memberClass', 'mutable', 'name', 'opt'];
 
       for (const field of element.keys()) {
         if (!fields.includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
             `no such field (a${isClassSide ? '' : 'n'} ${what} has \`name\`, `
-              + (isClassSide ? '' : '`memberClass`, ')
-              + '`opt`, `mutable`, and `doc`; its initializer is an '
+              + '`memberClass`, `opt`, `mutable`, and `doc`; its initializer '
+              + 'is an '
               + 'assignment in the '
               + `class's \`${isClassSide ? 'static' : 'instance'}`
               + 'Constructor`)',
@@ -970,10 +965,11 @@ export class AstReader {
         const staticMethods = AstReader.#nodes(get('staticMethods'),
           at('staticMethods'), 'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
+        // A static member class is a slot among `staticVars`, which the
+        // static constructor assigns.
         const staticFuncs   = AstReader.#nodes(get('staticFuncs'),
-          at('staticFuncs'), 'definition',
-          'a non-empty `array` of named `Function`s and `Class`es '
-          + '(or no such field)', true);
+          at('staticFuncs'), 'namedFunction',
+          'a non-empty `array` of named `Function`s (or no such field)', true);
         const finals        = AstReader.#finalNames(get('finalMethods'),
           at('finalMethods'), methods);
         const staticFinals  = AstReader.#finalNames(

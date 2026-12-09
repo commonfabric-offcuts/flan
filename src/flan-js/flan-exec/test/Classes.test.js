@@ -816,6 +816,101 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
     });
 });
 
+describe('a class\'s parts, one of each class over it', () => {
+  /**
+   * Evaluates a block's text, giving {@link runJs}'s form with each symbol
+   * as its string.
+   *
+   * @param {string} text The block's statements.
+   * @returns {*} The plain form.
+   */
+  const plain = (text) => {
+    const of = (/** @type {*} */ v) => {
+      if (Array.isArray(v)) {
+        return v.map(of);
+      }
+
+      return (v?.typeName === 'symbol') ? v.string : v;
+    };
+
+    return of(runJs(text));
+  };
+
+  test('each class has its own copies of inherited static variables', () => {
+    expect(plain(`
+      class A {
+        static let count = 0
+        static public bump() { count += 1; return count }
+        static public get() => count
+      }
+      class B extends A {}
+      A.bump(); A.bump(); B.bump()
+      => [A.get(), B.get()]
+    `)).toStrictEqual([2n, 1n]);
+  });
+
+  test('a class\'s static constructor runs for each class under it', () => {
+    expect(plain(`
+      let log = []
+      class A { static { log = [...log, this.name] } }
+      class B extends A { static { log = [...log, [@own, this.name]] } }
+      class C extends B {}
+      => log
+    `)).toStrictEqual(['A', 'B', ['own', 'B'], 'C', ['own', 'C']]);
+  });
+
+  test('a class has its parts\' state, the topmost first', () => {
+    const b = run(`
+      class A { static const k = this.name }
+      class B extends A { static const k = 2 }
+      => B
+    `);
+
+    expect(b.stateEntries.map(([k]) => k)).toStrictEqual(['A.k', 'k']);
+  });
+
+  test('a static member class is made per class, in the text\'s order', () => {
+    expect(plain(`
+      let log = []
+      class A {
+        static const k = 1
+        static class I { static { log = [...log, @I] } }
+        static { log = [...log, @block] }
+        static public i() => I
+      }
+      class B extends A {}
+      => [log, A.i() == B.i()]
+    `)).toStrictEqual([['I', 'block', 'I', 'block'], false]);
+  });
+
+  test('a class-side reference reads the part of the class it runs for',
+    () => {
+      expect(plain(`
+        class A {
+          static const tag = this.name
+          public t() => class.tag
+          static public st() => A.tag
+        }
+        class B extends A {}
+        => [new A().t(), new B().t(), A.st(), B.st()]
+      `)).toStrictEqual(['A', 'B', 'A', 'B']);
+    });
+
+  test('a same-named class inside a class reads its own state', () => {
+    expect(plain(`
+      class K {
+        static const v = @outer
+        static public get() => K.v
+        static public inner() {
+          class K { static const v = @inner; static public get() => K.v }
+          return K.get()
+        }
+      }
+      => [K.get(), K.inner()]
+    `)).toStrictEqual(['outer', 'inner']);
+  });
+});
+
 describe('class expressions', () => {
   test('make a class where they stand', () => {
     expect(runJs(
@@ -1120,10 +1215,13 @@ describe('member classes', () => {
     expect(node.instanceVars).toStrictEqual(
       [{ name: 'a' }, { name: 'I', memberClass: true }]);
     expect(node.instanceFuncs.map((f) => f.kind)).toStrictEqual(['function']);
-    expect(node.staticFuncs.map((f) => [f.kind, f.name]))
-      .toStrictEqual([['class', 'S']]);
+    expect(node.staticFuncs).toStrictEqual([]);
+    expect(node.staticVars).toStrictEqual([{ name: 'S', memberClass: true }]);
     expect(ctor.expr.statements.map((st) => [st.kind, st.name, st.expr.kind]))
       .toStrictEqual([['varSet', 'a', 'literal'], ['varSet', 'I', 'class']]);
+    expect(node.staticConstructor.expr.statements.map((st) =>
+      [st.kind, st.name, st.expr.kind]))
+      .toStrictEqual([['varSet', 'S', 'class']]);
   });
 
   test('are made in the text\'s order, before the constructor\'s body', () => {

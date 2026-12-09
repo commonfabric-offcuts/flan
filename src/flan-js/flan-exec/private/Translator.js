@@ -114,11 +114,13 @@ export class Translator {
   #memberSets = new WeakMap();
 
   /**
-   * @type {?string} The name of the class whose own static code is being
-   * translated, or `null` if none is: a `StaticRef` there to the class by
-   * that name is unguarded (see `ClassStateExec`), and any other is guarded.
+   * @type {WeakMap<object, 'static'|'instance'|'nested'>} The `StaticRef`s
+   * of the classes translated so far (and being translated), each with
+   * where it stands relative to the class it refers to (see
+   * `ClassRefs.staticRefsOf()` and `ClassStateExec`), noted as each class's
+   * translation begins.
    */
-  #staticOwner = null;
+  #staticRefs = new WeakMap();
 
   /**
    * Constructs an instance.
@@ -278,18 +280,14 @@ export class Translator {
       }
 
       case 'staticRef': {
-        // The class's private static state: the static variable's value, or
-        // the static helper function.
-        // Guarded unless it is in the class's own static code, which
-        // names the class by its name there (`class.` is not allowed in
-        // static code).
-        const guarded = !((this.#staticOwner !== null)
-          && (node.target.kind === 'varRef')
-          && (node.target.name === this.#staticOwner));
-
+        // A class's private static state: the static variable's value, or
+        // the static helper function, of the part of a class which is the
+        // referenced class's (see `ClassStateExec`). Where it stands was
+        // noted as the class it refers to was translated (`ClassChecks`
+        // guarantees there is one).
         return new ClassStateExec(
-          this.translateExpression(node.target, inner), node.name, guarded,
-          span);
+          this.translateExpression(node.target, inner), node.name,
+          this.#staticRefs.get(node) ?? 'nested', span);
       }
 
       case 'super': {
@@ -658,30 +656,22 @@ export class Translator {
    * @returns {ClassExec} The translation.
    */
   #translateClass(node, outerPath) {
-    const owner = this.#staticOwner;
-
-    try {
-      // Its objects' code is no class's static code; its static code is
-      // its own (see `#staticOwner`).
-      this.#staticOwner = null;
-      return this.#translateClassParts(node, outerPath, owner);
-    } finally {
-      this.#staticOwner = owner;
+    for (const [ref, standsIn] of ClassRefs.staticRefsOf(node)) {
+      this.#staticRefs.set(ref, standsIn);
     }
+
+    return this.#translateClassParts(node, outerPath);
   }
 
   /**
-   * Helps {@link #translateClass}: translates the class's parts, with
-   * {@link #staticOwner} set for each.
+   * Helps {@link #translateClass}: translates the class's parts.
    *
    * @param {Class} node The class.
    * @param {?string} outerPath The path its span inherits, or `null` for
    *   none.
-   * @param {?string} outerOwner What {@link #staticOwner} is around the
-   *   class, for its superclass expression.
    * @returns {ClassExec} The translation.
    */
-  #translateClassParts(node, outerPath, outerOwner) {
+  #translateClassParts(node, outerPath) {
     const span  = Translator.#spanOf(node, outerPath);
     const path  = span?.path ?? outerPath;
     const names = new Set(node.instanceVars.map((v) => v.name));
@@ -717,33 +707,25 @@ export class Translator {
     const functionsOf = (/** @type {ReadonlyArray<FlanFunction>} */ list) =>
       list.map((f) =>
         /** @type {FunctionExec} */ (this.translateExpression(f, path)));
-    // A static helper member is a function or a static member class, which
-    // is translated as a class statement is (each made, as a run's
-    // definitions are).
-    const membersOf = (/** @type {ReadonlyArray<*>} */ list) =>
-      list.map((f) => (f.kind === 'class')
-        ? this.#translateClass(f, path)
-        : /** @type {FunctionExec} */ (this.translateExpression(f, path)));
     const methods = functionsOf(node.instanceMethods);
     const helpers = functionsOf(node.instanceFuncs);
 
     this.#noteMemberSets(node.staticConstructor.expr,
       new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
 
-    this.#staticOwner = node.ownName;
-
     const statics = node.hasStatics
       ? {
         vars: node.staticVars.map((v) => ({
-          name: v.name,
-          opt:  v.opt ?? false
+          name:        v.name,
+          opt:         v.opt ?? false,
+          memberClass: v.memberClass ?? false
         })),
         construct: Class.isEmptyFunction(node.staticConstructor)
           ? null
           : /** @type {FunctionExec} */ (this.translateExpression(
             node.staticConstructor, path)),
         methods: functionsOf(node.staticMethods),
-        helpers: membersOf(node.staticFuncs)
+        helpers: functionsOf(node.staticFuncs)
       }
       : null;
     // The names each part of its code refers to.
@@ -769,8 +751,6 @@ export class Translator {
 
     // The superclass expression, evaluated as the class statement is, in
     // the code around the class.
-    this.#staticOwner = outerOwner;
-
     const superclass =
       this.translateExpression(/** @type {*} */ (node.superclass), path);
 

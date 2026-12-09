@@ -3060,7 +3060,7 @@ export class LanguageParser extends LanguageValueParser {
     let   staticSpan = null;
     /** @type {Array<FlanFunction>} */
     const staticMeth = [];
-    /** @type {Array<FlanFunction|Class>} */
+    /** @type {Array<FlanFunction>} */
     const staticFns  = [];
     /** @type {Array<string>} */
     const finals     = [];
@@ -3081,6 +3081,20 @@ export class LanguageParser extends LanguageValueParser {
       varFrom ??= position;
       varInit.push(VarSet.of(memberName, cls, this.#spanOf(position), false));
       varSpan = this.#spanOf(varFrom);
+    };
+    // A static member class is a slot of the class (of each class's part of
+    // it, as for a static variable), which the static constructor assigns
+    // the class, made in the text's order among the static variables'
+    // initializers and the static blocks.
+    const addStaticMemberClass = (/** @type {Class} */ cls,
+        /** @type {number} */ position) => {
+      const memberName = /** @type {string} */ (cls.name);
+
+      staticVars.push({ name: memberName, memberClass: true });
+      staticFrom ??= position;
+      staticInit.push(VarSet.of(memberName, cls, this.#spanOf(position),
+        false));
+      staticSpan = this.#spanOf(staticFrom);
     };
 
     // The class's own name (`(anonymous)` for one with none) is declared
@@ -3164,10 +3178,11 @@ export class LanguageParser extends LanguageValueParser {
           } else if (nextWord === FunctionNode.KEYWORD) {
             staticFns.push(this.#parseMemberRest(next, memberDoc, true));
           } else if (nextWord === Class.KEYWORD) {
-            staticFns.push(this.#parseMemberClassRest(next, memberDoc));
+            addStaticMemberClass(this.#parseMemberClassRest(next, memberDoc),
+              token.position);
           } else if (nextWord === Class.FINAL_KEYWORD) {
             this.#parseFinalMemberRest(next, memberDoc, staticMeth,
-              (cls) => staticFns.push(cls), staticFin);
+              (cls) => addStaticMemberClass(cls, token.position), staticFin);
           } else {
             throw this._prot_mismatch(next,
               'a static member (`const`, `let`, `public`, `fn`, `class`, '

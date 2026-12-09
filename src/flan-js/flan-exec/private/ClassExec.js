@@ -33,6 +33,18 @@ import { Variable } from '#x/Variable';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
+ * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Variable>,
+ *   helpers: ReadonlyMap<string, FabricFunction|Variable>,
+ *   methods: ReadonlyMap<string, FabricFunction>,
+ *   run: ?(() => void) }} StaticLevel
+ * A class's part of a class (of itself, or of a class under it; see
+ * `FabricUserClass`): its static variables' slots, its static helper
+ * functions (and its static member classes' slots) and static methods,
+ * bound to the class the part is of, and what runs its static constructor
+ * on the part, or `null` if it has none.
+ */
+
+/**
  * @typedef {{ name: string, opt: boolean, memberClass?: boolean }} VarExec
  * An instance or static variable, translated: its name, whether it may hold
  * `void`, and whether it is a member class's slot (which the constructor
@@ -56,7 +68,7 @@ import { Variable } from '#x/Variable';
 /**
  * @typedef {{ vars: ReadonlyArray<VarExec>, construct: ?FunctionExec,
  *   methods: ReadonlyArray<FunctionExec>,
- *   helpers: ReadonlyArray<FunctionExec|ClassExec> }} StaticsExec
+ *   helpers: ReadonlyArray<FunctionExec> }} StaticsExec
  * A class's static members, translated: its static variables, its static
  * constructor (which assigns them) or `null` for none, its static methods,
  * and its static helper functions.
@@ -70,20 +82,22 @@ import { Variable } from '#x/Variable';
  * one run see each other.
  *
  * The class's static side is set up once the run's names are all bound (see
- * {@link #setUpClassSide}): an environment for its static code, the run's
- * scope with `this` bound to the class, each static variable bound to a
- * variable (its slot), and the static helper functions; the static methods,
- * each made in that environment, so bound to the class; and then, once every
- * class of the run has that much, the static constructor (the static
- * variables' initializers and the static blocks, in the order of the class's
- * text). The class is ready once the static constructor returns (see
- * `FabricUserClass`, and the manual's page on initialization): until then,
- * its static methods, and its private static state read from outside its
- * own static code, are refused, and the static code's own reads of its
- * static variables are those definite assignment allows (see
- * `ClassChecks`). The class keeps its static variables' slots and its
- * static helper functions, for its code's references to its private state
- * (see `ClassStateExec`).
+ * {@link #setUpClassSide}): the class's parts, one of each class from the
+ * topmost one defined by a class statement down to it, as an object has
+ * (see `FabricUserClass`), each made by its class's code for this class
+ * (see {@link #makeStaticLevel}): an environment for that class's static
+ * code, the run's scope with `this` bound to this class, each of that
+ * class's static variables (and static member classes) bound to a variable
+ * of this class's (its slot), and its static helper functions; its static
+ * methods, each made in that environment; and its static constructor (its
+ * static variables' initializers, its static member classes' making, and
+ * its static blocks, in the order of its text). Once every class of the run
+ * has that much, each part's static constructor runs, from the topmost
+ * class's down, and then the class is ready (see `FabricUserClass`, and the
+ * manual's page on initialization): until then, its static methods, and its
+ * private static state read from outside the static code which owns it,
+ * are refused, and the static code's own reads of its static variables are
+ * those definite assignment allows (see `ClassChecks`).
  *
  * A class evaluates its superclass expression (which the parser makes a
  * reference to `Object` for a class with no `extends`) as the class is
@@ -385,9 +399,14 @@ export class ClassExec {
           : FabricClass.metaclassNameOf(this.#iotaName)),
         superclass, this.#methods.map((m) => /** @type {string} */ (m.name)),
         makeLevel,
-        { finalMethods: this.#finalMethods, finalStatics: this.#finalStatics });
+        {
+          finalMethods:      this.#finalMethods,
+          finalStatics:      this.#finalStatics,
+          staticMethodNames: this.#staticMethods.map((m) =>
+            /** @type {string} */ (m.name))
+        });
     } catch (e) {
-      // A method a class over it declares `final`.
+      // A method or static method a class over it declares `final`.
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
 
@@ -396,107 +415,106 @@ export class ClassExec {
 
   /**
    * Sets up the class's static side, once the names of its run are all bound
-   * (see the class's doc): its static variables' slots, its static helper
-   * functions, and its static methods, flattened with those it inherits.
-   * Gives what remains to do, to be done once every class of the run is this
-   * far: the static constructor.
+   * (see the class's doc): its parts, one of each class from the topmost one
+   * defined by a class statement down to it (see `FabricUserClass`), this
+   * class's own made here and the others by those classes; and its static
+   * methods, flattened from the parts. Gives what remains to do, to be done
+   * once every class of the run is this far: running the parts' static
+   * constructors, from the topmost class's down, after which the class is
+   * ready.
    *
    * @param {BaseFabricValue} value The class, as {@link #makeFunction} made
    *   it.
    * @param {Environment} env The environment the run's names are bound in.
-   * @returns {?() => void} What runs the static constructor, or `null` if
-   *   there is none.
+   * @returns {?() => void} What runs the static constructors, or `null` if
+   *   there are none (the class being ready already).
    */
   setUpClassSide(value, env) {
     const cls   = /** @type {FabricUserClass} */ (value);
-    /** @type {Map<string, Variable>} */
-    const slots = new Map();
+    const parts = cls.setUp(
+      (/** @type {FabricUserClass} */ receiver) =>
+        this.#makeStaticLevel(cls, env, receiver));
+    const runs  = parts.map((p) => p.run).filter((r) => r !== null);
 
-    for (const v of this.#staticVars) {
-      // Each slot holds `void` until it is assigned, which the static
-      // constructor does before anything reads it (see `ClassChecks`).
-      slots.set(v.name, new Variable(null, true));
-    }
-
-    // The environment of the class's static code, with a given class as
-    // `this`: the class, or (for its static methods it inherits) a class
-    // under it.
-    const envFor = (/** @type {FabricUserClass} */ thisClass) => {
-      let cenv = env.with(Class.THIS_NAME, thisClass);
-
-      if (this.#usesSuper) {
-        cenv = cenv.with(Class.SUPER_NAME,
-          /** @type {FabricClass} */ (cls.superclass));
-      }
-
-      for (const [name, slot] of slots) {
-        cenv = cenv.withVariable(name, slot);
-      }
-
-      return (this.#staticHelpers === null)
-        ? cenv
-        : this.#staticHelpers.bind(cenv);
-    };
-    const cenv  = envFor(cls);
-    const scope = { env: cenv };
-    // The class's own static methods, each bound to a given class.
-    const ownFor = (/** @type {FabricUserClass} */ receiver) => {
-      const menv   = (receiver === cls) ? cenv : envFor(receiver);
-      const mscope = (receiver === cls) ? scope : { env: menv };
-      /** @type {Map<string, FabricFunction>} */
-      const own    = new Map();
-
-      for (const m of this.#staticMethods) {
-        own.set(/** @type {string} */ (m.name), m.makeFunction(menv, mscope));
-      }
-
-      return own;
-    };
-
-    try {
-      cls.checkStaticOverrides(
-        this.#staticMethods.map((m) => /** @type {string} */ (m.name)));
-    } catch (e) {
-      throw FlanRuntimeError.withSpan(e, this.#span);
-    }
-
-    const over    = cls.superclass;
-    /** @type {Map<string, FabricFunction>} */
-    const methods = new Map((over instanceof FabricUserClass)
-      ? over.staticMethodsFor(cls)
-      : []);
-
-    for (const [name, method] of ownFor(cls)) {
-      methods.set(name, method);
-    }
-
-    /** @type {Map<string, FabricFunction>} */
-    const helpers = new Map();
-
-    for (const name of this.#staticHelpers?.names ?? []) {
-      helpers.set(name,
-        /** @type {FabricFunction} */ (cenv.lookup(name)));
-    }
-
-    cls.setUp(slots, methods, helpers,
-      (this.#staticMethods.length === 0) ? null : ownFor);
-
-    const construct = this.#staticConstruct;
-
-    if (construct === null) {
-      // The parser's checks guarantee there are no static variables, which
-      // only the static constructor assigns. The class is ready now.
+    if (runs.length === 0) {
+      // No part has a static constructor, so (the parser's checks
+      // guarantee) no static variables: the class is ready now.
       cls.markReady();
       return null;
     }
 
     return () => {
-      construct.makeFunction(cenv, scope).call([], null);
+      for (const run of runs) {
+        /** @type {() => void} */ (run)();
+      }
 
-      // Its static initialization is complete: the class is ready. (If the
+      // Its static initialization is complete: the class is ready. (If a
       // static constructor throws, the class is never ready.)
       cls.markReady();
     };
+  }
+
+  /**
+   * Makes this class's part of a class: of itself, or of a class under it
+   * (see `FabricUserClass`), as an object's part is made (see {@link
+   * #makeLevel}): an environment for this class's static code, the run's
+   * scope with `this` bound to the class the part is of (and `super` to this
+   * class's superclass, if the code refers to it), each static variable bound
+   * to a variable (its slot, holding `void` until the static constructor
+   * assigns it), and the static helper functions; the static methods, each
+   * made in that environment; and what runs the static constructor there.
+   *
+   * @param {FabricUserClass} cls This class.
+   * @param {Environment} env The environment its run's names are bound in.
+   * @param {FabricUserClass} receiver The class the part is of.
+   * @returns {StaticLevel} The part.
+   */
+  #makeStaticLevel(cls, env, receiver) {
+    /** @type {Map<string, Variable>} */
+    const slots = new Map();
+    let   cenv  = env.with(Class.THIS_NAME, receiver);
+
+    if (this.#usesSuper) {
+      cenv = cenv.with(Class.SUPER_NAME,
+        /** @type {FabricClass} */ (cls.superclass));
+    }
+
+    /** @type {Map<string, *>} */
+    const helpers = new Map();
+
+    for (const v of this.#staticVars) {
+      // A static member class's slot is bound, and found as the static
+      // helpers are, but is no part of the class's state.
+      const slot = new Variable(null, true);
+
+      (v.memberClass ? helpers : slots).set(v.name, slot);
+      cenv = cenv.withVariable(v.name, slot);
+    }
+
+    if (this.#staticHelpers !== null) {
+      cenv = this.#staticHelpers.bind(cenv);
+    }
+
+    const scope = { env: cenv };
+    /** @type {Map<string, FabricFunction>} */
+    const methods = new Map();
+
+    for (const m of this.#staticMethods) {
+      methods.set(/** @type {string} */ (m.name), m.makeFunction(cenv, scope));
+    }
+
+    for (const name of this.#staticHelpers?.names ?? []) {
+      helpers.set(name, /** @type {FabricFunction} */ (cenv.lookup(name)));
+    }
+
+    const construct = this.#staticConstruct;
+    const run = (construct === null)
+      ? null
+      : () => {
+        construct.makeFunction(cenv, scope).call([], null);
+      };
+
+    return { cls, slots, helpers, methods, run };
   }
 
   /**

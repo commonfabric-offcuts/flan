@@ -1261,7 +1261,7 @@ $ flan sideRefUnknown.fval1
 $ flan staticRefUnknown.fval1
 --
 stderr:
-staticRefUnknown.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `P.z`: class `P` has no static variable or static helper function `z`.
+staticRefUnknown.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `P.z`: class `P` has no static variable, static member class, or static helper function `z`.
 --
 exit 1
 
@@ -1293,7 +1293,7 @@ exit 1
 $ flan staticExpr.fval1
 --
 stderr:
-staticExpr.fval1: At `body.funcs[0].staticVars[0].expr`: Expected no such field (a static variable has `name`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class's `staticConstructor`); got a value of type `pickle`.
+staticExpr.fval1: At `body.funcs[0].staticVars[0].expr`: Expected no such field (a static variable has `name`, `memberClass`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class's `staticConstructor`); got a value of type `pickle`.
 --
 exit 1
 

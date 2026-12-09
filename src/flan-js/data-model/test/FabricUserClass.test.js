@@ -95,33 +95,87 @@ describe('FabricUserClass', () => {
     expect(cls.isFinal).toBe(true);
   });
 
-  test('has its static variables and static methods once set up', () => {
-    const cls  = pointClass();
-    const slot = { value: TWO };
-    const m    = new FabricFunction(new FabricIota(14n), 0, () => ONE);
+  /**
+   * Makes a class with one static method, `m`, of its own.
+   *
+   * @param {string} name The class's name.
+   * @param {FabricClass} [superclass] Its superclass.
+   * @returns {FabricUserClass} The class.
+   */
+  const staticClass = (name, superclass = FabricClass.OBJECT) =>
+    new FabricUserClass(new FabricIota(20n, name), name, [], false,
+      () => ONE, new FabricIota(21n, `metaclass ${name}`), superclass, [],
+      null, { staticMethodNames: ['m'] });
 
-    expect(cls.stateEntries).toBeUndefined();
+  /**
+   * Makes what makes a class's part of a class: a static variable `k`,
+   * holding the receiver's name, and a static method `m` giving it.
+   *
+   * @param {FabricUserClass} cls The class whose part it makes.
+   * @returns {(receiver: FabricUserClass) => *} The maker.
+   */
+  const partMaker = (cls) => (receiver) => {
+    const slot = { value: new FabricSymbol(receiver.classNameString) };
 
-    cls.setUp(new Map([['k', slot]]), new Map([['m', m]]));
-    expect(cls.stateEntries).toStrictEqual([['k', TWO]]);
+    return {
+      cls,
+      slots:   new Map([['k', slot]]),
+      helpers: new Map(),
+      methods: new Map([['m',
+        new FabricFunction(new FabricIota(22n), 0, () => slot.value)]]),
+      run:     null
+    };
+  };
+
+  test('has its part, and static methods from it, once set up', () => {
+    const cls   = staticClass('P');
+    const parts = cls.setUp(partMaker(cls));
+
+    expect(parts.length).toBe(1);
+    expect(parts[0].cls).toBe(cls);
+    expect(cls.stateEntries).toStrictEqual([['k', new FabricSymbol('P')]]);
     cls.markReady();
-    expect(cls.methodElseNull('m')).toBe(m);
+    expect(cls.methodElseNull('m')).toBe(parts[0].methods.get('m'));
     expect(cls.methodElseNull('nope')).toBeNull();
-    expect(() => cls.setUp(new Map(), new Map()))
+    expect(cls.partStateElseNull(cls, 'k')).toBe(parts[0].slots.get('k'));
+    expect(() => cls.setUp(partMaker(cls)))
       .toThrow(FlanInternalError);
   });
 
-  test('is ready only once marked so', () => {
-    const cls  = pointClass();
-    const slot = { value: TWO };
-    const m    = new FabricFunction(new FabricIota(14n), 0, () => ONE);
+  test('has a part of each class over it, its own copies', () => {
+    const a = staticClass('A');
 
-    cls.setUp(new Map([['k', slot]]), new Map([['m', m]]));
+    a.setUp(partMaker(a));
+    a.markReady();
+
+    const b     = new FabricUserClass(new FabricIota(30n, 'B'), 'B', [],
+      false, () => ONE, new FabricIota(31n, 'metaclass B'), a);
+    const parts = b.setUp(partMaker(b));
+
+    b.markReady();
+    expect(parts.map((p) => p.cls)).toStrictEqual([a, b]);
+    // `B`'s part of `A` is its own: a copy of `A`'s static variable.
+    expect(b.partStateElseNull(a, 'k')).toBe(parts[0].slots.get('k'));
+    expect(parts[0].slots.get('k')?.value)
+      .toStrictEqual(new FabricSymbol('B'));
+    expect(a.partStateElseNull(a, 'k')).not.toBe(parts[0].slots.get('k'));
+    // `B` inherits `m`, from its part of `A`.
+    expect(b.methodElseNull('m')).toBe(parts[0].methods.get('m'));
+    expect(b.superMethodElseNull(a, 'm')).toBe(parts[0].methods.get('m'));
+    // The name written before a name a class under it declares again.
+    expect(b.stateEntries).toStrictEqual([
+      ['A.k', new FabricSymbol('B')], ['k', new FabricSymbol('B')]]);
+  });
+
+  test('is ready only once marked so', () => {
+    const cls   = staticClass('P');
+    const parts = cls.setUp(partMaker(cls));
+
     expect(cls.objectReady).toBe(false);
 
     for (const use of [
       () => cls.methodElseNull('m'),
-      () => cls.guardedStateElseNull('k'),
+      () => cls.guardedStateElseNull(cls, 'k'),
       () => cls.superMethodElseNull(FabricClass.OBJECT, 'm')
     ]) {
       expect(use).toThrow(
@@ -133,8 +187,8 @@ describe('FabricUserClass', () => {
 
     cls.markReady();
     expect(cls.objectReady).toBe(true);
-    expect(cls.methodElseNull('m')).toBe(m);
-    expect(cls.guardedStateElseNull('k')).toBe(slot);
+    expect(cls.methodElseNull('m')).toBe(parts[0].methods.get('m'));
+    expect(cls.guardedStateElseNull(cls, 'k')).toBe(parts[0].slots.get('k'));
     expect(() => cls.markReady()).toThrow(FlanInternalError);
   });
 
@@ -150,7 +204,10 @@ describe('FabricUserClass', () => {
   test('has no state to show with no static variables', () => {
     const cls = pointClass();
 
-    cls.setUp(new Map(), new Map());
+    cls.setUp(() => ({
+      cls, slots: new Map(), helpers: new Map(), methods: new Map(),
+      run: null
+    }));
     expect(cls.stateEntries).toBeUndefined();
   });
 

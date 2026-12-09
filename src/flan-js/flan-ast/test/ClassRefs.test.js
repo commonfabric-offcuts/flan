@@ -1,0 +1,70 @@
+import { FabricArray, FabricInt } from '@this/data-model';
+
+import { Block } from '#x/Block';
+import { Class } from '#x/Class';
+import { ClassRefs } from '#x/ClassRefs';
+import { Function as FunctionNode } from '#x/Function';
+import { Literal } from '#x/Literal';
+import { StaticRef } from '#x/StaticRef';
+import { SuperConstruct } from '#x/SuperConstruct';
+import { VarRef } from '#x/VarRef';
+import { VarSet } from '#x/VarSet';
+
+// Small builders for hand-made trees.
+const ref   = (/** @type {string} */ name) => VarRef.of(name);
+const one   = () => Literal.of(new FabricInt(1n));
+const named = (/** @type {string} */ name, /** @type {*} */ body) =>
+  FunctionNode.of(name, [], body);
+
+/**
+ * Makes a class with one static variable, `v`, and the given methods.
+ *
+ * @param {string} name The class's name.
+ * @param {Array<*>} methods Its methods.
+ * @param {Array<*>} staticMethods Its static methods.
+ * @returns {Class} The class.
+ */
+const classOf = (name, methods, staticMethods) => Class.of(name, [],
+  FunctionNode.of(null, [], Block.of([
+    SuperConstruct.of(Literal.of(new FabricArray([])))])),
+  methods, [], null, false, null,
+  {
+    staticVars:        [{ name: 'v' }],
+    staticConstructor: FunctionNode.of(null, [],
+      Block.of([VarSet.of('v', one())])),
+    staticMethods
+  },
+  ref('Object'));
+
+describe('ClassRefs.staticRefsOf()', () => {
+  test('says where each reference to the class stands', () => {
+    const own      = StaticRef.of(ref('K'), 'v');
+    const objects  = StaticRef.of(ref('class'), 'v');
+    const nested   = StaticRef.of(ref('K'), 'v');
+    const inner    = classOf('J', [named('g', nested)], []);
+    const holder   = Block.of([], Literal.of(new FabricInt(2n)), null, null,
+      [], [inner]);
+    const node     = classOf('K', [named('t', objects)],
+      [named('s', own), named('m', holder)]);
+    const refs     = ClassRefs.staticRefsOf(node);
+
+    expect(refs.get(own)).toBe('static');
+    expect(refs.get(objects)).toBe('instance');
+    expect(refs.get(nested)).toBe('nested');
+    expect(refs.size).toBe(3);
+  });
+
+  test('leaves a same-named class inside it its own references', () => {
+    const innerRef = StaticRef.of(ref('K'), 'v');
+    const inner    = classOf('K', [], [named('get', innerRef)]);
+    const holder   = Block.of([], Literal.of(new FabricInt(2n)), null, null,
+      [], [inner]);
+    const outerRef = StaticRef.of(ref('K'), 'v');
+    const node     = classOf('K', [], [named('get', outerRef),
+      named('inner', holder)]);
+
+    expect(ClassRefs.staticRefsOf(node).get(outerRef)).toBe('static');
+    expect(ClassRefs.staticRefsOf(node).has(innerRef)).toBe(false);
+    expect(ClassRefs.staticRefsOf(inner).get(innerRef)).toBe('static');
+  });
+});

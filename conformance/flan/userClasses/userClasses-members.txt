@@ -3,8 +3,10 @@
 # class's body is private to the class, named bare in its code, and made for
 # each object by its constructor (among the instance variables'
 # initializers, in the text's order), with the object's instance variables
-# and helper functions in scope; `static class Inner { ... }` is made with
-# the class's static side, with its static state in scope.
+# and helper functions in scope; `static class Inner { ... }` is made by the
+# static constructor (among the static variables' initializers and the
+# static blocks, in the text's order), in each class's part of a class (see
+# `userClasses-classParts.txt`), with that part's static state in scope.
 #
 
 perObject.flan:
@@ -256,10 +258,10 @@ program:1:17: Cannot use `static` after `class`: it comes first, as in `static c
 exit 1
 
 #
-# In the AST, a member class (not a static one) is a slot among the
-# instance variables, marked `memberClass`, which the constructor assigns
-# the class; a static member class is among the static helper members
-# (`staticFuncs`).
+# In the AST, a member class is a slot among the instance variables, marked
+# `memberClass`, which the constructor assigns the class; a static member
+# class is likewise a slot among the static variables, which the static
+# constructor assigns.
 #
 
 small.flan:
@@ -269,6 +271,206 @@ class O { fn h() => 1; class I {}; static class S {} }
 $ flan --debug-ast small.flan | grep -c 'core.flan.ast.Class@1'
 3
 --
+
+$ flan --debug-ast small.flan | grep -c 'memberClass: true'
+2
+--
+
+# A static member class given as data: a slot among the static variables,
+# made by the static constructor; one among `staticFuncs` is refused.
+
+staticMemberAst.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.SuperConstruct@1 {
+                args: #core.flan.ast.VarRef@1 {
+                  name: @"new args"
+                },
+                keywords: #core.flan.ast.VarRef@1 {
+                  name: @"new keywords"
+                }
+              }
+            ]
+          },
+          params: [
+            {
+              kind: @rest,
+              name: @"new args"
+            },
+            {
+              kind: @keywordRest,
+              name: @"new keywords"
+            }
+          ]
+        },
+        name: @O,
+        staticConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                expr: #core.flan.ast.Class@1 {
+                  instanceConstructor: #core.flan.ast.Function@1 {
+                    expr: #core.flan.ast.Block@1 {
+                      statements: [
+                        #core.flan.ast.SuperConstruct@1 {
+                          args: #core.flan.ast.VarRef@1 {
+                            name: @"new args"
+                          },
+                          keywords: #core.flan.ast.VarRef@1 {
+                            name: @"new keywords"
+                          }
+                        }
+                      ]
+                    },
+                    params: [
+                      {
+                        kind: @rest,
+                        name: @"new args"
+                      },
+                      {
+                        kind: @keywordRest,
+                        name: @"new keywords"
+                      }
+                    ]
+                  },
+                  name: @S,
+                  staticConstructor: #core.flan.ast.Function@1 {
+                    expr: #core.flan.ast.Block@1 {
+                      statements: []
+                    },
+                    params: []
+                  },
+                  staticMethods: [
+                    #core.flan.ast.Function@1 {
+                      expr: #core.flan.ast.Literal@1 {
+                        value: """
+                          hello
+                          """
+                      },
+                      name: @hi,
+                      params: []
+                    }
+                  ],
+                  superclass: #core.flan.ast.VarRef@1 {
+                    name: @Object
+                  }
+                },
+                name: @S
+              }
+            ]
+          },
+          params: []
+        },
+        staticMethods: [
+          #core.flan.ast.Function@1 {
+            expr: #core.flan.ast.Call@1 {
+              args: [],
+              name: @hi,
+              target: #core.flan.ast.VarRef@1 {
+                name: @S
+              }
+            },
+            name: @get,
+            params: []
+          }
+        ],
+        staticVars: [
+          {
+            memberClass: true,
+            name: @S
+          }
+        ],
+        superclass: #core.flan.ast.VarRef@1 {
+          name: @Object
+        }
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        args: [
+          #core.flan.ast.Call@1 {
+            args: [],
+            name: @get,
+            target: #core.flan.ast.VarRef@1 {
+              name: @O
+            }
+          }
+        ],
+        name: @printStr,
+        target: #core.flan.ast.VarRef@1 {
+          name: @stdout
+        }
+      }
+    ]
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        }
+      ],
+      source: "core:base"
+    },
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @stdout,
+          name: @stdout
+        }
+      ],
+      source: "cap:"
+    }
+  ]
+}
+--
+
+$ flan staticMemberAst.fval1
+hello
+--
+
+staticMemberInFuncs.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @O,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+        },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        staticFuncs: [
+          #core.flan.ast.Class@1 {
+            name: @S,
+            superclass: #core.flan.ast.VarRef@1 { name: @Object },
+            instanceConstructor: #core.flan.ast.Function@1 {
+              params: [],
+              expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+            },
+            staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+$ flan staticMemberInFuncs.fval1
+--
+stderr:
+staticMemberInFuncs.fval1: At `body.funcs[0].staticFuncs[0]`: Expected a `Function` with a `name`; got a `Class`.
+--
+exit 1
 
 memberAst.fval1:
 fval1: #core.flan.ast.Program@1 {

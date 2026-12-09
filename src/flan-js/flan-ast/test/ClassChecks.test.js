@@ -464,11 +464,11 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test.each([
       ['a name no static member has', state('C', 'z'),
-        'Cannot use `C.z`: class `C` has no static variable or static '
-          + 'helper function `z`.'],
+        'Cannot use `C.z`: class `C` has no static variable, static '
+          + 'member class, or static helper function `z`.'],
       ['a getter\'s name, with no such static member', state('C', 'g'),
-        'Cannot use `C.g`: class `C` has no static variable or static '
-          + 'helper function `g`.']
+        'Cannot use `C.g`: class `C` has no static variable, static '
+          + 'member class, or static helper function `g`.']
     ])('finds a `StaticRef` of %s', (label_unused, node, message) => {
       expect(messageOf(sCls(statics, [], [named('m', node)]))).toBe(message);
     });

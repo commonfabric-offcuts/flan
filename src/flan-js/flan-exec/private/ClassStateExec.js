@@ -1,9 +1,12 @@
 import { FabricUserClass } from '@this/data-model';
 import { FlanInternalError } from '@this/error';
+import { Class } from '@this/flan-ast';
 
 import { Variable } from '#x/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+
+/** @typedef {import('@this/data-model').FabricUserObject} FabricUserObject */
 
 /** @typedef {import('#x/Environment').Environment} Environment */
 
@@ -12,20 +15,34 @@ import { Variable } from '#x/Variable';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * The executable form of a `StaticRef`: a class's reference to its own
- * private static state, which gives the static variable's value or the
- * static helper function of its name, of the class its target evaluates to.
+ * @typedef {'static'|'instance'|'nested'} StandsIn Where a `StaticRef`
+ * stands (see `ClassRefs.staticRefsOf()`): in the static code of the class
+ * it refers to, in that class's objects' code, or in the code of a class
+ * inside it.
+ */
+
+/**
+ * The executable form of a `StaticRef`: a class's reference to private
+ * static state, which gives the static variable's value or the static
+ * helper function of its name, from the part of a class (see
+ * `FabricUserClass`) which is the referenced class's: the class's target
+ * evaluates to (lexically, the class whose code it is in), as that part is
+ * of the class the code runs for.
+ *
+ * * In the referenced class's own static code, that is the class `this` is
+ *   there: the class itself, or a class under it whose part of it the code
+ *   was run for. The read is direct, as a bare name there is; definite
+ *   assignment (see `ClassChecks`) covers it.
+ * * In the referenced class's objects' code, it is the class of the object
+ *   `this` is there (the class itself, or one under it). The read is
+ *   **guarded**: it goes through that class's current static table, which
+ *   refuses it, with the error which ends the run, until the class is ready.
+ * * In the code of a class inside the referenced one, it is the referenced
+ *   class itself, guarded likewise.
+ *
  * The parser makes one only where the class has that member, and
  * `ClassChecks` checks one given as data likewise, so that what the target
- * evaluates to is the class, and the member is one it has, by the time the
- * reference is evaluated.
- *
- * A reference outside the class's own static code (in its objects' code,
- * or a class's inside it) is **guarded**: it reads through the class's
- * current static table, which refuses it, with the error which ends the
- * run, until the class is ready (see `FabricUserClass`). One in the class's
- * own static code reads directly, as a bare name there does; definite
- * assignment (see `ClassChecks`) covers it.
+ * evaluates to is the class, and the member is one it has.
  */
 export class ClassStateExec {
   /** @type {ExpressionExec} The target, which evaluates to the class. */
@@ -34,11 +51,8 @@ export class ClassStateExec {
   /** @type {string} The member's name. */
   #member;
 
-  /**
-   * @type {boolean} Whether the reference is guarded: outside the class's
-   * own static code (see the class's doc).
-   */
-  #guarded;
+  /** @type {StandsIn} Where the reference stands (see the class's doc). */
+  #standsIn;
 
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
@@ -48,15 +62,15 @@ export class ClassStateExec {
    *
    * @param {ExpressionExec} target The target, which evaluates to the class.
    * @param {string} member The member's name.
-   * @param {boolean} guarded Whether the reference is outside the class's
-   *   own static code (see the class's doc).
+   * @param {StandsIn} standsIn Where the reference stands (see the class's
+   *   doc).
    * @param {?FlanSpan} span The span, or `null` for none.
    */
-  constructor(target, member, guarded, span) {
-    this.#target  = target;
-    this.#member  = member;
-    this.#guarded = guarded;
-    this.#span    = span;
+  constructor(target, member, standsIn, span) {
+    this.#target   = target;
+    this.#member   = member;
+    this.#standsIn = standsIn;
+    this.#span     = span;
     Object.freeze(this);
   }
 
@@ -75,17 +89,37 @@ export class ClassStateExec {
    *   ready (the error which ends the run).
    */
   evaluateElseNull(env) {
-    const cls = this.#target.evaluateElseNull(env);
+    const level = this.#target.evaluateElseNull(env);
 
-    if (!(cls instanceof FabricUserClass)) {
+    if (!(level instanceof FabricUserClass)) {
       throw FlanInternalError.unexpectedState('class reference not a class');
     }
 
-    // A static variable's slot, else a static helper function: one name is
-    // never both.
-    const found = this.#guarded
-      ? cls.guardedStateElseNull(this.#member)
-      : (cls.slotElseNull(this.#member) ?? cls.helperElseNull(this.#member));
+    /** @type {*} */
+    let found;
+
+    switch (this.#standsIn) {
+      case 'static': {
+        const receiver = env.lookup(Class.THIS_NAME);
+
+        found = /** @type {FabricUserClass} */ (receiver)
+          .partStateElseNull(level, this.#member);
+        break;
+      }
+
+      case 'instance': {
+        const obj = /** @type {FabricUserObject} */ (
+          env.lookup(Class.THIS_NAME));
+
+        found = obj.userClass.guardedStateElseNull(level, this.#member);
+        break;
+      }
+
+      default: {
+        found = level.guardedStateElseNull(level, this.#member);
+        break;
+      }
+    }
 
     if (found === null) {
       throw FlanInternalError.unexpectedState('class member not found');

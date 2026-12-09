@@ -129,21 +129,30 @@ $ flan --eval 'class P { static const k = 1; static const ?j; static fn h() => k
 @none
 --
 
-# A static member class is made with the class's static side, before its
-# static constructor runs, so what runs as it is made may not use the class's
-# static variables (nor its static helpers, if it has static variables).
+# A static member class is made by the static constructor, in the text's
+# order among the static variables' initializers and static blocks, so what
+# runs as it is made may use the static variables assigned before it, and
+# the static helpers once every static variable is assigned.
 
-$ flan --eval 'class O { static const k = 1; static class I { static const j = k } }'
+$ flan --eval 'class O { static const k = 1; static class I { static const j = k; static public get() => j }; static public get() => I.get() }; => O.get()'
+1
+--
+
+$ flan --eval 'class O { static class I { static const j = k }; static const k = 1 }'
 --
 stderr:
-program:1:38: Cannot use static variable `k` as static member class `I` is made: it is made before the class's static variables are assigned.
+program:1:45: Cannot use static variable `k` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class O { static const k = 1; static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {} }'
+$ flan --eval 'class O { static const k = 1; static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {} }; => O.name'
+@O
+--
+
+$ flan --eval 'class O { static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {}; static const k = 1 }'
 --
 stderr:
-program:1:58: Cannot use static helper function `h` as static member class `I` is made: it is made before the class's static variables are assigned.
+program:1:56: Cannot use static helper function `h` before every static variable is assigned.
 --
 exit 1
 

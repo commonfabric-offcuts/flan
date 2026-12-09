@@ -306,6 +306,48 @@ export class ClassRefs {
   }
 
   /**
+   * Gets the `StaticRef`s which refer to a class's private static state (by
+   * `class` or by the class's name; see {@link #targetResolverOf}), each
+   * with where it stands: in the class's own static code (`static`), in the
+   * class's own objects' code (`instance`), or in the code of a class inside
+   * it (`nested`), where `this` is that class's (or its objects'). The
+   * class is the one the reference's target resolves to, by node, so that a
+   * class inside it with the same name refers to itself.
+   *
+   * @param {Class} node The class statement.
+   * @returns {Map<FlanNode, 'static'|'instance'|'nested'>} The references,
+   *   by node, each with where it stands.
+   */
+  static staticRefsOf(node) {
+    /** @type {Map<FlanNode, 'static'|'instance'|'nested'>} */
+    const result   = new Map();
+    const targetOf = ClassRefs.targetResolverOf(node);
+
+    for (const { part, isStatic } of ClassRefs.partsOf(node, null)) {
+      AstWalk.firstOf(part, null, new Set(), null, (n, at_unused, shadow) => {
+        const names = /** @type {Set<string>} */ (shadow);
+
+        if ((n.kind === 'staticRef') && (targetOf(n.target, names) !== null)) {
+          // Within a class inside this one, `this` is declared around its
+          // code.
+          /** @type {'static'|'instance'|'nested'} */
+          let standsIn = isStatic ? 'static' : 'instance';
+
+          if (names.has(Class.THIS_NAME)) {
+            standsIn = 'nested';
+          }
+
+          result.set(n, standsIn);
+        }
+
+        return null;
+      });
+    }
+
+    return result;
+  }
+
+  /**
    * Gets the names of the model protocol's methods of the values with a
    * given JS prototype.
    *

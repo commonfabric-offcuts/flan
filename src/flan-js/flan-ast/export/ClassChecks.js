@@ -4,7 +4,6 @@ import { IdentifierUtil } from '@this/text-syntax';
 import { AstWalk } from '#p/AstWalk';
 import { Class } from '#x/Class';
 import { ClassRefs } from '#x/ClassRefs';
-import { FreeVariables } from '#x/FreeVariables';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -86,8 +85,9 @@ import { FreeVariables } from '#x/FreeVariables';
  *   but for `op as from`, which a class may define (and which takes one
  *   argument).
  * * Every static variable is assigned exactly once by the class's static
- *   constructor (its static variables' initializers and its static blocks,
- *   in the order of the class's text), on every path through it, as an
+ *   constructor (its static variables' initializers, its static member
+ *   classes' making, and its static blocks, in the order of the class's
+ *   text), on every path through it, as an
  *   instance variable is by the constructor: by an assignment which is a
  *   statement of its body, of a block there, or of a block of an `if`
  *   there. A static variable is not read, by its name or by a reference to
@@ -385,102 +385,7 @@ export class ClassChecks {
     }
 
     return ClassChecks.#checkConstructor(node, path, ivars, helpers)
-      ?? ClassChecks.#checkStaticConstructor(node, path)
-      ?? ClassChecks.#checkStaticMemberClasses(node, path);
-  }
-
-  /**
-   * Checks the code which runs as a class's static member classes are made:
-   * each one's superclass expression and static initialization (and its own
-   * static member classes', in turn). They are made with the class's static
-   * side, before its static constructor runs, so that code may use none of
-   * the class's static variables, and none of its static helper functions or
-   * static member classes if it has any static variable (their code reads
-   * those). A static member class's superclass expression may still be the
-   * name of a sibling static member class: making a subclass runs none of
-   * its superclass's code.
-   *
-   * @param {Class} node The class statement.
-   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
-   *   only finding.
-   * @returns {?ClassProblem} The first rule broken, or `null` if none.
-   */
-  static #checkStaticMemberClasses(node, path) {
-    const vars     = new Set(node.staticVars.map((v) => v.name));
-    const members  = new Map(node.staticFuncs.map((f) => [
-      /** @type {string} */ (f.name), f
-    ]));
-
-    for (const [i, f] of node.staticFuncs.entries()) {
-      if (f.kind !== 'class') {
-        continue;
-      }
-
-      const cls     = /** @type {Class} */ (/** @type {*} */ (f));
-      const sup     = /** @type {*} */ (cls.superclass);
-      const sibling = (sup.kind === 'varRef')
-        && (members.get(sup.name)?.kind === 'class');
-      const used    = new Set([
-        ...(sibling ? [] : FreeVariables.of(sup)),
-        ...ClassChecks.#madeNamesOf(cls)
-      ]);
-
-      for (const name of used) {
-        let what = null;
-
-        if (vars.has(name)) {
-          what = `static variable \`${name}\``;
-        } else if ((vars.size !== 0) && (name !== cls.name)) {
-          const member = members.get(name);
-
-          if (member !== undefined) {
-            what = `static ${ClassChecks.#memberWordOf(member)} \`${name}\``;
-          }
-        }
-
-        if (what !== null) {
-          return {
-            message: `Cannot use ${what} as static member class `
-              + `\`${cls.name}\` is made: it is made before the class's `
-              + 'static variables are assigned.',
-            span: cls.span ?? node.span,
-            path: AstWalk.step(path, 'staticFuncs', i)
-          };
-        }
-      }
-    }
-
-    return null;
-  }
-
-  /**
-   * Gets the names a class's code refers to, from outside it, in what runs
-   * as the class is made, past its superclass expression: its static
-   * constructor, and (in turn) what runs as its own static member classes
-   * are made.
-   *
-   * @param {Class} cls The class.
-   * @returns {Set<string>} The names.
-   */
-  static #madeNamesOf(cls) {
-    const own    = new Set([cls.ownName,
-      ...cls.staticVars.map((v) => v.name),
-      ...cls.staticFuncs.map((f) => /** @type {string} */ (f.name)),
-      Class.THIS_NAME, Class.SUPER_NAME, Class.KEYWORD]);
-    const result = new Set(FreeVariables.of(cls.staticConstructor));
-
-    for (const f of cls.staticFuncs) {
-      if (f.kind === 'class') {
-        const inner = /** @type {Class} */ (/** @type {*} */ (f));
-
-        for (const name of [...FreeVariables.of(/** @type {*} */ (
-          inner.superclass)), ...ClassChecks.#madeNamesOf(inner)]) {
-          result.add(name);
-        }
-      }
-    }
-
-    return new Set([...result].filter((name) => !own.has(name)));
+      ?? ClassChecks.#checkStaticConstructor(node, path);
   }
 
   /**
@@ -492,7 +397,7 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #checkStatics(node, path) {
-    const cvars        = new Set(node.staticVars.map((v) => v.name));
+    const cvars        = new Map(node.staticVars.map((v) => [v.name, v]));
     const staticFuncs  = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
     const problem      = (/** @type {string} */ message,
@@ -510,16 +415,17 @@ export class ClassChecks {
         return problem(`Cannot define static method \`${shown}\` twice.`,
           m.span, at);
       } else if (cvars.has(name)) {
+        const what = cvars.get(name)?.memberClass
+          ? 'a static member class'
+          : 'a static variable';
+
         return problem(
-          `Cannot name static method \`${shown}\` like a static variable.`,
+          `Cannot name static method \`${shown}\` like ${what}.`,
           m.span, at);
       } else if (staticFuncs.has(name)) {
         // One name, one member, as a class-side reference names it.
-        const f = /** @type {*} */ (
-          node.staticFuncs.find((sf) => sf.name === name));
-
         return problem(`Cannot name static method \`${shown}\` like a `
-          + `static ${ClassChecks.#memberWordOf(f)}.`, m.span, at);
+          + 'static helper function.', m.span, at);
       } else if (ClassRefs.classMethodNames().has(name)) {
         return problem(`Cannot define static method \`${shown}\`: every `
           + 'class has a method of that name.', m.span, at);
@@ -591,16 +497,17 @@ export class ClassChecks {
         + 'class\'s static code.');
     }
 
-    for (const name of cvars) {
-      ofClass.set(name, `Cannot use static variable \`${name}\` outside the `
-        + 'class\'s static code.');
+    for (const v of node.staticVars) {
+      ofClass.set(v.name, `Cannot use static `
+        + `${v.memberClass ? 'member class' : 'variable'} \`${v.name}\` `
+        + 'outside the class\'s static code.');
     }
 
     for (const f of node.staticFuncs) {
       const name = /** @type {string} */ (f.name);
 
-      ofClass.set(name, `Cannot use static ${ClassChecks.#memberWordOf(f)} `
-        + `\`${name}\` outside the class's static code.`);
+      ofClass.set(name, `Cannot use static helper function \`${name}\` `
+        + 'outside the class\'s static code.');
     }
 
     for (const { part, at, isStatic } of ClassRefs.partsOf(node, path)) {
@@ -638,8 +545,8 @@ export class ClassChecks {
                 n.span ?? where, nAt);
             } else if (!cvars.has(n.name) && !staticFuncs.has(n.name)) {
               return problem(`Cannot use \`${shown}\`: class \`${node.ownName}\` `
-                + 'has no static variable or static helper function '
-                + `\`${n.name}\`.`, n.span ?? where, nAt);
+                + 'has no static variable, static member class, or static '
+                + `helper function \`${n.name}\`.`, n.span ?? where, nAt);
             } else if (getters.has(`${ClassChecks.#GETTER_PREFIX}${n.name}`)) {
               // As text, it would be the call of that getter.
               return problem(`Cannot use \`${shown}\` as the class's `
@@ -819,11 +726,16 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
   static #checkStaticConstructor(node, path) {
-    const all  = node.staticVars.map((v) => v.name);
-    const ctor = node.staticConstructor;
+    const all     = node.staticVars.map((v) => v.name);
+    const ctor    = node.staticConstructor;
+    const members = new Set(node.staticVars.filter((v) => v.memberClass)
+      .map((v) => v.name));
     const neverAssigned = (/** @type {string} */ name) => ({
-      message: `Static variable \`${name}\` has no initializer, and no `
-        + 'static block assigns it.',
+      message: members.has(name)
+        ? `Static member class \`${name}\` is not made by the static `
+          + 'constructor.'
+        : `Static variable \`${name}\` has no initializer, and no static `
+          + 'block assigns it.',
       span: node.span,
       path
     });
@@ -837,9 +749,12 @@ export class ClassChecks {
       // The static helper functions and static member classes, which read
       // the static variables, and so may be used only once all are
       // assigned.
-      helpers: new Map(node.staticFuncs.map((f) => [
-        /** @type {string} */ (f.name),
-        `static ${ClassChecks.#memberWordOf(f)}`])),
+      helpers: new Map([
+        ...node.staticFuncs.map((f) => /** @type {[string, string]} */ ([
+          /** @type {string} */ (f.name), 'static helper function'])),
+        ...node.staticVars.filter((v) => v.memberClass).map((v) =>
+          /** @type {[string, string]} */ ([v.name, 'static member class']))
+      ]),
       all, shadow: new Set(), isStatic: true,
       targetOf: ClassRefs.targetResolverOf(node), hasSuper: false
     };
@@ -855,8 +770,11 @@ export class ClassChecks {
         return neverAssigned(name);
       } else if (!state.assigned.has(name)) {
         return {
-          message: `Static variable \`${name}\` is not assigned on every path `
-            + 'through the static blocks.',
+          message: members.has(name)
+            ? `Static member class \`${name}\` is not made on every path `
+              + 'through the static constructor.'
+            : `Static variable \`${name}\` is not assigned on every path `
+              + 'through the static blocks.',
           span: ctor.span ?? node.span,
           path: ctorPath
         };
@@ -1109,17 +1027,17 @@ export class ClassChecks {
   static #memberClassMade(node, path, state, context, here) {
     const name = node.name;
     const cls  = node.expr;
+    const word = context.isStatic ? 'static member class' : 'member class';
 
     if ((cls.kind !== 'class') || node.opt) {
       return {
-        message: `Cannot assign member class \`${name}\` anything but a `
-          + 'class.',
+        message: `Cannot assign ${word} \`${name}\` anything but a class.`,
         span: here,
         path
       };
     } else if (state.maybe.has(name)) {
       return {
-        message: `Cannot make member class \`${name}\` twice.`,
+        message: `Cannot make ${word} \`${name}\` twice.`,
         span: here,
         path
       };
@@ -1135,8 +1053,7 @@ export class ClassChecks {
       // made already, none of whose code runs as this one is made.
       if (!state.assigned.has(sup.name)) {
         return {
-          message: `Cannot use member class \`${sup.name}\` before it is `
-            + 'made.',
+          message: `Cannot use ${word} \`${sup.name}\` before it is made.`,
           span: sup.span ?? here,
           path: supAt
         };
@@ -1150,9 +1067,13 @@ export class ClassChecks {
       }
     }
 
-    const own     = new Map(cls.staticFuncs.map((/** @type {*} */ f) =>
-      /** @type {[string, string]} */ (
-        [f.name, `static ${ClassChecks.#memberWordOf(f)}`])));
+    const own     = new Map([
+      ...cls.staticFuncs.map((/** @type {*} */ f) =>
+        /** @type {[string, string]} */ ([f.name, 'static helper function'])),
+      ...cls.staticVars.filter((/** @type {*} */ v) => v.memberClass)
+        .map((/** @type {*} */ v) =>
+          /** @type {[string, string]} */ ([v.name, 'static member class']))
+    ]);
     const inner   = {
       ...context,
       making:  name,
@@ -1291,7 +1212,8 @@ export class ClassChecks {
             (v === context.making) || state.assigned.has(v))
             ? null
             : {
-              message: `Cannot use ${helpers.get(name) ?? 'member class'} `
+              message: `Cannot use ${helpers.get(name)
+                ?? (isStatic ? 'static member class' : 'member class')} `
                 + `\`${name}\` before every ${side} variable is assigned.`,
               span: n.span ?? where,
               path: at
