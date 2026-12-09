@@ -1,25 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "slash keys nested
-# over literals" (3-json-encoding.md section 6, encoder dispatch). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "slash key over a
+# literal" (3-json-encoding.md section 6, encoder dispatch). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"/a":{"/b":1}}}
+fvj1:{"/quote":{"/a":1}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.size; it["/a"].type.string; it["/a"].size' < value.fvj1
-"record"
-1
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
+  value.fvj1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it["/a"]["/b"]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["/a"]' < value.fvj1
 fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/quote":{"/a":{"/b":1}}}
+fvj1:{"/quote":{"/a":1}}
 --

@@ -1,11 +1,11 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "quote escape over a
-# record with key __proto__" (3-json-encoding.md section 4). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "object escape over a
+# key that is an escape" (3-json-encoding.md section 6). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"__proto__":1}}
+fvj1:{"/object":{"/quote":1}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
@@ -14,10 +14,10 @@ $ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it["__proto__"]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["/quote"]' < value.fvj1
 fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"__proto__":1}
+fvj1:{"/quote":{"/quote":1}}
 --

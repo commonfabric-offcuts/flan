@@ -1,23 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricUnavailable,
-# example 2" (3-json-encoding.md section 3, `Unavailable@1`). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "FabricHash, example
+# 2" (3-json-encoding.md section 3, `Hash@1`). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Unavailable@1":{"reason":"pending"}}
+fvj1:{"/Hash@1":{"hash":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk","tag":"fid1"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
-"Unavailable@1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'it.payload["reason"]' < value.fvj1
-fvj1:"pending"
+$ fvi --read-format=fvj1 --write-format=fvj1 it < value.fvj1
+fvj1:{"/Hash@1":{"hash":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk","tag":"fid1"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Unavailable@1":{"reason":"pending"}}
+fvj1:{"/Hash@1":{"hash":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk","tag":"fid1"}}
 --

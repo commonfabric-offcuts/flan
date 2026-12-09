@@ -1,30 +1,28 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unknown tag
-# "RegExp@1", no longer a defined type, for alignment among implementations that
-# once recognized it" (3-json-encoding.md section 8). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unavailable error
+# whose message is this package's default for its kind, kept as it arrived"
+# (3-json-encoding.md section 3, `Unavailable@1`). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a"}}
+fvj1:{"/Unavailable@1":{"errorKind":"network","message":"A network request failed.","reason":"error"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
-  value.fvj1
+  'it.type.string; it.tag.string' < value.fvj1
 "pickle"
-"RegExp@1"
-"record"
-3
+"Unavailable@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'it.payload["flags"]; it.payload["flavor"]; it.payload["source"]' < value.fvj1
-fvj1:"g"
-fvj1:"es2025"
-fvj1:"a"
+  'it.payload["reason"]; it.payload["errorKind"]; it.payload["message"]' < \
+  value.fvj1
+fvj1:"error"
+fvj1:"network"
+fvj1:"A network request failed."
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a"}}
+fvj1:{"/Unavailable@1":{"errorKind":"network","message":"A network request failed.","reason":"error"}}
 --

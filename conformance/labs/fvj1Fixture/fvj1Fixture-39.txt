@@ -1,17 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "array with adjacent
-# hole runs" (3-json-encoding.md section 3, sparse array encoding). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "array of holes only"
+# (3-json-encoding.md section 3, sparse array encoding). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[{"/hole":1},{"/hole":2},1]
+fvj1:[{"/hole":3}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.length' < \
   value.fvj1
 "array"
-4
+3
 --
 
 $ fvi --read-format=fvj1 'it[0]' < value.fvj1
@@ -28,14 +28,10 @@ stdin: program:1:1-5: Cannot get index 2: it is a hole.
 --
 exit 1
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it[3]' < value.fvj1
-fvj1:1
---
-
 $ fvi --read-format=fvj1 --write-format=compact it.size < value.fvj1
-1
+0
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:[{"/hole":3},1]
+fvj1:[{"/hole":3}]
 --

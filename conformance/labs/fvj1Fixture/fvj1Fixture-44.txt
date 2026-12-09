@@ -1,33 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "slash key over a
-# value that needs encoding" (3-json-encoding.md section 6, encoder dispatch).
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "undefined in a
+# record" (3-json-encoding.md section 5). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/object":{"/a":{"/BigInt@1":"Cg"},"b":[{"/Undefined@1":null}]}}
+fvj1:{"u":{"/Undefined@1":null}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
   value.fvj1
 "record"
-2
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'it["/a"]' < value.fvj1
-fvj1:{"/BigInt@1":"Cg"}
---
-
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it["b"].type.string; it["b"].length' < value.fvj1
-"array"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it["b"][0]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["u"]' < value.fvj1
 fvj1:{"/Undefined@1":null}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/object":{"/a":{"/BigInt@1":"Cg"},"b":[{"/Undefined@1":null}]}}
+fvj1:{"u":{"/Undefined@1":null}}
 --

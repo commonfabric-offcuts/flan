@@ -1,26 +1,38 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unknown tag over a
-# state that needs decoding" (3-json-encoding.md section 8). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "link with a payload
+# of arbitrary fields" (3-json-encoding.md section 3, `Link@1`). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
+fvj1:{"/Link@1":{"kind":"example","targets":[1,2]}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
   value.fvj1
 "pickle"
-"Future@2"
+"Link@1"
 "record"
-1
+2
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it.payload["x"]' < value.fvj1
-fvj1:{"/Bytes@1":"AQ"}
+$ fvi --read-format=fvj1 --write-format=fvj1 'it.payload["kind"]' < value.fvj1
+fvj1:"example"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.payload["targets"].type.string; it.payload["targets"].length' < value.fvj1
+"array"
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'it.payload["targets"][0]; it.payload["targets"][1]' < value.fvj1
+fvj1:1
+fvj1:2
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
+fvj1:{"/Link@1":{"kind":"example","targets":[1,2]}}
 --

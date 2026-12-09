@@ -1,25 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unavailable with an
-# error kind and no message" (3-json-encoding.md section 3, `Unavailable@1`).
+# Generated from the labs FVJ1 conformance fixture, entry "bytes state with one
+# padding character" (3-json-encoding.md section 3, base64url convention).
 # Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
+fvj1:{"/Bytes@1":"AQI="}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
-"Unavailable@1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'it.payload["reason"]; it.payload["errorKind"]' < value.fvj1
-fvj1:"error"
-fvj1:"network"
+$ fvi --read-format=fvj1 --write-format=fvj1 it < value.fvj1
+fvj1:{"/Bytes@1":"AQI"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
+fvj1:{"/Bytes@1":"AQI"}
 --

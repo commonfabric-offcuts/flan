@@ -1,26 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "record with key
-# constructor nested in a record" (3-json-encoding.md section 4). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "quote escape over a
+# key that is not a tag" (3-json-encoding.md section 6). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"a":{"constructor":1}}
+fvj1:{"/quote":{"/sys.Boop":1}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.size; it["a"].type.string; it["a"].size' < value.fvj1
-"record"
-1
-"record"
-1
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'it["a"]["constructor"]' < \
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
   value.fvj1
+"record"
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["/sys.Boop"]' < value.fvj1
 fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"a":{"constructor":1}}
+fvj1:{"/quote":{"/sys.Boop":1}}
 --

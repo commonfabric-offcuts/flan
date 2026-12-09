@@ -1,28 +1,89 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unavailable error
-# whose message is this package's default for its kind, kept as it arrived"
-# (3-json-encoding.md section 3, `Unavailable@1`). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "nested containers and
+# instances" (3-json-encoding.md section 3). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"network","message":"A network request failed.","reason":"error"}}
+fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
+  value.fvj1
+"record"
+3
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["bytes"]' < value.fvj1
+fvj1:{"/Bytes@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
+  'it["link"].type.string; it["link"].tag.string; it["link"].payload.type.string; it["link"].payload.size' \
+  < value.fvj1
 "pickle"
-"Unavailable@1"
+"Link@1"
+"record"
+3
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["link"].payload["id"]' < \
+  value.fvj1
+fvj1:"of:x"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it["link"].payload["path"].type.string; it["link"].payload["path"].length' \
+  < value.fvj1
+"array"
+2
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'it.payload["reason"]; it.payload["errorKind"]; it.payload["message"]' < \
-  value.fvj1
-fvj1:"error"
-fvj1:"network"
-fvj1:"A network request failed."
+  'it["link"].payload["path"][0]; it["link"].payload["path"][1]; it["link"].payload["space"]' \
+  < value.fvj1
+fvj1:"a"
+fvj1:"1"
+fvj1:"did:x"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it["list"].type.string; it["list"].length' < value.fvj1
+"array"
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["list"][0]' < value.fvj1
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it["list"][1].type.string; it["list"][1].length' < value.fvj1
+"array"
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["list"][1][0]' < value.fvj1
+fvj1:2
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it["list"][1][1].type.string; it["list"][1][1].size; it["list"][1][1]["deep"].type.string; it["list"][1][1]["deep"].length' \
+  < value.fvj1
+"record"
+1
+"array"
+3
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'it["list"][1][1]["deep"][0]; it["list"][1][1]["deep"][1]; it["list"][1][1]["deep"][2]' \
+  < value.fvj1
+fvj1:{"/Undefined@1":null}
+fvj1:{"/BigInt@1":"Aw"}
+fvj1:{"/Symbol@1":"s"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Unavailable@1":{"errorKind":"network","message":"A network request failed.","reason":"error"}}
+fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
 --

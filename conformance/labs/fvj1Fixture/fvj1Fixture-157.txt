@@ -1,31 +1,27 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricError, example
-# 2" (3-json-encoding.md section 3, `Error@1`). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "FabricUnavailable,
+# example 1" (3-json-encoding.md section 3, `Unavailable@1`). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+fvj1:{"/Unavailable@1":{"errorKind":"general","message":"boom","reason":"error"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
 "pickle"
-"Error@1"
+"Unavailable@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'it.payload["type"]; it.payload["message"]' < value.fvj1
-fvj1:"TypeError"
-fvj1:"not a donut"
---
-
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.payload.type.string; it.payload.size' < value.fvj1
-"record"
-3
+  'it.payload["reason"]; it.payload["errorKind"]; it.payload["message"]' < \
+  value.fvj1
+fvj1:"error"
+fvj1:"general"
+fvj1:"boom"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+fvj1:{"/Unavailable@1":{"errorKind":"general","message":"boom","reason":"error"}}
 --

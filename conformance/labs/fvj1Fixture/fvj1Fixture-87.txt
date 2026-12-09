@@ -1,17 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unknown tag with a
-# name of 100 characters" (1-fabric-values.md section 2.5.1). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag "x__y@1""
+# (1-fabric-values.md section 2.5.1). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1":1}
+fvj1:{"/x__y@1":1}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
 "pickle"
-"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1"
+"x__y@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 it.payload < value.fvj1
@@ -19,5 +19,5 @@ fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1":1}
+fvj1:{"/x__y@1":1}
 --

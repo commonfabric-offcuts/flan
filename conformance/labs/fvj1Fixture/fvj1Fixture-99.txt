@@ -1,23 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "slash key that is a
-# tag, over a literal" (3-json-encoding.md section 6, encoder dispatch).
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "hash under an
+# algorithm tag with a prefix of 100 characters" (1-fabric-values.md section
+# 1.4.9). Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"/Bytes@1":"AQ"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
-  value.fvj1
-"record"
-1
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'it["/Bytes@1"]' < value.fvj1
-fvj1:"AQ"
+$ fvi --read-format=fvj1 --write-format=fvj1 it < value.fvj1
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/quote":{"/Bytes@1":"AQ"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1"}}
 --

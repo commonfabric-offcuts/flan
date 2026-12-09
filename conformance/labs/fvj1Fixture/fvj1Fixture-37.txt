@@ -1,34 +1,19 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "array ending in a
-# hole" (3-json-encoding.md section 3, sparse array encoding). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "empty array"
+# (3-json-encoding.md section 3, sparse array encoding). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[1,{"/hole":1}]
+fvj1:[]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.length' < \
   value.fvj1
 "array"
-2
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'it[0]' < value.fvj1
-fvj1:1
---
-
-$ fvi --read-format=fvj1 'it[1]' < value.fvj1
---
-stderr:
-stdin: program:1:1-5: Cannot get index 1: it is a hole.
---
-exit 1
-
-$ fvi --read-format=fvj1 --write-format=compact it.size < value.fvj1
-1
+0
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:[1,{"/hole":1}]
+fvj1:[]
 --

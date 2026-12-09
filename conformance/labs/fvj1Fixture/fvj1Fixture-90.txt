@@ -1,17 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "hash under the
-# algorithm tag "SHA256"" (1-fabric-values.md section 1.4.9). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag with a
+# prefix of 100 characters" (1-fabric-values.md section 2.5.1). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"SHA256"}}
+fvj1:{"/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1":1}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 it < value.fvj1
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"SHA256"}}
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.type.string; it.tag.string' < value.fvj1
+"pickle"
+"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 it.payload < value.fvj1
+fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"SHA256"}}
+fvj1:{"/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1":1}
 --

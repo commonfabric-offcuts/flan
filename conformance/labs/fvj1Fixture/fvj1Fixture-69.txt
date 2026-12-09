@@ -1,25 +1,25 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unknown tag over
-# null" (3-json-encoding.md section 8). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "unavailable with an
+# error kind and no message" (3-json-encoding.md section 3, `Unavailable@1`).
+# Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[{"/Abc123@1234":null}]
+fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.length; it[0].type.string; it[0].tag.string' < value.fvj1
-"array"
-1
+  'it.type.string; it.tag.string' < value.fvj1
 "pickle"
-"Abc123@1234"
+"Unavailable@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it[0].payload' < value.fvj1
-fvj1:null
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'it.payload["reason"]; it.payload["errorKind"]' < value.fvj1
+fvj1:"error"
+fvj1:"network"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:[{"/Abc123@1234":null}]
+fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
 --

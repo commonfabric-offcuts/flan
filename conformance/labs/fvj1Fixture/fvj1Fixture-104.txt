@@ -1,19 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "quote escape over the
-# empty record" (3-json-encoding.md section 6). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "slash key that is a
+# tag with a prefix, over a literal" (3-json-encoding.md section 6, encoder
+# dispatch). Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{}}
+fvj1:{"/quote":{"/sys.Boop@1":1}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
   value.fvj1
 "record"
-0
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["/sys.Boop@1"]' < value.fvj1
+fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{}
+fvj1:{"/quote":{"/sys.Boop@1":1}}
 --

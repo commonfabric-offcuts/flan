@@ -1,26 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricLink, example
-# 2" (3-json-encoding.md section 3, `Link@1`). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "FabricUnavailable,
+# example 3" (3-json-encoding.md section 3, `Unavailable@1`). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Link@1":{"id":"of:fid1:bbb"}}
+fvj1:{"/Unavailable@1":{"reason":"syncing"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
-  value.fvj1
+  'it.type.string; it.tag.string' < value.fvj1
 "pickle"
-"Link@1"
-"record"
-1
+"Unavailable@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it.payload["id"]' < value.fvj1
-fvj1:"of:fid1:bbb"
+$ fvi --read-format=fvj1 --write-format=fvj1 'it.payload["reason"]' < value.fvj1
+fvj1:"syncing"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Link@1":{"id":"of:fid1:bbb"}}
+fvj1:{"/Unavailable@1":{"reason":"syncing"}}
 --

@@ -1,26 +1,25 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "quote escape over a
-# tagged form" (3-json-encoding.md section 6). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "slash keys nested
+# over literals" (3-json-encoding.md section 6, encoder dispatch). Regenerate
+# with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"/Link@1":{"id":"x"}}}
+fvj1:{"/quote":{"/a":{"/b":1}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.size; it["/Link@1"].type.string; it["/Link@1"].size' < \
-  value.fvj1
+  'it.type.string; it.size; it["/a"].type.string; it["/a"].size' < value.fvj1
 "record"
 1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it["/Link@1"]["id"]' < value.fvj1
-fvj1:"x"
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["/a"]["/b"]' < value.fvj1
+fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/quote":{"/Link@1":{"id":"x"}}}
+fvj1:{"/quote":{"/a":{"/b":1}}}
 --

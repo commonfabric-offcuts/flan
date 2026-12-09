@@ -1,17 +1,27 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricDurationDay,
-# example 2" (3-json-encoding.md section 3, temporal quantities). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "error with no name"
+# (3-json-encoding.md section 3, `Error@1`). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/DurationDay@1":"AA"}
+fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 it < value.fvj1
-fvj1:{"/DurationDay@1":"AA"}
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.type.string; it.tag.string' < value.fvj1
+"pickle"
+"Error@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/DurationDay@1":"AA"}
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'it.payload["type"]; it.payload["message"]' < value.fvj1
+fvj1:"TypeError"
+fvj1:"m"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.payload.type.string; it.payload.size' < value.fvj1
+"record"
+2
 --

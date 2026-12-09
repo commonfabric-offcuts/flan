@@ -1,25 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "record with key
-# __proto__ nested in a record" (3-json-encoding.md section 4). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "quote escape over an
+# undefined" (3-json-encoding.md section 6). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"a":{"__proto__":1}}
+fvj1:{"/quote":{"/Undefined@1":null}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.size; it["a"].type.string; it["a"].size' < value.fvj1
-"record"
-1
+$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
+  value.fvj1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'it["a"]["__proto__"]' < value.fvj1
-fvj1:1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it["/Undefined@1"]' < value.fvj1
+fvj1:null
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"a":{"__proto__":1}}
+fvj1:{"/quote":{"/Undefined@1":null}}
 --

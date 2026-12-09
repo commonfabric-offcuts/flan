@@ -1,41 +1,39 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "array with a long run
-# of holes" (3-json-encoding.md section 3, sparse array encoding). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "array with a hole and
+# an undefined" (3-json-encoding.md section 3, sparse array encoding).
+# Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[{"/hole":1000000},"x"]
+fvj1:[1,{"/hole":1},{"/Undefined@1":null},3]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.length' < \
   value.fvj1
 "array"
-1000001
+4
 --
 
-$ fvi --read-format=fvj1 'it[0]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it[0]' < value.fvj1
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 'it[1]' < value.fvj1
 --
 stderr:
-stdin: program:1:1-5: Cannot get index 0: it is a hole.
+stdin: program:1:1-5: Cannot get index 1: it is a hole.
 --
 exit 1
 
-$ fvi --read-format=fvj1 'it[999999]' < value.fvj1
---
-stderr:
-stdin: program:1:1-10: Cannot get index 999999: it is a hole.
---
-exit 1
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'it[1000000]' < value.fvj1
-fvj1:"x"
+$ fvi --read-format=fvj1 --write-format=fvj1 'it[2]; it[3]' < value.fvj1
+fvj1:{"/Undefined@1":null}
+fvj1:3
 --
 
 $ fvi --read-format=fvj1 --write-format=compact it.size < value.fvj1
-1
+3
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:[{"/hole":1000000},"x"]
+fvj1:[1,{"/hole":1},{"/Undefined@1":null},3]
 --

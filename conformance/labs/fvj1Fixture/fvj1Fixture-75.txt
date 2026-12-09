@@ -1,23 +1,26 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unknown tag
-# "sys.boop@1"" (1-fabric-values.md section 2.5.1). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag with
+# prefixes" (1-fabric-values.md section 2.5.1). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/sys.boop@1":1}
+fvj1:{"/sys.beep.Boop@1":{"x":1}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
+  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
+  value.fvj1
 "pickle"
-"sys.boop@1"
+"sys.beep.Boop@1"
+"record"
+1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 it.payload < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'it.payload["x"]' < value.fvj1
 fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/sys.boop@1":1}
+fvj1:{"/sys.beep.Boop@1":{"x":1}}
 --

@@ -1,26 +1,39 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "problematic value
-# whose tag is not a tag" (3-json-encoding.md section 3, `Problematic@1`).
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "error with every
+# field" (3-json-encoding.md section 3, `Error@1`). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.type.string; it.tag.string' < value.fvj1
 "pickle"
-"Problematic@1"
+"Error@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'it.payload["tag"]; it.payload["state"]; it.payload["error"]' < value.fvj1
-fvj1:"not a tag"
-fvj1:{"/Undefined@1":null}
-fvj1:"e"
+  'it.payload["type"]; it.payload["name"]; it.payload["message"]; it.payload["stack"]; it.payload["cause"]' \
+  < value.fvj1
+fvj1:"TypeError"
+fvj1:"CustomError"
+fvj1:"boom"
+fvj1:"at somewhere"
+fvj1:{"/BigInt@1":"BQ"}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.payload.type.string; it.payload.size' < value.fvj1
+"record"
+6
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'it.payload["code"]' < value.fvj1
+fvj1:7
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 --

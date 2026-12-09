@@ -1,43 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "error with extras of
-# every primitive kind" (3-json-encoding.md section 3, `Error@1`). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "DurationNsec of
+# -2^63" (3-json-encoding.md section 3, temporal quantities). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name":null,"null":null,"number":-1.5,"string":"s","symbol":{"/Symbol@1":"key"},"type":"Error","undefined":{"/Undefined@1":null}}}
+fvj1:{"/DurationNsec@1":"gAAAAAAAAAA"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
-"Error@1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'it.payload["type"]; it.payload["message"]' < value.fvj1
-fvj1:"Error"
-fvj1:"m"
---
-
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.payload.type.string; it.payload.size' < value.fvj1
-"record"
-10
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'it.payload["bigint"]; it.payload["boolean"]; it.payload["null"]; it.payload["number"]; it.payload["string"]; it.payload["symbol"]; it.payload["undefined"]' \
-  < value.fvj1
-fvj1:{"/BigInt@1":"Ag"}
-fvj1:true
-fvj1:null
-fvj1:-1.5
-fvj1:"s"
-fvj1:{"/Symbol@1":"key"}
-fvj1:{"/Undefined@1":null}
+$ fvi --read-format=fvj1 --write-format=fvj1 it < value.fvj1
+fvj1:{"/DurationNsec@1":"gAAAAAAAAAA"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name":null,"null":null,"number":-1.5,"string":"s","symbol":{"/Symbol@1":"key"},"type":"Error","undefined":{"/Undefined@1":null}}}
+fvj1:{"/DurationNsec@1":"gAAAAAAAAAA"}
 --

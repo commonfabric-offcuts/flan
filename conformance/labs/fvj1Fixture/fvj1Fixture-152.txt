@@ -1,27 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricKeyPair,
-# example 2" (3-json-encoding.md section 3, `KeyPair@1`). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "FabricEpochNsec,
+# example 3" (3-json-encoding.md section 3, temporal quantities). Regenerate
+# with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"Bwg"},"publicKey":{"/Bytes@1":"BQY"}}}
+fvj1:{"/EpochNsec@1":"_w"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
-"KeyPair@1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'it.payload["algorithm"]; it.payload["publicKey"]; it.payload["privateKey"]' \
-  < value.fvj1
-fvj1:"ExampleAlgorithm"
-fvj1:{"/Bytes@1":"BQY"}
-fvj1:{"/Bytes@1":"Bwg"}
+$ fvi --read-format=fvj1 --write-format=fvj1 it < value.fvj1
+fvj1:{"/EpochNsec@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"Bwg"},"publicKey":{"/Bytes@1":"BQY"}}}
+fvj1:{"/EpochNsec@1":"_w"}
 --
