@@ -22,6 +22,7 @@ import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { LoopBreaks } from '#x/LoopBreaks';
 import { Program } from '#x/Program';
+import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
 import { SuperConstruct } from '#x/SuperConstruct';
 import { Throw } from '#x/Throw';
@@ -87,6 +88,7 @@ export class AstReader {
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Program',      AstReader.#type('program', 'imports? body doc?')],
+    ['StaticRef',    AstReader.#type('staticRef', 'target name')],
     ['Super',        AstReader.#type('super', '')],
     ['SuperConstruct', AstReader.#type('superConstruct', 'args keywords?')],
     ['Throw',        AstReader.#type('throw', 'problem keywords?')],
@@ -958,6 +960,10 @@ export class AstReader {
 
       case 'IsVoid': {
         return IsVoid.of(expr('expr'), span);
+      }
+
+      case 'StaticRef': {
+        return StaticRef.of(expr('target'), symbol('name'), span);
       }
 
       case 'Super': {

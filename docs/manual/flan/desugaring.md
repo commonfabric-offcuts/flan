@@ -297,9 +297,11 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   object's code, to the class), as is `C.x` or `C.m(...)` on the class's
   name inside its body. Where the class object has no such method, the
   call is resolved, from the class's body, to its private state instead:
-  `class.x` to the static variable or static helper function `x`, and
-  `class.m(...)` to a call of the static helper function `m`. The node
-  stays the call either way; the resolution is the translation's.
+  `class.x` is a [`StaticRef`](./ast.md#staticref) of the static variable
+  or static helper function `x`, and `class.m(...)` the call of `op ()` on a
+  `StaticRef` of the static helper function `m`. The parser resolves these
+  once the class's body is complete (a getter which wins may come later in
+  it), so the AST says which each is.
 * A class statement with no `extends` is one with `extends Object`: its
   superclass is the reference `Object`, found as any name is.
 * In a class's code, `super(args)` is a node of its own, a

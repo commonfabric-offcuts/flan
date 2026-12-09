@@ -13,6 +13,7 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
+/** @typedef {import('#x/StaticRef').StaticRef} StaticRef */
 /** @typedef {import('#x/Super').Super} Super */
 /** @typedef {import('#x/SuperConstruct').SuperConstruct} SuperConstruct */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
@@ -24,7 +25,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop
- *   |FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct}
+ *   |FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
  *   FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
  * `void`).

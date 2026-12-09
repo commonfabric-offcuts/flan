@@ -100,11 +100,12 @@ one. A field's value is of the type given; where it is a node, it is one of
 the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
 `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
 `Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node which evaluates to
-a value (or, for some, to `void`, and for a `Throw`, to nothing). A `Super`
-and a `SuperConstruct` are expressions too, which stand only in a class's
-code, where the rules of [subclasses](./classes.md#subclasses) let them
-(a `Super` only as the `target` of a `Call` or an `Apply`, and a
-`SuperConstruct` only as a statement of an `instanceConstructor`). The
+a value (or, for some, to `void`, and for a `Throw`, to nothing). A
+`StaticRef`, a `Super`, and a `SuperConstruct` are expressions too, which
+stand only in a class's code, where the rules of [classes](./classes.md)
+let them (see [`Class`](#class): a `Super` only as the `target` of a `Call`
+or an `Apply`, and a `SuperConstruct` only as a statement of an
+`instanceConstructor`). The
 others are a `VarDef` and a `VarSet`, each of which
 stands only in a block; a `Class`, which stands only in a block's `funcs`; an `Import`, which stands only in a `Program`; and a
 `Program`, which stands only at the root of a tree.
@@ -372,13 +373,17 @@ nested in this one's code, each is the nested class's.
 A `Call` or an `Apply` whose `target` is a `VarRef` of `class`, or of the
 class's `name` where that refers to this class (no node between declares the
 name anew), is a [class-side
-reference](./classes.md#class-side-references), resolved from the class's
-members: one whose `name` is a method of the class object (one of
-`staticMethods`, one every class has, or an operator's, `op ...`) is that
-call; otherwise a `Call` of <code>get <i>x</i></code>, with no arguments, gives
-the value of the static variable _x_ or the static helper function _x_, and one
-of another `name` calls the static helper function of that name, with its
-arguments; anything else is an error. The rules of the
+reference](./classes.md#class-side-references) to a method of the class
+object, called as any call is. A read of the class's private static state is
+a [`StaticRef`](#staticref) whose `target` is such a `VarRef`, and a call of
+a static helper function is a `Call` (or `Apply`) of `op ()` on one: the
+parser writes these where its resolution of the text (see the
+[classes](./classes.md#class-side-references) page) reaches the class's
+state. A `StaticRef` names a static variable or static helper function of
+this class, one no getter of the class object answers to (one of
+`staticMethods`, or one every class has, named <code>get
+<i>x</i></code>), and stands only in this class's code (or, by its name, a
+class's inside it), not by `class` in its static code. The rules of the
 [classes](./classes.md) page hold of them as they do of a class statement's
 text (see [ASTs from data](#asts-from-data)).
 
@@ -532,6 +537,20 @@ around the function, found once for all of the values).
 * `body`: an expression.
 * `doc`: optional; a `string`, the text of the file's
   [doc comment](./doc-comments.md#doc-comments).
+
+### StaticRef
+
+`core.flan.ast.StaticRef@1`: a read of a class's private static state in its
+own code, as the parser writes `class.<name>` or `C.<name>` where it reaches
+that state rather than a method of the class object: the value of the static
+variable, or the static helper function, `name`, of the class `target`
+evaluates to. Reading a static variable before its initializer has run is an
+error. It stands only in the code of the class it refers to (see
+[`Class`](#class)).
+
+* `target`: a `VarRef` of `class`, or of the class's name.
+* `name`: a `symbol`, the static variable's or static helper function's
+  name.
 
 ### Super
 
@@ -881,7 +900,10 @@ methods and intrinsics each form calls.
   <code>class.<i>name</i>(<i>args</i>)</code>, the getter call or method call on
   a `VarRef` of `class` (spanning the word) that
   <code><i>x</i>.<i>name</i></code> or
-  <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_, resolved as above.
+  <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_; once the class's
+  body is complete, one which reaches its static state (by `class`, or by
+  the class's name) is a `StaticRef`, or the `Call` (or `Apply`) of `op ()`
+  on one, as above.
   <code>super(<i>args</i>)</code> is a `SuperConstruct` (spanning from the
   word), whose `args` and `keywords` are the expressions an `Apply` of the
   same arguments would have, and <code>super.<i>name</i></code> and

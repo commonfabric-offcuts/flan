@@ -194,6 +194,10 @@ export class AstWalk {
         return walk(node.body, plus(() => node.importedNames), 'body');
       }
 
+      case 'staticRef': {
+        return walk(node.target, shadow, 'target');
+      }
+
       case 'superConstruct': {
         return walk(node.args, shadow, 'args')
           ?? ((node.keywords === null)

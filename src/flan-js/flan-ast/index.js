@@ -16,6 +16,7 @@ export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
 export { LoopBreaks } from '#x/LoopBreaks';
 export { Program } from '#x/Program';
+export { StaticRef } from '#x/StaticRef';
 export { Super } from '#x/Super';
 export { SuperConstruct } from '#x/SuperConstruct';
 export { Throw } from '#x/Throw';

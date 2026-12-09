@@ -4,9 +4,10 @@ import {
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, Class, ClassChecks, FlanAst, FreeVariables,
+  Apply, Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
   Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
-  Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet, VoidWrangler
+  StaticRef, Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet,
+  VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -31,7 +32,7 @@ import { ReservedWords } from '#x/ReservedWords';
 
 /**
  * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct}
+ *   |Loop|FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
  *   FlanExpression
  * An expression node.
  */
@@ -3163,7 +3164,7 @@ export class LanguageParser extends LanguageValueParser {
     const staticCtor   = FunctionNode.of(null, [],
       Block.of(staticInit, null, (staticInit.length === 0) ? null : staticSpan),
       (staticInit.length === 0) ? null : staticSpan);
-    const node         = Class.of(name, vars, instanceCtor, methods, funcs,
+    const parsed       = Class.of(name, vars, instanceCtor, methods, funcs,
       classSpan, isFinal, doc,
       {
         staticVars,
@@ -3172,6 +3173,7 @@ export class LanguageParser extends LanguageValueParser {
         staticFuncs:       staticFns
       },
       superclass);
+    const node         = LanguageParser.#withStateRefs(parsed);
 
     this.#functionStatements.add(node);
 
@@ -5789,6 +5791,59 @@ export class LanguageParser extends LanguageValueParser {
     used.add(name);
 
     return name;
+  }
+
+  /**
+   * Makes a class statement's references to the class which reach its
+   * private state explicit, now that its body is complete (a getter which
+   * wins over a static variable of the same name may come later in it): as
+   * `ClassRefs` resolves them, a getter call `class.x` or `C.x` which reaches
+   * the static variable or static helper function `x` is a `StaticRef` of
+   * it, and a method call `class.h(...)` which reaches the static helper
+   * function `h` is the call of `op ()` on a `StaticRef` of it. This
+   * includes the references a class inside it makes by its name.
+   *
+   * @param {Class} node The class statement, as parsed.
+   * @returns {Class} The class statement, with the references made
+   *   explicit, or the same one if it has none.
+   */
+  static #withStateRefs(node) {
+    const refs = ClassRefs.stateRefsOf(node);
+
+    if (refs.size === 0) {
+      return node;
+    }
+
+    return FlanAst.rewritten(node, (n, walk) => {
+      const ref = refs.get(n);
+
+      if (ref === undefined) {
+        return null;
+      }
+
+      const call   = /** @type {*} */ (n);
+      const target = /** @type {FlanExpression} */ (walk(call.target));
+
+      if (ref.kind !== 'helperCall') {
+        return StaticRef.of(target, ref.member, call.span);
+      }
+
+      // The function, spanning the reference to the class, called.
+      const func = StaticRef.of(target, ref.member, call.target.span);
+
+      return (call.kind === 'call')
+        ? Call.of(func, Call.CALL_METHOD,
+          call.args.map((/** @type {*} */ a) => walk(a)), call.span,
+          (call.keywords === null)
+            ? null
+            : call.keywords.map((/** @type {*} */ k, /** @type {number} */ i) =>
+              (((i % 2) === 0) ? k : walk(k))))
+        : Apply.of(func, Call.CALL_METHOD, /** @type {*} */ (walk(call.args)),
+          call.span,
+          (call.keywords === null)
+            ? null
+            : /** @type {*} */ (walk(call.keywords)));
+    });
   }
 
   static {

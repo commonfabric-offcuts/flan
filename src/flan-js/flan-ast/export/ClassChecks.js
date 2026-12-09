@@ -32,18 +32,18 @@ import { ClassRefs } from '#x/ClassRefs';
 /**
  * @typedef {{ ivars: ReadonlyMap<string, *>, helpers: Readonly<Set<string>>,
  *   all: ReadonlyArray<string>, shadow: Set<string>, isStatic: boolean,
- *   resolve: ?((n: *, shadow: Readonly<Set<string>>) => *),
+ *   targetOf: ?((target: *, shadow: Readonly<Set<string>>) => *),
  *   hasSuper: boolean }} AssignContext
  * What the analysis of a constructor (or the static constructor) knows: the
  * variables it assigns (`ivars`, the instance or the static variables, by
  * name); the helper functions, which the constructor does not use (none
  * for the static constructor); the variables which must be assigned
  * (`all`); the names declared around the point (hiding the class's); whether
- * it is the static constructor; and, for that, the resolver of the class's
- * references to itself (see `ClassRefs`), through which a static variable
- * may be read too; and whether the constructor calls the superclass's
- * construction (`super(<args>)`), which the assignment state notes as if it
- * were a variable (see {@link ClassChecks.#SUPER_CALLED}).
+ * it is the static constructor; and, for that, the resolver of the targets
+ * of `StaticRef`s which refer to the class (see `ClassRefs`), through which
+ * a static variable may be read too; and whether the constructor calls the
+ * superclass's construction (`super(<args>)`), which the assignment state
+ * notes as if it were a variable (see {@link ClassChecks.#SUPER_CALLED}).
  */
 
 /**
@@ -223,10 +223,25 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #find(root, path) {
+    // The `StaticRef`s the classes' checks find refer to them; any other is
+    // outside its class's body (which no text can write).
+    /** @type {Set<object>} */
+    const claimed = new Set();
+
     return ClassChecks.#walk(root, path, null, null,
       (node, at) => (node.kind === 'class')
-        ? ClassChecks.#checkClass(/** @type {Class} */ (node), at)
-        : null);
+        ? ClassChecks.#checkClass(/** @type {Class} */ (node), at, claimed)
+        : null)
+      ?? ClassChecks.#walk(root, path, null, null,
+        (node, at, sh_unused, where) =>
+          ((node.kind === 'staticRef') && !claimed.has(node))
+            ? {
+              message: `Cannot use \`${ClassChecks.#staticRefTextOf(node)}\` `
+                + 'outside its class\'s body.',
+              span: node.span ?? where,
+              path: at
+            }
+            : null);
   }
 
   /**
@@ -235,9 +250,11 @@ export class ClassChecks {
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
+   * @param {Set<object>} claimed The `StaticRef`s found to refer to a class,
+   *   added to.
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
-  static #checkClass(node, path) {
+  static #checkClass(node, path, claimed) {
     const span    = node.span;
     const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
     const helpers = new Set(node.instanceFuncs.map(
@@ -293,7 +310,8 @@ export class ClassChecks {
       }
     }
 
-    const sidesFound = ClassChecks.#checkSides(node, path, ivars, helpers);
+    const sidesFound =
+      ClassChecks.#checkSides(node, path, ivars, helpers, claimed);
 
     if (sidesFound !== null) {
       return sidesFound;
@@ -402,9 +420,11 @@ export class ClassChecks {
    * @param {ReadonlyMap<string, import('#x/Class').MemberVar>} ivars The
    *   instance variables, by name.
    * @param {Readonly<Set<string>>} helpers The helper functions' names.
+   * @param {Set<object>} claimed The `StaticRef`s found to refer to a class,
+   *   added to.
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
-  static #checkSides(node, path, ivars, helpers) {
+  static #checkSides(node, path, ivars, helpers, claimed) {
     const cvars       = new Set(node.staticVars.map((v) => v.name));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
@@ -413,6 +433,11 @@ export class ClassChecks {
         /** @type {?ReadonlyArray<string|number>} */ at) =>
       ({ message, span: where ?? node.span, path: at });
     const resolve     = ClassRefs.resolverOf(node);
+    const targetOf    = ClassRefs.targetResolverOf(node);
+    const getters     = new Set([
+      ...node.staticMethods.map((m) => /** @type {string} */ (m.name)),
+      ...ClassRefs.classMethodNames()
+    ].filter((m) => m.startsWith(ClassChecks.#GETTER_PREFIX)));
 
     // What each side's code names of the other's.
     /** @type {Map<string, string>} */
@@ -454,7 +479,38 @@ export class ClassChecks {
         (n, nAt, sh, where) => {
           const shadow = /** @type {Set<string>} */ (sh);
 
-          if (ClassChecks.#isSuperConstruct(n, shadow)) {
+          if (n.kind === 'staticRef') {
+            // A read of the class's private state (as the parser writes a
+            // `class.<name>` or `<C>.<name>` which reaches it), or another
+            // class's (by `class` inside a class in this one's code).
+            const ref = targetOf(n.target, shadow);
+
+            if (ref === null) {
+              return null;
+            }
+
+            claimed.add(n);
+            targets.add(n.target);
+
+            const shown = ClassChecks.#staticRefTextOf(n);
+
+            if (ref.viaKeyword && isStatic) {
+              return problem(
+                `Cannot use \`${shown}\` in the class's static code.`,
+                n.span ?? where, nAt);
+            } else if (!cvars.has(n.name) && !staticFuncs.has(n.name)) {
+              return problem(`Cannot use \`${shown}\`: class \`${node.name}\` `
+                + 'has no static variable or static helper function '
+                + `\`${n.name}\`.`, n.span ?? where, nAt);
+            } else if (getters.has(`${ClassChecks.#GETTER_PREFIX}${n.name}`)) {
+              // As text, it would be the call of that getter.
+              return problem(`Cannot use \`${shown}\` as the class's `
+                + 'static state: the class has a getter of that name.',
+              n.span ?? where, nAt);
+            }
+
+            return null;
+          } else if (ClassChecks.#isSuperConstruct(n, shadow)) {
             return isCtor
               ? null
               : problem('Cannot call `super(...)` outside the constructor.',
@@ -560,7 +616,7 @@ export class ClassChecks {
     // The constructor calls `super(<args>)` exactly once on every path.
     /** @type {AssignContext} */
     const context = {
-      ivars, helpers, all, shadow: locals, isStatic: false, resolve: null,
+      ivars, helpers, all, shadow: locals, isStatic: false, targetOf: null,
       hasSuper: true
     };
     const found   = ClassChecks.#analyze(ctor.expr,
@@ -623,7 +679,7 @@ export class ClassChecks {
     const context  = {
       ivars: new Map(node.staticVars.map((v) => [v.name, v])),
       helpers: new Set(), all, shadow: new Set(), isStatic: true,
-      resolve: ClassRefs.resolverOf(node), hasSuper: false
+      targetOf: ClassRefs.targetResolverOf(node), hasSuper: false
     };
     const found    = ClassChecks.#analyze(ctor.expr,
       AstWalk.step(ctorPath, 'expr'), state, context, ctor.span ?? node.span);
@@ -919,7 +975,7 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #uses(node, path, state, context, span, noAssigning) {
-    const { ivars, helpers, isStatic, resolve, hasSuper } = context;
+    const { ivars, helpers, isStatic, targetOf, hasSuper } = context;
     const side        = isStatic ? 'static' : 'instance';
     const unassigned  = (/** @type {string} */ name, /** @type {*} */ n,
         /** @type {?FlanSpan} */ where,
@@ -965,14 +1021,11 @@ export class ClassChecks {
             span: n.span ?? where,
             path: at
           };
-        } else if ((resolve !== null)
-            && ((n.kind === 'call') || (n.kind === 'apply'))) {
+        } else if ((targetOf !== null) && (n.kind === 'staticRef')) {
           // A read through a reference to the class (`<class>.<name>`).
-          const ref = resolve(n, shadow);
-
-          return ((ref !== null) && (ref.kind === 'variable')
-            && ivars.has(ref.member) && !state.assigned.has(ref.member))
-            ? unassigned(ref.member, n, where, at)
+          return ((targetOf(n.target, shadow) !== null)
+            && ivars.has(n.name) && !state.assigned.has(n.name))
+            ? unassigned(n.name, n, where, at)
             : null;
         } else if ((n.kind !== 'varRef') || shadow.has(n.name)) {
           return null;
@@ -1099,6 +1152,19 @@ export class ClassChecks {
         && name.startsWith(ClassChecks.#GETTER_PREFIX))
       ? name.slice(ClassChecks.#GETTER_PREFIX.length)
       : name;
+  }
+
+  /**
+   * Gets the text of a `StaticRef`, as an error shows it: `<target>.<name>`.
+   *
+   * @param {*} node The node.
+   * @returns {string} The text.
+   */
+  static #staticRefTextOf(node) {
+    const { target } = node;
+    const shown      = (target.kind === 'varRef') ? target.name : '...';
+
+    return `${shown}.${IdentifierUtil.nameTextOf(node.name)}`;
   }
 
   /**

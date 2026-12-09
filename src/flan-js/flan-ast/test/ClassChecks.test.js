@@ -10,6 +10,7 @@ import { If } from '#x/If';
 import { Intrinsics } from '#x/Intrinsics';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
+import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
 import { SuperConstruct } from '#x/SuperConstruct';
 import { Throw } from '#x/Throw';
@@ -424,19 +425,24 @@ describe('ClassChecks.firstOf(), of static members', () => {
     const call    = (/** @type {string} */ target,
         /** @type {string} */ name, /** @type {Array<*>} */ args = []) =>
       Call.of(ref(target), name, args);
+    // What the parser writes for a reference which reaches the class's
+    // private state.
+    const state   = (/** @type {string} */ target,
+        /** @type {string} */ name) => StaticRef.of(ref(target), name);
 
     test('passes an object\'s code reaching the class\'s side', () => {
-      expect(messageOf(sCls(statics, [{ name: 'x', expr: get('class', 'k') }],
-        [named('m', get('class', 'h')), named('n', call('class', 's')),
-          named('o', get('class', 'g')), named('p', call('class', 'h')),
+      expect(messageOf(sCls(statics, [{ name: 'x', expr: state('class', 'k') }],
+        [named('m', state('class', 'h')), named('n', call('class', 's')),
+          named('o', get('class', 'g')),
+          named('p', Call.of(state('class', 'h'), Call.CALL_METHOD, [])),
           named('q', get('class', 'name'))],
-        [named('f', get('C', 'k'))])))
+        [named('f', state('C', 'k'))])))
         .toBeNull();
     });
 
     test('passes the class\'s static code reaching it by name', () => {
       expect(messageOf(sCls({ ...statics,
-        staticMethods: [named('t', get('C', 'k'))] })))
+        staticMethods: [named('t', state('C', 'k'))] })))
         .toBeNull();
     });
 
@@ -460,7 +466,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('finds `class` in the class\'s static code', () => {
       expect(messageOf(sCls({ ...statics,
-        staticMethods: [named('t', get('class', 'k'))] })))
+        staticMethods: [named('t', state('class', 'k'))] })))
         .toBe('Cannot use `class.k` in the class\'s static code.');
     });
 
@@ -470,8 +476,34 @@ describe('ClassChecks.firstOf(), of static members', () => {
           + '`class.<name>`.');
     });
 
+    test.each([
+      ['a name no static member has', state('C', 'z'),
+        'Cannot use `C.z`: class `C` has no static variable or static '
+          + 'helper function `z`.'],
+      ['a getter\'s name, with no such static member', state('C', 'g'),
+        'Cannot use `C.g`: class `C` has no static variable or static '
+          + 'helper function `g`.']
+    ])('finds a `StaticRef` of %s', (label_unused, node, message) => {
+      expect(messageOf(sCls(statics, [], [named('m', node)]))).toBe(message);
+    });
+
+    test('finds a `StaticRef` its class\'s getter answers to', () => {
+      const withGetter = withVars([['g', lit(1)]], {
+        staticMethods: [named('get g', lit(2))] });
+
+      expect(messageOf(sCls(withGetter, [], [named('m', state('C', 'g'))])))
+        .toBe('Cannot use `C.g` as the class\'s static state: the class has '
+          + 'a getter of that name.');
+    });
+
+    test('finds a `StaticRef` outside its class\'s body', () => {
+      expect(messageOf(Block.of([state('C', 'k')], null, null, null, [],
+        [sCls(statics)])))
+        .toBe('Cannot use `C.k` outside its class\'s body.');
+    });
+
     test('finds a static variable named before it is assigned', () => {
-      expect(messageOf(sCls(withVars([['a', get('C', 'b')], ['b', lit(1)]]))))
+      expect(messageOf(sCls(withVars([['a', state('C', 'b')], ['b', lit(1)]]))))
         .toBe('Cannot use static variable `b` before it is assigned.');
     });
 
@@ -491,9 +523,9 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('leaves `class` in a class inside the class to that class', () => {
       const inner = Class.of('D', ...desugared([], null),
-        [named('g', get('class', 'j'))],
+        [named('g', state('class', 'j'))],
         [], null, false, null, withVars([['j', lit(1)]]), ref('Object'));
-      const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
+      const body  = Block.of([], state('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
     });
@@ -502,7 +534,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       const inner = Class.of('D', ...desugared([], null),
         [named('g', get('C', 'z'))], [], null, false, null, null,
         ref('Object'));
-      const body  = Block.of([], get('class', 'k'), null, null, [], [inner]);
+      const body  = Block.of([], state('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
     });

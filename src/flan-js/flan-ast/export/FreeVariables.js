@@ -15,6 +15,7 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
 /** @typedef {import('#x/Program').Program} Program */
+/** @typedef {import('#x/StaticRef').StaticRef} StaticRef */
 /** @typedef {import('#x/Super').Super} Super */
 /** @typedef {import('#x/SuperConstruct').SuperConstruct} SuperConstruct */
 /** @typedef {import('#x/Throw').Throw} Throw */
@@ -25,8 +26,8 @@ import { VarRef } from '#x/VarRef';
 
 /**
  * @typedef {Apply|Block|Call|Class|FlanFunction|If|Import|Intrinsics|IsVoid
- *   |Literal|Loop|Program|Super|SuperConstruct|Throw|Try|VarDef|VarRef
- *   |VarSet|VoidWrangler}
+ *   |Literal|Loop|Program|StaticRef|Super|SuperConstruct|Throw|Try|VarDef
+ *   |VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
@@ -254,6 +255,11 @@ export class FreeVariables {
         if (!this.#variables.has(node.name)) {
           this.#variables.set(node.name, node);
         }
+        break;
+      }
+
+      case 'staticRef': {
+        this.#add(node.target);
         break;
       }
 

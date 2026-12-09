@@ -58,11 +58,11 @@ import { Class } from '#x/Class';
  *   its superclass, whose value only evaluation says, so a call which
  *   reaches no method is an error only when it is made.
  *
- * So a getter the class defines wins over its state of the same name. Both
- * `ClassChecks` (which reports the rules of where `class` may be
- * written) and the translation to executable form (which
- * makes what reaches the state) resolve references here, so that they
- * agree.
+ * So a getter the class defines wins over its state of the same name. The
+ * parser resolves a class's references here once its body is parsed, and
+ * writes each which reaches the class's state as a `StaticRef` (see
+ * {@link #stateRefsOf}), so the AST says what each is; `ClassChecks` uses
+ * the same resolution for the rules of where `class` may be written.
  */
 export class ClassRefs {
   // @defaultConstructor
@@ -165,6 +165,48 @@ export class ClassRefs {
   }
 
   /**
+   * Makes the resolver of a class's references to itself, by the target of
+   * a call (or of a `StaticRef`): given the target node and the names
+   * declared around it within the part of the class's code it is in (see
+   * {@link #resolverOf}), it gives whether the target is `class` (rather
+   * than the class's name), or `null` if the target is no reference to this
+   * class: neither `class` (where no class inside this one, around whose
+   * code `this` is declared, makes it that class's) nor the class's name
+   * (where nothing declared hides it).
+   *
+   * @param {Class} node The class statement.
+   * @returns {(target: *, shadow: Readonly<Set<string>>) =>
+   *   ?{ viaKeyword: boolean }} The resolver.
+   */
+  static targetResolverOf(node) {
+    const name       = node.name;
+    // A member named like the class hides the class's name in its code.
+    const nameHidden = node.instanceVars.some((v) => v.name === name)
+      || node.instanceFuncs.some((f) => f.name === name)
+      || node.staticVars.some((v) => v.name === name)
+      || node.staticFuncs.some((f) => f.name === name);
+
+    return (target, shadow) => {
+      if (target.kind !== 'varRef') {
+        return null;
+      }
+
+      const targetName = target.name;
+
+      if (targetName === Class.KEYWORD) {
+        return (shadow.has(Class.THIS_NAME) || shadow.has(targetName))
+          ? null
+          : { viaKeyword: true };
+      } else if ((targetName === name) && !nameHidden
+          && !shadow.has(targetName)) {
+        return { viaKeyword: false };
+      }
+
+      return null;
+    };
+  }
+
+  /**
    * Makes the resolver of a class's references to itself: given a node of
    * the class's code, and the names declared around it within the part of
    * the class's code it is in (as a walk of the part from an empty set
@@ -178,41 +220,27 @@ export class ClassRefs {
    *   resolver.
    */
   static resolverOf(node) {
-    const name        = node.name;
     const cvars       = new Set(node.staticVars.map((v) => v.name));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
     const staticMeths = new Set(node.staticMethods.map((m) =>
       /** @type {string} */ (m.name)));
     const classMeths  = ClassRefs.classMethodNames();
-    // A member named like the class hides the class's name in its code.
-    const nameHidden  = node.instanceVars.some((v) => v.name === name)
-      || node.instanceFuncs.some((f) => f.name === name)
-      || cvars.has(name) || staticFuncs.has(name);
+    const targetOf    = ClassRefs.targetResolverOf(node);
 
     return (n, shadow) => {
-      if (((n.kind !== 'call') && (n.kind !== 'apply'))
-          || (n.target.kind !== 'varRef')) {
+      if ((n.kind !== 'call') && (n.kind !== 'apply')) {
         return null;
       }
 
-      const targetName = n.target.name;
-      let   viaKeyword;
+      const target = targetOf(n.target, shadow);
 
-      if (targetName === Class.KEYWORD) {
-        if (shadow.has(Class.THIS_NAME) || shadow.has(targetName)) {
-          return null;
-        }
-
-        viaKeyword = true;
-      } else if ((targetName === name) && !nameHidden
-          && !shadow.has(targetName)) {
-        viaKeyword = false;
-      } else {
+      if (target === null) {
         return null;
       }
 
-      const method = /** @type {string} */ (n.name);
+      const { viaKeyword } = target;
+      const method         = /** @type {string} */ (n.name);
 
       if (staticMeths.has(method) || classMeths.has(method)
           || method.startsWith(ClassRefs.#OPERATOR_PREFIX)) {

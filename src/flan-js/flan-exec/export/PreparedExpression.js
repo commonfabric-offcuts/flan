@@ -18,6 +18,7 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
 /** @typedef {import('@this/flan-ast').Throw} Throw */
+/** @typedef {import('@this/flan-ast').StaticRef} StaticRef */
 /** @typedef {import('@this/flan-ast').Super} Super */
 /** @typedef {import('@this/flan-ast').SuperConstruct} SuperConstruct */
 /** @typedef {import('@this/flan-ast').Try} Try */
@@ -42,7 +43,8 @@ export class PreparedExpression {
    * `FlanRuntime.prepareProgram()` rather than calling this directly.
    *
    * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
-   *   |Loop|FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct|Program}
+   *   |Loop|FlanFunction|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef
+   *   |Program}
    *   node The expression, an expression node; or the program, a `Program`
    *   whose body is an expression.
    * @param {Translator} translator What translates it, with the parameters

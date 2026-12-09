@@ -2,6 +2,18 @@ Changelog
 ==
 ## Unreleased
 
+* **Class-side references to static state are explicit in the AST**: the
+  parser, once a class's body is complete, writes a `class.x` or `C.x`
+  which reaches the class's static variable or static helper function as a
+  `core.flan.ast.StaticRef@1 { target, name }`, and a `class.h(...)` which
+  calls a static helper function as the call of `op ()` on one; the
+  translation no longer resolves calls on the class. A call on `class` or
+  the class's name in an AST given as data is the call it says; a
+  `StaticRef` there is checked as text is (``Cannot use `C.z`: class `C`
+  has no static variable or static helper function `z`.``, ``Cannot use
+  `C.g` as the class's static state: the class has a getter of that
+  name.``, ``Cannot use `C.k` outside its class's body.``).
+
 * **`super` has AST nodes of its own**: `super(<args>)` is a
   `core.flan.ast.SuperConstruct@1 { args, keywords? }`, with its arguments
   as an `Apply`'s, and the target of `super.<name>` and

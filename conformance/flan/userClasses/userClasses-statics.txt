@@ -164,10 +164,9 @@ fval1: #core.flan.ast.Program@1 {
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
-            expr: #core.flan.ast.Call@1 {
+            expr: #core.flan.ast.StaticRef@1 {
               target: #core.flan.ast.VarRef@1 { name: @class },
-              name: @"get k",
-              args: []
+              name: @k
             }
           }
         ]
@@ -215,10 +214,9 @@ fval1: #core.flan.ast.Program@1 {
           #core.flan.ast.Function@1 {
             name: @get,
             params: [],
-            expr: #core.flan.ast.Call@1 {
+            expr: #core.flan.ast.StaticRef@1 {
               target: #core.flan.ast.VarRef@1 { name: @class },
-              name: @"get k",
-              args: []
+              name: @k
             }
           }
         ]
@@ -301,6 +299,103 @@ fval1: #core.flan.ast.Program@1 {
       }
     ],
     statements: []
+  }
+}
+--
+
+staticRefUnknown.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
+        staticVars: [ { name: @k } ],
+        staticConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
+            ]
+          }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @get,
+            params: [],
+            expr: #core.flan.ast.StaticRef@1 {
+              target: #core.flan.ast.VarRef@1 { name: @P },
+              name: @z
+            }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+staticRefGetter.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
+        staticVars: [ { name: @k } ],
+        staticConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
+            ]
+          }
+        },
+        staticMethods: [
+          #core.flan.ast.Function@1 { name: @"get k", params: [], expr: #core.flan.ast.Literal@1 { value: 1 } }
+        ],
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @get,
+            params: [],
+            expr: #core.flan.ast.StaticRef@1 {
+              target: #core.flan.ast.VarRef@1 { name: @P },
+              name: @k
+            }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+staticRefOutside.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
+        staticVars: [ { name: @k } ],
+        staticConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
+            ]
+          }
+        }
+      }
+    ],
+    statements: [
+      #core.flan.ast.StaticRef@1 { target: #core.flan.ast.VarRef@1 { name: @P }, name: @k }
+    ]
   }
 }
 --
@@ -1156,6 +1251,34 @@ exit 1
 
 $ flan sideRefUnknown.fval1
 --
+
+#
+# A `StaticRef` (what the parser writes for `class.<name>` or `<C>.<name>`
+# which reaches the class's private state) given as data is checked as text
+# is: it names a static variable or static helper function of its class,
+# one no getter of the class answers to, and stands in the class's body.
+#
+
+$ flan staticRefUnknown.fval1
+--
+stderr:
+staticRefUnknown.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `P.z`: class `P` has no static variable or static helper function `z`.
+--
+exit 1
+
+$ flan staticRefGetter.fval1
+--
+stderr:
+staticRefGetter.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `P.k` as the class's static state: the class has a getter of that name.
+--
+exit 1
+
+$ flan staticRefOutside.fval1
+--
+stderr:
+staticRefOutside.fval1: At `body.statements[0]`: Cannot use `P.k` outside its class's body.
+--
+exit 1
 
 $ flan staticBlocks.fval1
 4

@@ -437,6 +437,10 @@ export class IgnoredResults {
         return visit(node.expr, null, scope, 'expr');
       }
 
+      case 'staticRef': {
+        return visit(node.target, null, scope, 'target');
+      }
+
       case 'superConstruct': {
         return visit(node.args, null, scope, 'args')
           ?? ((node.keywords === null)

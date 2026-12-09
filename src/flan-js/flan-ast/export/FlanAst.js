@@ -13,6 +13,7 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { Program } from '#x/Program';
+import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
 import { SuperConstruct } from '#x/SuperConstruct';
 import { Throw } from '#x/Throw';
@@ -150,6 +151,27 @@ export class FlanAst {
   }
 
   /**
+   * Makes a tree like a given one, with some of its nodes replaced: depth
+   * first, each node is given to `replace`, which gives its replacement (it
+   * may call the walk itself, given as its second argument, on the nodes
+   * inside the one it replaces), or `null` to keep the node, with the nodes
+   * inside it walked the same way. Each node is made anew (keeping its span),
+   * so use this only where something is to be replaced.
+   *
+   * @template {FlanNode} T
+   * @param {T} node The tree's root.
+   * @param {(node: FlanNode, walk: (node: FlanNode) => FlanNode)
+   *   => ?FlanNode} replace Gives a node's replacement, or `null`.
+   * @returns {T} The new tree.
+   */
+  static rewritten(node, replace) {
+    const walk = (/** @type {FlanNode} */ n) =>
+      replace(n, walk) ?? FlanAst.#rebuild(n, walk, n.span ?? null);
+
+    return /** @type {T} */ (walk(node));
+  }
+
+  /**
    * Makes a node like a given one, with the nodes inside it mapped by a
    * function and with a given span of its own.
    *
@@ -268,6 +290,11 @@ export class FlanAst {
 
       case 'literal': {
         return Literal.of(node.value, span);
+      }
+
+      case 'staticRef': {
+        return StaticRef.of(/** @type {*} */ (map(node.target)), node.name,
+          span);
       }
 
       case 'super': {
