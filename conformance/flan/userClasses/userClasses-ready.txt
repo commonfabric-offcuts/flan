@@ -124,3 +124,22 @@ new O(4).get()
 $ fvi --no-read --load-from=members.flan --write-format=compact
 12
 --
+
+# A member class's superclass expression is constructor code (or, for a
+# static member class, static code), so it may use `this`, but not the
+# object until it is ready.
+
+$ flan --eval 'class O { class I extends (this.objectReady ? Array : Object) {}; public i() => I }; => new O().i().superclass.name'
+@Object
+--
+
+$ flan --eval 'class O { class I extends this.m() {}; public m() => Object }; new O()'
+--
+stderr:
+program:1:27-34: Cannot use an object of class `O` before its construction is complete.
+--
+exit 1
+
+$ flan --eval 'class O { static class S extends ((this == O) ? Object : Array) {}; static public s() => S }; => O.s().superclass.name'
+@Object
+--
