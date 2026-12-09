@@ -208,8 +208,12 @@ second link a `void` operand, which is an error.
 Open:
 
 * Whether Flan should have an opt-in form of void contagion at all, and
-  how it is written: for example, a marker that makes one postfix chain
-  contagious, so that a missing `a` in `x[a][b]` gives `void` for the
-  whole chain and `?? d` gives `d`.
+  how it is written. The current thinking is a marked form of
+  parentheses meaning "void contagion within", for example (not a settled
+  spelling) `?(foo(x, y, z))`: inside it, a `void` anywhere moots the whole
+  parenthesized expression, which produces `void`. So `?(x[a][b]) ?? d`
+  would give `d` for a missing `a` too. Much is left to define, notably
+  the inner boundaries where the contagion loses force (nested functions,
+  and likely blocks, among others).
 * Whether the lenient lookup should get its own spelling (`?[`), instead
   of or as well as depending on the position it is written in.
