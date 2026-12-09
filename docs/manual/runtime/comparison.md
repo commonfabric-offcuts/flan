@@ -42,12 +42,12 @@ program:1:12-18: Cannot compare values of different types: `int`, `float`.
 
 ## The inter-type equality comparisons
 
-* <code><i>a</i> :==: <i>b</i></code>, which is <code>intrinsics."infix
-  :==:"(<i>a</i>, <i>b</i>)</code> -- `true` if the two values are equal, and
-  `false` if not.
-* <code><i>a</i> :!=: <i>b</i></code>, which is <code>intrinsics."infix
-  :!=:"(<i>a</i>, <i>b</i>)</code> -- `false` if the two values are equal, and
-  `true` if not. It is the opposite of `:==:` for every pair.
+* `intrinsics."infix :==:"(a :: Any, b :: Any) :: Boolean` -- What
+  <code><i>a</i> :==: <i>b</i></code> calls: `true` if the two values are equal,
+  and `false` if not.
+* `intrinsics."infix :!=:"(a :: Any, b :: Any) :: Boolean` -- What
+  <code><i>a</i> :!=: <i>b</i></code> calls: `false` if the two values are
+  equal, and `true` if not. It is the opposite of `:==:` for every pair.
 
 ```
 $ fvi --no-read --write-format=compact '[1, "a"] :==: [1, "a"]; 1 :==: 2; 1 :!=: 2'
@@ -135,22 +135,20 @@ false
 Each says how its two operands stand in the
 [order](../data-model/README.md#order) of all values:
 
-* <code><i>a</i> :&lt;=>: <i>b</i></code>, which is <code>intrinsics."infix
-  :&lt;=>:"(<i>a</i>, <i>b</i>)</code> -- The **trinary compare**: the symbol
-  `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"` if _a_
-  is after _b_.
-* <code><i>a</i> :&lt;: <i>b</i></code>, which is <code>intrinsics."infix
-  :&lt;:"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is before _b_, and `false`
-  if not.
-* <code><i>a</i> :&lt;=: <i>b</i></code>, which is <code>intrinsics."infix
-  :&lt;=:"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is before _b_ or equal to
-  it, and `false` if not.
-* <code><i>a</i> :>: <i>b</i></code>, which is <code>intrinsics."infix
-  :>:"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is after _b_, and `false` if
-  not.
-* <code><i>a</i> :>=: <i>b</i></code>, which is <code>intrinsics."infix
-  :>=:"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is after _b_ or equal to it,
-  and `false` if not.
+* `intrinsics."infix :<=>:"(a :: Any, b :: Any) :: Symbol` -- What
+  <code><i>a</i> :&lt;=>: <i>b</i></code> calls: the **trinary compare**: the
+  symbol `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"`
+  if _a_ is after _b_.
+* `intrinsics."infix :<:"(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
+  :&lt;: <i>b</i></code> calls: `true` if _a_ is before _b_, and `false` if not.
+* `intrinsics."infix :<=:"(a :: Any, b :: Any) :: Boolean` -- What
+  <code><i>a</i> :&lt;=: <i>b</i></code> calls: `true` if _a_ is before _b_ or
+  equal to it, and `false` if not.
+* `intrinsics."infix :>:"(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
+  :>: <i>b</i></code> calls: `true` if _a_ is after _b_, and `false` if not.
+* `intrinsics."infix :>=:"(a :: Any, b :: Any) :: Boolean` -- What
+  <code><i>a</i> :>=: <i>b</i></code> calls: `true` if _a_ is after _b_ or equal
+  to it, and `false` if not.
 
 ```
 $ fvi --no-read --write-format=compact '1 :<=>: 2; 2 :<=>: 2; 3 :<=>: 2'
@@ -259,37 +257,35 @@ program:1:1-15: Cannot call `."op :<:"()` on a value of type `int`.
 
 ## The intra-type comparisons
 
-* <code><i>a</i> == <i>b</i></code>, which is <code>intrinsics."infix
-  =="(<i>a</i>, <i>b</i>)</code> -- `true` if the two values, which must be of
-  one type, are [equal by the intra-type
+* `intrinsics."infix =="(a :: Any, b :: Any) :: Boolean` -- What
+  <code><i>a</i> == <i>b</i></code> calls: `true` if the two values, which must
+  be of one type, are [equal by the intra-type
   comparison](../data-model/README.md#the-intra-type-comparisons), and `false`
   if not.
-* <code><i>a</i> != <i>b</i></code>, which is <code>intrinsics."infix
-  !="(<i>a</i>, <i>b</i>)</code> -- The opposite of `==` for two values which
-  can be compared, and the error `==` is for two which cannot.
+* `intrinsics."infix !="(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
+  != <i>b</i></code> calls: the opposite of `==` for two values which can be
+  compared, and the error `==` is for two which cannot.
 
 The other five say how two values of one type stand in the
 [intra-type order](../data-model/README.md#the-intra-type-comparisons), in
 which two values are equal, or one is before the other, or the two are
 unordered:
 
-* <code><i>a</i> &lt;=> <i>b</i></code>, which is <code>intrinsics."infix
-  &lt;=>"(<i>a</i>, <i>b</i>)</code> -- **The quaternary compare**: the symbol
-  `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"` if _a_
-  is after _b_; and [`void`](../flan/operators.md#the-void-wrangler) if the two
-  are unordered.
-* <code><i>a</i> &lt; <i>b</i></code>, which is <code>intrinsics."infix
-  &lt;"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is before _b_, and `false`
-  if not.
-* <code><i>a</i> &lt;= <i>b</i></code>, which is <code>intrinsics."infix
-  &lt;="(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is before _b_ or the two
-  are equal, and `false` if not.
-* <code><i>a</i> > <i>b</i></code>, which is
-  <code>intrinsics."infix >"(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is
-  after _b_, and `false` if not.
-* <code><i>a</i> >= <i>b</i></code>, which is
-  <code>intrinsics."infix >="(<i>a</i>, <i>b</i>)</code> -- `true` if _a_ is
-  after _b_ or the two are equal, and `false` if not.
+* `intrinsics."infix <=>"(a :: Any, b :: Any) :: Symbol | void` -- What
+  <code><i>a</i> &lt;=> <i>b</i></code> calls: **the quaternary compare**: the
+  symbol `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"`
+  if _a_ is after _b_; and [`void`](../flan/operators.md#the-void-wrangler) if
+  the two are unordered.
+* `intrinsics."infix <"(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
+  &lt; <i>b</i></code> calls: `true` if _a_ is before _b_, and `false` if not.
+* `intrinsics."infix <="(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
+  &lt;= <i>b</i></code> calls: `true` if _a_ is before _b_ or the two are equal,
+  and `false` if not.
+* `intrinsics."infix >"(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i> >
+  <i>b</i></code> calls: `true` if _a_ is after _b_, and `false` if not.
+* `intrinsics."infix >="(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
+  >= <i>b</i></code> calls: `true` if _a_ is after _b_ or the two are equal, and
+  `false` if not.
 
 The trinary compare `:<=>:` has three answers because the order of all
 values is total: of any two values, one is before the other or they are

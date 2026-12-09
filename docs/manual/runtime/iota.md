@@ -25,12 +25,12 @@ An `iota` is of the [class](./class.md) `Iota`, which is under `Object`,
 and has the [universal methods](../data-model/README.md#universal-methods)
 and these:
 
-* `.iota` -- The `iota` itself: an `iota` is its own identity.
-* `.sequence` -- The sequence number, an [`int`](../data-model/int.md): `0`
+* `.iota :: Iota` -- The `iota` itself: an `iota` is its own identity.
+* `.sequence :: Int` -- The sequence number: `0`
   or more for an `iota` a program made, counting up in the order they were
   made in the [vat](./README.md#vats), and negative for the `iota` of a
   built-in object.
-* `.name` -- The name, a [`string`](../data-model/string.md). For an `iota`
+* `.name :: String | void` -- The name. For an `iota`
   which has none, it [produces `void`](../flan/evaluation.md#producing-void).
 
 ```

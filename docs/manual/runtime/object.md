@@ -59,10 +59,10 @@ messages.
 
 ## Methods
 
-* `.class` -- The object's [class](./class.md), itself an object (as
+* `.class :: Class` -- The object's [class](./class.md), itself an object (as
   for any value: `.class` is one of the
   [universal methods](../data-model/README.md#universal-methods)).
-* `.iota` -- The object's [`iota`](./iota.md), which is its identity:
+* `.iota :: Iota` -- The object's [`iota`](./iota.md), which is its identity:
   `.iota.sequence` is the object's sequence number, and `.iota.name` its
   name.
 

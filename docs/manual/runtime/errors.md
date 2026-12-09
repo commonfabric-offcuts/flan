@@ -4,13 +4,13 @@ Runtime library: rendering errors
 `core:errors` holds the functions which render the parts of an
 [error](./error.md) as text, as a host reports an uncaught one:
 
-* <code>messageOf(<i>problem</i>)</code>: a problem's message, a `string`. For a
+* `messageOf(problem :: Pickle | Error) :: String`: a problem's message. For a
   system problem (tagged <code>core.problem.<i>Name</i>@1</code>, one the errors
   catalog has), the catalog's message, from its facts; for any other pickle, and
   for a system problem whose payload lacks a fact, its compact `debug` form.
   Given an `Error`, its problem's message.
-* <code>locationOf(<i>span</i>, <i>text</i>?)</code>: where a span is, a
-  `string`. With the source text, by lines and columns,
+* `locationOf(span :: Record, text? :: String) :: String | void`: where a
+  span is. With the source text, by lines and columns,
   <code><i>path</i>:<i>line</i>:<i>column</i></code>, then
   <code>-<i>column</i></code> (or <code>-<i>line</i>:<i>column</i></code>) for
   the span's last character if it is longer than one; without it, by code

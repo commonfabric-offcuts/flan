@@ -52,28 +52,31 @@ takes one, `array` takes any number, `interpolate` takes one or more, and
 each argument must be a value. A call with another number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
-* `."infix :==:"()`, `."infix :!=:"()` -- The
+* `."infix :==:"(a :: Any, b :: Any) :: Boolean`, `."infix :!=:"(a :: Any, b
+  :: Any) :: Boolean` -- The
   [inter-type equality comparisons](./comparison.md#the-inter-type-equality-comparisons),
   which `:==:` and `:!=:` call.
-* `."infix :<=>:"()`, `."infix :<:"()`, `."infix :<=:"()`, `."infix :>:"()`,
-  `."infix :>=:"()` -- The
+* `."infix :<=>:"(a :: Any, b :: Any) :: Symbol`, `."infix :<:"(a :: Any, b
+  :: Any) :: Boolean`, and likewise `."infix :<=:"`, `."infix :>:"`, and
+  `."infix :>=:"`, each `:: Boolean` -- The
   [inter-type ordering comparisons](./comparison.md#the-inter-type-ordering-comparisons),
   which `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call.
-* `."infix =="()`, `."infix !="()`, `."infix <=>"()`, `."infix <"()`,
-  `."infix <="()`, `."infix >"()`, `."infix >="()` -- The
+* `."infix =="(a :: Any, b :: Any) :: Boolean`, `."infix <=>"(a :: Any, b ::
+  Any) :: Symbol | void`, and likewise `."infix !="`, `."infix <"`, `."infix
+  <="`, `."infix >"`, and `."infix >="`, each `:: Boolean` -- The
   [intra-type comparisons](./comparison.md#the-intra-type-comparisons),
   which `==`, `!=`, `<=>`, `<`, `<=`, `>`, and `>=` call.
-* `."infix +"()`, `."infix -"()`, `."infix *"()`, `."infix /"()`,
-  `."infix %"()`, `."infix **"()` -- The
+* `."infix +"(a :: Any, b :: Any) :: Any`, and likewise `."infix -"`,
+  `."infix *"`, `."infix /"`, `."infix %"`, and `."infix **"` -- The
   [arithmetic operators](../flan/operators.md#arithmetic-operators)' methods:
   each calls the first argument's method `op +` (or `op -`, `op *`, `op /`,
   `op %`, `op **`) with the second, so `intrinsics."infix -"(9, 4)` is `5`.
-* `."infix <<"()`, `."infix >>"()`, `."infix &"()`, `."infix ^"()`,
-  `."infix |"()` -- The
+* `."infix <<"(a :: Any, b :: Any) :: Any`, and likewise `."infix >>"`,
+  `."infix &"`, `."infix ^"`, and `."infix |"` -- The
   [bitwise operators](../flan/operators.md#bitwise-operators)' methods: each
   calls the first argument's method `op <<` (or `op >>`, `op &`, `op ^`,
   `op |`) with the second, so `intrinsics."infix &"(6, 3)` is `2`.
-* `."infix as"()` -- The
+* `."infix as"(value :: Any, class :: Class) :: Any` -- The
   [coercion operator](../flan/operators.md#the-coercion-operator-as)'s method,
   which `as` calls: its first argument converted to its second, a class (a
   data type's class standing for its type). A value which is already an
@@ -85,7 +88,7 @@ each argument must be a value. A call with another number of arguments is a
   either, or an answer not an instance of the class, it is a runtime error,
   as is a second argument which is not a class. So
   `intrinsics."infix as"(4.0, Int)` is `4`.
-* `."infix instanceof"()` -- The
+* `."infix instanceof"(value :: Any, class :: Class) :: Boolean` -- The
   [instance-test
   operator](../flan/operators.md#the-instance-test-operator-instanceof)'s
   method, which `instanceof` calls: whether its first argument is an
@@ -93,7 +96,8 @@ each argument must be a value. A call with another number of arguments is a
   `op instanceof from` says, given the first. A second argument which is
   not a class is a runtime error. So
   `intrinsics."infix instanceof"(1, Value)` is `true`.
-* `.interpolate()` -- The text of a
+* `.interpolate(pieces :: [...String], ...holes :: [...Record]) :: String` --
+  The text of a
   [template](../flan/templates.md#templates), which a template calls: its
   first argument is an array of the template's literal pieces, each a
   `string`, and the rest are its holes, one fewer than the pieces, each a
@@ -105,27 +109,29 @@ each argument must be a value. A call with another number of arguments is a
   `intrinsics.interpolate(["a", "b"], { value: 1 })` is `"a1b"`. A hole
   which cannot be rendered, or arguments of another shape, are a runtime
   error, about the argument at fault.
-* `.pickle()` -- [Makes a pickle](../data-model/pickle.md#the-method-pickle)
-  from a tag and a payload, which a pickle literal with an expression in
-  it calls.
-* `.array()` -- Makes a dense [array](../data-model/array.md) of its
-  arguments, in order: `intrinsics.array(1, "a")` is `[1, "a"]`, and
-  `intrinsics.array()` is `[]`. An
-  [argument spread](../flan/expressions.md#expressions) stands for its
-  elements, as in any call.
-* `.emptyArray()` -- Makes an [array](../data-model/array.md) of the given
-  length, an `int` from `0` through the
+* `.pickle(tag :: Symbol, payload :: Any) :: Pickle` -- [Makes a
+  pickle](../data-model/pickle.md#the-method-pickle) from a tag and a payload,
+  which a pickle literal with an expression in it calls.
+* `.array(...items :: [...Any]) :: Array` -- Makes a dense
+  [array](../data-model/array.md) of its arguments, in order:
+  `intrinsics.array(1, "a")` is `[1, "a"]`, and `intrinsics.array()` is `[]`. An
+  [argument spread](../flan/expressions.md#expressions) stands for its elements,
+  as in any call.
+* `.emptyArray(length :: Int) :: Array` -- Makes an
+  [array](../data-model/array.md) of the given length, from `0` through the
   [longest an array may be](../limits.md#sizes), every element of which is
   a hole: `intrinsics.emptyArray(3)` is `[void * 3]`. A length of another
   type, a negative one, or one past the limit is a
   [runtime error](../flan/errors.md#runtime-error-catalog).
-* `.record()` -- Makes a [record](../data-model/record.md) from pairs of a
-  key (a `symbol`, or a `string` naming the key) and its value, a later pair
-  winning over an earlier one of the same key: `intrinsics.record(@a, 1)` is
-  `{ a: 1 }`, and `intrinsics.record()` is `{}`. It is the record method
+* `.record(...pairs :: [...Any]) :: Record` -- Makes a
+  [record](../data-model/record.md) from pairs of a key (a `symbol`, or a
+  `string` naming the key) and its value, a later pair winning over an earlier
+  one of the same key: `intrinsics.record(@a, 1)` is `{ a: 1 }`, and
+  `intrinsics.record()` is `{}`. It is the record method
   [`.with()`](../data-model/record.md#methods) of an empty record.
-* `.Any`, `.Array`, `.Breaker`, `.Class`, `.FileSystem`, `.Function`,
-  `.InputStream`, `.Intrinsics`, `.OutputStream`, `.Record`, `.Terminal` --
+* `.Any :: Class`, and likewise `.Array`, `.Breaker`, `.Class`, `.FileSystem`,
+  `.Function`, `.InputStream`, `.Intrinsics`, `.OutputStream`, `.Record`, and
+  `.Terminal` --
   The [classes](./class.md) of those names, for the forms that parsing
   generates (the spreads convert with `.Array` and `.Record`). A program reaches them through
   [`core:base`](./imports.md#core) instead (`Function` and so on).

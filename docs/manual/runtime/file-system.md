@@ -20,15 +20,14 @@ Its [class](./class.md), which `.class` yields, is `FileSystem`.
 
 Besides [an object's](./object.md#methods):
 
-* <code>.openRead(<i>path</i>)</code> -- Opens the file at a path to read, as an
-  [input stream](./streams.md#input-streams).
-* <code>.openWrite(<i>path</i>)</code>, <code>.openWrite(<i>path</i>, append:
-  <i>boolean</i>)</code> -- Opens the file at a path to write, as an [output
+* `.openRead(path :: String) :: InputStream` -- Opens the file at a path to
+  read, as an [input stream](./streams.md#input-streams).
+* `.openWrite(path :: String, append: ?append :: Boolean) :: OutputStream` --
+  Opens the file at a path to write, as an [output
   stream](./streams.md): emptying it first, or, with the [keyword
   argument](../flan/functions.md#keyword-arguments)
   `append: true`, adding to its end. A file which is not there is created.
-  `append`, which may be left out (as `false`), must be a `boolean`;
-  another type, or another keyword, is a
+  `append` may be left out (as `false`); another type, or another keyword, is a
   [runtime error](../flan/errors.md#runtime-error-catalog).
 
 A path is a `string`, which the evaluating context resolves, as relative to
