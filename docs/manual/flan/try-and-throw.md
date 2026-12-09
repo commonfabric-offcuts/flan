@@ -40,6 +40,9 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   the run is ending, as little of the program as possible runs. The limits
   themselves are values a program can read:
   `core:implementation`'s [`limits`](../runtime/implementation.md).
+* **A use of an object before it is ready ends the run** the same way: a
+  call of a method of an object of a user-defined class before `new` has
+  returned it (see [readiness](./classes.md#readiness)).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
   captured at the `throw`. Anything else is a runtime error.
@@ -136,8 +139,8 @@ hashing, such as a value JSON cannot write
 a call raises as the program runs, as a data format's `parse` or `read` does
 (`core.problem.NotWellFormed@1 { format?, message, path?, line?, column? }`)
 (the [errors catalog](./errors.md#runtime-errors) names each one's problem).
-The errors past the implementation's limits pass through every `try`, by
-design (above), and so do a program's own syntax errors, which arise before
+The errors past the implementation's limits, and the use of an object
+before it is ready, pass through every `try`, by design (above), and so do a program's own syntax errors, which arise before
 it runs.
 
 ## Errors

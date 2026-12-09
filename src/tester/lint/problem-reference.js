@@ -167,8 +167,8 @@ function referenceLines(ProblemCatalog, ProblemDocs) {
 
     if (ProblemCatalog.endsRun(name)) {
       lines.push('');
-      lines.push(...wrap('It ends the run (see [errors past the '
-        + 'limits](#errors-past-the-limits)).', '', ''));
+      lines.push(...wrap('It ends the run (see [errors which end the '
+        + 'run](#errors-which-end-the-run)).', '', ''));
     }
   }
 

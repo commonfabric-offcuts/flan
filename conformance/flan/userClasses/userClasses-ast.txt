@@ -491,12 +491,10 @@ unassigned.fval1: At `body.funcs[0]`: Instance variable `x` has no initializer, 
 --
 exit 1
 
+# An initializer may use `this`, as in text (see `userClasses-ready.txt`).
+
 $ flan thisInit.fval1
 --
-stderr:
-thisInit.fval1: At `body.funcs[0].instanceConstructor.expr.statements[1].expr`: Cannot use `this` in a constructor.
---
-exit 1
 
 $ flan methodAssigns.fval1
 --

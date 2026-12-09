@@ -145,7 +145,7 @@ Past a bound, where the size is known before the work is done, the value or text
 is an error of its own, as each entry below states; so are text nested past the
 limit on nesting, a value nested too deep to write, and values nested too deep
 to compare. Each such error ends the run: no `try` catches it (see [errors past
-the limits](./flan/errors.md#errors-past-the-limits)). Otherwise the engine's
+the limits](./flan/errors.md#errors-which-end-the-run)). Otherwise the engine's
 own error may surface, as the engine reports it, and how it looks is not part of
 what is promised: past the other bounds on nesting depth, or where the engine
 reaches a bound of its own first (as the entries below say), `fvi` ends with the

@@ -1,4 +1,5 @@
-import { FlanArgError, FlanInternalError } from '@this/error';
+import { FlanArgError, FlanInternalError, FlanRuntimeError }
+  from '@this/error';
 
 import { FabricClass } from '#x/FabricClass';
 import { FabricObject } from '#x/FabricObject';
@@ -19,6 +20,124 @@ import { FabricObject } from '#x/FabricObject';
  */
 
 /**
+ * @typedef {{
+ *   methodElseNull: (name: string) => ?FabricFunction,
+ *   superMethodElseNull: (superclass: FabricClass, name: string)
+ *     => ?FabricFunction
+ * }} MethodTable
+ * An object's method table (see `FabricUserObject`): how its methods, and
+ * those `super.<name>` calls, are found.
+ */
+
+/**
+ * The method table of an object which is ready: its own methods, and its
+ * parts' for `super.<name>`.
+ */
+class OwnTable {
+  /** @type {ReadonlyMap<string, FabricFunction>} The methods, by name. */
+  #methods;
+
+  /** @type {?ReadonlyArray<ObjectLevel>} The parts, or `null` for one. */
+  #levels;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {ReadonlyMap<string, FabricFunction>} methods The methods, by
+   *   name, flattened, each bound to the object.
+   * @param {?ReadonlyArray<ObjectLevel>} levels The object's parts, or
+   *   `null` for an object of a class with no class of a class statement
+   *   over it.
+   */
+  constructor(methods, levels) {
+    this.#methods = methods;
+    this.#levels  = levels;
+    Object.freeze(this);
+  }
+
+  /**
+   * Gets a method, by name.
+   *
+   * @param {string} name The method's name.
+   * @returns {?FabricFunction} The method, or `null` if there is none.
+   */
+  methodElseNull(name) {
+    return this.#methods.get(name) ?? null;
+  }
+
+  /**
+   * Gets the method `super.<name>` calls: that of the superclass's part
+   * which defines the method, as the superclass's method table says.
+   *
+   * @param {FabricClass} superclass The superclass.
+   * @param {string} name The method's name.
+   * @returns {?FabricFunction} The method, or `null` if there is none.
+   */
+  superMethodElseNull(superclass, name) {
+    const levels  = this.#levels;
+    const definer = /** @type {*} */ (superclass).methodTable?.get(name);
+
+    if ((levels === null) || (definer === undefined)) {
+      // `Object`, or no such method.
+      return null;
+    }
+
+    for (const level of levels) {
+      if (level.cls === definer) {
+        return level.methods.get(name) ?? null;
+      }
+    }
+
+    return null;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}
+
+/**
+ * The method table of an object which is not ready, one per class: every
+ * lookup raises the error which ends the run.
+ */
+class NotReadyTable {
+  /** @type {string} The class's name. */
+  #className;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string} className The class's name.
+   */
+  constructor(className) {
+    this.#className = className;
+    Object.freeze(this);
+  }
+
+  /**
+   * Raises the error for a use of an object which is not ready.
+   *
+   * @returns {never} Never: it throws.
+   */
+  methodElseNull() {
+    throw FlanRuntimeError.objectNotReady(this.#className);
+  }
+
+  /**
+   * Raises the error for a use of an object which is not ready.
+   *
+   * @returns {never} Never: it throws.
+   */
+  superMethodElseNull() {
+    throw FlanRuntimeError.objectNotReady(this.#className);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}
+
+/**
  * An object of a class defined by a program's class statement (see the
  * manual's page on Flan classes): an object, compared by identity as every
  * object is, whose class is its `FabricUserClass`, whose state is its
@@ -31,6 +150,18 @@ import { FabricObject } from '#x/FabricObject';
  * part of each such class (see `FabricUserClass`), whose slots and methods
  * it keeps, for `super.<name>` (a call of a class's method in its own part)
  * and for tools; its own methods are flattened from them.
+ *
+ * An object is **ready** once its construction is complete, when `new`
+ * returns it (see {@link #markReady}); until then, looking up any of its
+ * methods, `super.<name>`'s included, raises the error which ends the run
+ * (see the manual's classes page, "Readiness"). The lookups go through the
+ * object's current method table: until it is ready, a table every lookup in
+ * which raises that error, one per class; once ready, the object's own. So
+ * readiness costs one field write per object, and no check per call. The
+ * methods every value has (`get class`, the comparisons, and the like) are
+ * the JS class's own members, found before the table, so a reference to an
+ * object which is not ready may still be compared, hashed, and asked its
+ * class.
  */
 export class FabricUserObject extends FabricObject {
   /** @type {FabricUserClass} The class. */
@@ -39,9 +170,6 @@ export class FabricUserObject extends FabricObject {
   /** @type {?ReadonlyMap<string, Slot>} The slots, by name, once set. */
   #slots = null;
 
-  /** @type {?ReadonlyMap<string, FabricFunction>} The methods, once set. */
-  #methods = null;
-
   /**
    * @type {?ReadonlyArray<ObjectLevel>} The parts of the object, one per
    * class from the topmost one defined by a class statement down to its
@@ -49,6 +177,16 @@ export class FabricUserObject extends FabricObject {
    * it.
    */
   #levels = null;
+
+  /**
+   * @type {MethodTable} The object's current method table: the class's
+   * not-ready one until the object is ready, then its own (see the class's
+   * doc).
+   */
+  #table;
+
+  /** @type {?MethodTable} The object's own method table, once set up. */
+  #ownTable = null;
 
   /**
    * Constructs an instance, without its slots or methods, which its
@@ -64,6 +202,7 @@ export class FabricUserObject extends FabricObject {
 
     super(iota);
     this.#class = cls;
+    this.#table = FabricUserObject.#notReadyTableFor(cls);
   }
 
   //
@@ -121,46 +260,59 @@ export class FabricUserObject extends FabricObject {
   }
 
   /**
-   * Gets the method of one of the object's parts (see the class's doc), by
-   * the class whose part it is and the method's name: what `super.<name>`
-   * calls.
+   * @override
+   * @returns {boolean} Whether the object is ready: whether its construction
+   * is complete (see the class's doc).
+   */
+  get objectReady() {
+    return this.#table === this.#ownTable;
+  }
+
+  /**
+   * Gets the method `super.<name>` calls on the object, by the superclass
+   * of the class whose code makes the call, and the method's name: the
+   * method of the superclass's part which defines it (see the class's doc).
+   * Raises the error which ends the run if the object is not ready.
    *
-   * @param {FabricUserClass} cls The class whose part it is.
+   * @param {FabricClass} superclass The superclass.
    * @param {string} name The method's name.
    * @returns {?FabricFunction} The method, bound to this object, or `null`
    *   if there is none.
    */
-  levelMethodElseNull(cls, name) {
-    const levels = this.#levels;
-
-    if (levels === null) {
-      return (cls === this.#class) ? this.methodElseNull(name) : null;
-    }
-
-    for (const level of levels) {
-      if (level.cls === cls) {
-        return level.methods.get(name) ?? null;
-      }
-    }
-
-    return null;
+  superMethodElseNull(superclass, name) {
+    return this.#table.superMethodElseNull(superclass, name);
   }
 
   /**
-   * Gets one of the object's methods, by name.
+   * Gets one of the object's methods, by name. Raises the error which ends
+   * the run if the object is not ready.
    *
    * @param {string} name The method's name.
    * @returns {?FabricFunction} The method, bound to this object, or `null`
    *   if the class has none of the name.
    */
   methodElseNull(name) {
-    return this.#methods?.get(name) ?? null;
+    return this.#table.methodElseNull(name);
+  }
+
+  /**
+   * Marks the object ready, once its construction is complete (as `new`
+   * returns it): its own method table replaces the not-ready one.
+   */
+  markReady() {
+    const own = this.#ownTable;
+
+    if (own === null) {
+      throw FlanInternalError.unexpectedState('object not set up');
+    }
+
+    this.#table = own;
   }
 
   /**
    * Gives the object its slots and its methods, once, as its construction
-   * makes them (before its constructor runs, so that a method called from
-   * it, once `this` may be used, is found).
+   * makes them (before its constructor runs). The methods are found only
+   * once the object is ready (see {@link #markReady}).
    *
    * @param {ReadonlyMap<string, Slot>} slots The slots, by name.
    * @param {ReadonlyMap<string, FabricFunction>} methods The methods, by
@@ -175,9 +327,9 @@ export class FabricUserObject extends FabricObject {
       throw FlanInternalError.unexpectedState('object already set up');
     }
 
-    this.#slots   = slots;
-    this.#methods = methods;
-    this.#levels  = levels;
+    this.#slots    = slots;
+    this.#levels   = levels;
+    this.#ownTable = new OwnTable(methods, levels);
   }
 
   /**
@@ -199,6 +351,30 @@ export class FabricUserObject extends FabricObject {
    * object names its own (see {@link #className}).
    */
   static CLASS_NAME = 'Object';
+
+  /**
+   * @type {WeakMap<FabricUserClass, MethodTable>} The not-ready method table
+   * of each class, made as its first object is.
+   */
+  static #notReadyTables = new WeakMap();
+
+  /**
+   * Gets a class's not-ready method table (see the class's doc).
+   *
+   * @param {FabricUserClass} cls The class.
+   * @returns {MethodTable} The table.
+   */
+  static #notReadyTableFor(cls) {
+    /** @type {MethodTable|undefined} */
+    let table = FabricUserObject.#notReadyTables.get(cls);
+
+    if (table === undefined) {
+      table = new NotReadyTable(cls.classNameString);
+      FabricUserObject.#notReadyTables.set(cls, table);
+    }
+
+    return table;
+  }
 
   static {
     Object.freeze(this);

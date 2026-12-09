@@ -988,13 +988,13 @@ export class ClassChecks {
    * path, by a statement of the body (as an instance variable is assigned);
    * and what runs as it is made, its superclass expression and its static
    * constructor, as constructor code. Its superclass expression may be
-   * the name of a member class made before it, and nothing more. Its own
-   * static members are named in its static constructor as the outer class's
-   * members are in the constructor's code: its static variables, once
-   * assigned, may be read; its static helpers, its `this`, and the member
-   * class itself may not be used, so that none of its code runs before the
-   * object is made. (The rest of its code runs only once the object is made:
-   * no code which runs before may reach it.)
+   * the name of a member class made before it at any time (making a
+   * subclass runs none of its superclass's code). Its own static members
+   * are named in its static constructor as the outer class's members are in
+   * the constructor's code: its static variables, once assigned, may be
+   * read; its static helpers, and the member class itself, whose code reads
+   * the object's instance variables, may be used once every other instance
+   * variable is assigned.
    *
    * @param {*} node The assignment, a `VarSet`.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
@@ -1040,7 +1040,8 @@ export class ClassChecks {
         };
       }
     } else {
-      const found = ClassChecks.#uses(sup, supAt, state, context, here, true);
+      const found = ClassChecks.#uses(sup, supAt, state,
+        { ...context, making: name }, here, true);
 
       if (found !== null) {
         return found;
@@ -1052,6 +1053,7 @@ export class ClassChecks {
         [f.name, `static ${ClassChecks.#memberWordOf(f)}`])));
     const inner   = {
       ...context,
+      making:  name,
       helpers: new Map([...context.helpers, ...own]),
       shadow:  new Set([...context.shadow,
         ...cls.staticVars.map((/** @type {*} */ v) => v.name)])
@@ -1111,10 +1113,11 @@ export class ClassChecks {
   /**
    * Checks what part of a constructor uses, given what is assigned before
    * it: that it reads no instance variable not yet assigned; that it uses
-   * no `this`, helper function, or `super.<name>` (each of which reaches
-   * the object, which no code reaches until `new` returns it), but in the
-   * static constructor, whose `this` is the class; and (if it may not
-   * assign) that it assigns none.
+   * no helper function or member class (whose code reads the instance
+   * variables) until every instance variable is assigned; and (if it may
+   * not assign) that it assigns none. `this` and `super.<name>` may be
+   * used anywhere: a use of the object before it is ready is refused as the
+   * program runs (see the manual's classes page, "Readiness").
    *
    * @param {FlanNode} node The part.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
@@ -1167,15 +1170,6 @@ export class ClassChecks {
             span: n.span ?? where,
             path: at
           };
-        } else if (hasSuper && !isStatic
-            && ((n.kind === 'call') || (n.kind === 'apply'))
-            && ClassChecks.#isSuperRef(n.target, shadow)) {
-          return {
-            message: `Cannot use \`super.${IdentifierUtil.nameTextOf(
-              ClassChecks.#writtenNameOf(n))}\` in a constructor.`,
-            span: n.span ?? where,
-            path: at
-          };
         } else if ((targetOf !== null) && (n.kind === 'staticRef')) {
           // A read through a reference to the class (`<class>.<name>`).
           return ((targetOf(n.target, shadow) !== null)
@@ -1188,19 +1182,18 @@ export class ClassChecks {
 
         const name = n.name;
 
-        if ((name === Class.THIS_NAME) && !isStatic) {
-          return {
-            message: 'Cannot use `this` in a constructor.',
-            span: n.span ?? where,
-            path: at
-          };
-        } else if (helpers.has(name) && !isStatic) {
-          return {
-            message: `Cannot use ${helpers.get(name)} \`${name}\` in a `
-              + 'constructor.',
-            span: n.span ?? where,
-            path: at
-          };
+        if ((helpers.has(name) || (name === context.making)) && !isStatic) {
+          // Its code reads the instance variables, which may not be read
+          // before they are assigned.
+          return context.all.every((/** @type {string} */ v) =>
+            (v === context.making) || state.assigned.has(v))
+            ? null
+            : {
+              message: `Cannot use ${helpers.get(name) ?? 'member class'} `
+                + `\`${name}\` before every instance variable is assigned.`,
+              span: n.span ?? where,
+              path: at
+            };
         } else if (ivars.has(name) && !state.assigned.has(name)) {
           return unassigned(name, n, where, at);
         }
@@ -1292,23 +1285,6 @@ export class ClassChecks {
    */
   static #walk(node, path, shadow, outerSpan, visit) {
     return AstWalk.firstOf(node, path, shadow, outerSpan, visit);
-  }
-
-  /**
-   * Gets the name of a method a call names, as written after a `.`: a
-   * getter's without its `get `.
-   *
-   * @param {*} node The call, a `Call` or an `Apply`.
-   * @returns {string} The name.
-   */
-  static #writtenNameOf(node) {
-    const name = /** @type {string} */ (node.name);
-
-    return ((node.kind === 'call') && (node.args.length === 0)
-        && (node.keywords === null)
-        && name.startsWith(ClassChecks.#GETTER_PREFIX))
-      ? name.slice(ClassChecks.#GETTER_PREFIX.length)
-      : name;
   }
 
   /**

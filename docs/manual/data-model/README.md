@@ -618,7 +618,7 @@ itself. Written with no start (`[..end]`), a slice starts at `0`.
 
 ### Universal methods
 
-Every type has these seven. The methods `op ==` and `op <=>` of an array, a
+Every type has these eight. The methods `op ==` and `op <=>` of an array, a
 record, or a pickle compare each pair of parts as the methods `op :==:` and
 `op :<=>:` do; those of a `quant` compare its value by the value's own method
 of the same name.
@@ -648,6 +648,18 @@ what it does, as its methods: for a value of a data type, its type's class
 (`Int` for an `int`, and so on; `Pickle` for every pickle, whatever its tag),
 and for an `iota`, `Iota`. A value's class and its type answer different
 questions: `.type` is what the value is as data, and `.class` what it does.
+
+#### `.objectReady`
+
+```
+.objectReady :: Boolean
+```
+
+The method `get objectReady`: whether the value is ready for use. Every
+value is, but an object of a user-defined class whose construction is not
+complete: one `new` has not yet returned, or whose construction failed (see
+[readiness](../flan/classes.md#readiness)). Asking is never a use of the
+object, so it may be asked of an object which is not ready.
 
 #### `.hash()`
 

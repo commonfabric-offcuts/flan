@@ -1061,7 +1061,7 @@ Problem: `core.problem.ArrayTooLong@1 { max :: Int }`.
 An array past this implementation's [limit](../limits.md) on array length. _max_
 is the limit.
 
-It ends the run (see [errors past the limits](#errors-past-the-limits)).
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### AsSymbolTarget
 
@@ -1147,7 +1147,7 @@ A comparison, of either set, or the method `op :==:`, `op :<=>:`, `op ==`, or
 array, record, and pickle a level: an implementation
 [limit](../limits.md#nesting-depth).
 
-It ends the run (see [errors past the limits](#errors-past-the-limits)).
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### ComparedTypesDiffer
 
@@ -1336,7 +1336,7 @@ An arithmetic operator, or its method, whose result's magnitude has more bits
 than an `int` can here (see [limits](../limits.md)), as a literal too large is a
 syntax error with the same text.
 
-It ends the run (see [errors past the limits](#errors-past-the-limits)).
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### JsonFloatNotWritable
 
@@ -1571,6 +1571,20 @@ method. ``, `` Cannot index `<object>`: it has no method `op []`. ``, and ``
 Cannot call `<object>`: it has no method `op ()`. `` (a call of an object which
 is not a function). An object with no name is not named: `` Cannot call an
 object which has no method `op ()`. ``, and likewise for the others.
+
+#### ObjectNotReady
+
+Problem: `core.problem.ObjectNotReady@1 { class :: Symbol }`.
+
+* ``Cannot use an object of class `<class>` before its construction is
+  complete.``
+
+A call of a method (a getter included) of an object of a user-defined class, or
+of `super.<name>` on one, before the object is [ready](./classes.md#readiness):
+before `new` returns it. An object whose construction failed is never ready.
+Located at the call.
+
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### OperandTypesDiffer
 
@@ -1895,7 +1909,7 @@ Problem: `core.problem.TextTooLong@1 { max :: Int }`.
 Text past this implementation's [limit](../limits.md) on text length. _max_ is
 the limit.
 
-It ends the run (see [errors past the limits](#errors-past-the-limits)).
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### TypeLacksGetter
 
@@ -2003,7 +2017,7 @@ Problem: `core.problem.WrittenTooDeep@1 { max :: Int }`.
 Writing a value whose nesting is deeper than this implementation's
 [limit](../limits.md#nesting-depth). _max_ is the limit.
 
-It ends the run (see [errors past the limits](#errors-past-the-limits)).
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### WrittenTooLong
 
@@ -2014,7 +2028,7 @@ Problem: `core.problem.WrittenTooLong@1 { max :: Int }`.
 Writing a value whose text would be longer than this implementation's
 [limit](../limits.md). _max_ is the limit.
 
-It ends the run (see [errors past the limits](#errors-past-the-limits)).
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 <!-- END generated: problem-reference -->
 
@@ -2049,8 +2063,8 @@ which names its problem) and the compact `debug` form of any other pickle
 **What can be caught**: every `Error` a `throw` throws, and the
 system's errors converted to problems, which are the entries above that
 name their problem (`Its problem is …`), or which [the problems of options and
-I/O](#the-problems-of-options-and-io) list, except those [past the
-limits](#errors-past-the-limits): the errors of values and calls,
+I/O](#the-problems-of-options-and-io) list, except those [which end the
+run](#errors-which-end-the-run): the errors of values and calls,
 such as indexing, keys, slices, method and function arguments and their
 counts, keyword arguments, `void` where a value is needed, getters and methods
 a value lacks, unbound and non-variable names, and finished breakers; the
@@ -2061,9 +2075,9 @@ templates' holes; the errors of options, of streams and files, of the
 data formats' writing (the encoding errors below), and of hashing; and a
 syntax error which a call raises as the program runs, as a data format's
 `parse` or `read` does (the problem `NotWellFormed`, see [syntax
-errors](#syntax-errors)). The errors past the implementation's limits pass
-through every `catch`, by design (see [errors past the
-limits](#errors-past-the-limits)), as do a program's own syntax and AST
+errors](#syntax-errors)). The errors which end the run pass through every
+`catch`, by design (see [errors which end the
+run](#errors-which-end-the-run)), as do a program's own syntax and AST
 errors, and the errors found when a program is prepared (an unbound variable
 `fvi` finds first, an import of what is not there), which arise before it
 runs.
@@ -2097,24 +2111,31 @@ a built-in function (whose messages word the call as `` `<name>()` `` rather
 than `` `.<name>()` ``), `name` is the method's or function's name, and
 `index` the argument's position, counting from 1.
 
-### Errors past the limits
+### Errors which end the run
 
-An error which says a value or text is past one of the implementation's
-[limits](../limits.md) **ends the run**: what is past a stated limit is
-outside what is promised, and a program which could catch such an error could
-make its behavior turn on where one implementation's limits fall. Once one
-is raised, all bets are off, and the run ends at once, running as little of
-the program as possible: no `Error` is made of it, no `catch` catches it, and
-no `finally` runs on its way out. Uncaught, each is reported as before. Not catchable, then, and ending the run;
-in the future, the plan is that such an error, which ends its vat, can be
-caught from a different vat with access to that one (one which made it, say),
-the problem crossing between them as data.
+Two kinds of error **end the run**: an error which says a value or text is
+past one of the implementation's [limits](../limits.md), and the use of an
+object before it is [ready](./classes.md#readiness). Once one is raised,
+the run ends at once, running as little of the program as possible: no
+`Error` is made of it, no `catch` catches it, and no `finally` runs on its
+way out. Uncaught, each is reported as before. In the future, the plan is
+that such an error, which ends its vat, can be caught from a different vat
+with access to that one (one which made it, say), the problem crossing
+between them as data.
 
-The runtime errors past the limits are those of the problems
-[`IntTooLarge`](#inttoolarge), [`TextTooLong`](#texttoolong),
-[`ArrayTooLong`](#arraytoolong), [`ComparedTooDeep`](#comparedtoodeep),
-[`WrittenTooDeep`](#writtentoodeep), and [`WrittenTooLong`](#writtentoolong),
-each with the field `max`, the limit, an `int`.
+What is past a stated limit is outside what is promised, and a program which
+could catch such an error could make its behavior turn on where one
+implementation's limits fall: all bets are off. The runtime errors past the
+limits are those of the problems [`IntTooLarge`](#inttoolarge),
+[`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
+[`ComparedTooDeep`](#comparedtoodeep), [`WrittenTooDeep`](#writtentoodeep),
+and [`WrittenTooLong`](#writtentoolong), each with the field `max`, the
+limit, an `int`.
+
+An object which is not ready may outlive the construction which failed to
+finish it, and no code which is handed an object should have to defend
+against one; so a use of it is the problem
+[`ObjectNotReady`](#objectnotready), which ends the run.
 
 The syntax errors past the limits end the run the same way, when a data
 format a program calls raises one: `` `int` too large ``, `Array too long`,

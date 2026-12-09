@@ -62,6 +62,10 @@ messages.
 * `.class :: Class` -- The object's [class](./class.md), itself an object (as
   for any value: `.class` is one of the
   [universal methods](../data-model/README.md#universal-methods)).
+* `.objectReady :: Boolean` -- Whether the object is ready: `true` but for
+  an object of a user-defined class whose construction is not complete
+  (see [readiness](../flan/classes.md#readiness)), whose methods may not be
+  called until it is.
 * `.iota :: Iota` -- The object's [`iota`](./iota.md), which is its identity:
   `.iota.sequence` is the object's sequence number, and `.iota.name` its
   name.

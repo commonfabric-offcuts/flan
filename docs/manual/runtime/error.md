@@ -73,7 +73,7 @@ vat it is made in, when it is made.
   syntax error, the call which raised it).
 * Never for an error past one of the implementation's limits: that ends the
   run, and no `Error` is made of it (see [errors past the
-  limits](../flan/errors.md#errors-past-the-limits)).
+  limits](../flan/errors.md#errors-which-end-the-run)).
 
 Making an error, with its stack, takes time in proportion to how deep the
 calls are; throwing one already made does not.

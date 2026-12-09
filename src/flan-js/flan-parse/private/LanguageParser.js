@@ -3569,7 +3569,7 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
       this._prot_tokenizer.atEnd();
 
-      this.#thisAllowed = isStaticVar;
+      this.#thisAllowed = true;
 
       let expr;
 
@@ -3697,7 +3697,19 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#checkStaticNotAfter(keyword.text, this._prot_peek());
 
-    const node = this.#parseClassRest(keyword, doc);
+    // Its superclass expression is the outer class's code (the constructor's,
+    // or the static code's, for a static member class), where `this` may be
+    // used.
+    this.#thisAllowed = true;
+
+    let node;
+
+    try {
+      node = this.#parseClassRest(keyword, doc);
+    } finally {
+      this.#thisAllowed = false;
+    }
+
     const name = node.name;
 
     if (name === null) {

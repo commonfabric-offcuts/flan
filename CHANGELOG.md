@@ -11,6 +11,25 @@ Changelog
   limits on values are chosen to be portable across V8, SpiderMonkey, and
   JavaScriptCore.
 
+* **Objects are ready when `new` returns them**: a call of a method (a
+  getter included) of an object of a user-defined class, or of
+  `super.<name>` on it, before its construction is complete is
+  ``Cannot use an object of class `<class>` before its construction is
+  complete.``, problem `core.problem.ObjectNotReady@1 { class }`, which
+  ends the run like the limit errors (no `catch`, no `finally`). An object
+  whose construction fails is never ready. A new universal getter,
+  `.objectReady`, says whether a value is ready. In exchange, a
+  constructor (its initializers included) may use `this` and
+  `super.<name>` anywhere, and a helper function or member class once every
+  instance variable is assigned (``Cannot use helper function `<name>`
+  before every instance variable is assigned.``); the errors
+  ``Cannot use `this` in a constructor.``, ``Cannot use helper function
+  `<name>` in a constructor.``, ``Cannot use `super.<name>` in a
+  constructor.``, and ``Cannot use member class `<name>` in a
+  constructor.`` are gone, and `this` outside a class's code is now
+  ``Cannot use `this` outside a class's code.``. The section "Errors past
+  the limits" of the errors page is now "Errors which end the run".
+
 * **`final` methods**: a class's method declared `final public m(...)`
   (`static final public` for a static method) is one no class under it may
   define. A class which defines one is an error as the class is made,

@@ -298,18 +298,19 @@ $ fvi --no-read --load-from=nested.flan --write-format=compact
 --
 
 #
-# A constructor uses no `this`, so no superclass's constructor calls a
-# method a subclass replaces before the subclass's state is assigned. Work
-# with the made object goes in a static method which calls `new`, which a
-# subclass inherits.
+# An object is not ready until `new` returns it, so a superclass's
+# constructor which calls a method of `this` (which a subclass may replace,
+# before the subclass's state is assigned) ends the run. Work with the made
+# object goes in a static method which calls `new`, which a subclass
+# inherits.
 #
 
 $ fvi --no-read --load-from=thisCalls.flan --write-format=compact
 --
 stderr:
-thisCalls.flan:5:5: Cannot use `this` in a constructor.
+thisCalls.flan:5:5-16: Cannot use an object of class `B` before its construction is complete.
 --
-exit 2
+exit 1
 
 $ fvi --no-read --load-from=factory.flan --write-format=compact
 [@a,[@a,@own]]
@@ -495,10 +496,6 @@ exit 1
 
 $ flan --eval 'class A {}; class B extends A { const z = super.foo }'
 --
-stderr:
-program:1:43: Cannot use `super` except in a class's constructor, methods, helper functions, and static members.
---
-exit 1
 
 $ flan --eval 'class A {}; class B extends A { public m() { super() } }'
 --
@@ -561,31 +558,15 @@ exit 1
 
 $ flan --eval 'class A {}; class B extends A { constructor() { this.m(); super() } public m() => 1 }'
 --
-stderr:
-program:1:49: Cannot use `this` in a constructor.
---
-exit 1
 
 $ flan --eval 'class A {}; class B extends A { constructor() { h(); super() } fn h() => 1 }'
 --
-stderr:
-program:1:49: Cannot use helper function `h` in a constructor.
---
-exit 1
 
 $ flan --eval 'class A { public m() => 1 }; class B extends A { constructor() { super.m(); super() } }'
 --
-stderr:
-program:1:66: Cannot use `super.m` in a constructor.
---
-exit 1
 
 $ flan --eval 'class A {}; class B extends A { constructor() { const f = fn () => this; super() } }'
 --
-stderr:
-program:1:68: Cannot use `this` in a constructor.
---
-exit 1
 
 $ flan --eval 'class A {}; class B extends A { public m() { super.x = 1 } }'
 --

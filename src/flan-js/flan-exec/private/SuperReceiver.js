@@ -61,15 +61,13 @@ export class SuperReceiver {
     const self       = this.#self;
     const superclass = this.#superclass;
 
-    if (!(superclass instanceof FabricUserClass)) {
+    if (self instanceof FabricUserObject) {
+      // Through the object's own method table, so that an object which is
+      // not ready is refused (see `FabricUserObject`).
+      return self.superMethodElseNull(superclass, name);
+    } else if (!(superclass instanceof FabricUserClass)) {
       // `Object`, which has no methods of a class statement's.
       return null;
-    } else if (self instanceof FabricUserObject) {
-      const definer = superclass.methodTable.get(name);
-
-      return (definer === undefined)
-        ? null
-        : self.levelMethodElseNull(definer, name);
     } else if (self instanceof FabricUserClass) {
       return superclass.staticMethodsFor(self).get(name) ?? null;
     }
