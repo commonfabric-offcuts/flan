@@ -2,6 +2,13 @@ Changelog
 ==
 ## Unreleased
 
+* **Class statements are parsed as function statements are**: a statement
+  is parsed as an expression, and one which is a named class and nothing
+  else is a class statement. So `class C {} + 1` and `class C {}.name` are
+  now ``Cannot use a `class` as an operand without parentheses.``, as for
+  `fn` (the first was two statements, silently; the second ``Unexpected
+  token `.`; expected an expression.``).
+
 * **An anonymous function's body binds `(anonymous)`** to the function, as
   a named function's binds its name and an anonymous class's code binds
   `(anonymous)`: `#ident("(anonymous)")` reaches it. Evaluating an `fn` or

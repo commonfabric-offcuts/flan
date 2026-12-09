@@ -134,6 +134,68 @@ program:1:12: Cannot use a `class` as an operand without parentheses.
 --
 exit 1
 
+#
+# A class beginning a statement is parsed as an expression too: one which
+# is a named class and nothing else is a class statement, and anything
+# after it in the statement is the same error, as for `fn`.
+#
+
+$ flan --eval 'const x = class {} + 1'
+--
+stderr:
+program:1:20: Cannot use a `class` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'const x = class C {}.name'
+--
+stderr:
+program:1:21: Cannot use a `class` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval '=> [class {}.name]'
+--
+stderr:
+program:1:13: Cannot use a `class` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'class C {} + 1; => 2'
+--
+stderr:
+program:1:12: Cannot use a `class` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'class C {}.name'
+--
+stderr:
+program:1:11: Cannot use a `class` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'fn f() {} + 1; => 2'
+--
+stderr:
+program:1:11: Cannot use a `fn` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'final class F {}; class C extends F {}; => 1'
+--
+stderr:
+program:1:35: Cannot extend class `F`: it is final.
+--
+exit 1
+
+$ flan --eval 'class A {}; class A {}'
+--
+stderr:
+program:1:19: Cannot declare `A` twice.
+--
+exit 1
+
 $ flan --eval '=> class 5 {}'
 --
 stderr:

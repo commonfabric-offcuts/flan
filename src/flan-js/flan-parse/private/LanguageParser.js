@@ -167,13 +167,13 @@ export class LanguageParser extends LanguageValueParser {
   #bareForms = new WeakMap();
 
   /**
-   * @type {WeakMap<FlanFunction, { nameToken: Token, start: number,
+   * @type {WeakMap<FlanFunction|Class, { nameToken: Token, start: number,
    *   end: number }>}
-   * Each named function this parser has made, with the token of its name
-   * (from which a redeclaration's error works out the location, only when
-   * one is made) and the positions (as the stream counts them) where its
-   * text starts and ends, for when it turns out to be a function statement
-   * (see {@link #statementOf}).
+   * Each named function and class this parser has made, with the token of
+   * its name (from which a redeclaration's error works out the location,
+   * only when one is made) and the positions (as the stream counts them)
+   * where its text starts and ends, for when it turns out to be a function
+   * or class statement (see {@link #statementOf}).
    */
   #namedFunctions = new WeakMap();
 
@@ -350,9 +350,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#importsOpen = false;
 
-    if (this.#isClassStart(first)) {
-      return this.#classStatementOf(first, docToken);
-    } else if (LanguageParser.#isDeclarationWord(first)) {
+    if (LanguageParser.#isDeclarationWord(first)) {
       return this.#parseDeclaration(first, null, this.#docTextOf(docToken));
     } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FlanSyntaxError.resultOutsideBlock(first.location);
@@ -364,8 +362,8 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseMarkedResult(true, null, false);
     }
 
-    return this.#documented(this.#parseExpressionStatement(first, null),
-      docToken);
+    return this.#documented(
+      this.#parseExpressionStatement(first, null, docToken), docToken);
   }
 
   /**
@@ -751,16 +749,15 @@ export class LanguageParser extends LanguageValueParser {
           throw FlanSyntaxError.resultNotLast(after.location);
         }
 
-        if (this.#isClassStart(first)) {
-          statements.push(this.#classStatementOf(first, docToken));
-        } else if (LanguageParser.#isDeclarationWord(first)) {
+        if (LanguageParser.#isDeclarationWord(first)) {
           statements.push(this.#parseDeclaration(first, closer,
             this.#docTextOf(docToken)));
         } else if (first.isPunctuation('?')) {
           statements.push(this.#parseMarkedResult(true, closer, false));
         } else {
           statements.push(this.#documented(
-            this.#parseExpressionStatement(first, closer), docToken));
+            this.#parseExpressionStatement(first, closer, docToken),
+            docToken));
         }
 
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
@@ -1039,7 +1036,9 @@ export class LanguageParser extends LanguageValueParser {
 
     const doc = this.#docTextOf(docToken);
 
-    if (doc === null) {
+    if ((doc === null) || (statement.kind === 'class')) {
+      // A class has its doc comment's text already (see
+      // `#parseExpressionStatement`).
       return statement;
     }
 
@@ -1075,18 +1074,19 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Gets the statement an expression parsed as one is: a function statement,
-   * if the expression is a named `fn` and nothing else (not in parentheses),
-   * which defines the function's name in the list or block (so that its name
-   * must be one the list has not declared already), and otherwise the
-   * expression.
+   * Gets the statement an expression parsed as one is: a function or class
+   * statement, if the expression is a named `fn` or class and nothing else
+   * (not in parentheses), which defines its name in the list or block (so
+   * that its name must be one the list has not declared already), and
+   * otherwise the expression.
    *
    * @param {FlanExpression} node The expression.
    * @returns {FlanExpression} The statement: the same node, noted as a
-   *   function statement if it is one.
+   *   function or class statement if it is one.
    */
   #statementOf(node) {
-    if ((node.kind !== 'function') || !this.#bareForms.has(node)) {
+    if (((node.kind !== 'function') && (node.kind !== 'class'))
+        || !this.#bareForms.has(node)) {
       return node;
     }
 
@@ -1103,7 +1103,9 @@ export class LanguageParser extends LanguageValueParser {
         VarRef.referenceTextOf(name), named.nameToken.location);
     }
 
-    this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
+    this.#declared.set(name, (node.kind === 'class')
+      ? LanguageParser.#CLASS_DECLARATION
+      : LanguageParser.#FUNCTION_DECLARATION);
     this.#functionStatements.add(node);
 
     return node;
@@ -1351,12 +1353,12 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Tells whether a statement's first token, just read, begins a class
-   * statement: the word `final`, or the word `class` but for a class-side
-   * reference, `class.<name>`, which begins an expression statement.
+   * Tells whether a statement's first token, just read, begins a class: the
+   * word `final`, or the word `class` but for a class-side reference,
+   * `class.<name>`.
    *
    * @param {Token} first The token.
-   * @returns {boolean} Whether it begins a class statement.
+   * @returns {boolean} Whether it begins a class.
    */
   #isClassStart(first) {
     if (first.kind !== 'word') {
@@ -1461,18 +1463,25 @@ export class LanguageParser extends LanguageValueParser {
    * through what ends it, which is left unconsumed; or an assignment, if the
    * statement is a variable's name (an identifier, or the form
    * `#ident("<name>")`) followed by an `=` or a compound assignment operator
-   * (such as `+=`). An expression which is a named `fn` and nothing else is
-   * a function statement (see {@link #statementOf}).
+   * (such as `+=`). An expression which is a named `fn` or class and
+   * nothing else is a function or class statement (see {@link
+   * #statementOf}).
    *
    * @param {Token} first The statement's first token.
    * @param {?string} closer The closing delimiter of the block the
    *   statement is in, `}`, or `null` for none.
+   * @param {?Token} [docToken] The doc comment before the statement, or
+   *   `null` (the default) for none: a class beginning the statement keeps
+   *   its text, which {@link #documented} lets stand only for a class
+   *   statement.
    * @returns {FlanStatement} The statement.
    */
-  #parseExpressionStatement(first, closer) {
+  #parseExpressionStatement(first, closer, docToken = null) {
     this.#noteSigned(first);
 
-    const primary = this.#primaryFrom(first, closer, true, false);
+    const primary = this.#isClassStart(first)
+      ? this.#parseClassRest(first, this.#docTextOf(docToken))
+      : this.#primaryFrom(first, closer, true, false);
 
     if ((primary.kind === 'varRef') && !first.isPunctuation('(')
         && LanguageParser.#isAssignmentOperator(this._prot_peek())) {
@@ -2970,22 +2979,21 @@ export class LanguageParser extends LanguageValueParser {
    * constructor each static variable, and the rest) is `ClassChecks`'s,
    * which a parse runs on the whole tree.
    *
-   * As a class expression (where an operand is wanted, or a class with no
-   * name where a statement begins), the class's name is optional, and is
-   * declared around the class's code only, as a function expression's is
-   * in its body; the class is marked as standing bare, which parentheses
-   * around it undo (see {@link #bareForms}). As a class statement, its name
-   * is declared in the statement's list.
+   * A class is parsed as an expression, wherever it is, as an `fn` is: its
+   * name is optional, and is declared around the class's code, as a
+   * function's is in its body; the class is marked as standing bare, which
+   * parentheses around it undo (see {@link #bareForms}). A named class that
+   * is a statement and nothing else is a class statement, whose name is
+   * then declared in the statement's list too (see {@link #statementOf}).
    *
    * @param {Token} first The class's first word (`class` or `final`), just
    *   read.
-   * @param {?string} doc The text of the doc comment before it, or `null`.
-   * @param {boolean} [isExpression] Whether the class is in expression
-   *   position; `false` (the default) for one beginning a statement, which
-   *   is a class statement if it has a name, and a class expression if not.
+   * @param {?string} doc The text of the doc comment before it, or `null`:
+   *   only a class beginning a statement has one (see {@link
+   *   #parseExpressionStatement}).
    * @returns {Class} The class.
    */
-  #parseClassRest(first, doc, isExpression = false) {
+  #parseClassRest(first, doc) {
     let isFinal = false;
 
     if (first.text === Class.FINAL_KEYWORD) {
@@ -3004,6 +3012,8 @@ export class LanguageParser extends LanguageValueParser {
     const peeked = this._prot_peek();
     /** @type {?string} */
     let   name   = null;
+    /** @type {?Token} */
+    let   nameTokenSeen = null;
 
     if (!(peeked.isPunctuation('{')
         || ((peeked.kind === 'word')
@@ -3015,21 +3025,9 @@ export class LanguageParser extends LanguageValueParser {
           'a class\'s name, `extends`, or `{`');
       }
 
-      name = this.#parameterNameOf(nameToken);
-
-      if (!isExpression) {
-        if (this.#declared.has(name)) {
-          throw FlanSyntaxError.redeclaration(
-            VarRef.referenceTextOf(name), nameToken.location);
-        }
-
-        // Declared now, as a function statement is, so that the class's own
-        // code (and the rest of its run) may refer to it.
-        this.#declared.set(name, LanguageParser.#CLASS_DECLARATION);
-      }
+      name          = this.#parameterNameOf(nameToken);
+      nameTokenSeen = nameToken;
     }
-
-    const isStatement = !isExpression && (name !== null);
 
     this._prot_endAtLineBreaks();
 
@@ -3069,14 +3067,13 @@ export class LanguageParser extends LanguageValueParser {
     const outerThis  = this.#thisAllowed;
     const outerClass = this.#inClass;
 
-    if (!isStatement) {
-      // A class expression's own name (`(anonymous)` for one with none) is
-      // declared around its code only, in a scope of its own, so that a
-      // member may still have its name.
-      this.#outerScopes.push(this.#declared);
-      this.#declared = new Map([[name ?? FabricObject.ANONYMOUS_NAME,
-        LanguageParser.#CLASS_DECLARATION]]);
-    }
+    // The class's own name (`(anonymous)` for one with none) is declared
+    // around its code, in a scope of its own, so that a member may still
+    // have its name. (A class statement's is declared in its list too, once
+    // the statement is known to be one; see `#statementOf`.)
+    this.#outerScopes.push(this.#declared);
+    this.#declared = new Map([[name ?? FabricObject.ANONYMOUS_NAME,
+      LanguageParser.#CLASS_DECLARATION]]);
 
     this.#outerScopes.push(this.#declared);
     this.#declared    = new Map();
@@ -3182,11 +3179,8 @@ export class LanguageParser extends LanguageValueParser {
       this.#inClass     = outerClass;
       this.#declared    = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
-
-      if (!isStatement) {
-        this.#declared = /** @type {Map<string, string>} */ (
-          this.#outerScopes.pop());
-      }
+      this.#declared    = /** @type {Map<string, string>} */ (
+        this.#outerScopes.pop());
     }
 
     if ((varInit.length !== 0) && (construct !== null)) {
@@ -3210,32 +3204,16 @@ export class LanguageParser extends LanguageValueParser {
       superclass);
     const node         = LanguageParser.#withStateRefs(parsed);
 
-    if (isStatement) {
-      this.#functionStatements.add(node);
-    } else {
-      this.#bareForms.set(node, first);
-    }
+    // Marked as standing bare, as an `fn` is: a class statement if it is
+    // named and nothing else, and otherwise an operand only in parentheses.
+    this.#bareForms.set(node, first);
 
-    return node;
-  }
-
-  /**
-   * Parses a class beginning a statement: a class statement if it has a
-   * name, and otherwise a class expression, which a doc comment does not
-   * document.
-   *
-   * @param {Token} first The statement's first word (`class` or `final`),
-   *   just read.
-   * @param {?Token} docToken The doc comment before it, or `null`.
-   * @returns {Class} The class.
-   * @throws {FlanSyntaxError} Thrown if there is a doc comment and the class
-   *   is no class statement.
-   */
-  #classStatementOf(first, docToken) {
-    const node = this.#parseClassRest(first, this.#docTextOf(docToken));
-
-    if ((docToken !== null) && !this.isFunctionStatement(node)) {
-      throw FlanSyntaxError.docCommentNotExpected(docToken.location);
+    if (nameTokenSeen !== null) {
+      this.#namedFunctions.set(node, {
+        nameToken: nameTokenSeen,
+        start:     first.position,
+        end:       this._prot_stream.position
+      });
     }
 
     return node;
@@ -4378,7 +4356,7 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)) {
-          return this.#parseClassRest(token, null, true);
+          return this.#parseClassRest(token, null);
         } else if ((token.text === Class.PUBLIC_KEYWORD)
             || (token.text === Class.STATIC_KEYWORD)
             || (token.text === Class.EXTENDS_KEYWORD)) {

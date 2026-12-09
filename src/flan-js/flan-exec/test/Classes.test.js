@@ -816,6 +816,24 @@ describe('class expressions', () => {
     expect(node.ownName).toBe('(anonymous)');
   });
 
+  test('beginning a statement are parsed as expressions', () => {
+    for (const text of ['class C {} + 1; => 2', 'class C {}.name',
+      'const x = class C {}.name']) {
+      expect(() => FlanParser.parseBlock(text)).toThrow(
+        'Cannot use a `class` as an operand without parentheses.');
+    }
+  });
+
+  test('named and alone, beginning a statement, are class statements', () => {
+    const block = /** @type {*} */ (
+      FlanParser.parseBlock('class C {}; final class D {}; => [C, D]'));
+
+    expect(block.funcs.map((/** @type {*} */ c) => c.name))
+      .toStrictEqual(['C', 'D']);
+    expect(runJs('class C { public me() => C }; => new C().me() == C'))
+      .toBe(true);
+  });
+
   test('bind their own name only where their code refers to it', () => {
     // Either way, the code sees the class: bound where it refers to it, and
     // with nothing to see where it does not.

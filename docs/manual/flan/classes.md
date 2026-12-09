@@ -110,9 +110,12 @@ final class <i>name</i>? ... { ... }
   references](#class-side-references)).
 * As a `fn` does, a bare class expression ends the expression it begins:
   `(class {}).name`, not `class {}.name`.
-* A named class standing bare at the start of a statement is a class
-  statement. A class with no name there is a class expression, whose value
-  is the statement's.
+* A statement which is a named class expression and nothing else (not in
+  parentheses) is a class statement, as one which is a named `fn` and
+  nothing else is a function statement. So `class C {}.name` and `class C
+  {} + 1` are the error of a bare class used as an operand, wherever they
+  stand. A class with no name standing alone is a class expression, whose
+  value is the statement's.
 
 ```
 fn withName(Super) => class extends Super {
