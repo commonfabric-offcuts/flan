@@ -52,8 +52,12 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     [sizes](../limits.md#sizes)).
 
 ```
-$ fvi --no-read --write-format=compact 'import { build, limits } from core:implementation; [build[@name], limits[@intBits], limits[@nestingDepth]]'
-["flan-js",536870912,512]
+$ flan --eval 'import { build, limits } from core:implementation; [build[@name], limits[@intBits], limits[@nestingDepth]]'
+[
+  "flan-js",
+  536870912,
+  512
+]
 ```
 
 Each limit but `recursionDepth`, `sourceNestingDepth`, and those in `fvj1`
@@ -67,8 +71,16 @@ guarantees too: past one, the implementation may still handle a value, except
 for depth, where `fvj1[@nestingDepth]` is the very limit `nestingDepth` names.
 
 ```
-$ fvi --no-read --write-format=compact 'implementation.limits[@fvj1]'
-{arrayLength:16777216,blobLength:16777216,intBits:16777216,nestingDepth:512,recordProperties:16384,stringLength:16777216,symbolLength:1024}
+$ flan --eval 'implementation.limits[@fvj1]'
+{
+  arrayLength: 16777216,
+  blobLength: 16777216,
+  intBits: 16777216,
+  nestingDepth: 512,
+  recordProperties: 16384,
+  stringLength: 16777216,
+  symbolLength: 1024
+}
 ```
 
 ## The value

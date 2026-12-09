@@ -31,7 +31,7 @@ which `modeOf` judges, is the [terminal object](./terminal.md)'s
 `queryBackground()`:
 
 ```
-$ fvi --no-read 'import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#ffffff")'
+$ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#ffffff")'
 @light
 ```
 
@@ -43,8 +43,20 @@ $ fvi --no-read 'import { modeOf } from core:tty; modeOf(terminal.queryBackgroun
 vat.
 
 ```
-$ fvi --no-read --write-format=compact 'import { tty: t } from core:; [t.type, t.keys(), tty.defaultPalettes.keys()]'
-[@record,[@defaultPalettes,@modeOf,@overlayPalette,@resolvePalette],[@dark,@light]]
+$ flan --eval 'import { tty: t } from core:; [t.type, t.keys(), tty.defaultPalettes.keys()]'
+[
+  @record,
+  [
+    @defaultPalettes,
+    @modeOf,
+    @overlayPalette,
+    @resolvePalette
+  ],
+  [
+    @dark,
+    @light
+  ]
+]
 ```
 
 ## Palette records
@@ -96,14 +108,32 @@ of those from one of these.
   colors per depth by its RGB value, given or derived.
 
 ```
-$ fvi --no-read --write-format=compact 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
-{int:{color:"xterm148"},key:{color:"xterm61"}}
+$ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
+{
+  int: {
+    color: "xterm148"
+  },
+  key: {
+    color: "xterm61"
+  }
+}
 
-$ fvi --no-read --write-format=compact 'import { overlayPalette } from core:tty; overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true } }, { float: { color: "blue" }, int: { color: null }, key: null })'
-{float:{color:"blue"},int:{bold:true}}
+$ flan --eval 'import { overlayPalette } from core:tty; overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true } }, { float: { color: "blue" }, int: { color: null }, key: null })'
+{
+  float: {
+    color: "blue"
+  },
+  int: {
+    bold: true
+  }
+}
 
-$ fvi --no-read --write-format=compact 'import { modeOf } from core:tty; [modeOf("#808080"), modeOf("#7f7f7f"), modeOf("brightWhite")]'
-[@light,@dark,@light]
+$ flan --eval 'import { modeOf } from core:tty; [modeOf("#808080"), modeOf("#7f7f7f"), modeOf("brightWhite")]'
+[
+  @light,
+  @dark,
+  @light
+]
 ```
 
 ## Errors
@@ -119,10 +149,10 @@ _what_ being `a palette record` or `a color`, and _problem_ what is
 wrong with it.
 
 ```
-$ fvi --no-read 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "bogus" } }, @rgb)'
+$ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "bogus" } }, @rgb)'
 program:1:42-90: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 
-$ fvi --no-read 'import { resolvePalette } from core:tty; resolvePalette({}, @none)'
+$ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({}, @none)'
 program:1:42-66: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
 ```
 

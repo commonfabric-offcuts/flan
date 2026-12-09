@@ -180,8 +180,12 @@ program imports from `core:base`, or names through a namespace
 (`base.OutputStream` in a one-liner).
 
 ```
-$ fvi --no-read --write-format=compact '[1 as Float, [1] instanceof Array, "a".class == String]'
-[1.,true,true]
+$ flan --eval '[1 as Float, [1] instanceof Array, "a".class == String]'
+[
+  1.,
+  true,
+  true
+]
 ```
 
 The universal prelude's imports are imports of the program's, as the
@@ -196,7 +200,7 @@ parse of its text would have written them; and a declaration of one at its
 top is the same error as in text.
 
 ```
-$ fvi --no-read 'const String = 1'
+$ flan --eval 'const String = 1'
 program:1:7: Cannot declare `String` twice.
 ```
 
@@ -219,8 +223,12 @@ one-liner stays short. They are:
   imports if it wants it so.
 
 ```
-$ fvi --no-read --write-format=compact '[args.type, iota.class.name, intrinsics.class.name]'
-[@array,@Function,@Intrinsics]
+$ flan --eval '[args.type, iota.class.name, intrinsics.class.name]'
+[
+  @array,
+  @Function,
+  @Intrinsics
+]
 
 $ flan --eval 'dataFormats.json.write(stdout, { a: "x" }, layout: @compact)'
 {"a":"x"}
@@ -239,7 +247,7 @@ before those it writes:
   it sees, so the AST (`--debug-ast`) leaves it out.
 
 ```
-$ fvi --no-read 'const stdout = 1; stdout'
+$ flan --eval 'const stdout = 1; stdout'
 program:1:7: Cannot declare `stdout` twice.
 
 $ fvi --no-read --write-format=compact 'fn f(stdout) => stdout + 1; f(1)'

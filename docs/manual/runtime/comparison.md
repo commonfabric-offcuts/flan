@@ -167,8 +167,13 @@ equal. `nan` is equal to itself and after every other `float`, and `-0.` is
 before `0.`:
 
 ```
-$ fvi --no-read --write-format=compact '[-0. :<=>: 0., 0. :<=>: -0., +infinity :<=>: nan, nan :<=>: nan]'
-[@"<",@">",@"<",@"=="]
+$ flan --eval '[-0. :<=>: 0., 0. :<=>: -0., +infinity :<=>: nan, nan :<=>: nan]'
+[
+  @"<",
+  @">",
+  @"<",
+  @"=="
+]
 ```
 
 ### What the inter-type ordering comparisons do
@@ -243,7 +248,7 @@ $ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); "b"."op :<=>:"("a"); 
 @"=="
 @"<"
 
-$ fvi --no-read '(1)."op :<=>:"(2.)'
+$ flan --eval '(1)."op :<=>:"(2.)'
 program:1:1-18: Cannot compare values of different types: `int`, `float`.
 ```
 
@@ -251,7 +256,7 @@ Of the comparisons, values have only the methods `op :==:` and `op :<=>:`,
 and `op ==` and `op <=>`: the others are the intrinsics object's alone.
 
 ```
-$ fvi --no-read '(1)."op :<:"(2)'
+$ flan --eval '(1)."op :<:"(2)'
 program:1:1-15: Cannot call `."op :<:"()` on a value of type `int`.
 ```
 
@@ -332,10 +337,10 @@ with a `float`, a string with a symbol, or an [object](./object.md) with
 its own `iota`.
 
 ```
-$ fvi --no-read '"abc" != @abc'
+$ flan --eval '"abc" != @abc'
 program:1:1-13: Cannot compare values of different types: `string`, `symbol`.
 
-$ fvi --no-read '1 < 1.'
+$ flan --eval '1 < 1.'
 program:1:1-6: Cannot compare values of different types: `int`, `float`.
 ```
 
@@ -369,13 +374,13 @@ $ fvi --no-read --write-format=compact '[[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 
 [true,true,true,false]
 [true,true,true,@">"]
 
-$ fvi --no-read '#quant[m: 1.] == #quant[s: 1.]'
+$ flan --eval '#quant[m: 1.] == #quant[s: 1.]'
 program:1:1-30: Cannot compare quants of different units: `m`, `s`.
 
-$ fvi --no-read '#quant[m: 1] == #quant[m: 1.]'
+$ flan --eval '#quant[m: 1] == #quant[m: 1.]'
 program:1:1-29: Cannot compare values of different types: `int`, `float`.
 
-$ fvi --no-read '[1] == { a: 1 }'
+$ flan --eval '[1] == { a: 1 }'
 program:1:1-15: Cannot compare values of different types: `array`, `record`.
 ```
 
@@ -442,10 +447,10 @@ true
 false
 @unordered
 
-$ fvi --no-read '"a"."op =="(1)'
+$ flan --eval '"a"."op =="(1)'
 program:1:1-14: Cannot compare values of different types: `string`, `int`.
 
-$ fvi --no-read '[1]."op <=>"({ a: 1 })'
+$ flan --eval '[1]."op <=>"({ a: 1 })'
 program:1:1-22: Cannot compare values of different types: `array`, `record`.
 ```
 
@@ -453,10 +458,10 @@ No value has a method `op !=`, `op <`, `op <=`, `op >`, or `op >=`: those
 are the intrinsics object's alone.
 
 ```
-$ fvi --no-read '(1)."op !="(2)'
+$ flan --eval '(1)."op !="(2)'
 program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
 
-$ fvi --no-read '(1)."op <"(2)'
+$ flan --eval '(1)."op <"(2)'
 program:1:1-13: Cannot call `."op <"()` on a value of type `int`.
 ```
 
@@ -466,13 +471,13 @@ An operand which produces `void` is a runtime error, as is a direct call
 of one of the methods with any number of arguments but two:
 
 ```
-$ fvi --no-read '1 :!=: iota().name'
+$ flan --eval '1 :!=: iota().name'
 program:1:8-18: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read 'intrinsics."infix :==:"(1)'
+$ flan --eval 'intrinsics."infix :==:"(1)'
 program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
 
-$ fvi --no-read 'intrinsics."infix =="(1)'
+$ flan --eval 'intrinsics."infix =="(1)'
 program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 ```
 

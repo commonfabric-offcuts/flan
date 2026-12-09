@@ -39,8 +39,13 @@ object's is), is [equal](../data-model/README.md#equality) only to itself,
 and has the [universal methods](../data-model/README.md#universal-methods).
 
 ```
-$ fvi --no-read --write-format=compact '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
-[@object,@Intrinsics,"intrinsics",true]
+$ flan --eval '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
+[
+  @object,
+  @Intrinsics,
+  "intrinsics",
+  true
+]
 ```
 
 ## Methods
@@ -148,20 +153,23 @@ true
 true
 #Pair@1[1,2]
 
-$ fvi --no-read 'intrinsics."infix =="(1)'
+$ flan --eval 'intrinsics."infix =="(1)'
 program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 
 $ fvi --no-read --write-format=compact 'intrinsics.array(1, ...[2, 3]); intrinsics.emptyArray(2)'
 [1,2,3]
 [void*2]
 
-$ fvi --no-read 'intrinsics.emptyArray(-1)'
+$ flan --eval 'intrinsics.emptyArray(-1)'
 program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 
-$ fvi --no-read --write-format=compact 'intrinsics.record(@a, 1, "b", 2, @a, 3)'
-{a:3,b:2}
+$ flan --eval 'intrinsics.record(@a, 1, "b", 2, @a, 3)'
+{
+  a: 3,
+  b: 2
+}
 
-$ fvi --no-read --write-format=compact 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords: { minWidth: 3 }, value: "x" })'
+$ flan --eval 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords: { minWidth: 3 }, value: "x" })'
 "a1bx  c"
 ```
 
@@ -175,8 +183,12 @@ looking up any variable, so what a program binds the name `intrinsics` to
 `Intrinsics` node, which stands for the object itself.
 
 ```
-$ fvi --no-read --write-format=compact '{ const intrinsics = 5; => [intrinsics, 1 :<: 2, 1 == 1] }'
-[5,true,true]
+$ flan --eval '{ const intrinsics = 5; => [intrinsics, 1 :<: 2, 1 == 1] }'
+[
+  5,
+  true,
+  true
+]
 ```
 
 ## References

@@ -11,7 +11,7 @@ which `cap:` likewise holds where the context has it (see
 [file system](./file-system.md) opens files as streams of both kinds.
 
 ```
-$ fvi --no-read 'stdout.printStr("Hello!\n")'
+$ flan --eval 'stdout.printStr("Hello!\n")'
 Hello!
 ```
 
@@ -84,7 +84,7 @@ and styled as the [print keyword arguments](./data-formats.md#the-print-keyword-
 the stream's host settings say.
 
 ```
-$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] })'
+$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] })'
 {
   a: [
     1,
@@ -92,10 +92,10 @@ $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, { a
   ]
 }
 
-$ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
 {a:[1,"x"]}
 
-$ fvi --no-read 'stderr.printStr("to the standard error\n")' 2>&1
+$ flan --eval 'stderr.printStr("to the standard error\n")' 2>&1
 to the standard error
 ```
 
@@ -125,11 +125,11 @@ with no `style`, the string is plain, whatever the stream and the `--tty`
 option.
 
 ```
-$ fvi --no-read 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { color: "#888", dim: true })' | cat -v
+$ flan --eval 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { color: "#888", dim: true })' | cat -v
 ^[[1;31mwarning: ^[[0m^[[2;38;2;136;136;136mtwo^[[0m
 ^[[2;38;2;136;136;136mlines^[[0m
 
-$ fvi --no-read 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
+$ flan --eval 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
 program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
 ```
 

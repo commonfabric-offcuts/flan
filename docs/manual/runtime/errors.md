@@ -53,6 +53,6 @@ limits](../flan/errors.md#errors-past-the-limits)).
 A wrong argument is a runtime error, located at the argument:
 
 ```
-$ fvi --no-read 'import { messageOf } from core:errors; messageOf(1)'
+$ flan --eval 'import { messageOf } from core:errors; messageOf(1)'
 program:1:40-51: Argument 1 of `messageOf()` must be a value of type `pickle`; got `int`.
 ```

@@ -22,8 +22,15 @@ An error, in a program, is an object of the class `Error`, which
   [`void`](../flan/evaluation.md#producing-void).
 
 ```
-$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => [e.problem, e.stack.length, e.cause ?? @none] }'
-[#core.problem.IndexOutOfRange@1{index:5,length:1},1,@none]
+$ flan --eval 'try { => [1][5] } catch (e) { => [e.problem, e.stack.length, e.cause ?? @none] }'
+[
+  #core.problem.IndexOutOfRange@1 {
+    index: 5,
+    length: 1
+  },
+  1,
+  @none
+]
 ```
 
 ## The value

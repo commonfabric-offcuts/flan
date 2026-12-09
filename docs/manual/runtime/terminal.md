@@ -77,6 +77,6 @@ called with too many. Nothing about the terminal itself is an error: no
 terminal, or one which does not answer, is `void`.
 
 ```
-$ fvi --no-read 'terminal.queryBackground(1)'
+$ flan --eval 'terminal.queryBackground(1)'
 program:1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
 ```

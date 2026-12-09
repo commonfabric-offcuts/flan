@@ -144,7 +144,7 @@ implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
 ```
-$ fvi --no-read --write-format=compact 'iota.class == Function'
+$ flan --eval 'iota.class == Function'
 true
 ```
 
