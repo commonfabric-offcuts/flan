@@ -292,110 +292,237 @@ $ fvi --no-read --write-format=compact '["abcdef"[1..3], "abcdef"[..!2], "a\u{1f
 ## Methods
 
 These are the methods of the [class](../runtime/class.md) `String`, which
-every value of type `string` is of; `String` is under `Value`.
+every value of type `string` is of; `String` is under `Value`. Besides the
+[universal methods](README.md#universal-methods), under which a string's
+`.type` is `@string`, a string has these.
 
-Besides the [universal methods](README.md#universal-methods), under which
-a string's `.type` is `@string`, a string has:
+A string's elements are its code points, each given as a one-code-point string
+(a lone surrogate counting as one), and indexed from zero counting code points,
+so that a method never splits a surrogate pair. The [search
+methods](README.md#the-search-methods) (`locate` and the rest) and the
+[slices](README.md#slices) are those of the array-like types, whose overview
+gives `from:`, the clamping of a slice's ends, and the edge cases. The search
+methods compare code points, so a search never matches part of a surrogate pair:
+half of a pair is not found in a string holding the whole pair, though an
+unpaired surrogate is found where it stands alone. An item to look for that is
+not a one-code-point string, and a sequence that is not a `string`, are errors.
 
-* `."op []"(index :: Int) :: String` -- What the bracket form `[index]`
-  calls: the code point at the given zero-based index, as a
-  single-character string. An index that is negative or at or beyond the length
-  is an error, and so is a key that is not an `int`.
-* `."op ?[]"(index :: Int) :: String | void` -- Gets the code point at the given
-  index, as `[index]` does, or, where the index is negative or at or beyond the
-  length, [produces `void`](../flan/evaluation.md#producing-void) rather than
-  failing, so that `??` gives a default. A key that is not an `int` is still an
-  error. A bracket form calls it in place of `op []` where it stands in a
-  position which [accepts `void`](../flan/evaluation.md#producing-void) (as in
-  `it[i] ?? d`); it has no syntax of its own.
-* `."op as"(class :: Class) :: Array | void` -- What the [coercion
-  operator](../flan/operators.md#the-coercion-operator-as) `as` calls
-  (<code><i>value</i> as Array</code>), and a
-  [spread](../flan/operators.md#spreads-and-as) of a string uses: given the
-  class `Array`, the string's code points, in order, each a one-code-point
-  `string`, as `[i]` and `forEach` give them (a lone surrogate is one), so
-  `"a😀b" as Array` is `["a", "😀", "b"]` and `[..."ab", "c"]` is `["a", "b",
-  "c"]`. Given anything else, `op as` produces `void`, which is no answer. (An
-  array of one-code-point strings converts back with `as String`; see
-  [`array`](./array.md#methods).)
-* `."op [..]"(start :: Int, end? :: Int) :: String`, `."op [..!]"(start :: Int,
-  end? :: Int) :: String` -- What the [slice
-  forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  `[start..end]` and `[start..!end]` call: make a string of this one's code
-  points (counting code points as `[index]` does, so that a slice never splits a
-  surrogate pair) from index `start` through `end`, `end` included (`..`) or not
-  (`..!`). With the start alone (written `[start..]` or `[start..!]`), the slice
-  runs to the end. The start must be a non-negative `int` and the end an `int`
-  not less than the start (each an error otherwise); see
-  [slices](README.md#methods) for how the ends are clamped. A slice of the whole
-  value is the value itself.
-* `.forEach(function :: Function)` -- Calls the function once for each code
-  point, in order, with two arguments: the index (an `int`, counting code
-  points, as `[index]` does) and the code point (as `[index]` gives it, a string
-  of one code point). It is a call like any other, as with an
-  [array](array.md#methods)'s `forEach`, and it [produces
-  `void`](../flan/evaluation.md#producing-void).
-* `.keys() :: [...Int]` -- Makes an array of this string's indices, `0`
-  through one less than the length.
-* `.map(function :: Function) :: String` -- Makes a string of the results of
-  calling the function as `forEach` does, each result in its code point's place.
-  Each result must be a string of one code point (a lone surrogate counting as
-  one); `void` and anything else are errors. Where every result is the code
-  point it was called with, the result is this string itself.
-* `.length :: Int` -- Gets the length in code points (notably, not UTF-8 or
-  UTF-16 length).
-* `.size :: Int` -- Also gets the length in code points (the same as `.length`).
-* `.displayWidth :: Int` -- Gets the display width in columns: the
-  number of monospace cells the string occupies when written on one line,
-  measured as the `fvi` manual's [terminal output
-  page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme
-  clusters, Unicode East Asian Width and emoji data), so that a wide character
-  counts two, a combining mark counts none, and an emoji sequence counts two as
-  one cluster. Where `.length` counts code points, `.displayWidth` counts cells:
-  `"é"` is `1` whether written as one code point or as `e` plus a combining
-  accent. A newline or other control character counts none (the measure is of
-  cells, not of lines), except `SUB` (`\u{1a}`), which counts one because
-  xterm displays it as an error character. A standard terminal escape
-  sequence counts none too, recognized by its general form (ECMA-48's control
-  sequences and control strings, and the shorter sequences of `ESC`, any
-  intermediate bytes, and a final byte, such as `\e(B` and `\e7`) rather than
-  parsed. A terminal never shows a control string's payload, so a control
-  string counts none through its end: its terminator (`ESC \`, or `BEL` for
-  an operating system command), or else just before the next `ESC`, `CAN`, or
-  `SUB`, or else the end of the string. An unterminated title or hyperlink
-  sequence thus counts none, payload and all.
-* `.locate(item :: String, from: ?from :: Int) :: Int | void`, `.locateLast(item
-  :: String, from: ?from :: Int) :: Int | void`, `.locateSeq(string :: String,
-  from: ?from :: Int) :: Int | void`, `.locateLastSeq(string :: String, from:
-  ?from :: Int) :: Int | void` -- The index of the first or the last place the
-  given code point (a one-code-point string) or string occurs in this one,
-  counting code points, as `[index]` does; or, where it does not occur, `void`,
-  so that `??` gives a default and `?` makes a test (`s.locateSeq(t)?` is
-  whether `s` holds `t`). Each takes the keyword argument `from:`, where the
-  search starts.
-* `.startsWith(item :: String) :: Boolean`, `.endsWith(item :: String) ::
-  Boolean`, `.startsWithSeq(string :: String) :: Boolean`,
-  `.endsWithSeq(string :: String) :: Boolean` -- Whether this string begins
-  or ends with the given code point or string. Every string begins and ends
-  with `""`.
+### Index
 
-These are the [search methods](README.md#methods) of the array-like types,
-whose overview gives `from:` and the edge cases. They compare code points,
-so a search never matches part of a surrogate pair: half of a pair is not
-found in a string holding the whole pair, though an unpaired surrogate is
-found where it stands alone. An item that is not a one-code-point string,
-and a sequence that is not a `string`, are errors.
+```
+."op []"(index :: Int) :: String
+```
 
-* `.split(separator :: String) :: [...String]` -- Makes an array of the
-  pieces of this string between the occurrences of `separator`, as
-  JavaScript's
-  `split()` does: empty pieces are kept (`"a,,b"` gives `"a"`, `""`, and
-  `"b"`; a leading or trailing separator gives an empty first or last
-  piece), and a string with no occurrence gives itself, alone. As with the
-  search methods, an occurrence counts only whole code points, so a
-  separator never matches half of a surrogate pair. An empty separator
-  splits this string into its code points (an unpaired surrogate counting as
-  one), so `""` gives an empty array. There is no limit argument.
+What the bracket form `[index]` calls: the code point at the given index. An
+index that is negative or at or beyond the length is an error, and so is a key
+that is not an `int`.
+
+### Optional index
+
+```
+."op ?[]"(index :: Int) :: String | void
+```
+
+The code point at the given index, as `[index]` gives it, or, where the index
+is negative or at or beyond the length,
+[`void`](../flan/evaluation.md#producing-void) rather than an error, so that
+`??` gives a default. A key that is not an `int` is still an error. A bracket
+form calls it in place of `op []` where it stands in a position which [accepts
+`void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`); it has no
+syntax of its own.
+
+### Coercion
+
+```
+."op as"(class :: Class) :: Array | void
+```
+
+What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
+`as` calls (<code><i>value</i> as Array</code>), and a
+[spread](../flan/operators.md#spreads-and-as) of a string uses: given the
+class `Array`, the string's code points, in order, so `"a😀b" as Array` is
+`["a", "😀", "b"]` and `[..."ab", "c"]` is `["a", "b", "c"]`. Given anything
+else, it produces `void`, which is no answer. (An array of one-code-point
+strings converts back with `as String`; see [`array`](./array.md#methods).)
+
+### Inclusive slice
+
+```
+."op [..]"(start :: Int, end? :: Int) :: String
+```
+
+What the [slice
+form](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+`[start..end]` calls: a string of this one's code points from index `start`
+through `end`, `end` included. With the start alone (written `[start..]`), the
+slice runs to the end. The start must be a non-negative `int` and the end an
+`int` not less than the start. A slice of the whole value is the value itself.
+
+### Exclusive slice
+
+```
+."op [..!]"(start :: Int, end? :: Int) :: String
+```
+
+What the slice form `[start..!end]` calls: as `op [..]`, with `end` not
+included.
+
+### `.displayWidth`
+
+```
+.displayWidth :: Int
+```
+
+The display width in columns: the number of monospace cells the string
+occupies when written on one line, measured as the `fvi` manual's [terminal
+output page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme
+clusters, Unicode East Asian Width and emoji data), so that a wide character
+counts two, a combining mark counts none, and an emoji sequence counts two as
+one cluster. Where `.length` counts code points, `.displayWidth` counts cells:
+`"é"` is `1` whether written as one code point or as `e` plus a combining
+accent. A newline or other control character counts none (the measure is of
+cells, not of lines), except `SUB` (`\u{1a}`), which counts one because xterm
+displays it as an error character. A standard terminal escape sequence counts
+none too, recognized by its general form (ECMA-48's control sequences and
+control strings, and the shorter sequences of `ESC`, any intermediate bytes,
+and a final byte, such as `\e(B` and `\e7`) rather than parsed. A terminal
+never shows a control string's payload, so a control string counts none
+through its end: its terminator (`ESC \`, or `BEL` for an operating system
+command), or else just before the next `ESC`, `CAN`, or `SUB`, or else the
+end of the string. An unterminated title or hyperlink sequence thus counts
+none, payload and all.
+
+### `.endsWith()`
+
+```
+.endsWith(item :: String) :: Boolean
+```
+
+Whether this string ends with the given code point.
+
+### `.endsWithSeq()`
+
+```
+.endsWithSeq(string :: String) :: Boolean
+```
+
+Whether this string ends with the given string. Every string ends with `""`.
+
+### `.forEach()`
+
+```
+.forEach(function :: Function)
+```
+
+Calls the function once for each code point, in order, with two arguments:
+the index and the code point. It is a call like any other, as with an
+[array](array.md#methods)'s `forEach`, and it [produces
+`void`](../flan/evaluation.md#producing-void).
+
+### `.keys()`
+
+```
+.keys() :: [...Int]
+```
+
+An array of this string's indices, `0` through one less than the length.
+
+### `.length`
+
+```
+.length :: Int
+```
+
+The length in code points (notably, not the UTF-8 or UTF-16 length).
+
+### `.locate()`
+
+```
+.locate(item :: String, from: ?from :: Int) :: Int | void
+```
+
+The index of the first occurrence of the given code point, at or after
+`from:`, or `void` where there is none.
+
+### `.locateLast()`
+
+```
+.locateLast(item :: String, from: ?from :: Int) :: Int | void
+```
+
+The index of the last occurrence of the given code point, at or before
+`from:`, or `void` where there is none.
+
+### `.locateSeq()`
+
+```
+.locateSeq(string :: String, from: ?from :: Int) :: Int | void
+```
+
+The index of the first place the given string occurs in this one, starting
+at or after `from:`, or `void` where there is none, so that `??` gives a
+default and `?` makes a test (`s.locateSeq(t)?` is whether `s` holds `t`).
+
+### `.locateLastSeq()`
+
+```
+.locateLastSeq(string :: String, from: ?from :: Int) :: Int | void
+```
+
+The index of the last place the given string occurs in this one, starting at
+or before `from:`, or `void` where there is none.
+
+### `.map()`
+
+```
+.map(function :: Function) :: String
+```
+
+A string of the results of calling the function as `forEach` does, each
+result in its code point's place. Each result must be a string of one code
+point; `void` and anything else are errors. Where every result is the code
+point it was called with, the result is this string itself.
+
+### `.size`
+
+```
+.size :: Int
+```
+
+The length in code points, the same as `.length`.
+
+### `.split()`
+
+```
+.split(separator :: String) :: [...String]
+```
+
+An array of the pieces of this string between the occurrences of
+`separator`, as JavaScript's `split()` makes it: empty pieces are kept
+(`"a,,b"` gives `"a"`, `""`, and `"b"`; a leading or trailing separator gives
+an empty first or last piece), and a string with no occurrence gives itself,
+alone. As with the search methods, an occurrence counts only whole code
+points. An empty separator splits this string into its code points, so `""`
+gives an empty array. There is no limit argument.
+
+### `.startsWith()`
+
+```
+.startsWith(item :: String) :: Boolean
+```
+
+Whether this string starts with the given code point.
+
+### `.startsWithSeq()`
+
+```
+.startsWithSeq(string :: String) :: Boolean
+```
+
+Whether this string starts with the given string. Every string starts with
+`""`.
+
+### Examples
 
 ```
 $ fvi 'it[1]' <<<'"aé🎉"'
