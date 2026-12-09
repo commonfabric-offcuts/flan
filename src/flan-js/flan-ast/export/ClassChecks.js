@@ -4,6 +4,7 @@ import { IdentifierUtil } from '@this/text-syntax';
 import { AstWalk } from '#p/AstWalk';
 import { Class } from '#x/Class';
 import { ClassRefs } from '#x/ClassRefs';
+import { FreeVariables } from '#x/FreeVariables';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -384,7 +385,102 @@ export class ClassChecks {
     }
 
     return ClassChecks.#checkConstructor(node, path, ivars, helpers)
-      ?? ClassChecks.#checkStaticConstructor(node, path);
+      ?? ClassChecks.#checkStaticConstructor(node, path)
+      ?? ClassChecks.#checkStaticMemberClasses(node, path);
+  }
+
+  /**
+   * Checks the code which runs as a class's static member classes are made:
+   * each one's superclass expression and static initialization (and its own
+   * static member classes', in turn). They are made with the class's static
+   * side, before its static constructor runs, so that code may use none of
+   * the class's static variables, and none of its static helper functions or
+   * static member classes if it has any static variable (their code reads
+   * those). A static member class's superclass expression may still be the
+   * name of a sibling static member class: making a subclass runs none of
+   * its superclass's code.
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static #checkStaticMemberClasses(node, path) {
+    const vars     = new Set(node.staticVars.map((v) => v.name));
+    const members  = new Map(node.staticFuncs.map((f) => [
+      /** @type {string} */ (f.name), f
+    ]));
+
+    for (const [i, f] of node.staticFuncs.entries()) {
+      if (f.kind !== 'class') {
+        continue;
+      }
+
+      const cls     = /** @type {Class} */ (/** @type {*} */ (f));
+      const sup     = /** @type {*} */ (cls.superclass);
+      const sibling = (sup.kind === 'varRef')
+        && (members.get(sup.name)?.kind === 'class');
+      const used    = new Set([
+        ...(sibling ? [] : FreeVariables.of(sup)),
+        ...ClassChecks.#madeNamesOf(cls)
+      ]);
+
+      for (const name of used) {
+        let what = null;
+
+        if (vars.has(name)) {
+          what = `static variable \`${name}\``;
+        } else if ((vars.size !== 0) && (name !== cls.name)) {
+          const member = members.get(name);
+
+          if (member !== undefined) {
+            what = `static ${ClassChecks.#memberWordOf(member)} \`${name}\``;
+          }
+        }
+
+        if (what !== null) {
+          return {
+            message: `Cannot use ${what} as static member class `
+              + `\`${cls.name}\` is made: it is made before the class's `
+              + 'static variables are assigned.',
+            span: cls.span ?? node.span,
+            path: AstWalk.step(path, 'staticFuncs', i)
+          };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Gets the names a class's code refers to, from outside it, in what runs
+   * as the class is made, past its superclass expression: its static
+   * constructor, and (in turn) what runs as its own static member classes
+   * are made.
+   *
+   * @param {Class} cls The class.
+   * @returns {Set<string>} The names.
+   */
+  static #madeNamesOf(cls) {
+    const own    = new Set([cls.ownName,
+      ...cls.staticVars.map((v) => v.name),
+      ...cls.staticFuncs.map((f) => /** @type {string} */ (f.name)),
+      Class.THIS_NAME, Class.SUPER_NAME, Class.KEYWORD]);
+    const result = new Set(FreeVariables.of(cls.staticConstructor));
+
+    for (const f of cls.staticFuncs) {
+      if (f.kind === 'class') {
+        const inner = /** @type {Class} */ (/** @type {*} */ (f));
+
+        for (const name of [...FreeVariables.of(/** @type {*} */ (
+          inner.superclass)), ...ClassChecks.#madeNamesOf(inner)]) {
+          result.add(name);
+        }
+      }
+    }
+
+    return new Set([...result].filter((name) => !own.has(name)));
   }
 
   /**
@@ -738,7 +834,13 @@ export class ClassChecks {
     /** @type {AssignContext} */
     const context  = {
       ivars: new Map(node.staticVars.map((v) => [v.name, v])),
-      helpers: new Map(), all, shadow: new Set(), isStatic: true,
+      // The static helper functions and static member classes, which read
+      // the static variables, and so may be used only once all are
+      // assigned.
+      helpers: new Map(node.staticFuncs.map((f) => [
+        /** @type {string} */ (f.name),
+        `static ${ClassChecks.#memberWordOf(f)}`])),
+      all, shadow: new Set(), isStatic: true,
       targetOf: ClassRefs.targetResolverOf(node), hasSuper: false
     };
     const found    = ClassChecks.#analyze(ctor.expr,
@@ -1182,15 +1284,15 @@ export class ClassChecks {
 
         const name = n.name;
 
-        if ((helpers.has(name) || (name === context.making)) && !isStatic) {
-          // Its code reads the instance variables, which may not be read
-          // before they are assigned.
+        if (helpers.has(name) || (name === context.making)) {
+          // Its code reads the instance (or static) variables, which may not
+          // be read before they are assigned.
           return context.all.every((/** @type {string} */ v) =>
             (v === context.making) || state.assigned.has(v))
             ? null
             : {
               message: `Cannot use ${helpers.get(name) ?? 'member class'} `
-                + `\`${name}\` before every instance variable is assigned.`,
+                + `\`${name}\` before every ${side} variable is assigned.`,
               span: n.span ?? where,
               path: at
             };

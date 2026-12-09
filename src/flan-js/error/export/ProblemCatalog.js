@@ -441,13 +441,12 @@ export class ProblemCatalog {
           }
         }],
 
-      ['ObjectNotReady', 'class:symbol',
-        (f) => `Cannot use an object of class \`${f.class}\` before its`
-          + ' construction is complete.'],
-
-      ['StaticVariableNotInitialized', 'class:symbol name:symbol',
-        (f) => `Cannot use static variable \`${f.name}\` of class`
-          + ` \`${f.class}\` before it is initialized.`],
+      ['ObjectNotReady', 'class:symbol static?:boolean',
+        (f) => (f.static === true)
+          ? `Cannot use class \`${f.class}\` before its initialization is`
+            + ' complete.'
+          : `Cannot use an object of class \`${f.class}\` before its`
+            + ' construction is complete.'],
 
       ['ColorUnknown', 'subject:symbol name:symbol',
         (f) => `Unknown ${optWord(f)}color: \`${f.name}\`.`],

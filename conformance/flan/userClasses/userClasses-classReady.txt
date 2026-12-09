@@ -1,0 +1,162 @@
+#
+# Class readiness: a user-defined class is ready once its static
+# initialization is complete, when its static constructor (the static
+# variables' initializers and the static blocks, in order) returns; one with
+# none is ready as it is made. Until then, a call of one of its static
+# methods (`super.<name>` in its static code included), and a read of its
+# private static state from outside its own static code (`class.<name>`, or
+# the class's name, in its objects' code), end the run: no `catch` catches
+# it, and no `finally` runs. The methods every class has (`op new`, `op
+# instanceof from`, `.name`, `.superclass`) and the methods every value has
+# work on a class which is not ready, so `new` of the class in its own static
+# initialization makes an object.
+#
+
+origin.flan:
+class Point {
+  const x
+  constructor(x) {}
+  static const ORIGIN = new Point(0)
+  static const NAME = [this.name, this.superclass.name, this.objectReady]
+  static public origin() => ORIGIN
+  static public name2() => NAME
+  public getX() => x
+}
+[Point.origin().getX(), Point.name2(), Point.objectReady,
+  Point.origin() instanceof Point]
+--
+
+$ fvi --no-read --load-from=origin.flan --write-format=compact
+[0,[@Point,@Object,false],true,true]
+--
+
+# A static method called before the class is ready ends the run: the
+# `catch` does not catch it, and the `finally` does not run.
+
+early.flan:
+import { stdout } from cap:
+const r = try {
+  => (class A {
+    static const k = A.f()
+    static public f() => 1
+  })
+} catch { => @caught } finally {
+  stdout.printStr("finally\n")
+}
+stdout.printStr("after\n")
+--
+
+$ flan early.flan
+--
+stderr:
+early.flan:4:22-26: Cannot use class `A` before its initialization is complete.
+--
+exit 1
+
+# An object made in the class's static initialization whose method reads the
+# class's static state, through `class.<name>`, while the class is not
+# ready, ends the run, whether or not that variable is assigned yet.
+
+$ flan --eval 'class A { static const b = 1; static const a = new A().f(); public f() => class.b }'
+--
+stderr:
+program:1:48-58: Cannot use class `A` before its initialization is complete.
+--
+exit 1
+
+# `super.<name>` in static code, before the class is ready, ends the run.
+
+$ flan --eval 'class A { static public m() => 1 }; class B extends A { static const k = super.m() }'
+--
+stderr:
+program:1:74-82: Cannot use class `B` before its initialization is complete.
+--
+exit 1
+
+# Once ready, a class's static methods (its inherited ones included) and
+# `super.<name>` work as ever.
+
+$ flan --eval 'class A { static public m() => @a }; class B extends A { static public m() => [@b, super.m()] }; => [B.m(), A.objectReady, B.objectReady]'
+[
+  [
+    @b,
+    @a
+  ],
+  true,
+  true
+]
+--
+
+# A class whose static initialization throws is never ready.
+
+$ flan --eval 'let ?saved; const r = try { => (class C { static { saved = this; throw #x.Y@1 {} }; static public m() => 1 }) } catch { => @caught }; => [r, saved.objectReady, saved.name]'
+[
+  @caught,
+  false,
+  @C
+]
+--
+
+$ flan --eval 'let ?saved; const r = try { => (class C { static { saved = this; throw #x.Y@1 {} }; static public m() => 1 }) } catch { => @caught }; => saved.m()'
+--
+stderr:
+program:1:138-146: Cannot use class `C` before its initialization is complete.
+--
+exit 1
+
+# A run's classes are made in order, and a subclass's static initialization
+# runs after its superclass's, which is ready by then.
+
+$ flan --eval 'class A { static const k = 1; static public get() => k }; class B extends A { static const j = A.get() + 1; static public both() => [A.get(), j] }; => B.both()'
+[
+  1,
+  2
+]
+--
+
+# A static helper function (or static member class) reads the static
+# variables, so the static code may use one only once every static variable
+# is assigned.
+
+$ flan --eval 'class P { static const k = 1; static fn h() => k; static const j = h() }'
+--
+stderr:
+program:1:68: Cannot use static helper function `h` before every static variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class P { static const k = 1; static const ?j; static fn h() => k; static { j = ?void; const t = h() }; static public g() => j ?? @none }; => P.g()'
+@none
+--
+
+# A static member class is made with the class's static side, before its
+# static constructor runs, so what runs as it is made may not use the class's
+# static variables (nor its static helpers, if it has static variables).
+
+$ flan --eval 'class O { static const k = 1; static class I { static const j = k } }'
+--
+stderr:
+program:1:38: Cannot use static variable `k` as static member class `I` is made: it is made before the class's static variables are assigned.
+--
+exit 1
+
+$ flan --eval 'class O { static const k = 1; static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {} }'
+--
+stderr:
+program:1:58: Cannot use static helper function `h` as static member class `I` is made: it is made before the class's static variables are assigned.
+--
+exit 1
+
+$ flan --eval 'class O { static const k = 1; static class I {}; static class J extends I { static const j = 1 }; static public j() => new J() instanceof I }; => O.j()'
+true
+--
+
+# A built-in class is always ready.
+
+$ flan --eval 'import { Class } from core:base; => [Int.objectReady, Class.objectReady, Object.objectReady]'
+[
+  true,
+  true,
+  true
+]
+--

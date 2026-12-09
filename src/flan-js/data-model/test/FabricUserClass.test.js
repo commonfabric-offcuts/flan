@@ -101,14 +101,50 @@ describe('FabricUserClass', () => {
     const m    = new FabricFunction(new FabricIota(14n), 0, () => ONE);
 
     expect(cls.stateEntries).toBeUndefined();
-    expect(cls.methodElseNull('m')).toBeNull();
 
     cls.setUp(new Map([['k', slot]]), new Map([['m', m]]));
     expect(cls.stateEntries).toStrictEqual([['k', TWO]]);
+    cls.markReady();
     expect(cls.methodElseNull('m')).toBe(m);
     expect(cls.methodElseNull('nope')).toBeNull();
     expect(() => cls.setUp(new Map(), new Map()))
       .toThrow(FlanInternalError);
+  });
+
+  test('is ready only once marked so', () => {
+    const cls  = pointClass();
+    const slot = { value: TWO };
+    const m    = new FabricFunction(new FabricIota(14n), 0, () => ONE);
+
+    cls.setUp(new Map([['k', slot]]), new Map([['m', m]]));
+    expect(cls.objectReady).toBe(false);
+
+    for (const use of [
+      () => cls.methodElseNull('m'),
+      () => cls.guardedStateElseNull('k'),
+      () => cls.superMethodElseNull(FabricClass.OBJECT, 'm')
+    ]) {
+      expect(use).toThrow(
+        'Cannot use class `P` before its initialization is complete.');
+      expect(problemNameOf(use)).toBe('ObjectNotReady');
+    }
+
+    expect(ProblemCatalog.endsRun('ObjectNotReady')).toBe(true);
+
+    cls.markReady();
+    expect(cls.objectReady).toBe(true);
+    expect(cls.methodElseNull('m')).toBe(m);
+    expect(cls.guardedStateElseNull('k')).toBe(slot);
+    expect(() => cls.markReady()).toThrow(FlanInternalError);
+  });
+
+  test('is ready as marked with no static side set up', () => {
+    const cls = pointClass();
+
+    cls.markReady();
+    expect(cls.objectReady).toBe(true);
+    expect(cls.methodElseNull('m')).toBeNull();
+    expect(cls.stateEntries).toBeUndefined();
   });
 
   test('has no state to show with no static variables', () => {

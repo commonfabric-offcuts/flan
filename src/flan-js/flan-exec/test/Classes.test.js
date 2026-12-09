@@ -361,7 +361,7 @@ describe('static members', () => {
   const COUNTER = `
     class Counter {
       static const start = 10
-      static const twice = double(start)
+      static const twice = start * 2
 
       const n
 
@@ -493,24 +493,44 @@ describe('static members', () => {
       => new P().m(new P())`)).toThrow('Cannot get `.k` of `P`');
   });
 
-  test('a static variable read early through `class.` is a runtime error', () => {
+  test('static state read through `class.` before the class is ready '
+    + 'ends the run', () => {
     expect(() => run('class A { static const a = new A().f(); '
       + 'static const b = 1; public f() => class.b }')).toThrow(
-      'Cannot use static variable `b` of class `A` before it is initialized.');
+      'Cannot use class `A` before its initialization is complete.');
   });
 
-  test('a static variable read early is a runtime error', () => {
-    const text = `
-      class A {
-        static const a = A.f()
-        static public f() => b
-        static const b = 1
-      }
-    `;
+  test('a static method called before the class is ready ends the run',
+    () => {
+      const text = `
+        class A {
+          static const a = A.f()
+          static public f() => b
+          static const b = 1
+        }
+      `;
 
-    expect(() => run(text)).toThrow(FlanRuntimeError);
-    expect(() => run(text)).toThrow(
-      'Cannot use static variable `b` of class `A` before it is initialized.');
+      expect(() => run(text)).toThrow(FlanRuntimeError);
+      expect(() => run(text)).toThrow('Cannot use class `A` before its initialization is complete.');
+    });
+
+  test('a class is ready once its static constructor returns, and stays '
+    + 'not ready if it throws', () => {
+    expect(runJs(`
+      let saved = null
+      const r = try {
+        => (class C {
+          static {
+            saved = this
+            throw #x.Y@1 {}
+          }
+        })
+      } catch {
+        => 0
+      }
+      class D { static const k = 1 }
+      => [r, saved.objectReady, D.objectReady]`)).toStrictEqual(
+      [0n, false, true]);
   });
 
   test('a `void` read is still a `void` read, after a failed initializer', () => {
@@ -534,9 +554,8 @@ describe('static members', () => {
         static const d = b + 1
         static {
           const t = d
-          P.log(t)
+          noted(t)
         }
-        static const e = P.logged()
         static fn noted(x) => x
         static public log(x) => noted(x)
         static public logged() => [a, b, c ?? @none, d, this.name]
@@ -561,19 +580,19 @@ describe('static members', () => {
       => P.get()`)).toStrictEqual(new FabricSymbol('yes'));
   });
 
-  test('a static variable read early from a static block is an error', () => {
+  test('a static method called from a static block before the class is '
+    + 'ready ends the run', () => {
     expect(() => run('class A { static const k; static { k = A.f() }; '
       + 'static public f() => k }')).toThrow(
-      'Cannot use static variable `k` of class `A` before it is initialized.');
+      'Cannot use class `A` before its initialization is complete.');
   });
 
-  test('a static variable assigned `void` is no longer pending', () => {
+  test('a static variable may be assigned `void`', () => {
     expect(runJs(`
       class P {
         static const ?k
         static {
           k = ?void
-          const seen = P.f()
         }
         static public f() => k ?? @none
       }
