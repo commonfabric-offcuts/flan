@@ -2,6 +2,15 @@ Changelog
 ==
 ## Unreleased
 
+* **A `return` at the end of a function's body needs no escape** (bl-147):
+  a call of a block's breaker in tail position (`return v` as the body's
+  last statement, or at the end of each branch of an `if` there; `break k
+  => v` at the end of `block k`) is evaluated as the block's result, and a
+  function whose `return`s are all so, and which does not name its breaker,
+  makes none. A function ending in `return` now costs about what one ending
+  in `=>` does (`lang-return-eval`). Results, `void`s, errors, and `iota`
+  numbering are unchanged.
+
 * **Class statements are parsed as function statements are**: a statement
   is parsed as an expression, and one which is a named class and nothing
   else is a class statement. So `class C {} + 1` and `class C {}.name` are

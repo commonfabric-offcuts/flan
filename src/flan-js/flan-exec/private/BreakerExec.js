@@ -14,6 +14,13 @@ import { FabricBreaker } from '@this/std-core';
  * produces what that call gives it. One of the internal objects that
  * `Translator` makes from a parsed expression; a block with no breaker is a
  * plain `BlockExec`, which makes none.
+ *
+ * When every reference to the breaker is a call of it in tail position in the
+ * block (see `TailBreaks` in `@this/flan-ast`), which the translation then
+ * evaluates as the block's result (`TailBreakExec`), no breaker is made:
+ * the block is evaluated with nothing bound, but the `iota` sequence number
+ * the breaker would have taken is used up all the same, so that every later
+ * `iota` is numbered as it would be.
  */
 export class BreakerExec {
   /** @type {string} The name the breaker is bound to. */
@@ -25,6 +32,9 @@ export class BreakerExec {
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
 
+  /** @type {boolean} Whether a breaker is made and bound. */
+  #makesBreaker;
+
   /**
    * Constructs an instance.
    *
@@ -32,11 +42,14 @@ export class BreakerExec {
    * @param {ExpressionExec} expr The expression, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
+   * @param {boolean} [makesBreaker] Whether a breaker is made and bound:
+   *   `false` if nothing refers to it but calls evaluated in tail position.
    */
-  constructor(name, expr, span) {
-    this.#name = name;
-    this.#expr = expr;
-    this.#span = span;
+  constructor(name, expr, span, makesBreaker = true) {
+    this.#name         = name;
+    this.#expr         = expr;
+    this.#span         = span;
+    this.#makesBreaker = makesBreaker;
     Object.freeze(this);
   }
 
@@ -66,6 +79,17 @@ export class BreakerExec {
 
     if (iotaFactory === null) {
       throw FlanArgError.mustBe('env', 'an environment of a vat');
+    }
+
+    if (!this.#makesBreaker) {
+      // The sequence number the breaker would take, used up.
+      iotaFactory.makeIota();
+
+      try {
+        return this.#expr.evaluateElseNull(env);
+      } catch (e) {
+        throw FlanRuntimeError.withSpan(e, this.#span);
+      }
     }
 
     const breaker = new FabricBreaker(iotaFactory.makeIota(), this.#name);

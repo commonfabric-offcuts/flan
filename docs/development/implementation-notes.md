@@ -93,6 +93,16 @@ there is one (`FabricIntrinsics.STANDARD`, also `.INSTANCE`, in
 since nothing tells the objects of two vats apart, that is
 indistinguishable from one per vat.
 
+A call of a block's breaker in tail position in the block (`return v` at the end
+of a function's body, or at the end of each branch of an `if` there; `break k =>
+v` at the end of `block k`) is translated as the block's result rather than as
+an escape (`TailBreaks` in `@this/flan-ast` finds them, from the tree's
+structure alone; `TailBreakExec` evaluates one), and a block whose breaker
+nothing else refers to makes no breaker at all, which saves the escape thrown
+and caught on each call. The `iota` sequence number the breaker would take is
+used up all the same, so every later `iota` is numbered as written; results,
+`void`s, and errors are the same either way.
+
 The internal objects keep no source text. Each keeps its node's span, and a
 runtime error takes the span of the innermost of them, among those with one,
 that sees it (`FlanRuntimeError.withSpan()`, which an outer one does not
