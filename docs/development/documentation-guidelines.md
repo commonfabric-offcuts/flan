@@ -148,7 +148,16 @@ of its own.
     Flan's own records and keyword arguments.
   * A method's or function's result is written after its parameters, `) ::
     Type`, and a rest parameter as an array: `.append(...items :: [...Any])
-    :: Array`. A getter is `.length :: Int`.
+    :: Array`. A getter is `.length :: Int`. A keyword parameter is written
+    in Flan's own form, `from: ?from :: Int`. An operator or a bracket form
+    is headed by the method it calls, `."op +"(other :: Int) :: Int`,
+    `."op []"(index :: Int) :: Any`, with the form itself in the prose.
+  * A literal value as a type means exactly that value, as in TypeScript:
+    `opt? :: true`, `@light | @dark`.
+  * `x | y` is a union, either type, as in TypeScript: `width? :: Int |
+    @none`. A result which may be `void` is written `:: T | void`, as in
+    `.locate(item :: Any, from: ?from :: Int) :: Int | void`. Parentheses
+    group a union within an array: `[...(Symbol | String)]`.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the
