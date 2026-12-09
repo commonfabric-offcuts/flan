@@ -260,7 +260,8 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 
 * A [class statement](./classes.md) is a [`Class`](./ast.md#class) node,
   among its block's function statements, and `this` is a reference to the
-  variable `this`.
+  variable `this`. A [class expression](./classes.md#class-expressions) is
+  a `Class` node where it stands, with no `name` for an anonymous class.
 * The forms above call an object's methods by the names in their tables, as
   for any value, so a class defines a getter or an operator's method by
   naming a public method so (see
@@ -302,7 +303,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   `StaticRef` of the static helper function `m`. The parser resolves these
   once the class's body is complete (a getter which wins may come later in
   it), so the AST says which each is.
-* A class statement with no `extends` is one with `extends Object`: its
+* A class with no `extends` is one with `extends Object`: its
   superclass is the reference `Object`, found as any name is.
 * In a class's code, `super(args)` is a node of its own, a
   [`SuperConstruct`](./ast.md#superconstruct), which runs the superclass's

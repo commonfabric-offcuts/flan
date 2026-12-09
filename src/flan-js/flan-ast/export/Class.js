@@ -1,4 +1,5 @@
-import { FabricBoolean, FabricPickle, FabricRecord } from '@this/data-model';
+import { FabricBoolean, FabricObject, FabricPickle, FabricRecord }
+  from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -35,15 +36,18 @@ import { Function as FunctionNode } from '#x/Function';
  */
 
 /**
- * A class statement, per the manual's page on Flan classes:
- * `class <name> { <members> }` or `class <name> extends <superclass> {
- * <members> }`, which defines a class, under the class its superclass
- * expression (`superclass`) gives (which the parser makes a reference to
- * `Object`, bound as any name is, for a class with no `extends`), and
- * binds its name, as a
- * function statement binds a function's: it stands among a block's
- * `funcs`, so that the classes and functions of one run may refer to each
- * other. Its members:
+ * A class, per the manual's page on Flan classes: `class <name> {
+ * <members> }` or `class <name> extends <superclass> { <members> }`, which
+ * makes a class, under the class its superclass expression (`superclass`)
+ * gives (which the parser makes a reference to `Object`, bound as any name
+ * is, for a class with no `extends`). As a class statement it binds its
+ * name, as a function statement binds a function's: it stands among a
+ * block's `funcs`, so that the classes and functions of one run may refer
+ * to each other. Anywhere else it is a class expression, as a `Function` is
+ * a function expression: evaluated where it stands, to the class, its name
+ * (if any) bound in its own code only. A class with no name (a class
+ * expression's may be omitted) is named `(anonymous)` (see {@link
+ * #ownName}). Its members:
  *
  * * Its instance variables (`instanceVars`), the `const` declarations of
  *   its body: the state every object of the class has, named bare in the
@@ -85,21 +89,21 @@ import { Function as FunctionNode } from '#x/Function';
  * is assigned exactly once by its constructor, and every static variable by
  * its static constructor, among other things) is `ClassChecks`'s.
  *
- * As a value, it is the pickle `core.flan.ast.Class@1 { name, doc?, final?,
+ * As a value, it is the pickle `core.flan.ast.Class@1 { name?, doc?, final?,
  * superclass, instanceVars?, instanceConstructor, instanceMethods?,
  * instanceFuncs?, staticVars?, staticConstructor, staticMethods?,
- * staticFuncs? }` (see the manual's page on Flan AST types), whose `name`
- * is a `symbol`; whose `final`, the `boolean` `true`, is there only for a
- * class declared `final`; whose `superclass` is an expression; whose
- * `instanceVars` and
- * `staticVars` are records `{ name, opt?, doc? }`; and whose lists are
- * there only if not empty. Make one with {@link Class.of}.
+ * staticFuncs? }` (see the manual's page on Flan AST types), whose `name`,
+ * a `symbol`, is absent for an anonymous class; whose `final`, the
+ * `boolean` `true`, is there only for a class declared `final`; whose
+ * `superclass` is an expression; whose `instanceVars` and `staticVars` are
+ * records `{ name, opt?, doc? }`; and whose lists are there only if not
+ * empty. Make one with {@link Class.of}.
  */
 export class Class extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {string} The name. */
+  /** @type {?string} The name, or `null` for an anonymous class. */
   #name;
 
   /** @type {ReadonlyArray<MemberVar>} The instance variables. */
@@ -141,7 +145,7 @@ export class Class extends FabricPickle {
    * Constructs an instance. Use {@link Class.of} rather than calling this
    * directly.
    *
-   * @param {string} name The name.
+   * @param {?string} name The name, or `null` for an anonymous class.
    * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
@@ -160,8 +164,8 @@ export class Class extends FabricPickle {
   constructor(name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
       isFinal = false, doc = null, statics = null, superclass = null) {
-    if (typeof name !== 'string') {
-      throw FlanArgError.mustBe('name', 'string');
+    if ((name !== null) && (typeof name !== 'string')) {
+      throw FlanArgError.mustBe('name', 'string or null');
     } else if ((instanceConstructor?.kind !== 'function')
         || (instanceConstructor.name !== null)) {
       throw FlanArgError.mustBe('instanceConstructor',
@@ -209,7 +213,11 @@ export class Class extends FabricPickle {
     const theFuncs   = Object.freeze([...instanceFuncs]);
     const theSpan    = AstPayload.spanOf(span);
     /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
-    const fields     = [['name', AstPayload.symbol(name)]];
+    const fields     = [];
+
+    if (name !== null) {
+      fields.push(['name', AstPayload.symbol(name)]);
+    }
 
     if (doc !== null) {
       fields.push(['doc', AstPayload.string(doc)]);
@@ -321,9 +329,17 @@ export class Class extends FabricPickle {
     return 'class';
   }
 
-  /** @returns {string} The name. */
+  /** @returns {?string} The name, or `null` for an anonymous class. */
   get name() {
     return this.#name;
+  }
+
+  /**
+   * @returns {string} The name the class has, and its own code binds: its
+   * `name`, or `(anonymous)` for an anonymous class.
+   */
+  get ownName() {
+    return this.#name ?? FabricObject.ANONYMOUS_NAME;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -429,7 +445,7 @@ export class Class extends FabricPickle {
   /**
    * Makes a class statement.
    *
-   * @param {string} name The name.
+   * @param {?string} name The name, or `null` for an anonymous class.
    * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each

@@ -362,9 +362,11 @@ export class IgnoredResults {
           return superFound;
         }
 
-        // In a class's code, `this`, the instance variables, and the helper
-        // functions hide breakers of those names.
-        let inner = { name: 'this', entry: null, parent: scope };
+        // In a class's code, its own name, `this`, the instance variables,
+        // and the helper functions hide breakers of those names.
+        let inner = { name: node.ownName, entry: null, parent: scope };
+
+        inner = { name: 'this', entry: null, parent: inner };
 
         for (const v of node.instanceVars) {
           inner = { name: v.name, entry: null, parent: inner };

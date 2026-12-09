@@ -197,6 +197,11 @@ export class Translator {
               : this.translateExpression(/** @type {*} */ (k), inner)));
       }
 
+      case 'class': {
+        // A class expression (a class statement is among a block's `funcs`).
+        return this.#translateClass(/** @type {Class} */ (node), path);
+      }
+
       case 'function': {
         return new FunctionExec(node.name, node.params,
           this.translateExpression(node.expr, inner), span);
@@ -610,13 +615,14 @@ export class Translator {
   }
 
   /**
-   * Translates a class statement. Its constructor is translated as a
+   * Translates a class, a statement or an expression. Its constructor is
+   * translated as a
    * function. A constructor simple enough (see {@link
    * #simpleConstructorElseNull}) is translated as its assignments and its
    * call of the superclass's construction, which `ClassExec` runs with no
    * function.
    *
-   * @param {Class} node The class statement.
+   * @param {Class} node The class.
    * @param {?string} outerPath The path its span inherits, or `null` for
    *   none.
    * @returns {ClassExec} The translation.

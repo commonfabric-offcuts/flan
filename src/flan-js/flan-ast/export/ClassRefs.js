@@ -179,7 +179,7 @@ export class ClassRefs {
    *   ?{ viaKeyword: boolean }} The resolver.
    */
   static targetResolverOf(node) {
-    const name       = node.name;
+    const name       = node.ownName;
     // A member named like the class hides the class's name in its code.
     const nameHidden = node.instanceVars.some((v) => v.name === name)
       || node.instanceFuncs.some((f) => f.name === name)

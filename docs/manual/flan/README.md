@@ -61,6 +61,7 @@ The specification is in these pages, in this order:
 * [Functions](./functions.md)
   * [Keyword arguments](./functions.md#keyword-arguments)
 * [Classes](./classes.md)
+  * [Class expressions](./classes.md#class-expressions)
   * [Instance variables](./classes.md#instance-variables)
   * [The constructor](./classes.md#the-constructor)
   * [Methods](./classes.md#methods)

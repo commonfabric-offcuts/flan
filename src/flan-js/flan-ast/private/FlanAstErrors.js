@@ -273,6 +273,18 @@ export class FlanAstErrors {
   }
 
   /**
+   * A class with no `name` among a block's `funcs`, where each is a class
+   * statement, which a name defines.
+   *
+   * @param {string} path Where.
+   * @returns {FlanAstError} The error.
+   */
+  static unnamedClass(path) {
+    return FlanAstErrors.#error(path,
+      'Expected a `Class` with a `name`; got one without.');
+  }
+
+  /**
    * A node of a type which may not stand where it is: a declaration where an
    * expression must be, for instance.
    *

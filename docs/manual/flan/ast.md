@@ -110,13 +110,14 @@ every node may have, is left out of the shapes. An **expression** is an `Apply`,
 a `Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a
 `Literal`, a `Loop`, a `Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node
 which evaluates to a value (or, for some, to `void`, and for a `Throw`, to
-nothing). A `StaticRef`, a `Super`, and a `SuperConstruct` are expressions too,
+nothing). A `Class` is one too where an expression stands, and is a class
+statement among a block's `funcs`. A `StaticRef`, a `Super`, and a
+`SuperConstruct` are expressions too,
 which stand only in a class's code, where the rules of
 [classes](./classes.md) let them (see [`Class`](#class): a `Super` only as the
 `target` of a `Call` or an `Apply`, and a `SuperConstruct` only as a statement
 of an `instanceConstructor`). The others are a `VarDef` and a `VarSet`, each of
-which stands only in a block; a `Class`, which stands only in a block's
-`funcs`; an `Import`, which stands only in a `Program`; and a `Program`, which
+which stands only in a block; an `Import`, which stands only in a `Program`; and a `Program`, which
 stands only at the root of a tree.
 
 ### Apply
@@ -303,7 +304,7 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 
 ```
 #core.flan.ast.Class@1 {
-  name :: Symbol, doc? :: String, final? :: true, superclass :: Any,
+  name? :: Symbol, doc? :: String, final? :: true, superclass :: Any,
   instanceVars? :: [...{ name :: Symbol, opt? :: true, doc? :: String }],
   instanceConstructor :: Any, instanceMethods? :: [...Any],
   instanceFuncs? :: [...Any],
@@ -313,8 +314,17 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 }
 ```
 
-`core.flan.ast.Class@1`: a [class statement](./classes.md), which stands only
-in a block's `funcs` (see [`Block`](#block)), and whose evaluation makes a new
+`core.flan.ast.Class@1`: a [class](./classes.md). Among a block's `funcs`
+(see [`Block`](#block)) it is a class statement, and must have a `name`;
+anywhere an expression stands it is a [class
+expression](./classes.md#class-expressions), whose `name` is absent for an
+anonymous class (whose name is `(anonymous)`). A class expression is
+evaluated where it stands, as a `Function` is: its `superclass` in the
+environment of the expression, its code in that environment with its name
+(`(anonymous)` for an anonymous class) bound to the class, and its static
+side made, and its `staticConstructor` called, then; it evaluates to the
+class. An anonymous class's `iota`, its metaclass's, and its objects' have
+no name. For a class statement, evaluation makes a new
 class (an [identity-bearing object](../runtime/class.md), so it takes the next
 `iota` sequence number, named `name`), under the class `superclass`
 gives, and its
@@ -970,7 +980,9 @@ methods and intrinsics each form calls.
   which does not use `return` has no such `Block`. A function statement is the
   same `Function`, in a `Block`'s `funcs`.
 * <code>class <i>name</i> { ... }</code> is a `Class`, in a `Block`'s `funcs` as
-  a function statement is, with `final` for `final class`: its `instanceVars`
+  a function statement is (or, where an operand is wanted, and for a class
+  with no name, in expression position, as a function expression is, with
+  no `name` for an anonymous class), with `final` for `final class`: its `instanceVars`
   its `const` members in order, each `?` giving `opt`; its
   `instanceMethods` the `Function`s of its `public` members, each made as
   <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those of its

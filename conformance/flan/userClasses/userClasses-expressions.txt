@@ -1,0 +1,328 @@
+#
+# Class expressions: `class <name>? <extends>? { ... }` where an operand is
+# wanted, parallel to `fn` expressions. A class expression is evaluated
+# where it stands, to the class; its name, if any, is bound in its own code
+# only, and an anonymous class is named `(anonymous)`, which its own code
+# binds too. A bare named class at the start of a statement is a class
+# statement, as for functions.
+#
+
+basics.flan:
+const P = class {
+  const x
+
+  constructor(x) {}
+
+  public get() => x
+}
+
+const Q = (class Named extends P {
+  public me() => Named
+})
+
+const q = new Q(5)
+[new P(1).get(), q.get(), q.me() == Q, P.name, Q.name, P.class.name,
+  Q.superclass == P]
+--
+
+$ flan basics.flan
+--
+
+#
+# A function which makes a class from its argument: the class's `extends`
+# is evaluated each time the class expression is, so each call makes a new
+# class.
+#
+
+mixin.flan:
+class Base {
+  public base() => @base
+}
+
+fn withExtra(Super) => class extends Super {
+  public extra() => [this.base(), @extra]
+}
+
+const A = withExtra(Base)
+const B = withExtra(Base)
+[new A().extra(), A == B, A.superclass == Base, new A() instanceof Base]
+--
+
+$ flan mixin.flan
+--
+
+#
+# The name a class expression binds is bound in its code only; the
+# anonymous name, `(anonymous)`, is reached as `#ident("(anonymous)")`.
+#
+
+names.flan:
+const C = class {
+  static const k = 3
+
+  static public viaName() => #ident("(anonymous)").k
+  public same() => #ident("(anonymous)") == this.class
+}
+
+const D = (class Inner {
+  static public me() => Inner
+})
+
+[C.viaName(), new C().same(), D.me() == D]
+--
+
+$ flan names.flan
+--
+
+$ flan --eval 'const D = (class Inner {}); => Inner'
+--
+stderr:
+program:1:32-36: Unbound variable: `Inner`.
+--
+exit 1
+
+#
+# Nested: an inner class expression's name shadows an outer one's in the
+# inner class's code.
+#
+
+$ flan --eval 'const O = class { static public inner() => class { static public me() => #ident("(anonymous)") } }; const I = O.inner(); => [I.me() == I, I.me() == O]'
+[
+  true,
+  false
+]
+--
+
+#
+# Written forms: an anonymous class's (and its objects' and metaclass's)
+# `iota` has no name, so it writes as its sequence number, as an anonymous
+# function's does.
+#
+
+$ flan --eval '=> [class {}, (class N {}), fn () => 1]'
+[
+  #object(0),
+  #object(N),
+  #object(4)
+]
+--
+
+#
+# A function's `.name`: its name, or `(anonymous)`.
+#
+
+$ flan --eval '=> [(fn f() => 1).name, (fn () => 1).name]'
+[
+  @f,
+  @"(anonymous)"
+]
+--
+
+$ flan --eval 'fn g() => 1; => g.name'
+@g
+--
+
+#
+# What follows a bare class in an expression must wait for parentheses, as
+# for `fn`.
+#
+
+$ flan --eval '=> class {}.name'
+--
+stderr:
+program:1:12: Cannot use a `class` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval '=> class 5 {}'
+--
+stderr:
+program:1:10: Unexpected token `5`; expected a class's name, `extends`, or `{`.
+--
+exit 1
+
+#
+# A doc comment documents a class statement, not a class expression.
+#
+
+docAnon.flan:
+const a = 1
+
+---
+A class with no name.
+---
+class {}
+--
+
+$ flan docAnon.flan
+--
+stderr:
+docAnon.flan:3:1: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+--
+exit 1
+
+#
+# The AST: a `Class` stands where an expression does, with no `name` for an
+# anonymous class.
+#
+
+$ flan --debug-ast --eval 'const C = class {}'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 18,
+      start: 0
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        expr: #core.flan.ast.Class@1 {
+          instanceConstructor: #core.flan.ast.Function@1 {
+            expr: #core.flan.ast.Block@1 {
+              statements: [
+                #core.flan.ast.SuperConstruct@1 {
+                  args: #core.flan.ast.VarRef@1 {
+                    name: @"new args"
+                  },
+                  keywords: #core.flan.ast.VarRef@1 {
+                    name: @"new keywords"
+                  }
+                }
+              ]
+            },
+            params: [
+              {
+                kind: @rest,
+                name: @"new args"
+              },
+              {
+                kind: @keywordRest,
+                name: @"new keywords"
+              }
+            ],
+            span: {
+              length: 8,
+              start: 10
+            }
+          },
+          span: {
+            length: 8,
+            start: 10
+          },
+          staticConstructor: #core.flan.ast.Function@1 {
+            expr: #core.flan.ast.Block@1 {
+              statements: []
+            },
+            params: []
+          },
+          superclass: #core.flan.ast.VarRef@1 {
+            name: @Object
+          }
+        },
+        name: @C,
+        span: {
+          length: 18,
+          start: 0
+        }
+      }
+    ]
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 18,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+anon.fval1:
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "cap:",
+      bindings: [ { key: @stdout, name: @stdout } ]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.Apply@1 {
+          target: #core.flan.ast.Class@1 {
+            superclass: #core.flan.ast.VarRef@1 { name: @Object },
+            instanceConstructor: #core.flan.ast.Function@1 {
+              params: [],
+              expr: #core.flan.ast.SuperConstruct@1 {
+                args: #core.flan.ast.Literal@1 { value: [] }
+              }
+            },
+            staticConstructor: #core.flan.ast.Function@1 {
+              params: [],
+              expr: #core.flan.ast.Block@1 { statements: [] }
+            },
+            instanceMethods: [
+              #core.flan.ast.Function@1 {
+                name: @show,
+                params: [],
+                expr: #core.flan.ast.Call@1 {
+                  target: #core.flan.ast.VarRef@1 { name: @stdout },
+                  name: @printStr,
+                  args: [ #core.flan.ast.Literal@1 { value: "anonymous\n" } ]
+                }
+              }
+            ]
+          },
+          name: @"op new",
+          args: #core.flan.ast.Literal@1 { value: [] }
+        },
+        name: @show,
+        args: []
+      }
+    ]
+  }
+}
+--
+
+$ flan anon.fval1
+anonymous
+--
+
+unnamedStatement.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.SuperConstruct@1 {
+            args: #core.flan.ast.Literal@1 { value: [] }
+          }
+        },
+        staticConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        }
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+$ flan unnamedStatement.fval1
+--
+stderr:
+unnamedStatement.fval1: At `body.funcs[0]`: Expected a `Class` with a `name`; got one without.
+--
+exit 1

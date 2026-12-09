@@ -116,8 +116,19 @@ import { Variable } from '#x/Variable';
  * (so no reference to the object is made before `new` gives it).
  */
 export class ClassExec {
-  /** @type {string} The class's name. */
+  /**
+   * @type {string} The class's name, which its own code binds: `(anonymous)`
+   * for an anonymous class.
+   */
   #name;
+
+  /**
+   * @type {?string} The name of the class's `iota`s (its own, its
+   * metaclass's, and its objects'): its name, or `null` for an anonymous
+   * class, whose `iota`s have no name, so that their written forms show
+   * their sequence numbers.
+   */
+  #iotaName;
 
   /** @type {ReadonlyArray<VarExec>} The instance variables. */
   #vars;
@@ -176,7 +187,8 @@ export class ClassExec {
   /**
    * Constructs an instance.
    *
-   * @param {string} name The class's name.
+   * @param {?string} name The class's name, or `null` for an anonymous
+   *   class.
    * @param {ReadonlyArray<VarExec>} vars The instance variables.
    * @param {?SimpleConstructor} simple The constructor, if it is run with
    *   no function made or called (see the class's doc), or `null` if not.
@@ -196,7 +208,8 @@ export class ClassExec {
    */
   constructor(name, vars, simple, construct, methods, helpers, isFinal, span,
       superclass, statics = null, usesClass = false, usesSuper = false) {
-    this.#name      = name;
+    this.#name      = name ?? FabricObject.ANONYMOUS_NAME;
+    this.#iotaName  = name;
     this.#vars      = Object.freeze([...vars]);
     this.#simple    = simple;
     this.#construct = construct;
@@ -253,6 +266,37 @@ export class ClassExec {
   }
 
   /**
+   * Evaluates this as a class expression: makes the class where the
+   * expression stands, its superclass expression evaluated in `env`, its
+   * own code in `env` with its name bound to it (as a function expression's
+   * name is in its body), and sets up its static side, running its static
+   * constructor.
+   *
+   * @param {Environment} env The environment.
+   * @returns {FabricUserClass} The class.
+   */
+  evaluateElseNull(env) {
+    /** @type {{ env: ?Environment }} */
+    const scope = { env };
+
+    try {
+      const cls = this.makeFunction(env, scope);
+
+      scope.env = env.with(this.#name, cls);
+
+      const init = this.setUpClassSide(cls, scope.env);
+
+      if (init !== null) {
+        init();
+      }
+
+      return cls;
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, this.#span);
+    }
+  }
+
+  /**
    * Makes the class, as `FuncsExec` makes each of a block's definitions:
    * its code runs in the scope the definitions are bound in, which is
    * `scope.env` once they all are. A class with a superclass evaluates its
@@ -296,11 +340,13 @@ export class ClassExec {
 
     // The class's `iota`, then its metaclass's, each taking the next
     // sequence number.
-    const iota = iotaFactory.makeIota(this.#name);
+    const iota = iotaFactory.makeIota(this.#iotaName);
 
     cls = new FabricUserClass(iota, this.#name,
       this.#vars.map((v) => v.name), this.#final, construct,
-      iotaFactory.makeIota(FabricClass.metaclassNameOf(this.#name)),
+      iotaFactory.makeIota((this.#iotaName === null)
+        ? null
+        : FabricClass.metaclassNameOf(this.#iotaName)),
       superclass, this.#methods.map((m) => /** @type {string} */ (m.name)),
       makeLevel);
 
@@ -610,7 +656,8 @@ export class ClassExec {
   #makeObject(cls, base, iotaFactory, args, keywords) {
     // The object's `iota` is named after its class, which is what `debug`
     // writes of it: `#object(<class>)`.
-    const obj     = new FabricUserObject(iotaFactory.makeIota(this.#name), cls);
+    const obj     = new FabricUserObject(iotaFactory.makeIota(this.#iotaName),
+      cls);
     const classes = cls.levels;
 
     if (classes.length === 1) {

@@ -143,7 +143,9 @@ export class AstWalk {
         // The names of a class's members, instance and static alike, are
         // all declared around its code (each is the one meaning of its name
         // in the class).
-        const inner = plus(() => [Class.THIS_NAME,
+        // The class's own name is bound in its code too (as a function's is
+        // in its expression): a class expression's only there.
+        const inner = plus(() => [Class.THIS_NAME, node.ownName,
           ...node.instanceVars.map((/** @type {*} */ v) => v.name),
           ...node.instanceFuncs.map((/** @type {*} */ f) => f.name),
           ...node.staticVars.map((/** @type {*} */ v) => v.name),

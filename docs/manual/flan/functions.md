@@ -251,6 +251,12 @@ x)` is a function, bound to no name outside its own body. So `flan --eval
 (see [`flan`](../flan-cmd/README.md)), and `flan --eval '(fn f(x) => x)'`
 prints the function.
 
+A function with no name is named `(anonymous)`: that is its `.name` (see
+[functions](../runtime/function.md)). Its `iota` has no name, so its written
+form shows its sequence number (`#object(0)`). Unlike an anonymous [class
+expression](./classes.md#class-expressions), an anonymous function's body
+does not bind `(anonymous)`.
+
 How deeply calls can nest is bounded: see [the limit on recursion
 depth](../limits.md#recursion-depth).
 

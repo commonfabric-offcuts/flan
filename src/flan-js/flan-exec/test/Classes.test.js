@@ -303,7 +303,8 @@ describe('class statements, parsed', () => {
       /instance variable `x` in an initializer: only the constructor/],
     ['const n = 1; class A { const y = n; constructor(n) {} }',
       /`n` in an instance variable's initializer/],
-    ['const c = class A {}', /`class` except/]
+    ['const c = class 5 {}', /expected a class's name, `extends`, or `\{`/],
+    ['=> class {}.name', /a `class` as an operand without parentheses/]
   ])('reject `%s`', (text, message) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
@@ -607,7 +608,8 @@ describe('static members', () => {
       /Cannot name static method `h` like a static helper function/],
     ['class A { static const y = 1; public f() { class.y = 2 } }',
       /Cannot assign to `class.y`/],
-    ['class A { public f() => class }', /or `class.<name>`/],
+    ['class A { public f() => class }',
+      /expected a class's name, `extends`, or `\{`/],
     ['const a = class.y', /outside a class's body/]
   ])('reject `%s`', (text, message) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
@@ -765,4 +767,60 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
       expect(/** @type {Class} */ (FlanAst.fromValue(b)).superclass?.kind)
         .toBe('varRef');
     });
+});
+
+describe('class expressions', () => {
+  test('make a class where they stand', () => {
+    expect(runJs(
+      'const P = class { public hi() => 1 }; '
+      + '=> [new P().hi(), P.name == @"(anonymous)"]'))
+      .toStrictEqual([1n, true]);
+  });
+
+  test('bind a named one\'s name in its code only', () => {
+    expect(runJs(
+      'const Q = (class N { public me() => N }); '
+      + 'const n = new Q(); => [n.me() == Q, Q.name == @N]'))
+      .toStrictEqual([true, true]);
+    expect(() => run('const Q = (class N {}); => N'))
+      .toThrow(FlanRuntimeError);
+  });
+
+  test('bind an anonymous one\'s name, `(anonymous)`, in its code', () => {
+    expect(runJs(
+      'const C = class { static const k = 3; '
+      + 'static public get() => #ident("(anonymous)").k }; => C.get()'))
+      .toStrictEqual(3n);
+  });
+
+  test('evaluate `extends` where they stand, as for a mixin', () => {
+    expect(runJs(
+      'class A { public a() => 1 }; '
+      + 'fn mix(B) => class extends B { public b() => 2 }; '
+      + 'const M = mix(A); const m = new M(); '
+      + '=> [m.a(), m.b(), M.superclass == A, mix(A) == M]'))
+      .toStrictEqual([1n, 2n, true, false]);
+  });
+
+  test('are named `metaclass (anonymous)` on the class side', () => {
+    expect(runJs('=> (class {}).class.name == @"metaclass (anonymous)"'))
+      .toBe(true);
+  });
+
+  test('are a `Class` node in expression position', () => {
+    const node = /** @type {*} */ (FlanParser.parseBlock('const c = class {}'))
+      .vars[0].expr;
+
+    expect(node.kind).toBe('class');
+    expect(node.name).toBeNull();
+    expect(node.ownName).toBe('(anonymous)');
+  });
+});
+
+describe('functions\' names', () => {
+  test('are `.name`, `(anonymous)` for an anonymous one', () => {
+    expect(runJs(
+      '=> [(fn f() => 1).name == @f, (fn () => 1).name == @"(anonymous)"]'))
+      .toStrictEqual([true, true]);
+  });
 });

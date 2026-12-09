@@ -519,6 +519,8 @@ keyword:
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
   block's `funcs` with no `name`.
+* ``Expected a `Class` with a `name`; got one without.`` -- likewise, a
+  `Class` among a block's `funcs` (a class statement) with no `name`.
 * ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent;

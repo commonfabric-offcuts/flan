@@ -57,6 +57,8 @@ functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" result)
 result         ::= expression | "?" operand
 classStmt      ::= "final"? "class" identifier ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
+classExpr      ::= "final"? "class" identifier? ("extends" postfixed)?
+                   "{" (member (";" member)* ";"?)? "}"
 member         ::= "const" "?"? identifier ("=" expression)?
                  | "constructor" "(" params? ")" block
                  | "public" name "(" params? ")" (block | "=>" result)
@@ -68,7 +70,7 @@ member         ::= "const" "?"? identifier ("=" expression)?
                  | "static" block
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
-                 | functionExpr | tryExpr | throwExpr
+                 | functionExpr | classExpr | tryExpr | throwExpr
 operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
                  | sum | bitwise | coercion | instanceTest
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
@@ -296,7 +298,8 @@ shorthand), and its optional parameters (each a `param` with a `?`) come
 after its required ones; the same goes for a
 `functionStmt`, which is a statement that is a named `functionExpr` and
 nothing else (with nothing after it in the statement, and not in
-parentheses), and is that rather than an `expression`.
+parentheses), and is that rather than an `expression`; and likewise a
+`classStmt`, a statement that is a named `classExpr` and nothing else.
 A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
 `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return`,
 `try`, `catch`, `finally`, `throw`, `new`, `class`, `final`, `public`,
