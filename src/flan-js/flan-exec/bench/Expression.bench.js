@@ -27,7 +27,7 @@
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricRecord, FabricString
+  FabricArray, FabricClass, FabricRecord, FabricString
 } from '@this/data-model';
 import {
   Environment, FlanRuntime, ImportSources, Vat
@@ -287,9 +287,12 @@ export const CASES = Object.freeze([
     inputs: CLASS_EXPRESSIONS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
+      // `Object`, which a class with no `extends` refers to, bound as a
+      // program's universal prelude binds it.
+      const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (FlanRuntime.prepareExpression(
         FlanParser.parseBlock(`${CLASSES}\n=> fn () => ${text}`))
-        .evaluate(vat.globalEnvironment));
+        .evaluate(env));
       let   result = 0;
 
       for (let i = 0; i < count; i++) {
