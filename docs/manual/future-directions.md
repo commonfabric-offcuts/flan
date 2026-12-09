@@ -1,0 +1,74 @@
+Future Directions
+=================
+
+This chapter describes directions under consideration for Flan and the
+system around it. None of them is a commitment: each may change shape,
+arrive later than others, or not arrive at all. Each section says what the
+direction is, why it is of interest, what has been decided so far, and what
+is still open. Nothing here describes current behavior; the rest of the
+manual is the authority on that.
+
+## Reflection
+
+A program asking a value or a class about itself: which methods a class
+defines (something like `.methodNames`), what a class's superclass and
+metaclass offer, and the like. Today a program can ask a value for its
+`.class`, and a class for its `.name` and `.superclass`, and test
+`instanceof`; nothing lists a class's members.
+
+Decided so far:
+
+* Ordinary reflection sees only a class's public surface: its public
+  methods, getters, and operators.
+* Reflection that sees private parts, such as an object's instance
+  variables or a class's constructor, is mediated by a capability, never
+  ambient. Debugging support written in system Flan is the expected user:
+  granted a capability for it, it can see what ordinary code cannot.
+* An operator may want to let unprivileged code cause full introspection
+  of values, for example full `debug` rendering of objects, by granting it
+  a capability for that. The design should support it.
+
+Open: the names and shapes of the reflective methods, what a capability
+for private reflection looks like and where it comes from, and how
+reflection interacts with [object readiness](./flan/classes.md).
+
+## A `Metaclass` class
+
+A class at the root of the metaclass tree, of which every metaclass would
+be an instance, as in Smalltalk-80. Today every class, built-in or
+user-defined, is the one instance of its own metaclass (`metaclass
+Point`), the metaclasses' superclasses parallel their classes' up to
+`metaclass Any`, whose superclass is `Class`, and a metaclass's own class
+is `Class` (see [classes](./runtime/class.md)). A `Metaclass` class would
+close that loop, as Smalltalk-80's does.
+
+Decided so far: this is to be pursued only if it turns out to be the best
+way to solve some other problem. Nothing calls for it today.
+
+## Codec extensions
+
+Ways for the codecs (FVAL1, FVJ1, and any later formats in the same
+family) to give a tag a better interpretation than a pickle when decoding,
+and for objects of user-defined classes to have written forms.
+
+Today a value whose tag the system has no better interpretation for is
+read as a pickle, an inert value of class `Pickle` holding its tag and
+payload, and an object of a user-defined class has no written form in
+FVAL1 or FVJ1.
+
+Decided so far:
+
+* A pickle is always a `Pickle`. A better interpretation of a tag comes
+  from a codec's decoding step, never from a class consulted at run time
+  while a program holds the pickle.
+* For any syntactically valid encoded form, decoding and then re-encoding
+  gives the same encoded form. The decoded value is a pickle only when no
+  better interpretation is defined. The reverse round trip, encoded value
+  decoded and re-encoded and decoded again, need not give an equal value:
+  a pickle made in Flan whose tag has a better interpretation decodes as
+  that interpretation.
+
+Open: how a codec learns of a better interpretation (registration, and by
+whom); whether and how a user-defined class takes part, an object giving
+its state as a pickle and decoding making an object of the class from one;
+and what authority, if any, such registration needs.
