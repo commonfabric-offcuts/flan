@@ -28,9 +28,10 @@ export class Fvj1Guarantees {
 
   /**
    * @type {number} The size of an `int`, in bits of its minimal
-   * two's-complement state: 2^24 (2^21 bytes).
+   * two's-complement state: 2^19 (2^16 bytes), within `FabricInt.MAX_BITS`
+   * (a state of that many bits has a magnitude of one bit fewer).
    */
-  static INT_BITS = 2 ** 24;
+  static INT_BITS = 2 ** 19;
 
   /**
    * @type {number} The depth, in containers: 2^9, the limit the reader and

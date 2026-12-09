@@ -116,7 +116,7 @@ The quoted forms have no length limit of their own.
   floor: arrays of 2^24 elements, records of 2^14 members, strings and byte
   sequences of 2^24, symbol keys of 2^10 code points, depth of 2^9 (512)
   containers, and (this project's addition) an integer's minimal
-  two's-complement state of 2^21 bytes (2^24 bits). Defined in: [Implementation
+  two's-complement state of 2^16 bytes (2^19 bits). Defined in: [Implementation
   guarantees](./formats/fvj1.md#implementation-guarantees).
 
 ## Limits of this implementation
@@ -127,6 +127,13 @@ that binary, on Node 26 (26.13.1, the version the standalone build holds)
 on a 16 GiB macOS host, where Node's default heap limit is about 4 GiB. Node
 sizes that limit from the host's memory, and the stack figures depend on the
 code, so the figures are approximate and hold only for such a host.
+
+The limits on values are chosen to be portable: the bounds on strings and
+integers sit within those of each of the major JavaScript engines (V8, of
+Node and Chromium; SpiderMonkey, of Firefox; and JavaScriptCore, of Safari;
+see the [references](#references)), so a value within them can be held in
+any of the three. The measured figures (time, memory, and stack depth) are
+V8's, as above.
 
 A program can read these figures as values: `core:implementation`'s
 [`limits`](./runtime/implementation.md) holds each limit below which the
@@ -158,8 +165,8 @@ points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
 in under a second and about 180 MiB; an array of 2^24 holes, in a fraction of a
 second and no more memory than `fvi` starts with (about 65 MiB); an
-integer of 2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and
-reads back from FVJ1, each in under a second; and a value nested 512 levels
+integer of 2^19 bits reads from an FVAL1 hex literal, writes as FVJ1, and
+reads back from FVJ1, each in a fraction of a second; and a value nested 512 levels
 deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
 alike (see [nesting depth](#nesting-depth)). For Flan programs it states
 source nesting to 256 levels, through every form that nests (see the same
@@ -435,26 +442,23 @@ carry its state from one time round to the next.
   of 2^30 holes, about 1.1 seconds and 360 MiB (the engine stores an array with a
   run that long as a dictionary, which takes more time and memory per element);
   and each after a run of three holes, about 1.2 seconds and 335 MiB.
-* **Integers.** Every integer's magnitude here is held to at most 2^29 bits,
-  about 162 million decimal digits: half the engine's bound on a `bigint`
-  (2^30 bits in the V8 of Node 26, and 2^30 - 64 in later versions), so that
-  the limit stays within the engine's as that changes. A larger integer is a
-  syntax error, located at its literal or FVJ1 state:
-  `` `int` too large: more than 536870912 bits. ``, and a larger result of an
-  [arithmetic](./flan/operators.md#arithmetic-operators) or
-  [bitwise](./flan/operators.md#bitwise-operators) operator is the runtime error
-  of the same text, a product, a power, or a left shift which is certain to
-  be too large before it is computed (so `2 ** 1000000000` and
-  `1 << 1000000000` are that error at once). A hex or binary literal or
-  an FVJ1 state is that error before it is converted where its count of digits
-  or bytes shows it to be too large, as a hex literal of more than 2^27
-  significant digits does; a binary literal reaches the bound on tokens first,
-  just short of 2^29 bits. A decimal literal is that error likewise past about
-  162 million digits, before the engine converts it (V8 converts one of up to
-  318,767,104 digits, well past that). A hex literal of 2^27 digits (2^29 bits)
-  reads in about half a second and 580 MiB; a decimal literal is slower to
-  convert, and one of 10 million digits reads in about 1.3 seconds and 150 MiB,
-  and reads and writes back in about 4 seconds and 190 MiB.
+* **Integers.** Every integer's magnitude here is held to at most 2^19 bits
+  (524,288), about 157,826 decimal digits: half the least of the major
+  engines' bounds on a `bigint` (2^20 bits in SpiderMonkey and in
+  JavaScriptCore; about 2^30 in V8), so that the limit stays within each
+  engine's as they change. A larger integer is a syntax error, located at its
+  literal or FVJ1 state: `` `int` too large: more than 524288 bits. ``, and a
+  larger result of an [arithmetic](./flan/operators.md#arithmetic-operators)
+  or [bitwise](./flan/operators.md#bitwise-operators) operator is the runtime
+  error of the same text, a product, a power, or a left shift which is
+  certain to be too large before it is computed (so `2 ** 1000000000` and
+  `1 << 1000000000` are that error at once). A hex, binary, or decimal literal
+  or an FVJ1 state is that error before it is converted where its count of
+  digits or bytes shows it to be too large, as a hex literal of more than
+  2^17 significant digits does, or a decimal literal of more than about
+  157,826 digits. An integer at the limit reads, writes, and reads back in a
+  fraction of a second, in hex or decimal, and in no more memory than `fvi`
+  starts with.
 * **Hashing.** `.hash(@fid1)` and `.hash(@flan)` each feed a value's byte
   stream to SHA-256 as they walk the value, and take the same time: for a
   value that is data, the two streams differ only by `flan`'s five-byte
@@ -510,8 +514,16 @@ carry its state from one time round to the next.
   [FVAL1](./formats/fval1/README.md), [FVJ1](./formats/fvj1.md), [JSON and
   JSONC](./formats/json.md), the [`fvi` CLI tool](./fvi/README.md), and its
   [terminal output](./fvi/fvi-tty.md).
-* Node and V8: the engine whose stack, heap, string, array, and `bigint`
-  limits bound this implementation. Of V8 14.6, the engine of Node 26:
+* SpiderMonkey and JavaScriptCore: the bound on a `bigint`, which with V8's
+  sets the integer limit. SpiderMonkey's `BigInt::MaxBitLength`, in
+  `js/src/vm/BigIntType.h`, and JavaScriptCore's `JSBigInt::maxLengthBits`,
+  in `Source/JavaScriptCore/runtime/JSBigInt.h`, are each `1024 * 1024` bits.
+  Their bounds on a string are higher than V8's: SpiderMonkey's
+  `JS::MaxStringLength`, in `js/public/String.h`, `(1 << 30) - 2` code units,
+  and JavaScriptCore's `StringImpl::MaxLength`, in
+  `Source/WTF/wtf/text/StringImpl.h`, `2^31 - 1`.
+* Node and V8: the engine whose stack, heap, string, and array limits bound
+  this implementation, and whose `bigint` limit is the third. Of V8 14.6, the engine of Node 26:
   `String::kMaxLength` in `include/v8-primitive.h`, `(1 << 29) - 24` code
   units on a 64-bit host; and `BigInt::kMaxLengthBits` in
   [`src/objects/bigint.h`](https://github.com/v8/v8/blob/14.6.202.34/src/objects/bigint.h),

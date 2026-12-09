@@ -55,7 +55,7 @@ of itself, as values a program can read. Its bindings, as a record's shape:
 $ flan --eval 'import { build, limits } from core:implementation; [build[@name], limits[@intBits], limits[@nestingDepth]]'
 [
   "flan-js",
-  536870912,
+  524288,
   512
 ]
 ```
@@ -75,7 +75,7 @@ $ flan --eval 'implementation.limits[@fvj1]'
 {
   arrayLength: 16777216,
   blobLength: 16777216,
-  intBits: 16777216,
+  intBits: 524288,
   nestingDepth: 512,
   recordProperties: 16384,
   stringLength: 16777216,

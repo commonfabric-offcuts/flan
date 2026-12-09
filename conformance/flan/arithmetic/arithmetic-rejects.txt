@@ -212,14 +212,14 @@ exit 1
 $ fvi --no-read '2 ** 1000000000'
 --
 stderr:
-program:1:1-15: `int` too large: more than 536870912 bits.
+program:1:1-15: `int` too large: more than 524288 bits.
 --
 exit 1
 
 $ fvi --no-read '3 ** 400000000'
 --
 stderr:
-program:1:1-14: `int` too large: more than 536870912 bits.
+program:1:1-14: `int` too large: more than 524288 bits.
 --
 exit 1
 
