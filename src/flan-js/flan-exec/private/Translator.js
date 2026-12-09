@@ -1,9 +1,12 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
-import { Class, ClassRefs, FreeVariables, TailBreaks } from '@this/flan-ast';
+import {
+  BreakPaths, Class, ClassRefs, FreeVariables, TailBreaks
+} from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { ArgListExec } from '#p/ArgListExec';
 import { BlockExec } from '#p/BlockExec';
+import { BreakSignal } from '#p/BreakSignal';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
 import { ClassExec } from '#p/ClassExec';
@@ -14,10 +17,10 @@ import { IfExec } from '#p/IfExec';
 import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
+import { LocalBreakExec } from '#p/LocalBreakExec';
 import { LoopExec } from '#p/LoopExec';
 import { SuperConstructExec } from '#p/SuperConstructExec';
 import { SuperTargetExec } from '#p/SuperTargetExec';
-import { TailBreakExec } from '#p/TailBreakExec';
 import { ThrowExec } from '#p/ThrowExec';
 import { TryExec } from '#p/TryExec';
 import { VarDefExec } from '#p/VarDefExec';
@@ -123,6 +126,21 @@ export class Translator {
   #staticRefs = new WeakMap();
 
   /**
+   * @type {WeakMap<object, object>} The calls of blocks' breakers which give
+   * breaking values (see `BreakPaths`), each with its block's target (see
+   * `BreakSignal`), noted as each such block's translation begins.
+   */
+  #breakTargets = new WeakMap();
+
+  /**
+   * @type {WeakSet<object>} The nodes whose value may be a breaking value
+   * (see `BreakPaths`), whose translations check for one, noted as each
+   * block with a breaker's translation begins (before any of these, which
+   * are inside it, are translated).
+   */
+  #onBreakPath = new WeakSet();
+
+  /**
    * Constructs an instance.
    *
    * @param {ImportSources} sources The import resolution, which gives the
@@ -165,41 +183,34 @@ export class Translator {
       }
 
       case 'block': {
-        const result  = (node.result === null)
+        if (node.breaker !== null) {
+          return this.#translateBreaker(node, span, inner);
+        }
+
+        const result = (node.result === null)
           ? null
           : this.translateExpression(node.result, inner);
-        const onlyResult = (node.vars.length === 0)
-          && (node.funcs.length === 0) && (node.statements.length === 0)
-          && (result !== null);
-        const vars    = this.#translateVars(node.vars, inner);
+        const vars   = this.#translateVars(node.vars, inner);
 
-        if (node.breaker === null) {
-          return new BlockExec(vars,
-            this.#translateFuncs(node.funcs, span, inner),
-            this.#blockStatements(node.statements, inner),
-            result, span);
-        }
-
-        const tail = TailBreaks.of(node);
-
-        if (tail !== null) {
-          return this.#translateTailBreaker(node, span, inner, tail);
-        }
-
-        // A block with nothing but a result is only its result, in the
-        // scope the breaker is bound in (the shape `while` and `return`
-        // give).
-        const body = onlyResult
-          ? /** @type {ExpressionExec} */ (result)
-          : new BlockExec(vars,
-            this.#translateFuncs(node.funcs, span, inner),
-            this.#blockStatements(node.statements, inner),
-            result, span);
-
-        return new BreakerExec(node.breaker, body, span);
+        return new BlockExec(vars,
+          this.#translateFuncs(node.funcs, span, inner),
+          this.#blockStatements(node.statements, inner),
+          result, span, this.#checksOf(node.statements));
       }
 
       case 'call': {
+        const target = this.#breakTargets.get(node);
+
+        if (target !== undefined) {
+          // A call of a block's breaker which gives a breaking value (see
+          // `BreakPaths`).
+          return new LocalBreakExec(
+            (node.args.length === 0)
+              ? null
+              : this.translateExpression(node.args[0], inner),
+            span, target);
+        }
+
         const { keywords } = node;
 
         return new CallExec(
@@ -258,7 +269,8 @@ export class Translator {
 
       case 'loop': {
         return new LoopExec(
-          this.translateExpression(node.expr, inner), span);
+          this.translateExpression(node.expr, inner), span,
+          this.#onBreakPath.has(node.expr));
       }
 
       case 'throw': {
@@ -276,7 +288,8 @@ export class Translator {
 
         return new TryExec(
           this.translateExpression(node.body, inner), node.catchName,
-          optional(node.handler), optional(node.finally), span);
+          optional(node.handler), optional(node.finally), span,
+          this.#checksFinally(node));
       }
 
       case 'staticRef': {
@@ -881,22 +894,83 @@ export class Translator {
   }
 
   /**
-   * Translates a block with a breaker which has calls of the breaker in tail
-   * position (see `TailBreaks`): each such call evaluated as the block's
-   * result (`TailBreakExec`), and the block made with no breaker if nothing
-   * else refers to it. Otherwise as the block's general translation.
+   * Translates a block with a breaker. A call of the breaker in tail position
+   * (see `TailBreaks`) is evaluated as the block's result, and one on a path
+   * the block's breaking values can take (see `BreakPaths`) as a breaking
+   * value for the block (`LocalBreakExec` both), and the nodes on those
+   * paths are noted, before the block's contents are translated, as ones to
+   * check for breaking values. No breaker is made if nothing else refers to
+   * it.
    *
    * @param {Block} node The block.
    * @param {?FlanSpan} span Its span.
    * @param {?string} inner The path its contents inherit.
-   * @param {TailBreaks} tail Its calls in tail position.
    * @returns {ExpressionExec} Its translation.
    */
-  #translateTailBreaker(node, span, inner, tail) {
-    const body = this.#tailBlockBody(node, span, inner, tail, true);
+  #translateBreaker(node, span, inner) {
+    const breaker = /** @type {string} */ (node.breaker);
+    const tail    = TailBreaks.of(node);
+    const paths   = /** @type {BreakPaths} */ (
+      BreakPaths.of(node, tail?.calls ?? new Set()));
+    let   target  = null;
 
-    return new BreakerExec(/** @type {string} */ (node.breaker), body, span,
-      tail.needsBreaker);
+    if (paths.calls.size !== 0) {
+      target = BreakSignal.newTarget(breaker);
+
+      for (const call of paths.calls) {
+        this.#breakTargets.set(call, target);
+      }
+
+      for (const n of paths.onPath) {
+        this.#onBreakPath.add(n);
+      }
+    }
+
+    let body;
+
+    if (tail !== null) {
+      body = this.#tailBlockBody(node, span, inner, tail, true);
+    } else {
+      const result = (node.result === null)
+        ? null
+        : this.translateExpression(node.result, inner);
+
+      // A block with nothing but a result is only its result, in the scope
+      // the breaker is bound in (the shape `while` and `return` give).
+      body = ((node.vars.length === 0) && (node.funcs.length === 0)
+          && (node.statements.length === 0) && (result !== null))
+        ? result
+        : new BlockExec(this.#translateVars(node.vars, inner),
+          this.#translateFuncs(node.funcs, span, inner),
+          this.#blockStatements(node.statements, inner),
+          result, span, this.#checksOf(node.statements));
+    }
+
+    return new BreakerExec(breaker, body, span, paths.needsBreaker, target);
+  }
+
+  /**
+   * For each of a block's statements, whether its value may be a breaking
+   * value (see `BreakPaths`), for its `BlockExec` to check.
+   *
+   * @param {ReadonlyArray<FlanStatement>} statements The statements.
+   * @returns {?Array<boolean>} Whether each may be, or `null` if none may.
+   */
+  #checksOf(statements) {
+    const checks = statements.map((s) => this.#onBreakPath.has(s));
+
+    return checks.includes(true) ? checks : null;
+  }
+
+  /**
+   * Whether a `try`'s `finally` expression's value may be a breaking value
+   * (see `BreakPaths`), for its `TryExec` to check.
+   *
+   * @param {Try} node The `try`.
+   * @returns {boolean} Whether it may be.
+   */
+  #checksFinally(node) {
+    return (node.finally !== null) && this.#onBreakPath.has(node.finally);
   }
 
   /**
@@ -938,15 +1012,15 @@ export class Translator {
     return new BlockExec(this.#translateVars(node.vars, inner),
       this.#translateFuncs(node.funcs, span, inner),
       this.#blockStatements(statements, inner),
-      result, span);
+      result, span, this.#checksOf(statements));
   }
 
   /**
    * Translates an expression in tail position in a block with a breaker
    * (see `TailBreaks`): a call of the breaker in tail position as a
-   * `TailBreakExec`; an `if`, and a block with no breaker, with their own
-   * tail positions translated so; anything else as it is translated
-   * anywhere.
+   * `LocalBreakExec` giving the value itself; an `if`, a `try`, and a block
+   * with no breaker, with their own tail positions translated so; anything
+   * else as it is translated anywhere.
    *
    * @param {FlanExpression} node The expression.
    * @param {?string} path The path its span inherits, or `null` for none.
@@ -959,7 +1033,7 @@ export class Translator {
       const span  = Translator.#spanOf(call, path);
       const inner = span?.path ?? path;
 
-      return new TailBreakExec(
+      return new LocalBreakExec(
         (call.args.length === 0)
           ? null
           : this.translateExpression(call.args[0], inner),
@@ -978,6 +1052,21 @@ export class Translator {
             ? null
             : this.#translateTail(node.else, inner, tail),
           span);
+      }
+
+      case 'try': {
+        const span  = Translator.#spanOf(node, path);
+        const inner = span?.path ?? path;
+
+        return new TryExec(
+          this.#translateTail(node.body, inner, tail), node.catchName,
+          (node.handler === null)
+            ? null
+            : this.#translateTail(node.handler, inner, tail),
+          (node.finally === null)
+            ? null
+            : this.translateExpression(node.finally, inner),
+          span, this.#checksFinally(node));
       }
 
       case 'block': {

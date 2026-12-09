@@ -1,5 +1,6 @@
 import { FlanRuntimeError } from '@this/error';
 
+import { BreakSignal } from '#p/BreakSignal';
 import { VarSetExec } from '#p/VarSetExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -22,6 +23,10 @@ import { VarSetExec } from '#p/VarSetExec';
  * assignment giving its variable a value and the others' values discarded;
  * and then to produce its result's value, or `void` if it has no result. One
  * of the internal objects that `Translator` makes from a parsed expression.
+ *
+ * A statement whose value may be a breaking value (see `BreakSignal`) is
+ * checked: a breaking value ends the block at once, as what it produces.
+ * Other statements are not.
  */
 export class BlockExec {
   /** @type {ReadonlyArray<VarDefExec>} The variable definitions, in order. */
@@ -42,6 +47,12 @@ export class BlockExec {
   /** @type {?ExpressionExec} The result, translated, or `null` for none. */
   #result;
 
+  /**
+   * @type {?ReadonlyArray<boolean>} For each statement, whether its value
+   * may be a breaking value; or `null` if none's may.
+   */
+  #checks;
+
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
 
@@ -58,14 +69,17 @@ export class BlockExec {
    *   `null` for none.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
+   * @param {?ReadonlyArray<boolean>} [checks] For each statement, whether its
+   *   value may be a breaking value; or `null` if none's may.
    */
-  constructor(vars, funcs, statements, result, span) {
+  constructor(vars, funcs, statements, result, span, checks = null) {
     this.#vars       = Object.freeze([...vars]);
     this.#funcs      = funcs;
     this.#hasDefs    = (vars.length !== 0) || (funcs !== null);
     this.#statements = Object.freeze([...statements]);
     this.#result     = result;
     this.#span       = span;
+    this.#checks     = (checks === null) ? null : Object.freeze([...checks]);
     Object.freeze(this);
   }
 
@@ -86,7 +100,8 @@ export class BlockExec {
    *
    * @param {Environment} env The environment.
    * @returns {?BaseFabricValue} The result's value, or `null` if there is no
-   *   result or it produces `void`.
+   *   result or it produces `void`; or a breaking value which a statement
+   *   gave.
    * @throws {FlanRuntimeError} Thrown if a definition, statement, or the
    *   result fails.
    */
@@ -96,12 +111,31 @@ export class BlockExec {
       // gone by the time the statements and result run: see the manual's
       // limit on recursion depth.
       const current = this.#hasDefs ? this.#bindDefs(env) : env;
+      const checks  = this.#checks;
 
-      for (const statement of this.#statements) {
-        if (statement instanceof VarSetExec) {
-          statement.execute(current);
-        } else {
-          statement.evaluateElseNull(current);
+      if (checks === null) {
+        for (const statement of this.#statements) {
+          if (statement instanceof VarSetExec) {
+            statement.execute(current);
+          } else {
+            statement.evaluateElseNull(current);
+          }
+        }
+      } else {
+        const statements = this.#statements;
+
+        for (let i = 0; i < statements.length; i++) {
+          const statement = statements[i];
+
+          if (statement instanceof VarSetExec) {
+            statement.execute(current);
+          } else {
+            const value = statement.evaluateElseNull(current);
+
+            if (checks[i] && (value instanceof BreakSignal)) {
+              return /** @type {*} */ (value);
+            }
+          }
         }
       }
 

@@ -1,5 +1,6 @@
 export { Apply } from '#x/Apply';
 export { Block } from '#x/Block';
+export { BreakPaths } from '#x/BreakPaths';
 export { Call } from '#x/Call';
 export { Class } from '#x/Class';
 export { ClassChecks } from '#x/ClassChecks';

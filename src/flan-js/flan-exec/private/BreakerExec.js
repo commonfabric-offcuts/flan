@@ -1,6 +1,8 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricBreaker } from '@this/std-core';
 
+import { BreakSignal } from '#p/BreakSignal';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -15,12 +17,16 @@ import { FabricBreaker } from '@this/std-core';
  * `Translator` makes from a parsed expression; a block with no breaker is a
  * plain `BlockExec`, which makes none.
  *
- * When every reference to the breaker is a call of it in tail position in the
- * block (see `TailBreaks` in `@this/flan-ast`), which the translation then
- * evaluates as the block's result (`TailBreakExec`), no breaker is made:
- * the block is evaluated with nothing bound, but the `iota` sequence number
- * the breaker would have taken is used up all the same, so that every later
- * `iota` is numbered as it would be.
+ * A call of the breaker in tail position in the block (see `TailBreaks` in
+ * `@this/flan-ast`) is evaluated as the block's result (`LocalBreakExec`);
+ * one on a path the block's breaking values can take (see `BreakPaths`)
+ * gives a breaking value (`BreakSignal`) for this block's target, which
+ * comes back as the expression's value and is taken as what the block
+ * produces, a breaking value for another block being handed on. When every
+ * reference to the breaker is such a call, no breaker is made: the block is
+ * evaluated with nothing bound, but the `iota` sequence number the breaker
+ * would have taken is used up all the same, so that every later `iota` is
+ * numbered as it would be.
  */
 export class BreakerExec {
   /** @type {string} The name the breaker is bound to. */
@@ -36,6 +42,12 @@ export class BreakerExec {
   #makesBreaker;
 
   /**
+   * @type {?object} The target which this block's breaking values carry, or
+   * `null` if none are given.
+   */
+  #target;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} name The name the breaker is bound to.
@@ -43,13 +55,16 @@ export class BreakerExec {
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
    * @param {boolean} [makesBreaker] Whether a breaker is made and bound:
-   *   `false` if nothing refers to it but calls evaluated in tail position.
+   *   `false` if nothing refers to it but calls evaluated without it.
+   * @param {?object} [target] The target which this block's breaking values
+   *   carry (see `BreakSignal.newTarget()`), or `null` if none are given.
    */
-  constructor(name, expr, span, makesBreaker = true) {
+  constructor(name, expr, span, makesBreaker = true, target = null) {
     this.#name         = name;
     this.#expr         = expr;
     this.#span         = span;
     this.#makesBreaker = makesBreaker;
+    this.#target       = target;
     Object.freeze(this);
   }
 
@@ -66,11 +81,13 @@ export class BreakerExec {
    * evaluates the expression with the name bound to it. An escape by this
    * breaker, while the expression is being evaluated, ends that evaluation;
    * anything else thrown, an error or an escape by another breaker, goes on
-   * out. Once this returns, the breaker is finished.
+   * out. A breaking value for this block is taken as what it produces.
+   * Once this returns, the breaker is finished.
    *
    * @param {Environment} env The environment, which must be of a vat.
-   * @returns {?BaseFabricValue} What the escape gives, if the breaker's
-   *   `break` is called; otherwise what the expression produces; `null` for
+   * @returns {?BaseFabricValue} What the escape or the breaking value gives,
+   *   if the breaker's `break` is called; otherwise what the expression
+   *   produces (a breaking value for another block included); `null` for
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the expression fails.
    */
@@ -86,7 +103,7 @@ export class BreakerExec {
       iotaFactory.makeIota();
 
       try {
-        return this.#expr.evaluateElseNull(env);
+        return this.#taken(this.#expr.evaluateElseNull(env));
       } catch (e) {
         throw FlanRuntimeError.withSpan(e, this.#span);
       }
@@ -95,7 +112,8 @@ export class BreakerExec {
     const breaker = new FabricBreaker(iotaFactory.makeIota(), this.#name);
 
     try {
-      return this.#expr.evaluateElseNull(env.with(this.#name, breaker));
+      return this.#taken(
+        this.#expr.evaluateElseNull(env.with(this.#name, breaker)));
     } catch (e) {
       const broken = breaker.breakOf(e);
 
@@ -107,6 +125,24 @@ export class BreakerExec {
     } finally {
       breaker.finish();
     }
+  }
+
+  /**
+   * What the block produces, given what its expression produced: the value
+   * of a breaking value for this block; otherwise the value itself.
+   *
+   * @param {?BaseFabricValue} value What the expression produced.
+   * @returns {?BaseFabricValue} What the block produces.
+   */
+  #taken(value) {
+    const target = this.#target;
+
+    if ((target !== null) && (value instanceof BreakSignal)
+        && (/** @type {BreakSignal} */ (value).target === target)) {
+      return /** @type {BreakSignal} */ (value).value;
+    }
+
+    return value;
   }
 
   static {

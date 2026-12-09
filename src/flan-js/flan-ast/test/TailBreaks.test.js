@@ -64,9 +64,18 @@ describe('TailBreaks.of()', () => {
     expect(tail?.needsBreaker).toBe(true);
   });
 
-  test('finds nothing in a `try`, or in a statement before the last', () => {
+  test('finds one at the end of a `try`\'s body and handler', () => {
     expect(TailBreaks.of(
-      bodyOf('fn f() { try { return 1 } finally { 2 } }'))).toBeNull();
+      bodyOf('fn f() { try { return 1 } finally { 2 } }'))?.calls.size)
+      .toBe(1);
+    expect(TailBreaks.of(
+      bodyOf('fn f() { try { return 1 } catch { return 2 } }'))?.calls.size)
+      .toBe(2);
+  });
+
+  test('finds nothing in a `finally`, or in a statement before the last', () => {
+    expect(TailBreaks.of(
+      bodyOf('fn f() { try { 1 } finally { return 2 } }'))).toBeNull();
     expect(TailBreaks.of(
       bodyOf('fn f(x) { if (x) { return 1 }; const y = 2 }'))).toBeNull();
   });
