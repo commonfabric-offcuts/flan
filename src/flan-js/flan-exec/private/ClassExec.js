@@ -37,11 +37,12 @@ import { Variable } from '#x/Variable';
  *   helpers: ReadonlyMap<string, FabricFunction|Variable>,
  *   methods: ReadonlyMap<string, FabricFunction>,
  *   run: ?(() => void) }} StaticLevel
- * A class's part of a class (of itself, or of a class under it; see
- * `FabricUserClass`): its static variables' slots, its static helper
- * functions (and its static member classes' slots) and static methods,
- * bound to the class the part is of, and what runs its static constructor
- * on the part, or `null` if it has none.
+ * A class's part of a class (of itself, or of a class under it), which is
+ * its metaclass's part of its metaclass's one object (see
+ * `FabricUserClass`): the metaclass (`cls`); its static variables' slots, its
+ * static helper functions (and its static member classes' slots) and static
+ * methods, bound to the class the part is of; and what runs its static
+ * constructor on the part, or `null` if it has none.
  */
 
 /**
@@ -385,6 +386,15 @@ export class ClassExec {
     const makeLevel = (/** @type {BaseFabricValue} */ obj) =>
       self.#makeLevel(/** @type {FabricUserClass} */ (cls), baseOf(),
         /** @type {FabricUserObject} */ (obj));
+    /**
+     * @type {{ env: ?Environment }} The scope the class's static code runs
+     * in, once its run's names are all bound (see {@link #setUpClassSide}).
+     */
+    const staticScope = { env: null };
+    const makeStaticLevel = (/** @type {BaseFabricValue} */ receiver) =>
+      self.#makeStaticLevel(/** @type {FabricUserClass} */ (cls),
+        /** @type {Environment} */ (staticScope.env),
+        /** @type {FabricUserClass} */ (receiver));
 
     // The class's `iota`, then its metaclass's, each taking the next
     // sequence number.
@@ -399,29 +409,35 @@ export class ClassExec {
           : FabricClass.metaclassNameOf(this.#iotaName)),
         superclass, this.#methods.map((m) => /** @type {string} */ (m.name)),
         makeLevel,
+        { finalMethods: this.#finalMethods },
         {
-          finalMethods:      this.#finalMethods,
-          finalStatics:      this.#finalStatics,
-          staticMethodNames: this.#staticMethods.map((m) =>
-            /** @type {string} */ (m.name))
+          varNames:     this.#staticVars.filter((v) => !v.memberClass)
+            .map((v) => v.name),
+          methodNames:  this.#staticMethods.map((m) =>
+            /** @type {string} */ (m.name)),
+          finalMethods: this.#finalStatics,
+          makeLevel:    makeStaticLevel
         });
     } catch (e) {
       // A method or static method a class over it declares `final`.
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
 
+    ClassExec.#staticScopes.set(cls, staticScope);
     return cls;
   }
 
   /**
    * Sets up the class's static side, once the names of its run are all bound
-   * (see the class's doc): its parts, one of each class from the topmost one
-   * defined by a class statement down to it (see `FabricUserClass`), this
-   * class's own made here and the others by those classes; and its static
+   * (see the class's doc), as the making of an object of its metaclass,
+   * which the class is (see `FabricUserClass`): its parts, one of each class
+   * from the topmost one defined by a class statement down to it, this
+   * class's own made here and the others by those classes, and its static
    * methods, flattened from the parts. Gives what remains to do, to be done
    * once every class of the run is this far: running the parts' static
-   * constructors, from the topmost class's down, after which the class is
-   * ready.
+   * constructors, from the topmost class's down (as each calls its
+   * superclass's construction first, taking no arguments), after which the
+   * class is ready.
    *
    * @param {BaseFabricValue} value The class, as {@link #makeFunction} made
    *   it.
@@ -431,10 +447,20 @@ export class ClassExec {
    */
   setUpClassSide(value, env) {
     const cls   = /** @type {FabricUserClass} */ (value);
-    const parts = cls.setUp(
-      (/** @type {FabricUserClass} */ receiver) =>
-        this.#makeStaticLevel(cls, env, receiver));
-    const runs  = parts.map((p) => p.run).filter((r) => r !== null);
+    const scope = ClassExec.#staticScopes.get(cls);
+
+    if (scope === undefined) {
+      throw FlanInternalError.unexpectedState('class not made here');
+    }
+
+    scope.env = env;
+
+    const levels = ClassExec.#setUpParts(cls.metaclassObject,
+      /** @type {FabricUserClass} */ (cls.metaclass), cls,
+      this.#makeStaticLevel(cls, env, cls));
+    const runs   = [...levels.values()]
+      .map((p) => /** @type {StaticLevel} */ (/** @type {*} */ (p)).run)
+      .filter((r) => r !== null);
 
     if (runs.length === 0) {
       // No part has a static constructor, so (the parser's checks
@@ -514,7 +540,10 @@ export class ClassExec {
         construct.makeFunction(cenv, scope).call([], null);
       };
 
-    return { cls, slots, helpers, methods, run };
+    return {
+      cls: /** @type {FabricUserClass} */ (cls.metaclass),
+      slots, helpers, methods, run
+    };
   }
 
   /**
@@ -539,7 +568,8 @@ export class ClassExec {
           (value instanceof FabricObject) ? value.className : null,
           Class.EXTENDS_KEYWORD);
       } else if ((value !== FabricClass.OBJECT)
-          && (!(value instanceof FabricUserClass) || value.isFinal)) {
+          && (!(value instanceof FabricUserClass) || value.isFinal
+            || value.isMetaclass)) {
         // A built-in class (but `Object`) or a metaclass is final, as is a
         // class declared so; `Value` and `Any` are sealed.
         throw FlanRuntimeError.notExtendable(value.classNameString,
@@ -736,26 +766,11 @@ export class ClassExec {
       return obj;
     }
 
-    /** @type {Map<FabricUserClass, Level>} */
-    const levels = new Map();
+    const levels = /** @type {Map<FabricUserClass, Level>} */ (
+      ClassExec.#setUpParts(obj, cls, obj,
+        this.#makeLevel(cls, base, obj)));
+    const own    = /** @type {Level} */ (levels.get(cls));
 
-    for (const c of classes) {
-      levels.set(c, (c === cls)
-        ? this.#makeLevel(cls, base, obj)
-        : /** @type {Level} */ (c.makeLevel(obj)));
-    }
-
-    /** @type {Map<string, FabricFunction>} */
-    const methods = new Map();
-
-    for (const [name, definer] of cls.methodTable) {
-      methods.set(name, /** @type {FabricFunction} */ (
-        /** @type {Level} */ (levels.get(definer)).methods.get(name)));
-    }
-
-    const own = /** @type {Level} */ (levels.get(cls));
-
-    obj.setUp(own.slots, methods, [...levels.values()]);
     ClassExec.#constructing.set(obj, levels);
 
     try {
@@ -791,6 +806,13 @@ export class ClassExec {
 
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
+
+  /**
+   * @type {WeakMap<FabricUserClass, { env: ?Environment }>} The scope each
+   * class's static code runs in, by class, set once its run's names are all
+   * bound (see {@link #setUpClassSide}).
+   */
+  static #staticScopes = new WeakMap();
 
   /**
    * Runs a superclass's construction on an object being made, as
@@ -842,6 +864,45 @@ export class ClassExec {
    */
   static pendingErrorElseNull(env, name) {
     return PendingVariables.errorElseNull(env.variableElseNull(name));
+  }
+
+  /**
+   * Makes an object's parts and methods, and gives them to it: a part of
+   * each class from the topmost one defined by a class statement down to
+   * the object's (its own given, the others made by their classes for
+   * `receiver`), and its methods, flattened from the parts by its class's
+   * table. The same for any object, a class as its metaclass's one object
+   * included (see `FabricUserClass`).
+   *
+   * @param {FabricUserObject} obj The object.
+   * @param {FabricUserClass} cls The object's class.
+   * @param {BaseFabricValue} receiver What the parts' code is bound to as
+   *   `this`: the object, or, for a metaclass's object, the class it is.
+   * @param {Level|StaticLevel} own The class's own
+   *   part.
+   * @returns {Map<FabricUserClass, Level|StaticLevel>}
+   *   The parts, by class, from the topmost class's down.
+   */
+  static #setUpParts(obj, cls, receiver, own) {
+    /** @type {Map<FabricUserClass, Level|StaticLevel>} */
+    const levels = new Map();
+
+    for (const c of cls.levels) {
+      levels.set(c, (c === cls)
+        ? own
+        : /** @type {Level|StaticLevel} */ (c.makeLevel(receiver)));
+    }
+
+    /** @type {Map<string, FabricFunction>} */
+    const methods = new Map();
+
+    for (const [name, definer] of cls.methodTable) {
+      methods.set(name, /** @type {FabricFunction} */ (
+        /** @type {*} */ (levels.get(definer)).methods.get(name)));
+    }
+
+    obj.setUp(own.slots, methods, [...levels.values()]);
+    return levels;
   }
 
   static {

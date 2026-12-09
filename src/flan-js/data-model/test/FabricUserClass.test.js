@@ -96,80 +96,139 @@ describe('FabricUserClass', () => {
   });
 
   /**
-   * Makes a class with one static method, `m`, of its own.
+   * Makes a class with one static variable, `k`, holding the name of the
+   * class the part is of, and one static method, `m`, giving it: its
+   * metaclass's instance variable and method, its part made for each class
+   * (see `FabricUserClass`).
    *
    * @param {string} name The class's name.
    * @param {FabricClass} [superclass] Its superclass.
+   * @param {?{ finalMethods?: Array<string> }} [statics] Its static finals.
    * @returns {FabricUserClass} The class.
    */
-  const staticClass = (name, superclass = FabricClass.OBJECT) =>
-    new FabricUserClass(new FabricIota(20n, name), name, [], false,
+  const staticClass = (name, superclass = FabricClass.OBJECT,
+      statics = null) => {
+    /** @type {?FabricUserClass} */
+    let cls = null;
+
+    cls = new FabricUserClass(new FabricIota(20n, name), name, [], false,
       () => ONE, new FabricIota(21n, `metaclass ${name}`), superclass, [],
-      null, { staticMethodNames: ['m'] });
+      null, null, {
+        varNames:     ['k'],
+        methodNames:  ['m'],
+        finalMethods: statics?.finalMethods ?? [],
+        makeLevel:    (receiver) => {
+          const slot = { value: new FabricSymbol(
+            /** @type {FabricClass} */ (receiver).classNameString) };
+
+          return {
+            cls:     /** @type {*} */ (cls).metaclass,
+            slots:   new Map([['k', slot]]),
+            helpers: new Map(),
+            methods: new Map([['m',
+              new FabricFunction(new FabricIota(22n), 0, () => slot.value)]])
+          };
+        }
+      });
+
+    return cls;
+  };
 
   /**
-   * Makes what makes a class's part of a class: a static variable `k`,
-   * holding the receiver's name, and a static method `m` giving it.
+   * Sets up a class's state as its metaclass's one object, as the language
+   * runtime does: a part of each class from the topmost one down, each made
+   * by its class's metaclass for this class, and its static methods,
+   * flattened.
    *
-   * @param {FabricUserClass} cls The class whose part it makes.
-   * @returns {(receiver: FabricUserClass) => *} The maker.
+   * @param {FabricUserClass} cls The class.
+   * @returns {Array<*>} The parts, from the topmost class's down.
    */
-  const partMaker = (cls) => (receiver) => {
-    const slot = { value: new FabricSymbol(receiver.classNameString) };
+  const setUpSelf = (cls) => {
+    const meta    = /** @type {FabricUserClass} */ (cls.metaclass);
+    const parts   = meta.levels.map((m) => m.makeLevel(cls));
+    const methods = new Map();
 
-    return {
-      cls,
-      slots:   new Map([['k', slot]]),
-      helpers: new Map(),
-      methods: new Map([['m',
-        new FabricFunction(new FabricIota(22n), 0, () => slot.value)]]),
-      run:     null
-    };
+    for (const [name, definer] of meta.methodTable) {
+      methods.set(name,
+        parts[meta.levels.indexOf(definer)].methods.get(name));
+    }
+
+    cls.metaclassObject.setUp(/** @type {*} */ (parts.at(-1)).slots, methods,
+      parts);
+    return parts;
   };
+
+  test('has a metaclass which is a user-defined class, whose one object '
+      + 'it is', () => {
+    const cls  = staticClass('P');
+    const meta = /** @type {FabricUserClass} */ (cls.metaclass);
+
+    expect(meta).toBeInstanceOf(FabricUserClass);
+    expect(meta.isMetaclass).toBe(true);
+    expect(meta.metaclassInstance).toBe(cls);
+    expect(meta.classNameString).toBe('metaclass P');
+    expect(meta.superclass).toBe(FabricClass.OBJECT.metaclass);
+    expect(meta['_model_get class']()).toBe(FabricClass.CLASS);
+    expect(meta.instanceVariableNames).toStrictEqual(['k']);
+    expect([...meta.methodTable]).toStrictEqual([['m', meta]]);
+    expect(meta.objectReady).toBe(true);
+    expect(meta.methodElseNull('m')).toBeNull();
+    expect(meta.stateEntries).toBeUndefined();
+    expect(() => meta.metaclassObject).toThrow(FlanInternalError);
+    expect(() => meta['_model_op new']()).toThrow(
+      'Cannot make an instance of class `metaclass P` with `new`.');
+  });
 
   test('has its part, and static methods from it, once set up', () => {
     const cls   = staticClass('P');
-    const parts = cls.setUp(partMaker(cls));
+    const parts = setUpSelf(cls);
 
     expect(parts.length).toBe(1);
-    expect(parts[0].cls).toBe(cls);
+    expect(parts[0].cls).toBe(cls.metaclass);
     expect(cls.stateEntries).toStrictEqual([['k', new FabricSymbol('P')]]);
     cls.markReady();
     expect(cls.methodElseNull('m')).toBe(parts[0].methods.get('m'));
     expect(cls.methodElseNull('nope')).toBeNull();
     expect(cls.partStateElseNull(cls, 'k')).toBe(parts[0].slots.get('k'));
-    expect(() => cls.setUp(partMaker(cls)))
-      .toThrow(FlanInternalError);
+    expect(() => setUpSelf(cls)).toThrow(FlanInternalError);
   });
 
   test('has a part of each class over it, its own copies', () => {
     const a = staticClass('A');
 
-    a.setUp(partMaker(a));
+    setUpSelf(a);
     a.markReady();
 
-    const b     = new FabricUserClass(new FabricIota(30n, 'B'), 'B', [],
-      false, () => ONE, new FabricIota(31n, 'metaclass B'), a);
-    const parts = b.setUp(partMaker(b));
+    const b     = staticClass('B', a);
+    const parts = setUpSelf(b);
 
     b.markReady();
-    expect(parts.map((p) => p.cls)).toStrictEqual([a, b]);
+    expect(b.metaclass.superclass).toBe(a.metaclass);
+    expect(parts.map((p) => p.cls)).toStrictEqual([a.metaclass, b.metaclass]);
     // `B`'s part of `A` is its own: a copy of `A`'s static variable.
     expect(b.partStateElseNull(a, 'k')).toBe(parts[0].slots.get('k'));
     expect(parts[0].slots.get('k')?.value)
       .toStrictEqual(new FabricSymbol('B'));
     expect(a.partStateElseNull(a, 'k')).not.toBe(parts[0].slots.get('k'));
-    // `B` inherits `m`, from its part of `A`.
-    expect(b.methodElseNull('m')).toBe(parts[0].methods.get('m'));
+    // `B` has its own `m`; `super.m` in it finds `A`'s part's.
+    expect(b.methodElseNull('m')).toBe(parts[1].methods.get('m'));
     expect(b.superMethodElseNull(a, 'm')).toBe(parts[0].methods.get('m'));
+    expect(b.superMethodElseNull(FabricClass.OBJECT, 'm')).toBeNull();
     // The name written before a name a class under it declares again.
     expect(b.stateEntries).toStrictEqual([
       ['A.k', new FabricSymbol('B')], ['k', new FabricSymbol('B')]]);
   });
 
+  test('refuses to override a final static method', () => {
+    const a = staticClass('A', FabricClass.OBJECT, { finalMethods: ['m'] });
+
+    expect(() => staticClass('B', a)).toThrow(
+      'Cannot override final static method `m` of class `A` in class `B`.');
+  });
+
   test('is ready only once marked so', () => {
     const cls   = staticClass('P');
-    const parts = cls.setUp(partMaker(cls));
+    const parts = setUpSelf(cls);
 
     expect(cls.objectReady).toBe(false);
 
@@ -192,23 +251,12 @@ describe('FabricUserClass', () => {
     expect(() => cls.markReady()).toThrow(FlanInternalError);
   });
 
-  test('is ready as marked with no static side set up', () => {
+  test('has no state to show, and is not ready, before set up', () => {
     const cls = pointClass();
 
-    cls.markReady();
-    expect(cls.objectReady).toBe(true);
-    expect(cls.methodElseNull('m')).toBeNull();
     expect(cls.stateEntries).toBeUndefined();
-  });
-
-  test('has no state to show with no static variables', () => {
-    const cls = pointClass();
-
-    cls.setUp(() => ({
-      cls, slots: new Map(), helpers: new Map(), methods: new Map(),
-      run: null
-    }));
-    expect(cls.stateEntries).toBeUndefined();
+    expect(cls.objectReady).toBe(false);
+    expect(() => cls.markReady()).toThrow(FlanInternalError);
   });
 
   const IOTA = new FabricIota(1n);
