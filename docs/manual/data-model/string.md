@@ -285,8 +285,12 @@ which slice a string by code points (see the methods `op [..]` and
 `op [..!]` below).
 
 ```
-$ fvi --no-read --write-format=compact '["abcdef"[1..3], "abcdef"[..!2], "a\u{1f600}b"[1..]]'
-["bcd","ab","😀b"]
+$ flan --eval '["abcdef"[1..3], "abcdef"[..!2], "a\u{1f600}b"[1..]]'
+[
+  "bcd",
+  "ab",
+  "😀b"
+]
 ```
 
 ## Methods
@@ -525,53 +529,88 @@ Whether this string starts with the given string. Every string starts with
 ### Examples
 
 ```
-$ fvi 'it[1]' <<<'"aé🎉"'
+$ flan --eval '"aé🎉"[1]'
 "é"
 
-$ fvi 'it[3] ?? ""' <<<'"aé🎉"'
+$ flan --eval '"aé🎉"[3] ?? ""'
 ""
 
-$ fvi 'it.length' <<<'"aé🎉"'
+$ flan --eval '"aé🎉".length'
 3
 
-$ fvi 'it.displayWidth' <<<'"aé🎉"'
+$ flan --eval '"aé🎉".displayWidth'
 4
 
-$ fvi 'it.displayWidth' <<<'"ab\e]0;title"'
+$ flan --eval '"ab\e]0;title".displayWidth'
 2
 
-$ fvi --write-format=compact '[it.locate("b"), it.locateLast("b"), it.locateSeq("ab")]' <<<'"🎉bab"'
-[1,3,2]
+$ flan --eval 'const x = "🎉bab"; => [x.locate("b"), x.locateLast("b"), x.locateSeq("ab")]'
+[
+  1,
+  3,
+  2
+]
 
-$ fvi 'it.locateSeq("z") ?? -1' <<<'"abc"'
+$ flan --eval '"abc".locateSeq("z") ?? -1'
 -1
 
-$ fvi --write-format=compact '[it.locateSeq("bc")?, it.locateSeq("z")?]' <<<'"abc"'
-[true,false]
+$ flan --eval 'const x = "abc"; => [x.locateSeq("bc")?, x.locateSeq("z")?]'
+[
+  true,
+  false
+]
 
-$ fvi --write-format=compact '[it.locate("a", from: 1), it.locateLast("a", from: 2)]' <<<'"abab"'
-[2,2]
+$ flan --eval 'const x = "abab"; => [x.locate("a", from: 1), x.locateLast("a", from: 2)]'
+[
+  2,
+  2
+]
 
-$ fvi --write-format=compact '[it.startsWith("a"), it.startsWithSeq("ab"), it.endsWithSeq("ab")]' <<<'"abc"'
-[true,true,false]
+$ flan --eval 'const x = "abc"; => [x.startsWith("a"), x.startsWithSeq("ab"), x.endsWithSeq("ab")]'
+[
+  true,
+  true,
+  false
+]
 
-$ fvi --write-format=compact 'it.keys()' <<<'"aé🎉"'
-[0,1,2]
+$ flan --eval '"aé🎉".keys()'
+[
+  0,
+  1,
+  2
+]
 
 $ fvi --write-format=compact 'let n = 0; it.forEach(fn (i, c) { if (c == "l") { n = n + 1 } }); n' <<<'"hello"'
 2
 
-$ fvi 'it.map(fn (i, c) => (c == "l") ? "L" : c)' <<<'"hello"'
+$ flan --eval '"hello".map(fn (i, c) => (c == "l") ? "L" : c)'
 "heLLo"
 
-$ fvi --write-format=compact 'it.split(",")' <<<'"a,,b,"'
-["a","","b",""]
+$ flan --eval '"a,,b,".split(",")'
+[
+  "a",
+  "",
+  "b",
+  ""
+]
 
-$ fvi --write-format=compact 'it.split("")' <<<'"aé🎉"'
-["a","é","🎉"]
+$ flan --eval '"aé🎉".split("")'
+[
+  "a",
+  "é",
+  "🎉"
+]
 
-$ fvi --write-format=compact '[it.split("x"), "".split(","), "".split("")]' <<<'"abc"'
-[["abc"],[""],[]]
+$ flan --eval '["abc".split("x"), "".split(","), "".split("")]'
+[
+  [
+    "abc"
+  ],
+  [
+    ""
+  ],
+  []
+]
 ```
 
 ## References

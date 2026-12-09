@@ -12,7 +12,7 @@ the runtime library as well; and `sha256`, which hashes a
 [`blob`](./blob.md) value's content alone.
 
 ```
-$ fvi 'it.hash(@fid1)' <<<'{ a: 1, b: "two" }'
+$ flan --eval '{ a: 1, b: "two" }.hash(@fid1)'
 #base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 ```
 
@@ -135,7 +135,7 @@ one anywhere inside it, is a runtime error naming the object's type; [the
 `flan` algorithm](#the-flan-algorithm) hashes those.
 
 ```
-$ fvi --no-read '[1, { a: iota() }].hash(@fid1)'
+$ flan --eval '[1, { a: iota() }].hash(@fid1)'
 program:1:1-30: Cannot hash a value of type `iota` with `fid1`.
 ```
 
@@ -161,7 +161,7 @@ the unit's text nor the value's own tag: `#quant[epochDay: 42]` is
 31 26 01 2a` and `42` is `26 01 2a`.
 
 ```
-$ fvi 'it.hash(@fid1)' <<<'#quant[epochDay: 42]'
+$ flan --eval '#quant[epochDay: 42].hash(@fid1)'
 #base64[fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 ```
 
@@ -191,10 +191,10 @@ The stream for `"hello"` is `24 05 68 65 6c 6c 6f` (format section 7.6), and
 for `42.` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
 
 ```
-$ fvi 'it.hash(@fid1)' <<<'"hello"'
+$ flan --eval '"hello".hash(@fid1)'
 #base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
 
-$ fvi 'it.hash(@fid1)' <<<'42.'
+$ flan --eval '(42.).hash(@fid1)'
 #base64[fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws]
 ```
 
@@ -241,7 +241,7 @@ program makes is `66 6c 61 6e 3a 80 01 00`; and that of an object whose
 `iota` has the sequence number `-1` is `66 6c 61 6e 3a 81 80 01 ff`.
 
 ```
-$ fvi --no-read 'iota().hash(@flan)'
+$ flan --eval 'iota().hash(@flan)'
 #base64[flan: eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
 ```
 
@@ -277,7 +277,7 @@ the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
 produced it, <code>#base64&#91;sha256: <i>base64url</i>&#93;</code> included.
 
 ```
-$ fvi 'it.hash(@sha256)' <<<'#0x[616263]'
+$ flan --eval '#0x[616263].hash(@sha256)'
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 
 $ fvi 'it.hash(@sha256)' <<<'"abc"'

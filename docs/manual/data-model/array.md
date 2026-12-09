@@ -161,14 +161,30 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
   details.
 
 ```
-$ fvi --no-read --write-format=compact '[1 .type, void * [1, 2].length, "x"]'
-[@int,void*2,"x"]
+$ flan --eval '[1 .type, void * [1, 2].length, "x"]'
+[
+  @int,
+  void * 2,
+  "x"
+]
 
-$ fvi --write-format=compact '[...it, ...it, void]' <<<'[void, 1, void]'
-[void,1,void*2,1,void*2]
+$ flan --eval 'const x = [void, 1, void]; => [...x, ...x, void]'
+[
+  void,
+  1,
+  void * 2,
+  1,
+  void * 2
+]
 
-$ fvi --write-format=compact '[...it, 0: @first, (it.length + 1): @after]' <<<'[1, 2, 3]'
-[@first,2,3,void,@after]
+$ flan --eval 'const x = [1, 2, 3]; => [...x, 0: @first, (x.length + 1): @after]'
+[
+  @first,
+  2,
+  3,
+  void,
+  @after
+]
 ```
 
 After an expression, `[start..end]` and `[start..!end]` are the
@@ -463,38 +479,83 @@ include it, with holes. It takes any number of arguments, none included.
 ### Examples
 
 ```
-$ fvi 'it[2]' <<<'["a", "b", "c", "d"]'
+$ flan --eval '["a", "b", "c", "d"][2]'
 "c"
 
-$ fvi --write-format=compact '[it[0] ?? @none, it[1] ?? @hole, it[5] ?? @none]' <<<'["a", void]'
-["a",@hole,@none]
+$ flan --eval 'const x = ["a", void]; => [x[0] ?? @none, x[1] ?? @hole, x[5] ?? @none]'
+[
+  "a",
+  @hole,
+  @none
+]
 
-$ fvi 'it.length' <<<'[void, void, 1]'
+$ flan --eval '[void, void, 1].length'
 3
 
-$ fvi 'it.size' <<<'[void, void, 1]'
+$ flan --eval '[void, void, 1].size'
 1
 
-$ fvi --no-read --write-format=compact '[void, 1].append(2, [3])'
-[void,1,2,[3]]
+$ flan --eval '[void, 1].append(2, [3])'
+[
+  void,
+  1,
+  2,
+  [
+    3
+  ]
+]
 
-$ fvi --no-read --write-format=compact '[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
-[1,2,3,4,void*2,5,6]
+$ flan --eval '[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
+[
+  1,
+  2,
+  3,
+  4,
+  void * 2,
+  5,
+  6
+]
 
-$ fvi --no-read --write-format=compact '[void, 1, void].concat([void * 2, [2]])'
-[void,1,void*3,[2]]
+$ flan --eval '[void, 1, void].concat([void * 2, [2]])'
+[
+  void,
+  1,
+  void * 3,
+  [
+    2
+  ]
+]
 
-$ fvi --no-read --write-format=compact '[1, 2, 3].with(1, @a, 5, @b)'
-[1,@a,3,void*2,@b]
+$ flan --eval '[1, 2, 3].with(1, @a, 5, @b)'
+[
+  1,
+  @a,
+  3,
+  void * 2,
+  @b
+]
 
-$ fvi --no-read --write-format=compact '[1, 2, 3].without(0, 4)'
-[void,2,3,void*2]
+$ flan --eval '[1, 2, 3].without(0, 4)'
+[
+  void,
+  2,
+  3,
+  void * 2
+]
 
-$ fvi --no-read --write-format=compact '[1, void, 3].overlay([void, 9], [void * 3, 4])'
-[1,9,3,4]
+$ flan --eval '[1, void, 3].overlay([void, 9], [void * 3, 4])'
+[
+  1,
+  9,
+  3,
+  4
+]
 
-$ fvi --no-read --write-format=compact '[@a, void * 2, @b].keys()'
-[0,3]
+$ flan --eval '[@a, void * 2, @b].keys()'
+[
+  0,
+  3
+]
 ```
 
 ```
@@ -503,27 +564,49 @@ $ flan --eval 'let sum = 0; [10, void, 30].forEach(fn (i, v) { sum = sum + v });
 ```
 
 ```
-$ fvi --no-read --write-format=compact '[1, void, 3].map(fn (i, v) => v * 2)'
-[2,void,6]
+$ flan --eval '[1, void, 3].map(fn (i, v) => v * 2)'
+[
+  2,
+  void,
+  6
+]
 
-$ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
-[void,2,void,4]
+$ flan --eval '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
+[
+  void,
+  2,
+  void,
+  4
+]
 ```
 
 ```
-$ fvi --no-read --write-format=compact '[1, void, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0)'
-[2,4]
+$ flan --eval '[1, void, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0)'
+[
+  2,
+  4
+]
 ```
 
 ```
-$ fvi --no-read --write-format=compact '[[1, "1", 2, "1"].locate("1"), [1, "1", 2, "1"].locateLast("1")]'
-[1,3]
+$ flan --eval '[[1, "1", 2, "1"].locate("1"), [1, "1", 2, "1"].locateLast("1")]'
+[
+  1,
+  3
+]
 
-$ fvi --no-read --write-format=compact '[[1, 2, void, 1, 2].locateSeq([1, 2], from: 1), [1, void, 2].locateSeq([1, 2]) ?? @none]'
-[3,@none]
+$ flan --eval '[[1, 2, void, 1, 2].locateSeq([1, 2], from: 1), [1, void, 2].locateSeq([1, 2]) ?? @none]'
+[
+  3,
+  @none
+]
 
-$ fvi --no-read --write-format=compact '[[@a, @b].startsWith(@a), [@a, @b].endsWithSeq([@a, @b]), [].endsWith(@a)]'
-[true,true,false]
+$ flan --eval '[[@a, @b].startsWith(@a), [@a, @b].endsWithSeq([@a, @b]), [].endsWith(@a)]'
+[
+  true,
+  true,
+  false
+]
 ```
 
 ## References

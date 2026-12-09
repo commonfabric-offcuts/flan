@@ -137,7 +137,7 @@ tag  ::= (component ".")* component ("@" version)? | string
 $ fvi --no-read --write-format=debug '#base64[com.example.digest: AA]'
 #base64[com.example.digest: AA]
 
-$ fvi --no-read '#0x[(@sha256): 0102]'
+$ flan --eval '#0x[(@sha256): 0102]'
 program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 ```
 
@@ -169,16 +169,16 @@ The payload, a [`blob`](blob.md).
 ### Examples
 
 ```
-$ fvi 'it.tag' <<<'#base64[goodHash7: AAECAwQFBgcI]'
+$ flan --eval '#base64[goodHash7: AAECAwQFBgcI].tag'
 @goodHash7
 
-$ fvi 'it.tag.string' <<<'#base64[fid1: AAECAwQFBgcI]'
+$ flan --eval '#base64[fid1: AAECAwQFBgcI].tag.string'
 "fid1"
 
-$ fvi 'it.blob' <<<'#base64[goodHash7: AAECAwQFBgcI]'
+$ flan --eval '#base64[goodHash7: AAECAwQFBgcI].blob'
 #0x[00010203 04050607 08]
 
-$ fvi 'it.blob.length' <<<'#base64[goodHash7: AAECAwQFBgcI]'
+$ flan --eval '#base64[goodHash7: AAECAwQFBgcI].blob.length'
 9
 ```
 

@@ -181,7 +181,7 @@ tag   ::= (component ".")* component ("@" version)? | string
 $ fvi --no-read --write-format=debug '#quant["abc def": -5]'
 #quant["abc def": -5]
 
-$ fvi --no-read '#quant[si.meter@1: (1)]'
+$ flan --eval '#quant[si.meter@1: (1)]'
 program:1:20: Unexpected token `(`; expected a number.
 ```
 
@@ -218,7 +218,7 @@ $ fvi --write-format=compact 'it.type; it.unit; it.value' <<<'#quant[durationNse
 @durationNsec
 123123456
 
-$ fvi 'it.value.type' <<<'#quant[epochDay: 7.]'
+$ flan --eval '#quant[epochDay: 7.].value.type'
 @float
 ```
 

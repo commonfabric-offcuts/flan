@@ -181,23 +181,31 @@ spread   ::= "..." expression
   page on Flan AST types.
 
 ```
-$ fvi '{ first: it[0], n: it.length }' <<<'[10, 20]'
+$ flan --eval 'const x = [10, 20]; => { first: x[0], n: x.length }'
 {
   first: 10,
   n: 2
 }
 
-$ fvi --no-read --write-format=compact '{ a: [1][0], a: 2 }'
-{a:2}
+$ flan --eval '{ a: [1][0], a: 2 }'
+{
+  a: 2
+}
 
-$ fvi --no-read --write-format=compact '{ a: 1, b: 2, a: void }'
-{b:2}
+$ flan --eval '{ a: 1, b: 2, a: void }'
+{
+  b: 2
+}
 
-$ fvi --no-read --write-format=compact '{ a: void, a: 1 }'
-{a:1}
+$ flan --eval '{ a: void, a: 1 }'
+{
+  a: 1
+}
 
-$ fvi --write-format=compact '{ a: 1, b: 2, (it): void }' <<<'"b"'
-{a:1}
+$ flan --eval '{ a: 1, b: 2, ("b"): void }'
+{
+  a: 1
+}
 
 $ fvi --write-format=compact '{ ...it, a: void }; { a: 3, ...it }' <<<'{ a: 1, b: 2 }'
 {b:2}
@@ -354,37 +362,51 @@ number of arguments, none included; a key the record lacks is no matter.
 ### Examples
 
 ```
-$ fvi 'it[@x]' <<<'{ x: 10.2, y: 56.7 }'
+$ flan --eval '{ x: 10.2, y: 56.7 }[@x]'
 10.2
 
-$ fvi 'it.size' <<<'{ x: 10.2, y: 56.7 }'
+$ flan --eval '{ x: 10.2, y: 56.7 }.size'
 2
 
-$ fvi 'it["10"]' <<<'{ 10: "ten" }'
+$ flan --eval '{ 10: "ten" }["10"]'
 "ten"
 
-$ fvi 'it[@x]' <<<'{ x: 10.2, y: 56.7 }'
+$ flan --eval '{ x: 10.2, y: 56.7 }[@x]'
 10.2
 
-$ fvi 'it[@z] ?? 0' <<<'{ x: 10.2, y: 56.7 }'
+$ flan --eval '{ x: 10.2, y: 56.7 }[@z] ?? 0'
 0
 ```
 
 ```
-$ fvi --no-read --write-format=compact '{ a: 1 }.with(@b, 2, "a", 3)'
-{a:3,b:2}
+$ flan --eval '{ a: 1 }.with(@b, 2, "a", 3)'
+{
+  a: 3,
+  b: 2
+}
 
-$ fvi --no-read --write-format=compact '{ a: 1 }.with(@a)'
-{a:1}
+$ flan --eval '{ a: 1 }.with(@a)'
+{
+  a: 1
+}
 
-$ fvi --no-read --write-format=compact '{ a: 1, b: 2, c: 3 }.without(@a, "c")'
-{b:2}
+$ flan --eval '{ a: 1, b: 2, c: 3 }.without(@a, "c")'
+{
+  b: 2
+}
 
-$ fvi --no-read --write-format=compact '{ a: 1, b: 2 }.overlay({ b: 3 }, { c: 4 })'
-{a:1,b:3,c:4}
+$ flan --eval '{ a: 1, b: 2 }.overlay({ b: 3 }, { c: 4 })'
+{
+  a: 1,
+  b: 3,
+  c: 4
+}
 
-$ fvi --no-read --write-format=compact '{ zip: 3, apple: 1 }.keys()'
-[@apple,@zip]
+$ flan --eval '{ zip: 3, apple: 1 }.keys()'
+[
+  @apple,
+  @zip
+]
 ```
 
 ```
@@ -393,16 +415,22 @@ $ flan --eval 'let total = 0; { a: 1, b: 2, c: 3 }.forEach(fn (k, v) { total = t
 ```
 
 ```
-$ fvi --no-read --write-format=compact '{ a: 1, b: 2 }.map(fn (k, v) => v * 10)'
-{a:10,b:20}
+$ flan --eval '{ a: 1, b: 2 }.map(fn (k, v) => v * 10)'
+{
+  a: 10,
+  b: 20
+}
 
 $ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, v) => ?keep[k])'
 {a:1,c:3}
 ```
 
 ```
-$ fvi --no-read --write-format=compact '{ a: 1, b: 20, c: 3 }.filter(fn (k, v) => v < 10)'
-{a:1,c:3}
+$ flan --eval '{ a: 1, b: 20, c: 3 }.filter(fn (k, v) => v < 10)'
+{
+  a: 1,
+  c: 3
+}
 ```
 
 ## References

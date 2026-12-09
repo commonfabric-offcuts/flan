@@ -232,8 +232,11 @@ type is the runtime error
 `` Pickle tag must be a value of type `symbol`; got `<type>`. ``
 
 ```
-$ fvi --no-read --write-format=compact 'intrinsics.pickle(@Tag@1, [1, 2])'
-#Tag@1[1,2]
+$ flan --eval 'intrinsics.pickle(@Tag@1, [1, 2])'
+#Tag@1 [
+  1,
+  2
+]
 ```
 
 Examples, which only a program can write:
@@ -247,7 +250,7 @@ Examples, which only a program can write:
 ```
 
 ```
-$ fvi '#Pair@1 { first: it[0], size: it.size }' <<<'[7, 8]'
+$ flan --eval 'const x = [7, 8]; => #Pair@1 { first: x[0], size: x.size }'
 #Pair@1 {
   first: 7,
   size: 2
@@ -256,7 +259,7 @@ $ fvi '#Pair@1 { first: it[0], size: it.size }' <<<'[7, 8]'
 $ fvi --no-read --write-format=debug:compact '[#"widget"(1), #"Odd Tag" [1], #(@Tag@1)([1, 2].length)]'
 [#"widget"(1),#"Odd Tag"[1],#Tag@1(2)]
 
-$ fvi --no-read '#widget(1)'
+$ flan --eval '#widget(1)'
 program:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 ```
 
@@ -289,16 +292,16 @@ The payload.
 ### Examples
 
 ```
-$ fvi 'it.tag' <<<'#Donut@2 { filled: false, coated: true }'
+$ flan --eval '#Donut@2 { filled: false, coated: true }.tag'
 @Donut@2
 
-$ fvi --no-read '#"widget"(1).tag'
+$ flan --eval '#"widget"(1).tag'
 @widget
 
-$ fvi 'it.tag.string' <<<'#Donut@2 { filled: false, coated: true }'
+$ flan --eval '#Donut@2 { filled: false, coated: true }.tag.string'
 "Donut@2"
 
-$ fvi 'it.payload[@filled]' <<<'#Donut@2 { filled: false, coated: true }'
+$ flan --eval '#Donut@2 { filled: false, coated: true }.payload[@filled]'
 false
 ```
 

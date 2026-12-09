@@ -298,12 +298,28 @@ operator).
 $ fvi --no-read --write-format=compact 'const z = 0.; [-z, - -z, -(1.5), +(-1.5), - infinity, -(-infinity), - nan]; (1.5)."op -"()'
 [-0.,0.,-1.5,-1.5,-infinity,infinity,nan]
 -1.5
-$ fvi --no-read --write-format=compact '[1.5 + 2.25, 7. / 2., 1. / 0., 0. / 0., 2. ** -1.]'
-[3.75,3.5,infinity,nan,0.5]
-$ fvi --no-read --write-format=compact '[(2.5).round(), (-2.5).round(), (2.7).floor(), (-2.7).trunc()]'
-[3.,-2.,2.,-2.]
-$ fvi --no-read --write-format=compact '[4.0 as Int, -0. as Int, (2.7).round() as Int, 1e20 as Int]'
-[4,0,3,100000000000000000000]
+$ flan --eval '[1.5 + 2.25, 7. / 2., 1. / 0., 0. / 0., 2. ** -1.]'
+[
+  3.75,
+  3.5,
+  infinity,
+  nan,
+  0.5
+]
+$ flan --eval '[(2.5).round(), (-2.5).round(), (2.7).floor(), (-2.7).trunc()]'
+[
+  3.,
+  -2.,
+  2.,
+  -2.
+]
+$ flan --eval '[4.0 as Int, -0. as Int, (2.7).round() as Int, 1e20 as Int]'
+[
+  4,
+  0,
+  3,
+  100000000000000000000
+]
 ```
 
 ## References

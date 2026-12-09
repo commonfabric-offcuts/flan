@@ -124,8 +124,11 @@ forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 (see the methods `op [..]` and `op [..!]` below).
 
 ```
-$ fvi --no-read --write-format=compact '[#0x[01020304][1..2], #0x[01020304][..!1]]'
-[#0x[0203],#0x[01]]
+$ flan --eval '[#0x[01020304][1..2], #0x[01020304][..!1]]'
+[
+  #0x[0203],
+  #0x[01]
+]
 ```
 
 ## Methods
@@ -320,29 +323,40 @@ with `#0x[]`.
 ### Examples
 
 ```
-$ fvi 'it[1]' <<<'#0x[00ff10]'
+$ flan --eval '#0x[00ff10][1]'
 255
 
-$ fvi 'it[3] ?? -1' <<<'#0x[00ff10]'
+$ flan --eval '#0x[00ff10][3] ?? -1'
 -1
 
-$ fvi 'it.length' <<<'#0x[00ff10]'
+$ flan --eval '#0x[00ff10].length'
 3
 
-$ fvi --write-format=compact 'it.keys()' <<<'#0x[00ff10]'
-[0,1,2]
+$ flan --eval '#0x[00ff10].keys()'
+[
+  0,
+  1,
+  2
+]
 
 $ fvi 'let sum = 0; it.forEach(fn (i, b) { sum = sum + b }); sum' <<<'#0x[00ff10]'
 271
 
-$ fvi 'it.map(fn (i, b) => 255 - b)' <<<'#0x[00ff10]'
+$ flan --eval '#0x[00ff10].map(fn (i, b) => 255 - b)'
 #0x[ff00ef]
 
-$ fvi --write-format=compact '[it.locate(255), it.locateSeq(#0x[ff10]), it.locate(7) ?? -1]' <<<'#0x[00ff10]'
-[1,1,-1]
+$ flan --eval 'const x = #0x[00ff10]; => [x.locate(255), x.locateSeq(#0x[ff10]), x.locate(7) ?? -1]'
+[
+  1,
+  1,
+  -1
+]
 
-$ fvi --write-format=compact '[it.startsWith(0), it.endsWithSeq(#0x[10])]' <<<'#0x[00ff10]'
-[true,true]
+$ flan --eval 'const x = #0x[00ff10]; => [x.startsWith(0), x.endsWithSeq(#0x[10])]'
+[
+  true,
+  true
+]
 ```
 
 ## References
