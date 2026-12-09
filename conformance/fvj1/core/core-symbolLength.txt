@@ -1,0 +1,262 @@
+#
+# A symbol's string is at most 1024 code points, which is FVJ1's limit as
+# well as its floor: a `Symbol@1` state of 1025 code points is a bad state.
+# A record key is a symbol in this implementation, so a key of 1025 code
+# points is refused too, though the format holds keys to the string
+# guarantee.
+#
+
+state-1024.txt: values
+"fvj1:{\"/Symbol@1\": \""
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaa"
+"\"}"
+--
+
+$ fvi --read-format=fvj1 'it.string.length' < state-1024.txt
+1024
+--
+
+state-1025.txt: values
+"fvj1:{\"/Symbol@1\": \""
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaa"
+"\"}"
+--
+
+$ fvi --read-format=fvj1 < state-1025.txt
+--
+stderr:
+stdin:1:20: Bad state for `Symbol@1`: a symbol's string is at most 1024 code points.
+--
+exit 1
+
+state-lone-1025.txt: values
+"fvj1:{\"/Symbol@1\": \""
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00\\udc00"
+"\\udc00"
+"\"}"
+--
+
+$ fvi --read-format=fvj1 < state-lone-1025.txt
+--
+stderr:
+stdin:1:20: Bad state for `Symbol@1`: a symbol's string is at most 1024 code points.
+--
+exit 1
+
+key-1024.txt: values
+"fvj1:{\""
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaa"
+"\": 1}"
+--
+
+$ fvi --read-format=fvj1 'it.keys()[0].string.length' < key-1024.txt
+1024
+--
+
+key-1025.txt: values
+"fvj1:{\""
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaa"
+"\": 1}"
+--
+
+$ fvi --read-format=fvj1 < key-1025.txt
+--
+stderr:
+stdin:1:7: `symbol` too long: more than 1024 code points.
+--
+exit 1

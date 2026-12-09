@@ -34,14 +34,14 @@ and points to where it is defined or where it comes from.
   limits. Defined in: [`symbol`](./data-model/symbol.md#fval1-syntax),
   [Tags](./data-model/README.md#tags).
 * An unquoted record key is in the tag syntax, under its limits, or is a minimal
-  whole number of any length. Defined in:
+  whole number of up to 1024 digits, a symbol's limit. Defined in:
   [`record`](./data-model/record.md#fval1-syntax).
 * FVAL1 and FVJ1 carry a pickle only with a type tag, and a hash only with a
   tag in the tag syntax. Defined in: [Tags in
   interchange](./data-model/README.md#tags-in-interchange).
 
-A symbol or record key past these limits is still a value, written quoted.
-The quoted forms have no length limit of their own.
+A symbol or record key past these limits is still a value, written quoted,
+within a symbol's limit of 1024 code points (below).
 
 ### Numbers
 
@@ -84,8 +84,12 @@ The quoted forms have no length limit of their own.
 * A JSON `\u` escape has exactly four hex digits, and no character below U+0020
   appears raw in a JSON string. Defined in: [JSON
   grammars](./formats/json.md#the-grammars).
-* A `symbol`'s string is any string at all, the empty one included. Defined in:
-  [`symbol`](./data-model/symbol.md#fval1-syntax).
+* A `symbol`'s string is any string of at most 1024 code points, the empty one
+  included, counted as a string's length is. A record key is a symbol, so it
+  is held to the same limit. The limit keeps symbols to names and keys;
+  arbitrary text belongs in strings. It is a rule of the data model, so of
+  FVAL1, FVJ1, JSON, and Flan alike. Defined in:
+  [`symbol`](./data-model/symbol.md#overview-and-semantics).
 
 ### Blobs, hashes, and key pairs
 
@@ -117,6 +121,9 @@ The quoted forms have no length limit of their own.
   sequences of 2^24, symbol keys of 2^10 code points, depth of 2^9 (512)
   containers, and (this project's addition) an integer's minimal
   two's-complement state of 2^16 bytes (2^19 bits). Defined in: [Implementation
+  guarantees](./formats/fvj1.md#implementation-guarantees).
+* An FVJ1 `Symbol@1` state is at most 2^10 code points: the format's limit,
+  not only its floor. Defined in: [Implementation
   guarantees](./formats/fvj1.md#implementation-guarantees).
 
 ## Limits of this implementation

@@ -1,4 +1,4 @@
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
@@ -7,7 +7,9 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 
 /**
  * A `FabricValue` of type `symbol`: a name used as a value, like a Lisp symbol
- * or a registered JS `Symbol`. Two symbols with the same string are equal.
+ * or a registered JS `Symbol`. Two symbols with the same string are equal. A
+ * symbol's string is at most {@link #MAX_LENGTH} code points, so that symbols
+ * are names and keys, and arbitrary text is a string.
  */
 export class FabricSymbol extends BaseFabricValue {
   /** @type {string} The symbol's string. */
@@ -23,6 +25,8 @@ export class FabricSymbol extends BaseFabricValue {
 
     if (typeof string !== 'string') {
       throw FlanArgError.mustBe('string', 'string');
+    } else if (FabricSymbol.isTooLong(string)) {
+      throw FlanRuntimeError.symbolTooLong(FabricSymbol.MAX_LENGTH);
     }
 
     this.#string = string;
@@ -67,8 +71,55 @@ export class FabricSymbol extends BaseFabricValue {
   // Static members
   //
 
+  /**
+   * @type {number} The most code points a symbol's string may have: a rule
+   * of the data model, so of every format and Flan alike. A record key is a
+   * symbol, so it is held to this too.
+   */
+  static MAX_LENGTH = 1024;
+
   /** @override */
   static TYPE_NAME = 'symbol';
+
+  /**
+   * Indicates whether a string is too long to be a symbol's: whether it has
+   * more than {@link #MAX_LENGTH} code points, counted as a string's length
+   * is (a surrogate pair is one code point, and so is a lone surrogate).
+   * Code points are counted only for a string whose length in code units
+   * leaves the answer open.
+   *
+   * @param {string} string The string.
+   * @returns {boolean} Whether it is too long.
+   */
+  static isTooLong(string) {
+    const max    = FabricSymbol.MAX_LENGTH;
+    const length = string.length;
+
+    if (length <= max) {
+      return false;
+    } else if (length > (max * 2)) {
+      // Every code point takes one or two code units.
+      return true;
+    }
+
+    let count = 0;
+
+    for (let i = 0; i < length; i++) {
+      const c = string.charCodeAt(i);
+
+      if ((c >= 0xd800) && (c <= 0xdbff) && ((i + 1) < length)) {
+        const next = string.charCodeAt(i + 1);
+
+        if ((next >= 0xdc00) && (next <= 0xdfff)) {
+          i++; // A surrogate pair, one code point.
+        }
+      }
+
+      count++;
+    }
+
+    return count > max;
+  }
 
   static {
     this._prot_register();

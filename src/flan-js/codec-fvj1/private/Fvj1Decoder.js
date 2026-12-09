@@ -222,7 +222,7 @@ export class Fvj1Decoder {
 
       case 'record': {
         /** @type {Array<[string, BaseFabricValue]>} */ (frame.properties)
-          .push([frame.entries[frame.index].key, value]);
+          .push([Fvj1Decoder.#keyOf(frame.entries[frame.index]), value]);
         frame.index++;
         return this.#recordNext(frame);
       }
@@ -290,7 +290,7 @@ export class Fvj1Decoder {
         return Fvj1Decoder.#DECODE_VALUE;
       }
 
-      properties.push([entry.key, scalar]);
+      properties.push([Fvj1Decoder.#keyOf(entry), scalar]);
       frame.index++;
     }
 
@@ -442,7 +442,16 @@ export class Fvj1Decoder {
       }
 
       case 'Symbol@1': {
-        return new FabricSymbol(Fvj1Decoder.#stringState(tag, state));
+        const string = Fvj1Decoder.#stringState(tag, state);
+
+        // A state past a symbol's limit is an invalid state, as one of
+        // another kind is.
+        if (FabricSymbol.isTooLong(string)) {
+          throw FlanSyntaxError.fvj1StateSymbolTooLong(
+            tag, FabricSymbol.MAX_LENGTH, state.location);
+        }
+
+        return new FabricSymbol(string);
       }
 
       case 'SpecialNumber@1': {
@@ -714,6 +723,24 @@ export class Fvj1Decoder {
     return result;
   }
 
+
+  /**
+   * Gets a record entry's key, if it is within a symbol's limit (a key being
+   * a symbol).
+   *
+   * @param {JsonEntry} entry The entry.
+   * @returns {string} The key.
+   */
+  static #keyOf(entry) {
+    const key = entry.key;
+
+    if (FabricSymbol.isTooLong(key)) {
+      throw FlanSyntaxError.symbolTooLong(
+        FabricSymbol.MAX_LENGTH, entry.keyLocation);
+    }
+
+    return key;
+  }
 
   /**
    * Checks that a state (or one of its properties) is a string, returning it.

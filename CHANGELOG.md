@@ -2,6 +2,19 @@ Changelog
 ==
 ## Unreleased
 
+* **A symbol's string is at most 1024 code points**: a rule of the data
+  model, so of Flan, FVAL1, FVJ1, JSON, and JSONC alike, meant to keep symbols
+  to names and keys (arbitrary text belongs in strings). Code points are
+  counted as a string's length is. A record key is a symbol, so it is held to
+  the same limit: a longer JSON or FVJ1 object key is refused, though other
+  implementations, `labs` among them, accept it. A literal, key, tag, or name
+  past the limit is the syntax error
+  ``\`symbol\` too long: more than 1024 code points.``; an FVJ1 `Symbol@1`
+  state past it is a bad state; one made at run time (a record key given by a
+  string) is the catchable `core.problem.SymbolTooLong@1 { max }`.
+  `core:implementation`'s `limits` gains `symbolLength` (`1024`), and the FVJ1
+  guarantee for a symbol's key is now also the format's limit.
+
 * **The `int` limit is portable**: an integer's magnitude is held to 2^19
   bits (was 2^29), half the 2^20-bit bound on a `bigint` in SpiderMonkey
   (Firefox) and JavaScriptCore (Safari), so a value within the limits can be

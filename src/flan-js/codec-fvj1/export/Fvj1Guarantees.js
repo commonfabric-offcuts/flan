@@ -1,3 +1,4 @@
+import { FabricSymbol } from '@this/data-model';
 import { FormatLimits } from '@this/util';
 
 /**
@@ -6,8 +7,10 @@ import { FormatLimits } from '@this/util';
  * and decode, by the measures section 12 of the wire-format specification
  * names, each at the specification's floor, plus the size of an `int`,
  * which this implementation states ahead of the specification. Past one of
- * these the implementation may still handle a value; only depth is a limit
- * the reader and writer check, the very figure `FormatLimits.MAX_DEPTH`.
+ * these the implementation may still handle a value; only depth and a
+ * symbol's length are limits the reader and writer check, the very figures
+ * `FormatLimits.MAX_DEPTH` and `FabricSymbol.MAX_LENGTH` (a symbol's length
+ * being the format's limit as well as its floor).
  * `core:implementation`'s `limits` serves these as its `fvj1` record.
  */
 export class Fvj1Guarantees {
@@ -48,8 +51,11 @@ export class Fvj1Guarantees {
   /** @type {number} The length of a string, in code points: 2^24. */
   static STRING_LENGTH = 2 ** 24;
 
-  /** @type {number} The length of a symbol, in code points: 2^10. */
-  static SYMBOL_LENGTH = 2 ** 10;
+  /**
+   * @type {number} The length of a symbol, in code points: 2^10, which is
+   * also the format's limit, and the data model's (`FabricSymbol.MAX_LENGTH`).
+   */
+  static SYMBOL_LENGTH = FabricSymbol.MAX_LENGTH;
 
   static {
     Object.freeze(this);

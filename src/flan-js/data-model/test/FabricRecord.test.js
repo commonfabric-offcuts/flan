@@ -52,6 +52,14 @@ const keysOf = (count) => Array.from({ length: count },
   (_unused, i) => `k${String(i).padStart(String(count).length, '0')}`);
 
 describe('constructor', () => {
+  test('takes a key at a symbol\'s limit, and refuses one past it', () => {
+    const max = FabricSymbol.MAX_LENGTH;
+
+    expect(new FabricRecord([['a'.repeat(max), int(1)]]).size).toBe(1);
+    expect(() => new FabricRecord([['a'.repeat(max + 1), int(1)]]))
+      .toThrow(FlanRuntimeError);
+  });
+
   test('takes entries in key order', () => {
     const record = new FabricRecord([['a', int(1)], ['b', int(2)]]);
 

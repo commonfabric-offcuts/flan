@@ -1,6 +1,6 @@
 import {
   FabricArray, FabricBoolean, FabricFloat, FabricNull, FabricRecord,
-  FabricString
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
@@ -286,7 +286,14 @@ export class BaseJsonParser {
     if (frame.builder !== null) {
       frame.builder.addElement(value);
     } else {
-      const key = frame.node.entries[frame.index].key;
+      const entry = frame.node.entries[frame.index];
+      const key   = entry.key;
+
+      // A key is a symbol, so it is held to a symbol's limit.
+      if (FabricSymbol.isTooLong(key)) {
+        throw FlanSyntaxError.symbolTooLong(
+          FabricSymbol.MAX_LENGTH, entry.keyLocation);
+      }
 
       /** @type {Array<[string, BaseFabricValue]>} */ (frame.properties)
         .push([key, value]);

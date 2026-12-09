@@ -329,6 +329,18 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A `symbol` (a record key included) whose string is longer than a symbol
+   * may be: a rule of the data model, not an implementation limit (see
+   * `FlanSyntaxError.symbolTooLong()`, whose text this is).
+   *
+   * @param {number} max The most code points a symbol's string may have.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static symbolTooLong(max) {
+    return FlanRuntimeError.ofProblem('SymbolTooLong', { max });
+  }
+
+  /**
    * An arithmetic operation on values of two types.
    *
    * @param {string} verb What the operation does, as a verb: `add`,

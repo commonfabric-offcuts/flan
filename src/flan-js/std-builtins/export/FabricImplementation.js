@@ -1,6 +1,7 @@
 import { Fvj1Guarantees } from '@this/codec-fvj1';
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString
+  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FormatLimits, StringUtil } from '@this/util';
 
@@ -78,7 +79,8 @@ export class FabricImplementation {
         FabricImplementation.#int(FabricImplementation.RECURSION_DEPTH)],
       ['sourceNestingDepth',
         FabricImplementation.#int(FabricImplementation.SOURCE_NESTING_DEPTH)],
-      ['stringLength',       FabricImplementation.#int(StringUtil.MAX_LENGTH)]
+      ['stringLength',       FabricImplementation.#int(StringUtil.MAX_LENGTH)],
+      ['symbolLength',       FabricImplementation.#int(FabricSymbol.MAX_LENGTH)]
     ])]
   ]);
 

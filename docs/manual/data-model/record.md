@@ -11,11 +11,12 @@ and corresponds to the plain object of the Common Fabric
 
 Property keys are [`symbol`](symbol.md)s, and a record has at most one
 property per key. Since a symbol is identified by its name, which may be any
-string, a key is equally well given by its name: the key `@a` and the key
-named `"a"` are the same key. Every format writes a key as its name, and
-reads a key from a name, so a record's text is unaffected by this. Properties
-have no inherent order. (On output they are sorted by key name, so that the
-text of a record is fully determined.)
+string of up to 1024 code points (a symbol's limit), a key is equally well
+given by its name: the key `@a` and the key named `"a"` are the same key.
+Every format writes a key as its name, and reads a key from a name, so a
+record's text is unaffected by this. Properties have no inherent order. (On
+output they are sorted by key name, so that the text of a record is fully
+determined.)
 
 Two records are [equal](README.md#equality) when they have the same keys, and
 equal values under each key.

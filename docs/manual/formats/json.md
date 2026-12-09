@@ -56,7 +56,10 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
   [unpaired surrogate](../data-model/string.md) that FVAL writes as `\u{...}`.
 * An array: `array`, with no holes (JSON has none).
 * An object: `record`, with the keys as written. An object naming one key twice
-  is a syntax error.
+  is a syntax error. A record's keys are symbols, at most 1024 code points
+  each (see [`symbol`](../data-model/symbol.md#overview-and-semantics)), so a
+  longer key is a syntax error too, though JSON itself sets no such limit and
+  other implementations accept such text.
 
 Nothing is read as an `int`, `undefined`, `symbol`, `blob`, `hash`, `quant`,
 `pickle`, or a hole, since JSON has no form for any of them. (The

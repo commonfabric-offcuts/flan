@@ -15,7 +15,7 @@ of itself, as values a program can read. Its bindings, as a record's shape:
       symbolLength :: Int
     },
     intBits :: Int, nestingDepth :: Int, recursionDepth :: Int,
-    sourceNestingDepth :: Int, stringLength :: Int
+    sourceNestingDepth :: Int, stringLength :: Int, symbolLength :: Int
   }
 }
 ```
@@ -37,7 +37,8 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     * `nestingDepth`: the depth, in containers.
     * `recordProperties`: a record's properties, a type's state included.
     * `stringLength`: a string's length, in code points.
-    * `symbolLength`: a symbol's length, in code points.
+    * `symbolLength`: a symbol's length, in code points, which is also the
+      format's limit.
   * `intBits`: the most bits an `int`'s magnitude has (see
     [sizes](../limits.md#sizes)).
   * `nestingDepth`: the most levels of nesting FVAL1, FVJ1, JSON, and JSONC
@@ -50,6 +51,9 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     is guaranteed to go (see [nesting depth](../limits.md#nesting-depth)).
   * `stringLength`: the most UTF-16 code units a string holds (see
     [sizes](../limits.md#sizes)).
+  * `symbolLength`: the most code points a symbol's string has, a record
+    key's included: a rule of the data model, not of this implementation
+    alone (see [`symbol`](../data-model/symbol.md#overview-and-semantics)).
 
 ```
 $ flan --eval 'import { build, limits } from core:implementation; [build[@name], limits[@intBits], limits[@nestingDepth]]'

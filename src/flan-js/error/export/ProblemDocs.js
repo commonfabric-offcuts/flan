@@ -841,6 +841,14 @@ export class ProblemDocs {
         forms: [{ name: 'get ZQnameQZ' }, {}]
       }],
 
+      ['SymbolTooLong', {
+        doc:
+          'Making, at run time, a `symbol` whose string is longer than a '
+          + 'symbol may be (see [limits](../limits.md)): a record key given '
+          + 'by a string, say. A literal or text that long is a syntax error '
+          + 'with the same text.'
+      }],
+
       ['TagNotWritable', {
         doc:
           'Writing a pickle or a hash whose tag the format cannot write: '

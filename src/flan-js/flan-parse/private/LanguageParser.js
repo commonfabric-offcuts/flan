@@ -3639,6 +3639,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if ((next.kind === 'string') && !isHelper) {
         quotedName = this._prot_next();
+        LanguageParser.#nameText(quotedName);
       } else if (next.kind !== 'word') {
         throw this._prot_mismatch(next,
           isHelper ? 'an identifier' : 'an identifier or a string');
@@ -4348,7 +4349,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       case 'string': {
-        return token.value;
+        return LanguageParser.#nameText(token);
       }
 
       default: {
@@ -4419,9 +4420,12 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_expectPunctuation(')');
-    this.#identNames.add(nameToken.value);
 
-    return this.#referenceOf(nameToken.value, hash.position, hash);
+    const name = LanguageParser.#nameText(nameToken);
+
+    this.#identNames.add(name);
+
+    return this.#referenceOf(name, hash.position, hash);
   }
 
   /**
@@ -6047,6 +6051,25 @@ export class LanguageParser extends LanguageValueParser {
             ? null
             : /** @type {*} */ (walk(call.keywords)));
     });
+  }
+
+  /**
+   * Gets the name a string literal gives (after a `.`, in `#ident(...)`, or
+   * as a method's quoted name), if it is within a symbol's limit, a name
+   * being a symbol (`FabricSymbol.MAX_LENGTH`).
+   *
+   * @param {Token} token The string literal's token.
+   * @returns {string} The name.
+   */
+  static #nameText(token) {
+    const name = /** @type {string} */ (token.value);
+
+    if (FabricSymbol.isTooLong(name)) {
+      throw FlanSyntaxError.symbolTooLong(
+        FabricSymbol.MAX_LENGTH, token.location);
+    }
+
+    return name;
   }
 
   static {

@@ -1,4 +1,4 @@
-import { FabricInt } from '@this/data-model';
+import { FabricInt, FabricSymbol } from '@this/data-model';
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 import { IdentifierUtil } from '@this/text-syntax';
@@ -427,7 +427,16 @@ export class ValueTokenizer extends BaseTokenizer {
     stream.advance(); // The `@`.
 
     if (stream.peek() === '"') {
-      return this._prot_token('symbol', this.#stringTokenizer.readString());
+      const name = this.#stringTokenizer.readString();
+
+      // An unquoted name is short enough by the tag limits; a quoted one
+      // may not be.
+      if (FabricSymbol.isTooLong(name)) {
+        throw FlanSyntaxError.symbolTooLong(
+          FabricSymbol.MAX_LENGTH, stream.locationAt(stream.tokenStart));
+      }
+
+      return this._prot_token('symbol', name);
     }
 
     const namePosition = stream.position;

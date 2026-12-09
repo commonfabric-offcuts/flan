@@ -16,6 +16,14 @@ distinct types: `@abc` and `"abc"` are different values.
 
 Two symbols are [ordered](README.md#order) as their strings are.
 
+A symbol's string is at most 1024 code points, counted as a string's length
+is: a surrogate pair is one code point, and so is a lone surrogate. The limit
+is meant to keep symbols to their purpose as names and keys; arbitrary text
+belongs in strings. It holds everywhere: no longer symbol exists, a literal
+or text that writes one is a syntax error, and making one at run time (a
+record key given by a string, say) is a catchable error, ``\`symbol\` too
+long: more than 1024 code points.``, problem `core.problem.SymbolTooLong@1`.
+
 Tags and type names are symbols: the `.tag` of a [`pickle`](pickle.md)
 (its type tag) and of a [`hash`](hash.md) (its algorithm tag) is a symbol
 whose string is the tag's text, the `.type` of every value is a symbol whose
@@ -27,7 +35,7 @@ before a hash's `:`, never as a symbol literal there.
 A [`record`](record.md)'s keys are symbols too. A key is written as its
 name, in a record's own key syntax (`{ a: 1, "x y": 2 }`), never as a
 symbol literal, so a quoted key looks like a string but is the symbol of
-that name.
+that name. Like any symbol, a key is at most 1024 code points.
 
 ## FVAL1 syntax
 

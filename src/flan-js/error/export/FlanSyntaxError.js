@@ -289,6 +289,20 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A `symbol`, a record key, a tag, or a name, whose string is longer than
+   * a symbol may be: a rule of the data model and the formats, not an
+   * implementation limit.
+   *
+   * @param {number} max The most code points a symbol's string may have.
+   * @param {object} location Where: the literal, key, or state.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static symbolTooLong(max, location) {
+    return new FlanSyntaxError(
+      `\`symbol\` too long: more than ${max} code points.`, location);
+  }
+
+  /**
    * A hole count (`void * <N>`) which is not a positive integer.
    *
    * @param {object} location Where.
@@ -1797,6 +1811,19 @@ export class FlanSyntaxError extends FlanError {
    */
   static fvj1StateBadKind(tag, what, location) {
     return FlanSyntaxError.#badState(tag, `expected ${what}.`, location);
+  }
+
+  /**
+   * A `Symbol@1` state whose string is longer than a symbol's may be.
+   *
+   * @param {string} tag The type tag.
+   * @param {number} max The most code points a symbol's string may have.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateSymbolTooLong(tag, max, location) {
+    return FlanSyntaxError.#badState(tag,
+      `a symbol's string is at most ${max} code points.`, location);
   }
 
   /**

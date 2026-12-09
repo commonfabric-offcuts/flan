@@ -89,7 +89,10 @@ units](../data-model/quant.md#overview-and-semantics). The other two are the
 as a pickle under the tag, its payload made from the state:
 
 * `Undefined@1`: The state is `null`, and nothing else. Read as `undefined`.
-* `Symbol@1`: The state is a string. Read as `symbol`.
+* `Symbol@1`: The state is a string of at most 1024 code points (the format's
+  limit, and the data model's). Read as `symbol`. A longer state is a syntax
+  error, as any other bad state is: ``Bad state for `Symbol@1`: a symbol's
+  string is at most 1024 code points.``
 * `SpecialNumber@1`: The state is one of `"-0"`, `"NaN"`, `"+Infinity"`,
   `"-Infinity"`. Read as `float`.
 * `BigInt@1`: The state is base64url of the minimal two's-complement big-endian
@@ -190,7 +193,13 @@ table.
 Past a guarantee the implementation may still handle the value, and the manual
 promises nothing either way, except for depth: a value nested deeper is a syntax
 error as it is read and a runtime error as it is written (see [nesting
-depth](../limits.md#nesting-depth)). A `labs` fixture entry whose `requires`
+depth](../limits.md#nesting-depth)); and for a symbol's key, whose figure is
+the format's limit as well as its floor, so that a longer one is refused.
+
+In this implementation a record's keys are symbols, so a record key is held to
+the same limit of 1024 code points, where the format holds keys only to its
+guarantee for strings: Flan refuses an FVJ1 text with a longer key, which other
+implementations, `labs` among them, accept. A `labs` fixture entry whose `requires`
 names a figure past one of these does not apply to this implementation, and the
 conformance tooling skips it.
 

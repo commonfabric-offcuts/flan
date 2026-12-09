@@ -57,6 +57,9 @@ export class FabricRecord extends BaseFabricValue {
 
       if (typeof key !== 'string') {
         throw FlanArgError.mustBe('key', 'string');
+      } else if (FabricSymbol.isTooLong(key)) {
+        // A key is a symbol, so it is held to a symbol's limit.
+        throw FlanRuntimeError.symbolTooLong(FabricSymbol.MAX_LENGTH);
       }
 
       if (sorted && (i !== 0)

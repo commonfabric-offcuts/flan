@@ -728,6 +728,9 @@ export class ProblemCatalog {
             + ' no such method.';
         }],
 
+      ['SymbolTooLong', 'max:int',
+        (f) => `\`symbol\` too long: more than ${f.max} code points.`],
+
       ['TagNotWritable', 'format:symbol kind:symbol tag:symbol',
         (f) => `Cannot write the ${f.kind} tag \`${f.tag}\` as ${fmt(f)}.`],
 

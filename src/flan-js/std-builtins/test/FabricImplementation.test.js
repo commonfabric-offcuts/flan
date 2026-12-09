@@ -1,6 +1,7 @@
 import { Fvj1Guarantees } from '@this/codec-fvj1';
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString
+  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FabricImplementation } from '@this/std-builtins';
 import { FormatLimits, StringUtil } from '@this/util';
@@ -47,6 +48,7 @@ describe('.RECORD', () => {
     ${'recursionDepth'}     | ${FabricImplementation.RECURSION_DEPTH}
     ${'sourceNestingDepth'} | ${FabricImplementation.SOURCE_NESTING_DEPTH}
     ${'stringLength'}       | ${StringUtil.MAX_LENGTH}
+    ${'symbolLength'}       | ${FabricSymbol.MAX_LENGTH}
   `('`limits[@$key]` is the figure the implementation uses', ({ key, figure }) => {
     const limits = fieldOf(record, 'limits');
 
@@ -58,7 +60,7 @@ describe('.RECORD', () => {
 
     expect([...limits.keys()]).toStrictEqual([
       'arrayLength', 'comparisonDepth', 'fvj1', 'intBits', 'nestingDepth',
-      'recursionDepth', 'sourceNestingDepth', 'stringLength'
+      'recursionDepth', 'sourceNestingDepth', 'stringLength', 'symbolLength'
     ]);
   });
 

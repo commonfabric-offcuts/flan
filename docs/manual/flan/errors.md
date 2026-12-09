@@ -390,6 +390,13 @@ Each of these is located at the start of the offending token.
   <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
   leading zero, such as `@sym@0`, `@sym@01`, or `@sym@`. Located just past the
   `@`.
+* `` `symbol` too long: more than <max> code points. `` -- A symbol, record
+  key, pickle tag, or name (`#ident(...)`, or a string literal after `.` or as
+  a method's name) whose string is longer than a symbol may be (see
+  [`symbol`](../data-model/symbol.md#overview-and-semantics)); _max_ is 1024.
+  The same text for an object key in JSON, JSONC, or FVJ1 text. Located at the
+  literal or key. Made at run time, the same is the catchable
+  [`SymbolTooLong`](#symboltoolong).
 * ``Invalid record key: `<word>`.`` -- An unquoted record key (a word or number
   token) which is neither in the tag syntax nor a minimal whole number, such
   as `01`, `a.b` (a prefixed name with no version), or `a@0`.
@@ -658,6 +665,8 @@ The messages particular to FVJ1, on top of JSON's:
     `` Invalid base64url character: `<char>`. ``, and
     `Non-canonical base64url: leftover bits are not zero.`
   * `an integer needs at least one byte.` and `integer bytes are not minimal.`
+  * <code>a symbol's string is at most <i>max</i> code points.</code> -- a
+    `Symbol@1` state past a symbol's limit (_max_ is 1024).
   * The `Unavailable@1` vocabulary and pairing rules, in the same words as
     the [payload problems](#payload-problems): `` Unknown unavailable
     reason: `<reason>`. ``, `` Unknown unavailable error kind: `<kind>`. ``,
@@ -1833,6 +1842,16 @@ A call on `super`, in a class's code (see
 [subclasses](./classes.md#subclasses)), of a method the superclass has none of
 (`Object`, for a class with no `extends`): _name_ is the method's, `get <name>`
 for a getter call.
+
+#### SymbolTooLong
+
+Problem: `core.problem.SymbolTooLong@1 { max :: Int }`.
+
+* `` `symbol` too long: more than <max> code points. ``
+
+Making, at run time, a `symbol` whose string is longer than a symbol may be (see
+[limits](../limits.md)): a record key given by a string, say. A literal or text
+that long is a syntax error with the same text.
 
 #### TagNotWritable
 

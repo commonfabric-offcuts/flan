@@ -1843,14 +1843,19 @@ export class BaseValueParser extends BaseParser {
   #recordKeyFrom(token) {
     switch (token.kind) {
       case 'string': {
-        return token.value;
+        // A key is a symbol, so it is held to a symbol's limit.
+        return BaseValueParser.#symbolText(token.value, token.location);
       }
 
       case 'word':
       case 'number': {
         const text = token.text;
-        if (token.isIdentifier || TagSyntax.isUnquotedKey(text)) {
+        if (token.isIdentifier) {
           return text;
+        } else if (TagSyntax.isUnquotedKey(text)) {
+          // A whole number key may be of any length but for a symbol's
+          // limit (a key in the tag syntax is short enough by its own).
+          return BaseValueParser.#symbolText(text, token.location);
         }
         throw FlanSyntaxError.invalidRecordKey(text, token.location);
       }
@@ -1908,7 +1913,7 @@ export class BaseValueParser extends BaseParser {
 
     switch (token.kind) {
       case 'string': {
-        tag = token.value;
+        tag = BaseValueParser.#symbolText(token.value, token.location);
         break;
       }
 
@@ -2254,6 +2259,22 @@ export class BaseValueParser extends BaseParser {
     }
 
     return new FabricFloat(number);
+  }
+
+  /**
+   * Gets the text of a quoted key or tag, which is a symbol's, if it is
+   * within a symbol's limit (`FabricSymbol.MAX_LENGTH`).
+   *
+   * @param {string} text The text.
+   * @param {object} location Where it is written.
+   * @returns {string} `text`.
+   */
+  static #symbolText(text, location) {
+    if (FabricSymbol.isTooLong(text)) {
+      throw FlanSyntaxError.symbolTooLong(FabricSymbol.MAX_LENGTH, location);
+    }
+
+    return text;
   }
 
   static {
