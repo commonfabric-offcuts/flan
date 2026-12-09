@@ -22,7 +22,11 @@
  * call on an object of a class a program defines, or makes one: a method
  * of its own class, one it inherits, one which calls its superclass's with
  * `super.<name>`, and `new` of a class and of a class under another. It
- * reports nanoseconds per call of the function.
+ * reports nanoseconds per call of the function. `lang-class-let-eval` does
+ * the same for a method which assigns a mutable (`let`) instance variable,
+ * of a class in a program of its own, run after `lang-class-eval`'s cases so
+ * that its class's shapes do not reach theirs (a program with more classes
+ * slows their calls, by the engine's inline caches, not by more work).
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -217,6 +221,22 @@ const CLASSES = `
 `;
 
 /**
+ * @type {string} The class and object `lang-class-let-eval` uses: a class
+ * with a mutable (`let`) instance variable, which a method assigns.
+ */
+const LET_CLASSES = `
+  class Tally {
+    let n = 0
+    public bump() {
+      n += 1
+      return n
+    }
+  }
+
+  const tally = new Tally()
+`;
+
+/**
  * @type {ReadonlyArray<{ name: string, input: string }>} The expressions
  *   `lang-class-eval` evaluates, each with its name for the report.
  */
@@ -292,6 +312,27 @@ export const CASES = Object.freeze([
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (FlanRuntime.prepareExpression(
         FlanParser.parseBlock(`${CLASSES}\n=> fn () => ${text}`))
+        .evaluate(env));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-class-let-eval',
+    kind:   'call',
+    inputs: Object.freeze([
+      Object.freeze({ name: 'let-assigning-method', input: 'tally.bump()' })
+    ]),
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      // `Object`, as for `lang-class-eval`.
+      const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
+      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+        FlanParser.parseBlock(`${LET_CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
       let   result = 0;
 

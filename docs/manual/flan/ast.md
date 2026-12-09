@@ -305,10 +305,12 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 ```
 #core.flan.ast.Class@1 {
   name? :: Symbol, doc? :: String, final? :: true, superclass :: Any,
-  instanceVars? :: [...{ name :: Symbol, opt? :: true, doc? :: String }],
+  instanceVars? :: [...{
+    name :: Symbol, opt? :: true, mutable? :: true, doc? :: String }],
   instanceConstructor :: Any, instanceMethods? :: [...Any],
   instanceFuncs? :: [...Any],
-  staticVars? :: [...{ name :: Symbol, opt? :: true, doc? :: String }],
+  staticVars? :: [...{
+    name :: Symbol, opt? :: true, mutable? :: true, doc? :: String }],
   staticConstructor :: Any, staticMethods? :: [...Any],
   staticFuncs? :: [...Any]
 }
@@ -375,8 +377,11 @@ it, and for a class, the superclass's static method bound to the class.
 * `superclass`: an expression, the superclass: for a class with no
   `extends`, a `VarRef` of `Object`.
 * `instanceVars`: the instance variables, in order, each with its `name`;
-  `opt`, for one which may hold `void` (`const ?x`); and its `doc`, if any.
-  Not present if there are none.
+  `opt`, for one which may hold `void` (`const ?x`, `let ?x`); `mutable`, for
+  one declared `let`, which the class's methods and helper functions may
+  assign; and its `doc`, if any. Not present if there are none. (A `let ?x`
+  without an initializer has the initializer `void`, an empty `Block`, as a
+  local `let ?x` does.)
 * `instanceConstructor`: a `Function` with no `name`, the constructor, which
   assigns each of `instanceVars` (an instance variable's initializer is a
   `VarSet` of it there, as is the assignment a parameter named like it makes

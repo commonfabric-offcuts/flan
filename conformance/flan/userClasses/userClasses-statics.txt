@@ -1052,10 +1052,10 @@ program:1:18: Cannot use `static` after `public`: it comes first, as in `static 
 --
 exit 1
 
-$ flan --eval 'class A { static let x = 1 }'
+$ flan --eval 'class A { static var x = 1 }'
 --
 stderr:
-program:1:18: Unexpected token `let`; expected a static member (`const`, `public`, `fn`, or `{`) after `static`.
+program:1:18: Unexpected token `var`; expected a static member (`const`, `let`, `public`, `fn`, or `{`) after `static`.
 --
 exit 1
 
@@ -1294,7 +1294,7 @@ exit 1
 $ flan staticExpr.fval1
 --
 stderr:
-staticExpr.fval1: At `body.funcs[0].staticVars[0].expr`: Expected no such field (a static variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class's `staticConstructor`); got a value of type `pickle`.
+staticExpr.fval1: At `body.funcs[0].staticVars[0].expr`: Expected no such field (a static variable has `name`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class's `staticConstructor`); got a value of type `pickle`.
 --
 exit 1
 

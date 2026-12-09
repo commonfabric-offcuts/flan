@@ -515,7 +515,7 @@ exit 1
 $ flan instanceExpr.fval1
 --
 stderr:
-instanceExpr.fval1: At `body.funcs[0].instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `opt`, and `doc`; its initializer is an assignment in the class's `instanceConstructor`); got a value of type `pickle`.
+instanceExpr.fval1: At `body.funcs[0].instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class's `instanceConstructor`); got a value of type `pickle`.
 --
 exit 1
 

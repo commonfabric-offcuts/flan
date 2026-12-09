@@ -65,14 +65,15 @@ program:1:7: Unexpected token `fn`; expected `class`.
 exit 1
 
 #
-# A class's body holds members only: `const`, `constructor(...)`,
-# `public`, and `fn`; a constructor at most once, with no `return`.
+# A class's body holds members only: `const`, `let`, `constructor(...)`,
+# `public`, `fn`, and `static`; a constructor at most once, with no
+# `return`.
 #
 
-$ flan --eval 'class A { let x = 1 }'
+$ flan --eval 'class A { var x = 1 }'
 --
 stderr:
-program:1:11: Unexpected token `let`; expected a class member (`const`, `constructor`, `public`, `fn`, or `static`) or `}`.
+program:1:11: Unexpected token `var`; expected a class member (`const`, `let`, `constructor`, `public`, `fn`, or `static`) or `}`.
 --
 exit 1
 
@@ -344,7 +345,7 @@ program:1:41: Cannot use helper function `h` in a constructor.
 exit 1
 
 #
-# Methods and helper functions assign no instance variable.
+# Methods and helper functions assign no `const` instance variable.
 #
 
 $ flan --eval 'class A { const x; constructor(x) {}; public m() { x = 1 } }'

@@ -131,6 +131,20 @@ export class ClassChecks {
   static #GETTER_PREFIX = 'get ';
 
   /**
+   * @type {string} The message for an assignment of a `const` instance
+   * variable outside the constructor, `%` standing for its name.
+   */
+  static #CONST_ELSEWHERE =
+    'Cannot assign to instance variable `%` outside the constructor.';
+
+  /**
+   * @type {string} The message for an assignment of an instance variable in
+   * the class's static code, `%` standing for its name.
+   */
+  static #IVAR_IN_STATIC =
+    'Cannot use instance variable `%` in the class\'s static code.';
+
+  /**
    * @type {string} What the assignment state of a constructor notes, as a
    * name among the variables', once it has called `super(<args>)`: no
    * variable's name, as no identifier has a NUL in it.
@@ -317,33 +331,38 @@ export class ClassChecks {
       return sidesFound;
     }
 
-    // Nothing but the constructor assigns an instance variable.
-    const elsewhere = [];
+    // Nothing but the constructor assigns a `const` instance variable; the
+    // methods and helper functions may also assign a `let` one; the static
+    // code assigns none.
+    const constIvars = new Map([...ivars].filter(([, v]) => !v.mutable));
+    const elsewhere  = [];
 
     for (const [field, list] of
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
         [['instanceMethods', node.instanceMethods],
           ['instanceFuncs', node.instanceFuncs]])) {
       for (const [i, f] of list.entries()) {
-        elsewhere.push({ f, at: AstWalk.step(path, field, i) });
+        elsewhere.push({ f, at: AstWalk.step(path, field, i),
+          vars: constIvars, template: ClassChecks.#CONST_ELSEWHERE });
       }
     }
 
     elsewhere.push({ f: node.staticConstructor,
-      at: AstWalk.step(path, 'staticConstructor') });
+      at: AstWalk.step(path, 'staticConstructor'), vars: ivars,
+      template: ClassChecks.#IVAR_IN_STATIC });
 
     for (const [field, list] of
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
         [['staticMethods', node.staticMethods],
           ['staticFuncs', node.staticFuncs]])) {
       for (const [i, f] of list.entries()) {
-        elsewhere.push({ f, at: AstWalk.step(path, field, i) });
+        elsewhere.push({ f, at: AstWalk.step(path, field, i), vars: ivars,
+          template: ClassChecks.#IVAR_IN_STATIC });
       }
     }
 
-    for (const { f, at } of elsewhere) {
-      const found = ClassChecks.#assignmentIn(f, at, ivars,
-        'Cannot assign to instance variable `%` outside the constructor.');
+    for (const { f, at, vars, template } of elsewhere) {
+      const found = ClassChecks.#assignmentIn(f, at, vars, template);
 
       if (found !== null) {
         return found;
@@ -426,6 +445,8 @@ export class ClassChecks {
    */
   static #checkSides(node, path, ivars, helpers, claimed) {
     const cvars       = new Set(node.staticVars.map((v) => v.name));
+    const letCvars    = new Set(node.staticVars.filter((v) => v.mutable)
+      .map((v) => v.name));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
     const problem     = (/** @type {string} */ message,
@@ -547,8 +568,16 @@ export class ClassChecks {
           } else if (shadow.has(n.name)) {
             return null;
           } else if ((n.kind === 'varSet') && cvars.has(n.name) && !assigns) {
-            return problem(`Cannot assign to static variable \`${n.name}\` `
-              + 'outside a static block.', n.span ?? where, nAt);
+            if (!letCvars.has(n.name)) {
+              return problem(`Cannot assign to static variable \`${n.name}\` `
+                + 'outside a static block.', n.span ?? where, nAt);
+            } else if (!isStatic) {
+              // A `static let` is assigned by the class's static code only.
+              return problem(/** @type {string} */ (ofClass.get(n.name)),
+                n.span ?? where, nAt);
+            }
+
+            return null;
           } else if ((n.kind === 'varRef') && others.has(n.name)) {
             return problem(/** @type {string} */ (others.get(n.name)),
               n.span ?? where, nAt);
@@ -846,7 +875,7 @@ export class ClassChecks {
             span: here,
             path
           };
-        } else if (state.maybe.has(name)) {
+        } else if (state.maybe.has(name) && !context.ivars.get(name).mutable) {
           return {
             message: `Cannot assign ${context.isStatic ? 'static' : 'instance'} `
               + `variable \`${name}\` twice.`,
@@ -991,7 +1020,10 @@ export class ClassChecks {
         const shadow = /** @type {Set<string>} */ (s);
 
         if ((n.kind === 'varSet') && noAssigning && ivars.has(n.name)
-            && !shadow.has(n.name)) {
+            && !shadow.has(n.name)
+            && !(ivars.get(n.name).mutable && state.assigned.has(n.name))) {
+          // A `let` once assigned (on every path so far) may be assigned
+          // again anywhere; any first assignment is a statement's.
           return {
             message: `Cannot assign ${side} variable \`${n.name}\` here: `
               + (isStatic
