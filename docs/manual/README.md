@@ -52,8 +52,8 @@ Contents:
 ## References
 
 Flan takes design direction and inspiration from a number of languages,
-among them CoffeeScript, Erlang, Haskell, Java, JavaScript, Perl, Scheme,
-Smalltalk, and TypeScript.
+among them CoffeeScript, Erlang, Haskell, Java, JavaScript, Perl, Python,
+Scheme, Smalltalk, Swift, and TypeScript.
 
 More than an inspiration, the [E language](http://www.erights.org/) and the
 object-capability model it embodies, as set out in Mark S. Miller's PhD
