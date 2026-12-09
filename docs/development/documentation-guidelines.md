@@ -156,8 +156,11 @@ of its own.
     `opt? :: true`, `@light | @dark`.
   * `x | y` is a union, either type, as in TypeScript: `width? :: Int |
     @none`. A result which may be `void` is written `:: T | void`, as in
-    `.locate(item :: Any, from: ?from :: Int) :: Int | void`. Parentheses
-    group a union within an array: `[...(Symbol | String)]`.
+    `.locate(item :: Any, from: ?from :: Int) :: Int | void`, and one which
+    always produces `void`, a method called for its effect, is written `::
+    void`: `.forEach(function :: Function) :: void`. Every signature states
+    its result. Parentheses group a union within an array: `[...(Symbol |
+    String)]`.
 * A method reference (the data model's "Methods" sections) gives each method
   an entry of its own, in one shape, which is meant to become generated from
   doc comments (in Flan code, or in declaration skeletons for classes written

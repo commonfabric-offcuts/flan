@@ -541,7 +541,7 @@ array-like types), in order, an array's skipping holes.
 #### `.forEach()`
 
 ```
-.forEach(function :: Function)
+.forEach(function :: Function) :: void
 ```
 
 Visits a record's properties, in order of their keys' names, or the elements

@@ -411,7 +411,7 @@ Whether this string ends with the given string. Every string ends with `""`.
 ### `.forEach()`
 
 ```
-.forEach(function :: Function)
+.forEach(function :: Function) :: void
 ```
 
 Calls the function once for each code point, in order, with two arguments:

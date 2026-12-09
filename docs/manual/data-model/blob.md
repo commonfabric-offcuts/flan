@@ -221,7 +221,7 @@ Whether this blob ends with the bytes of the given blob. Every blob ends with
 ### `.forEach()`
 
 ```
-.forEach(function :: Function)
+.forEach(function :: Function) :: void
 ```
 
 Calls the function once for each byte, in order, with two arguments: the

@@ -320,7 +320,7 @@ out and there are no holes, the result is this array itself.
 ### `.forEach()`
 
 ```
-.forEach(function :: Function)
+.forEach(function :: Function) :: void
 ```
 
 Calls the function once for each element, in order of index, with two

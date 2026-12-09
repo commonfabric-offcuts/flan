@@ -276,7 +276,7 @@ result is this record itself.
 ### `.forEach()`
 
 ```
-.forEach(function :: Function)
+.forEach(function :: Function) :: void
 ```
 
 Calls the function once for each property, in key order, with two arguments:
