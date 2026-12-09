@@ -292,9 +292,8 @@ instance variable to a variable
 of its own (the object's slot of it), and each helper function made as a
 block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
-`instanceConstructor` made in that scope and called with `new`'s arguments,
-its parameters named like an instance variable assigning that instance
-variable; and the object given.
+`instanceConstructor` made in that scope and called with `new`'s arguments;
+and the object given.
 
 A class's superclass is what its `superclass` evaluates to when the class
 is made, in the block's scope as it is then: the block's `funcs` are made in order, and a `VarRef` of the name of
@@ -329,8 +328,10 @@ it, and for a class, the superclass's static method bound to the class.
   there are none.
 * `instanceConstructor`: a `Function` with no `name`, the constructor, which
   assigns each of `instanceVars` (an instance variable's initializer is a
-  `VarSet` of it there), and calls `super(...)` exactly once on every path.
-  Every class has one.
+  `VarSet` of it there, as is the assignment a parameter named like it makes
+  in the text), and calls `super(...)` exactly once on every path. No
+  parameter of it, and nothing declared in it, has an instance variable's
+  name. Every class has one.
 * `instanceMethods`: an `array` of `Function`s, each with a `name`, the
   public methods. Not present if there are none.
 * `instanceFuncs`: an `array` of `Function`s, each with a `name`, the helper
@@ -820,19 +821,28 @@ methods and intrinsics each form calls.
   and every class has both constructors. Its `instanceConstructor` is the
   `Function` of <code>constructor(<i>params</i>) <i>block</i></code>, made
   as <code>fn(<i>params</i>) <i>block</i></code>'s is (with no `name`), when
-  no instance variable has an initializer and _block_ calls `super(...)`.
+  no instance variable has an initializer, no parameter is named like an
+  instance variable, and _block_ calls `super(...)`.
   When _block_ calls no `super(...)`, the `expr` is a `Block` whose one
   statement is `super()`, the call of `op new` on a `VarRef` of `super` with
   no arguments, and whose `result` is _block_. When some instance variables
   have initializers, the `expr` is a `Block` whose `statements` are a
   `VarSet` of each of them, <code>= <i>expression</i></code>, in the order of
   the text (with `opt` for <code>const ?<i>name</i></code>), and whose
-  `result` is the `expr` made as above. With no `constructor`, its `params`
-  are a rest parameter and a keyword rest parameter, named `new args` and
-  `new keywords` (names no identifier can be), and its `expr` (after the
+  `result` is the `expr` made as above. A parameter named like an instance
+  variable is renamed, and that `Block`'s `statements` begin with a `VarSet`
+  of the variable, from a `VarRef` of the new name (with `opt` for an
+  optional parameter), in the order of the parameters; a keyword parameter
+  keeps its keyword, as `key`. With no `constructor`, its `params`
+  are a rest parameter and a keyword rest parameter, and its `expr` (after the
   initializers' `VarSet`s, as above) is a `Block` whose one statement is the
   `Apply` of `op new` on a `VarRef` of `super`, with those as its `args`
-  and `keywords`: it passes all of `new`'s arguments to `super(...)`. Its
+  and `keywords`: it passes all of `new`'s arguments to `super(...)`. The
+  parser makes up the names of these parameters, and of a renamed one, as
+  names the class's text does not use (written or declared anywhere in it,
+  `#ident(...)` included): `new args`, `new keywords`, and <code>param
+  <i>name</i></code>, or, if the text uses one, the same followed by a space
+  and the first number from 2 which makes it unused (`new args 2`). Its
   `staticConstructor` is a `Function` with no `name` and no `params` whose
   `expr` is a `Block` of, in the order of the text, a `VarSet` of each static
   variable with an initializer (with `opt` for <code>static const

@@ -807,8 +807,16 @@ fval1: #core.flan.ast.Program@1 {
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceVars: [ { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
-          params: [ { kind: @required, name: @x } ],
-          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
+          params: [ { kind: @required, name: @"param x" } ],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @x,
+                expr: #core.flan.ast.VarRef@1 { name: @"param x" }
+              },
+              #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] }
+            ]
+          }
         },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceMethods: [

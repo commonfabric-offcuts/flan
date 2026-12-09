@@ -32,8 +32,9 @@ const named = (/** @type {string} */ name, /** @type {*} */ body) =>
 
 /**
  * Makes a class's instance variables and constructor as the parser does
- * from text: each variable given with an initializer (`expr`) is assigned
- * by it at the start of the constructor's body, in order; a constructor
+ * from text: a constructor's parameter named like an instance variable is
+ * renamed, and assigns the variable first thing; then each variable given
+ * with an initializer (`expr`) is assigned by it, in order; a constructor
  * which calls no `super(...)` calls `super()` after them; and with no
  * constructor, the constructor takes any arguments, and passes them all to
  * `super(...)` after them.
@@ -44,22 +45,41 @@ const named = (/** @type {string} */ name, /** @type {*} */ body) =>
  *   constructor.
  */
 const desugared = (vars, construct) => {
+  const names = new Set(vars.map((v) => v.name));
   const sets  = vars.filter((v) => v.expr !== undefined)
     .map((v) => set(v.name, v.expr));
   const bare  = vars.map(({ expr: expr_unused, ...v }) => v);
-  const inits = (/** @type {Array<*>} */ params, /** @type {*} */ body) =>
-    ctor(params, (sets.length === 0) ? body : block(sets, body));
+  const inits = (/** @type {Array<*>} */ params, /** @type {Array<*>} */ first,
+      /** @type {*} */ body) => {
+    const all = [...first, ...sets];
+
+    return ctor(params, (all.length === 0) ? body : block(all, body));
+  };
 
   if (construct === null) {
     const pass = Apply.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD,
       ref('new args'), null, ref('new keywords'));
 
     return [bare, inits(
-      [param('new args', 'rest'), param('new keywords', 'keywordRest')],
+      [param('new args', 'rest'), param('new keywords', 'keywordRest')], [],
       block([pass]))];
   }
 
-  return [bare, inits(construct.params,
+  /** @type {Array<*>} */
+  const first  = [];
+  const params = construct.params.map((/** @type {*} */ p) => {
+    if (!names.has(p.name)) {
+      return p;
+    }
+
+    const opt = (p.kind === 'opt') || (p.kind === 'optKeyword');
+
+    first.push(VarSet.of(p.name, ref(`param ${p.name}`), null, opt));
+
+    return { ...p, name: `param ${p.name}` };
+  });
+
+  return [bare, inits(params, first,
     ClassChecks.callsSuper(construct)
       ? construct.expr
       : block([Call.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD,
@@ -154,9 +174,14 @@ describe('ClassChecks.firstOf()', () => {
       /like an instance variable/],
     ['a universal method\'s name',
       cls([], null, [named('iota', lit(1))]), /every object has/],
-    ['an optional parameter for a required variable',
+    ['an optional parameter for a required variable (an assignment with `?`)',
       cls([{ name: 'x' }], ctor([param('x', 'opt')], block([]))),
-      /`const \?x`/],
+      /Cannot assign with `\?` to `x`/],
+    ['a parameter named like an instance variable (as only an AST can have)',
+      Class.of('C', [{ name: 'x' }], ctor([param('x')], block([
+        Call.of(ref(Class.SUPER_NAME), Class.SUPER_CONSTRUCT_METHOD, [])])),
+      [], [], null, false, null, null, ref('Object')),
+      /Cannot declare `x` in the constructor/],
     ['a variable with an initializer assigned again',
       cls([{ name: 'x', expr: lit(1) }], ctor([], block([set('x', lit(2))]))),
       /`x` twice/]

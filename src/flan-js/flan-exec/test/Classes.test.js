@@ -255,16 +255,22 @@ describe('class statements, parsed', () => {
     expect(node.instanceVars[2].opt).toBe(true);
     expect(node.instanceVars[3].expr).toBeUndefined();
 
-    // The initializer is an assignment at the start of the constructor's
-    // body, before the body of the class's `constructor`.
+    // The parameters named like instance variables are renamed, and assign
+    // them first; then the initializer assigns its variable; both at the
+    // start of the constructor's body, before the body of the class's
+    // `constructor`.
     const body = node.instanceConstructor.expr;
 
     expect(body.kind).toBe('block');
-    expect(body.statements.map((/** @type {*} */ st) => [st.kind, st.name]))
-      .toStrictEqual([['varSet', 'size']]);
+    expect(body.statements.map((/** @type {*} */ st) =>
+      [st.kind, st.name, st.expr.name ?? null]))
+      .toStrictEqual([
+        ['varSet', 'x', 'param x'], ['varSet', 'y', 'param y'],
+        ['varSet', 'label', 'param label'], ['varSet', 'size', null]
+      ]);
     expect(body.result.kind).toBe('block');
     expect(node.instanceConstructor.params.map((/** @type {*} */ p) => p.name))
-      .toStrictEqual(['x', 'y', 'label']);
+      .toStrictEqual(['param x', 'param y', 'param label']);
     expect(node.instanceMethods.map((/** @type {*} */ m) => m.name))
       .toStrictEqual(['getX', 'getY', 'plus', 'me', 'scaler']);
     expect(node.instanceFuncs.map((/** @type {*} */ f) => f.name))

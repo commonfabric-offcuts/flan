@@ -274,6 +274,17 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <i>expression</i></code>, is the assignment <code>x = <i>expression</i></code>
   at the start of its body, in the order of the declarations, before the body of
   `constructor` (see [instance variables](./classes.md#instance-variables)).
+* A parameter of `constructor` named like an instance variable is renamed,
+  to a name the class's text does not use (`param x` for `x`, or `param x
+  2` if the text uses that, and so on; a keyword parameter keeps its
+  keyword), and the instance variable is assigned from it at
+  the start of the constructor's body, before the initializers. So
+  `class P { const x; const y = 1; constructor(x) { <i>body</i> } }` has the
+  constructor that this would have, with _p_ standing for `param x`:
+
+  <pre>
+  constructor(<i>p</i>) { x = <i>p</i>; y = 1; super(); <i>body</i> }
+  </pre>
 * A class's static initialization, its static variables' initializers and
   its static blocks (`static { ... }`), is one function, the class's static
   constructor, called once when the class is made: each initializer,
@@ -314,8 +325,8 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 
   A class with no `constructor` has one which takes any arguments and
   passes them all to `super(...)`, after the initializers. With _args_ and
-  _keywords_ standing for names no identifier can be (`new args` and `new
-  keywords`), `class B extends A { const x = 1 }` has the constructor that
+  _keywords_ standing for names the class's text does not use (`new args`
+  and `new keywords`, or the same with a number after them), `class B extends A { const x = 1 }` has the constructor that
   this would have:
 
   <pre>

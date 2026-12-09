@@ -350,3 +350,21 @@ exit 1
 $ fvi --no-read --load-from=shadow.flan --write-format=compact
 [2,5,1]
 --
+
+#
+# The names the parser makes up for a class's constructor (its renamed
+# parameters, and the rest parameters of a constructor the text has none
+# of) are ones the class's text does not use, so `#ident(...)` naming the
+# same text neither hides nor is hidden by them.
+#
+
+$ flan --eval 'const #ident("new args") = 10; class P { const x = #ident("new args"); public get() => x }; => new P().get()'
+10
+--
+
+$ flan --eval 'const #ident("param x") = 10; class P { const x; const y; constructor(x) { y = #ident("param x") }; public get() => [x, y] }; => new P(1).get()'
+[
+  1,
+  10
+]
+--

@@ -34,8 +34,16 @@ fval1: #core.flan.ast.Program@1 {
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
-          params: [ { kind: @required, name: @x } ],
-          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
+          params: [ { kind: @required, name: @"param x" } ],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @x,
+                expr: #core.flan.ast.VarRef@1 { name: @"param x" }
+              },
+              #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] }
+            ]
+          }
         },
         instanceMethods: [
           #core.flan.ast.Function@1 {
@@ -81,9 +89,13 @@ fval1: #core.flan.ast.Program@1 {
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @b }, { name: @a } ],
         instanceConstructor: #core.flan.ast.Function@1 {
-          params: [ { kind: @required, name: @b } ],
+          params: [ { kind: @required, name: @"param b" } ],
           expr: #core.flan.ast.Block@1 {
             statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @b,
+                expr: #core.flan.ast.VarRef@1 { name: @"param b" }
+              },
               #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] },
               #core.flan.ast.VarSet@1 {
                 name: @a,
@@ -116,6 +128,26 @@ fval1: #core.flan.ast.Program@1 {
         args: []
       }
     ]
+  }
+}
+--
+
+paramIvar.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceVars: [ { name: @x } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [ { kind: @required, name: @x } ],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @super }, name: @"op new", args: [] } ] }
+        }
+      }
+    ],
+    statements: []
   }
 }
 --
@@ -304,6 +336,12 @@ $ flan --debug-ast small.flan
             },
             statements: [
               #core.flan.ast.VarSet@1 {
+                expr: #core.flan.ast.VarRef@1 {
+                  name: @"param x"
+                },
+                name: @x
+              },
+              #core.flan.ast.VarSet@1 {
                 expr: #core.flan.ast.Literal@1 {
                   span: {
                     length: 1,
@@ -323,7 +361,7 @@ $ flan --debug-ast small.flan
           params: [
             {
               kind: @required,
-              name: @x
+              name: @"param x"
             }
           ],
           span: {
@@ -420,11 +458,11 @@ hi
 --
 
 #
-# In an AST, a constructor's parameters are bound before the statements of
-# its body, so an assignment there (which is what an initializer becomes)
-# may use an instance variable a parameter assigns. The text of a class
-# cannot say this: there an initializer uses only the instance variables
-# whose initializers come before it.
+# In an AST, a constructor's assignments may come in any order the rules of
+# classes allow, so an assignment (which is what an initializer becomes)
+# may use an instance variable assigned from a parameter before it. The
+# text of a class cannot say this: there an initializer uses only the
+# instance variables whose initializers come before it.
 #
 
 $ flan paramFirst.fval1
@@ -434,6 +472,19 @@ hi
 #
 # An AST is checked for the rules of classes as text is.
 #
+
+#
+# In an AST, a constructor's parameter named like an instance variable is an
+# ordinary declaration of that name, which the rules of classes refuse: the
+# parser renames such a parameter, and assigns the variable from it.
+#
+
+$ flan paramIvar.fval1
+--
+stderr:
+paramIvar.fval1: At `body.funcs[0].instanceConstructor.params[0]`: Cannot declare `x` in the constructor: it is an instance variable's name.
+--
+exit 1
 
 $ flan unassigned.fval1
 --

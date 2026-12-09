@@ -1,9 +1,6 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
-import {
-  Block as BlockNode, Call as CallNode, Class, ClassRefs,
-  FreeVariables, Function as FunctionNode, VarRef as VarRefNode,
-  VarSet as VarSetNode
-} from '@this/flan-ast';
+import { Call as CallNode, Class, ClassRefs, FreeVariables }
+  from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { ArgListExec } from '#p/ArgListExec';
@@ -637,13 +634,11 @@ export class Translator {
   }
 
   /**
-   * Translates a class statement. Its constructor is translated as a function
-   * whose parameters named like instance variables are renamed, each
-   * assigning its instance variable before the body runs: so binding the
-   * argument is the variable's one assignment. A constructor which is
-   * assignments of instance variables alone (its initializers), with no
-   * parameters, is translated as those assignments, which `ClassExec` runs
-   * with no function.
+   * Translates a class statement. Its constructor is translated as a
+   * function. A constructor simple enough (see {@link
+   * #simpleConstructorElseNull}) is translated as its assignments and its
+   * call of the superclass's construction, which `ClassExec` runs with no
+   * function.
    *
    * @param {Class} node The class statement.
    * @param {?string} outerPath The path its span inherits, or `null` for
@@ -682,26 +677,8 @@ export class Translator {
         superSpan: Translator.#spanOf(simple.call, path)
       };
     } else {
-      const sets   = [];
-      const params = ctor.params.map((p) => {
-        if (!names.has(p.name)) {
-          return p;
-        }
-
-        const renamed = `${Translator.#PARAM_PREFIX}${p.name}`;
-        const opt     = (p.kind === 'opt') || (p.kind === 'optKeyword');
-
-        sets.push(VarSetNode.of(p.name, VarRefNode.of(renamed, ctor.span),
-          ctor.span, opt));
-
-        return { ...p, name: renamed };
-      });
-      const body   = (sets.length === 0)
-        ? ctor.expr
-        : BlockNode.of([...sets, ctor.expr], null, ctor.expr.span);
-
-      construct = /** @type {FunctionExec} */ (this.translateExpression(
-        FunctionNode.of(null, params, body, ctor.span), path));
+      construct = /** @type {FunctionExec} */ (
+        this.translateExpression(ctor, path));
     }
 
     const functionsOf = (/** @type {ReadonlyArray<FlanFunction>} */ list) =>
@@ -873,12 +850,6 @@ export class Translator {
   //
   // Static members
   //
-
-  /**
-   * @type {string} The prefix of the internal name a constructor's parameter
-   * named like an instance variable is bound under (unwritable as a name).
-   */
-  static #PARAM_PREFIX = 'param ';
 
   /**
    * @type {string} What the value of an assignment of an instance variable

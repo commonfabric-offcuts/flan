@@ -60,14 +60,14 @@ import { ClassRefs } from '#x/ClassRefs';
  *   may define for its objects, with the parameters that operator passes
  *   where it passes a fixed number; and none is a class's own method (`op
  *   new`, `op instanceof from`, `op as from`).
- * * A constructor's parameter named like an instance variable assigns it
- *   (binding the argument is the assignment), and an optional one only an
- *   optional variable (`const ?x`); nothing else in the constructor declares
- *   an instance variable's name.
+ * * Nothing in the constructor declares an instance variable's name, its
+ *   parameters included (the parser renames a parameter named like one,
+ *   and assigns the variable from it); an assignment with `?` assigns only
+ *   an optional variable (`const ?x`).
  * * Every instance variable is assigned exactly once by the constructor
  *   (which holds the instance variables' initializers, as assignments
- *   before the rest of its body), on every path through it: by a
- *   parameter, or by an assignment which is a statement of its body, of a
+ *   before the rest of its body), on every path through it: by an
+ *   assignment which is a statement of its body, of a
  *   block there, or of a block of an `if` there (nowhere else: not in a
  *   loop, a `try`, or a function inside it). An instance variable is not
  *   read before it is assigned. The constructor (and so the initializers,
@@ -546,24 +546,18 @@ export class ClassChecks {
     const locals   = new Set();
 
     for (const [i, p] of ctor.params.entries()) {
-      const v  = ivars.get(p.name);
-      const at = AstWalk.step(ctorPath, 'params', i);
-
-      if (v === undefined) {
-        locals.add(p.name);
-        continue;
-      } else if (((p.kind === 'opt') || (p.kind === 'optKeyword'))
-          && !v.opt) {
+      if (ivars.has(p.name)) {
+        // The parser renames a parameter named like an instance variable,
+        // and assigns the variable from it (see the manual's desugaring).
         return {
-          message: `Cannot bind instance variable \`${p.name}\` to an `
-            + `optional parameter: declare it \`const ?${p.name}\`.`,
-          span: ctor.span,
-          path: at
+          message: `Cannot declare \`${p.name}\` in the constructor: it is `
+            + 'an instance variable\'s name.',
+          span: ctor.span ?? node.span,
+          path: AstWalk.step(ctorPath, 'params', i)
         };
       }
 
-      state.assigned.add(p.name);
-      state.maybe.add(p.name);
+      locals.add(p.name);
     }
 
     // The constructor calls `super(<args>)` exactly once on every path.
@@ -792,6 +786,13 @@ export class ClassChecks {
 
         if (found !== null) {
           return found;
+        } else if (node.opt && !(context.ivars.get(name).opt ?? false)) {
+          return {
+            message: `Cannot assign with \`?\` to \`${name}\`: it is declared `
+              + 'without `?`, so it may not hold `void`.',
+            span: here,
+            path
+          };
         } else if (state.maybe.has(name)) {
           return {
             message: `Cannot assign ${context.isStatic ? 'static' : 'instance'} `

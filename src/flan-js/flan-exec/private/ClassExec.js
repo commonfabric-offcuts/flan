@@ -180,9 +180,8 @@ export class ClassExec {
    * @param {ReadonlyArray<VarExec>} vars The instance variables.
    * @param {?SimpleConstructor} simple The constructor, if it is run with
    *   no function made or called (see the class's doc), or `null` if not.
-   * @param {?FunctionExec} construct The constructor, translated so that its
-   *   parameters named like instance variables assign them, or `null` if it
-   *   is run with no function made or called.
+   * @param {?FunctionExec} construct The constructor, or `null` if it is
+   *   run with no function made or called.
    * @param {ReadonlyArray<FunctionExec>} methods The methods.
    * @param {ReadonlyArray<FunctionExec>} helpers The helper functions.
    * @param {boolean} isFinal Whether the class is declared `final`.

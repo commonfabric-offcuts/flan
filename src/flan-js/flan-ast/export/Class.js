@@ -56,8 +56,10 @@ import { Function as FunctionNode } from '#x/Function';
  *   `super(<args>)`, exactly once on every path: the parser writes that
  *   call in where the text does not (`super()`, after the initializers),
  *   and makes the constructor of a class whose text has none (which takes
- *   any arguments, and passes them all to `super(...)`). A parameter of it
- *   named like an instance variable is that variable.
+ *   any arguments, and passes them all to `super(...)`). The parser
+ *   renames a parameter of the text's `constructor` named like an instance
+ *   variable, and assigns the variable from it first thing; no parameter of
+ *   this function has an instance variable's name.
  * * Its methods (`instanceMethods`), each a named `Function`: what its objects
  *   answer to, by name.
  * * Its helper functions (`instanceFuncs`), each a named `Function`:

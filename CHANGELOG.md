@@ -2,6 +2,24 @@ Changelog
 ==
 ## Unreleased
 
+* **A constructor's parameter named like an instance variable is explicit
+  in the AST**: the parser renames it (`param x` for `x`, a keyword
+  parameter keeping its keyword) and writes the assignment `x = <param>` at
+  the start of the constructor's body, before the initializers; the
+  translation no longer renames parameters, nor do the rules of classes
+  treat one as an assignment. In an AST given as data, a constructor's
+  parameter named like an instance variable is now ``Cannot declare `x` in
+  the constructor: it is an instance variable's name.``, and an assignment
+  with `?` (an optional parameter's) of a variable declared without `?` is
+  ``Cannot assign with `?` to `x`: it is declared without `?`, so it may
+  not hold `void`.``, as in text; ``Cannot bind instance variable `x` to an
+  optional parameter: declare it `const ?x`.`` is now the parser's alone.
+* **Names the parser makes up for a class's constructor are unused ones**:
+  the renamed parameters and the rest parameters of a constructor the text
+  does not have (`new args`, `new keywords`) are chosen from the names the
+  class's text does not use, `#ident(...)` included, adding a number where
+  needed (`new args 2`), so none hides or is hidden by a name of the text.
+
 * **Every class has a superclass and both constructors**: a class with no
   `extends` is the same as one with `extends Object`, the parser writing
   the reference `Object` as its superclass (found as any name is: the
