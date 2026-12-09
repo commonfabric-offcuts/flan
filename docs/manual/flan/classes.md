@@ -460,11 +460,43 @@ made), and `final` before it.
 
 Each object has its own member class: two objects' `Inner`s are different
 classes, so an object made by one object's `Inner` is no `instanceof` the
-other's. A member class is made once its object is made (after the
-constructor returns), so that none of its code (its superclass expression,
-its static initialization) runs on an object not yet made; so the
-constructor does not use it, as it does no helper function. Its name is the
-name it is declared with.
+other's. Its name is the name it is declared with.
+
+The constructor makes each member class where the text has it, among the
+instance variables' initializers, before the `constructor`'s own body. So
+what runs as it is made, its superclass expression and its static
+initialization (its static variables' initializers and its static blocks),
+is constructor code, under the constructor's rules: it uses only the
+instance variables assigned before it, and no `this`, helper function,
+member class, or `super.<name>`; and, of the member class's own, no `this`
+(the member class), static helper function, or its own name. Its superclass
+expression may be the name of a member class made before it, and nothing
+more. None of the rest of its code can run until the object is made, and
+that code may use any of the object's instance variables and helper
+functions. The constructor's own code does not use a member class, as it
+does no helper function: an object of the member class can reach the object
+through its helper functions. As for an initializer, no name in a member
+class's code may be a parameter of the `constructor`, since the member class
+is made in the constructor's scope.
+
+```
+$ flan --eval 'let log = []
+fn note(x) { log = log.append(x); return x }
+class O {
+  const a = note(@a)
+  class I { static { note(@I) } }
+  const b = note(@b)
+  constructor() { note(@body) }
+}
+const o = new O()
+=> log'
+[
+  @a,
+  @I,
+  @b,
+  @body
+]
+```
 
 ```
 $ flan --eval 'class Outer {
@@ -1149,11 +1181,12 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   operators](#getters-and-operators)) which breaks that kind's
   rules. Located at the method.
 * ``Cannot use `<name>` in an instance variable's initializer: the
-  constructor has a parameter of that name.`` -- an initializer's use of a
-  name which a parameter of the constructor declares and which is not an
-  instance variable (the initializer is an assignment at the start of the
-  constructor's body, where the name would refer to the parameter).
-  Located at the use.
+  constructor has a parameter of that name.`` (or ``in member class
+  `<class>` ``) -- an initializer's use, or a use in a member class's code,
+  of a name which a parameter of the constructor declares and which is not
+  an instance variable (the initializer, or the member class's making, is an
+  assignment at the start of the constructor's body, where the name would
+  refer to the parameter). Located at the use.
 * ``Cannot use instance variable `<name>` in an initializer: only the
   constructor assigns it.`` -- an initializer's use (directly, or in a
   function inside it) of an instance variable which a parameter of the
@@ -1162,6 +1195,13 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   an AST read as data may have the assignment an initializer becomes use
   such a variable, since the constructor's parameters are bound before its
   body's statements. Located at the use.
+* ``Cannot use instance variable `<name>` as member class `<class>` is
+  made: only the constructor assigns it.`` -- the same, of what runs as a
+  member class is made (its superclass expression and its static
+  initialization). Located at the use.
+* ``Cannot use member class `<name>` before it is made.`` -- a member
+  class's superclass which names a member class made after it. Located at
+  the name.
 * ``Cannot assign to instance variable `<name>` outside the
   constructor.`` -- an assignment of a `const` instance variable in a method
   or a helper function. Located at the assignment.
@@ -1188,11 +1228,22 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Instance variable `<name>` is not assigned on every path through the
   constructor.`` -- a path through the constructor which reaches its end
   without assigning it. Located at the constructor.
+* ``Cannot declare `<name>` in the constructor: it is a member class's
+  name.`` -- a parameter or declaration of the constructor named like a
+  member class. And, of an AST read as data only: ``Cannot assign member
+  class `<name>` anything but a class.``, ``Cannot make member class
+  `<name>` twice.``, ``Member class `<name>` is not made by the
+  constructor.``, and ``Member class `<name>` is not made on every path
+  through the constructor.``
 * ``Cannot use `this` in a constructor.``, ``Cannot use helper function
-  `<name>` in a constructor.`` (or ``member class``), and ``Cannot use
-  `super.<name>` in a constructor.`` -- a use of the object in the constructor (its
-  initializers and the functions made in it included), which no code
-  reaches until `new` gives it. Located at the use.
+  `<name>` in a constructor.`` (or ``member class``, or ``static helper
+  function``), and ``Cannot use `super.<name>` in a constructor.`` -- a use
+  of the object in the constructor (its initializers, the functions made in
+  it, and what runs as its member classes are made included), which no code
+  reaches until `new` gives it; or, in what runs as a member class is made,
+  a use of the member class itself (its `this`, its own static helper
+  function, its name), through which code which may reach the object could
+  run. Located at the use.
 * ``Cannot use instance variable `<name>` before it is assigned.`` -- a
   read in the constructor (a function inside it included) which comes
   before the variable is assigned, on some path. Located at the use.

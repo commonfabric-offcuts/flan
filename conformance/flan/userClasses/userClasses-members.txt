@@ -1,9 +1,10 @@
 #
 # Member classes, parallel to helper functions: `class Inner { ... }` in a
 # class's body is private to the class, named bare in its code, and made for
-# each object (once the object is made), with the object's instance
-# variables and helper functions in scope; `static class Inner { ... }` is
-# made with the class's static side, with its static state in scope.
+# each object by its constructor (among the instance variables'
+# initializers, in the text's order), with the object's instance variables
+# and helper functions in scope; `static class Inner { ... }` is made with
+# the class's static side, with its static state in scope.
 #
 
 perObject.flan:
@@ -46,8 +47,9 @@ $ fvi --no-read --load-from=statics.flan --write-format=compact
 [5,true]
 --
 
-# Member classes may extend each other, in the order written, and may be
-# `final`; `this` in a member class's code is its own object.
+# A member class may extend one made before it (named alone as its
+# superclass), and may be `final`; `this` in a member class's code is its
+# own object.
 siblings.flan:
 class O {
   const tag = @o
@@ -69,6 +71,122 @@ $ flan --eval 'class O { final class I {}; class J extends I {}; public f() => 1
 --
 stderr:
 program:1:45: Cannot extend class `I`: it is final.
+--
+exit 1
+
+$ flan --eval 'class O { class J extends I {}; class I {} }; new O(); => 1'
+--
+stderr:
+program:1:27: Cannot use member class `I` before it is made.
+--
+exit 1
+
+$ flan --eval 'class O { class I {}; class J extends I.k {} }'
+--
+stderr:
+program:1:39: Cannot use member class `I` in a constructor.
+--
+exit 1
+
+#
+# The constructor makes a member class where the text has it, among the
+# instance variables' initializers, before its own body: its superclass
+# expression and its static initialization run then, as constructor code.
+#
+
+order.flan:
+let log = []
+fn note(x) { log = log.append(x); return x }
+fn sup(tag) { note(tag); return Object }
+class O {
+  const a = note(@a)
+  class I extends sup(@I) {
+    static const s = note(@s)
+    static { note(@block) }
+  }
+  const b = note(@b)
+  constructor() { note(@body) }
+}
+const o = new O()
+log
+--
+
+$ fvi --no-read --load-from=order.flan --write-format=compact
+[@a,@I,@s,@block,@b,@body]
+--
+
+# As constructor code, what runs as a member class is made uses only the
+# instance variables assigned before it, and no `this`, helper function,
+# member class, or static helper function of its own (through any of which
+# code which may reach the object could run).
+
+$ flan --eval 'class O { class I { static const s = k }; const k = 3 }'
+--
+stderr:
+program:1:38: Cannot use instance variable `k` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class O { const n; class I { static const s = n }; constructor(n) {} }'
+--
+stderr:
+program:1:47: Cannot use instance variable `n` as member class `I` is made: only the constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class O { fn h() => 1; class I { static const s = h() } }'
+--
+stderr:
+program:1:51: Cannot use helper function `h` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class O { class I { static fn g() => 1; static { g() } } }'
+--
+stderr:
+program:1:50: Cannot use static helper function `g` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class O { class I { static { this } } }'
+--
+stderr:
+program:1:30: Cannot use `this` in a constructor.
+--
+exit 1
+
+$ flan --eval 'class O { class I { static const i = new I() } }'
+--
+stderr:
+program:1:42: Cannot use member class `I` in a constructor.
+--
+exit 1
+
+# The rest of a member class's code runs only once the object is made, and
+# may use the object's helper functions and any of its instance variables.
+
+later.flan:
+class O {
+  class I { public get() => [n, h()] }
+  const n
+  fn h() => n + 1
+  constructor(n) {}
+  public get() => new I().get()
+}
+new O(4).get()
+--
+
+$ fvi --no-read --load-from=later.flan --write-format=compact
+[4,5]
+--
+
+# A member class is made in the constructor's scope, so no name in its code
+# may be a parameter of the `constructor` (as for an initializer).
+
+$ flan --eval 'class O { class I { public f() => y }; constructor(y) {} }'
+--
+stderr:
+program:1:35: Cannot use `y` in member class `I`: the constructor has a parameter of that name.
 --
 exit 1
 
@@ -122,8 +240,10 @@ program:1:17: Cannot use `static` after `class`: it comes first, as in `static c
 exit 1
 
 #
-# In the AST, member classes are among a class's helper members
-# (`instanceFuncs`, `staticFuncs`).
+# In the AST, a member class (not a static one) is a slot among the
+# instance variables, marked `memberClass`, which the constructor assigns
+# the class; a static member class is among the static helper members
+# (`staticFuncs`).
 #
 
 small.flan:
@@ -148,24 +268,30 @@ fval1: #core.flan.ast.Program@1 {
         name: @O,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceVars: [ { name: @I, memberClass: true } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [],
-          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
-        },
-        instanceFuncs: [
-          #core.flan.ast.Class@1 {
-            name: @I,
-            superclass: #core.flan.ast.VarRef@1 { name: @Object },
-            staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-            instanceConstructor: #core.flan.ast.Function@1 {
-              params: [],
-              expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
-            },
-            instanceMethods: [
-              #core.flan.ast.Function@1 { name: @hi, params: [], expr: #core.flan.ast.Literal@1 { value: "hello\n" } }
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @I,
+                expr: #core.flan.ast.Class@1 {
+                  name: @I,
+                  superclass: #core.flan.ast.VarRef@1 { name: @Object },
+                  staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+                  instanceConstructor: #core.flan.ast.Function@1 {
+                    params: [],
+                    expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+                  },
+                  instanceMethods: [
+                    #core.flan.ast.Function@1 { name: @hi, params: [], expr: #core.flan.ast.Literal@1 { value: "hello\n" } }
+                  ]
+                }
+              },
+              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
             ]
           }
-        ],
+        },
         instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @make,
@@ -208,7 +334,7 @@ $ flan memberAst.fval1
 hello
 --
 
-unnamedMember.fval1:
+funcsMember.fval1:
 fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
@@ -222,6 +348,7 @@ fval1: #core.flan.ast.Program@1 {
         },
         instanceFuncs: [
           #core.flan.ast.Class@1 {
+            name: @I,
             superclass: #core.flan.ast.VarRef@1 { name: @Object },
             staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
             instanceConstructor: #core.flan.ast.Function@1 {
@@ -237,9 +364,68 @@ fval1: #core.flan.ast.Program@1 {
 }
 --
 
-$ flan unnamedMember.fval1
+$ flan funcsMember.fval1
 --
 stderr:
-unnamedMember.fval1: At `body.funcs[0].instanceFuncs[0]`: Expected a `Class` with a `name`; got one without.
+funcsMember.fval1: At `body.funcs[0].instanceFuncs[0]`: Expected a `Function` with a `name`; got a `Class`.
+--
+exit 1
+
+notAClass.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @O,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceVars: [ { name: @I, memberClass: true } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 { name: @I, expr: #core.flan.ast.Literal@1 { value: 1 } },
+              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
+            ]
+          }
+        }
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+$ flan notAClass.fval1
+--
+stderr:
+notAClass.fval1: At `body.funcs[0].instanceConstructor.expr.statements[0]`: Cannot assign member class `I` anything but a class.
+--
+exit 1
+
+optMember.fval1:
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @O,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceVars: [ { name: @I, memberClass: true, opt: true } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          params: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+        }
+      }
+    ],
+    statements: []
+  }
+}
+--
+
+$ flan optMember.fval1
+--
+stderr:
+optMember.fval1: At `body.funcs[0].instanceVars[0].memberClass`: Expected no such field with `opt` or `mutable` (a member class's slot is neither); got `true`.
 --
 exit 1

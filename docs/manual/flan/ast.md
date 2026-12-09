@@ -306,7 +306,8 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 #core.flan.ast.Class@1 {
   name? :: Symbol, doc? :: String, final? :: true, superclass :: Any,
   instanceVars? :: [...{
-    name :: Symbol, opt? :: true, mutable? :: true, doc? :: String }],
+    name :: Symbol, opt? :: true, mutable? :: true, memberClass? :: true,
+    doc? :: String }],
   instanceConstructor :: Any, instanceMethods? :: [...Any],
   finalMethods? :: [...Symbol], instanceFuncs? :: [...Any],
   staticVars? :: [...{
@@ -351,11 +352,9 @@ instance variable to a variable
 of its own (the object's slot of it), and each helper function made as a
 block's `funcs` are, so that they can call each other; each method made in
 that scope as a `Function` would be, bound to the object under its name; then
-`instanceConstructor` made in that scope and called with `new`'s arguments;
-then (once every part of the object is made, see below) the member classes
-among `instanceFuncs` made in that scope as a block's `funcs` are, their
-names bound there (until then, pending: an error to read); and the object
-given.
+`instanceConstructor` made in that scope and called with `new`'s arguments
+(which makes the object's member classes, each a `Class` assigned to its
+slot); and the object given.
 
 A class's superclass is what its `superclass` evaluates to when the class
 is made, in the block's scope as it is then: the block's `funcs` are made in order, and a `VarRef` of the name of
@@ -389,21 +388,28 @@ it, and for a class, the superclass's static method bound to the class.
 * `instanceVars`: the instance variables, in order, each with its `name`;
   `opt`, for one which may hold `void` (`const ?x`, `let ?x`); `mutable`, for
   one declared `let`, which the class's methods and helper functions may
-  assign; and its `doc`, if any. Not present if there are none. (A `let ?x`
-  without an initializer has the initializer `void`, an empty `Block`, as a
-  local `let ?x` does.)
+  assign; `memberClass`, for a [member class](./classes.md#member-classes)'s
+  slot (neither `opt` nor `mutable`), which `instanceConstructor` assigns the
+  member class, a `Class`; and its `doc`, if any. Not present if there are
+  none. (A `let ?x` without an initializer has the initializer `void`, an
+  empty `Block`, as a local `let ?x` does.)
 * `instanceConstructor`: a `Function` with no `name`, the constructor, which
   assigns each of `instanceVars` (an instance variable's initializer is a
   `VarSet` of it there, as is the assignment a parameter named like it makes
-  in the text), and calls `super(...)` exactly once on every path. No
-  parameter of it, and nothing declared in it, has an instance variable's
-  name. Every class has one.
+  in the text, and a member class's making is a `VarSet` of its slot whose
+  `expr` is the `Class`), and calls `super(...)` exactly once on every path.
+  No parameter of it, and nothing declared in it, has an instance variable's
+  name. What runs as a member class is made (its `superclass`, which may be
+  the `VarRef` of a member class made before it and nothing more, and its
+  `staticConstructor`) is under the constructor's rules, its own static
+  helper functions, `this`, and name included among what it may not use.
+  Every class has one.
 * `instanceMethods`: `Function`s, each with a `name`, the public methods. Not
   present if there are none.
 * `finalMethods`: the names of the `instanceMethods` declared `final`, which
   no class under it may define. Not present if there are none.
-* `instanceFuncs`: `Function`s and `Class`es, each with a `name`, the helper
-  functions and the member classes. Not present if there are none.
+* `instanceFuncs`: `Function`s, each with a `name`, the helper functions. Not
+  present if there are none.
 * `staticVars`: the static variables, in order, each as in `instanceVars`. Not
   present if there are none.
 * `staticConstructor`: a `Function` with no `name` and no `params`, the
@@ -1005,12 +1011,15 @@ methods and intrinsics each form calls.
 * <code>class <i>name</i> { ... }</code> is a `Class`, in a `Block`'s `funcs` as
   a function statement is (or, where an operand is wanted, and for a class
   with no name, in expression position, as a function expression is, with
-  no `name` for an anonymous class), with `final` for `final class`: its `instanceVars`
-  its `const` members in order, each `?` giving `opt`; its
-  `instanceMethods` the `Function`s of its `public` members, each made as
-  <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those of its
-  `fn` members, in order. Its `staticVars`, `staticMethods`, and `staticFuncs`
-  are the same of its `static const`, `static public`, and `static fn` members.
+  no `name` for an anonymous class), with `final` for `final class`: its
+  `instanceVars` its `const` and `let` members, and a slot (with
+  `memberClass`) for each of its `class` members, in order, each `?` giving
+  `opt`; its `instanceMethods` the `Function`s of its `public` members, each
+  made as <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those
+  of its `fn` members, in order. Its `staticVars`, `staticMethods`, and
+  `staticFuncs` are the same of its `static const`, `static public`, and
+  `static fn` members, and its `staticFuncs` also has its `static class`
+  members.
   Its `superclass` is the expression after <code>extends</code>, or, with
   no `extends`, a `VarRef` of `Object` (with no span).
 
@@ -1023,9 +1032,11 @@ methods and intrinsics each form calls.
   When _block_ calls no `super(...)`, the `expr` is a `Block` whose one
   statement is `super()`, a `SuperConstruct` whose `args` is an empty
   array `Literal`, and whose `result` is _block_. When some instance variables
-  have initializers, the `expr` is a `Block` whose `statements` are a
-  `VarSet` of each of them, <code>= <i>expression</i></code>, in the order of
-  the text (with `opt` for <code>const ?<i>name</i></code>), and whose
+  have initializers, or the class has member classes, the `expr` is a
+  `Block` whose `statements` are a `VarSet` of each of them, <code>=
+  <i>expression</i></code> (for a member class, its slot `=` the `Class`), in
+  the order of the text (with `opt` for <code>const ?<i>name</i></code>), and
+  whose
   `result` is the `expr` made as above. A parameter named like an instance
   variable is renamed, and that `Block`'s `statements` begin with a `VarSet`
   of the variable, from a `VarRef` of the new name (with `opt` for an

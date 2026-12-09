@@ -289,10 +289,13 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <pre>
   constructor(<i>p</i>) { x = <i>p</i>; y = 1; super(); <i>body</i> }
   </pre>
-* A class's member classes are among its helper members: a [member
-  class](./classes.md#member-classes) is a `Class` node in the class's
-  `instanceFuncs`, beside its helper functions, and a static member class in
-  its `staticFuncs`. A method or static method declared `final` is an
+* A [member class](./classes.md#member-classes) is a slot of each object,
+  an instance variable marked `memberClass`, and its making is an
+  assignment in the constructor, among the initializers in the text's
+  order: `class Inner { ... }` in the body is as `const Inner = class Inner
+  { ... }` would be, but under a member class's rules. A static member
+  class is a `Class` node in the class's `staticFuncs`, beside its static
+  helper functions. A method or static method declared `final` is an
   ordinary method, whose name is in the class's `finalMethods` or
   `staticFinalMethods`.
 * A class's static initialization, its static variables' initializers and

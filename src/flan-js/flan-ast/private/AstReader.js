@@ -445,8 +445,9 @@ export class AstReader {
 
   /**
    * Reads a `Class`'s `instanceVars` or `staticVars`: records of `name`, and
-   * optionally `opt`, `mutable`, and `doc`, with no name twice. (A variable's
-   * initializer is an assignment in its side's constructor.)
+   * optionally `opt`, `mutable`, and `doc`, and (an instance variable only)
+   * `memberClass`, with no name twice. (A variable's initializer is an
+   * assignment in its side's constructor, as is a member class's making.)
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
@@ -470,15 +471,23 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          `a ${what} record \`{ name, opt?, mutable?, doc? }\``,
+          isClassSide
+            ? `a ${what} record \`{ name, opt?, mutable?, doc? }\``
+            : `a ${what} record \`{ name, opt?, mutable?, memberClass?, `
+              + 'doc? }`',
           AstReader.#got(element));
       }
 
+      const fields = isClassSide
+        ? ['doc', 'mutable', 'name', 'opt']
+        : ['doc', 'memberClass', 'mutable', 'name', 'opt'];
+
       for (const field of element.keys()) {
-        if (!['doc', 'mutable', 'name', 'opt'].includes(field)) {
+        if (!fields.includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
             `no such field (a${isClassSide ? '' : 'n'} ${what} has \`name\`, `
+              + (isClassSide ? '' : '`memberClass`, ')
               + '`opt`, `mutable`, and `doc`; its initializer is an '
               + 'assignment in the '
               + `class's \`${isClassSide ? 'static' : 'instance'}`
@@ -505,6 +514,22 @@ export class AstReader {
       if ((mutable !== null)
           && AstReader.#flag(mutable, AstReader.#step(here, 'mutable'))) {
         entry.mutable = true;
+      }
+
+      const memberClass = element.getElseNull('memberClass');
+
+      if ((memberClass !== null)
+          && AstReader.#flag(memberClass,
+            AstReader.#step(here, 'memberClass'))) {
+        if (entry.opt || entry.mutable) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(AstReader.#step(here, 'memberClass')),
+            'no such field with `opt` or `mutable` (a member class\'s slot '
+              + 'is neither)',
+            AstReader.#got(memberClass));
+        }
+
+        entry.memberClass = true;
       }
 
       if (doc !== null) {
@@ -900,11 +925,12 @@ export class AstReader {
           at('instanceMethods'),
           'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
+        // A member class (not a static one) is a slot among `instanceVars`,
+        // which the constructor assigns.
         const funcs     = AstReader.#nodes(get('instanceFuncs'),
           at('instanceFuncs'),
-          'definition',
-          'a non-empty `array` of named `Function`s and `Class`es '
-          + '(or no such field)', true);
+          'namedFunction',
+          'a non-empty `array` of named `Function`s (or no such field)', true);
         const names     = new Set();
 
         for (const [i, v] of vars.entries()) {

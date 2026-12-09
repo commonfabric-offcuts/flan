@@ -647,8 +647,9 @@ export class Translator {
     const path  = span?.path ?? outerPath;
     const names = new Set(node.instanceVars.map((v) => v.name));
     const vars  = node.instanceVars.map((v) => ({
-      name: v.name,
-      opt:  v.opt ?? false
+      name:        v.name,
+      opt:         v.opt ?? false,
+      memberClass: v.memberClass ?? false
     }));
     const ctor  = node.instanceConstructor;
 
@@ -677,14 +678,15 @@ export class Translator {
     const functionsOf = (/** @type {ReadonlyArray<FlanFunction>} */ list) =>
       list.map((f) =>
         /** @type {FunctionExec} */ (this.translateExpression(f, path)));
-    // A helper member is a function or a member class, which is translated
-    // as a class statement is (each made, as a run's definitions are).
+    // A static helper member is a function or a static member class, which
+    // is translated as a class statement is (each made, as a run's
+    // definitions are).
     const membersOf = (/** @type {ReadonlyArray<*>} */ list) =>
       list.map((f) => (f.kind === 'class')
         ? this.#translateClass(f, path)
         : /** @type {FunctionExec} */ (this.translateExpression(f, path)));
     const methods = functionsOf(node.instanceMethods);
-    const helpers = membersOf(node.instanceFuncs);
+    const helpers = functionsOf(node.instanceFuncs);
 
     this.#noteMemberSets(node.staticConstructor.expr,
       new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);

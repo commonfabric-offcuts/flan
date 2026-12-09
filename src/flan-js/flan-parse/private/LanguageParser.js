@@ -3048,7 +3048,7 @@ export class LanguageParser extends LanguageValueParser {
     let   varSpan    = null;
     /** @type {Array<FlanFunction>} */
     const methods    = [];
-    /** @type {Array<FlanFunction|Class>} */
+    /** @type {Array<FlanFunction>} */
     const funcs      = [];
     /** @type {Array<*>} */
     const staticVars = [];
@@ -3070,6 +3070,18 @@ export class LanguageParser extends LanguageValueParser {
     let   construct  = null;
     const outerThis  = this.#thisAllowed;
     const outerClass = this.#inClass;
+    // A member class (not a static one) is a slot of each object, which the
+    // constructor assigns the class, made in the text's order among the
+    // instance variables' initializers.
+    const addMemberClass = (/** @type {Class} */ cls,
+        /** @type {number} */ position) => {
+      const memberName = /** @type {string} */ (cls.name);
+
+      vars.push({ name: memberName, memberClass: true });
+      varFrom ??= position;
+      varInit.push(VarSet.of(memberName, cls, this.#spanOf(position), false));
+      varSpan = this.#spanOf(varFrom);
+    };
 
     // The class's own name (`(anonymous)` for one with none) is declared
     // around its code, in a scope of its own, so that a member may still
@@ -3155,7 +3167,7 @@ export class LanguageParser extends LanguageValueParser {
             staticFns.push(this.#parseMemberClassRest(next, memberDoc));
           } else if (nextWord === Class.FINAL_KEYWORD) {
             this.#parseFinalMemberRest(next, memberDoc, staticMeth,
-              staticFns, staticFin);
+              (cls) => staticFns.push(cls), staticFin);
           } else {
             throw this._prot_mismatch(next,
               'a static member (`const`, `let`, `public`, `fn`, `class`, '
@@ -3175,9 +3187,11 @@ export class LanguageParser extends LanguageValueParser {
         } else if (word === FunctionNode.KEYWORD) {
           funcs.push(this.#parseMemberRest(token, memberDoc, true));
         } else if (word === Class.KEYWORD) {
-          funcs.push(this.#parseMemberClassRest(token, memberDoc));
+          addMemberClass(this.#parseMemberClassRest(token, memberDoc),
+            token.position);
         } else if (word === Class.FINAL_KEYWORD) {
-          this.#parseFinalMemberRest(token, memberDoc, methods, funcs, finals);
+          this.#parseFinalMemberRest(token, memberDoc, methods,
+            (cls) => addMemberClass(cls, token.position), finals);
         } else {
           throw this._prot_mismatch(token,
             'a class member (`const`, `let`, `constructor`, `public`, `fn`, '
@@ -3281,7 +3295,9 @@ export class LanguageParser extends LanguageValueParser {
         inits([], body, varSpan ?? classSpan), classSpan);
     }
 
-    const ivars    = new Map(vars.map((v) => [v.name, v]));
+    // A member class's slot is no parameter's to assign.
+    const ivars    = new Map(vars.filter((v) => !v.memberClass)
+      .map((v) => [v.name, v]));
     const location = () =>
       this.locationOfSpan(/** @type {*} */ (construct.span));
     /** @type {Array<VarSet>} */
@@ -3434,13 +3450,22 @@ export class LanguageParser extends LanguageValueParser {
    *   used before they are assigned; one which a parameter assigns is
    *   assigned before the initializers run, and only the text refuses it.)
    *
+   * A member class (not a static one) is made among the initializers, by an
+   * assignment of its slot, so the same holds of it: no name in its code may
+   * be such a parameter, and no name in the code which runs as it is made
+   * (its superclass expression and its static constructor) may be such an
+   * instance variable. (The rest of its code runs only once the object is
+   * made.)
+   *
    * @param {ReadonlyArray<VarSet>} inits The initializers, as assignments.
    * @param {FlanFunction} construct The `constructor`, as parsed.
-   * @param {ReadonlyArray<*>} vars The instance variables, all of them.
+   * @param {ReadonlyArray<*>} vars The instance variables and member
+   *   classes' slots, all of them.
    */
   #checkInitializerNames(inits, construct, vars) {
     const initNames = new Set(inits.map((v) => v.name));
-    const ivarNames = new Set(vars.map((v) => v.name));
+    const ivarNames = new Set(vars.filter((v) => !v.memberClass)
+      .map((v) => v.name));
     // A parameter named like an instance variable with an initializer is
     // `ClassChecks`'s to refuse (as assigning it twice).
     const params    = new Set(construct.params
@@ -3451,23 +3476,49 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     for (const init of inits) {
-      for (const ref of FreeVariables.occurrencesOf(init.expr)) {
+      const expr     = /** @type {*} */ (init.expr);
+      const isMember = (expr.kind === 'class');
+      const fail     = (/** @type {*} */ ref,
+          /** @type {string} */ message) => {
+        throw FlanSyntaxError.classRule(message,
+          this.locationOfSpan(/** @type {*} */ (ref.span ?? init.span)));
+      };
+
+      for (const ref of FreeVariables.occurrencesOf(expr)) {
         const name = ref.name;
 
         if (!params.has(name)) {
           continue;
+        } else if (!ivarNames.has(name)) {
+          fail(ref, `Cannot use \`${name}\` in `
+            + (isMember
+              ? `member class \`${init.name}\``
+              : 'an instance variable\'s initializer')
+            + ': the constructor has a parameter of that name.');
+        } else if (!isMember) {
+          fail(ref, `Cannot use instance variable \`${name}\` in an `
+            + 'initializer: only the constructor assigns it.');
         }
+      }
 
-        const location =
-          this.locationOfSpan(/** @type {*} */ (ref.span ?? init.span));
+      if (isMember) {
+        // What runs as the member class is made, in which its own static
+        // members' names are its own.
+        const own = new Set([
+          ...expr.staticVars.map((/** @type {*} */ v) => v.name),
+          ...expr.staticFuncs.map((/** @type {*} */ f) => f.name)
+        ]);
 
-        throw ivarNames.has(name)
-          ? FlanSyntaxError.classRule('Cannot use instance variable '
-            + `\`${name}\` in an initializer: only the constructor `
-            + 'assigns it.', location)
-          : FlanSyntaxError.classRule(`Cannot use \`${name}\` in an `
-            + 'instance variable\'s initializer: the constructor has a '
-            + 'parameter of that name.', location);
+        for (const part of [expr.superclass, expr.staticConstructor]) {
+          for (const ref of FreeVariables.occurrencesOf(part)) {
+            if (params.has(ref.name) && ivarNames.has(ref.name)
+                && !own.has(ref.name)) {
+              fail(ref, `Cannot use instance variable \`${ref.name}\` as `
+                + `member class \`${init.name}\` is made: only the `
+                + 'constructor assigns it.');
+            }
+          }
+        }
       }
     }
   }
@@ -3673,12 +3724,12 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} doc The text of the doc comment before the member, or
    *   `null` for none.
    * @param {Array<FlanFunction>} methods The side's methods, to add to.
-   * @param {Array<FlanFunction|Class>} funcs The side's helper members, to
-   *   add to.
+   * @param {(cls: Class) => void} addClass What adds a member class to the
+   *   side's members.
    * @param {Array<string>} finals The names of the side's `final` methods,
    *   to add to.
    */
-  #parseFinalMemberRest(keyword, doc, methods, funcs, finals) {
+  #parseFinalMemberRest(keyword, doc, methods, addClass, finals) {
     this._prot_endAtLineBreaks();
 
     const next     = this._prot_peek();
@@ -3687,7 +3738,7 @@ export class LanguageParser extends LanguageValueParser {
     this.#checkStaticNotAfter(keyword.text, next);
 
     if (nextWord === Class.KEYWORD) {
-      funcs.push(this.#parseMemberClassRest(keyword, doc));
+      addClass(this.#parseMemberClassRest(keyword, doc));
     } else if (nextWord === Class.PUBLIC_KEYWORD) {
       const method = this.#parseMemberRest(this._prot_next(), doc, false);
 

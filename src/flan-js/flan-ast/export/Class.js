@@ -17,14 +17,15 @@ import { Function as FunctionNode } from '#x/Function';
  */
 
 /**
- * @typedef {{ name: string, opt?: boolean, mutable?: boolean, doc?: string }}
- *   MemberVar
+ * @typedef {{ name: string, opt?: boolean, mutable?: boolean,
+ *   memberClass?: boolean, doc?: string }} MemberVar
  * One instance variable or static variable of a class: its name; whether it may
  * hold `void` (`const ?x`, `let ?x`); whether it is mutable (a `let`, which the
- * class's own code may assign after construction); and its doc comment's text,
- * if it has one and the parser kept it. Its initializer, if it has one, is an
- * assignment in the class's constructor (`instanceConstructor`) or static
- * constructor (`staticConstructor`).
+ * class's own code may assign after construction); whether it is a member
+ * class's slot (an instance variable only: see {@link Class}); and its doc
+ * comment's text, if it has one and the parser kept it. Its initializer, if it
+ * has one, is an assignment in the class's constructor (`instanceConstructor`)
+ * or static constructor (`staticConstructor`).
  */
 
 /**
@@ -63,9 +64,15 @@ import { Function as FunctionNode } from '#x/Function';
  * expression's may be omitted) is named `(anonymous)` (see {@link
  * #ownName}). Its members:
  *
- * * Its instance variables (`instanceVars`), the `const` declarations of
- *   its body: the state every object of the class has, named bare in the
- *   class's code.
+ * * Its instance variables (`instanceVars`), the `const` and `let`
+ *   declarations of its body: the state every object of the class has,
+ *   named bare in the class's code. Among them, marked `memberClass`, are
+ *   its member classes' slots: a member class (`class <name> { ... }` in
+ *   the body, not a static one) is made for each object by its
+ *   constructor, an assignment of its slot whose value is the `Class`,
+ *   among the initializers in the order of the class's text; its code has
+ *   the object's instance variables and helper functions in scope, as a
+ *   helper function's does.
  * * Its constructor (`instanceConstructor`), a `Function` with no name,
  *   which every class has: what `new` runs on a fresh object, which is its
  *   instance variables' initializers (each an assignment of its variable,
@@ -80,11 +87,8 @@ import { Function as FunctionNode } from '#x/Function';
  *   this function has an instance variable's name.
  * * Its methods (`instanceMethods`), each a named `Function`: what its objects
  *   answer to, by name.
- * * Its helper functions and member classes (`instanceFuncs`), each a named
- *   `Function` or a named `Class`: functions bound to each object, which the
- *   class's code calls by name; and classes made for each object (once it
- *   is made), in whose code the object's instance variables and helpers are
- *   in scope, as they are in a helper function's.
+ * * Its helper functions (`instanceFuncs`), each a named `Function`:
+ *   functions bound to each object, which the class's code calls by name.
  * * The names of its methods declared `final` (`finalMethods`), which no
  *   class under it may define.
  * * Its static members, the class's own: its static variables
@@ -117,7 +121,8 @@ import { Function as FunctionNode } from '#x/Function';
  * of `symbol`s, there only if not empty; whose `name`, a `symbol`, is
  * absent for an anonymous class; whose `final`, the `boolean` `true`, is there
  * only for a class declared `final`; whose `superclass` is an expression; whose
- * `instanceVars` and `staticVars` are records `{ name, opt?, mutable?, doc? }`;
+ * `instanceVars` are records `{ name, opt?, mutable?, memberClass?, doc? }` and
+ * `staticVars` records `{ name, opt?, mutable?, doc? }`;
  * and whose lists are there only if not empty. Make one with {@link Class.of}.
  */
 export class Class extends FabricPickle {
@@ -136,10 +141,7 @@ export class Class extends FabricPickle {
   /** @type {ReadonlyArray<FlanFunction>} The methods. */
   #instanceMethods;
 
-  /**
-   * @type {ReadonlyArray<MemberDef>} The helper functions and member
-   * classes.
-   */
+  /** @type {ReadonlyArray<FlanFunction>} The helper functions. */
   #instanceFuncs;
 
   /** @type {ReadonlyArray<string>} The names of the `final` methods. */
@@ -185,8 +187,8 @@ export class Class extends FabricPickle {
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
-   * @param {ReadonlyArray<MemberDef>} instanceFuncs The helper functions
-   *   and member classes, each named.
+   * @param {ReadonlyArray<FlanFunction>} instanceFuncs The helper
+   *   functions, each named.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {boolean} [isFinal] Whether the class is declared `final`.
    * @param {?string} [doc] The doc comment's text, or `null` for none.
@@ -208,9 +210,9 @@ export class Class extends FabricPickle {
     } else if (!Class.#isNamedFunctions(instanceMethods)) {
       throw FlanArgError.mustBe('instanceMethods',
         'Array<Function>, each named');
-    } else if (!Class.#isNamedMembers(instanceFuncs)) {
+    } else if (!Class.#isNamedFunctions(instanceFuncs)) {
       throw FlanArgError.mustBe('instanceFuncs',
-        'Array<Function|Class>, each named');
+        'Array<Function>, each named');
     } else if (typeof isFinal !== 'boolean') {
       throw FlanArgError.mustBe('isFinal', 'boolean');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
@@ -247,8 +249,10 @@ export class Class extends FabricPickle {
     const theStaticFinals = Class.#checkFinals(staticFinalMethods,
       staticMethods, 'statics.staticFinalMethods');
 
-    const theVars       = Class.#checkVars(instanceVars, 'instanceVars');
-    const theStaticVars = Class.#checkVars(staticVars, 'statics.staticVars');
+    const theVars       =
+      Class.#checkVars(instanceVars, 'instanceVars', true);
+    const theStaticVars =
+      Class.#checkVars(staticVars, 'statics.staticVars', false);
     const theStaticMeth = Object.freeze([...staticMethods]);
     const theStaticFns  = Object.freeze([...staticFuncs]);
     const theMethods = Object.freeze([...instanceMethods]);
@@ -375,8 +379,7 @@ export class Class extends FabricPickle {
   }
 
   /**
-   * @returns {ReadonlyArray<MemberDef>} The helper functions and member
-   * classes.
+   * @returns {ReadonlyArray<FlanFunction>} The helper functions.
    */
   get instanceFuncs() {
     return this.#instanceFuncs;
@@ -534,8 +537,8 @@ export class Class extends FabricPickle {
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
-   * @param {ReadonlyArray<MemberDef>} instanceFuncs The helper functions
-   *   and member classes, each named.
+   * @param {ReadonlyArray<FlanFunction>} instanceFuncs The helper
+   *   functions, each named.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {boolean} [isFinal] Whether the class is declared `final`.
    * @param {?string} [doc] The doc comment's text, or `null` for none.
@@ -561,11 +564,15 @@ export class Class extends FabricPickle {
    *
    * @param {*} vars The variables.
    * @param {string} argName The name of the argument, for an error.
+   * @param {boolean} mayBeClasses Whether a variable may be a member class's
+   *   slot (`memberClass`), as only an instance variable may.
    * @returns {ReadonlyArray<MemberVar>} The same, checked and frozen.
    */
-  static #checkVars(vars, argName) {
+  static #checkVars(vars, argName, mayBeClasses) {
     const what = 'array of `{ name: string, opt?: boolean, mutable?: '
-      + 'boolean, doc?: string }`, no name twice';
+      + 'boolean, doc?: string'
+      + (mayBeClasses ? ', memberClass?: boolean' : '')
+      + ' }`, no name twice, a member class neither `opt` nor `mutable`';
 
     if (!Array.isArray(vars)) {
       throw FlanArgError.mustBe(argName, what);
@@ -574,11 +581,14 @@ export class Class extends FabricPickle {
     const names = new Set();
 
     return Object.freeze(vars.map((v) => {
-      const { name, opt, mutable, expr, doc } = v ?? {};
+      const { name, opt, mutable, memberClass, expr, doc } = v ?? {};
 
       if ((typeof name !== 'string') || names.has(name)
           || ((opt !== undefined) && (typeof opt !== 'boolean'))
           || ((mutable !== undefined) && (typeof mutable !== 'boolean'))
+          || ((memberClass !== undefined)
+            && ((typeof memberClass !== 'boolean') || !mayBeClasses
+              || (memberClass && (opt || mutable))))
           || (expr !== undefined)
           || ((doc !== undefined) && (typeof doc !== 'string'))) {
         throw FlanArgError.mustBe(argName, what);
@@ -597,6 +607,10 @@ export class Class extends FabricPickle {
         checked.mutable = true;
       }
 
+      if (memberClass) {
+        checked.memberClass = true;
+      }
+
       if (doc !== undefined) {
         checked.doc = doc;
       }
@@ -607,7 +621,7 @@ export class Class extends FabricPickle {
 
   /**
    * Makes the value of a class's `instanceVars` or `staticVars` field: an
-   * `array` of records `{ name, opt?, mutable?, doc? }`.
+   * `array` of records `{ name, opt?, mutable?, memberClass?, doc? }`.
    *
    * @param {ReadonlyArray<MemberVar>} vars The variables.
    * @returns {import('@this/data-model').FabricArray} The value.
@@ -623,6 +637,10 @@ export class Class extends FabricPickle {
 
       if (v.mutable) {
         varFields.push(['mutable', FabricBoolean.TRUE]);
+      }
+
+      if (v.memberClass) {
+        varFields.push(['memberClass', FabricBoolean.TRUE]);
       }
 
       varFields.push(['name', AstPayload.symbol(v.name)]);

@@ -11,6 +11,8 @@ import { ClassRefs } from '#x/ClassRefs';
 
 /** @typedef {import('#x/Function').Function} FlanFunction */
 
+/** @typedef {import('#x/Class').MemberVar} MemberVar */
+
 /**
  * @typedef {{ message: string, span: ?FlanSpan,
  *   path: ?ReadonlyArray<string|number> }} ClassProblem
@@ -271,13 +273,17 @@ export class ClassChecks {
    */
   static #checkClass(node, path, claimed) {
     const span    = node.span;
+    // The instance variables, member classes' slots among them.
     const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
     // The helper functions' and member classes' names, each with what it is.
-    const helpers = new Map(node.instanceFuncs.map((f) => {
-      const name = /** @type {string} */ (f.name);
-
-      return [name, ClassChecks.#memberWordOf(f)];
-    }));
+    const helpers = new Map([
+      ...node.instanceFuncs.map((f) => /** @type {[string, string]} */ ([
+        /** @type {string} */ (f.name), ClassChecks.#memberWordOf(f)
+      ])),
+      ...node.instanceVars.filter((v) => v.memberClass)
+        .map((v) => /** @type {[string, string]} */ (
+          [v.name, 'member class']))
+    ]);
     const problem = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
@@ -294,9 +300,9 @@ export class ClassChecks {
       if (methodNames.has(name)) {
         return problem(`Cannot define method \`${shown}\` twice.`, m.span, at);
       } else if (ivars.has(name)) {
-        return problem(
-          `Cannot name method \`${shown}\` like an instance variable.`,
-          m.span, at);
+        return problem(`Cannot name method \`${shown}\` like `
+          + `${ClassChecks.#varWordOf(
+            /** @type {MemberVar} */ (ivars.get(name)), true)}.`, m.span, at);
       } else if (ClassRefs.objectMethodNames().has(name)) {
         return problem(`Cannot define method \`${shown}\`: every object has `
           + 'a method of that name.', m.span, at);
@@ -315,8 +321,11 @@ export class ClassChecks {
       const name = /** @type {string} */ (f.name);
 
       if (ivars.has(name)) {
+        const what = ClassChecks.#varWordOf(
+          /** @type {MemberVar} */ (ivars.get(name)), true);
+
         return problem(`Cannot name ${ClassChecks.#memberWordOf(f)} `
-          + `\`${name}\` like an instance variable.`, f.span,
+          + `\`${name}\` like ${what}.`, f.span,
         AstWalk.step(path, 'instanceFuncs', i));
       }
     }
@@ -627,11 +636,15 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
   static #checkConstructor(node, path, ivars, helpers) {
-    const all  = [...ivars.keys()];
-    const ctor = node.instanceConstructor;
+    const all     = [...ivars.keys()];
+    const ctor    = node.instanceConstructor;
+    const members = new Set(node.instanceVars.filter((v) => v.memberClass)
+      .map((v) => v.name));
     const neverAssigned = (/** @type {string} */ name) => ({
-      message: `Instance variable \`${name}\` has no initializer, and no `
-        + 'constructor assigns it.',
+      message: members.has(name)
+        ? `Member class \`${name}\` is not made by the constructor.`
+        : `Instance variable \`${name}\` has no initializer, and no `
+          + 'constructor assigns it.',
       span: node.span,
       path
     });
@@ -647,7 +660,8 @@ export class ClassChecks {
         // and assigns the variable from it (see the manual's desugaring).
         return {
           message: `Cannot declare \`${p.name}\` in the constructor: it is `
-            + 'an instance variable\'s name.',
+            + `${ClassChecks.#varWordOf(
+              /** @type {MemberVar} */ (ivars.get(p.name)), true)}'s name.`,
           span: ctor.span ?? node.span,
           path: AstWalk.step(ctorPath, 'params', i)
         };
@@ -674,8 +688,11 @@ export class ClassChecks {
         return neverAssigned(name);
       } else if (!state.assigned.has(name)) {
         return {
-          message: `Instance variable \`${name}\` is not assigned on every `
-            + 'path through the constructor.',
+          message: members.has(name)
+            ? `Member class \`${name}\` is not made on every path through `
+              + 'the constructor.'
+            : `Instance variable \`${name}\` is not assigned on every `
+              + 'path through the constructor.',
           span: ctor.span ?? node.span,
           path: ctorPath
         };
@@ -787,7 +804,8 @@ export class ClassChecks {
                 ? `Cannot declare \`${name}\` in a static block: it is a `
                   + 'static variable\'s name.'
                 : `Cannot declare \`${name}\` in the constructor: it is `
-                  + 'an instance variable\'s name.',
+                  + `${ClassChecks.#varWordOf(context.ivars.get(name), true)}'s `
+                  + 'name.',
               span: here,
               path: AstWalk.step(path,
                 (i < node.vars.length) ? 'vars' : 'funcs',
@@ -875,6 +893,9 @@ export class ClassChecks {
 
         if (!context.ivars.has(name) || context.shadow.has(name)) {
           return ClassChecks.#uses(node, path, state, context, here, true);
+        } else if (context.ivars.get(name).memberClass) {
+          return ClassChecks.#memberClassMade(node, path, state, context,
+            here);
         }
 
         const found = ClassChecks.#uses(node.expr, AstWalk.step(path, 'expr'),
@@ -959,6 +980,94 @@ export class ClassChecks {
         return ClassChecks.#uses(node, path, state, context, here, true);
       }
     }
+  }
+
+  /**
+   * Analyzes the making of a member class (not a static one), an assignment
+   * of its slot in the constructor whose value is the class: made once on a
+   * path, by a statement of the body (as an instance variable is assigned);
+   * and what runs as it is made, its superclass expression and its static
+   * constructor, as constructor code. Its superclass expression may be
+   * the name of a member class made before it, and nothing more. Its own
+   * static members are named in its static constructor as the outer class's
+   * members are in the constructor's code: its static variables, once
+   * assigned, may be read; its static helpers, its `this`, and the member
+   * class itself may not be used, so that none of its code runs before the
+   * object is made. (The rest of its code runs only once the object is made:
+   * no code which runs before may reach it.)
+   *
+   * @param {*} node The assignment, a `VarSet`.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
+   * @param {AssignState} state What is assigned before it, updated to after.
+   * @param {*} context The class's names, and the names hiding them.
+   * @param {?FlanSpan} here Its span, or the nearest around.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static #memberClassMade(node, path, state, context, here) {
+    const name = node.name;
+    const cls  = node.expr;
+
+    if ((cls.kind !== 'class') || node.opt) {
+      return {
+        message: `Cannot assign member class \`${name}\` anything but a `
+          + 'class.',
+        span: here,
+        path
+      };
+    } else if (state.maybe.has(name)) {
+      return {
+        message: `Cannot make member class \`${name}\` twice.`,
+        span: here,
+        path
+      };
+    }
+
+    const clsPath = AstWalk.step(path, 'expr');
+    const sup     = cls.superclass;
+    const supAt   = AstWalk.step(clsPath, 'superclass');
+
+    if ((sup.kind === 'varRef') && !context.shadow.has(sup.name)
+        && (context.ivars.get(sup.name)?.memberClass ?? false)) {
+      // A superclass which is an earlier member class, named alone: a class
+      // made already, none of whose code runs as this one is made.
+      if (!state.assigned.has(sup.name)) {
+        return {
+          message: `Cannot use member class \`${sup.name}\` before it is `
+            + 'made.',
+          span: sup.span ?? here,
+          path: supAt
+        };
+      }
+    } else {
+      const found = ClassChecks.#uses(sup, supAt, state, context, here, true);
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    const own     = new Map(cls.staticFuncs.map((/** @type {*} */ f) =>
+      /** @type {[string, string]} */ (
+        [f.name, `static ${ClassChecks.#memberWordOf(f)}`])));
+    const inner   = {
+      ...context,
+      helpers: new Map([...context.helpers, ...own]),
+      shadow:  new Set([...context.shadow,
+        ...cls.staticVars.map((/** @type {*} */ v) => v.name)])
+    };
+    const ctor    = cls.staticConstructor;
+    const ctorAt  = AstWalk.step(clsPath, 'staticConstructor');
+    const sFound  = ClassChecks.#uses(ctor.expr, AstWalk.step(ctorAt, 'expr'),
+      state, inner, ctor.span ?? here, true);
+
+    if (sFound !== null) {
+      return sFound;
+    }
+
+    state.assigned.add(name);
+    state.maybe.add(name);
+    return null;
   }
 
   /**
@@ -1117,7 +1226,9 @@ export class ClassChecks {
         ((n.kind === 'varSet') && ivars.has(n.name)
           && !(/** @type {Set<string>} */ (s)).has(n.name))
           ? {
-            message: template.replace('%', n.name),
+            message: (ivars.get(n.name).memberClass
+              ? template.replace('instance variable', 'member class')
+              : template).replace('%', n.name),
             span:    n.span ?? where,
             path:    at
           }
@@ -1296,6 +1407,22 @@ export class ClassChecks {
 
     return `Cannot define ${what} \`${shown}\` with these parameters: its `
       + `operator passes ${passes}${how}.`;
+  }
+
+  /**
+   * Gives what a class's instance variable is, in words, for a message: an
+   * instance variable, or a member class (its slot).
+   *
+   * @param {import('#x/Class').MemberVar} v The variable.
+   * @param {boolean} withArticle Whether to begin with `a` or `an`.
+   * @returns {string} The words.
+   */
+  static #varWordOf(v, withArticle) {
+    const [article, word] = v.memberClass
+      ? ['a', 'member class']
+      : ['an', 'instance variable'];
+
+    return withArticle ? `${article} ${word}` : word;
   }
 
   /**

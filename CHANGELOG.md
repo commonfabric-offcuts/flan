@@ -12,12 +12,18 @@ Changelog
   names so declared.
 
 * **Member classes**: `class Inner { ... }` in a class's body is a member
-  class, private to the class and made for each object (once the object is
-  made), with the object's instance variables and helper functions in
-  scope, as a helper function's are; `static class Inner { ... }` is made
-  with the class's static side. In the AST they are named `Class`es among
-  `instanceFuncs` and `staticFuncs`. The class-member syntax errors list
-  `class` and `final` among the members expected.
+  class, private to the class and made for each object by its constructor,
+  among the instance variables' initializers in the text's order, before
+  the `constructor`'s own body; its code has the object's instance
+  variables and helper functions in scope, as a helper function's does.
+  What runs as it is made (its superclass expression, which may name a
+  member class made before it, and its static initialization) is under the
+  constructor's rules. `static class Inner { ... }` is made with the
+  class's static side. In the AST a member class is a slot among
+  `instanceVars`, marked `memberClass`, which `instanceConstructor` assigns
+  the `Class`; a static member class is a `Class` among `staticFuncs`. The
+  class-member syntax errors list `class` and `final` among the members
+  expected.
 
 * **A `return` at the end of a function's body needs no escape** (bl-147):
   a call of a block's breaker in tail position (`return v` as the body's

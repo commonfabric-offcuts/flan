@@ -1064,14 +1064,51 @@ describe('member classes', () => {
       .toThrow(/Cannot extend class `I`: it is final/);
   });
 
-  test('are folded into the helper lists of the AST', () => {
+  test('are slots the constructor assigns, in the AST', () => {
     const node = /** @type {*} */ (FlanParser.parseBlock(
-      'class C { fn h() => 1; class I {}; static class S {} }')).funcs[0];
+      'class C { const a = 1; class I {}; fn h() => 1; static class S {} }'))
+      .funcs[0];
+    const ctor = node.instanceConstructor;
 
-    expect(node.instanceFuncs.map((f) => f.kind))
-      .toStrictEqual(['function', 'class']);
+    expect(node.instanceVars).toStrictEqual(
+      [{ name: 'a' }, { name: 'I', memberClass: true }]);
+    expect(node.instanceFuncs.map((f) => f.kind)).toStrictEqual(['function']);
     expect(node.staticFuncs.map((f) => [f.kind, f.name]))
       .toStrictEqual([['class', 'S']]);
+    expect(ctor.expr.statements.map((st) => [st.kind, st.name, st.expr.kind]))
+      .toStrictEqual([['varSet', 'a', 'literal'], ['varSet', 'I', 'class']]);
+  });
+
+  test('are made in the text\'s order, before the constructor\'s body', () => {
+    expect(runJs(`
+      let log = []
+      fn note(x) { log = log.append(x); return x }
+      fn sup(tag) { note(tag); return Object }
+      class O {
+        const a = note(1)
+        class I extends sup(2) {
+          static const s = note(3)
+          static { note(4) }
+        }
+        const b = note(5)
+        constructor() { note(6) }
+      }
+      const o = new O()
+      => log`))
+      .toStrictEqual([1n, 2n, 3n, 4n, 5n, 6n]);
+  });
+
+  test('may use, once the object is made, any of its state', () => {
+    expect(runJs(`
+      class O {
+        class I { public get() => [n, h()] }
+        const n
+        fn h() => n + 1
+        constructor(n) {}
+        public get() => new I().get()
+      }
+      => new O(4).get()`))
+      .toStrictEqual([4n, 5n]);
   });
 
   test.each([
@@ -1083,7 +1120,27 @@ describe('member classes', () => {
       /Cannot use static member class `I` outside the class's static code/],
     ['class O { class {} }', /Cannot declare a member class without a name/],
     ['class O { class I {}; fn I() => 1 }', /Cannot declare `I` twice/],
-    ['class O { const I; class I {} }', /Cannot declare `I` twice/]
+    ['class O { const I; class I {} }', /Cannot declare `I` twice/],
+    ['class O { class J extends I {}; class I {} }',
+      /Cannot use member class `I` before it is made/],
+    ['class O { class I {}; class J extends I.k {} }',
+      /Cannot use member class `I` in a constructor/],
+    ['class O { class I { static const s = k }; const k = 3 }',
+      /Cannot use instance variable `k` before it is assigned/],
+    ['class O { const n; class I { static const s = n }; constructor(n) {} }',
+      /Cannot use instance variable `n` as member class `I` is made: only the constructor assigns it/],
+    ['class O { fn h() => 1; class I { static const s = h() } }',
+      /Cannot use helper function `h` in a constructor/],
+    ['class O { class I { static fn g() => 1; static { g() } } }',
+      /Cannot use static helper function `g` in a constructor/],
+    ['class O { class I { static { this } } }',
+      /Cannot use `this` in a constructor/],
+    ['class O { class I { static const i = new I() } }',
+      /Cannot use member class `I` in a constructor/],
+    ['class O { class I { public f() => y }; constructor(y) {} }',
+      /Cannot use `y` in member class `I`: the constructor has a parameter/],
+    ['class O { class I {}; constructor(I) {} }',
+      /Cannot declare `I` in the constructor: it is a member class's name/]
   ])('reject `%s`', (text, message) => {
     expect(() => run(text)).toThrow(message);
   });
