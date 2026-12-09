@@ -169,16 +169,22 @@ a
 1
 b
 
-$ fvi --no-read '[1, stdout.printStr("")]'
+$ flan --eval '[1, stdout.printStr("")]'
 program:1:5-23: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read --write-format=compact '[1, iota().name ?? "(unnamed)"]'
-[1,"(unnamed)"]
+$ flan --eval '[1, iota().name ?? "(unnamed)"]'
+[
+  1,
+  "(unnamed)"
+]
 
-$ fvi --no-read --write-format=compact '[{ a: 1 }[@b] ?? 5, [1, void, 3][1] ?? @hole]'
-[5,@hole]
+$ flan --eval '[{ a: 1 }[@b] ?? 5, [1, void, 3][1] ?? @hole]'
+[
+  5,
+  @hole
+]
 
-$ fvi --no-read '{ a: 1 }[@b] + 1'
+$ flan --eval '{ a: 1 }[@b] + 1'
 program:1:1-12: No such key: `b`.
 
 $ fvi --write-format=compact '?it[@name]' <<<'{ name: "x" } { id: 1 } { name: "z" }'

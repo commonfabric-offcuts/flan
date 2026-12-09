@@ -84,8 +84,10 @@ formats.json.write(stdout, { a: [1.5] }, layout: @compact)'
 $ flan --eval 'import formats from core:dataFormats; => formats'
 program:1:42: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
 
-$ fvi --no-read --write-format=compact 'import { Function: F } from core:base; [iota.class == F]'
-[true]
+$ flan --eval 'import { Function: F } from core:base; [iota.class == F]'
+[
+  true
+]
 
 $ flan --eval 'stdout = 1'
 program:1:1: Cannot assign to import `stdout`.

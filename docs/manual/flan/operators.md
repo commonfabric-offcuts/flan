@@ -48,10 +48,10 @@ null
 3
 2
 
-$ fvi --no-read --write-format=compact '"a" ?? stdout.printStr("not printed\n")'
+$ flan --eval '"a" ?? stdout.printStr("not printed\n")'
 "a"
 
-$ fvi --no-read 'iota().name ?? [1][5]'
+$ flan --eval 'iota().name ?? [1][5]'
 program:1:16-21: Index 5 out of range (length 1).
 ```
 
@@ -272,7 +272,7 @@ false
 @unordered
 @"<"
 
-$ fvi --no-read '1 == 1.'
+$ flan --eval '1 == 1.'
 program:1:1-7: Cannot compare values of different types: `int`, `float`.
 
 $ fvi --no-read --write-format=compact '[1] < [1, 2]; [1, 2] == []; [nan] == [nan]'
@@ -280,16 +280,16 @@ true
 false
 true
 
-$ fvi --no-read '#quant[m: 1] < #quant[s: 2]'
+$ flan --eval '#quant[m: 1] < #quant[s: 2]'
 program:1:1-27: Cannot compare quants of different units: `m`, `s`.
 
-$ fvi --no-read '1 :==: 2 :==: false'
+$ flan --eval '1 :==: 2 :==: false'
 program:1:10: Cannot chain comparison operators.
 
-$ fvi --no-read 'iota().name ?? 1 :==: 1'
+$ flan --eval 'iota().name ?? 1 :==: 1'
 program:1:18: Cannot mix `??` with `:==:` without parentheses.
 
-$ fvi --no-read '1 :==: [1][5]'
+$ flan --eval '1 :==: [1][5]'
 program:1:8-13: Index 5 out of range (length 1).
 ```
 
@@ -365,16 +365,29 @@ an infinity, `-0.` is kept, and `**` takes any exponent (`2. ** -1.` is
   one for an argument of a call, which it is.
 
 ```
-$ fvi --no-read --write-format=compact '[1 + 2, 5 - 7, 6 * 7, 7 / 2, -7 / 2, -7 % 2]'
-[3,-2,42,3,-3,-1]
+$ flan --eval '[1 + 2, 5 - 7, 6 * 7, 7 / 2, -7 / 2, -7 % 2]'
+[
+  3,
+  -2,
+  42,
+  3,
+  -3,
+  -1
+]
 
-$ fvi --no-read --write-format=compact '[1 + 2 * 3, (1 + 2) * 3, 10 - 3 - 2, 1-1, 1 - -1]'
-[7,9,5,0,2]
+$ flan --eval '[1 + 2 * 3, (1 + 2) * 3, 10 - 3 - 2, 1-1, 1 - -1]'
+[
+  7,
+  9,
+  5,
+  0,
+  2
+]
 
-$ fvi --no-read '1 / 0'
+$ flan --eval '1 / 0'
 program:1:1-5: Division by zero.
 
-$ fvi --no-read '1 + 2 == 3'
+$ flan --eval '1 + 2 == 3'
 program:1:7: Cannot mix `+` with `==` without parentheses.
 ```
 
@@ -395,9 +408,14 @@ JavaScript's, the operators do not produce an operand's value: Flan has no
 truthiness.
 
 ```
-$ fvi --no-read --write-format=compact '[true && false, (1 == 1) && (2 < 3), false || !false, false && ((1 / 0) == 1)]'
-[false,true,true,false]
-$ fvi --no-read 'true && 5'
+$ flan --eval '[true && false, (1 == 1) && (2 < 3), false || !false, false && ((1 / 0) == 1)]'
+[
+  false,
+  true,
+  true,
+  false
+]
+$ flan --eval 'true && 5'
 program:1:9: If test must be a value of type `boolean`; got `int`.
 ```
 
@@ -418,9 +436,13 @@ test). Unlike the boolean operators, the result is whatever the chosen part
 produces, a value of any type or `void`.
 
 ```
-$ fvi --no-read --write-format=compact '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
-[1,2,@fine]
-$ fvi --no-read '1 ? 2 : 3'
+$ flan --eval '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
+[
+  1,
+  2,
+  @fine
+]
+$ flan --eval '1 ? 2 : 3'
 program:1:1: If test must be a value of type `boolean`; got `int`.
 ```
 
@@ -478,10 +500,17 @@ Each operator is one token, the longest that matches: `a&&b` is `&&`, and
 `a<<b` is `<<`.
 
 ```
-$ fvi --no-read --write-format=compact '[12 & 10, 12 | 10, 12 ^ 10, 1 << 4, -5 >> 1, ~5]'
-[8,14,6,16,-3,-6]
+$ flan --eval '[12 & 10, 12 | 10, 12 ^ 10, 1 << 4, -5 >> 1, ~5]'
+[
+  8,
+  14,
+  6,
+  16,
+  -3,
+  -6
+]
 
-$ fvi --no-read '1 & 2 == 2'
+$ flan --eval '1 & 2 == 2'
 program:1:7: Cannot mix `&` with `==` without parentheses.
 ```
 
@@ -535,13 +564,18 @@ form as its left operand must be in parentheses: `-x as Float` would be
 `(-x) as Float`. The word `as` is reserved, and is no operand.
 
 ```
-$ fvi --no-read --write-format=compact '[5 as Float, 4.0 as Int, 1.5 as Float, (2 as Float) / 4.0]'
-[5.,4,1.5,0.5]
+$ flan --eval '[5 as Float, 4.0 as Int, 1.5 as Float, (2 as Float) / 4.0]'
+[
+  5.,
+  4,
+  1.5,
+  0.5
+]
 
-$ fvi --no-read '1.5 as Int'
+$ flan --eval '1.5 as Int'
 program:1:1-10: Cannot convert a `float` to `int`: it is not integral.
 
-$ fvi --no-read '"5" as Int'
+$ flan --eval '"5" as Int'
 program:1:1-10: Cannot convert a value of type `string` to class `Int`.
 ```
 
@@ -570,19 +604,37 @@ being a runtime error that says which and why:
   `key`, a `symbol`, and `value`, no two elements with the same key.
 
 ```
-$ fvi --no-read --write-format=compact '[..."a😀b", ...#0x[01ff]]'
-["a","😀","b",1,255]
+$ flan --eval '[..."a😀b", ...#0x[01ff]]'
+[
+  "a",
+  "😀",
+  "b",
+  1,
+  255
+]
 
-$ fvi --no-read --write-format=compact '[...{ b: 2, a: 1 }]'
-[{key:@a,value:1},{key:@b,value:2}]
+$ flan --eval '[...{ b: 2, a: 1 }]'
+[
+  {
+    key: @a,
+    value: 1
+  },
+  {
+    key: @b,
+    value: 2
+  }
+]
 
-$ fvi --no-read --write-format=compact '{ ...[{ key: @x, value: 1 }], y: 2 }'
-{x:1,y:2}
+$ flan --eval '{ ...[{ key: @x, value: 1 }], y: 2 }'
+{
+  x: 1,
+  y: 2
+}
 
-$ fvi --no-read --write-format=compact '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as String'
+$ flan --eval '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as String'
 "aBc"
 
-$ fvi --no-read '[...5]'
+$ flan --eval '[...5]'
 program:1:5: Cannot convert a value of type `int` to class `Array`.
 ```
 
@@ -614,19 +666,27 @@ where `!(x instanceof C)` is as likely meant. The word `instanceof` is
 reserved, and is no operand.
 
 ```
-$ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1 instanceof Object, stdout instanceof Object]'
-[true,true,false,true]
+$ flan --eval '[1 instanceof Int, 1 instanceof Value, 1 instanceof Object, stdout instanceof Object]'
+[
+  true,
+  true,
+  false,
+  true
+]
 
-$ fvi --no-read --write-format=compact '[1 instanceof Int && 1 == 1, (4.0 as Int) instanceof Int]'
-[true,true]
+$ flan --eval '[1 instanceof Int && 1 == 1, (4.0 as Int) instanceof Int]'
+[
+  true,
+  true
+]
 
-$ fvi --no-read '1 instanceof Int == true'
+$ flan --eval '1 instanceof Int == true'
 program:1:18: Cannot mix `instanceof` with `==` without parentheses.
 
-$ fvi --no-read '!true instanceof Boolean'
+$ flan --eval '!true instanceof Boolean'
 program:1:7: Cannot mix `!` with `instanceof` without parentheses.
 
-$ fvi --no-read '!true == false'
+$ flan --eval '!true == false'
 program:1:7: Cannot mix `!` with `==` without parentheses.
 ```
 
@@ -715,8 +775,19 @@ false
 true
 [-1,-6,0,5]
 
-$ fvi --no-read --write-format=compact '[-1, - 1, --1, +1, -+1, -~1, -.5, - 0., -infinity, +infinity]'
-[-1,-1,1,1,-1,2,-0.5,-0.,-infinity,infinity]
+$ flan --eval '[-1, - 1, --1, +1, -+1, -~1, -.5, - 0., -infinity, +infinity]'
+[
+  -1,
+  -1,
+  1,
+  1,
+  -1,
+  2,
+  -0.5,
+  -0.,
+  -infinity,
+  infinity
+]
 
 $ fvi --no-read --write-format=compact 'const x = 5; [-x, +x, - -x, -[x][0]]; -1 .type'
 [-5,5,5,-5]
@@ -731,13 +802,13 @@ true
 true
 true
 
-$ fvi --no-read '!1'
+$ flan --eval '!1'
 program:1:1-2: Cannot call `."op !"()` on a value of type `int`.
 
-$ fvi --no-read '!iota().name'
+$ flan --eval '!iota().name'
 program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
 
-$ fvi --no-read '!iota().name ?? true'
+$ flan --eval '!iota().name ?? true'
 program:1:14: Cannot mix `!` with `??` without parentheses.
 ```
 

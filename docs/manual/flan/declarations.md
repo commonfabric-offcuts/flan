@@ -83,13 +83,13 @@ $ fvi --write-format=compact 'const it = it[@a]; it; it.length' <<<'{ a: [1, 2] 
 [1,2]
 2
 
-$ fvi --no-read 'x; const x = 1'
+$ flan --eval 'x; const x = 1'
 program:1:1: Unbound variable: `x`.
 
-$ fvi --no-read 'const x = 1; const x = 2'
+$ flan --eval 'const x = 1; const x = 2'
 program:1:20: Cannot declare `x` twice.
 
-$ fvi --no-read '[const x = 1]'
+$ flan --eval '[const x = 1]'
 program:1:2: Cannot use `const` except to begin a statement.
 ```
 

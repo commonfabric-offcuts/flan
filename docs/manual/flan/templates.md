@@ -108,28 +108,28 @@ template is, with each hole's value among its arguments, is on
 [desugaring](./desugaring.md#templates).
 
 ```
-$ fvi --no-read --write-format=compact '`[${"ab", minWidth: 4}] [${"abcdef", maxWidth: 3}] [${[1, 2]}] [${?{}[@k]}]`'
+$ flan --eval '`[${"ab", minWidth: 4}] [${"abcdef", maxWidth: 3}] [${[1, 2]}] [${?{}[@k]}]`'
 "[ab  ] [abc] [[1,2]] []"
 
-$ fvi --no-read --write-format=compact '`$$${1} $5 $${x}`'
+$ flan --eval '`$$${1} $5 $${x}`'
 "$1 $5 ${x}"
 
-$ fvi --no-read '`a ${void} b`'
+$ flan --eval '`a ${void} b`'
 program:1:6-9: Cannot use an expression which produces `void` as a method argument.
 
-$ fvi --no-read '`a ${1, minWidth: 5, maxWidth: 2} b`'
+$ flan --eval '`a ${1, minWidth: 5, maxWidth: 2} b`'
 program:1:4-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
 
-$ fvi --no-read --write-format=compact '`$quote{"a\"b"} $fval1{[1, "x"]} $json{{ a: [1.5] }} $debug{"s"} ${"s"}`'
+$ flan --eval '`$quote{"a\"b"} $fval1{[1, "x"]} $json{{ a: [1.5] }} $debug{"s"} ${"s"}`'
 "\"a\\\"b\" [1,\"x\"] {\"a\":[1.5]} \"s\" s"
 
 $ fvi --no-read --write-format=compact '`$fval1{{ a: [1] }, layout: @indented}`'
 "{\n  a: [\n    1\n  ]\n}"
 
-$ fvi --no-read '`$quote{5}`'
+$ flan --eval '`$quote{5}`'
 program:1:2-10: Template directive `quote` needs a `string`; got a value of type `int`.
 
-$ fvi --no-read '`$nope{5}`'
+$ flan --eval '`$nope{5}`'
 program:1:2-9: Unknown template directive: `nope`.
 ```
 

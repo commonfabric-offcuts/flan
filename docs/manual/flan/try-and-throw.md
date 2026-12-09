@@ -64,11 +64,19 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   and it may stand wherever one may.
 
 ```
-$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => e.problem }'
-#core.problem.IndexOutOfRange@1{index:5,length:1}
+$ flan --eval 'try { => [1][5] } catch (e) { => e.problem }'
+#core.problem.IndexOutOfRange@1 {
+  index: 5,
+  length: 1
+}
 
-$ fvi --no-read --write-format=compact 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => [e.problem, e.cause ?? @none] }'
-[#my.Oops@1{x:1},@none]
+$ flan --eval 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => [e.problem, e.cause ?? @none] }'
+[
+  #my.Oops@1 {
+    x: 1
+  },
+  @none
+]
 ```
 
 **The stack** is captured when an error is made, as JS does it: the frames
@@ -110,7 +118,7 @@ other pickle. [`core:errors`](../runtime/errors.md) has the functions which
 render these, `messageOf()` and `locationOf()`.
 
 ```
-$ fvi --no-read 'throw #my.Oops@1 { x: 1 }'
+$ flan --eval 'throw #my.Oops@1 { x: 1 }'
 program:1:1-25: #my.Oops@1{x:1}
 ```
 

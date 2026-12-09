@@ -77,10 +77,10 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   2
   [7,7]
 
-  $ fvi --no-read '#ident("two words")'
+  $ flan --eval '#ident("two words")'
   program:1:1-19: Unbound variable: `#ident("two words")`.
 
-  $ fvi --no-read '#ident(it)'
+  $ flan --eval '#ident(it)'
   program:1:8: Unexpected token `it`; expected a string.
   ```
 * A `literal` is any value written in the value syntax, of any type, with
@@ -350,8 +350,19 @@ expression operator is what may follow an expression to go on with it.
   `x[1...2]` is a syntax error at the `...`.
 
   ```
-  $ fvi --no-read --write-format=compact '[[10, 20, 30, 40][1..2], "abcdef"[2..!4], #0x[010203][1..], [1, 2, 3][..!2]]'
-  [[20,30],"cd",#0x[0203],[1,2]]
+  $ flan --eval '[[10, 20, 30, 40][1..2], "abcdef"[2..!4], #0x[010203][1..], [1, 2, 3][..!2]]'
+  [
+    [
+      20,
+      30
+    ],
+    "cd",
+    #0x[0203],
+    [
+      1,
+      2
+    ]
+  ]
   ```
 * `(arguments)` is a **call**: it calls the receiver. The arguments are a
   method's: zero or more, each an expression, an argument spread, or an optional
@@ -415,19 +426,20 @@ program:1:1-10: Cannot make an instance of class `Int` with `new`.
 
 ## Examples
 
-From `fvi`, which binds the variable `it` to each value read:
+From `flan`, and from `fvi`, which binds the variable `it` to each value
+read:
 
 ```
-$ fvi 'it[2]' <<<'["a", "b", "c", "d"]'
+$ flan --eval '["a", "b", "c", "d"][2]'
 "c"
 
-$ fvi 'it[@x]' <<<'{ x: 10.2, y: 56.7 }'
+$ flan --eval '{ x: 10.2, y: 56.7 }[@x]'
 10.2
 
-$ fvi 'it[1][@x][2]' <<<'[null, { x: [0, 10, 20] }]'
+$ flan --eval '[null, { x: [0, 10, 20] }][1][@x][2]'
 20
 
-$ fvi 'it.payload[@filled]' <<<'#Donut@2 { filled: false, coated: true }'
+$ flan --eval '#Donut@2 { filled: false, coated: true }.payload[@filled]'
 false
 
 $ fvi 'it.type; it.length' <<<'["a", "b"]'
@@ -453,7 +465,7 @@ A getter call or a bracket form applies to a literal as to any expression, and
 the variable `it` need not appear at all:
 
 ```
-$ fvi '[1, 2, 3].length' <<<'null'
+$ flan --eval '[1, 2, 3].length'
 3
 
 $ fvi '{ a: 1 }[@a]
@@ -463,7 +475,7 @@ it' <<<'"x"'
 4
 "x"
 
-$ fvi '#0x[0102].hash(@fid1)' <<<'null'
+$ flan --eval '#0x[0102].hash(@fid1)'
 #base64[fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 ```
 
@@ -484,16 +496,16 @@ $ fvi --no-read '(@sym).string; @sym.string'
 @sym.string
 ```
 
-Expressions in a literal make it a computed value, built from each value read:
+Expressions in a literal make it a computed value, built when it is evaluated:
 
 ```
-$ fvi '{ first: it[0], n: it.length }' <<<'[10, 20]'
+$ flan --eval 'const x = [10, 20]; => { first: x[0], n: x.length }'
 {
   first: 10,
   n: 2
 }
 
-$ fvi --no-read '[void * 2, [1, 2].length]'
+$ flan --eval '[void * 2, [1, 2].length]'
 [
   void * 2,
   2
@@ -504,14 +516,26 @@ Spread entries place an array's elements, or a record's properties, among the
 literal's own:
 
 ```
-$ fvi --write-format=compact '[...it[@a], 3, ...it[@a]]' <<<'{ a: [1, void] }'
-[1,void,3,1,void]
+$ flan --eval 'const x = { a: [1, void] }; => [...x[@a], 3, ...x[@a]]'
+[
+  1,
+  void,
+  3,
+  1,
+  void
+]
 
-$ fvi --write-format=compact '{ ...it, b: 3, c: void }' <<<'{ a: 1, b: 2, c: 3 }'
-{a:1,b:3}
+$ flan --eval '{ ...{ a: 1, b: 2, c: 3 }, b: 3, c: void }'
+{
+  a: 1,
+  b: 3
+}
 
-$ fvi --write-format=compact '#Pair@1 [...it, ...args]' <<<'[1, 2]'
-#Pair@1[1,2]
+$ flan --eval '#Pair@1 [...[1, 2], ...args]'
+#Pair@1 [
+  1,
+  2
+]
 ```
 
 ## Errors

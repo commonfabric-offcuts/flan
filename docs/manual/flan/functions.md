@@ -187,7 +187,7 @@ sign(7)
 @fromLoop
 @none
 
-$ fvi --no-read 'return 1'
+$ flan --eval 'return 1'
 program:1:1: Cannot use `return` outside a function.
 ```
 
@@ -207,7 +207,7 @@ late()'
 @out
 program:2:35-46: Cannot `break`: its block has finished.
 
-$ fvi --no-read 'while (true) { const stop = fn () { break @done }; stop() }'
+$ flan --eval 'while (true) { const stop = fn () { break @done }; stop() }'
 program:1:37: Cannot use `break` here: no loop encloses it in this function.
 ```
 
@@ -269,10 +269,10 @@ const start = 100
 [true,false]
 101
 
-$ fvi --no-read 'twice(2); fn twice(x) => x * 2'
+$ flan --eval 'twice(2); fn twice(x) => x * 2'
 program:1:1-5: Unbound variable: `twice`.
 
-$ fvi --no-read 'const f = 1; fn f() => 2'
+$ flan --eval 'const f = 1; fn f() => 2'
 program:1:17: Cannot declare `f` twice.
 ```
 

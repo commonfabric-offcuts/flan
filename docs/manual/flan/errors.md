@@ -57,8 +57,14 @@ reported uncaught by that message alone, as it always was, not at a place in
 the program; its stack's first frame is the call which raised it.
 
 ```
-$ fvi --no-read --write-format=compact 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem }'
-#core.problem.NotWellFormed@1{column:2,format:@fval1,line:1,message:"Expected a value.",path:"text"}
+$ flan --eval 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem }'
+#core.problem.NotWellFormed@1 {
+  column: 2,
+  format: @fval1,
+  line: 1,
+  message: "Expected a value.",
+  path: "text"
+}
 ```
 
 ### Tokens

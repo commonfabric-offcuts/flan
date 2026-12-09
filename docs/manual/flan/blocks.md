@@ -58,7 +58,7 @@ n
 printed
 [1,{a:2}]
 
-$ fvi --no-read '{ => 1; 2 }'
+$ flan --eval '{ => 1; 2 }'
 program:1:9: Cannot use a `=>` statement except as the last of a block.
 
 $ fvi --no-read '1; => 2'
@@ -155,7 +155,7 @@ if (false) { => 1 }
 @three
 [1,@int]
 
-$ fvi --no-read 'if (1) { => 2 }'
+$ flan --eval 'if (1) { => 2 }'
 program:1:5: If test must be a value of type `boolean`; got `int`.
 ```
 
@@ -293,7 +293,7 @@ while (true) {
 3
 4
 
-$ fvi --no-read 'continue'
+$ flan --eval 'continue'
 program:1:1: Cannot use `continue` outside a loop.
 ```
 
