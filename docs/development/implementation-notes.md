@@ -225,6 +225,21 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `core`, the data formats, and the `core:` sources); and `@this/flan-exec`'s
 `Vat` uses both.
 
+## User-defined classes and their metaclasses
+
+A class a program defines is a `FabricUserClass`, and so is its metaclass:
+the metaclass's instance variables are the class's static variables, its
+methods the static methods, and what makes its part of an object is what
+makes the class's static part. The class is the metaclass's one object, made
+by the code which makes any object of a class a program defines
+(`ClassExec`'s parts and flattened methods, `FabricUserObject`'s method
+tables and readiness). A JS object cannot be both a `FabricClass` and a
+`FabricUserObject`, so the class holds that object's state as a
+`FabricUserObject` of the metaclass, which it alone sees and which no
+program can reach: `this` in static code is the class, and the class finds
+its static methods, `super.<name>`'s, and its private static state there.
+The metaclasses of the built-in classes stay plain `FabricClass`es.
+
 ## Built-in objects' sequence numbers
 
 The manual says that the `iota`s of the built-in objects have negative

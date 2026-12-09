@@ -2,6 +2,14 @@ Changelog
 ==
 ## Unreleased
 
+* **A class's metaclass is a class of the kind a program defines**: the
+  metaclass of a class a program defines has the class's static variables
+  as its instance variables, its static methods as its methods, and its
+  static constructor as its constructor, and the class is made as that
+  metaclass's one object, by the same machinery as any object (its parts,
+  methods, and readiness). What a program sees is unchanged; the new
+  conformance file `userClasses-metaclassSurfaces.txt` pins it.
+
 * **A class is made as an object is, with a part of each class over it**:
   as the one instance of its metaclass, a class has a part of each class
   from the topmost one defined by a class statement down to its own, each

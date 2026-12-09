@@ -173,6 +173,15 @@ methods, the ones which [static methods](../flan/classes.md#static-methods)
 define for a class a program defines, are its metaclass's. A metaclass
 makes no instance with `new`: its one instance already exists.
 
+The metaclass of a class a program defines is a class of the same kind,
+defined by the class's text: its instance variables are the class's static
+variables, its methods the class's static methods, and its constructor the
+class's static constructor (see [class
+initialization](../flan/initialization.md#class-initialization)). The class
+is made as any object of a class a program defines is: its parts, its
+methods flattened from them, and its readiness, by the same rules (see
+[readiness](../flan/initialization.md#readiness)).
+
 Each built-in class's metaclass is a built-in object, the same in every
 vat, as its class is. A class a program defines has its metaclass made with
 it, whose `iota` takes the sequence number after the class's. An anonymous
