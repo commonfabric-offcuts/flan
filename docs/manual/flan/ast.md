@@ -311,7 +311,8 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
   instanceConstructor :: Any, instanceMethods? :: [...Any],
   finalMethods? :: [...Symbol], instanceFuncs? :: [...Any],
   staticVars? :: [...{
-    name :: Symbol, opt? :: true, mutable? :: true, doc? :: String }],
+    name :: Symbol, opt? :: true, mutable? :: true, memberClass? :: true,
+    doc? :: String }],
   staticConstructor :: Any, staticMethods? :: [...Any],
   staticFinalMethods? :: [...Symbol], staticFuncs? :: [...Any]
 }
@@ -337,14 +338,19 @@ class (an [identity-bearing object](../runtime/class.md), so it takes the next
 gives, and its
 [metaclass](../runtime/class.md#metaclasses) (taking the number after it,
 named `metaclass ` and then `name`), bound under `name` in the block. Once
-every definition of the block's `funcs` is bound, the class's static side is
-made: a scope inside the block's, in which `this` is bound to the class, each
-of `staticVars` to a variable of its own (the class's slot of it), and each of
-`staticFuncs` made as a block's `funcs` are; each of `staticMethods` made in
-that scope as a `Function` would be, bound to the class under its name; and,
-once every class of the `funcs` is that far, `staticConstructor` made in that
-scope and called with no arguments, class by class in the order of the
-`funcs`. The class's `op
+every definition of the block's `funcs` is bound, the class's parts are
+made, one of each class from the topmost one made by a class statement or
+expression down to this one (see [class
+initialization](./initialization.md#class-initialization)), each by that
+class: a scope inside the one that class's code runs in, in which `this` is
+bound to this class, each of that class's `staticVars` to a variable of its
+own (this class's slot of it), and each of its `staticFuncs` made as a
+block's `funcs` are; each of its `staticMethods` made in that scope as a
+`Function` would be; and this class's static methods are those of the parts,
+each name's from the part of the class nearest this one which defines it.
+Once every class of the `funcs` is that far, class by class in the order of
+the `funcs`, each part's class's `staticConstructor` is made in that part's
+scope and called with no arguments, from the topmost part down. The class's `op
 new` makes an object of it: a new object (taking the next `iota` sequence
 number, named `name` too); a scope inside the one its objects' code runs in,
 in which `this` is bound to the object (and `class` to the class), each
@@ -410,19 +416,22 @@ it, and for a class, the superclass's static method bound to the class.
   no class under it may define. Not present if there are none.
 * `instanceFuncs`: `Function`s, each with a `name`, the helper functions. Not
   present if there are none.
-* `staticVars`: the static variables, in order, each as in `instanceVars`. Not
+* `staticVars`: the static variables, in order, each as in `instanceVars`,
+  among them (marked `memberClass`) the static member classes' slots. Not
   present if there are none.
 * `staticConstructor`: a `Function` with no `name` and no `params`, the
   class's static initialization, which assigns each of `staticVars` (a
-  static variable's initializer is a `VarSet` of it there). Every class has
-  one; its `expr` is an empty `Block` if there is nothing to run.
+  static variable's initializer is a `VarSet` of it there, and a static
+  member class's making a `VarSet` of its slot whose `expr` is the `Class`,
+  under the same rules as a member class's in `instanceConstructor`). Every
+  class has one; its `expr` is an empty `Block` if there is nothing to
+  run.
 * `staticMethods`: `Function`s, each with a `name`, the static methods. Not
   present if there are none.
 * `staticFinalMethods`: the names of the `staticMethods` declared `final`.
   Not present if there are none.
-* `staticFuncs`: `Function`s and `Class`es, each with a `name`, the static
-  helper functions and the static member classes. Not present if there are
-  none.
+* `staticFuncs`: `Function`s, each with a `name`, the static helper
+  functions. Not present if there are none.
 
 A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also
@@ -661,10 +670,13 @@ its parameters, and no name of its own.
 `core.flan.ast.StaticRef@1`: a read of a class's private static state in its
 own code, as the parser writes `class.<name>` or `C.<name>` where it reaches
 that state rather than a method of the class object: the value of the static
-variable, or the static helper function, `name`, of the class `target`
-evaluates to. Reading a static variable before its initializer has run is an
-error. It stands only in the code of the class it refers to (see
-[`Class`](#class)).
+variable, or the static helper function, `name`, of the part (see
+[`Class`](#class)) of the class `target` evaluates to: the part of the class
+`this` is, in that class's static code; the part of the class of the object
+`this` is, in its instance code; and the class's own, in the code of a class
+inside it (where `this` is that class's). It stands only in the code of the
+class it refers to; which class that is follows the scope (a class inside it
+which declares the same name refers to itself).
 
 * `target`: a `VarRef` of `class`, or of the class's name.
 * `name`: the static variable's or static helper function's name.
@@ -1017,9 +1029,9 @@ methods and intrinsics each form calls.
   `opt`; its `instanceMethods` the `Function`s of its `public` members, each
   made as <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those
   of its `fn` members, in order. Its `staticVars`, `staticMethods`, and
-  `staticFuncs` are the same of its `static const`, `static public`, and
-  `static fn` members, and its `staticFuncs` also has its `static class`
-  members.
+  `staticFuncs` are the same of its `static const` and `static let`,
+  `static public`, and `static fn` members, and its `staticVars` also has a
+  slot (with `memberClass`) for each of its `static class` members.
   Its `superclass` is the expression after <code>extends</code>, or, with
   no `extends`, a `VarRef` of `Object` (with no span).
 

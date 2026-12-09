@@ -294,13 +294,15 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   assignment in the constructor, among the initializers in the text's
   order: `class Inner { ... }` in the body is as `const Inner = class Inner
   { ... }` would be, but under a member class's rules. A static member
-  class is a `Class` node in the class's `staticFuncs`, beside its static
-  helper functions. A method or static method declared `final` is an
+  class is likewise a slot among the static variables, and its making an
+  assignment in the static constructor, in the text's order. A method or static method declared `final` is an
   ordinary method, whose name is in the class's `finalMethods` or
   `staticFinalMethods`.
 * A class's static initialization, its static variables' initializers and
   its static blocks (`static { ... }`), is one function, the class's static
-  constructor, called once when the class is made: each initializer,
+  constructor, called when the class is made, and when each class under it
+  is, on that class's part (see [class
+  initialization](./initialization.md#class-initialization)): each initializer,
   <code>static const k = <i>expression</i></code>, is the assignment <code>k =
   <i>expression</i></code> there, and each static block the block it is, in the
   order of the class's text (see [static blocks](./classes.md#static-blocks)).

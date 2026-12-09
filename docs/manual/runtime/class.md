@@ -158,7 +158,12 @@ Class
 A subclass's metaclass is under its superclass's metaclass, as the
 subclass is under its superclass, so a subclass's class object has its
 superclass's static methods, those it defines replacing those of the same
-name.
+name. And as an object of a class has a part of each class over its own,
+a class a program defines, as the instance of its metaclass, has a part of
+each class over it defined by a program, each holding that class's static
+variables: a subclass has its own copies of its superclass's, made by the
+superclass's static constructor as the subclass is made (see [class
+initialization](../flan/initialization.md#class-initialization)).
 
 So a class is an instance of its metaclass, of the metaclasses above it,
 of `Class`, and of `Object` and `Any`, and of nothing else: `Int

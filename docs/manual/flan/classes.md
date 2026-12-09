@@ -458,14 +458,13 @@ const b = new Outer(2)
 
 A **static member class**, <code>static class <i>name</i> { ... }</code>, is
 to a static helper function what a member class is to a helper function: made
-with the class's static side, once for the class (and once for each subclass
-whose inherited static methods use it, as a static helper function is made
-for each such subclass), with the static variables and static helper
-functions in scope. The class's static code names it bare; the objects' code
-reaches it as `class.<name>` (see [class-side
-references](#class-side-references)). It is made before the class's static
-constructor runs, so what runs as it is made uses none of the class's
-static variables (see [static member
+by the class's static constructor, where the text has it, in each class's
+part of a class (see [class initialization](./initialization.md#class-initialization)),
+so each class has its own, with the static variables and static helper
+functions of that part in scope. The class's static code names it bare; the
+objects' code reaches it as `class.<name>` (see [class-side
+references](#class-side-references)). What runs as it is made is the static
+constructor's code (see [static member
 classes](./initialization.md#static-member-classes)).
 
 A member class's name, like a helper function's, is not another member's.
@@ -538,10 +537,12 @@ const o = Point.origin()
 A static variable is declared by a `static const` or a `static let` in the
 class's body, `static const x` or `static const ?x` (and likewise with
 `let`), with an optional initializer, <code>= <i>expression</i></code>. Its
-value is the class's, one for the class, and only the class's own code
-reads it: its static code by its bare name, and any of its code through a
-reference to the class (see [class-side
-references](#class-side-references)).
+value is the class's, and only the class's own code reads it: its static code
+by its bare name, and any of its code through a reference to the class (see
+[class-side references](#class-side-references)). A subclass has its own copy
+of each static variable of the classes over it, made by their static
+constructors; this differs, deliberately, from JavaScript and Java (see
+[class initialization](./initialization.md#class-initialization)).
 
 Every `static const` variable is assigned exactly once, when the class is
 made, by its initializer or by the [static blocks](#static-blocks), and
@@ -560,13 +561,15 @@ references](#class-side-references)).
 ### Static blocks
 
 A static block, <code>static { <i>statements</i> }</code>, is code which runs
-once, when the class is made, as a block does, with `this` the class. A class
+when the class is made (and when each class under it is), as a block does,
+with `this` the class being made. A class
 has any number of them. Each is a block of its own: what it declares is its own,
 and the next one does not see it.
 
-A class's **static constructor** is its static variables' initializers and
-its static blocks, in the order of the class's text, which runs once, when
-the class is made. When it runs, and what it may use, are on the
+A class's **static constructor** is its static variables' initializers, its
+static member classes, and its static blocks, in the order of the class's
+text, which runs when the class is made, and again for each class under it,
+on that class's own copies of the static variables. When it runs, and what it may use, are on the
 [initialization](./initialization.md#class-initialization) page.
 
 ```
@@ -687,6 +690,13 @@ best we know: its
 (_The Java Language Specification_, section 6.6.1) lets code anywhere
 within the body of the top-level class around a `private` member's
 declaration reach it, so that a nested class reads `Outer.PRIVATE_STATIC`.
+
+The state a class-side reference reaches is the referenced class's part of a
+class (see [class initialization](./initialization.md#class-initialization)):
+in the class's static code, the part of the class the code runs for (its
+`this`, a subclass's when an inherited static method or the static
+constructor runs for one); in its objects' code, the part of the object's
+class; and in the code of a class inside it, the class's own.
 
 ```
 $ flan --eval 'class Temperature {
@@ -868,13 +878,16 @@ which replace those of the same name: `Square.unit()` above calls `Shape`'s
 `unit`, with `this` `Square`. In its static code,
 <code>super.<i>name</i>(<i>args</i>)</code> calls the superclass's static
 method, with `this` unchanged. `super(...)` is the constructor's alone. A
-class's static variables and static helper functions are its own, as its
-other private members are. A subclass's static initialization runs when it
-is made, after its superclass's, which is made earlier.
+class's static variables and static helper functions are private to it, as
+its other private members are, and the subclass has its own copies of them,
+which the superclass's static code (its static constructor, run when the
+subclass is made, and its static methods, called on the subclass) uses; see
+[class initialization](./initialization.md#class-initialization).
 
 **References.** A [class-side reference](#class-side-references),
 `class.x`, is lexical: it reaches the class whose body it is written in,
-never a subclass. `this.class` is the object's class. Inside a subclass's
+never a subclass, and reads that class's part of the class the code runs
+for (in the objects' code, the object's class). `this.class` is the object's class. Inside a subclass's
 body, its superclass's name is no class-side reference, and
 <code><i>Superclass</i>.<i>x</i></code> is the getter call it is anywhere.
 <code><i>object</i> instanceof <i>class</i></code> is `true` of the object's
@@ -896,6 +909,9 @@ The metaclass of `Point` is named `metaclass Point`; its superclass is
 `Object`'s metaclass, `metaclass Object` (for a subclass, its superclass's
 metaclass); and it is of the class `Class`.
 `new` of a metaclass is an error, as its one instance already exists.
+As the instance of its metaclass, a class is made as an object is, with a
+part of each class over it holding that class's static state (see [class
+initialization](./initialization.md#class-initialization)).
 
 ```
 $ flan --eval 'import { Class } from core:base
@@ -971,7 +987,8 @@ class B extends A { const x; const y = 3; constructor(a, x) { super(a) } }
 ```
 
 A host renders a class with static variables the same way, with its static
-variables as its state: `#object(Point) { ORIGIN: ... }`.
+variables (those of each of its parts, from the topmost class's down) as
+its state: `#object(Point) { ORIGIN: ... }`.
 
 FVAL1 and FVJ1 write no object, and so none of a class's.
 
@@ -1200,15 +1217,6 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   static constructor (the functions made in it included) of code which
   reads the static variables, before every one is assigned on some path.
   Located at the use.
-* ``Cannot use static variable `<name>` as static member class `<class>` is
-  made: it is made before the class's static variables are assigned.`` (or
-  ``static helper function``, or ``static member class``) -- a use, in what
-  runs as a static member class is made (its superclass expression and its
-  static initialization), of the class's static variables, or of its
-  static helper functions or static member classes when it has static
-  variables (see [static member
-  classes](./initialization.md#static-member-classes)). Located at the
-  static member class.
 * ``Cannot use instance variable `<name>` in the class's static code.``,
   ``Cannot use helper function `<name>` in the class's static code.``
   (or ``member class``), ``Cannot use static variable `<name>` outside the

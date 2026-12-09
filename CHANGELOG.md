@@ -2,6 +2,26 @@ Changelog
 ==
 ## Unreleased
 
+* **A class is made as an object is, with a part of each class over it**:
+  as the one instance of its metaclass, a class has a part of each class
+  from the topmost one defined by a class statement down to its own, each
+  holding that class's static variables, static helper functions, and static
+  member classes. So a subclass has its own copies of the static variables
+  of the classes over it (where JavaScript and Java share one variable),
+  made by their static constructors, which run, from the topmost down, as
+  the subclass is made, with `this` the subclass; the class is ready when
+  the last returns. An inherited static method, and `super.<name>` in static
+  code, run in the subclass's part, and a class-side reference reads the
+  part of the class its code runs for (in the objects' code, the object's
+  class). State for a whole hierarchy goes outside the class. A static
+  member class is now made by the static constructor, in the text's order,
+  under its rules (``Cannot use static variable `<name>` as static member
+  class `<class>` is made: ...`` is gone); in the AST, it is a slot among
+  `staticVars` marked `memberClass`, assigned by the static constructor, and
+  `staticFuncs` holds functions only. Which class a `StaticRef` refers to is
+  now decided by the class it resolves to, not by its name, so a class
+  inside another with the same name reads its own state.
+
 * **A symbol's string is at most 1024 code points**: a rule of the data
   model, so of Flan, FVAL1, FVJ1, JSON, and JSONC alike, meant to keep symbols
   to names and keys (arbitrary text belongs in strings). Code points are
