@@ -41,15 +41,19 @@ a value as a program's AST ([below](#asts-from-data)).
 ## Spans
 
 Every node may have a field `span`, which says where in its source the text of
-the node is. It is a `record` of up to three fields, each of which may be left
+the node is. It is a record of up to three fields, each of which may be left
 out:
 
-* `path`: a `string`, the source's path as it was used when the source was
+```
+{ path? :: String, start? :: Int, length? :: Int }
+```
+
+* `path`: the source's path as it was used when the source was
   read, or, for a program with no file, the name that its syntax errors give
   it (for `fvi`, `program`).
-* `start`: an `int`, the node's first character, counted in code points from
+* `start`: the node's first character, counted in code points from
   the start of the source, starting at `0`.
-* `length`: an `int`, the number of code points the node's text takes.
+* `length`: the number of code points the node's text takes.
 
 A span with `start` and `length` locates the node's text exactly; one with
 `start` alone, its first character; and one with `path` alone, just its
@@ -96,25 +100,38 @@ it inherits, and whoever has the source finds the text there.
 ## Types
 
 Each type's payload has exactly the fields listed, and `span` if the node has
-one. A field's value is of the type given; where it is a node, it is one of
-the types named. An **expression** is an `Apply`, a `Block`, a `Call`, a
-`Function`, an `If`, an `Intrinsics`, an `IsVoid`, a `Literal`, a `Loop`, a
-`Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node which evaluates to
-a value (or, for some, to `void`, and for a `Throw`, to nothing). The others are a `VarDef` and a `VarSet`, each of which
-stands only in a block; a `Class`, which stands only in a block's `funcs`; an `Import`, which stands only in a `Program`; and a
-`Program`, which stands only at the root of a tree.
+one. Each type's entry starts with its **shape**: the node written as a pickle
+literal with each field given its type, as `field :: Type`, `?` after the name
+of a field which may be left out, and <code>[...<i>Type</i>]</code> for an
+array of <i>Type</i>s.
+`Any` in a shape stands for a node (and, in a `Literal`, for any value); which
+nodes a field may hold is in the field's description. The `span` field, which
+every node may have, is left out of the shapes. An **expression** is an `Apply`,
+a `Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a
+`Literal`, a `Loop`, a `Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node
+which evaluates to a value (or, for some, to `void`, and for a `Throw`, to
+nothing). The others are a `VarDef` and a `VarSet`, each of which stands only in
+a block; a `Class`, which stands only in a block's `funcs`; an `Import`, which
+stands only in a `Program`; and a `Program`, which stands only at the root of a
+tree.
 
 ### Apply
+
+```
+#core.flan.ast.Apply@1 {
+  target :: Any, name :: Symbol, args :: Any, keywords? :: Any
+}
+```
 
 `core.flan.ast.Apply@1`: a call of a method of a value, with its positional
 arguments given as one array, and its keyword arguments, if any, as one
 record.
 
 * `target`: an expression, whose value's method is called.
-* `name`: a `symbol`, the method's name.
+* `name`: the method's name.
 * `args`: an expression, whose value is the positional arguments: an
   `array` with no holes, whose elements are the arguments, in order.
-* `keywords`: optional; an expression, whose value is the keyword
+* `keywords`: an expression, whose value is the keyword
   arguments: a `record`, each of whose keys is a keyword, with its value.
 
 A method call or a call whose shape is decided only as it runs is an
@@ -171,6 +188,13 @@ with `name` `@"op ()"` is a call with spread arguments: `f(...xs)` calls
 
 ### Block
 
+```
+#core.flan.ast.Block@1 {
+  breaker? :: Symbol, vars? :: [...Any], funcs? :: [...Any],
+  statements :: [...Any], result? :: Any
+}
+```
+
 `core.flan.ast.Block@1`: a [block](./blocks.md#blocks), an expression made of
 definitions and statements, evaluated in a scope of its own, which produces
 its result's value, or `void` if it has none. The body of a program that
@@ -197,31 +221,33 @@ produces at once what that call gives it, a value or `void`; otherwise it
 produces what it otherwise would. A runtime error in the block is not
 caught. A block with no breaker makes none.
 
-* `breaker`: a `symbol`, the name the block's breaker is bound to, any
-  name. Not present if the block has no breaker. The syntax binds it under
-  the name <code>break <i>name</i></code>; the node itself binds whatever name
-  it holds.
-* `vars`: an `array` of `VarDef`s, in order. Not present if there are none.
-* `funcs`: an `array` of `Function`s, each with a `name`, and `Class`es, in
-  order. Not present if there are none. No name is bound twice among the
-  `VarDef`s, `Function`s, and `Class`es. Making a class from a `Class` here
-  is as making a function from a `Function`: each closes over the block's
-  scope with all of its names bound.
-* `statements`: an `array` of expressions and `VarSet`s, in order, possibly
-  none.
+* `breaker`: the name the block's breaker is bound to, any name. Not present if
+  the block has no breaker. The syntax binds it under the name <code>break
+  <i>name</i></code>; the node itself binds whatever name it holds.
+* `vars`: `VarDef`s, in order. Not present if there are none.
+* `funcs`: `Function`s, each with a `name`, and `Class`es, in order. Not present
+  if there are none. No name is bound twice among the `VarDef`s, `Function`s,
+  and `Class`es. Making a class from a `Class` here is as making a function from
+  a `Function`: each closes over the block's scope with all of its names bound.
+* `statements`: expressions and `VarSet`s, in order, possibly none.
 * `result`: an expression, the expression of the block's `=>` statement. Not
   present if the block has none.
 
 ### Call
 
+```
+#core.flan.ast.Call@1 {
+  target :: Any, name :: Symbol, args :: [...Any], keywords? :: [...Any]
+}
+```
+
 `core.flan.ast.Call@1`: a call of a method of a value.
 
 * `target`: an expression, whose value's method is called.
-* `name`: a `symbol`, the method's name.
-* `args`: an `array` of the positional arguments, in order, each an
-  expression.
-* `keywords`: optional; an `array` of the keyword arguments as pairs, in
-  the order written: each keyword, a `symbol`, followed by its expression,
+* `name`: the method's name.
+* `args`: the positional arguments, in order, each an expression.
+* `keywords`: the keyword arguments as pairs, in the order written: each
+  keyword, a `symbol`, followed by its expression,
   as [`.with()`](../data-model/record.md#methods) takes its arguments. An
   even number of elements, with no keyword twice. Not present if the call
   has none.
@@ -270,6 +296,18 @@ as [below](#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 
 ### Class
 
+```
+#core.flan.ast.Class@1 {
+  name :: Symbol, doc? :: String, final? :: true, superclass :: Any,
+  instanceVars? :: [...{ name :: Symbol, opt? :: true, doc? :: String }],
+  instanceConstructor :: Any, instanceMethods? :: [...Any],
+  instanceFuncs? :: [...Any],
+  staticVars? :: [...{ name :: Symbol, opt? :: true, doc? :: String }],
+  staticConstructor :: Any, staticMethods? :: [...Any],
+  staticFuncs? :: [...Any]
+}
+```
+
 `core.flan.ast.Class@1`: a [class statement](./classes.md), which stands only
 in a block's `funcs` (see [`Block`](#block)), and whose evaluation makes a new
 class (an [identity-bearing object](../runtime/class.md), so it takes the next
@@ -316,35 +354,33 @@ one every value has, `this`'s own; otherwise, for an object, the one the
 superclass's objects have, in the object's part of the class which defines
 it, and for a class, the superclass's static method bound to the class.
 
-* `name`: a `symbol`, the class's name.
-* `doc`: optional; a `string`, the text of the class statement's
+* `name`: the class's name.
+* `doc`: the text of the class statement's
   [doc comment](./doc-comments.md#doc-comments).
-* `final`: optional; the `boolean` `true`, for a class declared `final`;
-  not present otherwise.
+* `final`: `true`, for a class declared `final`; not present otherwise.
 * `superclass`: an expression, the superclass: for a class with no
   `extends`, a `VarRef` of `Object`.
-* `instanceVars`: an `array` of `record`s, the instance variables, in order,
-  each with `name`, a `symbol`; `opt`, absent or `true`, for one which may
-  hold `void` (`const ?x`); and optionally `doc`, a `string`. Not present if
-  there are none.
+* `instanceVars`: the instance variables, in order, each with its `name`;
+  `opt`, for one which may hold `void` (`const ?x`); and its `doc`, if any.
+  Not present if there are none.
 * `instanceConstructor`: a `Function` with no `name`, the constructor, which
   assigns each of `instanceVars` (an instance variable's initializer is a
   `VarSet` of it there), and calls `super(...)` exactly once on every path.
   Every class has one.
-* `instanceMethods`: an `array` of `Function`s, each with a `name`, the
-  public methods. Not present if there are none.
-* `instanceFuncs`: an `array` of `Function`s, each with a `name`, the helper
-  functions. Not present if there are none.
-* `staticVars`: an `array` of `record`s, the static variables, in order, each
-  as in `instanceVars`. Not present if there are none.
+* `instanceMethods`: `Function`s, each with a `name`, the public methods. Not
+  present if there are none.
+* `instanceFuncs`: `Function`s, each with a `name`, the helper functions. Not
+  present if there are none.
+* `staticVars`: the static variables, in order, each as in `instanceVars`. Not
+  present if there are none.
 * `staticConstructor`: a `Function` with no `name` and no `params`, the
   class's static initialization, which assigns each of `staticVars` (a
   static variable's initializer is a `VarSet` of it there). Every class has
   one; its `expr` is an empty `Block` if there is nothing to run.
-* `staticMethods`: an `array` of `Function`s, each with a `name`, the
-  static methods. Not present if there are none.
-* `staticFuncs`: an `array` of `Function`s, each with a `name`, the static
-  helper functions. Not present if there are none.
+* `staticMethods`: `Function`s, each with a `name`, the static methods. Not
+  present if there are none.
+* `staticFuncs`: `Function`s, each with a `name`, the static helper
+  functions. Not present if there are none.
 
 A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also
@@ -377,6 +413,16 @@ text (see [ASTs from data](#asts-from-data)).
 
 ### Function
 
+```
+#core.flan.ast.Function@1 {
+  name? :: Symbol,
+  params :: [...{
+    name :: Symbol, kind :: Symbol, key? :: Symbol, doc? :: String
+  }],
+  expr :: Any, doc? :: String
+}
+```
+
 `core.flan.ast.Function@1`: a [function](./functions.md#functions) expression,
 whose value is a new function (an
 [identity-bearing object](../runtime/function.md), so it takes the next
@@ -397,21 +443,24 @@ no `rest` parameter, is a runtime error, as is one with a keyword argument
 of no `key` among the parameters (with no `keywordRest` parameter), or
 without one which a `keyword` parameter takes.
 
-* `name`: optional; a `symbol`, the function's name.
-* `params`: an `array` of `record`s, each with `name`, a `symbol`, the name
-  the parameter binds; `kind`, `@required`, `@opt`, `@rest`,
-  `@keyword`, `@optKeyword`, or `@keywordRest`; for `@keyword` and
-  `@optKeyword` only, `key`, a `symbol`, the keyword; and, optionally,
-  `doc`, a `string`, the text of the parameter's
+* `name`: the function's name.
+* `params`: the parameters, each with `name`, the name the parameter binds;
+  `kind`, `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
+  `@keywordRest`; for `@keyword` and `@optKeyword` only, `key`, the keyword;
+  and, optionally, `doc`, the text of the parameter's
   [doc comment](./doc-comments.md#doc-comments). The `required` ones
   come first, then the `opt` ones, then at most one `rest`, then the keyword
   ones in any order, then at most one `keywordRest`; no two with the same
   `name`, and no two with the same `key`.
 * `expr`: an expression.
-* `doc`: optional; a `string`, the text of a function statement's
+* `doc`: the text of a function statement's
   [doc comment](./doc-comments.md#doc-comments).
 
 ### If
+
+```
+#core.flan.ast.If@1 { test :: Any, then :: Any, else? :: Any }
+```
 
 `core.flan.ast.If@1`: an [`if`](./blocks.md#if), which evaluates its test,
 which must produce a `boolean`, and then the branch the test chooses, and
@@ -428,6 +477,13 @@ The syntax gives a `Block` as each branch, or an `If` as the `else` (for
 
 ### Import
 
+```
+#core.flan.ast.Import@1 {
+  source :: String, namespace? :: Symbol,
+  bindings? :: [...{ key :: Symbol, name :: Symbol }]
+}
+```
+
 `core.flan.ast.Import@1`: an [import](./imports.md#imports), which binds
 each of its names, as a `const` would, to the value its source binds the
 name's key to. Which sources there are, and what each binds, is up to the
@@ -436,15 +492,15 @@ context which prepares the program for evaluation (see
 which is not there is an error when the program is prepared, before anything
 is evaluated. It stands only in a [`Program`](#program)'s `imports`.
 
-* `source`: a `string`, the source, <code><i>scheme</i>:<i>path</i></code>: the
+* `source`: the source, <code><i>scheme</i>:<i>path</i></code>: the
   scheme, an identifier; a `:`; and the path, an identifier or nothing.
-* `namespace`: a `symbol`, the namespace's name, for a namespace import
+* `namespace`: the namespace's name, for a namespace import
   (<code>import <i>namespace</i> from <i>source</i></code>). Not present for an
   import of names.
-* `bindings`: an `array` of `record`s, each with `key`, a `symbol`, the name
-  of the source's binding; and `name`, a `symbol`, the name it is bound to,
-  which may be any name. No two have the same `name`. There is at least one,
-  except in a namespace import, which has the field only if it has some.
+* `bindings`: each with `key`, the name of the source's binding, and `name`, the
+  name it is bound to, which may be any name. No two have the same `name`. There
+  is at least one, except in a namespace import, which has the field only if it
+  has some.
 
 A namespace import's bindings are its references': for each name of the
 source a program refers to as <code><i>namespace</i>.<i>name</i></code>, one
@@ -458,6 +514,10 @@ import's binding, at the first reference to it.
 
 ### Intrinsics
 
+```
+#core.flan.ast.Intrinsics@1(null)
+```
+
 `core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
 the [intrinsics object](../runtime/intrinsics.md), the target of the calls
 the comparison, arithmetic, bitwise, coercion, and instance-test operators,
@@ -466,6 +526,10 @@ expression in them parse to. See
 [below](#the-intrinsics-object).
 
 ### IsVoid
+
+```
+#core.flan.ast.IsVoid@1 { expr :: Any }
+```
 
 `core.flan.ast.IsVoid@1`: a test of whether an expression produces `void`,
 which evaluates `expr`, fully, and produces `true` if it produced
@@ -478,6 +542,10 @@ There is no syntax for an `IsVoid` alone: the
 [below](#from-text-to-nodes).
 
 ### Literal
+
+```
+#core.flan.ast.Literal@1 { value :: Any }
+```
 
 `core.flan.ast.Literal@1`: a value written as itself.
 
@@ -492,6 +560,10 @@ plain data: one of the field values described for the node's type, such as a
 
 ### Loop
 
+```
+#core.flan.ast.Loop@1 { expr :: Any }
+```
+
 `core.flan.ast.Loop@1`: a loop, which evaluates `expr` again and again,
 forever, and does nothing with what each evaluation produces. Only an
 escape ends it (or a runtime error, which it does not catch), so it is
@@ -504,6 +576,10 @@ There is no syntax for a `Loop` alone: a [`while`](./blocks.md#while) is
 made of one, as [below](#from-text-to-nodes).
 
 ### Program
+
+```
+#core.flan.ast.Program@1 { imports? :: [...Any], body :: Any, doc? :: String }
+```
 
 `core.flan.ast.Program@1`: a [program](./programs.md#programs), the root of
 the AST a program parses to, and never inside another node. It is not an
@@ -520,13 +596,17 @@ What the body is depends on how the program is run: the
 which is called with each value the program runs against (so its imports are
 around the function, found once for all of the values).
 
-* `imports`: an `array` of `Import`s, in order. Not present if there are
+* `imports`: `Import`s, in order. Not present if there are
   none. No name is bound twice among them.
 * `body`: an expression.
-* `doc`: optional; a `string`, the text of the file's
+* `doc`: the text of the file's
   [doc comment](./doc-comments.md#doc-comments).
 
 ### Throw
+
+```
+#core.flan.ast.Throw@1 { problem :: Any, keywords? :: Any }
+```
 
 `core.flan.ast.Throw@1`: a
 [`throw`](./try-and-throw.md#errors-as-values-try-and-throw),
@@ -544,6 +624,12 @@ the record's `cause` (an `Error`) and `stack` (an `array`) give the new
 
 ### Try
 
+```
+#core.flan.ast.Try@1 {
+  body :: Any, catchName? :: Symbol, handler? :: Any, finally? :: Any
+}
+```
+
 `core.flan.ast.Try@1`: a
 [`try`](./try-and-throw.md#errors-as-values-try-and-throw),
 which evaluates its `body` and produces what it produces; if the body throws
@@ -553,7 +639,7 @@ handler produces. The `finally` expression, if there is one, is evaluated on
 every way out, and what it produces goes nowhere. Breakers pass through.
 
 * `body`: an expression.
-* `catchName`: a `symbol`, the name the caught error is bound to in the
+* `catchName`: the name the caught error is bound to in the
   handler. Not present for a `catch` with no name, or with no `handler`.
 * `handler`: an expression. Not present if there is no `catch`.
 * `finally`: an expression. Not present if there is no `finally`. A `Try`
@@ -563,24 +649,30 @@ The syntax gives a `Block` as each part, but each may be any expression.
 
 ### VarDef
 
+```
+#core.flan.ast.VarDef@1 {
+  name :: Symbol, expr :: Any, mutable? :: true, opt? :: true, doc? :: String
+}
+```
+
 `core.flan.ast.VarDef@1`: a declaration, a
 [`const`](./declarations.md#const-declarations) or a
 [`let`](./declarations.md#let-declarations-and-assignments).
 
-* `name`: a `symbol`, the name declared, which may be any string.
+* `name`: the name declared, which may be any string.
 * `expr`: an expression, whose value the name is bound to.
-* `mutable`: absent, or the `boolean` `true` for a **mutable**
+* `mutable`: `true` for a **mutable**
   declaration, a `let`, which binds the name to a new variable holding the
   value, each time it is evaluated: a [`VarSet`](#varset) may later give
   the variable another value, which every reference to the name in its
   scope then produces, a function's included. Without it (a `const`), the
   binding never changes.
-* `opt`: absent, or the `boolean` `true` for an **optional**
+* `opt`: `true` for an **optional**
   declaration, where `expr` may produce `void`, which binds the name to
   `void`, as an omitted [optional parameter](./functions.md#functions) is
   bound: a reference to it then produces `void`. Without it, an `expr` which
   produces `void` is a runtime error.
-* `doc`: optional; a `string`, the text of the declaration's
+* `doc`: the text of the declaration's
   [doc comment](./doc-comments.md#doc-comments). An optional declaration is
   written
   <code>const ?<i>name</i> = <i>expression</i></code> or <code>let ?<i>name</i>
@@ -591,24 +683,32 @@ The syntax gives a `Block` as each part, but each may be any expression.
 
 ### VarRef
 
+```
+#core.flan.ast.VarRef@1 { name :: Symbol }
+```
+
 `core.flan.ast.VarRef@1`: a variable reference, written as a name or as
 <code>#ident("<i>name</i>")</code>.
 
-* `name`: a `symbol`, the name referred to, which may be any string.
+* `name`: the name referred to, which may be any string.
 
 ### VarSet
+
+```
+#core.flan.ast.VarSet@1 { name :: Symbol, expr :: Any, opt? :: true }
+```
 
 `core.flan.ast.VarSet@1`: an
 [assignment](./declarations.md#let-declarations-and-assignments). It is not an
 expression: it stands only as a statement of a block, and has no value.
 
-* `name`: a `symbol`, the name of the variable assigned, which may be any
+* `name`: the name of the variable assigned, which may be any
   string. It must be bound, where the assignment is evaluated, to the
   variable a mutable `VarDef` makes: a name bound otherwise, or not at all,
   is a [runtime error](./errors.md#runtime-errors). (The parser makes no
   such assignment.)
 * `expr`: an expression, whose value the variable is given.
-* `opt`: absent, or the `boolean` `true` for an **optional**
+* `opt`: `true` for an **optional**
   assignment, <code><i>name</i> = ?<i>operand</i></code>, where `expr` may
   produce `void`, which the variable is then given; the variable must be one
   declared optional. Without it, an `expr` which produces `void` is a runtime
@@ -621,11 +721,15 @@ second.
 
 ### VoidWrangler
 
+```
+#core.flan.ast.VoidWrangler@1 { operands :: [...Any] }
+```
+
 `core.flan.ast.VoidWrangler@1`: a
 [`void` wrangler](./operators.md#the-void-wrangler), two or more expressions
 with `??` between each and the next.
 
-* `operands`: an `array` of expressions, in order, at least two.
+* `operands`: expressions, in order, at least two.
 
 ## ASTs from data
 

@@ -135,13 +135,20 @@ of its own.
   standing alone is in italics (`_name_`). Error-message templates, whose
   text has backticks of its own, are still written in double backticks with
   `<angle>` metavariables.
-* A type requirement (a trial) is written `::` and then the class of the
-  values required, capitalized as the class is named: `index :: Int`,
-  `why? :: String` (`?` after the name for one which may be absent), and
-  `[...Symbol]` for an array of them. `::` reads as "such that", and is
-  distinct from the `:` of TypeScript and of Flan's own records and keyword
-  arguments. The runtime error catalog's generator writes its fields this
-  way.
+* Types are written as follows (a trial), with each class capitalized as it
+  is named, `Any` for any value, and <code>[...<i>Type</i>]</code> for an
+  array of <i>Type</i>s:
+  * Wherever a name or key is given a type, it is written `name :: Type`,
+    with `?` after the name for one which may be absent: `index :: Int`,
+    `why? :: String`. That covers parameters, and the fields of a record's,
+    a pickle's, or an AST node's shape, written as a literal of the value
+    with each field given its type: `{ name :: Symbol, version :: String }`,
+    `#core.flan.ast.If@1 { test :: Any, then :: Any, else? :: Any }`. `::`
+    reads as "such that", and is distinct from the `:` of TypeScript and of
+    Flan's own records and keyword arguments.
+  * A method's or function's result is written after its parameters, `) ::
+    Type`, and a rest parameter as an array: `.append(...items :: [...Any])
+    :: Array`. A getter is `.length :: Int`.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the
