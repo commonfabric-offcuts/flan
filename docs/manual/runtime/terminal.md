@@ -25,16 +25,16 @@ has. Its [class](./class.md), which `.class` yields, is `Terminal`.
 
 Besides [an object's](./object.md#methods):
 
-* `.isPresent` -- `true` if there is a controlling terminal, and `false` if
-  not. For `fvi` and `flan`, there is one when the device `/dev/tty` can be
-  opened, which is the first step of asking the terminal anything: a
+* `.isPresent :: Boolean` -- `true` if there is a controlling terminal, and
+  `false` if not. For `fvi` and `flan`, there is one when the device `/dev/tty`
+  can be opened, which is the first step of asking the terminal anything: a
   process started without one (by a service manager or `cron`, or in a new
-  session, as with `setsid`) has none, even if a standard stream is a
-  terminal. Whether a standard stream is a terminal is the stream's
-  [`.isTerminal`](./streams.md#getters). The answer is found the first time
-  it is read, and stays the same for the rest of the run.
-* `.queryBackground()` -- Asks the controlling terminal for its background
-  color, and gives it as a `string`, `"#rrggbb"`: `#` and two lowercase hex
+  session, as with `setsid`) has none, even if a standard stream is a terminal.
+  Whether a standard stream is a terminal is the stream's
+  [`.isTerminal`](./streams.md#getters). The answer is found the first time it
+  is read, and stays the same for the rest of the run.
+* `.queryBackground() :: String | void` -- Asks the controlling terminal for
+  its background color, and gives it as `"#rrggbb"`: `#` and two lowercase hex
   digits for each of red, green, and blue. It
   [produces `void`](../flan/evaluation.md#producing-void) if there is no answer:
   if there is no controlling terminal (`.isPresent` is `false`), if the

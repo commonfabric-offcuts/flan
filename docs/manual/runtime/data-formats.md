@@ -54,21 +54,22 @@ by name. A format is a [runtime value](./README.md#runtime-values) tagged
 
 Besides [a pickle's](../data-model/pickle.md#methods):
 
-* <code>.read(<i>stream</i>, <i>keyword</i>: <i>value</i>, ...)</code> -- Reads
-  the next value from an input stream, in the format, or `void` if the input has
-  none left. _stream_ must be an object of class `InputStream`. It takes
+* `.read(stream :: InputStream, split: ?split :: Symbol, toEnd: ?toEnd ::
+  Boolean) :: Any | void` -- Reads the next value from an input stream, in
+  the format, or `void` if the input has none left. It takes
   the [keyword arguments](../flan/functions.md#keyword-arguments)
   [below](#the-read-keyword-arguments), all optional. Each call reads one
   value; with `toEnd: true`, that value is the whole rest of the input.
   `flanCode` takes no keyword arguments, and always reads the whole rest of
   the input: see [reading Flan code](#reading-flan-code).
-* <code>.parse(<i>text</i>, path: <i>path</i>)</code> -- Parses a whole text as
-  exactly one value of the format, as a `read` with `toEnd: true` reads the rest
-  of a stream: see [parsing text](#parsing-text).
-* <code>.write(<i>stream</i>, <i>value</i>, <i>keyword</i>: <i>value</i>,
-  ...)</code> -- Prints a value to an output stream, in the format, and then a
-  newline, producing `void`. _stream_ must be an object of class
-  `OutputStream`. It takes the keyword arguments
+* `.parse(text :: String, path: ?path :: String) :: Any` -- Parses a whole text
+  as exactly one value of the format, as a `read` with `toEnd: true` reads the
+  rest of a stream: see [parsing text](#parsing-text).
+* `.write(stream :: OutputStream, value :: Any, layout: ?layout :: Symbol,
+  indent: ?indent :: Int, prefixed: ?prefixed :: Boolean, incrementalWrites:
+  ?incrementalWrites :: Boolean, palette: ?palette :: Record, width: ?width ::
+  Int | @none)` -- Prints a value to an output stream, in the format, and
+  then a newline, producing `void`. It takes the keyword arguments
   [below](#the-print-keyword-arguments), all optional, which may also ask
   for the value to be [styled](#the-style-keyword-arguments). A value which the format cannot write is
   the format's runtime error. The text of a value is made whole before any
@@ -393,7 +394,7 @@ The style keyword arguments are two more of `write`'s:
 
 * `palette? :: Record`: the palette. Without it, the host's palette for the
   stream, if it has one; else the output is plain.
-* `width? :: Any`: an `int`, 50 through 10000, or the symbol `@none`. Without
+* `width? :: Int | @none`: from 50 through 10000, or `@none`. Without
   it, the host's width for the stream, if it has one; else `@none`.
 
 In detail:

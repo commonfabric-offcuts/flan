@@ -136,59 +136,62 @@ value of type `blob` is of; `Blob` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@blob`, a `blob` has:
 
-* `[index]` -- Gets the byte at the given zero-based index, as an `int` in
-  the range 0 through 255. An index that is negative or at or beyond the length
-  is an error, and so is a key that is not an `int`.
-* `."op ?[]"(index)` -- Gets the byte at the given index, as `[index]`
-  does, or, where the index is negative or at or beyond the length,
+* `."op []"(index :: Int) :: Int` -- What the bracket form `[index]` calls: the
+  byte at the given zero-based index, in the range 0 through 255. An index that
+  is negative or at or beyond the length is an error, and so is a key that is
+  not an `int`.
+* `."op ?[]"(index :: Int) :: Int | void` -- Gets the byte at the given index,
+  as `[index]` does, or, where the index is negative or at or beyond the length,
   [produces `void`](../flan/evaluation.md#producing-void) rather than failing,
-  so
-  that `??` gives a default. A key that is not an `int` is still an error. A
-  bracket form calls it in place of `op []` where it stands in a position
-  which [accepts `void`](../flan/evaluation.md#producing-void) (as in
-  `it[i] ?? d`); it has no syntax of its own.
-* <code><i>value</i> as Array</code> -- The method `op as`, of one argument,
-  which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-  `as` calls, and a [spread](../flan/operators.md#spreads-and-as) of a blob
-  uses: given the class `Array`, the blob's bytes, in order, each an `int`, as
+  so that `??` gives a default. A key that is not an `int` is still an error. A
+  bracket form calls it in place of `op []` where it stands in a position which
+  [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`);
+  it has no syntax of its own.
+* `."op as"(class :: Class) :: Array | void` -- What the [coercion
+  operator](../flan/operators.md#the-coercion-operator-as) `as` calls
+  (<code><i>value</i> as Array</code>), and a
+  [spread](../flan/operators.md#spreads-and-as) of a blob uses: given the
+  class `Array`, the blob's bytes, in order, each an `int`, as
   `[i]` and `forEach` give them, so `#0x[01ff] as Array` is `[1, 255]`. Given
   anything else, `op as` produces `void`, which is no answer. (An array of
   bytes converts back with `as Blob`; see [`array`](./array.md#methods).)
-* `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
-  which the [slice
+* `."op [..]"(start :: Int, end? :: Int) :: Blob`, `."op [..!]"(start :: Int,
+  end? :: Int) :: Blob` -- What the [slice
   forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  call: make a blob of this one's bytes from index `start` through
-  `end`, `end` included (`..`) or not (`..!`). With the start alone (written
-  `[start..]` or `[start..!]`), the slice runs to the end. The start must be
-  a non-negative `int` and the end an `int` not less than the start (each
-  an error otherwise); see [slices](README.md#methods) for how the ends are
-  clamped. A slice of the whole value is the value itself.
-* `.endsWith(item)`, `.endsWithSeq(blob)` -- Whether this blob ends with the
-  given byte (an `int` from 0 to 255) or the bytes of the given blob, a
-  `boolean`. Every blob ends with `#0x[]`.
-* `.forEach(function)` -- Calls the function once for each byte, in order,
-  with two arguments: the index and the byte (both `int`s). It is a call
+  `[start..end]` and `[start..!end]` call: make a blob of this one's bytes from
+  index `start` through `end`, `end` included (`..`) or not (`..!`). With the
+  start alone (written `[start..]` or `[start..!]`), the slice runs to the end.
+  The start must be a non-negative `int` and the end an `int` not less than the
+  start (each an error otherwise); see [slices](README.md#methods) for how the
+  ends are clamped. A slice of the whole value is the value itself.
+* `.endsWith(item :: Int) :: Boolean`, `.endsWithSeq(blob :: Blob) ::
+  Boolean` -- Whether this blob ends with the given byte (from 0 to 255) or
+  the bytes of the given blob. Every blob ends with `#0x[]`.
+* `.forEach(function :: Function)` -- Calls the function once for each byte, in
+  order, with two arguments: the index and the byte (both `int`s). It is a call
   like any other, as with an [array](array.md#methods)'s `forEach`, and it
   [produces `void`](../flan/evaluation.md#producing-void).
-* `.keys()` -- Makes an array of this blob's indices, `0` through one less
-  than the length, as `int`s.
-* `.locate(item)`, `.locateLast(item)`, `.locateSeq(blob)`,
-  `.locateLastSeq(blob)` -- The index of the first or the last place the
+* `.keys() :: [...Int]` -- Makes an array of this blob's indices, `0`
+  through one less than the length.
+* `.locate(item :: Int, from: ?from :: Int) :: Int | void`, `.locateLast(item
+  :: Int, from: ?from :: Int) :: Int | void`, `.locateSeq(blob :: Blob, from:
+  ?from :: Int) :: Int | void`, `.locateLastSeq(blob :: Blob, from: ?from ::
+  Int) :: Int | void` -- The index of the first or the last place the
   given byte (an `int` from 0 to 255), or the bytes of the given blob, occur
   in this one; or, where there is none, `void`. Each takes the keyword
   argument `from:`, where the search starts. These are the
   [search methods](README.md#methods) of the array-like types, whose
   overview gives `from:` and the edge cases. A byte argument that is not an
   `int` in that range, and a sequence that is not a `blob`, are errors.
-* `.map(function)` -- Makes a blob of the results of calling the function as
-  `forEach` does, each result in its byte's place. Each result must be an
-  `int` from 0 to 255; `void` and anything else are errors. Where every
-  result is the byte it was called with, the result is this blob itself.
-* `.length` -- Gets the length in bytes.
-* `.size` -- Also gets the length in bytes (the same as `.length`).
-* `.startsWith(item)`, `.startsWithSeq(blob)` -- Whether this blob starts
-  with the given byte or the bytes of the given blob, as `endsWith` and
-  `endsWithSeq` ask of its end.
+* `.map(function :: Function) :: Blob` -- Makes a blob of the results of calling
+  the function as `forEach` does, each result in its byte's place. Each result
+  must be an `int` from 0 to 255; `void` and anything else are errors. Where
+  every result is the byte it was called with, the result is this blob itself.
+* `.length :: Int` -- Gets the length in bytes.
+* `.size :: Int` -- Also gets the length in bytes (the same as `.length`).
+* `.startsWith(item :: Int) :: Boolean`, `.startsWithSeq(blob :: Blob) ::
+  Boolean` -- Whether this blob starts with the given byte or the bytes of the
+  given blob, as `endsWith` and `endsWithSeq` ask of its end.
 
 ```
 $ fvi 'it[1]' <<<'#0x[00ff10]'

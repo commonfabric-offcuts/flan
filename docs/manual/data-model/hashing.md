@@ -20,7 +20,7 @@ $ fvi 'it.hash(@fid1)' <<<'{ a: 1, b: "two" }'
 
 One method exposes hashing, and every type supports it:
 
-* <code>.hash(<i>algorithm</i>)</code> -- Computes the value's hash with the
+* `.hash(algorithm :: Symbol) :: Hash` -- Computes the value's hash with the
   named algorithm, a
   [method
   call](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)

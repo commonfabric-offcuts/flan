@@ -40,11 +40,12 @@ where the function is described. A call may produce
 
 Besides [an object's](./object.md#methods):
 
-* <code>(<i>arguments</i>)</code> -- Calls the function with the arguments, and
-  yields its result. It takes as many arguments as the function does, and the
-  keyword arguments it does. As with any call, the arguments may include spreads
-  (`f(...xs)` calls `f` with the elements of `xs`),
-  [`?`-marked arguments](../flan/evaluation.md#producing-void), and
+* `."op ()"(...arguments :: [...Any]) :: Any` -- What a call
+  (<code><i>function</i>(<i>arguments</i>)</code>) calls: calls the function
+  with the arguments, and yields its result. It takes as many arguments as the
+  function does, and the keyword arguments it does. As with any call, the
+  arguments may include spreads (`f(...xs)` calls `f` with the elements of
+  `xs`), [`?`-marked arguments](../flan/evaluation.md#producing-void), and
   [keyword arguments](../flan/functions.md#keyword-arguments) (`f(1, k: 2)`),
   keyword spreads included (`f(1, ...: opts)`).
 

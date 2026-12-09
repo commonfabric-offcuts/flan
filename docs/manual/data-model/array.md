@@ -190,42 +190,44 @@ value of type `array` is of; `Array` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 an array's `.type` is `@array`, an array has:
 
-* `[index]` -- Gets the element at the given zero-based index. An index that is
+* `."op []"(index :: Int) :: Any` -- What the bracket form `[index]` calls:
+  the element at the given zero-based index. An index that is
   negative, at or beyond the length, or at a hole is an error, and so is a key
   that is not an `int`.
-* `."op ?[]"(index :: Int) :: Any` -- Gets the element at the given index, as
-  `[index]` does, or, where there is none (the index is negative, at or beyond
-  the length, or at a hole), [produces
+* `."op ?[]"(index :: Int) :: Any | void` -- Gets the element at the given
+  index, as `[index]` does, or, where there is none (the index is negative, at
+  or beyond the length, or at a hole), [produces
   `void`](../flan/evaluation.md#producing-void) rather than failing, so that
   `??` gives a default. A key that is not an `int` is still an error. A bracket
   form calls it in place of `op []` where it stands in a position which [accepts
   `void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`); it has no
   syntax of its own.
-* <code><i>value</i> as String</code>, <code><i>value</i> as Blob</code>,
-  <code><i>value</i> as Record</code> -- The method `op as`, of one argument,
-  which the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-  `as` calls: given the class `String`, the elements, every one a one-code-point
-  `string`, joined (`["a", "😀"] as String` is `"a😀"`); given the class `Blob`,
-  the elements, every one an `int` from 0 through 255, as bytes; given the
-  class `Record`, a record of the elements' properties, every element a record
-  of exactly the two properties `key`, a `symbol`, and `value`, no two with
-  the same key (`[{ key: @a, value: 1 }] as Record` is `{ a: 1 }`). The
-  conversions are exact: an element which does not fit, a hole included, is
-  a runtime error saying which and why (``Cannot convert an `array` to
-  `blob`: element 1 is not an `int` from 0 to 255.``). Given anything else,
-  `op as` produces `void`, which is no answer. A
-  [record spread](../flan/operators.md#spreads-and-as) of an array uses
-  `as Record`: `{ ...pairs }`. (The reverses are `string`'s, `blob`'s,
-  and `record`'s `as Array`.)
-* `[start..end]`, `[start..!end]` -- The methods `op [..]` and `op [..!]`,
-  which the [slice
+* `."op as"(class :: Class) :: String | Blob | Record | void` -- What the
+  [coercion operator](../flan/operators.md#the-coercion-operator-as) `as` calls
+  (<code><i>value</i> as String</code>, <code><i>value</i> as Blob</code>,
+  <code><i>value</i> as Record</code>): given the class `String`, the elements,
+  every one a one-code-point `string`, joined (`["a", "😀"] as String` is
+  `"a😀"`); given the class `Blob`, the elements, every one an `int` from 0
+  through 255, as bytes; given the class `Record`, a record of the elements'
+  properties, every element a record of exactly the two properties `key`, a
+  `symbol`, and `value`, no two with the same key (`[{ key: @a, value: 1 }] as
+  Record` is `{ a: 1 }`). The conversions are exact: an element which does not
+  fit, a hole included, is a runtime error saying which and why (``Cannot
+  convert an `array` to `blob`: element 1 is not an `int` from 0 to 255.``).
+  Given anything else, `op as` produces `void`, which is no answer. A [record
+  spread](../flan/operators.md#spreads-and-as) of an array uses `as Record`: `{
+  ...pairs }`. (The reverses are `string`'s, `blob`'s, and `record`'s `as
+  Array`.)
+* `."op [..]"(start :: Int, end? :: Int) :: Array`, `."op [..!]"(start :: Int,
+  end? :: Int) :: Array` -- What the [slice
   forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  call: make a array of this one's elements and holes (a hole stays a hole, renumbered from `0`) from index `start` through
-  `end`, `end` included (`..`) or not (`..!`). With the start alone (written
-  `[start..]` or `[start..!]`), the slice runs to the end. The start must be
-  a non-negative `int` and the end an `int` not less than the start (each
-  an error otherwise); see [slices](README.md#methods) for how the ends are
-  clamped. A slice of the whole value is the value itself.
+  `[start..end]` and `[start..!end]` call: make an array of this one's elements
+  and holes (a hole stays a hole, renumbered from `0`) from index `start`
+  through `end`, `end` included (`..`) or not (`..!`). With the start alone
+  (written `[start..]` or `[start..!]`), the slice runs to the end. The start
+  must be a non-negative `int` and the end an `int` not less than the start
+  (each an error otherwise); see [slices](README.md#methods) for how the ends
+  are clamped. A slice of the whole value is the value itself.
 * `.length :: Int` -- Gets the length, which includes holes.
 * `.size :: Int` -- Gets the count of elements, which _does not_ include holes.
 * `.append(...items :: [...Any]) :: Array` -- Makes an array of this one's
@@ -258,9 +260,10 @@ an array's `.type` is `@array`, an array has:
   nothing the function does can change what is visited.)
 * `.keys() :: [...Int]` -- Makes an array of the indices of this one's
   elements, in order; holes are skipped.
-* `.locate(item :: Any, from: ?from :: Int) :: Int`, `.locateLast(item ::
-  Any, from: ?from :: Int) :: Int`, `.locateSeq(array :: Array, from: ?from ::
-  Int) :: Int`, `.locateLastSeq(array :: Array, from: ?from :: Int) :: Int` --
+* `.locate(item :: Any, from: ?from :: Int) :: Int | void`, `.locateLast(item
+  :: Any, from: ?from :: Int) :: Int | void`, `.locateSeq(array :: Array,
+  from: ?from :: Int) :: Int | void`, `.locateLastSeq(array :: Array, from:
+  ?from :: Int) :: Int | void` --
   The index of the first or the last element
   equal to the given value, or of the first or the last place the elements
   of the given array (which may not have holes) occur in this one, in order

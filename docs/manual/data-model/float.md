@@ -168,41 +168,43 @@ value of type `float` is of; `Float` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@float`, a `float` has:
 
-* <code>+<i>value</i></code>, <code><i>value</i> + <i>other</i></code> -- The
-  method `op +`. With no argument, which the [prefix
-  operator](../flan/operators.md#prefix-operators) `+` calls: the value itself.
-  With one, which the [arithmetic
-  operator](../flan/operators.md#arithmetic-operators) `+` calls: the sum.
-* <code>-<i>value</i></code>, <code><i>value</i> - <i>other</i></code> -- The
-  method `op -`. With no argument, which the [prefix
-  operator](../flan/operators.md#prefix-operators) `-` calls: the negation of
+* `."op +"(other? :: Float) :: Float` -- With no argument, which the [prefix
+  operator](../flan/operators.md#prefix-operators) `+` calls
+  (<code>+<i>value</i></code>): the value itself. With one, which the
+  [arithmetic operator](../flan/operators.md#arithmetic-operators) `+` calls
+  (<code><i>value</i> + <i>other</i></code>): the sum.
+* `."op -"(other? :: Float) :: Float` -- With no argument, which the [prefix
+  operator](../flan/operators.md#prefix-operators) `-` calls
+  (<code>-<i>value</i></code>): the negation of
   the value, as IEEE 754 defines it, which changes the sign and nothing else. So
   `0.` and `-0.` are each the other's negation, as are `infinity` and
-  `-infinity`, and the negation of `nan` is `nan`. With one argument: the
-  difference.
-* <code><i>value</i> &#42; <i>other</i></code>, <code><i>value</i> /
-  <i>other</i></code>, <code><i>value</i> % <i>other</i></code>,
-  <code><i>value</i> &#42;&#42; <i>other</i></code> -- The methods `op *`, `op
-  /`, `op %`, and `op **`, which the arithmetic operators call: the product, the
+  `-infinity`, and the negation of `nan` is `nan`. With one argument
+  (<code><i>value</i> - <i>other</i></code>): the difference.
+* `."op *"(other :: Float) :: Float`, `."op /"(other :: Float) :: Float`,
+  `."op %"(other :: Float) :: Float`, `."op **"(other :: Float) :: Float` --
+  What the arithmetic operators call (<code><i>value</i> &#42;
+  <i>other</i></code>, <code><i>value</i> / <i>other</i></code>,
+  <code><i>value</i> % <i>other</i></code>, <code><i>value</i> &#42;&#42;
+  <i>other</i></code>): the product, the
   quotient, the remainder (as JS's `%` gives it: with the value's sign, `nan`
   for a divisor of zero or an infinite value, and the value itself for an
   infinite divisor, so `5.5 % 2.` is `1.5` and `-5.5 % 2.` is `-1.5`), and the
   power.
-* `.floor()`, `.ceil()`, `.round()`, `.trunc()` -- The whole number at or
-  below the value, at or above it, nearest to it, and toward zero from it,
-  each a `float`, as JS's `Math.floor()` and so on give them. `.round()`
-  takes a value halfway between two whole numbers to the greater (so
+* `.floor() :: Float`, `.ceil() :: Float`, `.round() :: Float`, `.trunc() ::
+  Float` -- The whole number at or below the value, at or above it, nearest to
+  it, and toward zero from it, as JS's `Math.floor()` and so on give them.
+  `.round()` takes a value halfway between two whole numbers to the greater (so
   `2.5` gives `3.` and `-2.5` gives `-2.`). `nan` and the infinities are
   themselves, and a zero result keeps the value's sign (`(-0.4).round()` is
   `-0.`).
-* <code><i>value</i> as Int</code> -- The method `op as`, of one argument, which
-  the [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
-  calls: given the class `Int`, the value as an `int`, exactly, so `4.0 as Int` is
-  `4` and `-0. as Int` is `0`. A value which is not finite (`nan` and the
-  infinities), or not integral, is a runtime error (``Cannot convert a
-  `float` to `int`: it is not integral.``), so a lossy conversion is
-  spelled out: `(2.7).round() as Int` is `3`. Given anything else, `op as`
-  produces `void`, which is no answer (see the coercion operator).
+* `."op as"(class :: Class) :: Int | void` -- What the [coercion
+  operator](../flan/operators.md#the-coercion-operator-as) `as` calls
+  (<code><i>value</i> as Int</code>): given the class `Int`, the value as an
+  `int`, exactly, so `4.0 as Int` is `4` and `-0. as Int` is `0`. A value which
+  is not finite (`nan` and the infinities), or not integral, is a runtime error
+  (``Cannot convert a `float` to `int`: it is not integral.``), so a lossy
+  conversion is spelled out: `(2.7).round() as Int` is `3`. Given anything else,
+  `op as` produces `void`, which is no answer (see the coercion operator).
 
 The other operand of `op +` and the rest must be a `float`. The arithmetic
 is IEEE 754's, as JS's is: nothing is an error, so dividing by zero gives

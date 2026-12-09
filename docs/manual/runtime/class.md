@@ -98,12 +98,11 @@ $ fvi --no-read --write-format=debug:compact '[(1).class, "a".class, {}.class, #
 
 A class has what every object has, and:
 
-* `.name` -- The class's name, a [`symbol`](../data-model/symbol.md):
+* `.name :: Symbol` -- The class's name, a [`symbol`](../data-model/symbol.md):
   `@Function`, `@Int`, and so on.
-* `.superclass` -- The class's superclass, or `void` for `Any`.
-* <code>."op instanceof from"(<i>value</i>)</code> -- Whether the value's class
-  is this class or a class under it, a [`boolean`](../data-model/boolean.md):
-  the class's side of the
+* `.superclass :: Class | void` -- The class's superclass, or `void` for `Any`.
+* `."op instanceof from"(value :: Any) :: Boolean` -- Whether the value's
+  class is this class or a class under it: the class's side of the
   [instance-test
   operator](../flan/operators.md#the-instance-test-operator-instanceof),
   <code><i>value</i> instanceof <i>class</i></code>, which calls it, and which

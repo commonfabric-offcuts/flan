@@ -36,8 +36,9 @@ every value of type `boolean` is of; `Boolean` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@boolean`, a `boolean` has:
 
-* <code>!<i>value</i></code> -- The method `op !`, which the
-  [prefix operator](../flan/operators.md#prefix-operators) `!` calls: the
+* `."op !"() :: Boolean` -- What the [prefix
+  operator](../flan/operators.md#prefix-operators) `!` calls
+  (<code>!<i>value</i></code>): the
   logical "not" of the value, `false` for `true` and `true` for `false`.
 
 ```

@@ -73,10 +73,10 @@ calls are; throwing one already made does not.
 
 ## Getters
 
-* `.problem`: the problem, a pickle.
-* `.stack`: the frames, an `array` of records. It is made the first time it
+* `.problem :: Pickle`: the problem.
+* `.stack :: [...Record]`: the frames. It is made the first time it
   is read, and is the same value each time after.
-* `.cause`: the error this one wraps, or `void`.
+* `.cause :: Error | void`: the error this one wraps, or `void`.
 
 And those every object has (see [objects](./object.md)): `.class`, which is
 `Error`, and `.iota`.

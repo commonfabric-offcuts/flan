@@ -193,9 +193,9 @@ value of type `quant` is of; `Quant` is under `Value`.
 Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@quant`, a `quant` has:
 
-* `.unit` -- Gets the unit, as a [`symbol`](symbol.md) whose string is the
-  unit's name; `.unit.string` gets that name as a string.
-* `.value` -- Gets the value, an `int` or a `float`.
+* `.unit :: Symbol` -- Gets the unit, as a [`symbol`](symbol.md) whose string is
+  the unit's name; `.unit.string` gets that name as a string.
+* `.value :: Int | Float` -- Gets the value.
 
 ```
 $ fvi --write-format=compact 'it.type; it.unit; it.value' <<<'#quant[durationNsec: 123123456]'

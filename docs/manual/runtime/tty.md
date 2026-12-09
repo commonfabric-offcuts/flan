@@ -60,21 +60,21 @@ of those from one of these.
 
 ## What it holds
 
-* `defaultPalettes` -- A record
-  with the keys `light` and `dark`, each a palette record, `fvi`'s
+* `defaultPalettes :: { light :: Record, dark :: Record }` -- A record of
+  two palette records, `fvi`'s
   [default palettes](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
   for that color mode, colors per depth included.
-* <code>resolvePalette(<i>palette</i>, <i>depth</i>)</code> -- The palette
-  record _palette_ with each color, the `color` and the `background` of each
-  style record, replaced by the one color it is at _depth_, as `fvi`
-  [resolves](../fvi/fvi-tty.md#colors) its palette's colors before printing.
-  _depth_ is one of `@ansi16`, `@xterm256`, and `@rgb`, the depths of the
-  `--tty` option's `color`. Everything else in the record is kept as it is,
-  a `null` in place of a color or a style record included. A color given at
-  the depth is that color; one not given there is derived from the most
-  precise one given, by the xterm tables upward and the nearest color
-  downward.
-* <code>overlayPalette(<i>palette</i>, <i>overrides</i>)</code> -- The palette
+* `resolvePalette(palette :: Record, depth :: @ansi16 | @xterm256 | @rgb) ::
+  Record` -- The palette record _palette_ with each color, the `color` and the
+  `background` of each style record, replaced by the one color it is at _depth_,
+  as `fvi` [resolves](../fvi/fvi-tty.md#colors) its palette's colors before
+  printing. _depth_ is one of the depths of the `--tty` option's `color`.
+  Everything else in the record is kept as it is, a `null` in place of a color
+  or a style record included. A color given at the depth is that color; one not
+  given there is derived from the most precise one given, by the xterm tables
+  upward and the nearest color downward.
+* `overlayPalette(palette :: Record, overrides :: Record) :: Record` -- The
+  palette
   record _overrides_ laid over the palette record _palette_, as `fvi` lays its
   [`paletteOverrides`](../fvi/fvi-tty.md#palette-overrides) over its default
   palette: name by name and property by property. For each name the
@@ -87,7 +87,7 @@ of those from one of these.
   gives what resolving each and then laying over would. Either record may
   have colors per depth. `fvi`'s per-mode form of overrides, `{ light, dark
   }`, is not taken here: the caller picks the half for its mode.
-* <code>modeOf(<i>color</i>)</code> -- `@light` if _color_ suits a light
+* `modeOf(color :: Any) :: @light | @dark` -- `@light` if _color_ suits a light
   terminal background, and `@dark` if a dark one, as `fvi` judges the background
   color a terminal reports: `@light` when the luma, `0.299 R + 0.587 G + 0.114
   B` on components 0 to 255 (computed exactly), is at least 128. _color_ is a
