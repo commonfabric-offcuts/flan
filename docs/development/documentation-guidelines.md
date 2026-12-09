@@ -21,6 +21,10 @@ govern documentation as much as code.
   the manual or a tree's README states is not an omission.
 * The [coding guidelines](./coding-guidelines/README.md) and this page are the
   authority on how the project is written.
+* Where a mechanism follows another language or system, the manual page
+  describing that mechanism says so, with a citation. The manual's
+  top-level References only names the languages Flan takes direction from,
+  without per-language details.
 
 ## Live documentation
 

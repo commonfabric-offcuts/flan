@@ -52,27 +52,13 @@ Contents:
 ## References
 
 Flan takes design direction and inspiration from a number of languages,
-among them JavaScript, Smalltalk, Scheme, Erlang, Java, TypeScript,
-Haskell, Perl, and CoffeeScript. Where a particular mechanism follows one
-of them, the page describing it says so.
+among them CoffeeScript, Erlang, Haskell, Java, JavaScript, Perl, Scheme,
+Smalltalk, and TypeScript.
 
-More than an inspiration, the E language and the object-capability model
-it embodies are the foundation of Flan and the runtime around it:
-
-* The [E language](http://www.erights.org/), a language for secure
-  distributed computing: the [vat](./runtime/README.md#vats), a single
-  thread of control together with the objects it hosts; named exits, which
-  Flan's [named blocks and `break`](./flan/blocks.md#named-blocks-and-break)
-  follow (both cited where they are described); and broken references,
-  each carrying a *problem* which says why it broke, which Flan's [errors
-  as values](./flan/errors.md#errors-as-values) echo.
-* The object-capability model, as set out in Mark S. Miller's PhD thesis,
-  [_Robust Composition: Towards a Unified Approach to Access Control and
-  Concurrency
-  Control_](https://papers.agoric.com/papers/robust-composition/abstract)
-  (Johns Hopkins University, 2006), which also presents E: authority comes
-  only from the capabilities a program is given, so a program can act on the
-  world only through what it imports from [`cap:`](./runtime/imports.md#cap),
-  and a vat can resolve only the imports it is handed.
-* The motto above, "Death before confusion!", comes from the same
-  community.
+More than an inspiration, the [E language](http://www.erights.org/) and the
+object-capability model it embodies, as set out in Mark S. Miller's PhD
+thesis, [_Robust Composition: Towards a Unified Approach to Access Control
+and Concurrency
+Control_](https://papers.agoric.com/papers/robust-composition/abstract)
+(Johns Hopkins University, 2006), are the foundation of Flan and the
+runtime around it. The motto above comes from the same community.
