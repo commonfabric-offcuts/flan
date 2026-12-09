@@ -184,6 +184,14 @@ export class LanguageParser extends LanguageValueParser {
   #functionStatements = new WeakSet();
 
   /**
+   * @type {Set<string>} The names the text has written as
+   * `#ident("<name>")` so far: the only way a text can write a name the
+   * parser makes up (each has a space in it), so the names a made-up one
+   * avoids (see {@link #freshName}).
+   */
+  #identNames = new Set();
+
+  /**
    * @type {number} How many forms which nest an expression of their own in
    * a list enclose the text being parsed: a block's body, a function's
    * body, the value of a `break` or a `return`, and a prefix operator's
@@ -3138,29 +3146,8 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const classSpan    = this.#spanOf(first.position);
-    /** @type {?Set<string>} */
-    let used = null;
-    // Every name the class's text uses, which no name the parser makes up
-    // for its constructor may be (see {@link #freshName}). Gathered only if
-    // one is made up.
-    const usedNames = () => {
-      if (used === null) {
-        used = new Set([...vars, ...staticVars].map((v) => v.name));
-
-        for (const n of [construct, ...varInit, ...methods, ...funcs,
-          ...staticInit, ...staticMeth, ...staticFns]) {
-          if (n !== null) {
-            for (const usedName of FreeVariables.namesUsedIn(n)) {
-              used.add(usedName);
-            }
-          }
-        }
-      }
-
-      return used;
-    };
     const instanceCtor = this.#instanceConstructorOf(construct, vars,
-      varInit, varSpan, classSpan, usedNames);
+      varInit, varSpan, classSpan);
     const staticCtor   = FunctionNode.of(null, [],
       Block.of(staticInit, null, (staticInit.length === 0) ? null : staticSpan),
       (staticInit.length === 0) ? null : staticSpan);
@@ -3201,12 +3188,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {Array<*>} varInit The initializers, each an assignment.
    * @param {*} varSpan The span of the initializers, if any.
    * @param {*} classSpan The span of the class statement.
-   * @param {() => Set<string>} usedNames Gets every name the class's text
-   *   uses, which no name made up here may be.
    * @returns {FlanFunction} The constructor.
    */
-  #instanceConstructorOf(construct, vars, varInit, varSpan, classSpan,
-      usedNames) {
+  #instanceConstructorOf(construct, vars, varInit, varSpan, classSpan) {
     const inits    = (/** @type {Array<*>} */ sets, /** @type {*} */ body,
         /** @type {*} */ span) =>
       (((sets.length === 0) && (varInit.length === 0))
@@ -3215,9 +3199,9 @@ export class LanguageParser extends LanguageValueParser {
 
     if (construct === null) {
       const argsName     = LanguageParser.#freshName(
-        LanguageParser.#PASS_ARGS_NAME, usedNames());
+        LanguageParser.#PASS_ARGS_NAME, this.#identNames);
       const keywordsName = LanguageParser.#freshName(
-        LanguageParser.#PASS_KEYWORDS_NAME, usedNames());
+        LanguageParser.#PASS_KEYWORDS_NAME, this.#identNames);
       const pass         = SuperConstruct.of(VarRef.of(argsName, null), null,
         VarRef.of(keywordsName, null));
       const body         = Block.of([pass], null, null);
@@ -3251,7 +3235,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const renamed = LanguageParser.#freshName(
-        `${LanguageParser.#PARAM_PREFIX}${p.name}`, usedNames());
+        `${LanguageParser.#PARAM_PREFIX}${p.name}`, this.#identNames);
 
       sets.push(VarSet.of(p.name, VarRef.of(renamed, null), null, opt));
 
@@ -4221,6 +4205,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_expectPunctuation(')');
+    this.#identNames.add(nameToken.value);
 
     return this.#referenceOf(nameToken.value, hash.position, hash);
   }
@@ -4831,7 +4816,8 @@ export class LanguageParser extends LanguageValueParser {
    * an array of its operand's value, or an empty array if the operand
    * produces `void`, evaluating the operand once. That is a block which binds
    * the operand's value, which may be `void`, with an optional declaration
-   * (see `VarDef`) of a name no identifier can write, and produces `[]` or
+   * (see `VarDef`) of a name the text does not write (`opt value`, see
+   * {@link #freshName}), and produces `[]` or
    * `[<name>]` by an `If` on an `IsVoid` of it:
    *
    * ```
@@ -4848,7 +4834,9 @@ export class LanguageParser extends LanguageValueParser {
    */
   #optArrayOf(item) {
     const { span } = item;
-    const name     = LanguageParser.#OPT_VALUE_NAME;
+    const name     =
+      LanguageParser.#freshName(LanguageParser.#OPT_VALUE_NAME,
+        this.#identNames);
 
     return Block.of(
       [],
@@ -5383,10 +5371,11 @@ export class LanguageParser extends LanguageValueParser {
   static #PRESENCE_METHOD = 'op !';
 
   /**
-   * @type {string} The name an optional argument's or element's value is
-   * bound to in the block it desugars to (see {@link #optArrayOf}): not
-   * an identifier, so no variable written as one is shadowed. (An optional
-   * entry of a literal is an optional argument of a call of `with`.)
+   * @type {string} The base of the name an optional argument's or
+   * element's value is bound to in the block it desugars to (see {@link
+   * #optArrayOf}), made into a name the text does not write (see {@link
+   * #freshName}). (An optional entry of a literal is an optional argument of
+   * a call of `with`.)
    */
   static #OPT_VALUE_NAME = 'opt value';
 
@@ -5771,14 +5760,15 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Makes up a name for a node the parser writes in (a renamed parameter, a
-   * constructor's rest parameters): the given base, or the base and a
-   * number (`new args 2`), the first which is not among the names a text
-   * uses. A name made up of words no identifier is would still be one
-   * `#ident(...)` can write, so the names in use are what decide. The name
-   * is added to them.
+   * constructor's rest parameters, an optional argument's value): the given
+   * base, or the base and a number (`new args 2`), the first which is not
+   * among the names the text writes as `#ident("<name>")`. Every made-up
+   * name has a space in it, so no identifier is one, and `#ident(...)` is
+   * the only way a text could name one; avoiding those names, the made-up
+   * one neither hides nor is hidden by one the text has.
    *
    * @param {string} base The base.
-   * @param {Set<string>} used The names in use.
+   * @param {ReadonlySet<string>} used The names written as `#ident(...)`.
    * @returns {string} The name.
    */
   static #freshName(base, used) {
@@ -5787,8 +5777,6 @@ export class LanguageParser extends LanguageValueParser {
     for (let i = 2; used.has(name); i++) {
       name = `${base} ${i}`;
     }
-
-    used.add(name);
 
     return name;
   }

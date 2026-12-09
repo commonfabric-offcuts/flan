@@ -160,8 +160,9 @@ from its `(` through its `)`:
 An [optional argument](./expressions.md#expressions), `?` and an operand, is,
 as an item, the spread of an array of the operand's value, or of no
 elements, which is a `Block` that binds the operand's value with an
-optional [`VarDef`](#vardef) of the name `opt value` (which no
-identifier can write) and produces, by an `If` on an `IsVoid` of it, an
+optional [`VarDef`](#vardef) of the name `opt value` (or, if the text
+writes that name as `#ident("opt value")`, `opt value 2`, and so on, as for
+the names below) and produces, by an `If` on an `IsVoid` of it, an
 empty array or an array of it. So `f(a, ?b)` is `f` with `args`
 `intrinsics.array(a).concat(Block { statements: [VarDef { name:
 @"opt value", expr: b, opt: true }], result: If { test: IsVoid {
@@ -998,11 +999,12 @@ methods and intrinsics each form calls.
   are a rest parameter and a keyword rest parameter, and its `expr` (after the
   initializers' `VarSet`s, as above) is a `Block` whose one statement is the
   `SuperConstruct` with references to those as its `args` and `keywords`: it passes all of `new`'s arguments to `super(...)`. The
-  parser makes up the names of these parameters, and of a renamed one, as
-  names the class's text does not use (written or declared anywhere in it,
-  `#ident(...)` included): `new args`, `new keywords`, and <code>param
-  <i>name</i></code>, or, if the text uses one, the same followed by a space
-  and the first number from 2 which makes it unused (`new args 2`). Its
+  parser makes up the names of these parameters, and of a renamed one:
+  `new args`, `new keywords`, and <code>param <i>name</i></code>. Each has a
+  space in it, so only `#ident(...)` can write it; where the text writes one
+  that way, the made-up name is the same followed by a space and the first
+  number from 2 which the text does not write (`new args 2`), so that none
+  hides or is hidden by a name of the text. Its
   `staticConstructor` is a `Function` with no `name` and no `params` whose
   `expr` is a `Block` of, in the order of the text, a `VarSet` of each static
   variable with an initializer (with `opt` for <code>static const

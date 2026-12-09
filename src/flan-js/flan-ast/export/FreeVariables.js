@@ -1,6 +1,5 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
-import { AstWalk } from '#p/AstWalk';
 import { Class } from '#x/Class';
 import { VarRef } from '#x/VarRef';
 
@@ -392,77 +391,6 @@ export class FreeVariables {
     return (variables.size === 0)
       ? FreeVariables.#NO_VARIABLES
       : Object.freeze([...variables.values()]);
-  }
-
-  /**
-   * Gets every name a parsed program or expression (or any node of one)
-   * uses, free or not: the names of its references and assignments, and
-   * those it declares (variables, functions, classes and their members,
-   * parameters, breakers, catch names), in nested functions and classes
-   * too. A name the parser makes up for a node it writes in (a renamed
-   * parameter, say) is one not among these, so that it neither hides nor is
-   * hidden by one the text has.
-   *
-   * @param {FlanNode} node The node.
-   * @returns {Set<string>} The names.
-   */
-  static namesUsedIn(node) {
-    /** @type {Set<string>} */
-    const names = new Set();
-    const add   = (/** @type {*} */ name) => {
-      if (typeof name === 'string') {
-        names.add(name);
-      }
-    };
-
-    AstWalk.firstOf(node, null, null, null, (/** @type {*} */ n) => {
-      switch (n.kind) {
-        case 'varRef':
-        case 'varSet': {
-          add(n.name);
-          break;
-        }
-
-        case 'block': {
-          add(n.breaker);
-
-          for (const v of n.vars) {
-            add(v.name);
-          }
-
-          break;
-        }
-
-        case 'function': {
-          add(n.name);
-
-          for (const p of n.params) {
-            add(p.name);
-          }
-
-          break;
-        }
-
-        case 'class': {
-          add(n.name);
-
-          for (const v of [...n.instanceVars, ...n.staticVars]) {
-            add(v.name);
-          }
-
-          break;
-        }
-
-        case 'try': {
-          add(n.catchName);
-          break;
-        }
-      }
-
-      return null;
-    });
-
-    return names;
   }
 
   /**

@@ -73,3 +73,18 @@ stderr:
 program:1:15-22: Function `f` takes 1 argument; got 0.
 --
 exit 1
+
+#
+# The name an optional argument's value is bound to in the block it
+# desugars to (`opt value`) is one the text does not write: where the text
+# writes `#ident("opt value")`, the block's name is `opt value 2`, and the
+# text's name means what it says.
+#
+
+$ flan --eval 'const #ident("opt value") = 5; => [1, ?#ident("opt value"), ?(fn () => #ident("opt value"))()]' | tr -d ' \n'
+[1,5,5]
+-- no-newline
+
+$ flan --debug-ast --eval '=> [?#ident("opt value")]' | grep -c '"opt value 2"'
+3
+--

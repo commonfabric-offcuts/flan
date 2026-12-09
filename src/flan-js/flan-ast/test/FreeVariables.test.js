@@ -77,30 +77,3 @@ describe('occurrencesOf()', () => {
       .toThrow(FlanArgError);
   });
 });
-
-describe('namesUsedIn()', () => {
-  test('gives free and declared names alike, in nested functions too', () => {
-    const program = FlanParser.parseTopLevelProgram(
-      'const a = 1; fn f(p) { let q = p; q = r; => #ident("s t") }; '
-        + 'try { 1 } catch (e) { 2 }',
-      'test');
-
-    const names   = FreeVariables.namesUsedIn(program);
-
-    // The names the parser writes in for its own desugarings are among them
-    // too; these are the text's.
-    for (const name of ['a', 'e', 'f', 'p', 'q', 'r', 's t']) {
-      expect(names.has(name)).toBe(true);
-    }
-  });
-
-  test('gives a class\'s name and its members\' names', () => {
-    const program = FlanParser.parseTopLevelProgram(
-      'class P { const x; static const k = 1; constructor(x) {} }', 'test');
-    const names   = FreeVariables.namesUsedIn(program);
-
-    for (const name of ['P', 'x', 'k', 'Object']) {
-      expect(names.has(name)).toBe(true);
-    }
-  });
-});

@@ -35,11 +35,14 @@ Changelog
   ``Cannot assign with `?` to `x`: it is declared without `?`, so it may
   not hold `void`.``, as in text; ``Cannot bind instance variable `x` to an
   optional parameter: declare it `const ?x`.`` is now the parser's alone.
-* **Names the parser makes up for a class's constructor are unused ones**:
-  the renamed parameters and the rest parameters of a constructor the text
-  does not have (`new args`, `new keywords`) are chosen from the names the
-  class's text does not use, `#ident(...)` included, adding a number where
-  needed (`new args 2`), so none hides or is hidden by a name of the text.
+* **Names the parser makes up are ones the text does not write**: the
+  renamed parameters, the rest parameters of a constructor the text does
+  not have (`new args`, `new keywords`), and an optional argument's value
+  (`opt value`) are each the base name, or, where the text writes that name
+  as `#ident("...")` (the only way it can, each having a space), the base
+  and a number (`new args 2`), so none hides or is hidden by a name of the
+  text. The emit function's `emit result` is unchanged: reaching it as
+  `#ident("emit result")` is documented.
 
 * **The root class is `Any`, renamed from `Base`**: `Any.name` is `@Any`,
   its metaclass `metaclass Any`, and the universal prelude and `core:base`
