@@ -434,169 +434,286 @@ first operand's method of the same name (`a + b` calls `op +`), as Flan's
 [desugaring](../flan/desugaring.md) states.
 
 Each type's page lists the methods its type has, each in the form a program
-writes, and a method the type does not have is a runtime error. A method
-means the same wherever it applies:
+writes, and a method the type does not have is a runtime error. Each method
+entry gives the method's signature in the manual's type notation, with an
+operator's or a bracket form's method headed by its name in words and called
+by its method name, as `."op []"(index :: Int)`.
 
-* `."op []"(key :: Any) :: Any`, which the bracket form `[key]` calls, gets
-  an element or property by key or index:
-  a record's by its key, a `symbol` (or a `string` naming it), and an
-  array's, a string's, or a `blob`'s by a zero-based index, an `int`. A key
-  or index that does not exist is an error, and so is one of the wrong type.
-* `."op ?[]"(key :: Any) :: Any | void`, the method a bracket form calls in
-  place of `op []`
-  where it stands in a position which
-  [accepts `void`](../flan/evaluation.md#producing-void) (as in `it[k] ?? d`),
-  gets what `[key]` does, from the same types, except that where the key or
-  index does not exist, it [produces
-  `void`](../flan/evaluation.md#producing-void)
-  rather than failing. A key of the wrong type is still the error it is for
-  `[key]`. It has no syntax of its own: an AST, or a method call by name,
-  names it directly.
-* `.length :: Int`, the method `get length`, is the length of a value whose
-  elements have a defined order: an array, a string, or a `blob`.
-* `.size :: Int`, the method `get size`, is the count of elements in a value
-  that has a variable number of them, ordered or not: a record, an array, a
-  string, or a `blob`.
-* `.with(...pairs :: [...Any]) :: Record | Array`, `.without(...keys ::
-  [...Any]) :: Record | Array`, and `.overlay(...others :: [...Any]) ::
-  Record | Array` make a changed copy of a record or an array: `with`
-  sets each key or index given (in pairs, a later pair winning) to its
-  value, `without` takes each away (a record's property; an array's element,
-  leaving a hole), and `overlay` lays each argument's properties or elements
-  over the value's, in order. Each takes any number of arguments, none
-  included. An array's `with` and `without` lengthen it, with holes, to reach
-  an index at or beyond its length, and an array's `overlay` is as long as
-  the longest of the arrays. A `with` of exactly one argument, a key alone, is
-  that key paired with no value, which means what the type gives an absent
-  value: nothing laid, for a record, so the record is unchanged; and a hole,
-  for an array, as `without` makes. (An optional entry of a literal is a
-  `with` of the entry's key or index and its value, `?` and all, so that one
-  whose value produces `void` is such a `with`.)
-* `.keys() :: [...Symbol] | [...Int]` and `.forEach(function :: Function)`
-  visit a record's properties, or the
-  elements of an array, a string, or a `blob` (the array-like types), in
-  order: a record's by its keys' names, the others' by index, an array's
-  skipping holes. Each element is what `[key]` gives for its key or index.
-  `keys` makes an array of the keys (`symbol`s) or indices (`int`s), and
-  `forEach` calls the function with two arguments, each key or index and
-  its value, producing `void`.
-* `.map(function :: Function) :: Record | Array | String | Blob` calls the
-  function as `forEach` does, and makes a value
-  of the same type of the results, each in its key's or index's place.
-  What a result of `void` means is the type's: a record leaves the key out,
-  and an array makes a hole (a hole of the original stays one); for a string
-  or a `blob` it is an error, as is a result not of the type's element (a
-  one-code-point string; an `int` from 0 to 255). Where every result is the
-  element it was called with, the result is the value itself.
-* `.filter(function :: Function) :: Record | Array`, on a record or an array
-  only, calls the function as
-  `forEach` does and keeps the entries for which it yields `true`, which
-  must be a `boolean` (anything else, `void` included, is an error): a
-  record keeps their keys, and an array is made of them in order, with no
-  holes, so that indices are renumbered. Where nothing is left out (and an
-  array has no holes), the result is the value itself.
-* The search methods, on the array-like types (arrays, strings, and
-  `blob`s), are named for the cross of where a search starts and what it
-  looks for: `.locate(item)` and `.locateLast(item)` look for one element,
-  and `.locateSeq(seq)` and `.locateLastSeq(seq)` for a run of elements (a
-  value of the same type); `.startsWith(item)`, `.endsWith(item)`,
-  `.startsWithSeq(seq)`, and `.endsWithSeq(seq)` ask the like at either end,
-  yielding a `boolean`. An item is an element as `[index]` gives it: any
-  value for an array, a one-code-point string for a string, an `int` from 0
-  to 255 for a `blob` (anything else is an error for the last two). The
-  `locate` methods yield the index where the element or run starts, or
-  `void` where there is none (unlike JavaScript's `-1`), so that `??` gives
-  a default and `?` makes a test: `s.locateSeq(t)?` is whether `s` holds
-  `t`. Elements are compared by the data model's [equality](#equality),
-  which is never an error, values of different types being simply
-  unequal. A hole matches nothing, so a run is never found across one, and
-  a run to look for may not have one. Each `locate` method takes the
-  keyword argument `from:`, an `int`: a forward one (`locate`, `locateSeq`)
-  finds the first match starting at or after it, and a backward one
-  (`locateLast`, `locateLastSeq`) the last match starting at or before it.
-  `from` may not be negative (an error), and one past the length is the
-  length; without it the forward search starts at `0` and the backward one
-  at the length. An empty run occurs at every index from `0` through the
-  length, so it is found at `from` (or `0` forward, or the length
-  backward), and every value starts and ends with it.
-* The slice forms, on the array-like types, `[start..end]` and
-  `[start..!end]`, call the methods `op [..]` and `op [..!]`, which make a
-  value of the receiver's type of its elements (code points, bytes) from
-  index `start` through `end`, `end` included with `op [..]` and not with
-  `op [..!]`; with the start alone, a slice runs to the end. The start must
-  be a non-negative `int`, and the end an `int` not less than the start
-  (each an error otherwise). Both ends are clamped to the length: an end
-  past the last index takes the rest of the value, and a start at or past
-  the length takes nothing, so the result is empty. A slice of the whole
-  value is the value itself. Written with no start (`[..end]`), a slice
-  starts at `0`.
-* `.tag` and `.payload` are the parts of a pickle, and the other types
-  that have parts get them through getters named for the parts (a `hash`'s
-  `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s
-  `.string`).
+### Methods several types share
 
-Each of them but `op ?[]` and `forEach` yields a value, so one can always be
-followed by another; `op ?[]` may produce `void`, which takes `??` or `?`
-first, and `forEach` always produces `void`.
+A method means the same wherever it applies. Each of these but `op ?[]` and
+`forEach` yields a value, so one can always be followed by another; `op ?[]`
+may produce `void`, which takes `??` or `?` first, and `forEach` always
+produces `void`. The types that have parts get them through getters named for
+the parts: a pickle's `.tag` and `.payload`, a `hash`'s `.tag` and `.blob`, a
+`quant`'s `.unit` and `.value`, and a `symbol`'s `.string`.
+
+#### Index
+
+```
+."op []"(key :: Any) :: Any
+```
+
+What the bracket form `[key]` calls: an element or property by key or index,
+a record's by its key, a `symbol` (or a `string` naming it), and an array's,
+a string's, or a `blob`'s by a zero-based index, an `int`. A key or index that
+does not exist is an error, and so is one of the wrong type.
+
+#### Optional index
+
+```
+."op ?[]"(key :: Any) :: Any | void
+```
+
+What `[key]` gives, from the same types, except that where the key or index
+does not exist, it [produces `void`](../flan/evaluation.md#producing-void)
+rather than failing. A key of the wrong type is still the error it is for
+`[key]`. A bracket form calls it in place of `op []` where it stands in a
+position which [accepts `void`](../flan/evaluation.md#producing-void) (as in
+`it[k] ?? d`). It has no syntax of its own: an AST, or a method call by name,
+names it directly.
+
+#### `.length`
+
+```
+.length :: Int
+```
+
+The method `get length`: the length of a value whose elements have a defined
+order, an array, a string, or a `blob`.
+
+#### `.size`
+
+```
+.size :: Int
+```
+
+The method `get size`: the count of elements in a value that has a variable
+number of them, ordered or not, a record, an array, a string, or a `blob`.
+
+#### `.with()`
+
+```
+.with(...pairs :: [...Any]) :: Record | Array
+```
+
+A copy of a record or an array with each key or index given (in pairs, a
+later pair winning) set to its value. It takes any number of arguments, none
+included. An array's `with` lengthens it, with holes, to reach an index at or
+beyond its length. A `with` of exactly one argument, a key alone, is that key
+paired with no value, which means what the type gives an absent value:
+nothing laid, for a record, so the record is unchanged; and a hole, for an
+array, as `without` makes. (An optional entry of a literal is a `with` of the
+entry's key or index and its value, `?` and all, so that one whose value
+produces `void` is such a `with`.)
+
+#### `.without()`
+
+```
+.without(...keys :: [...Any]) :: Record | Array
+```
+
+A copy of a record or an array with each key or index given taken away: a
+record's property, or an array's element, leaving a hole. It takes any number
+of arguments, none included. An array's `without` lengthens it, with holes, to
+reach an index at or beyond its length.
+
+#### `.overlay()`
+
+```
+.overlay(...others :: [...Any]) :: Record | Array
+```
+
+A copy of a record or an array with each argument's properties or elements
+laid over the value's, in order. It takes any number of arguments, none
+included. An array's `overlay` is as long as the longest of the arrays.
+
+#### `.keys()`
+
+```
+.keys() :: [...Symbol] | [...Int]
+```
+
+An array of a record's keys (`symbol`s), in order of their names, or of the
+indices (`int`s) of the elements of an array, a string, or a `blob` (the
+array-like types), in order, an array's skipping holes.
+
+#### `.forEach()`
+
+```
+.forEach(function :: Function)
+```
+
+Visits a record's properties, in order of their keys' names, or the elements
+of an array-like value, in order of index, an array's skipping holes, calling
+the function with two arguments, each key or index and its value (what
+`[key]` gives for it). It produces `void`.
+
+#### `.map()`
+
+```
+.map(function :: Function) :: Record | Array | String | Blob
+```
+
+Calls the function as `forEach` does, and makes a value of the same type of
+the results, each in its key's or index's place. What a result of `void`
+means is the type's: a record leaves the key out, and an array makes a hole
+(a hole of the original stays one); for a string or a `blob` it is an error,
+as is a result not of the type's element (a one-code-point string; an `int`
+from 0 to 255). Where every result is the element it was called with, the
+result is the value itself.
+
+#### `.filter()`
+
+```
+.filter(function :: Function) :: Record | Array
+```
+
+On a record or an array only: calls the function as `forEach` does and keeps
+the entries for which it yields `true`, which must be a `boolean` (anything
+else, `void` included, is an error). A record keeps their keys, and an array
+is made of them in order, with no holes, so that indices are renumbered. Where
+nothing is left out (and an array has no holes), the result is the value
+itself.
+
+### The search methods
+
+The search methods, on the array-like types (arrays, strings, and `blob`s),
+are named for the cross of where a search starts and what it looks for:
+`.locate(item)` and `.locateLast(item)` look for one element, and
+`.locateSeq(seq)` and `.locateLastSeq(seq)` for a run of elements (a value of
+the same type); `.startsWith(item)`, `.endsWith(item)`, `.startsWithSeq(seq)`,
+and `.endsWithSeq(seq)` ask the like at either end, yielding a `boolean`. An
+item is an element as `[index]` gives it: any value for an array, a
+one-code-point string for a string, an `int` from 0 to 255 for a `blob`
+(anything else is an error for the last two). The `locate` methods yield the
+index where the element or run starts, or `void` where there is none (unlike
+JavaScript's `-1`), so that `??` gives a default and `?` makes a test:
+`s.locateSeq(t)?` is whether `s` holds `t`. Elements are compared by the data
+model's [equality](#equality), which is never an error, values of different
+types being simply unequal. A hole matches nothing, so a run is never found
+across one, and a run to look for may not have one.
+
+Each `locate` method takes the keyword argument `from:`, an `int`: a forward
+one (`locate`, `locateSeq`) finds the first match starting at or after it,
+and a backward one (`locateLast`, `locateLastSeq`) the last match starting at
+or before it. `from` may not be negative (an error), and one past the length
+is the length; without it the forward search starts at `0` and the backward
+one at the length. An empty run occurs at every index from `0` through the
+length, so it is found at `from` (or `0` forward, or the length backward),
+and every value starts and ends with it.
+
+### Slices
+
+The slice forms, on the array-like types, `[start..end]` and `[start..!end]`,
+call the methods `op [..]` and `op [..!]`, which make a value of the
+receiver's type of its elements (code points, bytes) from index `start`
+through `end`, `end` included with `op [..]` and not with `op [..!]`; with
+the start alone, a slice runs to the end. The start must be a non-negative
+`int`, and the end an `int` not less than the start (each an error
+otherwise). Both ends are clamped to the length: an end past the last index
+takes the rest of the value, and a start at or past the length takes
+nothing, so the result is empty. A slice of the whole value is the value
+itself. Written with no start (`[..end]`), a slice starts at `0`.
 
 ### Universal methods
 
-Every type has these seven:
+Every type has these seven. The methods `op ==` and `op <=>` of an array, a
+record, or a pickle compare each pair of parts as the methods `op :==:` and
+`op :<=>:` do; those of a `quant` compare its value by the value's own method
+of the same name.
 
-* `.type :: Symbol` -- The method `get type`: the name of the value's type, as a
-  [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
-  `@hash`, `@pickle`, `@int`, `@null`, `@quant`, `@record`, `@string`,
-  `@symbol`, or `@undefined`; or, for the
-  [runtime](../runtime/README.md)'s values beyond the data model, `@iota`
-  for an [`iota`](../runtime/iota.md) and `@object` for an
-  [object](../runtime/object.md). `.type.string` gets the name as a string.
-  The type of a pickle is `@pickle` and not its tag.
-* `.class :: Class` -- The method `get class`: the value's
-  [class](../runtime/class.md), which says what it does, as its methods:
-  for a value of a data type, its type's class (`Int` for an `int`, and so
-  on; `Pickle` for every pickle, whatever its tag), and for an `iota`,
-  `Iota`. A value's class and its type answer different questions: `.type`
-  is what the value is as data, and `.class` what it does.
-* `.hash(algorithm :: Symbol) :: Hash` -- The value's hash under the named
-  algorithm (`.hash(@fid1)`), a `hash` value whose tag is that symbol.
-  Any other name, or an argument of another type (a string included), is an
-  error.
-* `."op :==:"(other :: Any) :: Boolean` -- Whether the value is
-  [equal](#equality) to _other_. For an
-  argument of another type, that is `false`. The
-  [comparison](../runtime/comparison.md) `:==:` calls this method when its
-  two operands are of one type, and the method of a value with parts
-  compares each pair of parts as that comparison does.
-* `."op :<=>:"(other :: Any) :: Symbol` -- The trinary compare: how the
-  value and _other_ stand in the [order](#order), as a
-  [`symbol`](symbol.md): `@"<"` if the value is before _other_, `@"=="` if
-  the two are equal, and `@">"` if the value is after it. _other_ must be
-  of the value's type: an argument of another type is an error. (The
-  comparisons are what order values of two types.) The answer is `@"=="`
-  exactly when the method `op :==:` yields `true`. The ordering
-  [comparisons](../runtime/comparison.md) call this method when their two
-  operands are of one type, and the method of a value with parts orders
-  each pair of parts as those comparisons do.
-* `."op =="(other :: Any) :: Boolean` -- Whether the value is [equal to _other_
-  by the intra-type comparison](#the-intra-type-comparisons). _other_ must be of
-  the value's type (and of its unit, for a `quant`): an argument of another type
-  is an error. The comparisons `==` and `!=` call this method, the second for
-  the opposite of what it yields. (There is no method `op !=`.)
-* `."op <=>"(other :: Any) :: Symbol | void` -- The quaternary compare: how the
-  value and _other_ stand in the [intra-type
-  order](#the-intra-type-comparisons), as a `symbol`: `@"<"` if the value is
-  before _other_, `@"=="` if the two are equal, and `@">"` if the value is after
-  it; and `void` if the two are unordered (which only `float`s and `quant`s can
-  be). _other_ must be as for `op ==`. The answer is `@"=="` exactly when the
-  method `op ==` yields `true`. The comparisons `<`, `<=`, `>`, `>=`, and `<=>`
-  call this method. (There are no methods `op <`, `op <=`, `op >`, or `op >=`.)
+#### `.type`
 
-The methods `op ==` and `op <=>` of an array, a record, or a pickle
-compare each pair of parts as the methods `op :==:` and `op :<=>:` do; those
-of a `quant` compare its value by the value's own method of the same name.
+```
+.type :: Symbol
+```
 
-The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
-hashes each type.
+The method `get type`: the name of the value's type, as a
+[`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
+`@hash`, `@pickle`, `@int`, `@null`, `@quant`, `@record`, `@string`,
+`@symbol`, or `@undefined`; or, for the [runtime](../runtime/README.md)'s
+values beyond the data model, `@iota` for an [`iota`](../runtime/iota.md)
+and `@object` for an [object](../runtime/object.md). `.type.string` gets the
+name as a string. The type of a pickle is `@pickle` and not its tag.
+
+#### `.class`
+
+```
+.class :: Class
+```
+
+The method `get class`: the value's [class](../runtime/class.md), which says
+what it does, as its methods: for a value of a data type, its type's class
+(`Int` for an `int`, and so on; `Pickle` for every pickle, whatever its tag),
+and for an `iota`, `Iota`. A value's class and its type answer different
+questions: `.type` is what the value is as data, and `.class` what it does.
+
+#### `.hash()`
+
+```
+.hash(algorithm :: Symbol) :: Hash
+```
+
+The value's hash under the named algorithm (`.hash(@fid1)`), a `hash` value
+whose tag is that symbol. Any other name, or an argument of another type (a
+string included), is an error. The [hashing](./hashing.md) page specifies
+`.hash()` and how each algorithm hashes each type.
+
+#### Data-model equality
+
+```
+."op :==:"(other :: Any) :: Boolean
+```
+
+Whether the value is [equal](#equality) to _other_. For an argument of
+another type, that is `false`. The [comparison](../runtime/comparison.md)
+`:==:` calls this method when its two operands are of one type, and the
+method of a value with parts compares each pair of parts as that comparison
+does.
+
+#### Trinary compare
+
+```
+."op :<=>:"(other :: Any) :: Symbol
+```
+
+How the value and _other_ stand in the [order](#order), as a
+[`symbol`](symbol.md): `@"<"` if the value is before _other_, `@"=="` if the
+two are equal, and `@">"` if the value is after it. _other_ must be of the
+value's type: an argument of another type is an error. (The comparisons are
+what order values of two types.) The answer is `@"=="` exactly when the
+method `op :==:` yields `true`. The ordering
+[comparisons](../runtime/comparison.md) call this method when their two
+operands are of one type, and the method of a value with parts orders each
+pair of parts as those comparisons do.
+
+#### Intra-type equality
+
+```
+."op =="(other :: Any) :: Boolean
+```
+
+Whether the value is [equal to _other_ by the intra-type
+comparison](#the-intra-type-comparisons). _other_ must be of the value's type
+(and of its unit, for a `quant`): an argument of another type is an error.
+The comparisons `==` and `!=` call this method, the second for the opposite
+of what it yields. (There is no method `op !=`.)
+
+#### Quaternary compare
+
+```
+."op <=>"(other :: Any) :: Symbol | void
+```
+
+How the value and _other_ stand in the [intra-type
+order](#the-intra-type-comparisons), as a `symbol`: `@"<"` if the value is
+before _other_, `@"=="` if the two are equal, and `@">"` if the value is
+after it; and `void` if the two are unordered (which only `float`s and
+`quant`s can be). _other_ must be as for `op ==`. The answer is `@"=="`
+exactly when the method `op ==` yields `true`. The comparisons `<`, `<=`,
+`>`, `>=`, and `<=>` call this method. (There are no methods `op <`, `op
+<=`, `op >`, or `op >=`.)
 
 ### Methods of each type
 
