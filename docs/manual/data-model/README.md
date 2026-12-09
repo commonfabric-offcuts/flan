@@ -657,9 +657,10 @@ questions: `.type` is what the value is as data, and `.class` what it does.
 
 The method `get objectReady`: whether the value is ready for use. Every
 value is, but an object of a user-defined class whose construction is not
-complete: one `new` has not yet returned, or whose construction failed (see
-[readiness](../flan/classes.md#readiness)). Asking is never a use of the
-object, so it may be asked of an object which is not ready.
+complete (one `new` has not yet returned, or whose construction failed),
+and a user-defined class whose static initialization is not (see
+[readiness](../flan/initialization.md#readiness)). Asking is never a use of
+the object, so it may be asked of one which is not ready.
 
 #### `.hash()`
 

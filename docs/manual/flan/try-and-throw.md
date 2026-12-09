@@ -42,7 +42,9 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   `core:implementation`'s [`limits`](../runtime/implementation.md).
 * **A use of an object before it is ready ends the run** the same way: a
   call of a method of an object of a user-defined class before `new` has
-  returned it (see [readiness](./classes.md#readiness)).
+  returned it, or of a static method of a user-defined class before its
+  static initialization is complete (see
+  [readiness](./initialization.md#readiness)).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
   captured at the `throw`. Anything else is a runtime error.

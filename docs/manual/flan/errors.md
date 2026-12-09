@@ -1574,15 +1574,20 @@ object which has no method `op ()`. ``, and likewise for the others.
 
 #### ObjectNotReady
 
-Problem: `core.problem.ObjectNotReady@1 { class :: Symbol }`.
+Problem: `core.problem.ObjectNotReady@1 { class :: Symbol, static? :: Boolean
+}`.
 
 * ``Cannot use an object of class `<class>` before its construction is
   complete.``
+* ``Cannot use class `<class>` before its initialization is complete.``
 
-A call of a method (a getter included) of an object of a user-defined class, or
-of `super.<name>` on one, before the object is [ready](./classes.md#readiness):
-before `new` returns it. An object whose construction failed is never ready.
-Located at the call.
+A use of an object of a user-defined class before it is
+[ready](./initialization.md#readiness), before `new` returns it: a call of one
+of its methods (a getter included), or of `super.<name>` on it. Or, with
+_static_ `true`, a use of a user-defined class before it is ready, before its
+static initialization is complete: a call of one of its static methods, or a
+read of its private static state from outside its own static code. An object or
+class whose initialization failed is never ready. Located at the use.
 
 It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
@@ -1787,18 +1792,6 @@ Problem: `core.problem.SliceStartNegative@1 { start :: Int }`.
 * ``Slice start must not be negative; got `<start>`.``
 
 A slice whose start is less than `0`. Located at the start.
-
-#### StaticVariableNotInitialized
-
-Problem: `core.problem.StaticVariableNotInitialized@1 { class :: Symbol,
-name :: Symbol }`.
-
-* ``Cannot use static variable `<name>` of class `<class>` before it is
-  initialized.``
-
-A reference to a [static variable](./classes.md#static-variables) before it is
-assigned, from code which the class's static initialization called (located at
-the reference).
 
 #### StreamClosed
 
@@ -2115,7 +2108,8 @@ than `` `.<name>()` ``), `name` is the method's or function's name, and
 
 Two kinds of error **end the run**: an error which says a value or text is
 past one of the implementation's [limits](../limits.md), and the use of an
-object before it is [ready](./classes.md#readiness). Once one is raised,
+object, or of a user-defined class, before it is
+[ready](./initialization.md#readiness). Once one is raised,
 the run ends at once, running as little of the program as possible: no
 `Error` is made of it, no `catch` catches it, and no `finally` runs on its
 way out. Uncaught, each is reported as before. In the future, the plan is

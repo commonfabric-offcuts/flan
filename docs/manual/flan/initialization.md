@@ -1,0 +1,312 @@
+Initialization
+==============
+
+This page collects the rules for how an object of a user-defined class, and
+a user-defined class itself, are initialized: what runs, in what order,
+what each piece of that code may use, and when the object or class is
+**ready**. Most code meets none of these rules; they matter for a class
+whose initialization does more than assign its variables. They are stated
+here, and the [classes](./classes.md) page summarizes them where it
+describes each member.
+
+The rules follow the project's motto, "death before confusion" (see the
+[manual](../README.md)): an object or class which is not yet whole is never
+used as if it were. What the parser can rule out from the text, it rules
+out, as a syntax error. What only running can show, a use of an object or
+class before it is ready, ends the run, rather than letting a program act
+on half-made state.
+
+## Instance initialization
+
+### Order
+
+`new C(args)` makes one object, with the instance variables of every class
+from the topmost one defined by a class statement down to `C`, each holding
+nothing yet, and then runs `C`'s construction on it:
+
+1. The constructor's parameters are bound to the arguments.
+2. The instance variables named like parameters are assigned from them
+   (see [the constructor](./classes.md#the-constructor)).
+3. The instance variables' initializers, and the [member
+   classes](#member-classes), in the order of the class's text.
+4. The constructor's own body. Its <code>super(<i>args</i>)</code> runs the
+   superclass's construction (steps 1 to 4 of the superclass) on the same
+   object, where the body has it. A constructor whose body calls no
+   `super(...)` calls `super()`, with no arguments, before its body, after
+   the initializers. A class with no `constructor` has one which takes any
+   arguments and passes them all to `super(...)`, after the initializers.
+   For `Object`, `super(...)` takes no arguments and does nothing.
+
+When `C`'s construction returns, the object is [ready](#readiness), and
+`new` gives it.
+
+```
+$ flan --eval 'let log = []
+fn note(x) { log = log.append(x); return x }
+class A {
+  const a = note(@a)
+  constructor() { note(@aBody) }
+}
+class B extends A {
+  const b = note(@b)
+  constructor() {
+    note(@bBody)
+    super()
+    note(@bAfter)
+  }
+}
+const obj = new B()
+=> log'
+[
+  @b,
+  @bBody,
+  @a,
+  @aBody,
+  @bAfter
+]
+```
+
+### Definite assignment
+
+Every `const` instance variable is assigned exactly once when the object is
+made, and every `let` one at least once; neither ever holds `void` unless
+declared with `?`. One with an initializer is assigned by it; any other is
+assigned by the constructor's body, on every path through it. The parser
+checks this, as Java checks a `final` field:
+
+* An assignment of an instance variable is a statement of the
+  constructor's body, or of a block of an `if` there (and so on); never in
+  a loop, a `try`, a named block, an expression, or a function. A `let` one,
+  once assigned on every path so far, may be assigned again anywhere in the
+  constructor's code.
+* An `if` without an `else`, or one whose blocks assign different instance
+  variables, leaves those it does not assign on every path unassigned. A
+  path which ends in a `throw` makes no object, and need not assign any.
+* A `const` variable with an initializer is assigned by nothing else; a
+  second assignment of one is an error.
+* The constructor's code reads an instance variable only once it is
+  assigned: not in its body, not in an initializer, and not in a function
+  made in either, which could run later.
+
+### Initializers
+
+An initializer may use what is in scope around the class statement and the
+instance variables whose initializers come before it in the text. It may
+not use one which the constructor assigns, by a parameter or in its body,
+wherever the constructor is written; and it does not name a parameter of the
+constructor which is not an instance variable, as in the constructor's body
+that name would refer to the parameter. These two rules are rules of the
+text: in an AST read as data, the parameters are bound before the
+assignments the initializers become, so an AST may have one of those
+assignments use an instance variable a parameter assigns.
+
+### Helper functions and member classes
+
+A helper function's code, and a member class's, reads the instance
+variables without going through the object, so the constructor's code
+(its body, the initializers, and the functions made in either) uses a
+helper function or a member class only once every instance variable is
+assigned.
+
+### Member classes
+
+The constructor makes each [member class](./classes.md#member-classes)
+where the text has it, among the initializers. What runs as it is made, its
+superclass expression and its static initialization, is the constructor's
+code, under the rules above: it reads only the instance variables assigned
+before it, and uses a helper function, a member class (itself included), or
+a static helper function of its own only once every other instance variable
+is assigned. Its superclass expression may name a member class made before
+it at any time, since making a subclass runs none of the superclass's code.
+No name in a member class's code is a parameter of the constructor, since
+it is made in the constructor's scope. The rest of its code runs when it is
+called, and may use any of the object's instance variables and helper
+functions.
+
+### Readiness
+
+An object is **ready** once its construction is complete: when `new`
+returns it, after its own class's construction and every superclass's have
+run. Before then, the constructor's code may refer to `this` anywhere:
+store it, pass it, capture it in a function. What it may not do is use the
+object:
+
+* A call of one of the object's methods (a getter included), or of
+  <code>super.<i>name</i></code> on it, before it is ready is an error which
+  **ends the run**: no `catch` catches it, and no `finally` runs (see
+  [errors which end the run](./errors.md#errors-which-end-the-run)). The
+  error is ``Cannot use an object of class `<class>` before its
+  construction is complete.``, whose problem is
+  [`ObjectNotReady`](./errors.md#objectnotready).
+* An object whose construction fails, by a `throw`, is never ready.
+* A reference to an object which is not ready may still be compared (`==`,
+  `:==:`, `<=>`, and the rest), stored and passed, and asked what every
+  value answers: `.class`, `.type`, `.iota`, `instanceof`, and
+  `.objectReady`, the universal getter which says whether a value is ready.
+
+So a superclass's constructor never runs a subclass's method on a
+half-made object, which could read state the subclass had not yet assigned
+and quietly give a wrong result. The error is not catchable because a
+reference to an object which is not ready may outlive the construction that
+failed to finish it, and no code handed an object should have to defend
+against that.
+
+Work which needs the whole object, such as calling its methods, goes in a
+static method which calls `new` and then works with the result:
+
+```
+$ flan --eval 'class Account {
+  const owner
+  const balance
+
+  constructor(owner, balance) {}
+
+  static public opened(owner) {
+    const a = new Account(owner, 0)
+    a.audit()
+    return a
+  }
+
+  public audit() => [owner, balance]
+}
+=> Account.opened(@ann).audit()'
+[
+  @ann,
+  0
+]
+```
+
+## Class initialization
+
+### Order
+
+A class statement is evaluated where its run of function and class
+statements is (see [functions](./functions.md#function-statements)): the
+run's classes are made in the order of the text, each class's superclass
+expression evaluated as the class is made, in the scope as it is then, so a
+superclass from the same run comes before its subclass. Once the run's names
+are all bound, each class's static side is set up (its static methods and
+static helper functions, and its static member classes made), and then,
+class by class in the order of the run, each class's static constructor
+runs. A class expression is evaluated where it stands, its static
+constructor running at once.
+
+A class's **static constructor** is its static variables' initializers and
+its [static blocks](./classes.md#static-blocks), in the order of the
+class's text, with `this` the class. When it returns, the class is
+[ready](#class-readiness). A subclass's static constructor runs after its
+superclass's, whose class is ready by then.
+
+### Static definite assignment
+
+Every `static const` variable is assigned exactly once by the static
+constructor, and every `static let` one at least once, by its initializer
+or by the static blocks, on every path through them, with the same rules as
+an instance variable's assignments in the constructor: the static blocks'
+paths run in order, as one, and a static block comes after the declaration
+of each static variable it assigns. The static constructor reads a static
+variable only once it is assigned, by its bare name or through the class's
+name (`Point.UNIT`).
+
+The static code's own reads of the static variables are those definite
+assignment allows. A static helper function's code, and a static member
+class's, reads the static variables without going through the class, so
+the static constructor uses a static helper function or a static member
+class only once every static variable is assigned.
+
+```
+$ flan --eval 'class P {
+  static const k = 1
+  static fn h() => k
+  static const j = h()
+}'
+program:4:20: Cannot use static helper function `h` before every static variable is assigned.
+```
+
+### Static member classes
+
+A class's [static member classes](./classes.md#member-classes) are made
+when its static side is set up, before its static constructor runs (and
+again for each subclass whose inherited static methods use them, as a
+static helper function is made for each such subclass). So what runs as one
+is made, its superclass expression and its static initialization, uses none
+of the class's static variables, and, if the class has any static variable,
+none of its static helper functions or static member classes; it may name a
+sibling static member class as its superclass. One which does is
+``Cannot use static variable `<name>` as static member class `<class>` is
+made: it is made before the class's static variables are assigned.`` (or
+the same of a static helper function or static member class).
+
+### Class readiness
+
+A class is **ready** once its static constructor returns; a class with
+none is ready as it is made, and every built-in class is ready. Before then:
+
+* A call of one of its static methods (`super.<name>` in its static code
+  included), or a read of its private static state from outside its own
+  static code (a [class-side reference](./classes.md#class-side-references),
+  `class.x`, or the class's name, in its objects' code or a class's inside
+  it), is an error which ends the run, as for an object, whether or not
+  that static variable is assigned yet: ``Cannot use class `<class>`
+  before its initialization is complete.``, problem
+  [`ObjectNotReady`](./errors.md#objectnotready) with `static` `true`.
+* The methods every class has work: `op new` (so `new C(...)` in `C`'s own
+  static initialization makes an object), `op instanceof from`, `.name`,
+  and `.superclass`, and the methods every value has, `.objectReady`
+  among them. Anything these run which uses the class's static methods or
+  state, such as a constructor which calls a static method, is refused as
+  above.
+* A class whose static initialization fails, by a `throw`, is never ready.
+
+```
+$ flan --eval 'class Point {
+  const x
+  constructor(x) {}
+  static const ORIGIN = new Point(0)
+  static const READY = this.objectReady
+  static public origin() => [ORIGIN.getX(), READY]
+  public getX() => x
+}
+=> [Point.origin(), Point.objectReady]'
+[
+  [
+    0,
+    false
+  ],
+  true
+]
+```
+
+## Errors
+
+These errors are ones the parser finds, given here as the
+[classes](./classes.md#errors) page lists them:
+
+* ``Instance variable `<name>` has no initializer, and no constructor
+  assigns it.``, ``Instance variable `<name>` is not assigned on every path
+  through the constructor.``, and ``Cannot assign instance variable
+  `<name>` twice.``: [definite assignment](#definite-assignment).
+* ``Cannot use instance variable `<name>` before it is assigned.``, and
+  ``Cannot use instance variable `<name>` in an initializer: only the
+  constructor assigns it.``: [reads](#definite-assignment) and
+  [initializers](#initializers).
+* ``Cannot use helper function `<name>` before every instance variable is
+  assigned.``, and the same of a member class: [helper functions and member
+  classes](#helper-functions-and-member-classes).
+* ``Static variable `<name>` has no initializer, and no static block
+  assigns it.``, ``Static variable `<name>` is not assigned on every path
+  through the static blocks.``, ``Cannot use static variable `<name>`
+  before it is assigned.``, and ``Cannot use static helper function
+  `<name>` before every static variable is assigned.`` (or static member
+  class): [static definite assignment](#static-definite-assignment).
+* ``Cannot use static variable `<name>` as static member class `<class>` is
+  made: it is made before the class's static variables are assigned.``:
+  [static member classes](#static-member-classes).
+
+This error ends the run (see [errors which end the
+run](./errors.md#errors-which-end-the-run)):
+
+* ``Cannot use an object of class `<class>` before its construction is
+  complete.``, and ``Cannot use class `<class>` before its initialization
+  is complete.``: [readiness](#readiness) and [class
+  readiness](#class-readiness).

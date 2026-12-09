@@ -243,6 +243,16 @@ $ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).probl
 Classes are compared as objects are, by identity, whatever their classes
 (see [objects](./object.md)): equal only when they are the same class.
 
+## Readiness
+
+A class a program defines is **ready** once its static initialization is
+complete; every built-in class always is. Until then, its static methods
+may not be called, but the methods every class has (`op new`, `op
+instanceof from`, `.name`, and `.superclass`) and the methods every value
+has (`.objectReady` among them) work, so `new` of the class in its own
+static initialization makes an object. See [class
+readiness](../flan/initialization.md#class-readiness).
+
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes a
