@@ -1,5 +1,5 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
-import { Class, ClassRefs, FreeVariables } from '@this/flan-ast';
+import { Class, ClassRefs, FreeVariables, TailBreaks } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { ArgListExec } from '#p/ArgListExec';
@@ -17,6 +17,7 @@ import { LiteralExec } from '#p/LiteralExec';
 import { LoopExec } from '#p/LoopExec';
 import { SuperConstructExec } from '#p/SuperConstructExec';
 import { SuperTargetExec } from '#p/SuperTargetExec';
+import { TailBreakExec } from '#p/TailBreakExec';
 import { ThrowExec } from '#p/ThrowExec';
 import { TryExec } from '#p/TryExec';
 import { VarDefExec } from '#p/VarDefExec';
@@ -168,6 +169,12 @@ export class Translator {
             this.#translateFuncs(node.funcs, span, inner),
             this.#blockStatements(node.statements, inner),
             result, span);
+        }
+
+        const tail = TailBreaks.of(node);
+
+        if (tail !== null) {
+          return this.#translateTailBreaker(node, span, inner, tail);
         }
 
         // A block with nothing but a result is only its result, in the
@@ -841,6 +848,120 @@ export class Translator {
         this.translateExpression(v.expr, defSpan?.path ?? path),
         defSpan, v.opt, v.mutable);
     });
+  }
+
+  /**
+   * Translates a block with a breaker which has calls of the breaker in tail
+   * position (see `TailBreaks`): each such call evaluated as the block's
+   * result (`TailBreakExec`), and the block made with no breaker if nothing
+   * else refers to it. Otherwise as the block's general translation.
+   *
+   * @param {Block} node The block.
+   * @param {?FlanSpan} span Its span.
+   * @param {?string} inner The path its contents inherit.
+   * @param {TailBreaks} tail Its calls in tail position.
+   * @returns {ExpressionExec} Its translation.
+   */
+  #translateTailBreaker(node, span, inner, tail) {
+    const body = this.#tailBlockBody(node, span, inner, tail, true);
+
+    return new BreakerExec(/** @type {string} */ (node.breaker), body, span,
+      tail.needsBreaker);
+  }
+
+  /**
+   * Translates the contents of a block in tail position (or the contents of
+   * the block whose breaker's calls those are): its result, or its last
+   * statement if that is in tail position, translated as in tail position.
+   *
+   * @param {Block} node The block.
+   * @param {?FlanSpan} span Its span.
+   * @param {?string} inner The path its contents inherit.
+   * @param {TailBreaks} tail The calls in tail position.
+   * @param {boolean} hasBreaker Whether the block has a breaker (whose
+   *   contents may then be its result alone, as the general translation
+   *   makes them).
+   * @returns {ExpressionExec} Its translation.
+   */
+  #tailBlockBody(node, span, inner, tail, hasBreaker) {
+    let statements = node.statements;
+    let result     = null;
+
+    if (tail.moved.has(node)) {
+      // The last statement, in tail position, is an expression (see
+      // `TailBreaks`).
+      result     = this.#translateTail(
+        /** @type {FlanExpression} */ (statements[statements.length - 1]),
+        inner, tail);
+      statements = statements.slice(0, statements.length - 1);
+    } else if (node.result !== null) {
+      result = this.#translateTail(node.result, inner, tail);
+    }
+
+    if (hasBreaker && (node.vars.length === 0) && (node.funcs.length === 0)
+        && (statements.length === 0) && (result !== null)) {
+      // As in the general translation: a block with nothing but a result is
+      // only its result, in the scope the breaker is bound in.
+      return result;
+    }
+
+    return new BlockExec(this.#translateVars(node.vars, inner),
+      this.#translateFuncs(node.funcs, span, inner),
+      this.#blockStatements(statements, inner),
+      result, span);
+  }
+
+  /**
+   * Translates an expression in tail position in a block with a breaker
+   * (see `TailBreaks`): a call of the breaker in tail position as a
+   * `TailBreakExec`; an `if`, and a block with no breaker, with their own
+   * tail positions translated so; anything else as it is translated
+   * anywhere.
+   *
+   * @param {FlanExpression} node The expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {TailBreaks} tail The calls in tail position.
+   * @returns {ExpressionExec} Its translation.
+   */
+  #translateTail(node, path, tail) {
+    if (tail.calls.has(/** @type {*} */ (node))) {
+      const call  = /** @type {Call} */ (node);
+      const span  = Translator.#spanOf(call, path);
+      const inner = span?.path ?? path;
+
+      return new TailBreakExec(
+        (call.args.length === 0)
+          ? null
+          : this.translateExpression(call.args[0], inner),
+        span);
+    }
+
+    switch (node.kind) {
+      case 'if': {
+        const span  = Translator.#spanOf(node, path);
+        const inner = span?.path ?? path;
+
+        return new IfExec(
+          this.translateExpression(node.test, inner),
+          this.#translateTail(node.then, inner, tail),
+          (node.else === null)
+            ? null
+            : this.#translateTail(node.else, inner, tail),
+          span);
+      }
+
+      case 'block': {
+        if (node.breaker === null) {
+          const span  = Translator.#spanOf(node, path);
+          const inner = span?.path ?? path;
+
+          return this.#tailBlockBody(node, span, inner, tail, false);
+        }
+        break;
+      }
+    }
+
+    return this.translateExpression(node, path);
   }
 
   /**

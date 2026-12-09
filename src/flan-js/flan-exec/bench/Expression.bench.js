@@ -35,6 +35,11 @@
  * function expression, anonymous or named, which refers to its own name or
  * not, or calls `.map()` with an anonymous one: what evaluating an `fn`
  * costs, its own name bound or not. It reports nanoseconds per call.
+ *
+ * `lang-return-eval` calls (without parsing) a function which calls a
+ * function, or a method, whose body ends either in `return` or in `=>`,
+ * each in a program of its own: what a `return` costs against the body's
+ * result. It reports nanoseconds per call.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -287,6 +292,32 @@ const FN_EXPRESSIONS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs
+ *   `lang-return-eval` evaluates, each with its name for the report: each
+ *   defines what it calls, and ends in a function which makes the call.
+ */
+const RETURN_PROGRAMS = Object.freeze([
+  {
+    name:  'fn-return',
+    input: 'fn f(n) { const m = n + 1; return m }\n=> fn () => f(1)'
+  },
+  {
+    name:  'fn-result',
+    input: 'fn f(n) { const m = n + 1; => m }\n=> fn () => f(1)'
+  },
+  {
+    name:  'method-return',
+    input: 'class C { public r(n) { const m = n + 1; return m } }\n'
+      + 'const c = new C()\n=> fn () => c.r(1)'
+  },
+  {
+    name:  'method-result',
+    input: 'class C { public r(n) { const m = n + 1; => m } }\n'
+      + 'const c = new C()\n=> fn () => c.r(1)'
+  }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -410,6 +441,24 @@ export const CASES = Object.freeze([
       const func = /** @type {*} */ (FlanRuntime.prepareExpression(
         FlanParser.parseBlock(`${MEMBER_CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-return-eval',
+    kind:   'call',
+    inputs: RETURN_PROGRAMS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      // `Object`, as for `lang-class-eval`.
+      const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
+      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+        FlanParser.parseBlock(text)).evaluate(env));
       let   result = 0;
 
       for (let i = 0; i < count; i++) {
