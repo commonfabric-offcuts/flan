@@ -257,7 +257,7 @@ describe('Block', () => {
 
     test('keeps the literal meanings in arrays and records', () => {
       const arr = /** @type {*} */ (
-        FlanRuntime.prepareExpression(FlanParser.parseExpression('[void, 1]'))
+        FlanRuntime.prepareExpression(FlanParser.parseExpression('[hole, 1]'))
           .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
       const rec = /** @type {*} */ (
         FlanRuntime.prepareExpression(FlanParser.parseExpression('{ a: void }'))
@@ -283,8 +283,12 @@ describe('Block', () => {
         .toThrow(FlanRuntimeError);
     });
 
-    test('is a syntax error as a `??` operand in an array element', () => {
-      expect(() => FlanParser.parseExpression('[void ?? 1]'))
+    test('is an ordinary `??` operand in an array element', () => {
+      expect(() => run('[void ?? 1]')).not.toThrow();
+    });
+
+    test('is a syntax error as a `??` operand in a record value', () => {
+      expect(() => FlanParser.parseExpression('{ a: void ?? 1 }'))
         .toThrow(FlanSyntaxError);
     });
   });

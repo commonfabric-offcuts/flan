@@ -74,17 +74,17 @@ $ fvi --write-format=compact \
 #
 
 $ fvi --write-format=compact \
-  '[void * it[@n], 1]; [void * it[@list].length, void * (it[@n])]' \
+  '[hole * it[@n], 1]; [hole * it[@list].length, hole * (it[@n])]' \
   < value.fval
-[void*2,1]
-[void*4]
+[hole*2,1]
+[hole*4]
 --
 
 $ fvi --write-format=compact \
-  '[void * "abc".length]; [void * [3][0]]; [void * 3]' < value.fval
-[void*3]
-[void*3]
-[void*3]
+  '[hole * "abc".length]; [hole * [3][0]]; [hole * 3]' < value.fval
+[hole*3]
+[hole*3]
+[hole*3]
 --
 
 #
@@ -119,6 +119,6 @@ $ fvi --write-format=compact \
 #
 
 $ fvi --write-format=compact \
-  '[it[@list], ...it[@list], void, it[@list][1]]' < value.fval
-[[7,8],7,8,void,8]
+  '[it[@list], ...it[@list], hole, it[@list][1]]' < value.fval
+[[7,8],7,8,hole,8]
 --

@@ -217,7 +217,7 @@ describe('the prefix operators', () => {
 
     expect(value('[!t, ~n][1]')).toBe(-6n);
     expect(value('{ a: !t }["a"]')).toBe(false);
-    expect(value('[void * ~-3].length')).toBe(2n);
+    expect(value('[hole * ~-3].length')).toBe(2n);
     expect(value('#T@1(!t).payload')).toBe(false);
     expect(value('#T@1 [~n].payload[0]')).toBe(-6n);
     expect(value('[...[!t]][0]')).toBe(false);
@@ -226,8 +226,8 @@ describe('the prefix operators', () => {
     expect(value('intrinsics."infix =="(~n, -6)')).toBe(true);
     expect(value('[-n, +n][0]')).toBe(-5n);
     expect(value('{ a: -n, b: +n }["b"]')).toBe(5n);
-    expect(value('[void * +n].length')).toBe(5n);
-    expect(value('[void * -(-2)].length')).toBe(2n);
+    expect(value('[hole * +n].length')).toBe(5n);
+    expect(value('[hole * -(-2)].length')).toBe(2n);
     expect(value('[10, 20][-(-1)]')).toBe(20n);
     expect(value('n <- 1')).toBe(false);
     expect(value('(-n) == -5')).toBe(true);

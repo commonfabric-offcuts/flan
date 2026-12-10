@@ -139,12 +139,12 @@ $ fvi --write-format=compact < compact-5.fval
 
 indented-6.fval:
 [
-  void
+  hole
 ]
 --
 
 compact-6.fval:
-[void]
+[hole]
 --
 
 $ fvi --write-format=compact < indented-6.fval
@@ -161,12 +161,12 @@ $ fvi --write-format=compact < compact-6.fval
 
 indented-7.fval:
 [
-  void * 2
+  hole * 2
 ]
 --
 
 compact-7.fval:
-[void*2]
+[hole*2]
 --
 
 $ fvi --write-format=compact < indented-7.fval
@@ -184,13 +184,13 @@ $ fvi --write-format=compact < compact-7.fval
 indented-8.fval:
 [
   1,
-  void,
+  hole,
   2
 ]
 --
 
 compact-8.fval:
-[1,void,2]
+[1,hole,2]
 --
 
 $ fvi --write-format=compact < indented-8.fval
@@ -207,14 +207,14 @@ $ fvi --write-format=compact < compact-8.fval
 
 indented-9.fval:
 [
-  void * 3,
+  hole * 3,
   "x",
-  void * 2
+  hole * 2
 ]
 --
 
 compact-9.fval:
-[void*3,"x",void*2]
+[hole*3,"x",hole*2]
 --
 
 $ fvi --write-format=compact < indented-9.fval
@@ -232,15 +232,15 @@ $ fvi --write-format=compact < compact-9.fval
 indented-10.fval:
 [
   [
-    void
+    hole
   ],
-  void,
+  hole,
   {}
 ]
 --
 
 compact-10.fval:
-[[void],void,{}]
+[[hole],hole,{}]
 --
 
 $ fvi --write-format=compact < indented-10.fval

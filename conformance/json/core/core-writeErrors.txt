@@ -95,14 +95,14 @@ stderr:
 --
 exit 1
 
-$ fvi --write-format=json --read-value='[void, 1.]'
+$ fvi --write-format=json --read-value='[hole, 1.]'
 --
 stderr:
 --read-value #1: Cannot write an array with holes as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --read-value='[1., void * 2]'
+$ fvi --write-format=json --read-value='[1., hole * 2]'
 --
 stderr:
 --read-value #1: Cannot write an array with holes as JSON.

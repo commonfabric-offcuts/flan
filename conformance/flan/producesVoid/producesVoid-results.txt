@@ -1,8 +1,9 @@
 #
 # An expression which produces `void`, as a call of a method which
 # produces none does. At the top level `fvi` writes nothing for it; anywhere
-# a value is required, it is a runtime error. (The `void` of a literal is
-# syntax for a hole or an absent entry, and is not such an expression.)
+# a value is required, it is a runtime error. (The `void` of a record
+# literal's entry is syntax for an absent entry, and is not such an
+# expression.)
 #
 
 series.fval:
@@ -124,7 +125,7 @@ program:1:5-23: Cannot use an expression which produces `void` as a method argum
 --
 exit 1
 
-$ fvi --no-read '[void * (stdout.printStr(""))]'
+$ fvi --no-read '[hole * (stdout.printStr(""))]'
 --
 stderr:
 program:1:10-28: Cannot use an expression which produces `void` as a method argument.

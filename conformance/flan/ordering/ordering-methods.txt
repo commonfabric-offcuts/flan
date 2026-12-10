@@ -47,7 +47,7 @@ agrees.flan:
 import { intrinsics } from core:intrinsics
 
 [intrinsics."infix :==:"((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), intrinsics."infix :==:"(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
-[intrinsics."infix :==:"((-0.)."op :<=>:"(0.), @"=="), (-0.)."op :==:"(0.), intrinsics."infix :==:"([1, void]."op :<=>:"([1, void]), @"=="), [1, void]."op :==:"([1, void])]
+[intrinsics."infix :==:"((-0.)."op :<=>:"(0.), @"=="), (-0.)."op :==:"(0.), intrinsics."infix :==:"([1, hole]."op :<=>:"([1, hole]), @"=="), [1, hole]."op :==:"([1, hole])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=agrees.flan

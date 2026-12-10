@@ -179,7 +179,7 @@ describe('evaluation', () => {
   test.each`
     text                              | name
     ${'{}[@nope]'}                    | ${'NoSuchKey'}
-    ${'[1, void][1]'}                 | ${'IndexIsHole'}
+    ${'[1, hole][1]'}                 | ${'IndexIsHole'}
     ${'1[0]'}                         | ${'NotIndexable'}
     ${'[1][2..1]'}                    | ${'SliceEndBeforeStart'}
     ${'(1).nope'}                     | ${'TypeLacksGetter'}

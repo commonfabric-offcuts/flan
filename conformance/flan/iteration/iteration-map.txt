@@ -11,12 +11,12 @@
 # methods visit their keys in key order.
 #
 
-$ fvi --no-read --write-format=compact '[[1, 2, 3].map(fn (i, v) => v * 2), [1, void * 2, 3].map(fn (i, v) => v * 10), [].map(fn (i, v) => v)]'
-[[2,4,6],[10,void*2,30],[]]
+$ fvi --no-read --write-format=compact '[[1, 2, 3].map(fn (i, v) => v * 2), [1, hole * 2, 3].map(fn (i, v) => v * 10), [].map(fn (i, v) => v)]'
+[[2,4,6],[10,hole*2,30],[]]
 --
 
 $ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
-[void,2,void,4]
+[hole,2,hole,4]
 --
 
 $ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 2 }; let seen = []; const m = r.map(fn (k, v) { seen = [...seen, k]; return v + 10 }); [m, seen]'
@@ -39,8 +39,8 @@ $ fvi --no-read --write-format=compact '[#0x[0102ff].map(fn (i, b) => 255 - b), 
 # Every result the element it was called with: the value itself.
 #
 
-$ fvi --no-read --write-format=compact '[[1, void, 3].map(fn (i, v) => v), { a: 1 }.map(fn (k, v) => v), "ab".map(fn (i, c) => c), #0x[01].map(fn (i, b) => b)]'
-[[1,void,3],{a:1},"ab",#0x[01]]
+$ fvi --no-read --write-format=compact '[[1, hole, 3].map(fn (i, v) => v), { a: 1 }.map(fn (k, v) => v), "ab".map(fn (i, c) => c), #0x[01].map(fn (i, b) => b)]'
+[[1,hole,3],{a:1},"ab",#0x[01]]
 --
 
 #

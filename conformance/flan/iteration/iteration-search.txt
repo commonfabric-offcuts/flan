@@ -16,11 +16,11 @@ $ fvi --no-read --write-format=compact '[[[1], [1, 2]].locate([1, 2]), [{ a: 1 }
 [1,0,1]
 --
 
-$ fvi --no-read --write-format=compact '[[1, void, 2, 3, 2, 3].locateSeq([2, 3]), [1, void, 2, 3, 2, 3].locateLastSeq([2, 3]), [1, void, 2].locateSeq([1, 2]) ?? @none]'
+$ fvi --no-read --write-format=compact '[[1, hole, 2, 3, 2, 3].locateSeq([2, 3]), [1, hole, 2, 3, 2, 3].locateLastSeq([2, 3]), [1, hole, 2].locateSeq([1, 2]) ?? @none]'
 [2,4,@none]
 --
 
-$ fvi --no-read --write-format=compact '[[void, 1].locate(1), [void * 5, 1, void * 5].locateLast(1), [void].locate(1) ?? @none]'
+$ fvi --no-read --write-format=compact '[[hole, 1].locate(1), [hole * 5, 1, hole * 5].locateLast(1), [hole].locate(1) ?? @none]'
 [1,5,@none]
 --
 
@@ -72,7 +72,7 @@ $ fvi --no-read --write-format=compact '[[1].startsWithSeq([]), [].endsWithSeq([
 # The ends.
 #
 
-$ fvi --no-read --write-format=compact '[[@a, @b].startsWith(@a), [@a, @b].endsWith(@a), [void, @a].startsWith(@a), [].endsWith(@a), [@a, @b].startsWithSeq([@a, @b]), [@a, @b].endsWithSeq([@b])]'
+$ fvi --no-read --write-format=compact '[[@a, @b].startsWith(@a), [@a, @b].endsWith(@a), [hole, @a].startsWith(@a), [].endsWith(@a), [@a, @b].startsWithSeq([@a, @b]), [@a, @b].endsWithSeq([@b])]'
 [true,false,false,false,true,true]
 --
 
@@ -162,7 +162,7 @@ program:1:18-21: Argument 1 of `.locateSeq()` must be a value of type `array`; g
 --
 exit 1
 
-$ fvi --no-read '[1, 2].locateSeq([1, void])'
+$ fvi --no-read '[1, 2].locateSeq([1, hole])'
 --
 stderr:
 program:1:18-26: Argument 1 of `.locateSeq()` must not have holes; index 1 is a hole.

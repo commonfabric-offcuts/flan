@@ -125,7 +125,7 @@ each argument must be a value. A call with another number of arguments is a
 * `.emptyArray(length :: Int) :: Array` -- Makes an
   [array](../data-model/array.md) of the given length, from `0` through the
   [longest an array may be](../limits.md#sizes), every element of which is
-  a hole: `intrinsics.emptyArray(3)` is `[void * 3]`. A length of another
+  a hole: `intrinsics.emptyArray(3)` is `[hole * 3]`. A length of another
   type, a negative one, or one past the limit is a
   [runtime error](../flan/errors.md#runtime-error-catalog).
 * `.record(...pairs :: [...Any]) :: Record` -- Makes a
@@ -169,7 +169,7 @@ $ flan --eval '[intrinsics.array(1, ...[2, 3]), intrinsics.emptyArray(2)]'
     3
   ],
   [
-    void * 2
+    hole * 2
   ]
 ]
 

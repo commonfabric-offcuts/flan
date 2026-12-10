@@ -77,11 +77,11 @@ $ fvi --write-format=compact \
 --
 
 #
-# Value: [1, void, void * 2, 3, void]
+# Value: [1, hole, hole * 2, 3, hole]
 #
 
 value-3.fval:
-[1, void, void * 2, 3, void]
+[1, hole, hole * 2, 3, hole]
 --
 
 $ fvi --write-format=compact \
@@ -129,11 +129,11 @@ stdin: program:1:1-5: Index 6 out of range (length 6).
 exit 1
 
 #
-# Value: [undefined, void, null, [void]]
+# Value: [undefined, hole, null, [hole]]
 #
 
 value-4.fval:
-[undefined, void, null, [void]]
+[undefined, hole, null, [hole]]
 --
 
 $ fvi --write-format=compact \
@@ -166,11 +166,11 @@ stdin: program:1:1-8: Cannot get index 0: it is a hole.
 exit 1
 
 #
-# Value: [void * 1, 5, void, void, void * 2]
+# Value: [hole * 1, 5, hole, hole, hole * 2]
 #
 
 value-5.fval:
-[void * 1, 5, void, void, void * 2]
+[hole * 1, 5, hole, hole, hole * 2]
 --
 
 $ fvi --write-format=compact 'it.length; it.size; it[1]' < value-5.fval
@@ -194,15 +194,15 @@ stdin: program:1:1-5: Cannot get index 5: it is a hole.
 exit 1
 
 $ fvi --write-format=compact it < value-5.fval
-[void,5,void*4]
+[hole,5,hole*4]
 --
 
 #
-# Value: [void * 0x3, 1, void * 0B10, 2, void * 1_0, void * +2]
+# Value: [hole * 0x3, 1, hole * 0B10, 2, hole * 1_0, hole * +2]
 #
 
 value-6.fval:
-[void * 0x3, 1, void * 0B10, 2, void * 1_0, void * +2]
+[hole * 0x3, 1, hole * 0B10, 2, hole * 1_0, hole * +2]
 --
 
 $ fvi --write-format=compact 'it.length; it.size; it[3]; it[6]' < \
@@ -235,7 +235,7 @@ stdin: program:1:1-6: Index 20 out of range (length 19).
 exit 1
 
 $ fvi --write-format=compact it < value-6.fval
-[void*3,1,void*2,2,void*12]
+[hole*3,1,hole*2,2,hole*12]
 --
 
 #
@@ -289,16 +289,16 @@ import { intrinsics } from core:intrinsics
 [1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])
 [1, 2].concat()
 [].concat([], [])
-[void, 1, void].concat([void * 2, [2]], [void])
+[hole, 1, hole].concat([hole * 2, [2]], [hole])
 [[1]].concat([[2, [3]]])
-[void * 4294967290].concat([void * 4], [7]).length
+[hole * 4294967290].concat([hole * 4], [7]).length
 --
 
 $ fvi --no-read --write-format=compact --load-from=concat.flan
-[1,2,3,4,void*2,5,6]
+[1,2,3,4,hole*2,5,6]
 [1,2]
 []
-[void,1,void*3,[2],void]
+[hole,1,hole*3,[2],hole]
 [[1],[2,[3]]]
 4294967295
 --
@@ -310,7 +310,7 @@ program:1:17: Argument 2 of `.concat()` must be a value of type `array`; got `in
 --
 exit 1
 
-$ fvi --no-read '[void * 4294967295].concat([1])'
+$ fvi --no-read '[hole * 4294967295].concat([1])'
 --
 stderr:
 program:1:1-31: Array too long: more than 4294967295 elements.
@@ -327,21 +327,21 @@ append.flan:
 [1, 2].append(3, 4)
 [1, 2].append()
 [].append()
-[void, 1].append(2, [3])
-[void * 3].append(@x).length
-[void * 4294967294].append(9).length
+[hole, 1].append(2, [3])
+[hole * 3].append(@x).length
+[hole * 4294967294].append(9).length
 --
 
 $ fvi --no-read --write-format=compact --load-from=append.flan
 [1,2,3,4]
 [1,2]
 []
-[void,1,2,[3]]
+[hole,1,2,[3]]
 4
 4294967295
 --
 
-$ fvi --no-read '[void * 4294967295].append(1)'
+$ fvi --no-read '[hole * 4294967295].append(1)'
 --
 stderr:
 program:1:1-29: Array too long: more than 4294967295 elements.
@@ -361,20 +361,20 @@ with.flan:
 [1, 2].with(0)
 [1, 2].with(4)
 [1, 2].with()
-[void, 2].with(0, 1)
-[void * 3].with(1, @m)
+[hole, 2].with(0, 1)
+[hole * 3].with(1, @m)
 [1, 2].with(0, 1)
-[void * 4294967290].with(4294967294, 9).length
+[hole * 4294967290].with(4294967294, 9).length
 --
 
 $ fvi --no-read --write-format=compact --load-from=with.flan
-[1,@a,3,void*2,@b]
+[1,@a,3,hole*2,@b]
 [1,@y]
-[void,2]
-[1,2,void*3]
+[hole,2]
+[1,2,hole*3]
 [1,2]
 [1,2]
-[void,@m,void]
+[hole,@m,hole]
 [1,2]
 4294967295
 --
@@ -416,16 +416,16 @@ exit 1
 without.flan:
 [1, 2, 3].without(0, 4)
 [1, 2, 3].without()
-[1, void].without(1)
+[1, hole].without(1)
 [1, 2].without(1, 1)
 [].without(2).length
 --
 
 $ fvi --no-read --write-format=compact --load-from=without.flan
-[void,2,3,void*2]
+[hole,2,3,hole*2]
 [1,2,3]
-[1,void]
-[1,void]
+[1,hole]
+[1,hole]
 3
 --
 
@@ -443,12 +443,12 @@ exit 1
 #
 
 overlay.flan:
-[1, void, 3].overlay([void, 9], [void * 3, 4])
-[1, 2].overlay([@a], [void, @b])
+[1, hole, 3].overlay([hole, 9], [hole * 3, 4])
+[1, 2].overlay([@a], [hole, @b])
 [1, 2].overlay()
 [].overlay([1])
-[1, 2].overlay([void * 4])
-[void * 2].overlay([])
+[1, 2].overlay([hole * 4])
+[hole * 2].overlay([])
 --
 
 $ fvi --no-read --write-format=compact --load-from=overlay.flan
@@ -456,8 +456,8 @@ $ fvi --no-read --write-format=compact --load-from=overlay.flan
 [@a,@b]
 [1,2]
 [1]
-[1,2,void*2]
-[void*2]
+[1,2,hole*2]
+[hole*2]
 --
 
 $ fvi --no-read '[1].overlay([2], { a: 1 })'
@@ -481,12 +481,12 @@ array-get.flan:
 ?[10, 20, 30][2]
 [10, 20, 30][3] ?? @out
 [10, 20, 30][-1] ?? @negative
-[10, void, 30][1] ?? @hole
-[void * 3][2] ?? @hole
+[10, hole, 30][1] ?? @hole
+[hole * 3][2] ?? @hole
 [][0] ?? @empty
 [1][100000000000000000000] ?? @huge
-[10, void][0]?
-[10, void][1]?
+[10, hole][0]?
+[10, hole][1]?
 --
 
 $ fvi --no-read --write-format=compact --load-from=array-get.flan

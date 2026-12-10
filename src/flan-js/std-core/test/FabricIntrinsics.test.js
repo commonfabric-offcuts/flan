@@ -342,8 +342,8 @@ describe('FabricIntrinsics', () => {
     ['[1, { a: nan }]', '[1, { a: nan }]', true],
     ['[1, "x"]', '[1, 2]', false],
     ['[1, [2]]', '[1, { a: 2 }]', false],
-    ['[void]', '[undefined]', false],
-    ['[void, 1]', '[void, 1]', true],
+    ['[hole]', '[undefined]', false],
+    ['[hole, 1]', '[hole, 1]', true],
     ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true],
     ['iota', 'iota', true],
     ['iota', 'iota.iota', false],
@@ -431,8 +431,8 @@ describe('FabricIntrinsics', () => {
     ['{ a: 1 }', '{ a: 1, b: 2 }', false],
     ['{ a: 1 }', '{ b: 1 }', false],
     ['#T@1(1)', '#U@1(1)', false],
-    ['[void, 1]', '[void, 1]', true],
-    ['[void, 1]', '[0, 1]', false],
+    ['[hole, 1]', '[hole, 1]', true],
+    ['[hole, 1]', '[0, 1]', false],
     ['{ a: 1, b: [2.] }', '{ b: [2.0], a: 1 }', true],
     ['{ a: 1 }', '{ a: 2 }', false],
     ['#T@1(1)', '#T@1(1)', true],
@@ -581,8 +581,8 @@ describe('FabricIntrinsics', () => {
     ['[1]', '[1, 0]', true, true, false, false],
     ['[1, "x"]', '[2, 5]', true, true, false, false],
     ['[1]', '[1.]', false, false, true, true],
-    ['[void, 1]', '[0, 1]', true, true, false, false],
-    ['[void, 2]', '[void, 1]', false, false, true, true],
+    ['[hole, 1]', '[0, 1]', true, true, false, false],
+    ['[hole, 2]', '[hole, 1]', false, false, true, true],
     ['{ a: 1, b: 2 }', '{ b: 3, a: 1 }', true, true, false, false],
     ['{ a: 1, b: nan }', '{ a: 0, b: 1. }', false, false, true, true],
     ['{ a: 1, b: nan }', '{ a: 1, b: 1. }', false, false, true, true],
@@ -766,7 +766,7 @@ describe('FabricIntrinsics', () => {
     expect(evaluate(vat, 'intrinsics.array(...[1, 2], 3, ...[])')
       .equals(evaluate(vat, '[1, 2, 3]'))).toBe(true);
     expect(evaluate(vat, 'intrinsics.array()').length).toBe(0);
-    expect(() => evaluate(vat, 'intrinsics.array(...[1, void])')).toThrow(
+    expect(() => evaluate(vat, 'intrinsics.array(...[1, hole])')).toThrow(
       'Arguments must not have holes; index 1 is a hole.');
   });
 
@@ -788,7 +788,7 @@ describe('FabricIntrinsics', () => {
 
     expect(evaluate(vat, 'intrinsics.emptyArray(0)').length).toBe(0);
     expect(evaluate(vat, 'intrinsics.emptyArray(3)')
-      .equals(evaluate(vat, '[void * 3]'))).toBe(true);
+      .equals(evaluate(vat, '[hole * 3]'))).toBe(true);
     expect(evaluate(vat, 'intrinsics.emptyArray(4294967295)').length)
       .toBe(4294967295);
   });

@@ -180,7 +180,7 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * Parses the value of an array literal's indexed entry, after its `:`, up
-   * to the `,` or the `]` that ends it, which is left unconsumed: `void`
+   * to the `,` or the `]` that ends it, which is left unconsumed: `hole`
    * alone, for a hole at the index, or an expression. A subclass may admit
    * more, such as an optional value.
    *
@@ -193,7 +193,7 @@ export class LanguageValueParser extends BaseValueParser {
     try {
       const first = this._prot_next();
 
-      if ((first.kind === 'word') && (first.text === 'void')) {
+      if ((first.kind === 'word') && (first.text === 'hole')) {
         const next = this._prot_next();
 
         hole = next.isPunctuation(',') || next.isPunctuation(']');

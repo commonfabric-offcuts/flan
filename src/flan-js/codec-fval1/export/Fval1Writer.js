@@ -662,8 +662,8 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes a run of holes: `void` for one, `void * <N>` (indented) or
-   * `void*<N>` (compact) for more.
+   * Writes a run of holes: `hole` for one, `hole * <N>` (indented) or
+   * `hole*<N>` (compact) for more.
    *
    * @param {number} holes The count.
    * @param {boolean} spaced Whether to space around the `*`.
@@ -671,7 +671,7 @@ export class Fval1Writer {
   #holes(holes, spaced) {
     const out = this.#out;
 
-    out.emit(SpanKind.KEYWORD, 'void');
+    out.emit(SpanKind.KEYWORD, 'hole');
 
     if (holes !== 1) {
       if (spaced) {

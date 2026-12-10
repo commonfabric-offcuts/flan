@@ -10,13 +10,13 @@ $ fvi --no-read --write-format=compact '[1, (2)]; [(1), ([2].length)]'
 [1,1]
 --
 
-$ fvi --no-read --write-format=compact '[void * (2), 1]; [void * ([1, 2, 3].length)]'
-[void*2,1]
-[void*3]
+$ fvi --no-read --write-format=compact '[hole * (2), 1]; [hole * ([1, 2, 3].length)]'
+[hole*2,1]
+[hole*3]
 --
 
-$ fvi --no-read --write-format=compact '[void, void * (1), void * 2, (1)]'
-[void*4,1]
+$ fvi --no-read --write-format=compact '[hole, hole * (1), hole * 2, (1)]'
+[hole*4,1]
 --
 
 $ fvi --no-read --write-format=compact '{ ("a"): 1 }; { ("x y"): (2) }; { a: ("b".length) }'

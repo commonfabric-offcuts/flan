@@ -28,7 +28,7 @@ true
 # An argument spread's array may not have holes, for `array` as for any call.
 #
 
-$ fvi --no-read 'intrinsics.array(...[1, void])'
+$ fvi --no-read 'intrinsics.array(...[1, hole])'
 --
 stderr:
 program:1:21-29: Arguments must not have holes; index 1 is a hole.
@@ -50,7 +50,7 @@ intrinsics.emptyArray(4294967295).length
 
 $ fvi --no-read --write-format=compact --load-from=empty.flan
 []
-[void*3]
+[hole*3]
 4294967295
 --
 

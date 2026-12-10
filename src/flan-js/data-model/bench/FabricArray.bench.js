@@ -37,7 +37,7 @@ function runsText(count, holes) {
 
   for (let i = 0; i < count; i++) {
     if (holes !== 0) {
-      items.push(`void * ${holes}`);
+      items.push(`hole * ${holes}`);
     }
     items.push(String(i));
   }
@@ -92,8 +92,8 @@ class Input {
 
 /**
  * @type {ReadonlyArray<{ name: string, input: Input }>} The inputs with one
- *   long run: `[1, void * <n - 2>, 2]` for each length `n`, and one with the
- *   run at the end, `[1, void * <n - 1>]`.
+ *   long run: `[1, hole * <n - 2>, 2]` for each length `n`, and one with the
+ *   run at the end, `[1, hole * <n - 1>]`.
  */
 const LONG_RUNS = Object.freeze([
   { name: 'run-2^16', length: 2 ** 16 },
@@ -101,9 +101,9 @@ const LONG_RUNS = Object.freeze([
   { name: 'run-2^24', length: 2 ** 24 },
   { name: 'run-2^32-1', length: (2 ** 32) - 1 }
 ].map(({ name, length }) => Object.freeze({
-  name, input: new Input(`[1, void * ${length - 2}, 2]`)
+  name, input: new Input(`[1, hole * ${length - 2}, 2]`)
 })).concat([Object.freeze({
-  name: 'run-at-end-2^24', input: new Input(`[1, void * ${(2 ** 24) - 1}]`)
+  name: 'run-at-end-2^24', input: new Input(`[1, hole * ${(2 ** 24) - 1}]`)
 })]));
 
 /**

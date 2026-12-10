@@ -33,7 +33,7 @@ An array corresponds to the plain array of the Common Fabric
 ```
 array   ::= "[" "]" | "[" element ("," element)* "]"
 element ::= value | hole
-hole    ::= "void" | "void" "*" int
+hole    ::= "hole" | "hole" "*" int
 ```
 
 * Square bracket-surrounded, with comma-separated elements. A trailing comma
@@ -41,10 +41,10 @@ hole    ::= "void" | "void" "*" int
 * Every element position must be specified, either as a value or as a hole.
   Consecutive commas (as in `[1,,2]`) are not a way to write a hole; they are a
   syntax error.
-* `void` by itself is a single hole. <code>void &#42; <i>N</i></code> is a run
+* `hole` by itself is a single hole. <code>hole &#42; <i>N</i></code> is a run
   of _N_ holes, where _N_ is a positive integer in any of the accepted
   [`int`](int.md) syntaxes (so, for example, `0x10` and `1_000` are
-  fine). `void * 0` and negative counts are syntax errors.
+  fine). `hole * 0` and negative counts are syntax errors.
 
 Examples:
 
@@ -52,8 +52,8 @@ Examples:
 []
 [1, "x", null]
 [[1, 2], { a: 3 }]
-[void, void, 1]
-[void * 3, "after"]
+[hole, hole, 1]
+[hole * 3, "after"]
 ```
 
 ## Canonical output syntax
@@ -64,11 +64,11 @@ Examples:
 * In indented form, `[` ends its line, each element starts a new line
   at one deeper indentation level and is followed by a comma unless it is the
   last element, and `]` is on its own line.
-* Holes are written as `void` for a single hole and <code>void &#42;
+* Holes are written as `hole` for a single hole and <code>hole &#42;
   <i>N</i></code> for a run of two or more, with _N_ in plain decimal. In
-  compact form there are no internal spaces: <code>void&#42;<i>N</i></code>.
+  compact form there are no internal spaces: <code>hole&#42;<i>N</i></code>.
   Adjacent holes on input are merged into a single run on output, however they
-  were written (so `[void, void * 2]` is written as `[void*3]` in compact form).
+  were written (so `[hole, hole * 2]` is written as `[hole*3]` in compact form).
 
 ```
 $ fvi <<<'["x", "y"]'
@@ -80,11 +80,11 @@ $ fvi <<<'["x", "y"]'
 $ fvi --write-format=compact <<<'[10, 20]'
 [10,20]
 
-$ fvi <<<'[void * 1, 2, void * 0x2, void]'
+$ fvi <<<'[hole * 1, 2, hole * 0x2, hole]'
 [
-  void,
+  hole,
   2,
-  void * 3
+  hole * 3
 ]
 ```
 
@@ -101,14 +101,14 @@ with [indexed entries](../flan/expressions.md#expressions):
 array   ::= "[" "]" | "[" element ("," element)* ("," indexed)* "]"
           | "[" indexed ("," indexed)* "]"
 element ::= expression | hole | spread | "?" operand
-hole    ::= "void" | "void" "*" expression
+hole    ::= "hole" | "hole" "*" expression
 spread  ::= "..." expression
-indexed ::= (int | part) ":" (expression | "void" | "?" operand)
+indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
 ```
 
 * An element may be any expression, `[1, it, it.length]`, which takes
   a value of any type.
-* The count of a hole run may be any expression, `[void * n]`, which takes an
+* The count of a hole run may be any expression, `[hole * n]`, which takes an
   `int` of at least 0 (a literal count must be at least 1), up to the most an
   array holds. Any other result is a runtime error, that of the intrinsics
   object's `emptyArray()` (see below):
@@ -117,10 +117,10 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
 * An element may be a spread entry, `[...it, 1]`, which takes an
   `array` and stands for its elements and its holes, in order, as they are:
   a hole stays a hole, and is neither dropped nor made a value. So
-  `[...[1, void, 2], 3]` is `[1, void, 2, 3]`, `[...[void * 3]]` is
-  `[void * 3]`, and holes that come together from either side of a spread
-  entry are one run, as adjacent holes always are: `[void, ...[void], void]`
-  is `[void * 3]`. A value of another type is converted to an array by
+  `[...[1, hole, 2], 3]` is `[1, hole, 2, 3]`, `[...[hole * 3]]` is
+  `[hole * 3]`, and holes that come together from either side of a spread
+  entry are one run, as adjacent holes always are: `[hole, ...[hole], hole]`
+  is `[hole * 3]`. A value of another type is converted to an array by
   [`as`](../flan/operators.md#spreads-and-as) first, the spread's own
   conversion (`intrinsics."infix as"(x, intrinsics.Array)`), so `[..."ab"]` is
   `["a", "b"]`; one which does not convert is that runtime error, located at
@@ -133,14 +133,15 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
   literal, not negative, or an expression in parentheses) and the value to
   set there, after everything else: `[...xs, 0: @first, (n): @last]`. An
   index at or beyond the length lengthens the array with holes; the later of
-  two entries of the same index wins; and <code><i>index</i>: void</code>, or an
+  two entries of the same index wins; and <code><i>index</i>: hole</code>, or an
   optional value `(i): ?x` whose operand produces `void`, puts a hole at the
   index. They are calls of `.with()` and `.without()` (see below), so a computed
   index of the wrong type, or a negative one, is their runtime error.
 * An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
-* Outside an array, `void` has one other use in Flan: a record's
-  [`void` entry](record.md#flan-syntax).
+* In an array, `void` is no hole: it is an expression, which produces no
+  value, so as an element it is the usual runtime error. Its use as syntax
+  in a literal is a record's [`void` entry](record.md#flan-syntax).
 * An array can also be made by a method call: the
   [intrinsics object](../runtime/intrinsics.md#methods)'s `array()` makes a
   dense array of its arguments, `intrinsics.array(1, it)`, and its
@@ -154,27 +155,27 @@ indexed ::= (int | part) ":" (expression | "void" | "?" operand)
   are added by `.concat()`; and then the indexed entries are set by
   `.with()` (a stretch of them with values) and `.without()` (a stretch of
   them with `void`), an optional value being a call of `.with()` of its own.
-  So `[1, it, ...xs, void * n, it]` is
+  So `[1, it, ...xs, hole * n, it]` is
   `[1].append(it).concat(xs, intrinsics.emptyArray(n)).append(it)`, and its
   runtime errors are those methods', located at the element, spread operand,
   or count at fault. [Flan AST types](../flan/ast.md#arrays) gives the
   details.
 
 ```
-$ flan --eval '[1 .type, void * [1, 2].length, "x"]'
+$ flan --eval '[1 .type, hole * [1, 2].length, "x"]'
 [
   @int,
-  void * 2,
+  hole * 2,
   "x"
 ]
 
-$ flan --eval 'const x = [void, 1, void]; => [...x, ...x, void]'
+$ flan --eval 'const x = [hole, 1, hole]; => [...x, ...x, hole]'
 [
-  void,
+  hole,
   1,
-  void * 2,
+  hole * 2,
   1,
-  void * 2
+  hole * 2
 ]
 
 $ flan --eval 'const x = [1, 2, 3]; => [...x, 0: @first, (x.length + 1): @after]'
@@ -182,7 +183,7 @@ $ flan --eval 'const x = [1, 2, 3]; => [...x, 0: @first, (x.length + 1): @after]
   @first,
   2,
   3,
-  void,
+  hole,
   @after
 ]
 ```
@@ -194,8 +195,8 @@ forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 expression, `[` always begins an array literal.
 
 ```
-$ fvi --write-format=compact '[it[1..2], it[1..!2], it[2..], it[..!1], [void, 1, void * 2][1..]]' <<<'[10, 20, 30]'
-[[20,30],[20],[30],[10],[1,void*2]]
+$ fvi --write-format=compact '[it[1..2], it[1..!2], it[2..], it[..!1], [hole, 1, hole * 2][1..]]' <<<'[10, 20, 30]'
+[[20,30],[20],[30],[10],[1,hole*2]]
 ```
 
 ## Methods
@@ -482,22 +483,22 @@ include it, with holes. It takes any number of arguments, none included.
 $ flan --eval '["a", "b", "c", "d"][2]'
 "c"
 
-$ flan --eval 'const x = ["a", void]; => [x[0] ?? @none, x[1] ?? @hole, x[5] ?? @none]'
+$ flan --eval 'const x = ["a", hole]; => [x[0] ?? @none, x[1] ?? @hole, x[5] ?? @none]'
 [
   "a",
   @hole,
   @none
 ]
 
-$ flan --eval '[void, void, 1].length'
+$ flan --eval '[hole, hole, 1].length'
 3
 
-$ flan --eval '[void, void, 1].size'
+$ flan --eval '[hole, hole, 1].size'
 1
 
-$ flan --eval '[void, 1].append(2, [3])'
+$ flan --eval '[hole, 1].append(2, [3])'
 [
-  void,
+  hole,
   1,
   2,
   [
@@ -511,16 +512,16 @@ $ flan --eval '[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
   2,
   3,
   4,
-  void * 2,
+  hole * 2,
   5,
   6
 ]
 
-$ flan --eval '[void, 1, void].concat([void * 2, [2]])'
+$ flan --eval '[hole, 1, hole].concat([hole * 2, [2]])'
 [
-  void,
+  hole,
   1,
-  void * 3,
+  hole * 3,
   [
     2
   ]
@@ -531,19 +532,19 @@ $ flan --eval '[1, 2, 3].with(1, @a, 5, @b)'
   1,
   @a,
   3,
-  void * 2,
+  hole * 2,
   @b
 ]
 
 $ flan --eval '[1, 2, 3].without(0, 4)'
 [
-  void,
+  hole,
   2,
   3,
-  void * 2
+  hole * 2
 ]
 
-$ flan --eval '[1, void, 3].overlay([void, 9], [void * 3, 4])'
+$ flan --eval '[1, hole, 3].overlay([hole, 9], [hole * 3, 4])'
 [
   1,
   9,
@@ -551,7 +552,7 @@ $ flan --eval '[1, void, 3].overlay([void, 9], [void * 3, 4])'
   4
 ]
 
-$ flan --eval '[@a, void * 2, @b].keys()'
+$ flan --eval '[@a, hole * 2, @b].keys()'
 [
   0,
   3
@@ -559,29 +560,29 @@ $ flan --eval '[@a, void * 2, @b].keys()'
 ```
 
 ```
-$ flan --eval 'let sum = 0; [10, void, 30].forEach(fn (i, v) { sum = sum + v }); => sum'
+$ flan --eval 'let sum = 0; [10, hole, 30].forEach(fn (i, v) { sum = sum + v }); => sum'
 40
 ```
 
 ```
-$ flan --eval '[1, void, 3].map(fn (i, v) => v * 2)'
+$ flan --eval '[1, hole, 3].map(fn (i, v) => v * 2)'
 [
   2,
-  void,
+  hole,
   6
 ]
 
 $ flan --eval '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
 [
-  void,
+  hole,
   2,
-  void,
+  hole,
   4
 ]
 ```
 
 ```
-$ flan --eval '[1, void, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0)'
+$ flan --eval '[1, hole, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0)'
 [
   2,
   4
@@ -595,7 +596,7 @@ $ flan --eval '[[1, "1", 2, "1"].locate("1"), [1, "1", 2, "1"].locateLast("1")]'
   3
 ]
 
-$ flan --eval '[[1, 2, void, 1, 2].locateSeq([1, 2], from: 1), [1, void, 2].locateSeq([1, 2]) ?? @none]'
+$ flan --eval '[[1, 2, hole, 1, 2].locateSeq([1, 2], from: 1), [1, hole, 2].locateSeq([1, 2]) ?? @none]'
 [
   3,
   @none

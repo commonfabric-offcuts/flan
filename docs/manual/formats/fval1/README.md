@@ -25,7 +25,7 @@ which extends FVAL1.
 FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
-spacing in numbers, `void` array holes, `#`-tagged pickles, the
+spacing in numbers, `hole` for an array's holes, `#`-tagged pickles, the
 `#0x[...]` and `#base64[...]` forms of blobs and hashes, or the `#quant[...]`
 form of a `quant`),
 the divergence is by design rather than by accident.
@@ -273,7 +273,7 @@ number        ::= int | float
 
 array         ::= "[" "]" | "[" element ("," element)* "]"
 element       ::= value | hole
-hole          ::= "void" | "void" "*" int
+hole          ::= "hole" | "hole" "*" int
 
 record        ::= "{" "}" | "{" property ("," property)* "}"
 property      ::= recordKey ":" value

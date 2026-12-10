@@ -161,9 +161,9 @@ describe('Apply', () => {
     });
 
     test('requiring an array with no holes, located at the arguments', () => {
-      expect(run(FlanParser.parseExpression('iota(...[void])', 'p')))
+      expect(run(FlanParser.parseExpression('iota(...[hole])', 'p')))
         .toThrow('p@8+6: Arguments must not have holes; index 0 is a hole.');
-      expect(run(FlanParser.parseExpression('iota(1, ...[void])', 'p')))
+      expect(run(FlanParser.parseExpression('iota(1, ...[hole])', 'p')))
         .toThrow('p@4+14: Arguments must not have holes; index 1 is a hole.');
       expect(run(Apply.of(Intrinsics.of(), 'array', Literal.of(new FabricInt(1n)),
         { path: 'p', start: 0, length: 5 })))

@@ -129,7 +129,7 @@ import { iota, stdout } from cap:
 
 [(1)."op :==:"(1), (1)."op :==:"(2), nan."op :==:"(nan), (-0.)."op :==:"(0.)]
 ["a"."op :==:"("a"), @a."op :==:"(@b), null."op :==:"(null), undefined."op :==:"(undefined), true."op :==:"(false)]
-[[1, "x"]."op :==:"([1, 2]), [void, 1]."op :==:"([void, 1]), { a: 1, b: 2 }."op :==:"({ b: 2, a: 1 })]
+[[1, "x"]."op :==:"([1, 2]), [hole, 1]."op :==:"([hole, 1]), { a: 1, b: 2 }."op :==:"({ b: 2, a: 1 })]
 [#0x[01]."op :==:"(#0x[01]), #base64[h: AQ]."op :==:"(#base64[h: AQ]), #quant[u: 1]."op :==:"(#quant[u: 1.]), #T@1(1)."op :==:"(#T@1(1))]
 [iota."op :==:"(iota), iota."op :==:"(stdout), iota.iota."op :==:"(iota.iota), iota()."op :==:"(iota())]
 [(1)."op :==:"("x"), (1)."op :==:"(1.), [1]."op :==:"({}), iota."op :==:"(iota.iota), iota()."op :==:"(1)]

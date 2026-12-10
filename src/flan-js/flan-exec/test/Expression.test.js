@@ -222,7 +222,7 @@ describe('line breaks in a list of statements', () => {
     ${'[...value["a"]\n]\n[...[]]'}           | ${['[1,2]', '[]']}
     ${'[\nvalue["b"]\n,\nvalue\n.size\n]'}     | ${['["xy",2]']}
     ${'{ a: value\n["b"], b: "x"\n.length\n}'} | ${['{a:"xy",b:1}']}
-    ${'[void *\nvalue.size\n]'}               | ${['[void*2]']}
+    ${'[hole *\nvalue.size\n]'}               | ${['[hole*2]']}
     ${'value["a"][\n[0, 1]\n[1]\n]'}           | ${['2']}
     ${'value["a"]."op []"(\n[1, 0]\n[1]\n)'}   | ${['1']}
     ${'value["a"]."op []"(\n[0]\n[0]\n)\nvalue.size'} | ${['1', '2']}
@@ -586,7 +586,7 @@ describe('variables', () => {
     is('(#ident("a b"))[0]', '10');
     is('[#ident("a b")[0], #ident("f")(4)]', '[10, 4]');
     is('{ k: #ident("a b") }["k"].length', '2');
-    is('[void * #ident("a b").length].length', '2');
+    is('[hole * #ident("a b").length].length', '2');
     is('#"T"(#ident("a b")).payload.length', '2');
     is('#"T"[#ident("f")(1)].payload.length', '1');
     is('[...#ident("a b")].length', '2');
@@ -688,7 +688,7 @@ describe('evaluate()', () => {
   test.each([
     ['value[1]', '{ 1: "one" }'],
     ['value["1"]', '[0, 1]'],
-    ['value[0]', '[void]'],
+    ['value[0]', '[hole]'],
     ['value[2]', '[0, 1]'],
     ['value[-1]', '[0, 1]'],
     ['value.length', '{}'],
@@ -1044,7 +1044,7 @@ describe('calls', () => {
     ${'pair(q, 1)'}         | ${'`q`: Unbound variable: `q`.'}
     ${'pair([value[5]], 1)'} | ${'`value[5]`: Index 5 out of range (length 3).'}
     ${'pair(...1)'}         | ${'`1`: Cannot convert a value of type `int` to class `Array`.'}
-    ${'pair(...[1, void])'} | ${'`[1, void]`: Arguments must not have holes; index 1 is a hole.'}
+    ${'pair(...[1, hole])'} | ${'`[1, hole]`: Arguments must not have holes; index 1 is a hole.'}
     ${'pair(1, 2).pair'}    | ${'`pair(1, 2).pair`: Cannot get `.pair` of a value of type `array`.'}
     ${'pair.length'}        | ${'`pair.length`: Cannot get `.length` of `pair`: it has no such getter.'}
     ${'pair[0]'}            | ${'`pair[0]`: Cannot index `pair`: it has no method `op []`.'}
@@ -1257,9 +1257,9 @@ describe('arguments and keys', () => {
       ${'arr.f(...s)'}                  | ${'`s`: Cannot convert a value of type `symbol` to class `Array`.'}
       ${'arr.hash(...r)'}               | ${'`arr.hash(...r)`: Method `.hash()` takes 1 argument; got 2.'}
       ${'arr.f(...i)'}                  | ${'`i`: Cannot convert a value of type `int` to class `Array`.'}
-      ${'arr.f(...[void])'}             | ${'`[void]`: Arguments must not have holes; index 0 is a hole.'}
-      ${'arr.f(1, ...[1, void * 9])'}   | ${'`(1, ...[1, void * 9])`: Arguments must not have holes; index 2 is a hole.'}
-      ${'arr.f(...[...arr, void])'}     | ${'`[...arr, void]`: Arguments must not have holes; index 3 is a hole.'}
+      ${'arr.f(...[hole])'}             | ${'`[hole]`: Arguments must not have holes; index 0 is a hole.'}
+      ${'arr.f(1, ...[1, hole * 9])'}   | ${'`(1, ...[1, hole * 9])`: Arguments must not have holes; index 2 is a hole.'}
+      ${'arr.f(...[...arr, hole])'}     | ${'`[...arr, hole]`: Arguments must not have holes; index 3 is a hole.'}
       ${'arr.f(...arr[5])'}             | ${'`arr[5]`: Index 5 out of range (length 3).'}
       ${'arr.f(...q)'}                  | ${'`q`: Unbound variable: `q`.'}
       ${'arr.hash(...[])'}         | ${'`arr.hash(...[])`: Method `.hash()` takes 1 argument; got 0.'}
@@ -1274,10 +1274,10 @@ describe('arguments and keys', () => {
       text                                | message
       ${'arr.f(...arr[5], arr[6])'}       | ${'`arr[5]`:'}
       ${'arr.f(arr[5], ...arr[6])'}       | ${'`arr[5]`:'}
-      ${'arr.f(1, ...[void], arr[6])'}    | ${'`arr[6]`: Index 6 out of range (length 3).'}
-      ${'arr.f(...i, ...[void])'}         | ${'`i`: Cannot convert a value of type `int` to class `Array`.'}
+      ${'arr.f(1, ...[hole], arr[6])'}    | ${'`arr[6]`: Index 6 out of range (length 3).'}
+      ${'arr.f(...i, ...[hole])'}         | ${'`i`: Cannot convert a value of type `int` to class `Array`.'}
       ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of type `array`.'}
-      ${'(1).hash(...[1, void])'}    | ${'`[1, void]`: Arguments must not have holes; index 1 is a hole.'}
+      ${'(1).hash(...[1, hole])'}    | ${'`[1, hole]`: Arguments must not have holes; index 1 is a hole.'}
     `('arguments are evaluated in order, then checked, before the call: $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });
@@ -1290,7 +1290,7 @@ describe('arguments and keys', () => {
       expect(() => prepare('[1].hash(...big)')
         .evaluate(environment))
         .toThrow('Method `.hash()` takes 1 argument; got 1000000.');
-      expect(() => run('arr.hash(1, ...[void * 4000000000])', bindings))
+      expect(() => run('arr.hash(1, ...[hole * 4000000000])', bindings))
         .toThrow('Arguments must not have holes; index 1 is a hole.');
     });
   });
@@ -1432,7 +1432,7 @@ describe('bracket forms where `void` is accepted', () => {
     text                                                  | value          | expected
     ${'=> value[@a] ?? 0'}                                | ${'{ a: 1 }'}  | ${1n}
     ${'=> value[@b] ?? 0'}                                | ${'{ a: 1 }'}  | ${0n}
-    ${'=> value[1] ?? 9'}                                 | ${'[1, void]'} | ${9n}
+    ${'=> value[1] ?? 9'}                                 | ${'[1, hole]'} | ${9n}
     ${'=> value[-1] ?? 9'}                                | ${'[1]'}       | ${9n}
     ${'const g = fn () { => ?value[@b] }; => g() ?? 6'}   | ${'{ a: 1 }'}  | ${6n}
     ${'fn f(k) => ?value[k]; => f(@b) ?? 2'}              | ${'{ a: 1 }'}  | ${2n}
@@ -1528,14 +1528,14 @@ describe('indexed entries of an array literal', () => {
   test.each`
     expr                                       | expected
     ${'[0: @a]'}                               | ${'[@a]'}
-    ${'[1, 2, 0: @x, 4: @y]'}                  | ${'[@x,2,void*2,@y]'}
+    ${'[1, 2, 0: @x, 4: @y]'}                  | ${'[@x,2,hole*2,@y]'}
     ${'[1, 2, 0: @x, 0: @y]'}                  | ${'[@y,2]'}
-    ${'[1, 2, 1: void]'}                       | ${'[1,void]'}
-    ${'[1, 3: void]'}                          | ${'[1,void*3]'}
+    ${'[1, 2, 1: hole]'}                       | ${'[1,hole]'}
+    ${'[1, 3: hole]'}                          | ${'[1,hole*3]'}
     ${'[...[1, 2], (value[@a]): @m]'}          | ${'[1,@m]'}
     ${'[1, 2, 0: ?value[@a]]'}                 | ${'[1,2]'}
-    ${'[1, 2, 0: ?value[@z]]'}                 | ${'[void,2]'}
-    ${'[1, 3: ?value[@z]]'}                    | ${'[1,void*3]'}
+    ${'[1, 2, 0: ?value[@z]]'}                 | ${'[hole,2]'}
+    ${'[1, 3: ?value[@z]]'}                    | ${'[1,hole*3]'}
     ${'[0: [1, 1: 2]]'}                        | ${'[[1,2]]'}
     ${'[true ? 1 : 2]'}                        | ${'[1]'}
   `('evaluates `$expr` to $expected', ({ expr, expected }) => {
@@ -1553,7 +1553,7 @@ describe('indexed entries of an array literal', () => {
     ${'[-1: 1]'}         | ${"1:2: An indexed entry's index must not be negative; got `-1`."}
     ${'[0: 1, 2]'}       | ${'1:8: Cannot use an element after an indexed entry; indexed entries come last in an array literal.'}
     ${'[0: 1, ...a]'}    | ${'1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.'}
-    ${'[0: 1, void]'}    | ${'1:8: Cannot use a run of holes after an indexed entry; indexed entries come last in an array literal.'}
+    ${'[0: 1, hole]'}    | ${'1:8: Cannot use a run of holes after an indexed entry; indexed entries come last in an array literal.'}
     ${'[0: ?a ?? b]'}    | ${'1:8: Cannot use `??` in an operand marked with `?` without parentheses.'}
   `('reports $message for $text', ({ text, message }) => {
     const parse = () => FlanParser.parseExpression(text);

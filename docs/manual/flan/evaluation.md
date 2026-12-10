@@ -107,11 +107,11 @@ give produces
   form, or a call; as an argument or a bracket key; as an array element, a
   hole count, a record key or value, or a pickle's tag or payload; and as
   the operand of a spread entry, and the arguments of a call with an
-  argument spread. It does not make a
-  hole or an absent entry: those are what `void` written as an array
-  element or a record entry's value means, where the literal's syntax reads
-  it before any expression (so `[void]` has a hole, and `[(void)]` is the
-  error).
+  argument spread. It does not make a hole or an absent entry: a hole is
+  written `hole` (so `[hole]` has a hole, and `[void]` is the error), and
+  an absent entry is what `void` written as a record entry's value means,
+  where the literal's syntax reads it before any expression (so `{ a: void
+  }` has no `a`, and `{ a: (void) }` is the error).
 * A [`void` wrangler](./operators.md#the-void-wrangler) gives an expression
   which may
   produce `void` an alternative: `a ?? b` is what `a` produces, or else
@@ -178,7 +178,7 @@ $ flan --eval '[1, iota().name ?? "(unnamed)"]'
   "(unnamed)"
 ]
 
-$ flan --eval '[{ a: 1 }[@b] ?? 5, [1, void, 3][1] ?? @hole]'
+$ flan --eval '[{ a: 1 }[@b] ?? 5, [1, hole, 3][1] ?? @hole]'
 [
   5,
   @hole

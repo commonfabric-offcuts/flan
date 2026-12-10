@@ -30,9 +30,9 @@ called
 # The test applies to the whole operand before it, postfix forms and all,
 # and a prefix operator applies to the test: `!a?` is `!(a?)`. Whitespace
 # and comments may stand between the operand and the `?`. A test of a test
-# is written in parentheses, or with a space (`??` being one token). As an
-# array element or a record entry's value, `void` alone is a hole or an
-# absent entry, so its test there is written `(void)?`.
+# is written in parentheses, or with a space (`??` being one token). As a
+# record entry's value, `void` alone is an absent entry, so its test there
+# is written `(void)?`.
 #
 
 $ fvi --no-read --write-format=compact '[(void?)?, (void)? ?, !void?, (!true)?, -1?, 1 /* a comment */ ?]'

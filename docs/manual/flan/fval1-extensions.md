@@ -51,7 +51,7 @@ chapter specifies them. The additions:
   [`debug` form](../formats/debug.md) can.
 * **Computed values.** Inside a compound literal, an array element, a record
   value, and the count of a hole run each hold an expression, written as it
-  stands: `[it, 1]`, `{ n: it.length }`, `[void * n]`. A record key and
+  stands: `[it, 1]`, `{ n: it.length }`, `[hole * n]`. A record key and
   a pickle's tag hold an expression only in parentheses, `{ (k): 1 }`,
   `#(t)(1)`, since a word there is the key or the tag itself; and the
   parentheses of the payload of a pickle hold an expression

@@ -31,7 +31,7 @@ is the one list of them; the implementation's list is checked against it.
 
 | Kind | Words |
 |---|---|
-| Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void` |
+| Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void`, `hole` |
 | Statements and keyword forms | `import`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
 | Construction and classes | `new`, `class`, `final`, `public`, `static`, `this`, `extends`, `super` |
@@ -155,8 +155,8 @@ spread         ::= "..." expression
 array          ::= "[" "]" | "[" element ("," element)* ("," indexed)* "]"
                  | "[" indexed ("," indexed)* "]"
 element        ::= expression | hole | spread | "?" operand
-hole           ::= "void" | "void" "*" expression
-indexed        ::= (int | part) ":" (expression | "void" | "?" operand)
+hole           ::= "hole" | "hole" "*" expression
+indexed        ::= (int | part) ":" (expression | "hole" | "?" operand)
 property       ::= (recordKey | part) ":" (expression | "void" | "?" operand)
                  | spread
 pickle       ::= "#" (tag   | part) formPayload

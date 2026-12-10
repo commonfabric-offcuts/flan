@@ -122,61 +122,61 @@ $ fvi --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  '[...[1, void, 2], ...[void, void], 3]; [...[void * 3]]'
-[1,void,2,void*2,3]
-[void*3]
+  '[...[1, hole, 2], ...[hole, hole], 3]; [...[hole * 3]]'
+[1,hole,2,hole*2,3]
+[hole*3]
 --
 
-$ fvi --no-read --write-format=compact '[void, ...[void], void]'
-[void*3]
+$ fvi --no-read --write-format=compact '[hole, ...[hole], hole]'
+[hole*3]
 --
 
 $ fvi --no-read --write-format=debug:compact \
-  '[...[1, void, 2], ...[void, void], 3]; [...[void * 3]]'
-[1,void,2,void*2,3]
-[void*3]
+  '[...[1, hole, 2], ...[hole, hole], 3]; [...[hole * 3]]'
+[1,hole,2,hole*2,3]
+[hole*3]
 --
 
-$ fvi --no-read --write-format=debug:compact '[void, ...[void], void]'
-[void*3]
+$ fvi --no-read --write-format=debug:compact '[hole, ...[hole], hole]'
+[hole*3]
 --
 
 $ fvi --no-read \
-  '[...[void, 1, void], ...[void * 2, 2]]'
+  '[...[hole, 1, hole], ...[hole * 2, 2]]'
 [
-  void,
+  hole,
   1,
-  void * 3,
+  hole * 3,
   2
 ]
 --
 
 $ fvi --no-read --write-format=compact \
-  '[...[]]; [1, ...[], 2]; [...[], ...[void]]; [...[1], ...[2]]'
+  '[...[]]; [1, ...[], 2]; [...[], ...[hole]]; [...[1], ...[2]]'
 []
 [1,2]
-[void]
+[hole]
 [1,2]
 --
 
 holes.fval:
-[void, 1, void * 2]
+[hole, 1, hole * 2]
 --
 
 $ fvi --write-format=compact \
   '[...it]; [0, ...it]; [...it, 3]; [...it, ...it]' < holes.fval
-[void,1,void*2]
-[0,void,1,void*2]
-[void,1,void*2,3]
-[void,1,void*3,1,void*2]
+[hole,1,hole*2]
+[0,hole,1,hole*2]
+[hole,1,hole*2,3]
+[hole,1,hole*3,1,hole*2]
 --
 
 $ fvi --write-format=debug:compact \
   '[...it]; [0, ...it]; [...it, 3]; [...it, ...it]' < holes.fval
-[void,1,void*2]
-[0,void,1,void*2]
-[void,1,void*2,3]
-[void,1,void*3,1,void*2]
+[hole,1,hole*2]
+[0,hole,1,hole*2]
+[hole,1,hole*2,3]
+[hole,1,hole*3,1,hole*2]
 --
 
 $ fvi --write-format=compact \
@@ -191,10 +191,10 @@ $ fvi --write-format=compact \
 #
 
 $ fvi --write-format=compact \
-  '[void * 2, ...it, void * (it.length)]; [(it.size), ...it, (0)]' \
+  '[hole * 2, ...it, hole * (it.length)]; [(it.size), ...it, (0)]' \
   < holes.fval
-[void*3,1,void*6]
-[1,void,1,void*2,0]
+[hole*3,1,hole*6]
+[1,hole,1,hole*2,0]
 --
 
 #
@@ -204,9 +204,9 @@ $ fvi --write-format=compact \
 $ fvi --write-format=compact \
   '[[...it], ...[[...it]]]; #Tag@1 [...it]; #Tag@1([...it, 1])' \
   < holes.fval
-[[void,1,void*2],[void,1,void*2]]
-#Tag@1[void,1,void*2]
-#Tag@1[void,1,void*2,1]
+[[hole,1,hole*2],[hole,1,hole*2]]
+#Tag@1[hole,1,hole*2]
+#Tag@1[hole,1,hole*2,1]
 --
 
 pair.fval:
@@ -229,11 +229,11 @@ $ fvi --no-read --write-format=compact '[...args]; [1, ...args]'
 #
 
 long.fval:
-[void * 2000000000]
+[hole * 2000000000]
 --
 
 $ fvi --write-format=compact \
   '[...it, 1, ...it]; [...it, ...it].length' < long.fval
-[void*2000000000,1,void*2000000000]
+[hole*2000000000,1,hole*2000000000]
 4000000000
 --

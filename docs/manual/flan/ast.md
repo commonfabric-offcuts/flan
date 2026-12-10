@@ -1218,7 +1218,7 @@ text:
 | other elements, `e1, e2`                             | the elements                               |
 | a spread, `...e`                                     | `intrinsics."infix as"(e, intrinsics.Array)` |
 | an optional element, `?e`                            | the `Block` of an [optional argument](#apply) of `e` |
-| a run of holes counted by an expression, `void * e`  | `intrinsics.emptyArray(e)`                 |
+| a run of holes counted by an expression, `hole * e`  | `intrinsics.emptyArray(e)`                 |
 | indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
 | indexed entries of `void`, `i1: void, (i2): void`    | the indices, `i1, i2`                      |
 | an indexed entry with an optional value, `(i): ?e`   | the index and the optional value           |
@@ -1241,7 +1241,7 @@ literal's node itself. An `int` literal index is a `Literal`, and a
 parenthesized one the expression in its parentheses. The last call
 (or the one piece) has the literal's span; each call before it, the span
 from its first piece's text through its last's. So
-`[1, (x), ...y, void * (n), (z)]` is
+`[1, (x), ...y, hole * (n), (z)]` is
 `[1].append(x).concat(y, intrinsics.emptyArray(n)).append(z)`, written here
 with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `intrinsics.array(x, y)`; `[...y, (x)]` is
@@ -1374,7 +1374,7 @@ model's types define.
 
 ## Example
 
-The program `const n = it.length; [n, void * (n), n.f(1)]`, as `flan`
+The program `const n = it.length; [n, hole * (n), n.f(1)]`, as `flan`
 parses a program file (a `Program` whose body is a block without braces),
 parses to this AST (written in FVAL1, with the spans left out); its array is
 `intrinsics.array(n).concat(intrinsics.emptyArray(n)).append(n.f(1))`:

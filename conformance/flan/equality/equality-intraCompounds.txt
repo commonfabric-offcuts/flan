@@ -50,14 +50,14 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 holes.flan:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix =="([void], [void]), intrinsics."infix !="([void], [void]), intrinsics."infix =="([void], [void]), intrinsics."infix !="([void], [void])]
-[intrinsics."infix =="([void, 1], [void, 1]), intrinsics."infix !="([void, 1], [void, 1]), intrinsics."infix =="([void, 1], [void, 1]), intrinsics."infix !="([void, 1], [void, 1])]
-[intrinsics."infix =="([void, 1], [0, 1]), intrinsics."infix !="([void, 1], [0, 1]), intrinsics."infix =="([0, 1], [void, 1]), intrinsics."infix !="([0, 1], [void, 1])]
-[intrinsics."infix =="([void, 1], [undefined, 1]), intrinsics."infix !="([void, 1], [undefined, 1]), intrinsics."infix =="([undefined, 1], [void, 1]), intrinsics."infix !="([undefined, 1], [void, 1])]
-[intrinsics."infix =="([void, 1], [null, 1]), intrinsics."infix !="([void, 1], [null, 1]), intrinsics."infix =="([null, 1], [void, 1]), intrinsics."infix !="([null, 1], [void, 1])]
-[intrinsics."infix =="([1, void, void], [1, void, void]), intrinsics."infix !="([1, void, void], [1, void, void]), intrinsics."infix =="([1, void, void], [1, void, void]), intrinsics."infix !="([1, void, void], [1, void, void])]
-[intrinsics."infix =="([1, void, void], [1, void, 2]), intrinsics."infix !="([1, void, void], [1, void, 2]), intrinsics."infix =="([1, void, 2], [1, void, void]), intrinsics."infix !="([1, void, 2], [1, void, void])]
-[intrinsics."infix =="([void, nan], [void, nan]), intrinsics."infix !="([void, nan], [void, nan]), intrinsics."infix =="([void, nan], [void, nan]), intrinsics."infix !="([void, nan], [void, nan])]
+[intrinsics."infix =="([hole], [hole]), intrinsics."infix !="([hole], [hole]), intrinsics."infix =="([hole], [hole]), intrinsics."infix !="([hole], [hole])]
+[intrinsics."infix =="([hole, 1], [hole, 1]), intrinsics."infix !="([hole, 1], [hole, 1]), intrinsics."infix =="([hole, 1], [hole, 1]), intrinsics."infix !="([hole, 1], [hole, 1])]
+[intrinsics."infix =="([hole, 1], [0, 1]), intrinsics."infix !="([hole, 1], [0, 1]), intrinsics."infix =="([0, 1], [hole, 1]), intrinsics."infix !="([0, 1], [hole, 1])]
+[intrinsics."infix =="([hole, 1], [undefined, 1]), intrinsics."infix !="([hole, 1], [undefined, 1]), intrinsics."infix =="([undefined, 1], [hole, 1]), intrinsics."infix !="([undefined, 1], [hole, 1])]
+[intrinsics."infix =="([hole, 1], [null, 1]), intrinsics."infix !="([hole, 1], [null, 1]), intrinsics."infix =="([null, 1], [hole, 1]), intrinsics."infix !="([null, 1], [hole, 1])]
+[intrinsics."infix =="([1, hole, hole], [1, hole, hole]), intrinsics."infix !="([1, hole, hole], [1, hole, hole]), intrinsics."infix =="([1, hole, hole], [1, hole, hole]), intrinsics."infix !="([1, hole, hole], [1, hole, hole])]
+[intrinsics."infix =="([1, hole, hole], [1, hole, 2]), intrinsics."infix !="([1, hole, hole], [1, hole, 2]), intrinsics."infix =="([1, hole, 2], [1, hole, hole]), intrinsics."infix !="([1, hole, 2], [1, hole, hole])]
+[intrinsics."infix =="([hole, nan], [hole, nan]), intrinsics."infix !="([hole, nan], [hole, nan]), intrinsics."infix =="([hole, nan], [hole, nan]), intrinsics."infix !="([hole, nan], [hole, nan])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=holes.flan

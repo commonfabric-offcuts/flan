@@ -5,7 +5,7 @@
 
 value.fval:
 {
-  a: [1, 2.5, "x", @sym, null, undefined, true, void * 2, nan],
+  a: [1, 2.5, "x", @sym, null, undefined, true, hole * 2, nan],
   b: #Donut@2 { filled: false },
   c: #widget@1(#EpochDay@1(7)),
   d: #base64 [fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
@@ -16,11 +16,11 @@ value.fval:
 --
 
 $ fvi --write-format=compact < value.fval
-{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(#EpochDay@1(7)),d:#base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:#Unavailable@1{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
+{a:[1,2.5,"x",@sym,null,undefined,true,hole*2,nan],b:#Donut@2{filled:false},c:#widget@1(#EpochDay@1(7)),d:#base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:#Unavailable@1{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
 --
 
 $ fvi --write-format=debug:compact < value.fval
-{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(#EpochDay@1(7)),d:#base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:#Unavailable@1{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
+{a:[1,2.5,"x",@sym,null,undefined,true,hole*2,nan],b:#Donut@2{filled:false},c:#widget@1(#EpochDay@1(7)),d:#base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:#Unavailable@1{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
 --
 
 $ fvi < value.fval
@@ -33,7 +33,7 @@ $ fvi < value.fval
     null,
     undefined,
     true,
-    void * 2,
+    hole * 2,
     nan
   ],
   b: #Donut@2 {
@@ -60,7 +60,7 @@ $ fvi --write-format=debug < value.fval
     null,
     undefined,
     true,
-    void * 2,
+    hole * 2,
     nan
   ],
   b: #Donut@2 {

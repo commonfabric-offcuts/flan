@@ -16,11 +16,11 @@ $ fvi --no-read --write-format=compact '{ zip: 3, apple: 1, Mango: 2, "": 0 }.ke
 [@"",@Mango,@apple,@zip]
 --
 
-$ fvi --no-read --write-format=compact '[@a, void * 2, @b, void].keys()'
+$ fvi --no-read --write-format=compact '[@a, hole * 2, @b, hole].keys()'
 [0,3]
 --
 
-$ fvi --no-read --write-format=compact '[{}.keys(), [].keys(), [void * 5].keys()]'
+$ fvi --no-read --write-format=compact '[{}.keys(), [].keys(), [hole * 5].keys()]'
 [[],[],[]]
 --
 
@@ -33,15 +33,15 @@ $ fvi --no-read --write-format=compact 'let seen = []; { c: 3, a: 1, b: 2 }.forE
 [[@a,1],[@b,2],[@c,3]]
 --
 
-$ fvi --no-read --write-format=compact 'let seen = []; [10, void, 30, void * 3, 70].forEach(fn (i, v) { seen = [...seen, [i, v]] }); seen'
+$ fvi --no-read --write-format=compact 'let seen = []; [10, hole, 30, hole * 3, 70].forEach(fn (i, v) { seen = [...seen, [i, v]] }); seen'
 [[0,10],[2,30],[6,70]]
 --
 
-$ fvi --no-read --write-format=compact '[[1].forEach(fn (i, v) => v)?, {}.forEach(fn (k, v) => v)?, [void].forEach(fn (i, v) => v)?]'
+$ fvi --no-read --write-format=compact '[[1].forEach(fn (i, v) => v)?, {}.forEach(fn (k, v) => v)?, [hole].forEach(fn (i, v) => v)?]'
 [false,false,false]
 --
 
-$ fvi --no-read --write-format=compact 'let calls = 0; [].forEach(fn (i, v) { calls = calls + 1 }); {}.forEach(fn (k, v) { calls = calls + 1 }); [void * 3].forEach(fn (i, v) { calls = calls + 1 }); calls'
+$ fvi --no-read --write-format=compact 'let calls = 0; [].forEach(fn (i, v) { calls = calls + 1 }); {}.forEach(fn (k, v) { calls = calls + 1 }); [hole * 3].forEach(fn (i, v) { calls = calls + 1 }); calls'
 0
 --
 

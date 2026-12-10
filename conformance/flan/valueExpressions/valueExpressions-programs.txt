@@ -35,11 +35,11 @@ stdin:1:11: Unexpected token `.`; expected `,` or `}`.
 exit 1
 
 holes.flan:
-[void * "ab".length]
+[hole * "ab".length]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=holes.flan
-[void*2]
+[hole*2]
 --
 
 $ fvi --read-format=fval1:whole-file < holes.flan

@@ -233,14 +233,14 @@ describe('against a dense reference', () => {
 describe('equality', () => {
   test.each`
     a                      | b                      | equal
-    ${'[1, void, 2]'}      | ${'[1, 2, void]'}      | ${false}
-    ${'[void, 1]'}         | ${'[1, void]'}         | ${false}
-    ${'[void * 2]'}        | ${'[void, void]'}      | ${true}
-    ${'[void * 2]'}        | ${'[void * 3]'}        | ${false}
-    ${'[1, void * 2]'}     | ${'[1, 1, void]'}      | ${false}
-    ${'[1, void * 2]'}     | ${'[2, void * 2]'}     | ${false}
-    ${'[[void], 1]'}       | ${'[[void * 1], 1]'}   | ${true}
-    ${'[[void], 1]'}       | ${'[[1], void]'}       | ${false}
+    ${'[1, hole, 2]'}      | ${'[1, 2, hole]'}      | ${false}
+    ${'[hole, 1]'}         | ${'[1, hole]'}         | ${false}
+    ${'[hole * 2]'}        | ${'[hole, hole]'}      | ${true}
+    ${'[hole * 2]'}        | ${'[hole * 3]'}        | ${false}
+    ${'[1, hole * 2]'}     | ${'[1, 1, hole]'}      | ${false}
+    ${'[1, hole * 2]'}     | ${'[2, hole * 2]'}     | ${false}
+    ${'[[hole], 1]'}       | ${'[[hole * 1], 1]'}   | ${true}
+    ${'[[hole], 1]'}       | ${'[[1], hole]'}       | ${false}
     ${'[]'}                | ${'[]'}                | ${true}
   `('$a equals $b: $equal', ({ a, b, equal }) => {
     const arrayA = Fval1Parser.parseOne(a);
@@ -330,7 +330,7 @@ describe('`append`', () => {
     const result = build({ holes: 1 }, int(1), { holes: 2 })
       ._model_append(int(2), inner);
 
-    expect(textOf(result)).toBe('[void,1,void*2,2,[3]]');
+    expect(textOf(result)).toBe('[hole,1,hole*2,2,[3]]');
     expect(result.length).toBe(6);
   });
 
@@ -374,7 +374,7 @@ describe('`concat`', () => {
     const c      = build({ holes: 1 });
     const result = a._model_concat(b, c);
 
-    expect(textOf(result)).toBe('[void,1,void*3,2,void]');
+    expect(textOf(result)).toBe('[hole,1,hole*3,2,hole]');
     expect(result.length).toBe(7);
     expect(result.size).toBe(2);
   });
@@ -421,7 +421,7 @@ describe('`with`', () => {
     const result = build(int(1), int(2))._model_with(
       int(1), str('a'), int(4), str('b'), int(1), str('c'));
 
-    expect(textOf(result)).toBe('[1,"c",void*2,"b"]');
+    expect(textOf(result)).toBe('[1,"c",hole*2,"b"]');
     expect(result.size).toBe(3);
   });
 
@@ -429,13 +429,13 @@ describe('`with`', () => {
     const result = build({ holes: 2 }, int(1), { holes: 1000 })._model_with(
       int(0), int(7), int(500), int(8));
 
-    expect(textOf(result)).toBe('[7,void,1,void*497,8,void*502]');
+    expect(textOf(result)).toBe('[7,hole,1,hole*497,8,hole*502]');
   });
 
   test('takes an index alone as a hole there', () => {
     expect(textOf(build(int(1), int(2))._model_with(int(0))))
-      .toBe('[void,2]');
-    expect(textOf(build(int(1))._model_with(int(3)))).toBe('[1,void*3]');
+      .toBe('[hole,2]');
+    expect(textOf(build(int(1))._model_with(int(3)))).toBe('[1,hole*3]');
   });
 
   test('returns this array, not a copy, where nothing changes', () => {
@@ -482,7 +482,7 @@ describe('`without`', () => {
     const result = build(int(1), int(2), int(3))._model_without(
       int(0), int(5), int(0));
 
-    expect(textOf(result)).toBe('[void,2,3,void*3]');
+    expect(textOf(result)).toBe('[hole,2,3,hole*3]');
     expect(result.size).toBe(2);
   });
 
@@ -511,7 +511,7 @@ describe('`overlay`', () => {
     const result = build(int(1), { holes: 1 }, int(3))._model_overlay(
       build({ holes: 1 }, int(9)), build({ holes: 1 }, int(8), { holes: 2 }));
 
-    expect(textOf(result)).toBe('[1,8,3,void]');
+    expect(textOf(result)).toBe('[1,8,3,hole]');
   });
 
   test('returns an array given, not a copy, where nothing else lays any', () => {
@@ -551,7 +551,7 @@ describe('construction', () => {
 
     expect(array.length).toBe(3);
     expect(array.size).toBe(0);
-    expect(textOf(array)).toBe('[void*3]');
+    expect(textOf(array)).toBe('[hole*3]');
   });
 
   test('copies a JS array with holes, by its present indices', () => {
@@ -703,11 +703,11 @@ describe('the length bound', () => {
 
   test.each`
     text                                         | message
-    ${'[void * 4294967296]'}                     | ${'1:9: Array too long: more than 4294967295 elements.'}
-    ${'[void * 2147483648, void * 2147483648]'}  | ${'1:28: Array too long: more than 4294967295 elements.'}
-    ${'[void * 4294967294, 1, 2]'}               | ${'1:24: Array too long: more than 4294967295 elements.'}
-    ${'[void * 4294967295, void]'}               | ${'1:21: Array too long: more than 4294967295 elements.'}
-    ${'[1, void * 0x1_0000_0000_0000_0000]'}     | ${'1:12: Array too long: more than 4294967295 elements.'}
+    ${'[hole * 4294967296]'}                     | ${'1:9: Array too long: more than 4294967295 elements.'}
+    ${'[hole * 2147483648, hole * 2147483648]'}  | ${'1:28: Array too long: more than 4294967295 elements.'}
+    ${'[hole * 4294967294, 1, 2]'}               | ${'1:24: Array too long: more than 4294967295 elements.'}
+    ${'[hole * 4294967295, hole]'}               | ${'1:21: Array too long: more than 4294967295 elements.'}
+    ${'[1, hole * 0x1_0000_0000_0000_0000]'}     | ${'1:12: Array too long: more than 4294967295 elements.'}
   `('FVAL1 throws a syntax error for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
   });
@@ -748,14 +748,14 @@ describe('the length bound', () => {
   `('FVJ1 reads the hole count $count', ({ count }) => {
     const array = Fvj1Parser.parseOne(`fvj1:[{"/hole":${count}}]`);
 
-    expect(array.equals(Fval1Parser.parseOne(`[void * ${count}]`))).toBe(true);
+    expect(array.equals(Fval1Parser.parseOne(`[hole * ${count}]`))).toBe(true);
   });
 });
 
 describe('huge arrays', () => {
   // Each of these would take minutes if anything visited every slot.
   test('one enormous run plus scattered elements', () => {
-    const text  = '[1, void * 4294967292, "x", void]';
+    const text  = '[1, hole * 4294967292, "x", hole]';
     const array = Fval1Parser.parseOne(text);
 
     expect(array.length).toBe(MAX);
@@ -765,7 +765,7 @@ describe('huge arrays', () => {
       [4294967294, { holes: 1 }]
     ]);
     expect(Fval1Stringifier.stringify(array, Fval1Stringifier.COMPACT))
-      .toBe('[1,void*4294967292,"x",void]');
+      .toBe('[1,hole*4294967292,"x",hole]');
 
     const fvj1 = Fvj1Stringifier.stringify(array);
     expect(fvj1)
@@ -774,7 +774,7 @@ describe('huge arrays', () => {
     const back = Fvj1Parser.parseOne(fvj1);
     expect(back.equals(array)).toBe(true);
     expect(Fid1.digestOf(back)).toStrictEqual(Fid1.digestOf(array));
-    expect(back.equals(Fval1Parser.parseOne('[1, void * 4294967293, "x"]')))
+    expect(back.equals(Fval1Parser.parseOne('[1, hole * 4294967293, "x"]')))
       .toBe(false);
   });
 

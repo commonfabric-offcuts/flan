@@ -2,6 +2,15 @@ Changelog
 ==
 ## Unreleased
 
+* **A hole is written `hole`**: an array's hole is `hole`, and a run of
+  them `hole * 3`, in FVAL1 (read and written, `debug` included) and in
+  Flan's array literals (an indexed entry's hole is `0: hole`); `hole` is
+  a reserved word. `void` is no longer a hole: in FVAL1 it is not a value
+  (``Unexpected word: `void`.``), and in a Flan array it is an expression
+  which produces no value, so the usual runtime error. A record's `void`
+  entry, which omits the key, is unchanged. FVJ1, which writes a hole as
+  `/hole`, is unchanged.
+
 * **A vat is initialized, then run** (a change to the protocol):
   `vats.make(...)` runs none of the program; `vat.init(...args) :: void`
   runs its initialization, once, before any run (`run` before `init` is

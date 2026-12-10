@@ -45,21 +45,21 @@ const run = (text, bindings = {}) =>
     prepare(text).evaluate(envOf(bindings)), Fval1Stringifier.COMPACT);
 
 describe('array literals with expressions in them', () => {
-  const bindings = { x: '[1, void, 2]', n: '2', z: '0', s: '"s"', r: '{}' };
+  const bindings = { x: '[1, hole, 2]', n: '2', z: '0', s: '"s"', r: '{}' };
 
   test.each`
     text                                  | expected
     ${'[(n)]'}                            | ${'[2]'}
     ${'[(n), n]'}                         | ${'[2,2]'}
-    ${'[1, (n), void * 2, 3]'}            | ${'[1,2,void*2,3]'}
-    ${'[void * (n)]'}                     | ${'[void*2]'}
-    ${'[void * (z)]'}                     | ${'[]'}
-    ${'[1, void * (z), 2]'}               | ${'[1,2]'}
-    ${'[void, void * (n), void]'}         | ${'[void*4]'}
-    ${'[...x]'}                           | ${'[1,void,2]'}
-    ${'[...x, (n), ...x]'}                | ${'[1,void,2,2,1,void,2]'}
+    ${'[1, (n), hole * 2, 3]'}            | ${'[1,2,hole*2,3]'}
+    ${'[hole * (n)]'}                     | ${'[hole*2]'}
+    ${'[hole * (z)]'}                     | ${'[]'}
+    ${'[1, hole * (z), 2]'}               | ${'[1,2]'}
+    ${'[hole, hole * (n), hole]'}         | ${'[hole*4]'}
+    ${'[...x]'}                           | ${'[1,hole,2]'}
+    ${'[...x, (n), ...x]'}                | ${'[1,hole,2,2,1,hole,2]'}
     ${'[(n), ...[], (n)]'}                | ${'[2,2]'}
-    ${'[[(n)], [...x]]'}                  | ${'[[2],[1,void,2]]'}
+    ${'[[(n)], [...x]]'}                  | ${'[[2],[1,hole,2]]'}
     ${'[...s]'}                           | ${'["s"]'}
     ${'[1, ...s, ...r]'}                  | ${'[1,"s"]'}
   `('$text evaluates to $expected', ({ text, expected }) => {
@@ -78,15 +78,15 @@ describe('array literals with expressions in them', () => {
     ${'[...n]'}                  | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
     ${'[1, ...n]'}               | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
     ${'[(n), ...x, ...n]'}       | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
-    ${'[void * (s)]'}            | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
-    ${'[1, void * ([-1][0])]'}   | ${'`[-1][0]`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
+    ${'[hole * (s)]'}            | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
+    ${'[1, hole * ([-1][0])]'}   | ${'`[-1][0]`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
   `('$text fails with: $message', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(FlanRuntimeError);
     expect(() => run(text, bindings)).toThrow(message);
   });
 
   test('a hole count is evaluated as written', () => {
-    expect(run('[1, void * ([n][0])]', bindings)).toBe('[1,void*2]');
+    expect(run('[1, hole * ([n][0])]', bindings)).toBe('[1,hole*2]');
   });
 
   test('evaluates its items left to right, each once', () => {
@@ -107,7 +107,7 @@ describe('array literals with expressions in them', () => {
       ['c', Fval1Parser.parseOne('3')]
     ]));
 
-    prepare('[...a, (b), void * (c), ...a, (b)]').evaluate(env);
+    prepare('[...a, (b), hole * (c), ...a, (b)]').evaluate(env);
 
     expect(looked).toStrictEqual(['a', 'b', 'c', 'a', 'b']);
   });

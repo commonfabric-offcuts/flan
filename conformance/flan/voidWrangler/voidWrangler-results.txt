@@ -131,7 +131,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  '[iota().name ?? 1, 2 ?? 3]; { a: iota().name ?? "d", b: 1 ?? 2 }; [void * iota().name ?? 2].length'
+  '[iota().name ?? 1, 2 ?? 3]; { a: iota().name ?? "d", b: 1 ?? 2 }; [hole * iota().name ?? 2].length'
 [1,2]
 {a:"d",b:1}
 2

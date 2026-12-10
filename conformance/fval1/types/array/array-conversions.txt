@@ -3,30 +3,30 @@
 #
 
 source-1.fval:
-[void, void, 1]
+[hole, hole, 1]
 --
 
 $ fvi --write-format=compact < source-1.fval
-[void*2,1]
+[hole*2,1]
 --
 
 source-2.fval:
-[void, void, 1]
+[hole, hole, 1]
 --
 
 $ fvi --write-format=indented < source-2.fval
 [
-  void * 2,
+  hole * 2,
   1
 ]
 --
 
 source-3.fval:
-[void * 1, 2, void * 0x2, void]
+[hole * 1, 2, hole * 0x2, hole]
 --
 
 $ fvi --write-format=compact < source-3.fval
-[void,2,void*3]
+[hole,2,hole*3]
 --
 
 source-4.fval:

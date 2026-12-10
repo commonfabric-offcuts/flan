@@ -53,7 +53,7 @@ within a symbol's limit of 1024 code points (below).
 * An FVAL1 float literal that would round to an infinity, or a nonzero one that
   would round to zero, is a syntax error. Defined in:
   [`float`](./data-model/float.md#fval1-syntax).
-* A hole run <code>void &#42; <i>N</i></code> has _N_ of at least 1, with no
+* A hole run <code>hole &#42; <i>N</i></code> has _N_ of at least 1, with no
   maximum. Defined in: [`array`](./data-model/array.md#fval1-syntax).
 * A JSON number too large in magnitude for a double is a syntax error, and one
   too small rounds to zero. Defined in: [JSON

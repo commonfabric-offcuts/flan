@@ -78,8 +78,8 @@ $ fvi --no-read --write-format=compact --load-from=lines.flan
 # value included, and something may follow it.
 #
 
-$ fvi --no-read --write-format=compact '[{ => 1 }, { a: { => 2 } }, void * { => 2 }]; { => [1, 2] }.length; [{ => [3] }.length]'
-[1,{a:2},void*2]
+$ fvi --no-read --write-format=compact '[{ => 1 }, { a: { => 2 } }, hole * { => 2 }]; { => [1, 2] }.length; [{ => [3] }.length]'
+[1,{a:2},hole*2]
 2
 [1]
 --

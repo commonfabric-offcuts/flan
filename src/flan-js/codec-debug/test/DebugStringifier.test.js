@@ -88,7 +88,7 @@ describe('DebugStringifier', () => {
 
   test('is FVAL1 wherever FVAL1 can write the value', () => {
     const value = Fval1Parser.parseOne(
-      '{ a: [1, "x", #T@1(@s), void * 2], b: #base64 [fid1: AQ],'
+      '{ a: [1, "x", #T@1(@s), hole * 2], b: #base64 [fid1: AQ],'
       + ' c: #EpochDay@1(7), d: #0x [0102], e: #widget@1(1.) }');
 
     for (const format of DebugStringifier.FORMATS) {

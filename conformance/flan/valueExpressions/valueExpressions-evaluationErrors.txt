@@ -28,28 +28,28 @@ stdin: program:1:2-10: Index 5 out of range (length 2).
 --
 exit 1
 
-$ fvi '[void * it[@name]]' < value.fval
+$ fvi '[hole * it[@name]]' < value.fval
 --
 stderr:
 stdin: program:1:9-17: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
 --
 exit 1
 
-$ fvi '[void * it[@list][0].type]' < value.fval
+$ fvi '[hole * it[@list][0].type]' < value.fval
 --
 stderr:
 stdin: program:1:9-25: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
 --
 exit 1
 
-$ fvi '[void * "x"]' < value.fval
+$ fvi '[hole * "x"]' < value.fval
 --
 stderr:
 stdin: program:1:9-11: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
 --
 exit 1
 
-$ fvi '[void * (it[@list][0] .type)]' < value.fval
+$ fvi '[hole * (it[@list][0] .type)]' < value.fval
 --
 stderr:
 stdin: program:1:10-27: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.

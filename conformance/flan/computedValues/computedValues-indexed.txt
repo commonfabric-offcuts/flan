@@ -6,21 +6,21 @@
 # entries of the same index wins.
 #
 
-$ fvi --no-read --write-format=compact '[[0: @a], [1, 2, 0: @x], [1, 2, 4: @x], [1, 2, 0: @x, 0: @y], [...[1, 2], 1: @b], [1, void * 2, 1: @m]]'
-[[@a],[@x,2],[1,2,void*2,@x],[@y,2],[1,@b],[1,@m,void]]
+$ fvi --no-read --write-format=compact '[[0: @a], [1, 2, 0: @x], [1, 2, 4: @x], [1, 2, 0: @x, 0: @y], [...[1, 2], 1: @b], [1, hole * 2, 1: @m]]'
+[[@a],[@x,2],[1,2,hole*2,@x],[@y,2],[1,@b],[1,@m,hole]]
 --
 
 $ fvi --no-read --write-format=compact 'const n = 3; [[(n): @x], [1, (n - 3): @y], [1, 2, (n + 1): @z, (0): @w]]'
-[[void*3,@x],[@y],[@w,2,void*2,@z]]
+[[hole*3,@x],[@y],[@w,2,hole*2,@z]]
 --
 
 #
-# `<index>: void` puts a hole at the index, lengthening the array if need
+# `<index>: hole` puts a hole at the index, lengthening the array if need
 # be.
 #
 
-$ fvi --no-read --write-format=compact '[[1, 2, 0: void], [1, 3: void], [1, 2, 0: void, 0: 9], [0: void]]'
-[[void,2],[1,void*3],[9,2],[void]]
+$ fvi --no-read --write-format=compact '[[1, 2, 0: hole], [1, 3: hole], [1, 2, 0: hole, 0: 9], [0: hole]]'
+[[hole,2],[1,hole*3],[9,2],[hole]]
 --
 
 #
@@ -30,7 +30,7 @@ $ fvi --no-read --write-format=compact '[[1, 2, 0: void], [1, 3: void], [1, 2, 0
 #
 
 $ fvi --no-read --write-format=compact 'const ?n = void; const r = { a: 1 }; [[1, 2, 0: ?n], [1, 2, 1: ?5], [1, 3: ?n], [1, (1): ?r[@a]], [1, (1): ?r[@z]]]'
-[[void,2],[1,5],[1,void*3],[1,1],[1,void]]
+[[hole,2],[1,5],[1,hole*3],[1,1],[1,hole]]
 --
 
 #
@@ -44,7 +44,7 @@ i
 v
 j
 w
-[@y,void,@x]
+[@y,hole,@x]
 --
 
 #
@@ -59,7 +59,7 @@ program:1:6-7: Argument 1 of `.with()` must not be negative; got `-1`.
 --
 exit 1
 
-$ fvi --no-read '[1, ("a"): void]'
+$ fvi --no-read '[1, ("a"): hole]'
 --
 stderr:
 program:1:6-8: Argument 1 of `.without()` must be a value of type `int`; got `string`.
@@ -121,7 +121,7 @@ program:1:8: Cannot use a spread after an indexed entry; indexed entries come la
 --
 exit 2
 
-$ fvi --no-read '[0: 1, void]'
+$ fvi --no-read '[0: 1, hole]'
 --
 stderr:
 program:1:8: Cannot use a run of holes after an indexed entry; indexed entries come last in an array literal.

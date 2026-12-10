@@ -53,10 +53,10 @@ $ fvi --no-read --write-format=compact '#ident("iota")().sequence; #ident("iota"
 -2
 --
 
-$ fvi --write-format=compact '[#ident("it")[@a], ...#ident("it")[@a]]; { k: #ident("it")[@b] }; [void * #ident("it")[@a].length]' < record.fval
+$ fvi --write-format=compact '[#ident("it")[@a], ...#ident("it")[@a]]; { k: #ident("it")[@b] }; [hole * #ident("it")[@a].length]' < record.fval
 [[1,2],1,2]
 {k:"two"}
-[void*2]
+[hole*2]
 --
 
 $ fvi --write-format=debug:compact '#"T"(#ident("it")[@b]); #"T"[#ident("it")[@b]]; #"T"{ (#ident("it")[@b]): 1 }' < record.fval

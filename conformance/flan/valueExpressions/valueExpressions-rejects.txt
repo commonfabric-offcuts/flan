@@ -66,14 +66,14 @@ program:1:4: Unexpected token `;`; expected `,` or `]`.
 --
 exit 2
 
-$ fvi '[void * 3 .type]' < null.fval
+$ fvi '[hole * 3 .type]' < null.fval
 --
 stderr:
 program:1:11: Unexpected token `.`; expected `,` or `]`.
 --
 exit 2
 
-$ fvi '[void * ]' < null.fval
+$ fvi '[hole * ]' < null.fval
 --
 stderr:
 program:1:9: Unexpected token `]`; expected a number.

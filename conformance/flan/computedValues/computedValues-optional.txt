@@ -5,8 +5,8 @@
 # is evaluated once.
 #
 
-$ fvi --no-read --write-format=compact 'const ?n = void; const y = 2; [[1, ?n, ?y, 3], [?n], [?y], [?void, ...[4], ?y], [?n, void, ?y]]'
-[[1,2,3],[],[2],[4,2],[void,2]]
+$ fvi --no-read --write-format=compact 'const ?n = void; const y = 2; [[1, ?n, ?y, 3], [?n], [?y], [?void, ...[4], ?y], [?n, hole, ?y]]'
+[[1,2,3],[],[2],[4,2],[hole,2]]
 --
 
 $ fvi --no-read --write-format=compact 'const ?n = void; const y = 2; const k = @c; [{ a: 1, b: ?n, c: ?y }, { b: ?n }, { (k): ?y }, { (k): ?n }]'
@@ -83,7 +83,7 @@ program:1:5: Unexpected token `?`; expected an expression.
 --
 exit 2
 
-$ fvi --no-read '[void * ?2]'
+$ fvi --no-read '[hole * ?2]'
 --
 stderr:
 program:1:9: Unexpected token `?`; expected a number.

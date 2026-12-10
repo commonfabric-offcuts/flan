@@ -267,7 +267,7 @@ _what_ is one of the following, each used in the situation it describes:
     `{`) after `static` `` -- in a class's body, after `static`.
   * ``` `public` or `class` after `final` ``` -- in a class's body, after
     `final`.
-  * `a number` -- where a number is required: the count in <code>void &#42;
+  * `a number` -- where a number is required: the count in <code>hole &#42;
     <i>N</i></code> (in a program, where what follows the `*` can begin no
     expression), and the value of a `quant` (`#quant[si.meter@1: "1"]`,
     `#quant[si.meter@1: (1)]`).
@@ -485,7 +485,7 @@ Each of these is located at the start of the offending token.
 * ``Odd number of hex digits: `<run>`.`` -- The hex digits of a `blob` or
   `hash` value, taken together across whitespace and comments, with an odd
   count; _run_ is all of them. Located at the first digit.
-* `Hole count must be a positive integer.` -- The _N_ of <code>void &#42;
+* `Hole count must be a positive integer.` -- The _N_ of <code>hole &#42;
   <i>N</i></code> is not an `int`, or is zero or negative. Located at the start
   of _N_.
 * <code>Invalid base64 payload: <i>reason</i></code> -- The base64 digits of a
@@ -937,7 +937,7 @@ index :: Int, hole :: Int }`.
   hole.``
 
 An array argument with a hole where the method takes only elements, as the run
-an array's `.locateSeq()` and its kin look for: `[1, 2].locateSeq([1, void])` is
+an array's `.locateSeq()` and its kin look for: `[1, 2].locateSeq([1, hole])` is
 `` Argument 1 of `.locateSeq()` must not have holes; index 1 is a hole. ``
 
 #### ArgNegative
@@ -1040,10 +1040,10 @@ Problem: `core.problem.ArgsHaveHole@1 { index :: Int }`.
 The arguments of a call with an argument spread, made into one array (see [Flan
 AST types](./ast.md#apply)), where that array has a hole, which no argument can
 be. _index_ is that of the array's first hole among all the arguments, in plain
-decimal: so `it.f(...[1, void * 3])` reports `Arguments must not have holes;
+decimal: so `it.f(...[1, hole * 3])` reports `Arguments must not have holes;
 index 1 is a hole.`, located at the arguments (here the spread's operand, `[1,
-void * 3]`), and `it.f(0, ...[1, void])` reports index 2, located at the
-argument list, `(0, ...[1, void])`.
+hole * 3]`), and `it.f(0, ...[1, hole])` reports index 2, located at the
+argument list, `(0, ...[1, hole])`.
 
 #### ArgsUnpaired
 

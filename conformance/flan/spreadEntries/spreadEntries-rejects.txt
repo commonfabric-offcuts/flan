@@ -135,7 +135,7 @@ program:1:4: Unexpected token `...`; expected an expression.
 --
 exit 2
 
-$ fvi '[void * ...it]' < null.fval
+$ fvi '[hole * ...it]' < null.fval
 --
 stderr:
 program:1:9: Unexpected token `...`; expected a number.

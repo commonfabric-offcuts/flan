@@ -44,7 +44,7 @@ const LEVELS = {
       elements[1] = v;
       return new FabricArray(elements);
     },
-    fval1: ['[void,', ']'],
+    fval1: ['[hole,', ']'],
     fvj1:  ['[{"/hole":1},', ']'],
     json:  null
   },

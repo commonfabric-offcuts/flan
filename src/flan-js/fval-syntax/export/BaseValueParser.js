@@ -175,7 +175,7 @@ export class BaseValueParser extends BaseParser {
    *
    * * `array`: the elements in order, each a value, a run of holes (its
    *   count, a positive `number`), a part (the count's, for a
-   *   `void * (...)`), a spread entry, or a computed value.
+   *   `hole * (...)`), a spread entry, or a computed value.
    * * `record`: the entries in order, each a spread entry or a
    *   `[key, value]` pair, each key a string or a part, each value a value,
    *   a part, a computed value, or what {@link #_impl_voidEntry} gives for
@@ -244,7 +244,7 @@ export class BaseValueParser extends BaseParser {
    * an array element, a spread entry), or, for a hole count, anything but a
    * number. The positions:
    * `element` (an array element), `recordValue`, and `holeCount` (the count
-   * of a `void * <N>`). A grammar which admits nothing more leaves this
+   * of a `hole * <N>`). A grammar which admits nothing more leaves this
    * unimplemented: this default returns `null`, and the token is then the
    * syntax error it would be with no such hook.
    *
@@ -1027,7 +1027,7 @@ export class BaseValueParser extends BaseParser {
       let item;
       let separator;
 
-      if ((token.kind === 'word') && (token.text === 'void')) {
+      if ((token.kind === 'word') && (token.text === 'hole')) {
         item = this.#parseHoleRunRest(frame.length);
 
         if (this.#itemPositions) {
@@ -1429,7 +1429,7 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a run of holes in an array, after its `void`: nothing
+   * Parses the rest of a run of holes in an array, after its `hole`: nothing
    * more for one hole, or `* <N>` for `N` of them, or `*` and what the
    * grammar admits in the count's place (see
    * {@link #_impl_parseAtValuePosition}).
@@ -1970,14 +1970,15 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * @type {ReadonlyArray<string>} The words the value syntax reserves: the
-   * keyword values (`true`, `false`, `null`, `undefined`, `infinity`, `nan`)
-   * and `void`, which is not a value on its own: it is an array hole, or, in
-   * a grammar which admits it (see {@link #_impl_voidEntry}), a record
-   * entry's value meaning the record is without that key. No other word is
-   * a value, and an expression treats any other word as a variable.
+   * keyword values (`true`, `false`, `null`, `undefined`, `infinity`, `nan`);
+   * `void`, which is not a value on its own: in a grammar which admits it
+   * (see {@link #_impl_voidEntry}), a record entry's value meaning the
+   * record is without that key; and `hole`, which is not a value either: it
+   * is an array hole (a run of them `hole * <N>`). No other word is a value,
+   * and an expression treats any other word as a variable.
    */
   static RESERVED_WORDS = Object.freeze([
-    'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void'
+    'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void', 'hole'
   ]);
 
   /**

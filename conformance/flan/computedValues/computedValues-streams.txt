@@ -15,7 +15,7 @@ $ fvi --write-format=compact '{ n: (it.type), v: (it) }' < values.fval
 {n:@pickle,v:#T@1(null)}
 --
 
-$ fvi --write-format=compact '[(it), void * (2)][0]; { (it.type.string): 1 }' < values.fval
+$ fvi --write-format=compact '[(it), hole * (2)][0]; { (it.type.string): 1 }' < values.fval
 [1,2]
 {array:1}
 "abc"
@@ -29,9 +29,9 @@ lengths.fval:
 [1, 2, 3]
 --
 
-$ fvi --write-format=compact '[void * (it.length), (it[0])]' < lengths.fval
-[void,1]
-[void*3,1]
+$ fvi --write-format=compact '[hole * (it.length), (it[0])]' < lengths.fval
+[hole,1]
+[hole*3,1]
 --
 
 $ fvi --write-format=compact '#(@T@1) { n: (it.length) }; [[(it[0])]][0][0]' < lengths.fval

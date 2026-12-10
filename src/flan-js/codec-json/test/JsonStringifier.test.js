@@ -108,8 +108,8 @@ describe('JsonStringifier.stringify()', () => {
     ${'nan'}                     | ${'Cannot write the float `nan` as JSON.'}
     ${'infinity'}                | ${'Cannot write the float `infinity` as JSON.'}
     ${'-infinity'}               | ${'Cannot write the float `-infinity` as JSON.'}
-    ${'[void, 1.]'}              | ${'Cannot write an array with holes as JSON.'}
-    ${'[1., void * 2]'}          | ${'Cannot write an array with holes as JSON.'}
+    ${'[hole, 1.]'}              | ${'Cannot write an array with holes as JSON.'}
+    ${'[1., hole * 2]'}          | ${'Cannot write an array with holes as JSON.'}
     ${'{ a: [null, { b: 1 }] }'} | ${'Cannot write a value of type `int` as JSON.'}
     ${'{ a: [nan] }'}            | ${'Cannot write the float `nan` as JSON.'}
   `('throws a runtime error for $literal', ({ literal, message }) => {
@@ -198,7 +198,7 @@ describe('compact form', () => {
 
   test('throws for what the indented form throws for', () => {
     expect(() => compact('1')).toThrow(FlanRuntimeError);
-    expect(() => compact('[1., void, 2.]')).toThrow(FlanRuntimeError);
+    expect(() => compact('[1., hole, 2.]')).toThrow(FlanRuntimeError);
     expect(() => compact('{ a: nan }')).toThrow(FlanRuntimeError);
     expect(() => compact('{ a: [@x] }')).toThrow(FlanRuntimeError);
   });

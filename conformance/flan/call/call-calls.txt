@@ -224,7 +224,7 @@ stdin: program:1:9: Cannot convert a value of type `int` to class `Array`.
 --
 exit 1
 
-$ fvi 'iota(...[1, void])' < value.fval
+$ fvi 'iota(...[1, hole])' < value.fval
 --
 stderr:
 stdin: program:1:9-17: Arguments must not have holes; index 1 is a hole.
@@ -261,7 +261,7 @@ stdin: program:1:1-11: Function `iota` takes 0 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'iota(...[1, void])'
+$ fvi --no-read 'iota(...[1, hole])'
 --
 stderr:
 program:1:9-17: Arguments must not have holes; index 1 is a hole.

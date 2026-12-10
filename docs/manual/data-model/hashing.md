@@ -112,7 +112,7 @@ Details the table abbreviates:
   quiet NaN, `23 7f f8 00 00 00 00 00 00`.
 * **Array holes** (section 4.15) are not values: a run of one or more
   consecutive holes is fed as the byte `01` and the run's length as a length,
-  and a run is always as long as it can be. `[1, void, 3]`, `[1, undefined,
+  and a run is always as long as it can be. `[1, hole, 3]`, `[1, undefined,
   3]`, and `[1, null, 3]` therefore hash differently, with `01 01`, `21`, and
   `20` respectively in the middle.
 * **Record keys** are fed in order of their code points (equivalently, of

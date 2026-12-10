@@ -140,10 +140,10 @@ describe('spreads', () => {
 
   test.each`
     array                           | index
-    ${'[void]'}                     | ${0}
-    ${'[1, 2, void]'}               | ${2}
-    ${'[1, void * 3, 2]'}           | ${1}
-    ${'[1, 2, void * 4000000000]'}  | ${2}
+    ${'[hole]'}                     | ${0}
+    ${'[1, 2, hole]'}               | ${2}
+    ${'[1, hole * 3, 2]'}           | ${1}
+    ${'[1, 2, hole * 4000000000]'}  | ${2}
   `('among arguments, has no holes: $array has one at $index', ({ array, index }) => {
     const run = runner(`intrinsics.array(...${array})`,
       envOf(new Vat(ImportSources.CORE)));
@@ -156,7 +156,7 @@ describe('spreads', () => {
     // There, a spread's array is an argument of the `concat` call the
     // literal desugars to, which keeps holes.
     const result = /** @type {FabricArray} */ (
-      TRANSLATOR.translateExpression(FlanParser.parseExpression('[...[void]]'))
+      TRANSLATOR.translateExpression(FlanParser.parseExpression('[...[hole]]'))
         .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
 
     expect(result).toBeInstanceOf(FabricArray);

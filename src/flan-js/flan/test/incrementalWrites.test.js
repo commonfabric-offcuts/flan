@@ -108,7 +108,7 @@ class TextMaker {
 
       for (let n = this.#int(6); n > 0; n--) {
         items.push((!this.#jsonOnly && (this.#random() < 0.1))
-          ? `void * ${1 + this.#int(3)}`
+          ? `hole * ${1 + this.#int(3)}`
           : this.value(depth - 1));
       }
 

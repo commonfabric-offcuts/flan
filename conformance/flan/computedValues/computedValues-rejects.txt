@@ -37,7 +37,7 @@ program:1:6: Unexpected token `2`; expected `,` or `]`.
 --
 exit 2
 
-$ fvi '[void * ()]' < null.fval
+$ fvi '[hole * ()]' < null.fval
 --
 stderr:
 program:1:10: Unexpected token `)`; expected an expression.

@@ -30,7 +30,7 @@ const int    = (n) => new FabricInt(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant[u: 1]]');
+const sample = () => parse('[1, "two", 3., true, null, undefined, [hole], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant[u: 1]]');
 
 beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -173,7 +173,7 @@ describe('BaseFabricValue', () => {
       ['1', '1', true], ['1', '2', false], ['nan', 'nan', true],
       ['-0.', '0.', false], ['1.', '1.0', true], ['"a"', '"a"', true],
       ['[1, { a: nan }]', '[1, { a: nan }]', true],
-      ['[1, "x"]', '[1, 2]', false], ['[void]', '[undefined]', false],
+      ['[1, "x"]', '[1, 2]', false], ['[hole]', '[undefined]', false],
       ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true], ['@a', '@b', false]
     ];
 
@@ -485,15 +485,15 @@ describe('BaseFabricValue', () => {
   test('bracket access checks the range', () => {
     expect(() => parse('[1]')['_model_op []'](int(1))).toThrow(FlanRuntimeError);
     expect(() => parse('[1]')['_model_op []'](int(-1))).toThrow(FlanRuntimeError);
-    expect(() => parse('[void]')['_model_op []'](int(0))).toThrow(FlanRuntimeError);
+    expect(() => parse('[hole]')['_model_op []'](int(0))).toThrow(FlanRuntimeError);
     expect(() => parse('{ a: 1 }')['_model_op []'](str('b'))).toThrow(FlanRuntimeError);
     expect(parse('{ a: 1 }')['_model_op []'](str('a')).value).toBe(1n);
     expect(parse('#0x[00ff]')['_model_op []'](int(1)).value).toBe(255n);
   });
 
   test('equality is structural and type-strict', () => {
-    expect(parse('[1, { a: [void, 2.] }]').equals(parse('[1, { a: [void, 2.0] }]'))).toBe(true);
-    expect(parse('[1, { a: [void, 2.] }]').equals(parse('[1, { a: [void, void] }]'))).toBe(false);
+    expect(parse('[1, { a: [hole, 2.] }]').equals(parse('[1, { a: [hole, 2.0] }]'))).toBe(true);
+    expect(parse('[1, { a: [hole, 2.] }]').equals(parse('[1, { a: [hole, hole] }]'))).toBe(false);
     expect(int(1).equals(new FabricFloat(1))).toBe(false);
     expect(parse('1.').equals(parse('1.0'))).toBe(true);
     expect(parse('-0.').equals(parse('0.'))).toBe(false);
@@ -587,10 +587,10 @@ describe('singletons and constructors', () => {
     expect(sym('s')['_model_get string']()).toBeInstanceOf(FabricString);
     expect(parse('@s').string).toBe('s');
     expect(new FabricSymbol('t').string).toBe('t');
-    expect(parse('[void, 1]')['_model_get length']().value).toBe(2n);
-    expect(parse('[void, 1]').length).toBe(2);
-    expect(parse('[void, 1]')['_model_get size']().value).toBe(1n);
-    expect(parse('[void, 1]').size).toBe(1);
+    expect(parse('[hole, 1]')['_model_get length']().value).toBe(2n);
+    expect(parse('[hole, 1]').length).toBe(2);
+    expect(parse('[hole, 1]')['_model_get size']().value).toBe(1n);
+    expect(parse('[hole, 1]').size).toBe(1);
     expect(parse('"a\u{1f600}"')['_model_get length']().value).toBe(2n);
     expect(parse('"a\u{1f600}"').length).toBe(2);
     expect(parse('"a\u{1f600}"')['_model_op []'](int(1)).value).toBe('\u{1f600}');

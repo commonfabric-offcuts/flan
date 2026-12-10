@@ -206,7 +206,7 @@ $ fvi --tty='{ color: @ansi16 }' --write-format=compact \
 The output is a sequence of spans, each of one kind:
 
 * `punctuation`: A separator: a comma, a colon (that of a hash or quant value
-  among them), or the `*` of a <code>void &#42; <i>N</i></code> hole run; in
+  among them), or the `*` of a <code>hole &#42; <i>N</i></code> hole run; in
   FVJ1, a comma or a colon.
 * `delimiter`: A bracket or brace (the brackets of a blob, hash, or quant value
   among them), or the parentheses around the payload of a pickle; in FVJ1, a
@@ -214,7 +214,7 @@ The output is a sequence of spans, each of one kind:
 * `key`: A record key, quoted or not; in FVJ1, an object key.
 * `string`: A string, quotes included. Each line of a multi-line string is a
   span of its own, after its indentation.
-* `int`: An `int`, including the count of a <code>void &#42; <i>N</i></code>
+* `int`: An `int`, including the count of a <code>hole &#42; <i>N</i></code>
   hole run and the value of a quant.
 * `float`: A float, including the value of a quant; in FVJ1, a JSON number or a
   special-number state.

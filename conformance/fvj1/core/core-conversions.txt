@@ -219,7 +219,7 @@ $ fvi --read-format=fvj1 --write-format=indented < source-26.fvj1
 --
 
 source-27.fval:
-[1, void * 2, 3.]
+[1, hole * 2, 3.]
 --
 
 $ fvi --write-format=fvj1 < source-27.fval
@@ -227,7 +227,7 @@ fvj1:[{"/BigInt@1":"AQ"},{"/hole":2},3]
 --
 
 source-28.fval:
-[void, undefined]
+[hole, undefined]
 --
 
 $ fvi --write-format=fvj1 < source-28.fval
@@ -239,7 +239,7 @@ fvj1:[{"/hole":1},{"/hole":1},{"/BigInt@1":"AQ"}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-29.fvj1
-[void*2,1]
+[hole*2,1]
 --
 
 source-30.fval:

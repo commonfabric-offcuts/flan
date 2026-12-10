@@ -418,7 +418,7 @@ $ fvi --read-format=fvj1 <<<'fvj1:{"/Donut@2":{"coated":true,"filled":false}}'
 }
 
 $ fvi --read-format=fvj1 --write-format=compact <<<'fvj1:[1,{"/hole":2},{"/BigInt@1":"AQ"}]'
-[1.,void*2,1]
+[1.,hole*2,1]
 ```
 
 A syntax error in FVJ1 input is reported the same way as any other, with its

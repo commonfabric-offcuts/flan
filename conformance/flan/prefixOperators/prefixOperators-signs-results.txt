@@ -170,18 +170,18 @@ $ fvi --no-read --write-format=compact 'iota().name ?? -5; -(iota().name ?? 5)'
 #
 
 $ fvi --write-format=compact \
-  '[-it[0], +it[0]]; { a: -it[0], b: +it[2] }; [void * +it[0]]; #T@1(-it[0])' \
+  '[-it[0], +it[0]]; { a: -it[0], b: +it[2] }; [hole * +it[0]]; #T@1(-it[0])' \
   < values.fval
 [-5,5]
 {a:-5,b:1.5}
-[void*5]
+[hole*5]
 #T@1(-5)
 --
 
 $ fvi --write-format=compact \
-  '[void * -it[1]]; [10, 20][- -1]; #T@1 [-it[0]]; [...[-it[0]]]' \
+  '[hole * -it[1]]; [10, 20][- -1]; #T@1 [-it[0]]; [...[-it[0]]]' \
   < values.fval
-[void*5]
+[hole*5]
 20
 #T@1[-5]
 [-5]

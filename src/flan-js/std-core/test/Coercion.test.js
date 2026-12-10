@@ -88,11 +88,11 @@ describe('coerce()', () => {
     from                                   | type        | message
     ${'["ab"]'}                            | ${'string'} | ${'Cannot convert an `array` to `string`: element 0 is not a one-code-point `string`.'}
     ${'["a", 1]'}                          | ${'string'} | ${'Cannot convert an `array` to `string`: element 1 is not a one-code-point `string`.'}
-    ${'["a", void]'}                       | ${'string'} | ${'Cannot convert an `array` to `string`: element 1 is a hole.'}
+    ${'["a", hole]'}                       | ${'string'} | ${'Cannot convert an `array` to `string`: element 1 is a hole.'}
     ${'[1, 256]'}                          | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 1 is not an `int` from 0 to 255.'}
     ${'[-1]'}                              | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.'}
     ${'[1.]'}                              | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.'}
-    ${'[void * 2, 1]'}                     | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is a hole.'}
+    ${'[hole * 2, 1]'}                     | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is a hole.'}
     ${'[1]'}                               | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'[{ key: @a }]'}                     | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'[{ key: @a, value: 1, x: 2 }]'}     | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}

@@ -219,7 +219,7 @@ describe('`??` in an expression', () => {
     expect(size('[iota().name ?? 1, 2 ?? 3].length')).toBe(2n);
     expect(size('[iota().name ?? 1, 2 ?? 3][0]')).toBe(1n);
     expect(size('{ a: iota().name ?? 4 }["a"]')).toBe(4n);
-    expect(size('[void * iota().name ?? 2].length')).toBe(2n);
+    expect(size('[hole * iota().name ?? 2].length')).toBe(2n);
     expect(size('#T@1(iota().name ?? 5).payload')).toBe(5n);
     expect(size('[1, 2][iota().name ?? 1]')).toBe(2n);
     expect(size('[...iota().name ?? [1, 2], 3].length')).toBe(3n);
@@ -240,7 +240,7 @@ describe('`??` in an expression', () => {
     ${'(1 ?? 2'}         | ${'1:8: Expected `)`.'}
     ${'1 ? 2'}           | ${'1:6: Expected `:`.'}
     ${'1 ? ? 2'}         | ${'1:8: Expected `:`.'}
-    ${'[void ?? 1]'}     | ${'1:7: Unexpected token `??`; expected `,` or `]`.'}
+    ${'{ a: void ?? 1 }'} | ${'1:11: Unexpected token `??`; expected `,` or `}`.'}
     ${'{ z: 0, "a" ?? "b": 1 }'} | ${'1:13: Unexpected token `??`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => FlanParser.parseExpression(source)).toThrow(message);

@@ -137,7 +137,7 @@ spread   ::= "..." expression
   the [expression `void`](../flan/evaluation.md#producing-void) produces `void`,
   so
   `{ a: (void) }` is the runtime error for a record value which produces
-  none, and `{ a: void * 2 }` is a syntax error. The `void` entry is Flan's
+  none, and `{ a: hole * 2 }` is a syntax error. The `void` entry is Flan's
   alone: in FVAL1, a record either has a property or does not, and `void`
   where a property's value is expected is a syntax error.
 * A value may be `?` and one operand, `{ a: ?x }`, an

@@ -23,7 +23,7 @@ import { intrinsics } from core:intrinsics
 ["a" :==: "a", intrinsics."infix :==:"("a", "a"), "a" :==: @a, intrinsics."infix :==:"("a", @a)]
 [null :==: null, intrinsics."infix :==:"(null, null), null :!=: undefined, intrinsics."infix :!=:"(null, undefined)]
 [true :==: true, intrinsics."infix :==:"(true, true), true :!=: false, intrinsics."infix :!=:"(true, false)]
-[[1, [2]] :==: [1, [2]], intrinsics."infix :==:"([1, [2]], [1, [2]]), [1, void] :!=: [1], intrinsics."infix :!=:"([1, void], [1])]
+[[1, [2]] :==: [1, [2]], intrinsics."infix :==:"([1, [2]], [1, [2]]), [1, hole] :!=: [1], intrinsics."infix :!=:"([1, hole], [1])]
 [{ a: 1, b: 2 } :==: { b: 2, a: 1 }, intrinsics."infix :==:"({ a: 1, b: 2 }, { b: 2, a: 1 })]
 [#T@1[1] :==: #T@1[1], intrinsics."infix :==:"(#T@1[1], #T@1[1]), #T@1[1] :!=: #T@2[1], intrinsics."infix :!=:"(#T@1[1], #T@2[1])]
 [#quant[m: 1] :==: #quant[m: 1], intrinsics."infix :==:"(#quant[m: 1], #quant[m: 1]), #quant[m: 1] :!=: #quant[m: 1.], intrinsics."infix :!=:"(#quant[m: 1], #quant[m: 1.])]

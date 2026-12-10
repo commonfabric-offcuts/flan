@@ -654,13 +654,13 @@ describe('spans()', () => {
   });
 
   test('gives each piece its kind, compactly', () => {
-    expect(kindsOf('{ a: [1, 2.5, "x", true, null, undefined, @s, void, void, void] }', 'compact'))
+    expect(kindsOf('{ a: [1, 2.5, "x", true, null, undefined, @s, hole, hole, hole] }', 'compact'))
       .toStrictEqual([
         'delimiter:{', 'key:a', 'punctuation::', 'delimiter:[',
         'int:1', 'punctuation:,', 'float:2.5', 'punctuation:,',
         'string:"x"', 'punctuation:,', 'boolean:true', 'punctuation:,',
         'null:null', 'punctuation:,', 'null:undefined', 'punctuation:,',
-        'symbol:@s', 'punctuation:,', 'keyword:void', 'punctuation:*',
+        'symbol:@s', 'punctuation:,', 'keyword:hole', 'punctuation:*',
         'int:3', 'delimiter:]', 'delimiter:}'
       ]);
     expect(kindsOf('#Tag@1(#base64[fid1: AQID])', 'compact')).toStrictEqual([
@@ -695,11 +695,11 @@ describe('spans()', () => {
   });
 
   test('gives each piece its kind, indented', () => {
-    expect(kindsOf('{ a: [void, void], b: #base64[h: AQ] }', 'indented'))
+    expect(kindsOf('{ a: [hole, hole], b: #base64[h: AQ] }', 'indented'))
       .toStrictEqual([
         'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:a',
         'punctuation::', 'whitespace: ', 'delimiter:[', 'whitespace:\n',
-        'indent:    ', 'keyword:void', 'whitespace: ', 'punctuation:*',
+        'indent:    ', 'keyword:hole', 'whitespace: ', 'punctuation:*',
         'whitespace: ', 'int:2', 'whitespace:\n', 'indent:  ',
         'delimiter:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
         'key:b', 'punctuation::', 'whitespace: ',
@@ -909,7 +909,7 @@ describe('nesting depth', () => {
 
 describe('write()', () => {
   const VALUES = [
-    '1', '"x\\ny"', '[]', '[1, [2, void * 3, 4], { a: @b }]',
+    '1', '"x\\ny"', '[]', '[1, [2, hole * 3, 4], { a: @b }]',
     '#Thing@1 { z: 1., a: [#0x[0102], #base64[fid1: AAAA]] }',
     `#0x[${'ab'.repeat(100)}]`
   ];

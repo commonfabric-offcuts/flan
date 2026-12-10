@@ -85,7 +85,7 @@ describe('parsing', () => {
   test('a literal with no parts is a value, as it always was', () => {
     for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
       '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
-      '#base64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }',
+      '#base64 [fid1: AQ]', '[hole * 2, 1]', '{ a: 1, b: 2 }',
       // Parentheses are syntax only, so a payload which is a literal in
       // parentheses is that literal.
       '#Abc@1((1))']) {
@@ -117,7 +117,7 @@ describe('parsing', () => {
     text                  | kind         | name
     ${'[(1)]'}            | ${'literal'} | ${null}
     ${'[[[(1)]]]'}        | ${'literal'} | ${null}
-    ${'[void * (2)]'}     | ${'call'}    | ${'emptyArray'}
+    ${'[hole * (2)]'}     | ${'call'}    | ${'emptyArray'}
     ${'[{ a: void }]'}    | ${'call'}    | ${'array'}
     ${'[(x)]'}            | ${'call'}    | ${'array'}
     ${'[1, (x)]'}         | ${'call'}    | ${'append'}
@@ -172,7 +172,7 @@ describe('parsing', () => {
     ${'[(1]'}                    | ${'1:4: Unexpected token `]`; expected `)`.'}
     ${'[(x) y]'}                 | ${'1:6: Unexpected token `y`; expected `,` or `]`.'}
     ${'(1)'}                     | ${null}
-    ${'[void * ()]'}             | ${'1:10: Unexpected token `)`; expected an expression.'}
+    ${'[hole * ()]'}             | ${'1:10: Unexpected token `)`; expected an expression.'}
     ${'#base64 [fid1: (e)]'}     | ${'1:16: Unexpected token `(`; expected base64 digits or `]`.'}
     ${'#0x [fid1: 01 (e)]'}      | ${'1:15: Unexpected token `(`; expected hex digits or `]`.'}
     ${'#0x [(t): 01]'}           | ${'1:6: Unexpected token `(`; expected hex digits, a tag, or `]`.'}
@@ -235,10 +235,10 @@ describe('evaluation', () => {
     ${'#EpochDay@1((x[1]))'}                | ${'#EpochDay@1(8)'}
     ${'#Unavailable@1 { reason: ("pending") }'} | ${'#Unavailable@1{reason:"pending"}'}
     ${'[#EpochDay@1(x[0]), (x[1])]'}        | ${'[#EpochDay@1(7),8]'}
-    ${'[void * (2), 1]'}                    | ${'[void*2,1]'}
-    ${'[void * (x.length), (x[0])]'}        | ${'[void*2,7]'}
-    ${'[void * (1)]'}                       | ${'[void]'}
-    ${'[void, void * (1), void * 2]'}       | ${'[void*4]'}
+    ${'[hole * (2), 1]'}                    | ${'[hole*2,1]'}
+    ${'[hole * (x.length), (x[0])]'}        | ${'[hole*2,7]'}
+    ${'[hole * (1)]'}                       | ${'[hole]'}
+    ${'[hole, hole * (1), hole * 2]'}       | ${'[hole*4]'}
     ${'[(x)].length'}                       | ${'1'}
     ${'[(x)][0][1]'}                        | ${'8'}
   `('$text evaluates to $expected', ({ text, expected }) => {
@@ -307,7 +307,7 @@ describe('evaluation', () => {
       ${'#Abc@1 { a: 1, a: void }'}         | ${'#Abc@1{}'}
       ${'#Abc@1({ a: void, b: (x[0]) })'}   | ${'#Abc@1{b:7}'}
       ${'[({ a: 1, a: void })]'}            | ${'[{}]'}
-      ${'{ a: [void], b: void }'}           | ${'{a:[void]}'}
+      ${'{ a: [hole], b: void }'}           | ${'{a:[hole]}'}
       ${'{ a: void }.size'}                 | ${'0'}
     `('$text evaluates to $expected', ({ text, expected }) => {
       expect(run(text, { x: '[7, 8]', k: '"a"' })).toBe(expected);
@@ -356,7 +356,7 @@ describe('evaluation', () => {
 
     const env = new TracingEnvironment(bindings);
 
-    prepare('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
+    prepare('{ (k): (y), b: [(x), hole * (z)], c: #(@T)((x)) }')
       .evaluate(env);
 
     // A pickle is a call of the intrinsics object's method, which looks
@@ -372,11 +372,11 @@ describe('runtime errors', () => {
     ${'{ (k): 1 }'}                    | ${'`k`: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`.'}
     ${'#(1)(1)'}                       | ${'`#(1)(1)`: Pickle tag must be a value of type `symbol`; got `int`.'}
     ${'#("Abc@1")(1)'}                 | ${'`#("Abc@1")(1)`: Pickle tag must be a value of type `symbol`; got `string`.'}
-    ${'[void * ("2")]'}                | ${'`"2"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
-    ${'[void * (2.0)]'}                | ${'`2.0`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `float`.'}
-    ${'[void * (-1)]'}                 | ${'`-1`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
-    ${'[void * (4294967296)]'}         | ${'`[void * (4294967296)]`: Array too long: more than 4294967295 elements.'}
-    ${'[(k), void * (4294967295)]'}    | ${'`[(k), void * (4294967295)]`: Array too long: more than 4294967295 elements.'}
+    ${'[hole * ("2")]'}                | ${'`"2"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
+    ${'[hole * (2.0)]'}                | ${'`2.0`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `float`.'}
+    ${'[hole * (-1)]'}                 | ${'`-1`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
+    ${'[hole * (4294967296)]'}         | ${'`[hole * (4294967296)]`: Array too long: more than 4294967295 elements.'}
+    ${'[(k), hole * (4294967295)]'}    | ${'`[(k), hole * (4294967295)]`: Array too long: more than 4294967295 elements.'}
     ${'[(k[5])]'}                      | ${'`k[5]`: Cannot index a value of type `int`.'}
     ${'{ a: (k.length) }'}             | ${'`k.length`: Cannot get `.length` of a value of type `int`.'}
     ${'#T@1(k.x)'}                     | ${'`k.x`: Cannot get `.x` of a value of type `int`.'}
@@ -393,9 +393,9 @@ describe('runtime errors', () => {
   });
 
   test('a run of holes counted by an expression may have none', () => {
-    expect(run('[void * (0)]')).toBe('[]');
-    expect(run('[1, void * ([].length), 2]')).toBe('[1,2]');
-    expect(run('[void * (k), 2]', { k: '0' })).toBe('[2]');
+    expect(run('[hole * (0)]')).toBe('[]');
+    expect(run('[1, hole * ([].length), 2]')).toBe('[1,2]');
+    expect(run('[hole * (k), 2]', { k: '0' })).toBe('[2]');
   });
 
   test('an error carries the span of where it arose, deep inside', () => {
@@ -417,7 +417,7 @@ describe('free variables', () => {
     ${'{ (k): void, a: void, b: (v) }'}          | ${['k', 'v']}
     ${'#(t)((p))'}                               | ${['t', 'p']}
     ${'#(t)(p.length)'}                          | ${['t', 'p']}
-    ${'[void * (n)]'}                            | ${['n']}
+    ${'[hole * (n)]'}                            | ${['n']}
     ${'[[(a)], ((b))]'}                          | ${['a', 'b']}
     ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}
     ${'x."op []"([(y)])'}                        | ${['x', 'y']}
@@ -440,7 +440,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'#T@1 { a: 1 }'}             | ${true}
     ${'#T@1(1)'}                   | ${true}
     ${'#T@1([1])'}                 | ${true}
-    ${'[void * 3, 1]'}             | ${true}
+    ${'[hole * 3, 1]'}             | ${true}
     ${'[x]'}                       | ${false}
     ${'[1, x.length]'}             | ${false}
     ${'[[1, 2][0]]'}               | ${false}
@@ -453,8 +453,8 @@ describe('expressions written as they stand at value positions', () => {
     ${'#T@1 [x]'}                  | ${false}
     ${'#T@1 { a: x }'}             | ${false}
     ${'#T@1(x)'}                   | ${false}
-    ${'[void * n]'}                | ${false}
-    ${'[void * (n)]'}              | ${false}
+    ${'[hole * n]'}                | ${false}
+    ${'[hole * (n)]'}              | ${false}
     ${'[...x]'}                    | ${false}
     ${'{ a: void }'}               | ${false}
   `('$text is a value: $isValue', ({ text, isValue }) => {
@@ -485,12 +485,12 @@ describe('expressions written as they stand at value positions', () => {
     ${'[x,]'}               | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'[x[a]]'}             | ${null}
     ${'[x; 1]'}             | ${'1:3: Unexpected token `;`; expected `,` or `]`.'}
-    ${'[void * ]'}          | ${'1:9: Unexpected token `]`; expected a number.'}
-    ${'[void * 3 .x]'}      | ${'1:11: Unexpected token `.`; expected `,` or `]`.'}
-    ${'[void .x]'}          | ${'1:7: Unexpected token `.`; expected `,` or `]`.'}
+    ${'[hole * ]'}          | ${'1:9: Unexpected token `]`; expected a number.'}
+    ${'[hole * 3 .x]'}      | ${'1:11: Unexpected token `.`; expected `,` or `]`.'}
+    ${'[hole .x]'}          | ${'1:7: Unexpected token `.`; expected `,` or `]`.'}
     ${'{ a: void.x }'}      | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
-    ${'[void * 0]'}         | ${'1:9: Hole count must be a positive integer.'}
-    ${'[void * x y]'}       | ${'1:11: Unexpected token `y`; expected `,` or `]`.'}
+    ${'[hole * 0]'}         | ${'1:9: Hole count must be a positive integer.'}
+    ${'[hole * x y]'}       | ${'1:11: Unexpected token `y`; expected `,` or `]`.'}
     ${'{ x }'}              | ${'1:5: Unexpected token `}`; expected `:`.'}
     ${'{ x.y: 1 }'}         | ${'1:3: Invalid record key: `x.y`.'}
     ${'#x [1]'}             | ${'1:2: The pickle tag `x` must be quoted: write `#"x"`.'}
@@ -526,13 +526,13 @@ describe('expressions written as they stand at value positions', () => {
     ${'{ a: [x, [x[0]]] }'}                  | ${'{a:[[7,8],[7]]}'}
     ${'#T@1 [x[0], n]'}                      | ${'#T@1[7,2]'}
     ${'#T@1 { r: r, n: n }'}                 | ${'#T@1{n:2,r:{a:1}}'}
-    ${'[void * n, 1]'}                       | ${'[void*2,1]'}
-    ${'[void * x.length]'}                   | ${'[void*2]'}
-    ${'[void * x[1], void * (n)]'}           | ${'[void*10]'}
-    ${'[void * (x).length, void * ((n))]'}   | ${'[void*4]'}
-    ${'[void * "ab".length]'}                | ${'[void*2]'}
-    ${'[void * [3][0]]'}                     | ${'[void*3]'}
-    ${'[void * 3]'}                          | ${'[void*3]'}
+    ${'[hole * n, 1]'}                       | ${'[hole*2,1]'}
+    ${'[hole * x.length]'}                   | ${'[hole*2]'}
+    ${'[hole * x[1], hole * (n)]'}           | ${'[hole*10]'}
+    ${'[hole * (x).length, hole * ((n))]'}   | ${'[hole*4]'}
+    ${'[hole * "ab".length]'}                | ${'[hole*2]'}
+    ${'[hole * [3][0]]'}                     | ${'[hole*3]'}
+    ${'[hole * 3]'}                          | ${'[hole*3]'}
     ${'[x, ...x, (x)]'}                      | ${'[[7,8],7,8,[7,8]]'}
     ${'[true, null, infinity, x[0]]'}        | ${'[true,null,infinity,7]'}
   `('$text evaluates to $expected', ({ text, expected }) => {
@@ -544,7 +544,7 @@ describe('expressions written as they stand at value positions', () => {
 
     for (const [bare, parenthesized] of [
       ['[x]', '[(x)]'], ['[x.length, s]', '[(x.length), (s)]'],
-      ['{ a: x[0] }', '{ a: (x[0]) }'], ['[void * n]', '[void * (n)]'],
+      ['{ a: x[0] }', '{ a: (x[0]) }'], ['[hole * n]', '[hole * (n)]'],
       ['#T@1 [x]', '#T@1 [(x)]']
     ]) {
       expect(prepare(bare).evaluate(env)
@@ -561,10 +561,10 @@ describe('expressions written as they stand at value positions', () => {
     ${'[[1, 2][5]]'}        | ${'`[1, 2][5]`: Index 5 out of range (length 2).'}
     ${'{ a: s.payload }'}   | ${'`s.payload`: Cannot get `.payload` of a value of type `string`.'}
     ${'{ a: 1 .x }'}        | ${'`1 .x`: Cannot get `.x` of a value of type `int`.'}
-    ${'[void * s]'}         | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
-    ${'[void * "x"]'}       | ${'`"x"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
-    ${'[void * x[0].type]'} | ${'`x[0].type`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.'}
-    ${'[void * (n *)]'}    | ${null}
+    ${'[hole * s]'}         | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
+    ${'[hole * "x"]'}       | ${'`"x"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
+    ${'[hole * x[0].type]'} | ${'`x[0].type`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.'}
+    ${'[hole * (n *)]'}    | ${null}
     ${'[[x[9]]]'}           | ${'`x[9]`: Index 9 out of range (length 2).'}
   `('$text fails with: $message', ({ text, message }) => {
     if (message === null) {
@@ -582,7 +582,7 @@ describe('expressions written as they stand at value positions', () => {
     text                                | names
     ${'[x, y.z, [w]]'}                  | ${['x', 'y', 'w']}
     ${'{ a: x, (k): v, b: [1][0] }'}    | ${['x', 'k', 'v']}
-    ${'[void * n, #T@1 [p]]'}           | ${['n', 'p']}
+    ${'[hole * n, #T@1 [p]]'}           | ${['n', 'p']}
   `('free variables of $text are $names', ({ text, names }) => {
     expect(FreeVariables.of(FlanParser.parseExpression(text)))
       .toStrictEqual(names);
@@ -591,13 +591,13 @@ describe('expressions written as they stand at value positions', () => {
 
 describe('spread entries', () => {
   const bindings = {
-    a: '[1, void, 2]',
-    h: '[void * 3]',
+    a: '[1, hole, 2]',
+    h: '[hole * 3]',
     e: '[]',
     r: '{ a: 1, b: 2 }',
     s: '{ b: 3, c: 4 }',
     o: '{}',
-    v: '{ items: [5, void], name: "n" }',
+    v: '{ items: [5, hole], name: "n" }',
     n: '2'
   };
 
@@ -653,7 +653,7 @@ describe('spread entries', () => {
     ${'{ ...r : 1 }'}       | ${'1:8: Unexpected token `:`; expected `,` or `}`.'}
     ${'{ ...r: 1 }'}        | ${'1:6: Cannot use the format prefix `r:` in an expression.'}
     ${'{ (...r): 1 }'}      | ${'1:4: Unexpected token `...`; expected an expression.'}
-    ${'[void * ...a]'}      | ${'1:9: Unexpected token `...`; expected a number.'}
+    ${'[hole * ...a]'}      | ${'1:9: Unexpected token `...`; expected a number.'}
     ${'#Abc@1(...a)'}       | ${'1:8: Unexpected token `...`; expected an expression.'}
     ${'#...a [1]'}          | ${'1:2: Unexpected token `...`; expected a tag.'}
     ${'#0x[...]'}           | ${'1:5: Unexpected token `.`; expected hex digits, a tag, or `]`.'}
@@ -737,26 +737,26 @@ describe('spread entries', () => {
   describe('in arrays', () => {
     test.each`
       text                                  | expected
-      ${'[...a]'}                           | ${'[1,void,2]'}
+      ${'[...a]'}                           | ${'[1,hole,2]'}
       ${'[...e]'}                           | ${'[]'}
       ${'[...[]]'}                          | ${'[]'}
-      ${'[...h]'}                           | ${'[void*3]'}
-      ${'[...[void * 3]]'}                  | ${'[void*3]'}
-      ${'[0, ...a, 3]'}                     | ${'[0,1,void,2,3]'}
-      ${'[...a, ...a]'}                     | ${'[1,void,2,1,void,2]'}
-      ${'[...[1, void, 2], ...[void, void], 3]'} | ${'[1,void,2,void*2,3]'}
-      ${'[void, ...[void], void]'}          | ${'[void*3]'}
-      ${'[...h, void]'}                     | ${'[void*4]'}
-      ${'[void * 2, ...h]'}                 | ${'[void*5]'}
-      ${'[...h, ...h]'}                     | ${'[void*6]'}
-      ${'[...[void, 1], ...[2, void]]'}     | ${'[void,1,2,void]'}
-      ${'[void * (n), ...a, void * (n)]'}   | ${'[void*2,1,void,2,void*2]'}
-      ${'[...e, ...h, ...e]'}               | ${'[void*3]'}
-      ${'[[...a], ...[[...h]]]'}            | ${'[[1,void,2],[void*3]]'}
-      ${'[...v["items"]]'}                  | ${'[5,void]'}
-      ${'#Abc@1 [...a]'}                    | ${'#Abc@1[1,void,2]'}
-      ${'#Abc@1([...h, 1])'}                | ${'#Abc@1[void*3,1]'}
-      ${'[...(a)]'}                         | ${'[1,void,2]'}
+      ${'[...h]'}                           | ${'[hole*3]'}
+      ${'[...[hole * 3]]'}                  | ${'[hole*3]'}
+      ${'[0, ...a, 3]'}                     | ${'[0,1,hole,2,3]'}
+      ${'[...a, ...a]'}                     | ${'[1,hole,2,1,hole,2]'}
+      ${'[...[1, hole, 2], ...[hole, hole], 3]'} | ${'[1,hole,2,hole*2,3]'}
+      ${'[hole, ...[hole], hole]'}          | ${'[hole*3]'}
+      ${'[...h, hole]'}                     | ${'[hole*4]'}
+      ${'[hole * 2, ...h]'}                 | ${'[hole*5]'}
+      ${'[...h, ...h]'}                     | ${'[hole*6]'}
+      ${'[...[hole, 1], ...[2, hole]]'}     | ${'[hole,1,2,hole]'}
+      ${'[hole * (n), ...a, hole * (n)]'}   | ${'[hole*2,1,hole,2,hole*2]'}
+      ${'[...e, ...h, ...e]'}               | ${'[hole*3]'}
+      ${'[[...a], ...[[...h]]]'}            | ${'[[1,hole,2],[hole*3]]'}
+      ${'[...v["items"]]'}                  | ${'[5,hole]'}
+      ${'#Abc@1 [...a]'}                    | ${'#Abc@1[1,hole,2]'}
+      ${'#Abc@1([...h, 1])'}                | ${'#Abc@1[hole*3,1]'}
+      ${'[...(a)]'}                         | ${'[1,hole,2]'}
       ${'[...a].length'}                    | ${'3'}
       ${'[..."a😀b"]'}                       | ${'["a","😀","b"]'}
       ${'[...#0x[01ff]]'}                   | ${'[1,255]'}
@@ -784,7 +784,7 @@ describe('spread entries', () => {
 
     test('a long run of holes is copied as a run', () => {
       const result = /** @type {FabricArray} */ (prepare(
-        '[...x, 1, ...x]').evaluate(envOf({ x: '[void * 2000000000]' })));
+        '[...x, 1, ...x]').evaluate(envOf({ x: '[hole * 2000000000]' })));
 
       expect(result.length).toBe(4000000001);
       expect(result.size).toBe(1);
@@ -816,12 +816,12 @@ describe('spread entries', () => {
     ${'{ ...a, x: (1 .x) }'}                 | ${'`a`: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'[...b, ...b]'}                        | ${'`[...b, ...b]`: Array too long: more than 4294967295 elements.'}
     ${'[1, ...c]'}                           | ${'`[1, ...c]`: Array too long: more than 4294967295 elements.'}
-    ${'[...c, void]'}                        | ${'`[...c, void]`: Array too long: more than 4294967295 elements.'}
-    ${'[...c, void * (n)]'}                  | ${'`[...c, void * (n)]`: Array too long: more than 4294967295 elements.'}
+    ${'[...c, hole]'}                        | ${'`[...c, hole]`: Array too long: more than 4294967295 elements.'}
+    ${'[...c, hole * (n)]'}                  | ${'`[...c, hole * (n)]`: Array too long: more than 4294967295 elements.'}
     ${'[1, [...b, ...b]]'}                   | ${'`[...b, ...b]`: Array too long: more than 4294967295 elements.'}
   `('$text fails with: $message', ({ text, message }) => {
     const caught = thrownBy(() => run(text, {
-      ...bindings, b: '[void * 2147483648]', c: '[void * 4294967295]'
+      ...bindings, b: '[hole * 2147483648]', c: '[hole * 4294967295]'
     }));
 
     expect(caught).toBeInstanceOf(FlanRuntimeError);
@@ -841,7 +841,7 @@ describe('spread entries', () => {
     ], outer.span);
     const caught = thrownBy(() =>
       withSpanText(text, FlanRuntime.prepareExpression(ast))
-        .evaluate(envOf({ b: '[void * 2147483648]' })));
+        .evaluate(envOf({ b: '[hole * 2147483648]' })));
 
     expect(caught).toBeInstanceOf(FlanRuntimeError);
     expect(caught.message).toBe(
@@ -850,9 +850,9 @@ describe('spread entries', () => {
 
   test('a spread at the bound is not an error', () => {
     const result = prepare('[...c]')
-      .evaluate(envOf({ c: '[void * 4294967294, 1]' }));
+      .evaluate(envOf({ c: '[hole * 4294967294, 1]' }));
 
-    expect(result.equals(Fval1Parser.parseOne('[void * 4294967294, 1]')))
+    expect(result.equals(Fval1Parser.parseOne('[hole * 4294967294, 1]')))
       .toBe(true);
   });
 

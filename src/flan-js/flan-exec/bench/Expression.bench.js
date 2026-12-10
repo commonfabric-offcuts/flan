@@ -88,7 +88,7 @@ function computedValueOf(value) {
       if (count === 0) {
         elements.push(`(${computedValueOf(items.element)})`);
       } else {
-        elements.push((count === 1) ? 'void' : `void*${count}`);
+        elements.push((count === 1) ? 'hole' : `hole*${count}`);
       }
     }
 

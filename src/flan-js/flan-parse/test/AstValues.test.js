@@ -60,9 +60,9 @@ describe('Flan AST nodes as values', () => {
         + `target:#${T}.Call@1{args:[],name:@"get a",target:${x}}}`],
       ['a parenthesized expression, which is its inner one', '((x))', x],
       ['an array with expressions in it: the calls it desugars to',
-        '[1, (x), void * 2, void * (x)]',
+        '[1, (x), hole * 2, hole * (x)]',
         `#${T}.Call@1{args:[`
-        + `#${T}.Literal@1{value:[void*2]},`
+        + `#${T}.Literal@1{value:[hole*2]},`
         + `#${T}.Call@1{args:[${x}],name:@emptyArray,target:${I}}],`
         + `name:@concat,target:#${T}.Call@1{args:[${x}],name:@append,`
         + `target:#${T}.Literal@1{value:[1]}}}`],
@@ -77,7 +77,7 @@ describe('Flan AST nodes as values', () => {
         + `#${T}.Call@1{args:[],name:@"get a",target:${x}}],`
         + `name:@array,target:${I}}`],
       ['an array with indexed entries: `with` and `without`',
-        '[1, 0: (x), 2: void, 3: void]',
+        '[1, 0: (x), 2: hole, 3: hole]',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:2},#${T}.Literal@1{value:3}],`
         + `name:@without,target:#${T}.Call@1{args:[#${T}.Literal@1{value:0},`
         + `${x}],name:@with,target:#${T}.Literal@1{value:[1]}}}`],
@@ -151,7 +151,7 @@ describe('Flan AST nodes as values', () => {
 
   test('round-trips through FVAL1 to an equal value', () => {
     for (const source of [
-      'const a = [1, (it), void * 2, { b: void, ...it }]; a.f(...it)[0]',
+      'const a = [1, (it), hole * 2, { b: void, ...it }]; a.f(...it)[0]',
       'it ?? 1 ?? -it.x; (!it) == #"t" (it); it(1, it.g)',
       '#ident("a b").c; "😀".length'
     ]) {
@@ -345,13 +345,13 @@ describe('Flan AST nodes as values', () => {
         'call: it[2]', 'intrinsics', 'call: it[2]', 'varRef: it',
         'literal: 2', 'call', 'intrinsics'
       ]],
-      ['const x = [1, (it), void * 2, { a: void, b: it.c }]; x.length', [
-        'block: const x = [1, (it), void * 2, { a: void, b: it.c }]; '
+      ['const x = [1, (it), hole * 2, { a: void, b: it.c }]; x.length', [
+        'block: const x = [1, (it), hole * 2, { a: void, b: it.c }]; '
            + 'x.length',
-        'varDef: const x = [1, (it), void * 2, { a: void, b: it.c }]',
-        'call: [1, (it), void * 2, { a: void, b: it.c }]',
-        'call: 1, (it), void * 2', 'call: 1, (it)', 'literal: 1', 'varRef: it',
-        'literal: void * 2',
+        'varDef: const x = [1, (it), hole * 2, { a: void, b: it.c }]',
+        'call: [1, (it), hole * 2, { a: void, b: it.c }]',
+        'call: 1, (it), hole * 2', 'call: 1, (it)', 'literal: 1', 'varRef: it',
+        'literal: hole * 2',
         'call: { a: void, b: it.c }', 'call: a: void', 'literal',
         'literal: a', 'literal: b', 'call: it.c', 'varRef: it',
         'call: x.length', 'varRef: x'
@@ -376,11 +376,11 @@ describe('Flan AST nodes as values', () => {
         'varRef: it',
         'literal: #"u" (5)'
       ]],
-      ['[void, void * 3, (it), void, void * (it)]', [
-        'block: [void, void * 3, (it), void, void * (it)]',
-        'call: [void, void * 3, (it), void, void * (it)]',
-        'call: void, void * 3, (it)', 'literal: void, void * 3',
-        'varRef: it', 'literal: void', 'call: void * (it)', 'intrinsics',
+      ['[hole, hole * 3, (it), hole, hole * (it)]', [
+        'block: [hole, hole * 3, (it), hole, hole * (it)]',
+        'call: [hole, hole * 3, (it), hole, hole * (it)]',
+        'call: hole, hole * 3, (it)', 'literal: hole, hole * 3',
+        'varRef: it', 'literal: hole', 'call: hole * (it)', 'intrinsics',
         'varRef: it'
       ]],
       ['it.f(\n  1,\n  it.g\n)', [
@@ -408,22 +408,22 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('fold runs of holes counted by a number into the literal stretch they are in', () => {
-      const program = FlanParser.parseBlock('[void, void * 2, (it)]', 'p');
+      const program = FlanParser.parseBlock('[hole, hole * 2, (it)]', 'p');
       const call    = /** @type {*} */ (program.statements[0]);
 
-      // `[void * 3].append(it)`.
+      // `[hole * 3].append(it)`.
       expect(call.kind).toBe('call');
       expect(call.name).toBe('append');
       expect(call.target.kind).toBe('literal');
       expect(call.target.value).toStrictEqual(
-        Fval1Parser.parseOne('[void * 3]'));
+        Fval1Parser.parseOne('[hole * 3]'));
       expect(call.target.span).toStrictEqual({ start: 1, length: 14 });
       expect(call.args.length).toBe(1);
       expect(call.args[0].kind).toBe('varRef');
     });
 
     test('make a run of holes counted by an expression a call of `emptyArray`', () => {
-      const program = FlanParser.parseBlock('[1, void * (it)]', 'p');
+      const program = FlanParser.parseBlock('[1, hole * (it)]', 'p');
       const call    = /** @type {*} */ (program.statements[0]);
       const run     = call.args[0];
 
@@ -435,7 +435,7 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('leave a literal array with runs of holes as FVAL1 reads it', () => {
-      const text    = '[void, void * 2, 1, void]';
+      const text    = '[hole, hole * 2, 1, hole]';
       const program = FlanParser.parseBlock(text, 'p');
       const literal = /** @type {*} */ (program.statements[0]);
 

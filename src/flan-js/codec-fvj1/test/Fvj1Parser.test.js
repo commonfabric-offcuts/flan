@@ -67,7 +67,7 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/BigInt@1":"Kg"}'}                      | ${'42'}
     ${'fvj1:{"/SpecialNumber@1":"+Infinity"}'}        | ${'infinity'}
     ${'fvj1:"\\ud83c\\udf89\\u0041\\/"'}              | ${'"🎉A/"'}
-    ${'fvj1:[1,{"/hole":1},{"/hole":2},"x"]'}         | ${'[1., void * 3, "x"]'}
+    ${'fvj1:[1,{"/hole":1},{"/hole":2},"x"]'}         | ${'[1., hole * 3, "x"]'}
     ${'fvj1:{"/object":{"/a":{"/Bytes@1":"AQ"}}}'}    | ${'{ "/a": #0x [01] }'}
     ${'fvj1:{"/quote":{"/Bytes@1":"AQ"}}'}            | ${'{ "/Bytes@1": "AQ" }'}
     ${'fvj1:{"/Future@2":{"x":null}}'}                | ${'#Future@2 { x: null }'}
@@ -308,7 +308,7 @@ describe('Fvj1Parser nesting depth', () => {
     ${'records escaped with `/object`'}     | ${'{"/object":{"/a":'} | ${'1'}         | ${'}}'} | ${1}   | ${(n) => nest('{"/a":', '1.0', '}', n)}
     ${'pickles, scalar state'}              | ${'{"/T@1":'}          | ${'1'}         | ${'}'}  | ${1}   | ${(n) => nest('#T@1(', '1.0', ')', n)}
     ${'pickles, array state'}               | ${'{"/T@1":['}         | ${''}          | ${']}'} | ${2}   | ${(n) => nest('#T@1[', '', ']', n)}
-    ${'arrays with a hole'}                 | ${'[{"/hole":1},'}     | ${'1'}         | ${']'}  | ${1}   | ${(n) => nest('[void,', '1.0', ']', n)}
+    ${'arrays with a hole'}                 | ${'[{"/hole":1},'}     | ${'1'}         | ${']'}  | ${1}   | ${(n) => nest('[hole,', '1.0', ']', n)}
   `('$label: read at the limit, and a syntax error one level past it where its text starts, whole or in chunks', ({ open, inner, close, levels, fval1 }) => {
     const count   = MAX / levels;
     const atLimit = `fvj1:${nest(open, inner, close, count)}`;

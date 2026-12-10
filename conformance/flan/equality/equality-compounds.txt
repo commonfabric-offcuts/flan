@@ -50,9 +50,9 @@ parts.flan:
 import { iota, stderr, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix :==:"([1, 2., "3", @four, null, undefined, true, #0x[05], void, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], void, nan]), intrinsics."infix :!=:"([1, 2., "3", @four, null, undefined, true, #0x[05], void, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], void, nan]), intrinsics."infix :==:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], void, nan], [1, 2., "3", @four, null, undefined, true, #0x[05], void, nan]), intrinsics."infix :!=:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], void, nan], [1, 2., "3", @four, null, undefined, true, #0x[05], void, nan])]
-[intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [void, nan] } }], d: #quant[u: -0.] }, { d: #quant[u: -0.], a: [1, { b: #T@1({ c: [void, nan] }) }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [void, nan] } }], d: #quant[u: -0.] }, { d: #quant[u: -0.], a: [1, { b: #T@1({ c: [void, nan] }) }] }), intrinsics."infix :==:"({ d: #quant[u: -0.], a: [1, { b: #T@1({ c: [void, nan] }) }] }, { a: [1, { b: #T@1 { c: [void, nan] } }], d: #quant[u: -0.] }), intrinsics."infix :!=:"({ d: #quant[u: -0.], a: [1, { b: #T@1({ c: [void, nan] }) }] }, { a: [1, { b: #T@1 { c: [void, nan] } }], d: #quant[u: -0.] })]
-[intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [void, nan] } }] }, { a: [1, { b: #T@1 { c: [void, 0.] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [void, nan] } }] }, { a: [1, { b: #T@1 { c: [void, 0.] } }] }), intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [void, 0.] } }] }, { a: [1, { b: #T@1 { c: [void, nan] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [void, 0.] } }] }, { a: [1, { b: #T@1 { c: [void, nan] } }] })]
+[intrinsics."infix :==:"([1, 2., "3", @four, null, undefined, true, #0x[05], hole, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan]), intrinsics."infix :!=:"([1, 2., "3", @four, null, undefined, true, #0x[05], hole, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan]), intrinsics."infix :==:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan], [1, 2., "3", @four, null, undefined, true, #0x[05], hole, nan]), intrinsics."infix :!=:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan], [1, 2., "3", @four, null, undefined, true, #0x[05], hole, nan])]
+[intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.] }, { d: #quant[u: -0.], a: [1, { b: #T@1({ c: [hole, nan] }) }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.] }, { d: #quant[u: -0.], a: [1, { b: #T@1({ c: [hole, nan] }) }] }), intrinsics."infix :==:"({ d: #quant[u: -0.], a: [1, { b: #T@1({ c: [hole, nan] }) }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.] }), intrinsics."infix :!=:"({ d: #quant[u: -0.], a: [1, { b: #T@1({ c: [hole, nan] }) }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.] })]
+[intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, nan] } }] }, { a: [1, { b: #T@1 { c: [hole, 0.] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, nan] } }] }, { a: [1, { b: #T@1 { c: [hole, 0.] } }] }), intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, 0.] } }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, 0.] } }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }] })]
 [intrinsics."infix :==:"([iota, stdout, iota.iota], [iota, stdout, iota.iota]), intrinsics."infix :!=:"([iota, stdout, iota.iota], [iota, stdout, iota.iota]), intrinsics."infix :==:"([iota, stdout, iota.iota], [iota, stdout, iota.iota]), intrinsics."infix :!=:"([iota, stdout, iota.iota], [iota, stdout, iota.iota])]
 [intrinsics."infix :==:"([iota, stdout], [iota, stderr]), intrinsics."infix :!=:"([iota, stdout], [iota, stderr]), intrinsics."infix :==:"([iota, stderr], [iota, stdout]), intrinsics."infix :!=:"([iota, stderr], [iota, stdout])]
 --
@@ -106,9 +106,9 @@ $ fvi --no-read --write-format=compact --load-from=deep.flan
 shared.flan:
 import { intrinsics } from core:intrinsics
 
-const part = [1, { a: [2., "x", void] }]
+const part = [1, { a: [2., "x", hole] }]
 [intrinsics."infix :==:"([part, part, part], [part, part, part]), intrinsics."infix :!=:"([part, part], [part, part, part])]
-[intrinsics."infix :==:"([part, part], [part, [1, { a: [2., "x", void] }]]), intrinsics."infix :==:"([part, part], [part, [1, { a: [2, "x", void] }]])]
+[intrinsics."infix :==:"([part, part], [part, [1, { a: [2., "x", hole] }]]), intrinsics."infix :==:"([part, part], [part, [1, { a: [2, "x", hole] }]])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=shared.flan
@@ -117,14 +117,14 @@ $ fvi --no-read --write-format=compact --load-from=shared.flan
 --
 
 nested.fval:
-[[[[1, { a: [2., "x", void] }]]], { b: #T@1 [nan, -0.] }]
+[[[[1, { a: [2., "x", hole] }]]], { b: #T@1 [nan, -0.] }]
 --
 
 
 nested.flan:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix :==:"(it, [[[[1, { a: [2., "x", void] }]]], { b: #T@1 [nan, -0.] }]), intrinsics."infix :==:"(it, [[[[1, { a: [2., "x", void] }]]], { b: #T@1 [nan, 0.] }])]
+[intrinsics."infix :==:"(it, [[[[1, { a: [2., "x", hole] }]]], { b: #T@1 [nan, -0.] }]), intrinsics."infix :==:"(it, [[[[1, { a: [2., "x", hole] }]]], { b: #T@1 [nan, 0.] }])]
 [intrinsics."infix :==:"(it, it), intrinsics."infix :!=:"(it, it), intrinsics."infix :==:"(it[0], it[1]), intrinsics."infix :==:"(it[1][@b].payload[0], nan)]
 --
 

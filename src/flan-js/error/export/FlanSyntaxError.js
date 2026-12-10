@@ -315,7 +315,7 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A hole count (`void * <N>`) which is not a positive integer.
+   * A hole count (`hole * <N>`) which is not a positive integer.
    *
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.

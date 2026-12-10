@@ -33,9 +33,9 @@ expression after the `??` is the **alternative**.
   operand of a spread (`...a ?? b` spreads `a ?? b`), and in parentheses,
   which is where a key position of a literal takes it, as it takes any
   expression.
-* `void` as an expression produces `void`, so `void ?? 1` is `1`.
-  As an array element or a record entry's value, though, `void` is the
-  literal's hole or absent entry, so `[void ?? 1]` is a syntax error: there,
+* `void` as an expression produces `void`, so `void ?? 1` is `1`, and
+  `[void ?? 1]` is `[1]`. As a record entry's value, though, `void` is the
+  literal's absent entry, so `{ a: void ?? 1 }` is a syntax error: there,
   an operand that may produce `void` goes in parentheses.
 
 ```

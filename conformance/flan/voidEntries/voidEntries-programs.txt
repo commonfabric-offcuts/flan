@@ -34,11 +34,11 @@ stdin:1:6: Unexpected word: `void`.
 exit 1
 
 nested.flan:
-[1, #T@1 { b: [void], c: void }]
+[1, #T@1 { b: [hole], c: void }]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=nested.flan
-[1,#T@1{b:[void]}]
+[1,#T@1{b:[hole]}]
 --
 
 $ fvi --read-format=fval1:whole-file < nested.flan

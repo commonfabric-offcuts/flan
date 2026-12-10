@@ -37,25 +37,25 @@ program:1:1-7: Pickle tag must be a value of type `symbol`; got `int`.
 --
 exit 1
 
-$ fvi --no-read '[void * ("2")]'
+$ fvi --no-read '[hole * ("2")]'
 --
 stderr:
 program:1:10-12: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
 --
 exit 1
 
-$ fvi --no-read '[void * (2.0)]'
+$ fvi --no-read '[hole * (2.0)]'
 --
 stderr:
 program:1:10-12: Argument 1 of `.emptyArray()` must be a value of type `int`; got `float`.
 --
 exit 1
 
-$ fvi --no-read '[void * (0)]'
+$ fvi --no-read '[hole * (0)]'
 []
 --
 
-$ fvi --no-read '[void * (-3)]'
+$ fvi --no-read '[hole * (-3)]'
 --
 stderr:
 program:1:10-11: Argument 1 of `.emptyArray()` must not be negative; got `-3`.
@@ -147,3 +147,35 @@ program:1:6: Unbound variable: `x`.
 --
 exit 2
 
+
+#
+# A hole is written `hole`. The word `void` in an element's place is an
+# expression, which produces no value, so it is no hole.
+#
+$ flan --eval '[1, void, 2]'
+--
+stderr:
+program:1:5-8: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval '[void * 3]'
+--
+stderr:
+program:1:2-5: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval '[0: void]'
+--
+stderr:
+program:1:5-8: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval 'hole'
+--
+stderr:
+program:1:1: Unexpected word: `hole`.
+--
+exit 1

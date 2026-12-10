@@ -94,12 +94,12 @@ backticks below are those of the [grammar](./grammar.md#grammar).
 * The **value positions** of a compound literal are an array element, the
   count of a hole run, and a record value, and each holds an expression,
   written as it stands, which ends at the `,` or the closing bracket after it:
-  `[it, it.length]`, `[void * n]`, `{ a: it[@x], n: "abc".length }`.
+  `[it, it.length]`, `[hole * n]`, `{ a: it[@x], n: "abc".length }`.
   A word there is a variable, as anywhere else in an expression, and a literal
   there may be followed by a getter call or any of the other forms, which
   applies to it: `[[1, 2][0]]` is `[1]`. A literal count by itself, as in
-  `void * 3`, is a hole run's count as in FVAL1; a number literal with
-  anything applied to it is not a count (`[void * 3 .type]` is a syntax
+  `hole * 3`, is a hole run's count as in FVAL1; a number literal with
+  anything applied to it is not a count (`[hole * 3 .type]` is a syntax
   error).
 * The **key positions** are a record key and a pickle's tag. A word there
   is the key or the tag itself, as in FVAL1 (`{ value: 1 }` has the key
@@ -507,9 +507,9 @@ $ flan --eval 'const x = [10, 20]; => { first: x[0], n: x.length }'
   n: 2
 }
 
-$ flan --eval '[void * 2, [1, 2].length]'
+$ flan --eval '[hole * 2, [1, 2].length]'
 [
-  void * 2,
+  hole * 2,
   2
 ]
 ```
@@ -518,13 +518,13 @@ Spread entries place an array's elements, or a record's properties, among the
 literal's own:
 
 ```
-$ flan --eval 'const x = { a: [1, void] }; => [...x[@a], 3, ...x[@a]]'
+$ flan --eval 'const x = { a: [1, hole] }; => [...x[@a], 3, ...x[@a]]'
 [
   1,
-  void,
+  hole,
   3,
   1,
-  void
+  hole
 ]
 
 $ flan --eval '{ ...{ a: 1, b: 2, c: 3 }, b: 3, c: void }'

@@ -141,10 +141,10 @@ false
 #
 
 $ fvi --no-read --write-format=compact \
-  '[!true, ~1]; { a: !true, b: ~1 }; [void * ~-3]; #T@1(!true); #T@1 [~1]'
+  '[!true, ~1]; { a: !true, b: ~1 }; [hole * ~-3]; #T@1(!true); #T@1 [~1]'
 [false,-2]
 {a:false,b:-2}
-[void*2]
+[hole*2]
 #T@1(false)
 #T@1[-2]
 --

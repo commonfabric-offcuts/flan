@@ -83,7 +83,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'#0x [ff]'}                                   | ${'fvj1:{"/Bytes@1":"_w"}'}
     ${'#base64 [t: AA]'}                            | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
     ${'#quant[epochDay: 20000]'}                       | ${'fvj1:{"/EpochDay@1":"TiA"}'}
-    ${'[void, void, 1]'}                               | ${'fvj1:[{"/hole":2},{"/BigInt@1":"AQ"}]'}
+    ${'[hole, hole, 1]'}                               | ${'fvj1:[{"/hole":2},{"/BigInt@1":"AQ"}]'}
     ${'{ b: 1., a: 2. }'}                              | ${'fvj1:{"a":2,"b":1}'}
     ${'{ "/a": 1. }'}                                  | ${'fvj1:{"/quote":{"/a":1}}'}
     ${'{ "/a": 1 }'}                                   | ${'fvj1:{"/object":{"/a":{"/BigInt@1":"AQ"}}}'}
@@ -266,13 +266,13 @@ describe('canonical text pins', () => {
     ${'#quant[durationDay: 255]'}                          | ${'fvj1:{"/DurationDay@1":"AP8"}'}
     ${'#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [01], privateKey: #0x [02] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Ag"},"publicKey":{"/Bytes@1":"AQ"}}}'}
     ${'#Unavailable@1 { reason: "error", errorKind: "decode", message: "m" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","message":"m","reason":"error"}}'}
-    ${'[void]'}                                            | ${'fvj1:[{"/hole":1}]'}
-    ${'[1., void * 3]'}                                    | ${'fvj1:[1,{"/hole":3}]'}
-    ${'[void, 1., void, void, 2.]'}                        | ${'fvj1:[{"/hole":1},1,{"/hole":2},2]'}
+    ${'[hole]'}                                            | ${'fvj1:[{"/hole":1}]'}
+    ${'[1., hole * 3]'}                                    | ${'fvj1:[1,{"/hole":3}]'}
+    ${'[hole, 1., hole, hole, 2.]'}                        | ${'fvj1:[{"/hole":1},1,{"/hole":2},2]'}
     ${'{ "/": 1. }'}                                       | ${'fvj1:{"/quote":{"/":1}}'}
     ${'{ "/a": { "/b": 1. } }'}                            | ${'fvj1:{"/quote":{"/a":{"/b":1}}}'}
     ${'{ "/a": { "/b": 1 } }'}                             | ${'fvj1:{"/object":{"/a":{"/object":{"/b":{"/BigInt@1":"AQ"}}}}}'}
-    ${'{ "/a": [void] }'}                                  | ${'fvj1:{"/object":{"/a":[{"/hole":1}]}}'}
+    ${'{ "/a": [hole] }'}                                  | ${'fvj1:{"/object":{"/a":[{"/hole":1}]}}'}
     ${'{ "/a": undefined }'}                               | ${'fvj1:{"/object":{"/a":{"/Undefined@1":null}}}'}
     ${'{ "/a": nan }'}                                     | ${'fvj1:{"/object":{"/a":{"/SpecialNumber@1":"NaN"}}}'}
     ${'{ "/a": { "/b": 1. }, c: undefined }'}              | ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}},"c":{"/Undefined@1":null}}}'}
@@ -314,7 +314,7 @@ describe('Fvj1Stringifier.spans()', () => {
       'delimiter:{', 'type:"/SpecialNumber@1"', 'punctuation::', 'float:"NaN"', 'delimiter:}',
       'delimiter:]'
     ]);
-    expect(kindsOf('{ a: #base64 [fid1: AQID], "/q": [void, void] }')).toStrictEqual([
+    expect(kindsOf('{ a: #base64 [fid1: AQID], "/q": [hole, hole] }')).toStrictEqual([
       'prefix:fvj1:',
       'delimiter:{', 'type:"/object"', 'punctuation::',
       'delimiter:{', 'key:"/q"', 'punctuation::',
@@ -419,7 +419,7 @@ describe('Fvj1Stringifier nesting depth', () => {
 
 describe('Fvj1Stringifier.write()', () => {
   test('writes into a sink what `stringify()` and `spans()` make', () => {
-    const texts = ['1', '[1, [2, void * 3], { a: @b }]', '#Thing@1 { a: #0x[0102] }'];
+    const texts = ['1', '[1, [2, hole * 3], { a: @b }]', '#Thing@1 { a: #0x[0102] }'];
 
     for (const text of texts) {
       const value  = Fval1Parser.parseOne(text);

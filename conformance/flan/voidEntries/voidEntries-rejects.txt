@@ -3,7 +3,7 @@
 # syntax; elsewhere it is the expression which produces `void`, so where a
 # value is required (inside a part or a payload's parentheses, as a method
 # argument, as a key's part) it is the runtime error for an expression which
-# produces none. A hole count has no meaning in a record, so `void * 2` there
+# produces none. A hole count has no meaning in a record, so `hole * 2` there
 # stops at the `*`. And a record literal with neither parts nor `void` entries
 # still has a duplicate key as a syntax error, beside one with a `void` entry
 # too.
@@ -48,10 +48,10 @@ stdin: program:1:4-7: Cannot use an expression which produces `void` as a method
 --
 exit 1
 
-$ fvi '{ a: void * 2 }' < null.fval
+$ fvi '{ a: hole * 2 }' < null.fval
 --
 stderr:
-program:1:11: Unexpected token `*`; expected `,` or `}`.
+program:1:6: Unexpected word: `hole`.
 --
 exit 2
 

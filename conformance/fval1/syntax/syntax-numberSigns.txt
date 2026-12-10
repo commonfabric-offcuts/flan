@@ -178,7 +178,7 @@ stderr:
 --
 exit 1
 
-$ fvi --read-value='[void * 2+1]'
+$ fvi --read-value='[hole * 2+1]'
 --
 stderr:
 --read-value #1:1:10: Unexpected token `+1`; expected `,` or `]`.

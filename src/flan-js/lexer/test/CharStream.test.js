@@ -38,7 +38,7 @@ const CORPUS = [
   '/* c */ #base64 [x: AAEC] // tail',
   '#0x [0102 abCD]',
   '{ "k": @sym, 10: #EpochNsec@1(1_000), a: void }',
-  '"\u{1f600}" [\n  1,\n  void * 2\n]',
+  '"\u{1f600}" [\n  1,\n  hole * 2\n]',
   '#Unavailable@1 { reason: "error", errorKind: "network" }',
   '#0x ["a b": 01] ) #x ]'
 ];

@@ -15,7 +15,7 @@ program:1:1-16: Cannot convert an `array` to `string`: element 0 is not a one-co
 --
 exit 1
 
-$ fvi --no-read '["a", void] as String'
+$ fvi --no-read '["a", hole] as String'
 --
 stderr:
 program:1:1-21: Cannot convert an `array` to `string`: element 1 is a hole.

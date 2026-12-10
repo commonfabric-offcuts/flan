@@ -203,11 +203,11 @@ $ fvi '[[...it[@r]]]' < values.fval
 #
 
 half.fval:
-[void * 2147483648]
+[hole * 2147483648]
 --
 
 most.fval:
-[void * 4294967295]
+[hole * 4294967295]
 --
 
 $ fvi '[...it, ...it]' < half.fval
@@ -231,7 +231,7 @@ stdin: program:1:1-10: Array too long: more than 4294967295 elements.
 --
 exit 1
 
-$ fvi '[...it, void * (1)]' < most.fval
+$ fvi '[...it, hole * (1)]' < most.fval
 --
 stderr:
 stdin: program:1:1-19: Array too long: more than 4294967295 elements.
@@ -239,9 +239,9 @@ stdin: program:1:1-19: Array too long: more than 4294967295 elements.
 exit 1
 
 oneShort.fval:
-[void * 4294967294]
+[hole * 4294967294]
 --
 
 $ fvi --write-format=compact '[...it, 1]' < oneShort.fval
-[void*4294967294,1]
+[hole*4294967294,1]
 --

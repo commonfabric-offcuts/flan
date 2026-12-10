@@ -93,11 +93,11 @@ $ fvi --no-read --write-format=compact '{ a: 1, a: 2, b: { c: void } }'
 --
 
 #
-# `void` in an array inside a record is a hole, as anywhere in an array.
+# `hole` in an array inside a record is a hole, as anywhere in an array.
 #
 
-$ fvi --no-read --write-format=compact '{ a: [void, 1], b: void }'
-{a:[void,1]}
+$ fvi --no-read --write-format=compact '{ a: [hole, 1], b: void }'
+{a:[hole,1]}
 --
 
 #

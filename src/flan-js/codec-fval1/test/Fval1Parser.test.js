@@ -104,7 +104,7 @@ describe('parseOne()', () => {
     expect(Fval1Parser.parseOne('undefined')).toBe(FabricUndefined.INSTANCE);
     expect(Fval1Parser.parseOne('null')).toBe(FabricNull.INSTANCE);
 
-    const array = Fval1Parser.parseOne('[void, 1]');
+    const array = Fval1Parser.parseOne('[hole, 1]');
     expect(array).toBeInstanceOf(FabricArray);
     expect(array.length).toBe(2);
     expect(array.getElseNull(0)).toBeNull();
@@ -318,10 +318,10 @@ describe('parseOne()', () => {
     ${'#base64 [a@0: AA]'}      | ${'1:10: Invalid tag version: `a@0`.'}
     ${'#base64 [a@01: AA]'}     | ${'1:10: Invalid tag version: `a@01`.'}
     ${'#base64 [a.1: AA]'}      | ${'1:10: Invalid tag: `a.1`.'}
-    ${'[void * 02]'}            | ${'1:9: Invalid number: `02`.'}
-    ${'[void * 4294967296]'}    | ${'1:9: Array too long: more than 4294967295 elements.'}
-    ${'[1, void * 4294967295]'} | ${'1:12: Array too long: more than 4294967295 elements.'}
-    ${'[void * 1000000000000000000000]'} | ${'1:9: Array too long: more than 4294967295 elements.'}
+    ${'[hole * 02]'}            | ${'1:9: Invalid number: `02`.'}
+    ${'[hole * 4294967296]'}    | ${'1:9: Array too long: more than 4294967295 elements.'}
+    ${'[1, hole * 4294967295]'} | ${'1:12: Array too long: more than 4294967295 elements.'}
+    ${'[hole * 1000000000000000000000]'} | ${'1:9: Array too long: more than 4294967295 elements.'}
     ${'#0x [01 "x"]'}           | ${'1:9: Unexpected token `"x"`; expected hex digits or `]`.'}
     ${'#base64 [x: "AA"]'}      | ${'1:13: Unexpected token `"AA"`; expected base64 digits or `]`.'}
     ${'#0x [123]'}              | ${'1:6: Odd number of hex digits: `123`.'}
@@ -749,8 +749,8 @@ describe('what Flan reads as an expression at a value position', () => {
     ${'[1 .type]'}           | ${'1:4: Unexpected token `.`; expected `,` or `]`.'}
     ${'[[1][0]]'}            | ${'1:5: Unexpected token `[`; expected `,` or `]`.'}
     ${'{ a: "x".length }'}   | ${'1:9: Unexpected token `.`; expected `,` or `}`.'}
-    ${'[void * n]'}          | ${'1:9: Unexpected token `n`; expected a number.'}
-    ${'[void * "x"]'}        | ${'1:9: Unexpected token `"x"`; expected a number.'}
+    ${'[hole * n]'}          | ${'1:9: Unexpected token `n`; expected a number.'}
+    ${'[hole * "x"]'}        | ${'1:9: Unexpected token `"x"`; expected a number.'}
     ${'[1 2]'}               | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
   `('is the syntax error it is in FVAL1: $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -763,7 +763,7 @@ describe('a `(` at a value position of a compound literal', () => {
     text                     | message
     ${'[(x)]'}               | ${'1:2: Unexpected token `(`; expected a value.'}
     ${'[1, (x)]'}            | ${'1:5: Unexpected token `(`; expected a value.'}
-    ${'[void * (2)]'}        | ${'1:9: Unexpected token `(`; expected a number.'}
+    ${'[hole * (2)]'}        | ${'1:9: Unexpected token `(`; expected a number.'}
     ${'{ (k): 1 }'}          | ${'1:3: Unexpected token `(`; expected a record key.'}
     ${'{ a: (x) }'}          | ${'1:6: Unexpected token `(`; expected a value.'}
     ${'#(t)(1)'}             | ${'1:2: Unexpected token `(`; expected a tag.'}
@@ -1068,7 +1068,7 @@ describe('nesting depth', () => {
     ${'pickles, payload in parentheses'}   | ${'#T@1('}    | ${'1'}  | ${')'}  | ${1}
     ${'pickles, array payload'}            | ${'#T@1['}    | ${''}   | ${']'}  | ${2}
     ${'pickles, record payload'}           | ${'#T@1{a:'}  | ${'1'}  | ${'}'}  | ${2}
-    ${'arrays with holes'}                 | ${'[void,'}   | ${'1'}  | ${']'}  | ${1}
+    ${'arrays with holes'}                 | ${'[hole,'}   | ${'1'}  | ${']'}  | ${1}
   `('$label: read at the limit, and a syntax error one level past it at its opening token, whole or in chunks', ({ open, inner, close, levels }) => {
     const atLimit = nest(open, inner, close, MAX / levels);
     const past    = nest(open, inner, close, (MAX / levels) + 1);
@@ -1102,7 +1102,7 @@ describe('nesting depth', () => {
   test('counts every kind of container as a level, mixed', () => {
     // Five levels: an array, a record, a pickle with its payload in
     // parentheses, and a pickle with an array payload (two).
-    const open  = '[{a:#T@1(#T@1[void,';
+    const open  = '[{a:#T@1(#T@1[hole,';
     const close = '])}]';
     const units = Math.floor(MAX / 5);
     const rest  = MAX - (units * 5);

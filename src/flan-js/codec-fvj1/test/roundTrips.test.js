@@ -20,7 +20,7 @@ describe('round trips', () => {
       '#quant[durationNsec: 0]', '#quant[durationDay: 99]',
       '#KeyPair@1 { algorithm: "a", publicKey: #0x [01], privateKey: #0x [02] }',
       '#Unavailable@1 { reason: "error", errorKind: "sync", message: "m" }',
-      '[1, void * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
+      '[1, hole * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
       '#Tag@7 { "/x": undefined }'
     ];
 

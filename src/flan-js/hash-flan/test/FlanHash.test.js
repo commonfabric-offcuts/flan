@@ -34,7 +34,7 @@ describe('FlanHash', () => {
   });
 
   test.each([
-    ['1'], ['"hello"'], ['[1, void * 3, { a: null }]'], ['#T@1(1.5)'],
+    ['1'], ['"hello"'], ['[1, hole * 3, { a: null }]'], ['#T@1(1.5)'],
     ['#quant[epochDay: 42]'], ['#base64[fid1: AAEC]'], ['[]'],
     [`"${'x'.repeat(100)}"`]
   ])('the stream of the data %s is `flan:` and then its `fid1` stream', (text) => {

@@ -79,7 +79,7 @@ describe('LanguageValueParser', () => {
     expect(call.name).toBe('without');
     // An array with a computed value in it is the call it desugars to.
     expect(parse('[{ a: void }]')).toBeInstanceOf(Call);
-    expect(parse('{ a: [void] }').typeName).toBe('record');
+    expect(parse('{ a: [hole] }').typeName).toBe('record');
   });
 
   test('leaves the expression inside a part to a subclass', () => {

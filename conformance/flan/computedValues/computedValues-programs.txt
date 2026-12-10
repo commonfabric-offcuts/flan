@@ -23,11 +23,11 @@ stdin:1:5: Unexpected token `(`; expected a value.
 exit 1
 
 holeCount.flan:
-[void * (2), 1]
+[hole * (2), 1]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=holeCount.flan
-[void*2,1]
+[hole*2,1]
 --
 
 $ fvi --read-format=fval1:whole-file < holeCount.flan
