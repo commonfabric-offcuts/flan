@@ -207,11 +207,10 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   index, the later one wins. The value is an expression; `hole`, which puts
   a hole at the index; or `?` and one operand, an **optional value**, as
   for an optional element, which puts the operand's value at the index, or,
-  where it [produces `void`](./evaluation.md#producing-void), a hole there
-  (lengthening
-  the array as any index does). That is unlike an optional entry of a
-  record, which, omitted, leaves a property of the same key as it was: an
-  array has no index without a value, only a hole. The indexed entries come
+  where it [produces `void`](./evaluation.md#producing-void), omits the
+  entry, as for an optional entry of a record: the array is as the rest of
+  the literal made it, so `[1, 2, 3, 1: ?void]` and `[1, 2, 3, 5: ?void]`
+  are both `[1, 2, 3]`. The indexed entries come
   last: an element, a spread, or a run of holes after one is a syntax
   error. Each index is evaluated before its value, left to right after the
   rest of the literal. (A literal's <code><i>int</i>:</code> is an indexed entry

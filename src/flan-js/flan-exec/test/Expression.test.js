@@ -1534,8 +1534,8 @@ describe('indexed entries of an array literal', () => {
     ${'[1, 3: hole]'}                          | ${'[1,hole*3]'}
     ${'[...[1, 2], (value[@a]): @m]'}          | ${'[1,@m]'}
     ${'[1, 2, 0: ?value[@a]]'}                 | ${'[1,2]'}
-    ${'[1, 2, 0: ?value[@z]]'}                 | ${'[hole,2]'}
-    ${'[1, 3: ?value[@z]]'}                    | ${'[1,hole*3]'}
+    ${'[1, 2, 0: ?value[@z]]'}                 | ${'[1,2]'}
+    ${'[1, 3: ?value[@z]]'}                    | ${'[1]'}
     ${'[0: [1, 1: 2]]'}                        | ${'[[1,2]]'}
     ${'[true ? 1 : 2]'}                        | ${'[1]'}
   `('evaluates `$expr` to $expected', ({ expr, expected }) => {

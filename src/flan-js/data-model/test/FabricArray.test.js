@@ -432,10 +432,13 @@ describe('`with`', () => {
     expect(textOf(result)).toBe('[7,hole,1,hole*497,8,hole*502]');
   });
 
-  test('takes an index alone as a hole there', () => {
-    expect(textOf(build(int(1), int(2))._model_with(int(0))))
-      .toBe('[hole,2]');
-    expect(textOf(build(int(1))._model_with(int(3)))).toBe('[1,hole*3]');
+  test('takes an index alone as setting nothing', () => {
+    const array = build(int(1), int(2));
+
+    expect(array._model_with(int(0))).toBe(array);
+    expect(array._model_with(int(3))).toBe(array);
+    expect(() => array._model_with(int(-1))).toThrow();
+    expect(() => array._model_with(new FabricString('a'))).toThrow();
   });
 
   test('returns this array, not a copy, where nothing changes', () => {

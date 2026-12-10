@@ -2,6 +2,15 @@ Changelog
 ==
 ## Unreleased
 
+* **An indexed entry with an optional value is omitted where the value
+  produces `void`**, as an optional entry of a record is: `[1, 2, 3, 1:
+  ?void]` and `[1, 2, 3, 5: ?void]` are both `[1, 2, 3]`, where they were
+  `[1, hole, 3]` and `[1, 2, 3, hole * 3]`. A hole is written `1: hole`.
+  Behind it, arrays' `.with()` of one argument, an index alone, sets
+  nothing and is the array itself, as records' `.with()` of a key alone is
+  (it was a hole at the index, as `.without()` makes); the index is still
+  checked.
+
 * **`instanceof` is a comparison operator, and `as` a cluster of its
   own**: the class-operand cluster is gone. `instanceof` follows the rules
   of the comparison operators: it does not chain, it is an operand of `&&`

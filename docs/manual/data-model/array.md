@@ -133,9 +133,10 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   literal, not negative, or an expression in parentheses) and the value to
   set there, after everything else: `[...xs, 0: @first, (n): @last]`. An
   index at or beyond the length lengthens the array with holes; the later of
-  two entries of the same index wins; and <code><i>index</i>: hole</code>, or an
-  optional value `(i): ?x` whose operand produces `void`, puts a hole at the
-  index. They are calls of `.with()` and `.without()` (see below), so a computed
+  two entries of the same index wins; <code><i>index</i>: hole</code> puts a
+  hole at the index; and an entry with an optional value `(i): ?x` whose
+  operand produces `void` is omitted, as an optional entry of a record is.
+  They are calls of `.with()` and `.without()` (see below), so a computed
   index of the wrong type, or a negative one, is their runtime error.
 * An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
@@ -461,8 +462,12 @@ their indices. The arguments are pairs, an index (an `int`, not negative) and
 its element, any number of them, none included; a later pair wins over an
 earlier one of the same index. An index at or beyond the length lengthens the
 result, with holes before it. Exactly one argument, an index alone, is that
-index paired with no element: a hole there, as `.without()` makes. Any other
-odd number of arguments is an error, as is a negative index. (Unlike
+index paired with no element, which sets nothing: the result is this array
+(the index must still be an `int`, not negative), as for a record's
+`.with()`. Any other odd number of arguments is an error, as is a negative
+index. (An indexed entry of an array literal with an optional value,
+`i: ?v`, is a call of `.with(i, ?v)`, so where `v` produces `void` it is
+`.with(i)`.) (Unlike
 JavaScript's `Array.prototype.with()`, which takes one pair and fails past
 the end.)
 
