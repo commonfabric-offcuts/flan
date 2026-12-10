@@ -1,4 +1,5 @@
-import { FlanArgError } from '@this/error';
+import { FabricString, FabricSymbol } from '@this/data-model';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
 import { FabricDataFormat } from '#x/FabricDataFormat';
@@ -32,11 +33,17 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   }
 
   /**
-   * Applies the model method `parse`: parses a whole text as a Flan program
-   * and gives its AST, with spans whose `path` is the text's designation
-   * (see {@link FabricDataFormat.parseArgs}), as a `read` of the same text
-   * would (an empty text, for one, is a syntax error, as it is in a `flan`
-   * program file).
+   * Applies the model method `parse`: parses a whole text as Flan and gives
+   * its AST, with spans whose `path` is the text's designation (see
+   * {@link FabricDataFormat.parseArgs}), as a `read` of the same text would
+   * (an empty text, for one, is a syntax error, as it is in a `flan` program
+   * file). The keyword `form` says what the text is: `@program` (the
+   * default), a program as a `flan` program file is, its body a `Block`;
+   * `@topLevel`, a top-level program as `fvi` runs one; or `@expression`, a
+   * program whose body is one expression. The keyword `prelude`, a string,
+   * is import statements which the program is parsed after, as if it began
+   * with them (see the manual's page on `vats`); the imports of them it
+   * uses are its own.
    *
    * @param {BaseFabricValue} text The text, a `string` or `blob`.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
@@ -45,9 +52,35 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    */
   _model_parse(text, keywords = null) {
     return this._prot_inFormat(() => {
-      const args = FabricDataFormat.parseArgs(text, keywords);
+      const args    = FabricDataFormat.parseArgs(text, keywords);
+      const form    = FlanCodeDataFormat.#formOf(keywords);
+      const prelude = FlanCodeDataFormat.#preludeOf(keywords);
 
-      return this.parseWhole(args.text, args.path);
+      switch (form) {
+        case 'topLevel': {
+          return FlanParser.parseTopLevelProgram(
+            args.text, args.path, null, prelude);
+        }
+
+        case 'expression': {
+          const program = FlanParser.parseEvalProgram(
+            args.text, args.path, prelude);
+
+          if (program.body.kind === 'block') {
+            throw FlanRuntimeError.optionWrongValue('form',
+              'for one expression', '`@expression` for statements',
+              'keyword');
+          }
+
+          return program;
+        }
+
+        default: {
+          return (prelude.length === 0)
+            ? this.parseWhole(args.text, args.path)
+            : FlanParser.parseProgram(args.text, args.path, {}, prelude);
+        }
+      }
     });
   }
 
@@ -72,6 +105,9 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   /** @type {string} The format's name. */
   static NAME = 'flanCode';
 
+  /** @type {ReadonlyArray<string>} The forms `parse` takes. */
+  static #FORMS = Object.freeze(['program', 'topLevel', 'expression']);
+
   /**
    * @type {StreamParser} The parser a read reads the rest of a stream with:
    * the whole text as a program, located from the stream's origin. A program
@@ -85,8 +121,54 @@ export class FlanCodeDataFormat extends FabricDataFormat {
       FlanParser.parseProgram(source, path, options)
   });
 
+  /**
+   * Gets the form a `parse` is of, from its keyword arguments.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
+   * @returns {string} The form: `program` (without the keyword),
+   *   `topLevel`, or `expression`.
+   * @throws {FlanRuntimeError} Thrown if `form` is not one of them.
+   */
+  static #formOf(keywords) {
+    const value = keywords?.get('form') ?? null;
+
+    if (value === null) {
+      return 'program';
+    } else if (!(value instanceof FabricSymbol)) {
+      throw FlanRuntimeError.optionType(
+        'form', ['symbol'], value.typeName, 'keyword');
+    } else if (!FlanCodeDataFormat.#FORMS.includes(value.string)) {
+      throw FlanRuntimeError.optionWrongValue('form',
+        '`@program`, `@topLevel`, or `@expression`',
+        `\`@${value.string}\``, 'keyword');
+    }
+
+    return value.string;
+  }
+
+  /**
+   * Gets the imports of the prelude a `parse` is given, from its keyword
+   * arguments.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
+   * @returns {Array<*>} The imports: none, without the keyword.
+   * @throws {FlanRuntimeError} Thrown if `prelude` is not a string.
+   */
+  static #preludeOf(keywords) {
+    const value = keywords?.get('prelude') ?? null;
+
+    if (value === null) {
+      return [];
+    } else if (!(value instanceof FabricString)) {
+      throw FlanRuntimeError.optionType(
+        'prelude', ['string'], value.typeName, 'keyword');
+    }
+
+    return FlanParser.parseImports(value.value, 'prelude');
+  }
+
   static {
-    this._prot_keywordArgs('parse', ['path']);
+    this._prot_keywordArgs('parse', ['path', 'form', 'prelude']);
     Object.freeze(this);
   }
 }

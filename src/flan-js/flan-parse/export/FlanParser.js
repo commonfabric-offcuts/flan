@@ -149,6 +149,35 @@ export class FlanParser {
   }
 
   /**
+   * Parses the text of a prelude: import statements and nothing else, the
+   * imports a program is then parsed after (as a vat's maker writes the
+   * imports its program gets; see the manual's page on `vats`).
+   *
+   * @param {string} source The text.
+   * @param {?string} [path] The designation of the source, for error
+   *   locations; `null` if it has none.
+   * @returns {Array<Import>} The imports, in order.
+   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not
+   *   import statements alone.
+   */
+  static parseImports(source, path = null) {
+    // The imports, then a statement of our own after them, as a body must
+    // have one: a body of just that statement is a prelude.
+    const parser = FlanParser.#parserOf(`${source}\nnull`, path, {});
+
+    parser.openImports([], FlanParser.#preludeOf([]));
+
+    const { imports, statements, result } = parser.parseBlockBody(null);
+
+    if ((result !== null) || (statements.length !== 1)
+        || (statements[0].kind !== 'literal')) {
+      throw FlanSyntaxError.preludeNotImports(path);
+    }
+
+    return imports;
+  }
+
+  /**
    * Parses the text of a program as `flan` runs one, per the manual's Flan
    * page: its imports, if it has any, and then a block without its braces
    * (see {@link #parseBlock}), the program's body. Its prelude is the
@@ -162,13 +191,15 @@ export class FlanParser {
    *   parse options: `origin`, the line and column the text starts at, as
    *   an input stream gives it for text after earlier reads (see
    *   `CharStream.optionsFrom()`); and `docs` (see the class header).
+   * @param {Array<Import>} [prelude] The imports of a prelude, before the
+   *   program's own (see {@link #parseImports}); none by default.
    * @returns {Program} The parsed program, whose body is a `Block`.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid program.
    */
-  static parseProgram(source, path = null, options = {}) {
+  static parseProgram(source, path = null, options = {}, prelude = []) {
     const parser = FlanParser.#parserOf(source, path, options);
-    const whole  = FlanParser.#preludeOf([]);
+    const whole  = FlanParser.#preludeOf(prelude);
 
     parser.openImports([], whole);
 

@@ -182,6 +182,18 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A prelude's text (the imports a program is parsed after) with anything
+   * but import statements in it.
+   *
+   * @param {?string} [path] The prelude's designation, or `null` for none.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static preludeNotImports(path = null) {
+    return new FlanSyntaxError('A prelude has import statements only.',
+      { path, line: null, column: null });
+  }
+
+  /**
    * The base64 digits of a `blob` or `hash` value containing a
    * standard-base64 character (`+` or `/`), where base64url is required.
    *
