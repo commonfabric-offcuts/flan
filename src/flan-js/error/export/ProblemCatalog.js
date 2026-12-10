@@ -470,6 +470,11 @@ export class ProblemCatalog {
       ['DivisionByZero', '',
         () => 'Division by zero.'],
 
+      // A vat's controller ending it (`vat.end()`, or the controller's own
+      // ending): what ends that vat.
+      ['EndedByController', '',
+        () => 'The vat was ended by its controller.'],
+
       // An error the engine raised, not the language: what ends the vat it
       // arose in, as seen by the vat that called it.
       ['EngineFailure', 'message:string',

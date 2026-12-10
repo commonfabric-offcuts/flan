@@ -4,7 +4,7 @@ import {
 import {
   FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
-import { FabricError, FabricFileSystem } from '@this/std-core';
+import { FabricError, FabricFileSystem, FabricVats } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
@@ -38,6 +38,18 @@ export class VatHandle {
   #ending = null;
 
   /**
+   * @type {?FabricPickle} The problem which ended the vat, as a value, made
+   * when first asked for; `null` before then.
+   */
+  #endReason = null;
+
+  /**
+   * @type {Array<() => void>} The functions to call once the vat ends (see
+   * {@link #whenEnded}).
+   */
+  #endListeners = [];
+
+  /**
    * Constructs an instance.
    *
    * @param {Vat} vat The vat.
@@ -55,6 +67,57 @@ export class VatHandle {
   //
   // Instance members
   //
+
+  /** @returns {boolean} Whether the vat has ended. */
+  get ended() {
+    return this.#ending !== null;
+  }
+
+  /**
+   * Ends the vat, if it has not ended: no more of its program runs, it
+   * releases what it holds, and every later call of it raises `VatEnded`,
+   * for the problem `EndedByController`. A call of this when the vat has
+   * ended does nothing.
+   */
+  end() {
+    if (this.#ending === null) {
+      this.#end({ name: 'EndedByController', facts: {} });
+    }
+  }
+
+  /**
+   * Gets the problem which ended the vat, as a value.
+   *
+   * @returns {?FabricPickle} The problem, or `null` if the vat has not
+   *   ended.
+   */
+  endReasonElseNull() {
+    if (this.#ending === null) {
+      return null;
+    }
+
+    if (this.#endReason === null) {
+      const { name, facts } = this.#ending;
+
+      this.#endReason = ErrorValues.problemValueOf(name, facts);
+    }
+
+    return this.#endReason;
+  }
+
+  /**
+   * Registers a function to call once the vat ends, or calls it now if the
+   * vat has ended.
+   *
+   * @param {() => void} listener The function.
+   */
+  whenEnded(listener) {
+    if (this.#ending === null) {
+      this.#endListeners.push(listener);
+    } else {
+      listener();
+    }
+  }
 
   /**
    * Calls the vat's main function.
@@ -161,8 +224,8 @@ export class VatHandle {
   }
 
   /**
-   * Ends the vat: no more of its program runs, and the files it opened
-   * are closed.
+   * Ends the vat: no more of its program runs, the files it opened are
+   * closed, and the vats it made end too.
    *
    * @param {Ending} ending Why.
    */
@@ -174,6 +237,21 @@ export class VatHandle {
 
     if (fileSystem instanceof FabricFileSystem) {
       fileSystem.closeAll();
+    }
+
+    // The vats this one made (its controlled vats) end with it.
+    const vats = this.#vat.capabilityElseNull(FabricVats.NAME);
+
+    if (vats instanceof FabricVats) {
+      vats.endAll();
+    }
+
+    const listeners = this.#endListeners;
+
+    this.#endListeners = [];
+
+    for (const listener of listeners) {
+      listener();
     }
   }
 

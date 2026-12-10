@@ -1,0 +1,93 @@
+#
+# A `Vat`'s protocol besides its call: `ended`, whether the vat has ended;
+# `endReason`, the problem which ended it (`void` while it runs); and
+# `end()`, which ends it from outside (idempotently), releasing what it
+# holds, the vats it made included.
+#
+
+running.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
+=> [v.ended, v.endReason ?? @none, v(5)]
+--
+
+$ flan --eval "$(cat running.flan)"
+[
+  false,
+  @none,
+  5
+]
+--
+
+# `end()` ends the vat; a second `end()` does nothing; later calls raise
+# `VatEnded`, whose cause is the `EndedByController` problem.
+
+end.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
+v.end()
+v.end()
+const call = try { => v(1) } catch (e) { => [errors.messageOf(e), e.cause.problem] }
+=> [v.ended, v.endReason, call]
+--
+
+$ flan --eval "$(cat end.flan)"
+[
+  true,
+  #core.problem.EndedByController@1 {},
+  [
+    "The vat has ended: The vat was ended by its controller.",
+    #core.problem.EndedByController@1 {}
+  ]
+]
+--
+
+# An `endReason` from each other way a vat ends: its `exit`, an error which
+# ends the run, and a failure of the engine. `end()` afterward keeps it.
+
+reasons.flan:
+const exits = vats.make(
+  dataFormats.flanCode.parse("import { exit } from cap:\nfn main(s) => exit.break(s)"),
+  cap: { exit: exit })
+const limit  = vats.make(dataFormats.flanCode.parse("fn main() => 1 << 600000"))
+const engine = vats.make(dataFormats.flanCode.parse("fn main() => (fn f(n) => f(n + 1))(0)"))
+try { exits(3) } catch { }
+try { limit() } catch { }
+try { engine() } catch { }
+exits.end()
+=> [exits.endReason, limit.endReason, engine.endReason]
+--
+
+$ flan --eval "$(cat reasons.flan)"
+[
+  #core.problem.Exited@1 {
+    status: 3
+  },
+  #core.problem.IntTooLarge@1 {
+    max: 524288
+  },
+  #core.problem.EngineFailure@1 {
+    message: "RangeError: Maximum call stack size exceeded"
+  }
+]
+--
+
+# The end reason is data, so it may cross into another vat.
+
+crossing.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main() => 1"))
+const echo = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
+v.end()
+=> echo(v.endReason)
+--
+
+$ flan --eval "$(cat crossing.flan)"
+#core.problem.EndedByController@1 {}
+--
+
+# `end()` takes no arguments.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1")).end(1)'
+--
+stderr:
+program:1:1-52: Method `.end()` takes 0 arguments; got 1.
+--
+exit 1

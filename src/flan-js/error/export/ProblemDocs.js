@@ -361,6 +361,14 @@ export class ProblemDocs {
           + '%`, of an `int` with a divisor of zero: `1 / 0`.'
       }],
 
+      ['EndedByController', {
+        doc:
+          'A [vat](../runtime/vats.md) ended by its controller: by a call of '
+          + 'its `end()`, or because the vat which made it ended. It is seen '
+          + 'as a vat\'s `endReason`, and as the cause of a `VatEnded` '
+          + 'error.'
+      }],
+
       ['EngineFailure', {
         doc:
           'An error the engine raised, not the language (in JS, a '

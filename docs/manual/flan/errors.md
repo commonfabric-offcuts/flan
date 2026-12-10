@@ -1211,6 +1211,16 @@ Problem: `core.problem.DivisionByZero@1 {}`.
 The arithmetic operator `/` or `%`, or the method `op /` or `op %`, of an `int`
 with a divisor of zero: `1 / 0`.
 
+#### EndedByController
+
+Problem: `core.problem.EndedByController@1 {}`.
+
+* `The vat was ended by its controller.`
+
+A [vat](../runtime/vats.md) ended by its controller: by a call of its `end()`,
+or because the vat which made it ended. It is seen as a vat's `endReason`, and
+as the cause of a `VatEnded` error.
+
 #### EngineFailure
 
 Problem: `core.problem.EngineFailure@1 { message :: String }`.

@@ -40,6 +40,12 @@ export class FabricVats extends FabricObject {
   #maker;
 
   /**
+   * @type {Set<VatHandle>} The vats made here which have not ended, which
+   * {@link #endAll} ends.
+   */
+  #made = new Set();
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The object's `iota`.
@@ -71,6 +77,18 @@ export class FabricVats extends FabricObject {
   }
 
   /**
+   * Ends every vat made here which has not ended, as the host does when the
+   * vat this belongs to ends: the vats a vat controls end with it.
+   */
+  endAll() {
+    for (const handle of [...this.#made]) {
+      handle.end();
+    }
+
+    this.#made.clear();
+  }
+
+  /**
    * Applies the model method `make`: makes a vat, running the given
    * program's top level in it once, which gives the vat's main function.
    *
@@ -93,6 +111,10 @@ export class FabricVats extends FabricObject {
     }
 
     const handle = this.#maker.make(program, cap, this.#iotaFactory);
+    const made   = this.#made;
+
+    made.add(handle);
+    handle.whenEnded(() => made.delete(handle));
 
     return new FabricVat(this.#iotaFactory.makeIota(), handle);
   }

@@ -53,11 +53,36 @@ Besides [an object's](./object.md#methods), `vats` has one:
   in it, and an import of a name its `cap:` is not granted are runtime
   errors of the call.
 
-A made vat is an object of the class `Vat`, whose one method is its call:
+A made vat is an object of the class `Vat`. Its main method is its call;
+the others are for its **controller**, the program holding it:
 
 * `."op ()"(...args :: [...Any]) :: Any | void` -- What a call
   `vat(...)` calls: calls the vat's main function with the arguments, and
   gives its result.
+* `.ended :: Boolean` -- Whether the vat has ended.
+* `.endReason :: Pickle | void` -- The problem which ended the vat (see
+  [errors](#errors)), or `void` while it has not ended. It is data, so it
+  may be passed on, to another vat included.
+* `.end() :: void` -- Ends the vat, if it has not ended, with the problem
+  `EndedByController`: no more of its program runs, and it releases what
+  it holds, as an ending of any kind does (see [ending](#ending)). Every
+  later call of the vat raises `VatEnded`. On a vat which has ended, it
+  does nothing, and the end reason stays what it was.
+
+```
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
+const before = [v.ended, v(5)]
+v.end()
+=> [before, v.ended, v.endReason]'
+[
+  [
+    false,
+    5
+  ],
+  true,
+  #core.problem.EndedByController@1 {}
+]
+```
 
 ## What a vat is granted
 
@@ -99,7 +124,17 @@ not the vat. An object or `iota` of one vat means nothing in another.
   the calling vat, and so does every later call: <code>The vat has ended:
   <i>reason</i></code>, whose `cause` is an `Error` of the problem which
   ended it (`Exited { status }` for `exit`, `EngineFailure { message }` for
-  a failure of the engine). The files the vat opened are closed.
+  a failure of the engine).
+* Its controller can end it, with `.end()` (the problem
+  `EndedByController`).
+
+### Ending
+
+However a vat ends, it releases what it holds: the files it opened are
+closed, and the vats it made (the vats it controls) end too, with the
+problem `EndedByController`, and so on at any depth. A vat which never ends
+holds its files until the process ends; its controller can end it to
+release them.
 
 What is uncatchable in a vat is catchable in the vat which made it: the
 erroring vat ends, and whatever has it observes that.

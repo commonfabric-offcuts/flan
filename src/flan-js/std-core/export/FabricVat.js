@@ -1,28 +1,41 @@
-import { FabricClass, FabricObject } from '@this/data-model';
+import { FabricBoolean, FabricClass, FabricObject } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 
 /**
  * @typedef {{
  *   call: (
  *     args: ReadonlyArray<BaseFabricValue>,
  *     keywords: ?ReadonlyMap<string, BaseFabricValue>
- *   ) => ?BaseFabricValue
+ *   ) => ?BaseFabricValue,
+ *   ended: boolean,
+ *   endReasonElseNull: () => ?FabricPickle,
+ *   end: () => void,
+ *   whenEnded: (listener: () => void) => void
  * }} VatHandle
- * The host side of a vat made by a `vats` object (see `FabricVats`): what
- * a call of the vat does, which is to call the vat's main function with the
- * arguments, data only, and give back its result, data only, or `null` for
- * `void`. It throws what the call raises, as an error of the calling vat.
+ * The host side of a vat made by a `vats` object (see `FabricVats`). `call`
+ * is what a call of the vat does, which is to call the vat's main function
+ * with the arguments, data only, and give back its result, data only, or
+ * `null` for `void`; it throws what the call raises, as an error of the
+ * calling vat. `ended` says whether the vat has ended;
+ * `endReasonElseNull()` gives the problem which ended it, a pickle, or
+ * `null` while it has not; `end()` ends it, if it has not ended, releasing
+ * what it holds; and `whenEnded()` registers a function to call once it
+ * ends (at once, if it has).
  */
 
 /**
  * A vat, as a value of the vat which made it (see the manual's page on
- * `vats`): a handle on another vat, made by `vats.make(...)`. Its one method
- * is `op ()`: a call of the vat, `vat(...)`, calls its main function, data
- * in and data out. What the vat holds (its program, its state, its
- * capabilities) is reachable only through such calls.
+ * `vats`): a handle on another vat, made by `vats.make(...)`. Its main
+ * method is `op ()`: a call of the vat, `vat(...)`, calls its main
+ * function, data in and data out. What the vat holds (its program, its
+ * state, its capabilities) is reachable only through such calls. Besides,
+ * the vat's controller (the program holding this handle) can ask whether
+ * the vat has ended (`.ended`) and why (`.endReason`), and end it
+ * (`.end()`).
  */
 export class FabricVat extends FabricObject {
   /** @type {VatHandle} The host side of the vat. */
@@ -47,6 +60,33 @@ export class FabricVat extends FabricObject {
   //
   // Instance members
   //
+
+  /**
+   * @returns {FabricBoolean} The model method `get ended`: whether the vat
+   * has ended.
+   */
+  ['_model_get ended']() {
+    return this.#handle.ended ? FabricBoolean.TRUE : FabricBoolean.FALSE;
+  }
+
+  /**
+   * @returns {?FabricPickle} The model method `get endReason`: the problem
+   * which ended the vat, or `null` (`void`) while it has not ended.
+   */
+  ['_model_get endReason']() {
+    return this.#handle.endReasonElseNull();
+  }
+
+  /**
+   * Applies the model method `end`: ends the vat, if it has not ended,
+   * releasing what it holds; a call of it after this raises `VatEnded`.
+   *
+   * @returns {null} `void`.
+   */
+  _model_end() {
+    this.#handle.end();
+    return null;
+  }
 
   /**
    * Applies the model method `op ()`, which a call `vat(...)` calls: calls

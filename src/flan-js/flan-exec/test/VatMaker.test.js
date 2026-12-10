@@ -150,3 +150,127 @@ describe('`vats`, as a vat has it', () => {
     expect(made['_model_op ()']()).toStrictEqual(new FabricInt(7n));
   });
 });
+
+describe('ending a vat', () => {
+  test('`end()` ends a running vat, idempotently', () => {
+    const { handle } = make('fn main(x) => x');
+
+    expect(handle.ended).toBe(false);
+    expect(handle.endReasonElseNull()).toBeNull();
+    expect(handle.call([new FabricInt(5n)], null))
+      .toStrictEqual(new FabricInt(5n));
+
+    handle.end();
+    expect(handle.ended).toBe(true);
+    expect(handle.endReasonElseNull().tag.string)
+      .toBe('core.problem.EndedByController@1');
+
+    handle.end();
+    expect(handle.endReasonElseNull().tag.string)
+      .toBe('core.problem.EndedByController@1');
+    expect(problemOf(() => handle.call([], null)))
+      .toBe('core.problem.VatEnded@1');
+  });
+
+  test('the end reason is the problem which ended the vat', () => {
+    const exits = make('import { exit } from cap:\nfn main() => exit.break(3)',
+      new FabricRecord([['exit', FabricBreaker.makeExit(new FabricIota(-9n))]]));
+
+    problemOf(() => exits.handle.call([], null));
+    expect(exits.handle.ended).toBe(true);
+
+    const reason = exits.handle.endReasonElseNull();
+
+    expect(reason.tag.string).toBe('core.problem.Exited@1');
+    expect(reason.payload.getElseNull('status'))
+      .toStrictEqual(new FabricInt(3n));
+
+    // `end()` after another ending keeps that ending.
+    exits.handle.end();
+    expect(exits.handle.endReasonElseNull().tag.string)
+      .toBe('core.problem.Exited@1');
+  });
+
+  test('`whenEnded()` calls its function once the vat ends, or at once', () => {
+    const { handle } = make('=> 1');
+    const calls      = [];
+
+    handle.whenEnded(() => calls.push('first'));
+    expect(calls).toStrictEqual([]);
+    handle.end();
+    expect(calls).toStrictEqual(['first']);
+    handle.whenEnded(() => calls.push('second'));
+    expect(calls).toStrictEqual(['first', 'second']);
+  });
+
+  test('ending a vat closes the files it opened', () => {
+    let closed   = 0;
+    const opener = {
+      openSource: () => { throw new Error('unused'); },
+      openOutput: () => ({ write: () => null, close: () => { closed++; } })
+    };
+    const parent = new Vat(StandardImports.of({
+      fileSystem: opener, vats: VatMaker.STANDARD
+    }));
+    const vats   = /** @type {FabricVats} */ (parent.capabilityElseNull('vats'));
+    const made   = vats._model_make(
+      FlanParser.parseProgram('import { fileSystem } from cap:\n'
+        + 'const out = fileSystem.openWrite("x")\nfn main() => 1'),
+      new Map([['cap', new FabricRecord([
+        ['fileSystem', parent.capabilityElseNull('fileSystem')]
+      ])]]));
+
+    made['_model_op ()']();
+    expect(closed).toBe(0);
+    made._model_end();
+    expect(closed).toBe(1);
+  });
+
+  test('ending a vat ends the vats it made, at any depth', () => {
+    /** @type {Array<*>} */
+    const handles = [];
+    const maker   = {
+      make: (program, cap, iotas) => {
+        const handle = VatMaker.STANDARD.make(program, cap, iotas);
+        handles.push(handle);
+        return handle;
+      }
+    };
+    const parent = new Vat(StandardImports.of({ vats: maker }));
+    const vats   = /** @type {FabricVats} */ (parent.capabilityElseNull('vats'));
+    const grandchild = 'import { vats } from cap:\n'
+      + 'import dataFormats from core:dataFormats\n'
+      + 'const g = vats.make(dataFormats.flanCode.parse("=> 1"))\n'
+      + 'fn main() => g()';
+    const made = vats._model_make(
+      FlanParser.parseProgram(
+        'import { vats } from cap:\n'
+        + 'import dataFormats from core:dataFormats\n'
+        + `const c = vats.make(dataFormats.flanCode.parse(${JSON.stringify(grandchild)}), cap: { vats: vats })\n`
+        + 'fn main() => c()'),
+      new Map([['cap', new FabricRecord([['vats', vats]])]]));
+
+    expect(made['_model_op ()']()).toStrictEqual(new FabricInt(1n));
+    expect(handles.length).toBe(3);
+    expect(handles.map((h) => h.ended)).toStrictEqual([false, false, false]);
+
+    made._model_end();
+    expect(handles.map((h) => h.ended)).toStrictEqual([true, true, true]);
+    expect(handles[2].endReasonElseNull().tag.string)
+      .toBe('core.problem.EndedByController@1');
+  });
+
+  test('a `Vat` has `ended`, `endReason`, and `end()`', () => {
+    const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
+    const made = /** @type {FabricVat} */
+      (vats._model_make(FlanParser.parseProgram('=> 7')));
+
+    expect(made['_model_get ended']().value).toBe(false);
+    expect(made['_model_get endReason']()).toBeNull();
+    expect(made._model_end()).toBeNull();
+    expect(made['_model_get ended']().value).toBe(true);
+    expect(made['_model_get endReason']()?.tag.string)
+      .toBe('core.problem.EndedByController@1');
+  });
+});

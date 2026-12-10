@@ -2,6 +2,13 @@ Changelog
 ==
 ## Unreleased
 
+* **A vat's controller can see and end it**: `Vat` gains `.ended` (a
+  `boolean`), `.endReason` (the problem which ended the vat, a pickle, or
+  `void` while it runs), and `.end()`, which ends it from outside, with the
+  new problem `core.problem.EndedByController@1`; it does nothing on a vat
+  which has ended. However a vat ends, the vats it made end with it, at any
+  depth, as well as its open files being closed.
+
 * **`vats`, the capability to make vats** (bl-119, stage 1): `cap:`'s
   `vats` (granted by `flan`, not `fvi`) makes a vat of a program's AST with
   `vats.make(program, cap: { ... })`, its `cap:` granted from what the
