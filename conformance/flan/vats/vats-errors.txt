@@ -1,0 +1,140 @@
+#
+# An error a vat's program raises and does not catch ends the call, and is
+# made again in the calling vat: an `Error` of the same problem and stack,
+# catchable there. The vat lives on.
+#
+
+caught.flan:
+const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(i) { n += 1; return [n, [10, 20][i]] }"))
+const e = try { => v(5) } catch (e) { => e }
+=> [e.problem, e.class.name, v(1)]
+--
+
+$ flan --eval "$(cat caught.flan)"
+[
+  #core.problem.IndexOutOfRange@1 {
+    index: 5,
+    length: 2
+  },
+  @Error,
+  [
+    2,
+    20
+  ]
+]
+--
+
+thrown.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main() { throw { #my.Oops@1 { x: 1 }, cause: new Error(#my.Why@1(2)) } }"))
+=> try { v() } catch (e) { => [e.problem, e.cause.problem] }
+--
+
+$ flan --eval "$(cat thrown.flan)"
+[
+  #my.Oops@1 {
+    x: 1
+  },
+  #my.Why@1(2)
+]
+--
+
+# An error which ends the run in the vat ends the vat instead: the call
+# raises `VatEnded`, catchable in the calling vat, whose cause is an `Error`
+# of the problem which ended it; and so does every later call.
+
+ended.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main() => 1 << 600000"))
+const first  = try { => v() } catch (e) { => [errors.messageOf(e), e.cause.problem] }
+const second = try { => v() } catch (e) { => e.problem }
+=> [first, second]
+--
+
+$ flan --eval "$(cat ended.flan)"
+[
+  [
+    "The vat has ended: `int` too large: more than 524288 bits.",
+    #core.problem.IntTooLarge@1 {
+      max: 524288
+    }
+  ],
+  #core.problem.VatEnded@1 {
+    reason: "`int` too large: more than 524288 bits."
+  }
+]
+--
+
+# So does a failure of the engine, such as running out of stack.
+
+engine.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main() => (fn f(n) => f(n + 1))(0)"))
+=> try { v() } catch (e) { => [e.problem, e.cause.problem] }
+--
+
+$ flan --eval "$(cat engine.flan)"
+[
+  #core.problem.VatEnded@1 {
+    reason: "The engine failed: RangeError: Maximum call stack size exceeded."
+  },
+  #core.problem.EngineFailure@1 {
+    message: "RangeError: Maximum call stack size exceeded"
+  }
+]
+--
+
+# A vat's `exit` ends that vat alone, with the status as its reason.
+
+exit.flan:
+const v = vats.make(
+  dataFormats.flanCode.parse("import { exit } from cap:\nfn main(s) => exit.break(s)"),
+  cap: { exit: exit })
+const first  = try { => v(3) } catch (e) { => e.cause.problem }
+const second = try { => v(1) } catch (e) { => errors.messageOf(e) }
+=> [first, second]
+--
+
+$ flan --eval "$(cat exit.flan)"
+[
+  #core.problem.Exited@1 {
+    status: 3
+  },
+  "The vat has ended: The vat's program called `exit` with status 3."
+]
+--
+
+# Errors in making a vat: a value which is no program, a program with an
+# unbound variable, an import its `cap:` does not grant, and a program
+# which declares `main` and has a result of its own.
+
+$ flan --eval 'vats.make(1)'
+--
+stderr:
+program:1:1-12: Argument 1 of `.make()` must be a `Program`: At the root: Expected a Flan AST node; got a value of type `int`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> x"))'
+--
+stderr:
+program:1:1-45: Unbound variable: `x`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { stdout } from cap:\n=> 1"))'
+--
+stderr:
+program:1:1-74: Cannot import `stdout` from `cap:`: it has no `stdout`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => 1\n=> 2"))'
+--
+stderr:
+program:1:1-61: Argument 1 of `.make()` must be a `Program`: A program which declares `main` has no result of its own.
+--
+exit 1
+
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("=> x")) } catch (e) { => e.problem }'
+#core.problem.UnboundVariable@1 {
+  reference: "x"
+}
+--

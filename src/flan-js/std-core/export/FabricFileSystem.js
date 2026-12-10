@@ -84,6 +84,15 @@ export class FabricFileSystem extends FabricObject {
   //
 
   /**
+   * @returns {FileOpener} How files are opened: the host's facility, which a
+   * vat made with this one's grant of `fileSystem` gets its own `fileSystem`
+   * around.
+   */
+  get opener() {
+    return this.#opener;
+  }
+
+  /**
    * Closes every stream opened here which is still open, as the host does
    * when a program ends.
    */

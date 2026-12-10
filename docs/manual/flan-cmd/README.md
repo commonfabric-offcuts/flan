@@ -74,7 +74,7 @@ The program runs once, binding only what it
 nothing, and there is no `it`), the prelude's imports included, from every
 [import source](../runtime/imports.md) `flan` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (its streams, `fileSystem`,
-`exit`, `iota`, and `terminal`) and the run's
+`exit`, `iota`, `terminal`, and `vats`) and the run's
 [`args`, `argv`, and `env`](../runtime/args.md):
 
 * `args` is the arguments after the program, each a `string`.
@@ -117,6 +117,10 @@ The program opens files through `fileSystem`, the
 adding to it with `{ append: true }`), each file a stream. A path is relative to
 the current directory. `flan` closes the files still open when the program ends,
 however it ends.
+
+The program makes vats through `vats`, the [capability to make
+vats](../runtime/vats.md), which `flan` binds always: each runs another
+program in a vat of its own, with only the capabilities it is granted.
 
 The program reaches the controlling terminal through `terminal`, the
 [terminal object](../runtime/terminal.md): whether there is one

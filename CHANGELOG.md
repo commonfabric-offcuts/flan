@@ -2,6 +2,23 @@ Changelog
 ==
 ## Unreleased
 
+* **`vats`, the capability to make vats** (bl-119, stage 1): `cap:`'s
+  `vats` (granted by `flan`, not `fvi`) makes a vat of a program's AST with
+  `vats.make(program, cap: { ... })`, its `cap:` granted from what the
+  making program holds (data; the context's streams and `terminal`; and
+  `exit`, `fileSystem`, and `vats`, of which it makes its own; never
+  `iota`). Making it evaluates the program's top level once, giving its
+  main function; a call of the vat, `vat(...)`, calls that, synchronously.
+  A program which declares `fn main` has that called, its other top-level
+  code run on the first call; any other has its body run by each call. Only
+  data crosses (`NotCrossable`); an uncaught error in the vat is made again
+  as an `Error` of the calling vat; one which ends the run there, an
+  `exit`, or an engine failure ends the vat (`VatEnded`, with the cause
+  `Exited` or `EngineFailure` or the ending problem). New classes `Vat` and
+  `Vats` in `core:base`. `flanCode.parse` takes `form:` (`@program`,
+  `@topLevel`, `@expression`) and `prelude:` (import statements). Manual:
+  the new page `runtime/vats.md`.
+
 * **A class's metaclass is a class of the kind a program defines**: the
   metaclass of a class a program defines has the class's static variables
   as its instance variables, its static methods as its methods, and its

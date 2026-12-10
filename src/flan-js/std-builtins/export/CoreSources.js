@@ -2,7 +2,7 @@ import { FabricClass, FabricFunction, FabricRecord } from '@this/data-model';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem,
   FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
-  FabricTty
+  FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 
 import { FabricDataFormats } from '#x/FabricDataFormats';
@@ -54,6 +54,8 @@ export class CoreSources {
     ['OutputStream', FabricOutputStream.CLASS],
     ['Terminal',     FabricTerminal.CLASS],
     ['Value',        FabricClass.VALUE],
+    ['Vat',          FabricVat.CLASS],
+    ['Vats',         FabricVats.CLASS],
     ...FabricClass.TYPE_CLASSES.map((cls) => [cls.classNameString, cls])
   ]);
 

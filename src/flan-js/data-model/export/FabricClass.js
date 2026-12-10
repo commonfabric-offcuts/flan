@@ -258,10 +258,15 @@ export class FabricClass extends FabricObject {
    * `docs/development/implementation-notes.md`).
    */
   static #METACLASS_SEQUENCES = new Map([
-    -6n, -7n, -8n, -9n, -10n, -11n, -12n, -13n, -17n, -22n,
-    -25n, -26n, -27n, -28n, -29n, -30n, -31n, -32n, -33n, -34n, -35n, -36n,
-    -37n, -38n, -39n, -40n
-  ].map((n, i) => [n, -41n - BigInt(i)]));
+    ...[
+      -6n, -7n, -8n, -9n, -10n, -11n, -12n, -13n, -17n, -22n,
+      -25n, -26n, -27n, -28n, -29n, -30n, -31n, -32n, -33n, -34n, -35n,
+      -36n, -37n, -38n, -39n, -40n
+    ].map((n, i) => /** @type {[bigint, bigint]} */ ([n, -41n - BigInt(i)])),
+    // `Vat` and `Vats`, after the built-in object `vats` (`-69`).
+    /** @type {[bigint, bigint]} */ ([-67n, -70n]),
+    /** @type {[bigint, bigint]} */ ([-68n, -71n])
+  ]);
 
   /** @type {FabricClass} The root class, `Any`. */
   static ANY = new FabricClass(new FabricIota(-6n, 'Any'), 'Any', null);

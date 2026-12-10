@@ -29,16 +29,17 @@ import { StandardImports } from '#x/StandardImports';
  * vat's {@link Vat#globalEnvironment}, which binds no names (a program
  * imports what it uses); an object of one vat means nothing in another.
  *
- * A vat is handed one thing: its host's import resolution (an
- * {@link ImportSources}, as `StandardImports.of()` makes one), which depends
- * on no vat: the `core:` sources, the intrinsics, and the host's
- * capabilities as `cap:`. From it the vat makes its own resolution, which
- * its programs are prepared with ({@link #prepareExpression} and the like),
- * by adding to `cap:` what only it can make, the members which mint
- * identities from its own sequence: the function `iota`, and, if the host's
- * resolution has a file opener, `fileSystem`, which wraps it (giving the
- * streams it opens their identities). An identity-minting capability is in
- * general a host facility (here, the file opener) plus a vat-made wrapper.
+ * A vat is handed one thing: its host's import resolution (an {@link
+ * ImportSources}, as `StandardImports.of()` makes one), which depends on no
+ * vat: the `core:` sources, the intrinsics, and the host's capabilities as
+ * `cap:`. From it the vat makes its own resolution, which its programs are
+ * prepared with ({@link #prepareExpression} and the like), by adding to `cap:`
+ * what only it can make, the members which mint identities from its own
+ * sequence: the function `iota`; if the host's resolution has a file opener,
+ * `fileSystem`, which wraps it (giving the streams it opens their identities);
+ * and, if it has a vat maker, `vats`, which wraps that (giving the vats it
+ * makes their identities). An identity-minting capability is in general a host
+ * facility (here, the file opener) plus a vat-made wrapper.
  * If the host's `cap:` has an exit breaker, `exit`, the vat's
  * {@link #exitStatusOf} and {@link #finish} are about it.
  */
@@ -92,8 +93,8 @@ export class Vat {
       }
     }
 
-    entries.push(
-      ...BuiltIns.makeVatObjects(this.#iotaFactory, imports.fileOpener));
+    entries.push(...BuiltIns.makeVatObjects(
+      this.#iotaFactory, imports.fileOpener, imports.vatMaker));
 
     const cap  = new FabricRecord(entries);
     const exit = cap.getElseNull(FabricBreaker.EXIT_NAME);
@@ -237,7 +238,8 @@ export class Vat {
   /**
    * Gets the names a vat's `cap:` binds, for a host's import resolution,
    * without making the vat: those of the host's `cap:`, and those the vat
-   * adds (`iota`, and `fileSystem` if the resolution has a file opener), in
+   * adds (`iota`, `fileSystem` if the resolution has a file opener, and
+   * `vats` if it has a vat maker), in
    * the order the vat's `cap:` (a record) has them.
    *
    * @param {ImportSources} imports The host's import resolution, as the
@@ -253,7 +255,8 @@ export class Vat {
     const names   = (hostCap === null) ? [] : [...hostCap.keys()];
 
     for (const name of BuiltIns.VAT_NAMES) {
-      if ((name !== 'fileSystem') || (imports.fileOpener !== null)) {
+      if (((name !== 'fileSystem') || (imports.fileOpener !== null))
+          && ((name !== 'vats') || (imports.vatMaker !== null))) {
         names.push(name);
       }
     }

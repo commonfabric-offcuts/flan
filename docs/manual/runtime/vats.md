@@ -1,0 +1,118 @@
+Runtime library: making vats
+============================
+
+`vats` is the capability to make [vats](./README.md#vats): to run another
+program in a vat of its own, with its own identities and only the
+capabilities it is granted, and to call it. It is the [`object`](./object.md)
+[`cap:`](./imports.md#cap) holds as `vats` where the evaluating context
+grants it: [`flan`](../flan-cmd/README.md) does, and `fvi` does not. A
+program which is not granted it cannot make vats.
+
+A vat made this way is one program, fixed when the vat is made. Making it
+evaluates the program's top level once, which gives the vat's **main
+function** and runs none of the program's own code. A call of the vat,
+`vat(...)`, calls its main function, with data in and data out; the state a
+program keeps between calls lives in its main function's closure, inside
+the vat.
+
+```
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(k) { n += k; return n }"))
+=> [v(1), v(2), v(10)]'
+[
+  1,
+  3,
+  13
+]
+```
+
+## The main function
+
+* A program which declares a function `main` at its top level has that
+  called: a call of the vat calls `main` with the call's arguments (keyword
+  arguments included) and gives its result. The program's other top-level
+  code runs once, on the first call, before `main` is called: it is the
+  program's initialization. A program which declares `main` has no `=>`
+  result of its own.
+* Any other program has its body run by each call of the vat, which takes
+  no arguments and gives the body's result.
+
+A program is made into the form a vat runs by
+[desugaring](../flan/desugaring.md): its body becomes one which evaluates to
+the main function.
+
+## Methods
+
+Besides [an object's](./object.md#methods), `vats` has one:
+
+* `.make(program :: Pickle, cap: ?cap :: Record) :: Vat` -- Makes a vat of
+  a program: its AST, a `Program` (as
+  [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s `parse`
+  or `read` gives one, or one from data, which is checked as text is).
+  `cap` is what the vat's `cap:` is granted, as below; without it, nothing
+  but the vat's own `iota`. A program which is not one, an unbound variable
+  in it, and an import of a name its `cap:` is not granted are runtime
+  errors of the call.
+
+A made vat is an object of the class `Vat`, whose one method is its call:
+
+* `."op ()"(...args :: [...Any]) :: Any | void` -- What a call
+  `vat(...)` calls: calls the vat's main function with the arguments, and
+  gives its result.
+
+## What a vat is granted
+
+The record `cap` gives what the new vat's `cap:` holds, from what the
+making program holds, each under the name given:
+
+* Data, under any name: values with no object or `iota` in them, at any
+  depth.
+* The context's own streams (`stdin`, `stdout`, `stderr`) and `terminal`,
+  under any name.
+* `exit`, `fileSystem`, and `vats`, each under its own name, of which the
+  vat makes its own: an `exit` which ends the new vat (not the making one);
+  a `fileSystem` which opens files with the same host facility, the streams
+  it opens being the new vat's objects; and a `vats` which makes vats.
+* Not `iota`: a vat always makes its own.
+
+Anything else, such as a function, a stream the program opened, or a
+record holding an object, is a runtime error:
+<code>Cannot grant &#96;<i>name</i>&#96; to a vat: ...</code>.
+
+## What crosses
+
+Only data crosses between vats, in both directions: the arguments of a
+call, and its result. A value which is an object or an `iota`, or holds one
+at any depth, is a runtime error of the call, ``Cannot pass an object of class
+`OutputStream` between vats: only data crosses.``, which ends the call and
+not the vat. An object or `iota` of one vat means nothing in another.
+
+## Errors
+
+* An error which the vat's program raises and does not catch ends the call:
+  it is made again as an `Error` of the calling vat, of the same problem
+  and stack (and cause), which the calling program can catch. The vat lives
+  on.
+* The vat itself **ends** when its program calls `exit`, raises an error
+  which [ends the run](../flan/errors.md#errors-which-end-the-run) (one past
+  the implementation's limits, say), or meets a failure of the engine (such
+  as running out of stack). The call raises a catchable `VatEnded` error in
+  the calling vat, and so does every later call: <code>The vat has ended:
+  <i>reason</i></code>, whose `cause` is an `Error` of the problem which
+  ended it (`Exited { status }` for `exit`, `EngineFailure { message }` for
+  a failure of the engine). The files the vat opened are closed.
+
+What is uncatchable in a vat is catchable in the vat which made it: the
+erroring vat ends, and whatever has it observes that.
+
+## Calls are synchronous
+
+A call of a vat runs its program to the call's end before the call returns,
+in the same thread of control as its caller. Later, calls between vats are
+to be eventual sends, giving promises, as in E; a synchronous call is the
+first step there.
+
+## See also
+
+* [`dataFormats.flanCode`](./data-formats.md#reading-flan-code): parsing a
+  program, its `form:`, and a `prelude:` of imports.
+* [Vats](./README.md#vats) and [`cap:`](./imports.md#cap).

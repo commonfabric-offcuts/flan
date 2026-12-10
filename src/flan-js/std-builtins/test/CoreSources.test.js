@@ -26,7 +26,8 @@ describe('CoreSources.recordElseNull()', () => {
       'Any', 'Array', 'Blob', 'Boolean', 'Breaker', 'Class', 'Error',
       'FileSystem', 'Float', 'Function', 'Hash', 'InputStream', 'Int',
       'Intrinsics', 'Iota', 'Null', 'Object', 'OutputStream', 'Pickle',
-      'Quant', 'Record', 'String', 'Symbol', 'Terminal', 'Undefined', 'Value'
+      'Quant', 'Record', 'String', 'Symbol', 'Terminal', 'Undefined', 'Value',
+      'Vat', 'Vats'
     ]);
     expect([...record.values()].every((v) => v instanceof FabricClass))
       .toBe(true);

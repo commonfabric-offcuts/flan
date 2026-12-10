@@ -33,7 +33,7 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `Error`, `FileSystem`, `Function`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, and `Terminal` |
+| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `Error`, `FileSystem`, `Function`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `Terminal`, `Vat`, and `Vats` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |
@@ -98,12 +98,12 @@ classes are.
 ## `cap:`
 
 The naked scheme, `cap:`, is the one capability source. In a vat which a
-context such as `fvi` or `flan` makes, it binds the vat's
-[built-in objects](./README.md#the-global-environment), of those the vat
-has: `stdin`, `stdout`, `stderr`, `fileSystem`, `exit`, `iota`, and
-`terminal` (`iota` because each vat numbers its `iota`s with its own
-sequence, and `terminal` though it answers as "no terminal" where there is
-none); and the run's [`args`, `argv`, and `env`](./args.md).
+context such as `fvi` or `flan` makes, it binds the vat's [built-in
+objects](./README.md#the-global-environment), of those the vat has: `stdin`,
+`stdout`, `stderr`, `fileSystem`, `exit`, `iota`, `terminal`, and `vats`
+(`iota` because each vat numbers its `iota`s with its own sequence, and
+`terminal` though it answers as "no terminal" where there is none); and the
+run's [`args`, `argv`, and `env`](./args.md).
 
 ```
 $ fvi --no-read --arg-format=fval1 'args
@@ -122,9 +122,10 @@ resolution, which says what each source holds, and must: a vat has no
 default, so it can resolve only what it is handed. `cap:` is whatever record
 the embedder gives (a mock `stdout` which collects what is printed, say, or
 none of the capabilities at all), and the vat adds to it what mints
-identities from the vat's own sequence, `iota`, and `fileSystem` if the
-embedder gives it a way to open files. The same resolution can serve any
-number of vats, each with its own `iota`s.
+identities from the vat's own sequence, `iota`, `fileSystem` if the embedder
+gives it a way to open files, and [`vats`](./vats.md) if it gives it a way
+to make vats. The same resolution can serve any number of vats, each with
+its own `iota`s.
 
 Authority this way, only from what a program is handed, is the
 object-capability model's (see the manual's
@@ -212,7 +213,8 @@ after the universal prelude's: imports it has without writing them, so that a
 one-liner stays short. They are:
 
 * `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
-  `stderr`, `fileSystem`, `exit`, `iota`, `terminal`, `args`, `argv`, and
+  `stderr`, `fileSystem`, `exit`, `iota`, `terminal`, `vats`, `args`,
+  `argv`, and
   `env` (those of them the context has; `fvi` has no `stdin`, say);
 * `import { intrinsics } from core:intrinsics`, the intrinsics object
   itself;

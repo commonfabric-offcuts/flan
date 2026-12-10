@@ -42,6 +42,8 @@ Contents:
   opens files, as streams.
 * [The terminal](./terminal.md): the object through which a program reaches
   the controlling terminal: whether there is one, and its background color.
+* [Making vats](./vats.md): `vats`, the object through which a program runs
+  another program in a vat of its own, and calls it.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
   comparison, arithmetic, and bitwise operators and the pickle, array,
   and record literals with expressions in them call.
@@ -90,7 +92,8 @@ and in every implementation, and so are their
 
 One run of `fvi` is one vat, however many values it reads. A program
 embedding the library makes a vat (`Vat`) and evaluates in environments made
-from the vat's global environment.
+from the vat's global environment. A program granted
+[`vats`](./vats.md) makes vats of its own, each running another program.
 
 An object means something only in its own vat. Nothing tells the objects of
 two vats apart, or says which vat an object is of: two vats give the same
@@ -126,6 +129,7 @@ its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
 | `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
 | `exit`       | A breaker: [the exit breaker](./breaker.md#the-exit-breaker), where the context gives one |
 | `terminal`   | An object: [the terminal](./terminal.md), always (answering as "no terminal" where the context gives none) |
+| `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
 
 The [intrinsics object](./intrinsics.md), which every vat shares, is what
 `core:intrinsics` holds. The comparison, arithmetic, and bitwise operators

@@ -1,0 +1,77 @@
+#
+# Only data crosses between vats, in both directions, checked all the way
+# down: an argument or a result which is an object or an `iota`, or holds
+# one, is an error (`NotCrossable`) which ends the call, not the vat.
+#
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))(stdout)'
+--
+stderr:
+program:1:1-64: Cannot pass an object of class `OutputStream` between vats: only data crosses.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))([1, { a: stdout }])'
+--
+stderr:
+program:1:1-76: Cannot pass an object of class `OutputStream` between vats: only data crosses.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))(1, k: iota)'
+--
+stderr:
+program:1:1-68: Cannot pass an object of class `Function` between vats: only data crosses.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))([iota()])'
+--
+stderr:
+program:1:1-66: Cannot pass a value of type `iota` between vats: only data crosses.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { iota } from cap:\nfn main() => { a: iota() }"))()'
+--
+stderr:
+program:1:1-96: Cannot pass a value of type `iota` between vats: only data crosses.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => fn () => 1"))()'
+--
+stderr:
+program:1:1-66: Cannot pass an object of class `Function` between vats: only data crosses.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))([1, #my.P@1 { a: @b }, { c: "d" }])'
+[
+  1,
+  #my.P@1 {
+    a: @b
+  },
+  {
+    c: "d"
+  }
+]
+--
+
+# A refused result ends the call; the vat lives on.
+
+refused.flan:
+const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(f) { n += 1; return f ? (fn () => n) : n }"))
+const first = try { => v(true) } catch (e) { => e.problem }
+=> [first, v(false)]
+--
+
+$ flan --eval "$(cat refused.flan)"
+[
+  #core.problem.NotCrossable@1 {
+    class: @Function,
+    type: @object
+  },
+  2
+]
+--

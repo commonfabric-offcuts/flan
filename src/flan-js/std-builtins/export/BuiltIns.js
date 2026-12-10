@@ -2,7 +2,7 @@ import { FabricFunction, FabricIota } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import {
   FabricBreaker, FabricFileSystem, FabricInputStream, FabricOutputStream,
-  FabricTerminal
+  FabricTerminal, FabricVats
 } from '@this/std-core';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -12,13 +12,16 @@ import {
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/std-core').PrintSink} PrintSink */
 /** @typedef {import('@this/std-core').TerminalFacility} TerminalFacility */
+/** @typedef {import('@this/std-core').VatFacility} VatFacility */
 
 /**
  * @typedef {{ stdout: ?PrintSink, stderr: ?PrintSink, stdin: ?ByteSource,
- * exit: boolean, terminal: ?TerminalFacility, fileSystem: ?FileOpener }}
+ * exit: boolean, terminal: ?TerminalFacility, fileSystem: ?FileOpener,
+ * vats: ?VatFacility }}
  * TypeFacilities What the objects are made from, by name: the print sinks
- * of the output streams, the byte source of the input stream, and the file
- * opener of the file system, each `null` if there is no such object;
+ * of the output streams, the byte source of the input stream, the file
+ * opener of the file system, and the vat maker of `vats`, each `null` if
+ * there is no such object;
  * whether there is an exit breaker, which only a host that catches its
  * escape asks for; and the facility the terminal object reaches the
  * controlling terminal through, `null` for none (there is a terminal object
@@ -159,6 +162,20 @@ export class BuiltIns {
           /** @type {TypeFacilities} */ facilities) => {
         return new FabricTerminal(iota, facilities.terminal);
       }
+    }),
+    // After the built-in classes `Vat` (`-67`) and `Vats` (`-68`).
+    Object.freeze({
+      name:     FabricVats.NAME,
+      ofVat:    true,
+      sequence: -69n,
+      make: (/** @type {?IotaFactory} */ iotaFactory,
+          /** @type {FabricIota} */ iota,
+          /** @type {TypeFacilities} */ facilities) => {
+        return (facilities.vats === null)
+          ? null
+          : new FabricVats(iota,
+            /** @type {IotaFactory} */ (iotaFactory), facilities.vats);
+      }
     })
   ]);
 
@@ -214,26 +231,29 @@ export class BuiltIns {
     }
 
     return BuiltIns.#make(false, null, Object.freeze(
-      { stdout, stderr, stdin, exit, terminal, fileSystem: null }));
+      { stdout, stderr, stdin, exit, terminal, fileSystem: null, vats: null }));
   }
 
   /**
    * Makes the built-in objects a vat makes itself, which mint identities
-   * from its sequence: `iota`, and `fileSystem` if it is given a file
-   * opener. Each is under its name, in the order of {@link BuiltIns.NAMES}.
+   * from its sequence: `iota`, `fileSystem` if it is given a file opener,
+   * and `vats` if it is given a vat maker. Each is under its name, in the
+   * order of {@link BuiltIns.NAMES}.
    *
    * @param {IotaFactory} iotaFactory The vat's maker of `iota`s, which the
-   *   function `iota`, and the file system for the streams it opens, make
-   *   their `iota`s with.
+   *   function `iota`, the file system for the streams it opens, and `vats`
+   *   for the vats it makes, make their `iota`s with.
    * @param {?FileOpener} [fileOpener] The host's file opener, which the file
    *   system opens files with (see `FabricFileSystem`), or `null` (the
    *   default) for no file system.
+   * @param {?VatFacility} [vatMaker] The host's vat maker, which `vats` makes
+   *   vats with (see `FabricVats`), or `null` (the default) for no `vats`.
    * @returns {Map<string, BaseFabricValue>} The objects, by name.
    */
-  static makeVatObjects(iotaFactory, fileOpener = null) {
+  static makeVatObjects(iotaFactory, fileOpener = null, vatMaker = null) {
     return BuiltIns.#make(true, iotaFactory, Object.freeze({
       stdout: null, stderr: null, stdin: null, exit: false, terminal: null,
-      fileSystem: fileOpener
+      fileSystem: fileOpener, vats: vatMaker
     }));
   }
 

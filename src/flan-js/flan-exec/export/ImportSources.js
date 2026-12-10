@@ -5,6 +5,7 @@ import { CoreSources } from '@this/std-builtins';
 import { FabricIntrinsics } from '@this/std-core';
 
 /** @typedef {import('@this/std-core').FileOpener} FileOpener */
+/** @typedef {import('@this/std-core').VatFacility} VatFacility */
 
 /**
  * An import resolution: the sources a program prepared for evaluation may
@@ -23,9 +24,9 @@ import { FabricIntrinsics } from '@this/std-core';
  * `Vat`), which makes its own resolution from it by adding to `cap:` what
  * only the vat can make, the members which mint identities from its own
  * sequence. For those whose identities come from a capability of the host's,
- * a resolution also carries the host's facility, which the vat wraps: today,
- * the file opener ({@link #fileOpener}) the vat's `fileSystem` opens files
- * with.
+ * a resolution also carries the host's facility, which the vat wraps: the
+ * file opener ({@link #fileOpener}) the vat's `fileSystem` opens files
+ * with, and the vat maker ({@link #vatMaker}) its `vats` makes vats with.
  *
  * {@link ImportSources.CORE} is the resolution of the `core:` sources alone,
  * with the standard intrinsics, which a program prepared outside a vat (and
@@ -45,6 +46,9 @@ export class ImportSources {
   /** @type {?FileOpener} The host's file opener, or `null` for none. */
   #fileOpener;
 
+  /** @type {?VatFacility} The host's vat maker, or `null` for none. */
+  #vatMaker;
+
   /**
    * Constructs an instance. Use {@link ImportSources.CORE} and the
    * `with...()` methods rather than calling this directly.
@@ -54,11 +58,14 @@ export class ImportSources {
    * @param {FabricIntrinsics} intrinsics The intrinsics.
    * @param {?FileOpener} fileOpener The host's file opener, or `null` for
    *   none.
+   * @param {?VatFacility} [vatMaker] The host's vat maker, or `null` (the
+   *   default) for none.
    */
-  constructor(records, intrinsics, fileOpener) {
+  constructor(records, intrinsics, fileOpener, vatMaker = null) {
     this.#records    = records;
     this.#intrinsics = intrinsics;
     this.#fileOpener = fileOpener;
+    this.#vatMaker   = vatMaker;
     Object.freeze(this);
   }
 
@@ -73,6 +80,15 @@ export class ImportSources {
    */
   get fileOpener() {
     return this.#fileOpener;
+  }
+
+  /**
+   * @returns {?VatFacility} The host's vat maker, which the `vats` a vat makes
+   * from this resolution makes vats with, or `null` if the host gives none
+   * (and so a vat has no `vats`).
+   */
+  get vatMaker() {
+    return this.#vatMaker;
   }
 
   /**
@@ -120,7 +136,8 @@ export class ImportSources {
     const records = new Map(this.#records);
 
     records.set(source, record);
-    return new ImportSources(records, this.#intrinsics, this.#fileOpener);
+    return new ImportSources(records, this.#intrinsics, this.#fileOpener,
+      this.#vatMaker);
   }
 
   /**
@@ -140,7 +157,25 @@ export class ImportSources {
       throw FlanArgError.mustBe('fileOpener', 'FileOpener|null');
     }
 
-    return new ImportSources(this.#records, this.#intrinsics, fileOpener);
+    return new ImportSources(this.#records, this.#intrinsics, fileOpener,
+      this.#vatMaker);
+  }
+
+  /**
+   * Makes a resolution like this one, with the given vat maker, which a
+   * vat's `vats` makes vats with: the capability to make vats, a vat's own
+   * `vats`, is granted by giving one.
+   *
+   * @param {?VatFacility} vatMaker The vat maker, or `null` for none.
+   * @returns {ImportSources} The resolution.
+   */
+  withVatMaker(vatMaker) {
+    if ((vatMaker !== null) && (typeof vatMaker?.make !== 'function')) {
+      throw FlanArgError.mustBe('vatMaker', 'VatFacility|null');
+    }
+
+    return new ImportSources(this.#records, this.#intrinsics,
+      this.#fileOpener, vatMaker);
   }
 
   /**
@@ -156,7 +191,8 @@ export class ImportSources {
       throw FlanArgError.mustBe('intrinsics', 'FabricIntrinsics');
     }
 
-    return new ImportSources(this.#records, intrinsics, this.#fileOpener);
+    return new ImportSources(this.#records, intrinsics, this.#fileOpener,
+      this.#vatMaker);
   }
 
   //

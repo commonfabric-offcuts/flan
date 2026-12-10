@@ -470,6 +470,16 @@ export class ProblemCatalog {
       ['DivisionByZero', '',
         () => 'Division by zero.'],
 
+      // An error the engine raised, not the language: what ends the vat it
+      // arose in, as seen by the vat that called it.
+      ['EngineFailure', 'message:string',
+        (f) => `The engine failed: ${f.message}.`],
+
+      // A vat's program calling `exit`: what ends that vat, as seen by the
+      // vat that called it.
+      ['Exited', 'status:int',
+        (f) => `The vat's program called \`exit\` with status ${f.status}.`],
+
       ['FileOpenFailed', 'why?:string',
         (f) => (f.why === null)
           ? 'Cannot open file.'
@@ -568,9 +578,18 @@ export class ProblemCatalog {
           + `method \`${method(f.name)}\` of class \`${f.superclass}\` in `
           + `class \`${f.class}\`.`],
 
+      ['NotCrossable', 'type:symbol class?:symbol',
+        (f) => `Cannot pass ${value(f)} between vats: only data crosses.`],
+
       ['NotExtendable', 'class:symbol sealed?:boolean',
         (f) => `Cannot extend class \`${f.class}\`: it is `
           + `${(f.sealed === true) ? 'sealed' : 'final'}.`],
+
+      ['NotGrantable', 'name:symbol type:symbol class?:symbol',
+        (f) => (f.name === 'iota')
+          ? 'Cannot grant `iota` to a vat: a vat makes its own.'
+          : `Cannot grant \`${f.name}\` to a vat: ${value(f)} is neither`
+            + ' data nor a capability a vat can be given.'],
 
       ['NotHashable', 'type:symbol algorithm:symbol',
         (f) => `Cannot hash a value of type \`${f.type}\` with`
@@ -777,6 +796,9 @@ export class ProblemCatalog {
 
       ['UnpairedSurrogateNotPrintable', '',
         () => 'Cannot print a string with an unpaired surrogate.'],
+
+      ['VatEnded', 'reason:string',
+        (f) => `The vat has ended: ${f.reason}`],
 
       ['VoidUsed', 'use:string',
         (f) => `Cannot use an expression which produces \`void\` as`

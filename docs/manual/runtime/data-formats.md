@@ -238,11 +238,27 @@ the text itself (so <code>string.parse(<i>blob</i>)</code> decodes a blob); and
 for `flanCode`, it is the program's AST, as from
 [reading Flan code](#reading-flan-code).
 
-The only keyword argument, `path? :: String`, designates the text's
+The keyword argument `path? :: String` designates the text's
 source, as a stream's name does: a syntax error in the text is
 located in it, under that designation (`text` without it), as one in a
 stream's input is located under the stream's name; and the spans of a
 `flanCode` AST carry it as their `path`.
+
+`flanCode`'s `parse` takes two more, which say what the text is a program
+of, as a maker of [vats](./vats.md) needs:
+
+* `form? :: @program | @topLevel | @expression`: `@program` (without it),
+  a program as a `flan` program file is, its body a `Block`; `@topLevel`, a
+  top-level program as `fvi` runs one; or `@expression`, a program whose
+  body is one expression (text of statements is an error).
+* `prelude? :: String`: import statements, and nothing else, which the
+  program is parsed after, as if it began with them; the imports of them it
+  uses are the program's own.
+
+```
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression))()'
+2
+```
 
 ```
 $ flan --eval 'import { fval1, string } from core:dataFormats; [fval1.parse("[1, 2]"), string.parse(#0x[6869])]'

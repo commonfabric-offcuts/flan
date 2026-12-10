@@ -7,9 +7,13 @@ export { FabricIntrinsics } from '#x/FabricIntrinsics';
 export { FabricOutputStream } from '#x/FabricOutputStream';
 export { FabricTerminal } from '#x/FabricTerminal';
 export { FabricTty } from '#x/FabricTty';
+export { FabricVat } from '#x/FabricVat';
+export { FabricVats } from '#x/FabricVats';
 
 /** @typedef {import('#x/FabricFileSystem').FileOpener} FileOpener */
 /** @typedef {import('#x/FabricInputStream').ByteSource} ByteSource */
 /** @typedef {import('#x/FabricInputStream').StreamParser} StreamParser */
 /** @typedef {import('#x/FabricOutputStream').PrintSink} PrintSink */
 /** @typedef {import('#x/FabricTerminal').TerminalFacility} TerminalFacility */
+/** @typedef {import('#x/FabricVat').VatHandle} VatHandle */
+/** @typedef {import('#x/FabricVats').VatFacility} VatFacility */

@@ -73,6 +73,8 @@ The classes under `Object`:
 * `FileSystem` -- The [file system](./file-system.md).
 * `Terminal` -- The [terminal object](./terminal.md).
 * `Error` -- [Errors](./error.md).
+* `Vats` -- [`vats`](./vats.md), the capability to make vats.
+* `Vat` -- [Vats](./vats.md) made with it.
 
 Each class is reached by name in [`core:base`](./imports.md#core), one of
 the system's namespaces for general use. A program names some of them with

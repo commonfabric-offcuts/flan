@@ -1,0 +1,161 @@
+#
+# `vats.make(program, cap: ...)` makes a vat from a program's AST (as
+# `dataFormats.flanCode.parse` gives one), and a call of the vat calls its
+# main function: data in, data out. A program which declares `fn main` has
+# that called, its other top-level code run once, on the first call; any
+# other program has its body run by each call, which takes no arguments.
+#
+
+default.flan:
+const v = vats.make(dataFormats.flanCode.parse("=> 1 + 2"))
+=> [v(), v()]
+--
+
+$ flan --eval "$(cat default.flan)"
+[
+  3,
+  3
+]
+--
+
+# State across calls lives in the main function's closure, inside the vat.
+
+counterChild.flan:
+let total = 0
+fn main(k) {
+  total += k
+  return total
+}
+--
+
+counter.flan:
+const program = dataFormats.flanCode.read(fileSystem.openRead("counterChild.flan"))
+const v = vats.make(program)
+=> [v(1), v(2), v(10)]
+--
+
+$ flan --eval "$(cat counter.flan)"
+[
+  1,
+  3,
+  13
+]
+--
+
+# The top-level code of a program which declares `main` runs once, on the
+# first call, not when the vat is made.
+
+initChild.flan:
+import { stdout } from cap:
+stdout.printStr("init\n")
+fn main(x) => x * 2
+--
+
+init.flan:
+const program = dataFormats.flanCode.read(fileSystem.openRead("initChild.flan"))
+const v = vats.make(program, cap: { stdout: stdout })
+stdout.printStr("made\n")
+=> [v(1), v(2)]
+--
+
+$ flan --eval "$(cat init.flan)"
+made
+init
+[
+  2,
+  4
+]
+--
+
+# Keyword arguments reach the main function too.
+
+keywords.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main(a, k: ?k) => [a, k ?? 0]"))
+=> [v(1), v(1, k: 2)]
+--
+
+$ flan --eval "$(cat keywords.flan)"
+[
+  [
+    1,
+    0
+  ],
+  [
+    1,
+    2
+  ]
+]
+--
+
+# A default program's main takes no arguments.
+
+defaultArgs.flan:
+const v = vats.make(dataFormats.flanCode.parse("=> 1"))
+=> v(1)
+--
+
+$ flan --eval "$(cat defaultArgs.flan)"
+--
+stderr:
+Function takes 0 arguments; got 1.
+--
+exit 1
+
+# A vat is an object of class `Vat`, and `vats` one of class `Vats`.
+
+classes.flan:
+const v = vats.make(dataFormats.flanCode.parse("=> 1"))
+=> [v.class.name, vats.class.name, v instanceof base.Vat, base.Vats.superclass.name]
+--
+
+$ flan --eval "$(cat classes.flan)"
+[
+  @Vat,
+  @Vats,
+  true,
+  @Object
+]
+--
+
+# Each vat numbers its own `iota`s: the made vat's are its own, and a vat
+# made with `vats` granted can make vats of its own.
+
+nestedChild.flan:
+import { iota, vats } from cap:
+import dataFormats from core:dataFormats
+fn main() {
+  const v = vats.make(dataFormats.flanCode.parse("=> iota().iota.sequence",
+    prelude: "import { iota } from cap:"))
+  return [iota().iota.sequence, iota().iota.sequence, v()]
+}
+--
+
+nested.flan:
+const inner = dataFormats.flanCode.read(fileSystem.openRead("nestedChild.flan"))
+const v = vats.make(inner, cap: { vats: vats })
+=> v()
+--
+
+$ flan --eval "$(cat nested.flan)"
+[
+  4,
+  5,
+  1
+]
+--
+
+# The `form:` of a parse: `@expression`, a program which is one expression;
+# and a prelude, import statements the program is parsed after.
+
+forms.flan:
+const e = dataFormats.flanCode.parse("1 + 1", form: @expression)
+const p = dataFormats.flanCode.parse("stdout.printStr(\"hi\\n\")",
+  prelude: "import { stdout } from cap:")
+vats.make(p, cap: { stdout: stdout })()
+=> vats.make(e)()
+--
+
+$ flan --eval "$(cat forms.flan)"
+hi
+2
+--

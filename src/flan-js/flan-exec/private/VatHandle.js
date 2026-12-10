@@ -1,0 +1,282 @@
+import {
+  FabricArray, FabricIota, FabricObject, FabricPickle, FabricRecord
+} from '@this/data-model';
+import {
+  FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+} from '@this/error';
+import { FabricError, FabricFileSystem } from '@this/std-core';
+
+import { ErrorValues } from '#p/ErrorValues';
+import { Frames } from '#p/Frames';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('#x/Vat').Vat} Vat */
+
+/**
+ * @typedef {{ name: string, facts: Readonly<Record<string, *>> }} Ending
+ * Why a vat has ended: the problem which ended it, by name and facts.
+ */
+
+/**
+ * The host side of a vat made by `VatMaker`: what a call of it does, which
+ * is to call the vat's main function, data in and data out (see
+ * `VatMaker` for the rules), and what crossing between vats checks.
+ */
+export class VatHandle {
+  /** @type {Vat} The vat. */
+  #vat;
+
+  /** @type {FabricFunction} Its main function. */
+  #main;
+
+  /** @type {IotaFactory} The factory of the making vat's identities. */
+  #callerIotas;
+
+  /** @type {?Ending} Why the vat has ended, or `null` while it lives. */
+  #ending = null;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {Vat} vat The vat.
+   * @param {FabricFunction} main Its main function.
+   * @param {IotaFactory} callerIotas The factory of the making vat's
+   *   identities.
+   */
+  constructor(vat, main, callerIotas) {
+    this.#vat         = vat;
+    this.#main        = main;
+    this.#callerIotas = callerIotas;
+    Object.seal(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Calls the vat's main function.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
+   */
+  call(args, keywords) {
+    if (this.#ending !== null) {
+      throw this.#endedError();
+    }
+
+    for (const arg of args) {
+      VatHandle.checkCrossing(arg);
+    }
+
+    for (const value of keywords?.values() ?? []) {
+      VatHandle.checkCrossing(value);
+    }
+
+    // The call starts at the top of the vat's program, as far as stack
+    // traces go (see `Frames`), and leaves the state as it found it.
+    const state       = Frames.state;
+    const top         = state.top;
+    const callSite    = state.callSite;
+    const iotaFactory = state.iotaFactory;
+
+    state.top         = null;
+    state.callSite    = null;
+    state.iotaFactory = null;
+
+    let result;
+
+    try {
+      result = this.#main.call(args, keywords);
+    } catch (e) {
+      state.top         = top;
+      state.callSite    = callSite;
+      state.iotaFactory = iotaFactory;
+      throw this.#errorFor(e);
+    } finally {
+      state.top         = top;
+      state.callSite    = callSite;
+      state.iotaFactory = iotaFactory;
+    }
+
+    if (result !== null) {
+      VatHandle.checkCrossing(result);
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets what a call raises for an error the vat's program raised:
+   * either an error of the calling vat made again from it, or, for one
+   * which ends the vat, the `VatEnded` error, the vat now ended.
+   *
+   * @param {*} e The error.
+   * @returns {*} What to throw.
+   */
+  #errorFor(e) {
+    const status = this.#vat.exitStatusOf(e);
+    let   ending = null;
+
+    if (status !== null) {
+      ending = { name: 'Exited', facts: { status } };
+    } else if (ErrorValues.endsRun(e)) {
+      ending = (e instanceof FlanSyntaxError)
+        ? {
+          name:  'NotWellFormed',
+          facts: {
+            format: e.format, message: e.catalogMessage, path: e.path,
+            line: e.line, column: e.column
+          }
+        }
+        : /** @type {FlanRuntimeError} */ (e).problem;
+    } else if (!(e instanceof FlanError)) {
+      ending = { name: 'EngineFailure', facts: { message: String(e) } };
+    }
+
+    if (ending !== null) {
+      this.#end(/** @type {Ending} */ (ending));
+      return this.#endedError();
+    }
+
+    // An error which ends the call: as an `Error` of this vat, then made
+    // again in the calling vat. One which is no runtime error a program
+    // can catch (an internal error) ends the vat.
+    const carrier =
+      ErrorValues.carrierOf(e, this.#vat.globalEnvironment.iotaFactory);
+    const error   = (carrier instanceof FlanRuntimeError)
+      ? carrier.value
+      : null;
+
+    if (!(error instanceof FabricError)) {
+      this.#end({ name: 'EngineFailure', facts: { message: String(e) } });
+      return this.#endedError();
+    }
+
+    return VatHandle.#remade(error, this.#callerIotas).carrier;
+  }
+
+  /**
+   * Ends the vat: no more of its program runs, and the files it opened
+   * are closed.
+   *
+   * @param {Ending} ending Why.
+   */
+  #end(ending) {
+    this.#ending = ending;
+    this.#vat.finish();
+
+    const fileSystem = this.#vat.capabilityElseNull('fileSystem');
+
+    if (fileSystem instanceof FabricFileSystem) {
+      fileSystem.closeAll();
+    }
+  }
+
+  /**
+   * Makes the error a call of the ended vat raises: `VatEnded`, an `Error`
+   * of the calling vat, whose cause is an `Error` of the problem which
+   * ended the vat.
+   *
+   * @returns {FlanRuntimeError} The error's carrier.
+   */
+  #endedError() {
+    const { name, facts } = /** @type {Ending} */ (this.#ending);
+    const iotas           = this.#callerIotas;
+    const stack           = Frames.capture(Frames.state.callSite);
+    const cause           = new FabricError(iotas.makeIota(),
+      ErrorValues.problemValueOf(name, facts), null, []);
+    const reason          = ProblemCatalog.messageOf(name, facts) ?? name;
+
+    return new FabricError(iotas.makeIota(),
+      ErrorValues.problemValueOf('VatEnded', { reason }), cause, stack)
+      .carrier;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * Checks that a value can cross between vats: it is data, nothing in it
+   * identity-bearing (an object or an `iota`).
+   *
+   * @param {BaseFabricValue} value The value.
+   * @throws {FlanRuntimeError} Thrown if it is not (`NotCrossable`).
+   */
+  static checkCrossing(value) {
+    const found = VatHandle.identityInElseNull(value);
+
+    if (found !== null) {
+      throw FlanRuntimeError.ofProblem('NotCrossable', {
+        type:  found.typeName,
+        class: (found instanceof FabricObject) ? found.className : null
+      });
+    }
+  }
+
+  /**
+   * Finds an identity-bearing value (an object or an `iota`) in a value, if
+   * there is one: the value itself, or one held by it (an element, a
+   * property, or a pickle's payload), at any depth.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {?(FabricObject|FabricIota)} The first one found, or `null` if
+   *   the value is data.
+   */
+  static identityInElseNull(value) {
+    if ((value instanceof FabricObject) || (value instanceof FabricIota)) {
+      return value;
+    } else if (value instanceof FabricPickle) {
+      return VatHandle.identityInElseNull(value.payload);
+    } else if (value instanceof FabricRecord) {
+      for (const v of value.values()) {
+        const found = VatHandle.identityInElseNull(v);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+    } else if (value instanceof FabricArray) {
+      for (let i = 0; i < value.length; i++) {
+        const element = value.getElseNull(i);
+        const found   =
+          (element === null) ? null : VatHandle.identityInElseNull(element);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Makes an `Error` of one vat again in another: of the same problem and
+   * stack, with its cause made again too.
+   *
+   * @param {FabricError} error The error.
+   * @param {IotaFactory} iotas The factory of the other vat's identities.
+   * @returns {FabricError} The error made again.
+   * @throws {FlanRuntimeError} Thrown if its problem is no data.
+   */
+  static #remade(error, iotas) {
+    VatHandle.checkCrossing(error.problem);
+
+    const cause = (error.cause === null)
+      ? null
+      : VatHandle.#remade(error.cause, iotas);
+
+    return new FabricError(iotas.makeIota(), error.problem, cause,
+      error.stack);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

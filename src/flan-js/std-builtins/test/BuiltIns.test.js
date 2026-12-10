@@ -5,7 +5,7 @@ import { FlanParser } from '@this/flan-parse';
 import { BuiltIns } from '@this/std-builtins';
 import {
   FabricBreaker, FabricFileSystem, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream, FabricTerminal
+  FabricOutputStream, FabricTerminal, FabricVats
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 
@@ -37,13 +37,14 @@ const newVat = () =>
 describe('BuiltIns', () => {
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
-      'iota', 'stdout', 'stderr', 'stdin', 'fileSystem', 'exit', 'terminal'
+      'iota', 'stdout', 'stderr', 'stdin', 'fileSystem', 'exit', 'terminal',
+      'vats'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
   });
 
   test('`VAT_NAMES` lists those a vat makes, which mint its identities', () => {
-    expect(BuiltIns.VAT_NAMES).toStrictEqual(['iota', 'fileSystem']);
+    expect(BuiltIns.VAT_NAMES).toStrictEqual(['iota', 'fileSystem', 'vats']);
     expect(Object.isFrozen(BuiltIns.VAT_NAMES)).toBe(true);
   });
 
@@ -74,6 +75,18 @@ describe('BuiltIns', () => {
       expect(iota.sequence).toBe(numbers.get(name));
       expect(iota.name).toBe(name);
     }
+  });
+
+  test('`makeVatObjects()` makes `vats` only if it is given a vat maker', () => {
+    const maker = { make: () => { throw new Error('nope'); } };
+    const ofVat = BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, maker);
+    const vats  = /** @type {FabricVats} */ (ofVat.get('vats'));
+
+    expect([...ofVat.keys()]).toStrictEqual(['iota', 'fileSystem', 'vats']);
+    expect(vats).toBeInstanceOf(FabricVats);
+    expect(vats.iota.sequence).toBe(-69n);
+    expect(vats.iota.name).toBe('vats');
+    expect(vats.maker).toBe(maker);
   });
 
   test('`makeHostObjects()` makes a stream only if it is given a sink or source', () => {

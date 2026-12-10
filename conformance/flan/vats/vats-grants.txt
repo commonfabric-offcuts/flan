@@ -1,0 +1,64 @@
+#
+# What a vat's `cap:` holds is granted from what the making vat holds: data
+# under any name; the host's built-in streams and terminal; and `exit`,
+# `fileSystem`, and `vats`, of which the vat makes its own. `iota` is
+# always the vat's own.
+#
+
+data.flan:
+const v = vats.make(dataFormats.flanCode.parse("import { config } from cap:\n=> config[@n] * 2"),
+  cap: { config: { n: 21 } })
+=> v()
+--
+
+$ flan --eval "$(cat data.flan)"
+42
+--
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { iota: iota })'
+--
+stderr:
+program:1:1-66: Cannot grant `iota` to a vat: a vat makes its own.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { out: [stdout] })'
+--
+stderr:
+program:1:1-69: Cannot grant `out` to a vat: an object of class `OutputStream` is neither data nor a capability a vat can be given.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { files: fileSystem })'
+--
+stderr:
+program:1:1-73: Cannot grant `files` to a vat: an object of class `FileSystem` is neither data nor a capability a vat can be given.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { f: fn () => 1 })'
+--
+stderr:
+program:1:1-69: Cannot grant `f` to a vat: an object of class `Function` is neither data nor a capability a vat can be given.
+--
+exit 1
+
+# The vat's `fileSystem` opens files with the same host facility, and the
+# streams it opens are its own (numbered in its own sequence).
+
+files.flan:
+const v = vats.make(
+  dataFormats.flanCode.parse("import { fileSystem } from cap:\nimport dataFormats from core:dataFormats\nfn main(p) => dataFormats.string.read(fileSystem.openRead(p), toEnd: true)"),
+  cap: { fileSystem: fileSystem })
+=> v("data.txt")
+--
+
+data.txt:
+hello
+--
+
+$ flan --eval "$(cat files.flan)"
+"""
+hello
+"""
+--

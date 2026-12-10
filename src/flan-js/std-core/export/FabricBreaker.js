@@ -83,6 +83,14 @@ export class FabricBreaker extends FabricObject {
   //
 
   /**
+   * @returns {boolean} Whether this is a vat's exit breaker (see
+   * {@link FabricBreaker.makeExit}).
+   */
+  get isExit() {
+    return this.#exit;
+  }
+
+  /**
    * Gets what an escape by this breaker produces, if the given thrown value
    * is one: so the block which made this breaker catches what its own
    * breaker's `break` throws, and nothing else.

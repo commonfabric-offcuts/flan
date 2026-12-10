@@ -297,6 +297,10 @@ changes no existing number or case:
   (`-59`), `metaclass Pickle` (`-60`), `metaclass Quant` (`-61`), `metaclass
   Record` (`-62`), `metaclass String` (`-63`), `metaclass Symbol` (`-64`),
   `metaclass Undefined` (`-65`), and `metaclass Iota` (`-66`).
+* Then the built-in classes `Vat` (`-67`) and `Vats` (`-68`), the built-in
+  object `vats` (`-69`), which a vat makes where its host grants it, and
+  those classes' metaclasses, `metaclass Vat` (`-70`) and `metaclass Vats`
+  (`-71`).
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS

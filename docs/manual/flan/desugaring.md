@@ -366,3 +366,12 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   expression statement _expr_ is a call of the emit function with the
   optional argument <code>?<i>expr</i></code>. The [AST
   page](./ast.md#from-text-to-nodes) gives the shape.
+* A program a [vat](../runtime/vats.md) is made of is one whose body
+  evaluates to the vat's main function. Without a top-level `fn main`, that
+  is <code>fn () { <i>body</i> }</code>, which runs the body. With one, it
+  is a function which, on its first call, evaluates the body, ending it
+  with `=> main`, in a function called once, and keeps the result; then, on
+  every call, it calls that with its arguments, positional and keyword
+  (an `Apply` of `op ()` with a rest and a keyword-rest parameter's values).
+  The names it adds (`vat started`, `vat main`, `vat args`, `vat
+  keywords`) are none the program uses: a number is added to one which is.

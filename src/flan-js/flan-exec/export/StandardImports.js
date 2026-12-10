@@ -11,10 +11,12 @@ import { ImportSources } from '#x/ImportSources';
 /** @typedef {import('@this/std-core').FileOpener} FileOpener */
 /** @typedef {import('@this/std-core').PrintSink} PrintSink */
 /** @typedef {import('@this/std-core').TerminalFacility} TerminalFacility */
+/** @typedef {import('@this/std-core').VatFacility} VatFacility */
 
 /**
  * @typedef {{ stdout?: ?PrintSink, stderr?: ?PrintSink, stdin?: ?ByteSource,
- * fileSystem?: ?FileOpener, exit?: boolean, terminal?: ?TerminalFacility,
+ * fileSystem?: ?FileOpener, vats?: ?VatFacility, exit?: boolean,
+ * terminal?: ?TerminalFacility,
  * args?: Array<BaseFabricValue>, argv?: Array<string>,
  * env?: object|Map<string, string>, intrinsics?: FabricIntrinsics }}
  * TypeStandardOptions What {@link StandardImports.of} is given, each
@@ -26,8 +28,9 @@ import { ImportSources } from '#x/ImportSources';
  * `core:` sources, and `cap:` holding the host's capabilities, made from
  * the host's facilities. `fvi` and `flan` both make theirs here, and an
  * embedder can too. What a resolution holds depends on no vat; the vat adds
- * to `cap:` what mints identities from its own sequence (`iota`, and
- * `fileSystem` around the file opener given here).
+ * to `cap:` what mints identities from its own sequence (`iota`,
+ * `fileSystem` around the file opener given here, and `vats` around the vat
+ * maker given here).
  */
 export class StandardImports {
   // @defaultConstructor
@@ -48,10 +51,13 @@ export class StandardImports {
    *   `stdin`, `exit`, and `terminal`, as `BuiltIns.makeHostObjects()`
    *   takes them; `fileSystem`, the file opener a vat's file system opens
    *   files with (see `FabricFileSystem`), or `null` (the default) for no
-   *   file system; `args`, the arguments handed to the evaluation, an array
-   *   of values; `argv`, the invocation's raw arguments, an array of
-   *   strings, the program first; `env`, the environment variables, a plain
-   *   object (such as Node's `process.env`) or a `Map`, of which only
+   *   file system; `vats`, the vat maker a vat's `vats` makes vats with
+   *   (such as `VatMaker.STANDARD`; see `FabricVats`), or `null` (the
+   *   default) for no `vats`; `args`, the arguments handed to the
+   *   evaluation, an array of values; `argv`, the invocation's raw
+   *   arguments, an array of strings, the program first; `env`, the
+   *   environment variables, a plain object (such as Node's `process.env`)
+   *   or a `Map`, of which only
    *   string values are taken; each of those three absent (the default) for
    *   none, in which case `cap:` lacks the name; and `intrinsics`, what
    *   `core:intrinsics` holds and a program's `Intrinsics` nodes are bound
@@ -64,7 +70,7 @@ export class StandardImports {
     }
 
     const {
-      fileSystem = null, args, argv, env,
+      fileSystem = null, vats = null, args, argv, env,
       intrinsics = FabricIntrinsics.STANDARD,
       ...hostOptions
     } = /** @type {TypeStandardOptions} */ (options);
@@ -85,7 +91,8 @@ export class StandardImports {
     return ImportSources.CORE
       .with(StandardImports.CAP_SOURCE, new FabricRecord(entries))
       .withIntrinsics(intrinsics)
-      .withFileOpener(fileSystem);
+      .withFileOpener(fileSystem)
+      .withVatMaker(vats);
   }
 
   /**

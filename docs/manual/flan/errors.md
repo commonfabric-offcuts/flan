@@ -1211,6 +1211,26 @@ Problem: `core.problem.DivisionByZero@1 {}`.
 The arithmetic operator `/` or `%`, or the method `op /` or `op %`, of an `int`
 with a divisor of zero: `1 / 0`.
 
+#### EngineFailure
+
+Problem: `core.problem.EngineFailure@1 { message :: String }`.
+
+* `The engine failed: <message>.`
+
+An error the engine raised, not the language (in JS, a `RangeError` such as a
+stack overflow), in the program of a [vat](../runtime/vats.md): it ends that
+vat. It is seen only as the cause of a `VatEnded` error, in the vat that called
+it.
+
+#### Exited
+
+Problem: `core.problem.Exited@1 { status :: Int }`.
+
+* ``The vat's program called `exit` with status <status>.``
+
+A [vat](../runtime/vats.md)'s program calling `exit`, which ends that vat. It is
+seen only as the cause of a `VatEnded` error, in the vat that called it.
+
 #### FileOpenFailed
 
 Problem: `core.problem.FileOpenFailed@1 { why? :: String }`.
@@ -1501,6 +1521,16 @@ A coercion between `int` and `float` which is not exact: a `float` which is not
 integral, or is `nan` or an infinity, to `int`; or an `int` which a `float` does
 not hold exactly, to `float`.
 
+#### NotCrossable
+
+Problem: `core.problem.NotCrossable@1 { type :: Symbol, class? :: Symbol }`.
+
+* ``Cannot pass an object of class `<class>` between vats: only data crosses.``
+
+A value passed to or from a [vat](../runtime/vats.md) which is not data: an
+object, or a value that holds one. Only data crosses between vats, in both
+directions. The call raising it ends; the vat does not.
+
 #### NotExtendable
 
 Problem: `core.problem.NotExtendable@1 { class :: Symbol, sealed? :: Boolean }`.
@@ -1513,6 +1543,19 @@ A class statement's `extends` which gives a class no class may extend (see
 but `Object`, or a metaclass, which are final; or `Value` or `Any`, which are
 sealed (their subclasses are the built-in ones alone), for which _sealed_ is
 `true`.
+
+#### NotGrantable
+
+Problem: `core.problem.NotGrantable@1 { name :: Symbol, type :: Symbol,
+class? :: Symbol }`.
+
+* ``Cannot grant `<name>` to a vat: an object of class `<class>` is neither data
+  nor a capability a vat can be given.``
+* ``Cannot grant `iota` to a vat: a vat makes its own.``
+
+A value granted to a new [vat](../runtime/vats.md)'s `cap:` which can not be
+granted: `iota`, which every vat makes for itself, or a value which is neither
+data nor one of the capabilities a vat can be given.
 
 #### NotHashable
 
@@ -1991,6 +2034,17 @@ Problem: `core.problem.UnpairedSurrogateNotPrintable@1 {}`.
 * `Cannot print a string with an unpaired surrogate.`
 
 Printing a string which has an unpaired surrogate.
+
+#### VatEnded
+
+Problem: `core.problem.VatEnded@1 { reason :: String }`.
+
+* `The vat has ended: <reason>`
+
+A call of a [vat](../runtime/vats.md) which has ended, or the call that ended
+it: its program called `exit`, or raised an error which ends the run, or the
+engine failed. The error's `cause` is an `Error` of the problem which ended the
+vat, and _reason_ is that problem's message.
 
 #### VoidUsed
 
