@@ -51,12 +51,13 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
  * have a value, a key, a tag, a payload, or a hole count, and the concrete
  * grammar reads it ({@link #_impl_parsePart}). A grammar may also admit
- * `void` as the value of a record entry, `{ <key>: void }`, meaning the
- * record is without that key ({@link #_impl_voidEntry}; FVAL1 admits none).
+ * `delete` as the value of a record entry, `{ <key>: delete }`, meaning the
+ * record is without that key ({@link #_impl_deleteEntry}; FVAL1 admits
+ * none).
  * And a grammar may admit a **spread entry** as an array element or a record
  * entry, beginning with a punctuation token where FVAL1 has none
  * ({@link #_impl_parseSpread}; FVAL1 admits none). A compound literal with
- * any part, `void` entry, or spread entry inside it, at any depth, is not a
+ * any part, `delete` entry, or spread entry inside it, at any depth, is not a
  * value but a **computed value**, which the concrete grammar makes from the
  * parts this class hands it ({@link #_impl_construct}). One with none of them
  * is a value, made here exactly as it would be with no such grammar.
@@ -83,8 +84,8 @@ export class BaseValueParser extends BaseParser {
   #base64UrlTokenizer;
 
   /**
-   * @type {number} How many parts (see {@link #_impl_parsePart}), `void`
-   * record entries (see {@link #_impl_voidEntry}), and spread entries (see
+   * @type {number} How many parts (see {@link #_impl_parsePart}), `delete`
+   * record entries (see {@link #_impl_deleteEntry}), and spread entries (see
    * {@link #_impl_parseSpread}) have been read so far, none of which is a
    * value. A compound literal compares the count before and after its
    * contents to tell whether it is a computed value.
@@ -166,8 +167,8 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Makes a computed value: what a compound literal is when it has parts (see
-   * {@link #_impl_parsePart}), `void` record entries (see
-   * {@link #_impl_voidEntry}), or spread entries (see
+   * {@link #_impl_parsePart}), `delete` record entries (see
+   * {@link #_impl_deleteEntry}), or spread entries (see
    * {@link #_impl_parseSpread}) inside it, directly or within a nested
    * compound literal, which is then a computed value itself. This class calls
    * it only once one of them has been read, so a grammar which admits none
@@ -178,8 +179,8 @@ export class BaseValueParser extends BaseParser {
    *   `hole * (...)`), a spread entry, or a computed value.
    * * `record`: the entries in order, each a spread entry or a
    *   `[key, value]` pair, each key a string or a part, each value a value,
-   *   a part, a computed value, or what {@link #_impl_voidEntry} gives for
-   *   `void`.
+   *   a part, a computed value, or what {@link #_impl_deleteEntry} gives
+   *   for `delete`.
    * * `pickle`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a computed value.
    *
@@ -189,14 +190,14 @@ export class BaseValueParser extends BaseParser {
    * token (the `[`, the `{`, or the pickle's `#`) through its closing one,
    * and a start and an end (exclusive) for each item, flattened into one
    * array, in order: for an array, one pair per item, a run of holes
-   * included (from its `void` through its count), with each run written as
+   * included (from its `hole` through its count), with each run written as
    * its own item, never merged with the next; for a record, one per
    * `[key, value]` pair, for its value (none for a spread entry); and for a
    * pickle, one for the tag and one for the payload. Each item's range
    * runs from its first token through its last. For an array, also a start
    * and an end for the count of each run of holes whose count is a number,
    * flattened in the same way (`counts`): the count's own token, or `-1`
-   * and `-1` for a `void` with no count written. For a record, also a start
+   * and `-1` for a `hole` with no count written. For a record, also a start
    * and an end for the key of each `[key, value]` pair, flattened in the
    * same way (`keys`): the key's token, or a part's text from its `(`
    * through its `)`.
@@ -222,7 +223,7 @@ export class BaseValueParser extends BaseParser {
    * nothing more leaves this unimplemented: this default returns `null`, and
    * the token is then the syntax error it would be with no such hook. The
    * value is a literal value or a computed value, never a part, a spread entry,
-   * a run of holes, or a `void` entry.
+   * a run of holes, or a `delete` entry.
    *
    * @param {BaseFabricValue|object} value_unused The value.
    * @param {number} start_unused The position of the value's first token.
@@ -352,18 +353,18 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gets what stands for `void` as the value of a record entry,
-   * `{ <key>: void }`, which means that the record is without that key, if
+   * Gets what stands for `delete` as the value of a record entry,
+   * `{ <key>: delete }`, which means that the record is without that key, if
    * the grammar admits such an entry. This class hands it to
    * {@link #_impl_construct} as the entry's value, and, like a part, it
    * makes the record a computed value. A grammar which admits no such entry
-   * leaves this unimplemented: this default returns `null`, and the `void`
+   * leaves this unimplemented: this default returns `null`, and the `delete`
    * is then the syntax error it is wherever a value is expected.
    *
-   * @returns {?object} What stands for `void`, which must not be a value;
+   * @returns {?object} What stands for `delete`, which must not be a value;
    *   or `null` if the grammar admits no such entry.
    */
-  _impl_voidEntry() {
+  _impl_deleteEntry() {
     return null;
   }
 
@@ -1692,11 +1693,11 @@ export class BaseValueParser extends BaseParser {
    * Reads an open record's entries from the first token of one: a spread
    * entry, if the grammar admits one there (see {@link #_impl_parseSpread}),
    * or else its key (or a part in the key's place) and `:`, and then, for each
-   * spread entry and each entry whose value is a single token (or `void`, if
-   * the grammar admits it there; see {@link #_impl_voidEntry}), the entry and
-   * the separator after it, until an entry's value is any other value (which
-   * the next step then parses for the record, starting at its first token) or
-   * the record is finished.
+   * spread entry and each entry whose value is a single token (or `delete`,
+   * if the grammar admits it there; see {@link #_impl_deleteEntry}), the
+   * entry and the separator after it, until an entry's value is any other
+   * value (which the next step then parses for the record, starting at its
+   * first token) or the record is finished.
    *
    * @param {ValueFrame} frame The record.
    * @param {Token} token The key's token.
@@ -1727,10 +1728,11 @@ export class BaseValueParser extends BaseParser {
 
         this._prot_expectPunctuation(':');
 
-        const first  = this._prot_next();
-        const isVoid = (first.kind === 'word') && (first.text === 'void');
-        let   leaf   = isVoid
-          ? this.#voidEntryFrom(first)
+        const first    = this._prot_next();
+        const isDelete =
+          (first.kind === 'word') && (first.text === BaseValueParser.#DELETE);
+        let   leaf     = isDelete
+          ? this.#deleteEntryFrom(first)
           : BaseValueParser.#leafFrom(first);
 
         if (leaf === null) {
@@ -1746,7 +1748,7 @@ export class BaseValueParser extends BaseParser {
 
         separator = this._prot_next();
 
-        if (!isVoid && !separator.isPunctuation(',')
+        if (!isDelete && !separator.isPunctuation(',')
             && !separator.isPunctuation('}')) {
           leaf = this.#continueOr(
             leaf, first.position, 'recordValue', separator, '`,` or `}`');
@@ -1944,16 +1946,16 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gets what stands for `void` as the value of a record entry (see
-   * {@link #_impl_voidEntry}), counting it, given the `void` token.
+   * Gets what stands for `delete` as the value of a record entry (see
+   * {@link #_impl_deleteEntry}), counting it, given the `delete` token.
    *
-   * @param {Token} token The `void` token.
-   * @returns {object} What stands for `void`.
+   * @param {Token} token The `delete` token.
+   * @returns {object} What stands for `delete`.
    * @throws {FlanSyntaxError} Thrown if the grammar admits no such
    *   entry.
    */
-  #voidEntryFrom(token) {
-    const entry = this._impl_voidEntry();
+  #deleteEntryFrom(token) {
+    const entry = this._impl_deleteEntry();
 
     if (entry === null) {
       throw FlanSyntaxError.unexpectedWord(token.text, token.location);
@@ -1971,15 +1973,24 @@ export class BaseValueParser extends BaseParser {
   /**
    * @type {ReadonlyArray<string>} The words the value syntax reserves: the
    * keyword values (`true`, `false`, `null`, `undefined`, `infinity`, `nan`);
-   * `void`, which is not a value on its own: in a grammar which admits it
-   * (see {@link #_impl_voidEntry}), a record entry's value meaning the
-   * record is without that key; and `hole`, which is not a value either: it
-   * is an array hole (a run of them `hole * <N>`). No other word is a value,
-   * and an expression treats any other word as a variable.
+   * `void`, which is not a value (in Flan, it is the expression which
+   * produces none); `hole`, which is not a value either: it is an array hole
+   * (a run of them `hole * <N>`); and `delete`, which is not a value either:
+   * in a grammar which admits it (see {@link #_impl_deleteEntry}), a record
+   * entry's value meaning the record is without that key. No other word is a
+   * value, and an expression treats any other word as a variable.
    */
   static RESERVED_WORDS = Object.freeze([
-    'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void', 'hole'
+    'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void', 'hole',
+    'delete'
   ]);
+
+  /**
+   * @type {string} The word which, as a record entry's value, means the record
+   * is without that key, in a grammar which admits it (see
+   * {@link #_impl_deleteEntry}).
+   */
+  static #DELETE = 'delete';
 
   /**
    * @type {string} What is required among the base64 digits of a digits

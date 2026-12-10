@@ -63,12 +63,12 @@ chapter specifies them. The additions:
   syntax error, and a
   payload's parentheses hold only a value. Each type's page states what each
   of its positions takes.
-* **`void` entries.** In a record literal, `void` may stand in place of a
-  property's value, `{ a: 1, a: void }`, meaning that the record has no
-  property with that key, as the
+* **`delete` entries.** In a record literal, the reserved word `delete` may
+  stand in place of a property's value, `{ a: 1, a: delete }`, meaning that
+  the record has no property with that key, as the
   [`record`](../data-model/record.md#flan-syntax) page describes. A record
-  literal with one is a computed value too. In FVAL1, `void` there is a syntax
-  error.
+  literal with one is a computed value too. In FVAL1, `delete` there is a
+  syntax error.
 * **Spread entries.** In an array or record literal, `...` and an expression
   may stand among the elements or the entries: `[...it, 1]`,
   `{ ...it, a: 1 }`. A spread entry places the elements of an array, or

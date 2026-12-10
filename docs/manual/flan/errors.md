@@ -214,8 +214,8 @@ _what_ is one of the following, each used in the situation it describes:
     program, only after a run of holes, the other elements being expressions
     (below).
   * `` `,` or `}` `` -- after a record property, when neither follows; in a
-    program, only after a `void` entry, the other values being expressions
-    (below).
+    program, only after a `delete` entry, the other values being
+    expressions (below).
   * `` `:` `` -- after a record key, after a hash tag which is a string, or
     after a `quant`'s unit.
   * `` `(`, `[`, or `{` `` -- after a pickle tag, where the payload
@@ -405,7 +405,8 @@ Each of these is located at the start of the offending token.
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
   record included, is the one reported. (A Flan record literal with an
-  expression or a `void` entry in it may repeat a key, the later winning;
+  expression or a `delete` entry in it may repeat a key, the later
+  winning;
   see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
   objects have the same message, [below](#json-syntax-errors).
 * ``Invalid tag: `<word>`.`` -- An unquoted pickle or hash tag, or `quant`

@@ -21,8 +21,8 @@ describe('BaseValueParser', () => {
       .toThrow('1:2: Unexpected token `(`; expected a value.');
   });
 
-  test('admits no `void` record entry by default', () => {
-    expect(() => new BaseValueParser('{ a: void }').parseValue())
-      .toThrow('1:6: Unexpected word: `void`.');
+  test('admits no `delete` record entry by default', () => {
+    expect(() => new BaseValueParser('{ a: delete }').parseValue())
+      .toThrow('1:6: Unexpected word: `delete`.');
   });
 });

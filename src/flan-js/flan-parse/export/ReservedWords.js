@@ -25,6 +25,7 @@ export class ReservedWords {
    */
   static WORDS = Object.freeze([
     'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void', 'hole',
+    'delete',
     'import', 'const', 'let', 'if', 'else', 'block', 'breaker', 'while',
     'break', 'continue', 'fn', 'return',
     'try', 'catch', 'finally', 'throw',

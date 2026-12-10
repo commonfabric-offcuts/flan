@@ -62,7 +62,7 @@ program.flan:
   ...it[@list]
 ]
 { ...it
-  ["rec"], b: void }
+  ["rec"], b: delete }
 [...it[@list]].length
 --
 

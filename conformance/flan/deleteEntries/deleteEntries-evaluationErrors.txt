@@ -1,18 +1,18 @@
 #
-# Evaluation errors in records with `void` entries: a computed key is
-# evaluated even when its entry is `void`, in order with the other entries,
+# Evaluation errors in records with `delete` entries: a computed key is
+# evaluated even when its entry is `delete`, in order with the other entries,
 # and its result must be a symbol or a string, as any computed key's must
 # (an argument of the record method `without`).
 #
 
-$ fvi --no-read --write-format=compact '{ (1): void, a: (1 .x) }'
+$ fvi --no-read --write-format=compact '{ (1): delete, a: (1 .x) }'
 --
 stderr:
 program:1:4: Argument 1 of `.without()` must be a value of type `symbol` or `string`; got `int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '{ a: (1 .x), (1): void }'
+$ fvi --no-read --write-format=compact '{ a: (1 .x), (1): delete }'
 --
 stderr:
 program:1:7-10: Cannot get `.x` of a value of type `int`.

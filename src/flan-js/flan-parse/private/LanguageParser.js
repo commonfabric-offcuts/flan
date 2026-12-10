@@ -21,7 +21,7 @@ import { ReservedWords } from '#x/ReservedWords';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
-/** @typedef {import('#p/VoidItem').VoidItem} VoidItem */
+/** @typedef {import('#p/WithoutItem').WithoutItem} WithoutItem */
 /** @typedef {import('#p/DocCommentTokenizer').DocComment} DocComment */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /**
@@ -957,7 +957,7 @@ export class LanguageParser extends LanguageValueParser {
    * what the base class parses there.
    *
    * @override
-   * @returns {FlanExpression|OptItem|VoidItem} The value.
+   * @returns {FlanExpression|OptItem|WithoutItem} The value.
    */
   _impl_parseIndexedValue() {
     const token = this._prot_peek();

@@ -75,7 +75,7 @@ describe('spreads', () => {
     ${'[...x]'}
     ${'[1, ...x, (x)]'}
     ${'{ ...r }'}
-    ${'{ a: 1, ...r, (k): v, c: void }'}
+    ${'{ a: 1, ...r, (k): v, c: delete }'}
     ${'[1].f(...x)'}
     ${'[1].f(1, ...x)'}
   `('are not nodes: $text has only expression nodes', ({ text }) => {
@@ -117,8 +117,8 @@ describe('spreads', () => {
     expect(aOf('{ ...{ a: 2 }, a: 1 }')).toBe(1n);
     expect(aOf('{ ...{ a: 1 }, ...{ a: 2 } }')).toBe(2n);
     expect(aOf('{ ...{ a: 1 }, (@a): 3 }')).toBe(3n);
-    expect(value('{ ...{ a: 1 }, a: void }').size).toBe(0);
-    expect(value('{ a: void, ...{ a: 1 } }').size).toBe(1);
+    expect(value('{ ...{ a: 1 }, a: delete }').size).toBe(0);
+    expect(value('{ a: delete, ...{ a: 1 } }').size).toBe(1);
   });
 
   test('in an array literal, the array\'s items, which must be an array or convert to one', () => {

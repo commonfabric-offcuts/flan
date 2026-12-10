@@ -260,7 +260,8 @@ describe('Block', () => {
         FlanRuntime.prepareExpression(FlanParser.parseExpression('[hole, 1]'))
           .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
       const rec = /** @type {*} */ (
-        FlanRuntime.prepareExpression(FlanParser.parseExpression('{ a: void }'))
+        FlanRuntime.prepareExpression(
+          FlanParser.parseExpression('{ a: delete }'))
           .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
 
       expect(arr.length).toBe(2);
@@ -287,9 +288,12 @@ describe('Block', () => {
       expect(() => run('[void ?? 1]')).not.toThrow();
     });
 
-    test('is a syntax error as a `??` operand in a record value', () => {
-      expect(() => FlanParser.parseExpression('{ a: void ?? 1 }'))
-        .toThrow(FlanSyntaxError);
+    test('is an ordinary `??` operand in a record value', () => {
+      expect(run('{ a: void ?? 1 }[@a]')).toBe(1n);
+    });
+
+    test('is a runtime error as a record value', () => {
+      expect(() => run('{ a: void }')).toThrow(FlanRuntimeError);
     });
   });
 

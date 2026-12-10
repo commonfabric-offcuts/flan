@@ -2,6 +2,14 @@ Changelog
 ==
 ## Unreleased
 
+* **A record entry which removes its key is written `delete`**: in a Flan
+  record literal, `{ ...r, b: delete }` and `{ (k): delete }` remove the
+  key from what the entries before them built, as `b: void` did; `delete`
+  is a reserved word, and a syntax error anywhere else (``Unexpected word:
+  `delete`.``). `void` there is now the ordinary expression: `{ b: void }`
+  is the runtime error for a value which produces `void`, and `{ b: ?void }`
+  adds nothing. Flan syntax only: FVAL1 admits neither.
+
 * **`void` is an ordinary expression**: after `return`, a loop's `break`,
   and a named `break`'s `=>`, the word `void` is no longer a marker for "no
   value" but the expression which produces `void`, so `return void`,
@@ -17,9 +25,8 @@ Changelog
   Flan's array literals (an indexed entry's hole is `0: hole`); `hole` is
   a reserved word. `void` is no longer a hole: in FVAL1 it is not a value
   (``Unexpected word: `void`.``), and in a Flan array it is an expression
-  which produces no value, so the usual runtime error. A record's `void`
-  entry, which omits the key, is unchanged. FVJ1, which writes a hole as
-  `/hole`, is unchanged.
+  which produces no value, so the usual runtime error. FVJ1, which writes a
+  hole as `/hole`, is unchanged.
 
 * **A vat is initialized, then run** (a change to the protocol):
   `vats.make(...)` runs none of the program; `vat.init(...args) :: void`

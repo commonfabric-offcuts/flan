@@ -110,11 +110,11 @@ In Flan, a property's value is a [value
 position](../flan/expressions.md#expressions), holding an expression, and its
 key
 is a key position, holding a literal key or a part; a value may also be
-`void`, or optional, and an entry may be a
+`delete`, or optional, and an entry may be a
 [spread entry](../flan/expressions.md#expressions):
 
 ```
-property ::= (recordKey | part) ":" (expression | "void" | "?" operand)
+property ::= (recordKey | part) ":" (expression | "delete" | "?" operand)
            | spread
 spread   ::= "..." expression
 ```
@@ -130,21 +130,22 @@ spread   ::= "..." expression
   of `record`; see below), not `{ 1: 1 }`.
 * A value may be any expression, `{ n: it.length, first: it[0] }`,
   which takes a value of any type.
-* A value may be `void`, `{ a: void }`, a **`void` entry**, which means that
-  the record has no property with that key. Its key may be of any form, a part
-  included: `{ (k): void }`. Here `void` is part of the record's syntax, as it
-  is in an array [hole](array.md#fval1-syntax), read before any expression:
-  the [expression `void`](../flan/evaluation.md#producing-void) produces `void`,
-  so
-  `{ a: (void) }` is the runtime error for a record value which produces
-  none, and `{ a: hole * 2 }` is a syntax error. The `void` entry is Flan's
-  alone: in FVAL1, a record either has a property or does not, and `void`
-  where a property's value is expected is a syntax error.
+* A value may be the reserved word `delete`, `{ a: delete }`, a **`delete`
+  entry**, which removes the property with that key, if there is one, from what
+  the entries before it built. Its key may be of any form, a part included:
+  `{ (k): delete }`. `delete` is part of the record's syntax, as `hole` is in an
+  array, and is not an expression: it is a syntax error anywhere else
+  (``Unexpected word: `delete`.``), and so is `{ a: delete ?? 1 }`. The
+  [expression `void`](../flan/evaluation.md#producing-void) is an ordinary
+  expression there, so `{ a: void }` is the runtime error for a record value
+  which produces none, and `{ a: ?void }` adds nothing. The `delete` entry is
+  Flan's alone: in FVAL1, a record either has a property or does not, and
+  neither `delete` nor `void` is a value there.
 * A value may be `?` and one operand, `{ a: ?x }`, an
   [**optional entry**](../flan/expressions.md#expressions): the property where
   the operand produces a value, and no entry at all where it produces
-  `void`, which removes nothing (unlike a `void` entry): `{ a: 1, a: ?void }`
-  is `{ a: 1 }`.
+  `void`, which removes nothing (unlike a `delete` entry): `{ a: 1, a: ?void
+  }` is `{ a: 1 }`.
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. A value of another type is converted to a record by
@@ -155,27 +156,27 @@ spread   ::= "..." expression
   error: ``Cannot convert a value of type `int` to class `Record`.``
 * A record built this way may name a key more than once, by a literal key, a
   part, or a spread entry, and its entries apply in order, so the last one
-  for a key wins: a property sets it, a `void` entry removes it, if it is
+  for a key wins: a property sets it, a `delete` entry removes it, if it is
   there, and a spread entry sets each of its record's properties.
   `{ (k): 1, a: 2 }` is `{ a: 2 }` when `k` is `@a` or `"a"`, and so is
-  `{ a: k, a: 2 }`; `{ a: 1, a: void }` is `{}`, `{ a: void, a: 1 }` is
-  `{ a: 1 }`, and `{ a: 1, b: 2, (k): void }` is `{ b: 2 }` when `k` is
+  `{ a: k, a: 2 }`; `{ a: 1, a: delete }` is `{}`, `{ a: delete, a: 1 }` is
+  `{ a: 1 }`, and `{ a: 1, b: 2, (k): delete }` is `{ b: 2 }` when `k` is
   `"a"`. With `r` bound to `{ a: 1, b: 2 }`: `{ a: 3, ...r }` is `r`, and
-  `{ ...r, a: 3 }` is `{ a: 3, b: 2 }`; `{ ...r, a: void }` is `r` without
-  `a`, `{ b: 2 }`, and `{ a: void, ...r }` is `r`. A record has no `void`
-  values, so a spread entry never removes a property. A record literal which
+  `{ ...r, a: 3 }` is `{ a: 3, b: 2 }`; `{ ...r, a: delete }` is `r` without
+  `a`, `{ b: 2 }`, and `{ a: delete, ...r }` is `r`. A record never holds
+  `void`, so a spread entry never removes a property. A record literal which
   is a value, not a computed value, is different: a repeated key in one is a
   syntax error, as in FVAL1.
 * The result is an ordinary record, the same as one written without the
-  `void` entries: `{ a: void }` is `{}`. No output form writes a `void`
-  entry.
+  `delete` entries: `{ a: delete }` is `{}`. No output form writes a
+  `delete` entry.
 * Such a literal means a chain of method calls, left to right: of the
   [intrinsics object](../runtime/intrinsics.md)'s method `record`, and of
   records' methods `with` (for entries with a computed key or value, and,
-  one call of its own each, optional entries), `without` (for `void`
+  one call of its own each, optional entries), `without` (for `delete`
   entries), and `overlay` (for spread entries, and stretches of literal
   entries after the first piece). So
-  `{ a: 1, b: (x), ...r, c: void }` is
+  `{ a: 1, b: (x), ...r, c: delete }` is
   `{ a: 1 }.with(@b, x).overlay(r).without(@c)`, and `{ (k): v }` is
   `intrinsics.record(k, v)`. Its errors are those methods' own, located at
   the argument; see [arrays and records](../flan/ast.md#records) on the
@@ -193,22 +194,22 @@ $ flan --eval '{ a: [1][0], a: 2 }'
   a: 2
 }
 
-$ flan --eval '{ a: 1, b: 2, a: void }'
+$ flan --eval '{ a: 1, b: 2, a: delete }'
 {
   b: 2
 }
 
-$ flan --eval '{ a: void, a: 1 }'
+$ flan --eval '{ a: delete, a: 1 }'
 {
   a: 1
 }
 
-$ flan --eval '{ a: 1, b: 2, ("b"): void }'
+$ flan --eval '{ a: 1, b: 2, ("b"): delete }'
 {
   a: 1
 }
 
-$ fvi --write-format=compact '{ ...it, a: void }; { a: 3, ...it }' <<<'{ a: 1, b: 2 }'
+$ fvi --write-format=compact '{ ...it, a: delete }; { a: 3, ...it }' <<<'{ a: 1, b: 2 }'
 {b:2}
 {a:1,b:2}
 ```

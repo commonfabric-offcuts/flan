@@ -240,7 +240,7 @@ describe('`??` in an expression', () => {
     ${'(1 ?? 2'}         | ${'1:8: Expected `)`.'}
     ${'1 ? 2'}           | ${'1:6: Expected `:`.'}
     ${'1 ? ? 2'}         | ${'1:8: Expected `:`.'}
-    ${'{ a: void ?? 1 }'} | ${'1:11: Unexpected token `??`; expected `,` or `}`.'}
+    ${'{ a: delete ?? 1 }'} | ${'1:13: Unexpected token `??`; expected `,` or `}`.'}
     ${'{ z: 0, "a" ?? "b": 1 }'} | ${'1:13: Unexpected token `??`; expected `:`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => FlanParser.parseExpression(source)).toThrow(message);

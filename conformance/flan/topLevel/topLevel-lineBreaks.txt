@@ -109,7 +109,7 @@ it[
 {
   n: (it
     ["b"]),
-  m: void
+  m: delete
 }
 #T@1(
   it

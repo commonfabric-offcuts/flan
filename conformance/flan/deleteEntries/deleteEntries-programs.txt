@@ -1,14 +1,15 @@
 #
-# A `void` entry in a program, and the same text fed as FVAL1 input (rather than
-# as the program), a syntax error: FVAL1 has no `void` entry, so `void` where a
-# property's value is expected is the error any other word there is.
+# A `delete` entry in a program, and the same text fed as FVAL1 input (rather
+# than as the program), a syntax error: FVAL1 has no `delete` entry, so
+# `delete` where a property's value is expected is the error any other word
+# there is.
 #
 # Style departure: keys repeat in some records here, so the order of their
 # entries is what a case shows.
 #
 
 entry.flan:
-{ a: 1, b: 2, a: void }
+{ a: 1, b: 2, a: delete }
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=entry.flan
@@ -18,23 +19,23 @@ $ fvi --no-read --write-format=compact --load-from=entry.flan
 $ fvi --read-format=fval1:whole-file < entry.flan
 --
 stderr:
-stdin:1:18: Unexpected word: `void`.
+stdin:1:18: Unexpected word: `delete`.
 --
 exit 1
 
 only.flan:
-{ a: void }
+{ a: delete }
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < only.flan
 --
 stderr:
-stdin:1:6: Unexpected word: `void`.
+stdin:1:6: Unexpected word: `delete`.
 --
 exit 1
 
 nested.flan:
-[1, #T@1 { b: [hole], c: void }]
+[1, #T@1 { b: [hole], c: delete }]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=nested.flan
@@ -44,7 +45,7 @@ $ fvi --no-read --write-format=compact --load-from=nested.flan
 $ fvi --read-format=fval1:whole-file < nested.flan
 --
 stderr:
-stdin:1:26: Unexpected word: `void`.
+stdin:1:26: Unexpected word: `delete`.
 --
 exit 1
 
@@ -53,9 +54,9 @@ exit 1
 #
 
 program.flan:
-{ name: (it[@name]), (it[@drop]): void }
-{ a: 1, (it[@drop]): void, (it[@drop]): 3 }
-{ x: void }.size
+{ name: (it[@name]), (it[@drop]): delete }
+{ a: 1, (it[@drop]): delete, (it[@drop]): 3 }
+{ x: delete }.size
 --
 
 input.fval:

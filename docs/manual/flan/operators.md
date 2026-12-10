@@ -34,9 +34,7 @@ expression after the `??` is the **alternative**.
   which is where a key position of a literal takes it, as it takes any
   expression.
 * `void` as an expression produces `void`, so `void ?? 1` is `1`, and
-  `[void ?? 1]` is `[1]`. As a record entry's value, though, `void` is the
-  literal's absent entry, so `{ a: void ?? 1 }` is a syntax error: there,
-  an operand that may produce `void` goes in parentheses.
+  `[void ?? 1]` is `[1]` and `{ a: void ?? 1 }` is `{ a: 1 }`.
 
 ```
 $ flan --eval '[stdout.iota.name ?? "(unnamed)", iota().name ?? "(unnamed)"]'
@@ -116,10 +114,6 @@ about; a `?` *before* a name marks one that may be `void`, as an
   of a line is the test, since a conditional is on one line.
 * `??` is one token, so the test of a test is written `(a?)?` or `a? ?`,
   and `a??` is the start of a `void` wrangler.
-* As a record entry's value, the word `void` alone is an absent entry,
-  which the literal's syntax reads first, so the test of `void` there is
-  written `(void)?`: `{ a: (void)? }` is `{ a: false }`. As an array
-  element, `void` is an ordinary expression: `[void?]` is `[false]`.
 
 ```
 $ fvi --no-read --write-format=compact '[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]

@@ -12,7 +12,7 @@ import { OptItem } from '#p/OptItem';
 import { SourceText } from '#p/SourceText';
 import { SpreadItem } from '#p/SpreadItem';
 import { StatementTokenizer } from '#p/StatementTokenizer';
-import { VoidItem } from '#p/VoidItem';
+import { WithoutItem } from '#p/WithoutItem';
 
 /** @typedef {import('@this/lexer').CharStream} CharStream */
 /** @typedef {import('@this/lexer').Token} Token */
@@ -61,8 +61,8 @@ import { VoidItem } from '#p/VoidItem';
  * expression rather than a value: one which is a plain literal is that value,
  * and any other is the expression. Parentheses are syntax only: an
  * expression in them is the expression's own node, with its own span. And a
- * record entry's value may be `void`, `{ <key>: void }`, meaning the record
- * is without that key. And an array element or a record entry may be a
+ * record entry's value may be `delete`, `{ <key>: delete }`, meaning the
+ * record is without that key. And an array element or a record entry may be a
  * spread, `...` and an expression. A compound literal with any of these is
  * the calls it desugars to (see {@link #_impl_construct}). There is no document
  * level here: an expression reads its literals one value at a time, and
@@ -184,7 +184,7 @@ export class LanguageValueParser extends BaseValueParser {
    * alone, for a hole at the index, or an expression. A subclass may admit
    * more, such as an optional value.
    *
-   * @returns {FlanExpression|OptItem|VoidItem} The value.
+   * @returns {FlanExpression|OptItem|WithoutItem} The value.
    */
   _impl_parseIndexedValue() {
     const mark = this._prot_mark();
@@ -204,7 +204,7 @@ export class LanguageValueParser extends BaseValueParser {
 
     if (hole) {
       this._prot_next();
-      return VoidItem.INSTANCE;
+      return WithoutItem.INSTANCE;
     }
 
     return this._impl_parseEntryExpression(']');
@@ -465,7 +465,7 @@ export class LanguageValueParser extends BaseValueParser {
 
     // A run of holes counted by an expression is a call of the intrinsic
     // `emptyArray`, whose span is the base class's position for the run (see
-    // `_impl_construct()`), from its `void`.
+    // `_impl_construct()`), from its `hole`.
     const run = Call.of(Intrinsics.of(),
       LanguageValueParser.#EMPTY_ARRAY_METHOD, [expression]);
 
@@ -604,13 +604,13 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Admits `void` as the value of a record entry.
+   * Admits `delete` as the value of a record entry.
    *
    * @override
-   * @returns {VoidItem} The `void` entry.
+   * @returns {WithoutItem} The `delete` entry.
    */
-  _impl_voidEntry() {
-    return VoidItem.INSTANCE;
+  _impl_deleteEntry() {
+    return WithoutItem.INSTANCE;
   }
 
   /**
@@ -803,7 +803,7 @@ export class LanguageValueParser extends BaseValueParser {
    * the expression it spreads; and each run of holes counted by an
    * expression is a call of the intrinsics object's method `emptyArray` with
    * it; and at the end, each maximal stretch of indexed entries with values
-   * is a list of indices and values, each maximal stretch of indexed `void`
+   * is a list of indices and values, each maximal stretch of indexed `hole`
    * entries a list of indices, and each indexed entry with an optional value
    * a piece of its own (see {@link #addIndexedPiece}). The node is then a
    * chain of method calls, left to right: it starts with the first piece as
@@ -998,12 +998,12 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * Makes the node for a record literal with an expression, a spread, or a
-   * `void` entry in it, which desugars to a chain of method calls, as an
+   * `delete` entry in it, which desugars to a chain of method calls, as an
    * array literal does (see {@link #_prot_arrayNodeOf}). The entries split
    * into pieces: each maximal stretch of entries with a literal key and a
    * literal value is a `Literal` record; each maximal stretch of other
    * key-value entries is a list of keys and values (a literal key as a
-   * symbol); each maximal stretch of `void` entries is a list of keys; and
+   * symbol); each maximal stretch of `delete` entries is a list of keys; and
    * each maximal stretch of spreads is a list of the expressions they spread.
    * The node is then a chain of method calls, left to right: it starts with
    * the first piece as a record (a literal record as it is, a list of keys
@@ -1085,7 +1085,7 @@ export class LanguageValueParser extends BaseValueParser {
 
       at += 2;
 
-      if (value === VoidItem.INSTANCE) {
+      if (value === WithoutItem.INSTANCE) {
         const piece = pieceOf('removals');
 
         piece.args.push(keyNode);
@@ -1353,7 +1353,7 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * @type {string} The name of records' method which removes a stretch of
-   * keys (the entries written with `void`), and of arrays' method which puts
+   * keys (the entries written with `delete`), and of arrays' method which puts
    * holes at a stretch of indices, in the chain a record or an array
    * desugars to.
    */
@@ -1363,7 +1363,7 @@ export class LanguageValueParser extends BaseValueParser {
    * @type {Map<string, string>} The name of the method each kind of piece of
    * an array literal which is a call of one is a call of, on the chain so far
    * (see {@link #_prot_arrayNodeOf}): a stretch of elements of `append`, of
-   * indexed entries of `with`, and of indexed `void` entries of `without`.
+   * indexed entries of `with`, and of indexed `hole` entries of `without`.
    */
   static #ARRAY_PIECE_METHODS = new Map([
     ['elements', LanguageValueParser.#APPEND_METHOD],
@@ -1375,7 +1375,7 @@ export class LanguageValueParser extends BaseValueParser {
    * Adds an array literal's indexed entry to the pieces it desugars to (see
    * {@link #_prot_arrayNodeOf}): an entry with a value to the stretch of
    * index-value pairs before it, if the last piece is one, and otherwise as
-   * a new one, which is a call of `with`; an entry of `void` likewise to a
+   * a new one, which is a call of `with`; an entry of `hole` likewise to a
    * stretch of indices, a call of `without`; and an entry with an optional
    * value as a piece of its own, a call of `with` whose arguments omit the
    * value where it produces `void`.
@@ -1394,7 +1394,7 @@ export class LanguageValueParser extends BaseValueParser {
       return;
     }
 
-    const kind = (value === VoidItem.INSTANCE) ? 'holes' : 'pairs';
+    const kind = (value === WithoutItem.INSTANCE) ? 'holes' : 'pairs';
     const last = pieces[pieces.length - 1];
     const args = (kind === 'holes') ? [index] : [index, value];
 

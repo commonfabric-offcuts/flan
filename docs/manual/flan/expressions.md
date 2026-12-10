@@ -31,17 +31,15 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   which in a class's code is the object, and is a syntax error elsewhere),
   are never variables, and nor
   are the words the value syntax reserves (`true`, `false`, `null`,
-  `undefined`, `infinity`, `nan`, and `void`): the first six are literals,
-  and `void` is an expression which produces `void` (the empty
-  [block](./blocks.md#blocks), as `{ void }` is). As an array element or a
-  record
-  entry's value, where `void` would be no element or no entry, `void` is
-  the syntax of the literal there, with the same sense: an array
+  `undefined`, `infinity`, `nan`, `void`, `hole`, and `delete`): the first
+  six are literals, and `void` is an expression which produces `void` (the
+  empty [block](./blocks.md#blocks), as `{ void }` is), so where a value is
+  required, it is the usual error for an expression which produces `void`.
+  `hole` and `delete` are syntax of the literals only: an array
   [hole](../data-model/array.md#fval1-syntax), and a record's
-  [`void` entry](../data-model/record.md#flan-syntax). Anywhere else a value
-  is required, `void` is the usual error for an expression which produces
-  `void`. A word which is not an identifier (`Tag@1`, `a@b`) is a syntax
-  error.
+  [`delete` entry](../data-model/record.md#flan-syntax), which removes a
+  key; anywhere else either is a syntax error. A word which is not an
+  identifier (`Tag@1`, `a@b`) is a syntax error.
 
   A variable is also written <code>#ident("<i>name</i>")</code>: the word
   `ident` directly after a `#`, then one string in parentheses, whose content is
@@ -228,19 +226,19 @@ backticks below are those of the [grammar](./grammar.md#grammar).
 * A compound literal (an array, a record, or a pickle) is a **value** when each
   of its value positions holds a literal value by itself (a nested compound
   literal being a value by this same rule), its key positions hold literal keys
-  and tags, and it has no `void` entry and no spread entry; it then denotes that
-  value, as in FVAL1, and a repeated key in a record is a syntax error.
+  and tags, and it has no `delete` entry and no spread entry; it then denotes
+  that value, as in FVAL1, and a repeated key in a record is a syntax error.
   Otherwise it is a **computed value**: one with a variable, a literal with
   something applied to it, or a parenthesized expression at a value position, a
-  part at a key position, a `void` entry, or a spread entry, directly or within
-  a nested compound literal (which is then a computed value itself): `[it]`,
-  `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...it]`. A pickle's
-  payload in parentheses is the payload's own syntax, not a value position: an
-  expression there which is a literal by itself is just that value, so
-  `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`, parentheses
-  being syntax only), and any other makes the pickle a computed value. A
-  computed value is evaluated left to right; the calls it is made of are on
-  [desugaring](./desugaring.md#literals-with-expressions-in-them).
+  part at a key position, a `delete` entry, or a spread entry, directly or
+  within a nested compound literal (which is then a computed value itself):
+  `[it]`, `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: delete }]`, `[...it]`. A
+  pickle's payload in parentheses is the payload's own syntax, not a value
+  position: an expression there which is a literal by itself is just that value,
+  so `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`,
+  parentheses being syntax only), and any other makes the pickle a computed
+  value. A computed value is evaluated left to right; the calls it is made of
+  are on [desugaring](./desugaring.md#literals-with-expressions-in-them).
 * A **parenthesized expression** is `(` then a single expression (not a list of
   statements, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows the
@@ -527,7 +525,7 @@ $ flan --eval 'const x = { a: [1, hole] }; => [...x[@a], 3, ...x[@a]]'
   hole
 ]
 
-$ flan --eval '{ ...{ a: 1, b: 2, c: 3 }, b: 3, c: void }'
+$ flan --eval '{ ...{ a: 1, b: 2, c: 3 }, b: 3, c: delete }'
 {
   a: 1,
   b: 3

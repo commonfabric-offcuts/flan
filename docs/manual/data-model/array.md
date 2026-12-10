@@ -140,8 +140,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
 * An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
 * In an array, `void` is no hole: it is an expression, which produces no
-  value, so as an element it is the usual runtime error. Its use as syntax
-  in a literal is a record's [`void` entry](record.md#flan-syntax).
+  value, so as an element it is the usual runtime error.
 * An array can also be made by a method call: the
   [intrinsics object](../runtime/intrinsics.md#methods)'s `array()` makes a
   dense array of its arguments, `intrinsics.array(1, it)`, and its

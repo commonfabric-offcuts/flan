@@ -11,7 +11,7 @@ call of one of its methods, and so is each
 [template](../flan/templates.md#templates), each
 [pickle literal](../data-model/pickle.md#flan-syntax) with an expression
 in it, and each array and record literal with an expression, a spread, or
-a `void` entry in it begins with a call of its methods that make arrays and
+a `delete` entry in it begins with a call of its methods that make arrays and
 records. It also has getters for the built-in classes. It is a
 [built-in object](./README.md#the-global-environment), which a program
 imports from `core:intrinsics` (see below) to call its methods directly; it

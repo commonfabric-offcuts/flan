@@ -14,8 +14,8 @@ Flan is the tag of a pickle and of a hash and a `quant`'s unit, in place of
 FVAL1's `typeTag` and `tag`. An `element`, a `hole`'s count, and a
 `property`'s value take an `expression`, which the `,` or the closing bracket
 after it ends; a `property`'s key and a `pickle`'s tag take a `part`, a
-parenthesized expression; `property` also takes `"void"` as its value, a
-`void` entry; `element` and `property` each also take a `spread`; and
+parenthesized expression; `property` also takes `"delete"` as its value, a
+`delete` entry; `element` and `property` each also take a `spread`; and
 `formPayload`, a pickle's payload, takes an `expression` between its
 parentheses.
 
@@ -31,7 +31,7 @@ is the one list of them; the implementation's list is checked against it.
 
 | Kind | Words |
 |---|---|
-| Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void`, `hole` |
+| Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void`, `hole`, `delete` |
 | Statements and keyword forms | `import`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
 | Construction and classes | `new`, `class`, `final`, `public`, `static`, `this`, `extends`, `super` |
@@ -157,7 +157,7 @@ array          ::= "[" "]" | "[" element ("," element)* ("," indexed)* "]"
 element        ::= expression | hole | spread | "?" operand
 hole           ::= "hole" | "hole" "*" expression
 indexed        ::= (int | part) ":" (expression | "hole" | "?" operand)
-property       ::= (recordKey | part) ":" (expression | "void" | "?" operand)
+property       ::= (recordKey | part) ":" (expression | "delete" | "?" operand)
                  | spread
 pickle       ::= "#" (tag   | part) formPayload
 formPayload    ::= "(" expression ")" | array | record

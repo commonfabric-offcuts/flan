@@ -711,7 +711,7 @@ describe('control characters in strings', () => {
   });
 });
 
-describe('`void` as a record entry\'s value', () => {
+describe('`void` or `delete` as a record entry\'s value', () => {
   test.each`
     text                         | message
     ${'{ a: void }'}             | ${'1:6: Unexpected word: `void`.'}
@@ -719,6 +719,8 @@ describe('`void` as a record entry\'s value', () => {
     ${'[{ a: void }]'}           | ${'1:7: Unexpected word: `void`.'}
     ${'#T@1 { a: void }'}        | ${'1:11: Unexpected word: `void`.'}
     ${'{ a: void * 2 }'}         | ${'1:6: Unexpected word: `void`.'}
+    ${'{ a: delete }'}           | ${'1:6: Unexpected word: `delete`.'}
+    ${'{ a: 1, a: delete }'}     | ${'1:12: Unexpected word: `delete`.'}
   `('is a syntax error in FVAL1: $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
     expect(() => Fval1Parser.parseOne(text)).toThrow(FlanSyntaxError);

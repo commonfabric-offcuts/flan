@@ -98,12 +98,12 @@ describe('parsing', () => {
   });
 
   test.each`
-    text            | kind         | name
-    ${'{ a: (1) }'}   | ${'literal'} | ${null}
-    ${'{ (k): 1 }'}   | ${'call'}    | ${'record'}
-    ${'{ a: [(1)] }'} | ${'literal'} | ${null}
-    ${'{ a: void }'}  | ${'call'}    | ${'without'}
-  `('a record literal with an expression or a `void` entry inside is the calls it desugars to, and one whose expressions are all literals a literal: $text', ({ text, kind, name }) => {
+    text               | kind         | name
+    ${'{ a: (1) }'}    | ${'literal'} | ${null}
+    ${'{ (k): 1 }'}    | ${'call'}    | ${'record'}
+    ${'{ a: [(1)] }'}  | ${'literal'} | ${null}
+    ${'{ a: delete }'} | ${'call'}    | ${'without'}
+  `('a record literal with an expression or a `delete` entry inside is the calls it desugars to, and one whose expressions are all literals a literal: $text', ({ text, kind, name }) => {
     const primary = FlanParser.parseExpression(text);
 
     expect(primary.kind).toBe(kind);
@@ -118,7 +118,7 @@ describe('parsing', () => {
     ${'[(1)]'}            | ${'literal'} | ${null}
     ${'[[[(1)]]]'}        | ${'literal'} | ${null}
     ${'[hole * (2)]'}     | ${'call'}    | ${'emptyArray'}
-    ${'[{ a: void }]'}    | ${'call'}    | ${'array'}
+    ${'[{ a: delete }]'}  | ${'call'}    | ${'array'}
     ${'[(x)]'}            | ${'call'}    | ${'array'}
     ${'[1, (x)]'}         | ${'call'}    | ${'append'}
     ${'[1, ...x]'}        | ${'call'}    | ${'concat'}
@@ -144,9 +144,9 @@ describe('parsing', () => {
     ${'#EpochDay@1(x)'}
     ${'#Unavailable@1 { reason: (r) }'}
     ${'#Abc@1 { a: (1) }'}
-    ${'#Abc@1 { a: void }'}
-    ${'#Abc@1({ a: void })'}
-  `('a pickle with an expression or `void` entry inside is a call of the intrinsic `pickle`: $text', ({ text }) => {
+    ${'#Abc@1 { a: delete }'}
+    ${'#Abc@1({ a: delete })'}
+  `('a pickle with an expression or `delete` entry inside is a call of the intrinsic `pickle`: $text', ({ text }) => {
     const primary = /** @type {Call} */ (FlanParser.parseExpression(text));
 
     expect(primary).toBeInstanceOf(Call);
@@ -186,11 +186,16 @@ describe('parsing', () => {
     ${'#"/x"(("y"))'}            | ${null}
     ${'value.f((1))'}            | ${null}
     ${'value[(1)]'}              | ${null}
-    ${'{ a: void }'}             | ${null}
-    ${'{ (k): void }'}           | ${null}
+    ${'{ a: delete }'}           | ${null}
+    ${'{ (k): delete }'}         | ${null}
     ${'{ a: (void) }'}           | ${null}
-    ${'{ a: void * 2 }'}         | ${'1:11: Unexpected token `*`; expected `,` or `}`.'}
-    ${'{ a: void.size }'}        | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
+    ${'{ a: delete * 2 }'}       | ${'1:13: Unexpected token `*`; expected `,` or `}`.'}
+    ${'{ a: delete.size }'}      | ${'1:12: Unexpected token `.`; expected `,` or `}`.'}
+    ${'{ a: void * 2 }'}         | ${null}
+    ${'{ a: void.size }'}        | ${null}
+    ${'{ a: void ?? 1 }'}        | ${null}
+    ${'delete'}                  | ${'1:1: Unexpected word: `delete`.'}
+    ${'[delete]'}                | ${'1:2: Unexpected word: `delete`.'}
     ${'void'}                    | ${null}
     ${'{ void }'}                | ${null}
   `('parses $text, or throws a syntax error for it', ({ text, message }) => {
@@ -276,10 +281,10 @@ describe('evaluation', () => {
     });
 
     test.each`
-      text                             | message
-      ${'{ a: 1, a: 2 }'}              | ${'1:9: Duplicate key: `a`.'}
-      ${'[{ a: void }, { a: 1, a: 2 }]'} | ${'1:23: Duplicate key: `a`.'}
-      ${'[(1), { a: 1, a: 2 }]'}       | ${'1:15: Duplicate key: `a`.'}
+      text                                 | message
+      ${'{ a: 1, a: 2 }'}                  | ${'1:9: Duplicate key: `a`.'}
+      ${'[{ a: delete }, { a: 1, a: 2 }]'} | ${'1:25: Duplicate key: `a`.'}
+      ${'[(1), { a: 1, a: 2 }]'}           | ${'1:15: Duplicate key: `a`.'}
     `('in a literal, even inside a computed value, a syntax error: $text', ({ text, message }) => {
       expect(() => FlanParser.parseExpression(text)).toThrow(message);
       expect(() => FlanParser.parseExpression(text))
@@ -287,28 +292,28 @@ describe('evaluation', () => {
     });
   });
 
-  describe('`void` record entries', () => {
+  describe('`delete` record entries', () => {
     test.each`
       text                                  | expected
-      ${'{ a: void }'}                      | ${'{}'}
-      ${'{ a: 1, a: void }'}                | ${'{}'}
-      ${'{ a: void, a: 1 }'}                | ${'{a:1}'}
-      ${'{ a: 1, b: 2, a: void }'}          | ${'{b:2}'}
-      ${'{ a: 1, a: void, a: 3 }'}          | ${'{a:3}'}
-      ${'{ b: 2, a: void }'}                | ${'{b:2}'}
-      ${'{ a: 1, b: 2, (k): void }'}        | ${'{b:2}'}
-      ${'{ (k): 1, a: void }'}              | ${'{}'}
-      ${'{ a: 1, (@a): void }'}             | ${'{}'}
+      ${'{ a: delete }'}                    | ${'{}'}
+      ${'{ a: 1, a: delete }'}              | ${'{}'}
+      ${'{ a: delete, a: 1 }'}              | ${'{a:1}'}
+      ${'{ a: 1, b: 2, a: delete }'}        | ${'{b:2}'}
+      ${'{ a: 1, a: delete, a: 3 }'}        | ${'{a:3}'}
+      ${'{ b: 2, a: delete }'}              | ${'{b:2}'}
+      ${'{ a: 1, b: 2, (k): delete }'}      | ${'{b:2}'}
+      ${'{ (k): 1, a: delete }'}            | ${'{}'}
+      ${'{ a: 1, (@a): delete }'}           | ${'{}'}
       ${'{ (@a): 1, ("a"): 2 }'}            | ${'{a:2}'}
-      ${'{ a: (x), (k): void, c: 3 }'}      | ${'{c:3}'}
-      ${'{ void: 1, true: void }'}          | ${'{void:1}'}
-      ${'{ a: 1, a: 2, b: { c: void } }'}   | ${'{a:2,b:{}}'}
-      ${'[{ a: void }, { b: 1 }]'}          | ${'[{},{b:1}]'}
-      ${'#Abc@1 { a: 1, a: void }'}         | ${'#Abc@1{}'}
-      ${'#Abc@1({ a: void, b: (x[0]) })'}   | ${'#Abc@1{b:7}'}
-      ${'[({ a: 1, a: void })]'}            | ${'[{}]'}
-      ${'{ a: [hole], b: void }'}           | ${'{a:[hole]}'}
-      ${'{ a: void }.size'}                 | ${'0'}
+      ${'{ a: (x), (k): delete, c: 3 }'}    | ${'{c:3}'}
+      ${'{ void: 1, true: delete }'}        | ${'{void:1}'}
+      ${'{ a: 1, a: 2, b: { c: delete } }'} | ${'{a:2,b:{}}'}
+      ${'[{ a: delete }, { b: 1 }]'}        | ${'[{},{b:1}]'}
+      ${'#Abc@1 { a: 1, a: delete }'}       | ${'#Abc@1{}'}
+      ${'#Abc@1({ a: delete, b: (x[0]) })'} | ${'#Abc@1{b:7}'}
+      ${'[({ a: 1, a: delete })]'}          | ${'[{}]'}
+      ${'{ a: [hole], b: delete }'}         | ${'{a:[hole]}'}
+      ${'{ a: delete }.size'}               | ${'0'}
     `('$text evaluates to $expected', ({ text, expected }) => {
       expect(run(text, { x: '[7, 8]', k: '"a"' })).toBe(expected);
     });
@@ -317,19 +322,19 @@ describe('evaluation', () => {
       const env = envOf({ k: '"a"' });
 
       for (const [text, plain] of [
-        ['{ a: 1, b: 2, a: void }', '{ b: 2 }'],
-        ['{ a: void }', '{}'],
-        ['{ x: 1, (k): void }', '{ x: 1 }']
+        ['{ a: 1, b: 2, a: delete }', '{ b: 2 }'],
+        ['{ a: delete }', '{}'],
+        ['{ x: 1, (k): delete }', '{ x: 1 }']
       ]) {
         expect(prepare(text).evaluate(env)
           .equals(Fval1Parser.parseOne(plain))).toBe(true);
       }
     });
 
-    test('a key is evaluated even when its entry is `void`, in order', () => {
-      expect(() => run('{ (q): void, a: (r) }'))
+    test('a key is evaluated even when its entry is `delete`, in order', () => {
+      expect(() => run('{ (q): delete, a: (r) }'))
         .toThrow('`q`: Unbound variable: `q`.');
-      expect(() => run('{ (1): void }'))
+      expect(() => run('{ (1): delete }'))
         .toThrow('`1`: Argument 1 of `.without()` must be a value of type `symbol` or `string`; got `int`.');
     });
   });
@@ -414,7 +419,7 @@ describe('free variables', () => {
     ${'[(1), (2)]'}                              | ${[]}
     ${'[(x), (y), (x)]'}                         | ${['x', 'y']}
     ${'{ (k): (v), b: [(w)] }'}                  | ${['k', 'v', 'w']}
-    ${'{ (k): void, a: void, b: (v) }'}          | ${['k', 'v']}
+    ${'{ (k): delete, a: delete, b: (v) }'}      | ${['k', 'v']}
     ${'#(t)((p))'}                               | ${['t', 'p']}
     ${'#(t)(p.length)'}                          | ${['t', 'p']}
     ${'[hole * (n)]'}                            | ${['n']}
@@ -456,7 +461,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[hole * n]'}                | ${false}
     ${'[hole * (n)]'}              | ${false}
     ${'[...x]'}                    | ${false}
-    ${'{ a: void }'}               | ${false}
+    ${'{ a: delete }'}             | ${false}
   `('$text is a value: $isValue', ({ text, isValue }) => {
     const primary = FlanParser.parseExpression(text);
 
@@ -488,7 +493,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[hole * ]'}          | ${'1:9: Unexpected token `]`; expected a number.'}
     ${'[hole * 3 .x]'}      | ${'1:11: Unexpected token `.`; expected `,` or `]`.'}
     ${'[hole .x]'}          | ${'1:7: Unexpected token `.`; expected `,` or `]`.'}
-    ${'{ a: void.x }'}      | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
+    ${'{ a: delete.x }'}    | ${'1:12: Unexpected token `.`; expected `,` or `}`.'}
     ${'[hole * 0]'}         | ${'1:9: Hole count must be a positive integer.'}
     ${'[hole * x y]'}       | ${'1:11: Unexpected token `y`; expected `,` or `]`.'}
     ${'{ x }'}              | ${'1:5: Unexpected token `}`; expected `:`.'}
@@ -702,15 +707,15 @@ describe('spread entries', () => {
       ${'{ ...r, b: 3 }'}               | ${'{a:1,b:3}'}
       ${'{ b: 3, ...r }'}               | ${'{a:1,b:2}'}
       ${'{ a: 9, ...r }'}               | ${'{a:1,b:2}'}
-      ${'{ ...r, a: void }'}            | ${'{b:2}'}
-      ${'{ a: void, ...r }'}            | ${'{a:1,b:2}'}
+      ${'{ ...r, a: delete }'}          | ${'{b:2}'}
+      ${'{ a: delete, ...r }'}          | ${'{a:1,b:2}'}
       ${'{ ...r, ...s }'}               | ${'{a:1,b:3,c:4}'}
       ${'{ ...s, ...r }'}               | ${'{a:1,b:2,c:4}'}
       ${'{ ...r, ...r }'}               | ${'{a:1,b:2}'}
       ${'{ ...r, (k): 7 }'}             | ${'{a:7,b:2}'}
-      ${'{ ...r, (k): void, ...s }'}    | ${'{b:3,c:4}'}
-      ${'{ ...{ a: 1, a: void } }'}     | ${'{}'}
-      ${'{ ...v, items: void }'}        | ${'{name:"n"}'}
+      ${'{ ...r, (k): delete, ...s }'}  | ${'{b:3,c:4}'}
+      ${'{ ...{ a: 1, a: delete } }'}   | ${'{}'}
+      ${'{ ...v, items: delete }'}      | ${'{name:"n"}'}
       ${'{ x: { ...r }, ...s }'}        | ${'{b:3,c:4,x:{a:1,b:2}}'}
       ${'[{ ...r }, { ...s }]'}         | ${'[{a:1,b:2},{b:3,c:4}]'}
       ${'#Abc@1 { ...r, x: 1 }'}        | ${'#Abc@1{a:1,b:2,x:1}'}
@@ -905,7 +910,7 @@ describe('method arguments', () => {
 describe('a record literal\'s desugaring', () => {
   test('is made only of calls of the intrinsics and record methods', () => {
     const node = /** @type {Call} */ (
-      FlanParser.parseExpression('{ a: 1, (k): v, ...r, b: void }'));
+      FlanParser.parseExpression('{ a: 1, (k): v, ...r, b: delete }'));
 
     expect(node.name).toBe('without');
     expect(/** @type {Call} */ (node.target).name).toBe('overlay');
@@ -915,7 +920,7 @@ describe('a record literal\'s desugaring', () => {
   });
 
   test('is a value, and is frozen', () => {
-    const node = FlanParser.parseExpression('{ a: void }');
+    const node = FlanParser.parseExpression('{ a: delete }');
 
     expect(node).toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(node)).toBe(true);

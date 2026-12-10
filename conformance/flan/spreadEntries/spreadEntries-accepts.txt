@@ -41,18 +41,18 @@ $ fvi --write-format=compact \
 --
 
 #
-# The pairing with the `void` entry: a `void` entry after a spread removes the
-# spread's property, and one before it removes nothing the spread brings. A
-# record holds no `void`, so a spread never removes a property.
+# The pairing with the `delete` entry: a `delete` entry after a spread removes
+# the spread's property, and one before it removes nothing the spread brings.
+# A record never holds `void`, so a spread never removes a property.
 #
 
 $ fvi --write-format=compact \
-  '{ ...it, a: void }; { a: void, ...it }' < record.fval
+  '{ ...it, a: delete }; { a: delete, ...it }' < record.fval
 {b:2}
 {a:1,b:2}
 --
 
-$ fvi --write-format=compact '{ ...it, a: void, b: void }' < record.fval
+$ fvi --write-format=compact '{ ...it, a: delete, b: delete }' < record.fval
 {}
 --
 

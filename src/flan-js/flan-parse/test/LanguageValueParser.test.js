@@ -72,13 +72,13 @@ describe('LanguageValueParser', () => {
     expect(parse(`#"${name}"[1]`).tag.string).toBe(name);
   });
 
-  test('reads `void` as a record entry\'s value, making the record the calls it desugars to', () => {
-    const call = parse('{ a: 1, b: void }');
+  test('reads `delete` as a record entry\'s value, making the record the calls it desugars to', () => {
+    const call = parse('{ a: 1, b: delete }');
 
     expect(call).toBeInstanceOf(Call);
     expect(call.name).toBe('without');
     // An array with a computed value in it is the call it desugars to.
-    expect(parse('[{ a: void }]')).toBeInstanceOf(Call);
+    expect(parse('[{ a: delete }]')).toBeInstanceOf(Call);
     expect(parse('{ a: [hole] }').typeName).toBe('record');
   });
 

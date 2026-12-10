@@ -17,7 +17,7 @@ Evaluation
   syntax": an [array](../data-model/array.md#flan-syntax)'s elements, hole
   counts, and spread entries, a
   [record](../data-model/record.md#flan-syntax)'s keys and values (including
-  what a repeated key, a `void` entry, and a spread entry mean), a
+  what a repeated key, a `delete` entry, and a spread entry mean), a
   [pickle](../data-model/pickle.md#flan-syntax)'s tag and payload, and a
   [hash](../data-model/hash.md#flan-syntax)'s tag.
 * An expression followed by a getter call, a method call, a bracket form, or a
@@ -84,6 +84,15 @@ Evaluation
 
 ## Producing `void`
 
+`void` is the absence of a value, and is never stored: no variable, array,
+record, or other value holds it. An array's hole and a record entry which
+removes a key have forms of their own,
+[`hole`](../data-model/array.md#fval1-syntax) and
+[`delete`](../data-model/record.md#flan-syntax), and neither is `void`. Since it
+is never stored, a `void` cannot later be mistaken for a value, unlike
+JavaScript's `undefined`, which both means "no value here" and is a value which
+can be stored.
+
 A method, and so a call of a function, may **produce `void`**, that is, no value
 at all: it is applied for what it does, as a [stream](../runtime/streams.md)'s
 `printStr` is applied for what it prints. An expression whose last getter call,
@@ -107,11 +116,9 @@ give produces
   form, or a call; as an argument or a bracket key; as an array element, a
   hole count, a record key or value, or a pickle's tag or payload; and as
   the operand of a spread entry, and the arguments of a call with an
-  argument spread. It does not make a hole or an absent entry: a hole is
-  written `hole` (so `[hole]` has a hole, and `[void]` is the error), and
-  an absent entry is what `void` written as a record entry's value means,
-  where the literal's syntax reads it before any expression (so `{ a: void
-  }` has no `a`, and `{ a: (void) }` is the error).
+  argument spread. It does not make a hole or remove an entry: those are
+  written `hole` and `delete` (so `[hole]` has a hole and `[void]` is the
+  error, and `{ a: delete }` has no `a` and `{ a: void }` is the error).
 * A [`void` wrangler](./operators.md#the-void-wrangler) gives an expression
   which may
   produce `void` an alternative: `a ?? b` is what `a` produces, or else
@@ -119,25 +126,19 @@ give produces
 * The [`?` operator](./operators.md#the--operator) tells whether an expression
   produces a
   value: `a?` is `true` or `false`.
-* Since `void` is not a value, a lookup that produces it can be lenient
-  without the absence going anywhere unnoticed: unlike JavaScript's
-  `undefined`, `void` cannot be kept in a variable or an array element to
-  surface somewhere else later. Choosing to accept a possible `void` is
-  always an explicit act, made where it is produced: a `?` before what may
-  be `void` marks each place that takes one, an
-  [optional parameter](./functions.md#functions) (`fn (?x)`, `fn (k: ?x)`), an
-  [optional argument](./expressions.md#expressions) (`f(?x)`, `f(k: ?x)`), an
-  [optional declaration](./declarations.md#const-declarations) (`const ?x =
-  ...`,
-  `let ?x = ...`, and `let ?x` alone), an
-  [optional assignment](./declarations.md#let-declarations-and-assignments) (`x
-  = ?y`), an
+* Since `void` is never stored, a lookup that produces it can be lenient without
+  the absence going anywhere unnoticed: it cannot surface somewhere else later.
+  Choosing to accept a possible `void` is always an explicit act, made where it
+  is produced: a `?` before what may be `void` marks each place that takes one,
+  an [optional parameter](./functions.md#functions) (`fn (?x)`, `fn (k: ?x)`),
+  an [optional argument](./expressions.md#expressions) (`f(?x)`, `f(k: ?x)`), an
+  [optional declaration](./declarations.md#const-declarations)
+  (`const ?x = ...`, `let ?x = ...`, and `let ?x` alone), an [optional
+  assignment](./declarations.md#let-declarations-and-assignments) (`x = ?y`), an
   [optional element, entry, or indexed value](./expressions.md#expressions)
-  (`[?x]`,
-  `{ k: ?x }`, `[(i): ?x]`), a marked
-  result (`=> ?x`, a function's `=> ?x`, `return ?x`, `break ?x`,
-  `break k => ?x`), and a marked expression statement (`?x`); and `??` and
-  the `?` operator take one by what they are.
+  (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), a marked result (`=> ?x`, a function's
+  `=> ?x`, `return ?x`, `break ?x`, `break k => ?x`), and a marked expression
+  statement (`?x`); and `??` and the `?` operator take one by what they are.
 
 **Positions which accept `void`.** Where an expression stands decides, by the
 syntax alone, whether it is in a position which accepts `void`, and so what a

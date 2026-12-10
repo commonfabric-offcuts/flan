@@ -102,7 +102,7 @@ describe('Flan AST nodes as values', () => {
       ['an array whose expressions are all literals: a literal', '[(1), [(2)]]',
         `#${T}.Literal@1{value:[1,[2]]}`],
       ['a record with expressions in it: the calls it desugars to',
-        '{ a: (x), b: void, ...x, (x): 1 }',
+        '{ a: (x), b: delete, ...x, (x): 1 }',
         `#${T}.Call@1{args:[${x},${one}],name:@with,`
         + `target:#${T}.Call@1{args:[${xr}],name:@overlay,`
         + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@b}],name:@without,`
@@ -113,7 +113,7 @@ describe('Flan AST nodes as values', () => {
         `#${T}.Call@1{args:[#${T}.Literal@1{value:{c:2,d:3}}],name:@overlay,`
         + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@b},${x}],`
         + `name:@with,target:#${T}.Literal@1{value:{a:1}}}}`],
-      ['a record beginning with a spread', '{ ...x, a: void }',
+      ['a record beginning with a spread', '{ ...x, a: delete }',
         `#${T}.Call@1{args:[#${T}.Literal@1{value:@a}],name:@without,`
         + `target:#${T}.Call@1{args:[${xr}],name:@overlay,`
         + `target:#${T}.Literal@1{value:{}}}}`],
@@ -151,7 +151,7 @@ describe('Flan AST nodes as values', () => {
 
   test('round-trips through FVAL1 to an equal value', () => {
     for (const source of [
-      'const a = [1, (it), hole * 2, { b: void, ...it }]; a.f(...it)[0]',
+      'const a = [1, (it), hole * 2, { b: delete, ...it }]; a.f(...it)[0]',
       'it ?? 1 ?? -it.x; (!it) == #"t" (it); it(1, it.g)',
       '#ident("a b").c; "😀".length'
     ]) {
@@ -240,10 +240,10 @@ describe('Flan AST nodes as values', () => {
     expect(key.span).toStrictEqual({ start: 2, length: 1 });
     expect(value.kind).toBe('varRef');
 
-    // A record starting with a spread or a `void` entry starts from the empty
+    // A record starting with a spread or a `delete` entry starts from the empty
     // record, a `Literal`, which has no text of its own.
     const start = /** @type {Call} */ (/** @type {Call} */ (
-      FlanParser.parseExpression('{ ...x, b: void }')).target).target;
+      FlanParser.parseExpression('{ ...x, b: delete }')).target).target;
 
     expect(start.kind).toBe('literal');
     expect(/** @type {*} */ (start).value.size).toBe(0);
@@ -345,14 +345,14 @@ describe('Flan AST nodes as values', () => {
         'call: it[2]', 'intrinsics', 'call: it[2]', 'varRef: it',
         'literal: 2', 'call', 'intrinsics'
       ]],
-      ['const x = [1, (it), hole * 2, { a: void, b: it.c }]; x.length', [
-        'block: const x = [1, (it), hole * 2, { a: void, b: it.c }]; '
+      ['const x = [1, (it), hole * 2, { a: delete, b: it.c }]; x.length', [
+        'block: const x = [1, (it), hole * 2, { a: delete, b: it.c }]; '
            + 'x.length',
-        'varDef: const x = [1, (it), hole * 2, { a: void, b: it.c }]',
-        'call: [1, (it), hole * 2, { a: void, b: it.c }]',
+        'varDef: const x = [1, (it), hole * 2, { a: delete, b: it.c }]',
+        'call: [1, (it), hole * 2, { a: delete, b: it.c }]',
         'call: 1, (it), hole * 2', 'call: 1, (it)', 'literal: 1', 'varRef: it',
         'literal: hole * 2',
-        'call: { a: void, b: it.c }', 'call: a: void', 'literal',
+        'call: { a: delete, b: it.c }', 'call: a: delete', 'literal',
         'literal: a', 'literal: b', 'call: it.c', 'varRef: it',
         'call: x.length', 'varRef: x'
       ]],
@@ -500,7 +500,7 @@ describe('Flan AST nodes as values', () => {
     });
 
     test('are what `FlanAst.withoutSpans()` drops', () => {
-      const source  = 'const a = [1, (it), { b: void }]; a.f(...it) ?? -a[0]';
+      const source  = 'const a = [1, (it), { b: delete }]; a.f(...it) ?? -a[0]';
       const program = FlanParser.parseBlock(source, 'p');
       const bare    = FlanAst.withoutSpans(program);
 

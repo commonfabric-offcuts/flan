@@ -1,0 +1,139 @@
+#
+# `delete` entries: `delete` as a record entry's value, `{ <key>: delete }`,
+# which removes the property with that key from what the entries before it
+# built. A record literal with one is a computed value, whose entries apply in
+# order, the last entry for a key winning; a key that is not there is no
+# error. The result is an ordinary record, written as one.
+#
+# Style departure: keys repeat in some records here, so the order of their
+# entries is what a case shows.
+#
+
+$ fvi --no-read --write-format=compact '{ a: delete }; { a: delete, b: delete }'
+{}
+{}
+--
+
+$ fvi --no-read --write-format=compact \
+  '{ a: 1, a: delete }; { a: delete, a: 1 }; { a: 1, a: delete, a: 3 }'
+{}
+{a:1}
+{a:3}
+--
+
+$ fvi --no-read --write-format=compact '{ a: 1, b: 2, a: delete }; { b: 2, a: delete }'
+{b:2}
+{b:2}
+--
+
+#
+# Any key a record literal takes: literal keys in any of their forms, the
+# reserved words among them, and parts.
+#
+
+$ fvi --no-read --write-format=compact \
+  '{ "x y": 1, Tag@1: 2, 10: 3, "x y": delete, "Tag@1": delete, "10": delete, c: 4 }'
+{c:4}
+--
+
+$ fvi --no-read --write-format=compact '{ void: 1, true: 2, true: delete }'
+{void:1}
+--
+
+$ fvi --no-read --write-format=compact \
+  '{ a: 1, b: 2, ("a"): delete }; { ("b"): 1, b: delete }; { (["c"][0]): delete }'
+{b:2}
+{}
+{}
+--
+
+$ fvi --no-read --write-format=compact '{ a: 1, b: 2, (@a): delete }; { (@b): 1, ("b"): delete }'
+{b:2}
+{}
+--
+
+keys.fval:
+{ keep: 1, drop: 2, name: "drop" }
+--
+
+$ fvi --write-format=compact \
+  '{ keep: (it[@keep]), drop: (it[@drop]), (it[@name]): delete }' \
+  < keys.fval
+{keep:1}
+--
+
+#
+# Nesting: a record with a `delete` entry inside an array, a record, a part,
+# or a pickle's payload, in either of its forms. A
+# computed value at any depth makes the literals around it computed values too,
+# so the outer record here may repeat a key, as with a part.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[{ a: delete }, { b: 1 }]; { a: { b: 1, b: delete } }; [({ a: 1, a: delete })]'
+[{},{b:1}]
+{a:{}}
+[{}]
+--
+
+$ fvi --no-read --write-format=compact \
+  '#T@1 { a: 1, a: delete }; #T@1({ a: delete, b: 2 }); #(@T@1) { a: delete }'
+#T@1{}
+#T@1{b:2}
+#T@1{}
+--
+
+$ fvi --no-read --write-format=compact \
+  '#Unavailable@1 { reason: "pending", extra: 1, extra: delete }'
+#Unavailable@1{reason:"pending"}
+--
+
+$ fvi --no-read --write-format=compact '{ a: 1, a: 2, b: { c: delete } }'
+{a:2,b:{}}
+--
+
+#
+# `hole` in an array inside a record is a hole, as anywhere in an array.
+#
+
+$ fvi --no-read --write-format=compact '{ a: [hole, 1], b: delete }'
+{a:[hole,1]}
+--
+
+#
+# The result is an ordinary record, and bracket forms and getter calls apply to
+# it.
+#
+
+$ fvi --no-read --write-format=compact \
+  '{ a: 1, a: delete }.size; { a: 1, b: 2, a: delete }[@b]; { a: delete }.type'
+0
+2
+@record
+--
+
+#
+# A `delete` entry after a spread removes the spread's property; one of a key
+# which is not there removes nothing.
+#
+
+$ fvi --no-read --write-format=compact \
+  '{ ...{ a: 1, b: 2 }, b: delete }; { ...{ a: 1 }, z: delete }; { z: delete }'
+{a:1}
+{a:1}
+{}
+--
+
+#
+# `void` is no `delete`: an optional entry whose operand produces `void`,
+# `?void` included, adds nothing and removes nothing, and `void` may begin a
+# larger expression.
+#
+
+$ fvi --no-read --write-format=compact \
+  '{ ...{ a: 1, b: 2 }, b: ?void }; { a: 1, b: ?void }; { a: void ?? 1 }; { a: void? }'
+{a:1,b:2}
+{a:1}
+{a:1}
+{a:false}
+--

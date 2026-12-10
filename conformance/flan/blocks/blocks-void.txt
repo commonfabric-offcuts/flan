@@ -22,7 +22,7 @@ $ fvi --no-read --write-format=compact 'void ?? 1; void ?? void ?? [2]'
 # The literal uses are unchanged.
 #
 
-$ fvi --no-read --write-format=compact '[hole]; [hole * 2, 1]; { a: void }; { a: 1, b: void }'
+$ fvi --no-read --write-format=compact '[hole]; [hole * 2, 1]; { a: delete }; { a: 1, b: delete }'
 [hole]
 [hole*2,1]
 {}

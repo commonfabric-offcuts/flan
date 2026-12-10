@@ -85,12 +85,11 @@ covers the stretch of the literal's text it stands for (see
 
 A span is optional, and so is each of its fields. Parsing gives every node a
 span with `start` and `length` (but for a node with no text of its own: an
-`Intrinsics` node, and the call of `array` or `record` with no arguments
-that an array or record literal starting with a spread or a `void` entry
-starts from), and gives the root the source's path,
-if it has one. Two ASTs that differ only in their spans, or only in
-where their paths are written, are different values; to compare the trees
-alone, compare them with every span taken out.
+`Intrinsics` node, and the call of `array` or `record` with no arguments that an
+array or record literal starting with a spread or a `delete` entry starts from),
+and gives the root the source's path, if it has one. Two ASTs that differ only
+in their spans, or only in where their paths are written, are different values;
+to compare the trees alone, compare them with every span taken out.
 
 No node holds its source text. A span stands in for it: a
 [runtime error](./errors.md#runtime-errors) carries the span of the
@@ -1142,16 +1141,14 @@ methods and intrinsics each form calls.
   `VarDef`, a parameter, or a `Function` in a `Block`'s `funcs` may still bind
   one (written with `#ident()`, or given in an AST), and then the escapes in
   its scope call `break` on whatever it binds, as any `Call` would.
-* `void` as an expression (anywhere but an array element or a record
-  entry's value, where it is the literal's hole or absent entry) is the empty
-  `Block`: no statements and no `result`.
+* `void` as an expression is the empty `Block`: no statements and no
+  `result`.
 * A variable reference is a `VarRef`.
-* A literal with no expression, spread, `void` entry, or run of holes counted
+* A literal with no expression, spread, `delete` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
-  is a compound literal. A pickle literal with any of them is a `Call` of
-  the intrinsics object's method `pickle`, as [above](#call); and an array
-  or record literal with any of them is the calls it desugars to, as
-  [below](#arrays).
+  is a compound literal. A pickle literal with any of them is a `Call` of the
+  intrinsics object's method `pickle`, as [above](#call); and an array or record
+  literal with any of them is the calls it desugars to, as [below](#arrays).
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * A [template](./templates.md#templates) is a `Call` of the intrinsics
@@ -1220,7 +1217,7 @@ text:
 | an optional element, `?e`                            | the `Block` of an [optional argument](#apply) of `e` |
 | a run of holes counted by an expression, `hole * e`  | `intrinsics.emptyArray(e)`                 |
 | indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
-| indexed entries of `void`, `i1: void, (i2): void`    | the indices, `i1, i2`                      |
+| indexed entries of `hole`, `i1: hole, (i2): hole`    | the indices, `i1, i2`                      |
 | an indexed entry with an optional value, `(i): ?e`   | the index and the optional value           |
 
 Each stretch is as long as it can be. The chain starts with the first piece
@@ -1230,7 +1227,7 @@ call of `array` with them, and a spread as the empty array, a `Literal`
 then a `Call` of `append` with them, each later stretch of spreads,
 `Literal`s, and runs of holes a `Call` of `concat` with them, each stretch of
 indexed entries with values a `Call` of `with` with their indices and
-values, each stretch of indexed `void` entries a `Call` of `without` with
+values, each stretch of indexed `hole` entries a `Call` of `without` with
 their indices, and each indexed entry with an optional value an `Apply` of
 `with` of its own, whose arguments are its index and its value as an
 [optional argument](#apply) (so `with` of the index alone, a hole there,
@@ -1246,7 +1243,7 @@ from its first piece's text through its last's. So
 with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `intrinsics.array(x, y)`; `[...y, (x)]` is
 `[].concat(y).append(x)`; `[...y]` is `[].concat(y)`; and
-`[...y, 0: (a), 3: void, (n): ?b]` is
+`[...y, 0: (a), 3: hole, (n): ?b]` is
 `[].concat(y).with(0, a).without(3)` followed by an `Apply` of `with` to
 `n` and `?b`, each `y` in these standing for its spread's conversion. A
 spread's piece is its operand converted to an array by the intrinsics
@@ -1265,18 +1262,17 @@ parentheses are all literals, such as `[(1)]`, is a `Literal` itself.
 
 ### Records
 
-A record literal with an expression, a spread, or a `void` entry in it is a
+A record literal with an expression, a spread, or a `delete` entry in it is a
 chain of method calls in the same way: of the intrinsics object's method
-`record`, and of records' methods
-[`with`, `without`, and `overlay`](../data-model/record.md#methods). Its
-entries fall into pieces, each standing for a stretch of the literal's
-text:
+`record`, and of records' methods [`with`, `without`, and
+`overlay`](../data-model/record.md#methods). Its entries fall into pieces, each
+standing for a stretch of the literal's text:
 
 | Stretch                                           | Piece                                   |
 |:--------------------------------------------------|:----------------------------------------|
 | entries with a literal key and a literal value    | a `Literal` of the record they make     |
 | other key-value entries, `k1: v1, (k2): v2`       | the keys and values, `@k1, v1, k2, v2`  |
-| `void` entries, `k1: void, (k2): void`            | the keys, `@k1, k2`                     |
+| `delete` entries, `k1: delete, (k2): delete`      | the keys, `@k1, k2`                     |
 | spreads, `...e1, ...e2`                           | each `e` converted to a record (below)  |
 | an optional entry, `k: ?e`                        | the key and the optional value (below)  |
 
@@ -1286,11 +1282,11 @@ chain starts with the first piece as a record: a `Literal` as it is, keys
 and values as a call of `record` with them, and anything else as the empty
 record, a `Literal` `{}`, which that piece then follows. Each later
 stretch of keys and values is then a `Call` of `with` with them, each later
-stretch of `void` entries a `Call` of `without` with their keys, and each
+stretch of `delete` entries a `Call` of `without` with their keys, and each
 later stretch of spreads and `Literal` pieces a `Call` of `overlay` with
 them, on the chain so far, left to right. One piece which is a `Literal` or
 keys and values is the literal's node itself. Spans are as for arrays. So
-`{ a: 1, b: (x), ...r, c: void }` is
+`{ a: 1, b: (x), ...r, c: delete }` is
 `{ a: 1 }.with(@b, x).overlay(r).without(@c)`; `{ (k): v }` is
 `intrinsics.record(k, v)`; and `{ ...r, a: 1 }` is
 `{}.overlay(r, { a: 1 })`, each `r` in these standing for its spread's
@@ -1302,7 +1298,7 @@ converts nothing. A spread of a `Literal` record is the `Literal` itself.
 A [keyword spread](./functions.md#keyword-arguments), `...: e`, is converted
 the same way. Each piece wins over the ones
 before it, as the literal's entries do: a later entry with a key replaces an
-earlier one's value, a `void` entry removes its key, and a spread's
+earlier one's value, a `delete` entry removes its key, and a spread's
 properties replace those of the same keys before it. A literal whose values
 in parentheses are all literals, such as `{ a: (1) }`, is a `Literal`
 itself.
