@@ -204,7 +204,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   parenthesized expression a runtime error). An index at or beyond the
   length lengthens the array, with holes before it, up to the most an array
   may hold (see [limits](../limits.md)); with two entries of the same
-  index, the later one wins. The value is an expression; `void`, which puts
+  index, the later one wins. The value is an expression; `hole`, which puts
   a hole at the index; or `?` and one operand, an **optional value**, as
   for an optional element, which puts the operand's value at the index, or,
   where it [produces `void`](./evaluation.md#producing-void), a hole there
