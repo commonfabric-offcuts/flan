@@ -32,7 +32,6 @@ const b2 = c.bump(3)
 $ fvi --no-read --load-from=counter.flan --write-format=compact
 [[0],[5,3],5,[0]]
 --
-exit 0
 
 helper.flan:
 class Stack {
@@ -58,7 +57,6 @@ s.all()
 $ fvi --no-read --load-from=helper.flan --write-format=compact
 [@a,@b]
 --
-exit 0
 
 #
 # In the constructor, a `let` is assigned at least once on every path, by the
@@ -88,7 +86,6 @@ new Sum(4).get()
 $ fvi --no-read --load-from=ctor.flan --write-format=compact
 10
 --
-exit 0
 
 $ flan --eval 'class A { let x; public m() => x }'
 --
@@ -200,7 +197,6 @@ const m = Made.make(@b)
 $ fvi --no-read --load-from=statics.flan --write-format=compact
 [[0],[2,@b],2]
 --
-exit 0
 
 #
 # In the AST, a `let` variable is marked `mutable`.
@@ -213,7 +209,6 @@ class A { let ?x; static let k = 1 }
 $ flan --debug-ast small.flan | grep -c 'mutable: true'
 2
 --
-exit 0
 
 letMethod.fval1:
 fval1: #core.flan.ast.Program@1 {
