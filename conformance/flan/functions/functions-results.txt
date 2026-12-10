@@ -246,10 +246,12 @@ $ flan returnsVoid.flan
 
 #
 # A function whose body does not use `return` takes no sequence number per
-# call; one whose body does takes one per call (for its breaker).
+# call; one whose body takes its breaker as a value takes one per call (for
+# the breaker). (Whether a breaker nothing can observe is made, and takes a
+# number, is not promised.)
 #
 
-$ flan --eval 'const f = fn () => 1; const g = fn () { return 1 }; const a = iota().sequence; f(); f(); const b = iota().sequence; g(); g(); const c = iota().sequence; => [b - a, c - b]'
+$ flan --eval 'const f = fn () => 1; const g = fn () { const r = #ident("break return"); return 1 }; const a = iota().sequence; f(); f(); const b = iota().sequence; g(); g(); const c = iota().sequence; => [b - a, c - b]'
 [
   1,
   3

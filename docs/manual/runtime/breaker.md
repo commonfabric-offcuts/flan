@@ -15,7 +15,12 @@ too, which `break`, `continue`, and `return` call.
 A breaker is a value of type `object`, and has what every object has. Its
 [class](./class.md), which `.class` yields, is `Breaker`. Each `block`
 evaluated makes a new one, which takes the next `iota` sequence number of
-its [vat](./README.md#vats), as any object a program makes does.
+its [vat](./README.md#vats), as any object a program makes does. An
+implementation need not make a breaker which nothing can observe (one whose
+`block`'s only uses of it are calls of its `break` there, as `return`,
+`break`, and `continue` make): so which sequence numbers breakers take, and
+how many, is not promised, and the numbers of other `iota`s made after a
+`block` runs may differ from one implementation to another.
 
 A breaker is live while the `block` which made it is being evaluated, and
 finished once that `block` has produced its result, whether by a `break` or

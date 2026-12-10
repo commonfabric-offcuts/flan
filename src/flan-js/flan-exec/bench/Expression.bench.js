@@ -40,6 +40,14 @@
  * function, or a method, whose body ends either in `return` or in `=>`,
  * each in a program of its own: what a `return` costs against the body's
  * result. It reports nanoseconds per call.
+ *
+ * `lang-break-eval` does the same for escapes which are not in tail
+ * position: a `while` ended by `break`, one stepped by `continue`, a
+ * `return` from inside a `while`, a `return` from inside a `try` (with a
+ * handler, and with `finally`), and one from inside a `try` which is a
+ * declaration's value (where it is still an escape), each looping ten times
+ * a call where it loops, in a program of its own. It reports nanoseconds
+ * per call.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -333,6 +341,44 @@ const RETURN_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
+ *   `lang-break-eval` evaluates, each with its name for the report: each
+ *   defines what it calls, and ends in a function which makes the call.
+ */
+const BREAK_PROGRAMS = Object.freeze([
+  {
+    name:  'while-break',
+    input: 'fn f(n) { let i = 0; while (true) { if (i >= n) { break }; '
+      + 'i += 1 }; => i }\n=> fn () => f(10)'
+  },
+  {
+    name:  'while-continue',
+    input: 'fn f(n) { let i = 0; let s = 0; while (i < n) { i += 1; '
+      + 'if (i > 5) { continue }; s += i }; => s }\n=> fn () => f(10)'
+  },
+  {
+    name:  'while-return',
+    input: 'fn f(n) { let i = 0; while (true) { if (i >= n) { return i }; '
+      + 'i += 1 } }\n=> fn () => f(10)'
+  },
+  {
+    name:  'try-return',
+    input: 'fn f(n) { => try { if (n > 0) { return n }; => 0 } '
+      + 'catch { => 1 } }\n=> fn () => f(10)'
+  },
+  {
+    name:  'try-finally-return',
+    input: 'fn f(n) { let k = 0; => try { if (n > 0) { return n }; => 0 } '
+      + 'finally { k += 1 } }\n=> fn () => f(10)'
+  },
+  {
+    name:  'decl-try-return',
+    input: 'fn f(n) { const m = try { if (n > 0) { return n }; => 0 } '
+      + 'catch { => 1 }; => m }\n=> fn () => f(10)'
+  }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -491,6 +537,24 @@ export const CASES = Object.freeze([
     name:   'lang-return-eval',
     kind:   'call',
     inputs: RETURN_PROGRAMS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      // `Object`, as for `lang-class-eval`.
+      const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
+      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+        FlanParser.parseBlock(text)).evaluate(env));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-break-eval',
+    kind:   'call',
+    inputs: BREAK_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       // `Object`, as for `lang-class-eval`.

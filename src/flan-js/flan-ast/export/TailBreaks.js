@@ -19,9 +19,11 @@ import { Block } from '#x/Block';
  * block (with no breaker of its own) in tail position, or, if it has no
  * result, its last statement, when moving that statement into the result's
  * place cannot change what the block produces (see {@link #isTailForm});
- * and the `then` and `else` of an `if` in tail position. Nothing within a
- * loop, a `try`, a block with a breaker of its own, a function, or any other
- * node is in tail position.
+ * the `then` and `else` of an `if` in tail position; and the body and the
+ * handler of a `try` in tail position (its `finally` expression, if any, is
+ * evaluated after the `try`'s value is produced either way). Nothing within
+ * a loop, a `finally` expression, a block with a breaker of its own, a
+ * function, or any other node is in tail position.
  *
  * A breaker's call is one of the form the parser makes: a call of the method
  * `break`, with at most one argument and no keyword arguments, on a
@@ -216,6 +218,15 @@ export class TailBreaks {
         return;
       }
 
+      case 'try': {
+        TailBreaks.#tail(node.body, name, calls, moved);
+
+        if (node.handler !== null) {
+          TailBreaks.#tail(node.handler, name, calls, moved);
+        }
+        return;
+      }
+
       case 'block': {
         if (node.breaker === null) {
           TailBreaks.#blockTail(node, name, calls, moved);
@@ -231,9 +242,10 @@ export class TailBreaks {
    * written: `void` (a statement's value is not used), or an escape by the
    * breaker, which ends the block either way. That holds for a call of the
    * breaker, for an `if` whose branches it holds for (a missing `else`
-   * producing `void`), and for a block with no breaker whose result it holds
-   * for, or which has no result (which produces `void` as a result, its last
-   * statement moved or not).
+   * producing `void`), for a `try` whose body and handler (if any) it holds
+   * for, and for a block with no breaker whose result it holds for, or which
+   * has no result (which produces `void` as a result, its last statement
+   * moved or not).
    *
    * @param {FlanNode} node The statement.
    * @param {string} name The breaker's name.
@@ -249,6 +261,12 @@ export class TailBreaks {
         return TailBreaks.#isTailForm(node.then, name)
           && ((node.else === null)
             || TailBreaks.#isTailForm(node.else, name));
+      }
+
+      case 'try': {
+        return TailBreaks.#isTailForm(node.body, name)
+          && ((node.handler === null)
+            || TailBreaks.#isTailForm(node.handler, name));
       }
 
       case 'block': {

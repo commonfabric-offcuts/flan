@@ -1,5 +1,6 @@
 import { FlanRuntimeError } from '@this/error';
 
+import { BreakSignal } from '#p/BreakSignal';
 import { ErrorValues } from '#p/ErrorValues';
 
 /** @typedef {import('#x/Environment').Environment} Environment */
@@ -13,6 +14,12 @@ import { ErrorValues } from '#p/ErrorValues';
  * error bound to the catch name, if any; and on every way out, to evaluate
  * the `finally` expression, if any, its value going nowhere. Anything else
  * thrown (a breaker's signal, an error which is no `Error`) passes through.
+ *
+ * A breaking value (see `BreakSignal`) which the body or the handler gives
+ * is what the `try` produces, the `finally` expression evaluated first. One
+ * which the `finally` expression gives, if it is checked for one, is what
+ * the `try` produces instead of the body's or handler's value or error, as
+ * an escape thrown there would be.
  *
  * An error which ends the run (past one of the implementation's limits, see
  * {@link ErrorValues.endsRun}) passes straight through: neither the handler
@@ -36,6 +43,12 @@ export class TryExec {
   #span;
 
   /**
+   * @type {boolean} Whether the `finally` expression's value may be a
+   * breaking value.
+   */
+  #checksFinally;
+
+  /**
    * Constructs an instance.
    *
    * @param {ExpressionExec} body The body.
@@ -43,13 +56,17 @@ export class TryExec {
    * @param {?ExpressionExec} handler The handler, or `null`.
    * @param {?ExpressionExec} finallyExec The `finally` expression, or `null`.
    * @param {?FlanSpan} span The span, or `null` for none.
+   * @param {boolean} [checksFinally] Whether the `finally` expression's value
+   *   may be a breaking value.
    */
-  constructor(body, catchName, handler, finallyExec, span) {
-    this.#body      = body;
-    this.#catchName = catchName;
-    this.#handler   = handler;
-    this.#finally   = finallyExec;
-    this.#span      = span;
+  constructor(body, catchName, handler, finallyExec, span,
+      checksFinally = false) {
+    this.#body          = body;
+    this.#catchName     = catchName;
+    this.#handler       = handler;
+    this.#finally       = finallyExec;
+    this.#span          = span;
+    this.#checksFinally = checksFinally;
     Object.freeze(this);
   }
 
@@ -63,7 +80,8 @@ export class TryExec {
    *
    * @param {Environment} env The environment.
    * @returns {*} What the body or the handler produces, or `null` for
-   *   `void`.
+   *   `void`; or a breaking value which one of them, or the `finally`
+   *   expression, gives.
    */
   evaluateElseNull(env) {
     let result = null;
@@ -83,7 +101,13 @@ export class TryExec {
         throw thrown.error;
       }
 
-      finallyExec.evaluateElseNull(env);
+      const finallyValue = finallyExec.evaluateElseNull(env);
+
+      if (this.#checksFinally && (finallyValue instanceof BreakSignal)) {
+        // Ends the `try` as an escape thrown here would, whatever the body
+        // or handler gave.
+        return finallyValue;
+      }
     }
 
     if (thrown !== null) {
