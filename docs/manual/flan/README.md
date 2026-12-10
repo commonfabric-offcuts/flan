@@ -148,6 +148,6 @@ method calls, and two of its operators, have precedents in other languages:
   which otherwise completes normally, the one primitive from which exits
   such as `return`, `break`, and `continue` are made. Flan's form is written
   <code>block <i>name</i> { ... }</code>. In E the hatch is the plain name,
-  called as a function; in Flan it is invoked as <code>break <i>name</i> =>
+  called as a function; in Flan it is invoked as <code>break <i>name</i>
   <i>value</i></code>, so that it does not look like a call, and <code>breaker
   <i>name</i></code> names it.

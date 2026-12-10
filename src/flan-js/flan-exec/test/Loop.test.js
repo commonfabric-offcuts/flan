@@ -3,7 +3,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
+  Apply, Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
 } from '@this/flan-ast';
 import {
   FlanRuntime, ImportSources, StandardImports, Vat
@@ -218,16 +218,24 @@ describe('while', () => {
     expect(run('while (true) { break 3 }')).toBe(3n);
   });
 
-  test('produces `void` from `break` and `break ?void` (no argument)', () => {
+  test('produces `void` from `break` and `break ?void`', () => {
     expect(run('while (true) { break }')).toBeNull();
     expect(run('while (true) { break ?void }')).toBeNull();
     expect(run('while (true) { break void ?? 4 }')).toBe(4n);
 
-    const node = /** @type {*} */ (FlanParser.parseExpression(
-      'while (true) { break ?void }')).statements[0].expr.statements[0].then
-      .statements[0];
+    const thenOf = (/** @type {string} */ text) => /** @type {*} */ (
+      FlanParser.parseExpression(text)).statements[0].expr.statements[0]
+      .then.statements[0];
 
-    expect(node.args).toEqual([]);
+    // `break` alone calls the breaker with no argument; `break ?void` is
+    // an optional argument like any other, whose operand is `void`.
+    expect(thenOf('while (true) { break }').args).toEqual([]);
+    expect(thenOf('while (true) { break ?void }')).toBeInstanceOf(Apply);
+  });
+
+  test('rejects `break ?void` where the `while`\'s value is not used', () => {
+    expect(() => run('{ while (true) { break ?void }; => 1 }')).toThrow(
+      'Cannot `break` with a value out of a `while` whose value is not used.');
   });
 
   test('rejects `break void`, whose value produces `void`', () => {
@@ -240,7 +248,7 @@ describe('while', () => {
     const { printed, sink } = makeSink();
 
     run('block done { while (true) { stdout.printStr("x"); '
-      + 'break done => ?void; continue } }', sink);
+      + 'break done; continue } }', sink);
     expect(printed).toEqual(['x']);
   });
 

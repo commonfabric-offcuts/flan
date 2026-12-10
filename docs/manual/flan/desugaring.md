@@ -184,7 +184,7 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   [records](./ast.md#records)).
 * A marked result or statement (`=> ?x`, `?x`) is its operand itself: the mark
   only puts it in a position which accepts `void`. A marked escape
-  (`return ?x`, `break ?x`, `break k => ?x`) calls the breaker's `break` with
+  (`return ?x`, `break ?x`, `break k ?x`) calls the breaker's `break` with
   `x` as an optional argument.
 
 ## Literals with expressions in them
@@ -228,19 +228,19 @@ its directive's `name` and its `keywords`, where it has them, as the
 [breaker](../runtime/breaker.md):
 
 * A [named block](./blocks.md#named-blocks-and-break), `block k { ... }`,
-  binds a breaker under the name `break k`, and `break k => v` is
-  `#ident("break k").break(v)` (with no argument for `break k => ?void`).
+  binds a breaker under the name `break k`, and `break k v` is
+  `#ident("break k").break(v)` (with no argument for `break k`).
 * A [`while`](./blocks.md#while) is two named blocks around a loop:
 
   ```
   while (c) { body }   is
   block break { loop { block continue {
-    if (c) { body } else { break break => ?void } } } }
+    if (c) { body } else { #ident("break break").break() } } } }
   ```
 
-  so `break` is `break break => ?void`, <code>break <i>value</i></code> is
-  <code>break break => <i>value</i></code>, and `continue` is `break continue =>
-  ?void`, the words `break` and `continue` being reserved so that no `block` of
+  so `break` is `#ident("break break").break()`, <code>break
+  <i>value</i></code> is <code>#ident("break break").break(<i>value</i>)</code>,
+  and `continue` is `#ident("break continue").break()`, the words `break` and `continue` being reserved so that no `block` of
   those names can be written directly.
 * A [function](./functions.md#functions) whose body uses `return` binds a
   breaker under `break return` around its body, and `return v` is

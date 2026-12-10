@@ -23,10 +23,10 @@ program:1:22-25: Cannot use an expression which produces `void` as the value of 
 --
 exit 1
 
-$ flan --eval 'block k { break k => void }'
+$ flan --eval 'block k { break k void }'
 --
 stderr:
-program:1:22-25: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+program:1:19-22: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
@@ -48,7 +48,7 @@ $ flan --eval 'fn f() { return ?void }; fn g() { return }; => [f()?, g()?]'
 ]
 --
 
-$ flan --eval '=> [(while (true) { break ?void })?, (block k { break k => ?void })?]'
+$ flan --eval '=> [(while (true) { break ?void })?, (block k { break k })?]'
 [
   false,
   false
@@ -60,7 +60,7 @@ $ flan --eval '=> [(while (true) { break ?void })?, (block k { break k => ?void 
 # used may be broken with it.
 #
 
-$ flan --eval 'block k { break k => ?void }; => 3'
+$ flan --eval 'block k { break k }; => 3'
 3
 --
 
@@ -68,7 +68,7 @@ $ flan --eval 'block k { break k => ?void }; => 3'
 # `void` may begin a larger expression.
 #
 
-$ flan --eval 'fn f() { return void ?? 1 }; => [f(), (while (true) { break void ?? 2 }), (block k { break k => void ?? 3 })]'
+$ flan --eval 'fn f() { return void ?? 1 }; => [f(), (while (true) { break void ?? 2 }), (block k { break k void ?? 3 })]'
 [
   1,
   2,

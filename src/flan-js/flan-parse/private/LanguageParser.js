@@ -217,6 +217,18 @@ export class LanguageParser extends LanguageValueParser {
   #returnUses = [];
 
   /**
+   * The names of the `block`s around the point being parsed, outermost
+   * first, across functions (a named `break` reaches out of a function).
+   * A `break` followed by one of them breaks that block (see
+   * {@link #parseLoopBreakRest}), and no variable in scope where one of them
+   * is may have its name, nor a block the name of a variable in scope (see
+   * {@link #checkNotBlockName}), so that the reading is never in doubt.
+   *
+   * @type {Array<string>}
+   */
+  #blockNames = [];
+
+  /**
    * @type {boolean} Whether `this` (and `super`) may be written where the
    * text being parsed is: in a class's constructor, methods, helper
    * functions, and static members (and the functions inside them), and
@@ -1414,6 +1426,8 @@ export class LanguageParser extends LanguageValueParser {
         VarRef.referenceTextOf(name), nameToken.location);
     }
 
+    this.#checkNotBlockName(name, nameToken.location);
+
     this._prot_endAtLineBreaks();
 
     let kind = VarDef.KEYWORD;
@@ -2423,7 +2437,13 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Block} The block, with its breaker.
    */
   #parseNamedBlockRest(keyword, inList) {
-    const name = this.#breakerNameAfter();
+    const nameToken = this._prot_peek();
+    const name      = this.#breakerNameAfter();
+    const plainName = nameToken.text;
+
+    if (this.#isVariableInScope(plainName)) {
+      throw FlanSyntaxError.blockNameClash(plainName, nameToken.location);
+    }
 
     if (inList) {
       this._prot_endAtLineBreaks();
@@ -2431,7 +2451,15 @@ export class LanguageParser extends LanguageValueParser {
 
     const open = this._prot_expectPunctuation('{');
 
-    const body = this._impl_parseBlockRest(open);
+    this.#blockNames.push(plainName);
+
+    let body;
+
+    try {
+      body = this._impl_parseBlockRest(open);
+    } finally {
+      this.#blockNames.pop();
+    }
 
     const node = Block.of([...body.statements], body.result,
       this.#spanOf(keyword.position), name, [...body.vars], [...body.funcs]);
@@ -2444,12 +2472,13 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of a named `break`, after the word `break`, per the
-   * manual's Flan page: the name and its `=>` (which {@link
-   * #namedBreakAhead} has found to follow), then the value it gives: an
-   * expression, which must produce a value, or one operand marked with `?`
-   * (see {@link #parseMarkedValue}). The invocation is a call
-   * of the method `break` of the breaker bound under `break <name>`, and is
-   * marked as standing bare, which parentheses around it undo (see
+   * manual's Flan page: the name of a `block` around it (which {@link
+   * #blockNameAhead} has found to follow), then the value it gives, if any,
+   * as for an unnamed `break` (see {@link #breakValueAfter}): none if what
+   * follows ends the form, and otherwise an expression, which must produce a
+   * value, or one operand marked with `?`. The invocation is a call of the
+   * method `break` of the breaker bound under `break <name>`, and is marked
+   * as standing bare, which parentheses around it undo (see
    * {@link #bareForms}).
    *
    * @param {Token} keyword The word `break`, just read.
@@ -2460,28 +2489,12 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Call|Apply} The invocation.
    */
   #parseNamedBreakRest(keyword, inList, closer, commaEnds) {
+    const nameToken  = this._prot_peek();
     const name       = this.#breakerNameAfter();
     const targetSpan = this.#spanOf(keyword.position);
 
-    this._prot_expectPunctuation(LanguageParser.#RESULT_ARROW);
-
-    if (inList) {
-      this._prot_endAtLineBreaks();
-    }
-
-    /** @type {?(FlanExpression|OptItem)} */
-    let value;
-
-    this.#nesting++;
-
-    if (this._prot_peek().isPunctuation('?')) {
-      value = this.#parseMarkedValue(inList, closer, commaEnds);
-    } else {
-      value = this.expressionOf(
-        this.parseExpression(inList, closer, commaEnds));
-    }
-
-    this.#nesting--;
+    const value = this.#breakValueAfter(
+      `${Loop.BREAK_KEYWORD} ${nameToken.text}`, inList, closer, commaEnds);
 
     const node = this.#breakerInvocation(VarRef.of(name, targetSpan), value,
       this.#spanOf(keyword.position));
@@ -2492,52 +2505,64 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Indicates whether a named `break`'s name and `=>` follow, after the word
-   * `break`: an identifier which is not a reserved word, then directly a
-   * `=>`. Consumes nothing: the tokens are read past a mark, which is then
-   * reset.
+   * Indicates whether the name of a `block` around the point being parsed
+   * follows, after the word `break` (see {@link #blockNames}). Consumes
+   * nothing.
    *
    * @param {boolean} inList Whether the form is in a list, where a line
    *   break ends it.
    * @returns {boolean} `true` iff so.
    */
-  #namedBreakAhead(inList) {
+  #blockNameAhead(inList) {
+    if (this.#blockNames.length === 0) {
+      return false;
+    }
+
     if (inList) {
       this._prot_endAtLineBreaks();
     }
 
-    const first = this._prot_peek();
+    const next = this._prot_peek();
 
-    if ((first.kind !== 'word') || !LanguageParser.#isIdentifier(first)
-        || LanguageParser.#isReservedWord(first.text)) {
-      return false;
-    }
+    return (next.kind === 'word') && this.#blockNames.includes(next.text);
+  }
 
-    const mark = this._prot_mark();
+  /**
+   * Indicates whether a variable of a name is in scope at the point being
+   * parsed: declared in the scope being parsed or one around it, or bound
+   * by the program inside its imports' scope.
+   *
+   * @param {string} name The name.
+   * @returns {boolean} `true` iff so.
+   */
+  #isVariableInScope(name) {
+    return this.#declared.has(name)
+      || this.#outerScopes.some((scope) => scope.has(name))
+      || this.#boundInside.includes(name);
+  }
 
-    try {
-      this._prot_next();
-
-      return this._prot_next().isPunctuation(LanguageParser.#RESULT_ARROW);
-    } catch (e) {
-      // Text that does not tokenize: the general parse reports the error.
-      if (e instanceof FlanSyntaxError) {
-        return false;
-      }
-      throw e;
-    } finally {
-      mark.reset();
+  /**
+   * Checks that a name being declared as a variable is not that of a
+   * `block` around the declaration (see {@link #blockNames}).
+   *
+   * @param {string} name The name.
+   * @param {object} location Where it is written, for the error.
+   */
+  #checkNotBlockName(name, location) {
+    if (this.#blockNames.includes(name)) {
+      throw FlanSyntaxError.blockNameClash(name, location);
     }
   }
 
   /**
-   * Parses the value an unnamed escaping form gives (`break <value>`,
-   * `return <value>`), if one follows: none if what follows ends the form
-   * (the end of the text, a line break where one ends a statement, or `;`,
-   * `}`, `)`, `]`, `,`, or `:`), one operand marked with `?` (see
+   * Parses the value an escaping form gives (`break <value>`, `break <name>
+   * <value>`, `return <value>`), if one follows: none if what follows ends
+   * the form (the end of the text, a line break where one ends a statement,
+   * or `;`, `}`, `)`, `]`, `,`, or `:`), one operand marked with `?` (see
    * {@link #parseMarkedResult}), which gives the value it produces or none
    * if it produces `void`, and otherwise a whole expression. A `=>` there is
-   * a syntax error, the value following the keyword directly.
+   * a syntax error, the value following the keyword (or a named `break`'s
+   * name) directly.
    *
    * @param {string} form The form as written, for the error.
    * @param {boolean} inList Whether the form is in a list, where a line
@@ -2575,27 +2600,16 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the value of an escaping form marked with a prefix `?`, starting
-   * at the `?` (see {@link #parseMarkedResult}), as an optional item; or
-   * none, for the expression `void` (`?void`), which never produces one.
+   * at the `?` (see {@link #parseMarkedResult}), as an optional item.
    *
    * @param {boolean} inList Whether the form is in a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {?OptItem} The item, with the span from its `?`, or `null` for
-   *   none.
+   * @returns {OptItem} The item, with the span from its `?`.
    */
   #parseMarkedValue(inList, closer, commaEnds) {
     const mark = this._prot_next();
     const node = this.#parseMarkedResult(inList, closer, commaEnds);
-
-    // `?void` (or `?(void)`): the operand is the expression `void`, the empty
-    // block, which never produces a value, so the form gives none, as
-    // written without one.
-    if ((node.kind === 'block') && (node.statements.length === 0)
-        && (node.result === null) && (node.breaker === null)
-        && (node.vars.length === 0) && (node.funcs.length === 0)) {
-      return null;
-    }
 
     return new OptItem(node, this.#spanOf(mark.position));
   }
@@ -2690,7 +2704,7 @@ export class LanguageParser extends LanguageValueParser {
       funcNameToken = quotedName;
     } else if (this._prot_peek().kind === 'word') {
       funcNameToken = this._prot_next();
-      name          = this.#parameterNameOf(funcNameToken);
+      name          = this.#bindingNameOf(funcNameToken);
     }
 
     this._prot_expectPunctuation('(');
@@ -2743,7 +2757,7 @@ export class LanguageParser extends LanguageValueParser {
         this._prot_next();
 
         const nameToken = this._prot_next();
-        const restName  = this.#parameterNameOf(nameToken);
+        const restName  = this.#bindingNameOf(nameToken);
 
         if (names.has(restName)) {
           throw FlanSyntaxError.redeclaration(restName,
@@ -2807,7 +2821,7 @@ export class LanguageParser extends LanguageValueParser {
         token = this._prot_next();
       }
 
-      const paramName = this.#parameterNameOf(token);
+      const paramName = this.#bindingNameOf(token);
 
       if (keys.size !== 0) {
         throw FlanSyntaxError.positionalParameterAfterKeyword(
@@ -2997,7 +3011,7 @@ export class LanguageParser extends LanguageValueParser {
           'a class\'s name, `extends`, or `{`');
       }
 
-      name          = this.#parameterNameOf(nameToken);
+      name          = this.#bindingNameOf(nameToken);
       nameTokenSeen = nameToken;
     }
 
@@ -3532,7 +3546,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#checkStaticNotAfter(word, nameToken);
 
-    const name      = this.#parameterNameOf(nameToken);
+    const name      = this.#bindingNameOf(nameToken);
 
     if (this.#declared.has(name)) {
       throw FlanSyntaxError.redeclaration(
@@ -3873,7 +3887,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const opt       = this._prot_consumePunctuation('?') !== null;
     const nameToken = this._prot_next();
-    const name      = this.#parameterNameOf(nameToken);
+    const name      = this.#bindingNameOf(nameToken);
 
     return {
       key: key ?? name, name, opt, namePosition: nameToken.position
@@ -3897,6 +3911,23 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return token.text;
+  }
+
+  /**
+   * Gets the name a declaration binds as a variable (a function's, a
+   * class's, a parameter's, a catch name, or a class's member's), from its
+   * token, as {@link #parameterNameOf} does, checking too that it is not the
+   * name of a `block` around it (see {@link #checkNotBlockName}).
+   *
+   * @param {Token} token The token.
+   * @returns {string} The name.
+   */
+  #bindingNameOf(token) {
+    const name = this.#parameterNameOf(token);
+
+    this.#checkNotBlockName(name, token.location);
+
+    return name;
   }
 
   /**
@@ -4013,10 +4044,10 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of a `break` or `continue`, after the word, per the
    * manual's Flan page: a named `break` (see {@link #parseNamedBreakRest})
-   * if a name and `=>` follow a `break`, and otherwise an invocation of the
-   * breaker the innermost enclosing `while` binds under `break break` or
-   * `break continue`. Such a `break` may be followed by the expression whose
-   * value it gives, or `void` for none; a `continue` takes none. Either is
+   * if the name of a `block` around it follows a `break`, and otherwise an
+   * invocation of the breaker the innermost enclosing `while` binds under
+   * `break break` or `break continue`. Such a `break` may be followed by the
+   * expression whose value it gives; a `continue` takes none. Either is
    * marked as standing bare (see {@link #bareForms}). Whether a `while`
    * around it in its function binds the breaker is checked of the whole
    * tree, once it is parsed (see `@this/flan-ast`'s `LoopBreaks`).
@@ -4031,7 +4062,7 @@ export class LanguageParser extends LanguageValueParser {
   #parseLoopBreakRest(keyword, inList, closer, commaEnds) {
     const word = keyword.text;
 
-    if ((word === Loop.BREAK_KEYWORD) && this.#namedBreakAhead(inList)) {
+    if ((word === Loop.BREAK_KEYWORD) && this.#blockNameAhead(inList)) {
       return this.#parseNamedBreakRest(keyword, inList, closer, commaEnds);
     }
 
@@ -4269,7 +4300,7 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_next();
 
       if (this._prot_consumePunctuation('(') !== null) {
-        catchName = this.#parameterNameOf(this._prot_next());
+        catchName = this.#bindingNameOf(this._prot_next());
         this._prot_expectPunctuation(')');
 
         if (inList) {

@@ -110,9 +110,9 @@ describe('a block with a breaker', () => {
       expect(node.result).toBeInstanceOf(Literal);
     });
 
-    test('`break <name> => ?void` calls `break` with no argument', () => {
+    test('`break <name>` calls `break` with no argument', () => {
       const node = /** @type {Call} */ (/** @type {*} */ (
-        FlanParser.parseExpression('block k { break k => ?void }'))
+        FlanParser.parseExpression('block k { break k }'))
         .statements[0]);
 
       expect(node).toBeInstanceOf(Call);
@@ -122,9 +122,9 @@ describe('a block with a breaker', () => {
       expect(/** @type {VarRef} */ (node.target).name).toBe('break k');
     });
 
-    test('`break <name> => <expr>` passes the expression', () => {
+    test('`break <name> <expr>` passes the expression', () => {
       const node = /** @type {Call} */ (/** @type {*} */ (
-        FlanParser.parseExpression('block k { break k => 2 }'))
+        FlanParser.parseExpression('block k { break k 2 }'))
         .statements[0]);
 
       expect(node.name).toBe('break');
@@ -134,39 +134,47 @@ describe('a block with a breaker', () => {
     });
 
     test('a named `break` needs no loop, and works in one', () => {
-      expect(() => FlanParser.parseExpression('block k { break k => 1 }'))
+      expect(() => FlanParser.parseExpression('block k { break k 1 }'))
         .not.toThrow();
-      expect(run('block k { while (true) { break k => 1 } }')).toBe(1n);
+      expect(run('block k { while (true) { break k 1 } }')).toBe(1n);
       expect(run('block k { while (true) { break }; => 3 }'))
         .toBe(3n);
     });
 
-    test('a name without `=>` after `break` is a loop\'s `break`', () => {
-      expect(messageOf(
-        () => FlanParser.parseExpression('block k { break k }'),
-        FlanSyntaxError))
-        .toBe('1:11: Cannot use `break` outside a loop; to break the block '
-          + '`k`, write `break k => <value>` or `break k => ?void`.');
+    test('a name after `break` is a block\'s only if a `block` around has it',
+      () => {
+        const loopBreakOf = (/** @type {string} */ text) => /** @type {*} */ (
+          FlanParser.parseExpression(text)).statements[0].expr.statements[0]
+          .then.statements[0];
 
-      const node = /** @type {*} */ (FlanParser.parseExpression(
-        'while (true) { break k }')).statements[0].expr.statements[0].then
-        .statements[0];
+        const named = loopBreakOf('while (true) { block k { break k } }')
+          .statements[0];
 
-      expect(node.target.name).toBe('break break');
-      expect(node.args[0]).toBeInstanceOf(VarRef);
-      expect(node.args[0].name).toBe('k');
+        expect(named.target.name).toBe('break k');
+        expect(named.args).toEqual([]);
+
+        const loop = loopBreakOf('while (true) { break k }');
+
+        expect(loop.target.name).toBe('break break');
+        expect(loop.args[0]).toBeInstanceOf(VarRef);
+        expect(loop.args[0].name).toBe('k');
+      });
+
+    test('the innermost `block` of a name is the one broken', () => {
+      expect(run('block k { => (block k { break k 1 }) + 10 }')).toBe(11n);
+      expect(run('block k { => (block j { const x = block k { break k 1 }; '
+        + 'break j x + 2 }) + 10 }')).toBe(13n);
     });
 
     test.each`
       text                                    | hint
-      ${'block k { break k }'}                | ${true}
-      ${'block k { block j { break k } }'}    | ${true}
-      ${'block k { fn () { break k } }'}      | ${true}
-      ${'block k { break k; 1 }'}             | ${true}
-      ${'block k { break j }'}                | ${false}
-      ${'block k { break k + 1 }'}            | ${false}
-      ${'block k { break k.type }'}           | ${false}
       ${'block k { break (k) }'}              | ${true}
+      ${'block k { block j { break (k) } }'}  | ${true}
+      ${'block k { fn () { break (k) } }'}    | ${true}
+      ${'block k { break (k); 1 }'}           | ${true}
+      ${'block k { break j }'}                | ${false}
+      ${'block k { break (k) + 1 }'}          | ${false}
+      ${'block k { break (k).type }'}         | ${false}
       ${'block k { [1]; continue }'}          | ${false}
       ${'break k'}                            | ${false}
     `('a `break` outside a loop in $text: hint $hint', ({ text, hint }) => {
@@ -177,17 +185,50 @@ describe('a block with a breaker', () => {
       expect(message.includes('to break the block `k`')).toBe(hint);
     });
 
-    test('a name of a `block` after `break` in a loop is the loop\'s value',
-      () => {
-        const text =
-          '{ const k = 5; => block k { => while (true) { break k } } }';
+    test('the hint names the forms without `=>`', () => {
+      expect(messageOf(
+        () => FlanParser.parseExpression('block k { break (k) }'),
+        FlanSyntaxError))
+        .toBe('1:11: Cannot use `break` outside a loop; to break the block '
+          + '`k`, write `break k <value>` or `break k`.');
+    });
 
-        expect(run(text)).toBe(5n);
-      });
+    test('a `=>` after a named `break`\'s name is an error', () => {
+      expect(messageOf(
+        () => FlanParser.parseExpression('block k { break k => 1 }'),
+        FlanSyntaxError))
+        .toBe('1:19: Cannot use a `=>` after `break k`: write '
+          + '`break k <value>`.');
+    });
 
-    test('a named `break` needs a value or `void` after its `=>`', () => {
-      expect(() => FlanParser.parseExpression('block k { break k => }'))
-        .toThrow(FlanSyntaxError);
+    test.each`
+      text                                             | at
+      ${'{ const k = 1; => block k { => 2 } }'}        | ${'1:25'}
+      ${'block k { const k = 1; => k }'}               | ${'1:17'}
+      ${'block k { let ?k; => 1 }'}                    | ${'1:16'}
+      ${'block k { fn f(k) => k; => 1 }'}              | ${'1:16'}
+      ${'block k { fn f(...k) => k; => 1 }'}           | ${'1:19'}
+      ${'block k { fn f(...: k) => k; => 1 }'}         | ${'1:21'}
+      ${'block k { fn k() => 1; => 2 }'}               | ${'1:14'}
+      ${'block k { => fn k() => 1 }'}                  | ${'1:17'}
+      ${'block k { class k {}; => 2 }'}                | ${'1:17'}
+      ${'block k { => try { 1 } catch (k) { 2 } }'}    | ${'1:31'}
+      ${'fn (k) => block k { => 1 }'}                  | ${'1:17'}
+      ${'fn (k) => fn () => block k { => 1 }'}         | ${'1:26'}
+      ${'block k { => fn () { const k = 1; => k } }'}  | ${'1:28'}
+    `('a name both a block\'s and a variable\'s in scope: $text', ({ text, at }) => {
+      expect(messageOf(
+        () => FlanParser.parseExpression(text), FlanSyntaxError))
+        .toBe(`${at}: Cannot use \`k\` as both a block's name and a `
+          + 'variable\'s name where both are in scope.');
+    });
+
+    test('a name may be a block\'s and a variable\'s apart', () => {
+      expect(run('{ const f = fn (k) => k + 1; => block k { break k f(1) } }'))
+        .toBe(2n);
+      expect(run('{ block k { break k }; const k = 3; => k }')).toBe(3n);
+      expect(run('{ const f = fn () { const k = 1; => k }; '
+        + '=> block k { break k f() } }')).toBe(1n);
     });
 
     test('`breaker <name>` is a reference to the breaker', () => {
@@ -198,17 +239,19 @@ describe('a block with a breaker', () => {
       expect(node.name).toBe('break k');
     });
 
-    test('a value follows `break <name> =>`, or `void` alone', () => {
+    test('a value follows `break <name>` directly, or none', () => {
       const valueCount = (text) => /** @type {*} */ (
         FlanParser.parseExpression(text)).statements[0].args.length;
 
-      expect(valueCount('block k { break k => { a: 1 } }')).toBe(1);
-      expect(valueCount('block k { break k => -1 }')).toBe(1);
-      expect(valueCount('block k { break k => if (true) { => 1 } }'))
+      expect(valueCount('block k { break k { a: 1 } }')).toBe(1);
+      expect(valueCount('block k { break k -1 }')).toBe(1);
+      expect(valueCount('block k { break k (1) }')).toBe(1);
+      expect(valueCount('block k { break k + 1 }')).toBe(1);
+      expect(valueCount('block k { break k if (true) { => 1 } }'))
         .toBe(1);
-      expect(valueCount('block k { break k => void ?? 1 }')).toBe(1);
-      expect(valueCount('block k { break k => ?void; 1 }')).toBe(0);
-      expect(valueCount('block k {\n  break k => ?void\n  1\n}')).toBe(0);
+      expect(valueCount('block k { break k void ?? 1 }')).toBe(1);
+      expect(valueCount('block k { break k; 1 }')).toBe(0);
+      expect(valueCount('block k {\n  break k\n  1\n}')).toBe(0);
     });
 
     test('`escape` and `escaper` are not reserved; `breaker` is', () => {
@@ -245,7 +288,7 @@ describe('a block with a breaker', () => {
   describe('free variables', () => {
     test('the name is bound in the expression only', () => {
       expect(FreeVariables.of(FlanParser.parseExpression(
-        'block k { break k => x }'))).toEqual(['x']);
+        'block k { break k x }'))).toEqual(['x']);
       expect(FreeVariables.of(FlanParser.parseExpression(
         '[block k {}, breaker k]'))).toEqual(['break k']);
     });
@@ -258,20 +301,20 @@ describe('a block with a breaker', () => {
     });
 
     test('produces the escaped value, or `void`', () => {
-      expect(run('block k { break k => 2; => 3 }')).toBe(2n);
-      expect(run('block k { break k => ?void; => 3 }')).toBeNull();
+      expect(run('block k { break k 2; => 3 }')).toBe(2n);
+      expect(run('block k { break k; => 3 }')).toBeNull();
     });
 
     test('breaks from nested forms and to an outer block', () => {
-      expect(run('block k { => [1, break k => 9] }')).toBe(9n);
-      expect(run('block a { => [block b { break a => 1 }, 2] }'))
+      expect(run('block k { => [1, break k 9] }')).toBe(9n);
+      expect(run('block a { => [block b { break a 1 }, 2] }'))
         .toBe(1n);
     });
 
     test('an inner `break` ends only its own block', () => {
-      expect(run('block a { => [block b { break b => 1 }, 2][0] }'))
+      expect(run('block a { => [block b { break b 1 }, 2][0] }'))
         .toBe(1n);
-      expect(run('block a { => [block b { break b => 1 }, 2][1] }'))
+      expect(run('block a { => [block b { break b 1 }, 2][1] }'))
         .toBe(2n);
     });
 
@@ -296,7 +339,7 @@ describe('a block with a breaker', () => {
 
     test('a breaker nothing can observe is not made, and takes no `iota`', () => {
       expect(run('block k { => iota().sequence }')).toBe(0n);
-      expect(run('block k { if (true) { break k => iota().sequence }; => 1 }'))
+      expect(run('block k { if (true) { break k iota().sequence }; => 1 }'))
         .toBe(0n);
     });
 

@@ -17,7 +17,7 @@ const FRAMES = Frames.state;
 
 /**
  * The executable form of a call of a block's breaker which ends the block
- * without an escape, `return v` or `break k => v` (or `break`, `continue`):
+ * without an escape, `return v` or `break k v` (or `break`, `continue`):
  * what evaluating one does, which is what the call does as written, except
  * that where the call would end the block by an escape giving its argument's
  * value, this gives that value as a value. In tail position in the block

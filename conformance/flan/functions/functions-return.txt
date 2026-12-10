@@ -79,9 +79,9 @@ true
 --
 
 #
-# `break k => <value>` at the end of `block k` is the same.
+# `break k <value>` at the end of `block k` is the same.
 #
 
-$ fvi --no-read --write-format=compact 'fn f(x) { => block k { if (x) { break k => @yes } else { break k => @no } } }; [f(true), f(false)]'
+$ fvi --no-read --write-format=compact 'fn f(x) { => block k { if (x) { break k @yes } else { break k @no } } }; [f(true), f(false)]'
 [@yes,@no]
 --

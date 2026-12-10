@@ -1421,7 +1421,7 @@ describe('bracket forms where `void` is accepted', () => {
     ${'fn f() => value[k]'}                       | ${['op []']}
     ${'fn f() { return ?value[k] }'}              | ${['op ?[]']}
     ${'fn f() { return value[k] }'}               | ${['op []']}
-    ${'=> block b { break b => ?value[k] }'}      | ${['op ?[]']}
+    ${'=> block b { break b ?value[k] }'}      | ${['op ?[]']}
     ${'=> while (c) { break ?value[k] }'}         | ${['op ?[]']}
   `('parses the block `$text` with bracket methods $methods',
     ({ text, methods }) => {
@@ -1438,7 +1438,7 @@ describe('bracket forms where `void` is accepted', () => {
     ${'fn f(k) => ?value[k]; => f(@b) ?? 2'}              | ${'{ a: 1 }'}  | ${2n}
     ${'fn f(k) { return ?value[k] }; => f(@b) ?? 3'}      | ${'{ a: 1 }'}  | ${3n}
     ${'fn f(k) { return ?value[k] }; => f(@a)'}           | ${'{ a: 1 }'}  | ${1n}
-    ${'=> (block b { break b => ?value[@b] }) ?? 4'}      | ${'{ a: 1 }'}  | ${4n}
+    ${'=> (block b { break b ?value[@b] }) ?? 4'}      | ${'{ a: 1 }'}  | ${4n}
     ${'=> (while (true) { break ?value[@b] }) ?? 5'}      | ${'{ a: 1 }'}  | ${5n}
     ${'=> (while (true) { break ?value[@a] })'}           | ${'{ a: 1 }'}  | ${1n}
   `('evaluates `$text` on $value to $expected', ({ text, value, expected }) => {

@@ -74,7 +74,7 @@ program:1:14: Cannot use a `=>` statement in `block k`, whose value is not used.
 --
 exit 1
 
-$ flan --eval 'block k { break k => 1 }; => 3'
+$ flan --eval 'block k { break k 1 }; => 3'
 --
 stderr:
 program:1:11: Cannot `break k` with a value out of `block k`, whose value is not used.
@@ -82,10 +82,10 @@ program:1:11: Cannot `break k` with a value out of `block k`, whose value is not
 exit 1
 
 #
-# `break k => ?void` states no result, so a named `block` statement may use it.
+# `break k` states no result, so a named `block` statement may use it.
 #
 
-$ flan --eval 'block k { break k => ?void }; => 3'
+$ flan --eval 'block k { break k }; => 3'
 3
 --
 
@@ -109,7 +109,7 @@ program:1:41: Cannot `break` with a value out of a `while` whose value is not us
 --
 exit 1
 
-$ flan --eval 'block k { [1].forEach(fn (i, v) { break k => v }) }; => 3'
+$ flan --eval 'block k { [1].forEach(fn (i, v) { break k v }) }; => 3'
 --
 stderr:
 program:1:35: Cannot `break k` with a value out of `block k`, whose value is not used.
@@ -147,7 +147,7 @@ $ flan --eval 'import { debug } from core:dataFormats; if (true) { const a = { =
 # `block`'s and a `while`'s as results.
 #
 
-$ flan --eval 'const a = if (true) { => 1 } else { => 2 }; => [a, if (false) { => 3 } else { => 4 }, [{ => 5 }], block k { break k => 6 }, while (true) { break 7 }]'
+$ flan --eval 'const a = if (true) { => 1 } else { => 2 }; => [a, if (false) { => 3 } else { => 4 }, [{ => 5 }], block k { break k 6 }, while (true) { break 7 }]'
 [
   1,
   4,
@@ -164,7 +164,7 @@ $ flan --eval 'const a = if (true) { => 1 } else { => 2 }; => [a, if (false) { =
 # `flan --eval` with one expression prints its value.
 #
 
-$ fvi --no-read --write-format=compact 'if (true) { => 1 }; block k { break k => 2 }; while (true) { break 3 }'
+$ fvi --no-read --write-format=compact 'if (true) { => 1 }; block k { break k 2 }; while (true) { break 3 }'
 1
 2
 3

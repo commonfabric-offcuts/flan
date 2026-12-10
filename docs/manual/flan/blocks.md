@@ -71,10 +71,10 @@ value is not used is a syntax error, since it can only be a mistake. A
 value is not used where the expression is a statement of a block (not its
 result); and then neither are the values of an [`if`](#if)'s blocks, nor of
 a block inside such a statement, and the block of a [`while`](#while) is
-never used. So `if (c) { => 1 }`, `{ => 1 }`, and `block k { break k => 1 }`
+never used. So `if (c) { => 1 }`, `{ => 1 }`, and `block k { break k 1 }`
 as statements, and `=>` in a `while`'s block anywhere, are errors, while
-`const v = if (c) { => 1 } else { => 2 }` and `=> block k { break k => 1 }`
-are not, nor is a `break` or `continue` with no value. A
+`const v = if (c) { => 1 } else { => 2 }` and `=> block k { break k 1 }`
+are not, nor is a `break` (named or not) or `continue` with no value. A
 [top-level program](./programs.md#top-level-programs)'s statements are not this
 kind
 of statement: it emits their values.
@@ -166,35 +166,47 @@ with a value or with none; a **named `break`** ends it:
 
 <pre>
 block <i>name</i> { ... }
-break <i>name</i> => <i>expression</i>
-break <i>name</i> => ?void
+break <i>name</i>
+break <i>name</i> <i>expression</i>
 </pre>
 
 A `block` makes a new breaker, an object of class `Breaker` (see
 [breakers](../runtime/breaker.md)), binds it for the block, and evaluates the
-block. While the block is being evaluated, <code>break <i>name</i> =>
-<i>expression</i></code> ends it at once with the expression's value, which must
-be a value: an expression which produces none there is an error, as for any
-argument, `void` itself included. A value marked with a `?`, <code>break
-<i>name</i> => ?<i>operand</i></code>, ends it with the operand's value, or
-with `void` where the operand produces `void`, and is in a position which
-[accepts `void`](./evaluation.md#producing-void); so <code>break <i>name</i>
-=> ?void</code> ends it with `void`. If
-neither is evaluated, the `block` produces what its block produces. A `break`
+block. While the block is being evaluated, <code>break <i>name</i></code>
+ends it at once with `void`, and <code>break <i>name</i>
+<i>expression</i></code> ends it at once with the expression's value, which
+must be a value: an expression which produces none there is an error, as for
+any argument, `void` itself included. A value marked with a `?`,
+<code>break <i>name</i> ?<i>operand</i></code>, ends it with the operand's
+value, or with `void` where the operand produces `void`, and is in a position
+which [accepts `void`](./evaluation.md#producing-void). If
+none is evaluated, the `block` produces what its block produces. A `break`
 ends whatever is being evaluated inside the block, however deeply: the rest of
 an array, a call's other arguments, an `if`, a `while`, an inner `block` (a
 `break` of an outer block ends the inner `block` too, which produces nothing). A
 runtime error in the block is not caught: it goes on out of the `block`.
 
-A `break` is named when an identifier and then a `=>` follow the word
-`break` directly; otherwise it is a loop's `break` (see [`while`](#while)),
-so `break k` alone ends a loop with the value of `k`. A named `break` needs
-no loop around it. The value after the `=>` is a whole expression, a `?:`
-included, and a keyword form without parentheses; a `{` there begins a
-record or a block expression (`break k => { a: 1 }` breaks with the
-record). `void` there is an ordinary expression: `break k => void` is an
-error, as any value which produces `void` is, and `break k => void ?? 1`
-breaks with `1`.
+A `break` is named when the name of a `block` around it (in the text,
+through any functions between them) follows the word `break` directly;
+otherwise it is a loop's `break` (see [`while`](#while)), and what follows
+is its value. Where same-named `block`s are nested, the innermost is the one
+broken. A named `break` needs no loop around it. Whatever follows the name
+is the value, so `break k (x)` breaks `k` with the value of `x`, and
+`break k -1` breaks it with `-1`; it is ended as a loop's `break`'s value is
+(see [`while`](#while)), and a `=>` after the name is a syntax error. The
+value is a whole expression, a `?:` included, and a keyword form without
+parentheses; a `{` there begins a record or a block expression (`break k
+{ a: 1 }` breaks with the record). `void` there is an ordinary expression:
+`break k void` is an error, as any value which produces `void` is, and
+`break k void ?? 1` breaks with `1`.
+
+**Block names and variables.** So that a `break` followed by a name always
+reads one way, a name may not be both a `block`'s and a variable's (declared
+by a statement, or a parameter, function name, class name, or catch name)
+where both are in scope: whichever is declared second is a syntax error
+(``Cannot use `<name>` as both a block's name and a variable's name where
+both are in scope.``). So a misspelled block name after `break` is a loop's
+`break`, whose value is an unbound variable.
 
 **Breakers.** A <code>break <i>name</i></code> is a call of the method `break`
 of the block's breaker, which is bound under the name <code>break
@@ -219,9 +231,9 @@ identifier, not a reserved word.
 ```
 $ flan --eval 'const items = [3, 1, 4]
 => [
-  block found { if (items[1] == 1) { break found => @one }; => @none },
-  block k { => [1, break k => 9, 3] },
-  block a { => [block b { break a => 1 }, 2] },
+  block found { if (items[1] == 1) { break found @one }; => @none },
+  block k { => [1, break k 9, 3] },
+  block a { => [block b { break a 1 }, 2] },
   block k { => (breaker k).class.name }
 ]'
 [
@@ -257,13 +269,13 @@ evaluated again. A `break` or `continue` refers to the innermost `while` around
 it in the text within its own [function](./functions.md#functions): its scope
 stops at a function's boundary, so a function defined within a `while` cannot
 end it or go round it again (to end something from inside a function, name a
-[`block`](#named-blocks-and-break) around it and <code>break <i>name</i> =>
+[`block`](#named-blocks-and-break) around it and <code>break <i>name</i>
 ...</code>). One with no `while` around it in its function is a syntax error
 (``Cannot use `break` outside a loop.``, or ``Cannot use `break` here: no loop
 encloses it in this function.`` when a `while` encloses the function), and
 so is a value after `continue`. A `break`'s value follows the word directly, a
 whole expression, a `?:` included, and a keyword form without parentheses,
-and `void` there is an ordinary expression, as after a named `break`'s `=>`
+and `void` there is an ordinary expression, as after a named `break`'s name
 (see [named blocks](#named-blocks-and-break)). What ends the `break` ends it
 with
 `void`: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
@@ -282,7 +294,7 @@ around it: there is no other syntax for it.
 
 ```
 $ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
-block done { while (true) { while (true) { break done => @outer } } }
+block done { while (true) { while (true) { break done @outer } } }
 [while (true) { break @value }]'
 @outer
 [@value]
@@ -391,9 +403,10 @@ The syntax errors of blocks and control flow, each with where it is located. See
   `continue` (_word_) with no [`while`](#while) around it, in
   its condition or block. Located at the word. When the `break`'s value is
   just the name of a [`block`](#named-blocks-and-break) around
-  it (parentheses around the name aside), the message instead ends ``; to
-  break the block `<name>`, write `break <name> => <value>` or `break <name>
-  => ?void`.`` Found once the whole text is parsed, so a syntax error later
+  it (in parentheses, without which the `break` is a named one), the
+  message instead ends ``; to
+  break the block `<name>`, write `break <name> <value>` or `break
+  <name>`.`` Found once the whole text is parsed, so a syntax error later
   in the text is reported first.
 * ``Cannot use `<word>` here: no loop encloses it in this function.`` -- A
   `break` (not a named one) or `continue` (_word_) in a function with no
@@ -406,6 +419,11 @@ The syntax errors of blocks and control flow, each with where it is located. See
   anything but what ends it (see [`while`](#while)). Located at
   what follows the word.
 * ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
-  `break` or a `return` (_form_) followed directly by `=>`: its value
-  follows it directly (a named `break`'s `=>` follows its name). Located at
-  the `=>`.
+  `break`, a named `break` (_form_ <code>break <i>name</i></code>), or a
+  `return` followed directly by `=>`: its value follows it directly.
+  Located at the `=>`.
+* ``Cannot use `<name>` as both a block's name and a variable's name where
+  both are in scope.`` -- A [`block`](#named-blocks-and-break) named as a
+  variable in scope around it is, or a variable (declared by a statement,
+  or a parameter, function name, class name, class member, or catch name)
+  named as a `block` around it is. Located at the second name.

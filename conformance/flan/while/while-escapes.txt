@@ -34,7 +34,7 @@ $ flan --eval 'let log = []; fn f(n) { let i = 0; while (true) { try { try { if 
 # beside it.
 #
 
-$ flan --eval 'fn f() { => block k { let i = 0; while (true) { while (true) { i += 1; if (i > 3) { break k => i }; break } } } }; => f()'
+$ flan --eval 'fn f() { => block k { let i = 0; while (true) { while (true) { i += 1; if (i > 3) { break k i }; break } } } }; => f()'
 4
 --
 

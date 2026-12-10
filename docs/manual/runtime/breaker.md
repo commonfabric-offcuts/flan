@@ -4,8 +4,8 @@ Runtime library: breakers
 A breaker is the [`object`](./object.md) that a
 [`block`](../flan/blocks.md#named-blocks-and-break) makes for the evaluation
 of its block: calling its method `break` ends that evaluation at once, and
-the `block` produces what the call gives it. <code>break <i>name</i> =>
-<i>expression</i></code> and <code>break <i>name</i> => void</code> are such
+the `block` produces what the call gives it. <code>break <i>name</i>
+<i>expression</i></code> and <code>break <i>name</i></code> are such
 calls, and <code>breaker <i>name</i></code> is the breaker itself, as a value.
 The blocks a `while` and a function that uses `return` are made of have breakers
 too, which `break`, `continue`, and `return` call.

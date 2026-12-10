@@ -115,10 +115,10 @@ exit 2
 # scope stops at the function's boundary, a syntax error, below.)
 #
 
-$ fvi --no-read 'const late = block k { => fn () { break k => 1 } }; late()'
+$ fvi --no-read 'const late = block k { => fn () { break k 1 } }; late()'
 --
 stderr:
-program:1:35-46: Cannot `break`: its block has finished.
+program:1:35-43: Cannot `break`: its block has finished.
 --
 exit 1
 

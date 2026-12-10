@@ -920,10 +920,27 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A `=>` directly after a `break` or a `return`, where the value follows
-   * the keyword directly (a named `break`'s `=>` follows its name).
+   * A name used both for a `block` and for a variable, where both are in
+   * scope: at whichever declaration comes second. (So that a `break`
+   * followed by the name always reads one way.)
    *
-   * @param {string} form The form as written, `break` or `return`.
+   * @param {string} name The name.
+   * @param {object} location Where the second declaration is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static blockNameClash(name, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${name}\` as both a block's name and a variable's name `
+        + 'where both are in scope.',
+      location);
+  }
+
+  /**
+   * A `=>` directly after a `break`, a named `break`'s name, or a `return`,
+   * where the value follows directly.
+   *
+   * @param {string} form The form as written, `break`, `break <name>`, or
+   *   `return`.
    * @param {object} location Where the `=>` is.
    * @returns {FlanSyntaxError} The error.
    */

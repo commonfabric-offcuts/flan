@@ -8,7 +8,7 @@ import { Block } from '#x/Block';
  * The calls of a block's breaker which are in tail position in the block,
  * found from the tree's structure alone, for evaluating them without the
  * breaker: such a call, `#ident("break k").break(v)` (as `return v` and
- * `break k => v` are written), ends the block with `v` just as the block
+ * `break k v` are written), ends the block with `v` just as the block
  * producing `v` as its result would, so it can be evaluated that way, with
  * no escape thrown and caught. The block itself needs no breaker at all when
  * every reference to its breaker is such a call.

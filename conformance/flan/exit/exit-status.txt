@@ -50,7 +50,7 @@ exit 3
 # inside a `while`, inside a named block.
 #
 
-$ flan --eval 'import { debug } from core:dataFormats; fn check(n) { if (n == 2) { exit.break(7) }; return n }; block k { let i = 0; while (true) { debug.write(stdout, check(i)); i = i + 1 }; break k => ?void }'
+$ flan --eval 'import { debug } from core:dataFormats; fn check(n) { if (n == 2) { exit.break(7) }; return n }; block k { let i = 0; while (true) { debug.write(stdout, check(i)); i = i + 1 }; break k }'
 0
 1
 --

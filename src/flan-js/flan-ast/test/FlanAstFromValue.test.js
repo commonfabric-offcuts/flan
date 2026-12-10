@@ -107,7 +107,7 @@ describe('FlanAst.fromValue()', () => {
       ['applies', 'f(...xs, k: 1); g(?x, k: ?y); h(...: r, a: 1)'],
       ['blocks with definitions', 'const a = 1; let ?b; fn f(x) => g(x); fn g(y) => f(y); b = ?a; => a'],
       ['nested blocks', 'fn f() => 1; const x = f(); x; const y = 2; => y'],
-      ['named blocks and loops', '=> block k { while (true) { break k => 1 } }'],
+      ['named blocks and loops', '=> block k { while (true) { break k 1 } }'],
       ['functions of every parameter kind', 'fn (a, ?b, ...c, k: d, j: ?e, :f, ...: g) => [a, c]'],
       ['ifs, wranglers, and tests', 'if (x) { 1 } else if (y) { 2 } else { 3 }; a ?? b ?? c; x?; c ? 1 : 2'],
       ['compound literals', '[1, ...xs, 2: ?y]; { ...r, a: 1, b: ?c }; #Tag@1(x)'],

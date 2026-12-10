@@ -169,7 +169,7 @@ describe('IsVoid', () => {
 
     test('works as the value after `break` or `break <name> =>`', () => {
       expect(run('while (true) { break v? }')).toBe(false);
-      expect(run('block k { break k => n? }')).toBe(true);
+      expect(run('block k { break k n? }')).toBe(true);
       expect(run('while (true) { break n ? }')).toBe(true);
     });
 

@@ -86,7 +86,7 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 1
 --
 
-$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; block k { => try { break k => 7 } catch (e) { => 0 } finally { say(@fin) } }'
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; block k { => try { break k 7 } catch (e) { => 0 } finally { say(@fin) } }'
 @fin
 7
 --
@@ -134,7 +134,7 @@ exit 1
 # `break`, `return`, or `throw` in one has a chance to act), whether the
 # `try` is the error's own, an outer one, or one in a function the error
 # passes out of, or around a method which called the function back.
-$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn say(x) { dataFormats.fval1.write(stdout, x) }; block k { => try { => deep(600) :==: deep(600) } finally { say(@fin); break k => @stopped } }'
+$ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; fn say(x) { dataFormats.fval1.write(stdout, x) }; block k { => try { => deep(600) :==: deep(600) } finally { say(@fin); break k @stopped } }'
 --
 stderr:
 program:1:156-179: Cannot compare the values: nesting too deep: more than 512 levels.

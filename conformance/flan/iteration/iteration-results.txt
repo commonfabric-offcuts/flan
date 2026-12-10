@@ -63,11 +63,11 @@ $ fvi --no-read --write-format=compact 'let got = []; [@x].forEach(fn (...args) 
 # next element.
 #
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { [1, 2, 3].forEach(fn (i, v) { if (v == 3) { break out => ?void }; n = n + v }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { [1, 2, 3].forEach(fn (i, v) { if (v == 3) { break out }; n = n + v }) }; n'
 3
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; let rounds = 0; while (rounds < 2) { rounds = rounds + 1; block round { [1, 2, 3].forEach(fn (i, v) { if (v == 2) { break round => ?void }; n = n + v }) } }; [n, rounds]'
+$ fvi --no-read --write-format=compact 'let n = 0; let rounds = 0; while (rounds < 2) { rounds = rounds + 1; block round { [1, 2, 3].forEach(fn (i, v) { if (v == 2) { break round }; n = n + v }) } }; [n, rounds]'
 [2,2]
 --
 
@@ -75,11 +75,11 @@ $ fvi --no-read --write-format=compact 'let n = 0; [1, 2, 3].forEach(fn (i, v) {
 4
 --
 
-$ fvi --no-read --write-format=compact 'fn firstOver(xs, limit) { => (block found { xs.forEach(fn (i, v) { if (v > limit) { break found => v } }); => @none }) }; [firstOver([1, 5, 9], 4), firstOver([1, 2], 4)]'
+$ fvi --no-read --write-format=compact 'fn firstOver(xs, limit) { => (block found { xs.forEach(fn (i, v) { if (v > limit) { break found v } }); => @none }) }; [firstOver([1, 5, 9], 4), firstOver([1, 2], 4)]'
 [5,@none]
 --
 
-$ fvi --no-read --write-format=compact 'block found { { a: 1, b: 20, c: 3 }.forEach(fn (k, v) { if (v > 10) { break found => k } }); => @none }'
+$ fvi --no-read --write-format=compact 'block found { { a: 1, b: 20, c: 3 }.forEach(fn (k, v) { if (v > 10) { break found k } }); => @none }'
 @b
 --
 

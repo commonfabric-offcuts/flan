@@ -26,14 +26,22 @@ program:1:14-19: Index 5 out of range (length 1).
 exit 1
 
 #
-# A named `break` needs the breaker to be bound: outside its block, the
-# name is unbound.
+# Outside every `block` of its name, `break k` is a loop's `break`, whose
+# value is the variable `k`: a misspelled block name is an unbound variable.
+# The breaker itself is likewise unbound outside its block.
 #
 
-$ fvi --no-read 'break k => 1'
+$ fvi --no-read 'while (true) { break k }'
 --
 stderr:
-program:1:1-7: Unbound variable: `breaker k`.
+program:1:22: Unbound variable: `k`.
+--
+exit 2
+
+$ fvi --no-read 'block k { while (true) { break kk 1 } }'
+--
+stderr:
+program:1:35: Unexpected token `1`; expected an expression operator, end of statement, or `}`.
 --
 exit 2
 
@@ -45,31 +53,25 @@ program:1:1-9: Unbound variable: `breaker k`.
 exit 2
 
 #
-# A name after `break` without a `=>` is a loop's `break` and its value.
-# Outside every loop, when that value is just the name of a `block` around
-# it (here or further out, across a function), the message says how to
-# break the block. The check is of the parsed tree, in which parentheses
-# around the name leave no trace, so `break (k)` is the same.
+# A `break` followed by the name of a `block` around it breaks that block;
+# anything else after `break` is the value of a loop's `break`. A
+# parenthesized name is such a value: outside every loop, when that value is
+# just the name of a `block` around it (here or further out, across a
+# function), the message says how to break the block. The check is of the
+# parsed tree, in which parentheses leave no trace.
 #
 
-$ fvi --no-read 'block k { break k }'
+$ fvi --no-read 'block k { block j { fn () { break (k) } } }'
 --
 stderr:
-program:1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => ?void`.
---
-exit 2
-
-$ fvi --no-read 'block k { block j { fn () { break k } } }'
---
-stderr:
-program:1:29: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => ?void`.
+program:1:29: Cannot use `break` outside a loop; to break the block `k`, write `break k <value>` or `break k`.
 --
 exit 2
 
 $ fvi --no-read 'block k { break (k) }'
 --
 stderr:
-program:1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => ?void`.
+program:1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k <value>` or `break k`.
 --
 exit 2
 
@@ -85,7 +87,7 @@ program:1:11: Cannot use `break` outside a loop.
 --
 exit 2
 
-$ fvi --no-read 'block k { break k + 1 }'
+$ fvi --no-read 'block k { break (k) + 1 }'
 --
 stderr:
 program:1:11: Cannot use `break` outside a loop.
@@ -100,13 +102,99 @@ program:1:11: Cannot use `continue` outside a loop.
 exit 2
 
 #
-# A named `break` needs a value, or `void`, after its `=>`.
+# A named `break`'s value follows its name directly: a `=>` there is an
+# error.
 #
 
-$ fvi --no-read 'block k { break k => }'
+$ fvi --no-read 'block k { break k => 1 }'
 --
 stderr:
-program:1:22: Unexpected token `}`; expected an expression.
+program:1:19: Cannot use a `=>` after `break k`: write `break k <value>`.
+--
+exit 2
+
+$ fvi --no-read 'block k { break k => ?void }'
+--
+stderr:
+program:1:19: Cannot use a `=>` after `break k`: write `break k <value>`.
+--
+exit 2
+
+#
+# A name may not be both a block's and a variable's where both are in
+# scope: whichever is declared second is the error, located at its name.
+# Declarations of every kind count: `const` and `let`, a parameter, a
+# function's or class's name, a catch name, and a variable declared further
+# out, across a function. Apart, the same name is fine (see the results).
+#
+
+$ fvi --no-read 'const k = 1; block k { => 2 }'
+--
+stderr:
+program:1:20: Cannot use `k` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ fvi --no-read 'block k { let k = 1; => k }'
+--
+stderr:
+program:1:15: Cannot use `k` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ fvi --no-read 'block k { const f = fn (k) => k; => 1 }'
+--
+stderr:
+program:1:25: Cannot use `k` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ fvi --no-read 'block k { fn k() => 1; => 2 }'
+--
+stderr:
+program:1:14: Cannot use `k` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ fvi --no-read 'block k { class k {}; => 2 }'
+--
+stderr:
+program:1:17: Cannot use `k` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ fvi --no-read 'block k { => try { 1 } catch (k) { 2 } }'
+--
+stderr:
+program:1:31: Cannot use `k` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k) => fn () => block k { => 1 }'
+--
+stderr:
+program:1:27: Cannot use `k` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ fvi --no-read 'block k { => fn () { const k = 1; => k } }'
+--
+stderr:
+program:1:28: Cannot use `k` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ fvi --no-read 'import { debug } from core:dataFormats; block debug { => 1 }'
+--
+stderr:
+program:1:47: Cannot use `debug` as both a block's name and a variable's name where both are in scope.
+--
+exit 2
+
+$ printf '5' | fvi 'block it { => 1 }'
+--
+stderr:
+program:1:7: Cannot use `it` as both a block's name and a variable's name where both are in scope.
 --
 exit 2
 
@@ -151,7 +239,7 @@ program:1:12: Cannot use a `block` as an operand without parentheses.
 --
 exit 2
 
-$ fvi --no-read 'block k { 1 + break k => 2 }'
+$ fvi --no-read 'block k { 1 + break k 2 }'
 --
 stderr:
 program:1:15: Cannot use a `break` as an operand without parentheses.

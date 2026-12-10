@@ -48,7 +48,7 @@ $ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(k) => ?r[k]; fn
 [1,@f,@g,1,@h]
 --
 
-$ fvi --no-read --write-format=compact 'const r = { a: 1 }; [(block k { break k => ?r[@b] }) ?? @k, (block k { break k => ?r[@a] }), (while (true) { break ?r[@b] }) ?? @w, (while (true) { break ?r[@a] })]'
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; [(block k { break k ?r[@b] }) ?? @k, (block k { break k ?r[@a] }), (while (true) { break ?r[@b] }) ?? @w, (while (true) { break ?r[@a] })]'
 [@k,1,@w,1]
 --
 

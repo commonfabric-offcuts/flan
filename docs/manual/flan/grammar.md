@@ -82,7 +82,7 @@ operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
                  | sum | bitwise | coercion | instanceTest
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 namedBlock     ::= "block" identifier block
-namedBreak     ::= "break" identifier "=>" result
+namedBreak     ::= "break" identifier result?
 whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" result? | "continue"
                  | "return" result?
@@ -285,10 +285,15 @@ except in the [keyword forms](./blocks.md#keyword-forms) (an `ifExpr`, a
 `{`s, a `functionExpr`'s `=>`, and an `else` are on the line of what comes
 before them. Each keyword form (those four, a `namedBreak`, and a
 `loopCall`) is a whole `expression`, not an `operand`: in parentheses, it is
-a `primary`. A `break` followed by an `identifier` and a `=>` is a
-`namedBreak`, and otherwise a `loopCall`. A `loopCall`'s `expression`
-follows the word directly; a line break that ends a statement, or a `;`,
-`}`, `)`, `]`, `,`, or `:` there, ends the form with none. The word `void`
+a `primary`. A `break` followed by an `identifier` that names a
+`namedBlock` around it (its `block`, or one further out, a `functionExpr`
+in between included) is a `namedBreak`, and otherwise a `loopCall`. No
+variable has the name of a `namedBlock` where both are in scope, so the
+reading is never in doubt. The `expression` of a
+`namedBreak` follows its `identifier` directly, and a `loopCall`'s follows
+the word directly (so `break k (x)` and `break k -1` give a value to the
+block `k`); a line break that ends a statement, or a `;`, `}`, `)`, `]`,
+`,`, or `:` there, ends the form with none. The word `void`
 there is an ordinary `expression`, which produces `void` (an error as a
 value, unless marked with `?`). The `identifier` after `block`, a
 `namedBreak`'s `break`, or `breaker` is not a reserved word. A `loopCall`

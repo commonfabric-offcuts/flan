@@ -381,7 +381,7 @@ export class MethodCaller {
 
   /**
    * Gets what the value of an escape (`break <value>`, `return <value>`, or
-   * `break <name> => <value>`, each a call of a breaker's `break`) is for,
+   * `break <name> <value>`, each a call of a breaker's `break`) is for,
    * as the error for one which produces `void` says. For an error being made
    * only.
    *

@@ -155,8 +155,8 @@ chapter specifies them. The additions:
   `if (it.length > 2) { => @long } else { => @short }`. The words `if` and
   `else` are reserved.
 * **`block` and named `break`.** <code>block <i>name</i> { ... }</code> is an
-  expression which evaluates its block, which <code>break <i>name</i> =>
-  <i>expr</i></code> or <code>break <i>name</i> => void</code> inside it ends at
+  expression which evaluates its block, which <code>break <i>name</i>
+  <i>expr</i></code> or <code>break <i>name</i></code> inside it ends at
   once, as the [named blocks](./blocks.md#named-blocks-and-break) section
   describes. The words
   `block` and `breaker` are reserved.

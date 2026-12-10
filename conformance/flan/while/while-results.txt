@@ -10,7 +10,7 @@
 # A loop that runs and stops, with a value.
 #
 
-$ fvi --no-read --write-format=compact 'block done { const xs = [1, 2, 3]; while (true) { break done => xs.length } }'
+$ fvi --no-read --write-format=compact 'block done { const xs = [1, 2, 3]; while (true) { break done xs.length } }'
 3
 --
 
@@ -98,7 +98,7 @@ $ fvi --no-read --write-format=compact 'while (true) { const inner = while (true
 # To end an outer `while` from an inner one, name a `block` around it.
 #
 
-$ fvi --no-read --write-format=compact 'block outer { while (true) { while (true) { break outer => @out } } }; block outer { => [while (true) { while (true) { break outer => 1 } }, 2] }'
+$ fvi --no-read --write-format=compact 'block outer { while (true) { while (true) { break outer @out } } }; block outer { => [while (true) { while (true) { break outer 1 } }, 2] }'
 @out
 1
 --

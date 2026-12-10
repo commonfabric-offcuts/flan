@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact '[(void)?, ...[1?]]; { a: (void)?, (1? ? 
 # As the value of `break` and of `break <name> =>`.
 #
 
-$ fvi --no-read --write-format=compact 'while (true) { break void? }; block k { break k => 1? }; while (true) { break 1 ? }'
+$ fvi --no-read --write-format=compact 'while (true) { break void? }; block k { break k 1? }; while (true) { break 1 ? }'
 false
 true
 true

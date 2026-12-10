@@ -198,7 +198,7 @@ describe('firstOf()', () => {
         { kind: 'break', construct: 'namedBlock', name: 'k' });
     });
 
-    test('as an `Apply`, as `break k => ?v` is', () => {
+    test('as an `Apply`, as `break k ?v` is', () => {
       const node = block([
         block([Apply.of(ref('break k'), 'break', ref('args'))], null, 'break k')
       ]);
@@ -219,7 +219,7 @@ describe('firstOf()', () => {
 
     test('to the innermost block of the name', () => {
       // The inner `block k`'s value is used (it is an argument), so its
-      // `break k => v` is fine; the outer is a statement, but no break
+      // `break k v` is fine; the outer is a statement, but no break
       // refers to it.
       const node = block([
         block([Call.of(ref('f'), 'x',

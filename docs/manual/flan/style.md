@@ -207,7 +207,7 @@ $ flan --eval 'class Point {
     `const y = { const t = x * 2; => t + 1 }`: a `return` there would end
     the whole function, not the block;
   * an `if` used as an expression inside a larger one;
-  * a named block's value, `break k => v`;
+  * a named block's value, `break k v`;
   * the top level of a `flan` program, of an `fvi` program, and of a
     [system Flan module](../../../src/flan-system/README.md), whose result
     is its last `=>`. A `return` there is a syntax error, ``Cannot use

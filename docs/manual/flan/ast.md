@@ -1014,7 +1014,7 @@ methods and intrinsics each form calls.
   the expression. If the body uses `return` (not counting the bodies of
   functions inside it), the `expr` is instead a `Block` whose `breaker` is
   `break return`, with no statements, and whose `result` is the block or
-  expression; `return` (or `return ?void`) and <code>return
+  expression; `return` and <code>return
   <i>expression</i></code> are `Call`s of `break` on the `VarRef` of `break
   return`, with no argument or with the expression as its one argument. A body
   which does not use `return` has no such `Block`. A function statement is the
@@ -1096,8 +1096,8 @@ methods and intrinsics each form calls.
   arguments decide) whose `target` is the class and whose `name` is `@"op new"`.
   No node is a construction's own.
 * <code>block <i>name</i> { ... }</code> is a `Block` whose `breaker` is
-  <code>break <i>name</i></code>. <code>break <i>name</i> => void</code> and
-  <code>break <i>name</i> => <i>expression</i></code> are a `Call` of `break` on
+  <code>break <i>name</i></code>. <code>break <i>name</i></code> and
+  <code>break <i>name</i> <i>expression</i></code> are a `Call` of `break` on
   the `VarRef` of <code>break <i>name</i></code>, with no argument or with the
   expression as its one argument; <code>breaker <i>name</i></code> is that
   `VarRef`.
@@ -1119,13 +1119,12 @@ methods and intrinsics each form calls.
   The `while`'s value is the outer `Block`'s, which only a `break` gives,
   and the value of its block is never used.
 
-  `break` (or `break ?void`), <code>break <i>expression</i></code>, and
-  `continue` are the `Call`s that `break break => ?void`, <code>break break =>
-  <i>expression</i></code>, and `break continue => ?void` would be, if `break`
-  and `continue` were not reserved: `Call`s of `break` on the `VarRef`s of
+  `break`, <code>break <i>expression</i></code>, and `continue` are the
+  `Call`s that `break break`, <code>break break <i>expression</i></code>, and
+  `break continue` would be, if `break` and `continue` were not reserved: `Call`s of `break` on the `VarRef`s of
   `break break` and `break continue`.
 * A value marked with `?` (<code>return ?<i>operand</i></code>, <code>break
-  ?<i>operand</i></code>, <code>break <i>name</i> => ?<i>operand</i></code>)
+  ?<i>operand</i></code>, <code>break <i>name</i> ?<i>operand</i></code>)
   makes the escape an `Apply` of `break` instead, whose arguments are those of
   an optional argument (the _operand_ as <code>f(?<i>operand</i>)</code> gives
   it): the breaker gets the operand's value, or no argument where it produces

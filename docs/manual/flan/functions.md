@@ -197,7 +197,7 @@ program:1:1: Cannot use `return` outside a function.
 ```
 
 A named `break` reaches out of a function: a function made inside a
-`block` can end it with <code>break <i>name</i> => ...</code>, wherever the
+`block` can end it with <code>break <i>name</i> ...</code>, wherever the
 function is called from, as long as the `block` is still being evaluated (its
 breaker is a value the function closes over). A call after that is the runtime
 error of a finished breaker. An unnamed `break` or `continue` does not: its
@@ -206,11 +206,11 @@ own around it, it is a syntax error, even when a `while` encloses the
 function (see [`while`](./blocks.md#while)).
 
 ```
-$ fvi --no-read --write-format=compact 'block k { const f = fn () { break k => @out }; f(); => @never }
-const late = block k { => fn () { break k => 1 } }
+$ fvi --no-read --write-format=compact 'block k { const f = fn () { break k @out }; f(); => @never }
+const late = block k { => fn () { break k 1 } }
 late()'
 @out
-program:2:35-46: Cannot `break`: its block has finished.
+program:2:35-43: Cannot `break`: its block has finished.
 
 $ flan --eval 'while (true) { const stop = fn () { break @done }; stop() }'
 program:1:37: Cannot use `break` here: no loop encloses it in this function.

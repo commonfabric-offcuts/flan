@@ -7,7 +7,7 @@ import { Block } from '#x/Block';
 /**
  * The calls of a block's breaker which can end the block without an escape,
  * found from the tree's structure alone: such a call, `#ident("break
- * k").break(v)` (as `return v`, `break k => v`, `break`, and `continue` are
+ * k").break(v)` (as `return v`, `break k v`, `break`, and `continue` are
  * written), stands where every expression from it up to the block passes
  * its value along unused or as its own value, so that the call's evaluation
  * can be a "breaking" value handed back up that path, which each expression

@@ -95,7 +95,7 @@ indistinguishable from one per vat.
 
 A call of a block's breaker in tail position in the block (`return v` at the end
 of a function's body, or at the end of each branch of an `if` or of a `try`'s
-body or handler there; `break k => v` at the end of `block k`) is translated as
+body or handler there; `break k v` at the end of `block k`) is translated as
 the block's result rather than as an escape (`TailBreaks` in `@this/flan-ast`
 finds them, from the tree's structure alone). A call of it elsewhere in the
 block, on a path through blocks' statements and results, `if`s' branches,

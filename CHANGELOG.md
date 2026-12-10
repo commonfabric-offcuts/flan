@@ -2,6 +2,22 @@ Changelog
 ==
 ## Unreleased
 
+* **A named `break` has no `=>`**: `break k` ends the `block` named `k`
+  with `void`, and `break k <value>` with the value; whatever follows the
+  name is the value (`break k (x)`, `break k -1`). A `break` is named when
+  the name of a `block` around it follows the word, and is otherwise a
+  loop's `break`, so the parser tells the four forms (`break`, `break
+  <value>`, `break k`, `break k <value>`) apart by the block names in
+  scope. `break k => v` is now a syntax error (``Cannot use a `=>` after
+  `break k`: write `break k <value>`.``). A name may not be both a
+  `block`'s and a variable's where both are in scope (``Cannot use `<name>`
+  as both a block's name and a variable's name where both are in
+  scope.``, at the second declaration), so a misspelled block name after
+  `break` is an unbound variable. `?void` after an escape is no longer
+  read as "no value": `break ?void` and `break k ?void` give an optional
+  argument, as `?x` does, so they are errors where the value is not used.
+  `breaker k` and `#ident("break k")` are unchanged.
+
 * **A record entry which removes its key is written `delete`**: in a Flan
   record literal, `{ ...r, b: delete }` and `{ (k): delete }` remove the
   key from what the entries before them built, as `b: void` did; `delete`
@@ -11,14 +27,13 @@ Changelog
   adds nothing. Flan syntax only: FVAL1 admits neither.
 
 * **`void` is an ordinary expression**: after `return`, a loop's `break`,
-  and a named `break`'s `=>`, the word `void` is no longer a marker for "no
+  and a named `break`'s name, the word `void` is no longer a marker for "no
   value" but the expression which produces `void`, so `return void`,
-  `break void`, and `break k => void` are runtime errors (``Cannot use an
+  `break void`, and `break k void` are runtime errors (``Cannot use an
   expression which produces `void` as the value of a `break` or
   `return`.``), as for any value which produces `void`; `throw void` is the
   runtime error for a `throw`'s problem rather than a syntax error. No
-  value is written as the form alone (`return`, `break`) or, for a named
-  `break`, `break k => ?void`, which gives none.
+  value is written as the form alone (`return`, `break`, `break k`).
 
 * **A hole is written `hole`**: an array's hole is `hole`, and a run of
   them `hole * 3`, in FVAL1 (read and written, `debug` included) and in

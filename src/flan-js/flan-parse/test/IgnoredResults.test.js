@@ -35,10 +35,12 @@ describe('a stated result which goes nowhere is a syntax error', () => {
     ${'a named block statement'}              | ${'block k { => 1 }\n=> 3'}                            | ${'p:1:14: Cannot use a `=>` statement in `block k`, whose value is not used.'}
     ${'a `while`\'s block, used or not'}      | ${'const v = while (c) { => 1 }\n=> v'}                | ${'p:1:26: Cannot use a `=>` statement in the block of a `while`, whose value is never used.'}
     ${'`=> void`'}                            | ${'if (c) { => void }\n=> 3'}                          | ${'p:1:13: Cannot use a `=>` statement in an `if` whose value is not used.'}
-    ${'a named `break` with a value'}         | ${'block k { break k => 1 }\n=> 3'}                    | ${'p:1:11: Cannot `break k` with a value out of `block k`, whose value is not used.'}
+    ${'a named `break` with a value'}         | ${'block k { break k 1 }\n=> 3'}                    | ${'p:1:11: Cannot `break k` with a value out of `block k`, whose value is not used.'}
     ${'a `while`\'s `break` with a value'}    | ${'while (c) { break 1 }\n=> 3'}                       | ${'p:1:13: Cannot `break` with a value out of a `while` whose value is not used.'}
     ${'a `break ?<operand>`'}                 | ${'while (c) { break ?x }\n=> 3'}                      | ${'p:1:13: Cannot `break` with a value out of a `while` whose value is not used.'}
-    ${'a `break` from a function within'}     | ${'block k { xs.forEach(fn (i, v) { break k => v }) }\n=> 3'} | ${'p:1:34: Cannot `break k` with a value out of `block k`, whose value is not used.'}
+    ${'a `break ?void`'}                      | ${'while (c) { break ?void }\n=> 3'}                   | ${'p:1:13: Cannot `break` with a value out of a `while` whose value is not used.'}
+    ${'a `break k ?void`'}                    | ${'block k { break k ?void }\n=> 3'}                  | ${'p:1:11: Cannot `break k` with a value out of `block k`, whose value is not used.'}
+    ${'a `break` from a function within'}     | ${'block k { xs.forEach(fn (i, v) { break k v }) }\n=> 3'} | ${'p:1:34: Cannot `break k` with a value out of `block k`, whose value is not used.'}
     ${'an inner `while`'}                     | ${'const v = while (c) { while (d) { break 1 }; break 2 }\n=> v'} | ${'p:1:35: Cannot `break` with a value out of a `while` whose value is not used.'}
     ${'an `if` ending a function\'s body'}    | ${'fn sign(n) {\n  if (n < 0) { => @neg } else { => @pos }\n}\n=> sign(1)'} | ${'p:2:19: Cannot use a `=>` statement in an `if` whose value is not used; to give the function\'s result, use `return`.'}
   `('$label', ({ text, message }) => {
@@ -69,12 +71,12 @@ describe('a stated result which is used is not an error', () => {
     ${'an `if` as a variable\'s value'}           | ${() => program('const v = if (c) { => 1 } else { => 2 }\n=> v')}
     ${'an `if` as a block\'s result'}             | ${() => program('=> if (c) { => 1 } else { => 2 }')}
     ${'an `if` as an argument'}                   | ${() => program('f(if (c) { => 1 })\n=> 3')}
-    ${'a named block as a result'}                | ${() => program('=> block k { break k => 1 }')}
+    ${'a named block as a result'}                | ${() => program('=> block k { break k 1 }')}
     ${'a `while` as a result'}                    | ${() => program('=> while (c) { break 1 }')}
     ${'a valueless `break` and `continue`'}       | ${() => program('while (c) { continue; break }\n=> 3')}
-    ${'`break k => ?void`'}                       | ${() => program('block k { break k => ?void }\n=> 3')}
+    ${'`break k`'}                                | ${() => program('block k { break k }\n=> 3')}
     ${'a `return` in an `if` statement'}          | ${() => program('fn f() { if (c) { return 1 }; return 2 }\n=> f()')}
-    ${'a top-level program\'s statements'}        | ${() => topLevel('if (c) { => 1 }\nblock k { break k => 2 }\nwhile (c) { break 3 }')}
+    ${'a top-level program\'s statements'}        | ${() => topLevel('if (c) { => 1 }\nblock k { break k 2 }\nwhile (c) { break 3 }')}
     ${'a lone `--eval` expression'}               | ${() => evalProg('if (c) { => 1 } else { => 2 }')}
     ${'a lone `--eval` `while`'}                  | ${() => evalProg('while (c) { break 1 }')}
     ${'a lone expression'}                        | ${() => FlanParser.parseExpression('if (c) { => 1 }')}

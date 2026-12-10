@@ -137,7 +137,7 @@ give produces
   assignment](./declarations.md#let-declarations-and-assignments) (`x = ?y`), an
   [optional element, entry, or indexed value](./expressions.md#expressions)
   (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), a marked result (`=> ?x`, a function's
-  `=> ?x`, `return ?x`, `break ?x`, `break k => ?x`), and a marked expression
+  `=> ?x`, `return ?x`, `break ?x`, `break k ?x`), and a marked expression
   statement (`?x`); and `??` and the `?` operator take one by what they are.
 
 **Positions which accept `void`.** Where an expression stands decides, by the
@@ -155,7 +155,7 @@ lenient, while `{ a: 1 }[@b] + 1` fails at the bracket form, saying why.
 | an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value (`f(?x[k])`, `f(k: ?x[k])`, `[?x[k]]`, `{ a: ?x[k] }`) | yes |
 | an optional declaration's expression (`const ?v = x[k]`, `let ?v = x[k]`) | yes |
 | the operand of an optional assignment (`v = ?x[k]`) | yes |
-| a marked result (`=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`, `break ?x[k]`, `break b => ?x[k]`) | yes |
+| a marked result (`=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`, `break ?x[k]`, `break b ?x[k]`) | yes |
 | a marked expression statement (`?x[k]`), at the top level too (`fvi '?it[@a]'`, `flan --eval '?x[k]'`) | yes |
 | a block's result (`=> x[k]`), an `if`'s or a conditional's branches, the last operand of `??`, and parentheses | as the position of the form around it |
 | anything else: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value without `?`, a function's result without `?`, `return` or `break` without `?`, and a statement whose value is not used | no |

@@ -339,7 +339,7 @@ describe('syntax errors', () => {
     ${'let a = 1; [a = 2]'}                     | ${'1:15: Cannot use `=` in an expression.'}
     ${'let a = 1; fn f() => a = 2'}             | ${'1:24: Cannot use `=` in an expression.'}
     ${'let a = 1; fn f() { return a = 2 }'}     | ${'1:30: Cannot use `=` in an expression.'}
-    ${'let a = 1; block k { break k => a = 2 }'} | ${'1:35: Cannot use `=` in an expression.'}
+    ${'let a = 1; block k { break k a = 2 }'}   | ${'1:32: Cannot use `=` in an expression.'}
     ${'let a = 1; -a = 2'}                      | ${'1:15: Cannot use `=` in an expression.'}
     ${'let a = 1\n=> a = 2'}                    | ${'2:6: Cannot use `=` in an expression.'}
     ${'const c = 1; c += 2'}                    | ${'1:14: Cannot assign to `const c`.'}

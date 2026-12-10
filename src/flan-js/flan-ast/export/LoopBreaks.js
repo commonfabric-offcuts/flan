@@ -88,8 +88,7 @@ export class LoopBreaks {
     const hint = (blockName === null)
       ? ''
       : `; to break the block \`${blockName}\`, write `
-        + `\`break ${blockName} => <value>\` or `
-        + `\`break ${blockName} => ?void\``;
+        + `\`break ${blockName} <value>\` or \`break ${blockName}\``;
 
     return `Cannot use \`${word}\` outside a loop${hint}.`;
   }

@@ -347,7 +347,7 @@ describe('evaluation', () => {
       + '{ a = [a]; i += 1 }; return a }\n';
 
     expect(() => runOut(`${deep}=> block k { => try { => deep(600) :==: `
-      + 'deep(600) } finally { stdout.printStr("fin"); break k => 1 } }'))
+      + 'deep(600) } finally { stdout.printStr("fin"); break k 1 } }'))
       .toThrow(/nesting too deep/);
     expect(() => runOut(`${deep}fn f() { return try { => deep(600) :==: `
       + 'deep(600) } finally { stdout.printStr("fin"); return 1 } }\n'
@@ -368,13 +368,13 @@ describe('evaluation', () => {
   });
 
   test('breakers pass through, and `finally` runs on each way out', () => {
-    expect(run('block k { => try { break k => 7 } catch (e) { => 0 } }')
+    expect(run('block k { => try { break k 7 } catch (e) { => 0 } }')
       .value).toBe(7n);
     expect(run('fn f() { try { return 1 } catch (e) { return 2 } }\n=> f()')
       .value).toBe(1n);
     expect(run('let n = 0\ntry { n = 1 } finally { n += 10 }\n=> n').value)
       .toBe(11n);
-    expect(run('let n = 0\nblock k { try { break k => ?void } finally '
+    expect(run('let n = 0\nblock k { try { break k } finally '
       + '{ n += 10 } }\n=> n').value).toBe(10n);
     expect(run('let n = 0\ntry { try { throw #a@1(1) } finally { n += 10 } } '
       + 'catch { n += 1 }\n=> n').value).toBe(11n);

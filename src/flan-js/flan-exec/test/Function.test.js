@@ -299,12 +299,12 @@ describe('Function', () => {
     });
 
     test.each([
-      ['block k { const f = fn () { break k => @out }; f(); => @never }',
+      ['block k { const f = fn () { break k @out }; f(); => @never }',
         'out'],
-      ['block out { while (true) { (fn () { break out => @done })() } }',
+      ['block out { while (true) { (fn () { break out @done })() } }',
         'done'],
       ['{ const each = fn (f) => f(); '
-        + '=> block out { while (true) { each(fn () { break out => @passed }) } } }',
+        + '=> block out { while (true) { each(fn () { break out @passed }) } } }',
       'passed']
     ])('escapes out of the function: `%s`', (text, name) => {
       expect(evaluate(text).string).toBe(name);
@@ -312,7 +312,7 @@ describe('Function', () => {
 
     test('ends a named `break` which has finished with an error', () => {
       const text =
-        '{ const late = block k { => fn () { break k => 1 } }; => late() }';
+        '{ const late = block k { => fn () { break k 1 } }; => late() }';
 
       expect(messageOf(() => evaluate(text), FlanRuntimeError))
         .toContain('Cannot `break`: its block has finished.');

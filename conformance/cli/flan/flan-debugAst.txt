@@ -439,12 +439,12 @@ $ flan --debug-ast --eval 'if (a) { => 1 } else if (b) {}'
 # it: a `Call` of `break` on the `VarRef` of `break <name>`.
 #
 
-$ flan --debug-ast --eval 'block k { break k => 1 }'
+$ flan --debug-ast --eval 'block k { break k 1 }'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     breaker: @"break k",
     span: {
-      length: 24,
+      length: 21,
       start: 0
     },
     statements: [
@@ -453,14 +453,14 @@ $ flan --debug-ast --eval 'block k { break k => 1 }'
           #core.flan.ast.Literal@1 {
             span: {
               length: 1,
-              start: 21
+              start: 18
             },
             value: 1
           }
         ],
         name: @break,
         span: {
-          length: 12,
+          length: 9,
           start: 10
         },
         target: #core.flan.ast.VarRef@1 {
@@ -474,7 +474,7 @@ $ flan --debug-ast --eval 'block k { break k => 1 }'
     ]
   },
   span: {
-    length: 24,
+    length: 21,
     path: "program",
     start: 0
   }

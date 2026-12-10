@@ -19,7 +19,7 @@ describe('an unnamed `break` or `continue`', () => {
     'while (c) { (fn () { while (d) { break } })() }',
     '(fn () { while (d) { continue } })()',
     'while (c) { (fn () { while (d) {}; 1 })(); break }',
-    'block out { while (c) { (fn () { break out => ?void })() } }'
+    'block out { while (c) { (fn () { break out })() } }'
   ])('is accepted for a loop in its own function: %s', (text) => {
     expect(() => FlanParser.parseExpression(text)).not.toThrow();
   });

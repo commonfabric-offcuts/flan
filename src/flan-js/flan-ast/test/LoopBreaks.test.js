@@ -95,7 +95,7 @@ describe('LoopBreaks.firstOf()', () => {
     expect(LoopBreaks.messageOf(
       { word: 'break', inFunction: false, blockName: 'k', ...at }))
       .toBe('Cannot use `break` outside a loop; to break the block `k`, '
-        + 'write `break k => <value>` or `break k => ?void`.');
+        + 'write `break k <value>` or `break k`.');
   });
 
   test('refuses a non-node', () => {
@@ -114,7 +114,7 @@ describe('reading an AST from data', () => {
 
   test('refuses an unnamed `break` reaching a loop out of a function', () => {
     const text =
-      'block out { while (true) { (fn () { break out => ?void })() } }\n=> 1';
+      'block out { while (true) { (fn () { break out })() } }\n=> 1';
 
     expect(() => misread(text)).toThrow(FlanAstError);
     expect(() => misread(text))
@@ -122,13 +122,13 @@ describe('reading an AST from data', () => {
   });
 
   test('refuses an unnamed `break` with no loop around it', () => {
-    expect(() => misread('block out { break out => ?void }\n=> 1'))
+    expect(() => misread('block out { break out }\n=> 1'))
       .toThrow('Cannot use `break` outside a loop.');
   });
 
   test('accepts a named `break` out of a function', () => {
     const program = FlanParser.parseProgram(
-      'block out { while (true) { (fn () { break out => ?void })() } }\n=> 1');
+      'block out { while (true) { (fn () { break out })() } }\n=> 1');
     const data    = Fval1Parser.parseOne(Fval1Stringifier.stringify(program));
 
     expect(() => FlanAst.programFromValue(data)).not.toThrow();
