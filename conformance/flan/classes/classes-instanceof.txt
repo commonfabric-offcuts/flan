@@ -31,9 +31,9 @@ $ fvi --no-read --write-format=compact '[Int."op instanceof from"(1), intrinsics
 --
 
 #
-# Of the class-operand cluster, with `as` (see `classOperand/`): an operand
-# of `&&` and `||` as it stands, as a comparison is; beside a comparison, it
-# needs parentheses.
+# A comparison operator (see `coercion/coercion-cluster.txt`): an operand
+# of `&&` and `||` as it stands; beside another comparison, it needs
+# parentheses, as it does not chain.
 #
 
 $ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof String, 1 instanceof String || 1 == 1, (1 instanceof Int) == true]'
@@ -43,7 +43,7 @@ $ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof Stri
 $ fvi --no-read '1 instanceof Int == true'
 --
 stderr:
-program:1:18: Cannot mix `instanceof` with `==` without parentheses.
+program:1:18: Cannot chain comparison operators.
 --
 exit 2
 

@@ -2,6 +2,16 @@ Changelog
 ==
 ## Unreleased
 
+* **`instanceof` is a comparison operator, and `as` a cluster of its
+  own**: the class-operand cluster is gone. `instanceof` follows the rules
+  of the comparison operators: it does not chain, it is an operand of `&&`
+  and `||` as it stands, and beside any other operator, `as` included, it
+  needs parentheses. No program changes meaning or validity. Two errors
+  change their text: `x instanceof C instanceof D` (was ``Cannot chain
+  `instanceof`.``) and `x instanceof C == true` and the like (was ``Cannot
+  mix `instanceof` with `==` without parentheses.``) are now both `Cannot
+  chain comparison operators.`
+
 * **A named `break` has no `=>`**: `break k` ends the `block` named `k`
   with `void`, and `break k <value>` with the value; whatever follows the
   name is the value (`break k (x)`, `break k -1`). A `break` is named when

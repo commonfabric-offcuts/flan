@@ -83,13 +83,6 @@ describe('FlanSyntaxError', () => {
       .toBe('1:10: Cannot chain comparison operators.');
   });
 
-  test('`chainedInstanceTests()` gives the message', () => {
-    const e = FlanSyntaxError.chainedInstanceTests(
-      { line: 1, column: 18, path: null });
-
-    expect(e.message).toBe('1:18: Cannot chain `instanceof`.');
-  });
-
   test('`unexpectedTokenAfter()` names the token and what it follows', () => {
     const error = FlanSyntaxError.unexpectedTokenAfter(
       '2', 'the value', { line: 1, column: 3 });

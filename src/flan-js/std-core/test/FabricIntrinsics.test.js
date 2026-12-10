@@ -284,7 +284,7 @@ describe('FabricIntrinsics', () => {
       expect(as(new FabricString('ab'), ARRAY_CLASS).typeName).toBe('array');
     });
 
-    test('the operator `as` is a call of it, a class-operand operator', () => {
+    test('the operator `as` is a call of it, the coercion operator', () => {
       const vat = newVat();
 
       expect(evaluate(vat, '4.0 as (0).class').value).toBe(4n);
@@ -844,7 +844,7 @@ describe('FabricIntrinsics', () => {
           + ' class.');
     });
 
-    test('the operator `instanceof` is a call of it, a class-operand operator', () => {
+    test('the operator `instanceof` is a call of it, a comparison operator', () => {
       const vat = newVat();
 
       expect(evaluate(vat, '1 instanceof (0).class').value).toBe(true);
@@ -855,10 +855,10 @@ describe('FabricIntrinsics', () => {
         .toBe(true);
       expect(evaluate(vat, '(4.0 as (0).class) instanceof (0).class').value)
         .toBe(true);
-      expect(() => prepare('x instanceof y == true')).toThrow(
-        'Cannot mix `instanceof` with `==` without parentheses.');
+      expect(() => prepare('x instanceof y == true'))
+        .toThrow('Cannot chain comparison operators.');
       expect(() => prepare('x instanceof y instanceof z'))
-        .toThrow('Cannot chain `instanceof`.');
+        .toThrow('Cannot chain comparison operators.');
       expect(() => prepare('x instanceof y as z')).toThrow(
         'Cannot mix `instanceof` with `as` without parentheses.');
       expect(() => prepare('!x instanceof y'))
