@@ -216,7 +216,7 @@ exit 1
 $ fvi --no-read 'block if {}'
 --
 stderr:
-program:1:7: Unexpected token `if`; expected an identifier.
+program:1:7: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 

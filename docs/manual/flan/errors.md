@@ -247,16 +247,18 @@ _what_ is one of the following, each used in the situation it describes:
     `` `,` or `]` `` in an array and `` `,` or `}` `` in a record.
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
-  * `an identifier or a string` -- after `.` in an expression, where the
-    name may be either.
+  * `an identifier or a string` -- where a
+    [`memberName`](./grammar.md#productions) is required: after `.` in an
+    expression, and after `public` in a [class](./classes.md)'s body.
   * `an identifier` -- where an identifier is required: after `@` in a
     symbol, when no word character or `"` follows. The symbol case is
     `Expected an identifier.` located just past the `@`, whatever follows,
     since the name must immediately follow the `@` to be part of the
-    symbol. Also after `const`, where a
-    [declaration](./declarations.md#const-declarations)'s name is required and
-    what is there is not a word; and in a [class](./classes.md)'s body,
-    after `public` or `fn`, where a method's or a helper function's name
+    symbol. Also where a [`name`](./grammar.md#productions) is required
+    and what is there is neither a word nor `#ident(...)`: after `const`,
+    where a [declaration](./declarations.md#const-declarations)'s name is
+    required, among a function's parameters, and in a
+    [class](./classes.md)'s body after `fn`, where a helper function's name
     is required.
   * `` `=` `` -- after the name in a declaration.
   * `` `class` `` -- after `final`, which begins a class statement only.

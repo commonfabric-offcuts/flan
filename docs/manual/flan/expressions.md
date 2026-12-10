@@ -44,12 +44,15 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   A variable is also written <code>#ident("<i>name</i>")</code>: the word
   `ident` directly after a `#`, then one string in parentheses, whose content is
   the name. <code>#ident("<i>name</i>")</code> writes an identifier of any name,
-  and stands where an identifier is written and nothing else there writes an
-  arbitrary name: as a variable, and as the name of a
-  [`const` declaration](./declarations.md#const-declarations). (The name after a
-  `.`, a
-  record key, and a symbol each take a string for that, and a pickle's
-  tag a quoted tag, so the form is not written there.) This is the general
+  and stands wherever a name is declared or referred to by itself (a
+  [`name`](./grammar.md#productions)): as a variable, and as the name of a
+  [declaration](./declarations.md#const-declarations), a function, a class,
+  a parameter, a `catch`, a `block` (and after `break` and `breaker`), and
+  an import's binding. Where a method or a keyword is named (a
+  `memberName`: after a `.`, a public method's name, and a keyword's), a
+  string stands for a name of any text instead, as it does as a record key,
+  and so does a quoted symbol, and a pickle's quoted tag; the form is not
+  written there. This is the general
   way to write a variable, since a binding's name may be
   any string, and the identifier by itself is the common way, for a name
   which is an identifier and not a reserved word. The two mean the same:

@@ -2,6 +2,23 @@ Changelog
 ==
 ## Unreleased
 
+* **Names are written alike wherever a name goes**: the grammar has one
+  production for a name that is declared or referred to by itself, `name`
+  (an identifier which is not a reserved word, or `#ident("...")`), and one
+  for a name of a method or a keyword, `memberName` (an identifier, a
+  reserved word included, or a string), and every position takes one of
+  the two. So `#ident("...")` now names a function, a class, a parameter
+  of each kind, a class's member, a `catch`, a `block` (and after `break`
+  and `breaker`), an import's binding, and `new`'s class, as it named a
+  variable and a declaration before; and a keyword, in a call and in a
+  parameter list, and a public method's name may be a string or a reserved
+  word (`f("a b": 1)`, `fn f(if: x)`, `public if()`), as the name after a
+  `.` may. An import's key may be a string (`import { "json": j } from
+  ...`). An import's source and a template hole's directive stay plain
+  identifiers. Error changes: `block if {}` and the like now give ``Cannot
+  declare `if`: it is a reserved word.``, and `public class()` gives the
+  error for a method every object has, rather than the reserved-word one.
+
 * **An indexed entry with an optional value is omitted where the value
   produces `void`**, as an optional entry of a record is: `[1, 2, 3, 1:
   ?void]` and `[1, 2, 3, 5: ?void]` are both `[1, 2, 3]`, where they were

@@ -29,8 +29,9 @@ Each member is on a line of its own, or ended by a `;`, and is one of:
   most one.
 * A **public method**, <code>public <i>name</i>(<i>params</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block. Its name
-  is an identifier, or a string literal for one which is not, as a method call
-  names a method: that is how a class defines a getter (`public "get size"()`)
+  is a [`memberName`](./grammar.md#productions), as a method call's is: an
+  identifier, a reserved word included, or a string literal for a name which
+  is not one. That is how a class defines a getter (`public "get size"()`)
   or an operator's method (`public "op +"(other)`).
   A method may be declared `final`, <code>final public <i>name</i>(...)
   ...</code>, so that no subclass defines it (see [`final`
@@ -346,8 +347,10 @@ const v = new Vec(1, 2) + new Vec(3, 4)
 ]
 ```
 
-A helper function's name is always an identifier, as a function
-statement's is.
+A helper function's name is a [`name`](./grammar.md#productions), as a
+function statement's is: an identifier which is not a reserved word, or
+`#ident(...)`. So is an instance variable's, a static variable's, and a
+member class's.
 
 ### Final methods
 
