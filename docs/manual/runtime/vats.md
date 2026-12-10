@@ -68,6 +68,19 @@ the others are for its **controller**, the program holding it:
   it holds, as an ending of any kind does (see [ending](#ending)). Every
   later call of the vat raises `VatEnded`. On a vat which has ended, it
   does nothing, and the end reason stays what it was.
+* `.children :: [...Vat]` -- The vats this vat made, in the order made,
+  ended ones included, each a `Vat` of the controller's own (the same
+  object for a child each time), as callable and controllable as this one.
+  Through them the controller reaches the whole tree of vats beneath it,
+  whatever state each is in, much as a POSIX process manages its children.
+  A vat granted no `vats` has none. A child stays listed until the
+  controller reaps it.
+* `.reap(child :: Vat) :: void` -- Drops an ended child from `.children`,
+  and with it everything beneath it, as a POSIX process reaps a child. It is
+  the only way one is dropped. The child must be one of `.children`, else
+  `NotAChildVat` (so reaping one twice is that error), and must have ended,
+  else `VatNotEnded`: a controller ends a child first, keeping ending and
+  reaping two acts. The `Vat` given still answers as an ended vat.
 
 ```
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
@@ -128,13 +141,26 @@ not the vat. An object or `iota` of one vat means nothing in another.
 * Its controller can end it, with `.end()` (the problem
   `EndedByController`).
 
+### The controller's power over its tree
+
+A controller has full power over every vat beneath it: through
+`.children`, it can call each one and end it, not only watch it. That is no
+more than it could arrange anyway: it could grant the vat it makes a `vats`
+of its own making, one which hands it every vat made through it, and hold
+exactly this power. `.children` makes that power plain rather than hard to
+get.
+
 ### Ending
 
 However a vat ends, it releases what it holds: the files it opened are
 closed, and the vats it made (the vats it controls) end too, with the
-problem `EndedByController`, and so on at any depth. A vat which never ends
-holds its files until the process ends; its controller can end it to
-release them.
+problem `EndedByController`, and so on at any depth; they stay listed as its
+`.children`, ended. A vat which never ends holds its files until the
+process ends; its controller can end it to release them. An ended vat keeps
+only what reporting it takes (why it ended, and its children), and stays
+listed among its maker's children until its controller reaps it
+(`.reap()`). Nothing reaps one by itself, so a long-lived controller making
+many short-lived vats keeps a growing list unless it reaps them.
 
 What is uncatchable in a vat is catchable in the vat which made it: the
 erroring vat ends, and whatever has it observes that.

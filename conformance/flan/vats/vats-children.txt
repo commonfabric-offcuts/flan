@@ -1,0 +1,128 @@
+#
+# A `Vat`'s `children`: the vats the vat made, in the order made, ended ones
+# included, each a `Vat` of the program holding the parent's `Vat` (the same
+# object for a child each time), as callable and controllable as the parent,
+# until the controller reaps one (`reap()`).
+# The controller sees the whole tree beneath it, whatever state each vat is
+# in, much as a POSIX process manages its children. (The parent below makes
+# its children in its top level, which, since it declares `main`, runs on its
+# first call.)
+#
+
+tree.flan:
+const parentText = "import { vats, exit } from cap:\nimport dataFormats from core:dataFormats\nconst times = vats.make(dataFormats.flanCode.parse(\"fn main(x) => x * 10\"))\nconst exits = vats.make(dataFormats.flanCode.parse(\"import { exit } from cap:\\nfn main(s) => exit.break(s)\"), cap: { exit: exit })\nfn main() => @ok"
+const parent = vats.make(dataFormats.flanCode.parse(parentText),
+  cap: { vats: vats, exit: exit })
+parent()
+--
+
+# The children, in the order made: a child's main can be called from the
+# controller (data only, as any vat's), and the same `Vat` is given each
+# time.
+
+listed.flan:
+const kids = parent.children
+=> [kids.length, kids[0](4), kids[0] == parent.children[0], kids[0].ended]
+--
+
+$ flan --eval "$(cat tree.flan listed.flan)"
+[
+  2,
+  40,
+  true,
+  false
+]
+--
+
+# An ended child stays listed, with its `endReason`.
+
+ended.flan:
+const kids = parent.children
+try { kids[1](3) } catch { }
+=> [parent.children.length, kids[1].ended, kids[1].endReason, kids[0].ended]
+--
+
+$ flan --eval "$(cat tree.flan ended.flan)"
+[
+  2,
+  true,
+  #core.problem.Exited@1 {
+    status: 3
+  },
+  false
+]
+--
+
+# The controller can end a child; that ends only the child.
+
+endChild.flan:
+const kids = parent.children
+kids[0].end()
+=> [kids[0].ended, kids[0].endReason, parent.ended, parent()]
+--
+
+$ flan --eval "$(cat tree.flan endChild.flan)"
+[
+  true,
+  #core.problem.EndedByController@1 {},
+  false,
+  @ok
+]
+--
+
+# Ending the parent ends its children too, which stay listed, ended.
+
+endParent.flan:
+parent.end()
+const kids = parent.children
+=> [kids.length, kids[0].ended, kids[0].endReason, kids[1].ended]
+--
+
+$ flan --eval "$(cat tree.flan endParent.flan)"
+[
+  2,
+  true,
+  #core.problem.EndedByController@1 {},
+  true
+]
+--
+
+# A vat made without `vats` in its `cap:` has no children.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => 1")).children'
+[]
+--
+
+# Reaping: a child is dropped from `children` only by its controller's
+# `reap()`, which takes an ended child; the reaped `Vat` still answers as an
+# ended vat, and is no longer a child, so reaping it again is an error.
+
+reap.flan:
+const kids = parent.children
+const early = try { => parent.reap(kids[0]) } catch (e) { => e.problem }
+kids[0].end()
+parent.reap(kids[0])
+const again = try { => parent.reap(kids[0]) } catch (e) { => e.problem }
+=> [early, parent.children.length, parent.children[0] == kids[1],
+  kids[0].ended, again]
+--
+
+$ flan --eval "$(cat tree.flan reap.flan)"
+[
+  #core.problem.VatNotEnded@1 {},
+  1,
+  true,
+  true,
+  #core.problem.NotAChildVat@1 {}
+]
+--
+
+# Only a `Vat` can be reaped.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => 1")).reap(5)'
+--
+stderr:
+program:1:62: Argument 1 of `.reap()` must be an object of class `Vat`; got a value of type `int`.
+--
+exit 1
+

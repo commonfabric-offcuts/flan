@@ -274,3 +274,121 @@ describe('ending a vat', () => {
       .toBe('core.problem.EndedByController@1');
   });
 });
+
+describe('a vat\'s children', () => {
+  /**
+   * Makes a vat, through a `vats` object, whose program makes two vats of
+   * its own (the second of which can `exit`), and calls it once, so that its
+   * top level (its `main`'s initialization) has run.
+   *
+   * @returns {{ vats: FabricVats, made: FabricVat }} The `vats` object, and
+   *   the made vat.
+   */
+  const makeParent = () => {
+    const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
+    const text = 'import { vats, exit } from cap:\n'
+      + 'import dataFormats from core:dataFormats\n'
+      + 'const a = vats.make(dataFormats.flanCode.parse("fn main(x) => x * 10"))\n'
+      + 'const b = vats.make(dataFormats.flanCode.parse('
+      + '"import { exit } from cap:\\nfn main(s) => exit.break(s)"), '
+      + 'cap: { exit: exit })\n'
+      + 'fn main() => 1';
+    const made = /** @type {FabricVat} */ (vats._model_make(
+      FlanParser.parseProgram(text),
+      new Map([['cap', new FabricRecord([
+        ['vats', vats],
+        ['exit', FabricBreaker.makeExit(new FabricIota(-15n, 'exit'))]
+      ])]])));
+
+    made['_model_op ()']();
+
+    return { vats, made };
+  };
+
+  /**
+   * Gets one of a vat's children.
+   *
+   * @param {FabricVat} vat The vat.
+   * @param {number} index The child's index.
+   * @returns {FabricVat} The child.
+   */
+  const childOf = (vat, index) =>
+    /** @type {FabricVat} */ (vat['_model_get children']().getElseNull(index));
+
+  test('lists the vats a vat made, in order, each callable', () => {
+    const { made } = makeParent();
+    const kids     = made['_model_get children']();
+
+    expect(kids).toBeInstanceOf(FabricArray);
+    expect(kids.length).toBe(2);
+    expect(childOf(made, 0)['_model_op ()'](new FabricInt(4n)))
+      .toStrictEqual(new FabricInt(40n));
+  });
+
+  test('gives the same `Vat` for a child each time', () => {
+    const { made } = makeParent();
+
+    expect(childOf(made, 1)).toBe(childOf(made, 1));
+  });
+
+  test('keeps an ended child listed, with its end reason', () => {
+    const { made } = makeParent();
+    const exits    = childOf(made, 1);
+
+    expect(problemOf(() => exits['_model_op ()'](new FabricInt(3n))))
+      .toBe('core.problem.VatEnded@1');
+    expect(made['_model_get children']().length).toBe(2);
+    expect(exits['_model_get endReason']()?.tag.string)
+      .toBe('core.problem.Exited@1');
+  });
+
+  test('keeps an ended vat\'s children listed, ended', () => {
+    const { made } = makeParent();
+
+    made._model_end();
+
+    expect(made['_model_get children']().length).toBe(2);
+    expect(childOf(made, 0)['_model_get ended']().value).toBe(true);
+    expect(childOf(made, 1)['_model_get ended']().value).toBe(true);
+  });
+
+  test('`reap()` drops an ended child, and only that', () => {
+    const { made } = makeParent();
+    const first    = childOf(made, 0);
+
+    expect(problemOf(() => made._model_reap(first)))
+      .toBe('VatNotEnded');
+
+    first._model_end();
+    expect(made._model_reap(first)).toBeNull();
+    expect(made['_model_get children']().length).toBe(1);
+    expect(childOf(made, 0)).not.toBe(first);
+    expect(first['_model_get ended']().value).toBe(true);
+    expect(problemOf(() => made._model_reap(first)))
+      .toBe('NotAChildVat');
+    expect(problemOf(() => made._model_reap(new FabricInt(5n))))
+      .toBe('ArgWrongClass');
+  });
+
+  test('a vat made without `vats` has no children', () => {
+    const { handle } = make('fn main() => 1');
+
+    expect(handle.children()).toStrictEqual([]);
+  });
+
+  test('a `vats` lists every vat it made, ended ones included', () => {
+    const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
+    const one  = vats._model_make(FlanParser.parseProgram('=> 1'));
+    const two  = vats._model_make(FlanParser.parseProgram('=> 2'));
+
+    one._model_end();
+    expect(vats.madeHandles.length).toBe(2);
+    expect(vats.madeHandles.map((h) => h.ended)).toStrictEqual([true, false]);
+    expect(two['_model_get ended']().value).toBe(false);
+
+    vats.drop(vats.madeHandles[0]);
+    expect(vats.madeHandles.length).toBe(1);
+  });
+});

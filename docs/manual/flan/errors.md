@@ -1451,6 +1451,15 @@ Problem: `core.problem.NoSuchKey@1 { key :: Symbol }`.
 
 A key not present in the record. _key_ is the key's name.
 
+#### NotAChildVat
+
+Problem: `core.problem.NotAChildVat@1 {}`.
+
+* `Cannot reap a vat which is not one of this vat's children.`
+
+A [vat](../runtime/vats.md)'s `reap()` given a vat which is not one of its
+`children`: not made by it, or already reaped.
+
 #### NotAClass
 
 Problem: `core.problem.NotAClass@1 { type :: Symbol, class? :: Symbol,
@@ -2055,6 +2064,15 @@ A call of a [vat](../runtime/vats.md) which has ended, or the call that ended
 it: its program called `exit`, or raised an error which ends the run, or the
 engine failed. The error's `cause` is an `Error` of the problem which ended the
 vat, and _reason_ is that problem's message.
+
+#### VatNotEnded
+
+Problem: `core.problem.VatNotEnded@1 {}`.
+
+* `Cannot reap a vat which has not ended.`
+
+A [vat](../runtime/vats.md)'s `reap()` given a child which has not ended: its
+controller ends it first (`end()`), so that ending and reaping stay two acts.
 
 #### VoidUsed
 

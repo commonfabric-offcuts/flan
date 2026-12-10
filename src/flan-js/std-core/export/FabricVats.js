@@ -40,10 +40,14 @@ export class FabricVats extends FabricObject {
   #maker;
 
   /**
-   * @type {Set<VatHandle>} The vats made here which have not ended, which
-   * {@link #endAll} ends.
+   * @type {Array<VatHandle>} The vats made here, in the order made, ended
+   * ones included: the vat's children, which its controller sees (see
+   * {@link #madeHandles}) and which {@link #endAll} ends. They are kept
+   * until the controller reaps them (see {@link #drop}), as a POSIX
+   * process's children are listed until reaped; an ended one holds only
+   * what reporting it takes.
    */
-  #made = new Set();
+  #made = [];
 
   /**
    * Constructs an instance.
@@ -77,15 +81,37 @@ export class FabricVats extends FabricObject {
   }
 
   /**
+   * @returns {ReadonlyArray<VatHandle>} The vats made here, in the order
+   * made, ended ones included.
+   */
+  get madeHandles() {
+    return Object.freeze([...this.#made]);
+  }
+
+  /**
+   * Drops a vat made here from the list of them, as its controller's
+   * reaping does. Nothing else drops one.
+   *
+   * @param {VatHandle} handle The vat's host side.
+   */
+  drop(handle) {
+    const made  = this.#made;
+    const index = made.indexOf(handle);
+
+    if (index !== -1) {
+      made.splice(index, 1);
+    }
+  }
+
+  /**
    * Ends every vat made here which has not ended, as the host does when the
-   * vat this belongs to ends: the vats a vat controls end with it.
+   * vat this belongs to ends: the vats a vat controls end with it. They stay
+   * listed (see {@link #madeHandles}), ended.
    */
   endAll() {
     for (const handle of [...this.#made]) {
       handle.end();
     }
-
-    this.#made.clear();
   }
 
   /**
@@ -110,13 +136,12 @@ export class FabricVats extends FabricObject {
         FabricVats.#KEY_CAP, ['record'], cap.typeName, 'keyword');
     }
 
-    const handle = this.#maker.make(program, cap, this.#iotaFactory);
-    const made   = this.#made;
+    const iotas  = this.#iotaFactory;
+    const handle = this.#maker.make(program, cap, iotas);
 
-    made.add(handle);
-    handle.whenEnded(() => made.delete(handle));
+    this.#made.push(handle);
 
-    return new FabricVat(this.#iotaFactory.makeIota(), handle);
+    return new FabricVat(iotas.makeIota(), handle, iotas);
   }
 
   //

@@ -2,6 +2,14 @@ Changelog
 ==
 ## Unreleased
 
+* **A vat's children**: `vat.children :: [...Vat]` gives the vats a vat
+  made, in the order made, ended ones included, each a `Vat` of the
+  controller's own (the same object each time), callable and controllable:
+  a controller reaches its whole tree of vats. A child stays listed, ended
+  ones included, until the controller reaps it with `vat.reap(child)`,
+  which takes only an ended child (else `VatNotEnded`, or `NotAChildVat` for
+  one not listed); an ended vat keeps only why it ended and its children.
+
 ## 0.2.0 (2026-12-10)
 
 Expressions over values have grown into a programming language. In brief:

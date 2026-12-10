@@ -1,16 +1,22 @@
-import { FabricBoolean, FabricClass, FabricObject } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import {
+  FabricArray, FabricBoolean, FabricClass, FabricObject
+} from '@this/data-model';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 
 /**
  * @typedef {{
  *   call: (
  *     args: ReadonlyArray<BaseFabricValue>,
- *     keywords: ?ReadonlyMap<string, BaseFabricValue>
+ *     keywords: ?ReadonlyMap<string, BaseFabricValue>,
+ *     callerIotas?: IotaFactory
  *   ) => ?BaseFabricValue,
+ *   children: () => ReadonlyArray<VatHandle>,
+ *   reap: (child: VatHandle) => void,
  *   ended: boolean,
  *   endReasonElseNull: () => ?FabricPickle,
  *   end: () => void,
@@ -20,7 +26,10 @@ import { FlanArgError } from '@this/error';
  * is what a call of the vat does, which is to call the vat's main function
  * with the arguments, data only, and give back its result, data only, or
  * `null` for `void`; it throws what the call raises, as an error of the
- * calling vat. `ended` says whether the vat has ended;
+ * calling vat, whose `iota`s `callerIotas` makes (by default, the making
+ * vat's). `children()` gives the vats this vat made, in the order made,
+ * ended ones included, until `reap()` drops one. `ended` says whether the
+ * vat has ended;
  * `endReasonElseNull()` gives the problem which ended it, a pickle, or
  * `null` while it has not; `end()` ends it, if it has not ended, releasing
  * what it holds; and `whenEnded()` registers a function to call once it
@@ -34,32 +43,77 @@ import { FlanArgError } from '@this/error';
  * function, data in and data out. What the vat holds (its program, its
  * state, its capabilities) is reachable only through such calls. Besides,
  * the vat's controller (the program holding this handle) can ask whether
- * the vat has ended (`.ended`) and why (`.endReason`), and end it
- * (`.end()`).
+ * the vat has ended (`.ended`) and why (`.endReason`), end it (`.end()`),
+ * reach the vats it made (`.children`), each a `Vat` of the controller's
+ * own, as callable and controllable as this one, and drop an ended one from
+ * them (`.reap()`).
  */
 export class FabricVat extends FabricObject {
   /** @type {VatHandle} The host side of the vat. */
   #handle;
 
   /**
+   * @type {IotaFactory} The maker of the `iota`s of the vat holding this
+   * object: its calls' errors, and the `Vat`s of the vat's children, are its
+   * objects.
+   */
+  #iotaFactory;
+
+  /**
+   * @type {Map<VatHandle, FabricVat>} The `Vat`s of the vat's children, as
+   * objects of the vat holding this one, made when first asked for: one per
+   * child, so that `.children` gives the same object for a child each time.
+   */
+  #children = new Map();
+
+  /**
    * Constructs an instance.
    *
-   * @param {FabricIota} iota The object's `iota`, from the making vat.
+   * @param {FabricIota} iota The object's `iota`, from the vat holding it.
    * @param {VatHandle} handle The host side of the vat.
+   * @param {IotaFactory} iotaFactory The maker of the `iota`s of the vat
+   *   holding this object.
    */
-  constructor(iota, handle) {
+  constructor(iota, handle, iotaFactory) {
     super(iota);
 
     if (typeof handle?.call !== 'function') {
       throw FlanArgError.mustBe('handle', 'VatHandle');
+    } else if (typeof iotaFactory?.makeIota !== 'function') {
+      throw FlanArgError.mustBe('iotaFactory', 'IotaFactory');
     }
 
-    this.#handle = handle;
+    this.#handle      = handle;
+    this.#iotaFactory = iotaFactory;
   }
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {FabricArray} The model method `get children`: the vats this
+   * vat made, in the order made, ended ones included, each a `Vat` of the
+   * vat holding this one (the same object for a child each time).
+   */
+  ['_model_get children']() {
+    const vats = [];
+
+    for (const handle of this.#handle.children()) {
+      let vat = this.#children.get(handle);
+
+      if (vat === undefined) {
+        const iotas = this.#iotaFactory;
+
+        vat = new FabricVat(iotas.makeIota(), handle, iotas);
+        this.#children.set(handle, vat);
+      }
+
+      vats.push(vat);
+    }
+
+    return new FabricArray(vats);
+  }
 
   /**
    * @returns {FabricBoolean} The model method `get ended`: whether the vat
@@ -89,6 +143,40 @@ export class FabricVat extends FabricObject {
   }
 
   /**
+   * Applies the model method `reap`: drops one of the vats this vat made,
+   * which has ended, from its `children`, and with it everything beneath it.
+   * The `Vat` given still answers as an ended vat.
+   *
+   * @param {BaseFabricValue} child The child, a `Vat`.
+   * @returns {null} `void`.
+   * @throws {FlanRuntimeError} Thrown if the argument is not a `Vat`
+   *   (`ArgWrongClass`), is not one of this vat's children (`NotAChildVat`;
+   *   one already reaped is not), or has not ended (`VatNotEnded`).
+   */
+  _model_reap(child) {
+    if (!(child instanceof FabricVat)) {
+      const actualClass =
+        (child instanceof FabricObject) ? child.className : null;
+
+      throw FlanRuntimeError.methodArgClass(
+        'reap', 1, 'Vat', child.typeName, actualClass);
+    }
+
+    const handle = child.#handle;
+
+    if (!this.#handle.children().includes(handle)) {
+      throw FlanRuntimeError.ofProblem('NotAChildVat', {});
+    } else if (!handle.ended) {
+      throw FlanRuntimeError.ofProblem('VatNotEnded', {});
+    }
+
+    this.#handle.reap(handle);
+    this.#children.delete(handle);
+
+    return null;
+  }
+
+  /**
    * Applies the model method `op ()`, which a call `vat(...)` calls: calls
    * the vat's main function with the arguments. It takes any number of
    * arguments (see `BaseFabricValue._prot_variadic()`) and any keyword
@@ -104,7 +192,7 @@ export class FabricVat extends FabricObject {
     // positional argument (a value) is.
     const keywords = (args.at(-1) instanceof Map) ? args.pop() : null;
 
-    return this.#handle.call(args, keywords);
+    return this.#handle.call(args, keywords, this.#iotaFactory);
   }
 
   //

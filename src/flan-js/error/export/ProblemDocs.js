@@ -602,6 +602,12 @@ export class ProblemDocs {
           + '`float`.'
       }],
 
+      ['NotAChildVat', {
+        doc:
+          'A [vat](../runtime/vats.md)\'s `reap()` given a vat which is not '
+          + 'one of its `children`: not made by it, or already reaped.'
+      }],
+
       ['NotCrossable', {
         doc:
           'A value passed to or from a [vat](../runtime/vats.md) which is '
@@ -1007,6 +1013,13 @@ export class ProblemDocs {
           + 'error which ends the run, or the engine failed. The error\'s '
           + '`cause` is an `Error` of the problem which ended the vat, and '
           + '_reason_ is that problem\'s message.'
+      }],
+
+      ['VatNotEnded', {
+        doc:
+          'A [vat](../runtime/vats.md)\'s `reap()` given a child which has '
+          + 'not ended: its controller ends it first (`end()`), so that ending '
+          + 'and reaping stay two acts.'
       }],
 
       ['VoidUsed', {

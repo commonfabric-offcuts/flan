@@ -13,6 +13,11 @@ import { Frames } from '#p/Frames';
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#x/Vat').Vat} Vat */
+/**
+ * @typedef {import('@this/std-core').VatHandle} HostVat
+ * A vat's host side, as `FabricVat` and `FabricVats` see it (which this
+ * class is).
+ */
 
 /**
  * @typedef {{ name: string, facts: Readonly<Record<string, *>> }} Ending
@@ -25,11 +30,21 @@ import { Frames } from '#p/Frames';
  * `VatMaker` for the rules), and what crossing between vats checks.
  */
 export class VatHandle {
-  /** @type {Vat} The vat. */
+  /**
+   * @type {?Vat} The vat, or `null` once it has ended: an ended vat keeps
+   * nothing of its program, only what reporting it takes (why it ended, and
+   * its children).
+   */
   #vat;
 
-  /** @type {FabricFunction} Its main function. */
+  /** @type {?FabricFunction} Its main function, or `null` once ended. */
   #main;
+
+  /**
+   * @type {?FabricVats} The vat's own `vats`, which lists the vats it made
+   * (its children), or `null` if it was not granted one.
+   */
+  #vats;
 
   /** @type {IotaFactory} The factory of the making vat's identities. */
   #callerIotas;
@@ -58,8 +73,11 @@ export class VatHandle {
    *   identities.
    */
   constructor(vat, main, callerIotas) {
+    const vats = vat.capabilityElseNull(FabricVats.NAME);
+
     this.#vat         = vat;
     this.#main        = main;
+    this.#vats        = (vats instanceof FabricVats) ? vats : null;
     this.#callerIotas = callerIotas;
     Object.seal(this);
   }
@@ -71,6 +89,27 @@ export class VatHandle {
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
     return this.#ending !== null;
+  }
+
+  /**
+   * Gets the vats this vat made, its children, in the order made, ended
+   * ones included (listed after the vat ends, too).
+   *
+   * @returns {ReadonlyArray<HostVat>} The children.
+   */
+  children() {
+    return this.#vats?.madeHandles ?? [];
+  }
+
+  /**
+   * Drops one of the vats this vat made from its children, as its
+   * controller's reaping does. The caller has checked that it is one, and
+   * that it has ended.
+   *
+   * @param {HostVat} child The child.
+   */
+  reap(child) {
+    this.#vats?.drop(child);
   }
 
   /**
@@ -125,12 +164,17 @@ export class VatHandle {
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
+   * @param {IotaFactory} [callerIotas] The factory of the calling vat's
+   *   identities, whose errors a call's errors become; by default, the
+   *   making vat's (a vat's controller further up its tree calls it too).
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  call(args, keywords) {
+  call(args, keywords, callerIotas = this.#callerIotas) {
     if (this.#ending !== null) {
-      throw this.#endedError();
+      throw this.#endedError(callerIotas);
     }
+
+    const main = /** @type {FabricFunction} */ (this.#main);
 
     for (const arg of args) {
       VatHandle.checkCrossing(arg);
@@ -154,12 +198,12 @@ export class VatHandle {
     let result;
 
     try {
-      result = this.#main.call(args, keywords);
+      result = main.call(args, keywords);
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
-      throw this.#errorFor(e);
+      throw this.#errorFor(e, callerIotas);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
@@ -179,10 +223,13 @@ export class VatHandle {
    * which ends the vat, the `VatEnded` error, the vat now ended.
    *
    * @param {*} e The error.
+   * @param {IotaFactory} callerIotas The factory of the calling vat's
+   *   identities.
    * @returns {*} What to throw.
    */
-  #errorFor(e) {
-    const status = this.#vat.exitStatusOf(e);
+  #errorFor(e, callerIotas) {
+    const vat    = /** @type {Vat} */ (this.#vat);
+    const status = vat.exitStatusOf(e);
     let   ending = null;
 
     if (status !== null) {
@@ -203,24 +250,24 @@ export class VatHandle {
 
     if (ending !== null) {
       this.#end(/** @type {Ending} */ (ending));
-      return this.#endedError();
+      return this.#endedError(callerIotas);
     }
 
     // An error which ends the call: as an `Error` of this vat, then made
     // again in the calling vat. One which is no runtime error a program
     // can catch (an internal error) ends the vat.
     const carrier =
-      ErrorValues.carrierOf(e, this.#vat.globalEnvironment.iotaFactory);
+      ErrorValues.carrierOf(e, vat.globalEnvironment.iotaFactory);
     const error   = (carrier instanceof FlanRuntimeError)
       ? carrier.value
       : null;
 
     if (!(error instanceof FabricError)) {
       this.#end({ name: 'EngineFailure', facts: { message: String(e) } });
-      return this.#endedError();
+      return this.#endedError(callerIotas);
     }
 
-    return VatHandle.#remade(error, this.#callerIotas).carrier;
+    return VatHandle.#remade(error, callerIotas).carrier;
   }
 
   /**
@@ -230,21 +277,24 @@ export class VatHandle {
    * @param {Ending} ending Why.
    */
   #end(ending) {
-    this.#ending = ending;
-    this.#vat.finish();
+    const vat = /** @type {Vat} */ (this.#vat);
 
-    const fileSystem = this.#vat.capabilityElseNull('fileSystem');
+    this.#ending = ending;
+    vat.finish();
+
+    const fileSystem = vat.capabilityElseNull('fileSystem');
 
     if (fileSystem instanceof FabricFileSystem) {
       fileSystem.closeAll();
     }
 
-    // The vats this one made (its controlled vats) end with it.
-    const vats = this.#vat.capabilityElseNull(FabricVats.NAME);
+    // The vats this one made (its controlled vats) end with it, and stay
+    // listed as its children.
+    this.#vats?.endAll();
 
-    if (vats instanceof FabricVats) {
-      vats.endAll();
-    }
+    // Nothing of the vat's program is needed any more.
+    this.#vat  = null;
+    this.#main = null;
 
     const listeners = this.#endListeners;
 
@@ -260,11 +310,11 @@ export class VatHandle {
    * of the calling vat, whose cause is an `Error` of the problem which
    * ended the vat.
    *
+   * @param {IotaFactory} iotas The factory of the calling vat's identities.
    * @returns {FlanRuntimeError} The error's carrier.
    */
-  #endedError() {
+  #endedError(iotas) {
     const { name, facts } = /** @type {Ending} */ (this.#ending);
-    const iotas           = this.#callerIotas;
     const stack           = Frames.capture(Frames.state.callSite);
     const cause           = new FabricError(iotas.makeIota(),
       ErrorValues.problemValueOf(name, facts), null, []);

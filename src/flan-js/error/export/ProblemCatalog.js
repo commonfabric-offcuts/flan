@@ -583,6 +583,9 @@ export class ProblemCatalog {
           + `method \`${method(f.name)}\` of class \`${f.superclass}\` in `
           + `class \`${f.class}\`.`],
 
+      ['NotAChildVat', '',
+        () => 'Cannot reap a vat which is not one of this vat\'s children.'],
+
       ['NotCrossable', 'type:symbol class?:symbol',
         (f) => `Cannot pass ${value(f)} between vats: only data crosses.`],
 
@@ -804,6 +807,9 @@ export class ProblemCatalog {
 
       ['VatEnded', 'reason:string',
         (f) => `The vat has ended: ${f.reason}`],
+
+      ['VatNotEnded', '',
+        () => 'Cannot reap a vat which has not ended.'],
 
       ['VoidUsed', 'use:string',
         (f) => `Cannot use an expression which produces \`void\` as`
