@@ -6,8 +6,8 @@
 
 caught.flan:
 const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(i) { n += 1; return [n, [10, 20][i]] }"))
-const e = try { => v(5) } catch (e) { => e }
-=> [e.problem, e.class.name, v(1)]
+const e = try { => v.run(5) } catch (e) { => e }
+=> [e.problem, e.class.name, v.run(1)]
 --
 
 $ flan --eval "$(cat caught.flan)"
@@ -26,7 +26,7 @@ $ flan --eval "$(cat caught.flan)"
 
 thrown.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main() { throw { #my.Oops@1 { x: 1 }, cause: new Error(#my.Why@1(2)) } }"))
-=> try { v() } catch (e) { => [e.problem, e.cause.problem] }
+=> try { v.run() } catch (e) { => [e.problem, e.cause.problem] }
 --
 
 $ flan --eval "$(cat thrown.flan)"
@@ -44,8 +44,8 @@ $ flan --eval "$(cat thrown.flan)"
 
 ended.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main() => 1 << 600000"))
-const first  = try { => v() } catch (e) { => [errors.messageOf(e), e.cause.problem] }
-const second = try { => v() } catch (e) { => e.problem }
+const first  = try { => v.run() } catch (e) { => [errors.messageOf(e), e.cause.problem] }
+const second = try { => v.run() } catch (e) { => e.problem }
 => [first, second]
 --
 
@@ -67,7 +67,7 @@ $ flan --eval "$(cat ended.flan)"
 
 engine.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main() => (fn f(n) => f(n + 1))(0)"))
-=> try { v() } catch (e) { => [e.problem, e.cause.problem] }
+=> try { v.run() } catch (e) { => [e.problem, e.cause.problem] }
 --
 
 $ flan --eval "$(cat engine.flan)"
@@ -87,8 +87,8 @@ exit.flan:
 const v = vats.make(
   dataFormats.flanCode.parse("import { exit } from cap:\nfn main(s) => exit.break(s)"),
   cap: { exit: exit })
-const first  = try { => v(3) } catch (e) { => e.cause.problem }
-const second = try { => v(1) } catch (e) { => errors.messageOf(e) }
+const first  = try { => v.run(3) } catch (e) { => e.cause.problem }
+const second = try { => v.run(1) } catch (e) { => errors.messageOf(e) }
 => [first, second]
 --
 

@@ -123,16 +123,16 @@ it[@b]
 ## Programs in vats
 
 A program [`vats.make`](../runtime/vats.md) makes a vat of has a **main
-function**, which a call of the vat calls. A program which declares a
-function `main` at its top level has that: its other top-level code runs
-once, on the vat's first call, and then `main` is called with the call's
-arguments, as on every later call. Any other program's body runs on each
-call, which takes no arguments. A program which declares `main` has no `=>`
+function**, which running the vat, `vat.run(...)`, calls. A program which
+declares a function `main` at its top level has that: its other top-level
+code runs once, on the vat's first run, and then `main` is called with the
+run's arguments, as on every later run. Any other program's body runs on
+each run, which takes no arguments. A program which declares `main` has no `=>`
 result of its own.
 
 ```
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let calls = 0\nfn main(x) { calls += 1; return [calls, x] }"))
-=> [v(@a), v(@b)]'
+=> [v.run(@a), v.run(@b)]'
 [
   [
     1,

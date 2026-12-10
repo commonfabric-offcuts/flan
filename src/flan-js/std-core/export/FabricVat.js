@@ -23,7 +23,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  *   whenEnded: (listener: () => void) => void
  * }} VatHandle
  * The host side of a vat made by a `vats` object (see `FabricVats`). `call`
- * is what a call of the vat does, which is to call the vat's main function
+ * is what `vat.run(...)` does, which is to call the vat's main function
  * with the arguments, data only, and give back its result, data only, or
  * `null` for `void`; it throws what the call raises, as an error of the
  * calling vat, whose `iota`s `callerIotas` makes (by default, the making
@@ -39,9 +39,9 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 /**
  * A vat, as a value of the vat which made it (see the manual's page on
  * `vats`): a handle on another vat, made by `vats.make(...)`. Its main
- * method is `op ()`: a call of the vat, `vat(...)`, calls its main
- * function, data in and data out. What the vat holds (its program, its
- * state, its capabilities) is reachable only through such calls. Besides,
+ * method is `run`: `vat.run(...)` calls its main function, data in and
+ * data out. What the vat holds (its program, its state, its capabilities)
+ * is reachable only through such calls. Besides,
  * the vat's controller (the program holding this handle) can ask whether
  * the vat has ended (`.ended`) and why (`.endReason`), end it (`.end()`),
  * reach the vats it made (`.children`), each a `Vat` of the controller's
@@ -177,8 +177,8 @@ export class FabricVat extends FabricObject {
   }
 
   /**
-   * Applies the model method `op ()`, which a call `vat(...)` calls: calls
-   * the vat's main function with the arguments. It takes any number of
+   * Applies the model method `run`, `vat.run(...)`: calls the vat's main
+   * function with the arguments. It takes any number of
    * arguments (see `BaseFabricValue._prot_variadic()`) and any keyword
    * arguments (see `BaseFabricValue._prot_keywordArgs()`), which the main
    * function checks.
@@ -187,7 +187,7 @@ export class FabricVat extends FabricObject {
    *   if the call gives any (a `Map`).
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  ['_model_op ()'](...args) {
+  ['_model_run'](...args) {
     // The keyword arguments, if any, are last, and are a `Map`, which no
     // positional argument (a value) is.
     const keywords = (args.at(-1) instanceof Map) ? args.pop() : null;
@@ -206,8 +206,8 @@ export class FabricVat extends FabricObject {
   static CLASS = FabricClass.define('Vat', -67n);
 
   static {
-    this._prot_variadic('op ()');
-    this._prot_keywordArgs('op ()', null);
+    this._prot_variadic('run');
+    this._prot_keywordArgs('run', null);
     Object.freeze(this);
   }
 }

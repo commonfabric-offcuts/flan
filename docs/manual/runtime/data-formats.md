@@ -256,7 +256,7 @@ of, as a maker of [vats](./vats.md) needs:
   uses are the program's own.
 
 ```
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression))()'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression)).run()'
 2
 ```
 

@@ -147,7 +147,7 @@ describe('`vats`, as a vat has it', () => {
     const made = vats._model_make(FlanParser.parseProgram('=> 7'));
 
     expect(made).toBeInstanceOf(FabricVat);
-    expect(made['_model_op ()']()).toStrictEqual(new FabricInt(7n));
+    expect(made['_model_run']()).toStrictEqual(new FabricInt(7n));
   });
 });
 
@@ -220,7 +220,7 @@ describe('ending a vat', () => {
         ['fileSystem', parent.capabilityElseNull('fileSystem')]
       ])]]));
 
-    made['_model_op ()']();
+    made['_model_run']();
     expect(closed).toBe(0);
     made._model_end();
     expect(closed).toBe(1);
@@ -241,16 +241,16 @@ describe('ending a vat', () => {
     const grandchild = 'import { vats } from cap:\n'
       + 'import dataFormats from core:dataFormats\n'
       + 'const g = vats.make(dataFormats.flanCode.parse("=> 1"))\n'
-      + 'fn main() => g()';
+      + 'fn main() => g.run()';
     const made = vats._model_make(
       FlanParser.parseProgram(
         'import { vats } from cap:\n'
         + 'import dataFormats from core:dataFormats\n'
         + `const c = vats.make(dataFormats.flanCode.parse(${JSON.stringify(grandchild)}), cap: { vats: vats })\n`
-        + 'fn main() => c()'),
+        + 'fn main() => c.run()'),
       new Map([['cap', new FabricRecord([['vats', vats]])]]));
 
-    expect(made['_model_op ()']()).toStrictEqual(new FabricInt(1n));
+    expect(made['_model_run']()).toStrictEqual(new FabricInt(1n));
     expect(handles.length).toBe(3);
     expect(handles.map((h) => h.ended)).toStrictEqual([false, false, false]);
 
@@ -301,7 +301,7 @@ describe('a vat\'s children', () => {
         ['exit', FabricBreaker.makeExit(new FabricIota(-15n, 'exit'))]
       ])]])));
 
-    made['_model_op ()']();
+    made['_model_run']();
 
     return { vats, made };
   };
@@ -322,7 +322,7 @@ describe('a vat\'s children', () => {
 
     expect(kids).toBeInstanceOf(FabricArray);
     expect(kids.length).toBe(2);
-    expect(childOf(made, 0)['_model_op ()'](new FabricInt(4n)))
+    expect(childOf(made, 0)['_model_run'](new FabricInt(4n)))
       .toStrictEqual(new FabricInt(40n));
   });
 
@@ -336,7 +336,7 @@ describe('a vat\'s children', () => {
     const { made } = makeParent();
     const exits    = childOf(made, 1);
 
-    expect(problemOf(() => exits['_model_op ()'](new FabricInt(3n))))
+    expect(problemOf(() => exits['_model_run'](new FabricInt(3n))))
       .toBe('core.problem.VatEnded@1');
     expect(made['_model_get children']().length).toBe(2);
     expect(exits['_model_get endReason']()?.tag.string)

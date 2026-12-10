@@ -6,14 +6,14 @@
 # The controller sees the whole tree beneath it, whatever state each vat is
 # in, much as a POSIX process manages its children. (The parent below makes
 # its children in its top level, which, since it declares `main`, runs on its
-# first call.)
+# first run.)
 #
 
 tree.flan:
 const parentText = "import { vats, exit } from cap:\nimport dataFormats from core:dataFormats\nconst times = vats.make(dataFormats.flanCode.parse(\"fn main(x) => x * 10\"))\nconst exits = vats.make(dataFormats.flanCode.parse(\"import { exit } from cap:\\nfn main(s) => exit.break(s)\"), cap: { exit: exit })\nfn main() => @ok"
 const parent = vats.make(dataFormats.flanCode.parse(parentText),
   cap: { vats: vats, exit: exit })
-parent()
+parent.run()
 --
 
 # The children, in the order made: a child's main can be called from the
@@ -22,7 +22,7 @@ parent()
 
 listed.flan:
 const kids = parent.children
-=> [kids.length, kids[0](4), kids[0] == parent.children[0], kids[0].ended]
+=> [kids.length, kids[0].run(4), kids[0] == parent.children[0], kids[0].ended]
 --
 
 $ flan --eval "$(cat tree.flan listed.flan)"
@@ -38,7 +38,7 @@ $ flan --eval "$(cat tree.flan listed.flan)"
 
 ended.flan:
 const kids = parent.children
-try { kids[1](3) } catch { }
+try { kids[1].run(3) } catch { }
 => [parent.children.length, kids[1].ended, kids[1].endReason, kids[0].ended]
 --
 
@@ -58,7 +58,7 @@ $ flan --eval "$(cat tree.flan ended.flan)"
 endChild.flan:
 const kids = parent.children
 kids[0].end()
-=> [kids[0].ended, kids[0].endReason, parent.ended, parent()]
+=> [kids[0].ended, kids[0].endReason, parent.ended, parent.run()]
 --
 
 $ flan --eval "$(cat tree.flan endChild.flan)"

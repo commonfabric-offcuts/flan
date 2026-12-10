@@ -26,7 +26,7 @@ while (true) {
     break
   }
 
-  dataFormats.fval1.write(stdout, user(value), layout: @compact)
+  dataFormats.fval1.write(stdout, user.run(value), layout: @compact)
   stdout.printStr("\n")
 }
 --

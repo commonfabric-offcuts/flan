@@ -4,49 +4,49 @@
 # one, is an error (`NotCrossable`) which ends the call, not the vat.
 #
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))(stdout)'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x")).run(stdout)'
 --
 stderr:
-program:1:1-64: Cannot pass an object of class `OutputStream` between vats: only data crosses.
+program:1:1-68: Cannot pass an object of class `OutputStream` between vats: only data crosses.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))([1, { a: stdout }])'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x")).run([1, { a: stdout }])'
 --
 stderr:
-program:1:1-76: Cannot pass an object of class `OutputStream` between vats: only data crosses.
+program:1:1-80: Cannot pass an object of class `OutputStream` between vats: only data crosses.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))(1, k: iota)'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x")).run(1, k: iota)'
 --
 stderr:
-program:1:1-68: Cannot pass an object of class `Function` between vats: only data crosses.
+program:1:1-72: Cannot pass an object of class `Function` between vats: only data crosses.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))([iota()])'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x")).run([iota()])'
 --
 stderr:
-program:1:1-66: Cannot pass a value of type `iota` between vats: only data crosses.
+program:1:1-70: Cannot pass a value of type `iota` between vats: only data crosses.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { iota } from cap:\nfn main() => { a: iota() }"))()'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { iota } from cap:\nfn main() => { a: iota() }")).run()'
 --
 stderr:
-program:1:1-96: Cannot pass a value of type `iota` between vats: only data crosses.
+program:1:1-100: Cannot pass a value of type `iota` between vats: only data crosses.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => fn () => 1"))()'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => fn () => 1")).run()'
 --
 stderr:
-program:1:1-66: Cannot pass an object of class `Function` between vats: only data crosses.
+program:1:1-70: Cannot pass an object of class `Function` between vats: only data crosses.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))([1, #my.P@1 { a: @b }, { c: "d" }])'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x")).run([1, #my.P@1 { a: @b }, { c: "d" }])'
 [
   1,
   #my.P@1 {
@@ -62,8 +62,8 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))([1, #my.
 
 refused.flan:
 const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(f) { n += 1; return f ? (fn () => n) : n }"))
-const first = try { => v(true) } catch (e) { => e.problem }
-=> [first, v(false)]
+const first = try { => v.run(true) } catch (e) { => e.problem }
+=> [first, v.run(false)]
 --
 
 $ flan --eval "$(cat refused.flan)"

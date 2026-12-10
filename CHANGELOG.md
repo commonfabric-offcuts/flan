@@ -2,6 +2,9 @@ Changelog
 ==
 ## Unreleased
 
+* **A vat is run with `vat.run(...)`**, a method of its own, in place of
+  calling it (`vat(...)`, the method `op ()`), which a `Vat` no longer has.
+
 * **A vat's children**: `vat.children :: [...Vat]` gives the vats a vat
   made, in the order made, ended ones included, each a `Vat` of the
   controller's own (the same object each time), callable and controllable:

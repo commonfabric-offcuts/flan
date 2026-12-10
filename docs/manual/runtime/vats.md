@@ -10,14 +10,14 @@ program which is not granted it cannot make vats.
 
 A vat made this way is one program, fixed when the vat is made. Making it
 evaluates the program's top level once, which gives the vat's **main
-function** and runs none of the program's own code. A call of the vat,
-`vat(...)`, calls its main function, with data in and data out; the state a
-program keeps between calls lives in its main function's closure, inside
-the vat.
+function** and runs none of the program's own code. Running the vat,
+`vat.run(...)`, calls its main function, with data in and data out; the
+state a program keeps between runs lives in its main function's closure,
+inside the vat.
 
 ```
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(k) { n += k; return n }"))
-=> [v(1), v(2), v(10)]'
+=> [v.run(1), v.run(2), v.run(10)]'
 [
   1,
   3,
@@ -28,13 +28,13 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn mai
 ## The main function
 
 * A program which declares a function `main` at its top level has that
-  called: a call of the vat calls `main` with the call's arguments (keyword
+  called: `vat.run(...)` calls `main` with its arguments (keyword
   arguments included) and gives its result. The program's other top-level
-  code runs once, on the first call, before `main` is called: it is the
+  code runs once, on the first run, before `main` is called: it is the
   program's initialization. A program which declares `main` has no `=>`
   result of its own.
-* Any other program has its body run by each call of the vat, which takes
-  no arguments and gives the body's result.
+* Any other program has its body run by each `vat.run()`, which takes no
+  arguments and gives the body's result.
 
 A program is made into the form a vat runs by
 [desugaring](../flan/desugaring.md): its body becomes one which evaluates to
@@ -53,12 +53,12 @@ Besides [an object's](./object.md#methods), `vats` has one:
   in it, and an import of a name its `cap:` is not granted are runtime
   errors of the call.
 
-A made vat is an object of the class `Vat`. Its main method is its call;
-the others are for its **controller**, the program holding it:
+A made vat is an object of the class `Vat`. Its main method is `run`; the
+others are for its **controller**, the program holding it:
 
-* `."op ()"(...args :: [...Any]) :: Any | void` -- What a call
-  `vat(...)` calls: calls the vat's main function with the arguments, and
-  gives its result.
+* `.run(...args :: [...Any]) :: Any | void` -- Calls the vat's main
+  function with the arguments (keyword arguments included), and gives its
+  result.
 * `.ended :: Boolean` -- Whether the vat has ended.
 * `.endReason :: Pickle | void` -- The problem which ended the vat (see
   [errors](#errors)), or `void` while it has not ended. It is data, so it
@@ -66,7 +66,7 @@ the others are for its **controller**, the program holding it:
 * `.end() :: void` -- Ends the vat, if it has not ended, with the problem
   `EndedByController`: no more of its program runs, and it releases what
   it holds, as an ending of any kind does (see [ending](#ending)). Every
-  later call of the vat raises `VatEnded`. On a vat which has ended, it
+  later run of the vat raises `VatEnded`. On a vat which has ended, it
   does nothing, and the end reason stays what it was.
 * `.children :: [...Vat]` -- The vats this vat made, in the order made,
   ended ones included, each a `Vat` of the controller's own (the same
@@ -84,7 +84,7 @@ the others are for its **controller**, the program holding it:
 
 ```
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
-const before = [v.ended, v(5)]
+const before = [v.ended, v.run(5)]
 v.end()
 => [before, v.ended, v.endReason]'
 [
@@ -144,7 +144,7 @@ not the vat. An object or `iota` of one vat means nothing in another.
 ### The controller's power over its tree
 
 A controller has full power over every vat beneath it: through
-`.children`, it can call each one and end it, not only watch it. That is no
+`.children`, it can run each one and end it, not only watch it. That is no
 more than it could arrange anyway: it could grant the vat it makes a `vats`
 of its own making, one which hands it every vat made through it, and hold
 exactly this power. `.children` makes that power plain rather than hard to
@@ -165,11 +165,11 @@ many short-lived vats keeps a growing list unless it reaps them.
 What is uncatchable in a vat is catchable in the vat which made it: the
 erroring vat ends, and whatever has it observes that.
 
-## Calls are synchronous
+## Runs are synchronous
 
-A call of a vat runs its program to the call's end before the call returns,
+`vat.run(...)` runs the vat's program to the run's end before it returns,
 in the same thread of control as its caller. Later, calls between vats are
-to be eventual sends, giving promises, as in E; a synchronous call is the
+to be eventual sends, giving promises, as in E; a synchronous run is the
 first step there.
 
 ## See also

@@ -8,7 +8,7 @@
 data.flan:
 const v = vats.make(dataFormats.flanCode.parse("import { config } from cap:\n=> config[@n] * 2"),
   cap: { config: { n: 21 } })
-=> v()
+=> v.run()
 --
 
 $ flan --eval "$(cat data.flan)"
@@ -50,7 +50,7 @@ files.flan:
 const v = vats.make(
   dataFormats.flanCode.parse("import { fileSystem } from cap:\nimport dataFormats from core:dataFormats\nfn main(p) => dataFormats.string.read(fileSystem.openRead(p), toEnd: true)"),
   cap: { fileSystem: fileSystem })
-=> v("data.txt")
+=> v.run("data.txt")
 --
 
 data.txt:

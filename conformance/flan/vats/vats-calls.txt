@@ -1,14 +1,15 @@
 #
 # `vats.make(program, cap: ...)` makes a vat from a program's AST (as
-# `dataFormats.flanCode.parse` gives one), and a call of the vat calls its
-# main function: data in, data out. A program which declares `fn main` has
-# that called, its other top-level code run once, on the first call; any
-# other program has its body run by each call, which takes no arguments.
+# `dataFormats.flanCode.parse` gives one), and running it, `vat.run(...)`,
+# calls its main function: data in, data out. A program which declares
+# `fn main` has that called, its other top-level code run once, on the first
+# run; any other program has its body run by each run, which takes no
+# arguments.
 #
 
 default.flan:
 const v = vats.make(dataFormats.flanCode.parse("=> 1 + 2"))
-=> [v(), v()]
+=> [v.run(), v.run()]
 --
 
 $ flan --eval "$(cat default.flan)"
@@ -31,7 +32,7 @@ fn main(k) {
 counter.flan:
 const program = dataFormats.flanCode.read(fileSystem.openRead("counterChild.flan"))
 const v = vats.make(program)
-=> [v(1), v(2), v(10)]
+=> [v.run(1), v.run(2), v.run(10)]
 --
 
 $ flan --eval "$(cat counter.flan)"
@@ -43,7 +44,7 @@ $ flan --eval "$(cat counter.flan)"
 --
 
 # The top-level code of a program which declares `main` runs once, on the
-# first call, not when the vat is made.
+# first run, not when the vat is made.
 
 initChild.flan:
 import { stdout } from cap:
@@ -55,7 +56,7 @@ init.flan:
 const program = dataFormats.flanCode.read(fileSystem.openRead("initChild.flan"))
 const v = vats.make(program, cap: { stdout: stdout })
 stdout.printStr("made\n")
-=> [v(1), v(2)]
+=> [v.run(1), v.run(2)]
 --
 
 $ flan --eval "$(cat init.flan)"
@@ -71,7 +72,7 @@ init
 
 keywords.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main(a, k: ?k) => [a, k ?? 0]"))
-=> [v(1), v(1, k: 2)]
+=> [v.run(1), v.run(1, k: 2)]
 --
 
 $ flan --eval "$(cat keywords.flan)"
@@ -91,7 +92,7 @@ $ flan --eval "$(cat keywords.flan)"
 
 defaultArgs.flan:
 const v = vats.make(dataFormats.flanCode.parse("=> 1"))
-=> v(1)
+=> v.run(1)
 --
 
 $ flan --eval "$(cat defaultArgs.flan)"
@@ -126,14 +127,14 @@ import dataFormats from core:dataFormats
 fn main() {
   const v = vats.make(dataFormats.flanCode.parse("=> iota().iota.sequence",
     prelude: "import { iota } from cap:"))
-  return [iota().iota.sequence, iota().iota.sequence, v()]
+  return [iota().iota.sequence, iota().iota.sequence, v.run()]
 }
 --
 
 nested.flan:
 const inner = dataFormats.flanCode.read(fileSystem.openRead("nestedChild.flan"))
 const v = vats.make(inner, cap: { vats: vats })
-=> v()
+=> v.run()
 --
 
 $ flan --eval "$(cat nested.flan)"
@@ -151,11 +152,20 @@ forms.flan:
 const e = dataFormats.flanCode.parse("1 + 1", form: @expression)
 const p = dataFormats.flanCode.parse("stdout.printStr(\"hi\\n\")",
   prelude: "import { stdout } from cap:")
-vats.make(p, cap: { stdout: stdout })()
-=> vats.make(e)()
+vats.make(p, cap: { stdout: stdout }).run()
+=> vats.make(e).run()
 --
 
 $ flan --eval "$(cat forms.flan)"
 hi
 2
 --
+
+# A vat is run with `run`, not called: a `Vat` has no `op ()`.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(x) => x"))(1)'
+--
+stderr:
+program:1:1-59: Cannot call an object which has no method `op ()`.
+--
+exit 1
