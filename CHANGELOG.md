@@ -2,6 +2,21 @@ Changelog
 ==
 ## Unreleased
 
+* **Escapes out of loops and `try`s throw nothing** (bl-148): a call of a
+  block's breaker on a path to it through blocks, `if`s, loops, and
+  `try`s only (`return` from inside a loop or a `try`, `break` and
+  `continue`, a named block's `break` out of loops) is evaluated as a
+  breaking value handed back up that path, not an escape thrown and
+  caught; tail position also runs into a `try`'s body and handler. A
+  `while` makes no breaker each time round unless something takes one as
+  a value. A block whose breaker nothing can observe makes none, and now
+  uses no `iota` sequence number: which numbers breakers take is not
+  promised (`runtime/breaker.md`). `while` loops ended by `break` or
+  stepped by `continue`, and `return` from inside one, cost about 0.4 of
+  what they did (`lang-break-eval`); a `return` from inside a `try` that is
+  a function's result 0.1 to 0.35. Results, `void`s, errors, and the order
+  of `finally` expressions are unchanged.
+
 * **A class is made as an object is, with a part of each class over it**:
   as the one instance of its metaclass, a class has a part of each class
   from the topmost one defined by a class statement down to its own, each

@@ -290,7 +290,14 @@ describe('a block with a breaker', () => {
 
     test('the breaker takes the next `iota`', () => {
       expect(run('block k { => (breaker k).iota.sequence }')).toBe(0n);
-      expect(run('block k { => iota().sequence }')).toBe(1n);
+      expect(run('block k { const b = breaker k; => iota().sequence }'))
+        .toBe(1n);
+    });
+
+    test('a breaker nothing can observe is not made, and takes no `iota`', () => {
+      expect(run('block k { => iota().sequence }')).toBe(0n);
+      expect(run('block k { if (true) { break k => iota().sequence }; => 1 }'))
+        .toBe(0n);
     });
 
     test('a block with no breaker takes no `iota`', () => {
@@ -300,7 +307,7 @@ describe('a block with a breaker', () => {
 
     test('needs an environment of a vat', () => {
       const prepared = FlanRuntime.prepareExpression(
-        FlanParser.parseExpression('block k {}'));
+        FlanParser.parseExpression('block k { => breaker k }'));
 
       expect(() => prepared.evaluateElseNull(Environment.EMPTY))
         .toThrow(FlanArgError);

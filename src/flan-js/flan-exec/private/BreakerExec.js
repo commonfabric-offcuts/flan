@@ -24,9 +24,8 @@ import { BreakSignal } from '#p/BreakSignal';
  * comes back as the expression's value and is taken as what the block
  * produces, a breaking value for another block being handed on. When every
  * reference to the breaker is such a call, no breaker is made: the block is
- * evaluated with nothing bound, but the `iota` sequence number the breaker
- * would have taken is used up all the same, so that every later `iota` is
- * numbered as it would be.
+ * evaluated with nothing bound, and no `iota` sequence number is used (the
+ * manual does not promise breakers' numbers).
  */
 export class BreakerExec {
   /** @type {string} The name the breaker is bound to. */
@@ -92,28 +91,28 @@ export class BreakerExec {
    * @throws {FlanRuntimeError} Thrown if the expression fails.
    */
   evaluateElseNull(env) {
+    if (!this.#makesBreaker) {
+      try {
+        const value = this.#expr.evaluateElseNull(env);
+
+        return (this.#target === null) ? value : this.#taken(value);
+      } catch (e) {
+        throw FlanRuntimeError.withSpan(e, this.#span);
+      }
+    }
+
     const iotaFactory = env.iotaFactory;
 
     if (iotaFactory === null) {
       throw FlanArgError.mustBe('env', 'an environment of a vat');
     }
 
-    if (!this.#makesBreaker) {
-      // The sequence number the breaker would take, used up.
-      iotaFactory.makeIota();
-
-      try {
-        return this.#taken(this.#expr.evaluateElseNull(env));
-      } catch (e) {
-        throw FlanRuntimeError.withSpan(e, this.#span);
-      }
-    }
-
     const breaker = new FabricBreaker(iotaFactory.makeIota(), this.#name);
 
     try {
-      return this.#taken(
-        this.#expr.evaluateElseNull(env.with(this.#name, breaker)));
+      const value = this.#expr.evaluateElseNull(env.with(this.#name, breaker));
+
+      return (this.#target === null) ? value : this.#taken(value);
     } catch (e) {
       const broken = breaker.breakOf(e);
 
@@ -128,17 +127,16 @@ export class BreakerExec {
   }
 
   /**
-   * What the block produces, given what its expression produced: the value
-   * of a breaking value for this block; otherwise the value itself.
+   * What a block which gives breaking values produces, given what its
+   * expression produced: the value of a breaking value for this block;
+   * otherwise the value itself.
    *
    * @param {?BaseFabricValue} value What the expression produced.
    * @returns {?BaseFabricValue} What the block produces.
    */
   #taken(value) {
-    const target = this.#target;
-
-    if ((target !== null) && (value instanceof BreakSignal)
-        && (/** @type {BreakSignal} */ (value).target === target)) {
+    if ((value instanceof BreakSignal)
+        && (/** @type {BreakSignal} */ (value).target === this.#target)) {
       return /** @type {BreakSignal} */ (value).value;
     }
 

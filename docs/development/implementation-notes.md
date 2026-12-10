@@ -94,14 +94,23 @@ since nothing tells the objects of two vats apart, that is
 indistinguishable from one per vat.
 
 A call of a block's breaker in tail position in the block (`return v` at the end
-of a function's body, or at the end of each branch of an `if` there; `break k =>
-v` at the end of `block k`) is translated as the block's result rather than as
-an escape (`TailBreaks` in `@this/flan-ast` finds them, from the tree's
-structure alone; `TailBreakExec` evaluates one), and a block whose breaker
-nothing else refers to makes no breaker at all, which saves the escape thrown
-and caught on each call. The `iota` sequence number the breaker would take is
-used up all the same, so every later `iota` is numbered as written; results,
-`void`s, and errors are the same either way.
+of a function's body, or at the end of each branch of an `if` or of a `try`'s
+body or handler there; `break k => v` at the end of `block k`) is translated as
+the block's result rather than as an escape (`TailBreaks` in `@this/flan-ast`
+finds them, from the tree's structure alone). A call of it elsewhere in the
+block, on a path through blocks' statements and results, `if`s' branches,
+loops, and `try`s' parts only (`BreakPaths` finds them; nothing in a function
+or an argument is on one), gives a breaking value instead (`BreakSignal`): an
+ordinary return value that each expression on the path, where it may meet
+one, checks for and hands on (a block's statement, a loop's expression, a
+`try`'s `finally` expression), and that the block's `BreakerExec` takes as
+what it produces. `LocalBreakExec` evaluates both kinds of call. A block whose
+breaker nothing else refers to makes no breaker at all, and uses no `iota`
+sequence number (the manual does not promise breakers' numbers); `while`'s
+`break` and `continue`, and `return` from inside a loop or a `try`, so cost no
+escape thrown and caught, and no breaker made each time round. Results,
+`void`s, errors, and the order in which `finally` expressions run are the same
+either way.
 
 The internal objects keep no source text. Each keeps its node's span, and a
 runtime error takes the span of the innermost of them, among those with one,

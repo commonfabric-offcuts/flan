@@ -43,9 +43,11 @@
  *
  * `lang-break-eval` does the same for escapes which are not in tail
  * position: a `while` ended by `break`, one stepped by `continue`, a
- * `return` from inside a `while`, and a `return` from inside a `try` (with
- * and without `finally`), each looping ten times a call, in a program of
- * its own. It reports nanoseconds per call.
+ * `return` from inside a `while`, a `return` from inside a `try` (with a
+ * handler, and with `finally`), and one from inside a `try` which is a
+ * declaration's value (where it is still an escape), each looping ten times
+ * a call where it loops, in a program of its own. It reports nanoseconds
+ * per call.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -361,13 +363,18 @@ const BREAK_PROGRAMS = Object.freeze([
   },
   {
     name:  'try-return',
-    input: 'fn f(n) { const m = try { if (n > 0) { return n }; => 0 } '
-      + 'catch { => 1 }; => m }\n=> fn () => f(10)'
+    input: 'fn f(n) { => try { if (n > 0) { return n }; => 0 } '
+      + 'catch { => 1 } }\n=> fn () => f(10)'
   },
   {
     name:  'try-finally-return',
-    input: 'fn f(n) { let k = 0; const m = try { if (n > 0) { return n }; '
-      + '=> 0 } finally { k += 1 }; => m }\n=> fn () => f(10)'
+    input: 'fn f(n) { let k = 0; => try { if (n > 0) { return n }; => 0 } '
+      + 'finally { k += 1 } }\n=> fn () => f(10)'
+  },
+  {
+    name:  'decl-try-return',
+    input: 'fn f(n) { const m = try { if (n > 0) { return n }; => 0 } '
+      + 'catch { => 1 }; => m }\n=> fn () => f(10)'
   }
 ].map((i) => Object.freeze(i)));
 

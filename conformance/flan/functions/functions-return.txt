@@ -69,19 +69,13 @@ program:1:72-83: Cannot return: its function call has finished.
 exit 1
 
 #
-# Each call of a function whose body uses `return` takes an `iota` sequence
-# number for its breaker, at the end of the body or not, so later `iota`s
-# are numbered alike.
+# Which `iota` sequence numbers breakers take is not promised (an
+# implementation need not make a breaker nothing can observe), but `iota`s
+# made before and after a call are still in order.
 #
 
-$ flan --eval 'fn f() { return 1 }; fn g() { => 1 }; => [iota(), f(), iota(), g(), iota()]'
-[
-  #iota(2),
-  1,
-  #iota(4),
-  1,
-  #iota(5)
-]
+$ flan --eval 'const a = iota(); fn f() { return 1 }; f(); const b = iota(); => (a < b)'
+true
 --
 
 #

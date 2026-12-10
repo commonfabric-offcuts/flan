@@ -276,9 +276,10 @@ A `while` and these words are [keyword forms](#keyword-forms).
 A `while` is made of a [loop](./ast.md#loop), which repeats forever, inside a
 [`block`](#named-blocks-and-break) which `break` ends, and around one which
 `continue` ends (see [desugaring](./desugaring.md#escapes-and-loops)). Since
-each time round evaluates the inner `block`, each makes a new breaker, and takes
-the next `iota` sequence number. To end an outer `while` from an inner one, name
-a `block` around it: there is no other syntax for it.
+each time round evaluates the inner `block`, each may make a new breaker (see
+[breakers](../runtime/breaker.md) on which are made, and their `iota`
+sequence numbers). To end an outer `while` from an inner one, name a `block`
+around it: there is no other syntax for it.
 
 ```
 $ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }

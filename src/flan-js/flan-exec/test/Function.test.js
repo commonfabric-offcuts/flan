@@ -389,11 +389,15 @@ describe('Function', () => {
         expect(breakerOf('fn () { fn () { return 1 } }')).toBeNull();
       });
 
-      test('takes a sequence number per call only when used', () => {
+      test('takes a sequence number per call only for a breaker it makes', () => {
+        // `g`'s `return` needs no breaker; `h`'s breaker is taken as a value,
+        // so each call makes one.
         expect(run('const f = fn () => 1; const g = fn () { return 1 }; '
+          + 'const h = fn () { const b = #ident("break return"); return 1 }; '
           + 'const a = iota().sequence; f(); f(); const b = iota().sequence; '
           + 'g(); g(); const c = iota().sequence; '
-          + '=> (b - a) * 10 + (c - b)')).toBe(13n);
+          + 'h(); h(); const d = iota().sequence; '
+          + '=> (b - a) * 100 + (c - b) * 10 + (d - c)')).toBe(113n);
       });
 
       test.each([

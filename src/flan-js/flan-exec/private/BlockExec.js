@@ -111,9 +111,8 @@ export class BlockExec {
       // gone by the time the statements and result run: see the manual's
       // limit on recursion depth.
       const current = this.#hasDefs ? this.#bindDefs(env) : env;
-      const checks  = this.#checks;
 
-      if (checks === null) {
+      if (this.#checks === null) {
         for (const statement of this.#statements) {
           if (statement instanceof VarSetExec) {
             statement.execute(current);
@@ -122,20 +121,10 @@ export class BlockExec {
           }
         }
       } else {
-        const statements = this.#statements;
+        const signal = this.#statementsChecking(current);
 
-        for (let i = 0; i < statements.length; i++) {
-          const statement = statements[i];
-
-          if (statement instanceof VarSetExec) {
-            statement.execute(current);
-          } else {
-            const value = statement.evaluateElseNull(current);
-
-            if (checks[i] && (value instanceof BreakSignal)) {
-              return /** @type {*} */ (value);
-            }
-          }
+        if (signal !== null) {
+          return /** @type {*} */ (signal);
         }
       }
 
@@ -145,6 +134,36 @@ export class BlockExec {
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
+  }
+
+  /**
+   * Evaluates the statements, checking those whose value may be a breaking
+   * value: one which is ends them.
+   *
+   * @param {Environment} env The environment the statements are evaluated
+   *   in.
+   * @returns {?BreakSignal} The breaking value a statement gave, or `null`
+   *   if none did.
+   */
+  #statementsChecking(env) {
+    const statements = this.#statements;
+    const checks     = /** @type {ReadonlyArray<boolean>} */ (this.#checks);
+
+    for (let i = 0; i < statements.length; i++) {
+      const statement = statements[i];
+
+      if (statement instanceof VarSetExec) {
+        statement.execute(env);
+      } else {
+        const value = statement.evaluateElseNull(env);
+
+        if (checks[i] && (value instanceof BreakSignal)) {
+          return value;
+        }
+      }
+    }
+
+    return null;
   }
 
   /**

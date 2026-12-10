@@ -127,13 +127,16 @@ $ fvi --no-read --write-format=compact '(while (true) { break 5 }).type; const n
 --
 
 #
-# Each time round evaluates the block that `continue` breaks, which makes a
-# new breaker and so takes the next `iota` sequence number.
+# Each time round (the last, whose test is false, included) evaluates the
+# block that `continue` breaks, which makes a new breaker where the breaker
+# can be observed (here, taken as a value, as the `break` block's is), and
+# that takes the next `iota` sequence number. (Which numbers breakers that
+# nothing can observe take is not promised.)
 #
 
-$ fvi --no-read --write-format=compact 'iota().sequence; block done { while (true) { break done => void } }; iota().sequence'
+$ fvi --no-read --write-format=compact 'iota().sequence; let i = 0; while (i < 3) { const b = #ident("break continue"); const c = #ident("break break"); i += 1 }; iota().sequence'
 0
-4
+6
 --
 
 #
