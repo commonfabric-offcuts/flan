@@ -808,8 +808,19 @@ export class ProblemCatalog {
       ['VatEnded', 'reason:string',
         (f) => `The vat has ended: ${f.reason}`],
 
+      ['VatAlreadyInitialized', '',
+        () => 'Cannot initialize a vat twice.'],
+
+      // A vat whose initialization raised an error: what ends it.
+      ['VatInitFailed', '',
+        () => 'The vat\'s initialization did not complete.'],
+
       ['VatNotEnded', '',
         () => 'Cannot reap a vat which has not ended.'],
+
+      ['VatNotInitialized', '',
+        () => 'Cannot run a vat before its initialization: call `init()`'
+          + ' first.'],
 
       ['VoidUsed', 'use:string',
         (f) => `Cannot use an expression which produces \`void\` as`

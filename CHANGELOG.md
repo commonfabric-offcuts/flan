@@ -2,6 +2,21 @@ Changelog
 ==
 ## Unreleased
 
+* **A vat is initialized, then run** (a change to the protocol):
+  `vats.make(...)` runs none of the program; `vat.init(...args) :: void`
+  runs its initialization, once, before any run (`run` before `init` is
+  the error `VatNotInitialized`, a second `init` is `VatAlreadyInitialized`,
+  and an initialization which raises an error ends the vat, with
+  `VatInitFailed`); and `vat.run(...)` only runs. A program which declares
+  `fn main` has its other top-level code run by `init`, and may declare
+  `fn init(...)`, which `vat.init(...)` calls with its arguments.
+
+* **Top-level programs run in vats as state machines**: a vat of a program
+  parsed with `form: @topLevel` gives its results one at a time:
+  `vat.run(v)` starts a run against `v` and gives its first result,
+  `vat.run()` the next, and either gives `void` once the run is exhausted.
+  `flanCode.parse` takes `item:`, the name the value is bound under.
+
 * **A vat is run with `vat.run(...)`**, a method of its own, in place of
   calling it (`vat(...)`, the method `op ()`), which a `Vat` no longer has.
 

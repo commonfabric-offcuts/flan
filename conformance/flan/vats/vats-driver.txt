@@ -18,6 +18,7 @@ import dataFormats from core:dataFormats
 
 const user = vats.make(
   dataFormats.flanCode.read(fileSystem.openRead("user.flan")))
+user.init()
 
 while (true) {
   const ?value = dataFormats.fval1.read(stdin)

@@ -2054,6 +2054,14 @@ Problem: `core.problem.UnpairedSurrogateNotPrintable@1 {}`.
 
 Printing a string which has an unpaired surrogate.
 
+#### VatAlreadyInitialized
+
+Problem: `core.problem.VatAlreadyInitialized@1 {}`.
+
+* `Cannot initialize a vat twice.`
+
+A [vat](../runtime/vats.md)'s `init()` called again: a vat is initialized once.
+
 #### VatEnded
 
 Problem: `core.problem.VatEnded@1 { reason :: String }`.
@@ -2065,6 +2073,16 @@ it: its program called `exit`, or raised an error which ends the run, or the
 engine failed. The error's `cause` is an `Error` of the problem which ended the
 vat, and _reason_ is that problem's message.
 
+#### VatInitFailed
+
+Problem: `core.problem.VatInitFailed@1 {}`.
+
+* `The vat's initialization did not complete.`
+
+What ends a [vat](../runtime/vats.md) whose `init()` raised an error: its
+initialization did not complete, so it is in no state to run. The `init()`
+raises the error itself; later calls of the vat raise `VatEnded`.
+
 #### VatNotEnded
 
 Problem: `core.problem.VatNotEnded@1 {}`.
@@ -2073,6 +2091,15 @@ Problem: `core.problem.VatNotEnded@1 {}`.
 
 A [vat](../runtime/vats.md)'s `reap()` given a child which has not ended: its
 controller ends it first (`end()`), so that ending and reaping stay two acts.
+
+#### VatNotInitialized
+
+Problem: `core.problem.VatNotInitialized@1 {}`.
+
+* ``Cannot run a vat before its initialization: call `init()` first.``
+
+A [vat](../runtime/vats.md)'s `run()` before its `init()`: a vat is initialized,
+once, before it runs.
 
 #### VoidUsed
 

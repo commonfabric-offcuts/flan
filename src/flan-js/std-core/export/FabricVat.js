@@ -15,6 +15,11 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  *     keywords: ?ReadonlyMap<string, BaseFabricValue>,
  *     callerIotas?: IotaFactory
  *   ) => ?BaseFabricValue,
+ *   init: (
+ *     args: ReadonlyArray<BaseFabricValue>,
+ *     keywords: ?ReadonlyMap<string, BaseFabricValue>,
+ *     callerIotas?: IotaFactory
+ *   ) => void,
  *   children: () => ReadonlyArray<VatHandle>,
  *   reap: (child: VatHandle) => void,
  *   ended: boolean,
@@ -22,11 +27,13 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  *   end: () => void,
  *   whenEnded: (listener: () => void) => void
  * }} VatHandle
- * The host side of a vat made by a `vats` object (see `FabricVats`). `call`
- * is what `vat.run(...)` does, which is to call the vat's main function
- * with the arguments, data only, and give back its result, data only, or
- * `null` for `void`; it throws what the call raises, as an error of the
- * calling vat, whose `iota`s `callerIotas` makes (by default, the making
+ * The host side of a vat made by a `vats` object (see `FabricVats`). `init`
+ * is what `vat.init(...)` does, once, which is to run the vat's
+ * initialization with the arguments, data only, giving the vat its run
+ * function. `call` is what `vat.run(...)` does, which is to call the run
+ * function with the arguments, data only, and give back its result, data
+ * only, or `null` for `void`; it throws what the call raises, as an error of
+ * the calling vat, whose `iota`s `callerIotas` makes (by default, the making
  * vat's). `children()` gives the vats this vat made, in the order made,
  * ended ones included, until `reap()` drops one. `ended` says whether the
  * vat has ended;
@@ -38,10 +45,11 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 /**
  * A vat, as a value of the vat which made it (see the manual's page on
- * `vats`): a handle on another vat, made by `vats.make(...)`. Its main
- * method is `run`: `vat.run(...)` calls its main function, data in and
- * data out. What the vat holds (its program, its state, its capabilities)
- * is reachable only through such calls. Besides,
+ * `vats`): a handle on another vat, made by `vats.make(...)`, which runs
+ * none of the vat's program. `vat.init(...)` runs its initialization, once;
+ * then `vat.run(...)` calls its run function, data in and data out, as
+ * often as wanted. What the vat holds (its program, its state, its
+ * capabilities) is reachable only through such calls. Besides,
  * the vat's controller (the program holding this handle) can ask whether
  * the vat has ended (`.ended`) and why (`.endReason`), end it (`.end()`),
  * reach the vats it made (`.children`), each a `Vat` of the controller's
@@ -177,7 +185,24 @@ export class FabricVat extends FabricObject {
   }
 
   /**
-   * Applies the model method `run`, `vat.run(...)`: calls the vat's main
+   * Applies the model method `init`, `vat.init(...)`: runs the vat's
+   * initialization with the arguments, once, before any run. It takes any
+   * number of arguments and any keyword arguments, which the vat's init
+   * function checks.
+   *
+   * @param {...*} args The positional arguments, then the keyword arguments
+   *   if the call gives any (a `Map`).
+   * @returns {null} `void`.
+   */
+  ['_model_init'](...args) {
+    const keywords = (args.at(-1) instanceof Map) ? args.pop() : null;
+
+    this.#handle.init(args, keywords, this.#iotaFactory);
+    return null;
+  }
+
+  /**
+   * Applies the model method `run`, `vat.run(...)`: calls the vat's run
    * function with the arguments. It takes any number of
    * arguments (see `BaseFabricValue._prot_variadic()`) and any keyword
    * arguments (see `BaseFabricValue._prot_keywordArgs()`), which the main
@@ -206,6 +231,8 @@ export class FabricVat extends FabricObject {
   static CLASS = FabricClass.define('Vat', -67n);
 
   static {
+    this._prot_variadic('init');
+    this._prot_keywordArgs('init', null);
     this._prot_variadic('run');
     this._prot_keywordArgs('run', null);
     Object.freeze(this);

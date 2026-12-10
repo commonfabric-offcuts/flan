@@ -37,8 +37,17 @@ export class VatHandle {
    */
   #vat;
 
-  /** @type {?FabricFunction} Its main function, or `null` once ended. */
-  #main;
+  /**
+   * @type {?FabricFunction} Its init function, which its initialization
+   * calls, or `null` once called (or once ended).
+   */
+  #init;
+
+  /**
+   * @type {?FabricFunction} Its run function, which each run calls, or
+   * `null` before it is initialized (or once ended).
+   */
+  #main = null;
 
   /**
    * @type {?FabricVats} The vat's own `vats`, which lists the vats it made
@@ -68,15 +77,16 @@ export class VatHandle {
    * Constructs an instance.
    *
    * @param {Vat} vat The vat.
-   * @param {FabricFunction} main Its main function.
+   * @param {FabricFunction} init Its init function, which gives its run
+   *   function.
    * @param {IotaFactory} callerIotas The factory of the making vat's
    *   identities.
    */
-  constructor(vat, main, callerIotas) {
+  constructor(vat, init, callerIotas) {
     const vats = vat.capabilityElseNull(FabricVats.NAME);
 
     this.#vat         = vat;
-    this.#main        = main;
+    this.#init        = init;
     this.#vats        = (vats instanceof FabricVats) ? vats : null;
     this.#callerIotas = callerIotas;
     Object.seal(this);
@@ -89,6 +99,11 @@ export class VatHandle {
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
     return this.#ending !== null;
+  }
+
+  /** @returns {boolean} Whether the vat has been initialized. */
+  get initialized() {
+    return (this.#init === null) && (this.#ending === null);
   }
 
   /**
@@ -159,7 +174,47 @@ export class VatHandle {
   }
 
   /**
-   * Calls the vat's main function.
+   * Initializes the vat: calls its init function, which runs the program's
+   * one-time initialization and gives its run function. Once only: before
+   * any run.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @param {IotaFactory} [callerIotas] The factory of the calling vat's
+   *   identities, whose errors the initialization's errors become.
+   * @throws {*} Thrown if the vat has ended (`VatEnded`), has been
+   *   initialized (`VatAlreadyInitialized`), or its initialization fails,
+   *   in which case the vat ends too (`VatInitFailed`).
+   */
+  init(args, keywords, callerIotas = this.#callerIotas) {
+    if (this.#ending !== null) {
+      throw this.#endedError(callerIotas);
+    } else if (this.#init === null) {
+      throw FlanRuntimeError.ofProblem('VatAlreadyInitialized', {});
+    }
+
+    const init = this.#init;
+
+    this.#init = null;
+
+    try {
+      this.#main = /** @type {FabricFunction} */
+        (this.#invoke(init, args, keywords, callerIotas, false));
+    } catch (e) {
+      // A vat whose initialization did not finish is in no state to run:
+      // it ends, and the error reaches the caller.
+      if (this.#ending === null) {
+        this.#end({ name: 'VatInitFailed', facts: {} });
+      }
+
+      throw e;
+    }
+  }
+
+  /**
+   * Runs the vat: calls its run function, which it has once it is
+   * initialized.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
@@ -172,9 +227,28 @@ export class VatHandle {
   call(args, keywords, callerIotas = this.#callerIotas) {
     if (this.#ending !== null) {
       throw this.#endedError(callerIotas);
+    } else if (this.#main === null) {
+      throw FlanRuntimeError.ofProblem('VatNotInitialized', {});
     }
 
-    const main = /** @type {FabricFunction} */ (this.#main);
+    return this.#invoke(this.#main, args, keywords, callerIotas, true);
+  }
+
+  /**
+   * Calls a function of the vat's program, data in, and data out if asked.
+   *
+   * @param {FabricFunction} func The function.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @param {IotaFactory} callerIotas The factory of the calling vat's
+   *   identities.
+   * @param {boolean} checkResult Whether the result crosses to the caller,
+   *   to be checked as data.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
+   */
+  #invoke(func, args, keywords, callerIotas, checkResult) {
+    const main = func;
 
     for (const arg of args) {
       VatHandle.checkCrossing(arg);
@@ -210,7 +284,7 @@ export class VatHandle {
       state.iotaFactory = iotaFactory;
     }
 
-    if (result !== null) {
+    if (checkResult && (result !== null)) {
       VatHandle.checkCrossing(result);
     }
 
@@ -294,6 +368,7 @@ export class VatHandle {
 
     // Nothing of the vat's program is needed any more.
     this.#vat  = null;
+    this.#init = null;
     this.#main = null;
 
     const listeners = this.#endListeners;

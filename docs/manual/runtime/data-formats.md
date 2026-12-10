@@ -244,19 +244,24 @@ located in it, under that designation (`text` without it), as one in a
 stream's input is located under the stream's name; and the spans of a
 `flanCode` AST carry it as their `path`.
 
-`flanCode`'s `parse` takes two more, which say what the text is a program
-of, as a maker of [vats](./vats.md) needs:
+`flanCode`'s `parse` takes three more, which say what the text is a
+program of, as a maker of [vats](./vats.md) needs:
 
 * `form? :: @program | @topLevel | @expression`: `@program` (without it),
   a program as a `flan` program file is, its body a `Block`; `@topLevel`, a
-  top-level program as `fvi` runs one; or `@expression`, a program whose
-  body is one expression (text of statements is an error).
+  top-level program as `fvi` runs one, which a vat runs as a
+  [state machine](./vats.md#top-level-programs); or `@expression`, a
+  program whose body is one expression (text of statements is an error).
+* `item? :: Symbol`: for `@topLevel` only (with another form, it is an
+  error), the name the value a top-level program runs against is bound
+  under (as `fvi` binds `it`). Without it, the program runs against no
+  value.
 * `prelude? :: String`: import statements, and nothing else, which the
   program is parsed after, as if it began with them; the imports of them it
   uses are the program's own.
 
 ```
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression)).run()'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression)); v.init(); => v.run()'
 2
 ```
 

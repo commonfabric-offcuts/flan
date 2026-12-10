@@ -5,14 +5,15 @@
 # until the controller reaps one (`reap()`).
 # The controller sees the whole tree beneath it, whatever state each vat is
 # in, much as a POSIX process manages its children. (The parent below makes
-# its children in its top level, which, since it declares `main`, runs on its
-# first run.)
+# its children in its top level, which, since it declares `main`, runs when
+# it is initialized.)
 #
 
 tree.flan:
-const parentText = "import { vats, exit } from cap:\nimport dataFormats from core:dataFormats\nconst times = vats.make(dataFormats.flanCode.parse(\"fn main(x) => x * 10\"))\nconst exits = vats.make(dataFormats.flanCode.parse(\"import { exit } from cap:\\nfn main(s) => exit.break(s)\"), cap: { exit: exit })\nfn main() => @ok"
+const parentText = "import { vats, exit } from cap:\nimport dataFormats from core:dataFormats\nconst times = vats.make(dataFormats.flanCode.parse(\"fn main(x) => x * 10\"))\nconst exits = vats.make(dataFormats.flanCode.parse(\"import { exit } from cap:\\nfn main(s) => exit.break(s)\"), cap: { exit: exit })\ntimes.init()\nexits.init()\nfn main() => @ok"
 const parent = vats.make(dataFormats.flanCode.parse(parentText),
   cap: { vats: vats, exit: exit })
+parent.init()
 parent.run()
 --
 

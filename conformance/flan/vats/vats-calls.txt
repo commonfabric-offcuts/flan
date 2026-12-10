@@ -1,14 +1,16 @@
 #
 # `vats.make(program, cap: ...)` makes a vat from a program's AST (as
-# `dataFormats.flanCode.parse` gives one), and running it, `vat.run(...)`,
-# calls its main function: data in, data out. A program which declares
-# `fn main` has that called, its other top-level code run once, on the first
-# run; any other program has its body run by each run, which takes no
+# `dataFormats.flanCode.parse` gives one), and runs none of it.
+# `vat.init(...)` initializes the vat, once; then running it, `vat.run(...)`,
+# calls its run function: data in, data out. A program which declares
+# `fn main` has its other top-level code run by `init`, and `main` called by
+# each run; any other program has its body run by each run, which takes no
 # arguments.
 #
 
 default.flan:
 const v = vats.make(dataFormats.flanCode.parse("=> 1 + 2"))
+v.init()
 => [v.run(), v.run()]
 --
 
@@ -32,6 +34,7 @@ fn main(k) {
 counter.flan:
 const program = dataFormats.flanCode.read(fileSystem.openRead("counterChild.flan"))
 const v = vats.make(program)
+v.init()
 => [v.run(1), v.run(2), v.run(10)]
 --
 
@@ -43,8 +46,8 @@ $ flan --eval "$(cat counter.flan)"
 ]
 --
 
-# The top-level code of a program which declares `main` runs once, on the
-# first run, not when the vat is made.
+# The top-level code of a program which declares `main` runs once, when the
+# vat is initialized, not when it is made.
 
 initChild.flan:
 import { stdout } from cap:
@@ -56,22 +59,26 @@ init.flan:
 const program = dataFormats.flanCode.read(fileSystem.openRead("initChild.flan"))
 const v = vats.make(program, cap: { stdout: stdout })
 stdout.printStr("made\n")
+v.init()
+stdout.printStr("initialized\n")
 => [v.run(1), v.run(2)]
 --
 
 $ flan --eval "$(cat init.flan)"
 made
 init
+initialized
 [
   2,
   4
 ]
 --
 
-# Keyword arguments reach the main function too.
+# Keyword arguments reach `main` too.
 
 keywords.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main(a, k: ?k) => [a, k ?? 0]"))
+v.init()
 => [v.run(1), v.run(1, k: 2)]
 --
 
@@ -92,6 +99,7 @@ $ flan --eval "$(cat keywords.flan)"
 
 defaultArgs.flan:
 const v = vats.make(dataFormats.flanCode.parse("=> 1"))
+v.init()
 => v.run(1)
 --
 
@@ -106,6 +114,7 @@ exit 1
 
 classes.flan:
 const v = vats.make(dataFormats.flanCode.parse("=> 1"))
+v.init()
 => [v.class.name, vats.class.name, v instanceof base.Vat, base.Vats.superclass.name]
 --
 
@@ -127,6 +136,7 @@ import dataFormats from core:dataFormats
 fn main() {
   const v = vats.make(dataFormats.flanCode.parse("=> iota().iota.sequence",
     prelude: "import { iota } from cap:"))
+  v.init()
   return [iota().iota.sequence, iota().iota.sequence, v.run()]
 }
 --
@@ -134,14 +144,15 @@ fn main() {
 nested.flan:
 const inner = dataFormats.flanCode.read(fileSystem.openRead("nestedChild.flan"))
 const v = vats.make(inner, cap: { vats: vats })
+v.init()
 => v.run()
 --
 
 $ flan --eval "$(cat nested.flan)"
 [
+  3,
   4,
-  5,
-  1
+  2
 ]
 --
 
@@ -152,8 +163,12 @@ forms.flan:
 const e = dataFormats.flanCode.parse("1 + 1", form: @expression)
 const p = dataFormats.flanCode.parse("stdout.printStr(\"hi\\n\")",
   prelude: "import { stdout } from cap:")
-vats.make(p, cap: { stdout: stdout }).run()
-=> vats.make(e).run()
+const vp = vats.make(p, cap: { stdout: stdout })
+vp.init()
+vp.run()
+const ve = vats.make(e)
+ve.init()
+=> ve.run()
 --
 
 $ flan --eval "$(cat forms.flan)"
@@ -169,3 +184,70 @@ stderr:
 program:1:1-59: Cannot call an object which has no method `op ()`.
 --
 exit 1
+
+# A vat is initialized before it runs, and once: `run` before `init`, and a
+# second `init`, are errors.
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> 1")); => v.run()'
+--
+stderr:
+program:1:61-67: Cannot run a vat before its initialization: call `init()` first.
+--
+exit 1
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> 1")); v.init(); => try { v.init() } catch (e) { => e.problem }'
+#core.problem.VatAlreadyInitialized@1 {}
+--
+
+# `init`'s arguments: a program which declares `main` may declare `init`
+# too, which `vat.init(...)` calls with its arguments, after the rest of the
+# program's top-level code. Without `init`, `vat.init()` takes none.
+
+initArgsChild.flan:
+let total = 0
+fn init(start, step: ?step) {
+  total = start + (step ?? 0)
+}
+fn main(k) {
+  total += k
+  return total
+}
+--
+
+initArgs.flan:
+const program = dataFormats.flanCode.read(fileSystem.openRead("initArgsChild.flan"))
+const v = vats.make(program)
+v.init(100, step: 5)
+=> [v.run(1), v.run(2)]
+--
+
+$ flan --eval "$(cat initArgs.flan)"
+[
+  106,
+  108
+]
+--
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => 1")); => try { v.init(1) } catch (e) { => e.problem }'
+#core.problem.ArgCount@1 {
+  actual: 1,
+  callee: @function,
+  max: 0,
+  min: 0
+}
+--
+
+# An initialization which raises an error ends the vat (it is in no state to
+# run): the error reaches `init`'s caller, and the vat's end reason is
+# `VatInitFailed`.
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("[1][5]\nfn main() => 1")); => [try { v.init() } catch (e) { => e.problem }, v.ended, v.endReason]'
+[
+  #core.problem.IndexOutOfRange@1 {
+    index: 5,
+    length: 1
+  },
+  true,
+  #core.problem.VatInitFailed@1 {}
+]
+--

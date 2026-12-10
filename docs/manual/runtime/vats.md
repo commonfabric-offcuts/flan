@@ -9,14 +9,16 @@ grants it: [`flan`](../flan-cmd/README.md) does, and `fvi` does not. A
 program which is not granted it cannot make vats.
 
 A vat made this way is one program, fixed when the vat is made. Making it
-evaluates the program's top level once, which gives the vat's **main
-function** and runs none of the program's own code. Running the vat,
-`vat.run(...)`, calls its main function, with data in and data out; the
-state a program keeps between runs lives in its main function's closure,
-inside the vat.
+runs none of the program's code. Initializing it, `vat.init(...)`, once,
+runs the program's initialization, which gives the vat's **run function**.
+Running the vat, `vat.run(...)`, calls its run function, with data in and
+data out; the state a program keeps between runs lives in its run
+function's closure, inside the vat. A vat is initialized before it is run:
+`run` before `init` is an error, as is a second `init`.
 
 ```
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(k) { n += k; return n }"))
+v.init()
 => [v.run(1), v.run(2), v.run(10)]'
 [
   1,
@@ -25,20 +27,65 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn mai
 ]
 ```
 
-## The main function
+## Initialization and the run function
 
-* A program which declares a function `main` at its top level has that
-  called: `vat.run(...)` calls `main` with its arguments (keyword
-  arguments included) and gives its result. The program's other top-level
-  code runs once, on the first run, before `main` is called: it is the
-  program's initialization. A program which declares `main` has no `=>`
-  result of its own.
-* Any other program has its body run by each `vat.run()`, which takes no
-  arguments and gives the body's result.
+What `init` and `run` do depends on the program's kind:
+
+* A program which declares a function `main` at its top level has its
+  other top-level code run by `vat.init()`, and `main` called by each
+  `vat.run(...)`, with its arguments (keyword arguments included), giving
+  its result. If the program also declares a function `init`, then
+  `vat.init(...)` calls it with its arguments (keyword arguments
+  included), after the rest of the top-level code; without one,
+  `vat.init()` takes no arguments. A program which declares `main` has no
+  `=>` result of its own.
+* A top-level program (one parsed with `form: @topLevel`, as `fvi` runs
+  one) runs as a **state machine**: see [below](#top-level-programs).
+* Any other program has nothing for `vat.init()` to do, and has its body
+  run by each `vat.run()`, which takes no arguments and gives the body's
+  result.
 
 A program is made into the form a vat runs by
-[desugaring](../flan/desugaring.md): its body becomes one which evaluates to
-the main function.
+[desugaring](../flan/desugaring.md): its body becomes a function, the
+**init function**, which `vat.init(...)` calls, and which gives the run
+function.
+
+### Top-level programs
+
+A top-level program is a sequence of statements, each of whose values is a
+result, run against a value (bound under the name `item:` gives, when the
+program is parsed) or against none. In a vat, it runs as a state machine,
+one result at a time:
+
+* `vat.run(value)` starts a new run of the program, with `value` bound,
+  and gives the run's first result. A run in progress is dropped.
+* `vat.run()` gives the run's next result.
+* Either gives `void` once the run is exhausted: a statement which produces
+  `void` gives no result, so `void` never stands for one.
+
+The statements run one at a time, in order, as far as the next result
+takes. The emit function, `#ident("emit result")`, gives a result from
+anywhere, such as a nested function or a loop; a run gives its results in
+the order given. A program parsed without `item:` runs against no value:
+it has one run, which the first `vat.run()` starts and the later ones
+continue, and `vat.run(value)` is an error.
+
+An error which a statement raises and does not catch ends the run: the run
+first gives the results it has, then raises the error (catchable, as any
+error of a vat's), and after that is exhausted. The vat lives on, and the
+next `vat.run(value)` starts a new run. `vat.init()` takes no arguments.
+
+```
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, item: @it))
+v.init()
+=> [v.run(5), v.run(), v.run() ?? @done, v.run(7)]'
+[
+  6,
+  50,
+  @done,
+  8
+]
+```
 
 ## Methods
 
@@ -53,12 +100,18 @@ Besides [an object's](./object.md#methods), `vats` has one:
   in it, and an import of a name its `cap:` is not granted are runtime
   errors of the call.
 
-A made vat is an object of the class `Vat`. Its main method is `run`; the
-others are for its **controller**, the program holding it:
+A made vat is an object of the class `Vat`. Its main methods are `init`
+and `run`; the others are for its **controller**, the program holding it:
 
-* `.run(...args :: [...Any]) :: Any | void` -- Calls the vat's main
+* `.init(...args :: [...Any]) :: void` -- Initializes the vat: calls its
+  init function with the arguments (keyword arguments included), as
+  [above](#initialization-and-the-run-function). It is called once, before
+  any `run`; a second call is the error `VatAlreadyInitialized`. An error
+  which the initialization raises reaches the caller, and ends the vat (it
+  is in no state to run), with the problem `VatInitFailed`.
+* `.run(...args :: [...Any]) :: Any | void` -- Calls the vat's run
   function with the arguments (keyword arguments included), and gives its
-  result.
+  result. Before `init`, it is the error `VatNotInitialized`.
 * `.ended :: Boolean` -- Whether the vat has ended.
 * `.endReason :: Pickle | void` -- The problem which ended the vat (see
   [errors](#errors)), or `void` while it has not ended. It is data, so it
@@ -66,8 +119,8 @@ others are for its **controller**, the program holding it:
 * `.end() :: void` -- Ends the vat, if it has not ended, with the problem
   `EndedByController`: no more of its program runs, and it releases what
   it holds, as an ending of any kind does (see [ending](#ending)). Every
-  later run of the vat raises `VatEnded`. On a vat which has ended, it
-  does nothing, and the end reason stays what it was.
+  later call of `init` or `run` raises `VatEnded`. On a vat which has
+  ended, it does nothing, and the end reason stays what it was.
 * `.children :: [...Vat]` -- The vats this vat made, in the order made,
   ended ones included, each a `Vat` of the controller's own (the same
   object for a child each time), as callable and controllable as this one.
@@ -84,6 +137,7 @@ others are for its **controller**, the program holding it:
 
 ```
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
+v.init()
 const before = [v.ended, v.run(5)]
 v.end()
 => [before, v.ended, v.endReason]'
@@ -119,7 +173,7 @@ record holding an object, is a runtime error:
 ## What crosses
 
 Only data crosses between vats, in both directions: the arguments of a
-call, and its result. A value which is an object or an `iota`, or holds one
+call (of `init` or `run`), and its result. A value which is an object or an `iota`, or holds one
 at any depth, is a runtime error of the call, ``Cannot pass an object of class
 `OutputStream` between vats: only data crosses.``, which ends the call and
 not the vat. An object or `iota` of one vat means nothing in another.
@@ -129,7 +183,8 @@ not the vat. An object or `iota` of one vat means nothing in another.
 * An error which the vat's program raises and does not catch ends the call:
   it is made again as an `Error` of the calling vat, of the same problem
   and stack (and cause), which the calling program can catch. The vat lives
-  on.
+  on, unless the call was `init`: a vat whose initialization did not
+  complete ends, with the problem `VatInitFailed`.
 * The vat itself **ends** when its program calls `exit`, raises an error
   which [ends the run](../flan/errors.md#errors-which-end-the-run) (one past
   the implementation's limits, say), or meets a failure of the engine (such
@@ -167,8 +222,8 @@ erroring vat ends, and whatever has it observes that.
 
 ## Runs are synchronous
 
-`vat.run(...)` runs the vat's program to the run's end before it returns,
-in the same thread of control as its caller. Later, calls between vats are
+`vat.init(...)` and `vat.run(...)` run the vat's program to the call's
+end before they return, in the same thread of control as their caller. Later, calls between vats are
 to be eventual sends, giving promises, as in E; a synchronous run is the
 first step there.
 

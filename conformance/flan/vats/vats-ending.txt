@@ -7,6 +7,7 @@
 
 running.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
+v.init()
 => [v.ended, v.endReason ?? @none, v.run(5)]
 --
 
@@ -23,6 +24,7 @@ $ flan --eval "$(cat running.flan)"
 
 end.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
+v.init()
 v.end()
 v.end()
 const call = try { => v.run(1) } catch (e) { => [errors.messageOf(e), e.cause.problem] }
@@ -47,8 +49,11 @@ reasons.flan:
 const exits = vats.make(
   dataFormats.flanCode.parse("import { exit } from cap:\nfn main(s) => exit.break(s)"),
   cap: { exit: exit })
+exits.init()
 const limit  = vats.make(dataFormats.flanCode.parse("fn main() => 1 << 600000"))
+limit.init()
 const engine = vats.make(dataFormats.flanCode.parse("fn main() => (fn f(n) => f(n + 1))(0)"))
+engine.init()
 try { exits.run(3) } catch { }
 try { limit.run() } catch { }
 try { engine.run() } catch { }
@@ -74,7 +79,9 @@ $ flan --eval "$(cat reasons.flan)"
 
 crossing.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main() => 1"))
+v.init()
 const echo = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
+echo.init()
 v.end()
 => echo.run(v.endReason)
 --
