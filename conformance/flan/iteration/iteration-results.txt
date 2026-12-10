@@ -63,11 +63,11 @@ $ fvi --no-read --write-format=compact 'let got = []; [@x].forEach(fn (...args) 
 # next element.
 #
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { [1, 2, 3].forEach(fn (i, v) { if (v == 3) { break out => void }; n = n + v }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { [1, 2, 3].forEach(fn (i, v) { if (v == 3) { break out => ?void }; n = n + v }) }; n'
 3
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; let rounds = 0; while (rounds < 2) { rounds = rounds + 1; block round { [1, 2, 3].forEach(fn (i, v) { if (v == 2) { break round => void }; n = n + v }) } }; [n, rounds]'
+$ fvi --no-read --write-format=compact 'let n = 0; let rounds = 0; while (rounds < 2) { rounds = rounds + 1; block round { [1, 2, 3].forEach(fn (i, v) { if (v == 2) { break round => ?void }; n = n + v }) } }; [n, rounds]'
 [2,2]
 --
 

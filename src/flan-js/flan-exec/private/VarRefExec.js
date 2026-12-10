@@ -37,6 +37,11 @@ export class VarRefExec {
     Object.freeze(this);
   }
 
+  /** @returns {string} The name referred to. */
+  get name() {
+    return this.#name;
+  }
+
   /**
    * @returns {?FlanSpan} The span an error about this reference carries, or
    * `null` if it has none.

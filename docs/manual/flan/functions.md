@@ -165,14 +165,15 @@ runtime error, located at the call.
 A **`return`** ends a call of the innermost function around it at once:
 `return` alone with `void`, <code>return <i>expression</i></code> with the
 expression's value, and <code>return ?<i>operand</i></code> with the operand's
-value, or `void` where it produces `void`. Its value follows it as a `break`'s
-does (see [`while`](./blocks.md#while)), so a `return` followed by a line break
-returns `void`,
-as in JS. A `return` refers to the innermost function written around it,
-never to one which only calls the function it is in; with no function
-around it, it is a syntax error. A function whose body uses `return` makes
-the breaker `return` invokes (taking the next sequence number) on each
-call; one whose body does not makes none.
+value, or `void` where it produces `void`. A value which produces `void` is an
+error, as for any argument: `return void` is one, like `return f()` where `f`
+gives no value (`return ?void` is legal, and says what `return` alone says).
+Its value follows it as a `break`'s does (see [`while`](./blocks.md#while)), so
+a `return` followed by a line break returns `void`, as in JS. A `return` refers
+to the innermost function written around it, never to one which only calls the
+function it is in; with no function around it, it is a syntax error. A function
+whose body uses `return` makes the breaker `return` invokes (taking the next
+sequence number) on each call; one whose body does not makes none.
 
 ```
 $ flan --eval 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }

@@ -218,22 +218,29 @@ describe('while', () => {
     expect(run('while (true) { break 3 }')).toBe(3n);
   });
 
-  test('produces `void` from `break void`, which passes no argument', () => {
-    expect(run('while (true) { break void }')).toBeNull();
+  test('produces `void` from `break` and `break ?void` (no argument)', () => {
+    expect(run('while (true) { break }')).toBeNull();
+    expect(run('while (true) { break ?void }')).toBeNull();
     expect(run('while (true) { break void ?? 4 }')).toBe(4n);
 
     const node = /** @type {*} */ (FlanParser.parseExpression(
-      'while (true) { break void }')).statements[0].expr.statements[0].then
+      'while (true) { break ?void }')).statements[0].expr.statements[0].then
       .statements[0];
 
     expect(node.args).toEqual([]);
+  });
+
+  test('rejects `break void`, whose value produces `void`', () => {
+    expect(() => run('while (true) { break void }')).toThrow(
+      'Cannot use an expression which produces `void` as the value of a '
+        + '`break` or `return`.');
   });
 
   test('evaluates the block again after `continue`', () => {
     const { printed, sink } = makeSink();
 
     run('block done { while (true) { stdout.printStr("x"); '
-      + 'break done => void; continue } }', sink);
+      + 'break done => ?void; continue } }', sink);
     expect(printed).toEqual(['x']);
   });
 

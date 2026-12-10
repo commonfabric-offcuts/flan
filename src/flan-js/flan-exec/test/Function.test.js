@@ -370,8 +370,11 @@ describe('Function', () => {
 
       test('alone or with `void`, gives `void`', () => {
         expect(evaluate('(fn () { return })()')).toBeNull();
-        expect(evaluate('(fn () { return void })()')).toBeNull();
+        expect(evaluate('(fn () { return ?void })()')).toBeNull();
         expect(evaluate('(fn () { return void ?? 5 })()').value).toBe(5n);
+        expect(() => evaluate('(fn () { return void })()')).toThrow(
+          'Cannot use an expression which produces `void` as the value of a '
+            + '`break` or `return`.');
       });
 
       test('wraps the body only when it uses `return`', () => {

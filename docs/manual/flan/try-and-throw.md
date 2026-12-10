@@ -161,7 +161,8 @@ The syntax errors of `try` and `throw`, each with where it is located. See
 * ``Cannot use a `try` as an operand without parentheses.``; ``Cannot use a
   `throw` as an operand without parentheses.`` -- As for an `if`, above.
 * ``A `throw` must be followed by what it throws.`` -- A `throw` followed by
-  what ends it, or by `void`. Located at the `throw`.
+  what ends it. Located at the `throw`. (A `throw void` is the runtime error
+  for a problem which produces `void`.)
 * ``A braced `throw` must begin with its problem.`` -- A braced
   [`throw`](#errors-as-values-try-and-throw), `throw { ... }`,
   which is empty, or whose first item is a keyword argument, a spread, or a

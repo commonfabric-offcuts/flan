@@ -118,9 +118,9 @@ exit 1
 $ fvi --no-read 'throw void'
 --
 stderr:
-program:1:1: A `throw` must be followed by what it throws.
+program:1:7-10: Cannot use an expression which produces `void` as the problem of a `throw`.
 --
-exit 2
+exit 1
 
 $ fvi --no-read 'throw { #a@1(1), cause: 5 }'
 --

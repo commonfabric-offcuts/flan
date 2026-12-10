@@ -110,9 +110,9 @@ describe('a block with a breaker', () => {
       expect(node.result).toBeInstanceOf(Literal);
     });
 
-    test('`break <name> => void` is a call of `break` with no argument', () => {
+    test('`break <name> => ?void` calls `break` with no argument', () => {
       const node = /** @type {Call} */ (/** @type {*} */ (
-        FlanParser.parseExpression('block k { break k => void }'))
+        FlanParser.parseExpression('block k { break k => ?void }'))
         .statements[0]);
 
       expect(node).toBeInstanceOf(Call);
@@ -146,7 +146,7 @@ describe('a block with a breaker', () => {
         () => FlanParser.parseExpression('block k { break k }'),
         FlanSyntaxError))
         .toBe('1:11: Cannot use `break` outside a loop; to break the block '
-          + '`k`, write `break k => <value>` or `break k => void`.');
+          + '`k`, write `break k => <value>` or `break k => ?void`.');
 
       const node = /** @type {*} */ (FlanParser.parseExpression(
         'while (true) { break k }')).statements[0].expr.statements[0].then
@@ -207,8 +207,8 @@ describe('a block with a breaker', () => {
       expect(valueCount('block k { break k => if (true) { => 1 } }'))
         .toBe(1);
       expect(valueCount('block k { break k => void ?? 1 }')).toBe(1);
-      expect(valueCount('block k { break k => void; 1 }')).toBe(0);
-      expect(valueCount('block k {\n  break k => void\n  1\n}')).toBe(0);
+      expect(valueCount('block k { break k => ?void; 1 }')).toBe(0);
+      expect(valueCount('block k {\n  break k => ?void\n  1\n}')).toBe(0);
     });
 
     test('`escape` and `escaper` are not reserved; `breaker` is', () => {
@@ -259,7 +259,7 @@ describe('a block with a breaker', () => {
 
     test('produces the escaped value, or `void`', () => {
       expect(run('block k { break k => 2; => 3 }')).toBe(2n);
-      expect(run('block k { break k => void; => 3 }')).toBeNull();
+      expect(run('block k { break k => ?void; => 3 }')).toBeNull();
     });
 
     test('breaks from nested forms and to an outer block', () => {

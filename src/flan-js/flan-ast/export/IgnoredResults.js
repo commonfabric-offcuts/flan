@@ -80,7 +80,7 @@ import { Loop } from '#x/Loop';
  * .break(...)` refers to the innermost block which binds the breaker
  * `break <name>` around it, in the text, through any functions between them,
  * unless a declaration, a parameter, or an import of that name is nearer.
- * A call with no argument (`break`, `continue`, `break <name> => void`)
+ * A call with no argument (`break`, `continue`, `break <name> => ?void`)
  * states no result.
  */
 export class IgnoredResults {

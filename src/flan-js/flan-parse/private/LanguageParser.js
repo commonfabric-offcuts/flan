@@ -2445,8 +2445,9 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of a named `break`, after the word `break`, per the
    * manual's Flan page: the name and its `=>` (which {@link
-   * #namedBreakAhead} has found to follow), then the value it gives, or
-   * `void` for none (see {@link #breakValueAfter}). The invocation is a call
+   * #namedBreakAhead} has found to follow), then the value it gives: an
+   * expression, which must produce a value, or one operand marked with `?`
+   * (see {@link #parseMarkedValue}). The invocation is a call
    * of the method `break` of the breaker bound under `break <name>`, and is
    * marked as standing bare, which parentheses around it undo (see
    * {@link #bareForms}).
@@ -2473,9 +2474,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#nesting++;
 
-    if (this.#voidAhead()) {
-      value = null;
-    } else if (this._prot_peek().isPunctuation('?')) {
+    if (this._prot_peek().isPunctuation('?')) {
       value = this.#parseMarkedValue(inList, closer, commaEnds);
     } else {
       value = this.expressionOf(
@@ -2532,47 +2531,10 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Indicates whether the word `void` follows, alone as the value of an
-   * escaping form (`break void`, `break <name> => void`, `return void`):
-   * followed by the end of the text, a line break where one ends a
-   * statement, or `;`, `}`, `)`, `]`, `,`, or `:`. Then it is consumed, and
-   * the form gives `void`. A `void` which begins a larger expression
-   * (`void ?? 1`) is not consumed.
-   *
-   * @returns {boolean} `true` iff the `void` was consumed.
-   */
-  #voidAhead() {
-    const first = this._prot_peek();
-
-    if ((first.kind !== 'word') || (first.text !== LanguageParser.#VOID_WORD)) {
-      return false;
-    }
-
-    const mark   = this._prot_mark();
-    let   isVoid = false;
-
-    try {
-      this._prot_next();
-
-      const next = this._prot_peek();
-
-      isVoid = (next.kind === 'end')
-        || LanguageParser.#VALUE_ENDERS.some((p) => next.isPunctuation(p));
-    } finally {
-      if (!isVoid) {
-        mark.reset();
-      }
-    }
-
-    return isVoid;
-  }
-
-  /**
    * Parses the value an unnamed escaping form gives (`break <value>`,
    * `return <value>`), if one follows: none if what follows ends the form
    * (the end of the text, a line break where one ends a statement, or `;`,
-   * `}`, `)`, `]`, `,`, or `:`) or is `void` alone (see
-   * {@link #voidAhead}), one operand marked with `?` (see
+   * `}`, `)`, `]`, `,`, or `:`), one operand marked with `?` (see
    * {@link #parseMarkedResult}), which gives the value it produces or none
    * if it produces `void`, and otherwise a whole expression. A `=>` there is
    * a syntax error, the value following the keyword directly.
@@ -2596,8 +2558,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FlanSyntaxError.escapeValueArrow(form, next.location);
-    } else if (!marked
-        && (LanguageParser.#endsEscapeForm(next) || this.#voidAhead())) {
+    } else if (!marked && LanguageParser.#endsEscapeForm(next)) {
       return null;
     }
 
@@ -2614,16 +2575,27 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the value of an escaping form marked with a prefix `?`, starting
-   * at the `?` (see {@link #parseMarkedResult}), as an optional item.
+   * at the `?` (see {@link #parseMarkedResult}), as an optional item; or
+   * none, for the expression `void` (`?void`), which never produces one.
    *
    * @param {boolean} inList Whether the form is in a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {OptItem} The item, with the span from its `?`.
+   * @returns {?OptItem} The item, with the span from its `?`, or `null` for
+   *   none.
    */
   #parseMarkedValue(inList, closer, commaEnds) {
     const mark = this._prot_next();
     const node = this.#parseMarkedResult(inList, closer, commaEnds);
+
+    // `?void` (or `?(void)`): the operand is the expression `void`, the empty
+    // block, which never produces a value, so the form gives none, as
+    // written without one.
+    if ((node.kind === 'block') && (node.statements.length === 0)
+        && (node.result === null) && (node.breaker === null)
+        && (node.vars.length === 0) && (node.funcs.length === 0)) {
+      return null;
+    }
 
     return new OptItem(node, this.#spanOf(mark.position));
   }
@@ -4240,7 +4212,7 @@ export class LanguageParser extends LanguageValueParser {
           : this.#keywordsNodeOf(keywords, span),
         span);
     } else {
-      if (LanguageParser.#endsEscapeForm(next) || this.#voidAhead()) {
+      if (LanguageParser.#endsEscapeForm(next)) {
         throw FlanSyntaxError.throwNoValue(keyword.location);
       }
 

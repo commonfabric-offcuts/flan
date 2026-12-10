@@ -55,21 +55,21 @@ exit 2
 $ fvi --no-read 'block k { break k }'
 --
 stderr:
-program:1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => void`.
+program:1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => ?void`.
 --
 exit 2
 
 $ fvi --no-read 'block k { block j { fn () { break k } } }'
 --
 stderr:
-program:1:29: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => void`.
+program:1:29: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => ?void`.
 --
 exit 2
 
 $ fvi --no-read 'block k { break (k) }'
 --
 stderr:
-program:1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => void`.
+program:1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k => <value>` or `break k => ?void`.
 --
 exit 2
 

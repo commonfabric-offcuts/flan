@@ -1,0 +1,77 @@
+#
+# `void` after `return`, a loop's `break`, and a named `break` is an
+# ordinary expression, which produces `void`: as an escape's value it is an
+# error, unless marked with `?` (`?void` gives no value, as the form alone
+# does), and it may begin a larger expression.
+#
+
+#
+# An escape whose value is `void` is a runtime error, located at the value.
+#
+
+$ flan --eval 'fn f() { return void }; => f()'
+--
+stderr:
+program:1:17-20: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+--
+exit 1
+
+$ flan --eval 'while (true) { break void }'
+--
+stderr:
+program:1:22-25: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+--
+exit 1
+
+$ flan --eval 'block k { break k => void }'
+--
+stderr:
+program:1:22-25: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+--
+exit 1
+
+$ flan --eval 'fn f() { return (void) }; => f()'
+--
+stderr:
+program:1:18-21: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+--
+exit 1
+
+#
+# Marked with `?`, `void` gives no value, as the form alone does.
+#
+
+$ flan --eval 'fn f() { return ?void }; fn g() { return }; => [f()?, g()?]'
+[
+  false,
+  false
+]
+--
+
+$ flan --eval '=> [(while (true) { break ?void })?, (block k { break k => ?void })?]'
+[
+  false,
+  false
+]
+--
+
+#
+# `?void` gives no value statically, so a named block whose value is not
+# used may be broken with it.
+#
+
+$ flan --eval 'block k { break k => ?void }; => 3'
+3
+--
+
+#
+# `void` may begin a larger expression.
+#
+
+$ flan --eval 'fn f() { return void ?? 1 }; => [f(), (while (true) { break void ?? 2 }), (block k { break k => void ?? 3 })]'
+[
+  1,
+  2,
+  3
+]
+--

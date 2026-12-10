@@ -33,7 +33,7 @@ $ fvi --no-read --write-format=compact 'let calls = 0; "".forEach(fn (i, c) { ca
 # Escapes pass through, as with arrays.
 #
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".forEach(fn (i, c) { if (c == "c") { break out => void }; n = n + 1 }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".forEach(fn (i, c) { if (c == "c") { break out => ?void }; n = n + 1 }) }; n'
 2
 --
 

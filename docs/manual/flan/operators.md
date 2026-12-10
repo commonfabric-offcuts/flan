@@ -116,9 +116,10 @@ about; a `?` *before* a name marks one that may be `void`, as an
   of a line is the test, since a conditional is on one line.
 * `??` is one token, so the test of a test is written `(a?)?` or `a? ?`,
   and `a??` is the start of a `void` wrangler.
-* As an array element or a record entry's value, the word `void` alone is
-  a hole or an absent entry, which the literal's syntax reads first, so the
-  test of `void` there is written `(void)?`: `[(void)?]` is `[false]`.
+* As a record entry's value, the word `void` alone is an absent entry,
+  which the literal's syntax reads first, so the test of `void` there is
+  written `(void)?`: `{ a: (void)? }` is `{ a: false }`. As an array
+  element, `void` is an ordinary expression: `[void?]` is `[false]`.
 
 ```
 $ fvi --no-read --write-format=compact '[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]

@@ -72,7 +72,7 @@ describe('a stated result which is used is not an error', () => {
     ${'a named block as a result'}                | ${() => program('=> block k { break k => 1 }')}
     ${'a `while` as a result'}                    | ${() => program('=> while (c) { break 1 }')}
     ${'a valueless `break` and `continue`'}       | ${() => program('while (c) { continue; break }\n=> 3')}
-    ${'`break k => void`'}                        | ${() => program('block k { break k => void }\n=> 3')}
+    ${'`break k => ?void`'}                       | ${() => program('block k { break k => ?void }\n=> 3')}
     ${'a `return` in an `if` statement'}          | ${() => program('fn f() { if (c) { return 1 }; return 2 }\n=> f()')}
     ${'a top-level program\'s statements'}        | ${() => topLevel('if (c) { => 1 }\nblock k { break k => 2 }\nwhile (c) { break 3 }')}
     ${'a lone `--eval` expression'}               | ${() => evalProg('if (c) { => 1 } else { => 2 }')}

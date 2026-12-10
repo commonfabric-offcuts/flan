@@ -1,7 +1,7 @@
 #
 # Named `break`: `block <name> { ... }` makes a new breaker, binds it for
 # its block under the name `break <name>`, and evaluates the block.
-# `break <name> => <expr>` (or `break <name> => void`, for `void`) ends
+# `break <name> => <expr>` (or `break <name> => ?void`, for `void`) ends
 # the block at once, the block producing that value or `void`; otherwise
 # the block produces what it would anyway.
 #
@@ -10,7 +10,7 @@
 # Breaking with a value, with `void`, and not breaking.
 #
 
-$ fvi --no-read --write-format=compact 'block k { break k => 1; => 2 }; block k { break k => void; => 2 }; block k { => 3 }; block k {}'
+$ fvi --no-read --write-format=compact 'block k { break k => 1; => 2 }; block k { break k => ?void; => 2 }; block k { => 3 }; block k {}'
 1
 3
 --
@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact 'block k { break k => 1; => 2 }; block k 
 # What comes after the `break` is not evaluated.
 #
 
-$ flan --eval 'block k { stdout.printStr("a\n"); break k => void; stdout.printStr("b\n") }'
+$ flan --eval 'block k { stdout.printStr("a\n"); break k => ?void; stdout.printStr("b\n") }'
 a
 --
 
@@ -148,7 +148,7 @@ $ fvi --no-read --write-format=compact 'block k { break k => false ? 1 : 2 }'
 # the value.
 #
 
-$ fvi --no-read --write-format=compact '[(block k { break k => void; => 1 }) ?? @none, (block k { [(break k => void), 1] }) ?? @none]'
+$ fvi --no-read --write-format=compact '[(block k { break k => ?void; => 1 }) ?? @none, (block k { [(break k => ?void), 1] }) ?? @none]'
 [@none,@none]
 --
 
@@ -157,7 +157,7 @@ import { stdout } from cap:
 import { debug } from core:dataFormats
 
 debug.write(stdout, (block k {
-  break k => void
+  break k => ?void
   5
 }) ?? @none)
 --

@@ -82,10 +82,10 @@ program:1:11: Cannot `break k` with a value out of `block k`, whose value is not
 exit 1
 
 #
-# `break k => void` states no result, so a named `block` statement may use it.
+# `break k => ?void` states no result, so a named `block` statement may use it.
 #
 
-$ flan --eval 'block k { break k => void }; => 3'
+$ flan --eval 'block k { break k => ?void }; => 3'
 3
 --
 

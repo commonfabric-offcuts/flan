@@ -90,7 +90,7 @@ export class LocalBreakExec {
 
       if (value === null) {
         throw FlanRuntimeError.withSpan(
-          FlanRuntimeError.voidFor(MethodCaller.argUseOf('break')),
+          FlanRuntimeError.voidFor(MethodCaller.escapeValueUse()),
           arg.span);
       }
 

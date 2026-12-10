@@ -50,7 +50,7 @@ $ fvi --no-read --write-format=compact 'fn f(n) { let i = 0; while (i < 5) { if 
 $ fvi --no-read 'fn f(xs) { return xs.locate(9) }; f([1])'
 --
 stderr:
-program:1:19-30: Cannot use an expression which produces `void` as a method argument.
+program:1:19-30: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 

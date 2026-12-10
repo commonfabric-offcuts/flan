@@ -380,6 +380,18 @@ export class MethodCaller {
   }
 
   /**
+   * Gets what the value of an escape (`break <value>`, `return <value>`, or
+   * `break <name> => <value>`, each a call of a breaker's `break`) is for,
+   * as the error for one which produces `void` says. For an error being made
+   * only.
+   *
+   * @returns {string} What the value is for.
+   */
+  static escapeValueUse() {
+    return 'the value of a `break` or `return`';
+  }
+
+  /**
    * Gets what a call's arguments, as one value, are for, as the error for
    * their expression producing `void` says (`the arguments of a method
    * call`, `the keyword arguments of a call`). For an error being made only.

@@ -1,9 +1,11 @@
 import { FlanRuntimeError } from '@this/error';
+import { Block } from '@this/flan-ast';
 
 import { Evaluation } from '#p/Evaluation';
 import { Frames } from '#p/Frames';
 import { LiteralExec } from '#p/LiteralExec';
 import { MethodCaller } from '#p/MethodCaller';
+import { VarRefExec } from '#p/VarRefExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -150,9 +152,7 @@ export class CallExec {
 
           if (value === null) {
             throw FlanRuntimeError.withSpan(
-              FlanRuntimeError.voidFor(
-                MethodCaller.argUseOf(this.#caller.name)),
-              arg.span);
+              FlanRuntimeError.voidFor(this.#argUse()), arg.span);
           }
 
           values.push(value);
@@ -175,6 +175,25 @@ export class CallExec {
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#spanFor(e));
     }
+  }
+
+  /**
+   * Gets what an argument of this call is for, as the error for one which
+   * produces `void` says: as {@link MethodCaller#argUseOf} has it, except
+   * that a call of a breaker's `break` through the breaker's name (as an
+   * escape is written, `return <value>` and the like) is an escape's value.
+   * For an error being made only.
+   *
+   * @returns {string} What the argument is for.
+   */
+  #argUse() {
+    const name   = this.#caller.name;
+    const target = this.#target;
+
+    return ((name === Block.BREAK_METHOD) && (target instanceof VarRefExec)
+        && target.name.startsWith(Block.breakerNameOf('')))
+      ? MethodCaller.escapeValueUse()
+      : MethodCaller.argUseOf(name);
   }
 
   /**

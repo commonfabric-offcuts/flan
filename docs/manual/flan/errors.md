@@ -2113,12 +2113,13 @@ call` (or of `a method call`, `a bracket form`, `a call`); `a method argument`,
 `a call argument`, `a bracket key`, `a keyword argument` (a plain one, `k: e`);
 `the arguments of a call` (or of `a method call`, and so on: those of a call
 with an argument spread); ``the value of a `const` ``, ``the value of a `let`
-``, and `the value of an assignment`; `an if test`; and, from the library's
-`evaluate()`, `a result`. (The operands of a comparison operator, a pickle's tag
-and payload, an array literal's elements, spreads' operands, and hole counts,
-and a record literal's computed keys and values and spreads' operands are method
-arguments: see [`intrinsics`](../runtime/intrinsics.md),
-[arrays](./ast.md#arrays), and [records](./ast.md#records).)
+``, and `the value of an assignment`; ``the value of a `break` or `return` ``;
+`an if test`; and, from the library's `evaluate()`, `a result`. (The operands of
+a comparison operator, a pickle's tag and payload, an array literal's elements,
+spreads' operands, and hole counts, and a record literal's computed keys and
+values and spreads' operands are method arguments: see
+[`intrinsics`](../runtime/intrinsics.md), [arrays](./ast.md#arrays), and
+[records](./ast.md#records).)
 
 #### WidthUnknown
 

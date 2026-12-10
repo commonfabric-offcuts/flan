@@ -167,7 +167,7 @@ with a value or with none; a **named `break`** ends it:
 <pre>
 block <i>name</i> { ... }
 break <i>name</i> => <i>expression</i>
-break <i>name</i> => void
+break <i>name</i> => ?void
 </pre>
 
 A `block` makes a new breaker, an object of class `Breaker` (see
@@ -175,10 +175,11 @@ A `block` makes a new breaker, an object of class `Breaker` (see
 block. While the block is being evaluated, <code>break <i>name</i> =>
 <i>expression</i></code> ends it at once with the expression's value, which must
 be a value: an expression which produces none there is an error, as for any
-argument; and <code>break <i>name</i> => void</code> ends it with `void`. A
-value marked with a `?`, <code>break <i>name</i> => ?<i>operand</i></code>, ends
-it with the operand's value, or with `void` where the operand produces `void`,
-and is in a position which [accepts `void`](./evaluation.md#producing-void). If
+argument, `void` itself included. A value marked with a `?`, <code>break
+<i>name</i> => ?<i>operand</i></code>, ends it with the operand's value, or
+with `void` where the operand produces `void`, and is in a position which
+[accepts `void`](./evaluation.md#producing-void); so <code>break <i>name</i>
+=> ?void</code> ends it with `void`. If
 neither is evaluated, the `block` produces what its block produces. A `break`
 ends whatever is being evaluated inside the block, however deeply: the rest of
 an array, a call's other arguments, an `if`, a `while`, an inner `block` (a
@@ -191,11 +192,9 @@ so `break k` alone ends a loop with the value of `k`. A named `break` needs
 no loop around it. The value after the `=>` is a whole expression, a `?:`
 included, and a keyword form without parentheses; a `{` there begins a
 record or a block expression (`break k => { a: 1 }` breaks with the
-record). The word `void` alone there
-(followed by the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
-where a line break ends a statement, a line break) means no argument (the
-`break` gives `void`), rather than an argument which produces `void`; a
-`void` which begins a larger expression (`void ?? 1`) is part of the value.
+record). `void` there is an ordinary expression: `break k => void` is an
+error, as any value which produces `void` is, and `break k => void ?? 1`
+breaks with `1`.
 
 **Breakers.** A <code>break <i>name</i></code> is a call of the method `break`
 of the block's breaker, which is bound under the name <code>break
@@ -242,15 +241,14 @@ as long as a condition is `true`:
 while (<i>condition</i>) <i>block</i>
 break
 break <i>expression</i>
-break void
 continue
 </pre>
 
 Before each time round, it evaluates the condition, which must produce a
 `boolean`, as an `if`'s test must: if it is `true`, the block is evaluated,
 and then the condition again; if it is `false`, the `while` ends, and
-produces `void`. Inside the block (and the condition), `break` (or
-`break void`) ends the `while` at once, with `void`, and
+produces `void`. Inside the block (and the condition), `break` ends the
+`while` at once, with `void`, and
 <code>break <i>expression</i></code> ends it with the expression's value (which
 must be a value, as with a named `break`), and <code>break
 ?<i>operand</i></code> with the operand's value or `void`, as with a named
@@ -265,8 +263,9 @@ end it or go round it again (to end something from inside a function, name a
 encloses it in this function.`` when a `while` encloses the function), and
 so is a value after `continue`. A `break`'s value follows the word directly, a
 whole expression, a `?:` included, and a keyword form without parentheses,
-and `void` alone there means no argument, as after a named `break`'s `=>` (see
-[named blocks](#named-blocks-and-break)). What ends the `break` ends it with
+and `void` there is an ordinary expression, as after a named `break`'s `=>`
+(see [named blocks](#named-blocks-and-break)). What ends the `break` ends it
+with
 `void`: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
 where a line break ends a statement, a line break. So, as in JS, a `break`
 followed by a line break breaks with `void`, and the next line is a statement of
@@ -394,7 +393,7 @@ The syntax errors of blocks and control flow, each with where it is located. See
   just the name of a [`block`](#named-blocks-and-break) around
   it (parentheses around the name aside), the message instead ends ``; to
   break the block `<name>`, write `break <name> => <value>` or `break <name>
-  => void`.`` Found once the whole text is parsed, so a syntax error later
+  => ?void`.`` Found once the whole text is parsed, so a syntax error later
   in the text is reported first.
 * ``Cannot use `<word>` here: no loop encloses it in this function.`` -- A
   `break` (not a named one) or `continue` (_word_) in a function with no

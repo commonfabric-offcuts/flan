@@ -82,10 +82,10 @@ operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
                  | sum | bitwise | coercion | instanceTest
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
 namedBlock     ::= "block" identifier block
-namedBreak     ::= "break" identifier "=>" (result | "void")
+namedBreak     ::= "break" identifier "=>" result
 whileExpr      ::= "while" "(" expression ")" block
-loopCall       ::= "break" (result | "void")? | "continue"
-                 | "return" (result | "void")?
+loopCall       ::= "break" result? | "continue"
+                 | "return" result?
 functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" result)
 tryExpr        ::= "try" block ("catch" ("(" identifier ")")? block)?
                    ("finally" block)?
@@ -288,10 +288,9 @@ before them. Each keyword form (those four, a `namedBreak`, and a
 a `primary`. A `break` followed by an `identifier` and a `=>` is a
 `namedBreak`, and otherwise a `loopCall`. A `loopCall`'s `expression`
 follows the word directly; a line break that ends a statement, or a `;`,
-`}`, `)`, `]`, `,`, or `:` there, ends the form with none. A `"void"` (in a
-`namedBreak` or a `loopCall`) is the word `void` followed by what would end
-the form, and means no argument (the form gives `void`); a `void` followed
-by anything else begins an `expression`. The `identifier` after `block`, a
+`}`, `)`, `]`, `,`, or `:` there, ends the form with none. The word `void`
+there is an ordinary `expression`, which produces `void` (an error as a
+value, unless marked with `?`). The `identifier` after `block`, a
 `namedBreak`'s `break`, or `breaker` is not a reserved word. A `loopCall`
 that is a `break` or `continue` is inside a `whileExpr`'s condition or
 block (a `functionExpr` in between included), one that is a `return` is

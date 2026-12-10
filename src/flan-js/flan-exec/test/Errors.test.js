@@ -374,7 +374,7 @@ describe('evaluation', () => {
       .value).toBe(1n);
     expect(run('let n = 0\ntry { n = 1 } finally { n += 10 }\n=> n').value)
       .toBe(11n);
-    expect(run('let n = 0\nblock k { try { break k => void } finally '
+    expect(run('let n = 0\nblock k { try { break k => ?void } finally '
       + '{ n += 10 } }\n=> n').value).toBe(10n);
     expect(run('let n = 0\ntry { try { throw #a@1(1) } finally { n += 10 } } '
       + 'catch { n += 1 }\n=> n').value).toBe(11n);

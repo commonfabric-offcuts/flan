@@ -1015,7 +1015,7 @@ methods and intrinsics each form calls.
   the expression. If the body uses `return` (not counting the bodies of
   functions inside it), the `expr` is instead a `Block` whose `breaker` is
   `break return`, with no statements, and whose `result` is the block or
-  expression; `return` (or `return void`) and <code>return
+  expression; `return` (or `return ?void`) and <code>return
   <i>expression</i></code> are `Call`s of `break` on the `VarRef` of `break
   return`, with no argument or with the expression as its one argument. A body
   which does not use `return` has no such `Block`. A function statement is the
@@ -1120,9 +1120,9 @@ methods and intrinsics each form calls.
   The `while`'s value is the outer `Block`'s, which only a `break` gives,
   and the value of its block is never used.
 
-  `break` (or `break void`), <code>break <i>expression</i></code>, and
-  `continue` are the `Call`s that `break break => void`, <code>break break =>
-  <i>expression</i></code>, and `break continue => void` would be, if `break`
+  `break` (or `break ?void`), <code>break <i>expression</i></code>, and
+  `continue` are the `Call`s that `break break => ?void`, <code>break break =>
+  <i>expression</i></code>, and `break continue => ?void` would be, if `break`
   and `continue` were not reserved: `Call`s of `break` on the `VarRef`s of
   `break break` and `break continue`.
 * A value marked with `?` (<code>return ?<i>operand</i></code>, <code>break

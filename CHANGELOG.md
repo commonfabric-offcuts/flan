@@ -2,6 +2,16 @@ Changelog
 ==
 ## Unreleased
 
+* **`void` is an ordinary expression**: after `return`, a loop's `break`,
+  and a named `break`'s `=>`, the word `void` is no longer a marker for "no
+  value" but the expression which produces `void`, so `return void`,
+  `break void`, and `break k => void` are runtime errors (``Cannot use an
+  expression which produces `void` as the value of a `break` or
+  `return`.``), as for any value which produces `void`; `throw void` is the
+  runtime error for a `throw`'s problem rather than a syntax error. No
+  value is written as the form alone (`return`, `break`) or, for a named
+  `break`, `break k => ?void`, which gives none.
+
 * **A hole is written `hole`**: an array's hole is `hole`, and a run of
   them `hole * 3`, in FVAL1 (read and written, `debug` included) and in
   Flan's array literals (an indexed entry's hole is `0: hole`); `hole` is
