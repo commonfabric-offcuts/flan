@@ -63,18 +63,23 @@ export class FabricClass extends FabricObject {
    * @param {FabricIota} iota The class's `iota`, whose name is the class's.
    * @param {string} className The class's name.
    * @param {?FabricClass} superclass The superclass, or `null` for the root.
-   * @param {?FabricIota} [metaclassIota] The `iota` of the class's
-   *   metaclass, to make it now (a user-defined class's), or `null` to make
-   *   it when it is first asked for (a built-in class's).
+   * @param {?(FabricIota|FabricClass)} [metaclass] The class's metaclass,
+   *   made already (a user-defined class's, which makes its own; see
+   *   `FabricUserClass`), whose one instance this becomes; or the `iota` of
+   *   the class's metaclass, to make a plain one now; or `null` to make one
+   *   when it is first asked for (a built-in class's).
    */
-  constructor(iota, className, superclass, metaclassIota = null) {
+  constructor(iota, className, superclass, metaclass = null) {
     super(iota);
 
     this.#className  = className;
     this.#superclass = superclass;
 
-    if (metaclassIota !== null) {
-      this.#metaclass = FabricClass.#metaclassFor(this, metaclassIota);
+    if (metaclass instanceof FabricClass) {
+      metaclass.#instance = this;
+      this.#metaclass     = metaclass;
+    } else if (metaclass !== null) {
+      this.#metaclass = FabricClass.#metaclassFor(this, metaclass);
     }
   }
 
@@ -99,6 +104,14 @@ export class FabricClass extends FabricObject {
   /** @returns {boolean} Whether this class is a metaclass. */
   get isMetaclass() {
     return this.#instance !== null;
+  }
+
+  /**
+   * @returns {?FabricClass} For a metaclass, its one instance, the class
+   * whose metaclass it is; `null` for any other class.
+   */
+  get metaclassInstance() {
+    return this.#instance;
   }
 
   /**

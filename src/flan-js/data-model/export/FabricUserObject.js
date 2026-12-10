@@ -23,10 +23,13 @@ import { FabricObject } from '#x/FabricObject';
  * @typedef {{
  *   methodElseNull: (name: string) => ?FabricFunction,
  *   superMethodElseNull: (superclass: FabricClass, name: string)
- *     => ?FabricFunction
+ *     => ?FabricFunction,
+ *   stateElseNull: (cls: FabricClass, name: string)
+ *     => ?(Slot|FabricFunction)
  * }} MethodTable
- * An object's method table (see `FabricUserObject`): how its methods, and
- * those `super.<name>` calls, are found.
+ * An object's method table (see `FabricUserObject`): how its methods, those
+ * `super.<name>` calls, and its parts' private state read from outside the
+ * code which owns it, are found.
  */
 
 /**
@@ -91,6 +94,19 @@ class OwnTable {
     return null;
   }
 
+  /**
+   * Gets a slot, else a helper function, of one of the object's parts, by
+   * the class whose part it is and the name.
+   *
+   * @param {FabricClass} cls The class whose part it is.
+   * @param {string} name The name.
+   * @returns {?(Slot|FabricFunction)} The slot or function, or `null` if
+   *   the part has neither of the name.
+   */
+  stateElseNull(cls, name) {
+    return FabricUserObject.stateOfElseNull(this.#levels, cls, name);
+  }
+
   static {
     Object.freeze(this);
   }
@@ -101,16 +117,25 @@ class OwnTable {
  * lookup raises the error which ends the run.
  */
 class NotReadyTable {
-  /** @type {string} The class's name. */
-  #className;
+  /**
+   * @type {string} The name of the object's class, or, for the one object of
+   * a metaclass (a class), the class's own name.
+   */
+  #name;
+
+  /** @type {boolean} Whether the object is a class. */
+  #isClass;
 
   /**
    * Constructs an instance.
    *
-   * @param {string} className The class's name.
+   * @param {string} name The name of the object's class, or, for a class,
+   *   its own name.
+   * @param {boolean} isClass Whether the object is a class.
    */
-  constructor(className) {
-    this.#className = className;
+  constructor(name, isClass) {
+    this.#name    = name;
+    this.#isClass = isClass;
     Object.freeze(this);
   }
 
@@ -120,7 +145,7 @@ class NotReadyTable {
    * @returns {never} Never: it throws.
    */
   methodElseNull() {
-    throw FlanRuntimeError.objectNotReady(this.#className);
+    throw FlanRuntimeError.objectNotReady(this.#name, this.#isClass);
   }
 
   /**
@@ -129,7 +154,16 @@ class NotReadyTable {
    * @returns {never} Never: it throws.
    */
   superMethodElseNull() {
-    throw FlanRuntimeError.objectNotReady(this.#className);
+    throw FlanRuntimeError.objectNotReady(this.#name, this.#isClass);
+  }
+
+  /**
+   * Raises the error for a use of an object which is not ready.
+   *
+   * @returns {never} Never: it throws.
+   */
+  stateElseNull() {
+    throw FlanRuntimeError.objectNotReady(this.#name, this.#isClass);
   }
 
   static {
@@ -202,7 +236,7 @@ export class FabricUserObject extends FabricObject {
 
     super(iota);
     this.#class = cls;
-    this.#table = FabricUserObject.#notReadyTableFor(cls);
+    this.#table = /** @type {*} */ (cls).notReadyTable;
   }
 
   //
@@ -250,7 +284,9 @@ export class FabricUserObject extends FabricObject {
     for (const [i, level] of levels.entries()) {
       for (const [name, slot] of level.slots) {
         const again = levels.slice(i + 1).some((l) => l.slots.has(name));
-        const key   = again ? `${level.cls.classNameString}.${name}` : name;
+        const key   = again
+          ? `${FabricUserObject.#partNameOf(level.cls)}.${name}`
+          : name;
 
         result.push([key, slot.value]);
       }
@@ -281,6 +317,34 @@ export class FabricUserObject extends FabricObject {
    */
   superMethodElseNull(superclass, name) {
     return this.#table.superMethodElseNull(superclass, name);
+  }
+
+  /**
+   * Gets a slot, else a helper function, of one of the object's parts, for a
+   * reference to its private state from outside the code which owns it.
+   * Raises the error which ends the run if the object is not ready.
+   *
+   * @param {FabricClass} cls The class whose part it is.
+   * @param {string} name The name.
+   * @returns {?(Slot|FabricFunction)} The slot or function, or `null` if
+   *   the part has neither of the name.
+   */
+  guardedStateElseNull(cls, name) {
+    return this.#table.stateElseNull(cls, name);
+  }
+
+  /**
+   * Gets a slot, else a helper function, of one of the object's parts, for
+   * the code which owns it, whose reads definite assignment covers: not
+   * guarded.
+   *
+   * @param {FabricClass} cls The class whose part it is.
+   * @param {string} name The name.
+   * @returns {?(Slot|FabricFunction)} The slot or function, or `null` if
+   *   the part has neither of the name.
+   */
+  partStateElseNull(cls, name) {
+    return FabricUserObject.stateOfElseNull(this.#levels, cls, name);
   }
 
   /**
@@ -353,27 +417,51 @@ export class FabricUserObject extends FabricObject {
   static CLASS_NAME = 'Object';
 
   /**
-   * @type {WeakMap<FabricUserClass, MethodTable>} The not-ready method table
-   * of each class, made as its first object is.
-   */
-  static #notReadyTables = new WeakMap();
-
-  /**
-   * Gets a class's not-ready method table (see the class's doc).
+   * Makes the not-ready method table of a class (see the class's doc), which
+   * the class holds, made with it (see `FabricUserClass`): one naming the
+   * class of the objects, or, for a metaclass, whose one object is a class,
+   * that class.
    *
-   * @param {FabricUserClass} cls The class.
+   * @param {string} name The name of the objects' class, or, for a
+   *   metaclass, of its one instance.
+   * @param {boolean} isClass Whether the objects are classes (the class is
+   *   a metaclass).
    * @returns {MethodTable} The table.
    */
-  static #notReadyTableFor(cls) {
-    /** @type {MethodTable|undefined} */
-    let table = FabricUserObject.#notReadyTables.get(cls);
+  static makeNotReadyTable(name, isClass) {
+    return new NotReadyTable(name, isClass);
+  }
 
-    if (table === undefined) {
-      table = new NotReadyTable(cls.classNameString);
-      FabricUserObject.#notReadyTables.set(cls, table);
+  /**
+   * Gets a slot, else a helper function, of one of an object's parts.
+   *
+   * @param {?ReadonlyArray<ObjectLevel>} levels The object's parts, or
+   *   `null` for none.
+   * @param {FabricClass} cls The class whose part it is.
+   * @param {string} name The name.
+   * @returns {?(Slot|FabricFunction)} The slot or function, or `null` if
+   *   the part has neither of the name.
+   */
+  static stateOfElseNull(levels, cls, name) {
+    for (const level of levels ?? []) {
+      if (level.cls === cls) {
+        return level.slots.get(name) ?? level.helpers?.get(name) ?? null;
+      }
     }
 
-    return table;
+    return null;
+  }
+
+  /**
+   * Gets the name a class's part is written with, before a name a class
+   * under it declares again (see {@link #stateEntries}): the class's name,
+   * or, for a metaclass, its one instance's.
+   *
+   * @param {FabricClass} cls The class.
+   * @returns {string} The name.
+   */
+  static #partNameOf(cls) {
+    return (cls.metaclassInstance ?? cls).classNameString;
   }
 
   static {
