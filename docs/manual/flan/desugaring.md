@@ -366,12 +366,34 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   expression statement _expr_ is a call of the emit function with the
   optional argument <code>?<i>expr</i></code>. The [AST
   page](./ast.md#from-text-to-nodes) gives the shape.
-* A program a [vat](../runtime/vats.md) is made of is one whose body
-  evaluates to the vat's main function. Without a top-level `fn main`, that
-  is <code>fn () { <i>body</i> }</code>, which runs the body. With one, it
-  is a function which, on its first call, evaluates the body, ending it
-  with `=> main`, in a function called once, and keeps the result; then, on
-  every call, it calls that with its arguments, positional and keyword
-  (an `Apply` of `op ()` with a rest and a keyword-rest parameter's values).
-  The names it adds (`vat started`, `vat main`, `vat args`, `vat
-  keywords`) are none the program uses: a number is added to one which is.
+* A program a [vat](../runtime/vats.md) is made of is one whose body is
+  the vat's **init function**, which `vat.init(...)` calls, and which gives
+  the vat's **run function**, which `vat.run(...)` calls:
+  * Without a top-level `fn main`, the init function is
+    <code>fn () => fn () { <i>body</i> }</code>, whose run function runs
+    the body.
+  * With one, the init function is the body, ending with `=> main` in
+    place of a result. With a top-level `fn init` as well, it ends with a
+    call of `init` with the init function's arguments, positional and
+    keyword (an `Apply` of `op ()` with a rest and a keyword-rest
+    parameter's values), before `=> main`; without one, it takes none.
+  * For a top-level program, the init function gives a run function which
+    runs the program as a state machine. A run of the program is a
+    function of the value (bound under the program's name for it), which
+    makes a queue of results, defines the emit function as one which
+    appends its argument to the queue (when it has one), and stores the
+    run's first **step**. The body is split into steps, one per statement:
+    a step is a function whose block holds the declarations of the
+    statement's own block (so they are in scope for the steps after it),
+    runs the statement, and stores the next step (a function of the same
+    shape, for the rest of the block, a nested block's steps included).
+    The run function, called with a value, starts a new run with it; then,
+    while the queue is empty and a step is stored, it runs the stored step
+    (catching an error, which it keeps). It gives the queue's first result,
+    if there is one; else it raises the kept error, if there is one; else
+    it gives `void`. A top-level program which runs against no value
+    starts its one run on the run function's first call.
+
+  The names it adds (such as `vat args`, `vat keywords`, and, for a
+  top-level program, `vatRun` and `vatNextStep`) are none the program uses:
+  a number is added to one which is.

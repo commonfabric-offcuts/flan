@@ -1015,11 +1015,31 @@ export class ProblemDocs {
           + '_reason_ is that problem\'s message.'
       }],
 
+      ['VatAlreadyInitialized', {
+        doc:
+          'A [vat](../runtime/vats.md)\'s `init()` called again: a vat is '
+          + 'initialized once.'
+      }],
+
+      ['VatInitFailed', {
+        doc:
+          'What ends a [vat](../runtime/vats.md) whose `init()` raised an '
+          + 'error: its initialization did not complete, so it is in no state '
+          + 'to run. The `init()` raises the error itself; later calls of the '
+          + 'vat raise `VatEnded`.'
+      }],
+
       ['VatNotEnded', {
         doc:
           'A [vat](../runtime/vats.md)\'s `reap()` given a child which has '
           + 'not ended: its controller ends it first (`end()`), so that ending '
           + 'and reaping stay two acts.'
+      }],
+
+      ['VatNotInitialized', {
+        doc:
+          'A [vat](../runtime/vats.md)\'s `run()` before its `init()`: a vat '
+          + 'is initialized, once, before it runs.'
       }],
 
       ['VoidUsed', {

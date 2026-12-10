@@ -1,0 +1,177 @@
+#
+# A vat made from a top-level program (`flanCode.parse(..., form:
+# @topLevel)`, a program as `fvi` runs one) runs it as a state machine:
+# `vat.run(v)` starts a run of the program with the value bound (under the
+# name `item:` gives), and gives the run's first result; `vat.run()` gives
+# its next; each gives `void` only once the run is exhausted. The statements
+# run in order, as far as each result takes: a statement which produces
+# `void` gives no result, and the emit function, `#ident("emit result")`,
+# gives results from anywhere.
+#
+
+# Several results per value; `void` steps skipped; exhaustion; a new run
+# for each value, with the run's declarations its own.
+
+steps.flan:
+const program = dataFormats.flanCode.parse("it + 1; const y = it * 10; y; void; [it, y]",
+  form: @topLevel, item: @it)
+const v = vats.make(program)
+v.init()
+=> [v.run(5), v.run() ?? @done, v.run() ?? @done, v.run() ?? @done,
+  v.run(7), v.run() ?? @done]
+--
+
+$ flan --eval "$(cat steps.flan)"
+[
+  6,
+  50,
+  [
+    5,
+    50
+  ],
+  @done,
+  8,
+  70
+]
+--
+
+# Results the emit function gives, from nested functions and loops, come in
+# the order given, between those of the statements around them.
+
+emitChild.flan:
+it
+#ident("emit result")(100)
+[1, 2].forEach(fn (i, x) { #ident("emit result")(x) })
+it * 2
+--
+
+emit.flan:
+const program = dataFormats.flanCode.parse(
+  dataFormats.string.read(fileSystem.openRead("emitChild.flan"), toEnd: true), form: @topLevel,
+  item: @it)
+const v = vats.make(program)
+v.init()
+=> [v.run(1), v.run(), v.run(), v.run(), v.run(), v.run() ?? @done]
+--
+
+$ flan --eval "$(cat emit.flan)"
+[
+  1,
+  100,
+  1,
+  2,
+  2,
+  @done
+]
+--
+
+# A program which runs against no value has one run, which the first
+# `run()` starts, and which later ones continue; once it is exhausted, every
+# `run()` gives `void`. A program which runs against a value gives `void`
+# from `run()` before any run has started.
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1; 2", form: @topLevel)); v.init(); => [v.run(), v.run(), v.run() ?? @done, v.run() ?? @done]'
+[
+  1,
+  2,
+  @done,
+  @done
+]
+--
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it", form: @topLevel, item: @it)); v.init(); => v.run() ?? @none'
+@none
+--
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1", form: @topLevel)); v.init(); => v.run(9)'
+--
+stderr:
+Function takes 0 arguments; got 1.
+--
+exit 1
+
+# An error in a statement ends the run: the results queued before it come
+# first, then the error, catchable; after it, the run is exhausted, and the
+# next value starts a new run.
+
+errorsChild.flan:
+it
+[1, 2, 3].forEach(fn (i, x) {
+  #ident("emit result")(x)
+  if (x == 2) {
+    [1][5]
+  }
+})
+99
+--
+
+errors.flan:
+const program = dataFormats.flanCode.parse(
+  dataFormats.string.read(fileSystem.openRead("errorsChild.flan"), toEnd: true), form: @topLevel,
+  item: @it)
+const v = vats.make(program)
+v.init()
+=> [v.run(0), v.run(), v.run(),
+  try { => v.run() } catch (e) { => e.problem },
+  v.run() ?? @done, v.run(7)]
+--
+
+$ flan --eval "$(cat errors.flan)"
+[
+  0,
+  1,
+  2,
+  #core.problem.IndexOutOfRange@1 {
+    index: 5,
+    length: 1
+  },
+  @done,
+  7
+]
+--
+
+# `exit` in the program ends its vat, as for any vat.
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3); 5", form: @topLevel, item: @it, prelude: "import { exit } from cap:"), cap: { exit: exit }); v.init(); => [v.run(1), try { => v.run() } catch (e) { => [e.problem, v.endReason] }]'
+[
+  1,
+  [
+    #core.problem.VatEnded@1 {
+      reason: "The vat's program called `exit` with status 3."
+    },
+    #core.problem.Exited@1 {
+      status: 3
+    }
+  ]
+]
+--
+
+# Definitions keep their places: a function statement, a class statement,
+# and a declaration made in one step are there in the steps after it.
+
+defsChild.flan:
+fn f(x) => x + 1
+f(it)
+class C { public m() => @m }
+new C().m()
+const g = fn () => f(10)
+g()
+--
+
+defs.flan:
+const program = dataFormats.flanCode.parse(
+  dataFormats.string.read(fileSystem.openRead("defsChild.flan"), toEnd: true), form: @topLevel,
+  item: @it)
+const v = vats.make(program)
+v.init()
+=> [v.run(1), v.run(), v.run(), v.run() ?? @done]
+--
+
+$ flan --eval "$(cat defs.flan)"
+[
+  2,
+  @m,
+  11,
+  @done
+]
+--

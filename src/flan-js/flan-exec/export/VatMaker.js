@@ -87,10 +87,10 @@ export class VatMaker {
       throw e;
     }
 
-    const main = /** @type {FabricFunction} */
+    const init = /** @type {FabricFunction} */
       (prepared.evaluateElseNull(vat.globalEnvironment));
 
-    return new VatHandle(vat, main, iotaFactory);
+    return new VatHandle(vat, init, iotaFactory);
   }
 
   //
@@ -173,7 +173,7 @@ export class VatMaker {
 
   /**
    * Gets the program a vat is made from: the given one, as a `Program`,
-   * desugared (`VatMains`) so that its body evaluates to the main function.
+   * desugared (`VatMains`) so that its body evaluates to the init function.
    *
    * @param {BaseFabricValue} value The program, as a value.
    * @returns {Program} The desugared program.

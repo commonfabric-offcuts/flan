@@ -43,7 +43,9 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    * program whose body is one expression. The keyword `prelude`, a string,
    * is import statements which the program is parsed after, as if it began
    * with them (see the manual's page on `vats`); the imports of them it
-   * uses are its own.
+   * uses are its own. The keyword `item`, a symbol, is for `@topLevel` only:
+   * the name the value the program runs against is bound to (`@it`, as
+   * `fvi` binds it); without it, the program runs against no value.
    *
    * @param {BaseFabricValue} text The text, a `string` or `blob`.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
@@ -55,11 +57,12 @@ export class FlanCodeDataFormat extends FabricDataFormat {
       const args    = FabricDataFormat.parseArgs(text, keywords);
       const form    = FlanCodeDataFormat.#formOf(keywords);
       const prelude = FlanCodeDataFormat.#preludeOf(keywords);
+      const item    = FlanCodeDataFormat.#itemOf(keywords, form);
 
       switch (form) {
         case 'topLevel': {
           return FlanParser.parseTopLevelProgram(
-            args.text, args.path, null, prelude);
+            args.text, args.path, item, prelude);
         }
 
         case 'expression': {
@@ -167,8 +170,34 @@ export class FlanCodeDataFormat extends FabricDataFormat {
     return FlanParser.parseImports(value.value, 'prelude');
   }
 
+  /**
+   * Gets the name a top-level program's value is bound to, from a `parse`'s
+   * keyword arguments.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
+   * @param {string} form The form being parsed.
+   * @returns {?string} The name, or `null` without the keyword.
+   * @throws {FlanRuntimeError} Thrown if `item` is not a symbol, or is
+   *   given for another form than `@topLevel`.
+   */
+  static #itemOf(keywords, form) {
+    const value = keywords?.get('item') ?? null;
+
+    if (value === null) {
+      return null;
+    } else if (!(value instanceof FabricSymbol)) {
+      throw FlanRuntimeError.optionType(
+        'item', ['symbol'], value.typeName, 'keyword');
+    } else if (form !== 'topLevel') {
+      throw FlanRuntimeError.optionWrongValue('form',
+        '`@topLevel` with `item`', `\`@${form}\``, 'keyword');
+    }
+
+    return value.string;
+  }
+
   static {
-    this._prot_keywordArgs('parse', ['path', 'form', 'prelude']);
+    this._prot_keywordArgs('parse', ['path', 'form', 'prelude', 'item']);
     Object.freeze(this);
   }
 }
