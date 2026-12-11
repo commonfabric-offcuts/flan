@@ -14,17 +14,21 @@ programs in the language Flan. `fvi` is notionally like `jq` but for
 A `FabricValue` covers everything representable in JSON, a set of additional
 types to cover further territory available in JavaScript (such as `undefined`,
 symbols, byte arrays, and arbitrary-precision integers), a "quant" type for
-a number with a unit, and a general "pickle" type for type-tagged data. It has its own text syntax, the Fabric
-Value syntax (FVAL, files `.fval`), which resembles JSON and JavaScript where
-that is convenient and deliberately diverges where it isn't. The syntax, the
-canonical output forms, and the language, Flan, are all specified
-in the [manual](./docs/manual).
+a number with a unit, and a general "pickle" type for type-tagged data. It has
+its own text syntax, the Fabric Value syntax (FVAL, files `.fval`), which
+resembles JSON and JavaScript where that is convenient and deliberately
+diverges where it isn't. The syntax, the canonical output forms, and the
+language, Flan, are all specified in the [manual](./docs/manual).
 
-The reference implementation is pure JavaScript (ECMAScript 2026). The project
-also has the start of an implementation in Rust. The project can be built as
-both a standalone CLI and in library form for POSIX, WASM, and browser
-environments. (See the `README.md` files in the `src` subdirectories for more
-detail.)
+The reference implementation is pure JavaScript (ECMAScript 2026). It provides
+the library, which runs on Node and in a browser, and the `fvi` and `flan` CLI
+tools, which can also be built as a standalone binary. The project also has the
+start of an implementation in Rust. The aim is for that implementation to
+provide the library as a Rust crate and as a WASM component, `fvi` as a native
+binary and as a WASI build, and, through JavaScript bindings over the WASM
+component, the library and `fvi` again for Node and the browser, with every
+implementation passing the same conformance suite. (See the `README.md` files
+in the `src` subdirectories for more detail.)
 
 ## A taste
 
