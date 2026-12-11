@@ -533,6 +533,81 @@ CLI's own code, which the in-process run goes around: its argument and
 environment handling, its reading and writing of real files and streams, and
 its exit status.
 
+### Continuous integration
+
+GitHub Actions runs the checks of `scripts/dev-check` on Linux, by the
+workflow `.github/workflows/ci.yml`:
+
+* On each push to a pull request into `main` (and when one is opened or
+  reopened): the everyday set, on the pull request merged with `main`, the
+  merge commit that GitHub makes for it. A later push cancels the run it
+  supersedes.
+* On each push to `main`, which is to say after each merge: the full set,
+  but for the two runs of the conformance suite against the JS build.
+* Once a day: the full set, on the head of `main`. The run is skipped, with
+  a notice saying so, when the last scheduled run that was not cancelled was
+  on the same commit, so a day with no merge costs nothing.
+
+The two runs left out after a merge, `scripts/dev-conformance --js` and
+`scripts/dev-conformance --update --js`, are left for the daily run because
+they take the longest of all the checks and find the least: the JS build
+nearly always agrees with the standalone binary, which runs the whole suite
+after each merge, and the work on a branch that changes an expectation
+already runs the updater. The daily run repeats the rest as well, which
+also turns up a check that passes only some of the time.
+
+The results show as checks on the commit or the pull request, and in the
+repository's Actions tab; the check `Result` stands for the whole set.
+
+The workflow calls `.github/workflows/checks.yml`, which splits the set into
+jobs that run in parallel, each on a runner of its own. Each job first runs
+`.github/actions/setup`, which installs the system tools of the scopes the
+job needs, runs `scripts/dev-install-deps` for those scopes, and runs
+`scripts/dev-check-network`. Then the job builds what it needs and runs its
+steps, with networking denied as it is locally:
+
+* Lint: `scripts/dev-lint --js --docs`.
+* Typecheck: `scripts/dev-typecheck`.
+* Unit tests (JS): `scripts/dev-test --node --browser`.
+* Rust: `scripts/dev-lint --rust` and `scripts/dev-test --rust`, and
+  outside the everyday set `scripts/dev-build --rust` first; the three share
+  one Cargo build.
+* Conformance (standalone binary): in the everyday set,
+  `scripts/dev-conformance --sea` with `--only=cli/` and with
+  `--shell-only`; otherwise the whole suite.
+* Labs fixture sync, after a merge and daily:
+  `scripts/dev-sync-labs-fixtures`, at the `labs` commit that
+  `conformance/labs/provenance.json` records. The job fails if the sync
+  changes a file. A new commit of `labs` does not change the result;
+  importing one is a change of its own.
+* Conformance (JS build), daily: `scripts/dev-conformance --js`.
+* Conformance update (JS build), daily: `scripts/dev-conformance --update
+  --js`. The job fails if the update changes a file.
+
+Each job runs on one of GitHub's standard Linux runners, except that the
+three longest jobs a pull request waits for (Lint, Unit tests (JS), and
+Conformance (standalone binary), in the everyday set) run on the runner that
+the repository variable `FLAN_CI_PR_HEAVY_RUNNER` names, when it is set: a
+larger runner, which the organization provides.
+
+Node is of the release line that the standalone binary holds (see "The
+Node of the standalone build" below), the Rust toolchain is `rustup`'s
+`stable`, and `wasm-tools` is the oldest supported version (see "WASM
+tooling" above). The runs cache what `scripts/dev-install-deps` installs,
+and Cargo's build output, keyed on the lockfiles. The install step checks
+what a cache restored against the lockfiles as they stand, so a stale cache
+costs time and nothing else.
+
+To run a set by hand on the head of a branch, with no check for an earlier
+run:
+
+<pre>
+gh workflow run ci.yml --ref <i>branch</i> [-f set=<i>set</i>]
+</pre>
+
+The sets are `everyday`; `main`, that of a merge; `js`, the two runs left
+out of `main`; and `full`, all of them (the daily set, and the default).
+
 ## Linting
 
 ```

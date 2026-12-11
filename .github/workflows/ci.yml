@@ -1,0 +1,107 @@
+# The checks of `scripts/dev-check`, in the sets `checks.yml` defines (see
+# "Continuous integration" in `docs/development/building.md`):
+#
+# * On each push to a pull request into `main`, and when one is opened or
+#   reopened: `everyday`, on the pull request merged with `main` (the merge
+#   commit that GitHub makes for it).
+# * On each push to `main`, which is to say after each merge: `main`, the
+#   full set but for the two runs of the conformance suite against the JS
+#   build.
+# * Once a day: `full`, every check, on the head of `main`, unless the
+#   scheduled run before it was on the same commit.
+# * Started by hand (`workflow_dispatch`): the set chosen, on the head of the
+#   branch it is started on, with no check for an earlier run.
+
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+  schedule:
+    # 10:23 UTC: the small hours in the Americas.
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+    inputs:
+      set:
+        description: Which set of checks to run.
+        type: choice
+        options:
+          - everyday
+          - main
+          - js
+          - full
+        default: full
+
+# Runs of a pull request are grouped by the pull request, and a push to it
+# cancels the run that the push supersedes. Every other run is a group of
+# its own, and is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# The runner of the jobs here. (This is how a workflow names a value that a
+# YAML alias can refer to; nothing reads the variable.)
+env:
+  RUNNER: &runner ubuntu-latest
+
+jobs:
+  # A scheduled run checks the head of `main` only if the last scheduled run
+  # that was not cancelled was on another commit, so that a day with no
+  # merge costs nothing. That run may have been skipped itself; it is then on
+  # the commit that the run before it checked.
+  gate:
+    name: Gate
+    if: github.event_name == 'schedule'
+    runs-on: *runner
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - name: Compare with the last scheduled run
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last="$(gh run list --repo "${GITHUB_REPOSITORY}" \
+            --workflow ci.yml --event schedule --branch main --limit 50 \
+            --json databaseId,headSha,conclusion \
+            | jq -r --argjson self "${GITHUB_RUN_ID}" '[.[]
+              | select(.databaseId != $self and .conclusion != "cancelled")]
+              | first | .headSha // empty')"
+          if [[ ${last} == "${GITHUB_SHA}" ]]; then
+            echo "run=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::Skipped: the last scheduled run already checked ${GITHUB_SHA}."
+            echo "Skipped: the last scheduled run already checked \`${GITHUB_SHA}\`." \
+              >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "run=true" >> "${GITHUB_OUTPUT}"
+            echo "Checking \`${GITHUB_SHA}\` (last scheduled run: \`${last:-none}\`)." \
+              >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+  check:
+    name: Checks
+    needs: gate
+    if: >-
+      !cancelled()
+      && (needs.gate.result == 'skipped'
+        || (needs.gate.result == 'success' && needs.gate.outputs.run == 'true'))
+    uses: ./.github/workflows/checks.yml
+    with:
+      # For a pull request, `github.sha` is the merge commit.
+      ref: ${{ github.sha }}
+      set: >-
+        ${{ github.event_name == 'pull_request' && 'everyday'
+          || github.event_name == 'push' && 'main'
+          || github.event_name == 'schedule' && 'full'
+          || inputs.set }}

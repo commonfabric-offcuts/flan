@@ -1,0 +1,319 @@
+# The checks of `scripts/dev-check`, split into jobs that run in parallel,
+# in one of these sets (see "Checking a change" and "Continuous integration"
+# in `docs/development/building.md`):
+#
+# * `everyday`: the everyday set.
+# * `main`: the full set but for the two runs of the conformance suite
+#   against the JS build.
+# * `js`: those two runs alone.
+# * `full`: the full set.
+#
+# Each job sets up its own runner (`.github/actions/setup`, which also runs
+# `scripts/dev-check-network`, the first step of every set), builds what it
+# needs, and runs its share of the steps, with networking denied as it is
+# locally. The jobs, and the sets they belong to:
+#
+# * `lint` (everyday, main, full): `scripts/dev-lint --js --docs`, after
+#   `scripts/dev-build --js`.
+# * `typecheck` (everyday, main, full): `scripts/dev-typecheck`.
+# * `test` (everyday, main, full): `scripts/dev-test --node --browser`, after
+#   the JS build.
+# * `rust` (everyday, main, full): `scripts/dev-lint --rust` and
+#   `scripts/dev-test --rust`, and outside the everyday set first
+#   `scripts/dev-build --rust`, together so that they share one Cargo build.
+# * `conformance-sea` (everyday, main, full): `scripts/dev-build --js --sea`,
+#   then, in the everyday set, `scripts/dev-conformance --sea` with
+#   `--only=cli/` and with `--shell-only`; otherwise the whole suite.
+# * `labs-sync` (main, full): `scripts/dev-sync-labs-fixtures` at the `labs`
+#   commit that `conformance/labs/provenance.json` records, which must change
+#   no file.
+# * `conformance-js` (js, full): `scripts/dev-conformance --js`.
+# * `conformance-update` (js, full): `scripts/dev-conformance --update --js`,
+#   which must change no file.
+#
+# Then `result` succeeds only if every job of the set did, which makes one
+# check to require.
+#
+# Called by `ci.yml`.
+
+name: Checks
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check, as a ref or a SHA.
+        type: string
+        required: true
+      set:
+        description: >-
+          Which set of checks: `everyday`, `main`, `js`, or `full`.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# The runners of the jobs. (This is how a workflow names a value that a YAML
+# alias can refer to; nothing reads the variables.) Every job runs on a
+# standard runner, but that the three longest jobs of the everyday set, which
+# a pull request waits for, run on the runner that the repository variable
+# `FLAN_CI_PR_HEAVY_RUNNER` names, if it is set: a larger runner, for a
+# quicker result.
+env:
+  RUNNER: &runner ubuntu-latest
+  HEAVY_RUNNER: &heavy-runner >-
+    ${{ inputs.set == 'everyday' && vars.FLAN_CI_PR_HEAVY_RUNNER
+      || 'ubuntu-latest' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Lint
+    if: inputs.set != 'js'
+    runs-on: *heavy-runner
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js
+      - name: Build
+        run: scripts/dev-build --js
+      - name: Lint
+        run: scripts/dev-lint --js --docs
+
+  typecheck:
+    name: Typecheck
+    if: inputs.set != 'js'
+    runs-on: *runner
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js
+      - name: Typecheck
+        run: scripts/dev-typecheck
+
+  test:
+    name: Unit tests (JS)
+    if: inputs.set != 'js'
+    runs-on: *heavy-runner
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js
+      - name: Build
+        run: scripts/dev-build --js
+      - name: Test
+        run: scripts/dev-test --node --browser
+
+  rust:
+    name: Rust
+    if: inputs.set != 'js'
+    runs-on: *runner
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: rust
+          wasm-build: ${{ inputs.set != 'everyday' }}
+      - name: Build
+        if: inputs.set != 'everyday'
+        run: scripts/dev-build --rust
+      - name: Lint
+        run: scripts/dev-lint --rust
+      - name: Test
+        run: scripts/dev-test --rust
+
+  conformance-sea:
+    name: Conformance (standalone binary)
+    if: inputs.set != 'js'
+    runs-on: *heavy-runner
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: sea
+      - name: Build
+        run: scripts/dev-build --js --sea
+      # The unit tests run the rest of the suite in-process.
+      - name: Conformance (the CLI's area)
+        if: inputs.set == 'everyday'
+        run: scripts/dev-conformance --sea --only=cli/
+      - name: Conformance (shell-only command lines)
+        if: inputs.set == 'everyday'
+        run: scripts/dev-conformance --sea --shell-only
+      - name: Conformance
+        if: inputs.set != 'everyday'
+        run: scripts/dev-conformance --sea
+
+  conformance-js:
+    name: Conformance (JS build)
+    if: inputs.set == 'js' || inputs.set == 'full'
+    runs-on: *runner
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js
+      - name: Build
+        run: scripts/dev-build --js
+      - name: Conformance
+        run: scripts/dev-conformance --js
+
+  conformance-update:
+    name: Conformance update (JS build)
+    if: inputs.set == 'js' || inputs.set == 'full'
+    runs-on: *runner
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js
+      - name: Build
+        run: scripts/dev-build --js
+      - name: Update the expectations
+        run: scripts/dev-conformance --update --js
+      - name: Check that the update changed nothing
+        run: |
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git status --short
+            git diff
+            echo '::error::The conformance update (--update --js) changed files.'
+            exit 1
+          fi
+
+  labs-sync:
+    name: Labs fixture sync
+    if: inputs.set == 'main' || inputs.set == 'full'
+    runs-on: *runner
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js
+      # The sync runs at the commit that the last one recorded, so that it
+      # checks the importers against fixtures they have already been run
+      # on, and a later commit of `labs` cannot change the result. The
+      # sync records the ref it was given beside the commit, so the ref is
+      # recreated to name that commit. The checkout holds that one commit,
+      # with the contents of only the fixture files, which are fetched now:
+      # the sync reads them with networking denied.
+      - name: Fetch labs
+        env:
+          LABS_DIR: ${{ runner.temp }}/labs
+        run: |
+          provenance='conformance/labs/provenance.json'
+          commit="$(jq -r '.labs.commit' "${provenance}")"
+          ref="$(jq -r '.labs.ref' "${provenance}")"
+          git init --quiet "${LABS_DIR}"
+          cd "${LABS_DIR}"
+          git remote add origin https://github.com/commonfabric/labs.git
+          git fetch --quiet --depth=1 --filter=blob:none origin "${commit}"
+          git update-ref "refs/remotes/${ref}" "${commit}"
+          jq -r '.files[].from' "${GITHUB_WORKSPACE}/${provenance}" \
+          | while read -r path; do
+            git cat-file blob "${commit}:${path}" > /dev/null
+          done
+          echo "LABS_REF=${ref}" >> "${GITHUB_ENV}"
+      - name: Sync
+        env:
+          LABS_DIR: ${{ runner.temp }}/labs
+        run: scripts/dev-sync-labs-fixtures "--labs=${LABS_DIR}" "--ref=${LABS_REF}"
+      - name: Check that the sync changed nothing
+        run: |
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git status --short
+            git diff
+            echo '::error::The labs fixture sync changed files.'
+            exit 1
+          fi
+
+  result:
+    name: Result
+    if: always()
+    needs:
+      - lint
+      - typecheck
+      - test
+      - rust
+      - conformance-sea
+      - conformance-js
+      - conformance-update
+      - labs-sync
+    runs-on: *runner
+    timeout-minutes: 5
+    steps:
+      # A job outside the set is skipped; every other must have succeeded.
+      - name: Report
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          SET: ${{ inputs.set }}
+        run: |
+          case "${SET}" in
+            everyday|main|js|full) ;;
+            *)
+              echo "::error::Unknown set of checks: '${SET}'"
+              exit 1
+              ;;
+          esac
+          failed="$(jq -r '[to_entries[]
+            | select(.value.result != "success" and .value.result != "skipped")
+            | "\(.key) (\(.value.result))"] | join(", ")' <<< "${NEEDS}")"
+          if [[ ${failed} != '' ]]; then
+            echo "::error::The ${SET} set did not pass: ${failed}"
+            exit 1
+          fi
+          echo "The ${SET} set passed."
