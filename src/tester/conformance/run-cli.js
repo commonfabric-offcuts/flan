@@ -4,9 +4,9 @@
  * build, and the harness contract it implements is specified in
  * `conformance/README.md` ("The harness").
  *
- *     node run-cli.js [--jobs=<n>] [--only=<text>] [--library=<index.js>] \
- *         [--flan=<path>] [--flan-system=<dir>] [--update] <conformance-dir> \
- *         <command> [<arg>...]
+ *     node run-cli.js [--jobs=<n>] [--only=<text>] [--shell-only] \
+ *         [--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] \
+ *         [--update] <conformance-dir> <command> [<arg>...]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -18,7 +18,10 @@
  * case's expectations (stdout as a string value when the command line ends
  * in `| quote` and the expectation is written out) and its status with the
  * case's `exit`. `--only` restricts the run to files whose path contains the
- * given text; `--jobs` sets how many commands run at once (default 8).
+ * given text; `--shell-only` restricts it to the command lines outside the
+ * shape `CommandLine` recognizes, the ones the in-process run (the unit test
+ * `flan/test/conformance.test.js`) skips; `--jobs` sets how many commands run
+ * at once (default 8).
  * `--library` names the library's entry point, used to decode `values`
  * sections and to read `| quote` outputs (default: the built JS tree beside
  * this tooling). `--flan` names the implementation's `flan` (a `.js` file
@@ -239,6 +242,7 @@ async function updateFiles(dir, sources, results, quoted) {
 async function main() {
   let   jobs       = 8;
   let   only       = null;
+  let   shellOnly  = false;
   let   library    = DEFAULT_LIBRARY;
   let   update     = false;
   let   flan       = null;
@@ -252,6 +256,8 @@ async function main() {
       jobs = Number(arg.slice('--jobs='.length));
     } else if (arg.startsWith('--only=')) {
       only = arg.slice('--only='.length);
+    } else if (arg === '--shell-only') {
+      shellOnly = true;
     } else if (arg.startsWith('--library=')) {
       library = arg.slice('--library='.length);
     } else if (arg.startsWith('--flan=')) {
@@ -270,6 +276,7 @@ async function main() {
   if (!(dir && (command.length > 0)
       && Number.isInteger(jobs) && (jobs > 0))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--only=<text>] '
+      + '[--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
       + '[--update] <conformance-dir> '
       + '<command> '
@@ -296,8 +303,11 @@ async function main() {
     return 1;
   }
 
-  const files =
-    allFiles.filter((f) => (only === null) || f.path.includes(only));
+  const selects = (cmd) =>
+    !shellOnly || (CommandLine.recognize(cmd.text) === null);
+  const files   = allFiles
+    .filter((f) => (only === null) || f.path.includes(only))
+    .filter((f) => f.commands.some(selects));
 
   if (files.length === 0) {
     console.error(`No conformance cases found under: ${dir}`);
@@ -325,7 +335,7 @@ async function main() {
         await writeFile(join(workDir, section.name), section.bytes);
       }
 
-      for (const cmd of file.commands) {
+      for (const cmd of file.commands.filter(selects)) {
         if ((flan === null) && FLAN_COMMAND_REGEX.test(cmd.text)) {
           skippedFlan++;
           continue;

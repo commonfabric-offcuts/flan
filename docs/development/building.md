@@ -504,22 +504,30 @@ in either set, is `scripts/dev-check-network` (see "No networking" above).
 Before the first, it checks that what all of them need is in place (see
 "Scopes"), so that one message lists anything missing.
 
-* Without `--full`, it runs the everyday set, which takes about two minutes:
-  it builds the JS trees and the standalone binary, lints, typechecks, runs
-  the unit tests, and runs the conformance suite against the standalone
-  binary. Almost all of the time of the full set is the conformance suite,
-  which starts a process for each of its commands, and the standalone binary
-  is the faster of the two JS targets to run it against.
-* With `--full`, it runs the whole set, which takes several times as long and
+* Without `--full`, it runs the everyday set, which takes about two and a
+  half minutes on an otherwise idle machine: it builds the JS trees and the
+  standalone binary, lints, typechecks, runs the unit tests, and runs part of
+  the conformance suite against the standalone binary: the `cli/` area, and
+  the command lines that only a shell can run (`--shell-only`; see
+  "Conformance" below). The unit tests run the rest of the suite in-process,
+  in Node and in the browser, through the library's `Fvi.run()`, in a few
+  seconds; through a binary, the suite starts a process for each of its
+  commands, and takes about three minutes.
+* With `--full`, it runs the whole set, which takes about twenty minutes and
   is worth running about once a day: it builds everything, the Rust tree
-  included, and after the everyday set it also runs the conformance suite
-  against the JS build, checks that the suite's updater has nothing to
-  update, and regenerates the cases made from the `labs` fixtures.
+  included, and besides the steps of the everyday set it runs the whole
+  conformance suite against the standalone binary and against the JS build,
+  checks that the suite's updater has nothing to update, and regenerates the
+  cases made from the `labs` fixtures.
 
 A change calls for a step of the full set by itself when that step is about
 what the change touches: the fixture sync after a change to the importers or
-the fixtures, and the conformance suite against the JS build after a change
-that could behave differently in the two builds.
+the fixtures; the conformance suite against the JS build after a change
+that could behave differently in the two builds; and the whole suite against
+the standalone binary (`scripts/dev-conformance --sea`) after a change to the
+CLI's own code, which the in-process run goes around: its argument and
+environment handling, its reading and writing of real files and streams, and
+its exit status.
 
 ## Linting
 
@@ -808,7 +816,7 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-    [--only=<i>text</i>] \
+    [--only=<i>text</i>] [--shell-only] \
     [--jobs=<i>n</i>] [--fvi=<i>path</i>] [--update]
 </pre>
 
@@ -817,7 +825,9 @@ implementations, by default all three: the JS CLI, the native Rust CLI, and
 the Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs
 against any other executable instead. <code>--only=<i>text</i></code> restricts
 the run to case files whose path contains the text (an area path such as
-`fval1/types/float/` or a group such as `fvj1/` is the usual choice), and
+`fval1/types/float/` or a group such as `fvj1/` is the usual choice);
+`--shell-only` restricts it to the command lines that the in-process run (see
+below) skips, which only a real shell checks; and
 <code>--jobs=<i>n</i></code> sets how many `fvi` processes run at once.
 `--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
 JS build), and `--rust` and `--sea` as the chosen implementations need.

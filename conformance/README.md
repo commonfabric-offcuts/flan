@@ -340,7 +340,7 @@ that run covers the whole generated suite.
 `scripts/dev-conformance` runs every case here against the built `fvi`
 implementations (see `docs/development/building.md`), through the runner
 above; <code>--only=<i>text</i></code> restricts it to files whose path contains
-the text.
+the text, and `--shell-only` to the command lines that the in-process run skips.
 
 ### Updating expectations
 

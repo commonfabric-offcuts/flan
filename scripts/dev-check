@@ -4,15 +4,17 @@
 #
 #     scripts/dev-check [--full] [--unrestricted]
 #
-# Without `--full`, runs the everyday set, which takes about two minutes:
-# builds the JS trees and the standalone binary, then lints, typechecks,
-# runs the unit tests, and runs the conformance suite against the standalone
-# binary (the faster of the two JS targets to run it against).
+# Without `--full`, runs the everyday set, which takes about two and a half
+# minutes on an otherwise idle machine: builds the JS trees and the
+# standalone binary, then lints, typechecks, runs the unit tests (which run
+# the conformance suite in-process, but for the command lines only a shell
+# can run), and runs through the standalone binary the conformance suite's
+# `cli/` area and those command lines (`dev-conformance --shell-only`).
 #
-# `--full` runs the whole set, which takes several times as long, and is
+# `--full` runs the whole set, which takes about twenty minutes, and is
 # worth running about once a day: it builds everything (the Rust tree
-# included), and after the everyday set it also runs the conformance suite
-# against the JS build, checks that the suite's updater has nothing to
+# included), runs the whole conformance suite against the standalone binary
+# and against the JS build, checks that the suite's updater has nothing to
 # update, and regenerates the cases made from the `labs` fixtures (which
 # changes files only if the fixtures or their importers changed).
 #
@@ -101,7 +103,16 @@ run-step dev-build --js --sea
 run-step dev-lint
 run-step dev-typecheck
 run-step dev-test
-run-step dev-conformance --sea
+
+# The unit tests run the conformance suite in-process (all but the command
+# lines of `--shell-only`), so the everyday set runs through the binary only
+# the CLI's own area and those command lines; the full set runs all of it.
+if (( doFull )); then
+    run-step dev-conformance --sea
+else
+    run-step dev-conformance --sea --only=cli/
+    run-step dev-conformance --sea --shell-only
+fi
 
 if (( doFull )); then
     run-step dev-conformance --js

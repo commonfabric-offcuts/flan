@@ -4,8 +4,8 @@
 # implementations. See `docs/development/building.md`.
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-#         [--only=<text>] [--jobs=<n>] [--fvi=<path>] [--flan=<path>] \
-#         [--update]
+#         [--only=<text>] [--shell-only] [--jobs=<n>] [--fvi=<path>] \
+#         [--flan=<path>] [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
 # the three implementations a default build makes: the JS CLI
@@ -20,7 +20,7 @@
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
-# `--only` and `--jobs` pass through to the runner,
+# `--only`, `--shell-only`, and `--jobs` pass through to the runner,
 # `src/tester/conformance/run-cli.js`, which runs each case's command line
 # through a real shell with the chosen implementation as `fvi`; see
 # `conformance/README.md` for the harness contract. `--update` rewrites the
@@ -67,7 +67,7 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
-        --only=*|--jobs=*)
+        --only=*|--shell-only|--jobs=*)
             runnerArgs+=("${arg}")
             ;;
         --help|-h)
