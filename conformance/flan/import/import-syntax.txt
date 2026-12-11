@@ -22,7 +22,7 @@ stdout.printStr("hi\n")
 $ flan --eval 'import { Breaker, Class, } from core:base; => [Breaker, Class]'
 --
 stderr:
-program:1:24: Cannot end a list with `,`.
+program:1:24: Trailing comma not allowed.
 --
 exit 1
 

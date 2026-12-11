@@ -39,7 +39,7 @@ describe('imports in a program as `flan` runs one', () => {
 
   test('rejects a trailing comma inside the braces, at the comma', () => {
     expect(() => importsOf('import {\n  a,\n  b: c,\n} from cap:\n=> a'))
-      .toThrow('3:7: Cannot end a list with `,`.');
+      .toThrow('3:7: Trailing comma not allowed.');
   });
 
   test('takes a source with no path at the end of a line as whole', () => {

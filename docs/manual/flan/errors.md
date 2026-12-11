@@ -321,7 +321,7 @@ _what_ is one of the following, each used in the situation it describes:
   closer which is not that delimiter's is reported by what is required where
   it is: `(1]` is ``Unexpected token `]`; expected `)`.``, and `[1, )` is
   ``Unexpected token `)`; expected a value.``
-* ``Cannot end a list with `,`.`` -- A `,` directly before the closing
+* `Trailing comma not allowed.` -- A `,` directly before the closing
   delimiter of a list (whitespace and comments aside), in any list, in a
   program and in FVAL1 alike: an array (`[1, 2,]`), a record (`{ a: 1, }`),
   a call's arguments, keyword ones included (`f(1,)`,

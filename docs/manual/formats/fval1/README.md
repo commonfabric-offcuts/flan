@@ -105,7 +105,7 @@ and comments.
   the two numbers `1` and `+1`, `1e+5-3` is `1e+5` and `-3`, and `0x1e+5`,
   where the `e` is a hex digit, is `0x1e` and `+5`.
 * Trailing commas (e.g. `[1, 2,]`) are a syntax error, located at the
-  comma: ``Cannot end a list with `,`.``
+  comma: `Trailing comma not allowed.`
 * Unnecessary leading zeros on decimal-form numbers (e.g. `007` or `00.5`) are
   a syntax error. (This avoids any confusion with octal notation.) Leading
   zeros after a `0x` or `0b` prefix are fine (e.g. `0x00ff`).

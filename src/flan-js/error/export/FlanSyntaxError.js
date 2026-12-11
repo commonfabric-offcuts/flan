@@ -1709,7 +1709,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static trailingComma(location) {
-    return new FlanSyntaxError('Cannot end a list with `,`.', location);
+    return new FlanSyntaxError('Trailing comma not allowed.', location);
   }
 
   /**

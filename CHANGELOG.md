@@ -12,7 +12,7 @@ Changelog
   expression, as a method's may, the value not used.
 
 * **No list ends with a `,`**: a trailing comma is one syntax error,
-  ``Cannot end a list with `,`.``, located at the comma, in every list of
+  `Trailing comma not allowed.`, located at the comma, in every list of
   Flan and of FVAL1 (arrays, records, arguments, keyword ones included,
   template holes, a braced `throw`, parameters, and an import's names).
   An import's names and a function's parameters took one before (the

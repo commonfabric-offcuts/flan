@@ -95,7 +95,7 @@ exit 1
 $ fvi 'it.f(1,)' < null.fval
 --
 stderr:
-program:1:7: Cannot end a list with `,`.
+program:1:7: Trailing comma not allowed.
 --
 exit 2
 
