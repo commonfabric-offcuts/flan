@@ -270,7 +270,11 @@ changes no existing number or case:
 * Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
 * Then the function a top-level program emits its results with (`-16`),
   made for each run of it, and bound under the parameter name
-  `emit result`.
+  `emit result`. The other functions of a top-level program's state
+  machine in a vat (its init and run functions, runs, and steps; see the
+  manual's desugaring page) have `iota`s of this number too, unnamed, so
+  that they take none of the vat's sequence numbers; none is within the
+  program's reach.
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every vat has.
 * Then the functions of the import source `core:tty`, shared by every vat

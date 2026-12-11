@@ -5,6 +5,8 @@ import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricIota} FabricIota */
+
 /**
  * @typedef {{ name: string,
  *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
@@ -76,6 +78,12 @@ export class FunctionExec {
   #selfName;
 
   /**
+   * @type {?FabricIota} The `iota` every function this makes has, or
+   * `null` for each to take a new one from the vat.
+   */
+  #fixedIota;
+
+  /**
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
@@ -88,8 +96,11 @@ export class FunctionExec {
    *   with any path it inherits filled in, or `null` if it has none.
    * @param {?string} [selfName] The name evaluating the `fn` binds to the
    *   function around its expression, or `null` (the default) for none.
+   * @param {?FabricIota} [fixedIota] The `iota` every function this makes
+   *   has (the node's `fixedIota`), or `null` (the default) for each to take
+   *   a new one from the vat.
    */
-  constructor(name, params, expr, span, selfName = null) {
+  constructor(name, params, expr, span, selfName = null, fixedIota = null) {
     const restParam        = params.find((p) => (p.kind === 'rest'));
     const keywordRestParam = params.find((p) => (p.kind === 'keywordRest'));
 
@@ -110,6 +121,7 @@ export class FunctionExec {
     this.#expr     = expr;
     this.#span     = span;
     this.#selfName = selfName;
+    this.#fixedIota = fixedIota;
     Object.freeze(this);
   }
 
@@ -228,7 +240,8 @@ export class FunctionExec {
       }
     };
 
-    return new FabricFunction(iotaFactory.makeIota(this.#name), required.length,
+    return new FabricFunction(
+      this.#fixedIota ?? iotaFactory.makeIota(this.#name), required.length,
       body, rest !== null, opt.length,
       keywords.map(({ key, opt: isOpt }) => ({ key, opt: isOpt })),
       keywordRest !== null);

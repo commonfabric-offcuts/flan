@@ -2,6 +2,7 @@ import { FabricObject, FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { FixedIotaFunctions } from '#p/FixedIotaFunctions';
 import { OwnlessFunctions } from '#p/OwnlessFunctions';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -151,6 +152,16 @@ export class Function extends FabricPickle {
     return this.#expr;
   }
 
+  /**
+   * @returns {?import('@this/data-model').FabricIota} The `iota` every
+   * function this makes has, if it has been given one (see {@link
+   * #withFixedIota}), or `null` if each takes a new one from the vat, as a
+   * function the program wrote does.
+   */
+  get fixedIota() {
+    return FixedIotaFunctions.iotaElseNull(this);
+  }
+
   /** @returns {'function'} The kind of node this is. */
   get kind() {
     return 'function';
@@ -240,6 +251,24 @@ export class Function extends FabricPickle {
    */
   static of(name, params, expr, span = null, doc = null) {
     return new Function(name, params, expr, span, doc);
+  }
+
+  /**
+   * Gives a function a fixed `iota` (see {@link #fixedIota}): every function
+   * it makes has that one, as a built-in function has, rather than taking a
+   * new one from the vat. This is for a function which a desugaring makes,
+   * which the program did not write, so that making it takes none of the
+   * vat's sequence numbers. It is no part of the node as a value, so a node
+   * made from this one (rebuilt, or read back from its value) has none.
+   *
+   * @param {FlanFunction} node The function.
+   * @param {import('@this/data-model').FabricIota} iota The `iota`.
+   * @returns {FlanFunction} `node`.
+   */
+  static withFixedIota(node, iota) {
+    FixedIotaFunctions.note(node, iota);
+
+    return node;
   }
 
   /**

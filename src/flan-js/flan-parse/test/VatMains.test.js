@@ -14,6 +14,8 @@ describe('VatMains.programOf()', () => {
     expect(init.expr).toBeInstanceOf(FunctionNode);
     expect(init.expr.params).toStrictEqual([]);
     expect(init.expr.expr).toBe(program.body);
+    expect(init.fixedIota).toBeNull();
+    expect(init.expr.fixedIota).toBeNull();
   });
 
   test('a program with `main` gives an init function of no arguments ending with `main`', () => {
@@ -114,6 +116,27 @@ describe('VatMains.programOf()', () => {
         FlanParser.parseTopLevelProgram('vatArgs', null, 'vatArgs')).body);
 
       expect(init.expr.result.params[0].name).toBe('vatArgs2');
+    });
+
+    test('gives its own functions fixed `iota`s, and the program\'s none', () => {
+      const init  = /** @type {*} */ (VatMains.programOf(
+        FlanParser.parseTopLevelProgram('fn f() => 1; f()')).body);
+      const start = init.expr.vars[0].expr;
+      const emit  = start.expr.vars
+        .find((/** @type {*} */ v) => (v.name === FunctionNode.EMIT_NAME))
+        .expr;
+      const first = start.expr.statements[0].expr;
+      const f     = first.expr.funcs[0];
+
+      for (const fn of [init, init.expr.result, start, first]) {
+        expect(fn.fixedIota.sequence).toBe(-16n);
+        expect(fn.fixedIota.name).toBeNull();
+      }
+
+      expect(emit.fixedIota.sequence).toBe(-16n);
+      expect(emit.fixedIota.name).toBe('emit');
+      expect(f.name).toBe('f');
+      expect(f.fixedIota).toBeNull();
     });
   });
 });
