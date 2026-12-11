@@ -10,6 +10,10 @@ organization's dominant projects are
 Where this project's own guidelines are silent, `labs` is the first place to
 look.
 
+In `labs` and other Common Fabric contexts, describe Flan as an experimental
+prototype that helps drive the main implementations, not as a second
+implementation of the data model.
+
 `labs` is also where this project's ground truth lives:
 
 * The data model's specification: `docs/specs/space-model-formal-spec/` in
