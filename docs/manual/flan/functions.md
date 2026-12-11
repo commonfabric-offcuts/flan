@@ -15,9 +15,9 @@ fn <i>name</i>(<i>params</i>) => ?<i>operand</i>
 </pre>
 
 The name is optional. The parameters, in parentheses and separated by
-commas, are the **positional** ones: the required ones, each an
-identifier; then the optional ones, each `?` and an identifier (`?x`); and
-then at most one rest parameter, `...` and an identifier. After all of
+commas, are the **positional** ones: the required ones, each a name; then
+the optional ones, each `?` and a name (`?x`); and then at most one rest
+parameter, `...` and a name. After all of
 those come the **keyword** parameters (see [keyword
 arguments](#keyword-arguments)), in any order: a required one,
 <code><i>keyword</i>: <i>name</i></code>, and an optional one,
@@ -27,8 +27,14 @@ the same as the name it binds. Last of all may come a **keyword rest**
 parameter, <code>...: <i>name</i></code>. A `?` before a name marks what may be
 `void`, here a parameter the call may omit; a `?` after an operand asks whether
 it has a value (see [the `?` operator](./operators.md#the--operator)). No two
-parameters bind the same name, no two keyword ones have the same keyword, and
-neither a name nor a keyword is a reserved word. A function is a [keyword
+parameters bind the same name, and no two keyword ones have the same
+keyword. The function's name and each name a parameter binds is a
+[`name`](./grammar.md#productions), as everywhere a name is declared: an
+identifier which is not a [reserved word](./grammar.md#reserved-words), or
+[<code>#ident("<i>name</i>")</code>](./expressions.md#expressions), which
+may be any name. A keyword is a `memberName`, as after a `.`: an
+identifier, a reserved word included, or a string, which may be any name
+(`fn f("a b": x) => x`). A function is a [keyword
 form](./blocks.md#keyword-forms), and its block, or its `=>`, must be on the
 line of its `)` where a line break ends a statement. A body marked with a `?`,
 <code>=> ?<i>operand</i></code>, is in a position which [accepts
@@ -107,7 +113,9 @@ by a keyword and matched to the keyword parameter of that keyword:
 <code><i>keyword</i>: <i>expression</i></code>, or <code><i>keyword</i>:
 ?<i>operand</i></code>, which leaves the keyword argument out where the operand
 produces `void` (as an [optional argument](./expressions.md#expressions) leaves
-out a positional one). <code>:<i>name</i></code> and <code>:?<i>name</i></code>
+out a positional one). A keyword is written as a keyword parameter's is, an
+identifier or a string (`f("a b": 1)`). <code>:<i>name</i></code> and
+<code>:?<i>name</i></code>
 are shorthands for <code><i>name</i>: <i>name</i></code> and <code><i>name</i>:
 ?<i>name</i></code>, passing a variable as the keyword argument of its own name.
 The keyword arguments come after all the positional ones (spreads included), in

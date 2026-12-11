@@ -107,9 +107,6 @@ describe('boolean operators', () => {
     ${'true && 1 + 1 == 2'}    | ${'&&'}
     ${'a && b ?? c'}           | ${'&&'}
     ${'a ?? b || c'}           | ${'??'}
-    ${'a instanceof b == c'}   | ${'instanceof` with `=='}
-    ${'a == b instanceof c'}   | ${'==` with `instanceof'}
-    ${'a && b instanceof c < d'} | ${'instanceof` with `<'}
     ${'a as b && c'}           | ${'as` with `&&'}
     ${'a || b as c'}           | ${'||` with `as'}
     ${'a as b instanceof c'}   | ${'as` with `instanceof'}
@@ -133,11 +130,14 @@ describe('boolean operators', () => {
     text
     ${'a instanceof b instanceof c'}
     ${'a && b instanceof c instanceof d'}
-    `('rejects $text, chaining `instanceof`', ({ text }) => {
+    ${'a instanceof b == c'}
+    ${'a == b instanceof c'}
+    ${'a && b instanceof c < d'}
+    `('rejects $text, chaining `instanceof`, a comparison', ({ text }) => {
       const message = messageOf(
         () => FlanParser.parseExpression(text), FlanSyntaxError);
 
-      expect(message).toContain('Cannot chain `instanceof`.');
+      expect(message).toContain('Cannot chain comparison operators.');
     });
   });
 

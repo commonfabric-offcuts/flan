@@ -83,18 +83,17 @@ describe('FlanSyntaxError', () => {
       .toBe('1:10: Cannot chain comparison operators.');
   });
 
-  test('`chainedInstanceTests()` gives the message', () => {
-    const e = FlanSyntaxError.chainedInstanceTests(
-      { line: 1, column: 18, path: null });
-
-    expect(e.message).toBe('1:18: Cannot chain `instanceof`.');
-  });
-
   test('`unexpectedTokenAfter()` names the token and what it follows', () => {
     const error = FlanSyntaxError.unexpectedTokenAfter(
       '2', 'the value', { line: 1, column: 3 });
 
     expect(error.message).toBe('1:3: Unexpected token `2` after the value.');
+  });
+
+  test('`trailingComma()` gives the message', () => {
+    const error = FlanSyntaxError.trailingComma({ line: 1, column: 6 });
+
+    expect(error.message).toBe('1:6: Cannot end a list with `,`.');
   });
 
   test('`unmatchedCloser()` names the closing delimiter', () => {
@@ -109,7 +108,7 @@ describe('FlanSyntaxError', () => {
 
     expect(error.message).toBe('1:8: Unexpected token `]`; expected `:`.');
     expect(() => Fval1Parser.parseOne('#Abc@1(1]')).toThrow('1:9: Unexpected token `]`; expected `)`.');
-    expect(() => Fval1Parser.parseOne('[1,]')).toThrow('1:4: Unexpected token `]`; expected a value.');
+    expect(() => Fval1Parser.parseOne('[1,]')).toThrow('1:3: Cannot end a list with `,`.');
     expect(() => Fval1Parser.parseOne('{a}')).toThrow('1:3: Unexpected token `}`; expected `:`.');
     expect(() => Fval1Parser.parseOne('{a')).toThrow('1:3: Expected `:`.');
     expect(() => Fval1Parser.parseOne('1 2')).toThrow('1:3: Unexpected token `2` after the value.');

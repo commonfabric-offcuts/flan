@@ -140,10 +140,10 @@ program:1:13: Unexpected token `a`; expected a keyword parameter or `)`.
 --
 exit 2
 
-$ fvi --no-read 'fn f(if: x) => x'
+$ fvi --no-read 'fn f(k: if) => 1'
 --
 stderr:
-program:1:6: Cannot declare `if`: it is a reserved word.
+program:1:9: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 

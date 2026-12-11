@@ -2,6 +2,60 @@ Changelog
 ==
 ## Unreleased
 
+* **A class's members are separated as statements are**: a member after a
+  block body's `}` (a method's, a helper function's, the constructor's, a
+  static block's, or a member class's), or after an instance variable with
+  no initializer, on the same line with no `;`, is now a syntax error
+  (``Unexpected token `<token>`; expected end of statement or `}`.``), as
+  the classes page and the grammar already said. And the grammar now says
+  what the parser already took: a constructor's body may be `=>` and an
+  expression, as a method's may, the value not used.
+
+* **No list ends with a `,`**: a trailing comma is one syntax error,
+  ``Cannot end a list with `,`.``, located at the comma, in every list of
+  Flan and of FVAL1 (arrays, records, arguments, keyword ones included,
+  template holes, a braced `throw`, parameters, and an import's names).
+  An import's names and a function's parameters took one before (the
+  latter against the grammar); now neither does. The arrays, records, and
+  arguments, which already refused one, now say so at the comma, where
+  they said `Unexpected token` at the closing delimiter.
+
+* **Names are written alike wherever a name goes**: the grammar has one
+  production for a name that is declared or referred to by itself, `name`
+  (an identifier which is not a reserved word, or `#ident("...")`), and one
+  for a name of a method or a keyword, `memberName` (an identifier, a
+  reserved word included, or a string), and every position takes one of
+  the two. So `#ident("...")` now names a function, a class, a parameter
+  of each kind, a class's member, a `catch`, a `block` (and after `break`
+  and `breaker`), an import's binding, and `new`'s class, as it named a
+  variable and a declaration before; and a keyword, in a call and in a
+  parameter list, and a public method's name may be a string or a reserved
+  word (`f("a b": 1)`, `fn f(if: x)`, `public if()`), as the name after a
+  `.` may. An import's key may be a string (`import { "json": j } from
+  ...`). An import's source and a template hole's directive stay plain
+  identifiers. Error changes: `block if {}` and the like now give ``Cannot
+  declare `if`: it is a reserved word.``, and `public class()` gives the
+  error for a method every object has, rather than the reserved-word one.
+
+* **An indexed entry with an optional value is omitted where the value
+  produces `void`**, as an optional entry of a record is: `[1, 2, 3, 1:
+  ?void]` and `[1, 2, 3, 5: ?void]` are both `[1, 2, 3]`, where they were
+  `[1, hole, 3]` and `[1, 2, 3, hole * 3]`. A hole is written `1: hole`.
+  Behind it, arrays' `.with()` of one argument, an index alone, sets
+  nothing and is the array itself, as records' `.with()` of a key alone is
+  (it was a hole at the index, as `.without()` makes); the index is still
+  checked.
+
+* **`instanceof` is a comparison operator, and `as` a cluster of its
+  own**: the class-operand cluster is gone. `instanceof` follows the rules
+  of the comparison operators: it does not chain, it is an operand of `&&`
+  and `||` as it stands, and beside any other operator, `as` included, it
+  needs parentheses. No program changes meaning or validity. Two errors
+  change their text: `x instanceof C instanceof D` (was ``Cannot chain
+  `instanceof`.``) and `x instanceof C == true` and the like (was ``Cannot
+  mix `instanceof` with `==` without parentheses.``) are now both `Cannot
+  chain comparison operators.`
+
 * **A named `break` has no `=>`**: `break k` ends the `block` named `k`
   with `void`, and `break k <value>` with the value; whatever follows the
   name is the value (`break k (x)`, `break k -1`). A `break` is named when

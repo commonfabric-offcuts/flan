@@ -135,13 +135,14 @@ program:1:11: Cannot define method `iota`: every object has a method of that nam
 exit 1
 
 #
-# A method's name is no reserved word, as no function's is.
+# A method's name may be a reserved word, as the name after a `.` may (see
+# `identifiers/identifiers-names.txt`), but `class` is every object's.
 #
 
 $ flan --eval 'class A { public class() => 1 }'
 --
 stderr:
-program:1:18: Cannot declare `class`: it is a reserved word.
+program:1:11: Cannot define method `class`: every object has a method of that name.
 --
 exit 1
 

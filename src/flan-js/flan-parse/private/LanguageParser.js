@@ -1125,7 +1125,9 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses an import, after its `import`: `{ <name>, <key>: <name>, ... }
-   * from <scheme>:<path>`, through its source, at the top of a program (see
+   * from <scheme>:<path>` (each `<name>` a `name`, see {@link #nameFrom},
+   * and each `<key>` a `memberName`, see {@link #memberNameFrom}), through
+   * its source, at the top of a program (see
    * {@link #openImports}). Each name is declared, as a `const` would declare
    * it, from the statement after the import on. The source is three tokens
    * with nothing between them: the scheme, an identifier; the `:`; and the
@@ -1152,36 +1154,30 @@ export class LanguageParser extends LanguageValueParser {
     for (;;) {
       const keyToken = this._prot_next();
 
-      if (keyToken.isPunctuation('}') && (bindings.length !== 0)) {
-        break;
-      } else if ((keyToken.kind !== 'word')
-          || !LanguageParser.#isIdentifier(keyToken)) {
-        throw this._prot_mismatch(keyToken, 'an identifier');
-      }
-
+      // `<key>: <name>`, the key a `memberName`; or `<name>` alone, the key
+      // the name's text.
       let nameToken = keyToken;
+      let key       = null;
 
-      if (this._prot_consumePunctuation(':') !== null) {
+      if (((keyToken.kind === 'word') || (keyToken.kind === 'string'))
+          && this._prot_peek().isPunctuation(':')) {
+        key = this.#memberNameFrom(keyToken);
+        this._prot_next();
         nameToken = this._prot_next();
-
-        if ((nameToken.kind !== 'word')
-            || !LanguageParser.#isIdentifier(nameToken)) {
-          throw this._prot_mismatch(nameToken, 'an identifier');
-        }
       }
 
-      const name = nameToken.text;
+      const name = this.#nameFrom(nameToken);
 
-      if (LanguageParser.#isReservedWord(name)) {
-        throw FlanSyntaxError.reservedName(name, nameToken.location);
-      } else if (this.#declared.has(name)
+      key ??= name;
+
+      if (this.#declared.has(name)
           || this.#boundInside.includes(name)
           || declared.some(([n]) => n === name)) {
         throw FlanSyntaxError.redeclaration(
           VarRef.referenceTextOf(name), nameToken.location);
       }
 
-      bindings.push({ key: keyToken.text, name });
+      bindings.push({ key, name });
       declared.push([name, nameToken]);
 
       const after = this._prot_next();
@@ -1191,6 +1187,10 @@ export class LanguageParser extends LanguageValueParser {
       } else if (!after.isPunctuation(',')) {
         throw this._prot_mismatch(after, '`,` or `}`');
       }
+
+      // Whitespace skipped first, so that a long run of it is not held.
+      this._prot_skipWhitespace();
+      this._prot_afterComma(after, this._prot_peek(), '}');
     }
 
     this._prot_restoreLineMode(lineMode, open.position);
@@ -1231,13 +1231,9 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseNamespaceImportRest(keyword) {
     const nameToken = this._prot_next();
-    const name      = nameToken.text;
+    const name      = this.#nameFrom(nameToken);
 
-    if (!LanguageParser.#isIdentifier(nameToken)) {
-      throw this._prot_mismatch(nameToken, 'an identifier');
-    } else if (LanguageParser.#isReservedWord(name)) {
-      throw FlanSyntaxError.reservedName(name, nameToken.location);
-    } else if (this.#declared.has(name) || this.#boundInside.includes(name)) {
+    if (this.#declared.has(name) || this.#boundInside.includes(name)) {
       throw FlanSyntaxError.redeclaration(
         VarRef.referenceTextOf(name), nameToken.location);
     }
@@ -1289,7 +1285,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_next();
 
-    return this.#namespaceRefOf(name, this.#parseName(), position);
+    return this.#namespaceRefOf(name, this.#parseMemberName(), position);
   }
 
   /**
@@ -1407,19 +1403,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const opt       = this._prot_consumePunctuation('?') !== null;
     const nameToken = this._prot_next();
-    let   name      = nameToken.text;
-
-    if (nameToken.isPunctuation('#')
-        && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
-      // The name as `#ident("<name>")`, which may be any name.
-      name = this.#parseVariableFormRest(nameToken).name;
-    } else if (nameToken.kind !== 'word') {
-      throw this._prot_mismatch(nameToken, 'an identifier');
-    } else if (LanguageParser.#isReservedWord(name)) {
-      throw FlanSyntaxError.reservedName(name, nameToken.location);
-    } else if (!LanguageParser.#isIdentifier(nameToken)) {
-      throw FlanSyntaxError.notIdentifier(name, nameToken.location);
-    }
+    const name      = this.#nameFrom(nameToken);
 
     if (this.#declared.has(name)) {
       throw FlanSyntaxError.redeclaration(
@@ -1716,7 +1700,7 @@ export class LanguageParser extends LanguageValueParser {
       } else if (token.isPunctuation('[')) {
         ({ name, args } = this.#parseBracketRest());
       } else if (token.isPunctuation('.')) {
-        const written = this.#parseName();
+        const written = this.#parseMemberName();
         const open    = this._prot_consumePunctuation('(');
 
         if (open !== null) {
@@ -1851,14 +1835,14 @@ export class LanguageParser extends LanguageValueParser {
    * can come to bind tighter than another by how this is written.)
    *
    * A chain of `??` is a `void` wrangler ({@link VoidWrangler}); a chain of
-   * boolean operators, with comparisons or `instanceof`s as their operands,
-   * or one comparison or `instanceof` alone, makes calls and `if`s by their
-   * precedence ({@link #parseLogical}); and a chain of arithmetic operators,
-   * or of bitwise ones, or of `as`, makes calls by their precedence
-   * ({@link #parseLeveled}). The conjuncts, each comparison operator and
-   * `instanceof` of the class-operand cluster, are the operators which may
-   * stand in another cluster's chain: their forms are operands of `&&` and
-   * `||` as they stand, as {@link #BINARY_OPERATORS} marks them (see
+   * boolean operators, with comparisons as their operands, or one
+   * comparison alone, makes calls and `if`s by their precedence
+   * ({@link #parseLogical}); and a chain of arithmetic operators, or of
+   * bitwise ones, or of `as`, makes calls by their precedence
+   * ({@link #parseLeveled}). The conjuncts, the comparison operators
+   * (`instanceof` among them), are the operators which may stand in another
+   * cluster's chain: their forms are operands of `&&` and `||` as they
+   * stand, as {@link #BINARY_OPERATORS} marks them (see
    * {@link #isConjunct}).
    *
    * A prefix operator's form is in no cluster, and may be an operand of a
@@ -1890,7 +1874,7 @@ export class LanguageParser extends LanguageValueParser {
 
       case 'arithmetic':
       case 'bitwise':
-      case 'classOperand': {
+      case 'coercion': {
         return this.#parseLeveled(first, inList, closer, commaEnds);
       }
     }
@@ -2007,19 +1991,8 @@ export class LanguageParser extends LanguageValueParser {
       if (!conjunct && (operators.get(operator)?.cluster !== 'boolean')) {
         throw FlanSyntaxError.mixedOperators(firstOp, operator, location);
       } else if (conjunct && LanguageParser.#isConjunct(previous)) {
-        // Two comparisons or `instanceof`s with only an operand between
-        // them: of one cluster, a chain; of two, a mix.
-        const cluster = operators.get(operator)?.cluster;
-
-        if (operators.get(/** @type {string} */ (previous))?.cluster
-            !== cluster) {
-          throw FlanSyntaxError.mixedOperators(
-            /** @type {string} */ (previous), operator, location);
-        }
-
-        throw (cluster === 'comparison')
-          ? FlanSyntaxError.chainedComparisons(location)
-          : FlanSyntaxError.chainedInstanceTests(location);
+        // Two comparisons with only an operand between them: a chain.
+        throw FlanSyntaxError.chainedComparisons(location);
       } else if (conjunct) {
         // A prefix operator's form as the left operand of a comparison must
         // be in parentheses: `!a == b` would be `(!a) == b`, and `!x
@@ -2149,14 +2122,11 @@ export class LanguageParser extends LanguageValueParser {
       const token = this._prot_next();
       const info  = operators.get(operand.operator);
 
-      // An operator of the cluster with no level here is `instanceof`, which
-      // is of `as`'s cluster but stands beside it only in parentheses
-      // (`(x as C) instanceof D`).
       if ((info?.cluster !== cluster) || (info?.level === undefined)) {
         throw FlanSyntaxError.mixedOperators(
           /** @type {string} */ (first.operator), operand.operator,
           token.location);
-      } else if (cluster === 'classOperand') {
+      } else if (cluster === 'coercion') {
         // As for a comparison (see `#parseLogical`): `!x as C` would be
         // `(!x) as C`. An arithmetic operand may be signed (`-a + b`).
         this.#checkNoPrefixLeft(operand, token.location);
@@ -2437,12 +2407,13 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Block} The block, with its breaker.
    */
   #parseNamedBlockRest(keyword, inList) {
-    const nameToken = this._prot_peek();
-    const name      = this.#breakerNameAfter();
-    const plainName = nameToken.text;
+    const nameToken = this._prot_next();
+    const plainName = this.#nameFrom(nameToken);
+    const name      = Block.breakerNameOf(plainName);
 
     if (this.#isVariableInScope(plainName)) {
-      throw FlanSyntaxError.blockNameClash(plainName, nameToken.location);
+      throw FlanSyntaxError.blockNameClash(
+        VarRef.referenceTextOf(plainName), nameToken.location);
     }
 
     if (inList) {
@@ -2489,12 +2460,13 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Call|Apply} The invocation.
    */
   #parseNamedBreakRest(keyword, inList, closer, commaEnds) {
-    const nameToken  = this._prot_peek();
-    const name       = this.#breakerNameAfter();
+    const plainName  = this.#nameFrom(this._prot_next());
+    const name       = Block.breakerNameOf(plainName);
     const targetSpan = this.#spanOf(keyword.position);
 
     const value = this.#breakValueAfter(
-      `${Loop.BREAK_KEYWORD} ${nameToken.text}`, inList, closer, commaEnds);
+      `${Loop.BREAK_KEYWORD} ${VarRef.referenceTextOf(plainName)}`,
+      inList, closer, commaEnds);
 
     const node = this.#breakerInvocation(VarRef.of(name, targetSpan), value,
       this.#spanOf(keyword.position));
@@ -2522,9 +2494,9 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
 
-    const next = this._prot_peek();
+    const name = this.#nameAheadElseNull();
 
-    return (next.kind === 'word') && this.#blockNames.includes(next.text);
+    return (name !== null) && this.#blockNames.includes(name);
   }
 
   /**
@@ -2550,7 +2522,8 @@ export class LanguageParser extends LanguageValueParser {
    */
   #checkNotBlockName(name, location) {
     if (this.#blockNames.includes(name)) {
-      throw FlanSyntaxError.blockNameClash(name, location);
+      throw FlanSyntaxError.blockNameClash(
+        VarRef.referenceTextOf(name), location);
     }
   }
 
@@ -2645,26 +2618,9 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {VarRef} The reference.
    */
   #parseBreakerRest(keyword) {
-    const name = this.#breakerNameAfter();
+    const name = Block.breakerNameOf(this.#nameFrom(this._prot_next()));
 
     return VarRef.of(name, this.#spanOf(keyword.position));
-  }
-
-  /**
-   * Parses the name after `block`, a named `break`, or `breaker`, which must
-   * be an identifier and not a reserved word.
-   *
-   * @returns {string} The name the breaker is bound under: `break <name>`.
-   */
-  #breakerNameAfter() {
-    const token = this._prot_next();
-
-    if ((token.kind !== 'word') || !LanguageParser.#isIdentifier(token)
-        || LanguageParser.#isReservedWord(token.text)) {
-      throw this._prot_mismatch(token, 'an identifier');
-    }
-
-    return Block.breakerNameOf(token.text);
   }
 
   /**
@@ -2688,21 +2644,21 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} [bindsName] Whether a named function's name is bound in
    *   its body (`true`, the default): not a method's, whose name is no
    *   variable.
-   * @param {?Token} [quotedName] A string literal, already read, which is
-   *   the function's name (a class's method named by one), or `null` (the
-   *   default) to read an optional name here.
+   * @param {?{ name: string, token: Token }} [memberName] A public method's
+   *   name, already read (see {@link #memberNameFrom}), with its token; or
+   *   `null` (the default) to read an optional `name` here (see
+   *   {@link #nameFrom}).
    * @returns {FunctionNode} The function.
    */
   #parseFunctionRest(keyword, inList, closer, commaEnds, bindsName = true,
-      quotedName = null) {
+      memberName = null) {
     let name          = null;
     /** @type {?Token} */
     let funcNameToken = null;
 
-    if (quotedName !== null) {
-      name          = /** @type {string} */ (quotedName.value);
-      funcNameToken = quotedName;
-    } else if (this._prot_peek().kind === 'word') {
+    if (memberName !== null) {
+      ({ name, token: funcNameToken } = memberName);
+    } else if (this.#nameAheadElseNull() !== null) {
       funcNameToken = this._prot_next();
       name          = this.#bindingNameOf(funcNameToken);
     }
@@ -2760,7 +2716,7 @@ export class LanguageParser extends LanguageValueParser {
         const restName  = this.#bindingNameOf(nameToken);
 
         if (names.has(restName)) {
-          throw FlanSyntaxError.redeclaration(restName,
+          throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(restName),
             nameToken.location);
         }
 
@@ -2776,6 +2732,10 @@ export class LanguageParser extends LanguageValueParser {
           throw this._prot_mismatch(after, '`,` or `)`');
         }
 
+        // Whitespace skipped first, so that a long run of it is not held.
+        this._prot_skipWhitespace();
+        this._prot_afterComma(after, this._prot_peek(), ')');
+
         continue;
       }
 
@@ -2788,7 +2748,7 @@ export class LanguageParser extends LanguageValueParser {
           throw FlanSyntaxError.keywordParameterTwice(key,
             this._prot_stream.locationAt(token.position));
         } else if (names.has(binding)) {
-          throw FlanSyntaxError.redeclaration(binding,
+          throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(binding),
             this._prot_stream.locationAt(namePosition));
         }
 
@@ -2805,6 +2765,10 @@ export class LanguageParser extends LanguageValueParser {
         } else if (!after.isPunctuation(',')) {
           throw this._prot_mismatch(after, '`,` or `)`');
         }
+
+        // Whitespace skipped first, so that a long run of it is not held.
+        this._prot_skipWhitespace();
+        this._prot_afterComma(after, this._prot_peek(), ')');
 
         continue;
       }
@@ -2827,7 +2791,8 @@ export class LanguageParser extends LanguageValueParser {
         throw FlanSyntaxError.positionalParameterAfterKeyword(
           paramName, token.location);
       } else if (names.has(paramName)) {
-        throw FlanSyntaxError.redeclaration(paramName, token.location);
+        throw FlanSyntaxError.redeclaration(
+          VarRef.referenceTextOf(paramName), token.location);
       }
 
       names.add(paramName);
@@ -2854,6 +2819,10 @@ export class LanguageParser extends LanguageValueParser {
       } else if (!after.isPunctuation(',')) {
         throw this._prot_mismatch(after, '`,` or `)`');
       }
+
+      // Whitespace skipped first, so that a long run of it is not held.
+      this._prot_skipWhitespace();
+      this._prot_afterComma(after, this._prot_peek(), ')');
     }
 
     if (inList) {
@@ -3006,7 +2975,8 @@ export class LanguageParser extends LanguageValueParser {
           && (peeked.text === Class.EXTENDS_KEYWORD)))) {
       const nameToken = this._prot_next();
 
-      if (nameToken.kind !== 'word') {
+      if (!(nameToken.kind === 'word') && !(nameToken.isPunctuation('#')
+          && this._prot_wordFormAhead(VarRef.FORM_WORD))) {
         throw this._prot_mismatch(nameToken,
           'a class\'s name, `extends`, or `{`');
       }
@@ -3199,7 +3169,19 @@ export class LanguageParser extends LanguageValueParser {
             + '`class`, `final`, or `static`) or `}`');
         }
 
-        this._prot_consumePunctuation(';');
+        // A member ends as a statement does: at a `;`, a line break, or the
+        // body's `}`. Most members' last part (an expression) is read so
+        // that nothing else may follow it; this is for a member whose body
+        // is a block, and for an instance variable with no initializer.
+        this._prot_endAtLineBreaks();
+
+        const after = this._prot_peek();
+
+        if (after.isPunctuation(';')) {
+          this._prot_next();
+        } else if ((after.kind !== 'end') && !after.isPunctuation('}')) {
+          throw this._prot_mismatch(after, 'end of statement or `}`');
+        }
       }
     } finally {
       this.#nesting--;
@@ -3416,7 +3398,7 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.superBare(keyword.location);
     }
 
-    const written = this.#parseName();
+    const written = this.#parseMemberName();
     const open    = this._prot_consumePunctuation('(');
 
     if (open !== null) {
@@ -3610,10 +3592,11 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses a member of a class's body which is code: the constructor (from
    * the word `constructor`), a public method (from `public`, then its name,
-   * an identifier or a string literal, as a method call names a method:
-   * `public "get size"()` defines the getter `size`, and `public "op +"(x)`
-   * the method the operator `+` calls), or a helper function (from `fn`,
-   * then its name, an identifier); then its parameters and
+   * a `memberName`, as a method call names a method (see
+   * {@link #memberNameFrom}): `public "get size"()` defines the getter
+   * `size`, and `public "op +"(x)` the method the operator `+` calls), or a
+   * helper function (from `fn`, then its name, a `name`, see
+   * {@link #nameFrom}); then its parameters and
    * its body, as a function's are. `this` may be used in its body. A helper
    * function's name is declared for the members after it.
    *
@@ -3625,7 +3608,8 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseMemberRest(keyword, doc, isHelper) {
     const isConstructor = (keyword.text === Class.CONSTRUCTOR_WORD);
-    let   quotedName    = null;
+    /** @type {?{ name: string, token: Token }} */
+    let   memberName    = null;
 
     if (!isConstructor) {
       this._prot_endAtLineBreaks();
@@ -3638,12 +3622,13 @@ export class LanguageParser extends LanguageValueParser {
         throw FlanSyntaxError.finalNotBefore(keyword.text, next.location);
       }
 
-      if ((next.kind === 'string') && !isHelper) {
-        quotedName = this._prot_next();
-        LanguageParser.#nameText(quotedName);
-      } else if (next.kind !== 'word') {
-        throw this._prot_mismatch(next,
-          isHelper ? 'an identifier' : 'an identifier or a string');
+      if (!isHelper) {
+        // A public method's name, a `memberName`.
+        const token = this._prot_next();
+
+        memberName = { name: this.#memberNameFrom(token), token };
+      } else if (this.#nameAheadElseNull() === null) {
+        throw this._prot_mismatch(next, 'an identifier');
       }
     }
 
@@ -3653,7 +3638,7 @@ export class LanguageParser extends LanguageValueParser {
 
     try {
       func = this.#parseFunctionRest(keyword, true, '}', false, isHelper,
-        quotedName);
+        memberName);
     } finally {
       this.#thisAllowed = false;
     }
@@ -3833,7 +3818,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_next();
 
-    const written = this.#parseName();
+    const written = this.#parseMemberName();
     const open    = this._prot_consumePunctuation('(');
 
     if (open !== null) {
@@ -3856,8 +3841,9 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses a keyword parameter, if the given token begins one: `<key>:` and
-   * then the name it binds, or `?` and the name for an optional one (where
+   * Parses a keyword parameter, if the given token begins one: `<key>:` (the
+   * key a `memberName`, see {@link #memberNameFrom}) and then the name it
+   * binds, or `?` and the name for an optional one (where
    * the `:` may be written right after the key, where it tokenizes as a
    * format prefix would); or one of the shorthands `:<name>` and `:?<name>`,
    * for `<name>: <name>` and `<name>: ?<name>`. If the token begins none,
@@ -3872,9 +3858,10 @@ export class LanguageParser extends LanguageValueParser {
     let key = null;
 
     if (!token.isPunctuation(':')) {
-      if (token.kind !== 'word') {
+      if ((token.kind !== 'word') && (token.kind !== 'string')) {
         return null;
-      } else if (this._prot_consumeFormatPrefix(token) === null) {
+      } else if ((token.kind === 'string')
+          || (this._prot_consumeFormatPrefix(token) === null)) {
         if (!this._prot_peek().isPunctuation(':')) {
           return null;
         }
@@ -3882,7 +3869,7 @@ export class LanguageParser extends LanguageValueParser {
         this._prot_next();
       }
 
-      key = this.#parameterNameOf(token);
+      key = this.#memberNameFrom(token);
     }
 
     const opt       = this._prot_consumePunctuation('?') !== null;
@@ -3895,35 +3882,17 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Gets the name a function or one of its parameters binds, from its
-   * token: an identifier, and not a reserved word.
-   *
-   * @param {Token} token The token.
-   * @returns {string} The name.
-   */
-  #parameterNameOf(token) {
-    if (token.kind !== 'word') {
-      throw this._prot_mismatch(token, 'an identifier');
-    } else if (LanguageParser.#isReservedWord(token.text)) {
-      throw FlanSyntaxError.reservedName(token.text, token.location);
-    } else if (!LanguageParser.#isIdentifier(token)) {
-      throw FlanSyntaxError.notIdentifier(token.text, token.location);
-    }
-
-    return token.text;
-  }
-
-  /**
    * Gets the name a declaration binds as a variable (a function's, a
-   * class's, a parameter's, a catch name, or a class's member's), from its
-   * token, as {@link #parameterNameOf} does, checking too that it is not the
-   * name of a `block` around it (see {@link #checkNotBlockName}).
+   * class's, a parameter's, a catch name, or a class's member's), whose
+   * first token has just been read, as {@link #nameFrom} does, checking too
+   * that it is not the name of a `block` around it (see
+   * {@link #checkNotBlockName}).
    *
-   * @param {Token} token The token.
+   * @param {Token} token The name's first token.
    * @returns {string} The name.
    */
   #bindingNameOf(token) {
-    const name = this.#parameterNameOf(token);
+    const name = this.#nameFrom(token);
 
     this.#checkNotBlockName(name, token.location);
 
@@ -4144,10 +4113,13 @@ export class LanguageParser extends LanguageValueParser {
     const token = this._prot_next();
     let   target;
 
-    if ((token.kind === 'word') && LanguageParser.#isIdentifier(token)
-        && !LanguageParser.#isReservedWord(token.text)
-        && (this._prot_consumeFormatPrefix(token) === null)) {
-      target = this.#referenceOf(token.text, token.position, token);
+    if (((token.kind === 'word') && LanguageParser.#isIdentifier(token)
+          && !LanguageParser.#isReservedWord(token.text)
+          && (this._prot_consumeFormatPrefix(token) === null))
+        || (token.isPunctuation('#')
+          && this._prot_wordFormAhead(VarRef.FORM_WORD))) {
+      target = this.#referenceOf(
+        this.#nameFrom(token), token.position, token);
     } else if (token.isPunctuation('(')) {
       target = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
@@ -4349,15 +4321,30 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the name after a `.`: an identifier, or a string literal
-   * (the usual escape hatch for a name that is not an identifier, as with
-   * quoted record keys, tags, and symbols), whose text is the name.
+   * Parses a `memberName` (see the manual's grammar), as
+   * {@link #memberNameFrom} does, from the next token.
    *
    * @returns {string} The name.
    */
-  #parseName() {
-    const token = this._prot_next();
+  #parseMemberName() {
+    return this.#memberNameFrom(this._prot_next());
+  }
 
+  /**
+   * Gets a `memberName` (see the manual's grammar), whose token has just
+   * been read: an identifier, a reserved word included, or a string literal
+   * (the usual escape hatch for a name that is not an identifier, as with
+   * quoted record keys, tags, and symbols), whose text is the name. Every
+   * position that names a member or a keyword, and not a variable, reads its
+   * name here: after a `.` (and after `class.` and `super.`), a public
+   * method's name, the key of a keyword argument and of a keyword
+   * parameter, and the key of an import's binding. No such name is a
+   * variable, so a reserved word is no matter there.
+   *
+   * @param {Token} token The token.
+   * @returns {string} The name.
+   */
+  #memberNameFrom(token) {
     switch (token.kind) {
       case 'word': {
         if (!LanguageParser.#isIdentifier(token)) {
@@ -4373,6 +4360,71 @@ export class LanguageParser extends LanguageValueParser {
       default: {
         throw this._prot_mismatch(token, 'an identifier or a string');
       }
+    }
+  }
+
+  /**
+   * Gets a `name` (see the manual's grammar), whose first token has just
+   * been read: an identifier which is not a reserved word, or
+   * `#ident("<name>")`, which may be any name, a reserved word included.
+   * Every position that declares a variable, a function, a class, a
+   * parameter, a catch name, a block's name, or an import's binding, or
+   * that refers to one by its name alone (a variable reference, `new`'s
+   * class, a keyword shorthand, a named `break`, `breaker`), reads its name
+   * here, and nowhere else.
+   *
+   * @param {Token} token The name's first token.
+   * @returns {string} The name.
+   */
+  #nameFrom(token) {
+    if (token.isPunctuation('#')
+        && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
+      return this.#parseIdentFormRest();
+    } else if (token.kind !== 'word') {
+      throw this._prot_mismatch(token, 'an identifier');
+    } else if (LanguageParser.#isReservedWord(token.text)) {
+      throw FlanSyntaxError.reservedName(token.text, token.location);
+    } else if (!LanguageParser.#isIdentifier(token)) {
+      throw FlanSyntaxError.notIdentifier(token.text, token.location);
+    }
+
+    return token.text;
+  }
+
+  /**
+   * Gets the name that the next tokens write, if they begin a `name` (see
+   * {@link #nameFrom}): the word, or the name a `#ident("<name>")` gives.
+   * Checks nothing else about it, and consumes nothing.
+   *
+   * @returns {?string} The name, or `null` if what follows begins none.
+   */
+  #nameAheadElseNull() {
+    const mark = this._prot_mark();
+
+    try {
+      const token = this._prot_next();
+
+      if (token.kind === 'word') {
+        return token.text;
+      } else if (!token.isPunctuation('#')
+          || !this._prot_wordFormAhead(VarRef.FORM_WORD)) {
+        return null;
+      }
+
+      this._prot_stream.advance(VarRef.FORM_WORD.length);
+
+      if (!this._prot_next().isPunctuation('(')) {
+        return null;
+      }
+
+      const nameToken = this._prot_next();
+
+      return ((nameToken.kind === 'string')
+          && this._prot_next().isPunctuation(')'))
+        ? /** @type {string} */ (nameToken.value)
+        : null;
+    } finally {
+      mark.reset();
     }
   }
 
@@ -4418,16 +4470,15 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of a variable reference of the form
-   * `#ident("<name>")`, after its `#`, with the form's word next in the
-   * stream: the word, then a string literal in parentheses, whose content
-   * is the name. The string is a literal and nothing else: what is between
-   * the parentheses is not an expression.
+   * Parses the rest of a name of the form `#ident("<name>")`, after its
+   * `#`, with the form's word next in the stream: the word, then a string
+   * literal in parentheses, whose content is the name. The string is a
+   * literal and nothing else: what is between the parentheses is not an
+   * expression. Only {@link #nameFrom} calls this.
    *
-   * @param {Token} hash The `#`.
-   * @returns {VarRef} The reference.
+   * @returns {string} The name.
    */
-  #parseVariableFormRest(hash) {
+  #parseIdentFormRest() {
     this._prot_stream.advance(VarRef.FORM_WORD.length);
     this._prot_expectPunctuation('(');
 
@@ -4443,7 +4494,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#identNames.add(name);
 
-    return this.#referenceOf(name, hash.position, hash);
+    return name;
   }
 
   /**
@@ -4543,11 +4594,10 @@ export class LanguageParser extends LanguageValueParser {
           // the operators written as words (`as`, `instanceof`), which are no
           // operand.
           break;
-        } else if (!LanguageParser.#isIdentifier(token)) {
-          throw FlanSyntaxError.notIdentifier(token.text, token.location);
         }
 
-        return this.#referenceOf(token.text, token.position, token);
+        // Every reserved word is taken care of above.
+        return this.#referenceOf(this.#nameFrom(token), token.position, token);
       }
 
       case 'punctuation': {
@@ -4558,7 +4608,8 @@ export class LanguageParser extends LanguageValueParser {
           return inner;
         } else if (token.isPunctuation('#')
             && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
-          return this.#parseVariableFormRest(token);
+          return this.#referenceOf(
+            this.#nameFrom(token), token.position, token);
         } else if (LanguageParser.#PREFIX_OPERATORS.has(token.text)) {
           return this.#parsePrefixRest(token, inList, closer, commaEnds);
         } else if (token.isPunctuation('{') && this._impl_blockAhead()) {
@@ -4840,7 +4891,7 @@ export class LanguageParser extends LanguageValueParser {
         spans.push(this.#spanOf(token.position, valueEnd));
 
         // The expression ended at a `,` or the closing delimiter.
-        return this._prot_next().isPunctuation(closer);
+        return this.#argEnded(closer);
       }
 
       const parsed = this.parseExpression(false, closer, true);
@@ -4853,7 +4904,7 @@ export class LanguageParser extends LanguageValueParser {
       spans.push(spreadSpan);
 
       // The expression ended at a `,` or the closing delimiter.
-      return this._prot_next().isPunctuation(closer);
+      return this.#argEnded(closer);
     } else if (commaEnds && token.isPunctuation('?')) {
       const item = this.#parseOptItem(token, closer);
 
@@ -4861,7 +4912,7 @@ export class LanguageParser extends LanguageValueParser {
       spans.push(item.span);
 
       // The operand ended at a `,` or the closing delimiter.
-      return this._prot_next().isPunctuation(closer);
+      return this.#argEnded(closer);
     } else if (commaEnds) {
       const item = this.#keywordArgFrom(token, closer);
 
@@ -4872,7 +4923,7 @@ export class LanguageParser extends LanguageValueParser {
         spans.push(this.#spanOf(keyStart, valueEnd));
 
         // The value ended at a `,` or the closing delimiter.
-        return this._prot_next().isPunctuation(closer);
+        return this.#argEnded(closer);
       }
     }
 
@@ -4890,6 +4941,9 @@ export class LanguageParser extends LanguageValueParser {
       } else if (commaEnds && next.isPunctuation(',')) {
         args.push(primary);
         spans.push(this.#spanOf(token.position, next.position));
+        // Whitespace skipped first, so that a long run of it is not held.
+        this._prot_skipWhitespace();
+        this._prot_afterComma(next, this._prot_peek(), closer);
         return false;
       }
 
@@ -4907,13 +4961,36 @@ export class LanguageParser extends LanguageValueParser {
     spans.push(this.#spanOf(token.position));
 
     // The expression ended at a `,` or the closing delimiter.
-    return this._prot_next().isPunctuation(closer);
+    return this.#argEnded(closer);
   }
 
   /**
-   * Parses a keyword argument, if the given token begins one: `<name>:`
-   * (whether or not the `:` is written right after the name, where it
-   * tokenizes as a format prefix would) and then the value, an expression,
+   * Reads the token which ends an argument, a `,` or the closing delimiter,
+   * and tells which: after a `,`, the closing delimiter is a syntax error
+   * (see `_prot_afterComma()`).
+   *
+   * @param {string} closer The closing delimiter of the argument list.
+   * @returns {boolean} `true` iff the token is the closing delimiter.
+   */
+  #argEnded(closer) {
+    const separator = this._prot_next();
+
+    if (separator.isPunctuation(closer)) {
+      return true;
+    }
+
+    // Whitespace skipped first, so that a long run of it is not held.
+    this._prot_skipWhitespace();
+    this._prot_afterComma(separator, this._prot_peek(), closer);
+
+    return false;
+  }
+
+  /**
+   * Parses a keyword argument, if the given token begins one: `<name>:`, the
+   * name a `memberName` (see {@link #memberNameFrom}), whether or not the
+   * `:` is written right after the name (where it tokenizes as a format
+   * prefix would), and then the value, an expression,
    * or `?` and one operand (see {@link #parseMarkedOperand}); or one of the
    * shorthands `:<name>` and `:?<name>`, for `<name>: <name>` and `<name>:
    * ?<name>`. The value is read up to the `,` or the closing delimiter which
@@ -4932,7 +5009,7 @@ export class LanguageParser extends LanguageValueParser {
       // A shorthand, `:<name>` or `:?<name>`.
       const opt       = this._prot_consumePunctuation('?') !== null;
       const nameToken = this._prot_next();
-      const name      = this.#parameterNameOf(nameToken);
+      const name      = this.#nameFrom(nameToken);
       const keyEnd    = this._prot_stream.position;
       const varRef    =
         this.#referenceOf(name, nameToken.position, nameToken);
@@ -4942,11 +5019,12 @@ export class LanguageParser extends LanguageValueParser {
 
       return new KeywordItem(name, value,
         { keyStart, keyEnd, valueStart: keyStart, valueEnd: keyEnd });
-    } else if (token.kind !== 'word') {
+    } else if ((token.kind !== 'word') && (token.kind !== 'string')) {
       return null;
     }
 
-    if (this._prot_consumeFormatPrefix(token) === null) {
+    if ((token.kind === 'string')
+        || (this._prot_consumeFormatPrefix(token) === null)) {
       // The `:` written apart from the name, if it is there at all.
       if (!this._prot_peek().isPunctuation(':')) {
         return null;
@@ -4955,7 +5033,7 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_next();
     }
 
-    const key    = this.#parameterNameOf(token);
+    const key    = this.#memberNameFrom(token);
     const keyEnd = token.position + token.text.length;
 
     this._prot_skipWhitespace();
@@ -5437,13 +5515,12 @@ export class LanguageParser extends LanguageValueParser {
    * operators of one cluster only (see {@link #parseOperatorChain}), but
    * that a conjunct may be an operand's operator in a boolean chain (see
    * {@link #isConjunct}). The clusters are the `void` wrangler, which
-   * is `??` alone; the comparison operators; the boolean operators `&&` and
-   * `||`, which make `If`s; the arithmetic operators; the bitwise operators;
-   * and the class-operand operators `as` and `instanceof`, each written as a
-   * word, whose right operand is a class.
-   * Each comparison, arithmetic, bitwise, and class-operand operator is
-   * defined as a call of the intrinsics object's method named `infix ` and
-   * then the operator.
+   * is `??` alone; the comparison operators, `instanceof` among them; the
+   * boolean operators `&&` and `||`, which make `If`s; the arithmetic
+   * operators; the bitwise operators; and the coercion operator `as` alone.
+   * Each comparison, arithmetic, bitwise, and coercion operator is defined
+   * as a call of the intrinsics object's method named `infix ` and then the
+   * operator.
    */
   static #BINARY_OPERATORS = new Map([
     [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', methodName: null }],
@@ -5476,7 +5553,7 @@ export class LanguageParser extends LanguageValueParser {
     ['<=>',                 { cluster: 'comparison', methodName: 'infix <=>',
       conjunct: true }],
     [Intrinsics.INSTANCEOF_KEYWORD,
-      { cluster: 'classOperand', methodName: Intrinsics.INSTANCEOF_METHOD,
+      { cluster: 'comparison', methodName: Intrinsics.INSTANCEOF_METHOD,
         conjunct: true }],
     ['&&',                  { cluster: 'boolean', methodName: null }],
     ['||',                  { cluster: 'boolean', methodName: null }],
@@ -5493,7 +5570,7 @@ export class LanguageParser extends LanguageValueParser {
     ['^',          { cluster: 'bitwise', methodName: 'infix ^', level: 2 }],
     ['|',          { cluster: 'bitwise', methodName: 'infix |', level: 1 }],
     [Intrinsics.AS_KEYWORD,
-      { cluster: 'classOperand', methodName: Intrinsics.AS_METHOD, level: 1 }]
+      { cluster: 'coercion', methodName: Intrinsics.AS_METHOD, level: 1 }]
   ]);
 
   /**
@@ -5837,9 +5914,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Indicates whether a binary operator is a conjunct, whose form may be an
    * operand of `&&` and `||` as it stands, as {@link #BINARY_OPERATORS}
-   * marks it: each comparison operator, and `instanceof`, which is of the
-   * class-operand cluster but is a test, as a comparison is (`as`, of the
-   * same cluster, is not).
+   * marks it: each comparison operator, `instanceof` among them.
    *
    * @param {?string} operator The operator, or `null` for none.
    * @returns {boolean} `true` iff so.

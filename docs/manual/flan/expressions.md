@@ -44,12 +44,15 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   A variable is also written <code>#ident("<i>name</i>")</code>: the word
   `ident` directly after a `#`, then one string in parentheses, whose content is
   the name. <code>#ident("<i>name</i>")</code> writes an identifier of any name,
-  and stands where an identifier is written and nothing else there writes an
-  arbitrary name: as a variable, and as the name of a
-  [`const` declaration](./declarations.md#const-declarations). (The name after a
-  `.`, a
-  record key, and a symbol each take a string for that, and a pickle's
-  tag a quoted tag, so the form is not written there.) This is the general
+  and stands wherever a name is declared or referred to by itself (a
+  [`name`](./grammar.md#productions)): as a variable, and as the name of a
+  [declaration](./declarations.md#const-declarations), a function, a class,
+  a parameter, a `catch`, a `block` (and after `break` and `breaker`), and
+  an import's binding. Where a method or a keyword is named (a
+  `memberName`: after a `.`, a public method's name, and a keyword's), a
+  string stands for a name of any text instead, as it does as a record key,
+  and so does a quoted symbol, and a pickle's quoted tag; the form is not
+  written there. This is the general
   way to write a variable, since a binding's name may be
   any string, and the identifier by itself is the common way, for a name
   which is an identifier and not a reserved word. The two mean the same:
@@ -207,11 +210,10 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   index, the later one wins. The value is an expression; `hole`, which puts
   a hole at the index; or `?` and one operand, an **optional value**, as
   for an optional element, which puts the operand's value at the index, or,
-  where it [produces `void`](./evaluation.md#producing-void), a hole there
-  (lengthening
-  the array as any index does). That is unlike an optional entry of a
-  record, which, omitted, leaves a property of the same key as it was: an
-  array has no index without a value, only a hole. The indexed entries come
+  where it [produces `void`](./evaluation.md#producing-void), omits the
+  entry, as for an optional entry of a record: the array is as the rest of
+  the literal made it, so `[1, 2, 3, 1: ?void]` and `[1, 2, 3, 5: ?void]`
+  are both `[1, 2, 3]`. The indexed entries come
   last: an element, a spread, or a run of holes after one is a syntax
   error. Each index is evaluated before its value, left to right after the
   rest of the literal. (A literal's <code><i>int</i>:</code> is an indexed entry

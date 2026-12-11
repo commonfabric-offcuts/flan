@@ -1229,8 +1229,8 @@ indexed entries with values a `Call` of `with` with their indices and
 values, each stretch of indexed `hole` entries a `Call` of `without` with
 their indices, and each indexed entry with an optional value an `Apply` of
 `with` of its own, whose arguments are its index and its value as an
-[optional argument](#apply) (so `with` of the index alone, a hole there,
-where the value produces `void`), on the chain so far, left to right. A
+[optional argument](#apply) (so `with` of the index alone, which sets
+nothing, where the value produces `void`), on the chain so far, left to right. A
 literal whose first piece is an indexed entry starts from the empty array,
 `[]`. One piece which is neither a spread nor an indexed entry is the
 literal's node itself. An `int` literal index is a `Literal`, and a
@@ -1315,7 +1315,7 @@ are evaluated in order. So `{ a: 1, b: ?x }` is an `Apply` of `with` on
 being an optional argument's, each node of it with the span of the entry. A
 literal whose first piece is an optional entry starts from the empty record,
 `{}`. An array literal's indexed entry with an optional value is the same, with
-arrays' `with`, for which the index alone is a hole.
+arrays' `with`, which likewise takes the index alone as setting nothing.
 
 ## The intrinsics object
 

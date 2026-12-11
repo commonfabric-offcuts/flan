@@ -12,8 +12,11 @@ import <i>namespace</i> from <i>scheme</i>:<i>path</i>
 Each _name_ alone binds that name to the source's binding of it; each
 <code><i>key</i>: <i>name</i></code> binds _name_ to the source's binding of
 _key_, renaming it, as destructuring writes it. There is at least one, separated
-by commas, with a comma after the last allowed; each name is an identifier which
-is not a reserved word. An import binds its names as a `const` would: from the
+by commas, with no comma after the last. Each name is a
+[`name`](./grammar.md#productions), as everywhere a name is declared: an
+identifier which is not a reserved word, or `#ident(...)`. Each key is a
+`memberName`, an identifier or a string literal; with no key, the key is the
+name's text. An import binds its names as a `const` would: from the
 statement after it on, for the rest of the program, functions included, and
 they cannot be assigned to. No name may be bound twice: by two imports, or by
 an import and a declaration of the program's top; nor, in a top-level
@@ -21,8 +24,8 @@ program which runs against a value, may an import bind that value's name
 (`fvi`'s `it`), which would hide it. (In the [AST](./ast.md#program), the
 imports are the program's `Program` node's, around its body.)
 
-A **namespace import** declares its _namespace_, an identifier which is not a
-reserved word, as an import declares a name, and from then on
+A **namespace import** declares its _namespace_, a `name`, as an import
+declares a name, and from then on
 <code><i>namespace</i>.<i>name</i></code> is a reference to the source's binding
 of _name_ (an identifier, or a string literal for any other name): the same as a
 name imported by itself would be, found when the program is prepared. The `.` is
