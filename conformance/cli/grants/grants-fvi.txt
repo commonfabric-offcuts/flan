@@ -17,6 +17,10 @@ kept.txt:
 earlier text
 --
 
+appended.txt:
+earlier text
+--
+
 #
 # Reading nothing, or reading from files, leaves stdin to the program.
 #
@@ -59,8 +63,8 @@ status 3
 one
 --
 
-$ fvi --write-format=compact 'const o = fileSystem.openWrite("kept.txt", append: true); o.printStr("more\n"); it' < values.fval \
-  && cat kept.txt
+$ fvi --write-format=compact 'const o = fileSystem.openWrite("appended.txt", append: true); o.printStr("more\n"); it' < values.fval \
+  && cat appended.txt
 1
 2
 earlier text

@@ -51,7 +51,7 @@ $ fvi --read-format=json --write-format=fvj1 < source.json
 fvj1:{"a":[1,{"/SpecialNumber@1":"-0"},2.5e-10,1e+300,"x\n\ud800é😀",true,false,null,[],{}],"b c":{"d":[[[]]]}}
 --
 
-$ fvi --read-format=json --write-format=fvj1 < source.json > out.fvj1; fvi --read-format=fvj1 --write-format=json < out.fvj1 | cmp - out-2.json && echo same
+$ fvi --read-format=json --write-format=fvj1 < source.json > out.fvj1; fvi --read-format=json --write-format=json < source.json > out-3.json; fvi --read-format=fvj1 --write-format=json < out.fvj1 | cmp - out-3.json && echo same
 same
 --
 
