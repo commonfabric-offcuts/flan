@@ -34,19 +34,22 @@ $ flan --eval "$(cat ids.flan)"
 ]
 --
 
-# The same in `fvi`, which runs its program in a vat this way.
+# The same in `fvi`, which runs its program in a vat this way, once for each
+# value it reads.
 
 values.fval:
 1 2
 --
 
-$ fvi --write-format=compact 'const e = #ident("emit result")
+emit.flan:
+const e = #ident("emit result")
+[it, iota().sequence, e.iota.sequence < 0, e.iota.name]
 --
-stderr:
-bash: -c: line 1: unexpected EOF while looking for matching `''
-bash: -c: line 2: syntax error: unexpected end of file
+
+$ fvi --write-format=compact "$(cat emit.flan)" < values.fval
+[1,0,true,"emit"]
+[2,1,true,"emit"]
 --
-exit 2
 
 #
 # A vat granted `exit` has a new exit breaker of its own under that name,

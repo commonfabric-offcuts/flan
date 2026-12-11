@@ -188,7 +188,7 @@ exit 2
 #
 # `--help` and `--version` write to stdout, and open no file.
 #
-$ fvi --write-to=help.txt --help > /dev/null; ls help.txt 2> /dev/null
+$ fvi --write-to=help.txt --help > /dev/null; test -e help.txt
 --
 exit 1
 
