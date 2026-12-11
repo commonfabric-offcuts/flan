@@ -18,8 +18,8 @@ import { AstPayload } from '#p/AstPayload';
  * {@link VarSet.of}.
  *
  * As a value, it is the pickle
- * `core.flan.ast.VarSet@1 { name, expr, optional? }` (see the manual's page
- * on Flan AST types), whose `name` is a `symbol`, and whose `optional`, the
+ * `core.flan.ast.VarSet@1 { name, expr, opt? }` (see the manual's page on
+ * Flan AST types), whose `name` is a `symbol`, and whose `opt`, the
  * `boolean` `true`, is there only for an optional assignment; the getter
  * {@link #name} gives the name as a plain JS string, as {@link VarSet.of}
  * takes it.

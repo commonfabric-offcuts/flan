@@ -48,16 +48,16 @@ describe('ProblemCatalog', () => {
   });
 
   test('marks the fields which may be absent', () => {
-    const optional = ProblemCatalog.fieldsOf('ArgCount')
-      ?.filter((f) => f.optional).map((f) => f.name);
+    const opt = ProblemCatalog.fieldsOf('ArgCount')
+      ?.filter((f) => f.opt).map((f) => f.name);
 
-    expect(optional).toEqual(['name', 'max']);
+    expect(opt).toEqual(['name', 'max']);
   });
 
   test('gives the fields of a problem\'s payload', () => {
     expect(ProblemCatalog.fieldsOf('IndexOutOfRange')).toEqual([
-      { name: 'index', kind: 'int', optional: false },
-      { name: 'length', kind: 'int', optional: false }
+      { name: 'index', kind: 'int', opt: false },
+      { name: 'length', kind: 'int', opt: false }
     ]);
   });
 
@@ -380,7 +380,7 @@ describe('the errors past the limits', () => {
       expect(error.catalogMessage).toBe(message);
       expect(ProblemCatalog.messageOf(name, problem.facts)).toBe(message);
       expect(ProblemCatalog.fieldsOf(name)).toEqual(
-        [{ name: 'max', kind: 'int', optional: false }]);
+        [{ name: 'max', kind: 'int', opt: false }]);
       expect(ProblemCatalog.endsRun(name)).toBe(true);
     });
 
@@ -441,7 +441,7 @@ describe('syntax errors, as a problem', () => {
 
   test('`NotWellFormed`\'s fields', () => {
     expect(ProblemCatalog.fieldsOf('NotWellFormed')?.map(
-      (f) => `${f.name}${f.optional ? '?' : ''}:${f.kind}`))
+      (f) => `${f.name}${f.opt ? '?' : ''}:${f.kind}`))
       .toEqual(['format?:symbol', 'message:string', 'path?:string',
         'line?:int', 'column?:int']);
   });

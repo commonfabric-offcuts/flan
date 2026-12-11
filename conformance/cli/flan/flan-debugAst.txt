@@ -1130,7 +1130,7 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
 #
 # A `let` is a `VarDef` with `mutable`; `let ?x` with no value has the
 # empty block (what `void` is) as its expression; an assignment is a
-# `VarSet`, with `optional` for `= ?`.
+# `VarSet`, with `opt` for `= ?`.
 #
 
 $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'

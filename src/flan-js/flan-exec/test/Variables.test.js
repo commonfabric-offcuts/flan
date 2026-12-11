@@ -179,7 +179,7 @@ describe('the AST', () => {
     expect(/** @type {*} */ (block).vars[0].mutable).toBe(false);
   });
 
-  test('`VarDef` and `VarSet` carry `mutable` and `optional` as values', () => {
+  test('`VarDef` and `VarSet` carry `mutable` and `opt` as values', () => {
     const def = VarDef.of('x', Literal.of(new FabricInt(1n)), null, true, true);
     const set = VarSet.of('x', Literal.of(new FabricInt(2n)), null, true);
     const fields = (node) => [...node.payload.keys()].sort();

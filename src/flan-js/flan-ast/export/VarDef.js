@@ -24,9 +24,9 @@ import { AstPayload } from '#p/AstPayload';
  * manual's Flan page), which the parser keeps only when asked to.
  *
  * As a value, it is the pickle
- * `core.flan.ast.VarDef@1 { name, expr, optional?, mutable?, doc? }` (see
- * the manual's page on Flan AST types), whose `name` is a `symbol`, whose
- * `optional` and `mutable`, each the `boolean` `true`, are there only for an
+ * `core.flan.ast.VarDef@1 { name, expr, opt?, mutable?, doc? }` (see the
+ * manual's page on Flan AST types), whose `name` is a `symbol`, whose `opt`
+ * and `mutable`, each the `boolean` `true`, are there only for an
  * optional declaration and a mutable one, and whose `doc`, a `string`, is
  * there only if it has one; the getter {@link #name} gives the name as a
  * plain JS string, as {@link VarDef.of} takes it.

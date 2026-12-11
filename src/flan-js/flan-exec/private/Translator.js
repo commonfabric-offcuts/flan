@@ -284,12 +284,12 @@ export class Translator {
       }
 
       case 'try': {
-        const optional = (/** @type {*} */ n) =>
+        const optExpr = (/** @type {*} */ n) =>
           (n === null) ? null : this.translateExpression(n, inner);
 
         return new TryExec(
           this.translateExpression(node.body, inner), node.catchName,
-          optional(node.handler), optional(node.finally), span,
+          optExpr(node.handler), optExpr(node.finally), span,
           this.#checksFinally(node));
       }
 

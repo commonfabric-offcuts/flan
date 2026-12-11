@@ -30,7 +30,7 @@ import { IdentifierUtil } from '@this/text-syntax';
  */
 
 /**
- * @typedef {{ name: string, kind: FactKind, optional: boolean }} FieldSpec
+ * @typedef {{ name: string, kind: FactKind, opt: boolean }} FieldSpec
  * One field of a problem's payload: its name, its kind, and whether it may
  * be absent.
  */
@@ -292,11 +292,11 @@ export class ProblemCatalog {
    */
   static #fieldOf(spec) {
     const [rawName, kind] = spec.split(':');
-    const optional        = rawName.endsWith('?');
-    const name            = optional ? rawName.slice(0, -1) : rawName;
+    const opt             = rawName.endsWith('?');
+    const name            = opt ? rawName.slice(0, -1) : rawName;
 
     return Object.freeze({
-      name, kind: /** @type {FactKind} */ (kind), optional
+      name, kind: /** @type {FactKind} */ (kind), opt
     });
   }
 

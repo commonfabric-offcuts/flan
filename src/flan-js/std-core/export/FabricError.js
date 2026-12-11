@@ -224,11 +224,11 @@ export class FabricError extends FabricObject {
     /** @type {Record<string, *>} */
     const result = {};
 
-    for (const { name, kind, optional } of fields) {
+    for (const { name, kind, opt } of fields) {
       const value = payload.getElseNull(name);
 
       if (value === null) {
-        if (!optional) {
+        if (!opt) {
           return null;
         }
 

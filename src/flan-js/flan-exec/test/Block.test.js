@@ -321,7 +321,7 @@ describe('Block', () => {
   });
 
   describe('an optional declaration, `const ?<name>`', () => {
-    test('parses to a `VarDef` with `optional`', () => {
+    test('parses to a `VarDef` with `opt`', () => {
       const block = /** @type {*} */ (
         FlanParser.parseExpression('{ const ?a = 1; const b = 2 }'));
 

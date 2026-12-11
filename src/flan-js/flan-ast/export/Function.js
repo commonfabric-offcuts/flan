@@ -22,7 +22,7 @@ import { SystemMadeFunctions } from '#p/SystemMadeFunctions';
  * A function's parameter: the name it binds, its kind, for a keyword parameter
  * its keyword (`key`), and, if it has one, its doc comment's text (`doc`, which
  * the parser keeps only when asked to). A `required` parameter binds one
- * positional argument; an `optional` one binds one if the call gives it, and
+ * positional argument; an `opt` one binds one if the call gives it, and
  * otherwise binds its name to `void`; a `rest` one, the last positional one if
  * there is one, binds an array of the positional arguments after those the
  * others take. A `keyword` parameter binds the keyword argument of its keyword,
@@ -78,7 +78,7 @@ export class Function extends FabricPickle {
    *
    * @param {?string} name The function's name, or `null` for none.
    * @param {ReadonlyArray<FunctionParam>} params The parameters, in order:
-   *   the `required` ones, then the `optional` ones, then at most one
+   *   the `required` ones, then the `opt` ones, then at most one
    *   `rest`, then the `keyword` and `optKeyword` ones in any order, then
    *   at most one `keywordRest`; no two with the same name, and no two
    *   keyword ones with the same key.
