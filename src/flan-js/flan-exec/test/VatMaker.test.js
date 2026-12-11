@@ -458,7 +458,7 @@ describe('a top-level program\'s state machine', () => {
     expect(new Set(iotas.map((i) => i.sequence)).size).toBe(4);
     expect(one).not.toBe(two);
     expect(one.equals(two)).toBe(false);
-    expect(one.hash('flan').equals(two.hash('flan'))).toBe(false);
+    expect(one.iota.equals(two.iota)).toBe(false);
 
     // The program's sequence is untouched.
     expect(vat.makeIota().sequence).toBe(0n);
