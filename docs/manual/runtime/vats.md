@@ -198,7 +198,10 @@ not the vat. An object or `iota` of one vat means nothing in another.
   the calling vat, and so does every later call: <code>The vat has ended:
   <i>reason</i></code>, whose `cause` is an `Error` of the problem which
   ended it (`Exited { status }` for `exit`, `EngineFailure { message }` for
-  a failure of the engine).
+  a failure of the engine). For an error which ended it, the cause has that
+  error's stack, as an error made again in the calling vat does, so that
+  the controller can say where in the vat's program the error arose; for
+  any other ending, its stack is empty.
 * Its controller can end it, with `.end()` (the problem
   `EndedByController`).
 

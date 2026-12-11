@@ -12,6 +12,7 @@ import { Frames } from '#p/Frames';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('#p/Frames').RawFrame} RawFrame */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /**
  * @typedef {import('@this/std-core').VatHandle} HostVat
@@ -20,8 +21,13 @@ import { Frames } from '#p/Frames';
  */
 
 /**
- * @typedef {{ name: string, facts: Readonly<Record<string, *>> }} Ending
- * Why a vat has ended: the problem which ended it, by name and facts.
+ * @typedef {{
+ *   name:   string,
+ *   facts:  Readonly<Record<string, *>>,
+ *   stack?: ReadonlyArray<RawFrame>
+ * }} Ending
+ * Why a vat has ended: the problem which ended it, by name and facts, and,
+ * for an error which ended it, the error's stack.
  */
 
 /**
@@ -388,15 +394,18 @@ export class VatHandle {
     if (status !== null) {
       ending = { name: 'Exited', facts: { status } };
     } else if (ErrorValues.endsRun(e)) {
+      const stack = ErrorValues.endingStackOf(e);
+
       ending = (e instanceof FlanSyntaxError)
         ? {
           name:  'NotWellFormed',
           facts: {
             format: e.format, message: e.catalogMessage, path: e.path,
             line: e.line, column: e.column
-          }
+          },
+          stack
         }
-        : /** @type {FlanRuntimeError} */ (e).problem;
+        : { ...(/** @type {FlanRuntimeError} */ (e).problem), stack };
     } else if (!(e instanceof FlanError)) {
       ending = { name: 'EngineFailure', facts: { message: String(e) } };
     }
@@ -464,17 +473,19 @@ export class VatHandle {
   /**
    * Makes the error a call of the ended vat raises: `VatEnded`, an `Error`
    * of the calling vat, whose cause is an `Error` of the problem which
-   * ended the vat.
+   * ended the vat, with the stack of the error which ended it, if an error
+   * did.
    *
    * @param {IotaFactory} iotas The factory of the calling vat's identities.
    * @returns {FlanRuntimeError} The error's carrier.
    */
   #endedError(iotas) {
-    const { name, facts } = /** @type {Ending} */ (this.#ending);
-    const stack           = Frames.capture(Frames.state.callSite);
-    const cause           = new FabricError(iotas.makeIota(),
-      ErrorValues.problemValueOf(name, facts), null, []);
-    const reason          = ProblemCatalog.messageOf(name, facts) ?? name;
+    const ending = /** @type {Ending} */ (this.#ending);
+    const { name, facts } = ending;
+    const stack  = Frames.capture(Frames.state.callSite);
+    const cause  = new FabricError(iotas.makeIota(),
+      ErrorValues.problemValueOf(name, facts), null, ending.stack ?? []);
+    const reason = ProblemCatalog.messageOf(name, facts) ?? name;
 
     return new FabricError(iotas.makeIota(),
       ErrorValues.problemValueOf('VatEnded', { reason }), cause, stack)

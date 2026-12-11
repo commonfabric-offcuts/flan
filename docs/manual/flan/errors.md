@@ -2196,7 +2196,8 @@ Problem: `core.problem.VatEnded@1 { reason :: String }`.
 A call of a [vat](../runtime/vats.md) which has ended, or the call that ended
 it: its program called `exit`, or raised an error which ends the run, or the
 engine failed. The error's `cause` is an `Error` of the problem which ended the
-vat, and _reason_ is that problem's message.
+vat (with the stack of the error which ended it, if one did), and _reason_ is
+that problem's message.
 
 #### VatInitFailed
 

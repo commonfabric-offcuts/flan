@@ -66,6 +66,34 @@ $ flan --eval "$(cat ended.flan)"
 ]
 --
 
+# The cause keeps the stack of the error which ended the vat, as an error
+# made again in the calling vat keeps its own, so the controller can say
+# where in the vat's program the error arose.
+
+ended-stack.flan:
+const text = "fn grow(n) => [1, (n): 2]\nfn main(n) => grow(n)"
+const v = vats.make(dataFormats.flanCode.parse(text, path: "grower"))
+v.init()
+const e = try { => v.run(4294967295) } catch (e) { => e }
+=> [errors.messageOf(e.cause), e.cause.stack.map(fn (i, f) => [errors.locationOf(f[@span], text), f[@name]])]
+--
+
+$ flan --eval "$(cat ended-stack.flan)"
+[
+  "Array too long: more than 4294967295 elements.",
+  [
+    [
+      "grower:1:15-25",
+      @grow
+    ],
+    [
+      "grower:2:15-21",
+      @main
+    ]
+  ]
+]
+--
+
 # So does a failure of the engine, such as running out of stack.
 
 engine.flan:

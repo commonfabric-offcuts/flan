@@ -103,6 +103,60 @@ describe('VatMaker', () => {
       .toBe('core.problem.VatEnded@1');
   });
 
+  test('keeps the stack of an error which ends the vat in the cause', () => {
+    const { handle } = make('fn grow(n) => [1, (n): 2]\nfn main(n) => grow(n)');
+    const causeOf    = () => {
+      try {
+        handle.call([new FabricInt(4294967295n)], null);
+      } catch (e) {
+        return /** @type {FlanRuntimeError} */ (e).value.cause;
+      }
+
+      return null;
+    };
+    const framesOf   = (cause) => {
+      const stack  = cause.stack;
+      const result = [];
+
+      for (let i = 0; i < stack.length; i++) {
+        const frame = stack.getElseNull(i);
+
+        result.push([
+          frame.getElseNull('name').string,
+          frame.getElseNull('span').getElseNull('start').value
+        ]);
+      }
+
+      return result;
+    };
+
+    const first = causeOf();
+
+    expect(first.problem.tag.string).toBe('core.problem.ArrayTooLong@1');
+    expect(framesOf(first)).toStrictEqual([['grow', 14n], ['main', 40n]]);
+
+    // And so does every later call's.
+    expect(framesOf(causeOf())).toStrictEqual(framesOf(first));
+  });
+
+  test('gives the cause no stack for an ending by `exit`', () => {
+    const exit = FabricBreaker.makeExit(new FabricIota(-15n, 'exit'));
+    const { handle } = make(
+      'import { exit } from cap:\nfn f() => exit.break(2)\nfn main() => f()',
+      new FabricRecord([['exit', exit]]));
+
+    try {
+      handle.call([], null);
+    } catch (e) {
+      const cause = /** @type {FlanRuntimeError} */ (e).value.cause;
+
+      expect(cause.problem.tag.string).toBe('core.problem.Exited@1');
+      expect(cause.stack.length).toBe(0);
+    }
+
+    expect.assertions(2);
+  });
+
   test('ends the vat on its `exit`, and not the making one', () => {
     const exit = FabricBreaker.makeExit(new FabricIota(-15n, 'exit'));
     const { handle } = make(
