@@ -138,7 +138,13 @@ export class VatMaker {
         vatMaker = /** @type {VatMaker} */ (value.maker);
       } else if ((value instanceof FabricBreaker) && value.isExit
           && (name === FabricBreaker.EXIT_NAME)) {
-        entries.push(...BuiltIns.makeHostObjects({ exit: true }));
+        // A new exit breaker, which ends the new vat. Only it: the host
+        // objects made alongside it (a terminal object, which is always
+        // made) are not granted.
+        const exit = BuiltIns.makeHostObjects({ exit: true })
+          .get(FabricBreaker.EXIT_NAME);
+
+        entries.push([name, /** @type {BaseFabricValue} */ (exit)]);
       } else if (((value instanceof FabricOutputStream)
           || (value instanceof FabricInputStream)
           || (value instanceof FabricTerminal))

@@ -3,7 +3,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
-import { FlanParser } from '@this/flan-parse';
+import { FlanParser, VatMains } from '@this/flan-parse';
 import { FabricBreaker, FabricVat, FabricVats } from '@this/std-core';
 
 /**
@@ -433,5 +433,34 @@ describe('a vat\'s children', () => {
 
     vats.drop(vats.madeHandles[0]);
     expect(vats.madeHandles.length).toBe(1);
+  });
+});
+
+describe('a top-level program\'s state machine', () => {
+  test('its functions are system-made, each with an `iota` of its own', () => {
+    const vat      = new Vat(ImportSources.CORE);
+    const program  = VatMains.programOf(
+      FlanParser.parseTopLevelProgram('1; 2', null, 'it'));
+    const prepared = vat.prepareProgram(program);
+    const one      =
+      /** @type {*} */ (prepared.evaluateElseNull(vat.globalEnvironment));
+    const two      =
+      /** @type {*} */ (prepared.evaluateElseNull(vat.globalEnvironment));
+    const runOne   = one.call([]);
+    const runTwo   = one.call([]);
+
+    const iotas = [one, two, runOne, runTwo].map((f) => f.iota);
+
+    for (const iota of iotas) {
+      expect(iota.sequence).toBeLessThanOrEqual(IotaFactory.SYSTEM_FIRST);
+    }
+
+    expect(new Set(iotas.map((i) => i.sequence)).size).toBe(4);
+    expect(one).not.toBe(two);
+    expect(one.equals(two)).toBe(false);
+    expect(one.hash('flan').equals(two.hash('flan'))).toBe(false);
+
+    // The program's sequence is untouched.
+    expect(vat.makeIota().sequence).toBe(0n);
   });
 });

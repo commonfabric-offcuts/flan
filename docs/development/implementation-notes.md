@@ -268,13 +268,10 @@ changes no existing number or case:
   (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Breaker` (`-12`),
   `FileSystem` (`-13`).
 * Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
-* Then the function a top-level program emits its results with (`-16`),
-  made for each run of it, and bound under the parameter name
-  `emit result`. The other functions of a top-level program's state
-  machine in a vat (its init and run functions, runs, and steps; see the
-  manual's desugaring page) have `iota`s of this number too, unnamed, so
-  that they take none of the vat's sequence numbers; none is within the
-  program's reach.
+* `-16` is unused. It was the number of the function a top-level program
+  emits its results with, which is no built-in object, but a system-made
+  value (below), as are the other functions of a top-level program's
+  state machine.
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every vat has.
 * Then the functions of the import source `core:tty`, shared by every vat
@@ -317,6 +314,29 @@ data types and of `iota`s (`FabricClass`'s table of them, which registers
 each with `BaseFabricValue` for `get class`), in `@this/data-model`, and
 each object class's static `CLASS`, from `FabricClass.define()`. The `core:`
 sources are records, data, and have no numbers.
+
+Every built-in object's `iota` is made by `IotaFactory.builtIn()`, which
+refuses a number which another built-in object has, and a number in the
+system-made range (below), so that a built-in object, which every vat
+shares, never has a number which anything a vat makes has.
+
+### System-made values
+
+Within a vat, no two `iota`s have the same number, without exception.
+Besides the program's numbers (from `0` up) and the built-in objects'
+(fixed, from `-1` down), a vat has a third range: the **system-made**
+values, which the implementation makes for a program and which the
+program did not write, such as the functions of a top-level program's
+state machine (its init and run functions, runs, steps, and emit
+function; see the manual's desugaring page). Each one made takes the next
+number of the vat's system-made sequence (`IotaFactory#makeSystemIota()`),
+which counts down from `IotaFactory.SYSTEM_FIRST` (`-2^32`), far below the
+built-in objects' numbers, so that the two ranges never meet. Which number
+a system-made value has is not part of the convention: only that it is its
+own. Making one takes none of the program's numbers. In JS, a `Function`
+node a desugaring makes is marked with `Function.asSystemMade()`, and each
+function made from it takes a system-made `iota`; `PreparedTopLevelProgram`
+makes its emit function the same way, one for each environment it runs in.
 
 ## System Flan
 

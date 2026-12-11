@@ -398,8 +398,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   top-level program, `vatRun` and `vatNextStep`) are none the program uses:
   a number is added to one which is. The functions a top-level program's
   state machine adds (its init function, run function, runs, emit
-  function, and steps) are the desugaring's, not the program's: each has
-  a built-in object's [`iota`](../runtime/iota.md), the emit function's
-  (named `emit` for the emit function, and unnamed for the others), and
-  takes none of the vat's sequence numbers, so the `iota`s and objects the
-  program makes are numbered as when it runs as written.
+  function, and steps) are the desugaring's, not the program's: each one
+  made has an [`iota`](../runtime/iota.md) of its own (named `emit` for the
+  emit function, and unnamed for the others), a negative number which no
+  other `iota` of the vat has, and takes none of the program's sequence
+  numbers, so the `iota`s and objects the program makes are numbered as
+  when it runs as written.

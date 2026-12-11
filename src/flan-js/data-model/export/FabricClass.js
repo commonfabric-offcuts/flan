@@ -5,6 +5,7 @@ import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricIota } from '#x/FabricIota';
 import { FabricObject } from '#x/FabricObject';
 import { FabricSymbol } from '#x/FabricSymbol';
+import { IotaFactory } from '#x/IotaFactory';
 
 /** @typedef {import('#x/BaseFabricValue').BaseFabricValue} BaseFabricValue */
 
@@ -133,7 +134,8 @@ export class FabricClass extends FabricObject {
       }
 
       this.#metaclass = FabricClass.#metaclassFor(this,
-        new FabricIota(sequence, FabricClass.metaclassNameOf(this.#className)));
+        IotaFactory.builtIn(sequence,
+          FabricClass.metaclassNameOf(this.#className)));
     }
 
     return this.#metaclass;
@@ -269,25 +271,25 @@ export class FabricClass extends FabricObject {
   ]);
 
   /** @type {FabricClass} The root class, `Any`. */
-  static ANY = new FabricClass(new FabricIota(-6n, 'Any'), 'Any', null);
+  static ANY = new FabricClass(IotaFactory.builtIn(-6n, 'Any'), 'Any', null);
 
   /**
    * @type {FabricClass} The abstract class of the values without identity,
    * `Value`, whose classes are the data types'.
    */
-  static VALUE =
-    new FabricClass(new FabricIota(-25n, 'Value'), 'Value', FabricClass.ANY);
+  static VALUE = new FabricClass(
+    IotaFactory.builtIn(-25n, 'Value'), 'Value', FabricClass.ANY);
 
   /**
    * @type {FabricClass} The abstract class of the identity-bearing values,
    * `Object`.
    */
   static OBJECT = new FabricClass(
-    new FabricIota(-26n, 'Object'), 'Object', FabricClass.ANY);
+    IotaFactory.builtIn(-26n, 'Object'), 'Object', FabricClass.ANY);
 
   /** @type {FabricClass} The class of classes, `Class`. */
   static CLASS = new FabricClass(
-    new FabricIota(-7n, 'Class'), 'Class', FabricClass.OBJECT);
+    IotaFactory.builtIn(-7n, 'Class'), 'Class', FabricClass.OBJECT);
 
   /**
    * @type {ReadonlyArray<[string, string, bigint]>} The classes of the
@@ -409,7 +411,7 @@ export class FabricClass extends FabricObject {
     }
 
     return new FabricClass(
-      new FabricIota(sequence, className), className, FabricClass.OBJECT);
+      IotaFactory.builtIn(sequence, className), className, FabricClass.OBJECT);
   }
 
   /**
@@ -447,7 +449,7 @@ export class FabricClass extends FabricObject {
       const superclass =
         (typeName === 'iota') ? FabricClass.OBJECT : FabricClass.VALUE;
       const cls = new FabricClass(
-        new FabricIota(sequence, className), className, superclass);
+        IotaFactory.builtIn(sequence, className), className, superclass);
 
       FabricClass.#typeClassesByName.set(className, cls);
       this._prot_registerTypeClass(typeName, cls);

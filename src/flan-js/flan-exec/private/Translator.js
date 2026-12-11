@@ -240,7 +240,7 @@ export class Translator {
 
         return new FunctionExec(node.name, node.params,
           this.translateExpression(node.expr, inner), span, selfName,
-          node.fixedIota);
+          node.systemMade, node.systemIotaName);
       }
 
       case 'if': {

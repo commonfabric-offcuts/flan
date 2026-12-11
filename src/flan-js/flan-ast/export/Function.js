@@ -2,8 +2,8 @@ import { FabricObject, FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
-import { FixedIotaFunctions } from '#p/FixedIotaFunctions';
 import { OwnlessFunctions } from '#p/OwnlessFunctions';
+import { SystemMadeFunctions } from '#p/SystemMadeFunctions';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -153,13 +153,22 @@ export class Function extends FabricPickle {
   }
 
   /**
-   * @returns {?import('@this/data-model').FabricIota} The `iota` every
-   * function this makes has, if it has been given one (see {@link
-   * #withFixedIota}), or `null` if each takes a new one from the vat, as a
+   * @returns {boolean} Whether the function is system-made (see {@link
+   * #asSystemMade}): each function it makes takes a new `iota` from the
+   * vat's system-made sequence, rather than from the program's, as a
    * function the program wrote does.
    */
-  get fixedIota() {
-    return FixedIotaFunctions.iotaElseNull(this);
+  get systemMade() {
+    return SystemMadeFunctions.has(this);
+  }
+
+  /**
+   * @returns {?string} The name of the `iota`s a system-made function makes
+   * (see {@link #asSystemMade}), or `null` for none, or if it is not
+   * system-made.
+   */
+  get systemIotaName() {
+    return SystemMadeFunctions.iotaNameElseNull(this);
   }
 
   /** @returns {'function'} The kind of node this is. */
@@ -254,19 +263,20 @@ export class Function extends FabricPickle {
   }
 
   /**
-   * Gives a function a fixed `iota` (see {@link #fixedIota}): every function
-   * it makes has that one, as a built-in function has, rather than taking a
-   * new one from the vat. This is for a function which a desugaring makes,
-   * which the program did not write, so that making it takes none of the
-   * vat's sequence numbers. It is no part of the node as a value, so a node
-   * made from this one (rebuilt, or read back from its value) has none.
+   * Marks a function as system-made (see {@link #systemMade}): one which a
+   * desugaring makes, which the program did not write, so that making it
+   * takes none of the program's sequence numbers. Each function it makes
+   * still has an `iota` of its own, which no other `iota` of the vat has. The
+   * mark is no part of the node as a value, so a node made from this one
+   * (rebuilt, or read back from its value) has none.
    *
    * @param {FlanFunction} node The function.
-   * @param {import('@this/data-model').FabricIota} iota The `iota`.
+   * @param {?string} [iotaName] The name of the `iota`s it makes, or `null`
+   *   (the default) for none.
    * @returns {FlanFunction} `node`.
    */
-  static withFixedIota(node, iota) {
-    FixedIotaFunctions.note(node, iota);
+  static asSystemMade(node, iotaName = null) {
+    SystemMadeFunctions.note(node, iotaName);
 
     return node;
   }

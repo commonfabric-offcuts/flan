@@ -1,6 +1,6 @@
 import { Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricFunction, FabricIota, FabricRecord, FabricSymbol
+  BaseFabricValue, FabricFunction, FabricRecord, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import {
@@ -138,7 +138,7 @@ export class FabricTty {
    * @returns {FabricFunction} The function.
    */
   static #functionOf(name, sequence, arity, impl) {
-    return new FabricFunction(new FabricIota(sequence, name), arity,
+    return new FabricFunction(IotaFactory.builtIn(sequence, name), arity,
       (/** @type {Array<BaseFabricValue>} */ ...args) => {
         try {
           return impl(...args);

@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricIota, FabricPickle, FabricRecord, FabricSymbol
+  FabricArray, FabricPickle, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import {
@@ -65,19 +65,12 @@ export class VatMains {
   static INIT_NAME = 'init';
 
   /**
-   * @type {FabricIota} The `iota` of a top-level program's emit function (see
-   * {@link #fnOf}), a built-in object's, named for it.
+   * @type {string} The name of the `iota` of a top-level program's emit
+   * function (see {@link #fnOf}). Each of the state machine's other
+   * functions has an unnamed one, so that a message about one (an `init`
+   * given arguments, say) names none, as for an anonymous function.
    */
-  static #EMIT_IOTA = new FabricIota(-16n, 'emit');
-
-  /**
-   * @type {FabricIota} The `iota` of each other function of a top-level
-   * program's state machine (see {@link #fnOf}): the emit function's number,
-   * but no name, so that a message about one (an `init` given arguments,
-   * say) names none, as for an anonymous function. None of them is within
-   * the program's reach.
-   */
-  static #IOTA = new FabricIota(-16n);
+  static #EMIT_IOTA_NAME = 'emit';
 
   /**
    * @type {StepperNames} The names a top-level program's init function binds
@@ -246,8 +239,8 @@ export class VatMains {
 
         return VatMains.#fnOf(params, /** @type {*} */ (walk(node.expr)),
           null, (params[0]?.name === n.value)
-            ? VatMains.#EMIT_IOTA
-            : VatMains.#IOTA);
+            ? VatMains.#EMIT_IOTA_NAME
+            : null);
       }
 
       return null;
@@ -402,21 +395,23 @@ export class VatMains {
 
   /**
    * Makes an anonymous function of a top-level program's state machine (see
-   * {@link #stepperOf}), not one the program wrote, with a fixed `iota`, so
-   * that making it takes none of the vat's sequence numbers: the `iota`s
-   * and objects the program makes are numbered as they are when it runs as
+   * {@link #stepperOf}), not one the program wrote: system-made, so that
+   * each function it makes takes its `iota` from the vat's system-made
+   * sequence, and none of the program's sequence numbers: the `iota`s and
+   * objects the program makes are numbered as they are when it runs as
    * written (as `fvi` runs it).
    *
    * @param {ReadonlyArray<*>} params The parameters.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {FunctionNode['span']} span The span, or `null` for none.
-   * @param {FabricIota} [iota] The `iota`: {@link #IOTA} (the default), or
-   *   {@link #EMIT_IOTA} for the emit function.
+   * @param {?string} [iotaName] The name of the `iota`s the function makes:
+   *   `null` (the default) for none, or {@link #EMIT_IOTA_NAME} for the emit
+   *   function.
    * @returns {FunctionNode} The function.
    */
-  static #fnOf(params, expr, span, iota = VatMains.#IOTA) {
-    return FunctionNode.withFixedIota(
-      FunctionNode.of(null, params, expr, span), iota);
+  static #fnOf(params, expr, span, iotaName = null) {
+    return FunctionNode.asSystemMade(
+      FunctionNode.of(null, params, expr, span), iotaName);
   }
 
   /**

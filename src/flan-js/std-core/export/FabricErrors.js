@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricFunction, FabricInt, FabricIota, FabricPickle,
-  FabricRecord, FabricString
+  BaseFabricValue, FabricFunction, FabricInt, FabricPickle, FabricRecord,
+  FabricString, IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError, SpanText } from '@this/error';
 
@@ -116,7 +116,7 @@ export class FabricErrors {
    * @returns {FabricFunction} The function.
    */
   static #functionOf(name, sequence, arity, optCount, impl) {
-    return new FabricFunction(new FabricIota(sequence, name), arity,
+    return new FabricFunction(IotaFactory.builtIn(sequence, name), arity,
       (/** @type {Array<BaseFabricValue>} */ ...args) => {
         try {
           return impl(...args);

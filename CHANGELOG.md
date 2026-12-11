@@ -125,9 +125,15 @@ Changelog
   `--no-read`, `run()` alone), writing each result. Its output, errors, and
   exit statuses are as before. The program now has `stdin` (at its end
   where `fvi` reads its input from stdin) and `fileSystem`, as `flan`'s
-  does. The functions which make a top-level program a state machine take
-  none of its vat's sequence numbers, so the program numbers its `iota`s
-  and objects in a vat as it does when run directly.
+  does. The functions which make a top-level program a state machine (the
+  emit function among them) take none of the program's sequence numbers,
+  so the program numbers its `iota`s and objects in a vat as it does when
+  run directly; each has an `iota` of its own, a negative number which no
+  other `iota` of the vat has.
+
+* **A vat granted `exit` gets only that**: it no longer also has a
+  `terminal` (one of no terminal) which it was not granted, beside any it
+  was.
 
 * **A vat is run with `vat.run(...)`**, a method of its own, in place of
   calling it (`vat(...)`, the method `op ()`), which a `Vat` no longer has.
