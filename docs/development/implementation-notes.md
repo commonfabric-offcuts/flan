@@ -112,6 +112,16 @@ escape thrown and caught, and no breaker made each time round. Results,
 `void`s, errors, and the order in which `finally` expressions run are the same
 either way.
 
+The translation and the evaluation assume nothing about what a name is bound
+to, `Object` and the prelude's other names included, since the environment of
+an evaluation may bind any of them otherwise. A fast path is chosen by an
+actual value, at setup or at run time, never by a name or the shape of the
+AST alone. A default the language implies (a class with no `extends` extends
+`Object`; a constructor with no `super()` calls it implicitly) is desugared
+by the parser into ordinary AST, which the ordinary rules then resolve.
+Optimizations that depend on knowing bindings belong to a later stage that
+links a program with what it imports, where those facts can be known.
+
 The internal objects keep no source text. Each keeps its node's span, and a
 runtime error takes the span of the innermost of them, among those with one,
 that sees it (`FlanRuntimeError.withSpan()`, which an outer one does not
@@ -554,6 +564,28 @@ for the newline, which then follows in a second write.) A value that cannot
 be written in the format writes nothing. With incremental writes on, the text is
 written in pieces as it is made, and a failure partway leaves what was
 written before it.
+
+## Names a desugaring makes
+
+A name that a desugaring makes up to sit beside the program's own names (a
+renamed parameter, a synthesized parameter, a temporary) is chosen so that it
+is not one the text uses. That it is no identifier is no guarantee, since
+<code>#ident("<i>text</i>")</code> can spell any name. The parser collects the
+names the relevant text uses (references, declarations, and parameters,
+nested functions included) and takes a base name plus the first suffix not
+among them, as the renaming of a constructor's parameters does (`param x`,
+then `param x 2`; see [desugaring](../manual/flan/desugaring.md#classes)). A
+desugaring that makes up a name has a conformance case whose text writes the
+made-up name with `#ident`.
+
+The fixed names of a desugaring's own bindings (`break return`, `break
+break`, and the like) are internals: the manual states the desugaring
+plainly, and the names are such that no ordinary declaration can collide with
+them. A program that reaches one deliberately, by `#ident` or by a
+hand-built AST, gets whatever results from what it did; no reservation,
+check, or special error stops it, since the only code it can harm is its
+own. A guard belongs where ordinary code could meet the problem by accident,
+or where the harm reaches beyond the program's own behavior.
 
 ## Coercion: syntax, not methods
 
