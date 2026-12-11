@@ -1188,6 +1188,8 @@ export class LanguageParser extends LanguageValueParser {
         throw this._prot_mismatch(after, '`,` or `}`');
       }
 
+      // Whitespace skipped first, so that a long run of it is not held.
+      this._prot_skipWhitespace();
       this._prot_afterComma(after, this._prot_peek(), '}');
     }
 
@@ -2730,6 +2732,8 @@ export class LanguageParser extends LanguageValueParser {
           throw this._prot_mismatch(after, '`,` or `)`');
         }
 
+        // Whitespace skipped first, so that a long run of it is not held.
+        this._prot_skipWhitespace();
         this._prot_afterComma(after, this._prot_peek(), ')');
 
         continue;
@@ -2762,6 +2766,8 @@ export class LanguageParser extends LanguageValueParser {
           throw this._prot_mismatch(after, '`,` or `)`');
         }
 
+        // Whitespace skipped first, so that a long run of it is not held.
+        this._prot_skipWhitespace();
         this._prot_afterComma(after, this._prot_peek(), ')');
 
         continue;
@@ -2814,6 +2820,8 @@ export class LanguageParser extends LanguageValueParser {
         throw this._prot_mismatch(after, '`,` or `)`');
       }
 
+      // Whitespace skipped first, so that a long run of it is not held.
+      this._prot_skipWhitespace();
       this._prot_afterComma(after, this._prot_peek(), ')');
     }
 
@@ -4933,6 +4941,8 @@ export class LanguageParser extends LanguageValueParser {
       } else if (commaEnds && next.isPunctuation(',')) {
         args.push(primary);
         spans.push(this.#spanOf(token.position, next.position));
+        // Whitespace skipped first, so that a long run of it is not held.
+        this._prot_skipWhitespace();
         this._prot_afterComma(next, this._prot_peek(), closer);
         return false;
       }
@@ -4969,6 +4979,8 @@ export class LanguageParser extends LanguageValueParser {
       return true;
     }
 
+    // Whitespace skipped first, so that a long run of it is not held.
+    this._prot_skipWhitespace();
     this._prot_afterComma(separator, this._prot_peek(), closer);
 
     return false;

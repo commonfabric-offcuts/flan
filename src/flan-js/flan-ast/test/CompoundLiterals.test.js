@@ -487,7 +487,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[x.]'}               | ${'1:4: Unexpected token `]`; expected an identifier or a string.'}
     ${'[x'}                 | ${'1:3: Expected `,` or `]`.'}
     ${'[1'}                 | ${'1:3: Expected `,` or `]`.'}
-    ${'[x,]'}               | ${'1:4: Unexpected token `]`; expected a value.'}
+    ${'[x,]'}               | ${'1:3: Cannot end a list with `,`.'}
     ${'[x[a]]'}             | ${null}
     ${'[x; 1]'}             | ${'1:3: Unexpected token `;`; expected `,` or `]`.'}
     ${'[hole * ]'}          | ${'1:9: Unexpected token `]`; expected a number.'}
@@ -647,8 +647,8 @@ describe('spread entries', () => {
     ${'[...a }'}            | ${'1:7: Unexpected token `}`; expected `,` or `]`.'}
     ${'{ ...r ]'}           | ${'1:8: Unexpected token `]`; expected `,` or `}`.'}
     ${'[...a; 1]'}          | ${'1:6: Unexpected token `;`; expected `,` or `]`.'}
-    ${'[...a,]'}            | ${'1:7: Unexpected token `]`; expected a value.'}
-    ${'{ ...r, }'}          | ${'1:9: Unexpected token `}`; expected a record key.'}
+    ${'[...a,]'}            | ${'1:6: Cannot end a list with `,`.'}
+    ${'{ ...r, }'}          | ${'1:7: Cannot end a list with `,`.'}
     ${'[..a]'}              | ${'1:2: Unexpected token `..`; expected a value.'}
     ${'{ z: 0, ..r }'}            | ${'1:9: Unexpected token `..`; expected a record key.'}
     ${'[....a]'}            | ${'1:5: Unexpected token `.`; expected an expression.'}
@@ -672,7 +672,7 @@ describe('spread entries', () => {
     ${'a[...b]'}            | ${'1:3: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
     ${'a...b'}              | ${'1:2: Unexpected token `...` after the expression.'}
     ${'[...value]'}         | ${null}
-    ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}
+    ${'[... value, ]'}      | ${'1:11: Cannot end a list with `,`.'}
     ${'[...a, ...a]'}       | ${null}
     ${'{ ...r, ...r }'}     | ${null}
     ${'[... /* c */ a]'}    | ${null}
