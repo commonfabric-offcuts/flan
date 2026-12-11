@@ -26,6 +26,10 @@ adopt the rules from which this project departs deliberately; those are
 listed under
 [deliberate differences from `labs`](#deliberate-differences-from-labs).
 
+The JavaScript style takes `lactoserv`'s as its base and moves toward `labs`'s
+one point at a time, as each point comes up and is settled; until a point is
+settled that way, the `lactoserv` form stands.
+
 ## Deliberate differences from `labs`
 
 * **Versioned formats and tags.** The formats and tags carry version numbers
@@ -83,6 +87,25 @@ listed under
   positive integer" without stating its JSON form, and the `labs` decoder
   checks the number's value, so that it accepts those three. The rule here
   anticipates a change to the specification.
+
+## Priorities
+
+* **Semantics first.** This implementation is a prototype, there to get the
+  semantics right; it is not meant to become a production engine. Clear,
+  correct semantics and simple code come before speed and memory use.
+  Performance still matters, as a route to code that is efficient by its
+  structure (a better algorithm, less copying, fewer passes), and the
+  benchmark guards and checks hold as they are. It does not justify code
+  that trades clarity for speed or that encodes an engine's internals (see
+  [engine-neutral code](#engine-neutral-code)). A limit or a cost of the
+  current implementation is stated plainly, with a guarantee set from the
+  measured figures, rather than engineered away.
+* **No compatibility obligations.** The project is experimental and has no
+  consumers it must keep working. Names, shapes, formats, tags, and messages
+  are changed in place, along with everything that refers to them, in the
+  same change: no version bump for a changed format or tag, no alias for a
+  renamed API, no deprecation path, and no caveat that a change breaks
+  something.
 
 ## File headers
 
@@ -372,6 +395,11 @@ outcome. Tests and documentation likewise neither pin nor promise the exact
 failure beyond a limit; the manual's [limits](../../manual/limits.md) page
 states what is promised.
 
+Within the stated limits the reverse holds: an engine error, heap exhaustion,
+or a wrong or unhelpful message on input the guarantee covers is a defect, and
+is fixed. The work in setting a guarantee is making everything inside it work,
+and fail well.
+
 Guarantees of interchange grade (floors on depth and size, clean errors at
 stated limits, canonical forms, agreement across implementations) are
 requirements on the interchange formats: FVAL1, FVJ1, and JSON. Flan is a
@@ -440,6 +468,13 @@ empty `Map` for every empty record, and `FabricArray` and `FabricBlob` one
 empty array each. It is a constant, made once and never grown or changed,
 and nothing selects it but the instance being empty: it is keyed by no
 input. Nothing else is shared this way.
+
+A bounded memo of a pure function over small keys that do not depend on any
+program, such as `TextWidth`'s widths of grapheme clusters (at most a few
+thousand entries, cleared when full), is not a cache of data derived from
+values, and may be process-wide. A cache of anything tied to a program or to
+one run's values (an AST, a translation) is scoped to the act that builds it,
+and dropped when that act ends.
 
 ## Counterparts in `labs`
 
