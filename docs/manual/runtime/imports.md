@@ -183,7 +183,7 @@ program imports from `core:base`, or names through a namespace
 ```
 $ flan --eval '[1 as Float, [1] instanceof Array, "a".class == String]'
 [
-  1.,
+  1.0,
   true,
   true
 ]
@@ -215,7 +215,7 @@ one-liner stays short. They are:
 * `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
   `stderr`, `fileSystem`, `exit`, `iota`, `terminal`, `vats`, `args`,
   `argv`, and
-  `env` (those of them the context has; `fvi` has no `stdin`, say);
+  `env` (those of them the context has; `fvi` has no `vats`, say);
 * `import { intrinsics } from core:intrinsics`, the intrinsics object
   itself;
 * the namespace imports `base`, `dataFormats`, `errors`, `implementation`,

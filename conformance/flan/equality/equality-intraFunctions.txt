@@ -111,7 +111,7 @@ import { iota, stderr, stdout } from cap:
 [(1)."op =="(1), (1)."op =="(2)]
 ["a"."op =="("a"), "a"."op =="("b")]
 [null."op =="(null), undefined."op =="(undefined), true."op =="(false), @a."op =="(@a)]
-[nan."op =="(nan), (-0.)."op =="(0.), (0.)."op =="(0.)]
+[nan."op =="(nan), (-0.0)."op =="(0.0), (0.0)."op =="(0.0)]
 [#0x[01]."op =="(#0x[01]), #0x[h: 01]."op =="(#0x[h: 01]), #quant[u: 1]."op =="(#quant[u: 2])]
 [iota."op =="(iota), iota.iota."op =="(iota.iota), stdout."op =="(stderr)]
 [(1)."op =="(1).type]
@@ -145,10 +145,10 @@ program:1:1-15: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
-$ fvi --no-read '(1)."op =="(1.)'
+$ fvi --no-read '(1)."op =="(1.0)'
 --
 stderr:
-program:1:1-15: Cannot compare values of different types: `int`, `float`.
+program:1:1-16: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 

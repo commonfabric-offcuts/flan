@@ -254,13 +254,13 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-11.flan
 indented-12.flan:
 [
   #quant["abc def": 1],
-  #quant[a.b: -0.],
+  #quant[a.b: -0.0],
   #T@1(#quant["": nan])
 ]
 --
 
 compact-12.flan:
-[#quant["abc def":1],#quant[a.b:-0.],#T@1(#quant["":nan])]
+[#quant["abc def":1],#quant[a.b:-0.0],#T@1(#quant["":nan])]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-12.flan

@@ -58,7 +58,7 @@ import { intrinsics } from core:intrinsics
 const out = stdout
 const mine = iota()
 [intrinsics."infix :==:"(out, stdout), intrinsics."infix :==:"([out], [stdout]), intrinsics."infix :==:"({ a: mine }, { a: mine }), intrinsics."infix :==:"({ a: mine }, { a: iota() })]
-[intrinsics."infix :==:"(#T@1(mine), #T@1(mine)), intrinsics."infix :!=:"(#T@1(mine), #T@1(iota())), intrinsics."infix :==:"([mine, 1], [mine, 1.])]
+[intrinsics."infix :==:"(#T@1(mine), #T@1(mine)), intrinsics."infix :!=:"(#T@1(mine), #T@1(iota())), intrinsics."infix :==:"([mine, 1], [mine, 1.0])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=held.flan

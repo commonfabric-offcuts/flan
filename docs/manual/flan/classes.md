@@ -19,18 +19,23 @@ final class <i>name</i> { ... }
 class <i>name</i> extends <i>superclass</i> { ... }
 </pre>
 
-Each member is on a line of its own, or ended by a `;`, and is one of:
+Each member is on a line of its own, or ended by a `;`, as a statement is,
+a member whose body is a block included (`public a() { ... } public b()
+...` on one line is a syntax error), and is one of:
 
 * An **instance variable**, <code>const <i>name</i></code> or <code>const
   ?<i>name</i></code>, with an optional initializer, <code>=
   <i>expression</i></code>; or a mutable one, the same with `let` in place
   of `const`.
 * The **constructor**, <code>constructor(<i>params</i>) <i>block</i></code>, at
-  most one.
+  most one; or `=>` and an expression in place of the block, as for a
+  method, which is rare: the expression is evaluated for its effect, and
+  its value is not used.
 * A **public method**, <code>public <i>name</i>(<i>params</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block. Its name
-  is an identifier, or a string literal for one which is not, as a method call
-  names a method: that is how a class defines a getter (`public "get size"()`)
+  is a [`memberName`](./grammar.md#productions), as a method call's is: an
+  identifier, a reserved word included, or a string literal for a name which
+  is not one. That is how a class defines a getter (`public "get size"()`)
   or an operator's method (`public "op +"(other)`).
   A method may be declared `final`, <code>final public <i>name</i>(...)
   ...</code>, so that no subclass defines it (see [`final`
@@ -346,8 +351,10 @@ const v = new Vec(1, 2) + new Vec(3, 4)
 ]
 ```
 
-A helper function's name is always an identifier, as a function
-statement's is.
+A helper function's name is a [`name`](./grammar.md#productions), as a
+function statement's is: an identifier which is not a reserved word, or
+`#ident(...)`. So is an instance variable's, a static variable's, and a
+member class's.
 
 ### Final methods
 

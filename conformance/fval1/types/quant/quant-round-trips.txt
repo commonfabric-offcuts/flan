@@ -104,11 +104,11 @@ $ fvi --write-format=compact < compact-5.fval
 -- < compact-5.fval
 
 indented-6.fval:
-#quant[epochDay: 7.]
+#quant[epochDay: 7.0]
 --
 
 compact-6.fval:
-#quant[epochDay:7.]
+#quant[epochDay:7.0]
 --
 
 $ fvi --write-format=compact < indented-6.fval
@@ -124,11 +124,11 @@ $ fvi --write-format=compact < compact-6.fval
 -- < compact-6.fval
 
 indented-7.fval:
-#quant[x: -0.]
+#quant[x: -0.0]
 --
 
 compact-7.fval:
-#quant[x:-0.]
+#quant[x:-0.0]
 --
 
 $ fvi --write-format=compact < indented-7.fval

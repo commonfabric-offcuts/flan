@@ -99,10 +99,10 @@ program:1:1-46: Keyword argument `indent` must be an integer from 1 through 16; 
 --
 exit 1
 
-$ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 4.)'
+$ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 4.0)'
 --
 stderr:
-program:1:1-46: Keyword argument `indent` must be a value of type `int`; got `float`.
+program:1:1-47: Keyword argument `indent` must be a value of type `int`; got `float`.
 --
 exit 1
 

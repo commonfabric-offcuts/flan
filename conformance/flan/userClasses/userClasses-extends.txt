@@ -556,10 +556,10 @@ program:1:64: Cannot call `super(...)` here: a constructor calls it only in a st
 --
 exit 1
 
-$ flan --eval 'class A {}; class B extends A { constructor() { this.m(); super() } public m() => 1 }'
+$ flan --eval 'class A {}; class B extends A { constructor() { this.m(); super() }; public m() => 1 }'
 --
 
-$ flan --eval 'class A {}; class B extends A { constructor() { h(); super() } fn h() => 1 }'
+$ flan --eval 'class A {}; class B extends A { constructor() { h(); super() }; fn h() => 1 }'
 --
 
 $ flan --eval 'class A { public m() => 1 }; class B extends A { constructor() { super.m(); super() } }'

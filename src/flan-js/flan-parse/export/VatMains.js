@@ -12,6 +12,15 @@ import { FlanParser } from '#x/FlanParser';
 /** @typedef {import('#x/FlanParser').FlanExpression} FlanExpression */
 
 /**
+ * @typedef {{ args: string, error: string, failed: string, first: string,
+ *   item: string, next: string, queue: string, result: string, run: string,
+ *   start: string, started: string, step: string, value: string }}
+ *   StepperNames
+ * The names a top-level program's init function binds (see
+ * `VatMains.#stepperOf()`).
+ */
+
+/**
  * The desugaring of a program into the form a vat is made from (see the
  * manual's page on `vats`): a program whose body evaluates to the vat's
  * _init function_, which the vat's `init` calls, once, and which gives the
@@ -54,6 +63,45 @@ export class VatMains {
    * may declare to receive what the vat's `init` is given.
    */
   static INIT_NAME = 'init';
+
+  /**
+   * @type {string} The name of the `iota` of a top-level program's emit
+   * function (see {@link #fnOf}). Each of the state machine's other
+   * functions has an unnamed one, so that a message about one (an `init`
+   * given arguments, say) names none, as for an anonymous function.
+   */
+  static #EMIT_IOTA_NAME = 'emit';
+
+  /**
+   * @type {StepperNames} The names a top-level program's init function binds
+   * (see {@link #stepperOf}), before any is made fresh: identifier-shaped,
+   * since some are parameters, which text names only by an identifier.
+   */
+  static #STEPPER_NAMES = Object.freeze({
+    args:    'vatArgs',
+    error:   'vatError',
+    failed:  'vatFailed',
+    first:   'vatFirstStep',
+    item:    'vatItem',
+    next:    'vatNextStep',
+    queue:   'vatResults',
+    result:  'vatResult',
+    run:     'vatRun',
+    start:   'vatStart',
+    started: 'vatStarted',
+    step:    'vatStep',
+    value:   'vatValue'
+  });
+
+  /**
+   * @type {ReadonlyArray<Block>} The template of a top-level program's init
+   * function (see {@link #stepperParsedOf}), with {@link #STEPPER_NAMES},
+   * for a program which runs against no value and for one which runs
+   * against a value: parsed once, as the module loads, so that making a vat
+   * does not parse it again, nor under the limits in effect then.
+   */
+  static #STEPPER_PARSED = Object.freeze([false, true].map((hasItem) =>
+    VatMains.#stepperParsedOf(VatMains.#STEPPER_NAMES, hasItem)));
 
   /**
    * Desugars a program into the form a vat is made from: one whose body
@@ -160,26 +208,70 @@ export class VatMains {
    * @returns {FlanExpression} The init function.
    */
   static #stepperOf(topLevel, fresh) {
-    const item  = (topLevel.params.length === 2)
+    const item = (topLevel.params.length === 2)
       ? topLevel.params[1].name
       : null;
-    // Identifier-shaped names, since some are parameters, which text names
-    // only by an identifier; fresh all the same.
-    const n = {
-      args:    fresh('vatArgs'),
-      error:   fresh('vatError'),
-      failed:  fresh('vatFailed'),
-      first:   fresh('vatFirstStep'),
-      item:    fresh('vatItem'),
-      next:    fresh('vatNextStep'),
-      queue:   fresh('vatResults'),
-      result:  fresh('vatResult'),
-      run:     fresh('vatRun'),
-      start:   fresh('vatStart'),
-      started: fresh('vatStarted'),
-      step:    fresh('vatStep'),
-      value:   fresh('vatValue')
-    };
+    const names = Object.entries(VatMains.#STEPPER_NAMES)
+      .map(([key, name]) => [key, name, fresh(name)]);
+    /** @type {StepperNames} */
+    const n     = /** @type {*} */ (Object.fromEntries(
+      names.map(([key, , name]) => [key, name])));
+
+    // The template, as parsed once with the base names, unless the program
+    // uses one of them.
+    const parsed = names.every(([, name, freshName]) => (name === freshName))
+      ? VatMains.#STEPPER_PARSED[(item === null) ? 0 : 1]
+      : VatMains.#stepperParsedOf(n, item !== null);
+
+    const firstStep = VatMains.#fnOf([],
+      VatMains.#stepsOf(/** @type {Block} */ (topLevel.expr), n.next),
+      topLevel.span);
+    const block = FlanAst.rewritten(parsed, (node, walk) => {
+      if ((node.kind === 'varRef') && (node.name === n.first)) {
+        return firstStep;
+      } else if (node.kind === 'function') {
+        // The run's start's parameter is the program's own name for the
+        // value it runs against.
+        const params = ((item !== null) && (node.params.length === 1)
+            && (node.params[0].name === n.item))
+          ? [{ ...node.params[0], name: item }]
+          : node.params;
+
+        return VatMains.#fnOf(params, /** @type {*} */ (walk(node.expr)),
+          null, (params[0]?.name === n.value)
+            ? VatMains.#EMIT_IOTA_NAME
+            : null);
+      }
+
+      return null;
+    });
+
+    return VatMains.#fnOf([], block, null);
+  }
+
+  /**
+   * Parses the template of a top-level program's init function (see {@link
+   * #stepperOf}), with the given names, its spans dropped: where the run's
+   * first step goes, the variable named `n.first`.
+   *
+   * @param {StepperNames} n The names.
+   * @param {boolean} hasItem Whether the program runs against a value.
+   * @returns {Block} The parsed template.
+   */
+  static #stepperParsedOf(n, hasItem) {
+    return FlanAst.withoutSpans(
+      FlanParser.parseBlock(VatMains.#stepperTextOf(n, hasItem)));
+  }
+
+  /**
+   * Makes the text of the template of a top-level program's init function
+   * (see {@link #stepperParsedOf}).
+   *
+   * @param {StepperNames} n The names.
+   * @param {boolean} hasItem Whether the program runs against a value.
+   * @returns {string} The text.
+   */
+  static #stepperTextOf(n, hasItem) {
     const id = (/** @type {string} */ name) =>
       /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name)
         ? name
@@ -191,7 +283,7 @@ export class VatMains {
     // The start of a run: the run's state, its emit function, and its
     // stepper, which is the run function's result while the run lasts.
     const startText = `
-      fn (${(item === null) ? '' : n.item}) {
+      fn (${hasItem ? n.item : ''}) {
         let ${q} = []
         let ?${nx}
         let ?${f}
@@ -229,8 +321,18 @@ export class VatMains {
     // on the first call).
     const r = id(n.run);
     const s = id(n.start);
-    const initText = (item === null)
+
+    return hasItem
       ? `
+        const ${s} = ${startText}
+        let ?${r}
+        => fn (...${n.args}) {
+          if (${id(n.args)}.length != 0) {
+            ${r} = ${s}(...${id(n.args)})
+          }
+          => if (${r}?) { => ?${r}() }
+        }`
+      : `
         const ${s} = ${startText}
         let ?${r}
         let ${id(n.started)} = false
@@ -240,36 +342,7 @@ export class VatMains {
             ${r} = ${s}(...${id(n.args)})
           }
           => if (${r}?) { => ?${r}() }
-        }`
-      : `
-        const ${s} = ${startText}
-        let ?${r}
-        => fn (...${n.args}) {
-          if (${id(n.args)}.length != 0) {
-            ${r} = ${s}(...${id(n.args)})
-          }
-          => if (${r}?) { => ?${r}() }
         }`;
-
-    const firstStep = FunctionNode.of(null, [],
-      VatMains.#stepsOf(/** @type {Block} */ (topLevel.expr), n.next),
-      topLevel.span);
-    const parsed = FlanAst.withoutSpans(FlanParser.parseBlock(initText));
-    const block  = FlanAst.rewritten(parsed, (node, walk) => {
-      if ((node.kind === 'varRef') && (node.name === n.first)) {
-        return firstStep;
-      } else if ((item !== null) && (node.kind === 'function')
-          && (node.params.length === 1) && (node.params[0].name === n.item)) {
-        // The run's start, whose parameter is the program's own name for
-        // the value it runs against.
-        return FunctionNode.of(null, [{ ...node.params[0], name: item }],
-          /** @type {*} */ (walk(node.expr)), null);
-      }
-
-      return null;
-    });
-
-    return FunctionNode.of(null, [], block, null);
   }
 
   /**
@@ -313,11 +386,32 @@ export class VatMains {
       return [first];
     }
 
-    const restStep = FunctionNode.of(null, [],
+    const restStep = VatMains.#fnOf([],
       Block.of(VatMains.#stepStatementsOf(rest, result, next), null, null),
       null);
 
     return [first, VarSet.of(next, restStep)];
+  }
+
+  /**
+   * Makes an anonymous function of a top-level program's state machine (see
+   * {@link #stepperOf}), not one the program wrote: system-made, so that
+   * each function it makes takes its `iota` from the vat's system-made
+   * sequence, and none of the program's sequence numbers: the `iota`s and
+   * objects the program makes are numbered as they are when it runs as
+   * written (as `fvi` runs it).
+   *
+   * @param {ReadonlyArray<*>} params The parameters.
+   * @param {FlanExpression} expr The expression a call evaluates.
+   * @param {FunctionNode['span']} span The span, or `null` for none.
+   * @param {?string} [iotaName] The name of the `iota`s the function makes:
+   *   `null` (the default) for none, or {@link #EMIT_IOTA_NAME} for the emit
+   *   function.
+   * @returns {FunctionNode} The function.
+   */
+  static #fnOf(params, expr, span, iotaName = null) {
+    return FunctionNode.asSystemMade(
+      FunctionNode.of(null, params, expr, span), iotaName);
   }
 
   /**
@@ -404,8 +498,11 @@ export class VatMains {
         VatMains.#namesOf(v, names);
       }
     } else if (value instanceof FabricArray) {
-      for (let i = 0; i < value.length; i++) {
-        const element = value.getElseNull(i);
+      // By item, so that a long run of holes (in a literal) is one step.
+      const items = value.items();
+
+      while (items.next()) {
+        const element = items.element;
 
         if (element !== null) {
           VatMains.#namesOf(element, names);

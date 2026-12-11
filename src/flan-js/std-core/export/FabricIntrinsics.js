@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
-  FabricInt, FabricIota, FabricObject, FabricPickle, FabricRecord, FabricSymbol,
-  FabricUserClass, FabricUserObject
+  FabricInt, FabricObject, FabricPickle, FabricRecord, FabricSymbol,
+  FabricUserClass, FabricUserObject, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -155,8 +155,8 @@ export class FabricIntrinsics extends FabricObject {
       }
     };
 
-    return new Derived(new FabricIota(
-      FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+    return new Derived(
+      IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
   }
 
   /**
@@ -721,7 +721,7 @@ export class FabricIntrinsics extends FabricObject {
 
   /** @type {FabricIntrinsics} The intrinsics object, the standard set. */
   static INSTANCE = new FabricIntrinsics(
-    new FabricIota(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+    IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
 
   /**
    * @type {FabricIntrinsics} The standard set of intrinsics: the one

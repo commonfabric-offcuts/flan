@@ -8,19 +8,23 @@
 lines.flan:
 import {
   Breaker,
-  Class: C,
+  Class: C
 } from core:base
 import { stdout } from cap:
 stdout.printStr("hi\n")
 => [Breaker, C]
 --
 
+#
+# No `,` follows the last name.
+#
+
 $ flan --eval 'import { Breaker, Class, } from core:base; => [Breaker, Class]'
-[
-  #object(Breaker),
-  #object(Class)
-]
 --
+stderr:
+program:1:24: Trailing comma not allowed.
+--
+exit 1
 
 #
 # Line breaks inside the braces are whitespace; a source with no path at the

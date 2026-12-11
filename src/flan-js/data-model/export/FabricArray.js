@@ -647,9 +647,9 @@ export class FabricArray extends BaseFabricValue {
    * (an `int`, at least `0`) and its element; a later pair wins over an
    * earlier one of the same index. An index at or past the end lengthens the
    * result, with holes before it. Exactly one argument, an index alone, is
-   * that index with no element, a hole there, as {@link #_model_without}
-   * makes. Where the result is equal to this array, it is this array, not a
-   * copy.
+   * that index with no element, which sets nothing: the result is this
+   * array, as a record's `with` of a key alone is that record. Where the
+   * result is equal to this array, it is this array, not a copy.
    *
    * @param {...BaseFabricValue} args The arguments: index and element
    *   alternating, or one index.
@@ -662,7 +662,10 @@ export class FabricArray extends BaseFabricValue {
     // A program's values, so checked: what they are is not known by
     // construction.
     if (args.length === 1) {
-      return this._model_without(args[0]);
+      // An index alone, with no element: nothing is set. Its type is checked
+      // all the same.
+      FabricArray.#indexArg('with', 1, args[0]);
+      return this;
     } else if ((args.length % 2) !== 0) {
       throw FlanRuntimeError.methodArgsUnpaired(
         'with', args.length, true);

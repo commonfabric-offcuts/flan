@@ -4,11 +4,11 @@
 #
 
 indented-1.fval:
-0.
+0.0
 --
 
 compact-1.fval:
-0.
+0.0
 --
 
 $ fvi --write-format=compact < indented-1.fval
@@ -24,11 +24,11 @@ $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
 
 indented-2.fval:
--0.
+-0.0
 --
 
 compact-2.fval:
--0.
+-0.0
 --
 
 $ fvi --write-format=compact < indented-2.fval
@@ -44,11 +44,11 @@ $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
 indented-3.fval:
-1.
+1.0
 --
 
 compact-3.fval:
-1.
+1.0
 --
 
 $ fvi --write-format=compact < indented-3.fval
@@ -324,11 +324,11 @@ $ fvi --write-format=compact < compact-16.fval
 -- < compact-16.fval
 
 indented-17.fval:
-1000000000000000.
+1000000000000000.0
 --
 
 compact-17.fval:
-1000000000000000.
+1000000000000000.0
 --
 
 $ fvi --write-format=compact < indented-17.fval
@@ -344,11 +344,11 @@ $ fvi --write-format=compact < compact-17.fval
 -- < compact-17.fval
 
 indented-18.fval:
-9999999999999998.
+9999999999999998.0
 --
 
 compact-18.fval:
-9999999999999998.
+9999999999999998.0
 --
 
 $ fvi --write-format=compact < indented-18.fval
@@ -364,11 +364,11 @@ $ fvi --write-format=compact < compact-18.fval
 -- < compact-18.fval
 
 indented-19.fval:
-10000000000000000.
+10000000000000000.0
 --
 
 compact-19.fval:
-10000000000000000.
+10000000000000000.0
 --
 
 $ fvi --write-format=compact < indented-19.fval
@@ -384,11 +384,11 @@ $ fvi --write-format=compact < compact-19.fval
 -- < compact-19.fval
 
 indented-20.fval:
--10000000000000000.
+-10000000000000000.0
 --
 
 compact-20.fval:
--10000000000000000.
+-10000000000000000.0
 --
 
 $ fvi --write-format=compact < indented-20.fval
@@ -404,11 +404,11 @@ $ fvi --write-format=compact < compact-20.fval
 -- < compact-20.fval
 
 indented-21.fval:
-15000000000000000.
+15000000000000000.0
 --
 
 compact-21.fval:
-15000000000000000.
+15000000000000000.0
 --
 
 $ fvi --write-format=compact < indented-21.fval
@@ -424,11 +424,11 @@ $ fvi --write-format=compact < compact-21.fval
 -- < compact-21.fval
 
 indented-22.fval:
-100000000000000000000.
+100000000000000000000.0
 --
 
 compact-22.fval:
-100000000000000000000.
+100000000000000000000.0
 --
 
 $ fvi --write-format=compact < indented-22.fval
@@ -444,11 +444,11 @@ $ fvi --write-format=compact < compact-22.fval
 -- < compact-22.fval
 
 indented-23.fval:
-123456789012345680000.
+123456789012345680000.0
 --
 
 compact-23.fval:
-123456789012345680000.
+123456789012345680000.0
 --
 
 $ fvi --write-format=compact < indented-23.fval
@@ -564,11 +564,11 @@ $ fvi --write-format=compact < compact-28.fval
 -- < compact-28.fval
 
 indented-29.fval:
-100.
+100.0
 --
 
 compact-29.fval:
-100.
+100.0
 --
 
 $ fvi --write-format=compact < indented-29.fval

@@ -5,17 +5,17 @@
 #
 
 hashes.fval:
-#quant[epochDay: 7.]
+#quant[epochDay: 7.0]
 #quant[epochDay: nan]
 #quant[epochDay@1: 7]
 #quant[EpochDay: 7]
 #quant[durationNsec@1: 7]
 #quant[meter: 1.5]
-#quant[meter: -0.]
+#quant[meter: -0.0]
 #quant[x: -1]
 #quant[x: 123456789012345678901234567890]
 #quant[com.example.Furlong@2: infinity]
-[#quant[x: 1], #quant[x: 1.]]
+[#quant[x: 1], #quant[x: 1.0]]
 --
 
 $ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
@@ -51,14 +51,14 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < units.fval
 
 #
 # Equality: equal `quant`s have equal hashes, and a `quant` with an `int` is
-# not equal to one with the equal `float`, as `7` is not `7.`, nor to one
+# not equal to one with the equal `float`, as `7` is not `7.0`, nor to one
 # with another unit, nor to the pickle `#EpochDay@1(7)`.
 #
 
 equality.fval:
 #quant[epochDay: 7]
 #quant [ epochDay : 0x7 ]
-#quant[epochDay: 7.]
+#quant[epochDay: 7.0]
 #quant[epochDay: 7.0]
 #quant[epochNsec: 7]
 #EpochDay@1(7)

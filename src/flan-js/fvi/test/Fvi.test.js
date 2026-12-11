@@ -283,11 +283,11 @@ describe('--read-format', () => {
     const files = { 'in.json': '[1] [2]', 'one.json': ' [1] ' };
 
     expect(run(['--read-format=json:whole-file', '--write-format=compact',
-      '--read-from=one.json'], files).stdout).toBe('[1.]\n');
+      '--read-from=one.json'], files).stdout).toBe('[1.0]\n');
     expect(run(['--read-format=jsonc:whole-file', '--read-from=in.json'], files)
       .status).toBe(1);
     expect(run(['--read-format=json', '--write-format=compact',
-      '--read-from=in.json'], files).stdout).toBe('[1.]\n[2.]\n');
+      '--read-from=in.json'], files).stdout).toBe('[1.0]\n[2.0]\n');
   });
 
   test('is a usage error for a repeated `--read-from` with `whole-file`', () => {
@@ -779,7 +779,7 @@ describe('--tty', () => {
     ${'{ colorMode: "dark" }'}             | ${'The tty option `colorMode` must be a value of type `symbol`; got `string`.'}
     ${'{ colorMode: @dim }'}               | ${'Unknown tty color mode: `dim`.'}
     ${'{ width: "80" }'}                   | ${'The tty option `width` must be a value of type `int` or `symbol`; got `string`.'}
-    ${'{ width: 80. }'}                    | ${'The tty option `width` must be a value of type `int` or `symbol`; got `float`.'}
+    ${'{ width: 80.0 }'}                    | ${'The tty option `width` must be a value of type `int` or `symbol`; got `float`.'}
     ${'{ width: @unlimited }'}             | ${'Unknown tty width: `unlimited`.'}
     ${'{ width: @None }'}                  | ${'Unknown tty width: `None`.'}
     ${'{ paletteOverrides: [] }'}          | ${'The tty option `paletteOverrides` must be a value of type `record`; got `array`.'}
@@ -1271,7 +1271,7 @@ describe('--write-format', () => {
   test('writes the JSONC prefix before each value', () => {
     const result = run(
       ['--write-format=jsonc:prefixed', '--read-from=in.fval', 'it; it'],
-      { 'in.fval': '[1., 2.] {}' });
+      { 'in.fval': '[1.0, 2.0] {}' });
 
     expect(result).toStrictEqual({
       status: 0,
@@ -1290,7 +1290,7 @@ describe('--write-format', () => {
   });
 
   test('writes compact JSON with `json:compact` and `jsonc:compact,prefixed`', () => {
-    const files = { 'in.fval': '{ a: [1., "x"] }' };
+    const files = { 'in.fval': '{ a: [1.0, "x"] }' };
 
     expect(run(['--write-format=json:compact', '--read-from=in.fval'], files)
       .stdout).toBe('{"a":[1,"x"]}\n');
@@ -1390,9 +1390,9 @@ describe('`args`, `argv`, and `env`', () => {
     expect(compact('--arg-format=string').stdout).toBe('["1","[2]","fval1: \\"x\\""]\n');
     expect(compact('--arg-format=fval1').stdout).toBe('[1,[2],"x"]\n');
     expect(run(['--no-read', '--write-format=compact', '--arg-format=json', 'args', '1', '[2]', '"x"'])
-      .stdout).toBe('[1.,[2.],"x"]\n');
+      .stdout).toBe('[1.0,[2.0],"x"]\n');
     expect(run(['--no-read', '--write-format=compact', '--arg-format=jsonc', 'args', '1 // c'])
-      .stdout).toBe('[1.]\n');
+      .stdout).toBe('[1.0]\n');
     expect(run(['--no-read', '--write-format=compact', '--arg-format=fvj1', 'args', 'fvj1:{"/BigInt@1":"AQ"}'])
       .stdout).toBe('[1]\n');
   });
@@ -1447,7 +1447,7 @@ describe('`args`, `argv`, and `env`', () => {
       ['jsonc', 'Cannot write a value of type `pickle` as JSON.']
     ]) {
       const result = run(['--no-read', `--write-format=${format}`,
-        'import { json } from core:dataFormats; 1.; json']);
+        'import { json } from core:dataFormats; 1.0; json']);
       expect(result.status).toBe(1);
       expect(result.stdout).not.toBe('');
       expect(result.stderr).toBe(`${message}\n`);

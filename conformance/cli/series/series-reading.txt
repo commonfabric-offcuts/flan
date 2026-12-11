@@ -96,8 +96,8 @@ exit 1
 # FVJ1 texts in series, separated by JSON whitespace.
 #
 $ fvi --read-format=fvj1 --write-format=compact < series.fvj1
-1.
-[2.]
+1.0
+[2.0]
 --
 
 #

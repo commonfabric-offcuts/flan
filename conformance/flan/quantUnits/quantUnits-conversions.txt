@@ -29,7 +29,7 @@ source-2.flan:
 --
 
 $ fvi --no-read --write-format=indented --load-from=source-2.flan
-#quant[a.b@1: -0.]
+#quant[a.b@1: -0.0]
 --
 
 $ fvi < source-2.flan

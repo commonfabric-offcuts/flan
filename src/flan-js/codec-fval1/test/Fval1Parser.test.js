@@ -91,7 +91,7 @@ describe('parseOne()', () => {
     expect(int).toBeInstanceOf(FabricInt);
     expect(int.value).toBe(123n);
 
-    const float = Fval1Parser.parseOne('1.');
+    const float = Fval1Parser.parseOne('1.0');
     expect(float).toBeInstanceOf(FabricFloat);
     expect(float.value).toBe(1);
 
@@ -259,8 +259,8 @@ describe('parseOne()', () => {
   test.each`
     text                     | expected
     ${'0x1e5'}               | ${'485'}
-    ${'1e5'}                 | ${'100000.'}
-    ${'1_.5'}                | ${'1.5'}
+    ${'1e5'}                 | ${'100000.0'}
+    ${'1_0.5'}               | ${'10.5'}
     ${'1e-_5'}               | ${'0.00001'}
     ${'-0b1010_1010'}        | ${'-170'}
     ${'#0x [AB]'}            | ${'#0x[ab]'}
@@ -302,7 +302,7 @@ describe('parseOne()', () => {
     ${'#'}                      | ${'1:2: Expected a tag.'}
     ${'[# fid1: AA #]'}         | ${'1:3: Expected a tag.'}
     ${'#0x [01 #]'}             | ${'1:9: Unexpected token `#`; expected hex digits or `]`.'}
-    ${'[1,]'}                   | ${'1:4: Unexpected token `]`; expected a value.'}
+    ${'[1,]'}                   | ${'1:3: Trailing comma not allowed.'}
     ${'[1 2]'}                  | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
     ${')'}                      | ${'1:1: Unmatched `)`.'}
     ${'1 ]'}                    | ${'1:3: Unmatched `]`.'}
@@ -478,7 +478,7 @@ describe('`quant` values', () => {
     ${'#quant[epochDay: 7]'}              | ${'epochDay'}            | ${7n}
     ${'#quant [ epochDay : 0x7 ]'}        | ${'epochDay'}            | ${7n}
     ${'#quant/*c*/[//c\nx/*c*/:/*c*/-5]'} | ${'x'}                   | ${-5n}
-    ${'#quant[x: 7.]'}                    | ${'x'}                   | ${7}
+    ${'#quant[x: 7.0]'}                   | ${'x'}                   | ${7}
     ${'#quant[x: -0.0]'}                  | ${'x'}                   | ${-0}
     ${'#quant[x: nan]'}                   | ${'x'}                   | ${NaN}
     ${'#quant[x: -infinity]'}             | ${'x'}                   | ${-Infinity}
@@ -545,7 +545,7 @@ describe('float literal range', () => {
     ${'-1e-400'}                 | ${'1:1: Number out of range: `-1e-400`.'}
     ${'0.0001e-400'}             | ${'1:1: Number out of range: `0.0001e-400`.'}
     ${'2.4703282292062327e-324'} | ${'1:1: Number out of range: `2.4703282292062327e-324`.'}
-    ${'[1., 1e400]'}             | ${'1:6: Number out of range: `1e400`.'}
+    ${'[1.0, 1e400]'}            | ${'1:7: Number out of range: `1e400`.'}
     ${'{ a: [\n  1e-400 ] }'}    | ${'2:3: Number out of range: `1e-400`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -560,13 +560,13 @@ describe('float literal range', () => {
     ${'-5e-324'}                 | ${'-5e-324'}
     ${'2.4703282292062328e-324'} | ${'5e-324'}
     ${'1e-320'}                  | ${'1e-320'}
-    ${'0.0'}                     | ${'0.'}
-    ${'-0.'}                     | ${'-0.'}
-    ${'0e5'}                     | ${'0.'}
-    ${'0e-400'}                  | ${'0.'}
-    ${'0.000e-400'}              | ${'0.'}
-    ${'-0.000e400'}              | ${'-0.'}
-    ${'.0e999'}                  | ${'0.'}
+    ${'0.0'}                     | ${'0.0'}
+    ${'-0.0'}                    | ${'-0.0'}
+    ${'0e5'}                     | ${'0.0'}
+    ${'0e-400'}                  | ${'0.0'}
+    ${'0.000e-400'}              | ${'0.0'}
+    ${'-0.000e400'}              | ${'-0.0'}
+    ${'0.0e999'}                 | ${'0.0'}
     ${'infinity'}                | ${'infinity'}
     ${'+infinity'}               | ${'infinity'}
     ${'-infinity'}               | ${'-infinity'}

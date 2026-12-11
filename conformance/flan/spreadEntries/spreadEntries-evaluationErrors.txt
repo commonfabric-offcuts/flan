@@ -118,8 +118,8 @@ exit 1
 #
 # A spread's literal operand (an empty record spreads into an array as no
 # elements, and an empty array into a record as no properties), and three
-# dots run into a number, `....5`, which is `...` and the number `.5`: an
-# error when evaluated, not when parsed.
+# dots directly before a number, `...0.5`: an error when evaluated, not when
+# parsed.
 #
 
 $ fvi --no-read '[...{}]; [...[]]'
@@ -131,10 +131,10 @@ $ fvi --no-read '{ ...[] }'
 {}
 --
 
-$ fvi --no-read '[....5]'
+$ fvi --no-read '[...0.5]'
 --
 stderr:
-program:1:5-6: Cannot convert a value of type `float` to class `Array`.
+program:1:5-7: Cannot convert a value of type `float` to class `Array`.
 --
 exit 1
 

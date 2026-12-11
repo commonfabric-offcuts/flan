@@ -1,10 +1,9 @@
 #
-# The class-operand cluster: `as` and `instanceof`, the binary operators
-# whose right operand is a class. A chain of `as` joins from the left;
-# `instanceof` does not chain, and does not stand beside `as` without
-# parentheses. Neither stands beside an operator of another cluster, but
-# that an `instanceof`, as a comparison does, stands as an operand of `&&`
-# and `||`.
+# The coercion cluster, `as` alone, and `instanceof`, a comparison
+# operator, beside it and beside the other operators. A chain of `as` joins
+# from the left, and `as` stands beside no operator of another cluster.
+# `instanceof` does not chain, with another `instanceof` or another
+# comparison, and stands as an operand of `&&` and `||`.
 #
 
 #
@@ -12,7 +11,7 @@
 #
 
 $ fvi --no-read --write-format=compact '[4.0 as Int as Float, (4.0 as Int) as Float, 4 as Int as Int]'
-[4.,4.,4]
+[4.0,4.0,4]
 --
 
 #
@@ -25,8 +24,8 @@ $ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof Stri
 --
 
 #
-# In parentheses, the two operators, and the class-operand operators and
-# other clusters' operators, stand beside each other.
+# In parentheses, the two operators, and each of them and other clusters'
+# operators, stand beside each other.
 #
 
 $ fvi --no-read --write-format=compact '[(4.0 as Int) instanceof Int, (1 instanceof Int) as Boolean, (1 instanceof Int) == true, (1 + 1) instanceof Int, (5 as Float) + 1.5, ((1 as Int) instanceof Int) && true]'
@@ -34,20 +33,20 @@ $ fvi --no-read --write-format=compact '[(4.0 as Int) instanceof Int, (1 instanc
 --
 
 #
-# `instanceof` does not chain.
+# `instanceof` does not chain, as a comparison does not.
 #
 
 $ fvi --no-read '1 instanceof Int instanceof Boolean'
 --
 stderr:
-program:1:18: Cannot chain `instanceof`.
+program:1:18: Cannot chain comparison operators.
 --
 exit 2
 
 $ fvi --no-read 'true && 1 instanceof Int instanceof Boolean'
 --
 stderr:
-program:1:26: Cannot chain `instanceof`.
+program:1:26: Cannot chain comparison operators.
 --
 exit 2
 
@@ -70,28 +69,28 @@ program:1:18: Cannot mix `instanceof` with `as` without parentheses.
 exit 2
 
 #
-# `instanceof` and a comparison together need parentheses, in either
-# order, inside a boolean chain or not.
+# Nor does it chain with another comparison, in either order, inside a
+# boolean chain or not.
 #
 
 $ fvi --no-read '1 instanceof Int == true'
 --
 stderr:
-program:1:18: Cannot mix `instanceof` with `==` without parentheses.
+program:1:18: Cannot chain comparison operators.
 --
 exit 2
 
 $ fvi --no-read 'true :==: 1 instanceof Int'
 --
 stderr:
-program:1:13: Cannot mix `:==:` with `instanceof` without parentheses.
+program:1:13: Cannot chain comparison operators.
 --
 exit 2
 
 $ fvi --no-read 'false || 1 instanceof Int != false'
 --
 stderr:
-program:1:27: Cannot mix `instanceof` with `!=` without parentheses.
+program:1:27: Cannot chain comparison operators.
 --
 exit 2
 
@@ -113,10 +112,10 @@ program:1:14: Cannot mix `||` with `as` without parentheses.
 --
 exit 2
 
-$ fvi --no-read '1 == 1. as Int'
+$ fvi --no-read '1 == 1.0 as Int'
 --
 stderr:
-program:1:9: Cannot mix `==` with `as` without parentheses.
+program:1:10: Cannot mix `==` with `as` without parentheses.
 --
 exit 2
 
@@ -158,13 +157,13 @@ exit 2
 # as a right operand, it stands.
 #
 
-$ fvi --no-read '-(1.) as Int'
+$ fvi --no-read '-(1.0) as Int'
 --
 stderr:
-program:1:7: Cannot mix `-` with `as` without parentheses.
+program:1:8: Cannot mix `-` with `as` without parentheses.
 --
 exit 2
 
-$ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanceof Int), (-(1.)) as Int]'
+$ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanceof Int), (-(1.0)) as Int]'
 [true,false,-1]
 --

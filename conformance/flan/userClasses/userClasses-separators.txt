@@ -1,0 +1,87 @@
+#
+# A class's members are each on a line of their own or ended by a `;`, as
+# statements are, whatever a member ends with: a member after a block body's
+# `}` (a method's, a helper function's, the constructor's, a static block's,
+# or a member class's), or after an instance variable with no initializer,
+# on the same line with no `;`, is a syntax error.
+#
+
+members.flan:
+class P {
+  const x
+  constructor() { x = 1 }
+  public a() { return x }
+  public b() => 2 // A comment.
+  fn c() { }
+  static { }
+  class Q { }
+}
+[new P().a(), new P().b()]
+--
+
+$ fvi --no-read --write-format=compact --load-from=members.flan
+[1,2]
+--
+
+$ fvi --no-read --write-format=compact 'class P { public a() { return 1 }; public b() => 2; static { }; class Q { }; fn c() { }; }; [new P().a(), new P().b()]'
+[1,2]
+--
+
+$ fvi --no-read 'class P { public a() { return 1 } public b() => 2 }'
+--
+stderr:
+program:1:35: Unexpected token `public`; expected end of statement or `}`.
+--
+exit 2
+
+$ fvi --no-read 'class P { constructor() { } public b() => 2 }'
+--
+stderr:
+program:1:29: Unexpected token `public`; expected end of statement or `}`.
+--
+exit 2
+
+$ fvi --no-read 'class P { fn c() { } public b() => 2 }'
+--
+stderr:
+program:1:22: Unexpected token `public`; expected end of statement or `}`.
+--
+exit 2
+
+$ fvi --no-read 'class P { static { } public b() => 2 }'
+--
+stderr:
+program:1:22: Unexpected token `public`; expected end of statement or `}`.
+--
+exit 2
+
+$ fvi --no-read 'class P { class Q { } public b() => 2 }'
+--
+stderr:
+program:1:23: Unexpected token `public`; expected end of statement or `}`.
+--
+exit 2
+
+$ fvi --no-read 'class P { const a const b }'
+--
+stderr:
+program:1:19: Unexpected token `const`; expected end of statement or `}`.
+--
+exit 2
+
+$ fvi --no-read 'class P { public a() => 1 public b() => 2 }'
+--
+stderr:
+program:1:27: Unexpected token `public`; expected an expression operator, end of statement, or `}`.
+--
+exit 2
+
+#
+# The constructor's body may be `=>` and an expression, as a method's may:
+# the expression is evaluated for its effect, and its value is not used.
+#
+
+$ fvi --no-read --write-format=compact 'class P { constructor(s) => stdout.printStr(s) }; new P("hi\n").class.name'
+hi
+@P
+--

@@ -268,9 +268,10 @@ changes no existing number or case:
   (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Breaker` (`-12`),
   `FileSystem` (`-13`).
 * Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
-* Then the function a top-level program emits its results with (`-16`),
-  made for each run of it, and bound under the parameter name
-  `emit result`.
+* `-16` is unused. It was the number of the function a top-level program
+  emits its results with, which is no built-in object, but a system-made
+  value (below), as are the other functions of a top-level program's
+  state machine.
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every vat has.
 * Then the functions of the import source `core:tty`, shared by every vat
@@ -313,6 +314,29 @@ data types and of `iota`s (`FabricClass`'s table of them, which registers
 each with `BaseFabricValue` for `get class`), in `@this/data-model`, and
 each object class's static `CLASS`, from `FabricClass.define()`. The `core:`
 sources are records, data, and have no numbers.
+
+Every built-in object's `iota` is made by `IotaFactory.builtIn()`, which
+refuses a number which another built-in object has, and a number in the
+system-made range (below), so that a built-in object, which every vat
+shares, never has a number which anything a vat makes has.
+
+### System-made values
+
+Within a vat, no two `iota`s have the same number, without exception.
+Besides the program's numbers (from `0` up) and the built-in objects'
+(fixed, from `-1` down), a vat has a third range: the **system-made**
+values, which the implementation makes for a program and which the
+program did not write, such as the functions of a top-level program's
+state machine (its init and run functions, runs, steps, and emit
+function; see the manual's desugaring page). Each one made takes the next
+number of the vat's system-made sequence (`IotaFactory#makeSystemIota()`),
+which counts down from `IotaFactory.SYSTEM_FIRST` (`-2^32`), far below the
+built-in objects' numbers, so that the two ranges never meet. Which number
+a system-made value has is not part of the convention: only that it is its
+own. Making one takes none of the program's numbers. In JS, a `Function`
+node a desugaring makes is marked with `Function.asSystemMade()`, and each
+function made from it takes a system-made `iota`; `PreparedTopLevelProgram`
+makes its emit function the same way, one for each environment it runs in.
 
 ## System Flan
 
@@ -650,17 +674,18 @@ FVJ1 encoding's JSON reader) sets the pattern:
 Lexical points worth knowing when writing another implementation:
 
 * A number token is its sign, if it starts with one, and then a greedy scan
-  over `[0-9A-Za-z_.]` (starting with a digit, or `.` followed by a digit);
-  and, where that much is a decimal number up to the `e` or `E` of an
-  exponent and a sign follows, the sign and one more such scan. It is then
-  classified, so `0x1e5` is a hex `int`, `1e5` is a float, and `1x` or
-  `1.type` is one bad token rather than two tokens. A sign is taken in those
+  over `[0-9A-Za-z_]` and each `.` which a digit directly follows (starting
+  with a digit); and, where that much is a decimal number up to the `e` or
+  `E` of an exponent and a sign follows, the sign and one more such scan. It
+  is then classified, so `0x1e5` is a hex `int`, `1e5` is a float, and `1x`
+  or `1.5x` is one bad token rather than two tokens, while `1.type` is `1`,
+  `.`, and `type`. A sign is taken in those
   two places only, so any other ends the token: `1+1` and `1.5-3` are each
   two number tokens (two values, in a series), and `0x1e+5`, whose `e` is a
   digit, is `0x1e` and `+5`. In Flan, whose prefix operators include `+` and
   `-`, a sign starts a number token only directly before a number (a digit,
-  a `.` and a digit, or the word `infinity` or `nan`, which takes ten
-  characters of lookahead to see), and is otherwise an operator's token. A
+  or the word `infinity` or `nan`, which takes ten characters of lookahead
+  to see), and is otherwise an operator's token. A
   malformed number is still a token; what error it produces depends on
   where it appears (a bad value, a bad record key).
 * A word starts with a letter and may contain one `@` followed by more word

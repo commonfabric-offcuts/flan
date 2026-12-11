@@ -31,10 +31,15 @@ describe('imports in a program as `flan` runs one', () => {
     expect(imports.map((i) => i.source)).toStrictEqual(['cap:', 'core:']);
   });
 
-  test('allows line breaks and a trailing comma inside the braces', () => {
-    const [imp] = importsOf('import {\n  a,\n  b: c,\n} from cap:\n=> a');
+  test('allows line breaks inside the braces', () => {
+    const [imp] = importsOf('import {\n  a,\n  b: c\n} from cap:\n=> a');
 
     expect(imp.bindings.map((b) => b.name)).toStrictEqual(['a', 'c']);
+  });
+
+  test('rejects a trailing comma inside the braces, at the comma', () => {
+    expect(() => importsOf('import {\n  a,\n  b: c,\n} from cap:\n=> a'))
+      .toThrow('3:7: Trailing comma not allowed.');
   });
 
   test('takes a source with no path at the end of a line as whole', () => {

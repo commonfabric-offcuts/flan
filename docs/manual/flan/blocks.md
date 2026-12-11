@@ -225,8 +225,9 @@ which made a breaker has finished, a call of its `break` is a runtime error
 [errors](./errors.md)). A breaker is an identity-bearing object, so each `block`
 evaluated takes the next `iota` sequence number.
 
-A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is an
-identifier, not a reserved word.
+A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is a
+[`name`](./grammar.md#productions), after `block`, `break`, and `breaker`
+alike: an identifier which is not a reserved word, or `#ident(...)`.
 
 ```
 $ flan --eval 'const items = [3, 1, 4]

@@ -1,4 +1,4 @@
-import { FabricFunction, FabricIota } from '@this/data-model';
+import { FabricFunction, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { Function as FunctionNode } from '@this/flan-ast';
 
@@ -137,9 +137,10 @@ export class PreparedTopLevelProgram {
   }
 
   /**
-   * Makes a function which runs the program, any number of times, with one
-   * emit function calling the given handler with each result as it is
-   * produced. Each run binds the emit function and the item (if the program
+   * Makes a function which runs the program, any number of times, with an
+   * emit function (one for each environment it runs in, the vat's own)
+   * calling the given handler with each result as it is produced. Each run
+   * binds the emit function and the item (if the program
    * has one) and evaluates the program's body: a statement is evaluated when
    * its turn comes and not before, so what a statement does (printing, say)
    * happens between the results on either side of it. A statement which
@@ -162,18 +163,17 @@ export class PreparedTopLevelProgram {
 
     // It takes its one argument optionally: a statement which produces
     // `void` calls it with none (see `FlanParser.parseTopLevelProgram()`).
-    const emit = new FabricFunction(PreparedTopLevelProgram.#EMIT_IOTA, 0,
-      (/** @type {BaseFabricValue|undefined} */ value) => {
-        if (value !== undefined) {
-          try {
-            onResult(value);
-          } catch (e) {
-            throw new EmitSignal(e);
-          }
+    const emitImpl = (/** @type {BaseFabricValue|undefined} */ value) => {
+      if (value !== undefined) {
+        try {
+          onResult(value);
+        } catch (e) {
+          throw new EmitSignal(e);
         }
+      }
 
-        return null;
-      }, false, 1);
+      return null;
+    };
     const body     = this.#body;
     const imports  = this.#imports;
     const itemName = this.#item;
@@ -203,6 +203,16 @@ export class PreparedTopLevelProgram {
         for (const [name, value] of imports) {
           outer = outer.with(name, value);
         }
+
+        // The emit function is the vat's own: it is system-made, with an
+        // `iota` of the vat's system-made sequence, which no other `iota`
+        // of the vat has. One is made for each environment, so each vat
+        // the runner runs in has its own. An environment of no vat (which
+        // can make no function) gets one from a factory of its own.
+        const iotas = env.iotaFactory ?? new IotaFactory();
+        const emit  = new FabricFunction(
+          iotas.makeSystemIota(PreparedTopLevelProgram.#EMIT_IOTA_NAME), 0,
+          emitImpl, false, 1);
 
         lastEnv  = env;
         withEmit = outer.with(FunctionNode.EMIT_NAME, emit);
@@ -241,12 +251,8 @@ export class PreparedTopLevelProgram {
   // Static members
   //
 
-  /**
-   * @type {FabricIota} The emit functions' `iota`: a built-in object's
-   * sequence number (see "Built-in objects' sequence numbers" in the
-   * implementation notes), as no program makes it.
-   */
-  static #EMIT_IOTA = new FabricIota(-16n, 'emit');
+  /** @type {string} The name of the emit functions' `iota`s. */
+  static #EMIT_IOTA_NAME = 'emit';
 
   static {
     Object.freeze(this);

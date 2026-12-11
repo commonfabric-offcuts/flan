@@ -487,7 +487,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[x.]'}               | ${'1:4: Unexpected token `]`; expected an identifier or a string.'}
     ${'[x'}                 | ${'1:3: Expected `,` or `]`.'}
     ${'[1'}                 | ${'1:3: Expected `,` or `]`.'}
-    ${'[x,]'}               | ${'1:4: Unexpected token `]`; expected a value.'}
+    ${'[x,]'}               | ${'1:3: Trailing comma not allowed.'}
     ${'[x[a]]'}             | ${null}
     ${'[x; 1]'}             | ${'1:3: Unexpected token `;`; expected `,` or `]`.'}
     ${'[hole * ]'}          | ${'1:9: Unexpected token `]`; expected a number.'}
@@ -647,8 +647,8 @@ describe('spread entries', () => {
     ${'[...a }'}            | ${'1:7: Unexpected token `}`; expected `,` or `]`.'}
     ${'{ ...r ]'}           | ${'1:8: Unexpected token `]`; expected `,` or `}`.'}
     ${'[...a; 1]'}          | ${'1:6: Unexpected token `;`; expected `,` or `]`.'}
-    ${'[...a,]'}            | ${'1:7: Unexpected token `]`; expected a value.'}
-    ${'{ ...r, }'}          | ${'1:9: Unexpected token `}`; expected a record key.'}
+    ${'[...a,]'}            | ${'1:6: Trailing comma not allowed.'}
+    ${'{ ...r, }'}          | ${'1:7: Trailing comma not allowed.'}
     ${'[..a]'}              | ${'1:2: Unexpected token `..`; expected a value.'}
     ${'{ z: 0, ..r }'}            | ${'1:9: Unexpected token `..`; expected a record key.'}
     ${'[....a]'}            | ${'1:5: Unexpected token `.`; expected an expression.'}
@@ -672,12 +672,13 @@ describe('spread entries', () => {
     ${'a[...b]'}            | ${'1:3: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.'}
     ${'a...b'}              | ${'1:2: Unexpected token `...` after the expression.'}
     ${'[...value]'}         | ${null}
-    ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}
+    ${'[... value, ]'}      | ${'1:11: Trailing comma not allowed.'}
     ${'[...a, ...a]'}       | ${null}
     ${'{ ...r, ...r }'}     | ${null}
     ${'[... /* c */ a]'}    | ${null}
     ${'[...\na,\n...\na]'}  | ${null}
-    ${'[....5]'}            | ${null}
+    ${'[...0.5]'}           | ${null}
+    ${'[....5]'}            | ${'1:5: Unexpected token `.`; expected an expression.'}
     ${'[...(a)]'}           | ${null}
     ${'[...a[0].type]'}     | ${null}
     ${'[...#Abc@1(1)]'}     | ${null}
@@ -803,7 +804,7 @@ describe('spread entries', () => {
     ${'[...#Abc@1 [1]]'}                     | ${'`#Abc@1 [1]`: Cannot convert a value of type `pickle` to class `Array`.'}
     ${'[...null]'}                           | ${'`null`: Cannot convert a value of type `null` to class `Array`.'}
     ${'[...undefined]'}                      | ${'`undefined`: Cannot convert a value of type `undefined` to class `Array`.'}
-    ${'[....5]'}                             | ${'`.5`: Cannot convert a value of type `float` to class `Array`.'}
+    ${'[...0.5]'}                            | ${'`0.5`: Cannot convert a value of type `float` to class `Array`.'}
     ${'{ ...a }'}                            | ${'`a`: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Cannot convert a value of type `pickle` to class `Record`.'}
     ${'{ ...null }'}                         | ${'`null`: Cannot convert a value of type `null` to class `Record`.'}

@@ -29,7 +29,7 @@ The JSON value becomes a `FabricValue` by this mapping:
 
 * `null`, `true`, `false`: `null`, `boolean`.
 * A number: `float`. JSON has one kind of number, and it is this one; `fvj1:42`
-  reads as the float `42.`.
+  reads as the float `42.0`.
 * A string: `string`.
 * An array: `array`. An element <code>{"/hole":<i>n</i>}</code> stands for _n_
   holes, _n_ a positive integer written in digits alone: a count is checked as
@@ -258,9 +258,9 @@ Writing any other pickle, hash, or `quant` (or a value containing one) is a
 [runtime error](../flan/errors.md#fvj1-encoding-errors). So `#EpochDay@1(7)`,
 a pickle, is an error to write, since FVJ1's `EpochDay@1` is the form of
 `#quant[epochDay: 7]`, and FVJ1 never reads a pickle under that tag. A pickle FVAL1 can write,
-FVJ1 can too, but for those cases: `#com.example.Widget@2(1.)` is written as
-`fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as `fvj1:{"/quote@1":1}`,
-a type tag rather than the escape. A tag outside the rule is an error: one with
+FVJ1 can too, but for those cases: `#com.example.Widget@2(1.0)` is written as
+`fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.0)` as
+`fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the rule is an error: one with
 no version, such as `widget`, the special forms' names, and `core.DataFormat` (and
 so the [runtime library](../runtime)'s values), and one which only the quoted
 syntax can write. The same goes for a hash: FVJ1 writes one exactly when FVAL1

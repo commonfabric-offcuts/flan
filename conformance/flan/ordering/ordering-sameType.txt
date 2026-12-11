@@ -41,14 +41,14 @@ $ fvi --no-read --write-format=compact --load-from=ints.flan
 --
 
 #
-# `float`s, by number, with `-0.` before `0.` and `nan` after `infinity`.
+# `float`s, by number, with `-0.0` before `0.0` and `nan` after `infinity`.
 #
 
 floats.flan:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix :<:"(-infinity, -1e300), intrinsics."infix :<:"(-1e300, -1.5), intrinsics."infix :<:"(-1.5, -5e-324), intrinsics."infix :<:"(-5e-324, -0.), intrinsics."infix :<:"(-0., 0.), intrinsics."infix :<:"(0., 5e-324), intrinsics."infix :<:"(5e-324, 0.1), intrinsics."infix :<:"(0.1, 1.), intrinsics."infix :<:"(1., 1e300), intrinsics."infix :<:"(1e300, infinity), intrinsics."infix :<:"(infinity, nan)]
-[intrinsics."infix :<:"(-1e300, -infinity), intrinsics."infix :<:"(-1.5, -1e300), intrinsics."infix :<:"(-5e-324, -1.5), intrinsics."infix :<:"(-0., -5e-324), intrinsics."infix :<:"(0., -0.), intrinsics."infix :<:"(5e-324, 0.), intrinsics."infix :<:"(0.1, 5e-324), intrinsics."infix :<:"(1., 0.1), intrinsics."infix :<:"(1e300, 1.), intrinsics."infix :<:"(infinity, 1e300), intrinsics."infix :<:"(nan, infinity)]
+[intrinsics."infix :<:"(-infinity, -1e300), intrinsics."infix :<:"(-1e300, -1.5), intrinsics."infix :<:"(-1.5, -5e-324), intrinsics."infix :<:"(-5e-324, -0.0), intrinsics."infix :<:"(-0.0, 0.0), intrinsics."infix :<:"(0.0, 5e-324), intrinsics."infix :<:"(5e-324, 0.1), intrinsics."infix :<:"(0.1, 1.0), intrinsics."infix :<:"(1.0, 1e300), intrinsics."infix :<:"(1e300, infinity), intrinsics."infix :<:"(infinity, nan)]
+[intrinsics."infix :<:"(-1e300, -infinity), intrinsics."infix :<:"(-1.5, -1e300), intrinsics."infix :<:"(-5e-324, -1.5), intrinsics."infix :<:"(-0.0, -5e-324), intrinsics."infix :<:"(0.0, -0.0), intrinsics."infix :<:"(5e-324, 0.0), intrinsics."infix :<:"(0.1, 5e-324), intrinsics."infix :<:"(1.0, 0.1), intrinsics."infix :<:"(1e300, 1.0), intrinsics."infix :<:"(infinity, 1e300), intrinsics."infix :<:"(nan, infinity)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=floats.flan
@@ -64,12 +64,12 @@ floatsEqual.flan:
 import { intrinsics } from core:intrinsics
 
 [intrinsics."infix :<:"(nan, nan), intrinsics."infix :<=:"(nan, nan), intrinsics."infix :>:"(nan, nan), intrinsics."infix :>=:"(nan, nan)]
-[intrinsics."infix :<:"(0., 0.0), intrinsics."infix :<=:"(0., 0.0), intrinsics."infix :>:"(0., 0.0), intrinsics."infix :>=:"(0., 0.0)]
-[intrinsics."infix :<:"(-0., 0.), intrinsics."infix :<=:"(-0., 0.), intrinsics."infix :>:"(-0., 0.), intrinsics."infix :>=:"(-0., 0.)]
-[intrinsics."infix :<:"(0., -0.), intrinsics."infix :<=:"(0., -0.), intrinsics."infix :>:"(0., -0.), intrinsics."infix :>=:"(0., -0.)]
+[intrinsics."infix :<:"(0.0, 0.0), intrinsics."infix :<=:"(0.0, 0.0), intrinsics."infix :>:"(0.0, 0.0), intrinsics."infix :>=:"(0.0, 0.0)]
+[intrinsics."infix :<:"(-0.0, 0.0), intrinsics."infix :<=:"(-0.0, 0.0), intrinsics."infix :>:"(-0.0, 0.0), intrinsics."infix :>=:"(-0.0, 0.0)]
+[intrinsics."infix :<:"(0.0, -0.0), intrinsics."infix :<=:"(0.0, -0.0), intrinsics."infix :>:"(0.0, -0.0), intrinsics."infix :>=:"(0.0, -0.0)]
 [intrinsics."infix :<:"(nan, infinity), intrinsics."infix :<=:"(nan, infinity), intrinsics."infix :>:"(nan, infinity), intrinsics."infix :>=:"(nan, infinity)]
 [intrinsics."infix :<:"(nan, -infinity), intrinsics."infix :<=:"(nan, -infinity), intrinsics."infix :>:"(nan, -infinity), intrinsics."infix :>=:"(nan, -infinity)]
-[intrinsics."infix :<:"(1., 1e0), intrinsics."infix :<=:"(1., 1e0), intrinsics."infix :>:"(1., 1e0), intrinsics."infix :>=:"(1., 1e0)]
+[intrinsics."infix :<:"(1.0, 1e0), intrinsics."infix :<=:"(1.0, 1e0), intrinsics."infix :>:"(1.0, 1e0), intrinsics."infix :>=:"(1.0, 1e0)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=floatsEqual.flan
@@ -170,8 +170,8 @@ $ fvi --no-read --write-format=compact --load-from=hashes.flan
 quants.flan:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix :<:"(#quant[a: 5.], #quant[a: nan]), intrinsics."infix :<:"(#quant[a: nan], #quant[a: -1]), intrinsics."infix :<:"(#quant[a: -1], #quant[a: 5]), intrinsics."infix :<:"(#quant[a: 5], #quant[ab: 0]), intrinsics."infix :<:"(#quant[ab: 0], #quant[b: -infinity]), intrinsics."infix :<:"(#quant[b: -infinity], #quant[b: 0])]
-[intrinsics."infix :<:"(#quant[a: nan], #quant[a: 5.]), intrinsics."infix :<:"(#quant[a: -1], #quant[a: nan]), intrinsics."infix :<:"(#quant[a: 5], #quant[a: -1]), intrinsics."infix :<:"(#quant[ab: 0], #quant[a: 5]), intrinsics."infix :<:"(#quant[b: -infinity], #quant[ab: 0]), intrinsics."infix :<:"(#quant[b: 0], #quant[b: -infinity])]
+[intrinsics."infix :<:"(#quant[a: 5.0], #quant[a: nan]), intrinsics."infix :<:"(#quant[a: nan], #quant[a: -1]), intrinsics."infix :<:"(#quant[a: -1], #quant[a: 5]), intrinsics."infix :<:"(#quant[a: 5], #quant[ab: 0]), intrinsics."infix :<:"(#quant[ab: 0], #quant[b: -infinity]), intrinsics."infix :<:"(#quant[b: -infinity], #quant[b: 0])]
+[intrinsics."infix :<:"(#quant[a: nan], #quant[a: 5.0]), intrinsics."infix :<:"(#quant[a: -1], #quant[a: nan]), intrinsics."infix :<:"(#quant[a: 5], #quant[a: -1]), intrinsics."infix :<:"(#quant[ab: 0], #quant[a: 5]), intrinsics."infix :<:"(#quant[b: -infinity], #quant[ab: 0]), intrinsics."infix :<:"(#quant[b: 0], #quant[b: -infinity])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=quants.flan

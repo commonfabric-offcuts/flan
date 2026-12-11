@@ -169,6 +169,6 @@ exit 2
 $ fvi --no-read 'block continue {}'
 --
 stderr:
-program:1:7: Unexpected token `continue`; expected an identifier.
+program:1:7: Cannot declare `continue`: it is a reserved word.
 --
 exit 2

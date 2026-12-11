@@ -239,7 +239,8 @@ export class Translator {
           : null;
 
         return new FunctionExec(node.name, node.params,
-          this.translateExpression(node.expr, inner), span, selfName);
+          this.translateExpression(node.expr, inner), span, selfName,
+          node.systemMade, node.systemIotaName);
       }
 
       case 'if': {

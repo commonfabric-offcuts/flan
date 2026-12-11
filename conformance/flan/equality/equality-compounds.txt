@@ -16,14 +16,14 @@ import { iota, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
 [intrinsics."infix :==:"([1, "x"], [1, 2]), intrinsics."infix :!=:"([1, "x"], [1, 2]), intrinsics."infix :==:"([1, 2], [1, "x"]), intrinsics."infix :!=:"([1, 2], [1, "x"])]
-[intrinsics."infix :==:"([1, 2.], [1, 2]), intrinsics."infix :!=:"([1, 2.], [1, 2]), intrinsics."infix :==:"([1, 2], [1, 2.]), intrinsics."infix :!=:"([1, 2], [1, 2.])]
+[intrinsics."infix :==:"([1, 2.0], [1, 2]), intrinsics."infix :!=:"([1, 2.0], [1, 2]), intrinsics."infix :==:"([1, 2], [1, 2.0]), intrinsics."infix :!=:"([1, 2], [1, 2.0])]
 [intrinsics."infix :==:"([1, [2]], [1, { 0: 2 }]), intrinsics."infix :!=:"([1, [2]], [1, { 0: 2 }]), intrinsics."infix :==:"([1, { 0: 2 }], [1, [2]]), intrinsics."infix :!=:"([1, { 0: 2 }], [1, [2]])]
 [intrinsics."infix :==:"({ a: [1] }, { a: #T@1(1) }), intrinsics."infix :!=:"({ a: [1] }, { a: #T@1(1) }), intrinsics."infix :==:"({ a: #T@1(1) }, { a: [1] }), intrinsics."infix :!=:"({ a: #T@1(1) }, { a: [1] })]
-[intrinsics."infix :==:"(#T@1([1, 2.]), #T@1([1, 2])), intrinsics."infix :!=:"(#T@1([1, 2.]), #T@1([1, 2])), intrinsics."infix :==:"(#T@1([1, 2]), #T@1([1, 2.])), intrinsics."infix :!=:"(#T@1([1, 2]), #T@1([1, 2.]))]
+[intrinsics."infix :==:"(#T@1([1, 2.0]), #T@1([1, 2])), intrinsics."infix :!=:"(#T@1([1, 2.0]), #T@1([1, 2])), intrinsics."infix :==:"(#T@1([1, 2]), #T@1([1, 2.0])), intrinsics."infix :!=:"(#T@1([1, 2]), #T@1([1, 2.0]))]
 [intrinsics."infix :==:"({ a: "b" }, { a: @b }), intrinsics."infix :!=:"({ a: "b" }, { a: @b }), intrinsics."infix :==:"({ a: @b }, { a: "b" }), intrinsics."infix :!=:"({ a: @b }, { a: "b" })]
 [intrinsics."infix :==:"([null], [undefined]), intrinsics."infix :!=:"([null], [undefined]), intrinsics."infix :==:"([undefined], [null]), intrinsics."infix :!=:"([undefined], [null])]
 [intrinsics."infix :==:"([[]], [{}]), intrinsics."infix :!=:"([[]], [{}]), intrinsics."infix :==:"([{}], [[]]), intrinsics."infix :!=:"([{}], [[]])]
-[intrinsics."infix :==:"([#quant[u: 1]], [#quant[u: 1.]]), intrinsics."infix :!=:"([#quant[u: 1]], [#quant[u: 1.]]), intrinsics."infix :==:"([#quant[u: 1.]], [#quant[u: 1]]), intrinsics."infix :!=:"([#quant[u: 1.]], [#quant[u: 1]])]
+[intrinsics."infix :==:"([#quant[u: 1]], [#quant[u: 1.0]]), intrinsics."infix :!=:"([#quant[u: 1]], [#quant[u: 1.0]]), intrinsics."infix :==:"([#quant[u: 1.0]], [#quant[u: 1]]), intrinsics."infix :!=:"([#quant[u: 1.0]], [#quant[u: 1]])]
 [intrinsics."infix :==:"([iota], [iota.iota]), intrinsics."infix :!=:"([iota], [iota.iota]), intrinsics."infix :==:"([iota.iota], [iota]), intrinsics."infix :!=:"([iota.iota], [iota])]
 [intrinsics."infix :==:"({ a: stdout }, { a: "stdout" }), intrinsics."infix :!=:"({ a: stdout }, { a: "stdout" }), intrinsics."infix :==:"({ a: "stdout" }, { a: stdout }), intrinsics."infix :!=:"({ a: "stdout" }, { a: stdout })]
 --
@@ -50,9 +50,9 @@ parts.flan:
 import { iota, stderr, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix :==:"([1, 2., "3", @four, null, undefined, true, #0x[05], hole, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan]), intrinsics."infix :!=:"([1, 2., "3", @four, null, undefined, true, #0x[05], hole, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan]), intrinsics."infix :==:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan], [1, 2., "3", @four, null, undefined, true, #0x[05], hole, nan]), intrinsics."infix :!=:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan], [1, 2., "3", @four, null, undefined, true, #0x[05], hole, nan])]
-[intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.] }, { d: #quant[u: -0.], a: [1, { b: #T@1({ c: [hole, nan] }) }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.] }, { d: #quant[u: -0.], a: [1, { b: #T@1({ c: [hole, nan] }) }] }), intrinsics."infix :==:"({ d: #quant[u: -0.], a: [1, { b: #T@1({ c: [hole, nan] }) }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.] }), intrinsics."infix :!=:"({ d: #quant[u: -0.], a: [1, { b: #T@1({ c: [hole, nan] }) }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.] })]
-[intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, nan] } }] }, { a: [1, { b: #T@1 { c: [hole, 0.] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, nan] } }] }, { a: [1, { b: #T@1 { c: [hole, 0.] } }] }), intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, 0.] } }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, 0.] } }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }] })]
+[intrinsics."infix :==:"([1, 2.00, "3", @four, null, undefined, true, #0x[05], hole, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan]), intrinsics."infix :!=:"([1, 2.00, "3", @four, null, undefined, true, #0x[05], hole, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan]), intrinsics."infix :==:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan], [1, 2.00, "3", @four, null, undefined, true, #0x[05], hole, nan]), intrinsics."infix :!=:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan], [1, 2.00, "3", @four, null, undefined, true, #0x[05], hole, nan])]
+[intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.0] }, { d: #quant[u: -0.0], a: [1, { b: #T@1({ c: [hole, nan] }) }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.0] }, { d: #quant[u: -0.0], a: [1, { b: #T@1({ c: [hole, nan] }) }] }), intrinsics."infix :==:"({ d: #quant[u: -0.0], a: [1, { b: #T@1({ c: [hole, nan] }) }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.0] }), intrinsics."infix :!=:"({ d: #quant[u: -0.0], a: [1, { b: #T@1({ c: [hole, nan] }) }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.0] })]
+[intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, nan] } }] }, { a: [1, { b: #T@1 { c: [hole, 0.0] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, nan] } }] }, { a: [1, { b: #T@1 { c: [hole, 0.0] } }] }), intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, 0.0] } }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, 0.0] } }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }] })]
 [intrinsics."infix :==:"([iota, stdout, iota.iota], [iota, stdout, iota.iota]), intrinsics."infix :!=:"([iota, stdout, iota.iota], [iota, stdout, iota.iota]), intrinsics."infix :==:"([iota, stdout, iota.iota], [iota, stdout, iota.iota]), intrinsics."infix :!=:"([iota, stdout, iota.iota], [iota, stdout, iota.iota])]
 [intrinsics."infix :==:"([iota, stdout], [iota, stderr]), intrinsics."infix :!=:"([iota, stdout], [iota, stderr]), intrinsics."infix :==:"([iota, stderr], [iota, stdout]), intrinsics."infix :!=:"([iota, stderr], [iota, stdout])]
 --
@@ -77,7 +77,7 @@ import { intrinsics } from core:intrinsics
 const one = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
 const same = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
 const two = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [2] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
-const float = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1.] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
+const float = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1.0] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
 const less = { k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [1] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] }
 const nan1 = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [nan] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
 const nan2 = #T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [#T@1({ k: [nan] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })] })
@@ -106,9 +106,9 @@ $ fvi --no-read --write-format=compact --load-from=deep.flan
 shared.flan:
 import { intrinsics } from core:intrinsics
 
-const part = [1, { a: [2., "x", hole] }]
+const part = [1, { a: [2.0, "x", hole] }]
 [intrinsics."infix :==:"([part, part, part], [part, part, part]), intrinsics."infix :!=:"([part, part], [part, part, part])]
-[intrinsics."infix :==:"([part, part], [part, [1, { a: [2., "x", hole] }]]), intrinsics."infix :==:"([part, part], [part, [1, { a: [2, "x", hole] }]])]
+[intrinsics."infix :==:"([part, part], [part, [1, { a: [2.0, "x", hole] }]]), intrinsics."infix :==:"([part, part], [part, [1, { a: [2, "x", hole] }]])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=shared.flan
@@ -117,14 +117,14 @@ $ fvi --no-read --write-format=compact --load-from=shared.flan
 --
 
 nested.fval:
-[[[[1, { a: [2., "x", hole] }]]], { b: #T@1 [nan, -0.] }]
+[[[[1, { a: [2.0, "x", hole] }]]], { b: #T@1 [nan, -0.0] }]
 --
 
 
 nested.flan:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix :==:"(it, [[[[1, { a: [2., "x", hole] }]]], { b: #T@1 [nan, -0.] }]), intrinsics."infix :==:"(it, [[[[1, { a: [2., "x", hole] }]]], { b: #T@1 [nan, 0.] }])]
+[intrinsics."infix :==:"(it, [[[[1, { a: [2.0, "x", hole] }]]], { b: #T@1 [nan, -0.0] }]), intrinsics."infix :==:"(it, [[[[1, { a: [2.0, "x", hole] }]]], { b: #T@1 [nan, 0.0] }])]
 [intrinsics."infix :==:"(it, it), intrinsics."infix :!=:"(it, it), intrinsics."infix :==:"(it[0], it[1]), intrinsics."infix :==:"(it[1][@b].payload[0], nan)]
 --
 

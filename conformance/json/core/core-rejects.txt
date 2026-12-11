@@ -232,7 +232,7 @@ exit 1
 #
 
 $ fvi --read-format=json --write-format=compact --read-value='1' --read-value='[3,]' --read-value='4'
-1.
+1.0
 --
 stderr:
 --read-value #2:1:4: Unexpected token `]`; expected a value.
@@ -244,8 +244,8 @@ mixed.json:
 --
 
 $ fvi --read-format=json --write-format=compact < mixed.json
-1.
-2.
+1.0
+2.0
 --
 stderr:
 stdin:1:8: Unexpected token `]`; expected a value.

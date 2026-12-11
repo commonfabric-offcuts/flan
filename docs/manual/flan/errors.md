@@ -76,17 +76,17 @@ ordinary syntax are:
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `...`, which begins a [spread
   entry](./expressions.md#expressions): three dots in a row are one `...` token,
-  tried ahead of a `.`, so `....x` is `...` and `.x`, and `....5` is `...`
-  and the number `.5`. In FVAL1 text there is no `...` token, and three dots
-  are three `.` tokens.
+  tried ahead of a `.`, so `....x` is `...` and `.x`, and `....5` is `...`,
+  `.`, and `5`. In FVAL1 text there is no `...` token, and three dots are
+  three `.` tokens.
 * A number: a sign, if it begins with one, and the longest run of digits,
-  letters, `_`, and `.`, starting with a digit or a `.` followed by a digit;
-  plus, right after a decimal exponent's `e` or `E`, a sign and the run
+  letters, `_`, and each `.` which a digit directly follows, starting with a
+  digit; plus, right after a decimal exponent's `e` or `E`, a sign and the run
   after it. A `+` or `-` anywhere else ends the number, so `1+1` is the two
   number tokens `1` and `+1`. It is classified afterward, so `1x`
   and `1.0_` are number tokens which are not valid numbers. In a program, a
-  sign begins a number only directly before a digit, a `.` and a digit, or
-  the word `infinity` or `nan`; any other `+` or `-` there is a
+  sign begins a number only directly before a digit or the word `infinity`
+  or `nan`; any other `+` or `-` there is a
   [prefix operator](./operators.md#prefix-operators)'s token, so `-x` is two
   tokens in a program and one invalid number in FVAL1 text.
 * A string, in either
@@ -247,16 +247,18 @@ _what_ is one of the following, each used in the situation it describes:
     `` `,` or `]` `` in an array and `` `,` or `}` `` in a record.
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
-  * `an identifier or a string` -- after `.` in an expression, where the
-    name may be either.
+  * `an identifier or a string` -- where a
+    [`memberName`](./grammar.md#productions) is required: after `.` in an
+    expression, and after `public` in a [class](./classes.md)'s body.
   * `an identifier` -- where an identifier is required: after `@` in a
     symbol, when no word character or `"` follows. The symbol case is
     `Expected an identifier.` located just past the `@`, whatever follows,
     since the name must immediately follow the `@` to be part of the
-    symbol. Also after `const`, where a
-    [declaration](./declarations.md#const-declarations)'s name is required and
-    what is there is not a word; and in a [class](./classes.md)'s body,
-    after `public` or `fn`, where a method's or a helper function's name
+    symbol. Also where a [`name`](./grammar.md#productions) is required
+    and what is there is neither a word nor `#ident(...)`: after `const`,
+    where a [declaration](./declarations.md#const-declarations)'s name is
+    required, among a function's parameters, and in a
+    [class](./classes.md)'s body after `fn`, where a helper function's name
     is required.
   * `` `=` `` -- after the name in a declaration.
   * `` `class` `` -- after `final`, which begins a class statement only.
@@ -319,6 +321,14 @@ _what_ is one of the following, each used in the situation it describes:
   closer which is not that delimiter's is reported by what is required where
   it is: `(1]` is ``Unexpected token `]`; expected `)`.``, and `[1, )` is
   ``Unexpected token `)`; expected a value.``
+* `Trailing comma not allowed.` -- A `,` directly before the closing
+  delimiter of a list (whitespace and comments aside), in any list, in a
+  program and in FVAL1 alike: an array (`[1, 2,]`), a record (`{ a: 1, }`),
+  a call's arguments, keyword ones included (`f(1,)`,
+  `f(k: 1,)`), a template hole's, a braced `throw`'s, a function's
+  parameters (`fn f(a,) => a`), and an import's names
+  (`import { a, } from cap:`). No list takes a trailing `,`. Located at the
+  `,`.
 * `Expected a value; found none.` -- When exactly one value is required and the
   text holds only whitespace and comments. Located at the end of the text.
 * `Unterminated string.` -- A single-line string with no closing `"` on its
@@ -1171,7 +1181,7 @@ An [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
 methods of those names with `infix ` before them, or the method `op ==` or `op
 <=>` of a value) of two values of different types, the first value's (the
 method's receiver's) type named first: those compare only two values of one
-type. So `1 == 1.` reports `` Cannot compare values of different types: `int`,
+type. So `1 == 1.0` reports `` Cannot compare values of different types: `int`,
 `float`. `` Only the two values compared, or the values of two `quant`s of one
 unit, can be of different types this way: the parts of arrays, records, and
 pickles are compared as the inter-type comparisons compare them, so `[1, "x"] ==
@@ -1188,9 +1198,9 @@ Problem: `core.problem.ComparedUnitsDiffer@1 { first :: Symbol, second :: Symbol
 * ``Cannot compare quants of different units: `<first>`, `<second>`.``
 
 An intra-type comparison of two [`quant`](../data-model/quant.md)s whose units
-differ, the first value's unit named first. So `#quant[m: 1.] == #quant[s: 1.]`
-reports ``Cannot compare quants of different units: `m`, `s`.`` Two of one unit
-whose values are an `int` and a `float` report
+differ, the first value's unit named first. So `#quant[m: 1.0] == #quant[s:
+1.0]` reports ``Cannot compare quants of different units: `m`, `s`.`` Two of one
+unit whose values are an `int` and a `float` report
 [`ComparedTypesDiffer`](#comparedtypesdiffer) for those values.
 
 #### DefinitionNotEvaluated

@@ -195,7 +195,7 @@ describe('FabricIntrinsics', () => {
 
     test('works on `float`s, which follow IEEE 754', () => {
       expect(evaluate(newVat(), '1.5 + 2.25').value).toBe(3.75);
-      expect(evaluate(newVat(), '1. / 0.').value).toBe(Infinity);
+      expect(evaluate(newVat(), '1.0 / 0.0').value).toBe(Infinity);
     });
 
     test('operands of two types are a runtime error', () => {
@@ -284,12 +284,12 @@ describe('FabricIntrinsics', () => {
       expect(as(new FabricString('ab'), ARRAY_CLASS).typeName).toBe('array');
     });
 
-    test('the operator `as` is a call of it, a class-operand operator', () => {
+    test('the operator `as` is a call of it, the coercion operator', () => {
       const vat = newVat();
 
       expect(evaluate(vat, '4.0 as (0).class').value).toBe(4n);
-      expect(evaluate(vat, '(5 as (0.).class) + 1.5').value).toBe(6.5);
-      expect(evaluate(vat, '4.0 as (0).class as (0.).class').value).toBe(4);
+      expect(evaluate(vat, '(5 as (0.0).class) + 1.5').value).toBe(6.5);
+      expect(evaluate(vat, '4.0 as (0).class as (0.0).class').value).toBe(4);
       expect(() => prepare('5 as x + 1'))
         .toThrow('Cannot mix `as` with `+` without parentheses.');
       expect(() => prepare('5 as x instanceof y'))
@@ -304,7 +304,7 @@ describe('FabricIntrinsics', () => {
 
       expect(evaluate(vat, '(5)."op as"("".class) ?? @none').string)
         .toBe('none');
-      expect(evaluate(vat, '(5.)."op as"((0.).class) ?? @none').string)
+      expect(evaluate(vat, '(5.0)."op as"((0.0).class) ?? @none').string)
         .toBe('none');
       expect(evaluate(vat, '(5)."op as"(@float) ?? @none').string)
         .toBe('none');
@@ -332,10 +332,10 @@ describe('FabricIntrinsics', () => {
   test.each([
     ['1', '1', true],
     ['1', '2', false],
-    ['1', '1.', false],
-    ['1.', '1.0', true],
+    ['1', '1.0', false],
+    ['1.0', '1.0', true],
     ['nan', 'nan', true],
-    ['-0.', '0.', false],
+    ['-0.0', '0.0', false],
     ['"a"', '"a"', true],
     ['"1"', '1', false],
     ['null', 'undefined', false],
@@ -410,10 +410,10 @@ describe('FabricIntrinsics', () => {
   test.each([
     ['1', '1', true],
     ['1', '2', false],
-    ['1.', '1.0', true],
+    ['1.0', '1.0', true],
     ['nan', 'nan', false],
-    ['nan', '1.', false],
-    ['-0.', '0.', true],
+    ['nan', '1.0', false],
+    ['-0.0', '0.0', true],
     ['infinity', 'infinity', true],
     ['"a"', '"a"', true],
     ['null', 'null', true],
@@ -423,22 +423,22 @@ describe('FabricIntrinsics', () => {
     ['[1, 2]', '[1, 2]', true],
     ['[1, 2]', '[1, 3]', false],
     ['[nan]', '[nan]', true],
-    ['[-0.]', '[0.]', false],
+    ['[-0.0]', '[0.0]', false],
     ['[1]', '[1, 2]', false],
     ['[]', '[]', true],
     ['[1, "x"]', '[2, 5]', false],
-    ['{ a: [1] }', '{ a: [1.] }', false],
+    ['{ a: [1] }', '{ a: [1.0] }', false],
     ['{ a: 1 }', '{ a: 1, b: 2 }', false],
     ['{ a: 1 }', '{ b: 1 }', false],
     ['#T@1(1)', '#U@1(1)', false],
     ['[hole, 1]', '[hole, 1]', true],
     ['[hole, 1]', '[0, 1]', false],
-    ['{ a: 1, b: [2.] }', '{ b: [2.0], a: 1 }', true],
+    ['{ a: 1, b: [2.0] }', '{ b: [2.0], a: 1 }', true],
     ['{ a: 1 }', '{ a: 2 }', false],
     ['#T@1(1)', '#T@1(1)', true],
     ['#T@1(1)', '#T@1(2)', false],
     ['#quant[m: nan]', '#quant[m: nan]', false],
-    ['#quant[m: -0.]', '#quant[m: 0.]', true],
+    ['#quant[m: -0.0]', '#quant[m: 0.0]', true],
     ['#quant[m: 1]', '#quant[m: 2]', false],
     ['iota', 'iota', true],
     ['iota.iota', 'iota.iota', true],
@@ -458,8 +458,8 @@ describe('FabricIntrinsics', () => {
   });
 
   test.each([
-    ['1', '1.', 'int', 'float'],
-    ['1.', '1', 'float', 'int'],
+    ['1', '1.0', 'int', 'float'],
+    ['1.0', '1', 'float', 'int'],
     ['"1"', '1', 'string', 'int'],
     ['null', 'undefined', 'null', 'undefined'],
     ['[1]', '{ a: 1 }', 'array', 'record'],
@@ -479,9 +479,9 @@ describe('FabricIntrinsics', () => {
   test.each([
     ['[1]', '{ a: 1 }',
       'Cannot compare values of different types: `array`, `record`.'],
-    ['#quant[m: 1.]', '#quant[s: 1.]',
+    ['#quant[m: 1.0]', '#quant[s: 1.0]',
       'Cannot compare quants of different units: `m`, `s`.'],
-    ['#quant[m: 1]', '#quant[m: 1.]',
+    ['#quant[m: 1]', '#quant[m: 1.0]',
       'Cannot compare values of different types: `int`, `float`.']
   ])('the intra-type methods of %s and %s are the error %p', (a, b, message) => {
     const vat = newVat();
@@ -563,10 +563,10 @@ describe('FabricIntrinsics', () => {
     ['2', '2', false, true, false, true],
     ['3', '2', false, false, true, true],
     ['1.5', '2.5', true, true, false, false],
-    ['-0.', '0.', false, true, false, true],
+    ['-0.0', '0.0', false, true, false, true],
     ['nan', 'nan', false, false, false, false],
-    ['nan', '1.', false, false, false, false],
-    ['1.', 'nan', false, false, false, false],
+    ['nan', '1.0', false, false, false, false],
+    ['1.0', 'nan', false, false, false, false],
     ['"a"', '"b"', true, true, false, false],
     ['false', 'true', true, true, false, false],
     ['null', 'null', false, true, false, true],
@@ -574,23 +574,23 @@ describe('FabricIntrinsics', () => {
     ['[1, 2]', '[1, 2]', false, true, false, true],
     ['[2, 0]', '[1, 9]', false, false, true, true],
     ['[nan]', '[nan]', false, true, false, true],
-    ['[-0.]', '[0.]', true, true, false, false],
+    ['[-0.0]', '[0.0]', true, true, false, false],
     ['[1, nan]', '[2, nan]', true, true, false, false],
     ['[1, nan]', '[1, nan]', false, true, false, true],
     ['[nan, 1]', '[nan, 2]', true, true, false, false],
     ['[1]', '[1, 0]', true, true, false, false],
     ['[1, "x"]', '[2, 5]', true, true, false, false],
-    ['[1]', '[1.]', false, false, true, true],
+    ['[1]', '[1.0]', false, false, true, true],
     ['[hole, 1]', '[0, 1]', true, true, false, false],
     ['[hole, 2]', '[hole, 1]', false, false, true, true],
     ['{ a: 1, b: 2 }', '{ b: 3, a: 1 }', true, true, false, false],
-    ['{ a: 1, b: nan }', '{ a: 0, b: 1. }', false, false, true, true],
-    ['{ a: 1, b: nan }', '{ a: 1, b: 1. }', false, false, true, true],
+    ['{ a: 1, b: nan }', '{ a: 0, b: 1.0 }', false, false, true, true],
+    ['{ a: 1, b: nan }', '{ a: 1, b: 1.0 }', false, false, true, true],
     ['{ a: 9 }', '{ b: 0 }', true, true, false, false],
     ['#T@1(1)', '#T@1(2)', true, true, false, false],
     ['#T@1(2)', '#U@1(1)', true, true, false, false],
-    ['#quant[m: 1.]', '#quant[m: 2.]', true, true, false, false],
-    ['#quant[m: nan]', '#quant[m: 2.]', false, false, false, false],
+    ['#quant[m: 1.0]', '#quant[m: 2.0]', true, true, false, false],
+    ['#quant[m: nan]', '#quant[m: 2.0]', false, false, false, false],
     ['#0x[g: 02]', '#0x[h: 01]', true, true, false, false],
     ['#0x[h: 01]', '#0x[h: 01 00]', true, true, false, false],
     ['iota()', 'iota()', true, true, false, false],
@@ -633,15 +633,15 @@ describe('FabricIntrinsics', () => {
   test('the quaternary compare produces `void` for an unordered pair', () => {
     const vat = newVat();
 
-    expect(evaluate(vat, 'intrinsics."infix <=>"(nan, 1.) ?? @unordered').string)
+    expect(evaluate(vat, 'intrinsics."infix <=>"(nan, 1.0) ?? @unordered').string)
       .toBe('unordered');
-    expect(evaluate(vat, 'intrinsics."infix <=>"(2., 1.) ?? @unordered').string)
+    expect(evaluate(vat, 'intrinsics."infix <=>"(2.0, 1.0) ?? @unordered').string)
       .toBe('>');
-    expect(evaluate(vat, '#quant[m: nan]."op <=>"(#quant[m: 1.]) ?? @unordered').string)
+    expect(evaluate(vat, '#quant[m: nan]."op <=>"(#quant[m: 1.0]) ?? @unordered').string)
       .toBe('unordered');
     expect(evaluate(vat, '[nan]."op <=>"([nan]) ?? @unordered').string)
       .toBe('==');
-    expect(() => evaluate(vat, 'intrinsics."infix <=>"(nan, 1.)')).toThrow(
+    expect(() => evaluate(vat, 'intrinsics."infix <=>"(nan, 1.0)')).toThrow(
       'produces `void`');
   });
 
@@ -844,7 +844,7 @@ describe('FabricIntrinsics', () => {
           + ' class.');
     });
 
-    test('the operator `instanceof` is a call of it, a class-operand operator', () => {
+    test('the operator `instanceof` is a call of it, a comparison operator', () => {
       const vat = newVat();
 
       expect(evaluate(vat, '1 instanceof (0).class').value).toBe(true);
@@ -855,10 +855,10 @@ describe('FabricIntrinsics', () => {
         .toBe(true);
       expect(evaluate(vat, '(4.0 as (0).class) instanceof (0).class').value)
         .toBe(true);
-      expect(() => prepare('x instanceof y == true')).toThrow(
-        'Cannot mix `instanceof` with `==` without parentheses.');
+      expect(() => prepare('x instanceof y == true'))
+        .toThrow('Cannot chain comparison operators.');
       expect(() => prepare('x instanceof y instanceof z'))
-        .toThrow('Cannot chain `instanceof`.');
+        .toThrow('Cannot chain comparison operators.');
       expect(() => prepare('x instanceof y as z')).toThrow(
         'Cannot mix `instanceof` with `as` without parentheses.');
       expect(() => prepare('!x instanceof y'))

@@ -107,12 +107,11 @@ describe('parse()', () => {
     ${'fval2: 1'} | ${'1:1: Cannot use the format prefix `fval2:` in an expression.'}
     ${'[a@b]'}    | ${'1:2: Not an identifier: `a@b`.'}
     ${'[Tag@1]'}  | ${'1:2: Not an identifier: `Tag@1`.'}
-    ${'1.type'}   | ${'1:1: Invalid number: `1.type`.'}
     ${'[1e400]'}  | ${'1:2: Number out of range: `1e400`.'}
     ${'1e-400'}   | ${'1:1: Number out of range: `1e-400`.'}
     ${'[1,'}      | ${'1:4: Expected a value.'}
     ${'value.'}   | ${'1:7: Expected an identifier or a string.'}
-    ${'value.1'}  | ${'1:6: Unexpected token `.1` after the expression.'}
+    ${'value.1'}  | ${'1:7: Unexpected token `1`; expected an identifier or a string.'}
     ${'value[]'}  | ${'1:7: Unexpected token `]`; expected an expression.'}
     ${'value['}   | ${'1:7: Expected an expression.'}
     ${'value[a'}  | ${'1:8: Expected `]`.'}
@@ -195,7 +194,6 @@ describe('line breaks in a list of statements', () => {
     ${'value\n[1, 2]'}      | ${['{a:[1,2],b:"xy"}', '[1,2]']}
     ${'value\n["b"]'}       | ${['{a:[1,2],b:"xy"}', '["b"]']}
     ${'value["a"]\n(3)'}    | ${['[1,2]', '3']}
-    ${'value.size\n.5'}     | ${['2', '0.5']}
   `('a line that begins with `[` or `(` begins a new expression: $text', ({ text, expected }) => {
     expect(results(text)).toStrictEqual(expected);
   });
@@ -308,7 +306,7 @@ describe('literals', () => {
     ${'#0x [0102].hash(@fid1)'}     | ${'hash'}      | ${1}
     ${'[1].hash(@fid1)'}          | ${'hash'}      | ${1}
     ${'1 .type'}                       | ${'symbol'}    | ${1}
-    ${'1. .type'}                      | ${'symbol'}    | ${1}
+    ${'1.0 .type'}                      | ${'symbol'}    | ${1}
     ${' /* c */ [ 1 /* d */ ] .length '} | ${'int'}     | ${1}
   `('parses $text as a literal with $count form(s) applied', ({ text, typeName, count }) => {
     const expression = FlanParser.parseExpression(text);
@@ -393,6 +391,12 @@ describe('literals', () => {
   test('`value` is a variable like any other', () => {
     expect(variableName(FlanParser.parseExpression('value'))).toBe('value');
     expect(variableName(FlanParser.parseExpression('value.type'))).toBe('value');
+  });
+
+  test('applies a getter call directly after a number literal to the number', () => {
+    expect(evaluate('1.type', 'null').string).toBe('int');
+    expect(evaluate('1.5.type', 'null').string).toBe('float');
+    expect(evaluate('[1, 2, 3][0..1].length', 'null').value).toBe(2n);
   });
 
   test('evaluates from the literal, ignoring the given value', () => {
@@ -716,7 +720,7 @@ describe('method calls', () => {
     ${'value.f('}         | ${'1:9: Expected an expression.'}
     ${'value.f(1'}        | ${'1:10: Expected `,` or `)`.'}
     ${'value.f(1,'}       | ${'1:11: Expected an expression.'}
-    ${'value.f(1,)'}      | ${'1:11: Unexpected token `)`; expected an expression.'}
+    ${'value.f(1,)'}      | ${'1:10: Trailing comma not allowed.'}
     ${'value.f(,)'}       | ${'1:9: Unexpected token `,`; expected an expression.'}
     ${'value.f(1 2)'}     | ${'1:11: Unexpected token `2`; expected `,` or `)`.'}
     ${'value.f(a b)'}     | ${'1:11: Unexpected token `b`; expected `,` or `)`.'}
@@ -966,7 +970,7 @@ describe('calls', () => {
     text              | message
     ${'f('}           | ${'1:3: Expected an expression.'}
     ${'f(1'}          | ${'1:4: Expected `,` or `)`.'}
-    ${'f(1,)'}        | ${'1:5: Unexpected token `)`; expected an expression.'}
+    ${'f(1,)'}        | ${'1:4: Trailing comma not allowed.'}
     ${'f(,)'}         | ${'1:3: Unexpected token `,`; expected an expression.'}
     ${'f(1 2)'}       | ${'1:5: Unexpected token `2`; expected `,` or `)`.'}
     ${'f(;)'}         | ${'1:3: Unexpected token `;`; expected an expression.'}
@@ -1534,8 +1538,8 @@ describe('indexed entries of an array literal', () => {
     ${'[1, 3: hole]'}                          | ${'[1,hole*3]'}
     ${'[...[1, 2], (value[@a]): @m]'}          | ${'[1,@m]'}
     ${'[1, 2, 0: ?value[@a]]'}                 | ${'[1,2]'}
-    ${'[1, 2, 0: ?value[@z]]'}                 | ${'[hole,2]'}
-    ${'[1, 3: ?value[@z]]'}                    | ${'[1,hole*3]'}
+    ${'[1, 2, 0: ?value[@z]]'}                 | ${'[1,2]'}
+    ${'[1, 3: ?value[@z]]'}                    | ${'[1]'}
     ${'[0: [1, 1: 2]]'}                        | ${'[[1,2]]'}
     ${'[true ? 1 : 2]'}                        | ${'[1]'}
   `('evaluates `$expr` to $expected', ({ expr, expected }) => {

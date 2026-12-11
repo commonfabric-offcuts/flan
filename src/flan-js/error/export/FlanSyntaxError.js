@@ -998,17 +998,6 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A second `instanceof` after the two operands of a first: `instanceof`
-   * does not chain.
-   *
-   * @param {object} location Where the second `instanceof` is.
-   * @returns {FlanSyntaxError} The error.
-   */
-  static chainedInstanceTests(location) {
-    return new FlanSyntaxError('Cannot chain `instanceof`.', location);
-  }
-
-  /**
    * Two binary operators of different clusters in one expression, with no
    * parentheses to say which operands each takes: there is no precedence
    * between clusters.
@@ -1710,6 +1699,17 @@ export class FlanSyntaxError extends FlanError {
   static unexpectedTokenAfter(tokenText, what, location) {
     return new FlanSyntaxError(
       `Unexpected token \`${tokenText}\` after ${what}.`, location);
+  }
+
+  /**
+   * A `,` directly before the closing delimiter of a list: no list, in
+   * Flan or in FVAL1, ends with a `,`.
+   *
+   * @param {object} location Where the `,` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static trailingComma(location) {
+    return new FlanSyntaxError('Trailing comma not allowed.', location);
   }
 
   /**

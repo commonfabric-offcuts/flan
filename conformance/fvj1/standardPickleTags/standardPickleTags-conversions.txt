@@ -12,7 +12,7 @@ fvj1:[{"/EpochDay@2":"AA"},{"/x.KeyPair@1":{"algorithm":1}}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < state-1.fvj1
-[#EpochDay@2("AA"),#x.KeyPair@1{algorithm:1.}]
+[#EpochDay@2("AA"),#x.KeyPair@1{algorithm:1.0}]
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < state-1.fvj1

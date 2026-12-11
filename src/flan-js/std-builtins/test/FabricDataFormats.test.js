@@ -86,7 +86,7 @@ describe('FabricDataFormats', () => {
       expect(result).toBeInstanceOf(FabricArray);
       expect(result.length).toBe(2);
       expect(parse('json', new FabricString('7'))).toStrictEqual(
-        parse('fval1', new FabricString('7.')));
+        parse('fval1', new FabricString('7.0')));
     });
 
     test('decodes a `blob` as UTF-8 first', () => {

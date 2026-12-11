@@ -2,7 +2,7 @@
 # Intra-type order for `float`s, which is that of IEEE 754: a `nan` is
 # unordered with every `float`, itself included, so that all four ordering
 # intrinsics answer `false` and the quaternary compare produces `void`; and
-# `-0.` is equal to `0.`, neither before nor after it. Each line is one pair,
+# `-0.0` is equal to `0.0`, neither before nor after it. Each line is one pair,
 # as `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`, with `@unordered`
 # where the quaternary compare produces `void`.
 #
@@ -16,19 +16,19 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix <"(1.5, 2.5), intrinsics."infix <="(1.5, 2.5), intrinsics."infix >"(1.5, 2.5), intrinsics."infix >="(1.5, 2.5), intrinsics."infix <=>"(1.5, 2.5) ?? @unordered, intrinsics."infix <=>"(2.5, 1.5) ?? @unordered]
 [intrinsics."infix <"(2.5, 1.5), intrinsics."infix <="(2.5, 1.5), intrinsics."infix >"(2.5, 1.5), intrinsics."infix >="(2.5, 1.5), intrinsics."infix <=>"(2.5, 1.5) ?? @unordered, intrinsics."infix <=>"(1.5, 2.5) ?? @unordered]
 [intrinsics."infix <"(1.5, 1.5), intrinsics."infix <="(1.5, 1.5), intrinsics."infix >"(1.5, 1.5), intrinsics."infix >="(1.5, 1.5), intrinsics."infix <=>"(1.5, 1.5) ?? @unordered, intrinsics."infix <=>"(1.5, 1.5) ?? @unordered]
-[intrinsics."infix <"(1., 1.0), intrinsics."infix <="(1., 1.0), intrinsics."infix >"(1., 1.0), intrinsics."infix >="(1., 1.0), intrinsics."infix <=>"(1., 1.0) ?? @unordered, intrinsics."infix <=>"(1.0, 1.) ?? @unordered]
-[intrinsics."infix <"(-0., 0.), intrinsics."infix <="(-0., 0.), intrinsics."infix >"(-0., 0.), intrinsics."infix >="(-0., 0.), intrinsics."infix <=>"(-0., 0.) ?? @unordered, intrinsics."infix <=>"(0., -0.) ?? @unordered]
-[intrinsics."infix <"(0., -0.), intrinsics."infix <="(0., -0.), intrinsics."infix >"(0., -0.), intrinsics."infix >="(0., -0.), intrinsics."infix <=>"(0., -0.) ?? @unordered, intrinsics."infix <=>"(-0., 0.) ?? @unordered]
-[intrinsics."infix <"(-1., -0.), intrinsics."infix <="(-1., -0.), intrinsics."infix >"(-1., -0.), intrinsics."infix >="(-1., -0.), intrinsics."infix <=>"(-1., -0.) ?? @unordered, intrinsics."infix <=>"(-0., -1.) ?? @unordered]
+[intrinsics."infix <"(1.0, 1.0), intrinsics."infix <="(1.0, 1.0), intrinsics."infix >"(1.0, 1.0), intrinsics."infix >="(1.0, 1.0), intrinsics."infix <=>"(1.0, 1.0) ?? @unordered, intrinsics."infix <=>"(1.0, 1.0) ?? @unordered]
+[intrinsics."infix <"(-0.0, 0.0), intrinsics."infix <="(-0.0, 0.0), intrinsics."infix >"(-0.0, 0.0), intrinsics."infix >="(-0.0, 0.0), intrinsics."infix <=>"(-0.0, 0.0) ?? @unordered, intrinsics."infix <=>"(0.0, -0.0) ?? @unordered]
+[intrinsics."infix <"(0.0, -0.0), intrinsics."infix <="(0.0, -0.0), intrinsics."infix >"(0.0, -0.0), intrinsics."infix >="(0.0, -0.0), intrinsics."infix <=>"(0.0, -0.0) ?? @unordered, intrinsics."infix <=>"(-0.0, 0.0) ?? @unordered]
+[intrinsics."infix <"(-1.0, -0.0), intrinsics."infix <="(-1.0, -0.0), intrinsics."infix >"(-1.0, -0.0), intrinsics."infix >="(-1.0, -0.0), intrinsics."infix <=>"(-1.0, -0.0) ?? @unordered, intrinsics."infix <=>"(-0.0, -1.0) ?? @unordered]
 [intrinsics."infix <"(-infinity, infinity), intrinsics."infix <="(-infinity, infinity), intrinsics."infix >"(-infinity, infinity), intrinsics."infix >="(-infinity, infinity), intrinsics."infix <=>"(-infinity, infinity) ?? @unordered, intrinsics."infix <=>"(infinity, -infinity) ?? @unordered]
 [intrinsics."infix <"(infinity, infinity), intrinsics."infix <="(infinity, infinity), intrinsics."infix >"(infinity, infinity), intrinsics."infix >="(infinity, infinity), intrinsics."infix <=>"(infinity, infinity) ?? @unordered, intrinsics."infix <=>"(infinity, infinity) ?? @unordered]
 [intrinsics."infix <"(1e308, infinity), intrinsics."infix <="(1e308, infinity), intrinsics."infix >"(1e308, infinity), intrinsics."infix >="(1e308, infinity), intrinsics."infix <=>"(1e308, infinity) ?? @unordered, intrinsics."infix <=>"(infinity, 1e308) ?? @unordered]
 [intrinsics."infix <"(nan, nan), intrinsics."infix <="(nan, nan), intrinsics."infix >"(nan, nan), intrinsics."infix >="(nan, nan), intrinsics."infix <=>"(nan, nan) ?? @unordered, intrinsics."infix <=>"(nan, nan) ?? @unordered]
-[intrinsics."infix <"(nan, 1.), intrinsics."infix <="(nan, 1.), intrinsics."infix >"(nan, 1.), intrinsics."infix >="(nan, 1.), intrinsics."infix <=>"(nan, 1.) ?? @unordered, intrinsics."infix <=>"(1., nan) ?? @unordered]
-[intrinsics."infix <"(1., nan), intrinsics."infix <="(1., nan), intrinsics."infix >"(1., nan), intrinsics."infix >="(1., nan), intrinsics."infix <=>"(1., nan) ?? @unordered, intrinsics."infix <=>"(nan, 1.) ?? @unordered]
+[intrinsics."infix <"(nan, 1.0), intrinsics."infix <="(nan, 1.0), intrinsics."infix >"(nan, 1.0), intrinsics."infix >="(nan, 1.0), intrinsics."infix <=>"(nan, 1.0) ?? @unordered, intrinsics."infix <=>"(1.0, nan) ?? @unordered]
+[intrinsics."infix <"(1.0, nan), intrinsics."infix <="(1.0, nan), intrinsics."infix >"(1.0, nan), intrinsics."infix >="(1.0, nan), intrinsics."infix <=>"(1.0, nan) ?? @unordered, intrinsics."infix <=>"(nan, 1.0) ?? @unordered]
 [intrinsics."infix <"(nan, infinity), intrinsics."infix <="(nan, infinity), intrinsics."infix >"(nan, infinity), intrinsics."infix >="(nan, infinity), intrinsics."infix <=>"(nan, infinity) ?? @unordered, intrinsics."infix <=>"(infinity, nan) ?? @unordered]
 [intrinsics."infix <"(-infinity, nan), intrinsics."infix <="(-infinity, nan), intrinsics."infix >"(-infinity, nan), intrinsics."infix >="(-infinity, nan), intrinsics."infix <=>"(-infinity, nan) ?? @unordered, intrinsics."infix <=>"(nan, -infinity) ?? @unordered]
-[intrinsics."infix <"(nan, -0.), intrinsics."infix <="(nan, -0.), intrinsics."infix >"(nan, -0.), intrinsics."infix >="(nan, -0.), intrinsics."infix <=>"(nan, -0.) ?? @unordered, intrinsics."infix <=>"(-0., nan) ?? @unordered]
+[intrinsics."infix <"(nan, -0.0), intrinsics."infix <="(nan, -0.0), intrinsics."infix >"(nan, -0.0), intrinsics."infix >="(nan, -0.0), intrinsics."infix <=>"(nan, -0.0) ?? @unordered, intrinsics."infix <=>"(-0.0, nan) ?? @unordered]
 const n = nan
 [intrinsics."infix <"(n, n), intrinsics."infix <="(n, n), intrinsics."infix >"(n, n), intrinsics."infix >="(n, n), intrinsics."infix <=>"(n, n) ?? @unordered, n."op <=>"(n) ?? @unordered]
 --
@@ -63,9 +63,9 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix <"(#quant[m: 1], #quant[m: 2]), intrinsics."infix <="(#quant[m: 1], #quant[m: 2]), intrinsics."infix >"(#quant[m: 1], #quant[m: 2]), intrinsics."infix >="(#quant[m: 1], #quant[m: 2]), intrinsics."infix <=>"(#quant[m: 1], #quant[m: 2]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2], #quant[m: 1]) ?? @unordered]
 [intrinsics."infix <"(#quant[m: 2], #quant[m: 2]), intrinsics."infix <="(#quant[m: 2], #quant[m: 2]), intrinsics."infix >"(#quant[m: 2], #quant[m: 2]), intrinsics."infix >="(#quant[m: 2], #quant[m: 2]), intrinsics."infix <=>"(#quant[m: 2], #quant[m: 2]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2], #quant[m: 2]) ?? @unordered]
 [intrinsics."infix <"(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix <="(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix >"(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix >="(#quant[m: 1.5], #quant[m: 2.5]), intrinsics."infix <=>"(#quant[m: 1.5], #quant[m: 2.5]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 2.5], #quant[m: 1.5]) ?? @unordered]
-[intrinsics."infix <"(#quant[m: -0.], #quant[m: 0.]), intrinsics."infix <="(#quant[m: -0.], #quant[m: 0.]), intrinsics."infix >"(#quant[m: -0.], #quant[m: 0.]), intrinsics."infix >="(#quant[m: -0.], #quant[m: 0.]), intrinsics."infix <=>"(#quant[m: -0.], #quant[m: 0.]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 0.], #quant[m: -0.]) ?? @unordered]
+[intrinsics."infix <"(#quant[m: -0.0], #quant[m: 0.0]), intrinsics."infix <="(#quant[m: -0.0], #quant[m: 0.0]), intrinsics."infix >"(#quant[m: -0.0], #quant[m: 0.0]), intrinsics."infix >="(#quant[m: -0.0], #quant[m: 0.0]), intrinsics."infix <=>"(#quant[m: -0.0], #quant[m: 0.0]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 0.0], #quant[m: -0.0]) ?? @unordered]
 [intrinsics."infix <"(#quant[m: nan], #quant[m: nan]), intrinsics."infix <="(#quant[m: nan], #quant[m: nan]), intrinsics."infix >"(#quant[m: nan], #quant[m: nan]), intrinsics."infix >="(#quant[m: nan], #quant[m: nan]), intrinsics."infix <=>"(#quant[m: nan], #quant[m: nan]) ?? @unordered, intrinsics."infix <=>"(#quant[m: nan], #quant[m: nan]) ?? @unordered]
-[intrinsics."infix <"(#quant[m: nan], #quant[m: 1.]), intrinsics."infix <="(#quant[m: nan], #quant[m: 1.]), intrinsics."infix >"(#quant[m: nan], #quant[m: 1.]), intrinsics."infix >="(#quant[m: nan], #quant[m: 1.]), intrinsics."infix <=>"(#quant[m: nan], #quant[m: 1.]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 1.], #quant[m: nan]) ?? @unordered]
+[intrinsics."infix <"(#quant[m: nan], #quant[m: 1.0]), intrinsics."infix <="(#quant[m: nan], #quant[m: 1.0]), intrinsics."infix >"(#quant[m: nan], #quant[m: 1.0]), intrinsics."infix >="(#quant[m: nan], #quant[m: 1.0]), intrinsics."infix <=>"(#quant[m: nan], #quant[m: 1.0]) ?? @unordered, intrinsics."infix <=>"(#quant[m: 1.0], #quant[m: nan]) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=quants.flan
@@ -81,6 +81,6 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 # The inter-type intrinsics put every `float` in one order, for comparison.
 #
 
-$ fvi --no-read --write-format=compact '[nan :<=>: nan, nan :<=>: infinity, -0. :<=>: 0., nan :>: 1., #quant[m: nan] :<=>: #quant[m: nan]]'
+$ fvi --no-read --write-format=compact '[nan :<=>: nan, nan :<=>: infinity, -0.0 :<=>: 0.0, nan :>: 1.0, #quant[m: nan] :<=>: #quant[m: nan]]'
 [@"==",@">",@"<",true,@"=="]
 --

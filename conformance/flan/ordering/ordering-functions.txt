@@ -106,13 +106,13 @@ exit 1
 # operators are those of the intra-type set, which call other methods.
 #
 
-$ fvi --no-read --write-format=compact '[1 :<: 1., 1. :<: 1]'
+$ fvi --no-read --write-format=compact '[1 :<: 1.0, 1.0 :<: 1]'
 [false,true]
 --
 
-$ fvi --no-read '1 < 1.'
+$ fvi --no-read '1 < 1.0'
 --
 stderr:
-program:1:1-6: Cannot compare values of different types: `int`, `float`.
+program:1:1-7: Cannot compare values of different types: `int`, `float`.
 --
 exit 1

@@ -31,7 +31,7 @@ exit 2
 $ fvi 'it(1,)' < null.fval
 --
 stderr:
-program:1:6: Unexpected token `)`; expected an expression.
+program:1:5: Trailing comma not allowed.
 --
 exit 2
 

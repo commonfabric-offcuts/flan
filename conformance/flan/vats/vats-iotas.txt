@@ -1,0 +1,80 @@
+#
+# Within a vat, no two `iota`s have the same number. The functions which
+# make a top-level program a state machine (the emit function,
+# `#ident("emit result")`, among them) are the vat's own: each one made has
+# an `iota` of its own, from numbers apart from the program's, so that the
+# `iota`s the program makes are numbered from `0` as when it runs as
+# written. Which number such an `iota` has is not specified, only that it
+# is negative and no other `iota` of the vat has it.
+#
+
+# Each run's emit function is a new one, with a number of its own; the
+# program's `iota`s count up from `0` across the runs, untouched.
+
+ids.flan:
+const program = dataFormats.flanCode.parse("import { iota } from cap:\nconst e = #ident(\"emit result\")\n[iota().sequence, e.iota.sequence, e.hash(@flan), e.iota.name]",
+  form: @topLevel, item: @it)
+const v = vats.make(program)
+v.init()
+const a = v.run(1)
+const b = v.run(2)
+=> [a[0], b[0], a[1] != b[1], a[2] != b[2], a[1] < 0, b[1] < 0, a[3], b[3]]
+--
+
+$ flan --eval "$(cat ids.flan)"
+[
+  0,
+  1,
+  true,
+  true,
+  true,
+  true,
+  "emit",
+  "emit"
+]
+--
+
+# The same in `fvi`, which runs its program in a vat this way.
+
+values.fval:
+1 2
+--
+
+$ fvi --write-format=compact 'const e = #ident("emit result")
+--
+stderr:
+bash: -c: line 1: unexpected EOF while looking for matching `''
+bash: -c: line 2: syntax error: unexpected end of file
+--
+exit 2
+
+#
+# A vat granted `exit` has a new exit breaker of its own under that name,
+# and nothing else on its account: no `terminal` it was not granted.
+#
+
+no-terminal.flan:
+const v = vats.make(dataFormats.flanCode.parse("import { terminal } from cap:\n=> terminal"), cap: { exit: exit })
+=> v
+--
+
+$ flan --eval "$(cat no-terminal.flan)"
+--
+stderr:
+program:1:11-114: Cannot import `terminal` from `cap:`: it has no `terminal`.
+--
+exit 1
+
+granted.flan:
+const program = dataFormats.flanCode.parse("import { exit, t } from cap:\n=> [t.iota.sequence, exit.class.name]")
+const v = vats.make(program, cap: { exit: exit, t: terminal })
+v.init()
+=> v.run()
+--
+
+$ flan --eval "$(cat granted.flan)"
+[
+  -18,
+  @Breaker
+]
+--

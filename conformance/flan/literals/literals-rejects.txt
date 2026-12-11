@@ -43,10 +43,10 @@ program:1:4: Expected a value.
 --
 exit 2
 
-$ fvi '1.type' < null.fval
+$ fvi '.5' < null.fval
 --
 stderr:
-program:1:1: Invalid number: `1.type`.
+program:1:1: Unexpected token `.`; expected an expression.
 --
 exit 2
 
@@ -74,10 +74,10 @@ exit 2
 #
 # A float literal out of a double's range, a syntax error as in FVAL1.
 #
-$ fvi '[1., 1e400]' < null.fval
+$ fvi '[1.0, 1e400]' < null.fval
 --
 stderr:
-program:1:6: Number out of range: `1e400`.
+program:1:7: Number out of range: `1e400`.
 --
 exit 2
 

@@ -7,7 +7,7 @@ A `quant` ("quantity") is a number with a unit. It pairs a **unit**, which
 names what is being counted or measured (`durationNsec`, `epochDay`, and so
 on), with a **value**, which is the number itself, an [`int`](int.md)
 or a [`float`](float.md). Any `float` will do, `nan`, the infinities, and
-`-0.` included.
+`-0.0` included.
 
 The data model attaches no meaning to a unit as such: a `quant` with any unit
 is a value, and nothing in the language does arithmetic on one, converts it
@@ -48,15 +48,15 @@ is a unit like any other.
 $ fvi --write-format=fvj1 <<<'[#quant[epochNsec: 1700000000000000000], #quant[durationDay: -1]]'
 fvj1:[{"/EpochNsec@1":"F5ec_jYqAAA"},{"/DurationDay@1":"_w"}]
 
-$ fvi --write-format=fvj1 <<<'#quant[epochDay: 7.]'
+$ fvi --write-format=fvj1 <<<'#quant[epochDay: 7.0]'
 stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.
 ```
 
 Two `quant`s are [equal](README.md#equality) when their units are equal and
 their values are equal, by the rules for those types: a `quant` with an `int`
 value is never equal to one with a `float` value, so `#quant[epochDay: 7]` and
-`#quant[epochDay: 7.]` are different values, as `7` and `7.` are; and the values
-`nan` are equal to each other, and `-0.` is not equal to `0.`, as for any
+`#quant[epochDay: 7.0]` are different values, as `7` and `7.0` are; and the
+values `nan` are equal to each other, and `-0.0` is not equal to `0.0`, as for any
 `float`. A `quant` is not equal to a value of any other type, the pickle
 `#EpochDay@1(7)` included. A `quant` contains no other value: like a
 [`hash`](hash.md), it is no level of [nesting](../limits.md#nesting-depth).
@@ -67,7 +67,7 @@ one type with parts which they compare otherwise than the inter-type
 comparisons do. For `int` values that is as the values are equal and
 ordered. For `float` values it is as IEEE 754 compares them:
 `#quant[m: nan]` is equal to no `quant`, itself included, and unordered with
-every one of its unit, and `#quant[m: -0.]` is equal to `#quant[m: 0.]`.
+every one of its unit, and `#quant[m: -0.0]` is equal to `#quant[m: 0.0]`.
 Comparing two `quant`s whose units differ that way is an error, and so is
 comparing two of one unit of which one has an `int` value and the other a
 `float`.
@@ -101,7 +101,7 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   (``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.``).
 * The value is exactly one number literal, an [`int`](int.md#fval1-syntax) or
   a [`float`](float.md#fval1-syntax), in any of the forms those types have:
-  `0x2a`, `-1_000`, `.5`, `-0.0`, `nan`, and `-infinity` are all values. A
+  `0x2a`, `-1_000`, `0.5`, `-0.0`, `nan`, and `-infinity` are all values. A
   `quant` with no value, or with more than one, is a syntax error, and so is
   one whose value is not a number (`#quant[si.meter@1: "1"]`).
 * Whitespace and comments may come between the `quant` and the `[`, and
@@ -218,7 +218,7 @@ $ fvi --write-format=compact 'it.type; it.unit; it.value' <<<'#quant[durationNse
 @durationNsec
 123123456
 
-$ flan --eval '#quant[epochDay: 7.].value.type'
+$ flan --eval '#quant[epochDay: 7.0].value.type'
 @float
 ```
 

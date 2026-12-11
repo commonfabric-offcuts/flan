@@ -3,6 +3,7 @@ import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { OwnlessFunctions } from '#p/OwnlessFunctions';
+import { SystemMadeFunctions } from '#p/SystemMadeFunctions';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -151,6 +152,25 @@ export class Function extends FabricPickle {
     return this.#expr;
   }
 
+  /**
+   * @returns {boolean} Whether the function is system-made (see {@link
+   * #asSystemMade}): each function it makes takes a new `iota` from the
+   * vat's system-made sequence, rather than from the program's, as a
+   * function the program wrote does.
+   */
+  get systemMade() {
+    return SystemMadeFunctions.has(this);
+  }
+
+  /**
+   * @returns {?string} The name of the `iota`s a system-made function makes
+   * (see {@link #asSystemMade}), or `null` for none, or if it is not
+   * system-made.
+   */
+  get systemIotaName() {
+    return SystemMadeFunctions.iotaNameElseNull(this);
+  }
+
   /** @returns {'function'} The kind of node this is. */
   get kind() {
     return 'function';
@@ -240,6 +260,25 @@ export class Function extends FabricPickle {
    */
   static of(name, params, expr, span = null, doc = null) {
     return new Function(name, params, expr, span, doc);
+  }
+
+  /**
+   * Marks a function as system-made (see {@link #systemMade}): one which a
+   * desugaring makes, which the program did not write, so that making it
+   * takes none of the program's sequence numbers. Each function it makes
+   * still has an `iota` of its own, which no other `iota` of the vat has. The
+   * mark is no part of the node as a value, so a node made from this one
+   * (rebuilt, or read back from its value) has none.
+   *
+   * @param {FlanFunction} node The function.
+   * @param {?string} [iotaName] The name of the `iota`s it makes, or `null`
+   *   (the default) for none.
+   * @returns {FlanFunction} `node`.
+   */
+  static asSystemMade(node, iotaName = null) {
+    SystemMadeFunctions.note(node, iotaName);
+
+    return node;
   }
 
   /**

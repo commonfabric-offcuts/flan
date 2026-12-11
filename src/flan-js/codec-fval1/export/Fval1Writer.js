@@ -855,8 +855,9 @@ export class Fval1Writer {
 
   /**
    * Converts a float to text, per the manual's `float` page: ECMAScript
-   * `Number::toString`, plus a trailing `.` when the result would otherwise
-   * look like an integer, and `infinity` / `-infinity` / `nan`.
+   * `Number::toString`, plus a trailing `.0` when the result would otherwise
+   * look like an integer (and `-0.0` for negative zero), and `infinity` /
+   * `-infinity` / `nan`.
    *
    * @param {number} value The float.
    * @returns {string} The text.
@@ -868,7 +869,7 @@ export class Fval1Writer {
       }
       return (value > 0) ? 'infinity' : '-infinity';
     } else if (Object.is(value, -0)) {
-      return '-0.';
+      return '-0.0';
     }
 
     // `Number::toString` writes a whole number below 1e21 as bare digits,
@@ -876,7 +877,7 @@ export class Fval1Writer {
     const text = String(value);
 
     return (Number.isInteger(value) && (Math.abs(value) < 1e21))
-      ? `${text}.`
+      ? `${text}.0`
       : text;
   }
 

@@ -3,6 +3,7 @@ export { ColorMode } from '#x/ColorMode';
 export { CommandLinePrelude } from '#x/CommandLinePrelude';
 export { Exit } from '#x/Exit';
 export { FormatSpec } from '#x/FormatSpec';
+export { HostGrants } from '#x/HostGrants';
 export { OutputBuffer } from '#x/OutputBuffer';
 export { PaletteOverride } from '#x/PaletteOverride';
 export { ProgramChecks } from '#x/ProgramChecks';

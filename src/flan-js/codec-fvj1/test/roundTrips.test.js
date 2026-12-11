@@ -20,7 +20,7 @@ describe('round trips', () => {
       '#quant[durationNsec: 0]', '#quant[durationDay: 99]',
       '#KeyPair@1 { algorithm: "a", publicKey: #0x [01], privateKey: #0x [02] }',
       '#Unavailable@1 { reason: "error", errorKind: "sync", message: "m" }',
-      '[1, hole * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
+      '[1, hole * 2, [2.0]]', '{ a: { b: [] } }', '{ "/q": [1.0] }', '{ "/o": [1] }',
       '#Tag@7 { "/x": undefined }'
     ];
 
@@ -97,7 +97,7 @@ describe('round trips', () => {
   test('an unknown tag with prefixes round-trips as a pickle', () => {
     const value = Fvj1Parser.parseOne('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
     expect(value).toBeInstanceOf(FabricPickle);
-    expect(value.equals(Fval1Parser.parseOne('#sys.beep.Boop@1 { x: 1. }'))).toBe(true);
+    expect(value.equals(Fval1Parser.parseOne('#sys.beep.Boop@1 { x: 1.0 }'))).toBe(true);
     expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
   });
 

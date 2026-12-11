@@ -379,8 +379,8 @@ export class StatementTokenizer extends ValueTokenizer {
 
   /**
    * Indicates whether the stream is at a sign not directly before a number:
-   * a `+` or `-` which neither a digit follows, nor a `.` and a digit, nor
-   * the word `infinity` or `nan` with no word character after it.
+   * a `+` or `-` which neither a digit follows nor the word `infinity` or
+   * `nan` with no word character after it.
    *
    * @param {CharStream} stream The stream.
    * @returns {boolean} `true` iff so.
@@ -395,7 +395,6 @@ export class StatementTokenizer extends ValueTokenizer {
     const next = stream.peek(1);
 
     switch (next) {
-      case '.': return !StatementTokenizer.#isDigit(stream.peek(2));
       case 'i': return !StatementTokenizer.#isWordAt(stream, 1, 'infinity');
       case 'n': return !StatementTokenizer.#isWordAt(stream, 1, 'nan');
       default:  return !StatementTokenizer.#isDigit(next);

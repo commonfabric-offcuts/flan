@@ -67,10 +67,10 @@ describe('FabricQuant', () => {
     a                           | b                           | equal
     ${'#quant[x: 7]'}           | ${'#quant[x: 7]'}           | ${true}
     ${'#quant[x: 7]'}           | ${'#quant [ x : 0x7 ]'}     | ${true}
-    ${'#quant[x: 7.]'}          | ${'#quant[x: 7.0]'}         | ${true}
+    ${'#quant[x: 7.0]'}          | ${'#quant[x: 7.0]'}         | ${true}
     ${'#quant[x: nan]'}         | ${'#quant[x: nan]'}         | ${true}
-    ${'#quant[x: 7]'}           | ${'#quant[x: 7.]'}          | ${false}
-    ${'#quant[x: 0.]'}          | ${'#quant[x: -0.]'}         | ${false}
+    ${'#quant[x: 7]'}           | ${'#quant[x: 7.0]'}          | ${false}
+    ${'#quant[x: 0.0]'}          | ${'#quant[x: -0.0]'}         | ${false}
     ${'#quant[x: 7]'}           | ${'#quant[y: 7]'}           | ${false}
     ${'#quant[x: 7]'}           | ${'#quant[x: 8]'}           | ${false}
     ${'#quant[epochDay: 7]'}    | ${'#EpochDay@1(7)'}         | ${false}

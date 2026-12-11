@@ -14,6 +14,8 @@ describe('VatMains.programOf()', () => {
     expect(init.expr).toBeInstanceOf(FunctionNode);
     expect(init.expr.params).toStrictEqual([]);
     expect(init.expr.expr).toBe(program.body);
+    expect(init.systemMade).toBe(false);
+    expect(init.expr.systemMade).toBe(false);
   });
 
   test('a program with `main` gives an init function of no arguments ending with `main`', () => {
@@ -114,6 +116,28 @@ describe('VatMains.programOf()', () => {
         FlanParser.parseTopLevelProgram('vatArgs', null, 'vatArgs')).body);
 
       expect(init.expr.result.params[0].name).toBe('vatArgs2');
+    });
+
+    test('marks its own functions system-made, and the program\'s not', () => {
+      const init  = /** @type {*} */ (VatMains.programOf(
+        FlanParser.parseTopLevelProgram('fn f() => 1; f()')).body);
+      const start = init.expr.vars[0].expr;
+      const emit  = start.expr.vars
+        .find((/** @type {*} */ v) => (v.name === FunctionNode.EMIT_NAME))
+        .expr;
+      const first = start.expr.statements[0].expr;
+      const f     = first.expr.funcs[0];
+
+      for (const fn of [init, init.expr.result, start, first]) {
+        expect(fn.systemMade).toBe(true);
+        expect(fn.systemIotaName).toBeNull();
+      }
+
+      expect(emit.systemMade).toBe(true);
+      expect(emit.systemIotaName).toBe('emit');
+      expect(f.name).toBe('f');
+      expect(f.systemMade).toBe(false);
+      expect(f.systemIotaName).toBeNull();
     });
   });
 });

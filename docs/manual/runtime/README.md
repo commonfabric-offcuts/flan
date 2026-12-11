@@ -175,8 +175,12 @@ has the number `0`, and each one after it the number one more than the one
 before, given at the moment it is made; a call of the function `iota` is the
 one operation that makes one. The built-in objects are made with the vat,
 before any program runs, and their `iota`s have negative numbers, so that
-none has the number of an `iota` a program makes. Within a vat, no two
-`iota`s have the same number.
+none has the number of an `iota` a program makes. So do the values which
+the implementation makes for a program, and which the program did not
+write, such as the functions which run a top-level program in a vat (see
+[vats](./vats.md#top-level-programs)): each has a negative number of its
+own, apart from the built-in objects'. Within a vat, no two `iota`s have
+the same number.
 
 ```
 $ flan --eval '[iota().sequence, iota().sequence, iota.iota.sequence < 0]'

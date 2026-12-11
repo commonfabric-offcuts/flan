@@ -33,7 +33,7 @@ stdin:1:9: Cannot use the quant unit `"abc def"` in FVAL1: it is not a valid tag
 exit 1
 
 empty.flan:
-#quant ["": 1.]
+#quant ["": 1.0]
 --
 
 $ fvi --no-read --load-from=empty.flan
@@ -44,7 +44,7 @@ Cannot write the quant unit `` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=empty.flan
-#quant["":1.]
+#quant["":1.0]
 --
 
 prefixed.flan:

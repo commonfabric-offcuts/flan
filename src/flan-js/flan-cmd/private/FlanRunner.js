@@ -1,6 +1,7 @@
 import {
-  CliTool, CommandLinePrelude, Exit, OutputBuffer, ProgramChecks,
-  SpanLocations, StreamStyles, TextInput, TtyOptions, WriteFormat
+  CliTool, CommandLinePrelude, Exit, HostGrants, OutputBuffer,
+  ProgramChecks, SpanLocations, StreamStyles, TextInput, TtyOptions,
+  WriteFormat
 } from '@this/cli-common';
 import {
   FabricFileSystem, FabricString, FlanAstError, FlanError,
@@ -43,11 +44,6 @@ export class FlanRunner {
    */
   static #STDIN_NAME = 'stdin';
 
-  /**
-   * @type {{ read: (buffer: Uint8Array) => number }} A byte source which has
-   * ended, for `stdin` when the program was read from stdin.
-   */
-  static #ENDED_SOURCE = Object.freeze({ read: () => 0 });
 
   /**
    * @type {PrintFormat} The format `--eval` prints the program's value in:
@@ -303,8 +299,8 @@ failed as it ran; 2 for a usage error.`;
     const imports = StandardImports.of({
       stdout,
       stderr:     FlanRunner.#sinkFor(2, io, styles),
-      stdin:      FlanRunner.#stdinOf(!evaluate && (rest[0] === '-'), io),
-      fileSystem: FlanRunner.#fileOpenerOf(io),
+      stdin:      HostGrants.stdinOf(!evaluate && (rest[0] === '-'), io),
+      fileSystem: HostGrants.fileOpenerOf(io),
       vats:       VatMaker.STANDARD,
       exit:       true,
       terminal:   io.terminal ?? null,
@@ -424,29 +420,6 @@ failed as it ran; 2 for a usage error.`;
   }
 
   /**
-   * Gets the file opener of the program's `fileSystem`: the host's opens,
-   * if it has a way to open files to write; otherwise none, and the program
-   * has no `fileSystem`. A path is a path: `-` is the file of that name, not
-   * stdin.
-   *
-   * @param {object} io The I/O environment.
-   * @returns {?{ openSource: Function, openOutput: Function }} The opener,
-   *   or `null` for none.
-   */
-  static #fileOpenerOf(io) {
-    if (typeof io.openOutput !== 'function') {
-      return null;
-    }
-
-    return Object.freeze({
-      openSource: (/** @type {string} */ path) =>
-        io.openSource((path === '-') ? './-' : path),
-      openOutput: (/** @type {string} */ path, /** @type {boolean} */ append) =>
-        io.openOutput(path, append)
-    });
-  }
-
-  /**
    * Writes the program's AST to stdout, as FVAL1 in the default layout,
    * styled and laid out per `--tty` and what the output is.
    *
@@ -477,43 +450,6 @@ failed as it ran; 2 for a usage error.`;
     }
 
     printer.print(program, (t) => io.write(1, t));
-  }
-
-  /**
-   * Gets the byte source of the program's `stdin`: stdin, opened as a file
-   * named `-` is; or, if the program itself was read from stdin, a source
-   * which has ended, stdin having been read to its end already. If stdin
-   * cannot be opened, the program has no `stdin`.
-   *
-   * @param {boolean} programFromStdin Whether the program was read from
-   *   stdin.
-   * @param {object} io The I/O environment, with its fact about stdin
-   *   (`stdinIsTTY`), which the stream's `isTerminal` gives.
-   * @returns {?{ read: (buffer: Uint8Array) => number,
-   *   isTerminal?: boolean }} The source, or `null` for none.
-   */
-  static #stdinOf(programFromStdin, io) {
-    if (programFromStdin) {
-      return FlanRunner.#ENDED_SOURCE;
-    }
-
-    let source;
-
-    try {
-      source = io.openSource('-');
-    } catch {
-      return null;
-    }
-
-    if (!io.stdinIsTTY) {
-      return source;
-    }
-
-    return Object.freeze({
-      read:       (/** @type {Uint8Array} */ buffer) => source.read(buffer),
-      close:      () => source.close?.(),
-      isTerminal: true
-    });
   }
 
   /**

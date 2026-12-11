@@ -259,7 +259,7 @@ export class BaseFabricValue {
    * The rule: two values of different types are an error. Two values of one
    * type are equal as the inter-type rule ({@link #equals}) has it, parts
    * and all, but for two types: two `float`s are equal as IEEE 754 has it,
-   * so that `nan` is equal to nothing and `-0.` is equal to `0.`; and two
+   * so that `nan` is equal to nothing and `-0.0` is equal to `0.0`; and two
    * `quant`s must be of one unit (else an error), and are equal as their
    * numbers are by this rule. So the rule differs from the inter-type rule
    * only at the top: a `float` inside an array, a record, or a pickle is

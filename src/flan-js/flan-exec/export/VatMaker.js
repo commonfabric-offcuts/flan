@@ -58,11 +58,15 @@ export class VatMaker {
    *   for nothing.
    * @param {IotaFactory} iotaFactory The factory of the making vat's
    *   identities, for the errors it raises there.
+   * @param {boolean} [forHost] Whether a host is making the vat to run it
+   *   directly (see `VatHandle#runFromHost()`), in which case an error in
+   *   preparing the program reaches it as it is, located in the program's
+   *   text, which the host has.
    * @returns {VatHandle} The vat's host side (see `FabricVat`).
    * @throws {FlanRuntimeError} Thrown if the program is not one, a grant is
    *   not grantable, or the program does not prepare.
    */
-  make(program, cap, iotaFactory) {
+  make(program, cap, iotaFactory, forHost = false) {
     const desugared = VatMaker.#programOf(program);
     const vat       = new Vat(VatMaker.#importsOf(cap));
     const unbound   = FreeVariables.occurrencesOf(desugared)[0];
@@ -80,7 +84,7 @@ export class VatMaker {
       // An error located in the program (an import it is not granted) is
       // reported at the making of the vat, whose program's text the making
       // vat may not have.
-      if ((e instanceof FlanRuntimeError) && (e.value === null)) {
+      if (!forHost && (e instanceof FlanRuntimeError) && (e.value === null)) {
         throw new FlanRuntimeError(e.catalogMessage, { problem: e.problem });
       }
 
@@ -134,7 +138,13 @@ export class VatMaker {
         vatMaker = /** @type {VatMaker} */ (value.maker);
       } else if ((value instanceof FabricBreaker) && value.isExit
           && (name === FabricBreaker.EXIT_NAME)) {
-        entries.push(...BuiltIns.makeHostObjects({ exit: true }));
+        // A new exit breaker, which ends the new vat. Only it: the host
+        // objects made alongside it (a terminal object, which is always
+        // made) are not granted.
+        const exit = BuiltIns.makeHostObjects({ exit: true })
+          .get(FabricBreaker.EXIT_NAME);
+
+        entries.push([name, /** @type {BaseFabricValue} */ (exit)]);
       } else if (((value instanceof FabricOutputStream)
           || (value instanceof FabricInputStream)
           || (value instanceof FabricTerminal))

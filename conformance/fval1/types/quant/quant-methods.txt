@@ -82,13 +82,13 @@ exit 1
 #
 
 value-2.fval:
-#quant [a.b@2: -0.]
+#quant [a.b@2: -0.0]
 --
 
 $ fvi --write-format=compact 'it.unit; it.value; it.value.type' \
   < value-2.fval
 @a.b@2
--0.
+-0.0
 @float
 --
 

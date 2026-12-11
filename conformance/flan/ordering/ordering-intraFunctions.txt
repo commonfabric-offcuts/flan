@@ -17,8 +17,8 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2) ?? @unordered, intrinsics."infix <=>"(2, 1) ?? @unordered]
 [intrinsics."infix <"(2, 2), intrinsics."infix <="(2, 2), intrinsics."infix >"(2, 2), intrinsics."infix >="(2, 2), intrinsics."infix <=>"(2, 2) ?? @unordered, intrinsics."infix <=>"(2, 2) ?? @unordered]
 [intrinsics."infix <"(3, 2), intrinsics."infix <="(3, 2), intrinsics."infix >"(3, 2), intrinsics."infix >="(3, 2), intrinsics."infix <=>"(3, 2) ?? @unordered, intrinsics."infix <=>"(2, 3) ?? @unordered]
-[intrinsics."infix <"(nan, 2.), intrinsics."infix <="(nan, 2.), intrinsics."infix >"(nan, 2.), intrinsics."infix >="(nan, 2.), intrinsics."infix <=>"(nan, 2.) ?? @unordered, intrinsics."infix <=>"(2., nan) ?? @unordered]
-[intrinsics."infix <=>"(1, 2).type, (1)."op <=>"(2), (2)."op <=>"(2), (3)."op <=>"(2), nan."op <=>"(2.) ?? @unordered]
+[intrinsics."infix <"(nan, 2.0), intrinsics."infix <="(nan, 2.0), intrinsics."infix >"(nan, 2.0), intrinsics."infix >="(nan, 2.0), intrinsics."infix <=>"(nan, 2.0) ?? @unordered, intrinsics."infix <=>"(2.0, nan) ?? @unordered]
+[intrinsics."infix <=>"(1, 2).type, (1)."op <=>"(2), (2)."op <=>"(2), (3)."op <=>"(2), nan."op <=>"(2.0) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=answers.flan
@@ -34,33 +34,33 @@ $ fvi --no-read --write-format=compact --load-from=answers.flan
 # and which is an error where a value is needed.
 #
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(nan, 1.)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(nan, 1.0)'
 --
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <=>"(nan, 1.); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <=>"(nan, 1.0); "after"'
 "before"
 "after"
 --
 
-$ fvi --no-read --write-format=compact '[intrinsics."infix <=>"(nan, 1.)]'
+$ fvi --no-read --write-format=compact '[intrinsics."infix <=>"(nan, 1.0)]'
 --
 stderr:
-program:1:2-32: Cannot use an expression which produces `void` as a method argument.
+program:1:2-33: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'const c = intrinsics."infix <=>"(nan, 1.); c'
+$ fvi --no-read --write-format=compact 'const c = intrinsics."infix <=>"(nan, 1.0); c'
 --
 stderr:
-program:1:11-41: Cannot use an expression which produces `void` as the value of a `const`.
+program:1:11-42: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(nan, 1.) ?? "unordered"'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(nan, 1.0) ?? "unordered"'
 "unordered"
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1., 2.) ?? "unordered"'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1.0, 2.0) ?? "unordered"'
 @"<"
 --
 

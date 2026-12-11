@@ -50,11 +50,11 @@ describe('compareIntraType()', () => {
     ${'2'}                  | ${'10'}                 | ${-1}
     ${'10'}                 | ${'2'}                  | ${1}
     ${'2.5'}                | ${'2.5'}                | ${0}
-    ${'-0.'}                | ${'0.'}                 | ${0}
+    ${'-0.0'}                | ${'0.0'}                 | ${0}
     ${'-infinity'}          | ${'infinity'}           | ${-1}
     ${'nan'}                | ${'nan'}                | ${NaN}
     ${'nan'}                | ${'infinity'}           | ${NaN}
-    ${'0.'}                 | ${'nan'}                | ${NaN}
+    ${'0.0'}                 | ${'nan'}                | ${NaN}
     ${'"a"'}                | ${'"ab"'}               | ${-1}
     ${'"\\u{ffff}"'}        | ${'"\\u{10000}"'}       | ${-1}
     ${'@b'}                 | ${'@a'}                 | ${1}
@@ -62,7 +62,7 @@ describe('compareIntraType()', () => {
     ${'#0x[h: 02]'}         | ${'#0x[h: 01 ff]'}      | ${1}
     ${'#0x[g: 02]'}         | ${'#0x[h: 01]'}         | ${-1}
     ${'#quant[m: 1]'}       | ${'#quant[m: 2]'}       | ${-1}
-    ${'#quant[m: -0.]'}     | ${'#quant[m: 0.]'}      | ${0}
+    ${'#quant[m: -0.0]'}     | ${'#quant[m: 0.0]'}      | ${0}
     ${'#quant[m: nan]'}     | ${'#quant[m: nan]'}     | ${NaN}
     ${'[]'}                 | ${'[]'}                 | ${0}
     ${'[1, 2, 3]'}          | ${'[1, 2, 3]'}          | ${0}
@@ -72,18 +72,18 @@ describe('compareIntraType()', () => {
     ${'[1, 2, 3]'}          | ${'[1, 2]'}             | ${1}
     ${'[1]'}                | ${'[1, 0]'}             | ${-1}
     ${'[hole]'}             | ${'[]'}                 | ${1}
-    ${'[1]'}                | ${'[1.]'}               | ${1}
+    ${'[1]'}                | ${'[1.0]'}               | ${1}
     ${'[1, "x"]'}           | ${'[2, 5]'}             | ${-1}
     ${'[nan, "x"]'}         | ${'[nan, 5]'}           | ${1}
     ${'[1, [2]]'}           | ${'[2, [2, 3]]'}        | ${-1}
     ${'[nan]'}              | ${'[nan]'}              | ${0}
-    ${'[-0.]'}              | ${'[0.]'}               | ${-1}
+    ${'[-0.0]'}              | ${'[0.0]'}               | ${-1}
     ${'[1, nan]'}           | ${'[2, nan]'}           | ${-1}
     ${'[1, nan]'}           | ${'[1, nan]'}           | ${0}
     ${'[1, nan, 2]'}        | ${'[1, nan, 1]'}        | ${1}
-    ${'[nan, 1]'}           | ${'[0., 2]'}            | ${1}
-    ${'[[1, [nan]]]'}       | ${'[[2, [1.]]]'}        | ${-1}
-    ${'[[1, [nan]]]'}       | ${'[[1, [1.]]]'}        | ${1}
+    ${'[nan, 1]'}           | ${'[0.0, 2]'}            | ${1}
+    ${'[[1, [nan]]]'}       | ${'[[2, [1.0]]]'}        | ${-1}
+    ${'[[1, [nan]]]'}       | ${'[[1, [1.0]]]'}        | ${1}
     ${'[hole]'}             | ${'[hole]'}             | ${0}
     ${'[hole, hole, 1]'}    | ${'[hole, hole, 2]'}    | ${-1}
     ${'[hole, 1]'}          | ${'[0, 1]'}             | ${-1}
@@ -100,18 +100,18 @@ describe('compareIntraType()', () => {
     ${'{ a: 1 }'}           | ${'{ b: 1 }'}           | ${-1}
     ${'{ a: 1, c: 2 }'}     | ${'{ a: 1, b: 2, c: 3 }'} | ${1}
     ${'{ a: 1, b: "x" }'}   | ${'{ a: 2, b: 5 }'}     | ${-1}
-    ${'{ a: 0, b: nan }'}   | ${'{ a: 1, b: 1. }'}    | ${-1}
-    ${'{ a: 1, b: nan }'}   | ${'{ a: 1, b: 1. }'}    | ${1}
-    ${'{ a: nan, b: 1 }'}   | ${'{ a: 1., b: 2 }'}    | ${1}
+    ${'{ a: 0, b: nan }'}   | ${'{ a: 1, b: 1.0 }'}    | ${-1}
+    ${'{ a: 1, b: nan }'}   | ${'{ a: 1, b: 1.0 }'}    | ${1}
+    ${'{ a: nan, b: 1 }'}   | ${'{ a: 1.0, b: 2 }'}    | ${1}
     ${'#T@1(1)'}            | ${'#T@1(1)'}            | ${0}
     ${'#T@1(1)'}            | ${'#T@1(2)'}            | ${-1}
     ${'#T@1(1)'}            | ${'#U@1(1)'}            | ${-1}
     ${'#T@1(1)'}            | ${'#T@2(1)'}            | ${-1}
-    ${'#T@1(1)'}            | ${'#T@1(1.)'}           | ${1}
+    ${'#T@1(1)'}            | ${'#T@1(1.0)'}           | ${1}
     ${'#T@1[nan]'}          | ${'#T@1[nan]'}          | ${0}
     ${'#T@1{ a: [2] }'}     | ${'#T@1{ a: [1] }'}     | ${1}
-    ${'[#quant[m: 1.]]'}    | ${'[#quant[s: 2.]]'}    | ${-1}
-    ${'[#quant[m: 1]]'}     | ${'[#quant[m: 1.]]'}    | ${1}
+    ${'[#quant[m: 1.0]]'}    | ${'[#quant[s: 2.0]]'}    | ${-1}
+    ${'[#quant[m: 1]]'}     | ${'[#quant[m: 1.0]]'}    | ${1}
   `('of $one and $two is $expected', ({ one, two, expected }) => {
     const a = parse(one);
     const b = parse(two);
@@ -131,7 +131,7 @@ describe('compareIntraType()', () => {
     ${'{ a: 1 }'}           | ${'{ b: 1 }'}           | ${-1}
     ${'#T@1(1)'}            | ${'#U@1(1)'}            | ${-1}
     ${'[nan]'}              | ${'[nan]'}              | ${0}
-    ${'[-0.]'}              | ${'[0.]'}               | ${-1}
+    ${'[-0.0]'}              | ${'[0.0]'}               | ${-1}
     ${'{ a: [nan, "x"] }'}  | ${'{ a: [nan, 5] }'}    | ${1}
   `('of the array, record, or pickle $one and $two is the inter-type answer, $expected', ({ one, two, expected }) => {
     const a = parse(one);
@@ -144,13 +144,13 @@ describe('compareIntraType()', () => {
 
   test.each`
     one                     | two                     | message
-    ${'1'}                  | ${'1.'}                 | ${'Cannot compare values of different types: `int`, `float`.'}
+    ${'1'}                  | ${'1.0'}                 | ${'Cannot compare values of different types: `int`, `float`.'}
     ${'"1"'}                | ${'@"1"'}               | ${'Cannot compare values of different types: `string`, `symbol`.'}
     ${'null'}               | ${'undefined'}          | ${'Cannot compare values of different types: `null`, `undefined`.'}
     ${'[1]'}                | ${'{ a: 1 }'}           | ${'Cannot compare values of different types: `array`, `record`.'}
     ${'#T@1(1)'}            | ${'[1]'}                | ${'Cannot compare values of different types: `pickle`, `array`.'}
     ${'#quant[m: 1]'}       | ${'#quant[s: 1]'}       | ${'Cannot compare quants of different units: `m`, `s`.'}
-    ${'#quant[m: 1]'}       | ${'#quant[m: 1.]'}      | ${'Cannot compare values of different types: `int`, `float`.'}
+    ${'#quant[m: 1]'}       | ${'#quant[m: 1.0]'}      | ${'Cannot compare values of different types: `int`, `float`.'}
   `('of $one and $two is the error $message', ({ one, two, message }) => {
     const a = parse(one);
     const b = parse(two);
@@ -292,15 +292,15 @@ describe('compareIntraType()', () => {
   describe('over a spread of values', () => {
     const texts = [
       'null', 'undefined', 'false', 'true', '-1', '0', '1', '-infinity',
-      '-1.5', '-0.', '0.', '1.5', 'infinity', 'nan', '""', '"a"', '"b"',
+      '-1.5', '-0.0', '0.0', '1.5', 'infinity', 'nan', '""', '"a"', '"b"',
       '@a', '@b', '#0x[]', '#0x[01]', '#0x[g: 01]', '#0x[h: 01]',
-      '#quant[m: 1]', '#quant[m: 2]', '#quant[m: 1.]', '#quant[m: nan]',
-      '#quant[s: 1]', '[]', '[1]', '[2]', '[1.]', '[nan]', '[hole]',
-      '[1, 2]', '[1, 3]', '[2, 1]', '[hole, 1]', '[1, nan]', '[2., nan]',
-      '[[1], [2]]', '[[1], [3]]', '[[1], [2.]]', '{}', '{ a: 1 }',
+      '#quant[m: 1]', '#quant[m: 2]', '#quant[m: 1.0]', '#quant[m: nan]',
+      '#quant[s: 1]', '[]', '[1]', '[2]', '[1.0]', '[nan]', '[hole]',
+      '[1, 2]', '[1, 3]', '[2, 1]', '[hole, 1]', '[1, nan]', '[2.0, nan]',
+      '[[1], [2]]', '[[1], [3]]', '[[1], [2.0]]', '{}', '{ a: 1 }',
       '{ a: 2 }', '{ b: 1 }', '{ a: 1, b: 2 }', '{ a: 1, b: nan }',
       '{ a: [1] }', '{ a: [2] }', '#T@1(1)', '#T@1(2)', '#U@1(1)',
-      '#T@1[1, nan]', '#T@1[1, 2.]'
+      '#T@1[1, nan]', '#T@1[1, 2.0]'
     ];
     const values = texts.map(parse);
 

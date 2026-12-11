@@ -22,12 +22,15 @@ parentheses.
 ## Reserved words
 
 A reserved word names nothing a program names with an identifier: no
-variable, parameter, function, class, keyword, or block. Written where a
-name is wanted, one is a syntax error (``Cannot declare `<word>`: it is a
-reserved word.``, and the like); a name of any text at all, a reserved word
-included, can still be written
-[<code>#ident("<i>name</i>")</code>](./expressions.md#expressions). This table
-is the one list of them; the implementation's list is checked against it.
+variable, parameter, function, class, block, or import's binding, each of
+which is a `name` (below). Written where a `name` is wanted, one is a
+syntax error (``Cannot declare `<word>`: it is a reserved word.``, and the
+like); a name of any text at all, a reserved word included, can still be
+written
+[<code>#ident("<i>name</i>")</code>](./expressions.md#expressions). A
+`memberName`, which names a method or a keyword and not a variable, may be
+a reserved word (`x.class`, `public if()`, `f(if: 1)`). This table is the
+one list of them; the implementation's list is checked against it.
 
 | Kind | Words |
 |---|---|
@@ -41,69 +44,69 @@ is the one list of them; the implementation's list is checked against it.
 
 ```
 topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
-import         ::= "import" "{" binding ("," binding)* ","? "}" "from" source
-                 | "import" identifier "from" source
-binding        ::= identifier (":" identifier)?
+import         ::= "import" "{" binding ("," binding)* "}" "from" source
+                 | "import" name "from" source
+binding        ::= name | memberName ":" name
 source         ::= identifier ":" identifier?
 statement      ::= declaration | assignment | functionStmt | classStmt
                  | expression | "?" operand
-declaration    ::= ("const" | "let") "?"? variable "=" expression
-                 | "let" "?" variable
-assignment     ::= variable "=" (expression | "?" operand)
-                 | variable compoundOp expression
+declaration    ::= ("const" | "let") "?"? name "=" expression
+                 | "let" "?" name
+assignment     ::= name "=" (expression | "?" operand)
+                 | name compoundOp expression
 compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
                  | "&=" | "^=" | "|="
-functionStmt   ::= "fn" identifier "(" params? ")" (block | "=>" result)
+functionStmt   ::= "fn" name "(" params? ")" (block | "=>" result)
 result         ::= expression | "?" operand
-classStmt      ::= "final"? "class" identifier ("extends" postfixed)?
+classStmt      ::= "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-classExpr      ::= "final"? "class" identifier? ("extends" postfixed)?
+classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-member         ::= ("const" | "let") "?"? identifier ("=" expression)?
-                 | "constructor" "(" params? ")" block
-                 | "final"? "public" name "(" params? ")"
+member         ::= ("const" | "let") "?"? name ("=" expression)?
+                 | "constructor" "(" params? ")" (block | "=>" result)
+                 | "final"? "public" memberName "(" params? ")"
                    (block | "=>" result)
-                 | "fn" identifier "(" params? ")" (block | "=>" result)
-                 | "final"? "class" identifier ("extends" postfixed)?
+                 | "fn" name "(" params? ")" (block | "=>" result)
+                 | "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-                 | "static" ("const" | "let") "?"? identifier
+                 | "static" ("const" | "let") "?"? name
                    ("=" expression)?
-                 | "static" "final"? "public" name "(" params? ")"
+                 | "static" "final"? "public" memberName "(" params? ")"
                    (block | "=>" result)
-                 | "static" "fn" identifier "(" params? ")"
+                 | "static" "fn" name "(" params? ")"
                    (block | "=>" result)
-                 | "static" "final"? "class" identifier
+                 | "static" "final"? "class" name
                    ("extends" postfixed)? "{" (member (";" member)* ";"?)? "}"
                  | "static" block
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr | classExpr | tryExpr | throwExpr
 operatorExpr   ::= operand | operand "??" operatorExpr | comparison | logical
-                 | sum | bitwise | coercion | instanceTest
+                 | sum | bitwise | coercion
 ifExpr         ::= "if" "(" expression ")" block ("else" (block | ifExpr))?
-namedBlock     ::= "block" identifier block
-namedBreak     ::= "break" identifier result?
+namedBlock     ::= "block" name block
+namedBreak     ::= "break" name result?
 whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" result? | "continue"
                  | "return" result?
-functionExpr   ::= "fn" identifier? "(" params? ")" (block | "=>" result)
-tryExpr        ::= "try" block ("catch" ("(" identifier ")")? block)?
+functionExpr   ::= "fn" name? "(" params? ")" (block | "=>" result)
+tryExpr        ::= "try" block ("catch" ("(" name ")")? block)?
                    ("finally" block)?
 throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
 params         ::= positionals ("," keywordParam)* ("," keywordRest)?
                  | keywordParam ("," keywordParam)* ("," keywordRest)?
                  | keywordRest
-keywordRest    ::= "..." ":" identifier
-positionals    ::= param ("," param)* ("," "..." identifier)?
-                 | "..." identifier
-param          ::= "?"? identifier
-keywordParam   ::= identifier ":" "?"? identifier
-                 | ":" "?"? identifier
+keywordRest    ::= "..." ":" name
+positionals    ::= param ("," param)* ("," "..." name)?
+                 | "..." name
+param          ::= "?"? name
+keywordParam   ::= memberName ":" "?"? name
+                 | ":" "?"? name
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
-conjunct       ::= comparison | instanceTest | operand
+conjunct       ::= comparison | operand
 comparisonOp   ::= ":==:" | ":!=:" | ":<:" | ":<=:" | ":>:" | ":>=:" | ":<=>:"
-                 | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>"
+                 | "==" | "!=" | "<" | "<=" | ">" | ">=" | "<=>" | "instanceof"
 sum            ::= product (("+" | "-") product)+ | product ("*" | "/" | "%") power
                  | postfixed "**" power
 product        ::= power | product ("*" | "/" | "%") power
@@ -114,40 +117,40 @@ bitXor         ::= bitAnd ("^" bitAnd)*
 bitAnd         ::= shift ("&" shift)*
 shift          ::= operand (("<<" | ">>") operand)*
 coercion       ::= operand ("as" operand)+
-instanceTest   ::= operand "instanceof" operand
 operand        ::= prefixOp operand | postfixed | postfixed "?"
 prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
                  | newExpr
-                 | postfixed "." name
-                 | postfixed "." name "(" arguments? ")"
+                 | postfixed "." memberName
+                 | postfixed "." memberName "(" arguments? ")"
                  | postfixed "[" key "]"
                  | postfixed "[" key? (".." | "..!") key "]"
                  | postfixed "[" key (".." | "..!") "]"
                  | postfixed "(" arguments? ")"
-newExpr        ::= "new" (variable | namespaceRef | "(" expression ")")
+newExpr        ::= "new" (name | namespaceRef | "(" expression ")")
                    "(" arguments? ")"
-primary        ::= variable | namespaceRef | literal | template
+primary        ::= name | namespaceRef | literal | template
                  | "(" expression ")" | block
-                 | "breaker" identifier | "this" | sideRef | superRef
+                 | "breaker" name | "this" | sideRef | superRef
 template       ::= "`" (templateText | templateHole)* "`"
                  | ticks ("$" "$"+)? lineBreak templateLine* indentation "-"? ticks
 templateHole   ::= marker identifier? "{" (expression | "?" operand)
                    ("," keywordArg)* "}"
 docComment     ::= dashes lineBreak docLine* indentation dashes
 block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
-variable       ::= identifier | "#" "ident" "(" string ")"
-namespaceRef   ::= variable "." name
-sideRef        ::= "class" "." name ("(" arguments? ")")?
+name           ::= identifier | identForm
+identForm      ::= "#" "ident" "(" string ")"
+namespaceRef   ::= name "." memberName
+sideRef        ::= "class" "." memberName ("(" arguments? ")")?
 superRef       ::= "super" "(" arguments? ")"
-                 | "super" "." name ("(" arguments? ")")?
+                 | "super" "." memberName ("(" arguments? ")")?
 key            ::= expression
-name           ::= identifier | string
+memberName     ::= identifier | string
 arguments      ::= argument ("," argument)* ("," keywordArg)*
                  | keywordArg ("," keywordArg)*
 argument       ::= expression | spread | "?" operand
-keywordArg     ::= identifier ":" (expression | "?" operand)
-                 | ":" "?"? identifier
+keywordArg     ::= memberName ":" (expression | "?" operand)
+                 | ":" "?"? name
                  | "..." ":" expression
 
 part           ::= "(" expression ")"
@@ -187,17 +190,16 @@ conditional there needs parentheses; it is in a position which
 ?[]` a
 `postfixed "[" key "]"` calls is as that section states. In a slice form,
 each `key` ends at the `..`, `..!`, or `]` after it; `..` and `..!` are
-each one token, and a number does not take a `.` which another `.`
-directly follows (see [the slice
+each one token, and a number takes a `.` only where a digit directly
+follows it (see [the slice
 forms](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)).
 A `comparison` has one
 [comparison operator](./operators.md#comparison-operators), and none follows its
 second
 `operand` (but a [boolean operator](./operators.md#boolean-operators) may,
 making the
-comparison a `conjunct`). An `instanceTest` has one `instanceof`, and,
-as for a `comparison`, no operator but a boolean one follows its second
-`operand`. A `logical` has at least one `&&` or `||`, `&&`
+comparison a `conjunct`); `instanceof` is one of the comparison
+operators. A `logical` has at least one `&&` or `||`, `&&`
 binding tighter, each joining from the left; `&&` and `||` are each one
 token. Each `comparisonOp` and `prefixOp` is one token, and a `!`
 directly followed by `=` is the `comparisonOp` `!=`. A `sum` has at least
@@ -212,14 +214,12 @@ each level joining from the left; `<<`, `>>`, `&`, `^`, and `|` are each
 one token, the longest that matches (`&&` and `||` before `&` and `|`,
 `<<` before `<=` and `<`, `>>` before `>=` and `>`, and a `compoundOp`
 before the operator it begins with). A `coercion` has at
-least one `as`, each joining from the left. A `coercion` and an
-`instanceTest` are the [class-operand
-cluster](./operators.md#operator-clusters)'s forms; `as` and `instanceof`
-are reserved words, and no `operand`. A `+` or `-` directly
+least one `as`, each joining from the left. `as` and `instanceof` are
+reserved words, and no `operand`. A `+` or `-` directly
 after the end of an `operand`
-is the binary operator; otherwise, directly before a digit, a `.` and a
-digit, or the word `infinity` or `nan`, it is the sign of a number, part of
-its token, and not a `prefixOp`. A `key` ends at the `]`
+is the binary operator; otherwise, directly before a digit or the word
+`infinity` or `nan`, it is the sign of a number, part of its token, and not
+a `prefixOp`. A `key` ends at the `]`
 after it, and each `argument` at the `,` or the `)` after it. Here `recordKey`,
 `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so is `record`, made of the
@@ -235,8 +235,8 @@ A `template` is one form, its text read character by character as
 [templates](./templates.md#templates) states, not as tokens: a `templateText` is
 a run of
 characters other than a `$` which begins a `templateHole` (one before a
-`{`, or before an `identifier` and a `{`), with `$$` standing for one `$` (but
-see `marker`),
+`{`, or before an `identifier` and a `{`, the hole's directive), with `$$`
+standing for one `$` (but see `marker`),
 and other than a backtick, a line break, and a control character other
 than tab; a `marker` is `$`, or a multi-line template's declared hole
 marker (its run of `$` after the opening `ticks`), with which `$$` stands
@@ -245,7 +245,10 @@ or more backticks, the opening and closing runs being of one length, the
 opening run (and its marker) ending its line; a
 `templateLine` is a content line, of `templateText` and `templateHole`s,
 with its line break; and `indentation` is spaces and tabs. In a
-`templateHole`, a line break is whitespace.
+`templateHole`, a line break is whitespace. A directive is a plain
+`identifier`, not a `name` or a `memberName`: it is one of a fixed set of
+words, read character by character with the template's text, where a
+`#` or a `"` after a `$` is literal text.
 
 A `docComment` is one token, read character by character as
 [doc comments](./doc-comments.md#doc-comments) states: `dashes` is a run of
@@ -268,14 +271,17 @@ whitespace. An `import` comes only at the top of a program: first in a
 `topLevelProgram`, or first in a block without braces, as `flan` runs one
 (see [imports](./imports.md#imports)), never in a `block`; `import` is a
 reserved word. In a
-`binding`, the `identifier` after the `:`, or the only one, is the name
-bound, which is not a reserved word; so is a namespace import's
-`identifier`, the namespace's name. A `namespaceRef` is a `variable` which
-names a namespace import (one no declaration in a scope inside the
-program's hides), and such a `variable` is only ever the start of a
-`namespaceRef`: its `.` and `name` are part of the reference, and not a
-`postfixed` form. A `source`'s `identifier`s and its `:` are written with
+`binding`, the `name` is the name bound, and the `memberName` before it,
+or with none the `name`'s text, is the key of the source's binding; a
+namespace import's `name` is the namespace's name. A `namespaceRef` is a
+`name` which names a namespace import (one no declaration in a scope inside
+the program's hides), and such a `name` is only ever the start of a
+`namespaceRef`: its `.` and `memberName` are part of the reference, and not
+a `postfixed` form. A `source`'s `identifier`s and its `:` are written with
 nothing between them, so that a `source` with no path ends at its `:`. A
+`source` names a scheme and a module, not anything in scope, and is
+written as three tokens with nothing between them, so its `identifier`s are
+plain ones, with no `identForm` or `string` in their place. A
 `block`'s last statement may omit its `;`. Whether a `{`
 begins a `block` or a `record` is as the [blocks](./blocks.md#blocks) section
 states,
@@ -285,38 +291,34 @@ except in the [keyword forms](./blocks.md#keyword-forms) (an `ifExpr`, a
 `{`s, a `functionExpr`'s `=>`, and an `else` are on the line of what comes
 before them. Each keyword form (those four, a `namedBreak`, and a
 `loopCall`) is a whole `expression`, not an `operand`: in parentheses, it is
-a `primary`. A `break` followed by an `identifier` that names a
+a `primary`. A `break` followed by a `name` that names a
 `namedBlock` around it (its `block`, or one further out, a `functionExpr`
 in between included) is a `namedBreak`, and otherwise a `loopCall`. No
 variable has the name of a `namedBlock` where both are in scope, so the
 reading is never in doubt. The `expression` of a
-`namedBreak` follows its `identifier` directly, and a `loopCall`'s follows
+`namedBreak` follows its `name` directly, and a `loopCall`'s follows
 the word directly (so `break k (x)` and `break k -1` give a value to the
 block `k`); a line break that ends a statement, or a `;`, `}`, `)`, `]`,
 `,`, or `:` there, ends the form with none. The word `void`
 there is an ordinary `expression`, which produces `void` (an error as a
-value, unless marked with `?`). The `identifier` after `block`, a
-`namedBreak`'s `break`, or `breaker` is not a reserved word. A `loopCall`
+value, unless marked with `?`). A `loopCall`
 that is a `break` or `continue` is inside a `whileExpr`'s condition or
 block (a `functionExpr` in between included), one that is a `return` is
-inside a `functionExpr`'s body, and `continue` has no `expression`. A
-`functionExpr`'s
-`identifier`s (its name, parameters, and keywords) are not reserved words,
-no two of its parameters bind the same name (a `keywordRest` included), no
-two `keywordParam`s have the same keyword (the first `identifier`, or the only
-one in the
-shorthand), and its optional parameters (each a `param` with a `?`) come
+inside a `functionExpr`'s body, and `continue` has no `expression`. No two of a
+`functionExpr`'s parameters bind the same name (a `keywordRest` included),
+no two of its `keywordParam`s have the same keyword (the `memberName`, or
+the `name` in the shorthand), and its optional parameters (each a `param` with a `?`) come
 after its required ones; the same goes for a
 `functionStmt`, which is a statement that is a named `functionExpr` and
 nothing else (with nothing after it in the statement, and not in
 parentheses), and is that rather than an `expression`; and likewise a
 `classStmt`, a statement that is a named `classExpr` and nothing else.
-A `variable` which is an `identifier` is not the word `const`, `let`, `if`,
-`else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return`,
-`try`, `catch`, `finally`, `throw`, `new`, `class`, `final`, `public`,
-`static`, `this`, `extends`, or `super`, nor a
-word the value syntax reserves, in an expression and as a `declaration`'s
-name alike. A `primary` which is `this` is in a `classStmt`'s
+Every position that declares a name or refers to one by itself takes a
+`name`, and every position that names a method or a keyword takes a
+`memberName`; no position takes a bare `identifier` in their place, but a
+`source` and a `templateHole`'s directive (see each). A `name` which is an
+`identifier` is not a [reserved word](#reserved-words), wherever it is.
+A `primary` which is `this` is in a `classStmt`'s
 `constructor`, `public`, or `fn` member, or in any `static` member (a
 `functionExpr` in between included), and nowhere else; so is a `superRef`,
 whose `classStmt` has an `extends` (which of its code may make which
@@ -326,20 +328,24 @@ A `static block`
 member has no `return` in it (but in a `functionExpr` in it). A `sideRef`
 is in a `classStmt`'s body, and a statement which begins with one is an expression
 statement, not a `classStmt`; it is the getter call or, with arguments,
-the method call that `postfixed "." name` (`"(" arguments? ")"`) is, and
-no `=` follows it. Which of the class's code it may be in, and what its
-`name` may reach (a method of the class object, or a static variable or
+the method call that `postfixed "." memberName` (`"(" arguments? ")"`)
+is, and no `=` follows it. Which of the class's code it may be in, and what
+its `memberName` may reach (a method of the class object, or a static variable or
 static helper function, of the nearest `classStmt` around it), are among
 the rules checked of the parsed `classStmt`. A `classStmt` stands where a `functionStmt`
 may; its `member`s are each on a line of their own or ended by a `;`
-(their line breaks end them as a statement's do), at most one is a
+(their line breaks end them as a statement's do, a member whose body is a
+`block` included, so a `member` after a `}` on the same line, with no `;`,
+is a syntax error), at most one is a
 `constructor`, and a `constructor` member is the word `constructor`
 directly followed by its `(`, which is not otherwise a reserved word. The
 rules of [classes](./classes.md) beyond these are checked of the parsed
 `classStmt`. A `tryExpr` has a `catch`, a `finally`, or both. In a
 `throwExpr`'s braced form, the `keywordArg`s are `cause` and `stack`, each at
 most once, and no keyword spread.
-In the other form of a `variable`, the `ident` directly follows the `#`.
-A `statement` which begins with a `variable` followed by an `=` or a
+In an `identForm`, the `ident` directly follows the `#`, and the
+`string`'s text is the name, which may be any text, a reserved word
+included.
+A `statement` which begins with a `name` followed by an `=` or a
 `compoundOp` is an `assignment`; an `=` or a `compoundOp` anywhere else is
 a syntax error. A `compoundOp` is one token.

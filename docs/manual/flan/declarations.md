@@ -18,9 +18,9 @@ among
 arguments, and so on) is a syntax error, and so is a declaration given where
 one expression is wanted.
 
-* **The name** is an identifier (not a string), and not a
-  [reserved word](./grammar.md#reserved-words), which names no variable. Or
-  it is written
+* **The name** is a [`name`](./grammar.md#productions), as everywhere a
+  name is declared: an identifier (not a string), and not a
+  [reserved word](./grammar.md#reserved-words), which names no variable; or
   [<code>#ident("<i>name</i>")</code>](./expressions.md#expressions), which
   declares any name at all, those included: `const #ident("a b") = 1` and
   `const #ident("void") = 2`, each then referred to by the same form.

@@ -34,7 +34,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 "array"
 5
 3
-1.
+1.0
 "float"
 --
 

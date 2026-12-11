@@ -68,14 +68,14 @@ exit 2
 $ fvi '[...it,]' < null.fval
 --
 stderr:
-program:1:8: Unexpected token `]`; expected a value.
+program:1:7: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi '{ ...it, }' < null.fval
 --
 stderr:
-program:1:10: Unexpected token `}`; expected a record key.
+program:1:8: Trailing comma not allowed.
 --
 exit 2
 

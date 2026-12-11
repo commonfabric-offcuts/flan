@@ -3,7 +3,7 @@
 # and pickles, each equal as the inter-type equality has it, parts and
 # all, whatever their lengths, keys, or tags. So a `float` inside compares
 # as the inter-type comparisons compare it: `[nan]` is equal to `[nan]`, and
-# `[-0.]` is not equal to `[0.]`. Each line is one pair, as
+# `[-0.0]` is not equal to `[0.0]`. Each line is one pair, as
 # `[a == b, a != b, b == a, b != a]`.
 #
 # Style departure: lines of the program files run past 80 columns: each is a
@@ -22,7 +22,7 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix =="(["a", [true, null]], ["a", [false, null]]), intrinsics."infix !="(["a", [true, null]], ["a", [false, null]]), intrinsics."infix =="(["a", [false, null]], ["a", [true, null]]), intrinsics."infix !="(["a", [false, null]], ["a", [true, null]])]
 [intrinsics."infix =="([nan], [nan]), intrinsics."infix !="([nan], [nan]), intrinsics."infix =="([nan], [nan]), intrinsics."infix !="([nan], [nan])]
 [intrinsics."infix =="([1, nan], [1, nan]), intrinsics."infix !="([1, nan], [1, nan]), intrinsics."infix =="([1, nan], [1, nan]), intrinsics."infix !="([1, nan], [1, nan])]
-[intrinsics."infix =="([-0.], [0.]), intrinsics."infix !="([-0.], [0.]), intrinsics."infix =="([0.], [-0.]), intrinsics."infix !="([0.], [-0.])]
+[intrinsics."infix =="([-0.0], [0.0]), intrinsics."infix !="([-0.0], [0.0]), intrinsics."infix =="([0.0], [-0.0]), intrinsics."infix !="([0.0], [-0.0])]
 [intrinsics."infix =="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix !="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix =="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix !="([1.5, [2.5]], [1.5, [2.5]])]
 const a = [nan]
 const b = [1, [2]]
@@ -81,7 +81,7 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } })]
 [intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [3] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [3] } }), intrinsics."infix =="({ a: 1, b: { c: [3] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [3] } }, { a: 1, b: { c: [2] } })]
 [intrinsics."infix =="({ a: nan }, { a: nan }), intrinsics."infix !="({ a: nan }, { a: nan }), intrinsics."infix =="({ a: nan }, { a: nan }), intrinsics."infix !="({ a: nan }, { a: nan })]
-[intrinsics."infix =="({ a: -0. }, { a: 0. }), intrinsics."infix !="({ a: -0. }, { a: 0. }), intrinsics."infix =="({ a: 0. }, { a: -0. }), intrinsics."infix !="({ a: 0. }, { a: -0. })]
+[intrinsics."infix =="({ a: -0.0 }, { a: 0.0 }), intrinsics."infix !="({ a: -0.0 }, { a: 0.0 }), intrinsics."infix =="({ a: 0.0 }, { a: -0.0 }), intrinsics."infix !="({ a: 0.0 }, { a: -0.0 })]
 [intrinsics."infix =="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix !="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix =="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix !="({ "a b": 1 }, { "a b": 1 })]
 --
 
@@ -148,6 +148,6 @@ false
 # inside an array.
 #
 
-$ fvi --no-read --write-format=compact '[[nan] :==: [nan], [nan] == [nan], [-0.] :==: [0.], [-0.] == [0.]]'
+$ fvi --no-read --write-format=compact '[[nan] :==: [nan], [nan] == [nan], [-0.0] :==: [0.0], [-0.0] == [0.0]]'
 [true,true,false,false]
 --

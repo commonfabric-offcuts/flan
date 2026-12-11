@@ -140,16 +140,16 @@ describe('StatementTokenizer', () => {
 
   test('reads a sign directly before a number as part of the number, in either mode', () => {
     for (const lineMode of [true, false]) {
-      expect(tokensOf('-1,+1,-1.5,+.5,-0x1f,+1e+3,-infinity,+nan', lineMode))
+      expect(tokensOf('-1,+1,-1.5,+0.5,-0x1f,+1e+3,-infinity,+nan', lineMode))
         .toStrictEqual([
           'number:-1@0', 'punctuation:,@2', 'number:+1@3', 'punctuation:,@5',
-          'number:-1.5@6', 'punctuation:,@10', 'number:+.5@11',
-          'punctuation:,@14', 'number:-0x1f@15', 'punctuation:,@20',
-          'number:+1e+3@21', 'punctuation:,@26', 'number:-infinity@27',
-          'punctuation:,@36', 'number:+nan@37', 'end:@41'
+          'number:-1.5@6', 'punctuation:,@10', 'number:+0.5@11',
+          'punctuation:,@15', 'number:-0x1f@16', 'punctuation:,@21',
+          'number:+1e+3@22', 'punctuation:,@27', 'number:-infinity@28',
+          'punctuation:,@37', 'number:+nan@38', 'end:@42'
         ]);
       expect(tokensOf('-infinity.x', lineMode)).toStrictEqual([
-        'number:-infinity.x@0', 'end:@11'
+        'number:-infinity@0', 'punctuation:.@9', 'word:x@10', 'end:@11'
       ]);
     }
   });
@@ -182,14 +182,15 @@ describe('StatementTokenizer', () => {
 
   test('reads any other sign as a token of its own, in either mode', () => {
     for (const lineMode of [true, false]) {
-      expect(tokensOf('-x +x - 1 + 1 -(1) --1 +-1 -.x', lineMode))
+      expect(tokensOf('-x +x - 1 + 1 -(1) --1 +-1 -.x -.5', lineMode))
         .toStrictEqual([
           'punctuation:-@0', 'word:x@1', 'punctuation:+@3', 'word:x@4',
           'punctuation:-@6', 'number:1@8', 'punctuation:+@10', 'number:1@12',
           'punctuation:-@14', 'punctuation:(@15', 'number:1@16',
           'punctuation:)@17', 'punctuation:-@19', 'number:-1@20',
           'punctuation:+@23', 'number:-1@24', 'punctuation:-@27',
-          'punctuation:.@28', 'word:x@29', 'end:@30'
+          'punctuation:.@28', 'word:x@29', 'punctuation:-@31',
+          'punctuation:.@32', 'number:5@33', 'end:@34'
         ]);
       expect(tokensOf('-infinityx -nan_ -i -n -_1 -"a" -@s -', lineMode))
         .toStrictEqual([
@@ -221,8 +222,8 @@ describe('StatementTokenizer', () => {
     expect(tokensOf('......')).toStrictEqual(
       ['punctuation:...@0', 'punctuation:...@3', 'end:@6']);
     expect(tokensOf('....5 ...5 .5')).toStrictEqual([
-      'punctuation:...@0', 'number:.5@3', 'punctuation:...@6', 'number:5@9',
-      'number:.5@11', 'end:@13'
+      'punctuation:...@0', 'punctuation:.@3', 'number:5@4', 'punctuation:...@6',
+      'number:5@9', 'punctuation:.@11', 'number:5@12', 'end:@13'
     ]);
     expect(tokensOf('1... @a...b')).toStrictEqual([
       'number:1@0', 'punctuation:...@1', 'symbol:@a@5', 'punctuation:...@7',
@@ -248,8 +249,10 @@ describe('StatementTokenizer', () => {
       ['number:1.5@0', 'punctuation:..@3', 'number:2.5@5', 'end:@8']);
     expect(tokensOf('1...2')).toStrictEqual(
       ['number:1@0', 'punctuation:...@1', 'number:2@4', 'end:@5']);
-    expect(tokensOf('1. .5')).toStrictEqual(
-      ['number:1.@0', 'number:.5@3', 'end:@5']);
+    expect(tokensOf('1. .5')).toStrictEqual([
+      'number:1@0', 'punctuation:.@1', 'punctuation:.@3', 'number:5@4',
+      'end:@5'
+    ]);
   });
 
   test('turns line mode off at an opening delimiter, peeking too', () => {

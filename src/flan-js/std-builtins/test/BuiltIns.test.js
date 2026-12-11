@@ -1,11 +1,14 @@
-import { FabricFunction, IotaFactory } from '@this/data-model';
+import { FabricClass, FabricFunction, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
+import {
+  ImportSources, StandardImports, Vat, VatMaker
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { BuiltIns } from '@this/std-builtins';
 import {
-  FabricBreaker, FabricFileSystem, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream, FabricTerminal, FabricVats
+  FabricBreaker, FabricError, FabricErrors, FabricFileSystem,
+  FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
+  FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 
@@ -35,6 +38,47 @@ const newVat = () =>
   new Vat(StandardImports.of({ stdout: QUIET_SINK, stderr: QUIET_SINK }));
 
 describe('BuiltIns', () => {
+  test('every built-in object\'s number is its own, above the system-made range', () => {
+    // Make every built-in object and class there is, and every built-in
+    // class's metaclass: each `iota` of one is made by
+    // `IotaFactory.builtIn()`, which refuses a number of two of them, and one
+    // in the system-made range.
+    BuiltIns.makeHostObjects({
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE, exit: true
+    });
+    BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, VatMaker.STANDARD);
+    expect(FabricTty.RECORD.size).toBeGreaterThan(0);
+    expect(FabricErrors.RECORD.size).toBeGreaterThan(0);
+    expect(FabricIntrinsics.INSTANCE.withOverrides({})).toBeDefined();
+
+    const classes = [
+      FabricClass.ANY, FabricClass.VALUE, FabricClass.OBJECT, FabricClass.CLASS,
+      ...FabricClass.TYPE_CLASSES,
+      FabricBreaker.CLASS, FabricError.CLASS, FabricFileSystem.CLASS,
+      FabricFunction.CLASS, FabricInputStream.CLASS, FabricIntrinsics.CLASS,
+      FabricOutputStream.CLASS, FabricTerminal.CLASS, FabricVat.CLASS,
+      FabricVats.CLASS
+    ];
+
+    for (const cls of classes) {
+      expect(cls.metaclass.iota.sequence).toBeLessThan(0n);
+    }
+
+    const numbers = [...IotaFactory.builtIns.keys()];
+
+    for (const n of numbers) {
+      expect(n).toBeLessThan(0n);
+      expect(n).toBeGreaterThan(IotaFactory.SYSTEM_FIRST);
+    }
+
+    // As the implementation notes number them: `-1` down to `-71`, but for
+    // `-16`, which is no longer used. (Other tests in the same run may make
+    // classes of their own, with numbers of their own.)
+    for (let n = -1n; n >= -71n; n--) {
+      expect(numbers.includes(n)).toBe(n !== -16n);
+    }
+  });
+
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
       'iota', 'stdout', 'stderr', 'stdin', 'fileSystem', 'exit', 'terminal',

@@ -322,7 +322,8 @@ These rules are provisional, as errors as values are new.
   (`[1, 2]`). One which does not has an entry per line.
 * **Entries are in key order** where order carries no meaning, as a record
   is written out; one entry per line may line up its values in a column.
-* **No trailing comma:** it is a syntax error.
+* **No trailing comma:** it is a syntax error, in every list (``Cannot end
+  a list with `,`.``).
 
 ```
 $ flan --eval 'const r = { a: 1, b: 2 }

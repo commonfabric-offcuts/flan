@@ -1,49 +1,72 @@
 `flan` and `fvi`: Fabric Value tools
 ====================================
 
+**This project is an experimental work in progress, not meant for production
+use.** Its syntax, semantics, and interfaces change freely from one version to
+the next.
+
 The Fabric Value tools implement reading, writing, access, and modification of
-`FabricValue` data. They come both as a library called `flan` and as a
-CLI tool called `fvi` ("Fabric Value Inspector"). `fvi` is notionally like `jq`
-but for `FabricValue`, though the modification syntax is not particularly
-related.
+`FabricValue` data. They come as a library called `flan`, as a CLI tool called
+`fvi` ("Fabric Value Inspector"), and as a CLI tool called `flan`, which runs
+programs in the language Flan. `fvi` is notionally like `jq` but for
+`FabricValue`.
 
 A `FabricValue` covers everything representable in JSON, a set of additional
 types to cover further territory available in JavaScript (such as `undefined`,
 symbols, byte arrays, and arbitrary-precision integers), a "quant" type for
-a number with a unit, and a general "pickle" type for type-tagged data. It has its own text syntax, the Fabric
-Value syntax (FVAL, files `.fval`), which resembles JSON and JavaScript where
-that is convenient and deliberately diverges where it isn't. The syntax, the
-canonical output forms, and the language, Flan, are all specified
-in the [manual](./docs/manual).
+a number with a unit, and a general "pickle" type for type-tagged data. It has
+its own text syntax, the Fabric Value syntax (FVAL, files `.fval`), which
+resembles JSON and JavaScript where that is convenient and deliberately
+diverges where it isn't. The syntax, the canonical output forms, and the
+language, Flan, are all specified in the [manual](./docs/manual).
 
-The reference implementation is pure JavaScript (ECMAScript 2026). The project
-also has the start of an implementation in Rust. The project can be built as
-both a standalone CLI and in library form for POSIX, WASM, and browser
-environments. (See the `README.md` files in the `src` subdirectories for more
-detail.)
+The reference implementation is pure JavaScript (ECMAScript 2026). It provides
+the library, which runs on Node and in a browser, and the `fvi` and `flan` CLI
+tools, which can also be built as a standalone binary. The project also has the
+start of an implementation in Rust. The aim is for that implementation to
+provide the library as a Rust crate and as a WASM component, `fvi` as a native
+binary and as a WASI build, and, through JavaScript bindings over the WASM
+component, the library and `fvi` again for Node and the browser, with every
+implementation passing the same conformance suite. (See the `README.md` files
+in the `src` subdirectories for more detail.)
 
 ## A taste
 
-`fvi` reads values and writes them back in canonical form, by default "simple
-indented" and optionally compact:
+`flan` runs a program, and writes the value it produces in canonical form:
 
 ```
-$ fvi <<<'#Donut@2 { filled: false, coated: true, id: 0x2a }'
+$ flan --eval '#Donut@2 { filled: false, coated: true, id: 0x2a }'
 #Donut@2 {
   coated: true,
   filled: false,
   id: 42
 }
 
-$ fvi --write-format=compact <<<'[ 1, "x", null, hole * 2, #0x[01ab] ]'
-[1,"x",null,hole*2,#0x[01ab]]
+$ flan --eval 'fn square(x) => x * x
+=> [1, 2, 3].map(fn (i, x) => square(x))'
+[
+  1,
+  4,
+  9
+]
 ```
 
-An expression argument picks out part of each value:
+Classes define their own methods and operators:
 
 ```
-$ fvi 'it.payload[@coated]' <<<'#Donut@2 { filled: false, coated: true }'
-true
+$ flan --eval 'class Point {
+  const x; const y
+  constructor(x, y) {}
+  public "op +"(p) => new Point(x + p.x, y + p.y)
+  public "get x"() => x
+  public "get y"() => y
+}
+const p = new Point(1, 2) + new Point(10, 20)
+=> [p.x, p.y]'
+[
+  11,
+  22
+]
 ```
 
 ## Where to look

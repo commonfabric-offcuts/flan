@@ -9,7 +9,7 @@ value-1.json:
 $ fvi --read-format=json < value-1.json
 {
   a: [
-    1.,
+    1.0,
     2.5,
     "xé"
   ],
@@ -42,7 +42,7 @@ numbers.json:
 --
 
 $ fvi --read-format=json --write-format=compact < numbers.json
-[0.,-0.,1.,-1.,12345678901234567000.,0.5,1000.,1e-7,0.]
+[0.0,-0.0,1.0,-1.0,12345678901234567000.0,0.5,1000.0,1e-7,0.0]
 --
 
 $ fvi --read-format=json --write-format=compact 'it[0].type; it[4].type' \
@@ -72,7 +72,7 @@ keys.json:
 --
 
 $ fvi --read-format=json --write-format=compact < keys.json
-{"":4.,"/x":3.,a:2.,"a b":5.,z:1.}
+{"":4.0,"/x":3.0,a:2.0,"a b":5.0,z:1.0}
 --
 
 #
@@ -86,10 +86,10 @@ series.json:
 --
 
 $ fvi --read-format=json --write-format=compact < series.json
-1.
+1.0
 "a"
-[2.]
-{b:3.}
+[2.0]
+{b:3.0}
 null
 --
 
@@ -111,7 +111,7 @@ spaced.json:
 --
 
 $ fvi --read-format=json:whole-file --write-format=compact < spaced.json
-[1.,2.]
+[1.0,2.0]
 --
 
 #
@@ -119,6 +119,6 @@ $ fvi --read-format=json:whole-file --write-format=compact < spaced.json
 #
 
 $ fvi --read-format=json --write-format=compact --read-value='{"a": [1]}' --read-value='"s"'
-{a:[1.]}
+{a:[1.0]}
 "s"
 --

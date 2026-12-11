@@ -418,7 +418,7 @@ $ fvi --read-format=fvj1 <<<'fvj1:{"/Donut@2":{"coated":true,"filled":false}}'
 }
 
 $ fvi --read-format=fvj1 --write-format=compact <<<'fvj1:[1,{"/hole":2},{"/BigInt@1":"AQ"}]'
-[1.,hole*2,1]
+[1.0,hole*2,1]
 ```
 
 A syntax error in FVJ1 input is reported the same way as any other, with its
@@ -436,14 +436,14 @@ float; nothing JSON cannot carry is invented.
 $ fvi --read-format=json <<<'{"a": [1, 2.5], "b": null}'
 {
   a: [
-    1.,
+    1.0,
     2.5
   ],
   b: null
 }
 
 $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
-[1.,2.]
+[1.0,2.0]
 ```
 
 ## Expressions
@@ -462,7 +462,7 @@ produced (an expression which produces `void` emits nothing), and a
 [declaration](../flan/declarations.md#const-declarations) or an
 [assignment](../flan/declarations.md#let-declarations-and-assignments) emits
 nothing. The program is a function of the value read, its parameter `it`,
-and `fvi` calls it afresh for each value read, so a declaration is
+and runs afresh for each value read, so a declaration is
 evaluated once per value and nothing it binds (a `let`'s variable
 included) carries over to the next. A top-level program has no result of
 its own, so a `=>` statement, which ends a
@@ -471,8 +471,24 @@ Expressions are evaluated in an environment of variable bindings. The
 [global environment](../runtime/README.md#the-global-environment) binds
 none; the program's parameter is `it`, the value that was read (not bound
 with `--no-read`, where the program has no such parameter; see
-[Reading nothing](#reading-nothing)). One run of `fvi` is one
-[vat](../runtime/README.md#vats), whatever it reads.
+[Reading nothing](#reading-nothing)). One run of `fvi` runs the program
+in one [vat](../runtime/README.md#vats), whatever it reads.
+
+That vat is the program's own, made from it as a
+[top-level program](../runtime/vats.md#top-level-programs) (as
+`flanCode.parse(text, form: @topLevel, item: @it)` makes one, `item` left
+out with `--no-read`), with the capabilities listed below. `fvi` calls the
+vat's `init` once, before reading any input, then, for each value read,
+`run` with the value, and `run` with nothing until it gives `void`,
+writing each result it gives. With `--no-read`, `fvi` calls `run` with
+nothing until it gives `void`. A run gives its results a statement at a
+time: the results a statement emits are written once it is done, so what
+it writes directly (to `stdout`, say) after it calls the emit function
+(`#ident("emit result")`) comes out before the result that call emitted.
+An expression statement's own result is emitted as it ends, so only such a
+call shows this. The exit status and the text and location of an error are
+as for a program run directly: an error in the program, or its
+`exit.break(...)`, ends its vat, and `fvi` ends as it says.
 
 Every program has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports
@@ -491,7 +507,8 @@ The program [imports](../flan/imports.md#imports), before its other
 statements, what else it uses, from every
 [import source](../runtime/imports.md) `fvi` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (the function `iota`, the
-streams `stdout` and `stderr`, the
+streams `stdin`, `stdout`, and `stderr`, the
+[file system](../runtime/file-system.md) `fileSystem`, the
 [exit breaker](../runtime/breaker.md#the-exit-breaker) `exit`, and the
 [terminal object](../runtime/terminal.md) `terminal`, which reaches the
 controlling terminal) and the run's [`args`, `argv`, and
@@ -501,6 +518,18 @@ names it, then every argument exactly as given), and `args` the arguments
 after the expression, translated per `--arg-format`. An import of a source
 or a name which is not there is a usage error, located at the import and
 found before any input is read, as an unbound variable is.
+
+The program reads stdin through `stdin`, an
+[input stream](../runtime/streams.md#input-streams), as a program run by
+[`flan`](../flan-cmd/README.md) does, where `fvi` does not read stdin
+itself: with `--no-read`, `--read-value`, or `--read-from` naming only
+files. Where `fvi` reads its input from stdin, `stdin` is at its end from
+the start. Before each read of `stdin`, `fvi` writes out what output it
+has held back, so that a prompt the program writes comes out before the
+program waits for input. The program opens files through `fileSystem`, the
+[file system](../runtime/file-system.md), as a program run by `flan` does,
+and `fvi` closes the files still open when the program ends, however it
+ends.
 
 A variable in the program which is not `it`, and which no declaration before
 it in the list declares (nor import binds, the prelude's included, if the
@@ -677,7 +706,7 @@ $ fvi --write-format=indent=4 <<<'{ a: [1, 2] }'
     ]
 }
 
-$ fvi --write-format=json:indent=1 <<<'{ a: [1., "x"] }'
+$ fvi --write-format=json:indent=1 <<<'{ a: [1.0, "x"] }'
 {
  "a": [
   1,
@@ -740,7 +769,7 @@ form: `fvj1:` and compact JSON with keys in code point order.
 $ fvi --write-format=fvj1 <<<'#Donut@2 { filled: false, coated: true }'
 fvj1:{"/Donut@2":{"coated":true,"filled":false}}
 
-$ fvi --write-format=fvj1 <<<'[1, 2., #0x[01], undefined]'
+$ fvi --write-format=fvj1 <<<'[1, 2.0, #0x[01], undefined]'
 fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
 ```
 
@@ -759,7 +788,7 @@ runtime error, reported like an access error and stopping the run: death
 before confusion.
 
 ```
-$ fvi --write-format=json <<<'{ a: 1., b: [true, "x"] }'
+$ fvi --write-format=json <<<'{ a: 1.0, b: [true, "x"] }'
 {
   "a": 1,
   "b": [

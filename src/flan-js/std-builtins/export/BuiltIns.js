@@ -1,4 +1,4 @@
-import { FabricFunction, FabricIota } from '@this/data-model';
+import { FabricFunction, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import {
   FabricBreaker, FabricFileSystem, FabricInputStream, FabricOutputStream,
@@ -9,7 +9,7 @@ import {
 
 /** @typedef {import('@this/std-core').FileOpener} FileOpener */
 /** @typedef {import('@this/std-core').ByteSource} ByteSource */
-/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/std-core').PrintSink} PrintSink */
 /** @typedef {import('@this/std-core').TerminalFacility} TerminalFacility */
 /** @typedef {import('@this/std-core').VatFacility} VatFacility */
@@ -275,7 +275,7 @@ export class BuiltIns {
       }
 
       const value =
-        make(iotaFactory, new FabricIota(sequence, name), facilities);
+        make(iotaFactory, IotaFactory.builtIn(sequence, name), facilities);
 
       if (value !== null) {
         result.set(name, value);

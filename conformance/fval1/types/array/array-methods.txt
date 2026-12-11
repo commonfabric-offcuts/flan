@@ -351,8 +351,8 @@ exit 1
 #
 # The method `with`: index-value pairs set (a later pair winning), an index
 # at or beyond the length lengthening the result with holes; exactly one
-# argument, an index alone, is a hole there. Where nothing changes, the
-# array itself.
+# argument, an index alone, sets nothing. Where nothing changes, the array
+# itself.
 #
 
 with.flan:
@@ -370,8 +370,8 @@ with.flan:
 $ fvi --no-read --write-format=compact --load-from=with.flan
 [1,@a,3,hole*2,@b]
 [1,@y]
-[hole,2]
-[1,2,hole*3]
+[1,2]
+[1,2]
 [1,2]
 [1,2]
 [hole,@m,hole]
@@ -394,6 +394,20 @@ program:1:10-11: Argument 1 of `.with()` must not be negative; got `-1`.
 exit 1
 
 $ fvi --no-read '[1].with(@a, 2)'
+--
+stderr:
+program:1:10-11: Argument 1 of `.with()` must be a value of type `int`; got `symbol`.
+--
+exit 1
+
+$ fvi --no-read '[1].with(-1)'
+--
+stderr:
+program:1:10-11: Argument 1 of `.with()` must not be negative; got `-1`.
+--
+exit 1
+
+$ fvi --no-read '[1].with(@a)'
 --
 stderr:
 program:1:10-11: Argument 1 of `.with()` must be a value of type `int`; got `symbol`.

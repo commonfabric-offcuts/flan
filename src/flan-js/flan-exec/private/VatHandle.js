@@ -160,6 +160,21 @@ export class VatHandle {
   }
 
   /**
+   * Gets the exit status the vat ended with, if it ended by its program
+   * calling `exit`.
+   *
+   * @returns {?number} The status, or `null` if the vat has not ended, or
+   *   ended some other way.
+   */
+  exitStatusElseNull() {
+    const ending = this.#ending;
+
+    return ((ending !== null) && (ending.name === 'Exited'))
+      ? /** @type {number} */ (ending.facts.status)
+      : null;
+  }
+
+  /**
    * Registers a function to call once the vat ends, or calls it now if the
    * vat has ended.
    *
@@ -235,6 +250,65 @@ export class VatHandle {
   }
 
   /**
+   * Initializes the vat for a host which runs it directly, as a tool runs a
+   * user's program: as {@link #init}, except that an error the
+   * initialization raises reaches the host as it is (see {@link
+   * #runFromHost}).
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   */
+  initFromHost(args, keywords) {
+    if (this.#ending !== null) {
+      throw this.#endedError(this.#callerIotas);
+    } else if (this.#init === null) {
+      throw FlanRuntimeError.ofProblem('VatAlreadyInitialized', {});
+    }
+
+    const init = this.#init;
+
+    this.#init = null;
+
+    try {
+      this.#main = /** @type {FabricFunction} */
+        (this.#invoke(init, args, keywords, this.#callerIotas, false, true));
+    } catch (e) {
+      if (this.#ending === null) {
+        this.#end({ name: 'VatInitFailed', facts: {} });
+      }
+
+      throw e;
+    }
+  }
+
+  /**
+   * Runs the vat for a host which runs it directly, as a tool runs a user's
+   * program and prints what it gives: as {@link #call}, except that its
+   * result is the host's to print, whatever it is (not checked as data, the
+   * host being no vat), and an error the vat's program raises reaches the
+   * host as it is (not made again in a vat), so the host reports it as it
+   * reports any of its own program's errors. A vat which ends ends as with
+   * {@link #call} ({@link #exitStatusElseNull} giving the status of an
+   * `exit`), and the error which ended it reaches the host as it is too.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
+   */
+  runFromHost(args, keywords) {
+    if (this.#ending !== null) {
+      throw this.#endedError(this.#callerIotas);
+    } else if (this.#main === null) {
+      throw FlanRuntimeError.ofProblem('VatNotInitialized', {});
+    }
+
+    return this.#invoke(
+      this.#main, args, keywords, this.#callerIotas, false, true);
+  }
+
+  /**
    * Calls a function of the vat's program, data in, and data out if asked.
    *
    * @param {FabricFunction} func The function.
@@ -245,9 +319,12 @@ export class VatHandle {
    *   identities.
    * @param {boolean} checkResult Whether the result crosses to the caller,
    *   to be checked as data.
+   * @param {boolean} [forHost] Whether the caller is a host running the vat
+   *   directly, to which an error reaches as it is (see {@link
+   *   #runFromHost}).
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  #invoke(func, args, keywords, callerIotas, checkResult) {
+  #invoke(func, args, keywords, callerIotas, checkResult, forHost = false) {
     const main = func;
 
     for (const arg of args) {
@@ -277,7 +354,7 @@ export class VatHandle {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
-      throw this.#errorFor(e, callerIotas);
+      throw this.#errorFor(e, callerIotas, forHost);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
@@ -299,9 +376,11 @@ export class VatHandle {
    * @param {*} e The error.
    * @param {IotaFactory} callerIotas The factory of the calling vat's
    *   identities.
+   * @param {boolean} forHost Whether the caller is a host, to which the
+   *   error reaches as it is, the vat ending (or not) as for any caller.
    * @returns {*} What to throw.
    */
-  #errorFor(e, callerIotas) {
+  #errorFor(e, callerIotas, forHost) {
     const vat    = /** @type {Vat} */ (this.#vat);
     const status = vat.exitStatusOf(e);
     let   ending = null;
@@ -324,7 +403,9 @@ export class VatHandle {
 
     if (ending !== null) {
       this.#end(/** @type {Ending} */ (ending));
-      return this.#endedError(callerIotas);
+      return forHost ? e : this.#endedError(callerIotas);
+    } else if (forHost) {
+      return e;
     }
 
     // An error which ends the call: as an `Error` of this vat, then made
@@ -445,8 +526,11 @@ export class VatHandle {
         }
       }
     } else if (value instanceof FabricArray) {
-      for (let i = 0; i < value.length; i++) {
-        const element = value.getElseNull(i);
+      // By item, so that a long run of holes is one step.
+      const items = value.items();
+
+      while (items.next()) {
+        const element = items.element;
         const found   =
           (element === null) ? null : VatHandle.identityInElseNull(element);
 

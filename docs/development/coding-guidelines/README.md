@@ -229,11 +229,9 @@ defaulting to the JSON or JavaScript answer.
   multiplicative, and exponentiation operators; boolean "and" and "or"),
   and operators of different clusters are not mixed without parentheses.
   The `void` wrangler `??` is a cluster by itself, and the comparison
-  operators are another, whose operators do not chain. `as` and
-  `instanceof`, whose right operands are classes, are the class-operand
-  cluster: `as` chains, and `instanceof` stands beside `as` only in
-  parentheses. A comparison or an `instanceof` may be an operand of `&&`
-  and `||` as it stands. The parser's table of binary operators gives each
+  operators are another, whose operators do not chain; `instanceof` is one
+  of them. `as` is a cluster by itself, and chains. A comparison may be an
+  operand of `&&` and `||` as it stands. The parser's table of binary operators gives each
   its cluster, and for one defined as a call of a function, the function's
   name.
 * **Prefix operators.** A prefix operator is part of an operand, not a

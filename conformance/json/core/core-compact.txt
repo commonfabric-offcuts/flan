@@ -5,7 +5,7 @@
 #
 
 value-1.fval:
-{ a: 1., b: "é\n", c: [], d: {}, e: [true, null, -0., 1e300, 1.5e-7, 0.1] }
+{ a: 1.0, b: "é\n", c: [], d: {}, e: [true, null, -0.0, 1e300, 1.5e-7, 0.1] }
 --
 
 $ fvi --write-format=json:compact < value-1.fval
@@ -21,7 +21,7 @@ $ fvi --write-format=jsonc:compact < value-1.fval
 #
 
 series.fval:
-[1., 2.] {} "x" null
+[1.0, 2.0] {} "x" null
 --
 
 $ fvi --write-format=json:compact < series.fval
@@ -36,7 +36,7 @@ null
 #
 
 int.fval:
-{ a: [1., 2] }
+{ a: [1.0, 2] }
 --
 
 $ fvi --write-format=json:compact < int.fval
@@ -51,5 +51,5 @@ exit 1
 #
 
 $ fvi --write-format=json:compact < value-1.fval | fvi --read-format=json --write-format=compact
-{a:1.,b:"é\n",c:[],d:{},e:[true,null,-0.,1e+300,1.5e-7,0.1]}
+{a:1.0,b:"é\n",c:[],d:{},e:[true,null,-0.0,1e+300,1.5e-7,0.1]}
 --

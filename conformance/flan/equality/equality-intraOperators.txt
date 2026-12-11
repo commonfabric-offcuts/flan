@@ -25,7 +25,7 @@ import { intrinsics } from core:intrinsics
 [true == true, intrinsics."infix =="(true, true), true != false, intrinsics."infix !="(true, false)]
 [#0x[01 02] == #0x[01 02], intrinsics."infix =="(#0x[01 02], #0x[01 02]), #0x[01] != #0x[02], intrinsics."infix !="(#0x[01], #0x[02])]
 [#0x[h: 01] == #0x[h: 01], intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), #0x[h: 01] != #0x[h: 02], intrinsics."infix !="(#0x[h: 01], #0x[h: 02])]
-[#quant[m: 1] == #quant[m: 1], intrinsics."infix =="(#quant[m: 1], #quant[m: 1]), #quant[m: 1.] != #quant[m: 2.], intrinsics."infix !="(#quant[m: 1.], #quant[m: 2.])]
+[#quant[m: 1] == #quant[m: 1], intrinsics."infix =="(#quant[m: 1], #quant[m: 1]), #quant[m: 1.0] != #quant[m: 2.0], intrinsics."infix !="(#quant[m: 1.0], #quant[m: 2.0])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=types.flan
@@ -48,10 +48,10 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 
 floats.flan:
 [nan == nan, nan != nan, nan :==: nan, nan :!=: nan]
-[-0. == 0., -0. != 0., -0. :==: 0., -0. :!=: 0.]
-[nan == 1., nan != 1., infinity == infinity, -infinity != infinity]
+[-0.0 == 0.0, -0.0 != 0.0, -0.0 :==: 0.0, -0.0 :!=: 0.0]
+[nan == 1.0, nan != 1.0, infinity == infinity, -infinity != infinity]
 [#quant[m: nan] == #quant[m: nan], #quant[m: nan] != #quant[m: nan], #quant[m: nan] :==: #quant[m: nan]]
-[#quant[m: -0.] == #quant[m: 0.], #quant[m: -0.] != #quant[m: 0.], #quant[m: -0.] :==: #quant[m: 0.]]
+[#quant[m: -0.0] == #quant[m: 0.0], #quant[m: -0.0] != #quant[m: 0.0], #quant[m: -0.0] :==: #quant[m: 0.0]]
 const n = nan
 [n == n, n != n]
 --
@@ -219,18 +219,18 @@ true
 # operators compare them.
 #
 
-$ fvi --no-read --write-format=compact '"before"; 1 == 1.; "after"'
+$ fvi --no-read --write-format=compact '"before"; 1 == 1.0; "after"'
 "before"
 --
 stderr:
-program:1:11-17: Cannot compare values of different types: `int`, `float`.
+program:1:11-18: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read '1. != 1'
+$ fvi --no-read '1.0 != 1'
 --
 stderr:
-program:1:1-7: Cannot compare values of different types: `float`, `int`.
+program:1:1-8: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 
@@ -255,17 +255,17 @@ program:1:1-17: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
-$ fvi --no-read '#quant[m: 1.] == #quant[s: 1.]'
+$ fvi --no-read '#quant[m: 1.0] == #quant[s: 1.0]'
 --
 stderr:
-program:1:1-30: Cannot compare quants of different units: `m`, `s`.
+program:1:1-32: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read '#quant[m: 1] != #quant[m: 1.]'
+$ fvi --no-read '#quant[m: 1] != #quant[m: 1.0]'
 --
 stderr:
-program:1:1-29: Cannot compare values of different types: `int`, `float`.
+program:1:1-30: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
@@ -273,7 +273,7 @@ $ fvi --no-read '[1] == [1, 2]'
 false
 --
 
-$ fvi --no-read '[1] != [1.]'
+$ fvi --no-read '[1] != [1.0]'
 true
 --
 
@@ -363,13 +363,13 @@ $ fvi --no-read --write-format=compact '[[1] == [1], [nan] != [nan], { a: 1 } ==
 # `int` and a `float` are still an error.
 #
 
-$ fvi --no-read --write-format=compact 'const xs = [1]; [[1, 2] == [1, 2, 3], xs == [], [] == [], [1, "x"] == [2, 5], [1] < [1, 0], { a: 1 } == { b: 1 }, #T@1(1) == #U@1(1), [nan] == [nan], [-0.] == [0.], stdout == iota]'
+$ fvi --no-read --write-format=compact 'const xs = [1]; [[1, 2] == [1, 2, 3], xs == [], [] == [], [1, "x"] == [2, 5], [1] < [1, 0], { a: 1 } == { b: 1 }, #T@1(1) == #U@1(1), [nan] == [nan], [-0.0] == [0.0], stdout == iota]'
 [false,false,true,false,true,false,false,true,false,false]
 --
 
-$ fvi --no-read '#quant[m: 1] == #quant[m: 1.]'
+$ fvi --no-read '#quant[m: 1] == #quant[m: 1.0]'
 --
 stderr:
-program:1:1-29: Cannot compare values of different types: `int`, `float`.
+program:1:1-30: Cannot compare values of different types: `int`, `float`.
 --
 exit 1

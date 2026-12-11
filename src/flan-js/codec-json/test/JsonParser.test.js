@@ -60,12 +60,12 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     ${'null'}                               | ${'null'}
     ${'true'}                               | ${'true'}
     ${'false'}                              | ${'false'}
-    ${'42'}                                 | ${'42.'}
-    ${'-0'}                                 | ${'-0.'}
+    ${'42'}                                 | ${'42.0'}
+    ${'-0'}                                 | ${'-0.0'}
     ${'0.5'}                                | ${'0.5'}
-    ${'1e3'}                                | ${'1000.'}
+    ${'1e3'}                                | ${'1000.0'}
     ${'1E-7'}                               | ${'1e-7'}
-    ${'1e-400'}                             | ${'0.'}
+    ${'1e-400'}                             | ${'0.0'}
     ${'"s"'}                                | ${'"s"'}
     ${'""'}                                 | ${'""'}
     ${'"\\"\\\\\\/\\b\\f\\n\\r\\t"'}        | ${'"\\"\\\\/\\u{8, c}\\n\\r\\t"'}
@@ -73,12 +73,12 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     ${'"\\ud83c\\udf89"'}                   | ${'"🎉"'}
     ${'"漢字 😀"'}                           | ${'"漢字 😀"'}
     ${'[]'}                                 | ${'[]'}
-    ${'[1, [2, []], "x"]'}                  | ${'[1., [2., []], "x"]'}
+    ${'[1, [2, []], "x"]'}                  | ${'[1.0, [2.0, []], "x"]'}
     ${'{}'}                                 | ${'{}'}
-    ${'{"a": 1, "b": {"c": null}}'}         | ${'{ a: 1., b: { c: null } }'}
-    ${'{"b": 1, "a": 2}'}                   | ${'{ a: 2., b: 1. }'}
-    ${'{"/x": 1, "": 2, "a b": 3}'}         | ${'{ "/x": 1., "": 2., "a b": 3. }'}
-    ${' \t\r\n[ 1 , 2 ] \n'}                | ${'[1., 2.]'}
+    ${'{"a": 1, "b": {"c": null}}'}         | ${'{ a: 1.0, b: { c: null } }'}
+    ${'{"b": 1, "a": 2}'}                   | ${'{ a: 2.0, b: 1.0 }'}
+    ${'{"/x": 1, "": 2, "a b": 3}'}         | ${'{ "/x": 1.0, "": 2.0, "a b": 3.0 }'}
+    ${' \t\r\n[ 1 , 2 ] \n'}                | ${'[1.0, 2.0]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value    = Parser.parseOne(text);
     const expected = Fval1Parser.parseOne(literal);
@@ -166,7 +166,7 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
 describe.each(PARSERS)('$name.parseStream()', ({ Parser }) => {
   test('yields each value in order, with whitespace or nothing between', () => {
     const values = [...Parser.parseStream('1 "a"\n[2]{"b":3}null')];
-    expect(values.map(compact)).toStrictEqual(['1.', '"a"', '[2.]', '{b:3.}', 'null']);
+    expect(values.map(compact)).toStrictEqual(['1.0', '"a"', '[2.0]', '{b:3.0}', 'null']);
   });
 
   test('yields nothing for whitespace only, or nothing', () => {
@@ -182,7 +182,7 @@ describe.each(PARSERS)('$name.parseStream()', ({ Parser }) => {
       }
     };
     expect(run).toThrow('1:8: Unexpected token `]`; expected a value.');
-    expect(got).toStrictEqual(['1.', '2.']);
+    expect(got).toStrictEqual(['1.0', '2.0']);
   });
 
   test('yields each value before reading past the line that ends it', () => {
@@ -210,7 +210,7 @@ describe.each(PARSERS)('$name.parseNext()', ({ Parser }) => {
     const text = ' [1, 2]\n3';
     const { value, length } = Parser.parseNext(text);
 
-    expect(compact(value)).toBe('[1.,2.]');
+    expect(compact(value)).toBe('[1.0,2.0]');
     expect(text.slice(length)).toBe('\n3');
     expect(Parser.parseNext('12 x').length).toBe(2);
   });

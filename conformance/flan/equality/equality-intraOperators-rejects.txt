@@ -315,7 +315,7 @@ stderr:
 exit 1
 
 $ fvi --read-format=json --read-from=fval.txt
-1.
+1.0
 --
 stderr:
 fval.txt:1:3: Unexpected character: `=`.
@@ -327,7 +327,7 @@ fvj1:1 == 1
 --
 
 $ fvi --read-format=fvj1 --read-from=fvj.txt
-1.
+1.0
 --
 stderr:
 fvj.txt:1:8: Expected the `fvj1:` prefix.
