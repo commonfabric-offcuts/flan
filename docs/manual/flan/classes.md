@@ -19,14 +19,18 @@ final class <i>name</i> { ... }
 class <i>name</i> extends <i>superclass</i> { ... }
 </pre>
 
-Each member is on a line of its own, or ended by a `;`, and is one of:
+Each member is on a line of its own, or ended by a `;`, as a statement is,
+a member whose body is a block included (`public a() { ... } public b()
+...` on one line is a syntax error), and is one of:
 
 * An **instance variable**, <code>const <i>name</i></code> or <code>const
   ?<i>name</i></code>, with an optional initializer, <code>=
   <i>expression</i></code>; or a mutable one, the same with `let` in place
   of `const`.
 * The **constructor**, <code>constructor(<i>params</i>) <i>block</i></code>, at
-  most one.
+  most one; or `=>` and an expression in place of the block, as for a
+  method, which is rare: the expression is evaluated for its effect, and
+  its value is not used.
 * A **public method**, <code>public <i>name</i>(<i>params</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block. Its name
   is a [`memberName`](./grammar.md#productions), as a method call's is: an

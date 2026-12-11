@@ -63,7 +63,7 @@ classStmt      ::= "final"? "class" name ("extends" postfixed)?
 classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 member         ::= ("const" | "let") "?"? name ("=" expression)?
-                 | "constructor" "(" params? ")" block
+                 | "constructor" "(" params? ")" (block | "=>" result)
                  | "final"? "public" memberName "(" params? ")"
                    (block | "=>" result)
                  | "fn" name "(" params? ")" (block | "=>" result)
@@ -334,7 +334,9 @@ its `memberName` may reach (a method of the class object, or a static variable o
 static helper function, of the nearest `classStmt` around it), are among
 the rules checked of the parsed `classStmt`. A `classStmt` stands where a `functionStmt`
 may; its `member`s are each on a line of their own or ended by a `;`
-(their line breaks end them as a statement's do), at most one is a
+(their line breaks end them as a statement's do, a member whose body is a
+`block` included, so a `member` after a `}` on the same line, with no `;`,
+is a syntax error), at most one is a
 `constructor`, and a `constructor` member is the word `constructor`
 directly followed by its `(`, which is not otherwise a reserved word. The
 rules of [classes](./classes.md) beyond these are checked of the parsed

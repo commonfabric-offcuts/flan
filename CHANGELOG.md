@@ -2,6 +2,15 @@ Changelog
 ==
 ## Unreleased
 
+* **A class's members are separated as statements are**: a member after a
+  block body's `}` (a method's, a helper function's, the constructor's, a
+  static block's, or a member class's), or after an instance variable with
+  no initializer, on the same line with no `;`, is now a syntax error
+  (``Unexpected token `<token>`; expected end of statement or `}`.``), as
+  the classes page and the grammar already said. And the grammar now says
+  what the parser already took: a constructor's body may be `=>` and an
+  expression, as a method's may, the value not used.
+
 * **No list ends with a `,`**: a trailing comma is one syntax error,
   ``Cannot end a list with `,`.``, located at the comma, in every list of
   Flan and of FVAL1 (arrays, records, arguments, keyword ones included,

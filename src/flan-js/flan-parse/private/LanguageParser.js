@@ -3161,7 +3161,19 @@ export class LanguageParser extends LanguageValueParser {
             + '`class`, `final`, or `static`) or `}`');
         }
 
-        this._prot_consumePunctuation(';');
+        // A member ends as a statement does: at a `;`, a line break, or the
+        // body's `}`. Most members' last part (an expression) is read so
+        // that nothing else may follow it; this is for a member whose body
+        // is a block, and for an instance variable with no initializer.
+        this._prot_endAtLineBreaks();
+
+        const after = this._prot_peek();
+
+        if (after.isPunctuation(';')) {
+          this._prot_next();
+        } else if ((after.kind !== 'end') && !after.isPunctuation('}')) {
+          throw this._prot_mismatch(after, 'end of statement or `}`');
+        }
       }
     } finally {
       this.#nesting--;

@@ -721,7 +721,7 @@ class B extends A { const x; const y = 3; constructor(a, x) { super(a) } }
   });
 
   test('a class with no constructor passes `new`\'s arguments up', () => {
-    expect(runJs(`class P { const x; constructor(x) {} public get() => x }
+    expect(runJs(`class P { const x; constructor(x) {}; public get() => x }
 class Q extends P { const z = 2; public both() => [this.get(), z] }
 => new Q(5).both()`)).toStrictEqual([5n, 2n]);
   });
