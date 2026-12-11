@@ -90,6 +90,12 @@ describe('FlanSyntaxError', () => {
     expect(error.message).toBe('1:3: Unexpected token `2` after the value.');
   });
 
+  test('`trailingComma()` gives the message', () => {
+    const error = FlanSyntaxError.trailingComma({ line: 1, column: 6 });
+
+    expect(error.message).toBe('1:6: Cannot end a list with `,`.');
+  });
+
   test('`unmatchedCloser()` names the closing delimiter', () => {
     const error =
       FlanSyntaxError.unmatchedCloser(')', { line: 2, column: 5 });
@@ -102,7 +108,7 @@ describe('FlanSyntaxError', () => {
 
     expect(error.message).toBe('1:8: Unexpected token `]`; expected `:`.');
     expect(() => Fval1Parser.parseOne('#Abc@1(1]')).toThrow('1:9: Unexpected token `]`; expected `)`.');
-    expect(() => Fval1Parser.parseOne('[1,]')).toThrow('1:4: Unexpected token `]`; expected a value.');
+    expect(() => Fval1Parser.parseOne('[1,]')).toThrow('1:3: Cannot end a list with `,`.');
     expect(() => Fval1Parser.parseOne('{a}')).toThrow('1:3: Unexpected token `}`; expected `:`.');
     expect(() => Fval1Parser.parseOne('{a')).toThrow('1:3: Expected `:`.');
     expect(() => Fval1Parser.parseOne('1 2')).toThrow('1:3: Unexpected token `2` after the value.');

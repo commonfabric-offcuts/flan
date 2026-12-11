@@ -208,7 +208,7 @@ whole, whatever the program read before it:
 
 ```
 $ printf '1\n[2, ]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'
-stdin:2:5: Unexpected token `]`; expected a value.
+stdin:2:3: Cannot end a list with `,`.
 ```
 
 ## Running an AST

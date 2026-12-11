@@ -1702,6 +1702,17 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A `,` directly before the closing delimiter of a list: no list, in
+   * Flan or in FVAL1, ends with a `,`.
+   *
+   * @param {object} location Where the `,` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static trailingComma(location) {
+    return new FlanSyntaxError('Cannot end a list with `,`.', location);
+  }
+
+  /**
    * A closing delimiter where nothing which it could close is open.
    *
    * @param {string} closer The delimiter: `)`, `]`, or `}`.

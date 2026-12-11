@@ -716,7 +716,7 @@ describe('method calls', () => {
     ${'value.f('}         | ${'1:9: Expected an expression.'}
     ${'value.f(1'}        | ${'1:10: Expected `,` or `)`.'}
     ${'value.f(1,'}       | ${'1:11: Expected an expression.'}
-    ${'value.f(1,)'}      | ${'1:11: Unexpected token `)`; expected an expression.'}
+    ${'value.f(1,)'}      | ${'1:10: Cannot end a list with `,`.'}
     ${'value.f(,)'}       | ${'1:9: Unexpected token `,`; expected an expression.'}
     ${'value.f(1 2)'}     | ${'1:11: Unexpected token `2`; expected `,` or `)`.'}
     ${'value.f(a b)'}     | ${'1:11: Unexpected token `b`; expected `,` or `)`.'}
@@ -966,7 +966,7 @@ describe('calls', () => {
     text              | message
     ${'f('}           | ${'1:3: Expected an expression.'}
     ${'f(1'}          | ${'1:4: Expected `,` or `)`.'}
-    ${'f(1,)'}        | ${'1:5: Unexpected token `)`; expected an expression.'}
+    ${'f(1,)'}        | ${'1:4: Cannot end a list with `,`.'}
     ${'f(,)'}         | ${'1:3: Unexpected token `,`; expected an expression.'}
     ${'f(1 2)'}       | ${'1:5: Unexpected token `2`; expected `,` or `)`.'}
     ${'f(;)'}         | ${'1:3: Unexpected token `;`; expected an expression.'}

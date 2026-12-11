@@ -1004,7 +1004,8 @@ export class BaseValueParser extends BaseParser {
       throw this._prot_mismatch(separator, '`,` or `]`');
     }
 
-    return this.#arrayItemAt(frame, this._prot_next(), stack);
+    return this.#arrayItemAt(frame,
+      this._prot_afterComma(separator, this._prot_next(), ']'), stack);
   }
 
   /**
@@ -1066,7 +1067,7 @@ export class BaseValueParser extends BaseParser {
         throw this._prot_mismatch(separator, '`,` or `]`');
       }
 
-      token = this._prot_next();
+      token = this._prot_afterComma(separator, this._prot_next(), ']');
     }
   }
 
@@ -1764,7 +1765,8 @@ export class BaseValueParser extends BaseParser {
         throw this._prot_mismatch(separator, '`,` or `}`');
       }
 
-      token = this._prot_nextInTagPlace();
+      token = this._prot_afterComma(
+        separator, this._prot_nextInTagPlace(), '}');
     }
   }
 
@@ -1800,7 +1802,9 @@ export class BaseValueParser extends BaseParser {
       throw this._prot_mismatch(separator, '`,` or `}`');
     }
 
-    return this.#recordEntryAt(frame, this._prot_nextInTagPlace(), stack);
+    return this.#recordEntryAt(frame,
+      this._prot_afterComma(separator, this._prot_nextInTagPlace(), '}'),
+      stack);
   }
 
   /**

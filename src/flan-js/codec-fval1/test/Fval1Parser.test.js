@@ -302,7 +302,7 @@ describe('parseOne()', () => {
     ${'#'}                      | ${'1:2: Expected a tag.'}
     ${'[# fid1: AA #]'}         | ${'1:3: Expected a tag.'}
     ${'#0x [01 #]'}             | ${'1:9: Unexpected token `#`; expected hex digits or `]`.'}
-    ${'[1,]'}                   | ${'1:4: Unexpected token `]`; expected a value.'}
+    ${'[1,]'}                   | ${'1:3: Cannot end a list with `,`.'}
     ${'[1 2]'}                  | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
     ${')'}                      | ${'1:1: Unmatched `)`.'}
     ${'1 ]'}                    | ${'1:3: Unmatched `]`.'}

@@ -116,6 +116,26 @@ export class BaseParser {
   }
 
   /**
+   * Checks the token after a list's `,`: if it is the list's closing
+   * delimiter, the `,` ends the list, which no list may do, in FVAL1 or in
+   * Flan, and that is a syntax error, located at the `,`. Every list's
+   * parser checks what follows each `,` here, so that the rule and its error
+   * are one.
+   *
+   * @param {Token} comma The `,`.
+   * @param {Token} after The token after it, read or peeked.
+   * @param {string} closer The list's closing delimiter: `)`, `]`, or `}`.
+   * @returns {Token} `after`, if it is not the closer.
+   */
+  _prot_afterComma(comma, after, closer) {
+    if (after.isPunctuation(closer)) {
+      throw FlanSyntaxError.trailingComma(comma.location);
+    }
+
+    return after;
+  }
+
+  /**
    * Consumes the next token, which must be the given punctuation, or throws
    * per {@link #_prot_mismatch}.
    *

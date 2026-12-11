@@ -12,7 +12,7 @@ import <i>namespace</i> from <i>scheme</i>:<i>path</i>
 Each _name_ alone binds that name to the source's binding of it; each
 <code><i>key</i>: <i>name</i></code> binds _name_ to the source's binding of
 _key_, renaming it, as destructuring writes it. There is at least one, separated
-by commas, with a comma after the last allowed. Each name is a
+by commas, with no comma after the last. Each name is a
 [`name`](./grammar.md#productions), as everywhere a name is declared: an
 identifier which is not a reserved word, or `#ident(...)`. Each key is a
 `memberName`, an identifier or a string literal; with no key, the key is the

@@ -321,6 +321,14 @@ _what_ is one of the following, each used in the situation it describes:
   closer which is not that delimiter's is reported by what is required where
   it is: `(1]` is ``Unexpected token `]`; expected `)`.``, and `[1, )` is
   ``Unexpected token `)`; expected a value.``
+* ``Cannot end a list with `,`.`` -- A `,` directly before the closing
+  delimiter of a list (whitespace and comments aside), in any list, in a
+  program and in FVAL1 alike: an array (`[1, 2,]`), a record (`{ a: 1, }`),
+  a call's arguments, keyword ones included (`f(1,)`,
+  `f(k: 1,)`), a template hole's, a braced `throw`'s, a function's
+  parameters (`fn f(a,) => a`), and an import's names
+  (`import { a, } from cap:`). No list takes a trailing `,`. Located at the
+  `,`.
 * `Expected a value; found none.` -- When exactly one value is required and the
   text holds only whitespace and comments. Located at the end of the text.
 * `Unterminated string.` -- A single-line string with no closing `"` on its

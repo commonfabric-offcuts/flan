@@ -44,7 +44,7 @@ one list of them; the implementation's list is checked against it.
 
 ```
 topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
-import         ::= "import" "{" binding ("," binding)* ","? "}" "from" source
+import         ::= "import" "{" binding ("," binding)* "}" "from" source
                  | "import" name "from" source
 binding        ::= name | memberName ":" name
 source         ::= identifier ":" identifier?

@@ -2,6 +2,15 @@ Changelog
 ==
 ## Unreleased
 
+* **No list ends with a `,`**: a trailing comma is one syntax error,
+  ``Cannot end a list with `,`.``, located at the comma, in every list of
+  Flan and of FVAL1 (arrays, records, arguments, keyword ones included,
+  template holes, a braced `throw`, parameters, and an import's names).
+  An import's names and a function's parameters took one before (the
+  latter against the grammar); now neither does. The arrays, records, and
+  arguments, which already refused one, now say so at the comma, where
+  they said `Unexpected token` at the closing delimiter.
+
 * **Names are written alike wherever a name goes**: the grammar has one
   production for a name that is declared or referred to by itself, `name`
   (an identifier which is not a reserved word, or `#ident("...")`), and one

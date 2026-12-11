@@ -1154,10 +1154,6 @@ export class LanguageParser extends LanguageValueParser {
     for (;;) {
       const keyToken = this._prot_next();
 
-      if (keyToken.isPunctuation('}') && (bindings.length !== 0)) {
-        break;
-      }
-
       // `<key>: <name>`, the key a `memberName`; or `<name>` alone, the key
       // the name's text.
       let nameToken = keyToken;
@@ -1191,6 +1187,8 @@ export class LanguageParser extends LanguageValueParser {
       } else if (!after.isPunctuation(',')) {
         throw this._prot_mismatch(after, '`,` or `}`');
       }
+
+      this._prot_afterComma(after, this._prot_peek(), '}');
     }
 
     this._prot_restoreLineMode(lineMode, open.position);
@@ -2732,6 +2730,8 @@ export class LanguageParser extends LanguageValueParser {
           throw this._prot_mismatch(after, '`,` or `)`');
         }
 
+        this._prot_afterComma(after, this._prot_peek(), ')');
+
         continue;
       }
 
@@ -2761,6 +2761,8 @@ export class LanguageParser extends LanguageValueParser {
         } else if (!after.isPunctuation(',')) {
           throw this._prot_mismatch(after, '`,` or `)`');
         }
+
+        this._prot_afterComma(after, this._prot_peek(), ')');
 
         continue;
       }
@@ -2811,6 +2813,8 @@ export class LanguageParser extends LanguageValueParser {
       } else if (!after.isPunctuation(',')) {
         throw this._prot_mismatch(after, '`,` or `)`');
       }
+
+      this._prot_afterComma(after, this._prot_peek(), ')');
     }
 
     if (inList) {
@@ -4867,7 +4871,7 @@ export class LanguageParser extends LanguageValueParser {
         spans.push(this.#spanOf(token.position, valueEnd));
 
         // The expression ended at a `,` or the closing delimiter.
-        return this._prot_next().isPunctuation(closer);
+        return this.#argEnded(closer);
       }
 
       const parsed = this.parseExpression(false, closer, true);
@@ -4880,7 +4884,7 @@ export class LanguageParser extends LanguageValueParser {
       spans.push(spreadSpan);
 
       // The expression ended at a `,` or the closing delimiter.
-      return this._prot_next().isPunctuation(closer);
+      return this.#argEnded(closer);
     } else if (commaEnds && token.isPunctuation('?')) {
       const item = this.#parseOptItem(token, closer);
 
@@ -4888,7 +4892,7 @@ export class LanguageParser extends LanguageValueParser {
       spans.push(item.span);
 
       // The operand ended at a `,` or the closing delimiter.
-      return this._prot_next().isPunctuation(closer);
+      return this.#argEnded(closer);
     } else if (commaEnds) {
       const item = this.#keywordArgFrom(token, closer);
 
@@ -4899,7 +4903,7 @@ export class LanguageParser extends LanguageValueParser {
         spans.push(this.#spanOf(keyStart, valueEnd));
 
         // The value ended at a `,` or the closing delimiter.
-        return this._prot_next().isPunctuation(closer);
+        return this.#argEnded(closer);
       }
     }
 
@@ -4917,6 +4921,7 @@ export class LanguageParser extends LanguageValueParser {
       } else if (commaEnds && next.isPunctuation(',')) {
         args.push(primary);
         spans.push(this.#spanOf(token.position, next.position));
+        this._prot_afterComma(next, this._prot_peek(), closer);
         return false;
       }
 
@@ -4934,7 +4939,27 @@ export class LanguageParser extends LanguageValueParser {
     spans.push(this.#spanOf(token.position));
 
     // The expression ended at a `,` or the closing delimiter.
-    return this._prot_next().isPunctuation(closer);
+    return this.#argEnded(closer);
+  }
+
+  /**
+   * Reads the token which ends an argument, a `,` or the closing delimiter,
+   * and tells which: after a `,`, the closing delimiter is a syntax error
+   * (see `_prot_afterComma()`).
+   *
+   * @param {string} closer The closing delimiter of the argument list.
+   * @returns {boolean} `true` iff the token is the closing delimiter.
+   */
+  #argEnded(closer) {
+    const separator = this._prot_next();
+
+    if (separator.isPunctuation(closer)) {
+      return true;
+    }
+
+    this._prot_afterComma(separator, this._prot_peek(), closer);
+
+    return false;
   }
 
   /**

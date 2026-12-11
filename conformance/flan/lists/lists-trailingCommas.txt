@@ -1,0 +1,119 @@
+#
+# No list ends with a `,`: an array, a record, arguments (keyword ones
+# included, in a call, a template hole, and a braced `throw`), parameters
+# (of each kind), and an import's names. Each is the one syntax error,
+# located at the `,`, also where a line break comes between it and the
+# closing delimiter.
+#
+
+$ fvi --no-read '[1, 2,]'
+--
+stderr:
+program:1:6: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read '[1, ...[2], 0: 3,]'
+--
+stderr:
+program:1:17: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read '{ a: 1, }'
+--
+stderr:
+program:1:7: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read '{ ...{ a: 1 }, }'
+--
+stderr:
+program:1:14: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x) => x; f(1,)'
+--
+stderr:
+program:1:18: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x) => x; f((1),)'
+--
+stderr:
+program:1:20: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: x) => x; f(k: 1,)'
+--
+stderr:
+program:1:24: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read '`${1, minWidth: 3,}`'
+--
+stderr:
+program:1:18: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'throw { #a@1{}, cause: 1, }'
+--
+stderr:
+program:1:25: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(a, b,) => a'
+--
+stderr:
+program:1:10: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(a, k: b,) => a'
+--
+stderr:
+program:1:13: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...: r,) => r'
+--
+stderr:
+program:1:12: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'class P { constructor(a,) {} }'
+--
+stderr:
+program:1:24: Cannot end a list with `,`.
+--
+exit 2
+
+$ fvi --no-read 'import { json, } from core:dataFormats'
+--
+stderr:
+program:1:14: Cannot end a list with `,`.
+--
+exit 2
+
+lines.flan:
+[
+  1,
+  2,
+]
+--
+
+$ fvi --no-read --load-from=lines.flan
+--
+stderr:
+lines.flan:3:4: Cannot end a list with `,`.
+--
+exit 2
