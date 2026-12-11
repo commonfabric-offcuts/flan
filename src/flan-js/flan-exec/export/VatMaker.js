@@ -15,6 +15,10 @@ import { Vat } from '#x/Vat';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/**
+ * @typedef {{ path?: string, start?: number, length?: number }} ErrorSpan
+ * A span, as the AST's nodes give them.
+ */
 /** @typedef {import('@this/std-core').FileOpener} FileOpener */
 
 /**
@@ -64,7 +68,10 @@ export class VatMaker {
    *   text, which the host has.
    * @returns {VatHandle} The vat's host side (see `FabricVat`).
    * @throws {FlanRuntimeError} Thrown if the program is not one, a grant is
-   *   not grantable, or the program does not prepare.
+   *   not grantable, or the program has an unbound variable or an import of
+   *   what is not there; the last two say where in the program by their
+   *   problems' fact `span`, except that a host gets an import's error as it
+   *   is, located by its own span.
    */
   make(program, cap, iotaFactory, forHost = false) {
     const desugared = VatMaker.#programOf(program);
@@ -72,8 +79,11 @@ export class VatMaker {
     const unbound   = FreeVariables.occurrencesOf(desugared)[0];
 
     if (unbound !== undefined) {
+      // Located in the made program's text by a fact, which the making vat
+      // may not have, rather than by the error's own span.
       throw FlanRuntimeError.unboundVariable(
-        VarRef.referenceTextOf(unbound.name));
+        VarRef.referenceTextOf(unbound.name),
+        VatMaker.#spanIn(unbound, desugared));
     }
 
     let prepared;
@@ -81,11 +91,13 @@ export class VatMaker {
     try {
       prepared = vat.prepareProgram(desugared);
     } catch (e) {
-      // An error located in the program (an import it is not granted) is
-      // reported at the making of the vat, whose program's text the making
-      // vat may not have.
-      if (!forHost && (e instanceof FlanRuntimeError) && (e.value === null)) {
-        throw new FlanRuntimeError(e.catalogMessage, { problem: e.problem });
+      // An error located in the program (an import of what is not there)
+      // is reported at the making of the vat, whose program's text the
+      // making vat may not have: its span becomes a fact of its problem.
+      if (!forHost && (e instanceof FlanRuntimeError) && (e.value === null)
+          && (e.problem !== null)) {
+        throw FlanRuntimeError.ofProblem(e.problem.name,
+          { ...e.problem.facts, span: e.span });
       }
 
       throw e;
@@ -177,6 +189,24 @@ export class VatMaker {
       type:  found.typeName,
       class: (found instanceof FabricObject) ? found.className : null
     });
+  }
+
+  /**
+   * Gets the span of a node of a program, its path inherited from the
+   * program if it has none of its own (see the manual's AST spans).
+   *
+   * @param {VarRef} node The node.
+   * @param {Program} program The program.
+   * @returns {?ErrorSpan} The span, or `null` if the node has none.
+   */
+  static #spanIn(node, program) {
+    const span = node.span;
+    const path = program.span?.path;
+
+    return ((span === null) || (span.path !== undefined)
+        || (path === undefined))
+      ? span
+      : { ...span, path };
   }
 
   /**

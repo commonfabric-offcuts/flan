@@ -185,6 +185,31 @@ describe('VatMaker', () => {
   test('refuses an unbound variable at the making', () => {
     expect(problemOf(() => make('=> x'))).toBe('UnboundVariable');
   });
+
+  test.each([
+    ['fn main() => 1\nfn f() => zork', 'UnboundVariable', 25, 4],
+    ['import { foo } from cap:\nfn main() => 1', 'ImportNoName', 0, 24],
+    ['import ns from core:base\nfn main() => ns.zip', 'ImportNoNamespaceName',
+      38, 6],
+    ['import { x } from nope:x\nfn main() => 1', 'ImportNoSource', 0, 24]
+  ])('locates a made program\'s error by its span fact: %j',
+    (text, name, start, length) => {
+      try {
+        VatMaker.STANDARD.make(
+          FlanParser.parseProgram(text, 'made'), null, new IotaFactory());
+      } catch (e) {
+        const error = /** @type {FlanRuntimeError} */ (e);
+
+        expect(error.problem?.name).toBe(name);
+        expect(error.problem?.facts.span).toEqual(
+          { path: 'made', start, length });
+
+        // Its own location is none: it is located in the making program.
+        expect(error.span).toBeNull();
+      }
+
+      expect.assertions(3);
+    });
 });
 
 describe('`vats`, as a vat has it', () => {

@@ -106,11 +106,46 @@ describe('FabricError', () => {
         .toBe('#my.Oops@1{x:1}');
     });
 
+    test('renders a system problem with a span fact from the catalog', () => {
+      const span = new FabricRecord([['path', FabricString.from('p')],
+        ['start', new FabricInt(3n)]]);
+
+      expect(FabricError.messageOf(pickle('core.problem.UnboundVariable@1',
+        [['reference', FabricString.from('x')], ['span', span]])))
+        .toBe('Unbound variable: `x`.');
+      expect(FabricError.messageOf(pickle('core.problem.UnboundVariable@1',
+        [['reference', FabricString.from('x')], ['span', new FabricInt(1n)]])))
+        .toBe('#core.problem.UnboundVariable@1{reference:"x",span:1}');
+    });
+
     test('renders a system problem missing a fact in `debug` form', () => {
       expect(FabricError.messageOf(pickle('core.problem.IndexOutOfRange@1',
         [['index', new FabricInt(5n)]])))
         .toBe('#core.problem.IndexOutOfRange@1{index:5}');
     });
+  });
+});
+
+describe('spans as values', () => {
+  test('makes a span a record, each field absent where the span has none', () => {
+    const value = FabricError.spanValueOf({ path: 'p', start: 3, length: 4 });
+
+    expect(value).toStrictEqual(new FabricRecord([
+      ['length', new FabricInt(4n)], ['path', FabricString.from('p')],
+      ['start', new FabricInt(3n)]
+    ]));
+    expect(FabricError.spanValueOf({ start: 1 }))
+      .toStrictEqual(new FabricRecord([['start', new FabricInt(1n)]]));
+  });
+
+  test('gets a span back from its value, leaving out a malformed field', () => {
+    expect(FabricError.spanOfValue(
+      FabricError.spanValueOf({ path: 'p', start: 3, length: 4 })))
+      .toEqual({ path: 'p', start: 3, length: 4 });
+    expect(FabricError.spanOfValue(new FabricRecord([
+      ['start', new FabricInt(-1n)], ['path', new FabricInt(1n)],
+      ['length', new FabricInt(2n)]
+    ]))).toEqual({ length: 2 });
   });
 });
 

@@ -146,9 +146,9 @@ export class ErrorValues {
    * Makes a system problem's pickle: `core.problem.<name>@1`, its payload a
    * record of its facts, each field made the Flan value its kind says (see
    * the catalog's `FactKind`): an `int` an `int`, a `symbol` a `symbol`, a
-   * `string` a `string`, `symbols` an array of symbols, and a `boolean` a
-   * `boolean`. A fact which is absent (`null` or left out) is left out of
-   * the payload.
+   * `string` a `string`, `symbols` an array of symbols, a `boolean` a
+   * `boolean`, and a `span` a record as a stack frame's `span` is. A fact
+   * which is absent (`null` or left out) is left out of the payload.
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts The facts.
@@ -226,6 +226,10 @@ export class ErrorValues {
 
       case 'boolean': {
         return FabricBoolean.from(Boolean(fact));
+      }
+
+      case 'span': {
+        return FabricError.spanValueOf(fact);
       }
 
       default: {

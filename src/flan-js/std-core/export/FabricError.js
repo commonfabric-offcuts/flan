@@ -177,6 +177,63 @@ export class FabricError extends FabricObject {
   static CLASS = FabricClass.define('Error', -22n);
 
   /**
+   * Gets a span back from its value (see {@link #spanValueOf}), as far as
+   * it has one: its `start` and `length`, each a non-negative `int` (of a
+   * size JS numbers hold exactly), and its `path`, a `string`. A field
+   * which is not of that form is left out.
+   *
+   * @param {FabricRecord} value The value.
+   * @returns {ErrorSpan} The span, empty if it has none of its fields.
+   */
+  static spanOfValue(value) {
+    /** @type {ErrorSpan} */
+    const result = {};
+
+    for (const key of ['length', 'start']) {
+      const field = value.getElseNull(key);
+
+      if ((field instanceof FabricInt) && (field.value >= 0n)
+          && (field.value <= BigInt(Number.MAX_SAFE_INTEGER))) {
+        result[/** @type {'length'|'start'} */ (key)] = Number(field.value);
+      }
+    }
+
+    const path = value.getElseNull('path');
+
+    if (path instanceof FabricString) {
+      result.path = path.value;
+    }
+
+    return result;
+  }
+
+  /**
+   * Makes a span as a value: a record as the AST's spans are, `{ length?,
+   * path?, start? }`, each field absent where the span has none.
+   *
+   * @param {ErrorSpan} span The span.
+   * @returns {FabricRecord} The value.
+   */
+  static spanValueOf(span) {
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const fields = [];
+
+    if (span.length !== undefined) {
+      fields.push(['length', new FabricInt(BigInt(span.length))]);
+    }
+
+    if (span.path !== undefined) {
+      fields.push(['path', FabricString.from(span.path)]);
+    }
+
+    if (span.start !== undefined) {
+      fields.push(['start', new FabricInt(BigInt(span.start))]);
+    }
+
+    return new FabricRecord(fields);
+  }
+
+  /**
    * Renders a problem's message: the catalog's message for a system
    * problem (see `ProblemCatalog`), and for any other pickle, its `debug`
    * form, compact.
@@ -207,8 +264,8 @@ export class FabricError extends FabricObject {
    * them: each field's value as a plain JS value, by the field's kind (see
    * the catalog's `FactKind`): an `int` as a `bigint`, a `string` or
    * `symbol` as its text, an array of symbols as an array of their texts,
-   * and a `boolean` as one; and an absent field which may be absent as
-   * `null`.
+   * a `boolean` as one, and a span as one (see {@link #spanOfValue}); and
+   * an absent field which may be absent as `null`.
    *
    * @param {BaseFabricValue} payload The payload.
    * @param {ReadonlyArray<{ name: string, kind: string, opt: boolean }>}
@@ -273,6 +330,12 @@ export class FabricError extends FabricObject {
         return (value instanceof FabricBoolean) ? value.value : null;
       }
 
+      case 'span': {
+        return (value instanceof FabricRecord)
+          ? FabricError.spanOfValue(value)
+          : null;
+      }
+
       case 'symbols':
       case 'strings': {
         if (!(value instanceof FabricArray)) {
@@ -318,23 +381,7 @@ export class FabricError extends FabricObject {
       fields.push(['name', new FabricSymbol(frame.name)]);
     }
 
-    /** @type {Array<[string, BaseFabricValue]>} */
-    const spanFields = [];
-    const span       = frame.span ?? {};
-
-    if (span.length !== undefined) {
-      spanFields.push(['length', new FabricInt(BigInt(span.length))]);
-    }
-
-    if (span.path !== undefined) {
-      spanFields.push(['path', FabricString.from(span.path)]);
-    }
-
-    if (span.start !== undefined) {
-      spanFields.push(['start', new FabricInt(BigInt(span.start))]);
-    }
-
-    fields.push(['span', new FabricRecord(spanFields)]);
+    fields.push(['span', FabricError.spanValueOf(frame.span ?? {})]);
 
     return new FabricRecord(fields);
   }
@@ -357,23 +404,7 @@ export class FabricError extends FabricObject {
       return null;
     }
 
-    /** @type {ErrorSpan} */
-    const result = {};
-
-    for (const key of ['length', 'start']) {
-      const value = span.getElseNull(key);
-
-      if ((value instanceof FabricInt) && (value.value >= 0n)
-          && (value.value <= BigInt(Number.MAX_SAFE_INTEGER))) {
-        result[/** @type {'length'|'start'} */ (key)] = Number(value.value);
-      }
-    }
-
-    const path = span.getElseNull('path');
-
-    if (path instanceof FabricString) {
-      result.path = path.value;
-    }
+    const result = FabricError.spanOfValue(span);
 
     return (Object.keys(result).length === 0) ? null : result;
   }

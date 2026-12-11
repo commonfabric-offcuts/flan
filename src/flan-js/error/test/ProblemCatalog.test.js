@@ -356,6 +356,48 @@ describe('the errors of arithmetic, conversion, and templates', () => {
   });
 });
 
+describe('the errors of imports', () => {
+  test.each([
+    [() => FlanRuntimeError.importNoName('foo', 'cap:'), 'ImportNoName',
+      'Cannot import `foo` from `cap:`: it has no `foo`.'],
+    [() => FlanRuntimeError.importNoNamespaceName('ns', 'zip', 'core:base'),
+      'ImportNoNamespaceName',
+      'Cannot import `ns.zip`: `core:base` has no `zip`.'],
+    [() => FlanRuntimeError.importNoSource('nope:x'), 'ImportNoSource',
+      'Cannot import from `nope:x`: no such source.']
+  ])('%# is a problem the catalog renders', (make, name, message) => {
+    const error   = make();
+    const problem = /** @type {*} */ (error.problem);
+
+    expect(problem?.name).toBe(name);
+    expect(error.catalogMessage).toBe(message);
+    expect(ProblemCatalog.messageOf(name, problem.facts)).toBe(message);
+  });
+
+  test('each may say where it is, by a span', () => {
+    expect(ProblemCatalog.fieldsOf('ImportNoSource')).toEqual([
+      { name: 'source', kind: 'string', opt: false },
+      { name: 'span', kind: 'span', opt: true }
+    ]);
+    expect(ProblemCatalog.messageOf('ImportNoSource',
+      { source: 'nope:x', span: { path: 'p', start: 0, length: 3 } }))
+      .toBe('Cannot import from `nope:x`: no such source.');
+  });
+});
+
+describe('the unbound variable', () => {
+  test('may say where it is, by a span, which its message does not', () => {
+    const span  = { path: 'p', start: 3, length: 1 };
+    const error = FlanRuntimeError.unboundVariable('x', span);
+
+    expect(error.problem?.facts.span).toEqual(span);
+    expect(error.message).toBe('Unbound variable: `x`.');
+    expect(error.span).toBeNull();
+    expect(FlanRuntimeError.unboundVariable('x').problem?.facts.span)
+      .toBeNull();
+  });
+});
+
 describe('the errors past the limits', () => {
   test.each([
     [() => FlanRuntimeError.arrayTooLong(4294967295), 'ArrayTooLong',

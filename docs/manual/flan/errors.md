@@ -771,10 +771,13 @@ unbound variable:
   what is used from a `core:` source, such as `import { json } from
   core:dataFormats` ``; and for `globals`, ``; import `args`, `argv`, or
   `env` from `cap:` ``.
-  Its problem is `core.problem.UnboundVariable@1 { reference :: String }`. A
-  program can catch it where it arises as the program runs (from an
-  AST made otherwise than by parsing); one found before the program runs is
-  not catchable by the program.
+  Its problem is `core.problem.UnboundVariable@1 { reference :: String,
+  span? :: Record }`. A program can catch it where it arises as the program
+  runs (from an AST made otherwise than by parsing); one found before the
+  program runs is not catchable by the program. One which
+  [`vats.make()`](../runtime/vats.md#methods) finds in the program it is
+  given is an error of that call, which the making program can catch, with
+  the variable's span in the given program as `span`.
 
 Three runtime errors are found when a program is prepared, before any of it
 is evaluated: an [import](./imports.md#imports) of what is not there. Each is
@@ -792,6 +795,14 @@ variable, before reading any input:
 * ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
   bind. Located at the first such reference.
+
+Their problems are [`ImportNoSource`](#importnosource),
+[`ImportNoName`](#importnoname), and
+[`ImportNoNamespaceName`](#importnonamespacename). As with an unbound
+variable, one which [`vats.make()`](../runtime/vats.md#methods) finds in the
+program it is given is an error of that call, which the making program can
+catch, with the import's (or the reference's) span in the given program as
+`span`.
 
 An AST made otherwise than by parsing (see [Flan AST types](./ast.md)) may
 hold an assignment the parser would reject, which fails when it is
@@ -1414,6 +1425,44 @@ Problem: `core.problem.HashAlgorithmUnknown@1 { algorithm :: Symbol }`.
 The argument of `.hash()` is a symbol whose string names no algorithm Flan
 defines. _name_ is that string, not the symbol's syntax: `.hash(@md5)` reports
 `` Unknown hash algorithm: `md5`. ``
+
+#### ImportNoName
+
+Problem: `core.problem.ImportNoName@1 { name :: Symbol, source :: String,
+span? :: Record }`.
+
+* ``Cannot import `<name>` from `<source>`: it has no `<name>`.``
+
+An [import](./imports.md#imports) of a name its source does not bind, found when
+the program is prepared, before any of it is evaluated. _name_ is the source's
+binding's name, as the import writes it before any renaming. _span_, present
+where [`vats.make()`](../runtime/vats.md#methods) raises it, is the import's
+span in the program the vat is made of.
+
+#### ImportNoNamespaceName
+
+Problem: `core.problem.ImportNoNamespaceName@1 { namespace :: Symbol,
+name :: Symbol, source :: String, span? :: Record }`.
+
+* ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.``
+
+A reference to a namespace [import](./imports.md#imports)'s binding of a name
+its source does not bind, found when the program is prepared, before any of it
+is evaluated. Located at the first such reference. _span_, present where
+[`vats.make()`](../runtime/vats.md#methods) raises it, is that reference's span
+in the program the vat is made of.
+
+#### ImportNoSource
+
+Problem: `core.problem.ImportNoSource@1 { source :: String, span? :: Record }`.
+
+* ``Cannot import from `<source>`: no such source.``
+
+An [import](./imports.md#imports) from a source which the context the program is
+prepared in does not offer (see [import sources](../runtime/imports.md)): one no
+context has, or one this one leaves out, such as `cap:` in a system Flan module.
+_span_, present where [`vats.make()`](../runtime/vats.md#methods) raises it, is
+the import's span in the program the vat is made of.
 
 #### IndexIsHole
 
@@ -2148,7 +2197,8 @@ _type_ is `iota` or `object`.
 
 #### UnboundVariable
 
-Problem: `core.problem.UnboundVariable@1 { reference :: String }`.
+Problem: `core.problem.UnboundVariable@1 { reference :: String, span? :: Record
+}`.
 
 * ``Unbound variable: `<reference>`.``
 
@@ -2169,7 +2219,9 @@ import it with `import { <name> } from <source>` `` (`cap:` for `stdout`,
 `args`, and the vat's other capabilities and run inputs, and `core:intrinsics`
 for `intrinsics`); for `core`, ``; import what is used from a `core:` source,
 such as `import { json } from core:dataFormats` ``; and for `globals`, ``;
-import `args`, `argv`, or `env` from `cap:` ``.
+import `args`, `argv`, or `env` from `cap:` ``. _span_, present where
+[`vats.make()`](../runtime/vats.md#methods) raises it, is the variable's span in
+the program the vat is made of.
 
 #### UnpairedSurrogateNotPrintable
 
@@ -2328,7 +2380,9 @@ errors](#syntax-errors)). The errors which end the run pass through every
 run](#errors-which-end-the-run)), as do a program's own syntax and AST
 errors, and the errors found when a program is prepared (an unbound variable
 `fvi` finds first, an import of what is not there), which arise before it
-runs.
+runs. Those found in a program a vat is made of are errors of the
+[`vats.make()`](../runtime/vats.md#methods) call, which the making program
+can catch.
 
 A problem's name for why something failed, and the direction for errors no
 `catch` in a vat can catch (below), follow E's broken references: in E, a
@@ -2342,7 +2396,10 @@ function, a key, an object, or a breaker), or a word from a small fixed set,
 is a `symbol`; a count, an index, a position, or a bound is an `int`; words or
 a phrase the message reads as is (what an argument must be, say), and a
 reference as a program writes it, are a `string`; a list of names is an
-`array` of `symbol`s; and a yes or no is a `boolean`. A field written with a
+`array` of `symbol`s; a yes or no is a `boolean`; and where in a program's
+text something is, a span, is a `record` of the shape of an [AST
+node's span](./ast.md#spans), `{ path?, start?, length? }`, as a stack
+frame's `span` is (written `Record`). A field written with a
 `?` (`name?`) may be absent. A name is the bare name: a method's or a getter's
 name which is not an identifier is `@"get length"`, say, where its message
 writes it as a call in Flan does, `` `."get length"()` ``. A value the problem

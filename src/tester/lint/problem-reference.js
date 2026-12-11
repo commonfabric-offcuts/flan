@@ -112,6 +112,7 @@ function codeSpan(text) {
 const TYPE_NAMES = Object.freeze(new Map([
   ['boolean', 'Boolean'],
   ['int',     'Int'],
+  ['span',    'Record'],
   ['string',  'String'],
   ['symbol',  'Symbol'],
   ['symbols', '[...Symbol]'],

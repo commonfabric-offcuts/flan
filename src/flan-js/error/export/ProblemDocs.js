@@ -536,6 +536,37 @@ export class ProblemDocs {
           + 'and a missing key ([`NoSuchKey`](#nosuchkey)).)'
       }],
 
+      ['ImportNoName', {
+        doc:
+          'An [import](./imports.md#imports) of a name its source does not '
+          + 'bind, found when the program is prepared, before any of it is '
+          + 'evaluated. _name_ is the source\'s binding\'s name, as the '
+          + 'import writes it before any renaming. _span_, present where '
+          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
+          + 'import\'s span in the program the vat is made of.'
+      }],
+
+      ['ImportNoNamespaceName', {
+        doc:
+          'A reference to a namespace [import](./imports.md#imports)\'s '
+          + 'binding of a name its source does not bind, found when the '
+          + 'program is prepared, before any of it is evaluated. Located at '
+          + 'the first such reference. _span_, present where '
+          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is that '
+          + 'reference\'s span in the program the vat is made of.'
+      }],
+
+      ['ImportNoSource', {
+        doc:
+          'An [import](./imports.md#imports) from a source which the context '
+          + 'the program is prepared in does not offer (see [import '
+          + 'sources](../runtime/imports.md)): one no context has, or one '
+          + 'this one leaves out, such as `cap:` in a system Flan module. '
+          + '_span_, present where '
+          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
+          + 'import\'s span in the program the vat is made of.'
+      }],
+
       ['IntTooLarge', {
         doc:
           'An arithmetic operator, or its method, whose result\'s magnitude '
@@ -1088,7 +1119,9 @@ export class ProblemDocs {
           + '`core:intrinsics` for `intrinsics`); for `core`, ``; import what '
           + 'is used from a `core:` source, such as `import { json } from '
           + 'core:dataFormats` ``; and for `globals`, ``; import `args`, '
-          + '`argv`, or `env` from `cap:` ``.'
+          + '`argv`, or `env` from `cap:` ``. _span_, present where '
+          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
+          + 'variable\'s span in the program the vat is made of.'
       }],
 
       ['UnpairedSurrogateNotPrintable', {
