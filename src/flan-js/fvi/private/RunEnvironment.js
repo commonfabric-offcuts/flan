@@ -85,9 +85,9 @@ export class RunEnvironment {
   static ITEM_VARIABLE = 'it';
 
   /**
-   * Makes the import resolution of the run's one vat, the standard one
-   * (`StandardImports`), with an exit breaker, and no `stdin` or
-   * `fileSystem`, from which the run makes its vat (and a program given on
+   * Makes the import resolution of the run's own vat, the standard one
+   * (`StandardImports`), with an exit breaker, from which the run makes its
+   * vat, and grants the program's vat what it holds (and a program given on
    * the command line its prelude). The vat's streams print through the run's
    * output, which does not exist until the output is open, so their print
    * sinks reach it through `outputOf`, which is not called until something is
@@ -105,9 +105,12 @@ export class RunEnvironment {
    *   env: object }} [runArgs] The run's `args`, `argv`, and `env`, which
    *   the vat's `cap:` holds (see `StandardImports.of()`), or `null` (the
    *   default) for none.
+   * @param {{ stdin?: ?object, fileSystem?: ?object }} [grants] The vat's
+   *   `stdin`, a byte source, and its `fileSystem`'s file opener (see
+   *   `HostGrants`), each `null` or absent (the default) for none.
    * @returns {ImportSources} The import resolution.
    */
-  static importsOf(outputOf, io = {}, runArgs = null) {
+  static importsOf(outputOf, io = {}, runArgs = null, grants = {}) {
     const factsOf = (/** @type {number} */ fd) => {
       const isTerminal = Boolean((fd === 1) ? io.isTTY : io.stderrIsTTY);
       const columns    = (fd === 1) ? io.columns : io.stderrColumns;
@@ -134,10 +137,12 @@ export class RunEnvironment {
     });
 
     return StandardImports.of({
-      stdout:   sinkFor(1),
-      stderr:   sinkFor(2),
-      exit:     true,
-      terminal: io.terminal ?? null,
+      stdout:     sinkFor(1),
+      stderr:     sinkFor(2),
+      stdin:      grants.stdin ?? null,
+      fileSystem: grants.fileSystem ?? null,
+      exit:       true,
+      terminal:   io.terminal ?? null,
       ...(runArgs ?? {})
     });
   }

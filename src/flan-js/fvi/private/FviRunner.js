@@ -1,9 +1,10 @@
 import {
-  CommandLinePrelude, Exit, OutputBuffer, SpanLocations, StreamStyles
+  CommandLinePrelude, Exit, HostGrants, OutputBuffer, SpanLocations,
+  StreamStyles
 } from '@this/cli-common';
 import {
-  FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser, PrintFormat,
-  Utf8, ValuePrinter, Vat
+  FabricRecord, FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser,
+  PrintFormat, Utf8, ValuePrinter, Vat, VatMaker
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
@@ -14,10 +15,11 @@ import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').Environment} Environment */
+/** @typedef {import('@this/flan').ImportSources} ImportSources */
+/** @typedef {import('@this/flan').IotaFactory} IotaFactory */
 /**
- * @typedef {import('@this/flan').PreparedTopLevelProgram}
- * PreparedTopLevelProgram
+ * @typedef {ReturnType<import('@this/flan').VatMaker['make']>} VatHandle
+ * The host side of the vat the program runs in.
  */
 /** @typedef {import('#p/Options').Options} Options */
 
@@ -28,6 +30,12 @@ import { Source } from '#p/Source';
  * by `--write-to` or `--append-to`, opened included), {@link #run} reads the
  * input and writes the results, and {@link #finish} writes what is held and
  * closes the output.
+ *
+ * The user's program runs in a vat of its own, made from it as a top-level
+ * program (see the manual's page on `vats`): its run function is a state
+ * machine, so each value read starts a run (`run(it)`), which gives the
+ * program's results one at a time, and `run()` the next, until it gives
+ * none. The run's own vat holds what the program's vat is granted.
  */
 export class FviRunner {
   /**
@@ -45,16 +53,19 @@ export class FviRunner {
   /** @type {Options} The options. */
   #options;
 
+  /** @type {VatHandle} The vat the program runs in. */
+  #program;
+
   /**
-   * @type {(env: Environment, item: ?BaseFabricValue) => void} What runs
-   * the program, against a value or none, printing each result it emits as
-   * it is produced (see {@link #writeResults}) with the results' printer
-   * (the printer for the format which the options and the facts about the
-   * output resolve to, `Options#printOptions()`, like the one a program's
-   * `write()` call gets for its own options) to where the run prints;
-   * made once, for every run.
+   * @type {ValuePrinter} What prints the results: the printer for the
+   * format which the options and the facts about the output resolve to
+   * (`Options#printOptions()`, like the one a program's `write()` call gets
+   * for its own options).
    */
-  #runProgram;
+  #printer;
+
+  /** @type {ResultsOutput} Where the run prints. */
+  #results;
 
   /** @type {RunEnvironment} The environment of the run. */
   #runEnv;
@@ -69,7 +80,7 @@ export class FviRunner {
    * @param {Destination} output Where the results go.
    * @param {OutputBuffer} buffer The results not yet written to the output.
    * @param {Options} options The options.
-   * @param {PreparedTopLevelProgram} program The program, ready to evaluate.
+   * @param {VatHandle} program The vat the program runs in, initialized.
    * @param {ValuePrinter} printer What prints the results.
    * @param {RunEnvironment} runEnv The environment of the run.
    * @param {ResultsOutput} results Where the run prints.
@@ -80,11 +91,10 @@ export class FviRunner {
     this.#output  = output;
     this.#buffer  = buffer;
     this.#options = options;
+    this.#program = program;
+    this.#printer = printer;
+    this.#results = results;
     this.#runEnv  = runEnv;
-
-    this.#runProgram = program.runnerFor((result) => {
-      results.printValue(ResultsOutput.RESULTS, printer, result);
-    });
   }
 
   //
@@ -96,6 +106,7 @@ export class FviRunner {
    * output.
    */
   finish() {
+    this.#program.end();
     this.#runEnv.finish();
 
     try {
@@ -113,11 +124,10 @@ export class FviRunner {
   run() {
     const io      = this.#io;
     const options = this.#options;
-    const runEnv  = this.#runEnv;
 
     // With `--no-read`, the program is run exactly once, against no value.
     if (options.noRead) {
-      this.#writeResults(runEnv.base, null, null);
+      this.#writeResults(null, null);
       return 0;
     }
 
@@ -136,7 +146,7 @@ export class FviRunner {
         const values = InputReader.valuesOf(text, source, readFormat);
 
         for (const value of values) {
-          this.#writeResults(runEnv.base, value, source.name);
+          this.#writeResults(value, source.name);
         }
       } catch (e) {
         if (e instanceof FlanError) {
@@ -151,28 +161,36 @@ export class FviRunner {
   }
 
   /**
-   * Runs the program in an environment, against a value read (or against
-   * none, with `--no-read`), printing each result it emits as it is
-   * produced, to where the results go, by `ResultsOutput#printValue()`: the
-   * call a program's data format `write()` comes to, with the results'
-   * printer. Reports a runtime error, which ends the run with status 1. A
-   * call of `exit.break(...)` ends the run at once, with the status it
-   * gives.
+   * Runs the program against a value read (or against none, with
+   * `--no-read`), printing each result it gives as it is produced, to where
+   * the results go, by `ResultsOutput#printValue()`: the call a program's
+   * data format `write()` comes to, with the results' printer. The run gives
+   * them one at a time (`run(it)`, then `run()` for each next one), so each
+   * is printed before the program goes on, interleaved with what the
+   * program writes itself. Reports a runtime error, which ends the run with
+   * status 1. A call of `exit.break(...)` ends the run at once, with the
+   * status it gives.
    *
-   * @param {Environment} env The environment: the vat's global
-   *   environment.
    * @param {?BaseFabricValue} item The value read, which the program's `it`
    *   is bound to, or `null` with `--no-read`.
    * @param {?string} sourceName The name of the value's source, for errors,
    *   or `null` if there is no source.
    */
-  #writeResults(env, item, sourceName) {
+  #writeResults(item, sourceName) {
+    const program = this.#program;
+
     try {
-      // An expression which produces `void` emits nothing, and a definition
-      // or an assignment emits nothing either.
-      this.#runProgram(env, item);
+      // An expression which produces `void` gives nothing, and a definition
+      // or an assignment gives nothing either; `void` means the run is done.
+      let result = program.runFromHost((item === null) ? [] : [item], null);
+
+      while (result !== null) {
+        this.#results.printValue(ResultsOutput.RESULTS, this.#printer, result);
+        result = program.runFromHost([], null);
+      }
     } catch (e) {
-      const status = this.#runEnv.exitStatusOf(e);
+      const status = program.exitStatusElseNull()
+        ?? this.#runEnv.exitStatusOf(e);
 
       if (status !== null) {
         throw new Exit(status);
@@ -242,12 +260,21 @@ export class FviRunner {
     const runArgs = RunEnvironment.runArgsOf(
       io, CommandLine.argValues(options, io));
 
-    // The whole run is one vat, made from this import resolution. Its
-    // streams print through the run's output, which does not exist until the
-    // output is open, so their print sinks reach it through `late`.
-    const late    = { results: /** @type {?ResultsOutput} */ (null) };
+    // The run's own vat is made from this import resolution, and grants the
+    // program's vat what it holds. Its streams print through the run's
+    // output, which does not exist until the output is open, so their print
+    // sinks reach it through `late`. The program's `stdin` is stdin, unless
+    // `fvi` reads its input from stdin, in which case it has ended.
+    const late    = {
+      results: /** @type {?ResultsOutput} */ (null),
+      buffer:  /** @type {?OutputBuffer} */ (null)
+    };
     const imports = RunEnvironment.importsOf(
-      () => /** @type {ResultsOutput} */ (late.results), io, runArgs);
+      () => /** @type {ResultsOutput} */ (late.results), io, runArgs, {
+        stdin: HostGrants.stdinOf(FviRunner.#readsStdin(options),
+          FviRunner.#flushingIo(io, late)),
+        fileSystem: HostGrants.fileOpenerOf(io)
+      });
 
     // A program given on the command line (not one loaded with
     // `--load-from`) has the command-line prelude's imports, before its own.
@@ -293,14 +320,17 @@ export class FviRunner {
       }
     }
 
-    // The program is translated once, here, for every input it runs over,
-    // with the vat's intrinsics and import sources; an import of a source or
-    // a name which is not there is located in the program, as an unbound
-    // variable is.
-    let prepared;
+    // The program's vat is made here, once, for every input it runs over,
+    // granted what the run's vat holds; the program is translated as it is
+    // made, and an import of a source or a name which is not there is
+    // located in the program, as an unbound variable is.
+    let programVat;
 
     try {
-      prepared = vat.prepareTopLevelProgram(program);
+      // A vat's global environment is of that vat, so has its factory.
+      programVat = VatMaker.STANDARD.make(program,
+        FviRunner.#grantsOf(vat, imports),
+        /** @type {IotaFactory} */ (vat.globalEnvironment.iotaFactory), true);
     } catch (e) {
       if ((e instanceof FlanRuntimeError) && (e.span !== null)) {
         const location = FviRunner.#locationOf(options, e.span);
@@ -312,6 +342,9 @@ export class FviRunner {
       }
       throw e;
     }
+
+    // A top-level program's initialization runs none of its code.
+    programVat.initFromHost([], null);
 
     const runEnv = RunEnvironment.of(vat);
 
@@ -340,9 +373,77 @@ export class FviRunner {
       new ResultsOutput(bufferedIo, isTerminal, toStdout, streamStyles);
 
     late.results = results;
+    late.buffer  = buffer;
 
     return new FviRunner(bufferedIo, output, buffer, options,
-      prepared, printer, runEnv, results);
+      programVat, printer, runEnv, results);
+  }
+
+  /**
+   * Gets the I/O environment the program's `stdin` is opened through: the
+   * given one, but whose sources write the output held before each read
+   * (once the output exists), as the run's own reads do, so that whoever
+   * reads the output sees what came before.
+   *
+   * @param {object} io The I/O environment.
+   * @param {{ buffer: ?OutputBuffer }} late Holds the output's buffer once
+   *   it exists.
+   * @returns {object} The I/O environment for `stdin`.
+   */
+  static #flushingIo(io, late) {
+    return Object.freeze({
+      stdinIsTTY: io.stdinIsTTY,
+      openSource: (/** @type {string} */ path) => {
+        const source = io.openSource(path);
+
+        return Object.freeze({
+          read: (/** @type {Uint8Array} */ bytes) => {
+            late.buffer?.flush();
+            return source.read(bytes);
+          },
+          close: () => source.close?.()
+        });
+      }
+    });
+  }
+
+  /**
+   * Gets what the program's vat is granted: every capability the run's vat
+   * holds but its `iota` (a vat makes its own), under the same names.
+   *
+   * @param {Vat} vat The run's vat.
+   * @param {ImportSources} imports Its import resolution.
+   * @returns {FabricRecord} The grants, as `vats.make()`'s `cap:` takes
+   *   them.
+   */
+  static #grantsOf(vat, imports) {
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const entries = [];
+
+    for (const name of Vat.capNamesOf(imports)) {
+      const value = (name === 'iota') ? null : vat.capabilityElseNull(name);
+
+      if (value !== null) {
+        entries.push([name, value]);
+      }
+    }
+
+    return new FabricRecord(entries);
+  }
+
+  /**
+   * Tells whether the run reads its input from stdin (the program is never
+   * loaded from there).
+   *
+   * @param {Options} options The options.
+   * @returns {boolean} Whether it does.
+   */
+  static #readsStdin(options) {
+    if (options.noRead || (options.values !== null)) {
+      return false;
+    }
+
+    return (options.readFrom.length === 0) || options.readFrom.includes('-');
   }
 
   /**

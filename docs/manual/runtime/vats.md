@@ -75,6 +75,13 @@ first gives the results it has, then raises the error (catchable, as any
 error of a vat's), and after that is exhausted. The vat lives on, and the
 next `vat.run(value)` starts a new run. `vat.init()` takes no arguments.
 
+The functions which make the program a state machine are not the
+program's, and take none of the vat's sequence numbers (see
+[desugaring](../flan/desugaring.md#programs-and-imports)): the `iota`s and
+objects a run makes are numbered as they are when the program runs as
+written. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
+a vat of its own.
+
 ```
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, item: @it))
 v.init()
