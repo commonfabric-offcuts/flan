@@ -31,9 +31,9 @@ function default-labs-dir {
         --git-common-dir 2>/dev/null)"
 
     if [[ ${gitDir} == '' ]]; then
-        # Not in a repository after all. This project sits two levels below
-        # its repository's top level.
-        echo "${projectDir}/../../../labs"
+        # Not in a repository after all. This project is its repository's
+        # top level.
+        echo "${projectDir}/../labs"
     else
         echo "$(dirname "$(dirname "${gitDir}")")/labs"
     fi
