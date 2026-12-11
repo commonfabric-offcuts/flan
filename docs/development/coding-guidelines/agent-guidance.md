@@ -33,6 +33,17 @@ while sounding right. A path into the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project that was right for an
 earlier state of it is the typical case.
 
+## The other half of a mirrored design
+
+When work builds one half of a design that mirrors another (the static side
+of a class mirroring its instance side, say), an agent lists each feature of
+the existing half and checks that the new half has a counterpart, or a stated
+reason for not having one, and names each gap in its report, whether or not
+the task mentioned it. Likewise, when a design states an equivalence (a
+static block is, in effect, the class's constructor), the agent carries it
+through to its consequences and checks them, rather than keeping a familiar
+model from another language and patching around the difference.
+
 ## Checks to run after writing
 
 Two shapes come easily to an agent and are hard to see while writing:

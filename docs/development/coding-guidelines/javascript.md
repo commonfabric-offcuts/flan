@@ -447,6 +447,11 @@ outside could tell, and the code does neither.
 
 ### Morphemes
 
+* `opt` and `arg`: in a name, "optional" is abbreviated `opt` and "argument"
+  `arg` (`args` for the plural): `optKeyword`, `_prot_keywordArgs`. This holds
+  for every identifier, including the kinds and fields of AST nodes. Prose,
+  in documentation and in messages, keeps the full words.
+
 * <code><i>thing</i>From<i>thing</i>()</code>: the pattern for conversions,
   phrased with "from" so that in `foo = fooFromBar(bar)` each name sits next to
   its label.
