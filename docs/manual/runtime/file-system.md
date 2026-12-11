@@ -6,9 +6,9 @@ files, by path, to read from or to write to: each file it opens is a
 [stream](./streams.md). It is a capability the evaluating context hands a
 program, as it hands it `stdin` and `stdout`: [`cap:`](./imports.md#cap)
 holds it as `fileSystem` where the context gives one, and a program which is
-not given one cannot open files. In [`flan`](../flan-cmd/README.md),
-`fileSystem` opens the files of the process's file system; `fvi` does not
-give one. A program embedding the library gives a vat its file system, if
+not given one cannot open files. In [`flan`](../flan-cmd/README.md) and
+[`fvi`](../fvi/README.md), `fileSystem` opens the files of the process's
+file system. A program embedding the library gives a vat its file system, if
 any, as a way to open files when it makes the vat.
 
 ## The value

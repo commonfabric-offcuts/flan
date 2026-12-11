@@ -1,0 +1,69 @@
+#
+# `stdin` and `fileSystem` in `fvi`, as in `flan`: `stdin` is the standard
+# input, at its end from the start where `fvi` reads its input from stdin;
+# `fileSystem` opens files by path. Cases that show a written file's
+# contents do so with `cat`.
+#
+
+hey.txt:
+hey
+--
+
+values.fval:
+1 2
+--
+
+kept.txt:
+earlier text
+--
+
+#
+# Reading nothing, or reading from files, leaves stdin to the program.
+#
+
+$ fvi --no-read --write-format=compact 'dataFormats.string.read(stdin, toEnd: true)' < hey.txt
+"hey\n"
+--
+
+$ fvi --write-format=compact --read-from=values.fval '[it, stdin.readAll()]' < hey.txt
+[1,#0x[6865790a]]
+[2,#0x[]]
+--
+
+#
+# Reading values from stdin leaves it at its end for the program.
+#
+
+$ fvi --write-format=compact '[it, stdin.readAll()]' < values.fval
+[1,#0x[]]
+[2,#0x[]]
+--
+
+$ fvi --write-format=compact --read-from=- '[it, stdin.readByte() ?? @end]' < values.fval
+[1,@end]
+[2,@end]
+--
+
+#
+# `fileSystem` opens files to read and to write; a file the program leaves
+# open is closed when it ends, however it ends.
+#
+
+$ fvi --no-read --write-format=compact 'fileSystem.openRead("kept.txt").readAll().length'
+13
+--
+
+$ fvi --no-read 'const o = fileSystem.openWrite("made.txt"); o.printStr("one\n"); exit.break(3)'; \
+  echo "status $?"; cat made.txt
+status 3
+one
+--
+
+$ fvi --write-format=compact 'const o = fileSystem.openWrite("kept.txt", append: true); o.printStr("more\n"); it' < values.fval \
+  && cat kept.txt
+1
+2
+earlier text
+more
+more
+--

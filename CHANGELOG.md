@@ -120,6 +120,15 @@ Changelog
   `vat.run()` the next, and either gives `void` once the run is exhausted.
   `flanCode.parse` takes `item:`, the name the value is bound under.
 
+* **`fvi` runs its program in a vat**, as a top-level program: `init` once,
+  then, per value read, `run(value)` and `run()` until `void` (with
+  `--no-read`, `run()` alone), writing each result. Its output, errors, and
+  exit statuses are as before. The program now has `stdin` (at its end
+  where `fvi` reads its input from stdin) and `fileSystem`, as `flan`'s
+  does. The functions which make a top-level program a state machine take
+  none of its vat's sequence numbers, so the program numbers its `iota`s
+  and objects in a vat as it does when run directly.
+
 * **A vat is run with `vat.run(...)`**, a method of its own, in place of
   calling it (`vat(...)`, the method `op ()`), which a `Vat` no longer has.
 

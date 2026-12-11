@@ -28,17 +28,17 @@ fval1:#core.flan.ast.Program@1 {
 
 #
 # Each `cap:` name, in both tools: those of them the context has (`fvi` has
-# no `stdin` or `fileSystem`).
+# no `vats`).
 #
-$ fvi --no-read --write-format=compact '[stdout.type, stderr.type, exit.type, iota.type, terminal.type]; [args.type, argv.type, env.type]'
-[@object,@object,@object,@object,@object]
+$ fvi --no-read --write-format=compact '[stdin.type, stdout.type, stderr.type, fileSystem.type, exit.type, iota.type, terminal.type]; [args.type, argv.type, env.type]'
+[@object,@object,@object,@object,@object,@object,@object]
 [@array,@array,@record]
 --
 
-$ fvi --no-read 'fileSystem'
+$ fvi --no-read 'vats'
 --
 stderr:
-program:1:1-10: Unbound variable: `fileSystem`; import it with `import { fileSystem } from cap:`.
+program:1:1-4: Unbound variable: `vats`.
 --
 exit 2
 

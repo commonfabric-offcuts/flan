@@ -55,7 +55,8 @@ The top level groups the areas by what their cases are mostly about:
   sources, loading the program from a file (`cli/loadFrom/`), encoding errors,
   usage errors, source names in errors, `--help` and `--version`, output through
   a pipe (`cli/output/`), results written to a file (`cli/outputFiles/`), each
-  result written whole or as it is made (`cli/incrementalWrites/`), and the
+  result written whole or as it is made (`cli/incrementalWrites/`), the
+  program's `stdin` and `fileSystem` (`cli/grants/`), and the
   terminal as a device (`cli/tty/`: the `--tty` option, so color at each depth
   and mode, palettes, width, the right margin, the border, and wrapping, with
   color and without). For `flan`, `cli/flan/`: running a program from a file,
