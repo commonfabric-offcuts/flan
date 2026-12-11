@@ -52,9 +52,11 @@ function default-labs-dir {
 # that the script, once run again, and every script it runs in turn, goes
 # straight on. Its values:
 #
-# * `sandbox-exec`, `bwrap`, `unshare`: networking is denied, by that
+# * `sandbox-exec`, `unshare`, `bwrap`: networking is denied, by that
 #   mechanism, which a script here applied. `sandbox-exec` denies writing
-#   too, outside the places `sandbox-profile` lists.
+#   too, outside the places `sandbox-profile` lists. Under `bwrap`, the
+#   loopback interface is up, so connections to the machine itself (within
+#   the namespace) are not denied, only networking beyond it.
 # * `outside`: networking is denied by something outside the scripts, which a
 #   script found by trying a connection (or which whoever set the variable
 #   vouches for).
@@ -138,9 +140,11 @@ function output-path {
 
 # Whether networking is denied in this process, judged by trying to connect
 # to a loopback port: the attempt is refused outright where networking is
-# denied (`sandbox-exec` denies the connection itself; a network namespace has
-# no loopback address to reach), and otherwise fails for want of a listener,
-# or succeeds. Reaches no host but this one.
+# denied (`sandbox-exec` denies the connection itself; the network namespace
+# of `unshare -rn` has its loopback interface down), and otherwise fails for
+# want of a listener, or succeeds. Under `bwrap`, whose network namespace has
+# its loopback interface up, it is not denied; see
+# `network-beyond-loopback-is-denied`. Reaches no host but this one.
 function network-is-denied {
     local message
 
@@ -150,6 +154,21 @@ function network-is-denied {
         || ${message} == *'Permission denied'* \
         || ${message} == *'Network is unreachable'* \
         || ${message} == *'Cannot assign requested address'* ]]
+}
+
+# Whether networking beyond this machine is denied in this process, judged by
+# trying to connect to an address reserved for documentation (192.0.2.1,
+# which no host may use). In a network namespace with only a loopback
+# interface, as under `bwrap`, the attempt fails at once for want of a route.
+# Where networking is allowed, the connection would wait for an answer that
+# never comes, so it is given two seconds, and running out of them counts as
+# not denied. For Linux, where `timeout` is.
+function network-beyond-loopback-is-denied {
+    local message
+
+    message="$(timeout 2 bash -c '(exec 3<>/dev/tcp/192.0.2.1/9) 2>&1')"
+
+    [[ ${message} == *'Network is unreachable'* ]]
 }
 
 # Whether this run has networking denied, as `FLAN_DEV_RESTRICTION`
@@ -169,8 +188,11 @@ function describe-restriction {
             echo 'Networking is denied, and writing outside the project and' \
                 'the temporary directories, by `sandbox-exec`.'
             ;;
-        bwrap|unshare)
-            echo "Networking is denied, by \`${FLAN_DEV_RESTRICTION}\`."
+        unshare)
+            echo 'Networking is denied, by `unshare`.'
+            ;;
+        bwrap)
+            echo 'Networking beyond this machine is denied, by `bwrap`.'
             ;;
         outside)
             echo 'Networking is denied, from outside the dev scripts.'
@@ -185,9 +207,9 @@ function describe-restriction {
 }
 
 # Sets `devRestrictionMechanism` to the mechanism that denies networking on
-# this machine, having tried it: `sandbox-exec` on macOS; on Linux `bwrap`,
-# or else `unshare`. Empty if none works here (a container commonly forbids
-# both of Linux's).
+# this machine, having tried it: `sandbox-exec` on macOS; on Linux `unshare`,
+# or else `bwrap` (which denies less; see `network-is-denied`). Empty if none
+# works here (a container commonly forbids both of Linux's).
 function find-restriction-mechanism {
     devRestrictionMechanism=''
 
@@ -197,12 +219,12 @@ function find-restriction-mechanism {
                 > /dev/null 2>&1; then
             devRestrictionMechanism='sandbox-exec'
         fi
-    elif command -v bwrap > /dev/null \
-        && bwrap --unshare-net --dev-bind / / true > /dev/null 2>&1; then
-        devRestrictionMechanism='bwrap'
     elif command -v unshare > /dev/null \
         && unshare -rn true > /dev/null 2>&1; then
         devRestrictionMechanism='unshare'
+    elif command -v bwrap > /dev/null \
+        && bwrap --unshare-net --dev-bind / / true > /dev/null 2>&1; then
+        devRestrictionMechanism='bwrap'
     fi
 }
 
@@ -215,13 +237,13 @@ function exec-restricted {
         sandbox-exec)
             exec sandbox-exec -p "$(sandbox-profile)" "$@"
             ;;
-        bwrap)
-            exec bwrap --unshare-net --dev-bind / / "$@"
-            ;;
         unshare)
             # `-r` because an unprivileged process may make a network
             # namespace only inside a user namespace of its own.
             exec unshare -rn "$@"
+            ;;
+        bwrap)
+            exec bwrap --unshare-net --dev-bind / / "$@"
             ;;
     esac
 }
@@ -278,7 +300,7 @@ elif [[ ${FLAN_DEV_RESTRICTION} == '' ]]; then
         if [[ ${devRestrictionMechanism} == '' ]]; then
             echo 'Cannot deny networking on this machine: no mechanism for' \
                 'it works here' 1>&2
-            echo '(`sandbox-exec` on macOS; `bwrap` or `unshare` on Linux).' \
+            echo '(`sandbox-exec` on macOS; `unshare` or `bwrap` on Linux).' \
                 'See "No networking" in' 1>&2
             echo '`docs/development/building.md`. To run without the' \
                 'restriction, pass `--unrestricted`.' 1>&2

@@ -8,8 +8,10 @@
 # Checks these things, and exits nonzero if any fails:
 #
 # * That networking is in fact denied in this run, by trying a connection to
-#   a loopback port. With `--unrestricted` there is nothing to deny, and this
-#   check is skipped, with a line saying so.
+#   a loopback port. Under `bwrap`, which leaves the loopback interface up,
+#   that check is skipped, and a connection beyond this machine is tried
+#   instead. With `--unrestricted` there is nothing to deny, and the check
+#   is skipped, with a line saying so.
 # * Where the scripts deny writing too (under `sandbox-exec`, on macOS): that
 #   a file cannot be made in the home directory, and that one can be made in
 #   the project's `out/`.
@@ -17,17 +19,22 @@
 #   `scripts/dev-check-prerequisites --install`) refuses to run where
 #   networking is denied.
 # * That a script started with no restriction in effect restricts itself.
+#   Under `bwrap`, this is skipped: a script started inside it finds a
+#   loopback connection allowed, and so cannot tell that the run is
+#   restricted (see "No networking" in `docs/development/building.md`).
 # * That `--unrestricted` is taken by a script and does what it says, and is
 #   refused in a run which is already restricted.
 #
 # `--report` prints how the run is restricted, as one word, and does nothing
-# else: the mechanism (`sandbox-exec`, `bwrap`, or `unshare`), `outside` when
+# else: the mechanism (`sandbox-exec`, `unshare`, or `bwrap`), `outside` when
 # networking was already denied from outside the dev scripts, or
 # `unrestricted`.
 #
-# Reaches no network: the one connection it tries is to this machine. The one
-# file it tries to make outside the project is removed at once if the attempt
-# succeeds.
+# Reaches no network. The one connection it tries is to this machine; under
+# `bwrap`, it is instead one beyond it, to an address reserved for
+# documentation (which no host may use), and `bwrap` leaves no route there.
+# The one file it tries to make outside the project is removed at once if the
+# attempt succeeds.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -117,7 +124,15 @@ fi
 
 describe-restriction
 
-if run-is-restricted; then
+if [[ ${FLAN_DEV_RESTRICTION} == 'bwrap' ]]; then
+    echo 'skipped  whether a connection to a loopback port is denied (under' \
+        '`bwrap`, the loopback interface is up)'
+    if network-beyond-loopback-is-denied; then
+        pass 'a connection beyond this machine is denied'
+    else
+        fail 'a connection beyond this machine is not denied'
+    fi
+elif run-is-restricted; then
     if network-is-denied; then
         pass 'a connection to a loopback port is denied'
     else
@@ -148,9 +163,18 @@ fi
 check-refusal dev-install-deps --dry-run
 check-refusal dev-check-prerequisites --install --dry-run
 
-report-under ''
+if [[ ${FLAN_DEV_RESTRICTION} == 'bwrap' ]]; then
+    reportStatus='bwrap'
+    reportOutput=''
+else
+    report-under ''
+fi
 case "${reportStatus}:${reportOutput}" in
-    0:sandbox-exec|0:bwrap|0:unshare|0:outside)
+    bwrap:*)
+        echo 'skipped  whether a script restricts itself (under `bwrap`, a' \
+            'script cannot tell that the run is restricted)'
+        ;;
+    0:sandbox-exec|0:unshare|0:bwrap|0:outside)
         pass "a script restricts itself (\`${reportOutput}\`)"
         ;;
     1:*'--unrestricted'*)

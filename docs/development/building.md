@@ -131,13 +131,15 @@ no network access, by the mechanism of the platform:
   (`(deny network*)`) and also denies writing, as below. (Its manual page
   marks `sandbox-exec` deprecated; it is what macOS has for this, and works
   as of macOS 27.)
-* On Linux, `bwrap --unshare-net`, or else `unshare -rn`, whichever is
+* On Linux, `unshare -rn`, or else `bwrap --unshare-net`, whichever is
   installed and permitted. These deny networking only.
 
 Everything the script runs, the other dev scripts included, is inside that
 environment with it, so nothing is restricted twice. Connections to the
-machine itself are denied along with the rest: nothing the scripts run
-listens on or connects to a port.
+machine itself are denied along with the rest (nothing the scripts run
+listens on or connects to a port), except under `bwrap`: it brings the
+loopback interface of its network namespace up, so there only networking
+beyond the machine is denied.
 
 On macOS, writing is denied too, everywhere but in these places: the
 project's directory; the temporary directories (`/tmp`, and the user's own
@@ -151,11 +153,12 @@ anywhere.
 
 A script that tries the network there fails rather than quietly fetching, so
 every run doubles as a check of the rule, and `scripts/dev-check-network`
-checks the restriction itself: that a connection is in fact denied (and, on
-macOS, a write to the home directory), that the two installing scripts
-refuse to run where it is, and that the option below does what it says. It
-is the first step of `scripts/dev-check`, whose first line of output says how
-the run is restricted.
+checks the restriction itself: that a connection is in fact denied (under
+`bwrap`, one beyond the machine), and, on macOS, a write to the home
+directory; that the two installing scripts refuse to run where it is; and
+that the option below does what it says. It is the first step of
+`scripts/dev-check`, whose first line of output says how the run is
+restricted.
 
 Three cases are not the default one:
 
@@ -168,9 +171,10 @@ Three cases are not the default one:
   loopback port. If that is denied, something outside the scripts has already
   restricted the run (a sandbox the scripts were started in), and the script
   goes on as it is, adding no restriction of its own. An outer restriction
-  which denies the network but allows loopback connections is not found this
-  way; setting `FLAN_DEV_RESTRICTION=outside` in the environment says it
-  is there.
+  which denies the network but allows loopback connections, as `bwrap`
+  does, is not found this way; setting `FLAN_DEV_RESTRICTION=outside` in the
+  environment says it is there. (So `scripts/dev-check-network` skips its
+  check that a script restricts itself under `bwrap`.)
 * **The installing scripts.** `scripts/dev-install-deps` and
   `scripts/dev-check-prerequisites --install` are never restricted, and stop
   with a message if they are run where networking is denied, as from another
