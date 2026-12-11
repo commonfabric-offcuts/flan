@@ -211,7 +211,7 @@ export class FabricError extends FabricObject {
    * `null`.
    *
    * @param {BaseFabricValue} payload The payload.
-   * @param {ReadonlyArray<{ name: string, kind: string, optional: boolean }>}
+   * @param {ReadonlyArray<{ name: string, kind: string, opt: boolean }>}
    *   fields The fields.
    * @returns {?Record<string, *>} The facts, or `null` if the payload is not
    *   a record with every field it requires, each of the kind it says.
