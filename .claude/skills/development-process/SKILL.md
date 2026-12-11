@@ -1,6 +1,6 @@
 ---
 name: development-process
-description: How a change to Flan is built, checked, compared, benchmarked, and landed, pointing to `docs/development/building.md` for the commands. Use when setting up a worktree, before committing, before merging, or when a change could affect behavior or speed.
+description: How a change to Flan is built, checked, compared, benchmarked, and landed, pointing to `docs/development/building.md` for the commands. Use when setting up a worktree, before committing, before opening a pull request, or when a change could affect behavior or speed.
 ---
 
 # Developing Flan
@@ -27,9 +27,12 @@ named for each step.
 * **Benchmark** ("Benchmarking"): `scripts/dev-bench` for a change that could
   affect speed, measured at a calm load; a regression is explained, removed,
   or accepted explicitly.
-* **Merge**: merge `main` into the branch, run the check on the result, and
-  only then fast-forward `main` to it, so `main` never holds an unchecked
-  merge.
+* **Land through a pull request**: with the branch's check passing, push
+  the branch and open a pull request into `main`. CI ("Continuous
+  integration") runs the everyday set on the pull request merged with
+  `main`, again on each push, and the full set but for the JS build's
+  conformance runs once it is merged. A person merges it; an agent does
+  not.
 
 ## For comparison
 
