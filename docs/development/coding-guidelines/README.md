@@ -106,12 +106,22 @@ settled that way, the `lactoserv` form stands.
   same change: no version bump for a changed format or tag, no alias for a
   renamed API, no deprecation path, and no caveat that a change breaks
   something.
+* **Familiar where not innovating.** When the semantics of something
+  ordinary are being designed (numeric edge cases, string methods,
+  conventional operations), JavaScript's behavior is the default, unless
+  the project has a stated reason to differ: `float`'s `.round()` breaks
+  ties toward positive infinity, as `Math.round` does. Where Flan innovates
+  deliberately (`void`, operator clusters, records' keys apart from their
+  methods), its own design governs. A proposal that departs from
+  JavaScript says so. This is a default for _designing_ semantics; filling
+  a gap in what the manual states is different (see
+  [syntax and options](#syntax-and-options)).
 
 ## File headers
 
 Source files carry no copyright or license header comments, in any language.
-The `commonfabric` project has not yet settled on a license; when it does, the
-header convention gets defined here and applied to existing files.
+The project's license is in [`LICENSE.md`](../../../LICENSE.md) at the top of
+the repository, and covers every file.
 
 ## Attribution
 
@@ -230,8 +240,11 @@ The manual specifies the syntaxes, the semantics, and `fvi`'s options (see
 Its divergences from JSON, from JavaScript, and from the `labs` data model's
 `value-debug` rendering are deliberate, so resemblance to one of them is never
 by itself a reason for a change; and where the manual does not cover a
-point or contradicts itself, the question is settled on its own terms, not by
-defaulting to the JSON or JavaScript answer.
+point or contradicts itself, an implementer does not fill the gap with the
+JSON or JavaScript answer: the question is settled on its own terms, and the
+answer goes into the manual. (When that settling designs something ordinary,
+JavaScript's behavior is the starting default; see the priority
+[familiar where not innovating](#priorities).)
 
 * **New Flan syntax.** Flan has a small core syntax, and every other form is
   defined by a transformation into it (see
