@@ -295,10 +295,10 @@ program:1:1-5: Cannot call `."op !"()` on a value of type `null`.
 --
 exit 1
 
-$ fvi --no-read '~1.'
+$ fvi --no-read '~1.0'
 --
 stderr:
-program:1:1-3: Cannot call `."op ~"()` on a value of type `float`.
+program:1:1-4: Cannot call `."op ~"()` on a value of type `float`.
 --
 exit 1
 
@@ -500,7 +500,7 @@ exit 2
 
 $ fvi --no-read --write-format=compact \
   '[(!true) == false, !(true == false), 1 == -1, -1 < 0, 1? == true, -(1) + 2, !true && false, (- 1) as Float]'
-[true,true,false,true,true,1,false,-1.]
+[true,true,false,true,true,1,false,-1.0]
 --
 
 #

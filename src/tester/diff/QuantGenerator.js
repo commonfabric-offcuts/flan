@@ -25,7 +25,7 @@ export class QuantGenerator extends BaseGenerator {
     for (const unit of units) {
       for (const value of [
         '0', '-1', '1700000000000000000', String(2n ** 64n),
-        String(-(2n ** 200n)), '7.', '-0.', 'nan', '-infinity', '1.5e300'
+        String(-(2n ** 200n)), '7.0', '-0.0', 'nan', '-infinity', '1.5e300'
       ]) {
         result.push(this._prot_item('quant', `#quant[${unit}: ${value}]`));
       }
@@ -42,7 +42,7 @@ export class QuantGenerator extends BaseGenerator {
       '#quant[meter: 1.5]', '#quant[x: 1]', '#quant[com.example.Furlong@2: 3]',
       '#quant[quant: 0]', '#quant [ epochDay : 0x2a ]',
       '#quant/* c */[ // c\n  x /* c */ : /* c */ -1_000 // c\n]',
-      '#quant[x: +7]', '#quant[x: -0b101]', '#quant[x: .5]',
+      '#quant[x: +7]', '#quant[x: -0b101]', '#quant[x: 0.50]',
       '#quant[x: +infinity]', '#quant[x: 1E3]', '#quant[x: 5e-324]',
       '#quant[si.meter_x@1: 1]', '#quant[_: 1_000]'
     ]) {
@@ -50,7 +50,7 @@ export class QuantGenerator extends BaseGenerator {
     }
 
     result.push(this._prot_item('array',
-      '[#quant[x: 1], #quant[x: 1.], {a: #quant[epochDay: 7]}]'));
+      '[#quant[x: 1], #quant[x: 1.0], {a: #quant[epochDay: 7]}]'));
     result.push(this._prot_item('pickle', '#T@1(#quant[epochNsec: 1])'));
 
     for (const text of [

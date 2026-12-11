@@ -47,14 +47,14 @@ $ fvi --write-format=compact < source-5.fval
 
 #
 # A number literal may have `_` between its characters, after a sign or a
-# `0x` or `0b` prefix too; it starts with a digit, a sign, or a `.` and a digit,
-# never with `_`.
+# `0x` or `0b` prefix too, but not next to a dot; it starts with a digit or a
+# sign, never with `_`.
 #
 
 numbers.fval:
-[1_000, 1__0, 0x_ff, 0b_1, 1e_5, 1_e5, 1._5, 1_.5, -1_0]
+[1_000, 1__0, 0x_ff, 0b_1, 1e_5, 1_e5, 1.2_5, 1_0.5, -1_0]
 --
 
 $ fvi --write-format=compact < numbers.fval
-[1000,10,255,1,100000.,100000.,1.5,1.5,-10]
+[1000,10,255,1,100000.0,100000.0,1.25,10.5,-10]
 --

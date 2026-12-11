@@ -1276,7 +1276,7 @@ one before it counts once:
   from `--seed` (default 1). The generators are `scalars` (`null`,
   `undefined`, the booleans, symbols at their limits, the `fval1:` prefix),
   `ints` (around 2^53, ±2^63, 2^64, and 2^256, of thousands of digits, every
-  literal form), `floats` (`-0.`, subnormals, the ends of the range, powers of
+  literal form), `floats` (`-0.0`, subnormals, the ends of the range, powers of
   ten around the switch to exponent notation, `nan`, the infinities),
   `strings` (every escape class, control characters, lone surrogates,
   characters of every width, multi-line strings), `blobs` (0, 1, 32, 33, and many bytes, base64

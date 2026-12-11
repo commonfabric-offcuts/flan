@@ -5,7 +5,7 @@
 #
 
 values.fval:
-{ a: 1. } [true]
+{ a: 1.0 } [true]
 --
 
 empty.fval:
@@ -57,7 +57,7 @@ $ fvi --write-format=jsonc:prefixed < empty.fval
 #
 
 $ fvi --write-format=jsonc:prefixed < values.fval | fvi --read-format=jsonc --write-format=compact
-{a:1.}
+{a:1.0}
 [true]
 --
 

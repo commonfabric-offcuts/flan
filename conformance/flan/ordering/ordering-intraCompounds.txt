@@ -44,7 +44,7 @@ unordered.flan:
 import { intrinsics } from core:intrinsics
 
 [intrinsics."infix <"([nan], [nan]), intrinsics."infix <="([nan], [nan]), intrinsics."infix >"([nan], [nan]), intrinsics."infix >="([nan], [nan]), intrinsics."infix <=>"([nan], [nan]) ?? @unordered, intrinsics."infix <=>"([nan], [nan]) ?? @unordered]
-[intrinsics."infix <"([nan], [1.]), intrinsics."infix <="([nan], [1.]), intrinsics."infix >"([nan], [1.]), intrinsics."infix >="([nan], [1.]), intrinsics."infix <=>"([nan], [1.]) ?? @unordered, intrinsics."infix <=>"([1.], [nan]) ?? @unordered]
+[intrinsics."infix <"([nan], [1.0]), intrinsics."infix <="([nan], [1.0]), intrinsics."infix >"([nan], [1.0]), intrinsics."infix >="([nan], [1.0]), intrinsics."infix <=>"([nan], [1.0]) ?? @unordered, intrinsics."infix <=>"([1.0], [nan]) ?? @unordered]
 [intrinsics."infix <"([1, nan], [2, nan]), intrinsics."infix <="([1, nan], [2, nan]), intrinsics."infix >"([1, nan], [2, nan]), intrinsics."infix >="([1, nan], [2, nan]), intrinsics."infix <=>"([1, nan], [2, nan]) ?? @unordered, intrinsics."infix <=>"([2, nan], [1, nan]) ?? @unordered]
 [intrinsics."infix <"([1, nan], [1, nan]), intrinsics."infix <="([1, nan], [1, nan]), intrinsics."infix >"([1, nan], [1, nan]), intrinsics."infix >="([1, nan], [1, nan]), intrinsics."infix <=>"([1, nan], [1, nan]) ?? @unordered, intrinsics."infix <=>"([1, nan], [1, nan]) ?? @unordered]
 [intrinsics."infix <"([nan, 1], [nan, 2]), intrinsics."infix <="([nan, 1], [nan, 2]), intrinsics."infix >"([nan, 1], [nan, 2]), intrinsics."infix >="([nan, 1], [nan, 2]), intrinsics."infix <=>"([nan, 1], [nan, 2]) ?? @unordered, intrinsics."infix <=>"([nan, 2], [nan, 1]) ?? @unordered]

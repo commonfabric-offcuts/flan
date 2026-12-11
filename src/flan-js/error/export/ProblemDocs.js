@@ -325,7 +325,7 @@ export class ProblemDocs {
           + 'them, or the method `op ==` or `op <=>` of a value) of two values '
           + 'of different types, the first value\'s (the method\'s '
           + 'receiver\'s) type named first: those compare only two values of '
-          + 'one type. So `1 == 1.` reports `` Cannot compare values of '
+          + 'one type. So `1 == 1.0` reports `` Cannot compare values of '
           + 'different types: `int`, `float`. `` Only the two values compared, '
           + 'or the values of two `quant`s of one unit, can be of different '
           + 'types this way: the parts of arrays, records, and pickles are '
@@ -341,7 +341,7 @@ export class ProblemDocs {
         doc:
           'An intra-type comparison of two '
           + '[`quant`](../data-model/quant.md)s whose units differ, the first '
-          + 'value\'s unit named first. So `#quant[m: 1.] == #quant[s: 1.]` '
+          + 'value\'s unit named first. So `#quant[m: 1.0] == #quant[s: 1.0]` '
           + 'reports ``Cannot compare quants of different units: `m`, `s`.`` '
           + 'Two of one unit whose values are an `int` and a `float` report '
           + '[`ComparedTypesDiffer`](#comparedtypesdiffer) for those values.'

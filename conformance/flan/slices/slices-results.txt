@@ -73,8 +73,8 @@ $ fvi --no-read --write-format=compact 'const xs = [1, 2, 3, 4, 5]; const n = 2;
 --
 
 #
-# Tokens: a number does not take a `.` which another `.` directly follows,
-# so a slice needs no spaces around its separator.
+# Tokens: a number takes a `.` only where a digit directly follows it, so a
+# slice needs no spaces around its separator.
 #
 
 $ fvi --no-read --write-format=compact 'const xs = [1, 2, 3, 4]; const n = 2; [xs[0..2], xs[0..n], xs[2..], xs[0..!3], xs[1 .. 2]]'

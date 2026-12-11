@@ -3,7 +3,7 @@
 # which is an instance of the class (its own class, or a class it is under)
 # is itself, a data value as much as an object. A data type's class stands
 # for its type, so a class target converts between the data types as the
-# types' `op as` methods do: `1 as Float` is `1.`.
+# types' `op as` methods do: `1 as Float` is `1.0`.
 #
 
 #
@@ -53,7 +53,7 @@ program:1:33-41: Cannot convert a value of type `int` to class `Iota`.
 exit 1
 
 $ fvi --no-read '1 as Float'
-1.
+1.0
 --
 
 $ fvi --no-read '1.5 as Int'

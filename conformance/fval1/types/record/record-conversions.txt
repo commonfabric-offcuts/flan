@@ -63,17 +63,17 @@ source-6.json:
 --
 
 $ fvi --read-format=json --write-format=compact < source-6.json
-{"@sym":3.,"a.b":2.,com.example.Thing@2:[true],x@1:1.}
+{"@sym":3.0,"a.b":2.0,com.example.Thing@2:[true],x@1:1.0}
 --
 
 $ fvi --read-format=json < source-6.json
 {
-  "@sym": 3.,
-  "a.b": 2.,
+  "@sym": 3.0,
+  "a.b": 2.0,
   com.example.Thing@2: [
     true
   ],
-  x@1: 1.
+  x@1: 1.0
 }
 --
 

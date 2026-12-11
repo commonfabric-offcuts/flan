@@ -48,7 +48,7 @@ within a symbol's limit of 1024 code points (below).
 * An `int` has arbitrary precision: no fixed width and no overflow. Defined in:
   [`int`](./data-model/int.md#overview-and-semantics).
 * A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to
-  `1.7976931348623157e+308`, plus `-0.`, the infinities, and `nan`. Defined in:
+  `1.7976931348623157e+308`, plus `-0.0`, the infinities, and `nan`. Defined in:
   [`float`](./data-model/float.md#overview-and-semantics).
 * An FVAL1 float literal that would round to an infinity, or a nonzero one that
   would round to zero, is a syntax error. Defined in:

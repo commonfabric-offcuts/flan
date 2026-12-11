@@ -190,12 +190,78 @@ stdin:1:1: Number out of range: `2.4703282292062327e-324`.
 exit 1
 
 reject-18.fval:
-[1., #T@1(-1e-400)]
+[1.0, #T@1(-1e-400)]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-stdin:1:11: Number out of range: `-1e-400`.
+stdin:1:12: Number out of range: `-1e-400`.
+--
+exit 1
+
+reject-19.fval:
+.5
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-19.fval
+--
+stderr:
+stdin:1:1: Unexpected token `.`; expected a value.
+--
+exit 1
+
+reject-20.fval:
+5.
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-20.fval
+--
+stderr:
+stdin:1:2: Unexpected token `.` after the value.
+--
+exit 1
+
+reject-21.fval:
+-.5
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-21.fval
+--
+stderr:
+stdin:1:1: Invalid number: `-.5`.
+--
+exit 1
+
+reject-22.fval:
+1.e5
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-22.fval
+--
+stderr:
+stdin:1:2: Unexpected token `.` after the value.
+--
+exit 1
+
+reject-23.fval:
+1_.5
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-23.fval
+--
+stderr:
+stdin:1:1: Invalid number: `1_.5`.
+--
+exit 1
+
+reject-24.fval:
+1._5
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-24.fval
+--
+stderr:
+stdin:1:2: Unexpected token `.` after the value.
 --
 exit 1

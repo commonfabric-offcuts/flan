@@ -55,9 +55,9 @@ describe('JsonStringifier.stringify()', () => {
     ${'null'}                           | ${'null'}
     ${'true'}                           | ${'true'}
     ${'false'}                          | ${'false'}
-    ${'42.'}                            | ${'42'}
-    ${'1.'}                             | ${'1'}
-    ${'-0.'}                            | ${'-0'}
+    ${'42.0'}                            | ${'42'}
+    ${'1.0'}                             | ${'1'}
+    ${'-0.0'}                            | ${'-0'}
     ${'0.1'}                            | ${'0.1'}
     ${'1e21'}                           | ${'1e+21'}
     ${'1.5e-7'}                         | ${'1.5e-7'}
@@ -72,11 +72,11 @@ describe('JsonStringifier.stringify()', () => {
     ${'"\\u{2028}é😀"'}                 | ${'"\u2028é😀"'}
     ${'[]'}                             | ${'[]'}
     ${'{}'}                             | ${'{}'}
-    ${'[1.]'}                           | ${'[\n  1\n]'}
-    ${'[1., [2., []], {}]'}             | ${'[\n  1,\n  [\n    2,\n    []\n  ],\n  {}\n]'}
-    ${'{ a: 1. }'}                      | ${'{\n  "a": 1\n}'}
-    ${'{ b: 1., a: { c: [true] } }'}    | ${'{\n  "a": {\n    "c": [\n      true\n    ]\n  },\n  "b": 1\n}'}
-    ${'{ "a b": 1., "": 2., "/x": 3. }'} | ${'{\n  "": 2,\n  "/x": 3,\n  "a b": 1\n}'}
+    ${'[1.0]'}                           | ${'[\n  1\n]'}
+    ${'[1.0, [2.0, []], {}]'}             | ${'[\n  1,\n  [\n    2,\n    []\n  ],\n  {}\n]'}
+    ${'{ a: 1.0 }'}                      | ${'{\n  "a": 1\n}'}
+    ${'{ b: 1.0, a: { c: [true] } }'}    | ${'{\n  "a": {\n    "c": [\n      true\n    ]\n  },\n  "b": 1\n}'}
+    ${'{ "a b": 1.0, "": 2.0, "/x": 3.0 }'} | ${'{\n  "": 2,\n  "/x": 3,\n  "a b": 1\n}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(write(literal)).toBe(text);
   });
@@ -108,8 +108,8 @@ describe('JsonStringifier.stringify()', () => {
     ${'nan'}                     | ${'Cannot write the float `nan` as JSON.'}
     ${'infinity'}                | ${'Cannot write the float `infinity` as JSON.'}
     ${'-infinity'}               | ${'Cannot write the float `-infinity` as JSON.'}
-    ${'[hole, 1.]'}              | ${'Cannot write an array with holes as JSON.'}
-    ${'[1., hole * 2]'}          | ${'Cannot write an array with holes as JSON.'}
+    ${'[hole, 1.0]'}              | ${'Cannot write an array with holes as JSON.'}
+    ${'[1.0, hole * 2]'}          | ${'Cannot write an array with holes as JSON.'}
     ${'{ a: [null, { b: 1 }] }'} | ${'Cannot write a value of type `int` as JSON.'}
     ${'{ a: [nan] }'}            | ${'Cannot write the float `nan` as JSON.'}
   `('throws a runtime error for $literal', ({ literal, message }) => {
@@ -131,7 +131,7 @@ describe('JsonStringifier.spans()', () => {
     .map((s) => `${s.kind.name}:${s.text}`);
 
   test('is what stringify() joins, frozen, with newlines as their own spans', () => {
-    const value = Fval1Parser.parseOne('[1., "a\\nb", { "x": [] }]');
+    const value = Fval1Parser.parseOne('[1.0, "a\\nb", { "x": [] }]');
     const spans = JsonStringifier.spans(value);
 
     expect(Object.isFrozen(spans)).toBe(true);
@@ -144,7 +144,7 @@ describe('JsonStringifier.spans()', () => {
   });
 
   test('gives each piece its kind', () => {
-    expect(kindsOf('[1., 2.5, "s", true, null]')).toStrictEqual([
+    expect(kindsOf('[1.0, 2.5, "s", true, null]')).toStrictEqual([
       'delimiter:[',
       'whitespace:\n', 'indent:  ', 'float:1', 'punctuation:,',
       'whitespace:\n', 'indent:  ', 'float:2.5', 'punctuation:,',
@@ -177,14 +177,14 @@ describe('compact form', () => {
     ${'"a b"'}                                   | ${'"a b"'}
     ${'[]'}                                      | ${'[]'}
     ${'{}'}                                      | ${'{}'}
-    ${'[1., [2., []], "x"]'}                     | ${'[1,[2,[]],"x"]'}
-    ${'{ a: 1., b: { c: [true, null] }, d: {} }'} | ${'{"a":1,"b":{"c":[true,null]},"d":{}}'}
+    ${'[1.0, [2.0, []], "x"]'}                     | ${'[1,[2,[]],"x"]'}
+    ${'{ a: 1.0, b: { c: [true, null] }, d: {} }'} | ${'{"a":1,"b":{"c":[true,null]},"d":{}}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(compact(literal)).toBe(text);
   });
 
   test('has no whitespace spans, and the same kinds as the indented form', () => {
-    const value = Fval1Parser.parseOne('{ a: [1., "s", true, null], b: {} }');
+    const value = Fval1Parser.parseOne('{ a: [1.0, "s", true, null], b: {} }');
     const spans = JsonStringifier.spans(value, JsonStringifier.COMPACT);
     const kinds = (list) => list
       .map((s) => s.kind)
@@ -198,20 +198,20 @@ describe('compact form', () => {
 
   test('throws for what the indented form throws for', () => {
     expect(() => compact('1')).toThrow(FlanRuntimeError);
-    expect(() => compact('[1., hole, 2.]')).toThrow(FlanRuntimeError);
+    expect(() => compact('[1.0, hole, 2.0]')).toThrow(FlanRuntimeError);
     expect(() => compact('{ a: nan }')).toThrow(FlanRuntimeError);
     expect(() => compact('{ a: [@x] }')).toThrow(FlanRuntimeError);
   });
 
   test('reads back as the same value', () => {
-    const value = Fval1Parser.parseOne('{ a: [1., "s\\n", true, null], b: {} }');
+    const value = Fval1Parser.parseOne('{ a: [1.0, "s\\n", true, null], b: {} }');
 
-    expect(JsonParser.parseOne(compact('{ a: [1., "s\\n", true, null], b: {} }'))
+    expect(JsonParser.parseOne(compact('{ a: [1.0, "s\\n", true, null], b: {} }'))
       .equals(value)).toBe(true);
   });
 
   test('throws an argument error for an unknown form', () => {
-    expect(() => JsonStringifier.spans(Fval1Parser.parseOne('1.'), 'tight'))
+    expect(() => JsonStringifier.spans(Fval1Parser.parseOne('1.0'), 'tight'))
       .toThrow(FlanArgError);
     expect(JsonStringifier.FORMS).toStrictEqual(['indented', 'compact']);
   });
@@ -230,7 +230,7 @@ describe('the JSONC prefix', () => {
 
 describe('round trips', () => {
   test('every JSON-representable value survives writing and reading back', () => {
-    const literal = '{ a: [1., -0., 2.5e-10, 1e+300, "x\\n\\u{d800}é😀", true, false, null, [], {}], "b c": { d: [[[]]] } }';
+    const literal = '{ a: [1.0, -0.0, 2.5e-10, 1e+300, "x\\n\\u{d800}é😀", true, false, null, [], {}], "b c": { d: [[[]]] } }';
     const value   = Fval1Parser.parseOne(literal);
     const back    = JsonParser.parseOne(JsonStringifier.stringify(value));
 
@@ -328,7 +328,7 @@ describe('nesting depth', () => {
 
 describe('JsonStringifier.write()', () => {
   test.each(JsonStringifier.FORMS)('writes into a sink what `stringify()` and `spans()` make, in form %s', (form) => {
-    for (const text of ['1.', '"x\\ny"', '[1., [true, null], { a: "b", c: [] }]']) {
+    for (const text of ['1.0', '"x\\ny"', '[1.0, [true, null], { a: "b", c: [] }]']) {
       const value  = Fval1Parser.parseOne(text);
       const whole  = new TextSink();
       const spans  = new SpanSink();
@@ -348,7 +348,7 @@ describe('JsonStringifier.write()', () => {
   });
 
   test('checks its form', () => {
-    const value = Fval1Parser.parseOne('1.');
+    const value = Fval1Parser.parseOne('1.0');
 
     expect(() => JsonStringifier.write(value, 'florp', new TextSink()))
       .toThrow(FlanArgError);
@@ -358,7 +358,7 @@ describe('JsonStringifier.write()', () => {
     const passed = [];
     const pass   = new TextPassSink((t) => passed.push(t));
 
-    expect(() => JsonStringifier.write(Fval1Parser.parseOne('[1., 2]'),
+    expect(() => JsonStringifier.write(Fval1Parser.parseOne('[1.0, 2]'),
       'compact', pass)).toThrow(FlanRuntimeError);
     pass.flush();
     expect(passed.join('')).toBe('[1,');
@@ -368,7 +368,7 @@ describe('JsonStringifier.write()', () => {
     text                 | type
     ${'iota()'}          | ${'iota'}
     ${'iota'}            | ${'object'}  
-    ${'[1., iota()]'}    | ${'iota'}
+    ${'[1.0, iota()]'}    | ${'iota'}
     ${'{ a: [iota] }'}   | ${'object'}  
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
@@ -381,7 +381,7 @@ describe('JsonStringifier.write()', () => {
   });
 
   describe('indent', () => {
-    const value = Fval1Parser.parseOne('{ a: [1., "x"] }');
+    const value = Fval1Parser.parseOne('{ a: [1.0, "x"] }');
 
     test.each`
       indent | text

@@ -254,12 +254,14 @@ backticks below are those of the [grammar](./grammar.md#grammar).
 * Whitespace is allowed between any two tokens of an expression, so `it [1]`
   and `it[ 1 ]` mean the same as `it[1]`. As with values, a string
   or a number is a single token, in which whitespace is no separator. So is an
-  unquoted symbol, and a `.` can belong to the token of a number or a symbol:
-  `1.type` and `@sym.string` are each a single token, not a getter call on a
-  literal. Parentheses, `(1).type` and `(@sym).string`, set the literal apart
-  from the getter call, as the [`int`](../data-model/int.md#flan-syntax),
-  [`float`](../data-model/float.md#flan-syntax), and
-  [`symbol`](../data-model/symbol.md#flan-syntax) pages describe.
+  unquoted symbol, and a `.` can belong to the token of a symbol:
+  `@sym.string` is a single token, not a getter call on a literal.
+  Parentheses, `(@sym).string`, set the literal apart from the getter call,
+  as the [`symbol`](../data-model/symbol.md#flan-syntax) page describes. A
+  number takes a `.` only where a digit directly follows it, so `1.type`
+  and `1.5.type` are getter calls on `1` and `1.5`, as the
+  [`int`](../data-model/int.md#flan-syntax) and
+  [`float`](../data-model/float.md#flan-syntax) pages describe.
 
 ## Getter calls, method calls, bracket forms, and calls
 
@@ -335,17 +337,12 @@ expression operator is what may follow an expression to go on with it.
   form
   which produces `void`.
 
-  A number does not take a `.` which another `.` directly follows: `0..3`
-  is `0`, `..`, and `3`. The reason is that FVAL1 accepts both `1.` and
-  `.5` as floats, so reading the longest number would take `x[0..3]` as
-  `0.` and `.3` (a syntax error), `x[2..]` as `2.`, `.`, and `]` (a syntax
-  error), and `x[0..n]` as `(0.).n`, which is no syntax error at all but a
-  runtime error about `.n` on a `float`, located at something the program
-  did not mean. The rule is one character of lookahead, which keeps the
-  tokenizer simple. `...` always tokenizes as the ellipsis (the
+  A number takes a `.` only where a digit directly follows it, so `0..3` is
+  `0`, `..`, and `3`, and a slice form needs no spaces around its
+  separator. `...` always tokenizes as the ellipsis (the
   [spread](#expressions) token): in `1...2`, the number stops before the
-  first `.`, since another `.` follows, and then `...` is read, so
-  `x[1...2]` is a syntax error at the `...`.
+  first `.`, and then `...` is read, so `x[1...2]` is a syntax error at the
+  `...`.
 
   ```
   $ flan --eval '[[10, 20, 30, 40][1..2], "abcdef"[2..!4], #0x[010203][1..], [1, 2, 3][..!2]]'

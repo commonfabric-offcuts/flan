@@ -64,28 +64,42 @@ describe('ValueTokenizer', () => {
   });
 
   test('classifies numbers, keeping a malformed one as a token with no value', () => {
-    const [a, b, c, d, e, f] = tokensOf('12 1.5 -0x1f +infinity 007 .5');
+    const [a, b, c, d, e, f] = tokensOf('12 1.5 -0x1f +infinity 007 1_.5');
 
     expect([a.kind, a.value]).toStrictEqual(['number', 12n]);
     expect([b.kind, b.value]).toStrictEqual(['number', 1.5]);
     expect([c.kind, c.value]).toStrictEqual(['number', -31n]);
     expect([d.kind, d.value]).toStrictEqual(['number', Infinity]);
     expect([e.kind, e.text, e.value]).toStrictEqual(['number', '007', null]);
-    expect([f.kind, f.value]).toStrictEqual(['number', 0.5]);
+    expect([f.kind, f.text, f.value]).toStrictEqual(['number', '1_.5', null]);
     expect(tokensOf('1e-5')[0].value).toBe(0.00001);
     expect(tokensOf('.')[0].kind).toBe('punctuation');
   });
 
-  test('ends a number before a `.` which another `.` directly follows', () => {
+  test('takes a `.` into a number only where a digit directly follows it', () => {
     expect(summarize(tokensOf('1..2'))).toStrictEqual([
-      'number:1@1:1', 'punctuation:.@1:2', 'number:.2@1:3', 'end:@1:5'
+      'number:1@1:1', 'punctuation:.@1:2', 'punctuation:.@1:3', 'number:2@1:4',
+      'end:@1:5'
     ]);
     expect(summarize(tokensOf('1.5..'))).toStrictEqual([
       'number:1.5@1:1', 'punctuation:.@1:4', 'punctuation:.@1:5', 'end:@1:6'
     ]);
     expect(summarize(tokensOf('1. 2.e5'))).toStrictEqual([
-      'number:1.@1:1', 'number:2.e5@1:4', 'end:@1:8'
+      'number:1@1:1', 'punctuation:.@1:2', 'number:2@1:4', 'punctuation:.@1:5',
+      'word:e5@1:6', 'end:@1:8'
     ]);
+    expect(summarize(tokensOf('.5 1.type 1.5.type 1._5'))).toStrictEqual([
+      'punctuation:.@1:1', 'number:5@1:2', 'number:1@1:4', 'punctuation:.@1:5',
+      'word:type@1:6', 'number:1.5@1:11', 'punctuation:.@1:14',
+      'word:type@1:15', 'number:1@1:20', 'punctuation:.@1:21', 'word:_5@1:22',
+      'end:@1:24'
+    ]);
+    expect(summarize(tokensOf('1.2.3 -.5'))).toStrictEqual([
+      'number:1.2.3@1:1', 'number:-.5@1:7', 'end:@1:10'
+    ]);
+    expect(tokensOf('1.2.3')[0].value).toBe(null);
+    expect(tokensOf('-.5')[0].value).toBe(null);
+    expect(tokensOf('1.0')[0].value).toBe(1);
   });
 
   test('begins a number token with every sign, as FVAL has no sign punctuation', () => {
@@ -104,7 +118,7 @@ describe('ValueTokenizer', () => {
     ${'1-1'}        | ${['1', '-1']}
     ${'-1-1'}       | ${['-1', '-1']}
     ${'1.5-3'}      | ${['1.5', '-3']}
-    ${'.5-.5'}      | ${['.5', '-.5']}
+    ${'0.5-0.5'}    | ${['0.5', '-0.5']}
     ${'1_000+2'}    | ${['1_000', '+2']}
     ${'1e5+1'}      | ${['1e5', '+1']}
     ${'1e+5'}       | ${['1e+5']}
@@ -124,7 +138,6 @@ describe('ValueTokenizer', () => {
     ${'--1'}        | ${['-', '-1']}
     ${'1+infinity'} | ${['1', '+infinity']}
     ${'1-nan'}      | ${['1', '-nan']}
-    ${'1.type'}     | ${['1.type']}
     ${'1x'}         | ${['1x']}
     ${'1e'}         | ${['1e']}
   `('takes a sign into a number token only at its start or in its exponent: $text', ({ text, tokens }) => {
@@ -171,6 +184,16 @@ describe('ValueTokenizer', () => {
     expect(tokensOfChunks(['1e+', '5'])).toStrictEqual(['1e+5']);
     expect(tokensOfChunks(['1', '+5'])).toStrictEqual(['1', '+5']);
     expect(tokensOfChunks(['1', '2', '-', '5'])).toStrictEqual(['12', '-5']);
+  });
+
+  test('reads a number whose dot ends or begins a chunk', () => {
+    const textsOfChunks = (chunks) =>
+      tokensOf(chunks[Symbol.iterator]()).slice(0, -1).map((t) => t.text);
+
+    expect(textsOfChunks(['1.', '5'])).toStrictEqual(['1.5']);
+    expect(textsOfChunks(['1', '.5'])).toStrictEqual(['1.5']);
+    expect(textsOfChunks(['1.', 'x'])).toStrictEqual(['1', '.', 'x']);
+    expect(textsOfChunks(['1', '.', '.2'])).toStrictEqual(['1', '.', '.', '2']);
   });
 
   test('decodes strings and keeps their source text', () => {

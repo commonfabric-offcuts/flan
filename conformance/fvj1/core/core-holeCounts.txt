@@ -16,7 +16,7 @@ fvj1:[1,{"/hole":16777216},"x"]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-2.fvj1
-[1.,hole*16777216,"x"]
+[1.0,hole*16777216,"x"]
 --
 
 #

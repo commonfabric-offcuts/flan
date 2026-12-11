@@ -677,7 +677,8 @@ describe('spread entries', () => {
     ${'{ ...r, ...r }'}     | ${null}
     ${'[... /* c */ a]'}    | ${null}
     ${'[...\na,\n...\na]'}  | ${null}
-    ${'[....5]'}            | ${null}
+    ${'[...0.5]'}           | ${null}
+    ${'[....5]'}            | ${'1:5: Unexpected token `.`; expected an expression.'}
     ${'[...(a)]'}           | ${null}
     ${'[...a[0].type]'}     | ${null}
     ${'[...#Abc@1(1)]'}     | ${null}
@@ -803,7 +804,7 @@ describe('spread entries', () => {
     ${'[...#Abc@1 [1]]'}                     | ${'`#Abc@1 [1]`: Cannot convert a value of type `pickle` to class `Array`.'}
     ${'[...null]'}                           | ${'`null`: Cannot convert a value of type `null` to class `Array`.'}
     ${'[...undefined]'}                      | ${'`undefined`: Cannot convert a value of type `undefined` to class `Array`.'}
-    ${'[....5]'}                             | ${'`.5`: Cannot convert a value of type `float` to class `Array`.'}
+    ${'[...0.5]'}                            | ${'`0.5`: Cannot convert a value of type `float` to class `Array`.'}
     ${'{ ...a }'}                            | ${'`a`: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'{ ...#Abc@1 { x: 1 } }'}              | ${'`#Abc@1 { x: 1 }`: Cannot convert a value of type `pickle` to class `Record`.'}
     ${'{ ...null }'}                         | ${'`null`: Cannot convert a value of type `null` to class `Record`.'}

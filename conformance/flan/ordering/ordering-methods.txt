@@ -25,10 +25,10 @@ types.flan:
 import { iota, stdout } from cap:
 
 [[1]."op :<=>:"([1, 0]), { a: 1 }."op :<=>:"({ a: 1 }), #T@1(1)."op :<=>:"(#T@1(2)), "b"."op :<=>:"("a"), @a."op :<=>:"(@a)]
-[nan."op :<=>:"(nan), nan."op :<=>:"(infinity), (-0.)."op :<=>:"(0.), #0x[00]."op :<=>:"(#0x[01]), #0x[h: 00]."op :<=>:"(#0x[g: 00])]
-[null."op :<=>:"(null), undefined."op :<=>:"(undefined), false."op :<=>:"(true), #quant[m: 1.]."op :<=>:"(#quant[m: 1])]
+[nan."op :<=>:"(nan), nan."op :<=>:"(infinity), (-0.0)."op :<=>:"(0.0), #0x[00]."op :<=>:"(#0x[01]), #0x[h: 00]."op :<=>:"(#0x[g: 00])]
+[null."op :<=>:"(null), undefined."op :<=>:"(undefined), false."op :<=>:"(true), #quant[m: 1.0]."op :<=>:"(#quant[m: 1])]
 [stdout."op :<=>:"(iota), iota."op :<=>:"(stdout), stdout."op :<=>:"(stdout), stdout.iota."op :<=>:"(iota.iota), iota()."op :<=>:"(iota())]
-[[1, "a"]."op :<=>:"([1, 2]), [1, 2]."op :<=>:"([1, "a"]), { a: 1 }."op :<=>:"({ a: 1. })]
+[[1, "a"]."op :<=>:"([1, 2]), [1, 2]."op :<=>:"([1, "a"]), { a: 1 }."op :<=>:"({ a: 1.0 })]
 --
 
 $ fvi --no-read --write-format=compact --load-from=types.flan
@@ -47,7 +47,7 @@ agrees.flan:
 import { intrinsics } from core:intrinsics
 
 [intrinsics."infix :==:"((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), intrinsics."infix :==:"(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
-[intrinsics."infix :==:"((-0.)."op :<=>:"(0.), @"=="), (-0.)."op :==:"(0.), intrinsics."infix :==:"([1, hole]."op :<=>:"([1, hole]), @"=="), [1, hole]."op :==:"([1, hole])]
+[intrinsics."infix :==:"((-0.0)."op :<=>:"(0.0), @"=="), (-0.0)."op :==:"(0.0), intrinsics."infix :==:"([1, hole]."op :<=>:"([1, hole]), @"=="), [1, hole]."op :==:"([1, hole])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=agrees.flan
@@ -60,17 +60,17 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 # values of two types.
 #
 
-$ fvi --no-read '(1)."op :<=>:"(2.)'
+$ fvi --no-read '(1)."op :<=>:"(2.0)'
 --
 stderr:
-program:1:1-18: Cannot compare values of different types: `int`, `float`.
+program:1:1-19: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read '(1.)."op :<=>:"(2)'
+$ fvi --no-read '(1.0)."op :<=>:"(2)'
 --
 stderr:
-program:1:1-18: Cannot compare values of different types: `float`, `int`.
+program:1:1-19: Cannot compare values of different types: `float`, `int`.
 --
 exit 1
 

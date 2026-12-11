@@ -136,11 +136,11 @@ describe('the prefix operators', () => {
     ${'- 18446744073709551616'} | ${-18446744073709551616n}
     ${'- 1.5'}             | ${-1.5}
     ${'+ 1.5'}             | ${1.5}
-    ${'- .5'}              | ${-0.5}
+    ${'- 0.5'}              | ${-0.5}
     ${'- 1e3'}             | ${-1000}
-    ${'- 0.'}              | ${-0}
-    ${'- -0.'}             | ${0}
-    ${'+ -0.'}             | ${-0}
+    ${'- 0.0'}              | ${-0}
+    ${'- -0.0'}             | ${0}
+    ${'+ -0.0'}             | ${-0}
     ${'- infinity'}        | ${-Infinity}
     ${'- -infinity'}       | ${Infinity}
     ${'+ -infinity'}       | ${-Infinity}
@@ -164,16 +164,19 @@ describe('the prefix operators', () => {
   test('take a sign directly before a number as part of the number', () => {
     const value = (source) => run(source)?.value;
 
-    expect(value('[-1, +1, -1.5, +1.5, -.5, +.5, -1e3, +1e+3] :==: '
-      + '[(-1), 1, (-1.5), 1.5, (-0.5), 0.5, (-1000.), 1000.]')).toBe(true);
+    expect(value('[-1, +1, -1.5, +1.5, -0.5, +0.5, -1e3, +1e+3] :==: '
+      + '[(-1), 1, (-1.5), 1.5, (-0.5), 0.5, (-1000.0), 1000.0]')).toBe(true);
     expect(value('[-0x10, +0b11, -1_000] :==: [(-16), 3, (-1000)]'))
       .toBe(true);
-    expect(value('[-0., +0., -infinity, +infinity] :==: '
-      + '[(-0.), 0., (-infinity), infinity]')).toBe(true);
+    expect(value('[-0.0, +0.0, -infinity, +infinity] :==: '
+      + '[(-0.0), 0.0, (-infinity), infinity]')).toBe(true);
 
     // So what follows applies to the literal, sign and all.
     expect(value('-1 .type.string')).toBe('int');
+    expect(value('-1.type.string')).toBe('int');
     expect(value('-1.5 .type.string')).toBe('float');
+    expect(value('-1.5.type.string')).toBe('float');
+    expect(value('-infinity.type.string')).toBe('float');
     expect(value('[-1][0]')).toBe(-1n);
   });
 
@@ -280,7 +283,6 @@ describe('the prefix operators', () => {
     ${'-= 1'}       | ${'1:1: Unexpected token `-=`; expected an expression.'}
     ${'1 -'}        | ${'1:4: Expected an expression.'}
     ${'1e+'}        | ${'1:1: Invalid number: `1e+`.'}
-    ${'-1.type'}    | ${'1:1: Invalid number: `-1.type`.'}
     ${'-nan'}       | ${'1:1: Invalid number: `-nan`.'}
     ${'+nan'}       | ${'1:1: Invalid number: `+nan`.'}
     ${'[1 +]'}      | ${'1:5: Unexpected token `]`; expected an expression.'}

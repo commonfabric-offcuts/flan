@@ -8,7 +8,7 @@ overflow. It corresponds to JavaScript's `BigInt`, which the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model
 carries as `bigint`.
 
-`int` and [`float`](float.md) are distinct types: `1` is an `int` and `1.`
+`int` and [`float`](float.md) are distinct types: `1` is an `int` and `1.0`
 is a `float`.
 
 Two `int`s are [equal](README.md#equality) when they are the same integer. An
@@ -88,14 +88,12 @@ and any other is a [prefix operator](../flan/operators.md#prefix-operators).
 So in a program `+-1` is not a syntax error, but `+` applied to the literal
 `-1`.
 
-Because an `int` literal is a token, one followed by a getter call needs care:
-`1.type` is not a getter call on `1` but a single (invalid) number token, since
-`1.` is a float. To apply a getter call to an `int` literal, parenthesize it,
-`(1).type`
-or `(-42).type`, or put whitespace before the `.`, `1 .type`.
+Since a number takes a `.` only where a digit directly follows it, a getter
+call can follow an `int` literal directly: `1.type` is a getter call on `1`,
+and `-42.type` one on `-42`.
 
 ```
-$ flan --eval '[(1).type, (-42).type]'
+$ flan --eval '[1.type, -42.type]'
 [
   @int,
   @int
@@ -254,7 +252,7 @@ and `~-1` is `0`.
 
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
 `as` calls (<code><i>value</i> as Float</code>): given the class `Float`, the
-value as a `float`, exactly, so `5 as Float` is `5.`. A value which a `float`
+value as a `float`, exactly, so `5 as Float` is `5.0`. A value which a `float`
 cannot hold exactly is a runtime error (``Cannot convert an `int` to `float`:
 it is too large to be exact.``): every `int` from `-(2 ** 53)` through
 `2 ** 53` converts, and beyond them only some do. Given anything else, it
@@ -290,8 +288,8 @@ $ flan --eval '[[~5, ~-6, ~0, ~-1, ~0xff], ~~18446744073709551616, (5)."op ~"()]
 
 $ flan --eval '[5 as Float, -9007199254740992 as Float, (5)."op as"(String) ?? @none]'
 [
-  5.,
-  -9007199254740992.,
+  5.0,
+  -9007199254740992.0,
   @none
 ]
 ```

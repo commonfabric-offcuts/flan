@@ -7,19 +7,19 @@ const compact = (value) =>
 describe('JsoncParser', () => {
   test.each`
     text                                               | literal
-    ${'// c\n1'}                                       | ${'1.'}
-    ${'1 // c'}                                        | ${'1.'}
-    ${'1// c'}                                         | ${'1.'}
-    ${'/* c */ 1'}                                     | ${'1.'}
-    ${'1/* c */'}                                      | ${'1.'}
-    ${'/**/1/**/'}                                     | ${'1.'}
-    ${'[1,/* c */2 // d\n,3]'}                         | ${'[1., 2., 3.]'}
-    ${'{/* k */"a"/* c */:/* v */1/* e */}'}            | ${'{ a: 1. }'}
-    ${'{"a": 1 // one\n, "b": 2 /* two */}'}            | ${'{ a: 1., b: 2. }'}
+    ${'// c\n1'}                                       | ${'1.0'}
+    ${'1 // c'}                                        | ${'1.0'}
+    ${'1// c'}                                         | ${'1.0'}
+    ${'/* c */ 1'}                                     | ${'1.0'}
+    ${'1/* c */'}                                      | ${'1.0'}
+    ${'/**/1/**/'}                                     | ${'1.0'}
+    ${'[1,/* c */2 // d\n,3]'}                         | ${'[1.0, 2.0, 3.0]'}
+    ${'{/* k */"a"/* c */:/* v */1/* e */}'}            | ${'{ a: 1.0 }'}
+    ${'{"a": 1 // one\n, "b": 2 /* two */}'}            | ${'{ a: 1.0, b: 2.0 }'}
     ${'/* multi\nline\n*/ [ // x\n ]'}                 | ${'[]'}
     ${'"// not a comment"'}                            | ${'"// not a comment"'}
     ${'"/* nor this */"'}                              | ${'"/* nor this */"'}
-    ${'// a\r// b\r\n1'}                               | ${'1.'}
+    ${'// a\r// b\r\n1'}                               | ${'1.0'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value    = JsoncParser.parseOne(text);
     const expected = Fval1Parser.parseOne(literal);
@@ -41,7 +41,7 @@ describe('JsoncParser', () => {
 
   test('allows comments between the values of a stream', () => {
     const values = [...JsoncParser.parseStream('// a\n1 /* b */ 2 // c')];
-    expect(values.map(compact)).toStrictEqual(['1.', '2.']);
+    expect(values.map(compact)).toStrictEqual(['1.0', '2.0']);
   });
 
   test('allows a comment where the stream ends', () => {
@@ -53,7 +53,7 @@ describe('JsoncParser', () => {
     const text = '// a\n{"a": 1} // d\n';
     const { value, length } = JsoncParser.parseNext(text);
 
-    expect(compact(value)).toBe('{a:1.}');
+    expect(compact(value)).toBe('{a:1.0}');
     expect(text.slice(length)).toBe(' // d\n');
   });
 });

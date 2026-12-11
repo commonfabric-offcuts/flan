@@ -87,11 +87,11 @@ sameType.flan:
 import { iota, stderr, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix :<=>:"(false, true), intrinsics."infix :<=>:"(-5, 5), intrinsics."infix :<=>:"(1180591620717411303424, 5), intrinsics."infix :<=>:"(-0., 0.), intrinsics."infix :<=>:"(0., 0.0), intrinsics."infix :<=>:"(infinity, nan), intrinsics."infix :<=>:"(nan, nan), intrinsics."infix :<=>:"(nan, 1.)]
+[intrinsics."infix :<=>:"(false, true), intrinsics."infix :<=>:"(-5, 5), intrinsics."infix :<=>:"(1180591620717411303424, 5), intrinsics."infix :<=>:"(-0.0, 0.0), intrinsics."infix :<=>:"(0.0, 0.0), intrinsics."infix :<=>:"(infinity, nan), intrinsics."infix :<=>:"(nan, nan), intrinsics."infix :<=>:"(nan, 1.0)]
 [intrinsics."infix :<=>:"("a", "ab"), intrinsics."infix :<=>:"("\u{ffff}", "\u{1f600}"), intrinsics."infix :<=>:"("\u{d800}", "\u{e000}"), intrinsics."infix :<=>:"("b", "a"), intrinsics."infix :<=>:"(@a, @b), intrinsics."infix :<=>:"(#0x[00], #0x[0000]), intrinsics."infix :<=>:"(#0x[ff], #0x[00ff])]
-[intrinsics."infix :<=>:"(#0x[a: ff], #0x[b: 00]), intrinsics."infix :<=>:"(#quant[a: 5.], #quant[a: -1]), intrinsics."infix :<=>:"(#quant[b: 0], #quant[a: 9]), intrinsics."infix :<=>:"(#A@1(9), #B@1(0)), intrinsics."infix :<=>:"(#B@1(1), #B@1(1))]
+[intrinsics."infix :<=>:"(#0x[a: ff], #0x[b: 00]), intrinsics."infix :<=>:"(#quant[a: 5.0], #quant[a: -1]), intrinsics."infix :<=>:"(#quant[b: 0], #quant[a: 9]), intrinsics."infix :<=>:"(#A@1(9), #B@1(0)), intrinsics."infix :<=>:"(#B@1(1), #B@1(1))]
 [intrinsics."infix :<=>:"([], [hole]), intrinsics."infix :<=>:"([hole], [0]), intrinsics."infix :<=>:"([1], [1, 0]), intrinsics."infix :<=>:"([1, "a"], [1, 2]), intrinsics."infix :<=>:"([1, hole, 2], [1, hole, 2]), intrinsics."infix :<=>:"([hole * 1000000000, 1], [hole * 1000000000, 0])]
-[intrinsics."infix :<=>:"({}, { a: 1 }), intrinsics."infix :<=>:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :<=>:"({ a: 9 }, { b: 0 }), intrinsics."infix :<=>:"({ a: 1. }, { a: 1 }), intrinsics."infix :<=>:"({ b: 0 }, { a: 1, c: 1 })]
+[intrinsics."infix :<=>:"({}, { a: 1 }), intrinsics."infix :<=>:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :<=>:"({ a: 9 }, { b: 0 }), intrinsics."infix :<=>:"({ a: 1.0 }, { a: 1 }), intrinsics."infix :<=>:"({ b: 0 }, { a: 1, c: 1 })]
 [intrinsics."infix :<=>:"(iota(), iota()), intrinsics."infix :<=>:"(stdout, stderr), intrinsics."infix :<=>:"(stderr, stdout), intrinsics."infix :<=>:"(stdout, stdout), intrinsics."infix :<=>:"(iota.iota, iota().sequence), intrinsics."infix :<=>:"(iota.iota, stdout.iota)]
 --
 
@@ -115,7 +115,7 @@ import { intrinsics } from core:intrinsics
 [intrinsics."infix :==:"(intrinsics."infix :<=>:"(1, 2), @"<"), intrinsics."infix :<:"(1, 2), intrinsics."infix :<=:"(1, 2), intrinsics."infix :>:"(1, 2), intrinsics."infix :>=:"(1, 2), intrinsics."infix :==:"(1, 2), intrinsics."infix :!=:"(1, 2)]
 [intrinsics."infix :==:"(intrinsics."infix :<=>:"(2, 2), @"=="), intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2), intrinsics."infix :==:"(2, 2), intrinsics."infix :!=:"(2, 2)]
 [intrinsics."infix :==:"(intrinsics."infix :<=>:"(3, 2), @">"), intrinsics."infix :<:"(3, 2), intrinsics."infix :<=:"(3, 2), intrinsics."infix :>:"(3, 2), intrinsics."infix :>=:"(3, 2), intrinsics."infix :==:"(3, 2), intrinsics."infix :!=:"(3, 2)]
-[intrinsics."infix :==:"(intrinsics."infix :<=>:"(nan, nan), @"=="), intrinsics."infix :==:"(nan, nan), intrinsics."infix :==:"(intrinsics."infix :<=>:"(-0., 0.), @"<"), intrinsics."infix :==:"(-0., 0.), intrinsics."infix :==:"(intrinsics."infix :<=>:"(1, 1.), @">"), intrinsics."infix :==:"(1, 1.)]
+[intrinsics."infix :==:"(intrinsics."infix :<=>:"(nan, nan), @"=="), intrinsics."infix :==:"(nan, nan), intrinsics."infix :==:"(intrinsics."infix :<=>:"(-0.0, 0.0), @"<"), intrinsics."infix :==:"(-0.0, 0.0), intrinsics."infix :==:"(intrinsics."infix :<=>:"(1, 1.0), @">"), intrinsics."infix :==:"(1, 1.0)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=agrees.flan

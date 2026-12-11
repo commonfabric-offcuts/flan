@@ -38,7 +38,7 @@ $ printf '[1, 2] {"a": 3}' | flan --eval 'import { fval1, json } from core:dataF
     2
   ],
   {
-    a: 3.
+    a: 3.0
   }
 ]
 ```

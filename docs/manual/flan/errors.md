@@ -76,17 +76,17 @@ ordinary syntax are:
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `...`, which begins a [spread
   entry](./expressions.md#expressions): three dots in a row are one `...` token,
-  tried ahead of a `.`, so `....x` is `...` and `.x`, and `....5` is `...`
-  and the number `.5`. In FVAL1 text there is no `...` token, and three dots
-  are three `.` tokens.
+  tried ahead of a `.`, so `....x` is `...` and `.x`, and `....5` is `...`,
+  `.`, and `5`. In FVAL1 text there is no `...` token, and three dots are
+  three `.` tokens.
 * A number: a sign, if it begins with one, and the longest run of digits,
-  letters, `_`, and `.`, starting with a digit or a `.` followed by a digit;
-  plus, right after a decimal exponent's `e` or `E`, a sign and the run
+  letters, `_`, and each `.` which a digit directly follows, starting with a
+  digit; plus, right after a decimal exponent's `e` or `E`, a sign and the run
   after it. A `+` or `-` anywhere else ends the number, so `1+1` is the two
   number tokens `1` and `+1`. It is classified afterward, so `1x`
   and `1.0_` are number tokens which are not valid numbers. In a program, a
-  sign begins a number only directly before a digit, a `.` and a digit, or
-  the word `infinity` or `nan`; any other `+` or `-` there is a
+  sign begins a number only directly before a digit or the word `infinity`
+  or `nan`; any other `+` or `-` there is a
   [prefix operator](./operators.md#prefix-operators)'s token, so `-x` is two
   tokens in a program and one invalid number in FVAL1 text.
 * A string, in either
@@ -1171,7 +1171,7 @@ An [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
 methods of those names with `infix ` before them, or the method `op ==` or `op
 <=>` of a value) of two values of different types, the first value's (the
 method's receiver's) type named first: those compare only two values of one
-type. So `1 == 1.` reports `` Cannot compare values of different types: `int`,
+type. So `1 == 1.0` reports `` Cannot compare values of different types: `int`,
 `float`. `` Only the two values compared, or the values of two `quant`s of one
 unit, can be of different types this way: the parts of arrays, records, and
 pickles are compared as the inter-type comparisons compare them, so `[1, "x"] ==
@@ -1188,9 +1188,9 @@ Problem: `core.problem.ComparedUnitsDiffer@1 { first :: Symbol, second :: Symbol
 * ``Cannot compare quants of different units: `<first>`, `<second>`.``
 
 An intra-type comparison of two [`quant`](../data-model/quant.md)s whose units
-differ, the first value's unit named first. So `#quant[m: 1.] == #quant[s: 1.]`
-reports ``Cannot compare quants of different units: `m`, `s`.`` Two of one unit
-whose values are an `int` and a `float` report
+differ, the first value's unit named first. So `#quant[m: 1.0] == #quant[s:
+1.0]` reports ``Cannot compare quants of different units: `m`, `s`.`` Two of one
+unit whose values are an `int` and a `float` report
 [`ComparedTypesDiffer`](#comparedtypesdiffer) for those values.
 
 #### DefinitionNotEvaluated

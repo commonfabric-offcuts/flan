@@ -4,15 +4,15 @@
 #
 
 source.fval:
-{ a: [1., -0., 2.5e-10, 1e+300, "x\n\u{d800}é😀", true, false, null, [], {}], "b c": { d: [[[]]] } }
+{ a: [1.0, -0.0, 2.5e-10, 1e+300, "x\n\u{d800}é😀", true, false, null, [], {}], "b c": { d: [[[]]] } }
 --
 
 $ fvi --write-format=json < source.fval > out.json; fvi --read-format=json --write-format=compact < out.json
-{a:[1.,-0.,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
+{a:[1.0,-0.0,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
 --
 
 $ fvi --write-format=compact < source.fval
-{a:[1.,-0.,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
+{a:[1.0,-0.0,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
 --
 
 source.json:
@@ -60,14 +60,14 @@ same
 #
 
 $ fvi --write-format=jsonc < source.fval > out.jsonc; fvi --read-format=jsonc --write-format=compact < out.jsonc
-{a:[1.,-0.,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
+{a:[1.0,-0.0,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
 --
 
 #
 # With no input.
 #
 
-$ fvi --no-read --write-format=json '[1., { a: "b" }]; "s".displayWidth.type.string'
+$ fvi --no-read --write-format=json '[1.0, { a: "b" }]; "s".displayWidth.type.string'
 [
   1,
   {

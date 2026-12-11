@@ -36,7 +36,7 @@ Contents:
   same value, and the value keeps no trace of which text it came from. Values
   that are [equal](#equality) have the same [hash](./hashing.md).
 * Values of different types are never equal: the integer `1` is not the float
-  `1.`, the symbol `@abc` is not the string `"abc"`, and a pickle tagged
+  `1.0`, the symbol `@abc` is not the string `"abc"`, and a pickle tagged
   `Bytes@1` is not a `blob`, whatever its payload.
 
 ## Equality
@@ -51,7 +51,7 @@ What "the same content" means for each type:
 * [`blob`](blob.md) -- The same bytes, in the same order.
 * [`boolean`](boolean.md) -- The same truth value.
 * [`float`](float.md) -- The same number, where `nan` is equal to `nan`, and
-  `-0.` is not equal to `0.`. (IEEE 754's own comparison says the opposite
+  `-0.0` is not equal to `0.0`. (IEEE 754's own comparison says the opposite
   of both.) Two floats are equal exactly when FVAL1 writes them the same.
 * [`hash`](hash.md) -- Equal algorithm tags, and equal payloads.
 * [`int`](int.md) -- The same integer.
@@ -116,7 +116,7 @@ Two values of one type are in the order the type defines:
   byte first. A `blob` which is the beginning of another is before it.
 * [`boolean`](boolean.md) -- `false` is before `true`.
 * [`float`](float.md) -- By number, from `-infinity` up to `+infinity`, with
-  `-0.` before `0.`, and with `nan` after every other `float`.
+  `-0.0` before `0.0`, and with `nan` after every other `float`.
 * [`hash`](hash.md) -- By algorithm tag, and for two of one tag, by payload.
 * [`int`](int.md) -- By number.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type has one
@@ -181,7 +181,7 @@ and are compared by identity and sequence number.
 The two types compared their own way:
 
 * [`float`](float.md) -- As IEEE 754 compares them: `nan` is equal to no
-  `float`, itself included, and `-0.` is equal to `0.`; and by number,
+  `float`, itself included, and `-0.0` is equal to `0.0`; and by number,
   with `nan` **unordered** with every `float`, itself included: neither
   before, equal to, nor after it.
 * [`quant`](quant.md) -- The two must be of one unit: two of different
@@ -194,7 +194,7 @@ So the intra-type order is partial only because of `float`s and `quant`s
 with `float` values: a `nan` or a `quant` whose value is `nan` is not equal
 to itself, and "not before" does not mean "equal or after" for them. Inside
 an array, a record, or a pickle, a `nan` is compared as equality and the
-order compare it: `[nan]` is equal to `[nan]`, and `[-0.]` is before `[0.]`,
+order compare it: `[nan]` is equal to `[nan]`, and `[-0.0]` is before `[0.0]`,
 by these comparisons as by those.
 
 The limit on nesting which [equality](#equality) has applies to the
@@ -761,7 +761,7 @@ possibilities, not commitments.
   their size limits included, and the conventions for tags described under
   [tags in interchange](#tags-in-interchange); and section 6.7, value
   equality, with which [equality](#equality) here agrees, `nan` equal to
-  itself and `-0.` not equal to `0.` among the rest.
+  itself and `-0.0` not equal to `0.0` among the rest.
 * The same project's `docs/specs/space-model-formal-spec/2-hash-byte-format.md`
   section 5: object keys in the order of their UTF-8 bytes, which is the code
   point order of a [`record`](record.md)'s keys in the [order](#order).

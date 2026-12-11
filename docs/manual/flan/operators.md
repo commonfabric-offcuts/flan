@@ -154,7 +154,7 @@ The inter-type operators:
 
 The two operands may be any two values, of one type or of two. Values of
 different types are not equal, and are ordered by the names of their types:
-`1 :==: 1.` is `false`, and `1. :<: 1` is `true`, `float` being before `int`.
+`1 :==: 1.0` is `false`, and `1.0 :<: 1` is `true`, `float` being before `int`.
 The comparisons' page says the rest of what they do.
 
 The intra-type operators:
@@ -175,7 +175,7 @@ The intra-type operators:
   `a` is after `b`, and, if the two are unordered,
   [`void`](./evaluation.md#producing-void).
 
-So `1 == 1` is `true`, `1 == 1.` is a runtime error, `[1] < [1, 2]` is `true`,
+So `1 == 1` is `true`, `1 == 1.0` is a runtime error, `[1] < [1, 2]` is `true`,
 and `nan == nan` is `false`, where `nan :==: nan` is `true` (as is
 `[nan] == [nan]`: inside an array, a `nan` compares as the inter-type
 operators compare it). Two values of one type may be unordered, which only a
@@ -218,7 +218,7 @@ What follows holds for all fourteen:
   one for an argument of a call, which it is.
 
 ```
-$ flan --eval '[1 :==: 1, 1 :==: 1., 1 :!=: 1., [1, "a"] :==: [1, "a"], nan :==: nan]'
+$ flan --eval '[1 :==: 1, 1 :==: 1.0, 1 :!=: 1.0, [1, "a"] :==: [1, "a"], nan :==: nan]'
 [
   true,
   false,
@@ -247,9 +247,9 @@ $ flan --eval '[
   [1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2],
   "a" :<: "b",
   [1] :<: [1, 0],
-  1. :<: 1,
+  1.0 :<: 1,
   nan :<=>: nan,
-  -0. :<=>: 0.
+  -0.0 :<=>: 0.0
 ]'
 [
   [
@@ -270,7 +270,7 @@ $ flan --eval '[
   @"<"
 ]
 
-$ fvi --no-read --write-format=compact '[1 == 1, 1 != 1, "a" == "b", nan == nan, nan != nan, -0. == 0.]
+$ fvi --no-read --write-format=compact '[1 == 1, 1 != 1, "a" == "b", nan == nan, nan != nan, -0.0 == 0.0]
 const yes = 1 == 1
 yes'
 [true,false,false,false,true,true]
@@ -281,10 +281,10 @@ $ flan --eval '[
   [1 <=> 2, 2 <=> 2, 3 <=> 2],
   "a" < "b",
   [1, 2] < [1, 3],
-  nan < 1.,
-  nan >= 1.,
-  (nan <=> 1.) ?? @unordered,
-  (1. <=> 2.) ?? @unordered
+  nan < 1.0,
+  nan >= 1.0,
+  (nan <=> 1.0) ?? @unordered,
+  (1.0 <=> 2.0) ?? @unordered
 ]'
 [
   [
@@ -306,8 +306,8 @@ $ flan --eval '[
   @"<"
 ]
 
-$ flan --eval '1 == 1.'
-program:1:1-7: Cannot compare values of different types: `int`, `float`.
+$ flan --eval '1 == 1.0'
+program:1:1-8: Cannot compare values of different types: `int`, `float`.
 
 $ flan --eval '[[1] < [1, 2], [1, 2] == [], [nan] == [nan]]'
 [
@@ -362,7 +362,7 @@ runtime error of a method call of a method its type does not have. On
 syntax error (see [limits](../limits.md)). On `float`s, the operators follow
 IEEE 754, as JS's do, so nothing is an error: dividing by zero gives an
 infinity or `nan` (and a remainder by zero, `nan`), a result too large gives
-an infinity, `-0.` is kept, and `**` takes any exponent (`2. ** -1.` is
+an infinity, `-0.0` is kept, and `**` takes any exponent (`2.0 ** -1.0` is
 `0.5`).
 
 * `**` binds tightest, then `*`, `/`, and `%`, then `+` and `-`. Operators
@@ -602,7 +602,7 @@ form as its left operand must be in parentheses: `-x as Float` would be
 ```
 $ flan --eval '[5 as Float, 4.0 as Int, 1.5 as Float, (2 as Float) / 4.0]'
 [
-  5.,
+  5.0,
   4,
   1.5,
   0.5
@@ -784,21 +784,20 @@ may the binary operators' methods.
   or `-` after an operand is the binary
   [arithmetic operator](#arithmetic-operators), so `a - b`, `a -1`, and
   `a-1` are each a difference.
-* A `+` or `-` directly before a number (before a digit, a `.` and a digit,
-  or the word `infinity` or `nan`), where no operand comes before it, is the
+* A `+` or `-` directly before a number (before a digit or the word
+  `infinity` or `nan`), where no operand comes before it, is the
   number's sign, part of its token as in FVAL1, and any other `+` or `-` not
   after an operand is a prefix operator. So `-1`,
-  `+1.5`, `-.5`, and `-infinity` are literals (`+1` is the `int` `1`), and
+  `+1.5`, `-0.5`, and `-infinity` are literals (`+1` is the `int` `1`), and
   `-nan` is an invalid number, as in FVAL1 (see
   [`int`](../data-model/int.md#fval1-syntax) and
   [`float`](../data-model/float.md#fval1-syntax)). The `-` of `- 1`, `-x`,
   and `-(1)` is the operator, and so is the first `-` of `--1` and of
   `- -1`, applied to the literal `-1`, as `~` is in `~-1`. The sign and the
   operator make the same value (`- 1` is `-1`), but differ in what follows
-  them: in `-1 .type`, the getter call applies to the literal `-1`, and is
+  them: in `-1.type`, the getter call applies to the literal `-1`, and is
   `@int`, while in `-x.type` the operator applies to `x.type`, a `symbol`,
-  which has no `op -`. (`-1.type` is one token, an invalid number, as
-  `1.type` is.)
+  which has no `op -`.
 * A prefix operator's form is an expression like any other, wherever an
   expression is, as a [`void` wrangler](#the-void-wrangler) is.
 * An operand which [produces `void`](./evaluation.md#producing-void) is a
@@ -818,7 +817,7 @@ $ flan --eval '[!true, !false, [~0, ~5, ~-1, ~~5]]'
   ]
 ]
 
-$ flan --eval '[-1, - 1, --1, +1, -+1, -~1, -.5, - 0., -infinity, +infinity]'
+$ flan --eval '[-1, - 1, --1, +1, -+1, -~1, -0.5, - 0.0, -infinity, +infinity]'
 [
   -1,
   -1,
@@ -827,7 +826,7 @@ $ flan --eval '[-1, - 1, --1, +1, -+1, -~1, -.5, - 0., -infinity, +infinity]'
   -1,
   2,
   -0.5,
-  -0.,
+  -0.0,
   -infinity,
   infinity
 ]

@@ -4,7 +4,7 @@
 #
 
 source-1.fval:
-42.
+42.0
 --
 
 $ fvi --write-format=fvj1 < source-1.fval
@@ -24,7 +24,7 @@ fvj1:42
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-3.fvj1
-42.
+42.0
 --
 
 source-4.fvj1:
@@ -219,7 +219,7 @@ $ fvi --read-format=fvj1 --write-format=indented < source-26.fvj1
 --
 
 source-27.fval:
-[1, hole * 2, 3.]
+[1, hole * 2, 3.0]
 --
 
 $ fvi --write-format=fvj1 < source-27.fval
@@ -243,7 +243,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-29.fvj1
 --
 
 source-30.fval:
-{ b: 1, a: [2., "x"], c: { d: null } }
+{ b: 1, a: [2.0, "x"], c: { d: null } }
 --
 
 $ fvi --write-format=fvj1 < source-30.fval
@@ -255,11 +255,11 @@ fvj1:{"b":1,"a":[2,"x"]}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-31.fvj1
-{a:[2.,"x"],b:1.}
+{a:[2.0,"x"],b:1.0}
 --
 
 source-32.fval:
-{ "/x": 1. }
+{ "/x": 1.0 }
 --
 
 $ fvi --write-format=fvj1 < source-32.fval
@@ -275,7 +275,7 @@ fvj1:{"/object":{"/x":{"/BigInt@1":"AQ"}}}
 --
 
 source-34.fval:
-{ "/hole": 2. }
+{ "/hole": 2.0 }
 --
 
 $ fvi --write-format=fvj1 < source-34.fval
@@ -287,7 +287,7 @@ fvj1:{"/quote":{"/Bytes@1":"AQ","x":[{"/hole":1}]}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-35.fvj1
-{"/Bytes@1":"AQ",x:[{"/hole":1.}]}
+{"/Bytes@1":"AQ",x:[{"/hole":1.0}]}
 --
 
 source-36.fvj1:
@@ -375,7 +375,7 @@ fvj1:  {  "a" :  [ 1 , 2 ]  }
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-46.fvj1
-{a:[1.,2.]}
+{a:[1.0,2.0]}
 --
 
 source-47.fvj1:
@@ -387,7 +387,7 @@ fvj1:{"/Bytes@1":"AQID"}
 --
 
 source-48.fval:
--0.
+-0.0
 --
 
 $ fvi --write-format=fvj1 < source-48.fval

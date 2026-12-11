@@ -75,15 +75,15 @@ $ fvi --no-read --write-format=compact '[Any, Value, Object, Array, Blob, Boolea
 # `fvi --load-from`.
 #
 $ flan classes.flan
-[2.,true,true,true,@Any]
+[2.0,true,true,true,@Any]
 --
 
 $ flan - < classes.flan
-[2.,true,true,true,@Any]
+[2.0,true,true,true,@Any]
 --
 
 $ echo '3' | fvi --write-format=compact --load-from=loaded.flan
-[3.,true,true]
+[3.0,true,true]
 --
 
 #

@@ -142,7 +142,7 @@ class TextMaker {
       }
 
       case 1: {
-        return this.#pick(['1.5', '-0.25', '-0.', '0.', '1234.5678']);
+        return this.#pick(['1.5', '-0.25', '-0.0', '0.0', '1234.5678']);
       }
 
       case 2: {

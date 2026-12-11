@@ -104,6 +104,9 @@ and comments.
   after the `e` or `E` of a decimal number's exponent (`1e-5`). So `1+1` is
   the two numbers `1` and `+1`, `1e+5-3` is `1e+5` and `-3`, and `0x1e+5`,
   where the `e` is a hex digit, is `0x1e` and `+5`.
+* A float's dot has a digit on each side of it (`0.5`, `5.0`), and a `.`
+  which no digit directly follows is not part of a number: `5.` is the
+  number `5` and then a `.`, a syntax error, and `.5` is a syntax error.
 * Trailing commas (e.g. `[1, 2,]`) are a syntax error.
 * Unnecessary leading zeros on decimal-form numbers (e.g. `007` or `00.5`) are
   a syntax error. (This avoids any confusion with octal notation.) Leading
@@ -235,8 +238,7 @@ binary        ::= "0" ("b" | "B") ("0" | "1")+
 sign          ::= "+" | "-"
 
 float         ::= sign? finite | sign? "infinity" | "nan"
-finite        ::= digits "." digits? exponent?
-                | "." digits exponent?
+finite        ::= digits "." digits exponent?
                 | digits exponent
 exponent      ::= ("e" | "E") sign? digits
 digits        ::= digit+
