@@ -210,7 +210,8 @@ Stdin is read once: when `fvi` has read it to its end, as a source, it closes
 it, so a second `-` is an error when it is reached, after any output already
 produced for the sources before it, reported as a read of a [closed
 stream](../runtime/streams.md#input-streams) is: ``stdin: Cannot read from
-`stdin`: it is closed.``
+`stdin`: it is closed.`` The program's `stdin` is the same stdin, and is
+closed with it (see [Expressions](#expressions)).
 
 ```
 $ printf 'a\n' | fvi --read-format=string --write-format=compact --read-from=- --read-from=-
@@ -534,12 +535,18 @@ found before any input is read, as an unbound variable is.
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), as a program run by
-[`flan`](../flan-cmd/README.md) does, where `fvi` does not read stdin
-itself: with `--no-read`, `--read-value`, or `--read-from` naming only
-files. Where `fvi` reads its input from stdin, `stdin` is at its end from
-the start. Before each read of `stdin`, `fvi` writes out what output it
-has held back, so that a prompt the program writes comes out before the
-program waits for input. The program opens files through `fileSystem`, the
+[`flan`](../flan-cmd/README.md) does. Where `fvi` reads its input from stdin
+too, the two share it: each read, the program's or `fvi`'s, takes bytes the
+other has not, so a program which reads `stdin` while `fvi` reads values
+from it takes some of the input from under `fvi`. Which bytes each gets is
+not specified, since `fvi` reads ahead of the values it has processed.
+Once `fvi` has read stdin to its end, it [closes](#reading-from-files) it,
+for the program too: a read of `stdin` after that, as in a run against
+the one value of a `whole-file` read, is the error ``Cannot read from
+`stdin`: it is closed.``, and so is a read by `fvi` of a `stdin` which the
+program has closed. Before each read of `stdin`, `fvi` writes out what
+output it has held back, so that a prompt the program writes comes out
+before the program waits for input. The program opens files through `fileSystem`, the
 [file system](../runtime/file-system.md), as a program run by `flan` does,
 and `fvi` closes the files still open when the program ends, however it
 ends.

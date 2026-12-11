@@ -1,8 +1,8 @@
 #
 # `stdin` and `fileSystem` in `fvi`, as in `flan`: `stdin` is the standard
-# input, at its end from the start where `fvi` reads its input from stdin;
-# `fileSystem` opens files by path. Cases that show a written file's
-# contents do so with `cat`.
+# input, which `fvi` shares where it reads its input from stdin, and closes
+# once it has read it; `fileSystem` opens files by path. Cases that show a
+# written file's contents do so with `cat`.
 #
 
 hey.txt:
@@ -35,7 +35,9 @@ $ fvi --write-format=compact --read-from=values.fval '[it, stdin.readAll()]' < h
 --
 
 #
-# Reading values from stdin leaves it at its end for the program.
+# Reading values from stdin shares it with the program. Here `fvi` has
+# read the whole (short) input before the first value's run, and has not
+# yet closed it, so the program finds it at its end.
 #
 
 $ fvi --write-format=compact '[it, stdin.readAll()]' < values.fval
@@ -47,6 +49,32 @@ $ fvi --write-format=compact --read-from=- '[it, stdin.readByte() ?? @end]' < va
 [1,@end]
 [2,@end]
 --
+
+#
+# Once `fvi` has read stdin to its end, it closes it, for the program too:
+# a `whole-file` read has, before the program runs, and so has a `-`
+# before a file.
+#
+
+single.fval:
+[1]
+--
+
+$ fvi --read-format=fval1:whole-file --write-format=compact '[it, stdin.readByte()]' < single.fval
+--
+stderr:
+stdin: program:1:6-21: Cannot read from `stdin`: it is closed.
+--
+exit 1
+
+$ fvi --read-from=- --read-from=values.fval --write-format=compact '[it, stdin.readByte() ?? @end]' < values.fval
+[1,@end]
+[2,@end]
+--
+stderr:
+values.fval: program:1:6-21: Cannot read from `stdin`: it is closed.
+--
+exit 1
 
 #
 # `fileSystem` opens files to read and to write; a file the program leaves

@@ -51,11 +51,6 @@ export class Source {
     return this.#text !== null;
   }
 
-  /** @returns {boolean} Whether the source is stdin (the path `-`). */
-  get isStdin() {
-    return this.#path === '-';
-  }
-
   /** @returns {string} How the source is named in error messages. */
   get name() {
     return this.#name;

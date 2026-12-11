@@ -20,13 +20,6 @@ describe('Source', () => {
     expect(Object.isFrozen(file)).toBe(true);
   });
 
-  test('tells whether it is stdin', () => {
-    expect(Source.forPath('-', false).isStdin).toBe(true);
-    expect(Source.forPath('./-', false).isStdin).toBe(false);
-    expect(Source.forPath('x.fval', false).isStdin).toBe(false);
-    expect(Source.forValue(1, '-').isStdin).toBe(false);
-  });
-
   test('throws an argument error for bad parts', () => {
     expect(() => new Source('x', 'a', 'b', true))
       .toThrow(FlanArgError);

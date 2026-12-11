@@ -1,8 +1,10 @@
+import { FlanRuntimeError } from '@this/flan';
+
 /**
  * What a command-line tool grants a program it runs from the host's I/O
- * environment, beyond its streams: the program's `stdin`, a byte source,
- * and the file opener of its `fileSystem`. Shared by the tools, which grant
- * them alike.
+ * environment, beyond its streams: the program's `stdin`, a byte source
+ * which the tool shares, and the file opener of its `fileSystem`. Shared by
+ * the tools, which grant them alike.
  */
 export class HostGrants {
   // @defaultConstructor
@@ -11,20 +13,8 @@ export class HostGrants {
   // Static members
   //
 
-  /**
-   * @type {{ read: (buffer: Uint8Array) => number }} A byte source which has
-   * ended, for `stdin` when the tool has read stdin itself (to its end).
-   */
-  static ENDED_SOURCE = Object.freeze({ read: () => 0 });
-
-  /**
-   * @type {{ read: (buffer: Uint8Array) => number, closed: boolean }} A byte
-   * source which is closed, for `stdin` when the tool has read a program
-   * from stdin, and closed it once that read was done: the stream made of it
-   * is closed from the start, so that a read of it is an error, not the end
-   * of the input.
-   */
-  static CLOSED_SOURCE = Object.freeze({ read: () => 0, closed: true });
+  /** @type {string} The name of stdin, as a stream and in messages. */
+  static #STDIN_NAME = 'stdin';
 
   /**
    * Gets the file opener of the program's `fileSystem`: the host's opens,
@@ -50,22 +40,22 @@ export class HostGrants {
   }
 
   /**
-   * Gets the byte source of the program's `stdin`: stdin, opened as a file
-   * named `-` is; or, if the tool reads stdin itself, a source which has
-   * ended, stdin being the tool's to read to its end. If stdin cannot be
-   * opened, the program has no `stdin`.
+   * Gets stdin as a byte source which the tool and the program share: the
+   * program's `stdin`, and what the tool reads stdin through where it reads
+   * stdin itself (its input values, or a program given as `-`), so that
+   * their reads take turns at the one stdin. Closing it, as the tool does
+   * once it has read stdin, or as the program may, closes it for both: a
+   * read of it after that is the error of a closed stream, and its `closed`
+   * says so (which makes the program's stream closed too). If stdin cannot
+   * be opened, there is none.
    *
-   * @param {boolean} toolReadsStdin Whether the tool reads stdin itself.
    * @param {object} io The I/O environment, with its fact about stdin
    *   (`stdinIsTTY`), which the stream's `isTerminal` gives.
-   * @returns {?{ read: (buffer: Uint8Array) => number,
-   *   isTerminal?: boolean }} The source, or `null` for none.
+   * @returns {?{ read: (buffer: Uint8Array) => number, close: () => void,
+   *   closed: boolean, isTerminal: boolean }} The source, or `null` for
+   *   none.
    */
-  static stdinOf(toolReadsStdin, io) {
-    if (toolReadsStdin) {
-      return HostGrants.ENDED_SOURCE;
-    }
-
+  static stdinOf(io) {
     let source;
 
     try {
@@ -74,14 +64,26 @@ export class HostGrants {
       return null;
     }
 
-    if (!io.stdinIsTTY) {
-      return source;
-    }
+    let closed = false;
 
     return Object.freeze({
-      read:       (/** @type {Uint8Array} */ buffer) => source.read(buffer),
-      close:      () => source.close?.(),
-      isTerminal: true
+      read: (/** @type {Uint8Array} */ buffer) => {
+        if (closed) {
+          throw FlanRuntimeError.streamClosed(HostGrants.#STDIN_NAME, true);
+        }
+
+        return source.read(buffer);
+      },
+      close: () => {
+        if (!closed) {
+          closed = true;
+          source.close?.();
+        }
+      },
+      get closed() {
+        return closed;
+      },
+      isTerminal: io.stdinIsTTY === true
     });
   }
 
