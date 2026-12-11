@@ -28,7 +28,7 @@ import { ByteTally } from '#p/ByteTally';
 
 /**
  * @typedef {{ read: (buffer: Uint8Array) => number, close?: () => void,
- * isTerminal?: boolean }}
+ * isTerminal?: boolean, closed?: boolean }}
  * ByteSource Where an input stream's bytes come from, which whatever makes
  * the stream supplies: `read()` reads some bytes into the buffer, waiting
  * until there are some, and gives how many, `0` meaning the input has
@@ -39,7 +39,10 @@ import { ByteTally } from '#p/ByteTally';
  * runtime error which gives the message of what it threw: for a tool's
  * input, the host's error code, such as `EIO`. And optionally,
  * `isTerminal`, the host's fact of whether the bytes come from a terminal
- * (absent meaning not).
+ * (absent meaning not); and `closed`, whether whatever made the source has
+ * closed it, as a tool closes stdin once it has read it itself, which may
+ * become `true` (and then stays so) as the program runs: from then on, the
+ * stream is closed, and a read of it is an error (absent meaning never).
  */
 
 /**
@@ -135,9 +138,13 @@ export class FabricInputStream extends FabricObject {
   // Instance members
   //
 
-  /** @returns {boolean} Whether the stream is closed. */
+  /**
+   * @returns {boolean} Whether the stream is closed: by the program (or the
+   * host, at the end of a program), or by whatever made its source, which
+   * says so through the source's `closed`.
+   */
   get closed() {
-    return this.#closed;
+    return this.#closed || (this.#source.closed === true);
   }
 
   /**
@@ -147,7 +154,7 @@ export class FabricInputStream extends FabricObject {
    * closed stream does nothing.
    */
   close() {
-    if (!this.#closed) {
+    if (!this.closed) {
       this.#closed = true;
       this.#buffer = new Uint8Array(0);
       this.#start  = 0;
@@ -441,7 +448,7 @@ export class FabricInputStream extends FabricObject {
    * @throws {FlanRuntimeError} Thrown if it is closed.
    */
   #checkOpen() {
-    if (this.#closed) {
+    if (this.closed) {
       throw FlanRuntimeError.streamClosed(this.name, true);
     }
   }

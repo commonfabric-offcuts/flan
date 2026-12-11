@@ -189,7 +189,7 @@ A _path_ of `-` means stdin.
 With the `multi` variant, the option may be repeated. The files are read in
 the order given, each as its own series of items (a value, or a string, cannot
 straddle the boundary between two files), and `-` can be mixed freely with
-file names.
+file names. A file named twice is opened, and read, twice.
 
 <!-- examples: skip: reads files the page does not provide -->
 ```
@@ -205,6 +205,20 @@ that cannot be opened is an error at the point it is reached, after any output
 already produced for earlier files, reported as
 <code>fvi: <i>path</i>: Cannot open file: <i>code</i>.</code> (see
 [Errors and exit status](#errors-and-exit-status)).
+
+Stdin is read once: when `fvi` has read it to its end, as a source, it closes
+it, so a second `-` is an error when it is reached, after any output already
+produced for the sources before it, reported as a read of a [closed
+stream](../runtime/streams.md#input-streams) is: ``stdin: Cannot read from
+`stdin`: it is closed.`` The program's `stdin` is the same stdin, and is
+closed with it (see [Expressions](#expressions)).
+
+```
+$ printf 'a\n' | fvi --read-format=string --write-format=compact --read-from=- --read-from=-
+"a"
+""
+stdin: Cannot read from `stdin`: it is closed.
+```
 
 ### Reading exactly one value
 
@@ -521,12 +535,18 @@ found before any input is read, as an unbound variable is.
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), as a program run by
-[`flan`](../flan-cmd/README.md) does, where `fvi` does not read stdin
-itself: with `--no-read`, `--read-value`, or `--read-from` naming only
-files. Where `fvi` reads its input from stdin, `stdin` is at its end from
-the start. Before each read of `stdin`, `fvi` writes out what output it
-has held back, so that a prompt the program writes comes out before the
-program waits for input. The program opens files through `fileSystem`, the
+[`flan`](../flan-cmd/README.md) does. Where `fvi` reads its input from stdin
+too, the two share it: each read, the program's or `fvi`'s, takes bytes the
+other has not, so a program which reads `stdin` while `fvi` reads values
+from it takes some of the input from under `fvi`. Which bytes each gets is
+not specified, since `fvi` reads ahead of the values it has processed.
+Once `fvi` has read stdin to its end, it [closes](#reading-from-files) it,
+for the program too: a read of `stdin` after that, as in a run against
+the one value of a `whole-file` read, is the error ``Cannot read from
+`stdin`: it is closed.``, and so is a read by `fvi` of a `stdin` which the
+program has closed. Before each read of `stdin`, `fvi` writes out what
+output it has held back, so that a prompt the program writes comes out
+before the program waits for input. The program opens files through `fileSystem`, the
 [file system](../runtime/file-system.md), as a program run by `flan` does,
 and `fvi` closes the files still open when the program ends, however it
 ends.
@@ -990,13 +1010,12 @@ status 5
 
 A value error (status `1`) is any of:
 
-* A `--read-from` file cannot be opened or read, or an input is not valid
-  UTF-8.
+* A `--read-from` file cannot be opened or read, `-` is given again after
+  stdin has been read and closed, or an input is not valid UTF-8.
 * A value cannot be parsed. With `multi`, the default, this includes anything
   left over on stdin that is not a value.
 * The `whole-file` variant was given and the input held zero values or more
   than one.
-* A `-terminated` string input does not end with its terminator.
 * The program cannot be evaluated against a value.
 * A result cannot be written in the write format: a value with a tag FVAL1
   cannot carry, a value JSON has no form for, or a pickle whose tag FVJ1

@@ -230,14 +230,18 @@ failed as it ran; 2 for a usage error.`;
 
   /**
    * Gets the program's text and its name in spans: with `--eval`, the
-   * argument itself; otherwise the file, or stdin for `-`, read to its end.
+   * argument itself; otherwise the file, or stdin for `-`, read to its end
+   * and then closed (stdin through the source the program shares, so that
+   * it is closed for the program too).
    *
    * @param {string} program The program argument.
    * @param {boolean} evaluate Whether `--eval` was given.
    * @param {object} io The I/O environment.
+   * @param {?object} stdin Stdin, as the byte source the program shares
+   *   (`HostGrants.stdinOf()`), or `null` if it cannot be opened.
    * @returns {{ text: string, name: string }} The text and the name.
    */
-  static #programOf(program, evaluate, io) {
+  static #programOf(program, evaluate, io, stdin) {
     if (evaluate) {
       return { text: program, name: FlanRunner.#EVAL_NAME };
     }
@@ -246,7 +250,9 @@ failed as it ran; 2 for a usage error.`;
     let   input;
 
     try {
-      input = io.openSource(program);
+      input = ((program === '-') && (stdin !== null))
+        ? stdin
+        : io.openSource(program);
     } catch (e) {
       const why = /** @type {Error} */ (e).message;
 
@@ -288,18 +294,22 @@ failed as it ran; 2 for a usage error.`;
     const streamStyles    = debugAst
       ? null
       : StreamStyles.forIo(tty, io, queryBackground);
-    const { text, name }  = FlanRunner.#programOf(rest[0], evaluate, io);
+    const stdin           = HostGrants.stdinOf(io);
+    const { text, name }  =
+      FlanRunner.#programOf(rest[0], evaluate, io, stdin);
     const isAst           = FlanRunner.#AST_REGEX.test(text);
 
     // The run's one vat is made from this import resolution. Its streams
     // print through the run's styles, which a run that only shows the
-    // program's AST does not have, and does not print through.
+    // program's AST does not have, and does not print through. Its `stdin`
+    // is the one a program given as `-` was read from, closed once read, so
+    // closed from the start for that program.
     const styles  = /** @type {StreamStyles} */ (streamStyles);
     const stdout  = FlanRunner.#sinkFor(1, io, styles);
     const imports = StandardImports.of({
       stdout,
       stderr:     FlanRunner.#sinkFor(2, io, styles),
-      stdin:      HostGrants.stdinOf(!evaluate && (rest[0] === '-'), io),
+      stdin,
       fileSystem: HostGrants.fileOpenerOf(io),
       vats:       VatMaker.STANDARD,
       exit:       true,

@@ -638,6 +638,40 @@ describe('FabricInputStream reading from a failing source', () => {
     expect(() => readValue(stream)).toThrow(closed);
   });
 
+  test('is closed from the start over a source which says it is `closed`', () => {
+    let   reads  = 0;
+    let   closes = 0;
+    const source = {
+      read:   () => { reads++; return 0; },
+      close:  () => { closes++; },
+      closed: true
+    };
+    const stream = new FabricInputStream(new FabricIota(-5n, 'in'), source);
+    const closed =
+      new FlanRuntimeError('Cannot read from `in`: it is closed.');
+
+    expect(stream.closed).toBe(true);
+    expect(() => stream._model_readByte()).toThrow(closed);
+    expect(() => stream._model_readAll()).toThrow(closed);
+    expect(() => readValue(stream)).toThrow(closed);
+    expect(stream._model_close()).toBeNull();
+    expect(reads).toBe(0);
+    expect(closes).toBe(0);
+  });
+
+  test('is closed once its source comes to say it is `closed`, bytes held or not', () => {
+    const source = { ...sourceOver([1, 2, 3]).source, closed: false };
+    const stream = new FabricInputStream(new FabricIota(-5n, 'in'), source);
+
+    expect(stream._model_readByte()?.equals(new FabricInt(1n))).toBe(true);
+    expect(stream.closed).toBe(false);
+
+    source.closed = true;
+    expect(stream.closed).toBe(true);
+    expect(() => stream._model_readByte())
+      .toThrow(new FlanRuntimeError('Cannot read from `in`: it is closed.'));
+  });
+
   test('`close` of a stream with no name, or a source with no `close`, is fine', () => {
     const stream = new FabricInputStream(
       new FabricIota(-5n), sourceOver([1]).source);

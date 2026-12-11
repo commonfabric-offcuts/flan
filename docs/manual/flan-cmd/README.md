@@ -107,8 +107,11 @@ always: as bytes, or as values in the formats `fvi` reads, a value per call
 of a [data format](../runtime/data-formats.md)'s `read` (or the whole rest
 of stdin as one value, with the keyword argument `toEnd: true`, as `fvi`'s
 `whole-file` reads stdin), the two kinds of read mixed as the program
-likes. For a program given as `-`, stdin has been read to its end
-for the program's text, so `stdin` is at its end from the start.
+likes. For a program given as `-`, `flan` reads stdin to its end for the
+program's text and then closes it, so `stdin` is
+[closed](../runtime/streams.md#input-streams) from the start: a read of it is
+the error ``Cannot read from `stdin`: it is closed.``, not the end of the
+input.
 
 The program opens files through `fileSystem`, the
 [file system](../runtime/file-system.md), which `flan` binds always: to read
@@ -145,7 +148,7 @@ status 3
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
 $ printf 'import { stdin, stdout } from cap:\nimport { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
-@none
+stdin:3:21-36: Cannot read from `stdin`: it is closed.
 $ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin)[1], fval1.read(stdin)[@a]]'
 [
   2,

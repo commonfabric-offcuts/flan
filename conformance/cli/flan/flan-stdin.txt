@@ -91,12 +91,24 @@ $ flan prog.flan < bytes.txt
 --
 
 #
-# A program read from stdin (`-`) has read it to its end, so `stdin` is at
-# its end from the start.
+# A program read from stdin (`-`) has read it to its end, and closed it, so
+# `stdin` is closed from the start: a read of it is an error, not the end of
+# the input. Its `isTerminal` still answers, and closing it again is fine.
 #
 
+closedFacts.flan:
+import { stdin, stdout } from cap:; import { debug } from core:dataFormats; stdin.close(); debug.write(stdout, stdin.isTerminal, layout: @compact)
+--
+
 $ flan - < prog.flan
-#0x[]
+--
+stderr:
+stdin:1:97-111: Cannot read from `stdin`: it is closed.
+--
+exit 1
+
+$ flan - < closedFacts.flan
+false
 --
 
 #

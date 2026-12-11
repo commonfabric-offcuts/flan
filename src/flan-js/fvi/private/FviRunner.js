@@ -139,6 +139,8 @@ export class FviRunner {
       : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
         .map((path) => Source.forPath(path, readFormat.wholeFile));
 
+    // Stdin, which the program shares, is closed once read as a source, so a
+    // later `-` is the error of a read of a closed stream.
     for (const source of sources) {
       const text = InputReader.textOf(io, source);
 
@@ -263,16 +265,17 @@ export class FviRunner {
     // The run's own vat is made from this import resolution, and grants the
     // program's vat what it holds. Its streams print through the run's
     // output, which does not exist until the output is open, so their print
-    // sinks reach it through `late`. The program's `stdin` is stdin, unless
-    // `fvi` reads its input from stdin, in which case it has ended.
+    // sinks reach it through `late`. The program's `stdin` is stdin, which
+    // `fvi` shares with it, reading its input through it where it reads
+    // stdin, and closing it once that is done.
     const late    = {
       results: /** @type {?ResultsOutput} */ (null),
       buffer:  /** @type {?OutputBuffer} */ (null)
     };
+    const stdin   = HostGrants.stdinOf(FviRunner.#flushingIo(io, late));
     const imports = RunEnvironment.importsOf(
       () => /** @type {ResultsOutput} */ (late.results), io, runArgs, {
-        stdin: HostGrants.stdinOf(FviRunner.#readsStdin(options),
-          FviRunner.#flushingIo(io, late)),
+        stdin,
         fileSystem: HostGrants.fileOpenerOf(io)
       });
 
@@ -368,7 +371,7 @@ export class FviRunner {
     const buffer       =
       new OutputBuffer((text) => output.write(text), outputBufferSize);
 
-    const bufferedIo = FviRunner.#bufferedIo(io, buffer, output);
+    const bufferedIo = FviRunner.#bufferedIo(io, buffer, output, stdin);
     const results    =
       new ResultsOutput(bufferedIo, isTerminal, toStdout, streamStyles);
 
@@ -380,10 +383,10 @@ export class FviRunner {
   }
 
   /**
-   * Gets the I/O environment the program's `stdin` is opened through: the
-   * given one, but whose sources write the output held before each read
-   * (once the output exists), as the run's own reads do, so that whoever
-   * reads the output sees what came before.
+   * Gets the I/O environment stdin is opened through, as the byte source
+   * `fvi` and the program share: the given one, but whose sources write the
+   * output held before each read (once the output exists), as the run's own
+   * reads do, so that whoever reads the output sees what came before.
    *
    * @param {object} io The I/O environment.
    * @param {{ buffer: ?OutputBuffer }} late Holds the output's buffer once
@@ -432,21 +435,6 @@ export class FviRunner {
   }
 
   /**
-   * Tells whether the run reads its input from stdin (the program is never
-   * loaded from there).
-   *
-   * @param {Options} options The options.
-   * @returns {boolean} Whether it does.
-   */
-  static #readsStdin(options) {
-    if (options.noRead || (options.values !== null)) {
-      return false;
-    }
-
-    return (options.readFrom.length === 0) || options.readFrom.includes('-');
-  }
-
-  /**
    * Formats an error in the input's data for stderr: located in the input,
    * and so with no `fvi:`.
    *
@@ -478,12 +466,19 @@ export class FviRunner {
    * output held. Where the host, or the output, has no way to write bytes,
    * they go as text, which they must then be: UTF-8.
    *
+   * Stdin (`openSource('-')`) is the byte source the run shares with the
+   * program, which writes the output held before each read itself, and
+   * which closes for both once the run has read it.
+   *
    * @param {object} io The I/O environment.
    * @param {OutputBuffer} buffer The buffer for the output.
    * @param {Destination} output The output.
+   * @param {?object} stdin Stdin, as the byte source the run shares with
+   *   the program (`HostGrants.stdinOf()`), or `null` if it cannot be
+   *   opened.
    * @returns {object} The buffered I/O environment.
    */
-  static #bufferedIo(io, buffer, output) {
+  static #bufferedIo(io, buffer, output, stdin) {
     const write = (fd, text) => {
       if (fd === 1) {
         buffer.write(text);
@@ -494,6 +489,10 @@ export class FviRunner {
     };
 
     const openSource = (path) => {
+      if ((path === '-') && (stdin !== null)) {
+        return stdin;
+      }
+
       const input = io.openSource(path);
 
       return Object.freeze({
