@@ -143,14 +143,21 @@ string is printed.
 An input stream is a value of type `object`, and has what every object has.
 Its [class](./class.md) is `InputStream`. It reads bytes from
 where the evaluating context says its input is, each read waiting until the
-bytes are there or the input has ended. In `flan`, `stdin` is the standard
-input of the process; `fvi` reads its standard input as its own input, and
-does not bind `stdin`. A program embedding the library gives a vat its
-`stdin`, if any, as a source of bytes when it makes the vat. A stream a
-[file system](./file-system.md) opens to read reads from its file.
+bytes are there or the input has ended. In `flan` and `fvi`, `stdin` is the
+standard input of the process, but where the tool reads it itself: see
+[`flan`](../flan-cmd/README.md#running) and
+[`fvi`](../fvi/README.md#expressions). A program embedding the library gives
+a vat its `stdin`, if any, as a source of bytes when it makes the vat. A
+stream a [file system](./file-system.md) opens to read reads from its file.
 
 At the end of the input, a read produces `void`, so that
 [`??`](../flan/operators.md#the-void-wrangler) gives what to use instead.
+
+A stream may be closed before the program reads from it: a tool which reads
+stdin itself, such as `flan` reading a program given as `-`, closes it once
+that reading is done, and a `stdin` it then gives the program is closed from
+the start. Reading a closed stream is an error, not the end of the input
+(see `.close()` below).
 
 ### Methods
 

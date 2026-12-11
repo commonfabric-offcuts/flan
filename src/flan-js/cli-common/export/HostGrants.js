@@ -18,6 +18,15 @@ export class HostGrants {
   static ENDED_SOURCE = Object.freeze({ read: () => 0 });
 
   /**
+   * @type {{ read: (buffer: Uint8Array) => number, closed: boolean }} A byte
+   * source which is closed, for `stdin` when the tool has read a program
+   * from stdin, and closed it once that read was done: the stream made of it
+   * is closed from the start, so that a read of it is an error, not the end
+   * of the input.
+   */
+  static CLOSED_SOURCE = Object.freeze({ read: () => 0, closed: true });
+
+  /**
    * Gets the file opener of the program's `fileSystem`: the host's opens,
    * if it has a way to open files to write; otherwise none, and the program
    * has no `fileSystem`. A path is a path: `-` is the file of that name, not

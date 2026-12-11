@@ -856,9 +856,11 @@ export class ProblemDocs {
       ['StreamClosed', {
         doc:
           'A read of an input stream, or a print or write to an output '
-          + 'stream, which the program has '
-          + '[closed](../runtime/streams.md#methods). Located at the method '
-          + 'call.',
+          + 'stream, which is [closed](../runtime/streams.md#methods): by the '
+          + 'program, or by the evaluating context, as a tool closes stdin '
+          + 'once it has read it itself (see [input '
+          + 'streams](../runtime/streams.md#input-streams)). Located at the '
+          + 'method call.',
         forms: [
           { kind: 'input' },
           { kind: 'output' },

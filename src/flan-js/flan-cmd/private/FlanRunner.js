@@ -230,7 +230,8 @@ failed as it ran; 2 for a usage error.`;
 
   /**
    * Gets the program's text and its name in spans: with `--eval`, the
-   * argument itself; otherwise the file, or stdin for `-`, read to its end.
+   * argument itself; otherwise the file, or stdin for `-`, read to its end
+   * and then closed.
    *
    * @param {string} program The program argument.
    * @param {boolean} evaluate Whether `--eval` was given.
@@ -293,13 +294,17 @@ failed as it ran; 2 for a usage error.`;
 
     // The run's one vat is made from this import resolution. Its streams
     // print through the run's styles, which a run that only shows the
-    // program's AST does not have, and does not print through.
+    // program's AST does not have, and does not print through. A program
+    // read from stdin (`-`) leaves stdin closed: the program's `stdin` is
+    // closed from the start.
     const styles  = /** @type {StreamStyles} */ (streamStyles);
     const stdout  = FlanRunner.#sinkFor(1, io, styles);
     const imports = StandardImports.of({
       stdout,
       stderr:     FlanRunner.#sinkFor(2, io, styles),
-      stdin:      HostGrants.stdinOf(!evaluate && (rest[0] === '-'), io),
+      stdin:      (!evaluate && (rest[0] === '-'))
+        ? HostGrants.CLOSED_SOURCE
+        : HostGrants.stdinOf(false, io),
       fileSystem: HostGrants.fileOpenerOf(io),
       vats:       VatMaker.STANDARD,
       exit:       true,

@@ -137,10 +137,14 @@ describe('run()', () => {
       .toEqual({ status: 1, stdout: '', stderr: 'stdin: Cannot read: EIO.\n' });
   });
 
-  test('has `stdin` at its end for a program read from stdin', () => {
+  test('has `stdin` closed for a program read from stdin', () => {
     expect(run(['-'], {
       stdin: 'import { stdin, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, stdin.readAll().length)'
-    })).toEqual({ status: 0, stdout: '0\n', stderr: '' });
+    })).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'stdin:1:97-111: Cannot read from `stdin`: it is closed.\n'
+    });
   });
 
   test('takes the text with `--eval`, `-` being text', () => {

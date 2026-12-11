@@ -28,7 +28,7 @@ import { ByteTally } from '#p/ByteTally';
 
 /**
  * @typedef {{ read: (buffer: Uint8Array) => number, close?: () => void,
- * isTerminal?: boolean }}
+ * isTerminal?: boolean, closed?: boolean }}
  * ByteSource Where an input stream's bytes come from, which whatever makes
  * the stream supplies: `read()` reads some bytes into the buffer, waiting
  * until there are some, and gives how many, `0` meaning the input has
@@ -39,7 +39,9 @@ import { ByteTally } from '#p/ByteTally';
  * runtime error which gives the message of what it threw: for a tool's
  * input, the host's error code, such as `EIO`. And optionally,
  * `isTerminal`, the host's fact of whether the bytes come from a terminal
- * (absent meaning not).
+ * (absent meaning not); and `closed`, which, when `true`, makes the stream
+ * closed from the start, as for a `stdin` which the host has read itself
+ * and closed (absent meaning not).
  */
 
 /**
@@ -129,6 +131,7 @@ export class FabricInputStream extends FabricObject {
     }
 
     this.#source = source;
+    this.#closed = (source.closed === true);
   }
 
   //
