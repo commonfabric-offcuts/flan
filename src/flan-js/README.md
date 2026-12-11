@@ -11,7 +11,9 @@ This includes:
 The implementation in this directory is pure JavaScript, using modest
 dependencies available via `npm`. As a standalone tool and library, it is
 built to be run using Node, though other standalone JS runtimes may also work.
-It is also built to be run in a browser environment.
+The library is also built to be run in a browser environment. The CLI tools
+are not: they are front ends for a POSIX terminal, and their features (the
+tty handling, line input, the `terminal` object) are designed for that alone.
 
 ## Layout
 

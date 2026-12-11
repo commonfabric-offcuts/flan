@@ -448,6 +448,13 @@ produces `void`. The types that have parts get them through getters named for
 the parts: a pickle's `.tag` and `.payload`, a `hash`'s `.tag` and `.blob`, a
 `quant`'s `.unit` and `.value`, and a `symbol`'s `.string`.
 
+The **array-like types** are arrays, strings, and `blob`s, each indexed by
+`int` (a string by code point). They share the methods that read or visit
+elements: the index operators, `.length`, `.keys()`, `.forEach()`, `.map()`,
+the [search methods](#the-search-methods), and [slices](#slices). The methods
+that make a changed copy (`.with()`, `.without()`, `.overlay()`, and
+`.filter()`) are records' and arrays' only.
+
 #### Index operator `x[k]`
 
 ```
