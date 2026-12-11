@@ -3,10 +3,6 @@ Manual
 
 Manual for the `flan` library and the `fvi` and `flan` CLI tools.
 
-"Flan" is short for "Flannel", a nod to the fabric theme that runs through
-the system. It is also the name of a tasty treat loved by @danfuzz, which is
-not entirely a coincidence.
-
 This project's motto, from the object-capability community, is **"Death
 before confusion!"**: a computation that can no longer be sure of its own
 state stops, rather than carrying on and acting on that uncertainty.

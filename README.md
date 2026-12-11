@@ -11,6 +11,10 @@ The Fabric Value tools implement reading, writing, access, and modification of
 programs in the language Flan. `fvi` is notionally like `jq` but for
 `FabricValue`.
 
+"Flan" is short for "Flannel", a nod to the fabric theme that runs through
+the system. It is also the name of a tasty treat loved by @danfuzz, which is
+not entirely a coincidence.
+
 A `FabricValue` covers everything representable in JSON, a set of additional
 types to cover further territory available in JavaScript (such as `undefined`,
 symbols, byte arrays, and arbitrary-precision integers), a "quant" type for
@@ -89,13 +93,6 @@ const p = new Point(1, 2) + new Point(10, 20)
 * [`conformance`](./conformance): the implementation-independent conformance
   suite, which every implementation of `fvi` must pass.
 * `src/*/README.md`: what each implementation tree delivers.
-
-## Status
-
-The syntax and semantics are settled enough to implement against, and the
-conformance suite is in place. The implementations themselves are in progress.
-Not yet specified anywhere: the modification syntax (the "modification" half of
-the tools' purpose), and possible future types such as a set and a map.
 
 ## References
 
