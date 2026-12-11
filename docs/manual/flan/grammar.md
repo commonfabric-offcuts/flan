@@ -122,13 +122,13 @@ prefixOp       ::= "!" | "~" | "+" | "-"
 postfixed      ::= primary
                  | newExpr
                  | postfixed "." memberName
-                 | postfixed "." memberName "(" arguments? ")"
+                 | postfixed "." memberName "(" args? ")"
                  | postfixed "[" key "]"
                  | postfixed "[" key? (".." | "..!") key "]"
                  | postfixed "[" key (".." | "..!") "]"
-                 | postfixed "(" arguments? ")"
+                 | postfixed "(" args? ")"
 newExpr        ::= "new" (name | namespaceRef | "(" expression ")")
-                   "(" arguments? ")"
+                   "(" args? ")"
 primary        ::= name | namespaceRef | literal | template
                  | "(" expression ")" | block
                  | "breaker" name | "this" | sideRef | superRef
@@ -141,14 +141,14 @@ block          ::= "{" (statement ";")* ("=>" result ";"?)? "}"
 name           ::= identifier | identForm
 identForm      ::= "#" "ident" "(" string ")"
 namespaceRef   ::= name "." memberName
-sideRef        ::= "class" "." memberName ("(" arguments? ")")?
-superRef       ::= "super" "(" arguments? ")"
-                 | "super" "." memberName ("(" arguments? ")")?
+sideRef        ::= "class" "." memberName ("(" args? ")")?
+superRef       ::= "super" "(" args? ")"
+                 | "super" "." memberName ("(" args? ")")?
 key            ::= expression
 memberName     ::= identifier | string
-arguments      ::= argument ("," argument)* ("," keywordArg)*
+args           ::= arg ("," arg)* ("," keywordArg)*
                  | keywordArg ("," keywordArg)*
-argument       ::= expression | spread | "?" operand
+arg            ::= expression | spread | "?" operand
 keywordArg     ::= memberName ":" (expression | "?" operand)
                  | ":" "?"? name
                  | "..." ":" expression
@@ -183,7 +183,7 @@ form. A `?` after a `postfixed` is the conditional's when the token after
 it can begin an `operand`, and otherwise the presence test of
 `postfixed "?"`; `??` is one token, so a test of a test is written with a
 space or parentheses (`a? ?`, `(a?)?`). In each `"?" operand` (a
-`statement`, a `result`, an `argument`, an `element`, or a `property`'s
+`statement`, a `result`, an `arg`, an `element`, or a `property`'s
 value), the `operand` stands alone, so that a binary operator or a
 conditional there needs parentheses; it is in a position which
 [accepts `void`](./evaluation.md#producing-void), and which of `op []` and `op
@@ -220,7 +220,7 @@ after the end of an `operand`
 is the binary operator; otherwise, directly before a digit or the word
 `infinity` or `nan`, it is the sign of a number, part of its token, and not
 a `prefixOp`. A `key` ends at the `]`
-after it, and each `argument` at the `,` or the `)` after it. Here `recordKey`,
+after it, and each `arg` at the `,` or the `)` after it. Here `recordKey`,
 `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so is `record`, made of the
 `property` above. An `indexed` entry's `int` is an `int` literal that is not
@@ -328,7 +328,7 @@ A `static block`
 member has no `return` in it (but in a `functionExpr` in it). A `sideRef`
 is in a `classStmt`'s body, and a statement which begins with one is an expression
 statement, not a `classStmt`; it is the getter call or, with arguments,
-the method call that `postfixed "." memberName` (`"(" arguments? ")"`)
+the method call that `postfixed "." memberName` (`"(" args? ")"`)
 is, and no `=` follows it. Which of the class's code it may be in, and what
 its `memberName` may reach (a method of the class object, or a static variable or
 static helper function, of the nearest `classStmt` around it), are among
