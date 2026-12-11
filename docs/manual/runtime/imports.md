@@ -183,7 +183,7 @@ program imports from `core:base`, or names through a namespace
 ```
 $ flan --eval '[1 as Float, [1] instanceof Array, "a".class == String]'
 [
-  1.,
+  1.0,
   true,
   true
 ]

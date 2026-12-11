@@ -17,7 +17,7 @@ $ flan --eval 'import { fval1, fvj1, json, jsonc } from core:dataFormats; => [fv
     ]
   },
   [
-    1.
+    1.0
   ],
   [
     "x"

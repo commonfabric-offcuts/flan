@@ -11,7 +11,7 @@
 #
 
 $ fvi --no-read --write-format=compact '[4.0 as Int as Float, (4.0 as Int) as Float, 4 as Int as Int]'
-[4.,4.,4]
+[4.0,4.0,4]
 --
 
 #
@@ -112,10 +112,10 @@ program:1:14: Cannot mix `||` with `as` without parentheses.
 --
 exit 2
 
-$ fvi --no-read '1 == 1. as Int'
+$ fvi --no-read '1 == 1.0 as Int'
 --
 stderr:
-program:1:9: Cannot mix `==` with `as` without parentheses.
+program:1:10: Cannot mix `==` with `as` without parentheses.
 --
 exit 2
 
@@ -157,13 +157,13 @@ exit 2
 # as a right operand, it stands.
 #
 
-$ fvi --no-read '-(1.) as Int'
+$ fvi --no-read '-(1.0) as Int'
 --
 stderr:
-program:1:7: Cannot mix `-` with `as` without parentheses.
+program:1:8: Cannot mix `-` with `as` without parentheses.
 --
 exit 2
 
-$ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanceof Int), (-(1.)) as Int]'
+$ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanceof Int), (-(1.0)) as Int]'
 [true,false,-1]
 --

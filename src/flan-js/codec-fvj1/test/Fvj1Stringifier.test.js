@@ -68,10 +68,10 @@ describe('Fvj1Stringifier.stringify()', () => {
     literal                                            | text
     ${'null'}                                          | ${'fvj1:null'}
     ${'true'}                                          | ${'fvj1:true'}
-    ${'42.'}                                           | ${'fvj1:42'}
+    ${'42.0'}                                           | ${'fvj1:42'}
     ${'0.1'}                                           | ${'fvj1:0.1'}
     ${'1e21'}                                          | ${'fvj1:1e+21'}
-    ${'-0.'}                                           | ${'fvj1:{"/SpecialNumber@1":"-0"}'}
+    ${'-0.0'}                                           | ${'fvj1:{"/SpecialNumber@1":"-0"}'}
     ${'nan'}                                           | ${'fvj1:{"/SpecialNumber@1":"NaN"}'}
     ${'-infinity'}                                     | ${'fvj1:{"/SpecialNumber@1":"-Infinity"}'}
     ${'0'}                                             | ${'fvj1:{"/BigInt@1":"AA"}'}
@@ -84,18 +84,18 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'#base64 [t: AA]'}                            | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
     ${'#quant[epochDay: 20000]'}                       | ${'fvj1:{"/EpochDay@1":"TiA"}'}
     ${'[hole, hole, 1]'}                               | ${'fvj1:[{"/hole":2},{"/BigInt@1":"AQ"}]'}
-    ${'{ b: 1., a: 2. }'}                              | ${'fvj1:{"a":2,"b":1}'}
-    ${'{ "/a": 1. }'}                                  | ${'fvj1:{"/quote":{"/a":1}}'}
+    ${'{ b: 1.0, a: 2.0 }'}                              | ${'fvj1:{"a":2,"b":1}'}
+    ${'{ "/a": 1.0 }'}                                  | ${'fvj1:{"/quote":{"/a":1}}'}
     ${'{ "/a": 1 }'}                                   | ${'fvj1:{"/object":{"/a":{"/BigInt@1":"AQ"}}}'}
-    ${'#Donut@2 [1.]'}                                 | ${'fvj1:{"/Donut@2":[1]}'}
+    ${'#Donut@2 [1.0]'}                                 | ${'fvj1:{"/Donut@2":[1]}'}
     ${'#sys.beep.Boop@1(null)'}                        | ${'fvj1:{"/sys.beep.Boop@1":null}'}
     ${'#core.Thing@1(null)'}                           | ${'fvj1:{"/core.Thing@1":null}'}
     ${'#sys.Bytes@1(null)'}                            | ${'fvj1:{"/sys.Bytes@1":null}'}
-    ${'#widget@1(1.)'}                                 | ${'fvj1:{"/widget@1":1}'}
-    ${'#quote@1(1.)'}                                  | ${'fvj1:{"/quote@1":1}'}
-    ${'#bytes@1(1.)'}                                  | ${'fvj1:{"/bytes@1":1}'}
-    ${'#Sys.Boop@1(1.)'}                               | ${'fvj1:{"/Sys.Boop@1":1}'}
-    ${'#sys.boop@1(1.)'}                               | ${'fvj1:{"/sys.boop@1":1}'}
+    ${'#widget@1(1.0)'}                                 | ${'fvj1:{"/widget@1":1}'}
+    ${'#quote@1(1.0)'}                                  | ${'fvj1:{"/quote@1":1}'}
+    ${'#bytes@1(1.0)'}                                  | ${'fvj1:{"/bytes@1":1}'}
+    ${'#Sys.Boop@1(1.0)'}                               | ${'fvj1:{"/Sys.Boop@1":1}'}
+    ${'#sys.boop@1(1.0)'}                               | ${'fvj1:{"/sys.boop@1":1}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(literal))).toBe(text);
   });
@@ -125,7 +125,7 @@ describe('Fvj1Stringifier.stringify()', () => {
       'a_b@1', '_x@1', '_@1', 'x__y@1', 'A.b_c.D_@2', '_sys.beep_x.Boop_@1',
       'sys_x.Boop@1'
     ]) {
-      expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(`#${tag}(1.)`)))
+      expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(`#${tag}(1.0)`)))
         .toBe(`fvj1:{"/${tag}":1}`);
     }
 
@@ -174,7 +174,7 @@ describe('Fvj1Stringifier.stringify()', () => {
 
   test.each`
     text                               | message
-    ${'#quant[epochDay: 7.]'}          | ${'Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.'}
+    ${'#quant[epochDay: 7.0]'}          | ${'Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.'}
     ${'#quant[durationNsec: nan]'}     | ${'Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected a value of type `int`; got `float`.'}
     ${'#quant[epochDay@1: 7]'}         | ${'Cannot write a `quant` with the unit `epochDay@1` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
     ${'#quant[EpochDay: 7]'}           | ${'Cannot write a `quant` with the unit `EpochDay` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
@@ -242,8 +242,8 @@ describe('canonical text pins', () => {
     ${'{}'}                                                | ${'fvj1:{}'}
     ${'#0x[]'}                                            | ${'fvj1:{"/Bytes@1":""}'}
     ${'+infinity'}                                         | ${'fvj1:{"/SpecialNumber@1":"+Infinity"}'}
-    ${'0.'}                                                | ${'fvj1:0'}
-    ${'100.'}                                              | ${'fvj1:100'}
+    ${'0.0'}                                                | ${'fvj1:0'}
+    ${'100.0'}                                              | ${'fvj1:100'}
     ${'0.000001'}                                          | ${'fvj1:0.000001'}
     ${'1e-7'}                                              | ${'fvj1:1e-7'}
     ${'1.5e-7'}                                            | ${'fvj1:1.5e-7'}
@@ -251,7 +251,7 @@ describe('canonical text pins', () => {
     ${'1.25e21'}                                           | ${'fvj1:1.25e+21'}
     ${'5e-324'}                                            | ${'fvj1:5e-324'}
     ${'0.30000000000000004'}                               | ${'fvj1:0.30000000000000004'}
-    ${'-1.'}                                               | ${'fvj1:-1'}
+    ${'-1.0'}                                               | ${'fvj1:-1'}
     ${'1'}                                                 | ${'fvj1:{"/BigInt@1":"AQ"}'}
     ${'-1'}                                                | ${'fvj1:{"/BigInt@1":"_w"}'}
     ${'-128'}                                              | ${'fvj1:{"/BigInt@1":"gA"}'}
@@ -267,17 +267,17 @@ describe('canonical text pins', () => {
     ${'#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [01], privateKey: #0x [02] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Ag"},"publicKey":{"/Bytes@1":"AQ"}}}'}
     ${'#Unavailable@1 { reason: "error", errorKind: "decode", message: "m" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","message":"m","reason":"error"}}'}
     ${'[hole]'}                                            | ${'fvj1:[{"/hole":1}]'}
-    ${'[1., hole * 3]'}                                    | ${'fvj1:[1,{"/hole":3}]'}
-    ${'[hole, 1., hole, hole, 2.]'}                        | ${'fvj1:[{"/hole":1},1,{"/hole":2},2]'}
-    ${'{ "/": 1. }'}                                       | ${'fvj1:{"/quote":{"/":1}}'}
-    ${'{ "/a": { "/b": 1. } }'}                            | ${'fvj1:{"/quote":{"/a":{"/b":1}}}'}
+    ${'[1.0, hole * 3]'}                                    | ${'fvj1:[1,{"/hole":3}]'}
+    ${'[hole, 1.0, hole, hole, 2.0]'}                        | ${'fvj1:[{"/hole":1},1,{"/hole":2},2]'}
+    ${'{ "/": 1.0 }'}                                       | ${'fvj1:{"/quote":{"/":1}}'}
+    ${'{ "/a": { "/b": 1.0 } }'}                            | ${'fvj1:{"/quote":{"/a":{"/b":1}}}'}
     ${'{ "/a": { "/b": 1 } }'}                             | ${'fvj1:{"/object":{"/a":{"/object":{"/b":{"/BigInt@1":"AQ"}}}}}'}
     ${'{ "/a": [hole] }'}                                  | ${'fvj1:{"/object":{"/a":[{"/hole":1}]}}'}
     ${'{ "/a": undefined }'}                               | ${'fvj1:{"/object":{"/a":{"/Undefined@1":null}}}'}
     ${'{ "/a": nan }'}                                     | ${'fvj1:{"/object":{"/a":{"/SpecialNumber@1":"NaN"}}}'}
-    ${'{ "/a": { "/b": 1. }, c: undefined }'}              | ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}},"c":{"/Undefined@1":null}}}'}
-    ${'{ b: 1., "10": 2., "2": 3., a: 4. }'}               | ${'fvj1:{"10":2,"2":3,"a":4,"b":1}'}
-    ${'{ "\u{e9}": 1., "e\u{301}": 2., "\u{1f600}": 3., "\u{ffff}": 4. }'} | ${'fvj1:{"e\u{301}":2,"\u{e9}":1,"\u{ffff}":4,"\u{1f600}":3}'}
+    ${'{ "/a": { "/b": 1.0 }, c: undefined }'}              | ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}},"c":{"/Undefined@1":null}}}'}
+    ${'{ b: 1.0, "10": 2.0, "2": 3.0, a: 4.0 }'}               | ${'fvj1:{"10":2,"2":3,"a":4,"b":1}'}
+    ${'{ "\u{e9}": 1.0, "e\u{301}": 2.0, "\u{1f600}": 3.0, "\u{ffff}": 4.0 }'} | ${'fvj1:{"e\u{301}":2,"\u{e9}":1,"\u{ffff}":4,"\u{1f600}":3}'}
     ${'#Future@2 { x: #0x [01] }'}                      | ${'fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}'}
     ${'#Abc123@1234(null)'}                                | ${'fvj1:{"/Abc123@1234":null}'}
   `('writes $literal as $text', ({ literal, text }) => {
@@ -325,7 +325,7 @@ describe('Fvj1Stringifier.spans()', () => {
       'key:"tag"', 'punctuation::', 'type:"fid1"', 'delimiter:}', 'delimiter:}',
       'delimiter:}', 'delimiter:}'
     ]);
-    expect(kindsOf('{ "/q": 1. }')).toStrictEqual([
+    expect(kindsOf('{ "/q": 1.0 }')).toStrictEqual([
       'prefix:fvj1:',
       'delimiter:{', 'type:"/quote"', 'punctuation::',
       'delimiter:{', 'key:"/q"', 'punctuation::', 'float:1', 'delimiter:}',

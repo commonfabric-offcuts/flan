@@ -190,8 +190,8 @@ conditional there needs parentheses; it is in a position which
 ?[]` a
 `postfixed "[" key "]"` calls is as that section states. In a slice form,
 each `key` ends at the `..`, `..!`, or `]` after it; `..` and `..!` are
-each one token, and a number does not take a `.` which another `.`
-directly follows (see [the slice
+each one token, and a number takes a `.` only where a digit directly
+follows it (see [the slice
 forms](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)).
 A `comparison` has one
 [comparison operator](./operators.md#comparison-operators), and none follows its
@@ -217,9 +217,9 @@ before the operator it begins with). A `coercion` has at
 least one `as`, each joining from the left. `as` and `instanceof` are
 reserved words, and no `operand`. A `+` or `-` directly
 after the end of an `operand`
-is the binary operator; otherwise, directly before a digit, a `.` and a
-digit, or the word `infinity` or `nan`, it is the sign of a number, part of
-its token, and not a `prefixOp`. A `key` ends at the `]`
+is the binary operator; otherwise, directly before a digit or the word
+`infinity` or `nan`, it is the sign of a number, part of its token, and not
+a `prefixOp`. A `key` ends at the `]`
 after it, and each `argument` at the `,` or the `)` after it. Here `recordKey`,
 `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so is `record`, made of the

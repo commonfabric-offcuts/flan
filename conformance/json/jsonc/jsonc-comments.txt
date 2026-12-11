@@ -17,11 +17,11 @@ value-1.jsonc:
 --
 
 $ fvi --read-format=jsonc --write-format=compact < value-1.jsonc
-{a:1.,b:[2.,3.]}
+{a:1.0,b:[2.0,3.0]}
 --
 
 $ fvi --read-format=jsonc:whole-file --write-format=compact < value-1.jsonc
-{a:1.,b:[2.,3.]}
+{a:1.0,b:[2.0,3.0]}
 --
 
 #
@@ -35,8 +35,8 @@ series.jsonc:
 --
 
 $ fvi --read-format=jsonc --write-format=compact < series.jsonc
-1.
-2.
+1.0
+2.0
 --
 
 onlyComments.jsonc:
@@ -135,7 +135,7 @@ exit 1
 # Writing JSONC writes JSON: there are no comments to write.
 #
 
-$ fvi --write-format=jsonc --read-value='{ a: [1., "x"] }'
+$ fvi --write-format=jsonc --read-value='{ a: [1.0, "x"] }'
 {
   "a": [
     1,

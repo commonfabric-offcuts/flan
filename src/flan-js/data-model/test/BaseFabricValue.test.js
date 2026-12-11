@@ -30,7 +30,7 @@ const int    = (n) => new FabricInt(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [hole], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant[u: 1]]');
+const sample = () => parse('[1, "two", 3.0, true, null, undefined, [hole], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant[u: 1]]');
 
 beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -171,7 +171,7 @@ describe('BaseFabricValue', () => {
   test('the method `op :==:` says what `equals()` says, as a `boolean`', () => {
     const pairs = [
       ['1', '1', true], ['1', '2', false], ['nan', 'nan', true],
-      ['-0.', '0.', false], ['1.', '1.0', true], ['"a"', '"a"', true],
+      ['-0.0', '0.0', false], ['1.0', '1.0', true], ['"a"', '"a"', true],
       ['[1, { a: nan }]', '[1, { a: nan }]', true],
       ['[1, "x"]', '[1, 2]', false], ['[hole]', '[undefined]', false],
       ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true], ['@a', '@b', false]
@@ -201,7 +201,7 @@ describe('BaseFabricValue', () => {
       ['null', 'null', true], ['undefined', 'undefined', true],
       ['true', 'true', true], ['true', 'false', false],
       ['1', '1', true], ['1', '2', false], ['"a"', '"a"', true],
-      ['"a"', '"b"', false], ['1.', '1.0', true], ['1.', '2.', false],
+      ['"a"', '"b"', false], ['1.0', '1.0', true], ['1.0', '2.0', false],
       ['@a', '@a', true], ['@a', '@b', false],
       ['#0x[01 02]', '#0x[01 02]', true], ['#0x[01 02]', '#0x[01]', false]
     ];
@@ -255,8 +255,8 @@ describe('BaseFabricValue', () => {
     const rows  = [
       // [one, two, `equals()`, `op ==`]
       ['m: nan', 'm: nan', true, false],
-      ['m: -0.', 'm: 0.', false, true],
-      ['m: 0.', 'm: 0.', true, true],
+      ['m: -0.0', 'm: 0.0', false, true],
+      ['m: 0.0', 'm: 0.0', true, true],
       ['m: 1.5', 'm: 1.5', true, true],
       ['m: 1.5', 'm: 2.5', false, false],
       ['m: 1', 'm: 1', true, true],
@@ -278,14 +278,14 @@ describe('BaseFabricValue', () => {
     expect(nan.compareIntraType(nan)).toBeNaN();
     expect(nan['_model_op =='](nan)).toBe(FabricBoolean.FALSE);
     expect(nan.equals(nan)).toBe(true);
-    expect(() => quant('m: 1.').compareIntraType(new FabricFloat(1))).toThrow(
+    expect(() => quant('m: 1.0').compareIntraType(new FabricFloat(1))).toThrow(
       'Cannot compare values of different types: `quant`, `float`.');
   });
 
   test('two `quant`s of different units, or of an `int` and a `float`, cannot be compared by `op ==`', () => {
     const quant = (text) => parse(`#quant[${text}]`);
 
-    for (const [one, two] of [['m: 1.', 's: 1.'], ['m: nan', 's: nan'], ['m: 1', 's: 2']]) {
+    for (const [one, two] of [['m: 1.0', 's: 1.0'], ['m: nan', 's: nan'], ['m: 1', 's: 2']]) {
       expect(() => quant(one).compareIntraType(quant(two))).toThrow(
         'Cannot compare quants of different units: `m`, `s`.');
       expect(() => quant(two).compareIntraType(quant(one))).toThrow(
@@ -293,12 +293,12 @@ describe('BaseFabricValue', () => {
       expect(quant(one).equals(quant(two))).toBe(false);
     }
 
-    expect(() => quant('m: 1').compareIntraType(quant('m: 1.'))).toThrow(
+    expect(() => quant('m: 1').compareIntraType(quant('m: 1.0'))).toThrow(
       'Cannot compare values of different types: `int`, `float`.');
     expect(() => quant('m: nan').compareIntraType(quant('m: 1'))).toThrow(
       'Cannot compare values of different types: `float`, `int`.');
     // The unit is checked first.
-    expect(() => quant('m: 1').compareIntraType(quant('s: 1.'))).toThrow(
+    expect(() => quant('m: 1').compareIntraType(quant('s: 1.0'))).toThrow(
       'Cannot compare quants of different units: `m`, `s`.');
   });
 
@@ -492,11 +492,11 @@ describe('BaseFabricValue', () => {
   });
 
   test('equality is structural and type-strict', () => {
-    expect(parse('[1, { a: [hole, 2.] }]').equals(parse('[1, { a: [hole, 2.0] }]'))).toBe(true);
-    expect(parse('[1, { a: [hole, 2.] }]').equals(parse('[1, { a: [hole, hole] }]'))).toBe(false);
+    expect(parse('[1, { a: [hole, 2.0] }]').equals(parse('[1, { a: [hole, 2.0] }]'))).toBe(true);
+    expect(parse('[1, { a: [hole, 2.0] }]').equals(parse('[1, { a: [hole, hole] }]'))).toBe(false);
     expect(int(1).equals(new FabricFloat(1))).toBe(false);
-    expect(parse('1.').equals(parse('1.0'))).toBe(true);
-    expect(parse('-0.').equals(parse('0.'))).toBe(false);
+    expect(parse('1.0').equals(parse('1.0'))).toBe(true);
+    expect(parse('-0.0').equals(parse('0.0'))).toBe(false);
     expect(parse('nan').equals(parse('nan'))).toBe(true);
     expect(parse('@a').equals(parse('@"a"'))).toBe(true);
     expect(parse('{ a: 1 }').equals(parse('{ "a": 1 }'))).toBe(true);

@@ -63,38 +63,38 @@ function thrownBy(fn) {
 describe('Fvj1Parser.parseOne()', () => {
   test.each`
     text                                              | literal
-    ${'fvj1:42'}                                      | ${'42.'}
+    ${'fvj1:42'}                                      | ${'42.0'}
     ${'fvj1:{"/BigInt@1":"Kg"}'}                      | ${'42'}
     ${'fvj1:{"/SpecialNumber@1":"+Infinity"}'}        | ${'infinity'}
     ${'fvj1:"\\ud83c\\udf89\\u0041\\/"'}              | ${'"🎉A/"'}
-    ${'fvj1:[1,{"/hole":1},{"/hole":2},"x"]'}         | ${'[1., hole * 3, "x"]'}
+    ${'fvj1:[1,{"/hole":1},{"/hole":2},"x"]'}         | ${'[1.0, hole * 3, "x"]'}
     ${'fvj1:{"/object":{"/a":{"/Bytes@1":"AQ"}}}'}    | ${'{ "/a": #0x [01] }'}
     ${'fvj1:{"/quote":{"/Bytes@1":"AQ"}}'}            | ${'{ "/Bytes@1": "AQ" }'}
     ${'fvj1:{"/Future@2":{"x":null}}'}                | ${'#Future@2 { x: null }'}
     ${'fvj1:{"/Bytes@1":"AQ=="}'}                     | ${'#0x [01]'}
     ${'fvj1:{"/Bytes@1":"AQI="}'}                     | ${'#0x [0102]'}
-    ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}'}  | ${'{ "/a": { "/b": 1. } }'}
-    ${'fvj1:{"/quote":{"/object":{"/x":1}}}'}         | ${'{ "/object": { "/x": 1. } }'}
+    ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}'}  | ${'{ "/a": { "/b": 1.0 } }'}
+    ${'fvj1:{"/quote":{"/object":{"/x":1}}}'}         | ${'{ "/object": { "/x": 1.0 } }'}
     ${'fvj1:{"/object":{}}'}                          | ${'{}'}
     ${'fvj1:{"/quote":{"/Undefined@1":null}}'}        | ${'{ "/Undefined@1": null }'}
     ${'fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}'} | ${'#Link@1 { "/Bytes@1": 1 }'}
     ${'fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}'} | ${'#Error@1 { message: "m", type: "TypeError" }'}
-    ${'  fvj1:  [ 1 ]  '}                             | ${'[1.]'}
+    ${'  fvj1:  [ 1 ]  '}                             | ${'[1.0]'}
     ${'fvj1:{"/EpochNsec@2":"AA"}'}                   | ${'#EpochNsec@2("AA")'}
     ${'fvj1:{"/EpochNsec@1":"_w"}'}                   | ${'#quant[epochNsec: -1]'}
     ${'fvj1:{"/EpochDay@1":"TiA"}'}                   | ${'#quant[epochDay: 20000]'}
     ${'fvj1:{"/DurationNsec@1":"AA"}'}                | ${'#quant[durationNsec: 0]'}
     ${'fvj1:{"/DurationDay@1":"AP8"}'}                | ${'#quant[durationDay: 255]'}
     ${'fvj1:[{"/EpochDay@1":"Bw"}]'}                  | ${'[#quant[epochDay: 7]]'}
-    ${'fvj1:{"/widget@1":1}'}                         | ${'#widget@1(1.)'}
-    ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'#quote@1 { a: 1. }'}
-    ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'#Sys.Boop@1(1.)'}
-    ${'fvj1:{"/Link@1":{"/x@1":1}}'}                  | ${'#Link@1(#x@1(1.))'}
+    ${'fvj1:{"/widget@1":1}'}                         | ${'#widget@1(1.0)'}
+    ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'#quote@1 { a: 1.0 }'}
+    ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'#Sys.Boop@1(1.0)'}
+    ${'fvj1:{"/Link@1":{"/x@1":1}}'}                  | ${'#Link@1(#x@1(1.0))'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"sha256"}}'} | ${'#base64 [sha256: AA]'}
-    ${'fvj1:{"/a_b@1":1}'}                            | ${'#a_b@1(1.)'}
+    ${'fvj1:{"/a_b@1":1}'}                            | ${'#a_b@1(1.0)'}
     ${'fvj1:{"/_@1":null}'}                           | ${'#_@1(null)'}
     ${'fvj1:{"/A.b_c.D_@2":[]}'}                      | ${'#A.b_c.D_@2 []'}
-    ${'fvj1:{"/_sys.beep_x.Boop_@1":1}'}              | ${'#_sys.beep_x.Boop_@1(1.)'}
+    ${'fvj1:{"/_sys.beep_x.Boop_@1":1}'}              | ${'#_sys.beep_x.Boop_@1(1.0)'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"my_hash"}}'} | ${'#base64 [my_hash: AA]'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"_"}}'}     | ${'#base64 [_: AA]'}
     ${'fvj1:{"a_b":{"/Symbol@1":"_x"}}'}              | ${'{ a_b: @_x }'}
@@ -187,7 +187,7 @@ describe('Fvj1Parser.parseOne()', () => {
 describe('Fvj1Parser.parseStream()', () => {
   test('yields each value in order, with whitespace or nothing between', () => {
     const values = [...Fvj1Parser.parseStream('fvj1:1 fvj1:[2]fvj1:"x"\nfvj1:{"/Symbol@1":"s"}')];
-    expect(values.map(compact)).toStrictEqual(['1.', '[2.]', '"x"', '@s']);
+    expect(values.map(compact)).toStrictEqual(['1.0', '[2.0]', '"x"', '@s']);
   });
 
   test('yields nothing for whitespace only', () => {
@@ -196,7 +196,7 @@ describe('Fvj1Parser.parseStream()', () => {
 
   test('throws at the bad value after yielding the good ones', () => {
     const iterator = Fvj1Parser.parseStream('fvj1:1 fvj1:{');
-    expect(compact(iterator.next().value)).toBe('1.');
+    expect(compact(iterator.next().value)).toBe('1.0');
     expect(() => iterator.next()).toThrow(FlanSyntaxError);
   });
 
@@ -225,7 +225,7 @@ describe('Fvj1Parser.parseNext()', () => {
     const text = ' fvj1:[1, 2] fvj1:3';
     const { value, length } = Fvj1Parser.parseNext(text);
 
-    expect(compact(value)).toBe('[1.,2.]');
+    expect(compact(value)).toBe('[1.0,2.0]');
     expect(text.slice(length)).toBe(' fvj1:3');
   });
 

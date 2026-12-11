@@ -323,9 +323,9 @@ describe('reading values through a data format', () => {
   test.each`
     format       | text                            | values
     ${'@fval1'}  | ${'fval1: 1 #0x[00]'}           | ${['1', '#0x[00]']}
-    ${'@fvj1'}   | ${'fvj1:[1, "x"]\nfvj1:2'}      | ${['[1.,"x"]', '2.']}
-    ${'@json'}   | ${'[1, "x"] {"a": null}'}       | ${['[1.,"x"]', '{a:null}']}
-    ${'@jsonc'}  | ${'// a\n1 /* b */ 2 // c\n'}   | ${['1.', '2.']}
+    ${'@fvj1'}   | ${'fvj1:[1, "x"]\nfvj1:2'}      | ${['[1.0,"x"]', '2.0']}
+    ${'@json'}   | ${'[1, "x"] {"a": null}'}       | ${['[1.0,"x"]', '{a:null}']}
+    ${'@jsonc'}  | ${'// a\n1 /* b */ 2 // c\n'}   | ${['1.0', '2.0']}
   `('reads the format $format', ({ format, text, values }) => {
     expect(readValues(streamOfText(text), `{ format: ${format} }`))
       .toStrictEqual(values);
@@ -357,7 +357,7 @@ describe('reading values through a data format', () => {
     const stream = streamOfText('1 2\nthree\n[4]');
 
     expect(readValue(stream)).toBe('1');
-    expect(readValue(stream, '{ format: @json }')).toBe('2.');
+    expect(readValue(stream, '{ format: @json }')).toBe('2.0');
     expect(readValue(stream, '{ format: @string }')).toBe('""');
     expect(readValue(stream, '{ format: @string }')).toBe('"three"');
     expect(readValue(stream)).toBe('[4]');
@@ -461,8 +461,8 @@ describe('reading values through a data format', () => {
     format      | text                                 | value
     ${'@fval1'} | ${'// a\n{a: 1} /* b */\n'}           | ${'{a:1}'}
     ${'@fvj1'}  | ${'fvj1:{"/Symbol@1":"s"}\n'}         | ${'@s'}
-    ${'@json'}  | ${' [1, "x"] '}                      | ${'[1.,"x"]'}
-    ${'@jsonc'} | ${'/* a */ 2 // b'}                  | ${'2.'}
+    ${'@json'}  | ${' [1, "x"] '}                      | ${'[1.0,"x"]'}
+    ${'@jsonc'} | ${'/* a */ 2 // b'}                  | ${'2.0'}
   `('with `toEnd`, reads the rest of the input as exactly one value: $format', ({ format, text, value }) => {
     const stream = streamOfText(text, 1);
 

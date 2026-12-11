@@ -418,7 +418,7 @@ $ fvi --read-format=fvj1 <<<'fvj1:{"/Donut@2":{"coated":true,"filled":false}}'
 }
 
 $ fvi --read-format=fvj1 --write-format=compact <<<'fvj1:[1,{"/hole":2},{"/BigInt@1":"AQ"}]'
-[1.,hole*2,1]
+[1.0,hole*2,1]
 ```
 
 A syntax error in FVJ1 input is reported the same way as any other, with its
@@ -436,14 +436,14 @@ float; nothing JSON cannot carry is invented.
 $ fvi --read-format=json <<<'{"a": [1, 2.5], "b": null}'
 {
   a: [
-    1.,
+    1.0,
     2.5
   ],
   b: null
 }
 
 $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
-[1.,2.]
+[1.0,2.0]
 ```
 
 ## Expressions
@@ -677,7 +677,7 @@ $ fvi --write-format=indent=4 <<<'{ a: [1, 2] }'
     ]
 }
 
-$ fvi --write-format=json:indent=1 <<<'{ a: [1., "x"] }'
+$ fvi --write-format=json:indent=1 <<<'{ a: [1.0, "x"] }'
 {
  "a": [
   1,
@@ -740,7 +740,7 @@ form: `fvj1:` and compact JSON with keys in code point order.
 $ fvi --write-format=fvj1 <<<'#Donut@2 { filled: false, coated: true }'
 fvj1:{"/Donut@2":{"coated":true,"filled":false}}
 
-$ fvi --write-format=fvj1 <<<'[1, 2., #0x[01], undefined]'
+$ fvi --write-format=fvj1 <<<'[1, 2.0, #0x[01], undefined]'
 fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
 ```
 
@@ -759,7 +759,7 @@ runtime error, reported like an access error and stopping the run: death
 before confusion.
 
 ```
-$ fvi --write-format=json <<<'{ a: 1., b: [true, "x"] }'
+$ fvi --write-format=json <<<'{ a: 1.0, b: [true, "x"] }'
 {
   "a": 1,
   "b": [

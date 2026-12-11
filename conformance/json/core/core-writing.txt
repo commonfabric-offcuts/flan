@@ -4,7 +4,7 @@
 #
 
 value-1.fval:
-{ a: 1., b: "é\n", c: [], d: {}, e: [true, null, -0., 1e300, 1.5e-7, 0.1] }
+{ a: 1.0, b: "é\n", c: [], d: {}, e: [true, null, -0.0, 1e300, 1.5e-7, 0.1] }
 --
 
 $ fvi --write-format=json < value-1.fval
@@ -41,7 +41,7 @@ $ fvi --write-format=jsonc < value-1.fval
 }
 --
 
-$ fvi --write-format=json --read-value='null' --read-value='true' --read-value='42.' --read-value='"s"' --read-value='[]' --read-value='{}'
+$ fvi --write-format=json --read-value='null' --read-value='true' --read-value='42.0' --read-value='"s"' --read-value='[]' --read-value='{}'
 null
 true
 42
@@ -55,7 +55,7 @@ true
 #
 
 nested.fval:
-[1., [2., [3., []]], { a: { b: { c: [] } } }]
+[1.0, [2.0, [3.0, []]], { a: { b: { c: [] } } }]
 --
 
 $ fvi --write-format=json < nested.fval
@@ -101,7 +101,7 @@ $ fvi --write-format=json < strings.fval
 #
 
 keys.fval:
-{ z: 1., a: 2., "/x": 3., "": 4., "a b": 5. }
+{ z: 1.0, a: 2.0, "/x": 3.0, "": 4.0, "a b": 5.0 }
 --
 
 $ fvi --write-format=json < keys.fval
@@ -120,7 +120,7 @@ $ fvi --write-format=json < keys.fval
 #
 
 floats.fval:
-[1., -0., 0.1, 1e21, 1e+300, 5e-324, 123456789.
+[1.0, -0.0, 0.1, 1e21, 1e+300, 5e-324, 123456789.0
 ]
 --
 
@@ -140,7 +140,7 @@ $ fvi --write-format=json < floats.fval
 # A result of an expression, from any input format.
 #
 
-$ fvi --write-format=json --read-value='{ a: [1., 2.] }' 'it[@a]; it[@a].length.type.string'
+$ fvi --write-format=json --read-value='{ a: [1.0, 2.0] }' 'it[@a]; it[@a].length.type.string'
 [
   1,
   2

@@ -8,7 +8,7 @@
 #
 
 refusal-1.fval:
-#quant[epochDay: 7.]
+#quant[epochDay: 7.0]
 --
 
 $ fvi --write-format=fvj1 < refusal-1.fval

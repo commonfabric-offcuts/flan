@@ -74,12 +74,12 @@ function randomFrom(seed) {
 describe('stringify()', () => {
   test.each`
     value                     | expected
-    ${0}                      | ${'0.'}
-    ${-0}                     | ${'-0.'}
-    ${1}                      | ${'1.'}
+    ${0}                      | ${'0.0'}
+    ${-0}                     | ${'-0.0'}
+    ${1}                      | ${'1.0'}
     ${1.5}                    | ${'1.5'}
-    ${1e20}                   | ${'100000000000000000000.'}
-    ${-1e20}                  | ${'-100000000000000000000.'}
+    ${1e20}                   | ${'100000000000000000000.0'}
+    ${-1e20}                  | ${'-100000000000000000000.0'}
     ${1e21}                   | ${'1e+21'}
     ${-1e21}                  | ${'-1e+21'}
     ${1e-7}                   | ${'1e-7'}
@@ -419,9 +419,9 @@ describe('stringify()', () => {
       '[#quant [ epochDay : +0x2a ], #quant[x.y@2: -1_000.5e3], #quant[q: -infinity]]');
 
     expect(Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT))
-      .toBe('[#quant[epochDay:42],#quant[x.y@2:-1000500.],#quant[q:-infinity]]');
+      .toBe('[#quant[epochDay:42],#quant[x.y@2:-1000500.0],#quant[q:-infinity]]');
     expect(Fval1Stringifier.stringify(value))
-      .toBe('[\n  #quant[epochDay: 42],\n  #quant[x.y@2: -1000500.],\n  #quant[q: -infinity]\n]');
+      .toBe('[\n  #quant[epochDay: 42],\n  #quant[x.y@2: -1000500.0],\n  #quant[q: -infinity]\n]');
     expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('#quant[x: 1]')))
       .toBe('#quant[x: 1]');
   });
@@ -736,10 +736,10 @@ describe('spans()', () => {
       'keyword:#quant', 'delimiter:[', 'type:a.b@1', 'punctuation::',
       'whitespace: ', 'float:nan', 'delimiter:]'
     ]);
-    expect(kindsOf('{ q: #quant[x: -0.] }', 'indented')).toStrictEqual([
+    expect(kindsOf('{ q: #quant[x: -0.0] }', 'indented')).toStrictEqual([
       'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:q', 'punctuation::',
       'whitespace: ', 'keyword:#quant', 'delimiter:[', 'type:x',
-      'punctuation::', 'whitespace: ', 'float:-0.', 'delimiter:]',
+      'punctuation::', 'whitespace: ', 'float:-0.0', 'delimiter:]',
       'whitespace:\n', 'delimiter:}'
     ]);
     expect(kindsOf('#T@1(1)', 'indented')).toStrictEqual([
@@ -910,7 +910,7 @@ describe('nesting depth', () => {
 describe('write()', () => {
   const VALUES = [
     '1', '"x\\ny"', '[]', '[1, [2, hole * 3, 4], { a: @b }]',
-    '#Thing@1 { z: 1., a: [#0x[0102], #base64[fid1: AAAA]] }',
+    '#Thing@1 { z: 1.0, a: [#0x[0102], #base64[fid1: AAAA]] }',
     `#0x[${'ab'.repeat(100)}]`
   ];
 

@@ -92,10 +92,11 @@ $ fvi --write-format=compact '#0x [0102].hash(@fid1); [1].hash(@fid1); #base64 [
 --
 
 #
-# A number followed by a getter call needs whitespace before the `.`, since
-# `1.` is a float; a bracket form does not.
+# A number takes a `.` only where a digit follows it, so a getter call
+# follows a number directly, as a bracket form does; whitespace before the
+# `.` is allowed too.
 #
-$ fvi --write-format=compact '1 .type; 1.5 .type; 1. .type; -42 .type' < null.fval
+$ fvi --write-format=compact '1.type; 1.5.type; 1.0 .type; -42.type' < null.fval
 @int
 @float
 @float
@@ -108,7 +109,7 @@ $ fvi --write-format=compact '1 .type; 1.5 .type; 1. .type; -42 .type' < null.fv
 $ fvi --write-format=compact '1.7976931348623157e308; 5e-324; 0.000e-400' < null.fval
 1.7976931348623157e+308
 5e-324
-0.
+0.0
 --
 
 $ fvi --write-format=compact '1[0]' < null.fval

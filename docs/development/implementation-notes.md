@@ -650,17 +650,18 @@ FVJ1 encoding's JSON reader) sets the pattern:
 Lexical points worth knowing when writing another implementation:
 
 * A number token is its sign, if it starts with one, and then a greedy scan
-  over `[0-9A-Za-z_.]` (starting with a digit, or `.` followed by a digit);
-  and, where that much is a decimal number up to the `e` or `E` of an
-  exponent and a sign follows, the sign and one more such scan. It is then
-  classified, so `0x1e5` is a hex `int`, `1e5` is a float, and `1x` or
-  `1.type` is one bad token rather than two tokens. A sign is taken in those
+  over `[0-9A-Za-z_]` and each `.` which a digit directly follows (starting
+  with a digit); and, where that much is a decimal number up to the `e` or
+  `E` of an exponent and a sign follows, the sign and one more such scan. It
+  is then classified, so `0x1e5` is a hex `int`, `1e5` is a float, and `1x`
+  or `1.5x` is one bad token rather than two tokens, while `1.type` is `1`,
+  `.`, and `type`. A sign is taken in those
   two places only, so any other ends the token: `1+1` and `1.5-3` are each
   two number tokens (two values, in a series), and `0x1e+5`, whose `e` is a
   digit, is `0x1e` and `+5`. In Flan, whose prefix operators include `+` and
   `-`, a sign starts a number token only directly before a number (a digit,
-  a `.` and a digit, or the word `infinity` or `nan`, which takes ten
-  characters of lookahead to see), and is otherwise an operator's token. A
+  or the word `infinity` or `nan`, which takes ten characters of lookahead
+  to see), and is otherwise an operator's token. A
   malformed number is still a token; what error it produces depends on
   where it appears (a bad value, a bad record key).
 * A word starts with a letter and may contain one `@` followed by more word

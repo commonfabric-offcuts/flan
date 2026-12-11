@@ -48,7 +48,7 @@ immutable value. The linter allows
 * The `labs` project
   `docs/specs/space-model-formal-spec/1-fabric-values.md`: the data model this
   package represents, its type set, and its equality rules (section 6.7,
-  under which `nan` equals itself and `-0.` does not equal `0.`, as
+  under which `nan` equals itself and `-0.0` does not equal `0.0`, as
   `Object.is()` has it).
 * The `labs` project `docs/specs/space-model-formal-spec/2-hash-byte-format.md`
   section 5: a record's keys in the order of their UTF-8 bytes, which is the
@@ -87,4 +87,4 @@ immutable value. The linter allows
   (Java SE 27) states it: `NaN` equal to itself and greater than every other
   `double`, positive infinity included, and `-0.0` less than `0.0`. The order
   `FabricFloat._impl_compare()` gives `float`s among all values is based on
-  it; the `labs` specifications do not place `-0.` and `nan`.
+  it; the `labs` specifications do not place `-0.0` and `nan`.

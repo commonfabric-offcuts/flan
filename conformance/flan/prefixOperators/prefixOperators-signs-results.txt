@@ -8,14 +8,14 @@
 #
 
 values.fval:
-[5, -5, 1.5, 0., -0., infinity, -infinity, nan, 18446744073709551616]
+[5, -5, 1.5, 0.0, -0.0, infinity, -infinity, nan, 18446744073709551616]
 --
 
 signs.fval:
 +1
 -1
 +1.5
--.5
+-0.5
 +infinity
 -infinity
 -0x10
@@ -44,7 +44,7 @@ $ fvi --write-format=compact '[-it[0], -it[1], +it[0], +it[1]]' < values.fval
 
 $ fvi --write-format=compact \
   '[-it[2], +it[2], -it[3], -it[4], +it[3], +it[4]]' < values.fval
-[-1.5,1.5,-0.,0.,0.,-0.]
+[-1.5,1.5,-0.0,0.0,0.0,-0.0]
 --
 
 $ fvi --write-format=compact \
@@ -59,8 +59,8 @@ $ fvi --write-format=compact '-it[8]; - -it[8]; +it[8]' < values.fval
 --
 
 $ fvi --no-read --write-format=compact \
-  '[- 0, - 1, - 1.5, - 0., - -0., - infinity, - -infinity, - nan]'
-[0,-1,-1.5,-0.,0.,-infinity,infinity,nan]
+  '[- 0, - 1, - 1.5, - 0.0, - -0.0, - infinity, - -infinity, - nan]'
+[0,-1,-1.5,-0.0,0.0,-infinity,infinity,nan]
 --
 
 #
@@ -73,8 +73,8 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '[(1.5)."op -"(), (1.5)."op +"(), (0.)."op -"(), 5 ."op -"()]'
-[-1.5,1.5,-0.,-5]
+  '[(1.5)."op -"(), (1.5)."op +"(), (0.0)."op -"(), 5 ."op -"()]'
+[-1.5,1.5,-0.0,-5]
 --
 
 $ fvi --no-read --write-format=compact \
@@ -89,12 +89,12 @@ true
 #
 
 $ fvi --no-read --write-format=compact \
-  '[+1, -1, +0, -0, +1.5, -1.5, +.5, -.5, +1e3, -1e-3, +0x10, -0b11, +1_000]'
-[1,-1,0,0,1.5,-1.5,0.5,-0.5,1000.,-0.001,16,-3,1000]
+  '[+1, -1, +0, -0, +1.5, -1.5, +0.5, -0.5, +1e3, -1e-3, +0x10, -0b11, +1_000]'
+[1,-1,0,0,1.5,-1.5,0.5,-0.5,1000.0,-0.001,16,-3,1000]
 --
 
-$ fvi --no-read --write-format=compact '[+0., -0., +infinity, -infinity]'
-[0.,-0.,infinity,-infinity]
+$ fvi --no-read --write-format=compact '[+0.0, -0.0, +infinity, -infinity]'
+[0.0,-0.0,infinity,-infinity]
 --
 
 $ fvi --no-read --write-format=compact \
@@ -135,9 +135,10 @@ $ fvi --write-format=compact '-it[0]; -(it[0]); - it[0]; -it.length' \
 #
 
 $ fvi --no-read --write-format=compact \
-  '-1 .type; (-1).type; -1.5 .type; [-1][0]; -[1, 2].length; -(1).type.string.length'
+  '-1.type; (-1).type; -1.5.type; -infinity.type; [-1][0]; -[1, 2].length; -(1).type.string.length'
 @int
 @int
+@float
 @float
 -1
 -2
@@ -234,6 +235,6 @@ $ fvi --write-format=json --read-value=+1.5 --read-value=-1.5
 --
 
 $ fvi --read-format=json --read-value=-1 --read-value=-1.5
--1.
+-1.0
 -1.5
 --

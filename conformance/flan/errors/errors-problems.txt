@@ -146,8 +146,8 @@ fn caught(thunk) {
 caught(fn () => 1 / 0)
 caught(fn () => 2 ** -1)
 caught(fn () => 1 + "a")
-caught(fn () => 5 % 2.)
-caught(fn () => 1 < 1.)
+caught(fn () => 5 % 2.0)
+caught(fn () => 1 < 1.0)
 caught(fn () => #quant[m: 1] < #quant[s: 1])
 caught(fn () => "a" as Int)
 caught(fn () => stdout as Int)
@@ -221,16 +221,16 @@ caught(fn () => fvj1.write(stdout, #Bytes@1(1)))
 caught(fn () => fvj1.write(stdout, #EpochDay@1(1)))
 caught(fn () => fvj1.write(stdout, #KeyPair@1(1)))
 caught(fn () => fvj1.write(stdout, #quant[m: 1]))
-caught(fn () => fvj1.write(stdout, #quant[epochDay: 1.]))
+caught(fn () => fvj1.write(stdout, #quant[epochDay: 1.0]))
 caught(fn () => json.write(stdout, nan))
-caught(fn () => json.write(stdout, [1., hole]))
+caught(fn () => json.write(stdout, [1.0, hole]))
 caught(fn () => "x".hash(@sha256))
 caught(fn () => "x".hash(@nope))
 caught(fn () => fval1.write(stdout, 1, layout: @nope))
 caught(fn () => fval1.write(stdout, 1, layout: 1))
 caught(fn () => fval1.write(stdout, 1, width: 5))
 caught(fn () => fval1.write(stdout, 1, width: @nope))
-caught(fn () => json.write(stdout, 1., prefixed: true))
+caught(fn () => json.write(stdout, 1.0, prefixed: true))
 caught(fn () => stdout.printStr("\u{d800}"))
 --
 
@@ -411,7 +411,7 @@ show(fn () => json.read(stdin))
 --
 
 $ flan readSyntax.flan < bad.txt
-1.
+1.0
 [#core.problem.NotWellFormed@1{column:4,format:@json,line:1,message:"Expected a value.",path:"stdin"},"stdin:1:4: Expected a value."]
 --
 

@@ -15,7 +15,7 @@ JSON has no form for most `FabricValue` types, and none is invented for them. In
 particular JSON has one kind of number, and it is the
 [`float`](../data-model/float.md): every JSON number reads as a float, and
 an [`int`](../data-model/int.md) cannot be written as JSON at all,
-because `1` on the way out would come back as `1.`, a different value.
+because `1` on the way out would come back as `1.0`, a different value.
 
 ## The grammars
 
@@ -47,7 +47,7 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
 
 * `null`: `null`.
 * `true`, `false`: `boolean`.
-* A number: `float`, always. `1` reads as the float `1.`, as does `1.0`, as does
+* A number: `float`, always. `1` reads as the float `1.0`, as do `1.0` and
   `1e0`. `-0` is the float negative zero. A number too large in magnitude for an
   IEEE 754 double (`1e400`) is a syntax error; one too small (`1e-400`) rounds
   to zero as a double does.
@@ -70,7 +70,7 @@ only those of the standard units, and is its own read format.)
 $ fvi --read-format=json <<<'{"a": [1, 2.5, "xé"], "b": null}'
 {
   a: [
-    1.,
+    1.0,
     2.5,
     "xé"
   ],
@@ -78,7 +78,7 @@ $ fvi --read-format=json <<<'{"a": [1, 2.5, "xé"], "b": null}'
 }
 
 $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
-[1.,2.]
+[1.0,2.0]
 ```
 
 A syntax error is reported like any other, with its line and column; the
@@ -101,7 +101,7 @@ a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
 * `array`, with a hole: a runtime error.
 * `record`: a JSON object, keys in the record's order (code point order).
 * `int`: a runtime error: JSON has no integers, only floats, and `1` would read
-  back as `1.`.
+  back as `1.0`.
 * `undefined`, `symbol`, `blob`, `hash`, `quant`, and `pickle`: a runtime
   error.
 
@@ -129,7 +129,7 @@ series of values included, round-trips through `--read-format=jsonc`; for a
 `json` reader it is a syntax error.
 
 ```
-$ fvi --write-format=json <<<'{ a: 1., b: "é\n", c: [true, null], d: {} }'
+$ fvi --write-format=json <<<'{ a: 1.0, b: "é\n", c: [true, null], d: {} }'
 {
   "a": 1,
   "b": "é\n",
@@ -147,7 +147,7 @@ stdin: Cannot write a value of type `int` as JSON.
 Everything JSON can carry round-trips: a value written as JSON and read back
 is equal to the original, and a JSON text read and written back is the same
 JSON value (in this form's layout). A float written as JSON and read back
-is the same float, so `1.` survives, but it arrives as `1`, which FVAL would
+is the same float, so `1.0` survives, but it arrives as `1`, which FVAL would
 read as an `int`: the trailing dot is FVAL1's distinction, and JSON
 has no way to carry it.
 

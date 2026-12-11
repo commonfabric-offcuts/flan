@@ -55,6 +55,14 @@ Changelog
   `instanceof`.``) and `x instanceof C == true` and the like (was ``Cannot
   mix `instanceof` with `==` without parentheses.``) are now both `Cannot
   chain comparison operators.`
+* **A float's dot has a digit on each side**: in FVAL1 and in Flan, a
+  float is written `0.5` or `5.0`, and `.5`, `5.`, `1.e5`, `1_.5`, and
+  `1._5` are not floats (in FVAL1, each is a syntax error). FVAL1 output,
+  `debug` included, writes a whole-valued float with `.0` (`5.0`, `-0.0`,
+  `1000000000000000.0`). A
+  number takes a `.` only where a digit directly follows it, so in Flan
+  `1.type` and `1.5.type` are getter calls on `1` and `1.5` rather than an
+  invalid number, and `x[0..3]` reads as a slice without a special rule.
 
 * **A named `break` has no `=>`**: `break k` ends the `block` named `k`
   with `void`, and `break k <value>` with the value; whatever follows the

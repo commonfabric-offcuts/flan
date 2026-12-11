@@ -26,11 +26,11 @@ model](../data-model/README.md#equality) defines:
   they are the inter-type comparisons, parts and all, but for two types:
   `float`s are compared as IEEE 754 compares them, so `nan` is equal to
   nothing, itself included, and is neither before nor after anything, and
-  `-0.` is equal to `0.`; and two `quant`s must be of one unit, and are
+  `-0.0` is equal to `0.0`; and two `quant`s must be of one unit, and are
   compared as their values are.
 
 ```
-$ flan --eval '[[nan :==: nan, nan == nan], [-0. :==: 0., -0. == 0.], [1. :==: 1.0, 1. == 1.0]]'
+$ flan --eval '[[nan :==: nan, nan == nan], [-0.0 :==: 0.0, -0.0 == 0.0], [1.0 :==: 1.0, 1.0 == 1.0]]'
 [
   [
     true,
@@ -46,9 +46,9 @@ $ flan --eval '[[nan :==: nan, nan == nan], [-0. :==: 0., -0. == 0.], [1. :==: 1
   ]
 ]
 
-$ fvi --no-read --write-format=compact '1 :==: 1.; 1 == 1.'
+$ fvi --no-read --write-format=compact '1 :==: 1.0; 1 == 1.0'
 false
-program:1:12-18: Cannot compare values of different types: `int`, `float`.
+program:1:13-20: Cannot compare values of different types: `int`, `float`.
 ```
 
 ## The inter-type equality comparisons
@@ -87,7 +87,7 @@ is a [`boolean`](../data-model/boolean.md).
 `:==:` looks first at the types of the two values:
 
 * If the types differ, the values are not equal, and that is the answer. So
-  an `int` is never equal to a `float` (`1` is not equal to `1.`), a string
+  an `int` is never equal to a `float` (`1` is not equal to `1.0`), a string
   is never equal to a symbol, and an [object](./object.md) is never equal to
   its own `iota`.
 * If the types are the same, the answer is what the method `op :==:` of the
@@ -97,7 +97,7 @@ is a [`boolean`](../data-model/boolean.md).
 `op :!=:`.
 
 ```
-$ flan --eval '[1 :==: 1., "abc" :==: @abc, null :==: undefined, iota :==: iota.iota]'
+$ flan --eval '[1 :==: 1.0, "abc" :==: @abc, null :==: undefined, iota :==: iota.iota]'
 [
   false,
   false,
@@ -112,7 +112,7 @@ are not equal, and that is not an error; two of one type are compared by the
 method `op :==:` of the first.
 
 ```
-$ flan --eval '[{ a: [1, 2.] } :==: { a: [1, 2] }, { a: [1, 2.], b: nan } :==: { b: nan, a: [1, 2.0] }]'
+$ flan --eval '[{ a: [1, 2.0] } :==: { a: [1, 2] }, { a: [1, 2.0], b: nan } :==: { b: nan, a: [1, 2.0] }]'
 [
   false,
   true
@@ -202,11 +202,11 @@ $ flan --eval '[[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2], [2 :<: 2, 2 :<=: 2, 2 :>
 
 The order is total, so the trinary compare has an answer for every two
 values, and the answer is `@"=="` exactly when `:==:` says the two are
-equal. `nan` is equal to itself and after every other `float`, and `-0.` is
-before `0.`:
+equal. `nan` is equal to itself and after every other `float`, and `-0.0` is
+before `0.0`:
 
 ```
-$ flan --eval '[-0. :<=>: 0., 0. :<=>: -0., +infinity :<=>: nan, nan :<=>: nan]'
+$ flan --eval '[-0.0 :<=>: 0.0, 0.0 :<=>: -0.0, +infinity :<=>: nan, nan :<=>: nan]'
 [
   @"<",
   @">",
@@ -235,8 +235,8 @@ two values:
 
 ```
 $ flan --eval '[
-  [2. :<=>: 1, 1 :<=>: 2., [9] :<=>: "a", "z" :<=>: @a, null :<=>: undefined],
-  [2. :<: 1, 1 :<: 2., [9] :<: "a", "z" :<: @a, null :<: undefined]
+  [2.0 :<=>: 1, 1 :<=>: 2.0, [9] :<=>: "a", "z" :<=>: @a, null :<=>: undefined],
+  [2.0 :<: 1, 1 :<: 2.0, [9] :<: "a", "z" :<: @a, null :<: undefined]
 ]'
 [
   [
@@ -266,7 +266,7 @@ one type are ordered by the method `op :<=>:` of the first.
 $ flan --eval '[
   [[1, 2] :<: [1, 3], [1] :<: [1, 0], [hole, 5] :<: [0, 5], [1, "a"] :<: [1, 2]],
   [{ a: 1 } :<: { a: 2 }, { a: 9 } :<: { b: 0 }, { a: 1 } :<: { a: 1, b: 0 }],
-  ["abc" :<: "abd", "ab" :<: "abc", #quant[m: 2.] :<: #quant[m: 1]]
+  ["abc" :<: "abd", "ab" :<: "abc", #quant[m: 2.0] :<: #quant[m: 1]]
 ]'
 [
   [
@@ -322,8 +322,8 @@ $ flan --eval '[(1)."op :<=>:"(2), "b"."op :<=>:"("a"), nan."op :<=>:"(nan), [1]
   @"<"
 ]
 
-$ flan --eval '(1)."op :<=>:"(2.)'
-program:1:1-18: Cannot compare values of different types: `int`, `float`.
+$ flan --eval '(1)."op :<=>:"(2.0)'
+program:1:1-19: Cannot compare values of different types: `int`, `float`.
 ```
 
 Of the comparisons, values have only the methods `op :==:` and `op :<=>:`,
@@ -386,7 +386,7 @@ $ flan --eval '["a" == "a", 1 == 2, 1 != 2, [1, 2] == [1, 2]]'
 
 $ flan --eval '[
   [1 < 2, 1 >= 2, 1 <=> 2, 2 <=> 2, 3 <=> 2],
-  [nan < 1., nan >= 1., (nan <=> 1.) ?? @unordered]
+  [nan < 1.0, nan >= 1.0, (nan <=> 1.0) ?? @unordered]
 ]'
 [
   [
@@ -430,8 +430,8 @@ its own `iota`.
 $ flan --eval '"abc" != @abc'
 program:1:1-13: Cannot compare values of different types: `string`, `symbol`.
 
-$ flan --eval '1 < 1.'
-program:1:1-6: Cannot compare values of different types: `int`, `float`.
+$ flan --eval '1 < 1.0'
+program:1:1-7: Cannot compare values of different types: `int`, `float`.
 ```
 
 Two values of one type, type by type:
@@ -455,7 +455,7 @@ Two values of one type, type by type:
 $ flan --eval '[
   [[1, 2] == [1, 2, 3], [1, 2] == [], [] == [], [1, "x"] == [2, 5]],
   [[1] < [1, 0], { a: 9 } < { b: 0 }, #T@1(9) < #U@1(0), [1, "x"] < [2, 5]],
-  [[nan] == [nan], [-0.] == [0.], [-0.] < [0.], ([nan, 1] <=> [nan, 2]) ?? @unordered]
+  [[nan] == [nan], [-0.0] == [0.0], [-0.0] < [0.0], ([nan, 1] <=> [nan, 2]) ?? @unordered]
 ]'
 [
   [
@@ -497,11 +497,11 @@ $ flan --eval '[
   ]
 ]
 
-$ flan --eval '#quant[m: 1.] == #quant[s: 1.]'
-program:1:1-30: Cannot compare quants of different units: `m`, `s`.
+$ flan --eval '#quant[m: 1.0] == #quant[s: 1.0]'
+program:1:1-32: Cannot compare quants of different units: `m`, `s`.
 
-$ flan --eval '#quant[m: 1] == #quant[m: 1.]'
-program:1:1-29: Cannot compare values of different types: `int`, `float`.
+$ flan --eval '#quant[m: 1] == #quant[m: 1.0]'
+program:1:1-30: Cannot compare values of different types: `int`, `float`.
 
 $ flan --eval '[1] == { a: 1 }'
 program:1:1-15: Cannot compare values of different types: `array`, `record`.
@@ -513,9 +513,9 @@ comparisons say of them:
 ```
 $ flan --eval '[
   [nan :==: nan, nan == nan, nan != nan],
-  [-0. :==: 0., -0. == 0.],
+  [-0.0 :==: 0.0, -0.0 == 0.0],
   [#quant[m: nan] :==: #quant[m: nan], #quant[m: nan] == #quant[m: nan]],
-  [#quant[m: -0.] :==: #quant[m: 0.], #quant[m: -0.] == #quant[m: 0.]]
+  [#quant[m: -0.0] :==: #quant[m: 0.0], #quant[m: -0.0] == #quant[m: 0.0]]
 ]'
 [
   [

@@ -94,7 +94,7 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact '[1e+5, 1E-5, - 1e-5, 0x1e]'
-[100000.,0.00001,-0.00001,30]
+[100000.0,0.00001,-0.00001,30]
 --
 
 $ fvi --no-read 'it -'
@@ -121,20 +121,6 @@ $ fvi --no-read '+nan'
 --
 stderr:
 program:1:1: Invalid number: `+nan`.
---
-exit 2
-
-$ fvi --no-read '-1.type'
---
-stderr:
-program:1:1: Invalid number: `-1.type`.
---
-exit 2
-
-$ fvi --no-read '-infinity.type'
---
-stderr:
-program:1:1: Invalid number: `-infinity.type`.
 --
 exit 2
 

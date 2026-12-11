@@ -82,10 +82,10 @@ describe('the edge cases', () => {
     expect(texts.some((t) => t.length > 5000)).toBe(true);
   });
 
-  test('`floats` has `-0.`, a subnormal, `nan`, and the infinities', () => {
+  test('`floats` has `-0.0`, a subnormal, `nan`, and the infinities', () => {
     const texts = textsNamed('floats');
 
-    for (const text of ['-0.', '5e-324', 'nan', 'infinity', '-infinity']) {
+    for (const text of ['-0.0', '5e-324', 'nan', 'infinity', '-infinity']) {
       expect(texts).toContain(`fval1 float ${text}`);
     }
   });
@@ -133,7 +133,7 @@ describe('the edge cases', () => {
       ['durationNsec', 'DurationNsec@1'], ['durationDay', 'DurationDay@1']
     ]) {
       expect(texts).toContain(`#quant[${unit}: 0]`);
-      expect(texts).toContain(`#quant[${unit}: 7.]`);
+      expect(texts).toContain(`#quant[${unit}: 7.0]`);
       expect(texts).toContain(`#${tag}(0)`);
     }
   });

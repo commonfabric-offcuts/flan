@@ -91,7 +91,7 @@ describe('coerce()', () => {
     ${'["a", hole]'}                       | ${'string'} | ${'Cannot convert an `array` to `string`: element 1 is a hole.'}
     ${'[1, 256]'}                          | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 1 is not an `int` from 0 to 255.'}
     ${'[-1]'}                              | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.'}
-    ${'[1.]'}                              | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.'}
+    ${'[1.0]'}                              | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.'}
     ${'[hole * 2, 1]'}                     | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is a hole.'}
     ${'[1]'}                               | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
     ${'[{ key: @a }]'}                     | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}

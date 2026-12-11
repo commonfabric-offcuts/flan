@@ -91,7 +91,7 @@ exit 2
 
 #
 # `...` always tokenizes as the ellipsis (the spread token): in `1...2`, the
-# number stops before the `.` (another `.` follows), and then `...` is read.
+# number stops before the `.` (no digit follows it), and then `...` is read.
 #
 
 $ fvi --no-read '[1, 2, 3][1...2]'

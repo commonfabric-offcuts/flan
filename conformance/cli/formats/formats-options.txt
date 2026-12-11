@@ -9,7 +9,7 @@ value.fval:
 --
 
 float.fval:
-{ a: [1., "x"] }
+{ a: [1.0, "x"] }
 --
 
 nested.fval:

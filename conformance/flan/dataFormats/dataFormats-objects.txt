@@ -132,7 +132,7 @@ $ printf '/* c */ [1.5]' | flan --eval 'import { jsonc } from core:dataFormats; 
 $ printf 'fvj1:{"/Symbol@1":"s"} fvj1:1' | flan --eval 'import { fvj1 } from core:dataFormats; [fvj1.read(stdin), fvj1.read(stdin)]'
 [
   @s,
-  1.
+  1.0
 ]
 --
 

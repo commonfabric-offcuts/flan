@@ -187,7 +187,7 @@ describe('PrintFormat', () => {
     ${'{ palette: null }'}                       | ${'Print option `palette` must be a value of type `record`; got `null`.'}
     ${'{ palette: 1 }'}                          | ${'Print option `palette` must be a value of type `record`; got `int`.'}
     ${'{ width: "80" }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `string`.'}
-    ${'{ width: 80. }'}                          | ${'Print option `width` must be a value of type `int` or `symbol`; got `float`.'}
+    ${'{ width: 80.0 }'}                          | ${'Print option `width` must be a value of type `int` or `symbol`; got `float`.'}
     ${'{ width: null }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `null`.'}
     ${'{ width: @wide }'}                        | ${'Unknown print width: `wide`.'}
     ${'{ palette: {}, width: @wide }'}           | ${'Unknown print width: `wide`.'}
@@ -249,7 +249,7 @@ describe('PrintFormat', () => {
     text                                          | message
     ${'{ indent: 0 }'}                            | ${'Print option `indent` must be an integer from 1 through 16; got 0.'}
     ${'{ indent: 17 }'}                           | ${'Print option `indent` must be an integer from 1 through 16; got 17.'}
-    ${'{ indent: 4. }'}                           | ${'Print option `indent` must be a value of type `int`; got `float`.'}
+    ${'{ indent: 4.0 }'}                           | ${'Print option `indent` must be a value of type `int`; got `float`.'}
     ${'{ indent: 4, layout: @compact }'}          | ${'Cannot use the print option `indent` with `layout: @compact`.'}
     ${'{ format: @fvj1, indent: 4 }'}             | ${'Cannot use the print option `indent` with the format `fvj1`.'}
   `('refuses $text', ({ text, message }) => {

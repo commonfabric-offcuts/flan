@@ -189,7 +189,7 @@ $ flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1
 $ flan --eval 'import { fvj1 } from core:dataFormats; [fvj1.read(stdin), fvj1.read(stdin), fvj1.read(stdin) ?? @end]' < series.fvj1
 [
   [
-    1.,
+    1.0,
     "x"
   ],
   @s,
@@ -200,7 +200,7 @@ $ flan --eval 'import { fvj1 } from core:dataFormats; [fvj1.read(stdin), fvj1.re
 $ flan --eval 'import { json } from core:dataFormats; [json.read(stdin), json.read(stdin), json.read(stdin) ?? @end]' < series.json
 [
   [
-    1.,
+    1.0,
     "x"
   ],
   {
@@ -212,8 +212,8 @@ $ flan --eval 'import { json } from core:dataFormats; [json.read(stdin), json.re
 
 $ flan --eval 'import { jsonc } from core:dataFormats; [jsonc.read(stdin), jsonc.read(stdin), jsonc.read(stdin) ?? @end]' < series.jsonc
 [
-  1.,
-  2.,
+  1.0,
+  2.0,
   @end
 ]
 --
@@ -330,7 +330,7 @@ $ flan --eval 'import { fvj1 } from core:dataFormats; fvj1.read(stdin, toEnd: tr
 $ flan --eval 'import { json } from core:dataFormats; [json.read(stdin), json.read(stdin, toEnd: true)]' < series.json
 [
   [
-    1.,
+    1.0,
     "x"
   ],
   {
@@ -413,7 +413,7 @@ $ flan --eval 'import { fval1, string } from core:dataFormats; [fval1.read(stdin
 $ flan --eval 'import { json, string } from core:dataFormats; [stdin.readByte(), json.read(stdin), string.read(stdin)]' < series.json
 [
   91,
-  1.,
+  1.0,
   ", \"x\"] {\"a\": null}"
 ]
 --

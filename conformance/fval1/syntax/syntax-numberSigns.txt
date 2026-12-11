@@ -22,7 +22,7 @@ signs-4.fval:
 -- no-newline
 
 signs-5.fval:
-.5-.5
+0.5-0.5
 -- no-newline
 
 signs-6.fval:
@@ -114,16 +114,16 @@ exit 1
 # not.
 #
 $ fvi --read-value='[1e+5, 1E-5, -1.5e+3, 1e5]' --write-format=compact
-[100000.,0.00001,-1500.,100000.]
+[100000.0,0.00001,-1500.0,100000.0]
 --
 
 $ fvi --write-format=compact < signs-8.fval
-100000.
+100000.0
 1
 --
 
 $ fvi --write-format=compact < signs-9.fval
-100000.
+100000.0
 -3
 --
 
@@ -186,7 +186,7 @@ stderr:
 exit 1
 
 $ fvi --read-value='#quant[m: 1e+2]' --write-format=compact
-#quant[m:100.]
+#quant[m:100.0]
 --
 
 #
@@ -282,7 +282,7 @@ exit 1
 $ fvi --read-value='1.type'
 --
 stderr:
---read-value #1:1:1: Invalid number: `1.type`.
+--read-value #1:1:2: Unexpected token `.` after the value.
 --
 exit 1
 
@@ -311,7 +311,7 @@ stderr:
 exit 1
 
 $ fvi --read-format=json --read-value='1e+5' --write-format=compact
-100000.
+100000.0
 --
 
 $ fvi --read-format=fvj1 --read-value='fvj1:1+1'
@@ -322,5 +322,5 @@ stderr:
 exit 1
 
 $ fvi --read-format=fvj1 --read-value='fvj1:1e+5' --write-format=compact
-100000.
+100000.0
 --

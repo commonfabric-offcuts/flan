@@ -193,7 +193,7 @@ describe('evaluation', () => {
     ${'1 / 0'}                        | ${'DivisionByZero'}
     ${'2 ** -1'}                      | ${'NegativeExponent'}
     ${'1 + "a"'}                      | ${'OperandTypesDiffer'}
-    ${'1 < 1.'}                       | ${'ComparedTypesDiffer'}
+    ${'1 < 1.0'}                       | ${'ComparedTypesDiffer'}
     ${'"a" as (0).class'}             | ${'NotConvertible'}
     ${'1.5 as (0).class'}             | ${'NotConvertibleExactly'}
     ${'1 as @int'}                    | ${'AsSymbolTarget'}

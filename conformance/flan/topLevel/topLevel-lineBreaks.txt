@@ -42,7 +42,6 @@ it[@b]
 it.size
 (1).type
 it.size
-.5
 --
 
 $ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
@@ -51,7 +50,6 @@ $ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
 2
 @int
 2
-0.5
 --
 
 noCall.flan:

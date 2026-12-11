@@ -40,7 +40,7 @@ export class FabricFloat extends BaseFabricValue {
   }
 
   /**
-   * Numeric order, with `-0.` before `0.`, and `nan` after every other
+   * Numeric order, with `-0.0` before `0.0`, and `nan` after every other
    * value, positive infinity included (and equal to itself, as in
    * {@link #_impl_equals}). Based on Java's `Double.compareTo()`, which
    * orders `double`s so (see this package's `README.md`).
@@ -67,7 +67,7 @@ export class FabricFloat extends BaseFabricValue {
 
   /**
    * Equality per IEEE 754: `nan` is equal to nothing, itself included, and
-   * `-0.` is equal to `0.`.
+   * `-0.0` is equal to `0.0`.
    *
    * @override
    */
@@ -79,7 +79,7 @@ export class FabricFloat extends BaseFabricValue {
 
   /**
    * The order of IEEE 754: `nan` is unordered with every `float`,
-   * itself included, and `-0.` is equal to `0.`.
+   * itself included, and `-0.0` is equal to `0.0`.
    *
    * @override
    */
@@ -116,7 +116,7 @@ export class FabricFloat extends BaseFabricValue {
   /**
    * The model method `op -`: with no argument, what the prefix operator `-`
    * calls, the negation of this value, as IEEE 754 defines it (flipping the
-   * sign, so that `0.` and `-0.` are each the other's negation, as are the
+   * sign, so that `0.0` and `-0.0` are each the other's negation, as are the
    * infinities, and `nan`'s is `nan`); with one, what the binary operator `-`
    * calls (through the intrinsics object), the difference of this value and
    * the other.
@@ -179,8 +179,8 @@ export class FabricFloat extends BaseFabricValue {
    * The model method `op **`, which the binary operator `**` calls (through
    * the intrinsics object): this value raised to the power of the other, as
    * JS's `**` defines it. That is IEEE 754's `pow` except where JS's
-   * definition differs: `1. ** nan` is `nan` (IEEE gives `1.`), and `1.` or
-   * `-1.` to an infinite power is `nan` (IEEE gives `1.`).
+   * definition differs: `1.0 ** nan` is `nan` (IEEE gives `1.0`), and `1.0` or
+   * `-1.0` to an infinite power is `nan` (IEEE gives `1.0`).
    *
    * @param {BaseFabricValue} other The exponent.
    * @returns {FabricFloat} The result.
@@ -230,8 +230,8 @@ export class FabricFloat extends BaseFabricValue {
   /**
    * @returns {FabricFloat} The model method `ceil`: the least whole number
    * not less than this value, as JS's `Math.ceil()` gives it (so `nan` and
-   * the infinities are themselves, and a value between `-1.` and `0.` gives
-   * `-0.`).
+   * the infinities are themselves, and a value between `-1.0` and `0.0` gives
+   * `-0.0`).
    */
   ['_model_ceil']() {
     return FabricFloat.#sameOrNew(this, Math.ceil(this.#value));
@@ -249,9 +249,9 @@ export class FabricFloat extends BaseFabricValue {
   /**
    * @returns {FabricFloat} The model method `round`: the nearest whole number,
    * as JS's `Math.round()` gives it: a value halfway between two whole
-   * numbers goes to the greater (so `2.5` gives `3.` and `-2.5` gives `-2.`),
+   * numbers goes to the greater (so `2.5` gives `3.0` and `-2.5` gives `-2.0`),
    * `nan` and the infinities are themselves, and a value from `-0.5` up to
-   * `0.` gives `-0.`.
+   * `0.0` gives `-0.0`.
    */
   ['_model_round']() {
     return FabricFloat.#sameOrNew(this, Math.round(this.#value));
@@ -261,7 +261,7 @@ export class FabricFloat extends BaseFabricValue {
    * @returns {FabricFloat} The model method `trunc`: the whole part of this
    * value, its fractional part dropped (toward zero), as JS's `Math.trunc()`
    * gives it (so `nan` and the infinities are themselves, and a value between
-   * `-1.` and `0.` gives `-0.`).
+   * `-1.0` and `0.0` gives `-0.0`).
    */
   ['_model_trunc']() {
     return FabricFloat.#sameOrNew(this, Math.trunc(this.#value));

@@ -255,7 +255,7 @@ compare.fval:1:3: Unexpected token `:`; expected a value.
 exit 1
 
 $ fvi --read-from=compare.fval --read-format=json
-1.
+1.0
 --
 stderr:
 compare.fval:1:3: Unexpected token `:`; expected a value.
