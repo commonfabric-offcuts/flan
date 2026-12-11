@@ -1846,7 +1846,7 @@ export class BaseValueParser extends BaseParser {
     switch (token.kind) {
       case 'string': {
         // A key is a symbol, so it is held to a symbol's limit.
-        return BaseValueParser.#symbolText(token.value, token.location);
+        return BaseValueParser.#symbolText(token.value, token);
       }
 
       case 'word':
@@ -1857,7 +1857,7 @@ export class BaseValueParser extends BaseParser {
         } else if (TagSyntax.isUnquotedKey(text)) {
           // A whole number key may be of any length but for a symbol's
           // limit (a key in the tag syntax is short enough by its own).
-          return BaseValueParser.#symbolText(text, token.location);
+          return BaseValueParser.#symbolText(text, token);
         }
         throw FlanSyntaxError.invalidRecordKey(text, token.location);
       }
@@ -1915,7 +1915,7 @@ export class BaseValueParser extends BaseParser {
 
     switch (token.kind) {
       case 'string': {
-        tag = BaseValueParser.#symbolText(token.value, token.location);
+        tag = BaseValueParser.#symbolText(token.value, token);
         break;
       }
 
@@ -2278,12 +2278,16 @@ export class BaseValueParser extends BaseParser {
    * within a symbol's limit (`FabricSymbol.MAX_LENGTH`).
    *
    * @param {string} text The text.
-   * @param {object} location Where it is written.
+   * @param {Token} token The token it is written as, for the error's location.
+   *   We take the token rather than its location because working out a
+   *   location counts the text from the start of the value, so doing it for
+   *   every key would take time quadratic in the length of a value.
    * @returns {string} `text`.
    */
-  static #symbolText(text, location) {
+  static #symbolText(text, token) {
     if (FabricSymbol.isTooLong(text)) {
-      throw FlanSyntaxError.symbolTooLong(FabricSymbol.MAX_LENGTH, location);
+      throw FlanSyntaxError.symbolTooLong(
+        FabricSymbol.MAX_LENGTH, token.location);
     }
 
     return text;

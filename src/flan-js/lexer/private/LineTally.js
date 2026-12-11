@@ -61,8 +61,8 @@ export class LineTally {
       lineStart++;
     }
 
-    let nextNewline = LineTally.#indexOf(text, '\n', lineStart);
-    let nextReturn  = LineTally.#indexOf(text, '\r', lineStart);
+    let nextNewline = LineTally.#indexOf(text, '\n', lineStart, end);
+    let nextReturn  = LineTally.#indexOf(text, '\r', lineStart, end);
 
     for (;;) {
       const at = Math.min(nextNewline, nextReturn);
@@ -85,23 +85,25 @@ export class LineTally {
       // the last one found, so that we search the text once for each kind of
       // break.
       if (nextNewline < lineStart) {
-        nextNewline = LineTally.#indexOf(text, '\n', lineStart);
+        nextNewline = LineTally.#indexOf(text, '\n', lineStart, end);
       }
 
       if (nextReturn < lineStart) {
-        nextReturn = LineTally.#indexOf(text, '\r', lineStart);
+        nextReturn = LineTally.#indexOf(text, '\r', lineStart, end);
       }
     }
 
     // Every character before the first surrogate is a column of its own, so we
     // look at only the text from there on character by character, and at none
-    // of a text with no surrogate at all.
+    // of a text with no surrogate at all. The search is of a slice, so that it
+    // stops at `end` (see `#indexOf()`).
     const regex = LineTally.#SURROGATE_REGEX;
 
-    regex.lastIndex = lineStart;
+    regex.lastIndex = 0;
 
-    const surrogate = regex.test(text) ? (regex.lastIndex - 1) : end;
-    const plain     = Math.min(surrogate, end);
+    const plain = regex.test(text.slice(lineStart, end))
+      ? (lineStart + regex.lastIndex - 1)
+      : end;
 
     if (plain > lineStart) {
       column    += plain - lineStart;
@@ -171,18 +173,22 @@ export class LineTally {
   }
 
   /**
-   * Finds a character in a string, from a position on.
+   * Finds a character in part of a string. The search is of a slice, so that
+   * it stops at `end`: counting a short piece of a long text must not look at
+   * the rest of the text, or counting a text piece by piece would take time
+   * quadratic in its length.
    *
    * @param {string} text The string.
    * @param {string} char The character.
    * @param {number} from The position to search from.
+   * @param {number} end The position to search up to, exclusive.
    * @returns {number} The index of the character, or `Infinity` if the
-   *   string has none from the position on.
+   *   string has none from `from` up to `end`.
    */
-  static #indexOf(text, char, from) {
-    const result = text.indexOf(char, from);
+  static #indexOf(text, char, from, end) {
+    const result = text.slice(from, end).indexOf(char);
 
-    return (result === -1) ? Infinity : result;
+    return (result === -1) ? Infinity : (from + result);
   }
 
   static {
