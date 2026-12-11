@@ -296,7 +296,9 @@ export class VatHandle {
    * host as it is (not made again in a vat), so the host reports it as it
    * reports any of its own program's errors. A vat which ends ends as with
    * {@link #call} ({@link #exitStatusElseNull} giving the status of an
-   * `exit`), and the error which ended it reaches the host as it is too.
+   * `exit`), and the error which ended it reaches the host as it is too,
+   * but for a failure of the engine, which reaches it as a runtime error of
+   * the problem `EngineFailure`, the problem the vat ended with.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
@@ -383,13 +385,15 @@ export class VatHandle {
    * @param {IotaFactory} callerIotas The factory of the calling vat's
    *   identities.
    * @param {boolean} forHost Whether the caller is a host, to which the
-   *   error reaches as it is, the vat ending (or not) as for any caller.
+   *   error reaches as it is (an engine's failure as the problem
+   *   `EngineFailure`), the vat ending (or not) as for any caller.
    * @returns {*} What to throw.
    */
   #errorFor(e, callerIotas, forHost) {
     const vat    = /** @type {Vat} */ (this.#vat);
-    const status = vat.exitStatusOf(e);
-    let   ending = null;
+    const status  = vat.exitStatusOf(e);
+    let   ending  = null;
+    let   failure = null;
 
     if (status !== null) {
       ending = { name: 'Exited', facts: { status } };
@@ -407,12 +411,16 @@ export class VatHandle {
         }
         : { ...(/** @type {FlanRuntimeError} */ (e).problem), stack };
     } else if (!(e instanceof FlanError)) {
-      ending = { name: 'EngineFailure', facts: { message: String(e) } };
+      failure = FlanRuntimeError.engineFailure(e);
+      ending  = failure.problem;
     }
 
     if (ending !== null) {
       this.#end(/** @type {Ending} */ (ending));
-      return forHost ? e : this.#endedError(callerIotas);
+
+      // A host gets an engine's failure as the runtime error it is in the
+      // language, which it reports as it does any other.
+      return forHost ? (failure ?? e) : this.#endedError(callerIotas);
     } else if (forHost) {
       return e;
     }
@@ -427,7 +435,8 @@ export class VatHandle {
       : null;
 
     if (!(error instanceof FabricError)) {
-      this.#end({ name: 'EngineFailure', facts: { message: String(e) } });
+      this.#end(/** @type {Ending} */
+        (FlanRuntimeError.engineFailure(e).problem));
       return this.#endedError(callerIotas);
     }
 

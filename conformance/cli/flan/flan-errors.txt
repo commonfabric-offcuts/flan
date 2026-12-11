@@ -66,6 +66,13 @@ program:1:1-9: Index 5 out of range (length 2).
 --
 exit 1
 
+$ flan --eval '(fn f(n) => f(n + 1))(0)'
+--
+stderr:
+The engine failed: RangeError: Maximum call stack size exceeded.
+--
+exit 1
+
 $ flan --eval -
 --
 stderr:

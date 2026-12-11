@@ -628,6 +628,20 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A failure of the engine in evaluating a program: an error which is no
+   * `FlanError`, such as a stack overflow's `RangeError`, or an internal
+   * error. It ends the vat whose program it arose in, and a host which runs
+   * a program reports it as this.
+   *
+   * @param {*} error The engine's error.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static engineFailure(error) {
+    return FlanRuntimeError.ofProblem('EngineFailure',
+      { message: String(error) });
+  }
+
+  /**
    * An exponentiation of an `int` whose exponent is negative, whose result
    * an `int` cannot hold.
    *

@@ -227,6 +227,14 @@ describe('run()', () => {
     });
   });
 
+  test('reports a failure of the engine as its message, with status 1', () => {
+    const result = run(['--eval', 'stdout.printStr("x\\n"); (fn f(n) => f(n + 1))(0)']);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('x\n');
+    expect(result.stderr).toMatch(/^The engine failed: RangeError: .+\.\n$/);
+  });
+
   test.each([
     [['--eval', 'stdout.printStr("a\\n"); exit.break(3); stdout.printStr("b")'], 3, 'a\n'],
     [['--eval', 'exit.break()'], 0, ''],

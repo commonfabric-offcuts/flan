@@ -1016,7 +1016,8 @@ A value error (status `1`) is any of:
   left over on stdin that is not a value.
 * The `whole-file` variant was given and the input held zero values or more
   than one.
-* The program cannot be evaluated against a value.
+* The program cannot be evaluated against a value, which includes a failure
+  of the engine in evaluating it, such as running out of stack.
 * A result cannot be written in the write format: a value with a tag FVAL1
   cannot carry, a value JSON has no form for, or a pickle whose tag FVJ1
   cannot carry.
@@ -1117,7 +1118,12 @@ and a part of one character is located by its start alone,
 <code><i>line</i>:<i>column</i></code> (see the [errors
 page](../flan/errors.md#runtime-errors)). The rest is the error's message, which
 the manual's [errors page](../flan/errors.md) specifies exactly, so every
-implementation of `fvi` reports the same text. A program that does not parse is
+implementation of `fvi` reports the same text. A failure of the engine in
+evaluating the program has no line and column: it is reported as
+<code><i>source</i>: The engine failed: <i>what</i>.</code>, the message of the
+problem [`EngineFailure`](../flan/errors.md#enginefailure), where _what_ is the
+engine's own account of the failure, which may differ between implementations
+(`RangeError: Maximum call stack size exceeded`, say). A program that does not parse is
 reported with a usage error's exit status, but located rather than begun with
 `fvi:`, and with no second line: <code>program:<i>line</i>:<i>column</i>:
 <i>message</i></code>, the same _message_ the errors page specifies; for a

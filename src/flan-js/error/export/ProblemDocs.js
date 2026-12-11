@@ -430,8 +430,13 @@ export class ProblemDocs {
         doc:
           'An error the engine raised, not the language (in JS, a '
           + '`RangeError` such as a stack overflow), in the program of a '
-          + '[vat](../runtime/vats.md): it ends that vat. It is seen only as '
-          + 'the cause of a `VatEnded` error, in the vat that called it.'
+          + '[vat](../runtime/vats.md): it ends that vat. It is seen as the '
+          + 'cause of a `VatEnded` error, in the vat that called it; '
+          + '[`fvi`](../fvi/README.md#errors-and-exit-status) and '
+          + '[`flan`](../flan-cmd/README.md#errors-and-exit-status) report it '
+          + 'as the failure of the program they run. _message_ is the '
+          + 'engine\'s own account of the failure, which may differ between '
+          + 'implementations.'
       }],
 
       ['Exited', {
