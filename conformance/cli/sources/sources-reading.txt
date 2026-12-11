@@ -48,6 +48,42 @@ $ fvi --read-from=one.fval --read-from=- --write-format=compact < two.fval
 "two"
 --
 
+#
+# Stdin is read once: once read as a source, it is closed, so a second `-` is
+# an error when it is reached, after the output for the sources before it,
+# reported as a read of a closed stream is. With `string`, the second `-` is
+# that error too, and not an empty input's one empty string.
+#
+lines.txt:
+a
+--
+
+$ fvi --read-from=- --read-from=one.fval --read-from=- --write-format=compact < two.fval
+"two"
+1
+--
+stderr:
+stdin: Cannot read from `stdin`: it is closed.
+--
+exit 1
+
+$ fvi --read-format=string --read-from=- --read-from=- --write-format=compact < lines.txt
+"a"
+""
+--
+stderr:
+stdin: Cannot read from `stdin`: it is closed.
+--
+exit 1
+
+#
+# A file named twice is opened, and read, twice.
+#
+$ fvi --read-from=one.fval --read-from=one.fval --write-format=compact
+1
+1
+--
+
 $ fvi --read-value=123
 123
 --

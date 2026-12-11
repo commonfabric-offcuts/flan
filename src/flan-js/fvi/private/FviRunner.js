@@ -139,10 +139,21 @@ export class FviRunner {
       : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
         .map((path) => Source.forPath(path, readFormat.wholeFile));
 
-    for (const source of sources) {
-      const text = InputReader.textOf(io, source);
+    // Stdin, once read as a source, is closed: a later `-` is an error there,
+    // as a read of a closed stream is.
+    let stdinClosed = false;
 
+    for (const source of sources) {
       try {
+        if (source.isStdin) {
+          if (stdinClosed) {
+            throw FlanRuntimeError.streamClosed(source.name, true);
+          }
+
+          stdinClosed = true;
+        }
+
+        const text   = InputReader.textOf(io, source);
         const values = InputReader.valuesOf(text, source, readFormat);
 
         for (const value of values) {
