@@ -592,18 +592,18 @@ $ flan --eval 'class A { static public f() => @class; public f() => @object }; =
 # which ends the run, with no `catch`.
 #
 
-$ flan --eval 'class B { static const b = 10; static public get() => b }; class A { static const a = B.get() + 1; static public get() => a }; => A.get()'
+$ flan --eval 'class B { static const T = 10; static public get() => T }; class A { static const S = B.get() + 1; static public get() => S }; => A.get()'
 11
 --
 
-$ flan --eval 'class A { static const a = B.get() }; class B { static const b = 10; static public get() => b }'
+$ flan --eval 'class A { static const S = B.get() }; class B { static const T = 10; static public get() => T }'
 --
 stderr:
 program:1:28-34: Cannot use class `B` before its initialization is complete.
 --
 exit 1
 
-$ flan --eval 'try { class A { static const a = A.f(); static public f() => 1 } } catch (e) { => e.problem }'
+$ flan --eval 'try { class A { static const S = A.f(); static public f() => 1 } } catch (e) { => e.problem }'
 --
 stderr:
 program:1:34-38: Cannot use class `A` before its initialization is complete.
@@ -633,7 +633,11 @@ $ flan --eval 'class P { static public "get c"() => 2; public m() => class.c }; 
 2
 --
 
-$ flan --eval 'class P { static const count = 3; static const raw = 4; static public "get count"() => count * 10; static fn h(x) => x + 1; public m() => [class.count, class.raw, class.h(1), (class.h)(2), class.name] }; => new P().m()'
+#
+# Style departure: the static variable `count` shares the getter's name, as
+# what this shows, and so is not in `UPPER_SNAKE_CASE`.
+#
+$ flan --eval 'class P { static const count = 3; static const RAW = 4; static public "get count"() => count * 10; static fn h(x) => x + 1; public m() => [class.count, class.RAW, class.h(1), (class.h)(2), class.name] }; => new P().m()'
 [
   30,
   4,
@@ -650,7 +654,7 @@ $ flan --eval 'class P { static const count = 3; static const raw = 4; static pu
 # it. Elsewhere, or where the name is hidden, it is an ordinary getter call.
 #
 
-$ flan --eval 'class P { static const count = 3; static const total = P.count + 1; static public "get scaled"() => 100; static public sum() => P.count + P.total; public m() => [P.count, P.total, P.sum(), P.scaled] }; => new P().m()'
+$ flan --eval 'class P { static const COUNT = 3; static const TOTAL = P.COUNT + 1; static public "get scaled"() => 100; static public sum() => P.COUNT + P.TOTAL; public m() => [P.COUNT, P.TOTAL, P.sum(), P.scaled] }; => new P().m()'
 [
   3,
   4,
@@ -659,7 +663,7 @@ $ flan --eval 'class P { static const count = 3; static const total = P.count + 
 ]
 --
 
-$ flan --eval 'class Outer { static const count = 7; public m() { class Inner { static const count = 1; public n() => [Outer.count, Inner.count, class.count] }; => new Inner().n() } }; => new Outer().m()'
+$ flan --eval 'class Outer { static const COUNT = 7; public m() { class Inner { static const COUNT = 1; public n() => [Outer.COUNT, Inner.COUNT, class.COUNT] }; => new Inner().n() } }; => new Outer().m()'
 [
   7,
   1,
@@ -667,17 +671,17 @@ $ flan --eval 'class Outer { static const count = 7; public m() { class Inner { 
 ]
 --
 
-$ flan --eval 'class P { static const k = 1; public m(P) => P.k }; => new P().m(new P())'
+$ flan --eval 'class P { static const K = 1; public m(P) => P.K }; => new P().m(new P())'
 --
 stderr:
-program:1:46-48: Cannot get `.k` of `P`: it has no such getter.
+program:1:46-48: Cannot get `.K` of `P`: it has no such getter.
 --
 exit 1
 
-$ flan --eval 'class P { static const k = 1 }; => P.k'
+$ flan --eval 'class P { static const K = 1 }; => P.K'
 --
 stderr:
-program:1:36-38: Cannot get `.k` of `P`: it has no such getter.
+program:1:36-38: Cannot get `.K` of `P`: it has no such getter.
 --
 exit 1
 
@@ -687,24 +691,24 @@ exit 1
 # when it is made.
 #
 
-$ flan --eval 'class P { static const k = 1; public m() => P.z }; => new P().m()'
+$ flan --eval 'class P { static const K = 1; public m() => P.z }; => new P().m()'
 --
 stderr:
 program:1:45-47: Cannot get `.z` of `P`: it has no such getter.
 --
 exit 1
 
-$ flan --eval 'class P { static const k = 1; public m() => class.k(1) }; => new P().m()'
+$ flan --eval 'class P { static const K = 1; public m() => class.K(1) }; => new P().m()'
 --
 stderr:
-program:1:45-54: Cannot call `.k()` on `P`: it has no such method.
+program:1:45-54: Cannot call `.K()` on `P`: it has no such method.
 --
 exit 1
 
-$ flan --eval 'class P { static const a = P.b; static const b = 1 }'
+$ flan --eval 'class P { static const A = P.B; static const B = 1 }'
 --
 stderr:
-program:1:28: Cannot use static variable `b` before it is assigned.
+program:1:28: Cannot use static variable `B` before it is assigned.
 --
 exit 1
 
@@ -715,7 +719,7 @@ program:1:38: Cannot name static method `h` like a static helper function.
 --
 exit 1
 
-$ flan --eval 'class P { static const k = 10; static fn twice(n) => n * 2; const a = class.k; constructor() {}; public m() { fn g() => class.twice(a); => [a, g(), class.k] } }; => new P().m()'
+$ flan --eval 'class P { static const K = 10; static fn twice(n) => n * 2; const a = class.K; constructor() {}; public m() { fn g() => class.twice(a); => [a, g(), class.K] } }; => new P().m()'
 [
   10,
   20,
@@ -723,7 +727,7 @@ $ flan --eval 'class P { static const k = 10; static fn twice(n) => n * 2; const
 ]
 --
 
-$ flan --eval 'class P { static const k = 1; public m() { class Q { static const k = 2; public n() => class.k }; => [class.k, new Q().n()] } }; => new P().m()'
+$ flan --eval 'class P { static const K = 1; public m() { class Q { static const K = 2; public n() => class.K }; => [class.K, new Q().n()] } }; => new P().m()'
 [
   1,
   2
@@ -734,7 +738,7 @@ $ flan --eval 'class P { static fn h() => 1; public m() { class.h(); => 2 } }; =
 2
 --
 
-$ flan --eval 'class A { static const a = new A().f(); static const b = 1; public f() => class.b }'
+$ flan --eval 'class A { static const S = new A().f(); static const T = 1; public f() => class.T }'
 --
 stderr:
 program:1:28-38: Cannot use class `A` before its initialization is complete.
@@ -775,17 +779,17 @@ exit 1
 # instance variables; a program's `debug` shows the class by name.
 #
 
-$ flan --eval 'class K { static const n = 1 }; => [K, K.class]'
+$ flan --eval 'class K { static const N = 1 }; => [K, K.class]'
 [
   #object(K) {
-    n: 1
+    N: 1
   },
   #object("metaclass K")
 ]
 --
 
 $ fvi --no-read --write-format=compact \
-  'import { debug } from core:dataFormats; class K { static const n = 1 }; debug.write(stdout, [K, K.class], layout: @compact); 1'
+  'import { debug } from core:dataFormats; class K { static const N = 1 }; debug.write(stdout, [K, K.class], layout: @compact); 1'
 [#object(K),#object("metaclass K")]
 1
 --
@@ -798,7 +802,7 @@ $ fvi --no-read --write-format=compact \
 # are its own.
 #
 
-$ flan --eval 'class P { static const a = 1; static const b; static const ?c; static { const t = a + 1; b = t * 10; c = ?void }; static const d = b + 1; static { const t = d; kept(t) }; static fn kept(x) => x; static public note(x) => kept(x); static public all() => [a, b, c ?? @none, d, this.name] }; => P.all()'
+$ flan --eval 'class P { static const A = 1; static const B; static const ?C; static { const t = A + 1; B = t * 10; C = ?void }; static const D = B + 1; static { const t = D; kept(t) }; static fn kept(x) => x; static public note(x) => kept(x); static public all() => [A, B, C ?? @none, D, this.name] }; => P.all()'
 [
   1,
   20,
@@ -808,19 +812,19 @@ $ flan --eval 'class P { static const a = 1; static const b; static const ?c; st
 ]
 --
 
-$ flan --eval 'class P { static const k; static { if (1 < 2) { k = @yes } else { k = @no } }; static public get() => k }; => P.get()'
+$ flan --eval 'class P { static const K; static { if (1 < 2) { K = @yes } else { K = @no } }; static public get() => K }; => P.get()'
 @yes
 --
 
-$ flan --eval 'class P { static const ?k; static { k = ?void }; static public f() => k ?? @none }; => P.f()'
+$ flan --eval 'class P { static const ?K; static { K = ?void }; static public f() => K ?? @none }; => P.f()'
 @none
 --
 
-$ flan --eval 'class P { static const n = this.name; static public f() => n }; => P.f()'
+$ flan --eval 'class P { static const N = this.name; static public f() => N }; => P.f()'
 @P
 --
 
-$ flan --eval 'class A { static const k; static { k = A.f() }; static public f() => k }'
+$ flan --eval 'class A { static const K; static { K = A.f() }; static public f() => K }'
 --
 stderr:
 program:1:40-44: Cannot use class `A` before its initialization is complete.
@@ -832,7 +836,7 @@ exit 1
 # `staticConstructor`, in order: an initializer is an assignment there.
 #
 
-$ flan --debug-ast --eval 'class P { static const a = 1; static const b; static { b = a } }'
+$ flan --debug-ast --eval 'class P { static const A = 1; static const B; static { B = A } }'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
@@ -885,7 +889,7 @@ $ flan --debug-ast --eval 'class P { static const a = 1; static const b; static 
                   },
                   value: 1
                 },
-                name: @a,
+                name: @A,
                 span: {
                   length: 18,
                   start: 10
@@ -899,13 +903,13 @@ $ flan --debug-ast --eval 'class P { static const a = 1; static const b; static 
                 statements: [
                   #core.flan.ast.VarSet@1 {
                     expr: #core.flan.ast.VarRef@1 {
-                      name: @a,
+                      name: @A,
                       span: {
                         length: 1,
                         start: 59
                       }
                     },
-                    name: @b,
+                    name: @B,
                     span: {
                       length: 5,
                       start: 55
@@ -923,10 +927,10 @@ $ flan --debug-ast --eval 'class P { static const a = 1; static const b; static 
         },
         staticVars: [
           {
-            name: @a
+            name: @A
           },
           {
-            name: @b
+            name: @B
           }
         ],
         superclass: #core.flan.ast.VarRef@1 {
@@ -963,48 +967,52 @@ $ flan --debug-ast --eval 'class P { static const a = 1; static const b; static 
 # The errors of static blocks.
 #
 
-$ flan --eval 'class A { static const x; static { if (true) { x = 1 } } }'
+$ flan --eval 'class A { static const X; static { if (true) { X = 1 } } }'
 --
 stderr:
-program:1:27: Static variable `x` is not assigned on every path through the static blocks.
+program:1:27: Static variable `X` is not assigned on every path through the static blocks.
 --
 exit 1
 
-$ flan --eval 'class A { static const x; static { x = 1 }; static { x = 2 } }'
+$ flan --eval 'class A { static const X; static { X = 1 }; static { X = 2 } }'
 --
 stderr:
-program:1:54: Cannot assign static variable `x` twice.
+program:1:54: Cannot assign static variable `X` twice.
 --
 exit 1
 
-$ flan --eval 'class A { static const x; static { while (true) { x = 1 } } }'
+$ flan --eval 'class A { static const X; static { while (true) { X = 1 } } }'
 --
 stderr:
-program:1:51: Cannot assign static variable `x` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
+program:1:51: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
-$ flan --eval 'class A { static const x; static { const f = fn() { x = 1 }; f() } }'
+$ flan --eval 'class A { static const X; static { const f = fn() { X = 1 }; f() } }'
 --
 stderr:
-program:1:53: Cannot assign static variable `x` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
+program:1:53: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
-$ flan --eval 'class A { static const x; static { const y = x; x = 1 } }'
+$ flan --eval 'class A { static const X; static { const y = X; X = 1 } }'
 --
 stderr:
-program:1:46: Cannot use static variable `x` before it is assigned.
+program:1:46: Cannot use static variable `X` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class A { static const x; static { const y = A.x; x = 1 } }'
+$ flan --eval 'class A { static const X; static { const y = A.X; X = 1 } }'
 --
 stderr:
-program:1:46: Cannot use static variable `x` before it is assigned.
+program:1:46: Cannot use static variable `X` before it is assigned.
 --
 exit 1
 
+#
+# Style departure: the static variable `x` shares the local's name, as what
+# this shows, and so is not in `UPPER_SNAKE_CASE`.
+#
 $ flan --eval 'class A { static const x; static { const x = 1 } }'
 --
 stderr:
@@ -1012,10 +1020,10 @@ program:1:34: Cannot declare `x` in a static block: it is a static variable's na
 --
 exit 1
 
-$ flan --eval 'class A { static { x = 1 }; static const x }'
+$ flan --eval 'class A { static { X = 1 }; static const X }'
 --
 stderr:
-program:1:20: Cannot assign to undeclared variable `x`.
+program:1:20: Cannot assign to undeclared variable `X`.
 --
 exit 1
 
@@ -1026,7 +1034,7 @@ program:1:11: Cannot use `return` in a static block.
 --
 exit 1
 
-$ flan --eval 'class A { static const x; static { throw #my.P@1 {} } }'
+$ flan --eval 'class A { static const X; static { throw #my.P@1 {} } }'
 --
 stderr:
 program:1:36-51: #my.P@1{}
@@ -1037,10 +1045,10 @@ exit 1
 # The errors of static members.
 #
 
-$ flan --eval 'class A { static const y }'
+$ flan --eval 'class A { static const Y }'
 --
 stderr:
-program:1:1: Static variable `y` has no initializer, and no static block assigns it.
+program:1:1: Static variable `Y` has no initializer, and no static block assigns it.
 --
 exit 1
 
@@ -1065,13 +1073,17 @@ program:1:1: Cannot use `static` except to begin a static member in a class's bo
 --
 exit 1
 
-$ flan --eval 'class A { static const y = 1; static const y = 2 }'
+$ flan --eval 'class A { static const Y = 1; static const Y = 2 }'
 --
 stderr:
-program:1:44: Cannot declare `y` twice.
+program:1:44: Cannot declare `Y` twice.
 --
 exit 1
 
+#
+# Style departure: the static variable `y` shares the instance variable's
+# name, as what this shows, and so is not in `UPPER_SNAKE_CASE`.
+#
 $ flan --eval 'class A { const y; static const y = 2 }'
 --
 stderr:
@@ -1079,10 +1091,10 @@ program:1:33: Cannot declare `y` twice.
 --
 exit 1
 
-$ flan --eval 'class A { static const y = 1; public f() => y }'
+$ flan --eval 'class A { static const Y = 1; public f() => Y }'
 --
 stderr:
-program:1:45: Cannot use static variable `y` outside the class's static code.
+program:1:45: Cannot use static variable `Y` outside the class's static code.
 --
 exit 1
 
@@ -1100,24 +1112,24 @@ program:1:45: Cannot use instance variable `x` in the class's static code.
 --
 exit 1
 
-$ flan --eval 'class A { fn h() => 1; static const k = h() }'
+$ flan --eval 'class A { fn h() => 1; static const K = h() }'
 --
 stderr:
 program:1:41: Cannot use helper function `h` in the class's static code.
 --
 exit 1
 
-$ flan --eval 'class A { static const y = 1; static public f() { y = 2 } }'
+$ flan --eval 'class A { static const Y = 1; static public f() { Y = 2 } }'
 --
 stderr:
-program:1:51: Cannot assign to static variable `y` outside a static block.
+program:1:51: Cannot assign to static variable `Y` outside a static block.
 --
 exit 1
 
-$ flan --eval 'class A { static const a = b; static const b = 1 }'
+$ flan --eval 'class A { static const S = T; static const T = 1 }'
 --
 stderr:
-program:1:28: Cannot use static variable `b` before it is assigned.
+program:1:28: Cannot use static variable `T` before it is assigned.
 --
 exit 1
 
@@ -1128,6 +1140,10 @@ program:1:42: Cannot define static method `f` twice.
 --
 exit 1
 
+#
+# Style departure: the static variable `f` shares the static method's name,
+# as what this shows, and so is not in `UPPER_SNAKE_CASE`.
+#
 $ flan --eval 'class A { static const f = 1; static public f() => 2 }'
 --
 stderr:
@@ -1163,14 +1179,14 @@ program:1:18: Cannot define static method `"op as from"` with these parameters: 
 --
 exit 1
 
-$ flan --eval 'class A { static const k = 1; static public f() => class.k }'
+$ flan --eval 'class A { static const K = 1; static public f() => class.K }'
 --
 stderr:
-program:1:52: Cannot use `class.k` in the class's static code.
+program:1:52: Cannot use `class.K` in the class's static code.
 --
 exit 1
 
-$ flan --eval 'class A { static const k = 1; public f() => class.z }; => new A().f()'
+$ flan --eval 'class A { static const K = 1; public f() => class.z }; => new A().f()'
 --
 stderr:
 program:1:45-51: Cannot get `.z` of `A`: it has no such getter.
@@ -1184,10 +1200,10 @@ program:1:25-31: Cannot get `.k` of `A`: it has no such getter.
 --
 exit 1
 
-$ flan --eval 'class A { static const k = 1; public f() { class.k = 2 } }'
+$ flan --eval 'class A { static const K = 1; public f() { class.K = 2 } }'
 --
 stderr:
-program:1:44: Cannot assign to `class.k`.
+program:1:44: Cannot assign to `class.K`.
 --
 exit 1
 

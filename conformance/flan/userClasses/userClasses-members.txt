@@ -120,21 +120,21 @@ $ fvi --no-read --load-from=order.flan --write-format=compact
 # instance variables. `this` may be used, as anywhere in a constructor (see
 # `userClasses-ready.txt`).
 
-$ flan --eval 'class O { class I { static const s = k }; const k = 3 }'
+$ flan --eval 'class O { class I { static const S = k }; const k = 3 }'
 --
 stderr:
 program:1:38: Cannot use instance variable `k` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class O { const n; class I { static const s = n }; constructor(n) {} }'
+$ flan --eval 'class O { const n; class I { static const S = n }; constructor(n) {} }'
 --
 stderr:
 program:1:47: Cannot use instance variable `n` as member class `I` is made: only the constructor assigns it.
 --
 exit 1
 
-$ flan --eval 'class O { fn h() => 1; class I { static const s = h() } }'
+$ flan --eval 'class O { fn h() => 1; class I { static const S = h() } }'
 --
 
 $ flan --eval 'class O { class I { static fn g() => 1; static { g() } } }'
@@ -143,20 +143,20 @@ $ flan --eval 'class O { class I { static fn g() => 1; static { g() } } }'
 $ flan --eval 'class O { class I { static { this } } }'
 --
 
-$ flan --eval 'class O { class I { static const i = new I() } }'
+$ flan --eval 'class O { class I { static const INSTANCE = new I() } }'
 --
 
-$ flan --eval 'class O { class I { static const s = h() }; const k = 1; fn h() => k }'
+$ flan --eval 'class O { class I { static const S = h() }; const k = 1; fn h() => k }'
 --
 stderr:
 program:1:38: Cannot use helper function `h` before every instance variable is assigned.
 --
 exit 1
 
-$ flan --eval 'class O { class I { static const i = new I() }; const k = 1 }'
+$ flan --eval 'class O { class I { static const INSTANCE = new I() }; const k = 1 }'
 --
 stderr:
-program:1:42: Cannot use member class `I` before every instance variable is assigned.
+program:1:49: Cannot use member class `I` before every instance variable is assigned.
 --
 exit 1
 
