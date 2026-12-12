@@ -3,7 +3,7 @@ Grammar
 
 The syntax, in the [notation](../formats/fval1/README.md#notation) of the
 FVAL1 chapter. The AST that each form parses to is given on the
-[Flan AST types](./ast.md#from-text-to-nodes) page. `identifier`, `string`,
+[Flan AST types](./ast/from-text.md) page. `identifier`, `string`,
 `int`, and `value` are those of
 FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
 `value`, except that within it the productions below from `array` on are

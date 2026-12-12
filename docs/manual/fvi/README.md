@@ -312,7 +312,7 @@ $ find . -name '*.txt' -print0 | fvi --read-format=string:null-terminated
 `--read-format=flan-code` reads the whole input (of one source, as
 `whole-file` reads) as the text of a Flan program, a block without its
 braces as a [`flan` program file](../flan-cmd/README.md) is, and makes its
-[AST](../flan/ast.md) the one value to process: the `Program` node the
+[AST](../flan/ast/README.md) the one value to process: the `Program` node the
 text parses to (its imports, and its body, a `Block`), with spans whose
 `path` is the source's name. A program which is not well-formed is a syntax
 error in the input, located there.

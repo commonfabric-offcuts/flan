@@ -1033,7 +1033,7 @@ class Point {
 
 ## The AST
 
-A class statement is a [`Class`](./ast.md#class) node, among its block's `funcs`
+A class statement is a [`Class`](./ast/class.md) node, among its block's `funcs`
 as a function statement is. On each side, initializers are sugar for assignments
 in that side's constructor. The making of an object is one function in it, its
 `instanceConstructor`, whose body is each instance variable's initializer, as an
@@ -1048,7 +1048,7 @@ assignment of the variable and each static block a block, in the order of the
 class's text; so `static const K = 1` and `static const K` with `static { K = 1
 }` make the same node. Every class's node has one too, empty if there is
 nothing to run. An AST read as data (with the `flanCode` format's [AST
-reading](./ast.md#asts-from-data)) is checked for the rules above as a program's
+reading](./ast/from-data.md)) is checked for the rules above as a program's
 text is, each broken rule an error at its path, except the rule that an
 initializer uses no instance variable which the constructor assigns: the AST
 has no initializers as such, and its constructor's parameters are bound before

@@ -223,7 +223,7 @@ export class ProblemDocs {
       ['ArgsHaveHole', {
         doc:
           'The arguments of a call with an argument spread, made into one '
-          + 'array (see [Flan AST types](./ast.md#apply)), where that array '
+          + 'array (see [Flan AST types](./ast/apply.md)), where that array '
           + 'has a hole, which no argument can be. _index_ is that of the '
           + 'array\'s first hole among all the arguments, in plain decimal: so '
           + '`it.f(...[1, hole * 3])` reports `Arguments must not have holes; '
@@ -632,7 +632,7 @@ export class ProblemDocs {
 
       ['NotAVariable', {
         doc:
-          'A [`VarSet`](./ast.md#varset) whose name is bound to a value (or '
+          'A [`VarSet`](./ast/var-set.md) whose name is bound to a value (or '
           + 'to `void`) rather than to a '
           + '[`let`](./declarations.md#let-declarations-and-assignments)\'s '
           + 'variable, or not bound at all. _reference_ is as for an unbound '
@@ -1157,7 +1157,7 @@ export class ProblemDocs {
           + 'record literal\'s computed keys and values and spreads\' operands '
           + 'are method arguments: see '
           + '[`intrinsics`](../runtime/intrinsics.md), '
-          + '[arrays](./ast.md#arrays), and [records](./ast.md#records).)'
+          + '[arrays](./ast/from-text.md#arrays), and [records](./ast/from-text.md#records).)'
       }],
 
       ['WidthUnknown', {

@@ -1,0 +1,47 @@
+Flan AST types: `Block`
+=======================
+
+```
+#core.flan.ast.Block@1 {
+  breaker? :: Symbol, vars? :: [...Any], funcs? :: [...Any],
+  statements :: [...Any], result? :: Any
+}
+```
+
+`core.flan.ast.Block@1`: a [block](../blocks.md#blocks), an expression made of
+definitions and statements, evaluated in a scope of its own, which produces
+its result's value, or `void` if it has none. The body of a program that
+`flan` runs is one, without its braces (see [`Program`](./program.md)).
+
+A block states its bindings up front, in sections evaluated before its
+statements: first its `vars`, in order, each seeing only those before it;
+then its `funcs`, made all together, each closing over the block's scope
+with all of the block's names bound, so that each can call any of them,
+itself included (`letrec`). Then its statements are evaluated in order, and
+then its result, with all of the block's names bound. Making a function from
+a `Function` in `funcs` is what evaluating that `Function` would do, but for
+its name, which is bound in the block (not only in the function's own
+expression).
+
+A block may have a **breaker**, as a
+[<code>block <i>name</i> { ... }</code>](../blocks.md#named-blocks-and-break)
+does: then evaluating it first makes a new breaker (an
+[identity-bearing object](../../runtime/breaker.md), so it takes the next
+`iota` sequence number), bound under the `breaker` name in the block's
+scope (its definitions, its statements, and its result). If the breaker's
+method `break` is called while the block is being evaluated, the block
+produces at once what that call gives it, a value or `void`; otherwise it
+produces what it otherwise would. A runtime error in the block is not
+caught. A block with no breaker makes none.
+
+* `breaker`: the name the block's breaker is bound to, any name. Not present if
+  the block has no breaker. The syntax binds it under the name <code>break
+  <i>name</i></code>; the node itself binds whatever name it holds.
+* `vars`: `VarDef`s, in order. Not present if there are none.
+* `funcs`: `Function`s, each with a `name`, and `Class`es, in order. Not present
+  if there are none. No name is bound twice among the `VarDef`s, `Function`s,
+  and `Class`es. Making a class from a `Class` here is as making a function from
+  a `Function`: each closes over the block's scope with all of its names bound.
+* `statements`: expressions and `VarSet`s, in order, possibly none.
+* `result`: an expression, the expression of the block's `=>` statement. Not
+  present if the block has none.

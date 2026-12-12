@@ -158,7 +158,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   So `[1, it, ...xs, hole * n, it]` is
   `[1].append(it).concat(xs, intrinsics.emptyArray(n)).append(it)`, and its
   runtime errors are those methods', located at the element, spread operand,
-  or count at fault. [Flan AST types](../flan/ast.md#arrays) gives the
+  or count at fault. [Flan AST types](../flan/ast/from-text.md#arrays) gives the
   details.
 
 ```
