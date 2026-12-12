@@ -1,0 +1,251 @@
+Types: `message`
+================
+
+## Overview and semantics
+
+A `message` is a method call with its target taken away: the name of a method,
+and the arguments to call it with, as data. It has three parts:
+
+* The **name**, a [`symbol`](symbol.md), any symbol, which names the method.
+* The **positional arguments**, an [`array`](array.md) with no holes, in order.
+* The **keyword arguments**, a [`record`](record.md), each of whose keys is a
+  keyword, with its value.
+
+The two kinds of argument are kept apart, as a call keeps them (see [keyword
+arguments](../flan/functions.md#keyword-arguments)): a message holds what a
+call of the method it names hands the method, and a message with no keyword
+arguments has the empty record. A message holds no `void`, which is no value:
+an [optional argument](../flan/evaluation.md#producing-void) which is left out
+is absent from the message, as it is from the call.
+
+A message is data, like any value of the data model: it is its content, and
+has no identity. Two messages are [equal](README.md#equality) when their names
+are equal, their positional arguments are equal, and their keyword arguments
+are equal. Two messages are [ordered](README.md#order) by name, then by
+positional arguments, and then by keyword arguments. The [intra-type
+comparisons](README.md#the-intra-type-comparisons) compare two messages as
+equality and the order do, arguments and all.
+
+An argument may be any value, an
+[identity-bearing object](../runtime/README.md#identity-bearing-objects)
+included, as an array's element may: a message holding one is a value like any
+other, but it is not data, and no interchange format writes it.
+
+A message is a level of [nesting](../limits.md#nesting-depth), and its
+arguments are another, as the elements of an array and the values of a record
+within it: `#.m([1])` is three levels deep, and so is its FVJ1 form.
+
+The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's data
+model has no message type. This implementation picks the forms a message takes
+in that model's interchange formats, for the model to reserve, as it reserves
+one for a [`quant`](quant.md): the [FVJ1](../formats/fvj1.md) standard type
+`Message@1`, and the [hash](hashing.md#the-fid1-algorithm) tag byte `13`.
+
+## FVAL1 syntax
+
+```
+message      ::= "#." messageName "(" messageArgs? ")"
+messageArgs  ::= value ("," value)* ("," keywordValue)*
+               | keywordValue ("," keywordValue)*
+keywordValue ::= messageName ":" value
+messageName  ::= identifier | string
+```
+
+A message is written as `#.`, its name, and its arguments in parentheses, as a
+method call's are: `#.round(2, mode: @half)`.
+
+* The `.` immediately follows the `#`, and the name the `.`, with no
+  whitespace or comment between, as a pickle's tag follows its `#`. A `#`
+  followed by `..` begins no message.
+* The name and each keyword are an [identifier](README.md#identifiers), a word
+  which is a value or a reserved word included (`#.if(null: true)`), or a
+  [`string`](string.md) literal, whose content is the name, for any other
+  (`#."op +"(1)`, `#."get size"()`, `#.""()`).
+* The positional arguments come first, each a value, and then the keyword
+  arguments, each a keyword, a `:`, and a value. A positional argument after a
+  keyword argument is a syntax error, and so is a keyword given twice, and a
+  hole.
+* The parentheses are required, also around no arguments: `#.size()`.
+* Whitespace and comments may come between the name and the `(`, and among the
+  arguments.
+
+Examples:
+
+```
+#.size()
+#.round(2, mode: @half)
+#."op +"(1)
+#.with(@a, [1, 2], replace: true)
+#.if(null: true)
+```
+
+```
+$ fvi <<<'#. m()'
+stdin:1:3: Expected a message name.
+
+$ fvi <<<'#.m(k: 1, 2)'
+stdin:1:11: Cannot put a positional argument after a keyword argument.
+
+$ fvi <<<'#.m(k: 1, k: 2)'
+stdin:1:1: Cannot give the keyword argument `k` twice.
+```
+
+## Canonical output syntax
+
+* The name and each keyword are written as they are if they are identifiers,
+  and as strings otherwise.
+* The positional arguments are written in order, and then the keyword
+  arguments, in the order of their keywords (the order of a record's keys).
+* In compact form, there is no whitespace outside the arguments:
+  `#.m(1,"two",j:@four)`.
+* In indented form, a message with no arguments is written on one line,
+  `#.size()`. Otherwise each argument is on a line of its own, one level in,
+  with a space after a keyword's `:`, and the `)` is on a line of its own, as
+  an array's elements and its `]` are.
+
+```
+$ fvi <<<'#.m(1, "two", k: [3], j: @four)'
+#.m(
+  1,
+  "two",
+  j: @four,
+  k: [
+    3
+  ]
+)
+
+$ fvi --write-format=compact <<<'[#.m(1, "two", j: @four), #."op +"(1), #.size()]'
+[#.m(1,"two",j:@four),#."op +"(1),#.size()]
+```
+
+## Flan syntax
+
+Flan extends the FVAL1 syntax of a message in its name and its arguments:
+
+```
+message ::= "#." (memberName | part) "(" args? ")"
+```
+
+* The name may be a [part](../flan/expressions.md#expressions), a
+  parenthesized expression written right after the `.`, which must produce a
+  `symbol`, any symbol: `#.(name)(1)`.
+* The arguments are written as a
+  [call's](../flan/functions.md#keyword-arguments) are, and hold expressions, so a message is made each time it is evaluated:
+  argument spreads (`...xs`), optional arguments (`?e`), keyword spreads
+  (`...: opts`), optional keyword arguments (`k: ?e`), the shorthands `:k`
+  and `:?k`, and keywords computed by a part, `(key): value`, all go into it
+  as they would go into the call.
+* A message is the call of the [intrinsics object](../runtime/intrinsics.md)'s
+  [method `message`](#the-method-message) with its name, its positional
+  arguments as an array, and its keyword arguments, if it has any, as a
+  record, each of the last two the [array or
+  record literal](../flan/desugaring.md) of the same items: `#.m(a, ...xs, k:
+  b)` means `intrinsics.message(@m, [a, ...xs], { k: b })`, but with the
+  intrinsics object itself, whatever a program binds the name `intrinsics` to.
+  So its name is evaluated first, then its arguments, in order, and a runtime
+  error in any is located as a call's is.
+* A message is never a literal by itself: even one whose arguments are all
+  literals is that call, wherever it is written, an array element or a record
+  value included.
+
+```
+$ flan --eval 'const xs = [2, 3]; const opts = { b: 4 }; => #.m(1, ...xs, a: xs.length, ...: opts)'
+#.m(
+  1,
+  2,
+  3,
+  a: 2,
+  b: 4
+)
+
+$ flan --eval 'const name = @"op +"; const key = @width; => #.(name)(1, (key): 10)'
+#."op +"(
+  1,
+  width: 10
+)
+
+$ flan --eval '#.m(?void, k: ?void)'
+#.m()
+
+$ flan --eval '#.(1)()'
+program:1:1-7: Message name must be a value of type `symbol`; got `int`.
+```
+
+### The method `message`
+
+`message` is a method of the [intrinsics object](../runtime/intrinsics.md), of
+two or three arguments, a name, positional arguments, and keyword arguments,
+which makes the message of those parts. The name must be a `symbol`, any
+symbol; the positional arguments an `array` with no holes; and the keyword
+arguments, if given, a `record`, the empty record if left out. A name of
+another type is the runtime error ``Message name must be a value of type
+`symbol`; got `<type>`.``, and the other parts are reported as any method's
+arguments are.
+
+```
+$ flan --eval 'intrinsics.message(@m, [1], { k: 2 })'
+#.m(
+  1,
+  k: 2
+)
+
+$ flan --eval 'intrinsics.message(@m, [1, hole])'
+program:1:24-32: Argument 2 of `.message()` must not have holes; index 1 is a hole.
+```
+
+## Methods
+
+These are the methods of the [class](../runtime/class.md) `Message`, which every
+message is of; `Message` is under `Value`. Besides the [universal
+methods](README.md#universal-methods), under which a message's `.type` is
+`@message`, a message has these. A message has no `.length`, `.size`, or
+bracket form of its own; use `.args` or `.keywords` and then access the
+resulting value.
+
+### `.args`
+
+```
+.args :: Array
+```
+
+The positional arguments, an array with no holes.
+
+### `.keywords`
+
+```
+.keywords :: Record
+```
+
+The keyword arguments, a record of each keyword and its value.
+
+### `.name`
+
+```
+.name :: Symbol
+```
+
+The name, a [`symbol`](symbol.md); `.name.string` gets it as a string.
+
+### Examples
+
+```
+$ fvi --write-format=compact 'it.type; it.name; it.args; it.keywords' <<<'#.round(2, mode: @half)'
+@message
+@round
+[2]
+{mode:@half}
+
+$ fvi --no-read --write-format=debug '#.write(stdout)'
+#.write(
+  #object(stdout)
+)
+```
+
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1: the data
+  model's types, among which there is no message; and `2-hash-byte-format.md`
+  section 2, whose compound tag bytes leave `0x13` unassigned, and
+  `3-json-encoding.md` section 3, whose standard types leave `Message@1`
+  unassigned: the forms this implementation picks for a message.

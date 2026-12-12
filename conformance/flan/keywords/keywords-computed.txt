@@ -1,0 +1,54 @@
+#
+# Computed keywords, `(<key>): <value>` and `(<key>): ?<operand>`, among a
+# call's keyword arguments: the keyword is what the expression in parentheses
+# produces, a `symbol` or a `string` naming it, as a record literal's computed
+# key is. A computed keyword may give a keyword which another gives too: the
+# later one wins, as with a keyword spread.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(...: r) => r; const k = @size; f((k): 3); f(("a b"): 1, b: 2); f((k): ?void); f((k): ?1)'
+{size:3}
+{"a b":1,b:2}
+{}
+{size:1}
+--
+
+$ fvi --no-read --write-format=compact 'fn f(...: r) => r; f((@k): 1, k: 2); f(k: 1, (@k): 2)'
+{k:2}
+{k:2}
+--
+
+$ fvi --no-read --write-format=compact 'fn f(x, size: s) => [x, s]; f(1, (@size): 2)'
+[1,2]
+--
+
+#
+# A method call takes them too, and so does a template hole and a message;
+# a parenthesized expression which no `:` follows is a positional argument,
+# as ever.
+#
+
+$ fvi --no-read --write-format=compact '[1, 2, 3, 2].locate(2, (@from): 2); #.m((@k): 1); fn f(x) => x; f((1) + 1)'
+3
+#.m(k:1)
+2
+--
+
+#
+# A key of another type is the record method's error; a `throw` takes no
+# computed keyword.
+#
+
+$ fvi --no-read 'fn f(...: r) => r; f((1): 2)'
+--
+stderr:
+program:1:23: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'throw { #Oops@1(1), (@cause): 2 }'
+--
+stderr:
+program:1:21: Cannot use `(...):` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 2

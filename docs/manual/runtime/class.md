@@ -19,7 +19,7 @@ says what it does. Each data type's values are of one class, `Int` for
 
 ```
 Any
-├── Value     Array, Blob, Boolean, Float, Hash, Int, Null,
+├── Value     Array, Blob, Boolean, Float, Hash, Int, Message, Null,
 │             Pickle, Quant, Record, String, Symbol, Undefined
 └── Object    Breaker, Class, Error, FileSystem, Function, InputStream,
               Intrinsics, Iota, OutputStream, Terminal
@@ -46,7 +46,7 @@ alone, and a class statement may not extend them (see
 The classes under `Value`, one per data type, each its type's name
 capitalized:
 
-* `Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Null`,
+* `Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`,
   `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined` -- The
   classes of the values of [those types](../data-model/README.md). Every
   [pickle](../data-model/pickle.md) is of the class `Pickle`, whatever its

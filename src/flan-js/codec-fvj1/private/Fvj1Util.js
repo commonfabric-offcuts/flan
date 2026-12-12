@@ -15,6 +15,12 @@ export class Fvj1Util {
   // Static members
   //
 
+  /**
+   * @type {string} The tag of the standard type of a message, which this
+   * project picks for the format to reserve.
+   */
+  static MESSAGE_TAG = 'Message@1';
+
   /** @type {string} The prefix that begins every encoded value. */
   static PREFIX = 'fvj1:';
 
@@ -30,8 +36,8 @@ export class Fvj1Util {
   static STANDARD_TAGS = new Map(
     /** @type {Array<[string, ?(StandardPickleTag|StandardQuantUnit)]>} */ ([
       ...[
-        'BigInt@1', 'Bytes@1', 'Hash@1', 'SpecialNumber@1', 'Symbol@1',
-        'Undefined@1'
+        'BigInt@1', 'Bytes@1', 'Hash@1', Fvj1Util.MESSAGE_TAG,
+        'SpecialNumber@1', 'Symbol@1', 'Undefined@1'
       ].map((tag) => [tag, null]),
       ...StandardPickleTag.ALL.map((standard) => [standard.tag, standard]),
       ...StandardQuantUnit.ALL.map((standard) => [standard.fvj1Tag, standard])

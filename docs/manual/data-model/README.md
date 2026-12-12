@@ -29,8 +29,9 @@ Contents:
 
 * Every value has exactly one type, one of those listed below, and the
   getter call `.type` names it.
-* A value is a tree. An `array`, a `record`, or a `pickle` contains other
-  values, which may contain values in turn; nothing contains itself.
+* A value is a tree. An `array`, a `record`, a `pickle`, or a `message`
+  contains other values, which may contain values in turn; nothing contains
+  itself.
 * A value is its content, and nothing else. Two texts with the same content,
   such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`, denote the
   same value, and the value keeps no trace of which text it came from. Values
@@ -55,6 +56,8 @@ What "the same content" means for each type:
   of both.) Two floats are equal exactly when FVAL1 writes them the same.
 * [`hash`](hash.md) -- Equal algorithm tags, and equal payloads.
 * [`int`](int.md) -- The same integer.
+* [`message`](message.md) -- Equal names, equal positional arguments, and
+  equal keyword arguments.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type's one value
   is equal to itself.
 * [`pickle`](pickle.md) -- Equal tags, and equal payloads.
@@ -70,7 +73,8 @@ What "the same content" means for each type:
 * [`symbol`](symbol.md) -- The same string.
 
 A value's parts (an array's elements, a record's values, a pickle's tag
-and payload, a `quant`'s unit and value, a `hash`'s tag and payload) are
+and payload, a message's name and arguments, a `quant`'s unit and value, a
+`hash`'s tag and payload) are
 compared by this same definition, each with the part at its position in the
 other value: two parts of different types are not equal, and for two of one
 type, the answer is that of the first one's own method
@@ -79,7 +83,8 @@ parts of different types at a position, those are not equal, and neither are
 the values that contain them.
 
 This implementation compares values nested up to 512 levels, each array,
-record, and pickle a level. Past that, the comparison is a runtime error:
+record, pickle, and message a level, and a message's arguments another. Past
+that, the comparison is a runtime error:
 `Cannot compare the values: nesting too deep: more than 512 levels.` See
 [limits](../limits.md#nesting-depth).
 
@@ -103,8 +108,8 @@ is before the other.
 
 Two values of different types are in the order of the names of their types,
 whatever the values. The names in order: `array`, `blob`, `boolean`, `float`,
-`hash`, `int`, `iota`, `null`, `object`, `pickle`, `quant`, `record`,
-`string`, `symbol`, `undefined`. So every `float` is before every `int`, and
+`hash`, `int`, `iota`, `message`, `null`, `object`, `pickle`, `quant`,
+`record`, `string`, `symbol`, `undefined`. So every `float` is before every `int`, and
 every string before every symbol.
 
 Two values of one type are in the order the type defines:
@@ -119,6 +124,8 @@ Two values of one type are in the order the type defines:
   `-0.0` before `0.0`, and with `nan` after every other `float`.
 * [`hash`](hash.md) -- By algorithm tag, and for two of one tag, by payload.
 * [`int`](int.md) -- By number.
+* [`message`](message.md) -- By name, then by positional arguments, and then
+  by keyword arguments, each as its type orders them.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type has one
   value, which is equal to itself.
 * [`pickle`](pickle.md) -- By tag, and for two of one tag, by payload.
@@ -169,9 +176,9 @@ For two values of one type, the intra-type comparisons are the comparisons
 for any two values, parts and all, but for two types, `float` and `quant`.
 So they differ from those comparisons only at the top: what is compared
 must be of one type, and two `float`s or two `quant`s are compared their
-own way. The parts of an [`array`](array.md), a [`record`](record.md), or
-a [`pickle`](pickle.md) are compared as [equality](#equality) and the
-[order](#order) compare them, a `float` among them included, so that two
+own way. The parts of an [`array`](array.md), a [`record`](record.md), a
+[`pickle`](pickle.md), or a [`message`](message.md) are compared as
+[equality](#equality) and the [order](#order) compare them, a `float` among them included, so that two
 arrays of different lengths, two records of different keys, and two
 pickles of different tags are compared, not an error: `[1, 2]` is not
 equal to `[1, 2, 3]`, and is before it. Two
@@ -193,7 +200,7 @@ The two types compared their own way:
 So the intra-type order is partial only because of `float`s and `quant`s
 with `float` values: a `nan` or a `quant` whose value is `nan` is not equal
 to itself, and "not before" does not mean "equal or after" for them. Inside
-an array, a record, or a pickle, a `nan` is compared as equality and the
+an array, a record, a pickle, or a message, a `nan` is compared as equality and the
 order compare it: `[nan]` is equal to `[nan]`, and `[-0.0]` is before `[0.0]`,
 by these comparisons as by those.
 
@@ -217,6 +224,7 @@ comparisons, and so are the universal methods
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `#base64[md5: CY9rzUYh03PK3k6DJie09g]`
 * [`int`](int.md) -- `76543`
+* [`message`](message.md) -- `#.round(2, mode: @half)`
 * [`null`](null.md) -- `null`
 * [`pickle`](pickle.md) -- `#MyType@123 { x: 876 }`
 * [`quant`](quant.md) -- `#quant[durationNsec: 123123456]`
@@ -234,8 +242,9 @@ Taken together, these cover:
   precision; equivalent to JavaScript `bigint`), `symbol`, and `undefined`.
 * A general `pickle` type, which is meant to be a catch-all for type-tagged
   data (which isn't mistaken for any other type), a `hash` type for the
-  common special case of a tagged digest, and a `quant` type for a number
-  with a unit.
+  common special case of a tagged digest, a `quant` type for a number
+  with a unit, and a `message` type for a method call with its target taken
+  away.
 * The other kinds of value of the Fabric data model: the temporal quantities,
   each as a `quant` under one of the [standard quant
   units](quant.md#overview-and-semantics) (`#quant[epochDay: 20000]`), and
@@ -446,7 +455,8 @@ A method means the same wherever it applies. Each of these but `op ?[]` and
 may produce `void`, which takes `??` or `?` first, and `forEach` always
 produces `void`. The types that have parts get them through getters named for
 the parts: a pickle's `.tag` and `.payload`, a `hash`'s `.tag` and `.blob`, a
-`quant`'s `.unit` and `.value`, and a `symbol`'s `.string`.
+`quant`'s `.unit` and `.value`, a message's `.name`, `.args`, and
+`.keywords`, and a `symbol`'s `.string`.
 
 The **array-like types** are arrays, strings, and `blob`s, each indexed by
 `int` (a string by code point). They share the methods that read or visit
@@ -742,7 +752,8 @@ universal methods, which every type has: [`array`](array.md#methods),
 [`blob`](blob.md#methods), [`boolean`](boolean.md#methods),
 [`float`](float.md#methods), [`hash`](hash.md#methods),
 [`pickle`](pickle.md#methods), [`int`](int.md#methods),
-[`null`](null.md#methods), [`quant`](quant.md#methods),
+[`message`](message.md#methods), [`null`](null.md#methods),
+[`quant`](quant.md#methods),
 [`record`](record.md#methods), [`string`](string.md#methods),
 [`symbol`](symbol.md#methods), and [`undefined`](undefined.md#methods). The
 [runtime](../runtime/README.md) chapter's pages list the methods of the

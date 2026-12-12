@@ -105,9 +105,10 @@ record itself, written right after the tag with its own brackets: `#Tag@1 [1,
   syntax errors, where `#Abc@1(1)` and `#Abc@1(#0x[01])` are not.
 * A `#` followed by a digit begins a [`blob`](blob.md) or
   [`hash`](hash.md) value in hex (`#0x[01]`), since a tag begins with a
-  letter or `_`. Two words right after a `#` begin forms of their own, never
-  a pickle: `base64` begins a `blob` or `hash` value in base64
-  (`#base64[AQID]`), and `quant` a [`quant`](quant.md) value
+  letter or `_`, and one followed by a `.` (but for `..`) begins a
+  [`message`](message.md) (`#.size()`). Two words right after a `#` begin
+  forms of their own, never a pickle: `base64` begins a `blob` or `hash`
+  value in base64 (`#base64[AQID]`), and `quant` a [`quant`](quant.md) value
   (`#quant[epochDay: 7]`).
 
 Examples:

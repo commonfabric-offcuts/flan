@@ -141,8 +141,9 @@ record.
 
 A method call or a call whose shape is decided only as it runs is an
 `Apply`: one with an [argument spread](./expressions.md#expressions) or an
-optional argument among its positional arguments, or with an optional
-[keyword argument](./functions.md#keyword-arguments) (`k: ?e`, `:?k`); its
+optional argument among its positional arguments, or with an optional or
+computed [keyword argument](./functions.md#keyword-arguments) (`k: ?e`,
+`:?k`, `(k): e`); its
 `name` is the one its form is defined as calling (as for a [`Call`](#call)).
 A call whose shape is known as written, plain keyword arguments included,
 is a `Call`. Its `args` is the spread's conversion,
@@ -174,8 +175,9 @@ spread (see [Arrays](#arrays)).
 
 An `Apply`'s keyword arguments, if the call has any, are its `keywords`,
 the node a [record literal](#records) of the same entries is (an optional
-keyword argument being an optional entry, and a keyword spread, `...: e`,
-a spread), with the argument list's span. A
+keyword argument being an optional entry, a computed keyword argument, `(k):
+e`, an entry of a computed key, and a keyword spread, `...: e`, a spread),
+with the argument list's span. A
 call with keyword arguments and no positional ones has an `args` of the
 `Literal` empty array. So `f(1, k: x, j: ?y)` is `f` with `args` `Literal
 [1]` and `keywords` `intrinsics.record(@k, x)` with `with(@j, ?y)` applied,
@@ -266,7 +268,8 @@ expression produces `void` is a runtime error, located at the expression.
 `f(1, k: x, :y)` is `f` with `args` `[Literal 1]` and `keywords` `[@k,
 VarRef x, @y, VarRef y]`. A call or method call whose shape is decided only
 as it runs, with an argument spread, an optional argument, an optional
-keyword argument, or a keyword spread, is an [`Apply`](#apply) instead.
+keyword argument, a computed keyword argument, or a keyword spread, is an
+[`Apply`](#apply) instead.
 
 Each [form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 which applies to a value is a `Call`, with the name it is defined as calling:
@@ -579,8 +582,8 @@ import's binding, at the first reference to it.
 `core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
 the [intrinsics object](../runtime/intrinsics.md), the target of the calls
 the comparison, arithmetic, bitwise, coercion, and instance-test operators,
-templates, spreads, and the pickle, array, and record literals with an
-expression in them parse to. See
+templates, spreads, messages, and the pickle, array, and record literals with
+an expression in them parse to. See
 [below](#the-intrinsics-object).
 
 ### Iota
@@ -1160,6 +1163,15 @@ methods and intrinsics each form calls.
   is a compound literal. A pickle literal with any of them is a `Call` of the
   intrinsics object's method `pickle`, as [above](#call); and an array or record
   literal with any of them is the calls it desugars to, as [below](#arrays).
+* A [message](../data-model/message.md#flan-syntax) is a `Call` of the
+  intrinsics object's method `message`, with the message's span, from its `#`
+  through its `)`, whatever its arguments (it is never a `Literal`): its
+  `args` are its name (a `Literal` of the `symbol`, or the expression in
+  parentheses), then the node of its positional arguments, and then, if it
+  has keyword arguments, the node of those, each as an `Apply`'s `args` and
+  `keywords` are made from a call's arguments ([above](#apply)), with the
+  argument list's span. So `#.m(1, k: x)` is `intrinsics.message(@m, [1],
+  intrinsics.record(@k, x))`, and `#.m()` is `intrinsics.message(@m, [])`.
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * A [template](./templates.md#templates) is a `Call` of the intrinsics
@@ -1332,8 +1344,8 @@ arrays' `with`, which likewise takes the index alone as setting nothing.
 ## The intrinsics object
 
 The comparison, arithmetic, bitwise, coercion, and instance-test operators,
-templates, spreads, and the pickle, array, and record literals with an
-expression in them, parse to calls of the methods of the
+templates, spreads, messages, and the pickle, array, and record literals with
+an expression in them, parse to calls of the methods of the
 [intrinsics object](../runtime/intrinsics.md), whose `target` is an `Intrinsics`
 node. That node stands for the intrinsics object itself: it is evaluated to it
 without any lookup, so what an environment binds, the name `intrinsics`
@@ -1363,6 +1375,8 @@ The methods the forms call are the AST's **intrinsics**:
   spreads' conversions (see [Arrays](#arrays) and [Records](#records)).
 * `pickle`: the
   [method `pickle`](../data-model/pickle.md#the-method-pickle).
+* `message`: the
+  [method `message`](../data-model/message.md#the-method-message).
 * `interpolate`: the method `interpolate` of the
   [intrinsics object](../runtime/intrinsics.md), which renders a
   [template](./templates.md#templates).

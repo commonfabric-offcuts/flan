@@ -318,6 +318,8 @@ changes no existing number or case:
 * Then the built-in class `Forwarder` (`-72`), the class of what stands in
   one vat for an object of another, and its metaclass, `metaclass
   Forwarder` (`-73`).
+* Then the built-in class `Message` (`-74`), the class of the data type
+  `message`, and its metaclass, `metaclass Message` (`-75`).
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), keeps its fixed number

@@ -110,6 +110,11 @@ const IN_ORDER = [
   ['1180591620717411303424'],
   // iota
   ['intrinsics.iota'], ['stderr.iota'], ['stdout.iota'],
+  // message
+  ['#.(@"")()'], ['#.a()', 'intrinsics.message(@a, [])'],
+  ['#.a(j: 1, k: 2)', '#.a(k: 2, j: 1)'], ['#.a(k: 1)'], ['#.a(k: 2)'],
+  ['#.a([])'], ['#.a(1)', 'intrinsics.message(@a, [1], {})'],
+  ['#.a(1, k: 0)'], ['#.a(1, 2)'], ['#.a(2)'], ['#.b()'], ['#."op +"()'],
   // null
   ['null'],
   // object
@@ -166,8 +171,9 @@ describe('the total order', () => {
     }
 
     expect(types).toStrictEqual([
-      'array', 'blob', 'boolean', 'float', 'hash', 'int', 'iota', 'null',
-      'object', 'pickle', 'quant', 'record', 'string', 'symbol', 'undefined'
+      'array', 'blob', 'boolean', 'float', 'hash', 'int', 'iota', 'message',
+      'null', 'object', 'pickle', 'quant', 'record', 'string', 'symbol',
+      'undefined'
     ]);
   });
 

@@ -179,6 +179,16 @@ export class FlanArgError extends FlanError {
   }
 
   /**
+   * An array argument which must have no holes but has some.
+   *
+   * @param {string} argName The argument.
+   * @returns {FlanArgError} The error.
+   */
+  static mustHaveNoHoles(argName) {
+    return new FlanArgError(`\`${argName}\` must have no holes.`);
+  }
+
+  /**
    * A required argument which was not passed (or was passed as `undefined`).
    *
    * @param {string} argName The argument.

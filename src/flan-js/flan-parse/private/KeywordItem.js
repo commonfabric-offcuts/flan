@@ -7,17 +7,29 @@
 /**
  * A keyword argument as the parser reads it, among a call's arguments:
  * `<name>: <expression>`, `<name>: ?<operand>`, or one of the shorthands
- * `:<name>` and `:?<name>` (for `<name>: <name>` and `<name>: ?<name>`); or a
- * keyword spread, `...: <expression>`, which has no keyword of its own and
- * gives the entries of the record its expression produces. It
+ * `:<name>` and `:?<name>` (for `<name>: <name>` and `<name>: ?<name>`); one
+ * whose keyword is computed, `(<expression>): <expression>` or
+ * `(<expression>): ?<operand>`, whose keyword is the symbol the first
+ * expression produces; or a keyword spread, `...: <expression>`, which has no
+ * keyword of its own and gives the entries of the record its expression
+ * produces. It
  * is not a node: the call it is in desugars its keyword arguments to the
  * keyword arguments' expression of an `Apply`, a record whose entries they
  * are. Not a value either, so that `@this/fval-syntax`'s `BaseValueParser`
  * does not take it for one.
  */
 export class KeywordItem {
-  /** @type {?string} The keyword, or `null` for a keyword spread. */
+  /**
+   * @type {?string} The keyword, or `null` for a computed keyword or a
+   * keyword spread.
+   */
   #key;
+
+  /**
+   * @type {?FlanExpression} The expression of a computed keyword, or `null`
+   * for any other.
+   */
+  #computedKey;
 
   /**
    * @type {FlanExpression|OptItem} The value's expression, or, for an
@@ -34,21 +46,36 @@ export class KeywordItem {
   /**
    * Constructs an instance.
    *
-   * @param {?string} key The keyword, or `null` for a keyword spread.
+   * @param {?string} key The keyword, or `null` for a computed keyword or a
+   *   keyword spread.
    * @param {FlanExpression|OptItem} value The value's expression, or
    *   an optional item.
    * @param {{ keyStart: number, keyEnd: number, valueStart: number,
    *   valueEnd: number }} positions Where the keyword and the value are
    *   written (also used for errors).
+   * @param {?FlanExpression} [computedKey] The expression of a computed
+   *   keyword, or `null` (the default) for any other.
    */
-  constructor(key, value, positions) {
-    this.#key       = key;
-    this.#value     = value;
-    this.#positions = Object.freeze({ ...positions });
+  constructor(key, value, positions, computedKey = null) {
+    this.#key         = key;
+    this.#computedKey = computedKey;
+    this.#value       = value;
+    this.#positions   = Object.freeze({ ...positions });
     Object.freeze(this);
   }
 
-  /** @returns {?string} The keyword, or `null` for a keyword spread. */
+  /**
+   * @returns {?FlanExpression} The expression of a computed keyword, or
+   * `null` for any other.
+   */
+  get computedKey() {
+    return this.#computedKey;
+  }
+
+  /**
+   * @returns {?string} The keyword, or `null` for a computed keyword or a
+   * keyword spread.
+   */
   get key() {
     return this.#key;
   }

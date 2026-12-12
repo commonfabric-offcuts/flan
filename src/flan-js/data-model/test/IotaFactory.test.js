@@ -37,7 +37,7 @@ describe('IotaFactory', () => {
 
   describe('builtIn()', () => {
     // A number no built-in object has (the implementation's run from `-1`
-    // down to `-71`), so that this registration, which lasts for the whole
+    // down to `-75`), so that this registration, which lasts for the whole
     // run, is no other test's business.
     test('makes an `iota` of the number and name', () => {
       const iota = IotaFactory.builtIn(-9001n, 'testThing');

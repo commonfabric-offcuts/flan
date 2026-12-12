@@ -1,0 +1,124 @@
+#
+# Canonical round trips of `message` values: the compact and indented forms are
+# each other's output. A message with no arguments is written on one line;
+# one with arguments has each on a line of its own in indented form, the
+# positional ones first and then the keyword ones, in the order of their
+# keywords.
+#
+
+indented-1.fval:
+#.size()
+--
+
+compact-1.fval:
+#.size()
+--
+
+$ fvi --write-format=compact < indented-1.fval
+-- < compact-1.fval
+
+$ fvi < compact-1.fval
+-- < indented-1.fval
+
+indented-2.fval:
+#.round(
+  2,
+  mode: @half
+)
+--
+
+compact-2.fval:
+#.round(2,mode:@half)
+--
+
+$ fvi --write-format=compact < indented-2.fval
+-- < compact-2.fval
+
+$ fvi < compact-2.fval
+-- < indented-2.fval
+
+$ fvi < indented-2.fval
+-- < indented-2.fval
+
+$ fvi --write-format=compact < compact-2.fval
+-- < compact-2.fval
+
+#
+# Names and keywords that are not identifiers are written as strings, and
+# reserved words as they are.
+#
+
+indented-3.fval:
+[
+  #."op +"(
+    1
+  ),
+  #.""(),
+  #.if(
+    "a b": true,
+    null: false
+  ),
+  #."get size"()
+]
+--
+
+compact-3.fval:
+[#."op +"(1),#.""(),#.if("a b":true,null:false),#."get size"()]
+--
+
+$ fvi --write-format=compact < indented-3.fval
+-- < compact-3.fval
+
+$ fvi < compact-3.fval
+-- < indented-3.fval
+
+#
+# Arguments of every kind, messages among them; the keywords written in their
+# order, whatever the text's.
+#
+
+indented-4.fval:
+#.m(
+  [
+    1,
+    hole
+  ],
+  {
+    a: #.n()
+  },
+  #T@1(1),
+  #.o(
+    k: 1
+  ),
+  "two",
+  a: 2,
+  b: [],
+  z: #quant[epochDay: 7]
+)
+--
+
+compact-4.fval:
+#.m([1,hole],{a:#.n()},#T@1(1),#.o(k:1),"two",a:2,b:[],z:#quant[epochDay:7])
+--
+
+$ fvi --write-format=compact < indented-4.fval
+-- < compact-4.fval
+
+$ fvi < compact-4.fval
+-- < indented-4.fval
+
+#
+# Whitespace and comments among the parts; the keywords in any order.
+#
+
+spaced.fval:
+#.m /* the name */ (
+  1, // first
+  z: 2,
+  a: 3
+)
+--
+
+$ fvi --write-format=compact < spaced.fval
+#.m(1,a:3,z:2)
+--

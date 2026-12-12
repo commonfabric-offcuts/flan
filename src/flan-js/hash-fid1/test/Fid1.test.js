@@ -1,7 +1,8 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricFunction, FabricHash, FabricInt, FabricIota, FabricNull, FabricPickle,
-  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  FabricFunction, FabricHash, FabricInt, FabricIota, FabricMessage, FabricNull,
+  FabricPickle, FabricQuant, FabricRecord, FabricString, FabricSymbol,
+  FabricUndefined
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -32,6 +33,8 @@ const arr    = (...items) => {
 const rec    = (entries) => new FabricRecord(Object.entries(entries));
 const inst   = (tag, payload) => new FabricPickle(sym(tag), payload);
 const quant  = (unit, value) => new FabricQuant(sym(unit), value);
+const msg    = (name, args, keywords = {}) =>
+  new FabricMessage(sym(name), arr(...args), rec(keywords));
 const keyPairPickle = (algorithm, publicKey, privateKey) => inst('KeyPair@1',
   rec({ algorithm: str(algorithm), privateKey, publicKey }));
 /**
@@ -201,6 +204,29 @@ describe('Fid1', () => {
     ${arr(quant('x', int(1n)), int(1n))}          | ${'10 30 24 01 78 26 01 01 26 01 01 00'}
   `('hashes any other `quant` as its tag byte, its unit, and its value: $expected', ({ value, expected }) => {
     expect(stream(value)).toBe(expected);
+  });
+
+  test.each`
+    value                                                 | expected
+    ${msg('m', [int(1n)])}                                | ${'13 24 01 6d 10 26 01 01 00 11 00'}
+    ${msg('m', [])}                                       | ${'13 24 01 6d 10 00 11 00'}
+    ${msg('', [], { k: int(1n) })}                        | ${'13 24 00 10 00 11 24 01 6b 26 01 01 00'}
+    ${msg('m', [msg('n', [])])}                           | ${'13 24 01 6d 10 13 24 01 6e 10 00 11 00 00 11 00'}
+    ${msg('m', [], { a: msg('n', [int(2n)]) })}           | ${'13 24 01 6d 10 00 11 24 01 61 13 24 01 6e 10 26 01 02 00 11 00 00'}
+    ${arr(msg('m', []), int(1n))}                         | ${'10 13 24 01 6d 10 00 11 00 26 01 01 00'}
+    ${inst('T@1', msg('m', []))}                          | ${'12 24 03 54 40 31 13 24 01 6d 10 00 11 00'}
+  `('hashes a message as its tag byte, its name, and its arguments as an array and a record: $expected', ({ value, expected }) => {
+    expect(stream(value)).toBe(expected);
+  });
+
+  test('feeds a message\'s name as a string: directly up to 64 UTF-8 bytes, and hashed past that', () => {
+    const name64 = 'n'.repeat(64);
+    const name65 = 'n'.repeat(65);
+
+    expect(hex(Fid1.streamOf(msg(name64, []))))
+      .toBe(`132440${hex(Utf8.encode(name64))}10001100`);
+    expect(hex(Fid1.streamOf(msg(name65, []))))
+      .toBe(`13f0${hex(Sha256.digest(Utf8.encode(name65)))}10001100`);
   });
 
   test('feeds the unit as a hash value\'s tag is fed: directly up to 64 UTF-8 bytes, and hashed past that', () => {
