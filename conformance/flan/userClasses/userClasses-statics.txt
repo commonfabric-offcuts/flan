@@ -988,10 +988,10 @@ program:1:51: Cannot assign static variable `X` here: a static block assigns one
 --
 exit 1
 
-$ flan --eval 'class A { static const X; static { const f = fn() { X = 1 }; f() } }'
+$ flan --eval 'class A { static const X; static { const f = fn () { X = 1 }; f() } }'
 --
 stderr:
-program:1:53: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
+program:1:54: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
