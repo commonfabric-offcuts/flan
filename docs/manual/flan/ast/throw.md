@@ -1,0 +1,20 @@
+Flan AST types: `Throw`
+=======================
+
+```
+#core.flan.ast.Throw@1 { problem :: Any, keywords? :: Any }
+```
+
+`core.flan.ast.Throw@1`: a
+[`throw`](../try-and-throw.md#errors-as-values-try-and-throw),
+which evaluates its `problem`, then its `keywords`, if any, and throws an
+error, never producing a value. With no `keywords`, an `Error` is thrown as
+it is, and a pickle as the problem of a new `Error`, its stack captured at
+the `throw`; with them (the braced form), the problem must be a pickle, and
+the record's `cause` (an `Error`) and `stack` (an `array`) give the new
+`Error`'s, any other key being a runtime error.
+
+* `problem`: an expression, the problem, or the error to throw again.
+* `keywords`: an expression which produces the `record` of the keyword
+  arguments, as an `Apply`'s `keywords` does. Not present for <code>throw
+  <i>x</i></code>; present, and an empty record for none, for the braced form.

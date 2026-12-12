@@ -13,7 +13,7 @@ An error, in a program, is an object of the class `Error`, which
   }`); a program's own may be tagged however it likes.
 * `stack`: an `array` of frames, the calls which were being evaluated where
   the error was made, from the innermost out, each a record `{ span, name? }`:
-  the [span](../flan/ast.md#spans) of what was being evaluated in the frame
+  the [span](../flan/ast/README.md#spans) of what was being evaluated in the frame
   (in the first, where the error arose; in each later one, the call of the
   frame inside it), and the name of the function the frame is a call of, as
   a symbol, absent at the top of the program and for an anonymous function.

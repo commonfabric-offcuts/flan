@@ -179,7 +179,7 @@ spread   ::= "..." expression
   `{ a: 1, b: (x), ...r, c: delete }` is
   `{ a: 1 }.with(@b, x).overlay(r).without(@c)`, and `{ (k): v }` is
   `intrinsics.record(k, v)`. Its errors are those methods' own, located at
-  the argument; see [arrays and records](../flan/ast.md#records) on the
+  the argument; see [arrays and records](../flan/ast/from-text.md#records) on the
   page on Flan AST types.
 
 ```

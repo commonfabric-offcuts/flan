@@ -285,7 +285,7 @@ followed by a line break breaks with `void`, and the next line is a statement of
 its own. A `=>` directly after `break` is a syntax error.
 A `while` and these words are [keyword forms](#keyword-forms).
 
-A `while` is made of a [loop](./ast.md#loop), which repeats forever, inside a
+A `while` is made of a [loop](./ast/loop.md), which repeats forever, inside a
 [`block`](#named-blocks-and-break) which `break` ends, and around one which
 `continue` ends (see [desugaring](./desugaring.md#escapes-and-loops)). Since
 each time round evaluates the inner `block`, each may make a new breaker (see

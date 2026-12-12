@@ -1,0 +1,405 @@
+Flan AST types: from text to nodes
+==================================
+
+Each form of the [grammar](../grammar.md#grammar) parses to nodes as follows.
+The [desugaring](../desugaring.md) page collects the same transformations by the
+methods and intrinsics each form calls.
+
+* A program parses to a `Program`: its imports (below), and its body. A
+  program `flan` runs has a `Block` as its body, made as a block's are
+  (below), and with `flan --eval`, a lone expression statement (with no `;`
+  after it and no `=>`) is the body itself. A top-level program's body is a
+  `Function` (next). The `Program`'s span covers its imports and its body;
+  the body's covers its statements alone. The source's path, if it has one,
+  is in the `Program`'s span alone, and the nodes inside it inherit it.
+* A [doc comment](../doc-comments.md#doc-comments) is no node: its text is the
+  `doc` of what it documents (the `Program` for the file's, the `VarDef` or
+  function statement's `Function`, the `Class`, a class's instance or static
+  variable's record or method's, static method's, helper function's, or
+  static helper function's `Function`, or the
+  parameter's record), and only
+  when the parse is asked to keep it; otherwise it is left out.
+* A [top-level program](../programs.md#top-level-programs)'s body is a
+  `Function` with no `name`, whose `params` are the `required` parameter
+  `emit result`, the function it emits its results with, and, when it runs
+  against a value (`fvi`'s `it`), a `required` parameter of that value's
+  name; and whose `expr` is the `Block` of its statements, made as a
+  block's are (below), but with each expression statement _expr_ made
+  the call of the emit function with the optional argument
+  <code>?<i>expr</i></code>: an `Apply` of `op ()` on the `VarRef` of `emit
+  result`, whose `args` is what <code>f(?<i>expr</i>)</code> gives (see optional
+  arguments, below). The `?` adds no acceptance of `void` to _expr_'s position;
+  a marked statement (<code>?<i>operand</i></code>) has that already. Each node
+  made for a statement has the statement's span; the `Function` and its `Block`
+  have the span of the statements. When the program refers to `exit` free
+  (and imports no `exit`), the `Block` begins with the top-level form's
+  [`exit`](../programs.md#top-level-programs): a `VarDef` of `exit`, with no
+  span, whose `expr` is the `Call` of `get exit` on the `VarRef` of
+  `intrinsics`. An expression parsed by itself, not as a statement, is that
+  expression's node.
+* A program's [imports](../imports.md#imports) are its `Program`'s
+  `imports`, in order, each an `Import`: <code>import { <i>name</i>, <i>key</i>:
+  <i>name</i> } from <i>scheme</i>:<i>path</i></code> gives one whose `source`
+  is the string <code>"<i>scheme</i>:<i>path</i>"</code> and whose `bindings`
+  are <code>{ key: @<i>name</i>, name: @<i>name</i> }</code> and <code>{ key:
+  @<i>key</i>, name: @<i>name</i> }</code>. Its span covers it from `import`
+  through its source. A namespace import, <code>import <i>namespace</i> from
+  <i>scheme</i>:<i>path</i></code>, gives one whose `namespace` is
+  <code>@<i>namespace</i></code>, and whose `bindings` are, in order of the
+  first reference to each, <code>{ key: @<i>name</i>, name:
+  @"<i>namespace</i>.<i>name</i>" }</code> for each name the program refers to
+  as <code><i>namespace</i>.<i>name</i></code>, each such reference parsing to
+  the `VarRef` of <code><i>namespace</i>.<i>name</i></code> (spanning the
+  reference). A program's prelude imports, the [universal
+  prelude's](../../runtime/imports.md#the-universal-prelude) and then a
+  command-line program's [command-line
+  prelude's](../../runtime/imports.md#the-command-line-prelude), are the first of
+  the `imports`, with no span: those of them the program refers to. Reading a
+  `Program` from data supplies the universal prelude's imports its body uses
+  free and its own imports do not declare, and a declaration at its top of one
+  of the names an import binds (its own or the universal prelude's) is an error,
+  as in text.
+* A block is a `Block` whose `vars` are its leading `const` and `let`
+  declarations, whose `funcs` are the function and class statements right
+  after those, whose `statements` are the statements after those (expressions
+  and assignments), and whose `result` is its `=>` statement's expression.
+  A declaration after a statement, or a `const` or `let` after a function
+  statement, begins a `Block` nested in it, which has all the rest (that
+  declaration onward, and the `=>` statement's expression as its own
+  `result`) and is the outer one's `result`, and so on; each nested
+  `Block`'s span runs from its first definition to the end of the outer
+  one's. The nesting gives each definition the scope it has in the text: a
+  `const` or `let` is in scope from the next statement on, and a run of
+  adjacent function statements for the whole run and what follows it. So
+  `{ const a = 1; f(a); fn g() => a; => g() }` is:
+
+  ```
+  Block { vars: [VarDef @a ...], statements: [<f(a)>], result:
+    Block { funcs: [Function @g ...], statements: [], result: <g()> } }
+  ```
+
+  A program that `flan` runs is a `Block` too, whose text has no braces.
+* <code>const <i>name</i> = <i>expression</i></code> is a `VarDef`, and
+  <code>let <i>name</i> = <i>expression</i></code> one with `mutable`; `?`
+  before the name gives it `opt`. <code>let ?<i>name</i></code> alone is a
+  mutable, optional `VarDef` whose `expr` is the empty `Block` (what `void` is).
+  <code><i>name</i> = <i>expression</i></code> is a `VarSet`, and
+  <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
+* <code>fn <i>name</i>(<i>params</i>) <i>block</i></code> is a `Function`, its
+  `name` the name if there is one, its `params` the parameters in order (`?`
+  marking the `opt` ones, and `...` the `rest` one), and its `expr` the block;
+  with <code>=> <i>expression</i></code> in place of the block, its `expr` is
+  the expression. If the body uses `return` (not counting the bodies of
+  functions inside it), the `expr` is instead a `Block` whose `breaker` is
+  `break return`, with no statements, and whose `result` is the block or
+  expression; `return` and <code>return
+  <i>expression</i></code> are `Call`s of `break` on the `VarRef` of `break
+  return`, with no argument or with the expression as its one argument. A body
+  which does not use `return` has no such `Block`. A function statement is the
+  same `Function`, in a `Block`'s `funcs`.
+* <code>class <i>name</i> { ... }</code> is a `Class`, in a `Block`'s `funcs` as
+  a function statement is (or, where an operand is wanted, and for a class
+  with no name, in expression position, as a function expression is, with
+  no `name` for an anonymous class), with `final` for `final class`: its
+  `instanceVars` its `const` and `let` members, and a slot (with
+  `memberClass`) for each of its `class` members, in order, each `?` giving
+  `opt`; its `instanceMethods` the `Function`s of its `public` members, each
+  made as <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those
+  of its `fn` members, in order. Its `staticVars`, `staticMethods`, and
+  `staticFuncs` are the same of its `static const` and `static let`,
+  `static public`, and `static fn` members, and its `staticVars` also has a
+  slot (with `memberClass`) for each of its `static class` members.
+  Its `superclass` is the expression after <code>extends</code>, or, with
+  no `extends`, a `VarRef` of `Object` (with no span).
+
+  Initializers are sugar for assignments in the constructor of their side,
+  and every class has both constructors. Its `instanceConstructor` is the
+  `Function` of <code>constructor(<i>params</i>) <i>block</i></code>, made
+  as <code>fn(<i>params</i>) <i>block</i></code>'s is (with no `name`), when
+  no instance variable has an initializer, no parameter is named like an
+  instance variable, and _block_ calls `super(...)`.
+  When _block_ calls no `super(...)`, the `expr` is a `Block` whose one
+  statement is `super()`, a `SuperConstruct` whose `args` is an empty
+  array `Literal`, and whose `result` is _block_. When some instance variables
+  have initializers, or the class has member classes, the `expr` is a
+  `Block` whose `statements` are a `VarSet` of each of them, <code>=
+  <i>expression</i></code> (for a member class, its slot `=` the `Class`), in
+  the order of the text (with `opt` for <code>const ?<i>name</i></code>), and
+  whose
+  `result` is the `expr` made as above. A parameter named like an instance
+  variable is renamed, and that `Block`'s `statements` begin with a `VarSet`
+  of the variable, from a `VarRef` of the new name (with `opt` for an
+  optional parameter), in the order of the parameters; a keyword parameter
+  keeps its keyword, as `key`. With no `constructor`, its `params`
+  are a rest parameter and a keyword rest parameter, and its `expr` (after the
+  initializers' `VarSet`s, as above) is a `Block` whose one statement is the
+  `SuperConstruct` with references to those as its `args` and `keywords`: it passes all of `new`'s arguments to `super(...)`. The
+  parser makes up the names of these parameters, and of a renamed one:
+  `new args`, `new keywords`, and <code>param <i>name</i></code>. Each has a
+  space in it, so only `#ident(...)` can write it; where the text writes one
+  that way, the made-up name is the same followed by a space and the first
+  number from 2 which the text does not write (`new args 2`), so that none
+  hides or is hidden by a name of the text. Its
+  `staticConstructor` is a `Function` with no `name` and no `params` whose
+  `expr` is a `Block` of, in the order of the text, a `VarSet` of each static
+  variable with an initializer (with `opt` for <code>static const
+  ?<i>name</i></code>), and the `Block` of each static block,
+  <code>static { <i>statements</i> }</code>; the `Block` is empty if the
+  class has neither. `this` is a `VarRef` of `this`, and a
+  class-side reference, <code>class.<i>name</i></code> or
+  <code>class.<i>name</i>(<i>args</i>)</code>, the getter call or method call on
+  a `VarRef` of `class` (spanning the word) that
+  <code><i>x</i>.<i>name</i></code> or
+  <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_; once the class's
+  body is complete, one which reaches its static state (by `class`, or by
+  the class's name) is a `StaticRef`, or the `Call` (or `Apply`) of `op ()`
+  on one, as above.
+  <code>super(<i>args</i>)</code> is a `SuperConstruct` (spanning from the
+  word), whose `args` and `keywords` are the expressions an `Apply` of the
+  same arguments would have, and <code>super.<i>name</i></code> and
+  <code>super.<i>name</i>(<i>args</i>)</code> the getter call and method
+  call on a `Super` (spanning the word).
+* An `if` is an `If`, its test the parenthesized expression, `then` its
+  first block, and `else` its `else` block, or the `If` of an `else if`.
+* A `try` is a `Try`, its `body` its first block, its `handler` the
+  `catch`'s block, with `catchName` the name in its parentheses, and its
+  `finally` the `finally`'s block. <code>throw <i>x</i></code> is a `Throw`
+  whose `problem` is _x_; <code>throw { <i>problem</i>, <i>keyword arguments</i>
+  }</code> is one whose `problem` is _problem_ and whose `keywords` is the
+  expression a call's keyword arguments are, the record of them (as an
+  `Apply`'s, below), a `Literal` of an empty record if there are none.
+* <code>new <i>class</i>(<i>arguments</i>)</code> is the call of the class's
+  method `op new` with the arguments, as <code><i>class</i>."op
+  new"(<i>arguments</i>)</code> is: a `Call` (or an `Apply`, as any call's
+  arguments decide) whose `target` is the class and whose `name` is `@"op new"`.
+  No node is a construction's own.
+* <code>block <i>name</i> { ... }</code> is a `Block` whose `breaker` is
+  <code>break <i>name</i></code>. <code>break <i>name</i></code> and
+  <code>break <i>name</i> <i>expression</i></code> are a `Call` of `break` on
+  the `VarRef` of <code>break <i>name</i></code>, with no argument or with the
+  expression as its one argument; <code>breaker <i>name</i></code> is that
+  `VarRef`.
+* <code>while (<i>condition</i>) <i>block</i></code> is a `Block` with no
+  `result` whose `breaker` is `break break` and whose one statement is a `Loop`,
+  whose `expr` is a `Block` with no `result` whose `breaker` is `break continue`
+  and whose one statement is an `If` with the condition as its `test`, the
+  block as `then`, and as `else` a `Call` of `break` on the `VarRef` of
+  `break break` with no argument:
+
+  <pre>
+  Block { breaker: @"break break", statements: [Loop { expr:
+    Block { breaker: @"break continue", statements: [
+      If { test: <i>condition</i>, then: <i>block</i>,
+        else: Call { target: VarRef @"break break", name: @break,
+          args: [] } }] }] }
+  </pre>
+
+  The `while`'s value is the outer `Block`'s, which only a `break` gives,
+  and the value of its block is never used.
+
+  `break`, <code>break <i>expression</i></code>, and `continue` are the
+  `Call`s that `break break`, <code>break break <i>expression</i></code>, and
+  `break continue` would be, if `break` and `continue` were not reserved: `Call`s of `break` on the `VarRef`s of
+  `break break` and `break continue`.
+* A value marked with `?` (<code>return ?<i>operand</i></code>, <code>break
+  ?<i>operand</i></code>, <code>break <i>name</i> ?<i>operand</i></code>)
+  makes the escape an `Apply` of `break` instead, whose arguments are those of
+  an optional argument (the _operand_ as <code>f(?<i>operand</i>)</code> gives
+  it): the breaker gets the operand's value, or no argument where it produces
+  `void`. A marked result (<code>=> ?<i>operand</i></code>, as a block's result
+  or a function's body) and a marked expression statement
+  (<code>?<i>operand</i></code>) are the operand's node itself: the mark only
+  puts it in a position which accepts `void`.
+* So every escape is a `Call` (or, with a marked value, an `Apply`) of
+  `break` on a `VarRef`, of a name that a
+  `Block`'s `breaker` binds: <code>break <i>name</i></code>, `break break`,
+  `break continue`, or `break return`. None of these names is an
+  identifier, so no declaration written with an identifier binds one; a
+  `VarDef`, a parameter, or a `Function` in a `Block`'s `funcs` may still bind
+  one (written with `#ident()`, or given in an AST), and then the escapes in
+  its scope call `break` on whatever it binds, as any `Call` would.
+* `void` as an expression is the empty `Block`: no statements and no
+  `result`.
+* A variable reference is a `VarRef`.
+* A literal with no expression, spread, `delete` entry, or run of holes counted
+  by an expression anywhere in it is a `Literal` holding its value, even if it
+  is a compound literal. A pickle literal with any of them is a `Call` of the
+  intrinsics object's method `pickle`, as [above](./call.md); and an array or record
+  literal with any of them is the calls it desugars to, as [below](#arrays).
+* A [message](../../data-model/message.md#flan-syntax) is a `Call` of the
+  intrinsics object's method `message`, with the message's span, from its `#`
+  through its `)`, whatever its arguments (it is never a `Literal`): its
+  `args` are its name (a `Literal` of the `symbol`, or the expression in
+  parentheses), then the node of its positional arguments, and then, if it
+  has keyword arguments, the node of those, each as an `Apply`'s `args` and
+  `keywords` are made from a call's arguments ([above](./apply.md)), with the
+  argument list's span. So `#.m(1, k: x)` is `intrinsics.message(@m, [1],
+  intrinsics.record(@k, x))`, and `#.m()` is `intrinsics.message(@m, [])`.
+* An expression in parentheses is that expression's node: parentheses are
+  syntax only.
+* A [template](../templates.md#templates) is a `Call` of the intrinsics
+  object's method `interpolate`, with the template's span, whose `args` are
+  a `Literal` of the array of its literal pieces (a `string` before each
+  hole, and one after the last, as the text gives them after a multi-line
+  template's indentation and final newline are settled), with no span, and
+  then the node of each hole's record, with the hole's span (from its `$`
+  through its `}`): the node of the record literal
+  <code>{ value: <i>expr</i>, name: @<i>directive</i>, keywords: {
+  <i>keywords</i> } }</code>, made as a record literal's are
+  ([below](#records)), without `name` for a hole with no directive and without
+  `keywords` for one with no keyword arguments. `keywords` is the record of the
+  hole's keyword arguments, made as a call's `keywords` are, an `Apply`'s
+  argument where any is written with `?` or `...:`. A hole written
+  <code>&#36;{?<i>operand</i>}</code> has the optional entry <code>value:
+  ?<i>operand</i></code>. So `` `a${x}b` `` is:
+
+  ```
+  Call { target: Intrinsics, name: @interpolate, args: [
+    Literal ["a", "b"],
+    Call { target: Intrinsics, name: @record,
+      args: [Literal @value, VarRef @x] } ] }
+  ```
+* Each getter call, method call, bracket form, and call, each prefix
+  operator, and each comparison, arithmetic, bitwise, and coercion
+  operator,
+  is a `Call`, as [above](./call.md),
+  with its plain keyword arguments, if any, as its `keywords`; except that
+  a method call or a call with an argument written with `...` or `?`, or
+  with a keyword argument written with `?` (`k: ?e`, `:?k`) or a keyword
+  spread (`...: e`), is an `Apply`, as [above](./apply.md). A bracket form's `Call` names
+  `op ?[]` where it stands in a position which accepts `void`, and `op []`
+  elsewhere (see the Flan page's
+  [Producing `void`](../evaluation.md#producing-void)); the parser decides which
+  from the syntax around the form, and an AST may name either. A slice
+  form's `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start
+  and the end as its `args`, the start alone where no end is written, and a
+  `Literal` of `0` with no span where no start is written.
+* `a?` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
+  the `Call` and the `IsVoid` each with the span of the whole `a?`.
+* `a && b` is `If { test: a, then: If { test: b, then: true, else: false },
+  else: false }`, and `a || b` is `If { test: a, then: true, else: If {
+  test: b, then: true, else: false } }`, the `true`s and `false`s being
+  `Literal`s: so both operands must be `boolean`s, and `b` is evaluated only
+  if it decides the result. Each `If` has the span of the operator's whole
+  expression.
+* `c ? a : b` is `If { test: c, then: a, else: b }`, with the span of the
+  whole conditional.
+* `a ?? b ?? c` is a `VoidWrangler` of the operands.
+
+## Arrays
+
+An array literal with an expression, a spread, a run of holes counted by
+an expression, or an indexed entry in it is a chain of method calls: of the
+intrinsics object's methods `array` and `emptyArray`, and of arrays' methods
+[`append`, `concat`, `with`, and `without`](../../data-model/array.md#methods).
+Its items fall into pieces, each standing for a stretch of the literal's
+text:
+
+| Stretch                                              | Piece                                      |
+|:-----------------------------------------------------|:-------------------------------------------|
+| literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
+| other elements, `e1, e2`                             | the elements                               |
+| a spread, `...e`                                     | `intrinsics."infix as"(e, intrinsics.Array)` |
+| an optional element, `?e`                            | the `Block` of an [optional argument](./apply.md) of `e` |
+| a run of holes counted by an expression, `hole * e`  | `intrinsics.emptyArray(e)`                 |
+| indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
+| indexed entries of `hole`, `i1: hole, (i2): hole`    | the indices, `i1, i2`                      |
+| an indexed entry with an optional value, `(i): ?e`   | the index and the optional value           |
+
+Each stretch is as long as it can be. The chain starts with the first piece
+as an array: a `Literal` or a call of `emptyArray` as it is, elements as a
+call of `array` with them, and a spread as the empty array, a `Literal`
+`[]`, which the spread then follows. Each later stretch of elements is
+then a `Call` of `append` with them, each later stretch of spreads,
+`Literal`s, and runs of holes a `Call` of `concat` with them, each stretch of
+indexed entries with values a `Call` of `with` with their indices and
+values, each stretch of indexed `hole` entries a `Call` of `without` with
+their indices, and each indexed entry with an optional value an `Apply` of
+`with` of its own, whose arguments are its index and its value as an
+[optional argument](./apply.md) (so `with` of the index alone, which sets
+nothing, where the value produces `void`), on the chain so far, left to right. A
+literal whose first piece is an indexed entry starts from the empty array,
+`[]`. One piece which is neither a spread nor an indexed entry is the
+literal's node itself. An `int` literal index is a `Literal`, and a
+parenthesized one the expression in its parentheses. The last call
+(or the one piece) has the literal's span; each call before it, the span
+from its first piece's text through its last's. So
+`[1, (x), ...y, hole * (n), (z)]` is
+`[1].append(x).concat(y, intrinsics.emptyArray(n)).append(z)`, written here
+with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
+`intrinsics.array(x, y)`; `[...y, (x)]` is
+`[].concat(y).append(x)`; `[...y]` is `[].concat(y)`; and
+`[...y, 0: (a), 3: hole, (n): ?b]` is
+`[].concat(y).with(0, a).without(3)` followed by an `Apply` of `with` to
+`n` and `?b`, each `y` in these standing for its spread's conversion. A
+spread's piece is its operand converted to an array by the intrinsics
+object's `infix as` (as the [coercion operator](../operators.md#spreads-and-as)
+converts), a `Call` of `infix as` with the operand and the class `Array`
+(the intrinsics object's getter `Array`, a `Call` of `get Array`),
+carrying the operand's span: so `[...y]` is
+`[].concat(intrinsics."infix as"(y, intrinsics.Array))`. The conversion is the
+syntax's: `concat` itself converts nothing. A spread of a `Literal` array
+is the `Literal` itself, which needs no conversion. An optional element is a spread of an array of its operand's
+value or of none, as an optional argument is: so `[a, ?b]` is
+<code>intrinsics.array(a).concat(<i>the Block</i>)</code>. The pieces are
+evaluated left to right, which is the order of the text, each call being made
+before the pieces after it are evaluated. A literal whose elements in
+parentheses are all literals, such as `[(1)]`, is a `Literal` itself.
+
+## Records
+
+A record literal with an expression, a spread, or a `delete` entry in it is a
+chain of method calls in the same way: of the intrinsics object's method
+`record`, and of records' methods [`with`, `without`, and
+`overlay`](../../data-model/record.md#methods). Its entries fall into pieces, each
+standing for a stretch of the literal's text:
+
+| Stretch                                           | Piece                                   |
+|:--------------------------------------------------|:----------------------------------------|
+| entries with a literal key and a literal value    | a `Literal` of the record they make     |
+| other key-value entries, `k1: v1, (k2): v2`       | the keys and values, `@k1, v1, k2, v2`  |
+| `delete` entries, `k1: delete, (k2): delete`      | the keys, `@k1, k2`                     |
+| spreads, `...e1, ...e2`                           | each `e` converted to a record (below)  |
+| an optional entry, `k: ?e`                        | the key and the optional value (below)  |
+
+A literal key is a `Literal` of the `symbol` of its name, and a computed key
+the expression in its parentheses. Each stretch is as long as it can be. The
+chain starts with the first piece as a record: a `Literal` as it is, keys
+and values as a call of `record` with them, and anything else as the empty
+record, a `Literal` `{}`, which that piece then follows. Each later
+stretch of keys and values is then a `Call` of `with` with them, each later
+stretch of `delete` entries a `Call` of `without` with their keys, and each
+later stretch of spreads and `Literal` pieces a `Call` of `overlay` with
+them, on the chain so far, left to right. One piece which is a `Literal` or
+keys and values is the literal's node itself. Spans are as for arrays. So
+`{ a: 1, b: (x), ...r, c: delete }` is
+`{ a: 1 }.with(@b, x).overlay(r).without(@c)`; `{ (k): v }` is
+`intrinsics.record(k, v)`; and `{ ...r, a: 1 }` is
+`{}.overlay(r, { a: 1 })`, each `r` in these standing for its spread's
+conversion, as an array spread's is: a `Call` of the intrinsics object's
+`infix as` with the operand and the class `Record` (the intrinsics object's
+getter `Record`), so `{ ...r }` is
+`{}.overlay(intrinsics."infix as"(r, intrinsics.Record))`, and `overlay` itself
+converts nothing. A spread of a `Literal` record is the `Literal` itself.
+A [keyword spread](../functions.md#keyword-arguments), `...: e`, is converted
+the same way. Each piece wins over the ones
+before it, as the literal's entries do: a later entry with a key replaces an
+earlier one's value, a `delete` entry removes its key, and a spread's
+properties replace those of the same keys before it. A literal whose values
+in parentheses are all literals, such as `{ a: (1) }`, is a `Literal`
+itself.
+
+An optional entry, `k: ?e`, is an `Apply` of `with` of its own, on the
+chain so far, whose arguments are the key and `e` as an
+[optional argument](./apply.md): <code>with(@k, <i>the value</i>)</code> where `e`
+produces a value, and `with(@k)`, the key alone, where it produces `void`, which
+records' `with` takes as laying nothing. So an omitted entry removes
+nothing: an earlier entry or spread's property of the same key stays. The
+key is evaluated before the value, as in any entry, since the arguments
+are evaluated in order. So `{ a: 1, b: ?x }` is an `Apply` of `with` on
+`{ a: 1 }` to the arguments' expression
+<code>intrinsics.array(@b).concat(<i>the Block of x</i>)</code>, the `Block`
+being an optional argument's, each node of it with the span of the entry. A
+literal whose first piece is an optional entry starts from the empty record,
+`{}`. An array literal's indexed entry with an optional value is the same, with
+arrays' `with`, which likewise takes the index alone as setting nothing.
