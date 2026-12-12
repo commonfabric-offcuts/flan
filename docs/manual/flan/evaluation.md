@@ -149,15 +149,14 @@ the bracket form, saying that it produced `void` where a value is required.
 
 | Position | Accepts `void`? |
 |---|---|
-| the operand of the `?` operator (`x[k]?`) | yes |
-| each operand of `??` but the last (`x[k] ?? d`) | yes |
-| an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value (`f(?x[k])`, `f(k: ?x[k])`, `[?x[k]]`, `{ a: ?x[k] }`) | yes |
-| an optional declaration's expression (`const ?v = x[k]`, `let ?v = x[k]`) | yes |
-| the operand of an optional assignment (`v = ?x[k]`) | yes |
-| a marked escape (`return ?x[k]`, `break ?x[k]`, `break b ?x[k]`) | yes |
-| a statement whose value is not used, a top-level statement, and a program's or a function's `=>` result, marked with `?` (`=> ?x[k]`, `?x[k]`) or not | yes |
-| a block's result (`=> x[k]`), an `if`'s or a conditional's branches, the last operand of `??`, and parentheses | as the position of the form around it |
-| anything else: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value without `?`, and `return` or `break` without `?` | no |
+| the operand of the `?` operator (`x[k]?`), and each operand of `??` but the last (`x[k] ?? d`) | yes |
+| an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value, an optional declaration's or assignment's expression, and an escape's value (`f(?x[k])`, `[?x[k]]`, `const ?v = x[k]`, `v = ?x[k]`, `return ?x[k]`) | yes |
+| a statement whose value is not used, a top-level statement, and a program's or a function's `=>` result | yes |
+| anything else, where a value is required: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value, and `return` or `break` without `?` | no |
+
+A block's result, an `if`'s or a conditional's branches, the last operand of
+`??`, and parentheses pass a `void` through to the position of the form
+around them.
 
 A function's result, a program's, and a top-level statement's pass a `void`
 on to wherever the function is called, or to the context which runs the
