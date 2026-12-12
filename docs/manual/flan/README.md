@@ -14,7 +14,7 @@ strict superset of [FVAL1](../formats/fval1/README.md), in both its values
 and its syntax: every FVAL1 value is an expression of Flan, which evaluates
 to that value. Flan text is evaluated as a program, or else read as data:
 the [data format](../runtime/data-formats.md#reading-flan-code) `flanCode`
-reads a program's text as its [AST](./ast.md), a value, as `fvi`'s
+reads a program's text as its [AST](./ast/README.md), a value, as `fvi`'s
 `--read-format=flan-code` does.
 
 The part of an implementation that evaluates programs is the **language
@@ -26,7 +26,7 @@ environment binds, such as `fvi`'s binding of `it` to the value read.
 These pages are the specification of Flan (see the [contents](#contents) below):
 its programs and expressions, how it extends FVAL1, how programs are evaluated,
 how they fail, and its grammar. What parsing a program produces is on the [Flan
-AST types](./ast.md) page, and what each form is made of, the methods it calls
+AST types](./ast/README.md) page, and what each form is made of, the methods it calls
 included, on the [desugaring](./desugaring.md) page. What it adds to the syntax
 of each type, and the methods each type has, are on that type's page in the
 [data model](../data-model/README.md) chapter, under "Flan syntax" and
@@ -102,7 +102,7 @@ The specification is in these pages, in this order:
 Beside the specification, these pages cover what Flan's programs are as
 data, its error messages, and how to write it:
 
-* [Flan AST types](./ast.md)
+* [Flan AST types](./ast/README.md)
 * [Desugaring](./desugaring.md)
 * [Errors of the formats and Flan](./errors.md)
 * [Flan code style](./style.md)

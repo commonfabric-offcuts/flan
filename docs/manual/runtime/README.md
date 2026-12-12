@@ -143,7 +143,7 @@ standard set, the same in every vat.)
 The comparison, arithmetic, and bitwise operators, messages, and the
 pickle, array, and record literals with expressions in them call its
 methods without any name being looked up (see
-[Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
+[Flan AST types](../flan/ast/intrinsics-object.md)), so a program's
 binding of the name `intrinsics` does not change what they do. The vat's
 own intrinsics hold the vat's [exit breaker](./breaker.md#the-exit-breaker),
 `intrinsics.exit`, too, which is not in its grant.

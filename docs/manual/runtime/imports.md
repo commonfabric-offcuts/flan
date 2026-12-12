@@ -11,7 +11,7 @@ each binds, is up to the context which prepares the program for evaluation;
 each source is a `record` of its bindings, by name, and an import is
 <code>const <i>name</i> = <i>source</i>&#91;@<i>key</i>&#93;</code> for each
 name it imports, bound around the program's body (in the AST, the imports are
-the [`Program`](../flan/ast.md#program) node's). A source, or a name, which the
+the [`Program`](../flan/ast/program.md) node's). A source, or a name, which the
 context does not have is an error when the program is prepared, before
 anything is evaluated (see [Errors](#errors)).
 

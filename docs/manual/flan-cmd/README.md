@@ -231,8 +231,8 @@ stdin:2:3: Trailing comma not allowed.
 
 A program given as its AST (text which begins `fval1:`, from a file, stdin,
 or `--eval`) is read as one FVAL1 value, which must be a
-[Flan AST](../flan/ast.md#asts-from-data) whose root is a
-[`Program`](../flan/ast.md#program), as a parse's is, and then runs as the
+[Flan AST](../flan/ast/from-data.md) whose root is a
+[`Program`](../flan/ast/program.md), as a parse's is, and then runs as the
 program it was parsed from would,
 `--debug-ast` included. So a program can be parsed once, by any
 implementation, and run by another: `fvi` writes a program's AST with
@@ -268,8 +268,8 @@ stdin@3+6: Index 5 out of range (length 1).
 ## Writing the AST
 
 With `--debug-ast`, `flan` parses the program and writes its AST, the
-[Flan AST types](../flan/ast.md) value parsing produces (a
-[`Program`](../flan/ast.md#program)), as one FVAL1 value in the
+[Flan AST types](../flan/ast/README.md) value parsing produces (a
+[`Program`](../flan/ast/program.md)), as one FVAL1 value in the
 [indented form](../formats/fval1/README.md#output-forms), with spans (the
 root's naming the program), and runs nothing. A program that does not parse
 is reported as when running it. The AST leaves out the text of the program's
