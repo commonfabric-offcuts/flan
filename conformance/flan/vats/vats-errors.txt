@@ -66,6 +66,34 @@ $ flan --eval "$(cat ended.flan)"
 ]
 --
 
+# The cause keeps the stack of the error which ended the vat, as an error
+# made again in the calling vat keeps its own, so the controller can say
+# where in the vat's program the error arose.
+
+ended-stack.flan:
+const text = "fn grow(n) => [1, (n): 2]\nfn main(n) => grow(n)"
+const v = vats.make(dataFormats.flanCode.parse(text, path: "grower"))
+v.init()
+const e = try { => v.run(4294967295) } catch (e) { => e }
+=> [errors.messageOf(e.cause), e.cause.stack.map(fn (i, f) => [errors.locationOf(f[@span], text), f[@name]])]
+--
+
+$ flan --eval "$(cat ended-stack.flan)"
+[
+  "Array too long: more than 4294967295 elements.",
+  [
+    [
+      "grower:1:15-25",
+      @grow
+    ],
+    [
+      "grower:2:15-21",
+      @main
+    ]
+  ]
+]
+--
+
 # So does a failure of the engine, such as running out of stack.
 
 engine.flan:
@@ -138,8 +166,60 @@ program:1:1-61: Argument 1 of `.make()` must be a `Program`: A program which dec
 --
 exit 1
 
+# Each of those is catchable. An unbound variable and an import of what is
+# not there are located in the made program by the problem's `span`, which
+# `locationOf()` gives with the program's text.
+
+made.flan:
+const texts = [
+  "fn main() => 1\nfn f() => zork",
+  "import { stdout } from cap:\nfn main() => 1",
+  "import ns from core:base\nfn main() => ns.zip",
+  "import { x } from nope:x\nfn main() => 1"
+]
+=> texts.map(fn (i, text) => try { vats.make(dataFormats.flanCode.parse(text, path: "made")) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] })
+--
+
+$ flan --eval "$(cat made.flan)"
+[
+  [
+    "Unbound variable: `zork`.",
+    "made:2:11-14"
+  ],
+  [
+    "Cannot import `stdout` from `cap:`: it has no `stdout`.",
+    "made:1:1-27"
+  ],
+  [
+    "Cannot import `ns.zip`: `core:base` has no `zip`.",
+    "made:2:14-19"
+  ],
+  [
+    "Cannot import from `nope:x`: no such source.",
+    "made:1:1-24"
+  ]
+]
+--
+
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("import { stdout } from cap:\n=> 1")) } catch (e) { => e.problem }'
+#core.problem.ImportNoName@1 {
+  name: @stdout,
+  source: "cap:",
+  span: {
+    length: 27,
+    path: "text",
+    start: 0
+  }
+}
+--
+
 $ flan --eval 'try { vats.make(dataFormats.flanCode.parse("=> x")) } catch (e) { => e.problem }'
 #core.problem.UnboundVariable@1 {
-  reference: "x"
+  reference: "x",
+  span: {
+    length: 1,
+    path: "text",
+    start: 3
+  }
 }
 --

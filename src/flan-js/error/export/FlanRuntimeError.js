@@ -156,8 +156,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static importNoName(name, source) {
-    return new FlanRuntimeError(
-      `Cannot import \`${name}\` from \`${source}\`: it has no \`${name}\`.`);
+    return FlanRuntimeError.ofProblem('ImportNoName', { name, source });
   }
 
   /**
@@ -171,9 +170,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static importNoNamespaceName(namespace, name, source) {
-    return new FlanRuntimeError(
-      `Cannot import \`${namespace}.${name}\`: \`${source}\` has no `
-        + `\`${name}\`.`);
+    return FlanRuntimeError.ofProblem('ImportNoNamespaceName',
+      { namespace, name, source });
   }
 
   /**
@@ -186,8 +184,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static importNoSource(source) {
-    return new FlanRuntimeError(
-      `Cannot import from \`${source}\`: no such source.`);
+    return FlanRuntimeError.ofProblem('ImportNoSource', { source });
   }
 
   /**
@@ -1761,10 +1758,13 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} reference The reference, as a program writes it: the
    *   name, or the `#ident("<name>")` form for a name which is not written
    *   as a variable by itself.
+   * @param {?ErrorSpan} [span] The span of the reference, as a fact of the
+   *   problem, for a reference in a program other than the one the error is
+   *   located in (one a vat is made of); `null` (the default) for none.
    * @returns {FlanRuntimeError} The error.
    */
-  static unboundVariable(reference) {
-    return FlanRuntimeError.ofProblem('UnboundVariable', { reference });
+  static unboundVariable(reference, span = null) {
+    return FlanRuntimeError.ofProblem('UnboundVariable', { reference, span });
   }
 
   /**

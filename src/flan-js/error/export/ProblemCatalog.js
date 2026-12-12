@@ -9,7 +9,9 @@ import { IdentifierUtil } from '@this/text-syntax';
  */
 
 /**
- * @typedef {'int'|'symbol'|'string'|'symbols'|'strings'|'boolean'} FactKind
+ * @typedef {(
+ *   'int'|'symbol'|'string'|'symbols'|'strings'|'boolean'|'span'
+ * )} FactKind
  * The kind of one field of a problem's payload, which says what Flan value
  * the field is and what plain JS value stands for it as a fact:
  *
@@ -30,6 +32,11 @@ import { IdentifierUtil } from '@this/text-syntax';
  *   A list of words as given (the values a command-line option takes,
  *   say).
  * * `boolean`: a `boolean`; as a fact, a `boolean`.
+ * * `span`: a record of the shape of an AST node's span, `{ path?, start?,
+ *   length? }`, as a stack frame's `span` is; as a fact, an object of those
+ *   fields, each a `string` or a `number` (see `FlanRuntimeError`'s
+ *   `ErrorSpan`). Where in a program's text a problem is, for a program
+ *   other than the one the error is located in.
  */
 
 /**
@@ -59,8 +66,8 @@ import { IdentifierUtil } from '@this/text-syntax';
  *
  * Every runtime error the system raises is converted, those past this
  * implementation's limits included, which end the run (see {@link
- * #endsRun}); the errors of `throw`, of imports, and of the program's own
- * syntax are still composed by their factories.
+ * #endsRun}); the errors of `throw` and of the program's own syntax are
+ * still composed by their factories.
  */
 export class ProblemCatalog {
   // @defaultConstructor
@@ -569,6 +576,22 @@ export class ProblemCatalog {
       ['HashAlgorithmUnknown', 'algorithm:symbol',
         (f) => `Unknown hash algorithm: \`${f.algorithm}\`.`],
 
+      // The imports of what is not there, found when a program is prepared.
+      // `span` is the import's (or the reference's) span, where the program
+      // which has it is not the one the error is reported in: that of a vat
+      // being made.
+      ['ImportNoName', 'name:symbol source:string span?:span',
+        (f) => `Cannot import \`${f.name}\` from \`${f.source}\`: it has no`
+          + ` \`${f.name}\`.`],
+
+      ['ImportNoNamespaceName',
+        'namespace:symbol name:symbol source:string span?:span',
+        (f) => `Cannot import \`${f.namespace}.${f.name}\`: \`${f.source}\``
+          + ` has no \`${f.name}\`.`],
+
+      ['ImportNoSource', 'source:string span?:span',
+        (f) => `Cannot import from \`${f.source}\`: no such source.`],
+
       ['IntTooLarge', 'max:int',
         (f) => `\`int\` too large: more than ${f.max} bits.`],
 
@@ -855,7 +878,8 @@ export class ProblemCatalog {
       ['TypeNotWritable', 'format:symbol type:symbol',
         (f) => `Cannot write a value of type \`${f.type}\` as ${fmt(f)}.`],
 
-      ['UnboundVariable', 'reference:string',
+      // `span` is as for the imports' problems.
+      ['UnboundVariable', 'reference:string span?:span',
         (f) => `Unbound variable: \`${f.reference}\``
           + `${ProblemCatalog.importHintOf(f.reference)}.`],
 

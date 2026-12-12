@@ -104,8 +104,23 @@ Besides [an object's](./object.md#methods), `vats` has one:
   or `read` gives one, or one from data, which is checked as text is).
   `cap` is what the vat's `cap:` is granted, as below; without it, nothing
   but the vat's own `iota`. A program which is not one, an unbound variable
-  in it, and an import of a name its `cap:` is not granted are runtime
-  errors of the call.
+  in it, and an import of what is not there (such as a name its `cap:` is
+  not granted) are runtime errors of the call, which the caller can catch.
+  The last two are located in the given program, not the caller's, by the
+  fact `span` of their problems (see
+  [`UnboundVariable`](../flan/errors.md#unboundvariable) and
+  [`ImportNoName`](../flan/errors.md#importnoname) and its kin), a record
+  as a stack frame's `span` is, which `core:errors`' `locationOf()` gives
+  by lines and columns with the program's text (as below).
+
+```
+$ flan --eval 'const text = "fn main() => 1\nfn f() => zork"
+=> try { vats.make(dataFormats.flanCode.parse(text)) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] }'
+[
+  "Unbound variable: `zork`.",
+  "text:2:11-14"
+]
+```
 
 A made vat is an object of the class `Vat`. Its main methods are `init`
 and `run`; the others are for its **controller**, the program holding it:
@@ -198,7 +213,10 @@ not the vat. An object or `iota` of one vat means nothing in another.
   the calling vat, and so does every later call: <code>The vat has ended:
   <i>reason</i></code>, whose `cause` is an `Error` of the problem which
   ended it (`Exited { status }` for `exit`, `EngineFailure { message }` for
-  a failure of the engine).
+  a failure of the engine). For an error which ended it, the cause has that
+  error's stack, as an error made again in the calling vat does, so that
+  the controller can say where in the vat's program the error arose; for
+  any other ending, its stack is empty.
 * Its controller can end it, with `.end()` (the problem
   `EndedByController`).
 

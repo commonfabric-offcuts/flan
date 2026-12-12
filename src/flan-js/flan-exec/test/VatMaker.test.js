@@ -51,6 +51,23 @@ const problemOf = (fn) => {
   return null;
 };
 
+/**
+ * Calls a function, and gives what it throws.
+ *
+ * @param {() => *} fn The function.
+ * @returns {FlanRuntimeError} What it threw.
+ * @throws {Error} Thrown if it threw nothing.
+ */
+const errorOf = (fn) => {
+  try {
+    fn();
+  } catch (e) {
+    return /** @type {FlanRuntimeError} */ (e);
+  }
+
+  throw new Error('Nothing was thrown.');
+};
+
 describe('VatMaker', () => {
   test('makes a vat whose call runs a program without `main`', () => {
     const { handle } = make('=> 1 + 2');
@@ -103,6 +120,48 @@ describe('VatMaker', () => {
       .toBe('core.problem.VatEnded@1');
   });
 
+  test('keeps the stack of an error which ends the vat in the cause', () => {
+    const { handle } = make('fn grow(n) => [1, (n): 2]\nfn main(n) => grow(n)');
+    const causeOf    = () =>
+      errorOf(() => handle.call([new FabricInt(4294967295n)], null))
+        .value.cause;
+    const framesOf   = (cause) => {
+      const stack  = cause.stack;
+      const result = [];
+
+      for (let i = 0; i < stack.length; i++) {
+        const frame = stack.getElseNull(i);
+
+        result.push([
+          frame.getElseNull('name').string,
+          frame.getElseNull('span').getElseNull('start').value
+        ]);
+      }
+
+      return result;
+    };
+
+    const first = causeOf();
+
+    expect(first.problem.tag.string).toBe('core.problem.ArrayTooLong@1');
+    expect(framesOf(first)).toStrictEqual([['grow', 14n], ['main', 40n]]);
+
+    // And so does every later call's.
+    expect(framesOf(causeOf())).toStrictEqual(framesOf(first));
+  });
+
+  test('gives the cause no stack for an ending by `exit`', () => {
+    const exit = FabricBreaker.makeExit(new FabricIota(-15n, 'exit'));
+    const { handle } = make(
+      'import { exit } from cap:\nfn f() => exit.break(2)\nfn main() => f()',
+      new FabricRecord([['exit', exit]]));
+
+    const cause = errorOf(() => handle.call([], null)).value.cause;
+
+    expect(cause.problem.tag.string).toBe('core.problem.Exited@1');
+    expect(cause.stack.length).toBe(0);
+  });
+
   test('ends the vat on its `exit`, and not the making one', () => {
     const exit = FabricBreaker.makeExit(new FabricIota(-15n, 'exit'));
     const { handle } = make(
@@ -131,6 +190,25 @@ describe('VatMaker', () => {
   test('refuses an unbound variable at the making', () => {
     expect(problemOf(() => make('=> x'))).toBe('UnboundVariable');
   });
+
+  test.each([
+    ['fn main() => 1\nfn f() => zork', 'UnboundVariable', 25, 4],
+    ['import { foo } from cap:\nfn main() => 1', 'ImportNoName', 0, 24],
+    ['import ns from core:base\nfn main() => ns.zip', 'ImportNoNamespaceName',
+      38, 6],
+    ['import { x } from nope:x\nfn main() => 1', 'ImportNoSource', 0, 24]
+  ])('locates a made program\'s error by its span fact: %j',
+    (text, name, start, length) => {
+      const error = errorOf(() => VatMaker.STANDARD.make(
+        FlanParser.parseProgram(text, 'made'), null, new IotaFactory()));
+
+      expect(error.problem?.name).toBe(name);
+      expect(error.problem?.facts.span).toEqual(
+        { path: 'made', start, length });
+
+      // Its own location is none: it is located in the making program.
+      expect(error.span).toBeNull();
+    });
 });
 
 describe('`vats`, as a vat has it', () => {

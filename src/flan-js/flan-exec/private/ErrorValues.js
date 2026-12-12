@@ -13,6 +13,7 @@ import { Frames } from '#p/Frames';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/Frames').RawFrame} RawFrame */
 /** @typedef {import('@this/error').ProblemCatalog} Catalog */
 
 /**
@@ -24,7 +25,9 @@ import { Frames } from '#p/Frames';
  * a syntax error raised as the program runs (a data format's `parse` or
  * `read`), as the problem `NotWellFormed`, its first frame the call which
  * raised it. An error which ends the run (see {@link #endsRun}) becomes
- * no `Error`: it passes through every `try`.
+ * no `Error`: it passes through every `try`. Its stack is captured all the
+ * same, where an `Error`'s would be, for the vat's controller to see in
+ * the `VatEnded` error's cause (see {@link #endingStackOf}).
  *
  * It is also where an `Error` is made on purpose ({@link #makeError}): by
  * `new Error(...)` (the class's `op new`, registered with `FabricClass`
@@ -36,6 +39,12 @@ export class ErrorValues {
   //
   // Static members
   //
+
+  /**
+   * @type {WeakMap<object, ReadonlyArray<RawFrame>>} The stacks of the errors
+   * which end the run, each captured once (see {@link #endingStackOf}).
+   */
+  static #endingStacks = new WeakMap();
 
   /**
    * Makes an `Error`: the one construction which `new Error(...)` and a
@@ -61,7 +70,8 @@ export class ErrorValues {
    * function or into a `try`: for a runtime error which is a catalogued
    * problem and carries no `Error` yet, the carrier of a new `Error` (its
    * stack captured now, its first frame with the error's span); and for any
-   * other, the error itself.
+   * other, the error itself. An error which ends the run has its stack
+   * captured the first time (see {@link #endingStackOf}).
    *
    * @param {*} error The error.
    * @param {?IotaFactory} iotaFactory The factory of the vat's identities,
@@ -69,7 +79,17 @@ export class ErrorValues {
    * @returns {*} The error to throw on.
    */
   static carrierOf(error, iotaFactory) {
-    if ((iotaFactory === null) || ErrorValues.endsRun(error)) {
+    if (ErrorValues.endsRun(error)) {
+      if (!ErrorValues.#endingStacks.has(error)) {
+        // The innermost function it leaves: where its stack is.
+        ErrorValues.#endingStacks.set(error, Frames.capture(
+          (error instanceof FlanSyntaxError)
+            ? Frames.state.callSite
+            : /** @type {FlanRuntimeError} */ (error).span));
+      }
+
+      return error;
+    } else if (iotaFactory === null) {
       return error;
     } else if (error instanceof FlanSyntaxError) {
       return ErrorValues.#syntaxCarrierOf(error, iotaFactory);
@@ -84,6 +104,20 @@ export class ErrorValues {
       Frames.capture(error.span));
 
     return value.carrier;
+  }
+
+  /**
+   * Gets the stack of an error which ends the run, as {@link #carrierOf}
+   * captured it in the innermost function the error left: the frames of
+   * where it arose, as an `Error`'s stack would be, though no `Error` is
+   * made of it.
+   *
+   * @param {*} error The error.
+   * @returns {ReadonlyArray<RawFrame>} The frames, or none if the error left
+   *   no function (or does not end the run).
+   */
+  static endingStackOf(error) {
+    return ErrorValues.#endingStacks.get(error) ?? [];
   }
 
   /**
@@ -112,9 +146,9 @@ export class ErrorValues {
    * Makes a system problem's pickle: `core.problem.<name>@1`, its payload a
    * record of its facts, each field made the Flan value its kind says (see
    * the catalog's `FactKind`): an `int` an `int`, a `symbol` a `symbol`, a
-   * `string` a `string`, `symbols` an array of symbols, and a `boolean` a
-   * `boolean`. A fact which is absent (`null` or left out) is left out of
-   * the payload.
+   * `string` a `string`, `symbols` an array of symbols, a `boolean` a
+   * `boolean`, and a `span` a record as a stack frame's `span` is. A fact
+   * which is absent (`null` or left out) is left out of the payload.
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts The facts.
@@ -192,6 +226,10 @@ export class ErrorValues {
 
       case 'boolean': {
         return FabricBoolean.from(Boolean(fact));
+      }
+
+      case 'span': {
+        return FabricError.spanValueOf(fact);
       }
 
       default: {
