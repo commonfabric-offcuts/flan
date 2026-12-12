@@ -821,6 +821,9 @@ export class ProblemCatalog {
         (f) => 'Template keyword `array` needs an `array`; got'
           + ` ${value(f)}.`],
 
+      ['TemplateEscapeNotWellFormed', 'piece:int why:string',
+        (f) => `Template piece ${f.piece} has an invalid escape: ${f.why}`],
+
       ['TemplateKeywordUnknown', 'directive?:symbol key:symbol',
         (f) => {
           const what = (f.directive === null)

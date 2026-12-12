@@ -26,6 +26,23 @@ export class StringEscapes {
   ]);
 
   /**
+   * @type {Map<string, string>} The characters the escapes with forms of
+   * their own stand for, by the character after the backslash.
+   */
+  static #UNESCAPES = new Map([
+    ['\\', '\\'], ['"', '"'], ['n', '\n'], ['t', '\t'], ['r', '\r'],
+    ['e', '\x1b']
+  ]);
+
+  /**
+   * @type {RegExp} Matcher, sticky, for the rest of a `\u{...}` escape after
+   * its `{`: one or more runs of hex digits, separated by commas with any
+   * spaces around them, and the `}` right after the last; the runs are its
+   * first group.
+   */
+  static #UNICODE_BODY = /([0-9a-fA-F]+(?: *, *[0-9a-fA-F]+)*)\}/y;
+
+  /**
    * @type {RegExp} Matcher for each character that the content escapers
    * might escape: a quote, a backslash, a control character, or an unpaired
    * surrogate (which, under the `u` flag, is a character of its own and
@@ -86,6 +103,55 @@ export class StringEscapes {
     StringEscapes.#escaperOf(StringEscapes.#LINE_NEEDS_ESCAPE_ALL, ', ');
 
   /**
+   * Cooks text by the backslash escapes of a string's syntax, as the
+   * standard interpolator cooks a template's text between its holes: each
+   * of `\\`, `\"`, `\n`, `\t`, `\r`, and `\e` is the character it stands
+   * for; `\u{...}` is the code point it holds (any from `0` through
+   * `10ffff`, unpaired surrogates included), or the code points, separated
+   * by commas with any spaces around them; and a backslash before a line
+   * break (`\n`) is nothing, the line break with it, as at the end of a
+   * multi-line string's line. Anything else after a backslash, and a
+   * backslash which ends the text, are errors. Text with no backslash is
+   * itself.
+   *
+   * @param {string} text The text.
+   * @returns {{ text: string } | { error: { at: number,
+   *   kind: 'escape'|'brace'|'unicode'|'range'|'end', char?: string,
+   *   hex?: string } }} The cooked text; or the first error, by its kind:
+   *   another character after a backslash (`char`); no `{` after `\u`; a
+   *   `\u{...}` escape which is not well-formed; a code point out of range
+   *   (`hex`); or a backslash which ends the text. `at` is the index of its
+   *   backslash.
+   */
+  static cook(text) {
+    if (!text.includes('\\')) {
+      return { text };
+    }
+
+    const pieces = [];
+    let   start  = 0;
+    let   at     = text.indexOf('\\');
+
+    while (at !== -1) {
+      pieces.push(text.slice(start, at));
+
+      const escape = StringEscapes.#cookEscape(text, at);
+
+      if ('error' in escape) {
+        return escape;
+      }
+
+      pieces.push(escape.text);
+      start = escape.end;
+      at    = text.indexOf('\\', start);
+    }
+
+    pieces.push(text.slice(start));
+
+    return { text: pieces.join('') };
+  }
+
+  /**
    * Indicates whether a UTF-16 code unit is one which the escapers write in
    * a `\u{...}` escape, or a surrogate (which they write so only if
    * unpaired): an ASCII control character other than those with escapes of
@@ -123,6 +189,81 @@ export class StringEscapes {
    */
   static needsLineEscape(line) {
     return StringEscapes.#LINE_NEEDS_ESCAPE.test(line);
+  }
+
+  /**
+   * Cooks one escape, at a backslash (see {@link #cook}).
+   *
+   * @param {string} text The text.
+   * @param {number} at The index of the backslash.
+   * @returns {{ text: string, end: number } | { error: { at: number,
+   *   kind: 'escape'|'brace'|'unicode'|'range'|'end', char?: string,
+   *   hex?: string } }} What the escape stands for, and the index just past
+   *   it; or its error.
+   */
+  static #cookEscape(text, at) {
+    const c = text[at + 1];
+
+    if (c === undefined) {
+      return { error: { at, kind: 'end' } };
+    } else if (c === '\n') {
+      return { text: '', end: at + 2 };
+    } else if (c === 'u') {
+      return StringEscapes.#cookUnicode(text, at);
+    }
+
+    const simple = StringEscapes.#UNESCAPES.get(c);
+
+    if (simple === undefined) {
+      const char = String.fromCodePoint(/** @type {number} */
+        (text.codePointAt(at + 1)));
+
+      return { error: { at, kind: 'escape', char } };
+    }
+
+    return { text: simple, end: at + 2 };
+  }
+
+  /**
+   * Cooks a `\u{...}` escape, at its backslash (see {@link #cook}): the
+   * syntax of the whole escape is checked before the range of any of its
+   * code points, as a string's is.
+   *
+   * @param {string} text The text.
+   * @param {number} at The index of the backslash.
+   * @returns {{ text: string, end: number } | { error: { at: number,
+   *   kind: 'brace'|'unicode'|'range', hex?: string } }} What the escape
+   *   stands for, and the index just past it; or its error.
+   */
+  static #cookUnicode(text, at) {
+    if (text[at + 2] !== '{') {
+      return { error: { at, kind: 'brace' } };
+    }
+
+    const regex = StringEscapes.#UNICODE_BODY;
+
+    regex.lastIndex = at + 3;
+
+    const match = regex.exec(text);
+
+    if (match === null) {
+      return { error: { at, kind: 'unicode' } };
+    }
+
+    const hexes  = match[1].split(/ *, */);
+    let   result = '';
+
+    for (const hex of hexes) {
+      const codePoint = parseInt(hex, 16);
+
+      if (codePoint > 0x10ffff) {
+        return { error: { at, kind: 'range', hex } };
+      }
+
+      result += String.fromCodePoint(codePoint);
+    }
+
+    return { text: result, end: regex.lastIndex };
   }
 
   /**

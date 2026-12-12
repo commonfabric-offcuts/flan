@@ -17,6 +17,7 @@
     "@this/error": "*",
     "@this/std-print": "*",
     "@this/std-tty": "*",
+    "@this/text-syntax": "*",
     "@this/text-width": "*",
     "@this/util": "*"
   }

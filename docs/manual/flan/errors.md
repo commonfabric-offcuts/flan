@@ -2032,6 +2032,19 @@ class? :: Symbol }`.
 A [template](./templates.md#rendering-an-array) hole with the keyword `array`
 whose value is not an `array`. Located at the hole.
 
+#### TemplateEscapeNotWellFormed
+
+Problem: `core.problem.TemplateEscapeNotWellFormed@1 { piece :: Int,
+why :: String }`.
+
+* `Template piece <piece> has an invalid escape: <why>`
+
+A [template](./templates.md)'s literal piece (_piece_, from 0) whose backslash
+escapes are not a string's, so that the standard interpolator cannot cook it:
+only in an AST made otherwise than by parsing, since parsing reports such an
+escape as a syntax error. _why_ is what is wrong, as a string's syntax error
+says it.
+
 #### TemplateHoleCount
 
 Problem: `core.problem.TemplateHoleCount@1 { pieces :: Int, holes :: Int }`.

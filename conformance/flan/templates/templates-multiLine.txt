@@ -5,8 +5,8 @@
 # multi-line string's are: the closing line's indentation is taken off each
 # content line, a line of nothing but whitespace is an empty line, the last
 # content line keeps its newline, and a `-` directly before the closing
-# backticks takes that newline off. The text is raw, as a single-line
-# template's is, and may hold backticks.
+# backticks takes that newline off. The text is as a single-line
+# template's is (with a string's backslash escapes), and may hold backticks.
 #
 
 basic.flan:
@@ -16,7 +16,7 @@ const name = "Dan"
 stdout.printStr(```
   Hello, ${name}!
     indented
-  "quoted" and \raw\ and `ticks` and ``more``
+  "quoted" and \\raw\\ and `ticks` and ``more``
 
   last
   ```)

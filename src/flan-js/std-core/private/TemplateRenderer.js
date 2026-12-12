@@ -4,6 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
+import { StringEscapes } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -11,12 +12,13 @@ import { StringUtil } from '@this/util';
  * The built-in interpolator: what the intrinsics object's method
  * `interpolate`, which a template calls, does with the template's literal
  * pieces and the records of its holes (see the manual's Flan page,
- * "Templates"). Each hole's value is rendered by its directive (none, `quote`,
- * or a data format's name, writing with that format), or, with the keyword
- * `array`, each of its elements is, and they are joined as it says; the
- * rendering is then cut to its `maxWidth` and padded to its `minWidth`,
- * both in display columns; and the text is the pieces with the holes'
- * renderings between them.
+ * "Templates"). The literal pieces are cooked by a string's backslash
+ * escapes (`StringEscapes.cook()`), a template's text being raw. Each hole's
+ * value is rendered by its directive (none, `quote`, or a data format's
+ * name, writing with that format), or, with the keyword `array`, each of its
+ * elements is, and they are joined as it says; the rendering is then cut to
+ * its `maxWidth` and padded to its `minWidth`, both in display columns; and
+ * the text is the pieces with the holes' renderings between them.
  */
 
 /**
@@ -123,7 +125,10 @@ export class TemplateRenderer {
   }
 
   /**
-   * Gets the texts of the literal pieces.
+   * Gets the texts of the literal pieces, cooked by a string's backslash
+   * escapes. A piece the parser made is always one which cooks; one which
+   * does not (in an AST made otherwise than by parsing) is an error about
+   * the pieces.
    *
    * @param {BaseFabricValue} pieces The pieces.
    * @returns {Array<string>} Their texts.
@@ -149,10 +154,49 @@ export class TemplateRenderer {
             : `a value of type \`${piece.typeName}\` at index ${i}`);
       }
 
-      result.push(piece.value);
+      const cooked = StringEscapes.cook(piece.value);
+
+      if ('error' in cooked) {
+        throw FlanRuntimeError.templateEscape(
+          TemplateRenderer.#escapeWhy(cooked.error), i);
+      }
+
+      result.push(cooked.text);
     }
 
     return result;
+  }
+
+  /**
+   * Words what is wrong with an escape in a literal piece, as a string's
+   * syntax error words it.
+   *
+   * @param {{ kind: string, char?: string, hex?: string }} error What
+   *   `StringEscapes.cook()` says of it.
+   * @returns {string} The words, a sentence.
+   */
+  static #escapeWhy(error) {
+    switch (error.kind) {
+      case 'brace': {
+        return 'Expected `{` after `\\u`.';
+      }
+
+      case 'unicode': {
+        return 'Invalid `\\u{...}` escape.';
+      }
+
+      case 'range': {
+        return `Code point out of range: \`\\u{${error.hex}}\`.`;
+      }
+
+      case 'end': {
+        return 'A `\\` ends it.';
+      }
+
+      default: {
+        return `Invalid escape: \`\\${error.char}\`.`;
+      }
+    }
   }
 
   /**

@@ -220,7 +220,11 @@ method `interpolate`, with an array of the template's literal pieces and then
 a record for each of its holes: `` `a${x}b` `` is
 `intrinsics.interpolate(["a", "b"], { value: x })`. A hole's record also has
 its directive's `name` and its `keywords`, where it has them, as the
-[templates page](./templates.md#templates) describes.
+[templates page](./templates.md#templates) describes. The pieces are the
+template's text as written, but for the syntax's `$` escapes (`$$` and
+`` $` ``): `interpolate`, the standard interpolator, cooks their backslash
+escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
+`intrinsics.interpolate(["a\\n"])`.
 
 ## Escapes and loops
 

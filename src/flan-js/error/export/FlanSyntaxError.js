@@ -1310,6 +1310,20 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A multi-line template whose closing backticks have a `-` before them, and
+   * whose last line ends with a backslash, so that it has no newline for the
+   * `-` to take off.
+   *
+   * @param {object} location Where (the `-`).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static multiLineTemplateDashNoNewline(location) {
+    return new FlanSyntaxError(
+      'Cannot use `-` to end a multi-line template whose last line ends with'
+        + ' `\\`.', location);
+  }
+
+  /**
    * A line of a multi-line template which begins with `-` and a closing run of
    * backticks, where the template has no lines for it to take a newline off.
    *

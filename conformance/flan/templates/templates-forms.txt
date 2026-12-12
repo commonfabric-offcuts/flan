@@ -1,15 +1,16 @@
 #
-# Templates: backtick-quoted strings whose text is raw (no backslash escapes)
-# apart from holes, `${<expr>}`, each of which is replaced by its value's
+# Templates: backtick-quoted strings whose text is cooked by a string's
+# backslash escapes (see `templates-escapes.txt`) between holes,
+# `${<expr>}`, each of which is replaced by its value's
 # rendering: a `string` as its content, and anything else as the `debug`
 # format writes it, compact. A template is a value expression, and its value
 # is a `string`.
 #
 
-$ fvi --no-read --write-format=compact '`hello`; ``; `a\nb`; `"quoted"`; `tab	here`'
+$ fvi --no-read --write-format=compact '`hello`; ``; `a\\b`; `"quoted"`; `tab	here`'
 "hello"
 ""
-"a\\nb"
+"a\\b"
 "\"quoted\""
 "tab\there"
 --
@@ -73,11 +74,13 @@ $ fvi --no-read --write-format=compact '`a${`b${`c${1}`}`}d`'
 
 #
 # Escaping: a `$` begins a hole only before `{`, or before an identifier and
-# then `{` (see the directives); `$$` is a literal `$`; any other `$` is
-# literal. There are no backslash escapes, so a backslash is itself.
+# then `{` (see the directives); `$$` is a literal `$`, and `` $` `` a
+# literal backtick; any other `$` is literal (but before the closing
+# backtick, which it escapes). The backslash escapes are in
+# `templates-escapes.txt`.
 #
 
-$ fvi --no-read --write-format=compact '`$$${1}`; `$${x}`; `$5 $ $abc a$`; `$`; `$$$`; `\${1}`'
+$ fvi --no-read --write-format=compact '`$$${1}`; `$${x}`; `$5 $ $abc a$$`; `$$`; `$$$$`; `\\${1}`'
 "$1"
 "${x}"
 "$5 $ $abc a$"
