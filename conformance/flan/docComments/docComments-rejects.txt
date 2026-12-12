@@ -59,7 +59,6 @@ import.flan:
 ---
 Before an import.
 ---
-import { stdout } from cap:
 stdout.print(1)
 --
 

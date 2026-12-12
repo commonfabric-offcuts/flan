@@ -310,12 +310,6 @@ $ flan --debug-ast --eval 'const C = class {}'
 
 anon.fval1:
 fval1: #core.flan.ast.Program@1 {
-  imports: [
-    #core.flan.ast.Import@1 {
-      source: "cap:",
-      bindings: [ { key: @stdout, name: @stdout } ]
-    }
-  ],
   body: #core.flan.ast.Block@1 {
     statements: [
       #core.flan.ast.Call@1 {

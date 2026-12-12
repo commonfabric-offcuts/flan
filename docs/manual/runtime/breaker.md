@@ -69,9 +69,9 @@ the context ends with an exit status:
 The context then does what it does when the program ends otherwise: what
 was written stays written, and the files the program left open are
 closed. In a vat another vat made, the vat ends, and a call into it raises
-`VatEnded` (see [vats](./vats.md#errors)). It is not in
-[`cap:`](./imports.md#cap), and no context grants it: a vat's exit is its
-own.
+`VatEnded` (see [vats](./vats.md#errors)). It is not in a vat's
+[grant](./imports.md#the-grant), and no context grants it: a vat's exit is
+its own.
 
 ```
 $ flan --eval 'fn check(n) { if (n > 2) { intrinsics.exit.break(4) }; return n }

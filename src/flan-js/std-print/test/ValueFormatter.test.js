@@ -10,7 +10,7 @@ import {
  * Gets the environment the expressions here are evaluated in: a vat's
  * global environment, which binds no names, with the vat's built-in objects
  * and its intrinsics bound under their names, as a program would import
- * them (from `cap:` and `core:intrinsics`).
+ * them (from its vat's grant, and from `core:intrinsics`).
  *
  * @param {Vat} vat The vat.
  * @returns {Environment} The environment.
@@ -95,10 +95,10 @@ const printed = (text) => {
   const out     = [];
   const vat     = new Vat(
     StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
-  const program = FlanParser.parseEvalProgram('import { stdout } from cap:\n'
-    + `import { debug } from core:dataFormats\n${text}`);
+  const program = FlanParser.parseEvalProgram(
+    `import { debug } from core:dataFormats\n${text}`);
 
-  vat.prepareProgram(program).evaluateElseNull(vat.globalEnvironment);
+  vat.prepareProgram(program).evaluateElseNull(vat.environmentFor(program));
 
   return out.join('');
 };

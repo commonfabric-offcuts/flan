@@ -358,8 +358,8 @@ describe('the errors of arithmetic, conversion, and templates', () => {
 
 describe('the errors of imports', () => {
   test.each([
-    [() => FlanRuntimeError.importNoName('foo', 'cap:'), 'ImportNoName',
-      'Cannot import `foo` from `cap:`: it has no `foo`.'],
+    [() => FlanRuntimeError.importNoName('foo', 'core:base'), 'ImportNoName',
+      'Cannot import `foo` from `core:base`: it has no `foo`.'],
     [() => FlanRuntimeError.importNoNamespaceName('ns', 'zip', 'core:base'),
       'ImportNoNamespaceName',
       'Cannot import `ns.zip`: `core:base` has no `zip`.'],
@@ -526,9 +526,12 @@ describe('the errors of values and calls', () => {
   });
 
   test('`importHintOf()` is the catalog\'s', () => {
-    expect(FlanRuntimeError.importHintOf('stdout'))
-      .toBe(ProblemCatalog.importHintOf('stdout'));
+    expect(FlanRuntimeError.importHintOf('core'))
+      .toBe(ProblemCatalog.importHintOf('core'));
     expect(FlanRuntimeError.importHintOf('nope')).toBe('');
+
+    // A name a vat grants has none: it is never unbound where it is granted.
+    expect(FlanRuntimeError.importHintOf('stdout')).toBe('');
   });
 });
 

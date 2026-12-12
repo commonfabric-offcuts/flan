@@ -16,8 +16,6 @@
 #
 
 before.flan:
-import { stderr } from cap:
-
 [intrinsics."infix :<:"([9], [9]), intrinsics."infix :<:"([9], #0x[ff]), intrinsics."infix :<:"([9], true), intrinsics."infix :<:"([9], 1e300), intrinsics."infix :<:"([9], #0x[z: ff]), intrinsics."infix :<:"([9], -5), intrinsics."infix :<:"([9], intrinsics.iota()), intrinsics."infix :<:"([9], null), intrinsics."infix :<:"([9], stderr), intrinsics."infix :<:"([9], #Z@9(9)), intrinsics."infix :<:"([9], #quant[a: 0]), intrinsics."infix :<:"([9], {}), intrinsics."infix :<:"([9], ""), intrinsics."infix :<:"([9], @a), intrinsics."infix :<:"([9], undefined)]
 [intrinsics."infix :<:"(#0x[ff], [9]), intrinsics."infix :<:"(#0x[ff], #0x[ff]), intrinsics."infix :<:"(#0x[ff], true), intrinsics."infix :<:"(#0x[ff], 1e300), intrinsics."infix :<:"(#0x[ff], #0x[z: ff]), intrinsics."infix :<:"(#0x[ff], -5), intrinsics."infix :<:"(#0x[ff], intrinsics.iota()), intrinsics."infix :<:"(#0x[ff], null), intrinsics."infix :<:"(#0x[ff], stderr), intrinsics."infix :<:"(#0x[ff], #Z@9(9)), intrinsics."infix :<:"(#0x[ff], #quant[a: 0]), intrinsics."infix :<:"(#0x[ff], {}), intrinsics."infix :<:"(#0x[ff], ""), intrinsics."infix :<:"(#0x[ff], @a), intrinsics."infix :<:"(#0x[ff], undefined)]
 [intrinsics."infix :<:"(true, [9]), intrinsics."infix :<:"(true, #0x[ff]), intrinsics."infix :<:"(true, true), intrinsics."infix :<:"(true, 1e300), intrinsics."infix :<:"(true, #0x[z: ff]), intrinsics."infix :<:"(true, -5), intrinsics."infix :<:"(true, intrinsics.iota()), intrinsics."infix :<:"(true, null), intrinsics."infix :<:"(true, stderr), intrinsics."infix :<:"(true, #Z@9(9)), intrinsics."infix :<:"(true, #quant[a: 0]), intrinsics."infix :<:"(true, {}), intrinsics."infix :<:"(true, ""), intrinsics."infix :<:"(true, @a), intrinsics."infix :<:"(true, undefined)]
@@ -59,8 +57,6 @@ $ fvi --no-read --write-format=compact --load-from=before.flan
 #
 
 afterOrEqual.flan:
-import { stderr } from cap:
-
 [intrinsics."infix :>=:"([9], [9]), intrinsics."infix :>=:"([9], #0x[ff]), intrinsics."infix :>=:"([9], true), intrinsics."infix :>=:"([9], 1e300), intrinsics."infix :>=:"([9], #0x[z: ff]), intrinsics."infix :>=:"([9], -5), intrinsics."infix :>=:"([9], intrinsics.iota()), intrinsics."infix :>=:"([9], null), intrinsics."infix :>=:"([9], stderr), intrinsics."infix :>=:"([9], #Z@9(9)), intrinsics."infix :>=:"([9], #quant[a: 0]), intrinsics."infix :>=:"([9], {}), intrinsics."infix :>=:"([9], ""), intrinsics."infix :>=:"([9], @a), intrinsics."infix :>=:"([9], undefined)]
 [intrinsics."infix :>=:"(#0x[ff], [9]), intrinsics."infix :>=:"(#0x[ff], #0x[ff]), intrinsics."infix :>=:"(#0x[ff], true), intrinsics."infix :>=:"(#0x[ff], 1e300), intrinsics."infix :>=:"(#0x[ff], #0x[z: ff]), intrinsics."infix :>=:"(#0x[ff], -5), intrinsics."infix :>=:"(#0x[ff], intrinsics.iota()), intrinsics."infix :>=:"(#0x[ff], null), intrinsics."infix :>=:"(#0x[ff], stderr), intrinsics."infix :>=:"(#0x[ff], #Z@9(9)), intrinsics."infix :>=:"(#0x[ff], #quant[a: 0]), intrinsics."infix :>=:"(#0x[ff], {}), intrinsics."infix :>=:"(#0x[ff], ""), intrinsics."infix :>=:"(#0x[ff], @a), intrinsics."infix :>=:"(#0x[ff], undefined)]
 [intrinsics."infix :>=:"(true, [9]), intrinsics."infix :>=:"(true, #0x[ff]), intrinsics."infix :>=:"(true, true), intrinsics."infix :>=:"(true, 1e300), intrinsics."infix :>=:"(true, #0x[z: ff]), intrinsics."infix :>=:"(true, -5), intrinsics."infix :>=:"(true, intrinsics.iota()), intrinsics."infix :>=:"(true, null), intrinsics."infix :>=:"(true, stderr), intrinsics."infix :>=:"(true, #Z@9(9)), intrinsics."infix :>=:"(true, #quant[a: 0]), intrinsics."infix :>=:"(true, {}), intrinsics."infix :>=:"(true, ""), intrinsics."infix :>=:"(true, @a), intrinsics."infix :>=:"(true, undefined)]
@@ -102,8 +98,6 @@ $ fvi --no-read --write-format=compact --load-from=afterOrEqual.flan
 #
 
 whatever.flan:
-import { stderr, stdout } from cap:
-
 [intrinsics."infix :<:"(1e300, -5), intrinsics."infix :<:"(nan, -1180591620717411303424), intrinsics."infix :<:"(infinity, 0), intrinsics."infix :<:"([[[9]]], false), intrinsics."infix :<:"("zzz", @a)]
 [intrinsics."infix :>:"(1, 2.0), intrinsics."infix :<=:"(2.0, 1), intrinsics."infix :>=:"(1, 1.0), intrinsics."infix :<:"(1, 1.0), intrinsics."infix :>:"(-0.0, -1)]
 [intrinsics."infix :<:"(0, #Z@9(9)), intrinsics."infix :<:"(#0x[ff], #0x[a: 00]), intrinsics."infix :<:"(stderr, #quant[a: 0]), intrinsics."infix :<:"(stdout.iota, null), intrinsics."infix :<:"(null, stdout)]

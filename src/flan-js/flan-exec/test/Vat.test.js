@@ -16,8 +16,8 @@ import { withSpanText } from 'flan-tester/unit/spanText.js';
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
  * global environment, which binds no names, with the vat's built-in objects
- * and its intrinsics bound under their names, as a program would import
- * them (from `cap:` and `core:intrinsics`).
+ * and its intrinsics bound under their names, as a program would have
+ * them (from its vat's grant, and from `core:intrinsics`).
  *
  * @param {Vat} vat The vat.
  * @returns {Environment} The environment.
@@ -76,16 +76,14 @@ describe('Vat', () => {
     expect(vat.globalEnvironment).toBe(env);
     expect(Object.isFrozen(vat)).toBe(true);
     expect(() => prepare('stdout').evaluate(env)).toThrow(
-      'Unbound variable: `stdout`; import it with'
-        + ' `import { stdout } from cap:`.');
+      'Unbound variable: `stdout`.');
   });
 
-  test('has the built-in objects, which its `cap:` holds', () => {
+  test('has the built-in objects, which its grant holds', () => {
     const vat = new Vat(StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 }
     }));
-    const cap = /** @type {*} */ (vat.importSources)
-      .recordElseNull(Vat.CAP_SOURCE);
+    const cap = vat.grant;
 
     expect(vat.capabilityElseNull('stdout')).toBeInstanceOf(FabricOutputStream);
     expect(vat.capabilityElseNull('stderr')).toBeInstanceOf(FabricOutputStream);
@@ -102,7 +100,7 @@ describe('Vat', () => {
     expect(vat.capabilityElseNull('stdin')).toBeNull();
     expect(new Vat(ImportSources.CORE).capabilityElseNull('stdout')).toBeNull();
     expect(() => evaluate(vat, 'stderr.printStr("a")')).toThrow(
-      'Unbound variable: `stderr`;');
+      'Unbound variable: `stderr`.');
   });
 
   test('checks its import resolution', () => {
@@ -125,37 +123,35 @@ describe('Vat', () => {
       .toThrow(FlanArgError);
   });
 
-  test.each(['fileSystem', 'vats'])('refuses a host `cap:` with `%s`, which the vat makes', (name) => {
-    const imports = ImportSources.CORE.with(Vat.CAP_SOURCE,
+  test.each(['fileSystem', 'vats'])('refuses a host grant with `%s`, which the vat makes', (name) => {
+    const imports = ImportSources.CORE.withGrant(
       new FabricRecord([[name, new FabricInt(1n)]]));
 
     expect(() => new Vat(imports)).toThrow(FlanArgError);
   });
 
-  test('with no host capabilities, its `cap:` holds nothing', () => {
+  test('with no host capabilities, its grant holds nothing', () => {
     const vat = new Vat(ImportSources.CORE);
-    const cap = vat.importSources.recordElseNull(Vat.CAP_SOURCE);
 
-    expect([...(/** @type {*} */ (cap)).entries()].map(([k]) => k))
-      .toStrictEqual([]);
+    expect([...vat.grant.keys()]).toStrictEqual([]);
+    expect(vat.importSources.recordElseNull('cap:')).toBeNull();
     expect(vat.intrinsics).not.toBe(FabricIntrinsics.STANDARD);
     expect(vat.intrinsics.isStandard).toBe(true);
   });
 
-  test('takes whatever `cap:` its host resolution holds, such as a mock', () => {
+  test('takes whatever grant its host resolution holds, such as a mock', () => {
     const printed = [];
     const mock    = new FabricOutputStream(new FabricIota(-2n, 'stdout'),
       Object.freeze({
         printStr:   (/** @type {string} */ text) => { printed.push(text); },
         printValue: () => null
       }));
-    const imports = ImportSources.CORE.with(Vat.CAP_SOURCE,
+    const imports = ImportSources.CORE.withGrant(
       new FabricRecord([['stdout', mock]]));
     const vat     = new Vat(imports);
+    const program = FlanParser.parseProgram('stdout.printStr("hi")');
 
-    vat.prepareProgram(FlanParser.parseProgram(
-      'import { stdout } from cap:\nstdout.printStr("hi")'))
-      .evaluateElseNull(vat.globalEnvironment);
+    vat.prepareProgram(program).evaluateElseNull(vat.environmentFor(program));
     expect(printed).toStrictEqual(['hi']);
     expect(vat.capabilityElseNull('stdout')).toBe(mock);
   });
@@ -182,11 +178,11 @@ describe('Vat', () => {
       openOutput: () => { throw new Error('nope'); }
     });
     const vat    = new Vat(StandardImports.of({ fileSystem: opener }));
-    const result = vat.prepareProgram(FlanParser.parseProgram(
-      'import { fileSystem } from cap:\n'
-        + '=> [intrinsics.iota().sequence, fileSystem.openRead("x").iota.sequence,'
-        + ' intrinsics.iota().sequence, fileSystem.iota.sequence]'))
-      .evaluate(vat.globalEnvironment);
+    const program = FlanParser.parseProgram(
+      '=> [intrinsics.iota().sequence, fileSystem.openRead("x").iota.sequence,'
+        + ' intrinsics.iota().sequence, fileSystem.iota.sequence]');
+    const result  = vat.prepareProgram(program)
+      .evaluate(vat.environmentFor(program));
 
     expect(result.equals(Fval1Parser.parseOne('[0, 1, 2, -14]'))).toBe(true);
     expect(new Vat(ImportSources.CORE).capabilityElseNull('fileSystem'))

@@ -55,8 +55,6 @@ true
 --
 
 identity.flan:
-import { stdin, stderr, stdout } from cap:
-
 const one = intrinsics.iota()
 const two = intrinsics.iota()
 [one :<: two, two :<: one, one :<=>: one, one :<=>: two, two :<=>: one]
@@ -131,8 +129,6 @@ true
 #
 
 places.flan:
-import { stdin } from cap:
-
 const less = 1 :<: 2
 [1 :<: 2, 2 :>=: 3, less, 1 :<=>: 2]
 { a: 1 :>: 2, b: less :<=>: true }

@@ -20,12 +20,6 @@ final class P {
 
 good.fval1:
 fval1: #core.flan.ast.Program@1 {
-  imports: [
-    #core.flan.ast.Import@1 {
-      source: "cap:",
-      bindings: [ { key: @stdout, name: @stdout } ]
-    }
-  ],
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
@@ -75,12 +69,6 @@ fval1: #core.flan.ast.Program@1 {
 
 paramFirst.fval1:
 fval1: #core.flan.ast.Program@1 {
-  imports: [
-    #core.flan.ast.Import@1 {
-      source: "cap:",
-      bindings: [ { key: @stdout, name: @stdout } ]
-    }
-  ],
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {

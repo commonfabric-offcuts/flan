@@ -15,19 +15,18 @@ the [`Program`](../flan/ast.md#program) node's). A source, or a name, which the
 context does not have is an error when the program is prepared, before
 anything is evaluated (see [Errors](#errors)).
 
-There are three schemes:
+There are two schemes:
 
 * **`core:`**, the system's namespaces, which hold only values that are the
   same in every [vat](./README.md#vats), so that they can be shared across
   vats. They convey no authority.
 * **`sys:`**, the system's modules written in Flan, which convey no
   authority either, but which each vat makes its own of.
-* **`cap:`**, the vat's **capabilities**: what lets a program act on the world
-  outside it (print, read, open files, end the run), and anything else of
-  the vat's own (its arguments). What a context puts
-  there is up to it: a context which gives a program fewer capabilities, or
-  stand-ins for them (a test's mock of `stdout`, say), does so through
-  `cap:`.
+
+A vat's **capabilities**, what lets a program act on the world outside it
+(print, read, open files), and anything else of the vat's own (its
+arguments), are no source: they are the vat's [grant](#the-grant), which a
+program gets only as it is handed it.
 
 ## `core:`
 
@@ -131,17 +130,22 @@ $ flan --eval 'import { nope } from sys:options; 1'
 program:1:1-32: Cannot import `nope` from `sys:options`: it has no `nope`.
 ```
 
-## `cap:`
+## The grant
 
-The naked scheme, `cap:`, is the one capability source. In a vat which a
-context such as `fvi` or `flan` makes, it binds the vat's [built-in
+What a vat is granted is no import source: there is no `cap:`, and no
+import reaches a capability. A program gets its vat's grant only as it is
+handed it, as its [vat's](./vats.md#initialization-and-the-face) `init`
+hands it over: a program which declares `main` gets it as `main`'s
+argument, and any other program through the names it uses **free**, each
+bound to the grant's member of that name. In a vat which a context such as
+`fvi` or `flan` makes, the grant holds the vat's [built-in
 objects](./README.md#the-global-environment), of those the vat has: `stdin`,
-`stdout`, `stderr`, `fileSystem`, `terminal`, and `vats`
-(`terminal` though it answers as "no terminal" where there is none); and the
-run's [`args`, `argv`, and `env`](./args.md). It does not bind a way to make
-an `iota`, or the vat's exit breaker: the intrinsics of the vat the
-program runs in, which every program has, hold those
-([`intrinsics.iota()`](./iota.md#making-one) and
+`stdout`, `stderr`, `fileSystem`, `terminal`, and `vats` (`terminal` though
+it answers as "no terminal" where there is none); and the run's [`args`,
+`argv`, and `env`](./args.md). So a program of `fvi`'s or `flan`'s just
+uses those names. It holds no way to make an `iota`, or the vat's exit
+breaker: the intrinsics of the vat the program runs in, which every program
+has, hold those ([`intrinsics.iota()`](./iota.md#making-one) and
 [`intrinsics.exit`](./breaker.md#the-exit-breaker)).
 
 ```
@@ -154,17 +158,20 @@ stdout.class.name' '[1, 2]'
   ]
 ]
 @OutputStream
+
+$ flan --eval 'import { stdout } from cap:; => 1'
+program:1:1-27: Cannot import from `cap:`: no such source.
 ```
 
 A program embedding the `flan` library which makes a vat hands it an import
-resolution, which says what each source holds, and must: a vat has no
-default, so it can resolve only what it is handed. `cap:` is whatever record
-the embedder gives (a mock `stdout` which collects what is printed, say, or
-none of the capabilities at all), and the vat adds to it what mints
-identities from the vat's own sequence: `fileSystem` if the embedder gives
-it a way to open files, and [`vats`](./vats.md) if it gives it a way to make
-vats. The same resolution can serve any number of vats, each with its own
-`iota`s.
+resolution, which says what each source holds, and its host's grant, and
+must: a vat has no default, so it can resolve only what it is handed. The
+grant is whatever record the embedder gives (a mock `stdout` which collects
+what is printed, say, or none of the capabilities at all), and the vat adds
+to it what mints identities from the vat's own sequence: `fileSystem` if
+the embedder gives it a way to open files, and [`vats`](./vats.md) if it
+gives it a way to make vats. The same resolution can serve any number of
+vats, each with its own `iota`s.
 
 Authority this way, only from what a program is handed, is the
 object-capability model's (see the manual's
@@ -173,31 +180,37 @@ object-capability model's (see the manual's
 ## Which context offers which sources
 
 * **`fvi` and `flan`** programs may import from every `core:` and `sys:`
-  source, and from `cap:`.
+  source.
 * A **system Flan** module (the implementation's own Flan code) may import
-  from the `core:` sources only, never `sys:` or `cap:`: its functions are
-  pure functions of their arguments, and need no capabilities.
+  from the `core:` sources only, never `sys:`, and is granted nothing: its
+  functions are pure functions of their arguments, and need no
+  capabilities.
 * A program prepared by a program embedding the library has the `core:`
-  sources and whatever sources the embedder gives, such as a vat's `cap:`;
-  in a vat, it has the `sys:` sources too.
+  sources and whatever sources the embedder gives; in a vat, it has the
+  `sys:` sources too.
 
 A context may offer more later: sources of more schemes (files, packages).
 
 ## Nothing without an import
 
-A program's global environment binds no names: a program which uses
-`stdout`, a data format, or a class imports it, except for the names of its
-preludes: the [universal prelude](#the-universal-prelude) in every program,
-and the [command-line prelude](#the-command-line-prelude) in a program given
-on a command line. A name a program uses without importing or declaring it
-(or having it from a prelude) is an unbound variable, and for a name which a
-source binds (`stdout`, `intrinsics`, and so on), the error says how
-to import it. Here the program is read from stdin (`flan -`), so it is a
-program from a file, and has only the universal prelude:
+A program's global environment binds no names: a program which uses a data
+format or a class imports it, except for the names of its preludes: the
+[universal prelude](#the-universal-prelude) in every program, and the
+[command-line prelude](#the-command-line-prelude) in a program given on a
+command line; and a name its vat grants, which it takes through the names
+it uses free ([above](#the-grant)). A name a program uses without
+importing, declaring, or being granted it (or having it from a prelude) is
+an unbound variable, and for a few names (`core`, `iota`, `exit`, and so
+on), the error says what to use instead. Here the program is read from
+stdin (`flan -`), so it is a program from a file, and has only the
+universal prelude:
 
 ```
-$ echo 'stdout' | flan -
-stdin:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+$ echo 'dataFormats' | flan -
+stdin:1:1-11: Unbound variable: `dataFormats`.
+
+$ echo 'stdout.printStr("granted\n")' | flan -
+granted
 ```
 
 ## The universal prelude
@@ -257,16 +270,13 @@ program:1:7: Cannot declare `String` twice.
 A program given on a command line, <code>fvi '<i>program</i>'</code> or
 <code>flan --eval '<i>program</i>'</code>, has the **command-line prelude** too,
 after the universal prelude's: imports it has without writing them, so that a
-one-liner stays short. They are:
-
-* `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
-  `stderr`, `fileSystem`, `terminal`, `vats`, `args`, `argv`, and
-  `env` (those of them the context has; `fvi` has no `vats`, say);
-* the namespace imports `base`, `dataFormats`, `errors`, `implementation`,
-  and `tty`, of `core:base`, `core:dataFormats`, `core:errors`,
-  `core:implementation`, and `core:tty`: so a one-liner writes
-  `dataFormats.json` and `errors.messageOf(e)`, and not `json`, which it
-  imports if it wants it so.
+one-liner stays short. They are the namespace imports `base`, `dataFormats`,
+`errors`, `implementation`, and `tty`, of `core:base`, `core:dataFormats`,
+`core:errors`, `core:implementation`, and `core:tty`: so a one-liner writes
+`dataFormats.json` and `errors.messageOf(e)`, and not `json`, which it
+imports if it wants it so. (What its vat grants, `stdout` and the rest, a
+program uses free, from a command line or a file alike: see
+[the grant](#the-grant).)
 
 ```
 $ flan --eval '[args.type, stdout.class.name, base.Intrinsics.name]'
@@ -293,10 +303,10 @@ before those it writes:
   it sees, so the AST (`--debug-ast`) leaves it out.
 
 ```
-$ flan --eval 'const stdout = 1; stdout'
-program:1:7: Cannot declare `stdout` twice.
+$ flan --eval 'const dataFormats = 1; dataFormats'
+program:1:7: Cannot declare `dataFormats` twice.
 
-$ fvi --no-read --write-format=compact 'fn f(stdout) => stdout + 1; f(1)'
+$ fvi --no-read --write-format=compact 'fn f(dataFormats) => dataFormats + 1; f(1)'
 2
 ```
 

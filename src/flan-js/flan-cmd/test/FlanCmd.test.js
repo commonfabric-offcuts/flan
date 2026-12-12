@@ -94,7 +94,7 @@ function run(args, opts = {}) {
 describe('run()', () => {
   test('runs a program from a file, with its arguments as strings', () => {
     const files = {
-      'p.flan': 'import { args, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, args, layout: @compact)'
+      'p.flan': 'import { debug } from core:dataFormats; debug.write(stdout, args, layout: @compact)'
     };
 
     expect(run(['p.flan', 'a', '--b'], { files }))
@@ -102,7 +102,7 @@ describe('run()', () => {
   });
 
   test('runs a program from stdin, for `-`', () => {
-    expect(run(['-'], { stdin: 'import { stdout } from cap:; stdout.printStr("hi\\n")' }))
+    expect(run(['-'], { stdin: 'stdout.printStr("hi\\n")' }))
       .toEqual({ status: 0, stdout: 'hi\n', stderr: '' });
   });
 
@@ -139,11 +139,11 @@ describe('run()', () => {
 
   test('has `stdin` closed for a program read from stdin', () => {
     expect(run(['-'], {
-      stdin: 'import { stdin, stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, stdin.readAll().length)'
+      stdin: 'import { debug } from core:dataFormats; debug.write(stdout, stdin.readAll().length)'
     })).toEqual({
       status: 1,
       stdout: '',
-      stderr: 'stdin:1:97-111: Cannot read from `stdin`: it is closed.\n'
+      stderr: 'stdin:1:61-75: Cannot read from `stdin`: it is closed.\n'
     });
   });
 
@@ -336,7 +336,7 @@ describe('run()', () => {
     };
 
     test('runs as the program it was parsed from', () => {
-      const text  = 'import { args, stdout } from cap:\n'
+      const text  = ''
         + 'import { debug } from core:dataFormats\n'
         + 'fn sq(x) => x * x\n'
         + 'debug.write(stdout, [args, sq(5)], layout: @compact)';
@@ -499,7 +499,7 @@ describe('FlanCmd: the terminal object', () => {
 });
 
 describe('FlanCmd: the command-line prelude', () => {
-  test('imports the `cap:` names, `intrinsics`, and the `core:` namespaces with `--eval`', () => {
+  test('imports the `core:` namespaces with `--eval`, beside the grant\'s names', () => {
     const result = run(['--eval',
       'dataFormats.fval1.write(stdout, [args, stdin.type, base.Class.name, '
         + 'intrinsics.class.name], layout: @compact)',
@@ -510,29 +510,31 @@ describe('FlanCmd: the command-line prelude', () => {
   });
 
   test('makes its names imports, which a program may not declare again', () => {
-    for (const program of ['const stdout = 1', 'const dataFormats = 2',
-      'import { stdout } from cap:; => 1']) {
+    for (const program of ['const dataFormats = 2',
+      'import { json: dataFormats } from core:dataFormats; => 1']) {
       const result = run(['--eval', program]);
 
       expect(result.status).toBe(1);
-      expect(result.stderr).toMatch(/Cannot declare `(stdout|dataFormats)` twice\.\n$/);
+      expect(result.stderr).toMatch(/Cannot declare `dataFormats` twice\.\n$/);
     }
   });
 
-  test('is not given to a program from a file', () => {
-    expect(run(['p.flan'], { files: { 'p.flan': 'stdout' } })).toStrictEqual({
-      status: 1, stdout: '',
-      stderr: 'p.flan:1:1-6: Unbound variable: `stdout`; import it with '
-        + '`import { stdout } from cap:`.\n'
-    });
+  test('is not given to a program from a file, which has the grant', () => {
+    expect(run(['p.flan'], { files: { 'p.flan': 'dataFormats' } }))
+      .toStrictEqual({
+        status: 1, stdout: '',
+        stderr: 'p.flan:1:1-11: Unbound variable: `dataFormats`.\n'
+      });
+    expect(run(['p.flan'], { files: { 'p.flan': 'stdout.printStr("hi")' } }))
+      .toStrictEqual({ status: 0, stdout: 'hi', stderr: '' });
   });
 
-  test('is not given to a program given as an AST', () => {
+  test('is not given to a program given as an AST, which has the grant', () => {
     const ast = 'fval1:#core.flan.ast.Program@1 { body: '
-      + '#core.flan.ast.VarRef@1 { name: @stdout } }';
+      + '#core.flan.ast.VarRef@1 { name: @dataFormats } }';
     const result = run(['--eval', ast]);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/Unbound variable: `stdout`; import it/);
+    expect(result.stderr).toMatch(/Unbound variable: `dataFormats`\./);
   });
 });

@@ -15,8 +15,8 @@ import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
  * gives the module format), which the build embeds in this package. A
  * module is loaded the first time it is asked for, once per process: its
  * text parsed, checked to name nothing but what it imports (from the
- * `core:` sources only, the default when preparing outside a vat, so no
- * `cap:`), and evaluated in the system modules' own vat, which has no
+ * `core:` sources only, the default when preparing outside a vat, and
+ * granted nothing), and evaluated in the system modules' own vat, which has no
  * capabilities, giving the record
  * of its functions. {@link SystemFlan.call} calls one of them from
  * JavaScript, with plain JS values in and out.

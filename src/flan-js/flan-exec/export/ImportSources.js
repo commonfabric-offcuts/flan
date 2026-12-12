@@ -24,17 +24,18 @@ import { FabricIntrinsics } from '@this/std-core';
  * (`FabricIntrinsics.STANDARD` unless {@link #withIntrinsics} says
  * otherwise; a vat's own copy, in a vat), which are what a program's
  * `Intrinsics` nodes, and its universal prelude's `intrinsics`, are bound
- * to. The other sources are what whatever makes the resolution gives, such
- * as a host's capabilities as `cap:`, but for the `sys:` sources, the
+ * to. The other sources are what whatever makes the resolution gives, but
+ * for the `sys:` sources, the
  * system Flan modules which programs import, which a vat adds (see
  * {@link #withSysModules}): each module is evaluated in the vat which
  * imports it, so a resolution which depends on no vat has none.
  *
  * A resolution depends on no vat: it is what a host hands a vat (see
- * `Vat`), which makes its own resolution from it by adding to `cap:` what
- * only the vat can make, the members which mint identities from its own
- * sequence. For those whose identities come from a capability of the host's,
- * a resolution also carries the host's facility, which the vat wraps: the
+ * `Vat`), with the host's grant ({@link #grant}), which is no source: the
+ * vat adds to it what only the vat can make, the members which mint
+ * identities from its own sequence. For those whose identities come from a
+ * capability of the host's, a resolution also carries the host's facility,
+ * which the vat wraps: the
  * file opener ({@link #fileOpener}) the vat's `fileSystem` opens files
  * with, and the vat maker ({@link #vatMaker}) its `vats` makes vats with.
  *
@@ -66,6 +67,12 @@ export class ImportSources {
   #sysModules;
 
   /**
+   * @type {FabricRecord} The host's grant: what a vat made from this
+   * resolution is granted, by name (see {@link #grant}).
+   */
+  #grant;
+
+  /**
    * Constructs an instance. Use {@link ImportSources.CORE} and the
    * `with...()` methods rather than calling this directly.
    *
@@ -78,20 +85,34 @@ export class ImportSources {
    *   default) for none.
    * @param {?SysModuleSet} [sysModules] The `sys:` modules, or `null` (the
    *   default) for none.
+   * @param {FabricRecord} [grant] The host's grant (an empty record by
+   *   default).
    */
   constructor(records, intrinsics, fileOpener, vatMaker = null,
-      sysModules = null) {
+      sysModules = null, grant = ImportSources.#EMPTY_GRANT) {
     this.#records    = records;
     this.#intrinsics = intrinsics;
     this.#fileOpener = fileOpener;
     this.#vatMaker   = vatMaker;
     this.#sysModules = sysModules;
+    this.#grant      = grant;
     Object.freeze(this);
   }
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {FabricRecord} The host's grant: what a vat made from this
+   * resolution is granted (its standard streams, its terminal, and the
+   * run's inputs, say), by name, which the vat adds what it makes itself
+   * to (see `Vat#grant`). It is no import source: a program gets it only as
+   * its vat hands it over (see the manual's page on `vats`).
+   */
+  get grant() {
+    return this.#grant;
+  }
 
   /**
    * @returns {?FileOpener} The host's file opener, which the `fileSystem` a
@@ -174,7 +195,7 @@ export class ImportSources {
 
     records.set(source, record);
     return new ImportSources(records, this.#intrinsics, this.#fileOpener,
-      this.#vatMaker, this.#sysModules);
+      this.#vatMaker, this.#sysModules, this.#grant);
   }
 
   /**
@@ -195,7 +216,7 @@ export class ImportSources {
     }
 
     return new ImportSources(this.#records, this.#intrinsics, fileOpener,
-      this.#vatMaker, this.#sysModules);
+      this.#vatMaker, this.#sysModules, this.#grant);
   }
 
   /**
@@ -212,7 +233,7 @@ export class ImportSources {
     }
 
     return new ImportSources(this.#records, this.#intrinsics,
-      this.#fileOpener, vatMaker, this.#sysModules);
+      this.#fileOpener, vatMaker, this.#sysModules, this.#grant);
   }
 
   /**
@@ -229,7 +250,7 @@ export class ImportSources {
     }
 
     return new ImportSources(this.#records, intrinsics, this.#fileOpener,
-      this.#vatMaker, this.#sysModules);
+      this.#vatMaker, this.#sysModules, this.#grant);
   }
 
   /**
@@ -247,7 +268,23 @@ export class ImportSources {
     }
 
     return new ImportSources(this.#records, this.#intrinsics,
-      this.#fileOpener, this.#vatMaker, sysModules);
+      this.#fileOpener, this.#vatMaker, sysModules, this.#grant);
+  }
+
+  /**
+   * Makes a resolution like this one, with the given grant: what a vat made
+   * from it is granted, by name (see {@link #grant}).
+   *
+   * @param {FabricRecord} grant The grant.
+   * @returns {ImportSources} The new resolution.
+   */
+  withGrant(grant) {
+    if (!(grant instanceof FabricRecord)) {
+      throw FlanArgError.mustBe('grant', 'FabricRecord');
+    }
+
+    return new ImportSources(this.#records, this.#intrinsics,
+      this.#fileOpener, this.#vatMaker, this.#sysModules, grant);
   }
 
   //
@@ -256,6 +293,9 @@ export class ImportSources {
 
   /** @type {string} The scheme of the system Flan modules' sources. */
   static SYS_SCHEME = 'sys';
+
+  /** @type {FabricRecord} An empty grant. */
+  static #EMPTY_GRANT = new FabricRecord([]);
 
   /**
    * @type {ImportSources} The `core:` sources alone, with the standard

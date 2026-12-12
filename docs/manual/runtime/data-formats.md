@@ -261,7 +261,7 @@ program of, as a maker of [vats](./vats.md) needs:
   uses are the program's own.
 
 ```
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression)); v.init(); => v.run()'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression)); => v.init()'
 2
 ```
 

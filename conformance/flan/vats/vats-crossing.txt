@@ -1,14 +1,36 @@
 #
-# What crosses between vats, in both directions (a call's arguments and its
-# result, and a vat's grant): data as it is; a built-in capability object
-# made again in the receiving vat (the standard streams, `stdin`, `stdout`,
-# and `stderr`, cross as themselves); a built-in every vat shares as
-# itself; and any other object as a forwarder, any other `iota` as a
-# stand-in `iota`, each of the receiving vat's own, which is the original
-# again when it crosses back.
+# What crosses between vats, in both directions (a vat's grant and its
+# face, and a cross-vat call's arguments and result): data as it is; a
+# built-in capability object made again in the receiving vat (the standard
+# streams, `stdin`, `stdout`, and `stderr`, cross as themselves); a
+# built-in every vat shares as itself; and any other object as a
+# forwarder, any other `iota` as a stand-in `iota`, each of the receiving
+# vat's own, which is the original again when it crosses back.
+#
+# `child.flan` makes a vat of a program (or of its text) and initializes
+# it, giving its face; most of the programs below declare `main` to give a
+# function as the face, which the cases then call.
 #
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")); v.init(); => v.run([1, #my.P@1 { a: @b }, { c: "d" }])'
+child.flan:
+fn child(source, ?grant) {
+  const program = ((source.type == @string)
+    ? dataFormats.flanCode.parse(source)
+    : source)
+  const v = vats.make(program)
+  => grant? ? v.init(grant) : v.init()
+}
+--
+
+read.flan:
+fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
+--
+
+data.flan:
+=> child("=> x", { x: [1, #my.P@1 { a: @b }, { c: "d" }] })
+--
+
+$ flan --eval "$(cat child.flan data.flan)"
 [
   1,
   #my.P@1 {
@@ -28,14 +50,16 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")
 # makes are of its own vat's count.
 #
 
-forwarder.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main(f) => [f(20), f.class.name, f.iota.name, f.iota.sequence < 0, f.type]"))
-v.init()
-fn twice(x) => x * 2
-=> v.run(twice)
+forwarderChild.flan:
+=> [f(20), f.class.name, f.iota.name, f.iota.sequence < 0, f.type]
 --
 
-$ flan --eval "$(cat forwarder.flan)"
+forwarder.flan:
+fn twice(x) => x * 2
+=> child(read("forwarderChild.flan"), { f: twice })
+--
+
+$ flan --eval "$(cat child.flan read.flan forwarder.flan)"
 [
   40,
   @Forwarder,
@@ -46,13 +70,11 @@ $ flan --eval "$(cat forwarder.flan)"
 --
 
 childFunction.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => fn made(x) => [x, intrinsics.iota().sequence]"))
-v.init()
-const f = v.run()
+const f = child("fn main() => fn made(x) => [x, intrinsics.iota().sequence]")
 => [f(1), f(2), f.class.name, intrinsics.iota().sequence]
 --
 
-$ flan --eval "$(cat childFunction.flan)"
+$ flan --eval "$(cat child.flan childFunction.flan)"
 [
   [
     1,
@@ -63,7 +85,7 @@ $ flan --eval "$(cat childFunction.flan)"
     4
   ],
   @Forwarder,
-  1
+  2
 ]
 --
 
@@ -74,21 +96,28 @@ $ flan --eval "$(cat childFunction.flan)"
 # forwarder crossing back is the object itself.
 #
 
+objectsChild.flan:
+let ?kept
+fn main() => fn (?q) {
+  if (q?) { kept = q }
+  return [kept, kept.moved(4), kept.class.name, q? ? q == kept : @none]
+}
+--
+
 objects.flan:
 class Point {
   const x = 3
   public moved(d) => x + d
 }
 const p = new Point()
-const v = vats.make(dataFormats.flanCode.parse("let ?kept\nfn main(?q) {\n  if (q?) { kept = q }\n  return [kept, kept.moved(4), kept.class.name, q? ? q == kept : @none]\n}"))
-v.init()
-const a = v.run(p)
-const b = v.run(p)
-const c = v.run()
+const f = child(read("objectsChild.flan"))
+const a = f(p)
+const b = f(p)
+const c = f()
 => [a[0] == p, a[1], a[2], b[3], c[0] == p]
 --
 
-$ flan --eval "$(cat objects.flan)"
+$ flan --eval "$(cat child.flan read.flan objects.flan)"
 [
   true,
   7,
@@ -103,15 +132,11 @@ $ flan --eval "$(cat objects.flan)"
 #
 
 third.flan:
-const a = vats.make(dataFormats.flanCode.parse("fn main() => fn inc(x) => x + 1"))
-a.init()
-const f = a.run()
-const b = vats.make(dataFormats.flanCode.parse("fn main(g) => [g(1), g.iota.name]"))
-b.init()
-=> b.run(f)
+const f = child("fn main() => fn inc(x) => x + 1")
+=> child("=> [g(1), g.iota.name]", { g: f })
 --
 
-$ flan --eval "$(cat third.flan)"
+$ flan --eval "$(cat child.flan third.flan)"
 [
   2,
   "inc"
@@ -122,7 +147,12 @@ $ flan --eval "$(cat third.flan)"
 # A cross-vat call may call back into the vat it came from.
 #
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(cb) => cb(fn (y) => y * 10)")); v.init(); => v.run(fn (g) => g(4) + 1)'
+callback.flan:
+const f = child("fn main() => fn (cb) => cb(fn (y) => y * 10)")
+=> f(fn (g) => g(4) + 1)
+--
+
+$ flan --eval "$(cat child.flan callback.flan)"
 41
 --
 
@@ -134,13 +164,12 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(cb) => cb
 
 iotas.flan:
 const mine = intrinsics.iota()
-const v = vats.make(dataFormats.flanCode.parse("fn main(i) => [i, i.sequence < 0, i == i]"))
-v.init()
-const r = v.run(mine)
-=> [r[0] == mine, r[1], r[2], v.run(stdout.iota)[0] == stdout.iota]
+const f = child("fn main() => fn (i) => [i, i.sequence < 0, i == i]")
+const r = f(mine)
+=> [r[0] == mine, r[1], r[2], f(stdout.iota)[0] == stdout.iota]
 --
 
-$ flan --eval "$(cat iotas.flan)"
+$ flan --eval "$(cat child.flan iotas.flan)"
 [
   true,
   true,
@@ -160,13 +189,12 @@ $ flan --eval "$(cat iotas.flan)"
 #
 
 streams.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main(o) { o.printStr(\"from the vat\\n\"); return [o, o.iota.sequence] }"))
-v.init()
-const r = v.run(stdout)
+const r = child(
+  "o.printStr(\"from the vat\\n\")\n=> [o, o.iota.sequence]", { o: stdout })
 => [r[0] == stdout, r[1]]
 --
 
-$ flan --eval "$(cat streams.flan)"
+$ flan --eval "$(cat child.flan streams.flan)"
 from the vat
 [
   true,
@@ -174,16 +202,20 @@ from the vat
 ]
 --
 
-fileStream.flan:
-const out = fileSystem.openWrite("written.txt")
-const v = vats.make(dataFormats.flanCode.parse("fn main(o) { o.printStr(\"through a stream made again\\n\"); return [o, o.iota.sequence < 0, o.class.name] }"))
-v.init()
-const r = v.run(out)
-out.close()
-=> [r[0] == out, r[1], r[2], dataFormats.string.read(fileSystem.openRead("written.txt"), toEnd: true)]
+fileStreamChild.flan:
+o.printStr("through a stream made again\n")
+=> [o, o.iota.sequence < 0, o.class.name]
 --
 
-$ flan --eval "$(cat fileStream.flan)"
+fileStream.flan:
+const out = fileSystem.openWrite("written.txt")
+const r = child(read("fileStreamChild.flan"), { o: out })
+out.close()
+=> [r[0] == out, r[1], r[2],
+  dataFormats.string.read(fileSystem.openRead("written.txt"), toEnd: true)]
+--
+
+$ flan --eval "$(cat child.flan read.flan fileStream.flan)"
 [
   true,
   true,
@@ -201,14 +233,12 @@ $ flan --eval "$(cat fileStream.flan)"
 #
 
 exitArg.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main(x) { x.break(7) }"))
-v.init()
 stdout.printStr("before\n")
-v.run(intrinsics.exit)
+child("x.break(7)", { x: intrinsics.exit })
 stdout.printStr("never\n")
 --
 
-$ flan --eval "$(cat exitArg.flan)"
+$ flan --eval "$(cat child.flan exitArg.flan)"
 before
 --
 exit 7
@@ -218,13 +248,19 @@ exit 7
 # it: its own, the standard streams', and the forwarders' and stand-ins'.
 #
 
-unique.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main(...xs) {\n  const all = [intrinsics.iota(), ...xs.map(fn (i, x) => (x.type == @iota) ? x : x.iota)]\n  return all.map(fn (i, a) => all.filter(fn (j, b) => b.sequence == a.sequence).length)\n}"))
-v.init()
-=> v.run(stdout, stderr, fn f() => 1, fn g() => 2, intrinsics.iota(), intrinsics.iota())
+uniqueChild.flan:
+const all = [intrinsics.iota(),
+  ...xs.map(fn (i, x) => (x.type == @iota) ? x : x.iota)]
+=> all.map(fn (i, a) => all.filter(fn (j, b) => b.sequence == a.sequence)
+  .length)
 --
 
-$ flan --eval "$(cat unique.flan)"
+unique.flan:
+=> child(read("uniqueChild.flan"), { xs: [stdout, stderr, fn f() => 1,
+  fn g() => 2, intrinsics.iota(), intrinsics.iota()] })
+--
+
+$ flan --eval "$(cat child.flan read.flan unique.flan)"
 [
   1,
   1,
@@ -241,7 +277,12 @@ $ flan --eval "$(cat unique.flan)"
 # itself.
 #
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(c, f) => [c, f]")); v.init(); const r = v.run(base.OutputStream, errors.messageOf); => [r[0] == base.OutputStream, r[1] == errors.messageOf]'
+shared.flan:
+const r = child("=> [c, f]", { c: base.OutputStream, f: errors.messageOf })
+=> [r[0] == base.OutputStream, r[1] == errors.messageOf]
+--
+
+$ flan --eval "$(cat child.flan shared.flan)"
 [
   true,
   true
@@ -255,19 +296,35 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(c, f) => 
 # `iota` of the vat it came from.
 #
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(i) => [i.class.name, i :==: intrinsics, i.iota().sequence < 0, intrinsics.iota().sequence]")); v.init(); => [v.run(intrinsics), intrinsics.iota().sequence]'
+intrinsicsInChild.flan:
+=> [i.class.name, i :==: intrinsics, i.iota().sequence < 0,
+  intrinsics.iota().sequence]
+--
+
+intrinsicsIn.flan:
+const r = child(read("intrinsicsInChild.flan"), { i: intrinsics })
+=> [r, intrinsics.iota().sequence]
+--
+
+$ flan --eval "$(cat child.flan read.flan intrinsicsIn.flan)"
 [
   [
     @Forwarder,
     false,
     true,
-    2
+    0
   ],
-  2
+  5
 ]
 --
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => intrinsics")); v.init(); const i = v.run(); => [i.class.name, i :==: intrinsics, i.iota.sequence :==: intrinsics.iota.sequence, i.iota().sequence < 0]'
+intrinsicsOut.flan:
+const i = child("=> intrinsics")
+=> [i.class.name, i :==: intrinsics,
+  i.iota.sequence :==: intrinsics.iota.sequence, i.iota().sequence < 0]
+--
+
+$ flan --eval "$(cat child.flan intrinsicsOut.flan)"
 [
   @Forwarder,
   false,
@@ -281,7 +338,12 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => intr
 # its problem and stack.
 #
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => [1][9]")); v.init(); const f = v.run(); => try { => f() } catch (e) { => [errors.messageOf(e), e.stack.length > 0] }'
+error.flan:
+const f = child("fn main() => fn () => [1][9]")
+=> try { => f() } catch (e) { => [errors.messageOf(e), e.stack.length > 0] }
+--
+
+$ flan --eval "$(cat child.flan error.flan)"
 [
   "Index 9 out of range (length 1).",
   true
@@ -293,14 +355,21 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn (
 # `VatEnded`, and an `exit` in the call ends the object's vat.
 #
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => 1")); v.init(); const f = v.run(); v.end(); => try { => f() } catch (e) { => errors.messageOf(e) }'
+ended.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => 1"))
+const f = v.init()
+v.end()
+=> try { => f() } catch (e) { => errors.messageOf(e) }
+--
+
+$ flan --eval "$(cat ended.flan)"
 "The vat has ended: The vat was ended by its controller."
 --
 
 exitInCall.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => intrinsics.exit.break(4)"))
-v.init()
-const f = v.run()
+const v = vats.make(dataFormats.flanCode.parse(
+  "fn main() => fn () => intrinsics.exit.break(4)"))
+const f = v.init()
 const m = try { => f() } catch (e) { => errors.messageOf(e) }
 => [m, v.endReason]
 --

@@ -1,31 +1,6 @@
-import {
-  FlanParser, ImportSources, StandardImports, Vat
-} from '@this/flan';
+import { FlanParser, FreeVariables } from '@this/flan';
 
 import { CommandLinePrelude } from '#x/CommandLinePrelude';
-
-/**
- * Makes the import resolution of a command-line run, with every capability
- * one gives (a file opener included).
- *
- * @returns {ImportSources} The resolution.
- */
-function fullImports() {
-  const sink = {
-    printStr:   () => { /* Nothing to print. */ },
-    printValue: () => { /* Nothing to print. */ },
-    writeBytes: () => { /* Nothing to write. */ }
-  };
-
-  return StandardImports.of({
-    stdout:     sink,
-    stderr:     sink,
-    env:        { A: 'b' },
-    argv:       ['x'],
-    args:       [],
-    fileSystem: { openSource: () => null, openOutput: () => null }
-  });
-}
 
 describe('.NAMESPACES', () => {
   test('is the `core:` namespaces, by name, with their sources', () => {
@@ -40,59 +15,32 @@ describe('.NAMESPACES', () => {
   });
 });
 
-describe('importsOf()', () => {
-  test('imports every name of the vat\'s `cap:`, then the namespaces', () => {
-    const imports = fullImports();
-    const prelude = CommandLinePrelude.importsOf(imports);
-    const vat     = new Vat(imports);
-    const cap     = vat.importSources.recordElseNull(Vat.CAP_SOURCE);
+describe('.IMPORTS', () => {
+  test('imports the namespaces, without spans, and nothing else', () => {
+    const prelude = CommandLinePrelude.IMPORTS;
 
-    expect(prelude.map((i) => [i.source, i.namespace])).toStrictEqual([
-      ['cap:', null],
-      ['core:base', 'base'],
-      ['core:dataFormats', 'dataFormats'],
-      ['core:errors', 'errors'],
-      ['core:implementation', 'implementation'],
-      ['core:tty', 'tty']
-    ]);
-    expect(prelude[0].bindings.map((b) => b.name))
-      .toStrictEqual([...(cap?.keys() ?? [])]);
-    expect(prelude[0].bindings.every((b) => b.key === b.name)).toBe(true);
+    expect(Object.isFrozen(prelude)).toBe(true);
+    expect(prelude.map((i) => [i.source, i.namespace])).toStrictEqual(
+      CommandLinePrelude.NAMESPACES.map(([name, source]) => [source, name]));
 
     for (const node of prelude) {
       expect(node.span).toBeNull();
-    }
-
-    for (const node of prelude.slice(1)) {
       expect(node.bindings).toStrictEqual([]);
     }
   });
 
-  test('imports only the `cap:` names a vat would have', () => {
-    const imports = StandardImports.of({ env: {} });
-    const names   = CommandLinePrelude.importsOf(imports)[0]
-      .bindings.map((b) => b.name);
-
-    expect(names).toStrictEqual(Vat.capNamesOf(imports));
-    expect(names).toStrictEqual(['env', 'terminal']);
-    expect(names).not.toContain('fileSystem');
-  });
-
-  test('has no `cap:` import for a resolution whose vats would have none', () => {
-    const prelude = CommandLinePrelude.importsOf(ImportSources.CORE);
-
-    expect(prelude[0].source).toBe('core:base');
-  });
-
   test('gives a parse what a command-line program has', () => {
-    const prelude = CommandLinePrelude.importsOf(fullImports());
     const program = FlanParser.parseEvalProgram(
-      'stdout.printStr(dataFormats.json.name)', null, prelude);
+      'stdout.printStr(dataFormats.json.name)', null,
+      [...CommandLinePrelude.IMPORTS]);
 
     expect(program.imports.map((i) => [i.source, i.bindings]))
       .toStrictEqual([
-        ['cap:', [{ key: 'stdout', name: 'stdout' }]],
         ['core:dataFormats', [{ key: 'json', name: 'dataFormats.json' }]]
       ]);
+
+    // A name of the vat's grant is free, which the program takes its grant
+    // through.
+    expect(FreeVariables.of(program)).toStrictEqual(['stdout']);
   });
 });

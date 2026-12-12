@@ -53,8 +53,6 @@ exit 1
 #
 
 fence.flan:
-import { stdout } from cap:
-
 stdout.printStr(```
   $```flan
   one \
@@ -75,8 +73,6 @@ $5 is $` here, and ` is `, and $` is $`|
 --
 
 ends.flan:
-import { stdout } from cap:
-
 stdout.printStr(```
   no newline at the end \
   ```)
@@ -163,8 +159,6 @@ dash.flan:3:3: Cannot use `-` to end a multi-line template whose last line ends 
 exit 1
 
 escapedBackslash.flan:
-import { stdout } from cap:
-
 stdout.printStr(```
   ends with a backslash \\
   -```)

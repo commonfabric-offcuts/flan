@@ -13,8 +13,8 @@ and how such values behave.
 Contents:
 
 * [Import sources](./imports.md): what a program imports names from: the
-  `core:` namespaces, the `sys:` modules, and `cap:`, the vat's
-  capabilities.
+  `core:` namespaces and the `sys:` modules; and the vat's grant, its
+  capabilities, which no import reaches.
 * [`args`, `argv`, and `env`](./args.md): the arguments handed to the
   evaluation, the raw arguments of the invocation, and the environment
   variables.
@@ -107,21 +107,23 @@ one durably, is the business of whatever runs them.
 
 A program's **global environment** binds no names: a program
 [imports](../flan/imports.md#imports) what it uses from the
-[import sources](./imports.md), the vat's capabilities from `cap:` and the
-system's namespaces from `core:`, and an evaluating context binds its own
-names beside the imports, as `fvi` binds `it`. Every program has the
+[import sources](./imports.md), the system's namespaces from `core:`; it
+takes its vat's capabilities through the names it uses free, as its vat's
+[grant](./imports.md#the-grant) hands them over; and an evaluating context
+binds its own names beside, as `fvi` binds `it`. Every program has the
 [universal prelude](./imports.md#the-universal-prelude): imports of the
 classes `Any`, `Value`, `Object`, the data types' classes, `Error`, and
 `Function`, and of `intrinsics`, which it has without writing them. A
 program given on a command line has the
 [command-line prelude](./imports.md#the-command-line-prelude) too: imports
-of the names of `cap:`, and of the `core:` namespaces `base`,
-`dataFormats`, `errors`, `implementation`, and `tty`. A program
+of the `core:` namespaces `base`, `dataFormats`, `errors`,
+`implementation`, and `tty`. A program
 binds names of its own with
 [`const` declarations](../flan/declarations.md#const-declarations).
 
-Every vat has its **built-in objects**, which its `cap:` holds, each under
-its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
+Every vat has its **built-in objects**, which its grant holds, each under
+its name (beside `args`, `argv`, and `env`; see
+[the grant](./imports.md#the-grant)):
 
 | Name         | What it is |
 |:-------------|:-----------|
@@ -141,7 +143,7 @@ methods without any name being looked up (see
 [Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
 binding of the name `intrinsics` does not change what they do. The vat's
 own intrinsics hold the vat's [exit breaker](./breaker.md#the-exit-breaker),
-`intrinsics.exit`, too, which is not in `cap:`.
+`intrinsics.exit`, too, which is not in its grant.
 
 The system's namespaces, for general use (what a program reaches for by
 name, as opposed to the intrinsics object, which is for the calls that

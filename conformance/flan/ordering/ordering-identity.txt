@@ -12,8 +12,6 @@
 #
 
 iotas.flan:
-import { stdin } from cap:
-
 const a = intrinsics.iota()
 const b = intrinsics.iota()
 const c = intrinsics.iota()
@@ -39,8 +37,6 @@ $ fvi --no-read --write-format=compact --load-from=iotas.flan
 #
 
 builtIns.flan:
-import { stdin, stderr, stdout } from cap:
-
 [stdin.iota.sequence, intrinsics.iota.sequence, stderr.iota.sequence, stdout.iota.sequence]
 [intrinsics."infix :<:"(stdin.iota, intrinsics.iota), intrinsics."infix :<:"(intrinsics.iota, stderr.iota), intrinsics."infix :<:"(stderr.iota, stdout.iota), intrinsics."infix :<:"(stdout.iota, intrinsics.iota())]
 [intrinsics."infix :<:"(stdin, intrinsics), intrinsics."infix :<:"(intrinsics, stderr), intrinsics."infix :<:"(stderr, stdout)]

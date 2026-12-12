@@ -1,20 +1,20 @@
-import { Import, Vat } from '@this/flan';
-
-/** @typedef {import('@this/flan').ImportSources} ImportSources */
+import { Import } from '@this/flan';
 
 /**
  * The command-line prelude: the imports a program given on a command line
  * (`fvi '<program>'`, `flan --eval '<program>'`) has without writing them,
  * so that a one-liner stays short. They are imports of the program's like
- * any it writes, the first of its imports: an import of every name the
- * vat's `cap:` binds; and the namespace imports `base`, `dataFormats`,
- * `errors`, `implementation`, and `tty`, of `core:base`, `core:dataFormats`,
- * `core:errors`, `core:implementation`, and `core:tty`. So the program may
- * not declare one of their names again, and its AST has the ones it uses.
- * They follow the universal prelude's imports (`UniversalPrelude`, the data
- * types' classes, `Object`, and `intrinsics`), which every program has, from
- * a file or a command line, and which a parse supplies itself. A program
- * from a file (or one given as an AST) has only the universal prelude.
+ * any it writes, the first of its imports: the namespace imports `base`,
+ * `dataFormats`, `errors`, `implementation`, and `tty`, of `core:base`,
+ * `core:dataFormats`, `core:errors`, `core:implementation`, and `core:tty`.
+ * So the program may not declare one of their names again, and its AST has
+ * the ones it uses. They follow the universal prelude's imports
+ * (`UniversalPrelude`, the data types' classes, `Object`, and
+ * `intrinsics`), which every program has, from a file or a command line,
+ * and which a parse supplies itself. A program from a file (or one given
+ * as an AST) has only the universal prelude. (What its vat is granted, a
+ * program gets through the names it uses free, not by import: see the
+ * manual's page on `vats`.)
  */
 export class CommandLinePrelude {
   // @defaultConstructor
@@ -36,32 +36,13 @@ export class CommandLinePrelude {
   ]);
 
   /**
-   * Gets the prelude's imports for a host's import resolution, as a vat
-   * made from it would have them (see `Vat.capNamesOf()`): the import of
-   * every name the vat's `cap:` binds (none, if it binds none), and the
-   * {@link CommandLinePrelude.NAMESPACES}. As a
-   * parse of a program takes them (`FlanParser`'s `prelude`); none has a
-   * span, since the program does not write it.
-   *
-   * @param {ImportSources} imports The host's import resolution.
-   * @returns {Array<Import>} The imports, in order.
+   * @type {ReadonlyArray<Import>} The prelude's imports, in order: the
+   * {@link CommandLinePrelude.NAMESPACES}, as a parse of a program takes them
+   * (`FlanParser`'s `prelude`); none has a span, since the program does not
+   * write it.
    */
-  static importsOf(imports) {
-    const capNames = Vat.capNamesOf(imports);
-    /** @type {Array<Import>} */
-    const result   = [];
-
-    if (capNames.length !== 0) {
-      result.push(Import.of(Vat.CAP_SOURCE,
-        capNames.map((name) => ({ key: name, name }))));
-    }
-
-    for (const [name, source] of CommandLinePrelude.NAMESPACES) {
-      result.push(Import.namespaceOf(source, name));
-    }
-
-    return result;
-  }
+  static IMPORTS = Object.freeze(CommandLinePrelude.NAMESPACES.map(
+    ([name, source]) => Import.namespaceOf(source, name)));
 
   static {
     Object.freeze(this);

@@ -34,7 +34,6 @@ $ fvi --no-read --load-from=origin.flan --write-format=compact
 # `catch` does not catch it, and the `finally` does not run.
 
 early.flan:
-import { stdout } from cap:
 const r = try {
   => (class A {
     static const K = A.f()
@@ -49,7 +48,7 @@ stdout.printStr("after\n")
 $ flan early.flan
 --
 stderr:
-early.flan:4:22-26: Cannot use class `A` before its initialization is complete.
+early.flan:3:22-26: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 

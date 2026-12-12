@@ -1,33 +1,44 @@
 #
 # The command-line prelude: the imports a program given on the command line
 # (`fvi '<program>'`, `flan --eval '<program>'`) has without writing them,
-# the first of its imports. They are every name `cap:` binds; and the
-# namespace imports `base`, `dataFormats`, `errors`, and `tty`, of `core:base`,
-# `core:dataFormats`, `core:errors`, and `core:tty`. Being imports, their
-# names may not be declared or imported again, and those the program uses
-# are in its AST. A program from a file, or given as an AST, has none (only
-# the universal prelude, which every program has: see
-# `prelude-universal.txt`).
+# the first of its imports: the namespace imports `base`, `dataFormats`,
+# `errors`, and `tty`, of `core:base`, `core:dataFormats`, `core:errors`, and
+# `core:tty`. Being imports, their names may not be declared or imported
+# again, and those the program uses are in its AST. A program from a file,
+# or given as an AST, has none (only the universal prelude, which every
+# program has: see `prelude-universal.txt`). What its vat grants (`stdout`
+# and the rest) is no prelude: every program uses those names free, from a
+# command line, a file, or an AST alike.
 #
 
 unimported.flan:
-stdout.type
+dataFormats.json.name
 --
 
 imported.flan:
-import { stdout } from cap:
+import dataFormats from core:dataFormats
+dataFormats.json.name
+--
+
+granted.flan:
 stdout.type
 --
 
 ast.fval1:
+fval1:#core.flan.ast.Program@1 {
+  body: #core.flan.ast.VarRef@1 { name: @dataFormats }
+}
+--
+
+grantedAst.fval1:
 fval1:#core.flan.ast.Program@1 {
   body: #core.flan.ast.VarRef@1 { name: @stdout }
 }
 --
 
 #
-# Each `cap:` name, in both tools: those of them the context has (`fvi` has
-# no `vats`).
+# Each name of the vat's grant, in both tools: those of them the context
+# has (`fvi` has no `vats`).
 #
 $ fvi --no-read --write-format=compact '[stdin.type, stdout.type, stderr.type, fileSystem.type, terminal.type]; [args.type, argv.type, env.type]'
 [@object,@object,@object,@object,@object]
@@ -41,7 +52,7 @@ program:1:1-4: Unbound variable: `vats`.
 --
 exit 2
 
-$ flan --eval '[stdin.type, stdout.type, stderr.type, fileSystem.type, terminal.type, args.type, argv.type, env.type]' < unimported.flan
+$ flan --eval '[stdin.type, stdout.type, stderr.type, fileSystem.type, terminal.type, args.type, argv.type, env.type]' < granted.flan
 [
   @object,
   @object,
@@ -124,14 +135,12 @@ exit 2
 
 #
 # The prelude's names are the program's imports: declaring or importing one
-# of them again is an error, as it is for any import.
+# of them again is an error, as it is for any import. (A granted name is no
+# import: a program may declare it itself, and then it is the program's.)
 #
 $ fvi --no-read 'const stdout = 1; stdout'
+1
 --
-stderr:
-program:1:7: Cannot declare `stdout` twice.
---
-exit 2
 
 $ fvi --no-read 'const dataFormats = @mine; dataFormats'
 --
@@ -146,13 +155,6 @@ stderr:
 program:1:7: Cannot declare `errors` twice.
 --
 exit 1
-
-$ fvi --no-read 'import { stdout } from cap:; stdout'
---
-stderr:
-program:1:10: Cannot declare `stdout` twice.
---
-exit 2
 
 $ flan --eval 'import { tty } from core:; => 1'
 --
@@ -210,15 +212,6 @@ $ flan --debug-ast --eval 'stdout.printStr(dataFormats.json.name)'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @stdout,
-          name: @stdout
-        }
-      ],
-      source: "cap:"
-    },
-    #core.flan.ast.Import@1 {
-      bindings: [
-        {
           key: @json,
           name: @dataFormats.json
         }
@@ -236,32 +229,40 @@ $ flan --debug-ast --eval 'stdout.printStr(dataFormats.json.name)'
 --
 
 #
-# A program from a file has no prelude; it imports what it uses.
+# A program from a file has no prelude; it imports what it uses, and uses
+# what its vat grants.
 #
 $ fvi --no-read --load-from=unimported.flan
 --
 stderr:
-unimported.flan:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+unimported.flan:1:1-11: Unbound variable: `dataFormats`.
 --
 exit 2
 
 $ fvi --no-read --load-from=imported.flan
-@object
 --
+stderr:
+imported.flan:2:1-21: Cannot get `.name` of a value of type `pickle`.
+--
+exit 1
 
 $ flan unimported.flan
 --
 stderr:
-unimported.flan:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+unimported.flan:1:1-11: Unbound variable: `dataFormats`.
 --
 exit 1
 
 $ flan - < unimported.flan
 --
 stderr:
-stdin:1:1-6: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+stdin:1:1-11: Unbound variable: `dataFormats`.
 --
 exit 1
+
+$ fvi --no-read --load-from=granted.flan
+@object
+--
 
 #
 # Nor does a program given as an AST.
@@ -269,6 +270,10 @@ exit 1
 $ flan --eval "$(cat ast.fval1)"
 --
 stderr:
-flan: Unbound variable: `stdout`; import it with `import { stdout } from cap:`.
+flan: Unbound variable: `dataFormats`.
 --
 exit 1
+
+$ flan --eval "$(cat grantedAst.fval1)"
+#object(stdout)
+--

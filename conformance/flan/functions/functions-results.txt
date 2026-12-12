@@ -231,7 +231,6 @@ $ fvi --no-read --write-format=compact '(fn (x) { return (x > 1) ? @big : @small
 --
 
 returnsVoid.flan:
-import { stdout } from cap:
 import { debug } from core:dataFormats
 
 (fn () {

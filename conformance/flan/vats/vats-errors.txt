@@ -1,17 +1,25 @@
 #
-# An error a vat's program raises and does not catch ends the call, and is
-# made again in the calling vat: an `Error` of the same problem and stack,
-# catchable there. The vat lives on.
+# An error a vat's program raises and does not catch ends the call (a call
+# through a forwarder to the vat's face), and is made again in the calling
+# vat: an `Error` of the same problem and stack, catchable there. The vat
+# lives on.
+#
+# `child.flan` makes a vat of a program's text and initializes it, giving
+# its face, a function, which the cases call.
 #
 
-caught.flan:
-const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(i) { n += 1; return [n, [10, 20][i]] }"))
-v.init()
-const e = try { => v.run(5) } catch (e) { => e }
-=> [e.problem, e.class.name, v.run(1)]
+child.flan:
+fn child(text) => vats.make(dataFormats.flanCode.parse(text)).init()
 --
 
-$ flan --eval "$(cat caught.flan)"
+caught.flan:
+const f = child(
+  "let n = 0\nfn main() => fn (i) { n += 1; return [n, [10, 20][i]] }")
+const e = try { => f(5) } catch (e) { => e }
+=> [e.problem, e.class.name, f(1)]
+--
+
+$ flan --eval "$(cat child.flan caught.flan)"
 [
   #core.problem.IndexOutOfRange@1 {
     index: 5,
@@ -25,10 +33,16 @@ $ flan --eval "$(cat caught.flan)"
 ]
 --
 
+thrownChild.flan:
+fn main() => fn () {
+  throw { #my.Oops@1 { x: 1 }, cause: new Error(#my.Why@1(2)) }
+}
+--
+
 thrown.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() { throw { #my.Oops@1 { x: 1 }, cause: new Error(#my.Why@1(2)) } }"))
-v.init()
-=> try { v.run() } catch (e) { => [e.problem, e.cause.problem] }
+const f = vats.make(
+  dataFormats.flanCode.read(fileSystem.openRead("thrownChild.flan"))).init()
+=> try { f() } catch (e) { => [e.problem, e.cause.problem] }
 --
 
 $ flan --eval "$(cat thrown.flan)"
@@ -45,14 +59,15 @@ $ flan --eval "$(cat thrown.flan)"
 # of the problem which ended it; and so does every later call.
 
 ended.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => 1 << 600000"))
-v.init()
-const first  = try { => v.run() } catch (e) { => [errors.messageOf(e), e.cause.problem] }
-const second = try { => v.run() } catch (e) { => e.problem }
+const f = child("fn main() => fn () => 1 << 600000")
+const first  = try { => f() } catch (e) {
+  => [errors.messageOf(e), e.cause.problem]
+}
+const second = try { => f() } catch (e) { => e.problem }
 => [first, second]
 --
 
-$ flan --eval "$(cat ended.flan)"
+$ flan --eval "$(cat child.flan ended.flan)"
 [
   [
     "The vat has ended: `int` too large: more than 524288 bits.",
@@ -71,11 +86,12 @@ $ flan --eval "$(cat ended.flan)"
 # where in the vat's program the error arose.
 
 ended-stack.flan:
-const text = "fn grow(n) => [1, (n): 2]\nfn main(n) => grow(n)"
+const text = "fn grow(n) => [1, (n): 2]\nfn main() => fn go(n) => grow(n)"
 const v = vats.make(dataFormats.flanCode.parse(text, path: "grower"))
-v.init()
-const e = try { => v.run(4294967295) } catch (e) { => e }
-=> [errors.messageOf(e.cause), e.cause.stack.map(fn (i, f) => [errors.locationOf(f[@span], text), f[@name]])]
+const go = v.init()
+const e = try { => go(4294967295) } catch (e) { => e }
+=> [errors.messageOf(e.cause), e.cause.stack.map(
+  fn (i, f) => [errors.locationOf(f[@span], text), f[@name]])]
 --
 
 $ flan --eval "$(cat ended-stack.flan)"
@@ -87,8 +103,8 @@ $ flan --eval "$(cat ended-stack.flan)"
       @grow
     ],
     [
-      "grower:2:15-21",
-      @main
+      "grower:2:26-32",
+      @go
     ]
   ]
 ]
@@ -97,12 +113,11 @@ $ flan --eval "$(cat ended-stack.flan)"
 # So does a failure of the engine, such as running out of stack.
 
 engine.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => (fn f(n) => f(n + 1))(0)"))
-v.init()
-=> try { v.run() } catch (e) { => [e.problem, e.cause.problem] }
+const f = child("fn main() => fn () => (fn f(n) => f(n + 1))(0)")
+=> try { f() } catch (e) { => [e.problem, e.cause.problem] }
 --
 
-$ flan --eval "$(cat engine.flan)"
+$ flan --eval "$(cat child.flan engine.flan)"
 [
   #core.problem.VatEnded@1 {
     reason: "The engine failed: the stack overflowed."
@@ -116,15 +131,13 @@ $ flan --eval "$(cat engine.flan)"
 # A vat's `exit` ends that vat alone, with the status as its reason.
 
 exit.flan:
-const v = vats.make(
-  dataFormats.flanCode.parse("fn main(s) => intrinsics.exit.break(s)"))
-v.init()
-const first  = try { => v.run(3) } catch (e) { => e.cause.problem }
-const second = try { => v.run(1) } catch (e) { => errors.messageOf(e) }
+const f = child("fn main() => fn (s) => intrinsics.exit.break(s)")
+const first  = try { => f(3) } catch (e) { => e.cause.problem }
+const second = try { => f(1) } catch (e) { => errors.messageOf(e) }
 => [first, second]
 --
 
-$ flan --eval "$(cat exit.flan)"
+$ flan --eval "$(cat child.flan exit.flan)"
 [
   #core.problem.Exited@1 {
     status: 3
@@ -133,9 +146,10 @@ $ flan --eval "$(cat exit.flan)"
 ]
 --
 
-# Errors in making a vat: a value which is no program, a program with an
-# unbound variable, an import its `cap:` does not grant, and a program
-# which declares `main` and has a result of its own.
+# Errors in making a vat: a value which is no program, a program declaring
+# `main` with an unbound variable (any other program takes its free names
+# from its grant), an import of what is not there, and a program which
+# declares `main` and has a result of its own.
 
 $ flan --eval 'vats.make(1)'
 --
@@ -144,17 +158,17 @@ program:1:1-12: Argument 1 of `.make()` must be a `Program`: At the root: Expect
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> x"))'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => x"))'
 --
 stderr:
-program:1:1-45: Unbound variable: `x`.
+program:1:1-55: Unbound variable: `x`.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { stdout } from cap:\n=> 1"))'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { nope } from core:base\n=> 1"))'
 --
 stderr:
-program:1:1-74: Cannot import `stdout` from `cap:`: it has no `stdout`.
+program:1:1-77: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 1
 
@@ -172,11 +186,15 @@ exit 1
 made.flan:
 const texts = [
   "fn main() => 1\nfn f() => zork",
-  "import { stdout } from cap:\nfn main() => 1",
+  "import { nope } from core:base\nfn main() => 1",
   "import ns from core:base\nfn main() => ns.zip",
   "import { x } from nope:x\nfn main() => 1"
 ]
-=> texts.map(fn (i, text) => try { vats.make(dataFormats.flanCode.parse(text, path: "made")) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] })
+=> texts.map(fn (i, text) => try {
+  vats.make(dataFormats.flanCode.parse(text, path: "made"))
+} catch (e) {
+  => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)]
+})
 --
 
 $ flan --eval "$(cat made.flan)"
@@ -186,8 +204,8 @@ $ flan --eval "$(cat made.flan)"
     "made:2:11-14"
   ],
   [
-    "Cannot import `stdout` from `cap:`: it has no `stdout`.",
-    "made:1:1-27"
+    "Cannot import `nope` from `core:base`: it has no `nope`.",
+    "made:1:1-30"
   ],
   [
     "Cannot import `ns.zip`: `core:base` has no `zip`.",
@@ -200,25 +218,25 @@ $ flan --eval "$(cat made.flan)"
 ]
 --
 
-$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("import { stdout } from cap:\n=> 1")) } catch (e) { => e.problem }'
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("import { nope } from core:base\n=> 1")) } catch (e) { => e.problem }'
 #core.problem.ImportNoName@1 {
-  name: @stdout,
-  source: "cap:",
+  name: @nope,
+  source: "core:base",
   span: {
-    length: 27,
+    length: 30,
     path: "text",
     start: 0
   }
 }
 --
 
-$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("=> x")) } catch (e) { => e.problem }'
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("fn main() => x")) } catch (e) { => e.problem }'
 #core.problem.UnboundVariable@1 {
   reference: "x",
   span: {
     length: 1,
     path: "text",
-    start: 3
+    start: 13
   }
 }
 --

@@ -52,8 +52,6 @@ true
 --
 
 identity.flan:
-import { stdin, stderr, stdout } from cap:
-
 const mine = intrinsics.iota()
 [mine :==: mine, mine :==: intrinsics.iota(), stdin :==: stdin, stdin :==: stdin.iota]
 [stdout :==: stdout, stdout :!=: stderr, stdout.iota :==: stdout.iota]
@@ -117,8 +115,6 @@ true
 #
 
 places.flan:
-import { stdin } from cap:
-
 const same = 1 :==: 1
 [1 :==: 1, 2 :!=: 2, same]
 { a: 1 :==: 2, b: same :==: true }
@@ -176,8 +172,6 @@ true
 #
 
 sentinel.flan:
-import { stdin, stdout } from cap:
-
 const none = intrinsics.iota()
 const found = intrinsics.iota().name ?? none
 found :==: none

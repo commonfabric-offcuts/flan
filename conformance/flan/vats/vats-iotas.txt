@@ -11,13 +11,18 @@
 # Each run's emit function is a new one, with a number of its own; the
 # program's `iota`s count up from `0` across the runs, untouched.
 
+idsChild.flan:
+const e = #ident("emit result")
+[intrinsics.iota().sequence, e.iota.sequence, e.hash(@flan), e.iota.name]
+--
+
 ids.flan:
-const program = dataFormats.flanCode.parse("const e = #ident(\"emit result\")\n[intrinsics.iota().sequence, e.iota.sequence, e.hash(@flan), e.iota.name]",
+const program = dataFormats.flanCode.parse(
+  dataFormats.string.read(fileSystem.openRead("idsChild.flan"), toEnd: true),
   form: @topLevel, item: @it)
-const v = vats.make(program)
-v.init()
-const a = v.run(1)
-const b = v.run(2)
+const step = vats.make(program).init()
+const a = step(1)
+const b = step(2)
 => [a[0], b[0], a[1] != b[1], a[2] != b[2], a[1] < 0, b[1] < 0, a[3], b[3]]
 --
 
@@ -59,22 +64,26 @@ $ fvi --write-format=compact "$(cat emit.flan)" < values.fval
 #
 
 no-terminal.flan:
-const v = vats.make(dataFormats.flanCode.parse("import { terminal } from cap:\n=> terminal"), cap: { x: intrinsics.exit })
-=> v
+const v = vats.make(dataFormats.flanCode.parse("=> terminal"))
+=> v.init({ x: intrinsics.exit })
 --
 
 $ flan --eval "$(cat no-terminal.flan)"
 --
 stderr:
-program:1:11-122: Cannot import `terminal` from `cap:`: it has no `terminal`.
+Function requires the keyword argument `terminal`.
 --
 exit 1
 
+grantedChild.flan:
+=> [t.iota.sequence, intrinsics.exit.class.name,
+  intrinsics.exit.iota.sequence, x.class.name]
+--
+
 granted.flan:
-const program = dataFormats.flanCode.parse("import { x, t } from cap:\n=> [t.iota.sequence, intrinsics.exit.class.name, intrinsics.exit.iota.sequence, x.class.name]")
-const v = vats.make(program, cap: { x: intrinsics.exit, t: terminal })
-v.init()
-=> v.run()
+const program = dataFormats.flanCode.read(
+  fileSystem.openRead("grantedChild.flan"))
+=> vats.make(program).init({ x: intrinsics.exit, t: terminal })
 --
 
 $ flan --eval "$(cat granted.flan)"

@@ -106,8 +106,6 @@ exit 1
 #
 
 methods.flan:
-import { stdin, stderr, stdout } from cap:
-
 [(1)."op =="(1), (1)."op =="(2)]
 ["a"."op =="("a"), "a"."op =="("b")]
 [null."op =="(null), undefined."op =="(undefined), true."op =="(false), @a."op =="(@a)]

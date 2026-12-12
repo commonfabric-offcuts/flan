@@ -43,7 +43,7 @@ exit 1
 $ fvi --no-read 'stdout = 1'
 --
 stderr:
-program:1:1: Cannot assign to import `stdout`.
+program:1:1: Cannot assign to undeclared variable `stdout`.
 --
 exit 2
 

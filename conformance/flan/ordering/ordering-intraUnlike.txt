@@ -400,8 +400,6 @@ $ fvi --no-read --write-format=compact '([1, [2]])."op <=>"([2, [2, 3]])'
 #
 
 interType.flan:
-import { stdin, stderr, stdout } from cap:
-
 intrinsics."infix :<=>:"(1, 1.0)
 intrinsics."infix :<=>:"("1", 1)
 intrinsics."infix :<=>:"(null, undefined)

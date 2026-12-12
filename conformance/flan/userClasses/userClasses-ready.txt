@@ -26,7 +26,6 @@ $ fvi --no-read --load-from=escaped.flan --write-format=compact
 # `catch` does not catch it, and the `finally` does not run.
 
 early.flan:
-import { stdout } from cap:
 class A {
   constructor() { this.m() }
   public m() => 1
@@ -40,7 +39,7 @@ stdout.printStr("after\n")
 $ flan early.flan
 --
 stderr:
-early.flan:3:19-26: Cannot use an object of class `A` before its construction is complete.
+early.flan:2:19-26: Cannot use an object of class `A` before its construction is complete.
 --
 exit 1
 

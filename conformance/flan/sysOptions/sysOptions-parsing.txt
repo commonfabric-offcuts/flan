@@ -8,7 +8,6 @@
 #
 
 parse.flan:
-import { args, stdout } from cap:
 import { fval1 } from core:dataFormats
 import { messageOf } from core:errors
 import { parse } from sys:options

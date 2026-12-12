@@ -1348,7 +1348,7 @@ describe('--write-format', () => {
 describe('`args`, `argv`, and `env`', () => {
   const TYPES = '[args.type, argv.type, env.type]';
 
-  test('are imported from `cap:` in every mode', () => {
+  test('are granted in every mode', () => {
     const files = { 'in.fval': '1 2' };
 
     expect(run(['--read-from=in.fval', '--write-format=compact', TYPES], files).stdout)
@@ -1361,12 +1361,12 @@ describe('`args`, `argv`, and `env`', () => {
       .toBe('["x"]\n');
   });
 
-  test('are not bound without an import', () => {
+  test('are what replaces `globals`', () => {
     const result = run(['--no-read', 'globals']);
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe('program:1:1-7: Unbound variable: `globals`;'
-      + ' import `args`, `argv`, or `env` from `cap:`.\n');
+      + ' use `args`, `argv`, or `env`, as the vat grants them.\n');
   });
 
   test('has `argv` as the host gave it, the program first', () => {
@@ -1531,7 +1531,7 @@ describe('--load-from', () => {
 
   test('loads the program from a file, every non-option argument an arg', () => {
     const files = {
-      'prog.flan': 'import { args } from cap:\nit.type\nargs\n',
+      'prog.flan': 'it.type\nargs\n',
       'in.fval':  '[1]'
     };
 
@@ -1546,7 +1546,7 @@ describe('--load-from', () => {
   });
 
   test('takes options after it, up to the first non-option', () => {
-    const files = { 'prog.flan': 'import { args } from cap:; args' };
+    const files = { 'prog.flan': 'args' };
 
     expect(run(['--no-read', '--load-from=prog.flan', '--write-format=compact',
       'x', '--write-format=json'], files))
@@ -1555,7 +1555,7 @@ describe('--load-from', () => {
   });
 
   test('satisfies `--no-read`, and combines with `--read-value` and `--arg-format`', () => {
-    const prog = { 'prog.flan': 'import { args } from cap:; it; args' };
+    const prog = { 'prog.flan': 'it; args' };
 
     expect(run(['--no-read', '--load-from=lit.flan',
       '--write-format=debug:compact'], { 'lit.flan': '#"Odd Tag"(1)' }))
@@ -1564,7 +1564,7 @@ describe('--load-from', () => {
       '--write-format=compact', '[2]'], prog))
       .toStrictEqual({ status: 0, stdout: '1\n[[2]]\n', stderr: '' });
     expect(run(['--no-read', '--load-from=prog.flan'], prog))
-      .toStrictEqual(located('prog.flan:1:28-29: Unbound variable: `it` '
+      .toStrictEqual(located('prog.flan:1:1-2: Unbound variable: `it` '
         + '(there is no input with `--no-read`).'));
   });
 
@@ -2268,7 +2268,7 @@ describe('Fvi: the streams\' terminal facts', () => {
 });
 
 describe('the command-line prelude', () => {
-  test('imports the `cap:` names, `intrinsics`, and the `core:` namespaces for a program given inline', () => {
+  test('imports the `core:` namespaces for a program given inline, beside the grant\'s names', () => {
     const result = run(['--no-read', '--write-format=compact',
       '[args, stdout.class.name, terminal.isPresent, env.type, argv.length]; '
         + '[base.Function.name, dataFormats.json.type, tty.modeOf("#ffffff"), '
@@ -2281,10 +2281,15 @@ describe('the command-line prelude', () => {
   });
 
   test('makes its names imports, which a program may not declare again', () => {
-    const result = run(['--no-read', 'const stdout = 1; stdout']);
+    const result = run(['--no-read', 'const base = 1; base']);
 
     expect(result.status).toBe(2);
-    expect(result.stderr).toBe('program:1:7: Cannot declare `stdout` twice.\n');
+    expect(result.stderr).toBe('program:1:7: Cannot declare `base` twice.\n');
+  });
+
+  test('leaves a granted name the program\'s to declare', () => {
+    expect(run(['--no-read', 'const stdout = 1; stdout']).stdout)
+      .toBe('1\n');
   });
 
   test('may be hidden in a scope inside the program\'s', () => {
@@ -2294,10 +2299,16 @@ describe('the command-line prelude', () => {
 
   test('is not given to a program loaded with `--load-from`', () => {
     const result = run(['--no-read', '--load-from=prog.flan'],
-      { 'prog.flan': 'args' });
+      { 'prog.flan': 'base' });
 
     expect(result.status).toBe(2);
-    expect(result.stderr).toBe('prog.flan:1:1-4: Unbound variable: `args`; '
-      + 'import it with `import { args } from cap:`.\n');
+    expect(result.stderr).toBe('prog.flan:1:1-4: Unbound variable: `base`.\n');
+  });
+
+  test('leaves the grant to a program loaded with `--load-from`', () => {
+    const result = run(['--no-read', '--write-format=compact',
+      '--load-from=prog.flan', 'x'], { 'prog.flan': 'args' });
+
+    expect(result.stdout).toBe('["x"]\n');
   });
 });

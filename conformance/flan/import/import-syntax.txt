@@ -10,7 +10,6 @@ import {
   Breaker,
   Class: C
 } from core:base
-import { stdout } from cap:
 stdout.printStr("hi\n")
 => [Breaker, C]
 --
@@ -122,10 +121,10 @@ exit 2
 # second declaration is; with `--no-read` there is no `it`, and it is not.
 #
 
-$ fvi 'import { stdout: it } from cap:; it' < /dev/null
+$ fvi 'import { json: it } from core:dataFormats; it' < /dev/null
 --
 stderr:
-program:1:18: Cannot declare `it` twice.
+program:1:16: Cannot declare `it` twice.
 --
 exit 2
 
@@ -193,19 +192,19 @@ exit 2
 # its body.
 #
 
-$ flan --debug-ast --eval 'import { stdout: out, json: j } from cap:; => 1'
+$ flan --debug-ast --eval 'import { fval1: f, json: j } from core:dataFormats; => 1'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     result: #core.flan.ast.Literal@1 {
       span: {
         length: 1,
-        start: 46
+        start: 55
       },
       value: 1
     },
     span: {
       length: 1,
-      start: 46
+      start: 55
     },
     statements: []
   },
@@ -213,23 +212,23 @@ $ flan --debug-ast --eval 'import { stdout: out, json: j } from cap:; => 1'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @stdout,
-          name: @out
+          key: @fval1,
+          name: @f
         },
         {
           key: @json,
           name: @j
         }
       ],
-      source: "cap:",
+      source: "core:dataFormats",
       span: {
-        length: 41,
+        length: 50,
         start: 0
       }
     }
   ],
   span: {
-    length: 47,
+    length: 56,
     path: "program",
     start: 0
   }
@@ -246,7 +245,6 @@ $ flan --debug-ast --eval 'import { stdout: out, json: j } from cap:; => 1'
 ns.flan:
 import base from core:base
 import fmts from core:dataFormats
-import { stdout } from cap:
 
 fmts.fval1.write(
   stdout,

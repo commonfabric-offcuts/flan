@@ -19,7 +19,6 @@ empty.txt: values
 --
 
 prog.flan:
-import { stdin, stdout } from cap:
 import { debug } from core:dataFormats
 
 debug.write(stdout, stdin.readAll(), layout: @compact)
@@ -100,7 +99,6 @@ $ flan prog.flan < bytes.txt
 #
 
 closedFacts.flan:
-import { stdin, stdout } from cap:
 import { debug } from core:dataFormats
 
 stdin.close()
@@ -110,7 +108,7 @@ debug.write(stdout, stdin.isTerminal, layout: @compact)
 $ flan - < prog.flan
 --
 stderr:
-stdin:4:21-35: Cannot read from `stdin`: it is closed.
+stdin:3:21-35: Cannot read from `stdin`: it is closed.
 --
 exit 1
 

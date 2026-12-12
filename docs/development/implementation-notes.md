@@ -173,8 +173,9 @@ with.
   parameters. An import of a source or a name which is not there throws
   then, located at the import, before anything is evaluated. The `core:` sources are
   `@this/std-builtins`' `CoreSources`, the same records for every vat (but
-  for those holding the intrinsics, made per set); a vat's `cap:` is a record
-  of its capabilities, made once with the vat (see below). So a prepared
+  for those holding the intrinsics, made per set). A vat's capabilities are
+  no source: they are its grant, a record made once with the vat (see
+  below). So a prepared
   program is tied to the vat whose resolution it was prepared with, as a
   program which uses that vat's objects is anyway; a program prepared
   outside any vat has only the `core:` sources.
@@ -183,29 +184,48 @@ with.
 
 A `Vat` is handed one thing, its host's import resolution, which depends on
 no vat: the `core:` sources, the intrinsics, and the host's capabilities as
-`cap:` (`StandardImports.of()` makes the standard one from a host's
-facilities, which `fvi` and `flan` both use; a test or an embedder may give
-any record, a mock `stdout` say). The vat makes its own resolution from it
-by adding to `cap:` what only it can make: the members which **mint
+its grant (`ImportSources#grant`, no source; `StandardImports.of()` makes
+the standard one from a host's facilities, which `fvi` and `flan` both
+use; a test or an embedder may give any record, a mock `stdout` say). The
+vat makes its own grant from it (`Vat#grant`) by adding what only it can
+make: the members which **mint
 identities** from the vat's own sequence of `iota`s. Those are
 `fileSystem`, whose opened streams take numbers from the vat's sequence
 (`[intrinsics.iota(), an opened stream, intrinsics.iota()]` are numbered
 0, 1, 2), and `vats`. (`intrinsics.iota()` mints from the sequence of the
-vat whose intrinsics it is called on, the vat's own copy, outside `cap:`;
+vat whose intrinsics it is called on, the vat's own copy, outside the grant;
 and the vat's exit breaker, `intrinsics.exit`, is its own too, made with
 it, `FabricBreaker.makeVatExit()`.) The
 rule: **an identity-minting capability is a host facility plus a vat-made
 wrapper.** The host's resolution carries the facility (for `fileSystem`,
 the file opener, `ImportSources#withFileOpener()`), the capability to act
 on the world; the vat wraps it, supplying the identities. Everything else
-in `cap:` (the streams, `terminal`, `args`, `argv`, `env`) has a
+in the grant (the streams, `terminal`, `args`, `argv`, `env`) has a
 fixed negative sequence number or none, so it depends on no vat, and one
 host resolution can serve any number of vats, each with its own sequence.
-A host's `cap:` cannot hold `fileSystem` or `vats` itself. A vat has no
+A host's grant cannot hold `fileSystem` or `vats` itself. A vat has no
 default resolution: `new Vat()` with none is an error (``Missing
 `imports`: a vat needs an import resolution.``), so every maker of a vat
 states what it grants; `ImportSources.CORE`, the `core:` sources alone, is
-the least, an empty `cap:`.
+the least, an empty grant.
+
+A program takes its vat's grant through the names it uses free. A host
+which runs a program directly (`flan`) evaluates it in its vat's global
+environment with each of those names the grant has bound to its member
+(`Vat#environmentFor()`). A vat a program makes (`VatMaker`) is made with
+no grant: its program is desugared (`VatMains`) into an init function,
+which `vat.init(grant)` calls with the grant, crossing into the vat as
+values cross (see below), and which gives the vat's face, crossing back.
+For a program which declares `main`, the init function runs the top level
+and calls `main` with its arguments; for any other, it is a function of the
+grant, optionally, calling a function whose keyword parameters are the
+program's free names (and whose keyword rest takes the rest) with the
+grant's entries as its keyword arguments, so a name the grant lacks fails
+the initialization. Both are system-made, taking none of the program's
+sequence numbers. `fvi` runs its program in a vat made this way, granted
+what its own vat holds (`VatHandle#initFromHost()`), checking the
+program's free names against that grant first, so a name it lacks is
+still a usage error before any input is read.
 
 The universal prelude (the imports every program has without writing them:
 `Any`, `Value`, `Object`, the data types' classes, `Error`, and
@@ -234,14 +254,10 @@ itself refers to its own, and gets nothing added.
 The command-line prelude (the imports a program given on a command line
 has without writing them, after the universal prelude's) is imports of the
 program's, in its AST.
-`@this/cli-common`'s `CommandLinePrelude.importsOf()` makes them from the
-host's import resolution, before any vat: an import of each name a vat's
-`cap:` would bind (`Vat.capNamesOf()`), and the namespace
-imports `base`, `dataFormats`, `errors`, `implementation`, and `tty`, with no
-spans. `fvi` and `flan`
-make their resolution first, then parse a command-line program with them
-as its `prelude` (`FlanParser.parseTopLevelProgram()`,
-`parseEvalProgram()`), then make the vat from the same resolution. The
+`@this/cli-common`'s `CommandLinePrelude.IMPORTS` are the namespace
+imports `base`, `dataFormats`, `errors`, `implementation`, and `tty`, with
+no spans, which `fvi` and `flan` parse a command-line program with as its
+`prelude` (`FlanParser.parseTopLevelProgram()`, `parseEvalProgram()`). The
 parser declares the prelude's names at the program's top before anything
 the program writes, so "declared twice" applies to them as to any import's;
 it resolves <code><i>namespace</i>.<i>name</i></code> (a prelude namespace's or
@@ -392,8 +408,8 @@ implementation: **system Flan**, in `src/flan-system/`, beside
 `flan-js` and `flan-rust` rather than in either. Each file is a
 module, <code><i>name</i>.flan</code>: a Flan program as `flan` runs one, whose
 result is the record of its functions, and which names nothing from outside
-itself but what it imports, from the `core:` sources only (no `cap:`, so no
-capabilities). Its functions are pure functions of their
+itself but what it imports, from the `core:` sources only (and is granted
+nothing, so has no capabilities). Its functions are pure functions of their
 arguments. The directory's `README.md` states the format. The first
 module is `ttyPolicy`, the tools' decisions about an output from the tty
 options and the facts about it (whether it is treated as a terminal, its

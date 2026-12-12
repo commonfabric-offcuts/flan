@@ -1,33 +1,70 @@
 #
-# What a vat's `cap:` holds is granted from what the making vat holds: data
-# under any name; the host's built-in streams and terminal; and `exit`,
-# `fileSystem`, and `vats`, of which the vat makes its own. (Each vat has its
-# own intrinsics, whose `intrinsics.iota()` makes the vat's `iota`s; there is
-# nothing to grant.)
+# A vat's grant is what its `init` is given, from what the making vat holds:
+# data, and objects, each crossing into the vat as values cross between
+# vats (see `vats-crossing.txt`). A program which declares `main` takes it
+# as `main`'s argument; any other program takes it through the names it
+# uses free, each bound to the grant's entry of that name. (Each vat has
+# its own intrinsics, whose `intrinsics.iota()` and `intrinsics.exit` are
+# the vat's own; there is nothing to grant for them.)
 #
 
 data.flan:
-const v = vats.make(dataFormats.flanCode.parse("import { config } from cap:\n=> config[@n] * 2"),
-  cap: { config: { n: 21 } })
-v.init()
-=> v.run()
+const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
+=> v.init({ config: { n: 21 } })
 --
 
 $ flan --eval "$(cat data.flan)"
 42
 --
 
-# Anything else crosses as values cross between vats (see
-# `vats-crossing.txt`): a standard stream as itself, inside data or not; a
-# `fileSystem` under another name made again in the vat; and a function as a
+main.flan:
+const v = vats.make(dataFormats.flanCode.parse(
+  "fn main(grant) => grant[@config][@n] * 2"))
+=> v.init({ config: { n: 21 } })
+--
+
+$ flan --eval "$(cat main.flan)"
+42
+--
+
+# The grant's other entries are no harm, and a name the program uses free
+# which the grant lacks fails the initialization, ending the vat.
+
+extra.flan:
+const v = vats.make(dataFormats.flanCode.parse("=> a + 1"))
+=> v.init({ a: 1, b: 2 })
+--
+
+$ flan --eval "$(cat extra.flan)"
+2
+--
+
+missing.flan:
+const v = vats.make(dataFormats.flanCode.parse("=> a + b"))
+=> [try { v.init({ a: 1 }) } catch (e) { => errors.messageOf(e) },
+  v.endReason]
+--
+
+$ flan --eval "$(cat missing.flan)"
+[
+  "Function requires the keyword argument `b`.",
+  #core.problem.VatInitFailed@1 {}
+]
+--
+
+# A standard stream crosses as itself, inside data or not; a `fileSystem`
+# under another name is made again in the vat; and a function crosses as a
 # forwarder.
+
+objectsChild.flan:
+=> [out[0].iota.sequence, files.class.name, f(), f.class.name]
+--
 
 objects.flan:
 fn one() => 1
-const v = vats.make(dataFormats.flanCode.parse("import { out, files, f } from cap:\nfn main() => [out[0].iota.sequence, files.class.name, f(), f.class.name]"),
-  cap: { out: [stdout], files: fileSystem, f: one })
-v.init()
-=> v.run()
+const v = vats.make(
+  dataFormats.flanCode.read(fileSystem.openRead("objectsChild.flan")))
+=> v.init({ out: [stdout], files: fileSystem, f: one })
 --
 
 $ flan --eval "$(cat objects.flan)"
@@ -42,12 +79,16 @@ $ flan --eval "$(cat objects.flan)"
 # The vat's `fileSystem` opens files with the same host facility, and the
 # streams it opens are its own (numbered in its own sequence).
 
+filesChild.flan:
+import dataFormats from core:dataFormats
+fn main(grant) => fn (p) => dataFormats.string.read(
+  grant[@fileSystem].openRead(p), toEnd: true)
+--
+
 files.flan:
 const v = vats.make(
-  dataFormats.flanCode.parse("import { fileSystem } from cap:\nimport dataFormats from core:dataFormats\nfn main(p) => dataFormats.string.read(fileSystem.openRead(p), toEnd: true)"),
-  cap: { fileSystem: fileSystem })
-v.init()
-=> v.run("data.txt")
+  dataFormats.flanCode.read(fileSystem.openRead("filesChild.flan")))
+=> v.init({ fileSystem: fileSystem })("data.txt")
 --
 
 data.txt:

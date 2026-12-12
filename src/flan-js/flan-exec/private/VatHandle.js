@@ -1,5 +1,6 @@
 import {
-  FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+  FlanError, FlanInternalError, FlanRuntimeError, FlanSyntaxError,
+  ProblemCatalog
 } from '@this/error';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricVats
@@ -52,8 +53,9 @@ export class VatHandle {
   #init;
 
   /**
-   * @type {?FabricFunction} Its run function, which each run calls, or
-   * `null` before it is initialized (or once ended).
+   * @type {?FabricFunction} Its face, as a host which runs it directly has
+   * it (see {@link #initFromHost}): a run function, which each of the
+   * host's runs calls; or `null` before then (or once ended).
    */
   #main = null;
 
@@ -68,6 +70,13 @@ export class VatHandle {
 
   /** @type {VatSide} The vat, as crossing between vats knows it. */
   #side;
+
+  /**
+   * @type {?ReadonlyArray<FabricVats>} Once the vat has ended, the `vats`
+   * objects which made its children (see {@link #allVats}); `null` before
+   * then.
+   */
+  #endedVats = null;
 
   /** @type {?Ending} Why the vat has ended, or `null` while it lives. */
   #ending = null;
@@ -123,7 +132,7 @@ export class VatHandle {
    * @returns {ReadonlyArray<HostVat>} The children.
    */
   children() {
-    return this.#vats?.madeHandles ?? [];
+    return this.#allVats().flatMap((v) => v.madeHandles);
   }
 
   /**
@@ -134,7 +143,9 @@ export class VatHandle {
    * @param {HostVat} child The child.
    */
   reap(child) {
-    this.#vats?.drop(child);
+    for (const vats of this.#allVats()) {
+      vats.drop(child);
+    }
   }
 
   /**
@@ -226,15 +237,17 @@ export class VatHandle {
   }
 
   /**
-   * Initializes the vat: calls its init function, which runs the program's
-   * one-time initialization and gives its run function. Once only: before
-   * any run.
+   * Initializes the vat: calls its init function with the arguments (the
+   * grant), which cross into the vat, and gives its result, the vat's
+   * face, which crosses out of it. Once only.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
    * @param {IotaFactory} [callerIotas] The factory of the calling vat's
-   *   identities, whose errors the initialization's errors become.
+   *   identities, whose errors the initialization's errors become, and
+   *   into which the face crosses.
+   * @returns {?BaseFabricValue} The face, or `null` for `void`.
    * @throws {*} Thrown if the vat has ended (`VatEnded`), has been
    *   initialized (`VatAlreadyInitialized`), or its initialization fails,
    *   in which case the vat ends too (`VatInitFailed`).
@@ -251,8 +264,7 @@ export class VatHandle {
     this.#init = null;
 
     try {
-      this.#main = /** @type {FabricFunction} */
-        (this.#invoke(init, args, keywords, callerIotas, false));
+      return this.#invoke(init, args, keywords, callerIotas, true);
     } catch (e) {
       // A vat whose initialization did not finish is in no state to run:
       // it ends, and the error reaches the caller.
@@ -265,32 +277,11 @@ export class VatHandle {
   }
 
   /**
-   * Runs the vat: calls its run function, which it has once it is
-   * initialized.
-   *
-   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
-   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments, or `null` for none.
-   * @param {IotaFactory} [callerIotas] The factory of the calling vat's
-   *   identities, whose errors a call's errors become; by default, the
-   *   making vat's (a vat's controller further up its tree calls it too).
-   * @returns {?BaseFabricValue} The result, or `null` for `void`.
-   */
-  call(args, keywords, callerIotas = this.#callerIotas) {
-    if (this.#ending !== null) {
-      throw this.#endedError(callerIotas);
-    } else if (this.#main === null) {
-      throw FlanRuntimeError.ofProblem('VatNotInitialized', {});
-    }
-
-    return this.#invoke(this.#main, args, keywords, callerIotas, true);
-  }
-
-  /**
    * Initializes the vat for a host which runs it directly, as a tool runs a
-   * user's program: as {@link #init}, except that an error the
-   * initialization raises reaches the host as it is (see {@link
-   * #runFromHost}).
+   * user's program: as {@link #init}, except that the face, a run function
+   * (a top-level program's), is kept for {@link #runFromHost} rather than
+   * given, and an error the initialization raises reaches the host as it
+   * is (see {@link #runFromHost}).
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
@@ -321,13 +312,14 @@ export class VatHandle {
 
   /**
    * Runs the vat for a host which runs it directly, as a tool runs a user's
-   * program and prints what it gives: as {@link #call}, except that its
-   * result is the host's to print, whatever it is (not checked as data, the
-   * host being no vat), and an error the vat's program raises reaches the
-   * host as it is (not made again in a vat), so the host reports it as it
-   * reports any of its own program's errors. A vat which ends ends as with
-   * {@link #call} ({@link #exitStatusElseNull} giving the status of an
-   * `exit`), and the error which ended it reaches the host as it is too,
+   * program and prints what it gives: calls the face its initialization
+   * gave (see {@link #initFromHost}), whose result is the host's to print,
+   * whatever it is (not checked as data, the host being no vat), and an
+   * error the vat's program raises reaches the host as it is (not made
+   * again in a vat), so the host reports it as it reports any of its own
+   * program's errors. A vat which ends ends as a call into it through a
+   * forwarder would end it ({@link #exitStatusElseNull} giving the status
+   * of an `exit`), and the error which ended it reaches the host as it is too,
    * but for a failure of the engine, which reaches it as a runtime error of
    * the problem `EngineFailure`, the problem the vat ended with.
    *
@@ -340,11 +332,30 @@ export class VatHandle {
     if (this.#ending !== null) {
       throw this.#endedError(this.#callerIotas);
     } else if (this.#main === null) {
-      throw FlanRuntimeError.ofProblem('VatNotInitialized', {});
+      throw FlanInternalError.unexpectedState(
+        'a vat run by its host before its initialization');
     }
 
     return this.#invoke(
       this.#main, args, keywords, this.#callerIotas, false, true);
+  }
+
+  /**
+   * Gets the `vats` objects of this vat which have made its children: its
+   * own, if it has one, and each one which crossed into it (made again in
+   * it; see `VatSides`), as its grant or otherwise.
+   *
+   * @returns {ReadonlyArray<FabricVats>} The objects.
+   */
+  #allVats() {
+    if (this.#endedVats !== null) {
+      return this.#endedVats;
+    }
+
+    const extras = /** @type {Array<FabricVats>} */ (
+      this.#side.extras.filter((e) => e instanceof FabricVats));
+
+    return (this.#vats === null) ? extras : [this.#vats, ...extras];
   }
 
   /**
@@ -511,6 +522,9 @@ export class VatHandle {
       }
     }
 
+    // Its children stay listed, so the `vats` objects which made them are
+    // kept, though the vat lets go of the rest.
+    this.#endedVats = this.#allVats();
     this.#side.clear();
 
     // Nothing of the vat's program is needed any more.

@@ -60,7 +60,6 @@ pickles.fval:
 --
 
 pickles.flan:
-import { stdin, stdout } from cap:
 import { debug, fval1 } from core:dataFormats
 
 const one = fval1.read(stdin)
@@ -78,7 +77,7 @@ $ flan pickles.flan < pickles.fval
 "before"
 --
 stderr:
-pickles.flan:10:21-55: Cannot compare the values: nesting too deep: more than 512 levels.
+pickles.flan:9:21-55: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 

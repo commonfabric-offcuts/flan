@@ -3,9 +3,9 @@ Runtime library: `args`, `argv`, and `env`
 
 What the host of an evaluation makes available to it, beside its
 capabilities: the arguments handed to the evaluation itself, the raw
-arguments of the invocation, and the environment variables. The
-[import source](./imports.md#cap) `cap:` holds them, as `args`, `argv`, and
-`env`, and a program [imports](../flan/imports.md#imports) those it uses.
+arguments of the invocation, and the environment variables. A vat's
+[grant](./imports.md#the-grant) holds them, as `args`, `argv`, and `env`,
+and a program uses those it wants by name.
 `fvi` provides all three, in every mode, and the
 [`fvi` manual](../fvi/README.md#expressions) states what it puts there; so
 does `flan`, for the program it runs (see the

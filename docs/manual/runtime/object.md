@@ -3,10 +3,10 @@ Runtime library: `object`
 
 An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
 identity, and the object is whatever else it is besides. Some objects are
-built in, which a program imports: from [`cap:`](./imports.md#cap), the
-streams `stdout`, `stderr`, and `stdin`, the
-[file system](./file-system.md) where the context gives one, and the
-[terminal object](./terminal.md); from the [`core:` sources](./imports.md#core),
+built in, which a program is granted or imports: in its vat's
+[grant](./imports.md#the-grant), the streams `stdout`, `stderr`, and
+`stdin`, the [file system](./file-system.md) where the context gives one,
+and the [terminal object](./terminal.md); from the [`core:` sources](./imports.md#core),
 the [intrinsics object](./intrinsics.md), the [classes](./class.md), and the
 functions of [`core:tty`](./tty.md) and [`core:errors`](./errors.md). Others
 a program makes as it runs: a [function](./function.md) for each evaluation

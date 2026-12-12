@@ -129,21 +129,20 @@ it[@b]
 ## Programs in vats
 
 A program [`vats.make`](../runtime/vats.md) makes a vat of is initialized
-once, by `vat.init(...)`, and then run, by `vat.run(...)`. A program which
-declares a function `main` at its top level has its other top-level code
-run by `init`, and then `main` called with each run's arguments; if it
-declares a function `init` too, `vat.init(...)` calls that with its
-arguments, after the rest of the top-level code. A program which declares
-`main` has no `=>` result of its own. A
-[top-level program](#top-level-programs) runs as a
-[state machine](../runtime/vats.md#top-level-programs), giving its results
-one run at a time. Any other program's body runs on each run, which takes
-no arguments.
+once, by `vat.init(grant)`, which gives the vat's **face**, what the
+outside then calls. A program which declares a function `main` at its top
+level has its other top-level code run by `init`, and then `main` called
+with the grant, its result the face. A program which declares `main` has
+no `=>` result of its own. Any other program takes its grant through the
+names it uses free, and its result is the face. A
+[top-level program](#top-level-programs) takes its grant so too, and its
+face runs it as a [state machine](../runtime/vats.md#top-level-programs),
+giving its results one run at a time.
 
 ```
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let calls = 0\nfn main(x) { calls += 1; return [calls, x] }"))
-v.init()
-=> [v.run(@a), v.run(@b)]'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let calls = 0\nfn main() => fn (x) { calls += 1; return [calls, x] }"))
+const f = v.init()
+=> [f(@a), f(@b)]'
 [
   [
     1,

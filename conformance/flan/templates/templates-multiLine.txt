@@ -10,8 +10,6 @@
 #
 
 basic.flan:
-import { stdout } from cap:
-
 const name = "Dan"
 stdout.printStr(```
   Hello, ${name}!
@@ -33,8 +31,6 @@ last
 --
 
 dash.flan:
-import { stdout } from cap:
-
 stdout.printStr(```
     no final newline
     -```)

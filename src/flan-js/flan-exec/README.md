@@ -32,16 +32,19 @@ An `ImportSources` is an import resolution: what each source a program
 imports from resolves to, a record per source, with the intrinsics a
 program is prepared with (`core:intrinsics`) and the host's file opener,
 if any. It depends on no vat. `StandardImports.of()` makes the standard
-one from a host's facilities (print sinks, byte source, file opener, exit,
+one from a host's facilities (print sinks, byte source, file opener,
 terminal facility, `args`, `argv`, `env`), which `fvi` and `flan` both use.
 A `Vat` is handed only a resolution, with no default (`ImportSources.CORE`,
-the `core:` sources alone, is the least). It makes its own by adding to `cap:`
-what only it can make, the members which mint identities from its own
-sequence: `iota`, and `fileSystem` around the host's file opener (from
-`@this/std-builtins`' `BuiltIns.makeVatObjects()`); it has the
-`IotaFactory` that gives the `iota`s made in it their sequence numbers,
-and its global environment, which binds no names. A host whose `cap:` has
-`exit` catches its escape at the program's top: `Vat#exitStatusOf()` gives
+the `core:` sources alone, is the least), with the host's grant. It makes
+its own grant by adding what only it can make, the members which mint
+identities from its own sequence: `fileSystem` around the host's file
+opener, and `vats` around its vat maker (from `@this/std-builtins`'
+`BuiltIns.makeVatObjects()`); and its own intrinsics, whose `iota()` and
+`exit` are the vat's own. It has the `IotaFactory` that gives the `iota`s
+made in it their sequence numbers, and its global environment, which binds
+no names. A program takes the grant through the names it uses free (see
+`Vat#environmentFor()` and `VatMains`). A host catches the vat's exit's
+escape at the program's top: `Vat#exitStatusOf()` gives
 the status an escape by it carries, and `Vat#finish()` finishes it when the
 program ends.
 

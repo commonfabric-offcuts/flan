@@ -18,7 +18,6 @@ args
 --
 
 imported.flan:
-import { args } from cap:
 args
 --
 
@@ -46,11 +45,8 @@ $ fvi --no-read --write-format=compact 'args.type'
 # is not bound.
 #
 $ fvi --no-read --load-from=unimported.flan
+[]
 --
-stderr:
-unimported.flan:1:1-4: Unbound variable: `args`; import it with `import { args } from cap:`.
---
-exit 2
 
 $ fvi --no-read --load-from=imported.flan
 []
@@ -59,7 +55,7 @@ $ fvi --no-read --load-from=imported.flan
 $ fvi --no-read 'globals'
 --
 stderr:
-program:1:1-7: Unbound variable: `globals`; import `args`, `argv`, or `env` from `cap:`.
+program:1:1-7: Unbound variable: `globals`; use `args`, `argv`, or `env`, as the vat grants them.
 --
 exit 2
 
