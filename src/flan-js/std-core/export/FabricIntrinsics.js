@@ -27,8 +27,9 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * the second);
  * `pickle`, which a pickle with an expression in it parses to a call
  * of; `array` and `emptyArray`, which make arrays; and `record`, which makes
- * records. A Flan AST's `Intrinsics` node evaluates to it, and the import
- * source `core:intrinsics` holds it, as `intrinsics`.
+ * records. A Flan AST's `Intrinsics` node evaluates to it, and so does the
+ * universal prelude's `intrinsics`; the import source `core:intrinsics`
+ * holds the standard set, as `intrinsics`.
  *
  * The intrinsics are a parameter of evaluation, which whatever prepares a
  * program for evaluation gives (a vat, by default the standard set): the

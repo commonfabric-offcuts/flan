@@ -1,6 +1,6 @@
 #
-# The intrinsics object: an `object` of class `Intrinsics`, which
-# `core:intrinsics` holds as `intrinsics`, whose methods the comparison
+# The intrinsics object: an `object` of class `Intrinsics`, which every
+# program has as `intrinsics` (its vat's own), whose methods the comparison
 # operators and pickle literals with expressions in them are calls of.
 #
 # Style departure: lines of the program files run past 80 columns: each is a

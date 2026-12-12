@@ -19,9 +19,11 @@ import { FabricIntrinsics } from '@this/std-core';
  * (`<scheme>:<path>`). Every resolution has the `core:` sources
  * (`@this/std-builtins`' `CoreSources`), which hold only values that are
  * the same in every vat, `core:intrinsics` (and the naked `core:`'s
- * `intrinsics`) holding the resolution's intrinsics
+ * `intrinsics`) holding the standard set of intrinsics,
+ * `FabricIntrinsics.STANDARD`, whatever the resolution's intrinsics are
  * (`FabricIntrinsics.STANDARD` unless {@link #withIntrinsics} says
- * otherwise), which are also what a program's `Intrinsics` nodes are bound
+ * otherwise; a vat's own copy, in a vat), which are what a program's
+ * `Intrinsics` nodes, and its universal prelude's `intrinsics`, are bound
  * to. The other sources are what whatever makes the resolution gives, such
  * as a host's capabilities as `cap:`, but for the `sys:` sources, the
  * system Flan modules which programs import, which a vat adds (see
@@ -110,8 +112,9 @@ export class ImportSources {
   }
 
   /**
-   * @returns {FabricIntrinsics} The intrinsics: what `core:intrinsics`
-   * holds, and what a program's `Intrinsics` nodes are bound to.
+   * @returns {FabricIntrinsics} The intrinsics: what a program's
+   * `Intrinsics` nodes, and its universal prelude's `intrinsics`, are bound
+   * to (`core:intrinsics` holding the standard set, whatever these are).
    */
   get intrinsics() {
     return this.#intrinsics;
@@ -131,7 +134,7 @@ export class ImportSources {
 
     switch (scheme) {
       case CoreSources.SCHEME: {
-        return CoreSources.recordElseNull(path, this.#intrinsics);
+        return CoreSources.recordElseNull(path, FabricIntrinsics.STANDARD);
       }
 
       case ImportSources.SYS_SCHEME: {
@@ -213,9 +216,9 @@ export class ImportSources {
   }
 
   /**
-   * Makes a resolution like this one, with the given intrinsics: what
-   * `core:intrinsics` holds, and what a program's `Intrinsics` nodes are
-   * bound to.
+   * Makes a resolution like this one, with the given intrinsics: what a
+   * program's `Intrinsics` nodes, and its universal prelude's `intrinsics`,
+   * are bound to.
    *
    * @param {FabricIntrinsics} intrinsics The intrinsics.
    * @returns {ImportSources} The new resolution.

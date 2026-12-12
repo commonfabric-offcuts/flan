@@ -40,7 +40,7 @@ The `core:` sources, each a namespace:
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |
 | `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` |
-| `core:intrinsics`  | `intrinsics`: the [intrinsics](./intrinsics.md) the program is prepared with (a vat's own, in a vat), which the [universal prelude](#the-universal-prelude) imports for every program |
+| `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
 The naked scheme, `core:`, binds those namespaces, each under its name
 (`base`, `dataFormats`, `errors`, `implementation`, `tty`, and `intrinsics`), each the record its own
@@ -207,15 +207,18 @@ that a program converts and tests values (`x as Float`,
 `x instanceof Record`) and makes errors (`new Error(p)`) with no import; and
 the [intrinsics object](./intrinsics.md), as `intrinsics`, which in a vat is
 the vat's own, so that a program makes an `iota` with
-[`intrinsics.iota()`](./iota.md#making-one). It is as if the program began
-with:
+[`intrinsics.iota()`](./iota.md#making-one). For the classes, it is as if
+the program began with:
 
 ```
 import { Any, Value, Object, Array, Blob, Boolean, Float, Hash, Int,
   Message, Null, Pickle, Quant, Record, String, Symbol, Undefined, Error,
   Function } from core:base
-import { intrinsics } from core:intrinsics
 ```
+
+and `intrinsics` is bound beside them, with no import: no `core:` source
+holds a vat's own intrinsics (`core:intrinsics` holds the standard set,
+the same in every vat).
 
 much as a Java program has the classes of `java.lang` without importing
 them. The other classes (`OutputStream`, `Class`, `Iota`, and the rest) a

@@ -30,8 +30,10 @@ derived from the standard set with some methods replaced. Each vat has its
 own intrinsics object, made with the vat from the set it is given: the same
 methods, with an `iota` that makes the vat's own `iota`s. A program gets
 the ones it is prepared with as the value `intrinsics`, which the
-[universal prelude](./imports.md#the-universal-prelude) imports from the
-[import source](./imports.md) `core:intrinsics` for every program.
+[universal prelude](./imports.md#the-universal-prelude) binds for every
+program, directly, with no import. The [import source](./imports.md)
+`core:intrinsics` holds the standard set itself, as `intrinsics`, the same
+in every vat, which has no `iota()` to make.
 
 ## The value
 

@@ -134,7 +134,8 @@ its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
 
 The [intrinsics object](./intrinsics.md), which each vat has its own of, is
-what `core:intrinsics` holds, and what every program has as `intrinsics`.
+what every program has as `intrinsics`. (`core:intrinsics` holds the
+standard set, the same in every vat.)
 The comparison, arithmetic, and bitwise operators, messages, and the
 pickle, array, and record literals with expressions in them call its
 methods without any name being looked up (see

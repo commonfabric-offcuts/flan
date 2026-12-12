@@ -49,9 +49,8 @@ describe('UniversalPrelude', () => {
     expect(Object.isFrozen(UniversalPrelude.NAMES)).toBe(true);
   });
 
-  test('imports every class from `core:base`, and `intrinsics` from '
-    + '`core:intrinsics`, without a span', () => {
-    const [classes, intrinsics, ...rest] = UniversalPrelude.IMPORTS;
+  test('imports every class from `core:base`, without a span, and no `intrinsics`', () => {
+    const [classes, ...rest] = UniversalPrelude.IMPORTS;
 
     expect(rest).toStrictEqual([]);
     expect(classes).toBeInstanceOf(Import);
@@ -59,11 +58,6 @@ describe('UniversalPrelude', () => {
     expect(classes.span).toBeNull();
     expect(classes.bindings).toStrictEqual(
       UniversalPrelude.CLASS_NAMES.map((name) => ({ key: name, name })));
-    expect(intrinsics).toBeInstanceOf(Import);
-    expect(intrinsics.source).toBe('core:intrinsics');
-    expect(intrinsics.span).toBeNull();
-    expect(intrinsics.bindings).toStrictEqual(
-      [{ key: 'intrinsics', name: 'intrinsics' }]);
   });
 
   test.each`
@@ -81,17 +75,15 @@ describe('UniversalPrelude', () => {
   });
 
   describe('importsOfUsed()', () => {
-    test('imports the used names, in the prelude\'s order, by source', () => {
-      const [classes, intrinsics, ...rest] = UniversalPrelude.importsOfUsed(
+    test('imports the used classes, in the prelude\'s order', () => {
+      const [classes, ...rest] = UniversalPrelude.importsOfUsed(
         ['x', 'intrinsics', 'String', 'Int', 'OutputStream'], new Set());
 
+      // Not `intrinsics`, which is no import.
       expect(rest).toStrictEqual([]);
       expect(classes.source).toBe('core:base');
       expect(classes.bindings).toStrictEqual([
         { key: 'Int', name: 'Int' }, { key: 'String', name: 'String' }]);
-      expect(intrinsics.source).toBe('core:intrinsics');
-      expect(intrinsics.bindings).toStrictEqual(
-        [{ key: 'intrinsics', name: 'intrinsics' }]);
     });
 
     test('leaves out a name already declared', () => {

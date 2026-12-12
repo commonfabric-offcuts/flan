@@ -6,8 +6,8 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
   Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
-  StaticRef, Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet,
-  VoidWrangler
+  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude, VarDef,
+  VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -440,7 +440,8 @@ export class LanguageParser extends LanguageValueParser {
    * program has without writing them (a command-line program's), declared
    * at its top before anything it writes, as its own imports are: so the
    * program may not declare their names again, and may refer to their
-   * namespaces' bindings (see {@link #importsWithRefs}).
+   * namespaces' bindings (see {@link #importsWithRefs}). So is the universal
+   * prelude's `intrinsics`, which is no import (see `UniversalPrelude`).
    *
    * @param {ReadonlyArray<string>} [boundInside] The names the program binds
    *   inside its imports' scope, around its statements, which an import may
@@ -451,6 +452,8 @@ export class LanguageParser extends LanguageValueParser {
   openImports(boundInside = [], prelude = []) {
     this.#importsOpen = true;
     this.#boundInside = boundInside;
+    this.#preludeDeclared.push(
+      [UniversalPrelude.INTRINSICS_NAME, LanguageParser.#IMPORT_DECLARATION]);
 
     for (const node of prelude) {
       if (node.namespace === null) {

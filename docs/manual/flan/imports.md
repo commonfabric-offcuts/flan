@@ -60,8 +60,7 @@ prepares the program (see [import sources](../runtime/imports.md)): `fvi`
 and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
 `core:errors`, `core:implementation`, `core:tty`, `core:intrinsics`, and
 `core:` itself, which hold only values
-that are the same everywhere (but for `core:intrinsics`, whose intrinsics are
-the vat's own); and `cap:`, the program's capabilities
+that are the same everywhere; and `cap:`, the program's capabilities
 (`stdout`, `stdin`, `fileSystem`, and the like). An import of a source the
 context does not offer, or of a name its source does not bind, is an error
 when the program is prepared, before any of it is evaluated. Every program
