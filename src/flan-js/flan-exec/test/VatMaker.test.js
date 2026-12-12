@@ -1,12 +1,10 @@
 import {
-  FabricArray, FabricInt, FabricIota, FabricRecord, FabricString, IotaFactory
+  FabricArray, FabricInt, FabricRecord, FabricString, IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
-import {
-  FabricBreaker, FabricForwarder, FabricVat, FabricVats
-} from '@this/std-core';
+import { FabricForwarder, FabricVat, FabricVats } from '@this/std-core';
 
 /**
  * Makes a vat of a program's text, with the given grant, as `vats.make()`
@@ -166,10 +164,8 @@ describe('VatMaker', () => {
   });
 
   test('gives the cause no stack for an ending by `exit`', () => {
-    const exit = FabricBreaker.makeExit(new FabricIota(-15n, 'exit'));
     const { handle } = make(
-      'import { exit } from cap:\nfn f() => exit.break(2)\nfn main() => f()',
-      new FabricRecord([['exit', exit]]));
+      'fn f() => intrinsics.exit.break(2)\nfn main() => f()', null);
 
     const cause = errorOf(() => handle.call([], null)).value.cause;
 
@@ -190,10 +186,7 @@ describe('VatMaker', () => {
   });
 
   test('ends the vat on its `exit`, and not the making one', () => {
-    const exit = FabricBreaker.makeExit(new FabricIota(-15n, 'exit'));
-    const { handle } = make(
-      'import { exit } from cap:\nfn main() => exit.break(2)',
-      new FabricRecord([['exit', exit]]));
+    const { handle } = make('fn main() => intrinsics.exit.break(2)', null);
 
     expect(problemOf(() => handle.call([], null)))
       .toBe('core.problem.VatEnded@1');
@@ -314,8 +307,7 @@ describe('ending a vat', () => {
   });
 
   test('the end reason is the problem which ended the vat', () => {
-    const exits = make('import { exit } from cap:\nfn main() => exit.break(3)',
-      new FabricRecord([['exit', FabricBreaker.makeExit(new FabricIota(-9n))]]));
+    const exits = make('fn main() => intrinsics.exit.break(3)', null);
 
     problemOf(() => exits.handle.call([], null));
     expect(exits.handle.ended).toBe(true);
@@ -423,7 +415,7 @@ describe('ending a vat', () => {
 describe('a vat\'s children', () => {
   /**
    * Makes a vat, through a `vats` object, whose program makes two vats of
-   * its own (the second of which can `exit`), and initializes it, so that
+   * its own (the second of which exits), and initializes it, so that
    * its top level has run.
    *
    * @returns {{ vats: FabricVats, made: FabricVat }} The `vats` object, and
@@ -432,21 +424,17 @@ describe('a vat\'s children', () => {
   const makeParent = () => {
     const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
     const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
-    const text = 'import { vats, exit } from cap:\n'
+    const text = 'import { vats } from cap:\n'
       + 'import dataFormats from core:dataFormats\n'
       + 'const a = vats.make(dataFormats.flanCode.parse("fn main(x) => x * 10"))\n'
       + 'const b = vats.make(dataFormats.flanCode.parse('
-      + '"import { exit } from cap:\\nfn main(s) => exit.break(s)"), '
-      + 'cap: { exit: exit })\n'
+      + '"fn main(s) => intrinsics.exit.break(s)"))\n'
       + 'a.init()\n'
       + 'b.init()\n'
       + 'fn main() => 1';
     const made = /** @type {FabricVat} */ (vats._model_make(
       FlanParser.parseProgram(text),
-      new Map([['cap', new FabricRecord([
-        ['vats', vats],
-        ['exit', FabricBreaker.makeExit(new FabricIota(-15n, 'exit'))]
-      ])]])));
+      new Map([['cap', new FabricRecord([['vats', vats]])]])));
 
     made._model_init();
 

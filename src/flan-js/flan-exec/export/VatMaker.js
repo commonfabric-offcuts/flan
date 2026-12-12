@@ -2,8 +2,7 @@ import { FabricRecord, IotaFactory } from '@this/data-model';
 import { FlanAstError, FlanRuntimeError } from '@this/error';
 import { FlanAst, FreeVariables, Program, VarRef } from '@this/flan-ast';
 import { VatMains } from '@this/flan-parse';
-import { BuiltIns } from '@this/std-builtins';
-import { FabricBreaker, FabricFileSystem, FabricVats } from '@this/std-core';
+import { FabricFileSystem, FabricVats } from '@this/std-core';
 
 import { VatHandle } from '#p/VatHandle';
 import { VatSides } from '#p/VatSides';
@@ -140,14 +139,6 @@ export class VatMaker {
         fileOpener = value.opener;
       } else if ((value instanceof FabricVats) && (name === FabricVats.NAME)) {
         vatMaker = /** @type {VatMaker} */ (value.maker);
-      } else if ((value instanceof FabricBreaker) && value.isExit) {
-        // A new exit breaker, which ends the new vat. Only it: the host
-        // objects made alongside it (a terminal object, which is always
-        // made) are not granted.
-        const exit = BuiltIns.makeHostObjects({ exit: true })
-          .get(FabricBreaker.EXIT_NAME);
-
-        entries.push([name, /** @type {BaseFabricValue} */ (exit)]);
       } else {
         entries.push([name, VatSides.cross(value, from, to)]);
       }

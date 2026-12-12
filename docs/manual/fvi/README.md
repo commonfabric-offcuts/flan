@@ -515,15 +515,17 @@ the namespaces `base`, `dataFormats`, `errors`, `implementation`, and `tty`
 (so `dataFormats.json`). A prelude's imports
 are the first of the program's, and their names are declared as any
 import's are, so the program may not declare them again. A program loaded
-with `--load-from` has only the universal prelude.
+with `--load-from` has only the universal prelude. Either way, as a
+top-level program, it has `exit`, its vat's
+[exit breaker](../runtime/breaker.md#exit-in-a-top-level-program), if it
+uses the name without binding it.
 
 The program [imports](../flan/imports.md#imports), before its other
 statements, what else it uses, from every
 [import source](../runtime/imports.md) `fvi` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (the streams `stdin`,
 `stdout`, and `stderr`, the
-[file system](../runtime/file-system.md) `fileSystem`, the
-[exit breaker](../runtime/breaker.md#the-exit-breaker) `exit`, and the
+[file system](../runtime/file-system.md) `fileSystem`, and the
 [terminal object](../runtime/terminal.md) `terminal`, which reaches the
 controlling terminal) and the run's [`args`, `argv`, and
 `env`](../runtime/args.md): `env` is a record of the environment variables,
@@ -995,8 +997,9 @@ it was:
 * `2`: A usage error: something about the command line.
 
 The program itself may end the run early, with any status from 0 to 255,
-by calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0; see
-the [exit breaker](../runtime/breaker.md#the-exit-breaker)). The run ends at
+by calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0;
+`exit` is `intrinsics.exit`, the
+[exit breaker](../runtime/breaker.md#the-exit-breaker)). The run ends at
 once: the results written before stay written, and nothing more is read.
 Since the program chooses the status, `1` and `2` from it mean whatever the
 program means by them, as the program likes; no message is written for it.

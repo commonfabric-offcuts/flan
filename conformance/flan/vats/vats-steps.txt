@@ -130,9 +130,10 @@ $ flan --eval "$(cat errors.flan)"
 ]
 --
 
-# `exit` in the program ends its vat, as for any vat.
+# `exit` in the program ends its vat, as for any vat: in the top-level
+# form, `exit` is the vat's own exit breaker, `intrinsics.exit`.
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3); 5", form: @topLevel, item: @it, prelude: "import { exit } from cap:"), cap: { exit: exit }); v.init(); => [v.run(1), try { => v.run() } catch (e) { => [e.problem, v.endReason] }]'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3); 5", form: @topLevel, item: @it)); v.init(); => [v.run(1), try { => v.run() } catch (e) { => [e.problem, v.endReason] }]'
 [
   1,
   [

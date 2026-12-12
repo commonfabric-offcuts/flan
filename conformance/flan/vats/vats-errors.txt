@@ -117,8 +117,7 @@ $ flan --eval "$(cat engine.flan)"
 
 exit.flan:
 const v = vats.make(
-  dataFormats.flanCode.parse("import { exit } from cap:\nfn main(s) => exit.break(s)"),
-  cap: { exit: exit })
+  dataFormats.flanCode.parse("fn main(s) => intrinsics.exit.break(s)"))
 v.init()
 const first  = try { => v.run(3) } catch (e) { => e.cause.problem }
 const second = try { => v.run(1) } catch (e) { => errors.messageOf(e) }

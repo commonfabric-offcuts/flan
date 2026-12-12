@@ -74,7 +74,7 @@ The program runs once, binding only what it
 nothing, and there is no `it`), the prelude's imports included, from every
 [import source](../runtime/imports.md) `flan` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (its streams, `fileSystem`,
-`exit`, `terminal`, and `vats`) and the run's
+`terminal`, and `vats`) and the run's
 [`args`, `argv`, and `env`](../runtime/args.md):
 
 * `args` is the arguments after the program, each a `string`.
@@ -130,16 +130,17 @@ The program reaches the controlling terminal through `terminal`, the
 (`terminal.isPresent`), and its background color
 (`terminal.queryBackground()`).
 
-The program ends early with `exit`, the
-[exit breaker](../runtime/breaker.md#the-exit-breaker), which `flan` binds
-always: <code>exit.break(<i>status</i>)</code> ends the program at once,
-wherever it is called (inside functions, loops, and blocks), and `flan` exits
-with that status, an `int` from 0 to 255; `exit.break()` is status 0. What the
-program wrote before stays written, its open files are closed, and with
-`--eval` no value is printed.
+The program ends early with `intrinsics.exit`, its vat's
+[exit breaker](../runtime/breaker.md#the-exit-breaker):
+<code>intrinsics.exit.break(<i>status</i>)</code> ends the program at once,
+wherever it is called (inside functions, loops, and blocks), and `flan`
+exits with that status, an `int` from 0 to 255; `intrinsics.exit.break()`
+is status 0. What the program wrote before stays written, its open files
+are closed, and with `--eval` no value is printed. (A `flan` program is a
+plain program, so the bare name `exit` is not bound in it.)
 
 ```
-$ flan --eval 'stdout.printStr("partial\n"); exit.break(3); stdout.printStr("never\n")'; echo "status $?"
+$ flan --eval 'stdout.printStr("partial\n"); intrinsics.exit.break(3); stdout.printStr("never\n")'; echo "status $?"
 partial
 status 3
 ```
@@ -184,7 +185,8 @@ The exit status is `0` when the program runs to its end; `1` when the program
 cannot be read or does not parse (or, given as an AST, is not one), uses a
 variable that is not bound, or fails
 as it runs; `2` for a usage error (an unknown or malformed option, or no
-program); and whatever the program gives <code>exit.break(<i>status</i>)</code>,
+program); and whatever the program gives
+<code>intrinsics.exit.break(<i>status</i>)</code>,
 which ends it early (0 to 255, so a program may use `1` and `2` too, as it
 likes).
 

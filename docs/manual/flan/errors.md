@@ -770,8 +770,9 @@ unbound variable:
   `stdout`, `args`, and the vat's other capabilities and run inputs, and
   `core:intrinsics` for `intrinsics`); for `core`, ``; import what is used
   from a `core:` source, such as `import { json } from core:dataFormats` ``;
-  for `globals`, ``; import `args`, `argv`, or `env` from `cap:` ``; and for
-  `iota`, ``; make an `iota` with `intrinsics.iota()` ``.
+  for `globals`, ``; import `args`, `argv`, or `env` from `cap:` ``; for
+  `iota`, ``; make an `iota` with `intrinsics.iota()` ``; and for `exit`,
+  ``; use the vat's own, `intrinsics.exit` ``.
   Its problem is `core.problem.UnboundVariable@1 { reference :: String,
   span? :: Record }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the
@@ -2204,10 +2205,10 @@ import it with `import { <name> } from <source>` `` (`cap:` for `stdout`,
 `args`, and the vat's other capabilities and run inputs, and `core:intrinsics`
 for `intrinsics`); for `core`, ``; import what is used from a `core:` source,
 such as `import { json } from core:dataFormats` ``; for `globals`, ``; import
-`args`, `argv`, or `env` from `cap:` ``; and for `iota`, ``; make an `iota` with
-`intrinsics.iota()` ``. _span_, present where
-[`vats.make()`](../runtime/vats.md#methods) raises it, is the variable's span in
-the program the vat is made of.
+`args`, `argv`, or `env` from `cap:` ``; for `iota`, ``; make an `iota` with
+`intrinsics.iota()` ``; and for `exit`, ``; use the vat's own, `intrinsics.exit`
+``. _span_, present where [`vats.make()`](../runtime/vats.md#methods) raises it,
+is the variable's span in the program the vat is made of.
 
 #### UnpairedSurrogateNotPrintable
 

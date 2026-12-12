@@ -1,4 +1,6 @@
-import { FabricClass, FabricInt, FabricObject } from '@this/data-model';
+import {
+  FabricClass, FabricInt, FabricObject, IotaFactory
+} from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -43,11 +45,12 @@ class BreakSignal {
  * which made it has finished, a call of `break` is a runtime error. Each
  * breaker is new, with the next `iota` of its vat.
  *
- * The **exit breaker** of a vat which has one (the built-in object `exit`,
- * see `BuiltIns`) is made by {@link FabricBreaker.makeExit} instead: the
- * context which runs a program catches its escape at the program's top
- * ({@link #exitStatusOf}), and ends the run with the status it is given,
- * which its `break` checks is an `int` from 0 to 255.
+ * The **exit breaker** of a vat (the built-in object `exit`, which each vat
+ * has its own of, in its intrinsics: `intrinsics.exit`) is made by
+ * {@link FabricBreaker.makeExit} instead: the context which runs a program
+ * catches its escape at the program's top ({@link #exitStatusOf}), and ends
+ * the run with the status it is given, which its `break` checks is an `int`
+ * from 0 to 255.
  */
 export class FabricBreaker extends FabricObject {
   /** @type {boolean} Whether the block which made this is unfinished. */
@@ -184,6 +187,13 @@ export class FabricBreaker extends FabricObject {
   /** @type {string} The name a vat's exit breaker is bound to. */
   static EXIT_NAME = 'exit';
 
+  /**
+   * @type {bigint} The sequence number of a vat's exit breaker's `iota`: its
+   * place among the built-in objects (see `BuiltIns`), the same in every
+   * vat, each vat's breaker its own.
+   */
+  static EXIT_SEQUENCE = -15n;
+
   /** @type {bigint} The largest exit status. */
   static MAX_EXIT_STATUS = 255n;
 
@@ -198,6 +208,17 @@ export class FabricBreaker extends FabricObject {
    */
   static makeExit(iota) {
     return new FabricBreaker(iota, FabricBreaker.EXIT_NAME, true);
+  }
+
+  /**
+   * Makes a vat's own exit breaker, with the `iota` of its place among the
+   * built-in objects ({@link FabricBreaker.EXIT_SEQUENCE}).
+   *
+   * @returns {FabricBreaker} The breaker.
+   */
+  static makeVatExit() {
+    return FabricBreaker.makeExit(IotaFactory.builtIn(
+      FabricBreaker.EXIT_SEQUENCE, FabricBreaker.EXIT_NAME));
   }
 
   /**

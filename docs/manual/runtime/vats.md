@@ -177,15 +177,14 @@ v.end()
 ## What a vat is granted
 
 The record `cap` gives what the new vat's `cap:` holds, from what the
-making program holds, each under the name given. `exit`, `fileSystem`,
-and `vats`, under those names, are of the vat's own making: an exit
-breaker, under any name, is a new `exit` which ends the new vat (not the
-making one); a
-`fileSystem` which opens files with the same host facility, the streams
-it opens being the new vat's objects; and a `vats` which makes vats, its
-children. Everything else crosses into the new vat as values cross
-between vats ([below](#what-crosses)): data as it is, and an object as a
-forwarder.
+making program holds, each under the name given. `fileSystem` and `vats`,
+under those names, are of the vat's own making: a `fileSystem` which opens
+files with the same host facility, the streams it opens being the new
+vat's objects; and a `vats` which makes vats, its children. Everything
+else crosses into the new vat as values cross between vats
+([below](#what-crosses)): data as it is, and an object as a forwarder. A
+vat's exit breaker is not granted: every vat has its own, in its
+intrinsics, `intrinsics.exit`, which ends that vat.
 
 ## What crosses
 

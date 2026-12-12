@@ -47,8 +47,7 @@ $ flan --eval "$(cat end.flan)"
 
 reasons.flan:
 const exits = vats.make(
-  dataFormats.flanCode.parse("import { exit } from cap:\nfn main(s) => exit.break(s)"),
-  cap: { exit: exit })
+  dataFormats.flanCode.parse("fn main(s) => intrinsics.exit.break(s)"))
 exits.init()
 const limit  = vats.make(dataFormats.flanCode.parse("fn main() => 1 << 600000"))
 limit.init()

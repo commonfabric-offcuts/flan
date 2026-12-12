@@ -204,7 +204,7 @@ exitArg.flan:
 const v = vats.make(dataFormats.flanCode.parse("fn main(x) { x.break(7) }"))
 v.init()
 stdout.printStr("before\n")
-v.run(exit)
+v.run(intrinsics.exit)
 stdout.printStr("never\n")
 --
 
@@ -298,7 +298,7 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn (
 --
 
 exitInCall.flan:
-const v = vats.make(dataFormats.flanCode.parse("import { exit } from cap:\nfn main() => fn () => exit.break(4)"), cap: { exit: exit })
+const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => intrinsics.exit.break(4)"))
 v.init()
 const f = v.run()
 const m = try { => f() } catch (e) { => errors.messageOf(e) }

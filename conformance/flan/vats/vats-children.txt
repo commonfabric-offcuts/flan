@@ -10,9 +10,9 @@
 #
 
 tree.flan:
-const parentText = "import { vats, exit } from cap:\nimport dataFormats from core:dataFormats\nconst times = vats.make(dataFormats.flanCode.parse(\"fn main(x) => x * 10\"))\nconst exits = vats.make(dataFormats.flanCode.parse(\"import { exit } from cap:\\nfn main(s) => exit.break(s)\"), cap: { exit: exit })\ntimes.init()\nexits.init()\nfn main() => @ok"
+const parentText = "import { vats } from cap:\nimport dataFormats from core:dataFormats\nconst times = vats.make(dataFormats.flanCode.parse(\"fn main(x) => x * 10\"))\nconst exits = vats.make(dataFormats.flanCode.parse(\"fn main(s) => intrinsics.exit.break(s)\"))\ntimes.init()\nexits.init()\nfn main() => @ok"
 const parent = vats.make(dataFormats.flanCode.parse(parentText),
-  cap: { vats: vats, exit: exit })
+  cap: { vats: vats })
 parent.init()
 parent.run()
 --

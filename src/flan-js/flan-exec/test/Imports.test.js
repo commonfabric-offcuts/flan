@@ -246,12 +246,12 @@ describe('ImportSources', () => {
 describe('a vat\'s `cap:`', () => {
   test('holds the built-in objects it has', () => {
     const { sink } = collector();
-    const vat      = new Vat(StandardImports.of({ stdout: sink, exit: true }));
+    const vat      = new Vat(StandardImports.of({ stdout: sink }));
     const cap      = /** @type {FabricRecord} */ (vat.importSources
       .recordElseNull(Vat.CAP_SOURCE));
 
-    expect([...cap.keys()].sort()).toStrictEqual(
-      ['exit', 'stdout', 'terminal']);
+    // Not `exit`, which is the vat's own, in its intrinsics.
+    expect([...cap.keys()].sort()).toStrictEqual(['stdout', 'terminal']);
     expect(cap.getElseNull('stdout')).toBe(vat.capabilityElseNull('stdout'));
   });
 

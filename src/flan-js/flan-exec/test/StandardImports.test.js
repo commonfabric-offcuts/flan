@@ -5,8 +5,7 @@ import {
 import { FlanArgError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import {
-  FabricBreaker, FabricInputStream, FabricIntrinsics, FabricOutputStream,
-  FabricTerminal
+  FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal
 } from '@this/std-core';
 
 /** A print sink which prints nothing. */
@@ -64,13 +63,13 @@ describe('StandardImports.of()', () => {
   test('holds the host-made objects it is given facilities for', () => {
     const sources = StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
-      exit: true, fileSystem: NO_FILES
+      fileSystem: NO_FILES
     });
 
     expect(capMember(sources, 'stdout')).toBeInstanceOf(FabricOutputStream);
     expect(capMember(sources, 'stderr')).toBeInstanceOf(FabricOutputStream);
     expect(capMember(sources, 'stdin')).toBeInstanceOf(FabricInputStream);
-    expect(capMember(sources, 'exit')).toBeInstanceOf(FabricBreaker);
+    expect(capMember(sources, 'exit')).toBeNull();
     expect(capMember(sources, 'fileSystem')).toBeNull();
     expect(sources.fileOpener).toBe(NO_FILES);
   });
@@ -160,7 +159,7 @@ describe('StandardImports.of()', () => {
     ${'a bad print sink'}        | ${{ stdout: {} }}
     ${'a bad byte source'}       | ${{ stdin: {} }}
     ${'a bad terminal facility'} | ${{ terminal: {} }}
-    ${'exit not a boolean'}      | ${{ exit: 1 }}
+    ${'exit, which is no option'} | ${{ exit: true }}
     ${'a bad file opener'}       | ${{ fileSystem: {} }}
     ${'intrinsics not so'}       | ${{ intrinsics: {} }}
     ${'argv not an array'}       | ${{ argv: 'fvi' }}

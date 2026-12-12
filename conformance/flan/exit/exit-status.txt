@@ -1,7 +1,8 @@
 #
-# `exit`, the exit breaker `flan` and `fvi` bind: `exit.break(<status>)`
-# ends the whole program at once, from wherever it is called, and the run
-# ends with that status, an `int` from 0 to 255; `exit.break()` is status 0.
+# The exit breaker, each vat's own, which a program reaches as
+# `intrinsics.exit`: `intrinsics.exit.break(<status>)` ends the whole
+# program at once, from wherever it is called, and the run ends with that
+# status, an `int` from 0 to 255; `intrinsics.exit.break()` is status 0.
 # What was written before stays written.
 #
 
@@ -9,7 +10,20 @@ four.fval:
 1 2 3 4
 --
 
-$ flan --eval 'import { Breaker } from core:base; [exit.type, exit.class == Breaker, exit.iota.sequence]'
+early.flan:
+it == 3 ? exit.break(6) : it
+--
+
+plain.flan:
+exit.break(1)
+--
+
+imported.flan:
+import { exit } from cap:
+1
+--
+
+$ flan --eval 'import { Breaker } from core:base; [intrinsics.exit.type, intrinsics.exit.class == Breaker, intrinsics.exit.iota.sequence]'
 [
   @object,
   true,
@@ -17,23 +31,23 @@ $ flan --eval 'import { Breaker } from core:base; [exit.type, exit.class == Brea
 ]
 --
 
-$ flan --eval 'stdout.printStr("before\n"); exit.break(); stdout.printStr("after\n")'
+$ flan --eval 'stdout.printStr("before\n"); intrinsics.exit.break(); stdout.printStr("after\n")'
 before
 --
 
-$ flan --eval 'exit.break(0)'
+$ flan --eval 'intrinsics.exit.break(0)'
 --
 
-$ flan --eval 'stdout.printStr("before\n"); exit.break(1)'
+$ flan --eval 'stdout.printStr("before\n"); intrinsics.exit.break(1)'
 before
 --
 exit 1
 
-$ flan --eval 'exit.break(2)'
+$ flan --eval 'intrinsics.exit.break(2)'
 --
 exit 2
 
-$ flan --eval 'exit.break(255)'
+$ flan --eval 'intrinsics.exit.break(255)'
 --
 exit 255
 
@@ -41,7 +55,7 @@ exit 255
 # With `--eval`, a program which exits prints no value.
 #
 
-$ flan --eval '{ exit.break(3); => 1 }'
+$ flan --eval '{ intrinsics.exit.break(3); => 1 }'
 --
 exit 3
 
@@ -50,13 +64,13 @@ exit 3
 # inside a `while`, inside a named block.
 #
 
-$ flan --eval 'import { debug } from core:dataFormats; fn check(n) { if (n == 2) { exit.break(7) }; return n }; block k { let i = 0; while (true) { debug.write(stdout, check(i)); i = i + 1 }; break k }'
+$ flan --eval 'import { debug } from core:dataFormats; fn check(n) { if (n == 2) { intrinsics.exit.break(7) }; return n }; block k { let i = 0; while (true) { debug.write(stdout, check(i)); i = i + 1 }; break k }'
 0
 1
 --
 exit 7
 
-$ flan --eval 'const e = exit; fn f() => e.break(4); [1, 2].length; f()'
+$ flan --eval 'const e = intrinsics.exit; fn f() => e.break(4); [1, 2].length; f()'
 --
 exit 4
 
@@ -65,36 +79,38 @@ exit 4
 # the argument, and ends nothing by itself.
 #
 
-$ flan --eval 'exit.break(256)'
+$ flan --eval 'intrinsics.exit.break(256)'
 --
 stderr:
-program:1:12-14: Argument 1 of `.break()` must be from 0 to 255; got `256`.
+program:1:23-25: Argument 1 of `.break()` must be from 0 to 255; got `256`.
 --
 exit 1
 
-$ flan --eval 'exit.break(-1)'
+$ flan --eval 'intrinsics.exit.break(-1)'
 --
 stderr:
-program:1:12-13: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
+program:1:23-24: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
 --
 exit 1
 
-$ flan --eval 'exit.break("x")'
+$ flan --eval 'intrinsics.exit.break("x")'
 --
 stderr:
-program:1:12-14: Argument 1 of `.break()` must be a value of type `int`; got `string`.
+program:1:23-25: Argument 1 of `.break()` must be a value of type `int`; got `string`.
 --
 exit 1
 
-$ flan --eval 'exit.break(1.0)'
+$ flan --eval 'intrinsics.exit.break(1.0)'
 --
 stderr:
-program:1:12-14: Argument 1 of `.break()` must be a value of type `int`; got `float`.
+program:1:23-25: Argument 1 of `.break()` must be a value of type `int`; got `float`.
 --
 exit 1
 
 #
-# `fvi` binds `exit` too: a call stops the whole run, after the results
+# A top-level program, as `fvi` runs one, has `exit` too, the same breaker:
+# a program which uses the name without binding it gets it from the
+# top-level form's prelude. A call stops the whole run, after the results
 # already written, and reads nothing more.
 #
 
@@ -106,3 +122,60 @@ exit 5
 
 $ fvi --no-read 'exit.break()'
 --
+
+$ fvi --write-format=compact --load-from=early.flan < four.fval
+1
+2
+--
+exit 6
+
+$ fvi --no-read --write-format=compact '[exit :==: intrinsics.exit, exit.iota.sequence]'
+[true,-15]
+--
+
+#
+# A program may bind the name itself; then it is the program's.
+#
+
+$ fvi --no-read 'const exit = 3; exit + 1'
+4
+--
+
+$ fvi --no-read 'fn f(exit) => exit; f(2)'
+2
+--
+
+#
+# A plain program (all `flan` runs) has no `exit` of its own: it uses
+# `intrinsics.exit`, and the error for the bare name says so. No source
+# binds it: `cap:` does not hold it.
+#
+
+$ flan plain.flan
+--
+stderr:
+plain.flan:1:1-4: Unbound variable: `exit`; use the vat's own, `intrinsics.exit`.
+--
+exit 1
+
+$ flan --eval 'exit'
+--
+stderr:
+program:1:1-4: Unbound variable: `exit`; use the vat's own, `intrinsics.exit`.
+--
+exit 1
+
+$ flan imported.flan
+--
+stderr:
+imported.flan:1:1-25: Cannot import `exit` from `cap:`: it has no `exit`.
+--
+exit 1
+
+$ fvi --no-read --load-from=imported.flan
+--
+stderr:
+imported.flan:1:1-25: Cannot import `exit` from `cap:`: it has no `exit`.
+--
+exit 2
+

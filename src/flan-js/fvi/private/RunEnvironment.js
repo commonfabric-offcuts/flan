@@ -86,9 +86,9 @@ export class RunEnvironment {
 
   /**
    * Makes the import resolution of the run's own vat, the standard one
-   * (`StandardImports`), with an exit breaker, from which the run makes its
-   * vat, and grants the program's vat what it holds (and a program given on
-   * the command line its prelude). The vat's streams print through the run's
+   * (`StandardImports`), from which the run makes its vat, and grants the
+   * program's vat what it holds (and a program given on the command line
+   * its prelude). The vat's streams print through the run's
    * output, which does not exist until the output is open, so their print
    * sinks reach it through `outputOf`, which is not called until something is
    * printed.
@@ -141,7 +141,6 @@ export class RunEnvironment {
       stderr:     sinkFor(2),
       stdin:      grants.stdin ?? null,
       fileSystem: grants.fileSystem ?? null,
-      exit:       true,
       terminal:   io.terminal ?? null,
       ...(runArgs ?? {})
     });

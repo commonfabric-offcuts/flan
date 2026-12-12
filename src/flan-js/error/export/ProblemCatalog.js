@@ -151,7 +151,6 @@ export class ProblemCatalog {
       case 'args':
       case 'argv':
       case 'env':
-      case 'exit':
       case 'fileSystem':
       case 'stderr':
       case 'stdin':
@@ -166,6 +165,10 @@ export class ProblemCatalog {
 
       case 'iota': {
         return '; make an `iota` with `intrinsics.iota()`';
+      }
+
+      case 'exit': {
+        return '; use the vat\'s own, `intrinsics.exit`';
       }
 
       case 'core': {

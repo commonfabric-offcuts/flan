@@ -188,13 +188,14 @@ identities** from the vat's own sequence of `iota`s. Those are
 `fileSystem`, whose opened streams take numbers from the vat's sequence
 (`[intrinsics.iota(), an opened stream, intrinsics.iota()]` are numbered
 0, 1, 2), and `vats`. (`intrinsics.iota()` mints from the sequence of the
-vat whose intrinsics it is called on, the vat's own copy, outside `cap:`.)
-The
+vat whose intrinsics it is called on, the vat's own copy, outside `cap:`;
+and the vat's exit breaker, `intrinsics.exit`, is its own too, made with
+it, `FabricBreaker.makeVatExit()`.) The
 rule: **an identity-minting capability is a host facility plus a vat-made
 wrapper.** The host's resolution carries the facility (for `fileSystem`,
 the file opener, `ImportSources#withFileOpener()`), the capability to act
 on the world; the vat wraps it, supplying the identities. Everything else
-in `cap:` (the streams, `exit`, `terminal`, `args`, `argv`, `env`) has a
+in `cap:` (the streams, `terminal`, `args`, `argv`, `env`) has a
 fixed negative sequence number or none, so it depends on no vat, and one
 host resolution can serve any number of vats, each with its own sequence.
 A host's `cap:` cannot hold `fileSystem` or `vats` itself. A vat has no
@@ -217,6 +218,14 @@ own imports do not declare (`UniversalPrelude.importsOfUsed()`), and makes
 a declaration at the program's top of a name an import binds, the program's
 own or the universal prelude's, "declared twice", as the parser does for
 text; nothing is renamed or hidden.
+
+The top-level form's `exit` is no import: `FlanParser.parseTopLevelProgram()`
+puts a span-less `const exit = intrinsics.exit` first in the body of a
+top-level program which refers to `exit` free and imports no `exit`, so
+that the name is the vat's own exit breaker in whichever vat runs it, with
+no source of per-vat members (`core:` stays pure) and no change to the
+top-level form's function or its runner. A program which declares `exit`
+itself refers to its own, and gets nothing added.
 
 The command-line prelude (the imports a program given on a command line
 has without writing them, after the universal prelude's) is imports of the
@@ -286,7 +295,8 @@ changes no existing number or case:
 * Then the built-in classes, shared by every vat: `Any` (`-6`), `Class`
   (`-7`), `Function` (`-8`), `OutputStream` (`-9`), `InputStream` (`-10`),
   `Intrinsics` (`-11`), `Breaker` (`-12`), `FileSystem` (`-13`).
-* Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
+* Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`, each
+  vat's own exit breaker, in its intrinsics).
 * `-16` is unused. It was the number of the function a top-level program
   emits its results with, which is no built-in object, but a system-made
   value (below), as are the other functions of a top-level program's
@@ -333,11 +343,12 @@ Each vat's side of crossing (`VatSide`) is found by its `IotaFactory`, and
 holds what stands in it for each object and `iota` of another vat which has
 crossed into it, so that `==` holds across crossings.
 
-A stream, file system, or exit breaker which a vat has no print sink, byte
-source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS
-the built-in objects' numbers are `@this/std-builtins`' `BuiltIns` table, in
-the order of `BuiltIns.NAMES` (but for the intrinsics object's, which is
-`FabricIntrinsics.SEQUENCE`), and the `core:tty` functions' are fixed in
+A stream or file system which a vat has no print sink, byte source, or
+file opener for keeps its number, unused, so that the others do not move.
+In JS the built-in objects' numbers are `@this/std-builtins`' `BuiltIns`
+table, in the order of `BuiltIns.NAMES` (but for the intrinsics object's,
+which is `FabricIntrinsics.SEQUENCE`, and the exit breaker's, which is
+`FabricBreaker.EXIT_SEQUENCE`), and the `core:tty` functions' are fixed in
 `@this/std-core`'s `FabricTty`; each class's is fixed where it is made:
 `FabricClass.BASE`, `VALUE`, `OBJECT`, and `CLASS`, and the classes of the
 data types and of `iota`s (`FabricClass`'s table of them, which registers

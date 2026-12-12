@@ -337,7 +337,6 @@ failed as it ran; 2 for a usage error.`;
       stdin,
       fileSystem: HostGrants.fileOpenerOf(io),
       vats:       VatMaker.STANDARD,
-      exit:       true,
       terminal:   io.terminal ?? null,
       args:       rest.slice(1).map((a) => new FabricString(a)),
       argv:       io.argv,
