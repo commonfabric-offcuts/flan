@@ -31,12 +31,12 @@ const o = Point.origin()
 
 order.flan:
 class Log {
-  static const a = [@a]
-  static const b = [...a, @b]
-  static const ?c = void
-  static const d = c ?? @none
+  static const A = [@a]
+  static const B = [...A, @b]
+  static const ?C = void
+  static const D = C ?? @none
 
-  static public all() => [a, b, d]
+  static public all() => [A, B, D]
 }
 
 Log.all()

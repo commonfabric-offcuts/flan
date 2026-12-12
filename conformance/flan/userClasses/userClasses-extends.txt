@@ -35,9 +35,9 @@ const s = new Square(3)
 
 statics.flan:
 class Root {
-  static const count = 2
+  static const COUNT = 2
 
-  static public make() => [this.name, count]
+  static public make() => [this.name, COUNT]
   static public who() => @base
   static public twice() => [this.who(), this.who()]
 }

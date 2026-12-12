@@ -31,17 +31,17 @@ import { modeOf } from core:tty
 ---
 The narrowest width a terminal's column count is taken as.
 ---
-const minWidth = 50
+const MIN_WIDTH = 50
 
 ---
 The widest width a terminal's column count is taken as.
 ---
-const maxWidth = 10000
+const MAX_WIDTH = 10000
 
 ---
 The width of a terminal which reports no column count.
 ---
-const defaultWidth = 80
+const DEFAULT_WIDTH = 80
 
 ---
 Whether the output is treated as a terminal: it is one, unless the options
@@ -61,7 +61,7 @@ fn isTerminal(
 ) => !(tty[@notTerminal] ?? false) && facts[@isTerminal]
 
 ---
-A terminal's column count, clamped to `minWidth` through `maxWidth`.
+A terminal's column count, clamped to `MIN_WIDTH` through `MAX_WIDTH`.
 ---
 fn clampWidth(
   ---
@@ -69,10 +69,10 @@ fn clampWidth(
   ---
   columns
 ) {
-  if (columns < minWidth) {
-    return minWidth
-  } else if (columns > maxWidth) {
-    return maxWidth
+  if (columns < MIN_WIDTH) {
+    return MIN_WIDTH
+  } else if (columns > MAX_WIDTH) {
+    return MAX_WIDTH
   }
 
   return columns
@@ -81,7 +81,7 @@ fn clampWidth(
 ---
 The output width: the `width` option when it gives one (an `int`, or
 `@none` for no limit). Otherwise, for a terminal, its column count when it
-reports a positive one, clamped, else `defaultWidth`. Otherwise, `@none`.
+reports a positive one, clamped, else `DEFAULT_WIDTH`. Otherwise, `@none`.
 ---
 fn widthOf(
   ---
@@ -105,7 +105,7 @@ fn widthOf(
 
   const columns = facts[@columns] ?? 0
 
-  return (columns > 0) ? clampWidth(columns) : defaultWidth
+  return (columns > 0) ? clampWidth(columns) : DEFAULT_WIDTH
 }
 
 ---

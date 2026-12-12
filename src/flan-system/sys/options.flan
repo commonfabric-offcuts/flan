@@ -14,34 +14,29 @@ an option word (`-` included), which begins the positional arguments.
 The facts naming `parse()` in the problem of an argument to it which is
 not as it must be.
 ---
-const parseFacts = { callee: @function, name: @parse }
+const PARSE_FACTS = { callee: @function, name: @parse }
 
 ---
 The keys an option's description may have.
 ---
-const optionKeys = [
+const OPTION_KEYS = [
   @choices, @empty, @long, @optional, @repeat, @short, @stops, @takes
 ]
 
 ---
 The keys a description may have.
 ---
-const descriptionKeys = [@conflicts, @options]
+const DESCRIPTION_KEYS = [@conflicts, @options]
 
 ---
 The values an option's `repeat` may have.
 ---
-const repeatModes = [@all, @error, @last]
-
----
-A backtick, which a template cannot hold as text.
----
-const backtick = "`"
+const REPEAT_MODES = [@all, @error, @last]
 
 ---
 The path of this module's spans, as its frames give it.
 ---
-const modulePath = "sys:options"
+const MODULE_PATH = "sys:options"
 
 ---
 Text in backticks, as a message quotes a name.
@@ -51,7 +46,7 @@ fn code(
   The text.
   ---
   text
-) => `${backtick}${text}${backtick}`
+) => `$`${text}$``
 
 ---
 Throws a problem, located at the call into this module: the error's stack
@@ -66,7 +61,7 @@ fn raise(
   problem
 ) {
   const stack = new Error(problem).stack.filter(
-    fn (i, frame) => ((frame[@span][@path] ?? "") != modulePath))
+    fn (i, frame) => ((frame[@span][@path] ?? "") != MODULE_PATH))
 
   throw { problem, stack: stack }
 }
@@ -81,7 +76,7 @@ fn badDescription(
   why
 ) {
   raise(#core.problem.ArgNotWellFormed@1 {
-    ...parseFacts,
+    ...PARSE_FACTS,
     expected: "an options description",
     index:    1,
     why:      why
@@ -150,7 +145,7 @@ fn checkOption(
   const what = `Option ${code(key.string)}`
 
   checkType(option, @record, what)
-  checkKeys(option, optionKeys, what)
+  checkKeys(option, OPTION_KEYS, what)
 
   const ?long    = option[@long]
   const ?short   = option[@short]
@@ -158,34 +153,34 @@ fn checkOption(
   const ?choices = option[@choices]
   const ?repeat  = option[@repeat]
   const ?stops   = option[@stops]
-  const noTakes  = `but no ${code("takes")}`
+  const noTakes  = `but no $`takes$``
 
   if (!long? && !short?) {
-    badDescription(`${what} has no ${code("long")} or ${code("short")}.`)
+    badDescription(`${what} has no $`long$` or $`short$`.`)
   }
 
   if (long?) {
-    checkType(long, @string, `${what}'s ${code("long")}`)
+    checkType(long, @string, `${what}'s $`long$``)
 
     if ((long == "") || long.startsWith("-") || long.locate("=")?) {
-      badDescription(`${what}'s ${code("long")} is not a name.`)
+      badDescription(`${what}'s $`long$` is not a name.`)
     }
   }
 
   if (short?) {
-    checkType(short, @string, `${what}'s ${code("short")}`)
+    checkType(short, @string, `${what}'s $`short$``)
 
     if ((short.length != 1) || (short == "-") || (short == "=")) {
-      badDescription(`${what}'s ${code("short")} is not one character.`)
+      badDescription(`${what}'s $`short$` is not one character.`)
     }
   }
 
   if (takes?) {
-    checkType(takes, @string, `${what}'s ${code("takes")}`)
+    checkType(takes, @string, `${what}'s $`takes$``)
   }
 
   if (stops?) {
-    checkType(stops, @boolean, `${what}'s ${code("stops")}`)
+    checkType(stops, @boolean, `${what}'s $`stops$``)
   }
 
   [@empty, @optional].forEach(fn (i, flag) {
@@ -202,25 +197,25 @@ fn checkOption(
   })
 
   if (choices?) {
-    checkType(choices, @array, `${what}'s ${code("choices")}`)
+    checkType(choices, @array, `${what}'s $`choices$``)
 
     if (!takes?) {
-      badDescription(`${what} has ${code("choices")} ${noTakes}.`)
+      badDescription(`${what} has $`choices$` ${noTakes}.`)
     } else if (choices.length == 0) {
-      badDescription(`${what}'s ${code("choices")} is empty.`)
+      badDescription(`${what}'s $`choices$` is empty.`)
     }
 
     choices.forEach(fn (i, choice) {
       if (choice.type != @string) {
-        badDescription(`${what}'s ${code("choices")} are not all strings.`)
+        badDescription(`${what}'s $`choices$` are not all strings.`)
       }
     })
   }
 
-  if (repeat? && !((repeat.type == @symbol) && repeatModes.locate(repeat)?)) {
-    const modes = `${code("@all")}, ${code("@error")}, or ${code("@last")}`
+  if (repeat? && !((repeat.type == @symbol) && REPEAT_MODES.locate(repeat)?)) {
+    const modes = `$`@all$`, $`@error$`, or $`@last$``
 
-    badDescription(`${what}'s ${code("repeat")} must be ${modes}.`)
+    badDescription(`${what}'s $`repeat$` must be ${modes}.`)
   }
 }
 
@@ -239,15 +234,15 @@ fn indexOf(
   const what = "The description"
 
   checkType(description, @record, what)
-  checkKeys(description, descriptionKeys, what)
+  checkKeys(description, DESCRIPTION_KEYS, what)
 
   const ?options = description[@options]
 
   if (!options?) {
-    badDescription(`${what} has no ${code("options")}.`)
+    badDescription(`${what} has no $`options$`.`)
   }
 
-  checkType(options, @record, `${what}'s ${code("options")}`)
+  checkType(options, @record, `${what}'s $`options$``)
 
   let longs  = {}
   let shorts = {}
@@ -259,9 +254,9 @@ fn indexOf(
     const ?short = option[@short]
 
     if (long? && longs[long]?) {
-      badDescription(`Two options have the ${code("long")} ${code(long)}.`)
+      badDescription(`Two options have the $`long$` ${code(long)}.`)
     } else if (short? && shorts[short]?) {
-      badDescription(`Two options have the ${code("short")} ${code(short)}.`)
+      badDescription(`Two options have the $`short$` ${code(short)}.`)
     }
 
     longs  = long? ? longs.with(long, key) : longs
@@ -270,7 +265,7 @@ fn indexOf(
 
   const conflicts = description[@conflicts] ?? []
 
-  checkType(conflicts, @array, `${what}'s ${code("conflicts")}`)
+  checkType(conflicts, @array, `${what}'s $`conflicts$``)
   conflicts.forEach(fn (i, pair) {
     const isPair = ((pair.type == @array)
       && (pair.length == 2)
@@ -326,14 +321,14 @@ fn parse(
 
   if (args.type != @array) {
     raise(#core.problem.ArgWrongType@1 {
-      ...parseFacts,
+      ...PARSE_FACTS,
       expected: [@array],
       index:    2,
       type:     args.type
     })
   } else if (args.filter(fn (i, arg) => (arg.type != @string)).length != 0) {
     raise(#core.problem.ArgNotWellFormed@1 {
-      ...parseFacts,
+      ...PARSE_FACTS,
       expected: "an array of strings",
       index:    2,
       why:      "Not every element is a `string`."

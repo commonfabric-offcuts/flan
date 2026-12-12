@@ -34,9 +34,9 @@ $ fvi --no-read --load-from=perObject.flan --write-format=compact
 
 statics.flan:
 class Outer {
-  static const k = 5
+  static const K = 5
   static class S {
-    public get() => k
+    public get() => K
   }
   static public make() => new S()
   public viaClass() => class.S
@@ -99,7 +99,7 @@ fn sup(tag) { note(tag); return Object }
 class O {
   const a = note(@a)
   class I extends sup(@I) {
-    static const s = note(@s)
+    static const S = note(@s)
     static { note(@block) }
   }
   const b = note(@b)
@@ -164,8 +164,8 @@ selfMade.flan:
 class O {
   const k = 7
   class I {
-    static const made = new I()
-    static public madeK() => made.get()
+    static const MADE = new I()
+    static public madeK() => MADE.get()
     public get() => k
   }
   public f() => I.madeK()

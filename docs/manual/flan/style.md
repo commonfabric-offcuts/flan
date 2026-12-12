@@ -87,8 +87,15 @@ $ flan --eval 'const totals = [
 
 ## Names
 
-* **camelCase** for variables, constants, functions, parameters, keywords,
-  record keys, and symbols: `columnCount`, `@notTerminal`.
+* **camelCase** for variables, functions, parameters, keywords, record
+  keys, and symbols, and for a `const` inside a function or a block, or at
+  a program's top level: `columnCount`, `@notTerminal`.
+* **UPPER_SNAKE_CASE** for a module's and a class's constants: a `const` at
+  the top level of a module (a
+  [system Flan module](../../../src/flan-system/README.md)'s, say), and a
+  class's `static const`: `MAX_WIDTH`, `Point.ORIGIN`. A program's own
+  top-level `const`s (a one-liner's, a script's) are its working values,
+  not constants of a module, and are camelCase.
 * **A tag** is a dotted, lowercase prefix and a capitalized name, with a
   version: `my.app.Problem@1`. The `core.` prefix is the system's own.
 * **Whole words,** but for two abbreviations: `opt` for "optional" and

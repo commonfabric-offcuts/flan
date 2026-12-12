@@ -209,8 +209,8 @@ the last returns, `C` is [ready](#class-readiness).
 ```
 $ flan --eval 'let log = []
 class A {
-  static const tag = this.name
-  static { log = [...log, [@A, tag]] }
+  static const TAG = this.name
+  static { log = [...log, [@A, TAG]] }
 }
 class B extends A {
   static { log = [...log, [@B, this.name]] }
@@ -282,9 +282,9 @@ class only once every static variable is assigned.
 
 ```
 $ flan --eval 'class P {
-  static const k = 1
-  static fn h() => k
-  static const j = h()
+  static const K = 1
+  static fn h() => K
+  static const J = h()
 }'
 program:4:20: Cannot use static helper function `h` before every static variable is assigned.
 ```

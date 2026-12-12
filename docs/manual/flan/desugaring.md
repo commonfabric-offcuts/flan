@@ -307,7 +307,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   constructor, called when the class is made, and when each class under it
   is, on that class's part (see [class
   initialization](./initialization.md#class-initialization)): each initializer,
-  <code>static const k = <i>expression</i></code>, is the assignment <code>k =
+  <code>static const K = <i>expression</i></code>, is the assignment <code>K =
   <i>expression</i></code> there, and each static block the block it is, in the
   order of the class's text (see [static blocks](./classes.md#static-blocks)).
 * A [class-side reference](./classes.md#class-side-references),
