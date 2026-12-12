@@ -51,6 +51,23 @@ const problemOf = (fn) => {
   return null;
 };
 
+/**
+ * Calls a function, and gives what it throws.
+ *
+ * @param {() => *} fn The function.
+ * @returns {FlanRuntimeError} What it threw.
+ * @throws {Error} Thrown if it threw nothing.
+ */
+const errorOf = (fn) => {
+  try {
+    fn();
+  } catch (e) {
+    return /** @type {FlanRuntimeError} */ (e);
+  }
+
+  throw new Error('Nothing was thrown.');
+};
+
 describe('VatMaker', () => {
   test('makes a vat whose call runs a program without `main`', () => {
     const { handle } = make('=> 1 + 2');
@@ -105,15 +122,9 @@ describe('VatMaker', () => {
 
   test('keeps the stack of an error which ends the vat in the cause', () => {
     const { handle } = make('fn grow(n) => [1, (n): 2]\nfn main(n) => grow(n)');
-    const causeOf    = () => {
-      try {
-        handle.call([new FabricInt(4294967295n)], null);
-      } catch (e) {
-        return /** @type {FlanRuntimeError} */ (e).value.cause;
-      }
-
-      return null;
-    };
+    const causeOf    = () =>
+      errorOf(() => handle.call([new FabricInt(4294967295n)], null))
+        .value.cause;
     const framesOf   = (cause) => {
       const stack  = cause.stack;
       const result = [];
@@ -145,16 +156,10 @@ describe('VatMaker', () => {
       'import { exit } from cap:\nfn f() => exit.break(2)\nfn main() => f()',
       new FabricRecord([['exit', exit]]));
 
-    try {
-      handle.call([], null);
-    } catch (e) {
-      const cause = /** @type {FlanRuntimeError} */ (e).value.cause;
+    const cause = errorOf(() => handle.call([], null)).value.cause;
 
-      expect(cause.problem.tag.string).toBe('core.problem.Exited@1');
-      expect(cause.stack.length).toBe(0);
-    }
-
-    expect.assertions(2);
+    expect(cause.problem.tag.string).toBe('core.problem.Exited@1');
+    expect(cause.stack.length).toBe(0);
   });
 
   test('ends the vat on its `exit`, and not the making one', () => {
@@ -194,21 +199,15 @@ describe('VatMaker', () => {
     ['import { x } from nope:x\nfn main() => 1', 'ImportNoSource', 0, 24]
   ])('locates a made program\'s error by its span fact: %j',
     (text, name, start, length) => {
-      try {
-        VatMaker.STANDARD.make(
-          FlanParser.parseProgram(text, 'made'), null, new IotaFactory());
-      } catch (e) {
-        const error = /** @type {FlanRuntimeError} */ (e);
+      const error = errorOf(() => VatMaker.STANDARD.make(
+        FlanParser.parseProgram(text, 'made'), null, new IotaFactory()));
 
-        expect(error.problem?.name).toBe(name);
-        expect(error.problem?.facts.span).toEqual(
-          { path: 'made', start, length });
+      expect(error.problem?.name).toBe(name);
+      expect(error.problem?.facts.span).toEqual(
+        { path: 'made', start, length });
 
-        // Its own location is none: it is located in the making program.
-        expect(error.span).toBeNull();
-      }
-
-      expect.assertions(3);
+      // Its own location is none: it is located in the making program.
+      expect(error.span).toBeNull();
     });
 });
 
