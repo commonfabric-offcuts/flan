@@ -114,8 +114,8 @@ exit 1
 #
 # An error in the operand is an error of the whole expression, including
 # a `void` error inside it. (A bracket form as the operand itself produces
-# `void` where its key does not exist; as the target of another form, it
-# fails.)
+# `void` where its key does not exist; as the target of another form, its
+# `void` is an error.)
 #
 
 $ fvi --no-read '[][5].length?'

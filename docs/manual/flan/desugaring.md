@@ -178,7 +178,7 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   arrays' `with` (see [arrays](./ast/from-text.md#arrays) and
   [records](./ast/from-text.md#records)).
 * A marked result or statement (`=> ?x`, `?x`) is its operand itself: the mark
-  only puts it in a position which accepts `void`. A marked escape
+  changes nothing, those positions passing a `void` on either way. A marked escape
   (`return ?x`, `break ?x`, `break k ?x`) calls the breaker's `break` with
   `x` as an optional argument.
 

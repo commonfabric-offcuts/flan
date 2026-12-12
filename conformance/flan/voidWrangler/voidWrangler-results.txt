@@ -179,7 +179,7 @@ $ fvi --write-format=compact 'intrinsics.iota().name ?? it; it ?? 0' < series.fv
 # An error in the first operand is that expression's own, and nothing is
 # caught: the alternative does not stand in for an expression which fails.
 # (A bracket form as the operand itself produces `void` where its key does
-# not exist; as the target of another form, it fails.)
+# not exist; as the target of another form, its `void` is an error.)
 #
 
 $ fvi --no-read '[1][5].length ?? 2'

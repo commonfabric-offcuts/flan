@@ -60,8 +60,8 @@ program:1:25: Cannot give a value to `continue`.
 exit 1
 
 #
-# A key of the wrong type is `x[k]`'s error in either method, and a target
-# with no bracket form, or which produces `void`, is an error too.
+# A key of the wrong type is `x[k]`'s error, and a target with no bracket
+# form, or which produces `void`, is an error too.
 #
 
 $ fvi --no-read '?{ a: 1 }[1]'

@@ -44,7 +44,7 @@ The top level groups the areas by what their cases are mostly about:
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
   named `break` (`flan/namedBreak/`), `while` (`flan/while/`), keyword
   arguments (`flan/keywords/`), messages (`flan/messages/`), the presence
-  test `x?` (`flan/isVoid/`), bracket forms where `void` is accepted
+  test `x?` (`flan/isVoid/`), bracket forms and the `void` they produce
   (`flan/voidBracket/`),
   the `flan` hash algorithm (`flan/hashFlan/`), and computed values
   (`flan/computedValues/`), and the syntax that is nearly FVAL1 but not FVAL1,

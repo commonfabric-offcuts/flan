@@ -1730,7 +1730,6 @@ export class LanguageParser extends LanguageValueParser {
 
       node = this.#callNodeOf(node, name, args, argSpans, argsStart, start);
       bare = false;
-
     }
   }
 

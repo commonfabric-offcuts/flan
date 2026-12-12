@@ -48,8 +48,8 @@ call of the emit function (see
 parameter name is `emit result`, which no identifier can write, so a program
 refers to it only as `#ident("emit result")`, and then gets the natural result
 of what it does with it: `#ident("emit result")(5)` emits `5`, as the statement
-`5` would. An expression statement is in a position which accepts `void` only
-when it is marked.
+`5` would. An expression statement which produces `void` emits nothing, marked
+or not.
 
 A top-level program has one name of the **top-level form's prelude**:
 `exit`, its vat's [exit breaker](../runtime/breaker.md#the-exit-breaker),

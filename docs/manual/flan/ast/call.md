@@ -35,7 +35,7 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | Form            | `name`             | `args`              |
 |:----------------|:-------------------|:--------------------|
 | `t.x`           | `@"get x"`         | none                |
-| `t[k]`          | `@"op []"`, or `@"op ?[]"` where `void` is accepted | `k` |
+| `t[k]`          | `@"op []"`         | `k`                 |
 | `t[a..b]`, `t[a..!b]` | `@"op [..]"`, `@"op [..!]"` | `a`, `b` |
 | `t[a..]`, `t[a..!]` | `@"op [..]"`, `@"op [..!]"` | `a`           |
 | `t[..b]`, `t[..!b]` | `@"op [..]"`, `@"op [..!]"` | `0`, `b`      |

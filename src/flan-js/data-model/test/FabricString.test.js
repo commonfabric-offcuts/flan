@@ -270,7 +270,7 @@ describe('FabricString `keys` and `forEach`', () => {
     s._model_forEach(recorder(calls));
 
     for (const [index, element] of calls) {
-      expect(s['_model_op []'](FabricInt.from(index)).value).toBe(element);
+      expect(s['_model_op []'](FabricInt.from(index))?.value).toBe(element);
     }
   });
 

@@ -208,8 +208,9 @@ methods and intrinsics each form calls.
   it): the breaker gets the operand's value, or no argument where it produces
   `void`. A marked result (<code>=> ?<i>operand</i></code>, as a block's result
   or a function's body) and a marked expression statement
-  (<code>?<i>operand</i></code>) are the operand's node itself: the mark only
-  puts it in a position which accepts `void`.
+  (<code>?<i>operand</i></code>) are the operand's node itself: the mark
+  changes nothing, those positions passing a `void` on either way (see the
+  Flan page's [Producing `void`](../evaluation.md#producing-void)).
 * So every escape is a `Call` (or, with a marked value, an `Apply`) of
   `break` on a `VarRef`, of a name that a
   `Block`'s `breaker` binds: <code>break <i>name</i></code>, `break break`,
@@ -267,10 +268,7 @@ methods and intrinsics each form calls.
   a method call or a call with an argument written with `...` or `?`, or
   with a keyword argument written with `?` (`k: ?e`, `:?k`) or a keyword
   spread (`...: e`), is an `Apply`, as [above](./apply.md). A bracket form's `Call` names
-  `op ?[]` where it stands in a position which accepts `void`, and `op []`
-  elsewhere (see the Flan page's
-  [Producing `void`](../evaluation.md#producing-void)); the parser decides which
-  from the syntax around the form, and an AST may name either. A slice
+  `op []`, wherever the form stands. A slice
   form's `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start
   and the end as its `args`, the start alone where no end is written, and a
   `Literal` of `0` with no span where no start is written.
