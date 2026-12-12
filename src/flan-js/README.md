@@ -134,7 +134,7 @@ order, each depending only on those before it:
   <code>core.flan.ast.<i>ClassName</i>@1</code>). `Block` (whose `vars` are
   declarations, `const` and `let`, each a `VarDef`; whose `funcs` are function
   statements; whose statements are expressions and assignments, each a `VarSet`;
-  and which may have a breaker), `VarRef`, `Literal`, `Call`, `Apply`,
+  and which may have a breaker), `VarRef`, `Literal`, `Call`, `Message`,
   `VoidWrangler`, `If`, `Loop`, `Function`, `IsVoid`, and `Intrinsics`, each
   with a `kind` and a static factory;
   `FreeVariables.of()` lists the names a program or expression refers to (and

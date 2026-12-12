@@ -4,6 +4,7 @@ import { FlanArgError } from '@this/error';
 import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**

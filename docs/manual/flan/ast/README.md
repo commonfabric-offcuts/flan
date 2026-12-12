@@ -73,7 +73,11 @@ The text a span covers is the node's own, from its first token through its
 last, with no whitespace before or after it. A `Call` covers all of its text:
 its target and what is applied to it (`a.b[1]`, not just `[1]`), and for an
 operator, the operator and its operands (all of `a == b`, and all of `!a`).
-An `Intrinsics` node, which has no text of its own, has no span. An
+An `Intrinsics` node, which has no text of its own, has no span, and nor has
+a call's `Message`, nor the message of a call whose message is made as it
+runs and the parts of that message which the call's text has no stretch of
+(see [`Call`](./call.md)); a message written alone, `#.m(...)`, covers its
+text. An
 expression in parentheses is its inner expression's node, whose span is the
 inner text, without the parentheses; a `Call` applied to it starts at its
 `(`. A [declaration](./var-def.md) starts at the word `const` or `let`, and an
@@ -85,8 +89,9 @@ covers the stretch of the literal's text it stands for (see
 
 A span is optional, and so is each of its fields. Parsing gives every node a
 span with `start` and `length` (but for a node with no text of its own: an
-`Intrinsics` node, and the call of `array` or `record` with no arguments that an
-array or record literal starting with a spread or a `delete` entry starts from),
+`Intrinsics` node, a call's message as above, and the call of `array` or
+`record` with no arguments that an array or record literal starting with a
+spread or a `delete` entry starts from),
 and gives the root the source's path, if it has one. Two ASTs that differ only
 in their spans, or only in where their paths are written, are different values;
 to compare the trees alone, compare them with every span taken out.
@@ -105,23 +110,23 @@ of a field which may be left out, and <code>[...<i>Type</i>]</code> for an
 array of <i>Type</i>s.
 `Any` in a shape stands for a node (and, in a `Literal`, for any value); which
 nodes a field may hold is in the field's description. The `span` field, which
-every node may have, is left out of the shapes. An **expression** is an `Apply`,
-a `Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a
-`Literal`, a `Loop`, a `Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node
+every node may have, is left out of the shapes. An **expression** is a
+`Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a
+`Literal`, a `Loop`, a `Message`, a `Throw`, a `Try`, a `VarRef`, or a
+`VoidWrangler`: a node
 which evaluates to a value (or, for some, to `void`, and for a `Throw`, to
 nothing). A `Class` is one too where an expression stands, and is a class
 statement among a block's `funcs`. A `StaticRef`, a `Super`, and a
 `SuperConstruct` are expressions too,
 which stand only in a class's code, where the rules of
 [classes](../classes.md) let them (see [`Class`](./class.md): a `Super` only as the
-`target` of a `Call` or an `Apply`, and a `SuperConstruct` only as a statement
+`target` of a `Call`, and a `SuperConstruct` only as a statement
 of an `instanceConstructor`). The others are a `VarDef` and a `VarSet`, each of
 which stands only in a block; an `Import`, which stands only in a `Program`; and a `Program`, which
 stands only at the root of a tree.
 
 The types, each on a page of its own:
 
-* [`Apply`](./apply.md)
 * [`Block`](./block.md)
 * [`Call`](./call.md)
 * [`Class`](./class.md)
@@ -132,6 +137,7 @@ The types, each on a page of its own:
 * [`IsVoid`](./is-void.md)
 * [`Literal`](./literal.md)
 * [`Loop`](./loop.md)
+* [`Message`](./message.md)
 * [`Program`](./program.md)
 * [`StaticRef`](./static-ref.md)
 * [`Super`](./super.md)

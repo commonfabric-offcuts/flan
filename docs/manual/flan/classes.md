@@ -1249,10 +1249,14 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   use.
 * ``Cannot use `class` except to begin a class or `class.<name>`.`` -- the
   AST reader's, for a `VarRef` of `class`
-  which is not the `target` of a `Call` or an `Apply`. Located at the
+  which is not the `target` of a `Call`. Located at the
   reference.
 * ``Cannot use `super` except as `super(...)` or `super.<name>`.`` --
   `super` other than as the target of a call. Located at the word.
+* ``Cannot apply a message to `super`: name its method, as
+  `super.<name>(...)`.`` -- `super.*`, the
+  [application of a message](../data-model/message.md#applying-a-message) to
+  `super`. Located at the word.
 * ``Cannot call `super(...)` outside the constructor.`` -- `super(...)` in a
   method, a helper function, or static code. Located at the call.
 * ``Cannot call `super(...)` here: a constructor calls it only in a

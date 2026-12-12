@@ -372,6 +372,12 @@ expression operator is what may follow an expression to go on with it.
   start
   of a line begins a new expression, as anything at the start of a line
   does, so a call's `(` is on the line of what it calls.
+* <code>.&#42;<i>message</i></code> is the **application of a message**: it
+  calls the receiver's method which the message names, with the message's
+  arguments, as the method call written out would; the message is a
+  `primary`, a variable, a message, or an expression in parentheses (see
+  [applying a message](../data-model/message.md#applying-a-message)):
+  `it.*m`, `it.*#.hash(@fid1)`, `it.*(ms[0])`.
 * In a method call and in a getter call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so

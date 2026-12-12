@@ -214,7 +214,7 @@ describe('FlanParser', () => {
 
     test('parses to a call of `interpolate` with its pieces', () => {
       const call   = callOf('`a${x}b${y}c`');
-      const pieces = /** @type {Literal} */ (call.args[0]).value;
+      const pieces = /** @type {*} */ (call.args)[0].value;
 
       expect(call.args).toHaveLength(3);
       expect(/** @type {*} */ (pieces).equals(new FabricArray(
@@ -231,7 +231,8 @@ describe('FlanParser', () => {
     test('gives each hole the span of its marker through its `}`', () => {
       const call = callOf('`a $quote{x, minWidth: 2} b`');
 
-      expect(call.args[1].span).toStrictEqual({ start: 3, length: 22 });
+      expect(/** @type {*} */ (call.args)[1].span)
+        .toStrictEqual({ start: 3, length: 22 });
     });
 
     test('parses a hole\'s keywords in every form', () => {
@@ -265,7 +266,7 @@ describe('FlanParser', () => {
 
     test('takes a declared hole marker\'s holes, and its other `$` as text', () => {
       const call   = callOf('````$$\n  ${a} $$${b} $$q{c} $$\n  -````');
-      const pieces = /** @type {Literal} */ (call.args[0]).value;
+      const pieces = /** @type {*} */ (call.args)[0].value;
 
       expect(/** @type {*} */ (pieces).equals(new FabricArray(
         ['${a} $', ' ', ' $$'].map((s) => new FabricString(s))))).toBe(true);

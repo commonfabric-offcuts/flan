@@ -186,7 +186,7 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   [`IsVoid`](./ast/is-void.md)).
 * A call with an optional argument, `f(?x)`, passes its positional
   arguments as one array, made as an array literal of the same items would
-  be (see [`Apply`](./ast/apply.md)). An optional element, `[?x]`, is a
+  be (see [`Call`](./ast/call.md#calls-whose-message-is-made-as-they-run)). An optional element, `[?x]`, is a
   spread of an array of its operand's value or of none; an optional entry,
   `{ k: ?x }`, is a `with` of its key and of its operand as an optional
   argument, which is `with` of the key alone where `x` produces `void`; and
@@ -394,8 +394,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   (or with nothing), and which gives the vat's **face**:
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
-    arguments, positional and keyword (an `Apply` of `op ()` with a rest
-    and a keyword-rest parameter's values), which gives the face.
+    arguments, positional and keyword (a call of `op ()` with a rest and a
+    keyword-rest parameter's values, its message made as it runs), which
+    gives the face.
   * Without one, the init function takes the grant through the program's
     free names: it is <code>fn (?<i>grant</i>) => (fn (:<i>a</i>,
     :<i>b</i>, ...: <i>rest</i>) { <i>body</i> })(...:

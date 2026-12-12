@@ -11,39 +11,43 @@
 $ flan --debug-ast --eval '`a${x}b`'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        value: [
-          "a",
-          "b"
-        ]
-      },
-      #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.Literal@1 {
-            span: {
-              length: 4,
-              start: 2
-            },
-            value: @value
-          },
-          #core.flan.ast.VarRef@1 {
-            name: @x,
-            span: {
-              length: 1,
-              start: 4
-            }
-          }
-        ],
-        name: @record,
-        span: {
-          length: 4,
-          start: 2
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          value: [
+            "a",
+            "b"
+          ]
         },
-        target: #core.flan.ast.Intrinsics@1(null)
-      }
-    ],
-    name: @interpolate,
+        #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 4,
+                  start: 2
+                },
+                value: @value
+              },
+              #core.flan.ast.VarRef@1 {
+                name: @x,
+                span: {
+                  length: 1,
+                  start: 4
+                }
+              }
+            ],
+            name: @record
+          },
+          span: {
+            length: 4,
+            start: 2
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        }
+      ],
+      name: @interpolate
+    },
     span: {
       length: 8,
       start: 0
@@ -61,14 +65,16 @@ $ flan --debug-ast --eval '`a${x}b`'
 $ flan --debug-ast --eval '``'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        value: [
-          ""
-        ]
-      }
-    ],
-    name: @interpolate,
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          value: [
+            ""
+          ]
+        }
+      ],
+      name: @interpolate
+    },
     span: {
       length: 2,
       start: 0
@@ -86,60 +92,66 @@ $ flan --debug-ast --eval '``'
 $ flan --debug-ast --eval '`$quote{x, minWidth: 2}`'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        value: [
-          "",
-          ""
-        ]
-      },
-      #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.Literal@1 {
-            span: {
-              length: 22,
-              start: 1
-            },
-            value: {
-              keywords: {
-                minWidth: 2
-              },
-              name: @quote
-            }
-          }
-        ],
-        name: @overlay,
-        span: {
-          length: 22,
-          start: 1
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          value: [
+            "",
+            ""
+          ]
         },
-        target: #core.flan.ast.Call@1 {
-          args: [
-            #core.flan.ast.Literal@1 {
-              span: {
-                length: 22,
-                start: 1
-              },
-              value: @value
-            },
-            #core.flan.ast.VarRef@1 {
-              name: @x,
-              span: {
-                length: 1,
-                start: 8
+        #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 22,
+                  start: 1
+                },
+                value: {
+                  keywords: {
+                    minWidth: 2
+                  },
+                  name: @quote
+                }
               }
-            }
-          ],
-          name: @record,
+            ],
+            name: @overlay
+          },
           span: {
             length: 22,
             start: 1
           },
-          target: #core.flan.ast.Intrinsics@1(null)
+          target: #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Message@1 {
+              args: [
+                #core.flan.ast.Literal@1 {
+                  span: {
+                    length: 22,
+                    start: 1
+                  },
+                  value: @value
+                },
+                #core.flan.ast.VarRef@1 {
+                  name: @x,
+                  span: {
+                    length: 1,
+                    start: 8
+                  }
+                }
+              ],
+              name: @record
+            },
+            span: {
+              length: 22,
+              start: 1
+            },
+            target: #core.flan.ast.Intrinsics@1(null)
+          }
         }
-      }
-    ],
-    name: @interpolate,
+      ],
+      name: @interpolate
+    },
     span: {
       length: 24,
       start: 0
@@ -157,110 +169,126 @@ $ flan --debug-ast --eval '`$quote{x, minWidth: 2}`'
 $ flan --debug-ast --eval '`${?x}`'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        value: [
-          "",
-          ""
-        ]
-      },
-      #core.flan.ast.Apply@1 {
-        args: #core.flan.ast.Call@1 {
-          args: [
-            #core.flan.ast.Block@1 {
-              result: #core.flan.ast.If@1 {
-                else: #core.flan.ast.Call@1 {
-                  args: [
-                    #core.flan.ast.VarRef@1 {
-                      name: @"opt value",
-                      span: {
-                        length: 2,
-                        start: 3
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          value: [
+            "",
+            ""
+          ]
+        },
+        #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Message@1 {
+              args: [
+                #core.flan.ast.Literal@1 {
+                  value: @with
+                },
+                #core.flan.ast.Call@1 {
+                  message: #core.flan.ast.Message@1 {
+                    args: [
+                      #core.flan.ast.Block@1 {
+                        result: #core.flan.ast.If@1 {
+                          else: #core.flan.ast.Call@1 {
+                            message: #core.flan.ast.Message@1 {
+                              args: [
+                                #core.flan.ast.VarRef@1 {
+                                  name: @"opt value",
+                                  span: {
+                                    length: 2,
+                                    start: 3
+                                  }
+                                }
+                              ],
+                              name: @array
+                            },
+                            span: {
+                              length: 2,
+                              start: 3
+                            },
+                            target: #core.flan.ast.Intrinsics@1(null)
+                          },
+                          span: {
+                            length: 2,
+                            start: 3
+                          },
+                          test: #core.flan.ast.IsVoid@1 {
+                            expr: #core.flan.ast.VarRef@1 {
+                              name: @"opt value",
+                              span: {
+                                length: 2,
+                                start: 3
+                              }
+                            },
+                            span: {
+                              length: 2,
+                              start: 3
+                            }
+                          },
+                          then: #core.flan.ast.Literal@1 {
+                            span: {
+                              length: 2,
+                              start: 3
+                            },
+                            value: []
+                          }
+                        },
+                        span: {
+                          length: 2,
+                          start: 3
+                        },
+                        statements: [],
+                        vars: [
+                          #core.flan.ast.VarDef@1 {
+                            expr: #core.flan.ast.VarRef@1 {
+                              name: @x,
+                              span: {
+                                length: 1,
+                                start: 4
+                              }
+                            },
+                            name: @"opt value",
+                            opt: true,
+                            span: {
+                              length: 2,
+                              start: 3
+                            }
+                          }
+                        ]
                       }
-                    }
-                  ],
-                  name: @array,
-                  span: {
-                    length: 2,
-                    start: 3
+                    ],
+                    name: @concat
                   },
-                  target: #core.flan.ast.Intrinsics@1(null)
-                },
-                span: {
-                  length: 2,
-                  start: 3
-                },
-                test: #core.flan.ast.IsVoid@1 {
-                  expr: #core.flan.ast.VarRef@1 {
-                    name: @"opt value",
+                  span: {
+                    length: 5,
+                    start: 1
+                  },
+                  target: #core.flan.ast.Literal@1 {
                     span: {
-                      length: 2,
-                      start: 3
-                    }
-                  },
-                  span: {
-                    length: 2,
-                    start: 3
-                  }
-                },
-                then: #core.flan.ast.Literal@1 {
-                  span: {
-                    length: 2,
-                    start: 3
-                  },
-                  value: []
-                }
-              },
-              span: {
-                length: 2,
-                start: 3
-              },
-              statements: [],
-              vars: [
-                #core.flan.ast.VarDef@1 {
-                  expr: #core.flan.ast.VarRef@1 {
-                    name: @x,
-                    span: {
-                      length: 1,
-                      start: 4
-                    }
-                  },
-                  name: @"opt value",
-                  opt: true,
-                  span: {
-                    length: 2,
-                    start: 3
+                      length: 5,
+                      start: 1
+                    },
+                    value: [
+                      @value
+                    ]
                   }
                 }
-              ]
-            }
-          ],
-          name: @concat,
+              ],
+              name: @message
+            },
+            target: #core.flan.ast.Intrinsics@1(null)
+          },
           span: {
             length: 5,
             start: 1
           },
           target: #core.flan.ast.Literal@1 {
-            span: {
-              length: 5,
-              start: 1
-            },
-            value: [
-              @value
-            ]
+            value: {}
           }
-        },
-        name: @with,
-        span: {
-          length: 5,
-          start: 1
-        },
-        target: #core.flan.ast.Literal@1 {
-          value: {}
         }
-      }
-    ],
-    name: @interpolate,
+      ],
+      name: @interpolate
+    },
     span: {
       length: 7,
       start: 0

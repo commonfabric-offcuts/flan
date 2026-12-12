@@ -14,8 +14,8 @@
  * keyword of its own and gives the entries of the record its expression
  * produces. It is not a node: the call it is in desugars its keyword
  * arguments to the keyword arguments' expression of a message made as it
- * runs, a record whose entries they are. Not a value either, so that `@this/fval-syntax`'s `BaseValueParser`
- * does not take it for one.
+ * runs, a record whose entries they are. Not a value either, so that
+ * `@this/fval-syntax`'s `BaseValueParser` does not take it for one.
  */
 export class KeywordItem {
   /**

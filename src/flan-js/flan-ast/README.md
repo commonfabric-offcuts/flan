@@ -28,20 +28,23 @@ with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
   written form.
 * `Literal`: a value in Flan, which is FVAL1's plus the broad tag forms
   FVAL1 cannot carry, with no format prefix.
-* `Call`: a call of the method `name` of the value of `target`, with
-  `args`, and its plain keyword arguments, if any, as `keywords` (pairs of a
-  keyword and its expression, in the order written). Every getter call,
-  method call, bracket form, and call, every prefix operator, and every
-  comparison, arithmetic, bitwise, and coercion (`as`) operator is one, and so
-  are messages and computed pickle, array, and record literals, which desugar to calls of the intrinsics object's methods and of
-  arrays' `append` and `concat` and records' `with`, `without`, and
-  `overlay`. The target of a call of the intrinsics object is an
-  `Intrinsics`.
-* `Apply`: a call of a method with its positional arguments given as one
-  expression, an array, and its keyword arguments, if any, as another, a
-  record; every method call or call with an argument spread, an optional
-  argument, or an optional keyword argument (`k: ?e`) among its arguments
-  is one.
+* `Call`: the application of the value of `message`, a message, to the
+  value of `target`, a call of the method the message names with its
+  arguments. Every getter call, method call, bracket form, and call, every
+  prefix operator, and every comparison, arithmetic, bitwise, and coercion
+  (`as`) operator is one, whose message is a `Message`; and so are computed
+  pickle, array, and record literals, which desugar to calls of the
+  intrinsics object's methods and of arrays' `append` and `concat` and
+  records' `with`, `without`, and `overlay`, and messages made as they run,
+  calls of the intrinsics object's method `message`. The target of a call of
+  the intrinsics object is an `Intrinsics`. `Call.of()` makes one whose
+  message is a `Message`, `Call.applyOf()` one whose message is made as it
+  runs (every method call or call with an argument spread, an optional
+  argument, an optional or computed keyword argument, or a keyword spread
+  among its arguments is one), and `Call.ofMessage()` one of any message.
+* `Message`: a message whose shape is known as written: the method `name`,
+  with `args`, and its plain keyword arguments, if any, as `keywords` (pairs
+  of a keyword and its expression, in the order written).
 * `VoidWrangler`: two or more expressions with a `??` between each and the
   next.
 * `If`: a test and one or two branches, of which the test chooses one to

@@ -1163,14 +1163,17 @@ export class Translator {
    */
   #translateTail(node, path, tail) {
     if (tail.calls.has(/** @type {*} */ (node))) {
+      // A call of `break` whose message is a `Message` node (see
+      // `TailBreaks`).
       const call  = /** @type {Call} */ (node);
+      const args  = /** @type {ReadonlyArray<FlanExpression>} */ (call.args);
       const span  = Translator.#spanOf(call, path);
       const inner = span?.path ?? path;
 
       return new LocalBreakExec(
-        (call.args.length === 0)
+        (args.length === 0)
           ? null
-          : this.translateExpression(call.args[0], inner),
+          : this.translateExpression(args[0], inner),
         span);
     }
 
@@ -1430,7 +1433,8 @@ export class Translator {
         || (elseNode.staticMessage === null)
         || (elseNode.target.kind !== 'intrinsics')
         || (elseNode.name !== 'array') || (elseNode.keywords !== null)
-        || (elseNode.args.length !== 1) || !isRef(elseNode.args[0])) {
+        || (/** @type {*} */ (elseNode.args).length !== 1)
+        || !isRef(/** @type {*} */ (elseNode.args)[0])) {
       return null;
     }
 

@@ -13,6 +13,7 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
+/** @typedef {import('#x/Message').Message} Message */
 /** @typedef {import('#x/Program').Program} Program */
 /** @typedef {import('#x/StaticRef').StaticRef} StaticRef */
 /** @typedef {import('#x/Super').Super} Super */
@@ -24,9 +25,9 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|Class|FlanFunction|If|Import|Intrinsics|IsVoid
- *   |Literal|Loop|Program|StaticRef|Super|SuperConstruct|Throw|Try|VarDef
- *   |VarRef|VarSet|VoidWrangler}
+ * @typedef {Block|Call|Class|FlanFunction|If|Import|Intrinsics|IsVoid
+ *   |Literal|Loop|Message|Program|StaticRef|Super|SuperConstruct|Throw|Try
+ *   |VarDef|VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */

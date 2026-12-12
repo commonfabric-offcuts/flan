@@ -90,14 +90,15 @@ fval1: #core.flan.ast.Program@1 {
     statements: [
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.VarRef@1 { name: @stdout },
-        name: @printStr,
-        args: [
+        message: #core.flan.ast.Message@1 {
+          name: @printStr,
+          args: [
           #core.flan.ast.Call@1 {
             target: #core.flan.ast.VarRef@1 { name: @P },
-            name: @get,
-            args: []
+            message: #core.flan.ast.Message@1 { name: @get, args: [] }
           }
         ]
+        }
       }
     ]
   }
@@ -167,18 +168,18 @@ fval1: #core.flan.ast.Program@1 {
     statements: [
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.VarRef@1 { name: @stdout },
-        name: @printStr,
-        args: [
+        message: #core.flan.ast.Message@1 {
+          name: @printStr,
+          args: [
           #core.flan.ast.Call@1 {
             target: #core.flan.ast.Call@1 {
               target: #core.flan.ast.VarRef@1 { name: @P },
-              name: @"op new",
-              args: []
+              message: #core.flan.ast.Message@1 { name: @"op new", args: [] }
             },
-            name: @get,
-            args: []
+            message: #core.flan.ast.Message@1 { name: @get, args: [] }
           }
         ]
+        }
       }
     ]
   }
@@ -223,8 +224,7 @@ sideRefOutside.fval1:
 fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
     target: #core.flan.ast.VarRef@1 { name: @class },
-    name: @"get k",
-    args: []
+    message: #core.flan.ast.Message@1 { name: @"get k", args: [] }
   }
 }
 --
@@ -283,8 +283,7 @@ fval1: #core.flan.ast.Program@1 {
             params: [],
             expr: #core.flan.ast.Call@1 {
               target: #core.flan.ast.VarRef@1 { name: @P },
-              name: @"get z",
-              args: []
+              message: #core.flan.ast.Message@1 { name: @"get z", args: [] }
             }
           }
         ]
@@ -428,14 +427,15 @@ fval1: #core.flan.ast.Program@1 {
     statements: [
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.VarRef@1 { name: @stdout },
-        name: @printStr,
-        args: [
+        message: #core.flan.ast.Message@1 {
+          name: @printStr,
+          args: [
           #core.flan.ast.Call@1 {
             target: #core.flan.ast.VarRef@1 { name: @P },
-            name: @get,
-            args: []
+            message: #core.flan.ast.Message@1 { name: @get, args: [] }
           }
         ]
+        }
       }
     ]
   }

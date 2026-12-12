@@ -18,7 +18,7 @@ above and read as their nodes:
   `mutable`, a `VarSet`'s `opt`, a `Class`'s `final` and its instance
   variables' `opt`) is absent or `true`, never `false`; and one
   which is "not present if there are none" (a program's `imports`, a
-  block's `vars` and `funcs`, a `Call`'s `keywords`, a namespace import's
+  block's `vars` and `funcs`, a `Message`'s `keywords`, a namespace import's
   `bindings`, a `Class`'s `instanceVars`, `instanceMethods`,
   `instanceFuncs`, `staticVars`, `staticMethods`, and `staticFuncs`) is
   absent or non-empty. So a valid AST has one way to be written, the way a parse
@@ -31,8 +31,8 @@ above and read as their nodes:
   `Program`'s `body`, to one of its namespace imports' names, which are no
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's parameters in their order, no name or keyword twice; a `Try`'s
-  `handler` or `finally`, and its `catchName` only with a `handler`; a `Call`'s
-  `keywords` in pairs, no keyword twice; a `VoidWrangler`'s two or more
+  `handler` or `finally`, and its `catchName` only with a `handler`; a
+  `Message`'s `keywords` in pairs, no keyword twice; a `VoidWrangler`'s two or more
   operands; and no `object` or `iota` in a `Literal`'s value, at any depth,
   since those have identity and are never data written as itself. A literal's
   value is otherwise not looked into: an AST held in one is data.
@@ -47,8 +47,9 @@ above and read as their nodes:
   it, at the reference. This is checked once the tree has passed the rules
   above.
 * No stated result goes nowhere, as for a program's text (see
-  [blocks](../blocks.md#blocks)): a `Block`'s `result`, or a `Call` (or an
-  `Apply`) of `break` with an argument on the `VarRef` of a breaker, which
+  [blocks](../blocks.md#blocks)): a `Block`'s `result`, or a `Call` of
+  `break` on the `VarRef` of a breaker with an argument (or whose message is
+  made as it runs, and so may have one), which
   gives the value of a `Block` or an `If` whose value is discarded. A
   value is discarded where it is an element of a `Block`'s `statements`, or
   a `Loop`'s `expr`, and so are the values of an `If`'s `then` and `else`

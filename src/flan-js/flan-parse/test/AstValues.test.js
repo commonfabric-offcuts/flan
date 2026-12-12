@@ -2,7 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricPickle, FabricRecord, FabricSymbol } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import {
-  Block, Call, FlanAst, Literal, VarDef, VarRef
+  Block, Call, FlanAst, Literal, Message, VarDef, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
@@ -169,8 +169,9 @@ describe('Flan AST nodes as values', () => {
   test('holds names as symbols, which the getters give as strings', () => {
     const ref    = VarRef.of('two words');
     const def    = VarDef.of('n', ref);
-    const getter = Call.of(ref, 'get length', []).message;
-    const method = Call.of(ref, 'op !', []).message;
+    const getter = /** @type {Message} */ (
+      Call.of(ref, 'get length', []).message);
+    const method = /** @type {Message} */ (Call.of(ref, 'op !', []).message);
 
     for (const node of [ref, def, getter, method]) {
       const payload = /** @type {FabricRecord} */ (node.payload);

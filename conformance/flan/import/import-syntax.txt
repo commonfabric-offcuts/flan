@@ -380,30 +380,32 @@ $ flan --debug-ast --eval 'import fmts from core:dataFormats; import unused from
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     result: #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.VarRef@1 {
-          name: @fmts.json,
-          span: {
-            length: 9,
-            start: 68
+      message: #core.flan.ast.Message@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @fmts.json,
+            span: {
+              length: 9,
+              start: 68
+            }
+          },
+          #core.flan.ast.VarRef@1 {
+            name: @fmts.json,
+            span: {
+              length: 9,
+              start: 79
+            }
+          },
+          #core.flan.ast.VarRef@1 {
+            name: @fmts.fval1,
+            span: {
+              length: 10,
+              start: 90
+            }
           }
-        },
-        #core.flan.ast.VarRef@1 {
-          name: @fmts.json,
-          span: {
-            length: 9,
-            start: 79
-          }
-        },
-        #core.flan.ast.VarRef@1 {
-          name: @fmts.fval1,
-          span: {
-            length: 10,
-            start: 90
-          }
-        }
-      ],
-      name: @array,
+        ],
+        name: @array
+      },
       span: {
         length: 34,
         start: 67

@@ -223,8 +223,10 @@ export class ProblemDocs {
       ['ArgsHaveHole', {
         doc:
           'The arguments of a call with an argument spread, made into one '
-          + 'array (see [Flan AST types](./ast/apply.md)), where that array '
-          + 'has a hole, which no argument can be. _index_ is that of the '
+          + 'array (see [Flan AST types]'
+          + '(./ast/call.md#calls-whose-message-is-made-as-they-run)), or a '
+          + 'message\'s positional arguments, where that array has a hole, '
+          + 'which no argument can be. _index_ is that of the '
           + 'array\'s first hole among all the arguments, in plain decimal: so '
           + '`it.f(...[1, hole * 3])` reports `Arguments must not have holes; '
           + 'index 1 is a hole.`, located at the arguments (here the spread\'s '
@@ -855,10 +857,15 @@ export class ProblemDocs {
 
       ['PartWrongType', {
         doc:
-          'A part of a construct whose result is of the wrong type. An '
-          + '`Apply` built otherwise than by parsing whose `args` is not an '
-          + '`array` reports _Part_ as `Arguments`, and one whose `keywords` '
-          + 'is not a `record` as `Keyword arguments`, at that expression. (A '
+          'A part of a construct whose result is of the wrong type. A call '
+          + 'whose message is made as it runs, and the [method '
+          + '`message`](../data-model/message.md#the-method-message), report '
+          + 'positional arguments which are not an `array` as `Arguments`, '
+          + 'and keyword arguments which are not a `record` as `Keyword '
+          + 'arguments`, at that expression (or the call); and an application '
+          + 'of a message reports a message which is not a `message` as '
+          + '`Message to apply`, at the message: `[1].*1` reports `` Message '
+          + 'to apply must be a value of type `message`; got `int`. `` (A '
           + 'spread is not such a part: an argument spread, an array or record '
           + 'literal\'s spread, and a keyword spread convert a value of '
           + 'another type with the intrinsics object\'s `infix as` first, so '

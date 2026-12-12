@@ -178,24 +178,28 @@ $ fvi --no-read --write-format=compact 'fn f(stdout, dataFormats) => [stdout, da
 $ flan --debug-ast --eval 'stdout.printStr(dataFormats.json.name)'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Call@1 {
-        args: [],
-        name: @"get name",
-        span: {
-          length: 21,
-          start: 16
-        },
-        target: #core.flan.ast.VarRef@1 {
-          name: @dataFormats.json,
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [],
+            name: @"get name"
+          },
           span: {
-            length: 16,
+            length: 21,
             start: 16
+          },
+          target: #core.flan.ast.VarRef@1 {
+            name: @dataFormats.json,
+            span: {
+              length: 16,
+              start: 16
+            }
           }
         }
-      }
-    ],
-    name: @printStr,
+      ],
+      name: @printStr
+    },
     span: {
       length: 38,
       start: 0

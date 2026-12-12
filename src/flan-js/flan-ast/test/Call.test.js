@@ -73,7 +73,7 @@ describe('Call', () => {
     expect(call.target).toBe(target);
     expect(call.name).toBe('op []');
     expect(call.span).toBe(null);
-    expect(/** @type {Literal} */ (call.args[0]).value.value).toBe(5n);
+    expect(/** @type {*} */ (call.args)[0].value.value).toBe(5n);
     expect(call.argsAreLiterals).toBe(true);
     expect(call.args).toHaveLength(1);
     expect(FreeVariables.of(call)).toStrictEqual(['a']);
@@ -92,7 +92,7 @@ describe('Call', () => {
     const key  = FlanParser.parseExpression('k');
     const call = Call.of(VarRef.of('a'), Call.BRACKET_METHOD, [key]);
 
-    expect(call.args[0]).toBe(key);
+    expect(/** @type {*} */ (call.args)[0]).toBe(key);
     expect(call.argsAreLiterals).toBe(false);
     expect(FreeVariables.of(call)).toStrictEqual(['a', 'k']);
   });
@@ -190,7 +190,7 @@ describe('the sugar forms, parsed', () => {
 
     expect(call.name).toBe('op []');
     expect(call.args).toHaveLength(1);
-    expect(call.args[0].kind).toBe('literal');
+    expect(/** @type {*} */ (call.args)[0].kind).toBe('literal');
   });
 
   test('a call is a call of `op ()` with its arguments', () => {

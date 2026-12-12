@@ -82,58 +82,74 @@ $ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, [1,
 
 $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
 #core.flan.ast.Program@1 {
-  body: #core.flan.ast.Apply@1 {
-    args: #core.flan.ast.Literal@1 {
-      span: {
-        length: 14,
-        start: 18
-      },
-      value: []
-    },
-    keywords: #core.flan.ast.Call@1 {
-      args: [
-        #core.flan.ast.Call@1 {
-          args: [
-            #core.flan.ast.VarRef@1 {
-              name: @s,
-              span: {
-                length: 1,
-                start: 24
-              }
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Call@1 {
+      message: #core.flan.ast.Message@1 {
+        args: [
+          #core.flan.ast.Literal@1 {
+            value: @"op ()"
+          },
+          #core.flan.ast.Literal@1 {
+            span: {
+              length: 14,
+              start: 18
             },
-            #core.flan.ast.Call@1 {
-              args: [],
-              name: @"get Record",
-              target: #core.flan.ast.Intrinsics@1(null)
+            value: []
+          },
+          #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Message@1 {
+              args: [
+                #core.flan.ast.Call@1 {
+                  message: #core.flan.ast.Message@1 {
+                    args: [
+                      #core.flan.ast.VarRef@1 {
+                        name: @s,
+                        span: {
+                          length: 1,
+                          start: 24
+                        }
+                      },
+                      #core.flan.ast.Call@1 {
+                        message: #core.flan.ast.Message@1 {
+                          args: [],
+                          name: @"get Record"
+                        },
+                        target: #core.flan.ast.Intrinsics@1(null)
+                      }
+                    ],
+                    name: @"infix as"
+                  },
+                  span: {
+                    length: 1,
+                    start: 24
+                  },
+                  target: #core.flan.ast.Intrinsics@1(null)
+                },
+                #core.flan.ast.Literal@1 {
+                  span: {
+                    length: 4,
+                    start: 27
+                  },
+                  value: {
+                    k: 1
+                  }
+                }
+              ],
+              name: @overlay
+            },
+            span: {
+              length: 14,
+              start: 18
+            },
+            target: #core.flan.ast.Literal@1 {
+              value: {}
             }
-          ],
-          name: @"infix as",
-          span: {
-            length: 1,
-            start: 24
-          },
-          target: #core.flan.ast.Intrinsics@1(null)
-        },
-        #core.flan.ast.Literal@1 {
-          span: {
-            length: 4,
-            start: 27
-          },
-          value: {
-            k: 1
           }
-        }
-      ],
-      name: @overlay,
-      span: {
-        length: 14,
-        start: 18
+        ],
+        name: @message
       },
-      target: #core.flan.ast.Literal@1 {
-        value: {}
-      }
+      target: #core.flan.ast.Intrinsics@1(null)
     },
-    name: @"op ()",
     span: {
       length: 32,
       start: 0

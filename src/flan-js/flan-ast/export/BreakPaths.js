@@ -234,7 +234,7 @@ export class BreakPaths {
       && (node.staticMessage !== null)
       && (node.name === 'break')
       && (node.keywords === null)
-      && (node.args.length <= 1)
+      && (/** @type {ReadonlyArray<*>} */ (node.args).length <= 1)
       && (node.target.kind === 'varRef')
       && (node.target.name === name);
   }

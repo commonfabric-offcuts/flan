@@ -9,8 +9,8 @@ import { AstPayload } from '#p/AstPayload';
  * of a superclass's method, `super.<name>` or `super.<name>(<args>)` in a
  * class's code: the object (or, in static code, the class) whose code it is,
  * seen through the superclass, so that the call is of the superclass's
- * method with `this` unchanged. It stands only as the target of a `Call` or
- * an `Apply` (which `ClassChecks` checks). Make one with {@link Super.of}.
+ * method with `this` unchanged. It stands only as the target of a `Call`
+ * (which `ClassChecks` checks). Make one with {@link Super.of}.
  *
  * As a value, it is the pickle `core.flan.ast.Super@1 { span? }` (see the
  * manual's page on Flan AST types).

@@ -124,9 +124,11 @@ describe('keyword parameters and arguments', () => {
       expect(keywords[2]).toBe('y');
       expect(keywords[3].equals(VarRef.of('y'))).toBe(true);
       expect(FreeVariables.of(node)).toStrictEqual(['f', 'x', 'y']);
-      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...node.args],
+      const args = /** @type {*} */ (node.args);
+
+      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...args],
         null, ['k', VarRef.of('x'), 'y', VarRef.of('y')]))).toBe(true);
-      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...node.args])))
+      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...args])))
         .toBe(false);
     });
 

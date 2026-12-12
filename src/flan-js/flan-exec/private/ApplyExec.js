@@ -89,10 +89,6 @@ export class ApplyExec {
     Object.freeze(this);
   }
 
-  //
-  // Instance members
-  //
-
   /**
    * @returns {?FlanSpan} The span an error about this call carries, or `null`
    * if it has none.

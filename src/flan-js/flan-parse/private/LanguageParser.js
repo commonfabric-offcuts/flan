@@ -3371,7 +3371,7 @@ export class LanguageParser extends LanguageValueParser {
    * from its `#` through its `)`.
    *
    * @param {Token} hash The `#`, just read.
-   * @returns {Call} The node.
+   * @returns {Call|Message} The node.
    */
   #parseMessageRest(hash) {
     const start = hash.position;
@@ -3889,6 +3889,16 @@ export class LanguageParser extends LanguageValueParser {
     const target = VarRef.of(Class.KEYWORD, this.#spanOf(start));
 
     this._prot_next();
+
+    if (this._prot_stream.peek() === '*') {
+      // The application of a message to the class, `class.*<primary>`.
+      this._prot_stream.advance(1);
+
+      return Call.ofMessage(target,
+        LanguageParser.#unspanned(
+          this.#primaryFrom(this._prot_next(), null, false, false)),
+        this.#spanOf(start));
+    }
 
     const written = this.#parseMemberName();
     const open    = this._prot_consumePunctuation('(');
@@ -5357,9 +5367,11 @@ export class LanguageParser extends LanguageValueParser {
    */
   #acceptVoid(node) {
     if (this.#bracketForms.has(node)) {
+      // A bracket form, whose message is a `Message` node.
       const call = /** @type {Call} */ (node);
+      const args = /** @type {ReadonlyArray<FlanExpression>} */ (call.args);
 
-      return Call.of(call.target, Call.VOID_BRACKET_METHOD, [...call.args],
+      return Call.of(call.target, Call.VOID_BRACKET_METHOD, [...args],
         call.span, call.keywords && [...call.keywords]);
     } else if (node instanceof VoidWrangler) {
       const { operands } = node;
@@ -6253,11 +6265,13 @@ export class LanguageParser extends LanguageValueParser {
       const target = /** @type {FlanExpression} */ (walk(call.target));
 
       if (ref.kind !== 'helperCall') {
-        return StaticRef.of(target, ref.member, call.span);
+        return StaticRef.of(target, /** @type {string} */ (ref.member),
+          call.span);
       }
 
       // The function, spanning the reference to the class, called.
-      const func = StaticRef.of(target, ref.member, call.target.span);
+      const func = StaticRef.of(target, /** @type {string} */ (ref.member),
+        call.target.span);
 
       if (call.staticMessage !== null) {
         return Call.of(func, Call.CALL_METHOD,

@@ -3,7 +3,12 @@ Flan AST types: from text to nodes
 
 Each form of the [grammar](../grammar.md#grammar) parses to nodes as follows.
 The [desugaring](../desugaring.md) page collects the same transformations by the
-methods and intrinsics each form calls.
+methods and intrinsics each form calls. In the shapes written out below,
+<code>Call { target: <i>t</i>, name: <i>n</i>, args: <i>a</i> }</code> stands
+for the `Call` whose `message` is the [`Message`](./message.md)
+<code>{ name: <i>n</i>, args: <i>a</i> }</code>, as the form of a call whose
+shape is known as written has it, and a call written
+<code><i>t</i>.<i>n</i>(<i>a</i>)</code> for the same.
 
 * A program parses to a `Program`: its imports (below), and its body. A
   program `flan` runs has a `Block` as its body, made as a block's are
@@ -26,9 +31,9 @@ methods and intrinsics each form calls.
   name; and whose `expr` is the `Block` of its statements, made as a
   block's are (below), but with each expression statement _expr_ made
   the call of the emit function with the optional argument
-  <code>?<i>expr</i></code>: an `Apply` of `op ()` on the `VarRef` of `emit
-  result`, whose `args` is what <code>f(?<i>expr</i>)</code> gives (see optional
-  arguments, below). The `?` adds no acceptance of `void` to _expr_'s position;
+  <code>?<i>expr</i></code>: a `Call` of `op ()` on the `VarRef` of `emit
+  result` whose message is made as it runs, with the positional arguments
+  <code>f(?<i>expr</i>)</code> gives (see optional arguments, below). The `?` adds no acceptance of `void` to _expr_'s position;
   a marked statement (<code>?<i>operand</i></code>) has that already. Each node
   made for a statement has the statement's span; the `Function` and its `Block`
   have the span of the statements. When the program refers to `exit` free
@@ -152,11 +157,12 @@ methods and intrinsics each form calls.
   <code><i>x</i>.<i>name</i></code> or
   <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_; once the class's
   body is complete, one which reaches its static state (by `class`, or by
-  the class's name) is a `StaticRef`, or the `Call` (or `Apply`) of `op ()`
-  on one, as above.
+  the class's name) is a `StaticRef`, or the `Call` of `op ()` on one, as
+  above.
   <code>super(<i>args</i>)</code> is a `SuperConstruct` (spanning from the
-  word), whose `args` and `keywords` are the expressions an `Apply` of the
-  same arguments would have, and <code>super.<i>name</i></code> and
+  word), whose `args` and `keywords` are the expressions a call of the same
+  arguments, its message made as it runs, would have (see
+  [`Call`](./call.md#calls-whose-message-is-made-as-they-run)), and <code>super.<i>name</i></code> and
   <code>super.<i>name</i>(<i>args</i>)</code> the getter call and method
   call on a `Super` (spanning the word).
 * An `if` is an `If`, its test the parenthesized expression, `then` its
@@ -166,12 +172,13 @@ methods and intrinsics each form calls.
   `finally` the `finally`'s block. <code>throw <i>x</i></code> is a `Throw`
   whose `problem` is _x_; <code>throw { <i>problem</i>, <i>keyword arguments</i>
   }</code> is one whose `problem` is _problem_ and whose `keywords` is the
-  expression a call's keyword arguments are, the record of them (as an
-  `Apply`'s, below), a `Literal` of an empty record if there are none.
+  expression a call's keyword arguments are, the record of them (as a call's
+  message made as it runs has them, below), a `Literal` of an empty record if
+  there are none.
 * <code>new <i>class</i>(<i>arguments</i>)</code> is the call of the class's
   method `op new` with the arguments, as <code><i>class</i>."op
-  new"(<i>arguments</i>)</code> is: a `Call` (or an `Apply`, as any call's
-  arguments decide) whose `target` is the class and whose `name` is `@"op new"`.
+  new"(<i>arguments</i>)</code> is: a `Call` whose `target` is the class and
+  whose message's name is `@"op new"`.
   No node is a construction's own.
 * <code>block <i>name</i> { ... }</code> is a `Block` whose `breaker` is
   <code>break <i>name</i></code>. <code>break <i>name</i></code> and
@@ -203,15 +210,14 @@ methods and intrinsics each form calls.
   `break break` and `break continue`.
 * A value marked with `?` (<code>return ?<i>operand</i></code>, <code>break
   ?<i>operand</i></code>, <code>break <i>name</i> ?<i>operand</i></code>)
-  makes the escape an `Apply` of `break` instead, whose arguments are those of
-  an optional argument (the _operand_ as <code>f(?<i>operand</i>)</code> gives
+  makes the escape a `Call` of `break` whose message is made as it runs
+  instead, whose arguments are those of an optional argument (the _operand_ as <code>f(?<i>operand</i>)</code> gives
   it): the breaker gets the operand's value, or no argument where it produces
   `void`. A marked result (<code>=> ?<i>operand</i></code>, as a block's result
   or a function's body) and a marked expression statement
   (<code>?<i>operand</i></code>) are the operand's node itself: the mark only
   puts it in a position which accepts `void`.
-* So every escape is a `Call` (or, with a marked value, an `Apply`) of
-  `break` on a `VarRef`, of a name that a
+* So every escape is a `Call` of `break` on a `VarRef`, of a name that a
   `Block`'s `breaker` binds: <code>break <i>name</i></code>, `break break`,
   `break continue`, or `break return`. None of these names is an
   identifier, so no declaration written with an identifier binds one; a
@@ -226,15 +232,22 @@ methods and intrinsics each form calls.
   is a compound literal. A pickle literal with any of them is a `Call` of the
   intrinsics object's method `pickle`, as [above](./call.md); and an array or record
   literal with any of them is the calls it desugars to, as [below](#arrays).
-* A [message](../../data-model/message.md#flan-syntax) is a `Call` of the
-  intrinsics object's method `message`, with the message's span, from its `#`
-  through its `)`, whatever its arguments (it is never a `Literal`): its
-  `args` are its name (a `Literal` of the `symbol`, or the expression in
-  parentheses), then the node of its positional arguments, and then, if it
-  has keyword arguments, the node of those, each as an `Apply`'s `args` and
-  `keywords` are made from a call's arguments ([above](./apply.md)), with the
-  argument list's span. So `#.m(1, k: x)` is `intrinsics.message(@m, [1],
-  intrinsics.record(@k, x))`, and `#.m()` is `intrinsics.message(@m, [])`.
+* A [message](../../data-model/message.md#flan-syntax) is never a `Literal`.
+  One whose name is a `memberName` and whose arguments are plain is a
+  [`Message`](./message.md), with the message's span, from its `#` through
+  its `)`: `#.m(1, k: x)` is `Message { name: @m, args: [Literal 1],
+  keywords: [@k, VarRef x] }`. Any other is a `Call` of the intrinsics
+  object's method `message`, with the message's span: its `args` are its
+  name (a `Literal` of the `symbol`, or the expression in parentheses), then
+  the node of its positional arguments, and then, if it has keyword
+  arguments, the node of those, each made from the arguments as a call's
+  message made as it runs has them ([above](./call.md#calls-whose-message-is-made-as-they-run)), with the
+  argument list's span. So `#.m(...xs)` is `intrinsics.message(@m,
+  intrinsics."infix as"(xs, intrinsics.Array))`.
+* <code><i>target</i>.&#42;<i>message</i></code> is a `Call` whose `target`
+  is _target_ and whose `message` is _message_'s node, spanning from the
+  target through the message; a `Message` there has no span of its own, so
+  that `t.*#.m(1)` is the same `Call` as `t.m(1)`.
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * A [template](../templates.md#templates) is a `Call` of the intrinsics
@@ -248,8 +261,9 @@ methods and intrinsics each form calls.
   <i>keywords</i> } }</code>, made as a record literal's are
   ([below](#records)), without `name` for a hole with no directive and without
   `keywords` for one with no keyword arguments. `keywords` is the record of the
-  hole's keyword arguments, made as a call's `keywords` are, an `Apply`'s
-  argument where any is written with `?` or `...:`. A hole written
+  hole's keyword arguments, made as a call's are, the record of them as a
+  call's message made as it runs has where any is written with `?`, `...:`,
+  or a computed keyword. A hole written
   <code>&#36;{?<i>operand</i>}</code> has the optional entry <code>value:
   ?<i>operand</i></code>. So `` `a${x}b` `` is:
 
@@ -262,11 +276,12 @@ methods and intrinsics each form calls.
 * Each getter call, method call, bracket form, and call, each prefix
   operator, and each comparison, arithmetic, bitwise, and coercion
   operator,
-  is a `Call`, as [above](./call.md),
-  with its plain keyword arguments, if any, as its `keywords`; except that
-  a method call or a call with an argument written with `...` or `?`, or
-  with a keyword argument written with `?` (`k: ?e`, `:?k`) or a keyword
-  spread (`...: e`), is an `Apply`, as [above](./apply.md). A bracket form's `Call` names
+  is a `Call`, as [above](./call.md), whose message is a `Message` with its
+  plain keyword arguments, if any, as its `keywords`; except that a method
+  call or a call with an argument written with `...` or `?`, or with a
+  keyword argument written with `?` (`k: ?e`, `:?k`), a computed keyword
+  (`(k): e`), or a keyword spread (`...: e`), has a message made as it
+  runs, as [above](./call.md#calls-whose-message-is-made-as-they-run). A bracket form's `Call` names
   `op ?[]` where it stands in a position which accepts `void`, and `op []`
   elsewhere (see the Flan page's
   [Producing `void`](../evaluation.md#producing-void)); the parser decides which
@@ -300,7 +315,7 @@ text:
 | literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
 | other elements, `e1, e2`                             | the elements                               |
 | a spread, `...e`                                     | `intrinsics."infix as"(e, intrinsics.Array)` |
-| an optional element, `?e`                            | the `Block` of an [optional argument](./apply.md) of `e` |
+| an optional element, `?e`                            | the `Block` of an [optional argument](./call.md#calls-whose-message-is-made-as-they-run) of `e` |
 | a run of holes counted by an expression, `hole * e`  | `intrinsics.emptyArray(e)`                 |
 | indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
 | indexed entries of `hole`, `i1: hole, (i2): hole`    | the indices, `i1, i2`                      |
@@ -314,9 +329,9 @@ then a `Call` of `append` with them, each later stretch of spreads,
 `Literal`s, and runs of holes a `Call` of `concat` with them, each stretch of
 indexed entries with values a `Call` of `with` with their indices and
 values, each stretch of indexed `hole` entries a `Call` of `without` with
-their indices, and each indexed entry with an optional value an `Apply` of
-`with` of its own, whose arguments are its index and its value as an
-[optional argument](./apply.md) (so `with` of the index alone, which sets
+their indices, and each indexed entry with an optional value a `Call` of
+`with` of its own, its message made as it runs, whose arguments are its index and its value as an
+[optional argument](./call.md#calls-whose-message-is-made-as-they-run) (so `with` of the index alone, which sets
 nothing, where the value produces `void`), on the chain so far, left to right. A
 literal whose first piece is an indexed entry starts from the empty array,
 `[]`. One piece which is neither a spread nor an indexed entry is the
@@ -330,7 +345,7 @@ with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
 `intrinsics.array(x, y)`; `[...y, (x)]` is
 `[].concat(y).append(x)`; `[...y]` is `[].concat(y)`; and
 `[...y, 0: (a), 3: hole, (n): ?b]` is
-`[].concat(y).with(0, a).without(3)` followed by an `Apply` of `with` to
+`[].concat(y).with(0, a).without(3)` followed by a `Call` of `with` to
 `n` and `?b`, each `y` in these standing for its spread's conversion. A
 spread's piece is its operand converted to an array by the intrinsics
 object's `infix as` (as the [coercion operator](../operators.md#spreads-and-as)
@@ -389,14 +404,15 @@ properties replace those of the same keys before it. A literal whose values
 in parentheses are all literals, such as `{ a: (1) }`, is a `Literal`
 itself.
 
-An optional entry, `k: ?e`, is an `Apply` of `with` of its own, on the
+An optional entry, `k: ?e`, is a `Call` of `with` of its own, its message
+made as it runs, on the
 chain so far, whose arguments are the key and `e` as an
-[optional argument](./apply.md): <code>with(@k, <i>the value</i>)</code> where `e`
+[optional argument](./call.md#calls-whose-message-is-made-as-they-run): <code>with(@k, <i>the value</i>)</code> where `e`
 produces a value, and `with(@k)`, the key alone, where it produces `void`, which
 records' `with` takes as laying nothing. So an omitted entry removes
 nothing: an earlier entry or spread's property of the same key stays. The
 key is evaluated before the value, as in any entry, since the arguments
-are evaluated in order. So `{ a: 1, b: ?x }` is an `Apply` of `with` on
+are evaluated in order. So `{ a: 1, b: ?x }` is a `Call` of `with` on
 `{ a: 1 }` to the arguments' expression
 <code>intrinsics.array(@b).concat(<i>the Block of x</i>)</code>, the `Block`
 being an optional argument's, each node of it with the span of the entry. A

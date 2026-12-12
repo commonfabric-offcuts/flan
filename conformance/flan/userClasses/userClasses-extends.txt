@@ -702,8 +702,10 @@ $ flan --debug-ast small.flan
         instanceMethods: [
           #core.flan.ast.Function@1 {
             expr: #core.flan.ast.Call@1 {
-              args: [],
-              name: @m,
+              message: #core.flan.ast.Message@1 {
+                args: [],
+                name: @m
+              },
               span: {
                 length: 9,
                 start: 83
@@ -805,8 +807,10 @@ fval1: #core.flan.ast.Program@1 {
             params: [],
             expr: #core.flan.ast.Call@1 {
               target: #core.flan.ast.VarRef@1 { name: @stdout },
-              name: @printStr,
-              args: [ #core.flan.ast.VarRef@1 { name: @x } ]
+              message: #core.flan.ast.Message@1 {
+                name: @printStr,
+                args: [ #core.flan.ast.VarRef@1 { name: @x } ]
+              }
             }
           }
         ]
@@ -835,11 +839,12 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.Call@1 {
           target: #core.flan.ast.VarRef@1 { name: @B },
-          name: @"op new",
-          args: [ #core.flan.ast.Literal@1 { value: "passed\n" } ]
+          message: #core.flan.ast.Message@1 {
+            name: @"op new",
+            args: [ #core.flan.ast.Literal@1 { value: "passed\n" } ]
+          }
         },
-        name: @show,
-        args: []
+        message: #core.flan.ast.Message@1 { name: @show, args: [] }
       }
     ]
   }
@@ -888,8 +893,7 @@ fval1: #core.flan.ast.Program@1 {
             params: [],
             expr: #core.flan.ast.Call@1 {
               target: #core.flan.ast.Super@1 {},
-              name: @m,
-              args: []
+              message: #core.flan.ast.Message@1 { name: @m, args: [] }
             }
           }
         ]
@@ -950,8 +954,7 @@ fval1: #core.flan.ast.Program@1 {
     statements: [
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.Super@1 {},
-        name: @m,
-        args: []
+        message: #core.flan.ast.Message@1 { name: @m, args: [] }
       }
     ]
   }

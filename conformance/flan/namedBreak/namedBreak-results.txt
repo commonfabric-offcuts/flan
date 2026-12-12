@@ -247,20 +247,24 @@ fval1: #core.flan.ast.Program@1 {
     statements: [
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.VarRef@1 { name: @debug },
-        name: @write,
-        args: [
+        message: #core.flan.ast.Message@1 {
+          name: @write,
+          args: [
           #core.flan.ast.VarRef@1 { name: @stdout },
           #core.flan.ast.Call@1 {
             target: #core.flan.ast.Intrinsics@1(null),
-            name: @array,
-            args: [
+            message: #core.flan.ast.Message@1 {
+              name: @array,
+              args: [
               #core.flan.ast.Block@1 {
                 breaker: @"break k",
                 statements: [
                   #core.flan.ast.Call@1 {
                     target: #core.flan.ast.VarRef@1 { name: @"break k" },
-                    name: @break,
-                    args: [ #core.flan.ast.VarRef@1 { name: @k } ]
+                    message: #core.flan.ast.Message@1 {
+                      name: @break,
+                      args: [ #core.flan.ast.VarRef@1 { name: @k } ]
+                    }
                   }
                 ]
               },
@@ -271,8 +275,10 @@ fval1: #core.flan.ast.Program@1 {
                     statements: [
                       #core.flan.ast.Call@1 {
                         target: #core.flan.ast.VarRef@1 { name: @"break k" },
-                        name: @break,
-                        args: []
+                        message: #core.flan.ast.Message@1 {
+                          name: @break,
+                          args: []
+                        }
                       }
                     ]
                   },
@@ -280,8 +286,10 @@ fval1: #core.flan.ast.Program@1 {
                 ]
               }
             ]
+            }
           }
         ]
+        }
       }
     ]
   }

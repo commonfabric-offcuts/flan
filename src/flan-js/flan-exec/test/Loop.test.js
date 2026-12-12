@@ -207,7 +207,7 @@ describe('while', () => {
     expect(/** @type {VarRef} */ (cont.target).name).toBe('break continue');
     expect(cont.args).toEqual([]);
     expect(/** @type {VarRef} */ (brk.target).name).toBe('break break');
-    expect(brk.args.length).toBe(1);
+    expect(/** @type {*} */ (brk.args).length).toBe(1);
   });
 
   test('produces `void` when its condition ends it', () => {
