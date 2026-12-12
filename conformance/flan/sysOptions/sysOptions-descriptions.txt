@@ -26,7 +26,7 @@ fval1.write(stdout, result, layout: @compact)
 # A description which is as it must be: an option with each key.
 #
 
-$ flan check.flan '{ conflicts: [[@a, @b]], options: { a: { choices: ["x"], empty: true, long: "a", optional: true, repeat: @all, short: "a", takes: "x" }, b: { short: "b" } } }'
+$ flan check.flan '{ conflicts: [[@a, @b]], options: { a: { choices: ["x"], empty: true, long: "a", optional: true, repeat: @all, short: "a", stops: true, takes: "x" }, b: { short: "b" } } }'
 {args:[],options:{}}
 --
 
@@ -100,6 +100,10 @@ $ flan check.flan '{ options: { a: { long: "a", optional: true } } }'
 
 $ flan check.flan '{ options: { a: { empty: 1, long: "a", takes: "x" } } }'
 "Argument 1 of `parse()` must be an options description: Option `a`'s `empty` must be of type `boolean`."
+--
+
+$ flan check.flan '{ options: { a: { long: "a", stops: 1 } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `stops` must be of type `boolean`."
 --
 
 $ flan check.flan '{ options: { a: { choices: ["x"], long: "a" } } }'

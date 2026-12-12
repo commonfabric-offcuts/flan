@@ -64,6 +64,53 @@ option word, and an unknown option if the description has no such option, a
 negative number included: `-1` is the short option `1`. A positional
 argument beginning with `-` follows a `--`.
 
+### Options which stop the parsing
+
+An option whose description has `stops: true`, as `--help` and `--version`
+usually do, ends the parsing where it is reached, in order: the options
+before it are read as ever (and a problem among them is thrown), and
+nothing after it is read, not even the rest of its own word, if it is in a
+cluster of short options. The words after it are the result's `args`, as
+they are, and the [conflicts](#the-description) are not checked. After the
+first positional argument, or after `--`, it is an argument like any
+other. This is the common rule among option parsers (`flan`'s, and GNU's
+utilities' and Go's `flag` package's, for instance): `--help` works
+whatever follows it, and a mistake before it is still reported.
+
+```
+$ flan --eval 'import { parse } from sys:options
+
+const description = {
+  options: {
+    help: { long: "help", short: "h", stops: true },
+    out:  { long: "out", short: "o", takes: "a path" }
+  }
+}
+
+=> [
+  parse(description, ["-ofile", "--help", "--bogus"]),
+  parse(description, ["file", "--help"])
+]'
+[
+  {
+    args: [
+      "--bogus"
+    ],
+    options: {
+      help: true,
+      out: "file"
+    }
+  },
+  {
+    args: [
+      "file",
+      "--help"
+    ],
+    options: {}
+  }
+]
+```
+
 ## The description
 
 A description is a record:
@@ -84,6 +131,7 @@ An option's description is a record:
 | `empty` | `true` if an empty value (`--name=`) is a value: otherwise, it is no value. Only with `takes`; `false` by default. |
 | `choices` | The values it takes, a non-empty array of `string`s: any other is an error. Only with `takes`; any value by default. |
 | `repeat` | What it means for it to be given more than once: `@error` (the default), an error; `@last`, the last value counts; or `@all`, every one counts. |
+| `stops` | `true` if it ends the parsing where it is reached (see [options which stop the parsing](#options-which-stop-the-parsing)); `false` by default. |
 
 It has a `long`, a `short`, or both, and no other keys, and no two options
 have the same `long` or the same `short`. A description which is not as
@@ -109,7 +157,9 @@ program:2:1-49: Argument 1 of `parse()` must be an options description: Option `
 
   An option not given is absent: a program gives its default with `??`
   (`options[@count] ?? "1"`).
-* `args`: the positional arguments, an array of strings, in order.
+* `args`: the positional arguments, an array of strings, in order; or,
+  where an option [stopped the parsing](#options-which-stop-the-parsing),
+  the words after it.
 
 ```
 $ flan --eval 'import { parse } from sys:options
@@ -145,8 +195,9 @@ thrown as an [`Error`](./error.md) with one of these problems, of the
 system's (in the [errors catalog](../flan/errors.md#runtime-error-catalog)),
 whose messages are the ones `fvi` and `flan` print for the same mistakes. The
 first is thrown as the arguments are read, in order; once every argument has
-been read, the conflicts are checked, in the order the description gives
-them. The error is located at the call of `parse()`, as a built-in
+been read (unless an option [stopped the
+parsing](#options-which-stop-the-parsing)), the conflicts are checked, in the
+order the description gives them. The error is located at the call of `parse()`, as a built-in
 function's is. An option is named in a problem as the argument spells it,
 `--out` or `-o`, but in a conflict, where it is named by its long name if
 it has one.

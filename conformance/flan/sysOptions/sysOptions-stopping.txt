@@ -1,0 +1,113 @@
+#
+# `sys:options`' `parse()`: an option with `stops: true`, as `--help` and
+# `--version` are, ends the parsing when it is reached, in order, as
+# `flan`'s own `--help` does: a problem before it is thrown, the words after
+# it are left unparsed in `args`, and the conflicts are not checked. After
+# the first positional argument, it is just an argument. `parse.flan`
+# parses its own arguments, and writes the result, or the error's problem
+# and message.
+#
+
+parse.flan:
+import { args, stdout } from cap:
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+import { parse } from sys:options
+
+const description = {
+  conflicts: [[@out, @all]],
+  options:   {
+    all:     { short: "a" },
+    help:    { long: "help", short: "h", stops: true },
+    out:     { long: "out", short: "o", takes: "a path" },
+    version: { long: "version", stops: true }
+  }
+}
+
+const result = try {
+  => parse(description, args)
+} catch (e) {
+  => [e.problem, messageOf(e)]
+}
+
+fval1.write(stdout, result, layout: @compact)
+--
+
+$ flan parse.flan --help
+{args:[],options:{help:true}}
+--
+
+#
+# What comes after it is not read: not even an unknown option, a value
+# missing, or another option which stops.
+#
+
+$ flan parse.flan --help --bogus --out
+{args:["--bogus","--out"],options:{help:true}}
+--
+
+$ flan parse.flan --version --help
+{args:["--help"],options:{version:true}}
+--
+
+#
+# What comes before it is read, as ever: the options found, and a problem,
+# which is thrown.
+#
+
+$ flan parse.flan -a --help x
+{args:["x"],options:{all:true,help:true}}
+--
+
+$ flan parse.flan --bogus --help
+[#core.problem.CommandOptionUnknown@1{arg:"--bogus"},"Unknown option: --bogus"]
+--
+
+$ flan parse.flan -o --help
+[#core.problem.CommandOptionNeedsValue@1{needs:"a path",option:"-o"},"`-o` needs a path."]
+--
+
+#
+# The conflicts are checked only when every argument is read.
+#
+
+$ flan parse.flan --out=x -a
+[#core.problem.CommandOptionsConflict@1{option1:"--out",option2:"-a"},"Cannot combine `--out` with `-a`."]
+--
+
+$ flan parse.flan --out=x -a --help
+{args:[],options:{all:true,help:true,out:"x"}}
+--
+
+#
+# In a cluster of short options, it ends the parsing too, and the rest of
+# its word is not read.
+#
+
+$ flan parse.flan -ah -z
+{args:["-z"],options:{all:true,help:true}}
+--
+
+$ flan parse.flan -hz
+{args:[],options:{help:true}}
+--
+
+#
+# After the first positional argument, or after `--`, it is an argument.
+#
+
+$ flan parse.flan x --help
+{args:["x","--help"],options:{}}
+--
+
+$ flan parse.flan -- --help
+{args:["--help"],options:{}}
+--
+
+#
+# It is an option like any other, otherwise: a flag takes no value.
+#
+
+$ flan parse.flan --help=1
+[#core.problem.CommandOptionTakesNoValue@1{option:"--help"},"`--help` takes no value."]
+--

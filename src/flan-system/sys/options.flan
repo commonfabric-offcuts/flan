@@ -20,7 +20,7 @@ const parseFacts = { callee: @function, name: @parse }
 The keys an option's description may have.
 ---
 const optionKeys = [
-  @choices, @empty, @long, @optional, @repeat, @short, @takes
+  @choices, @empty, @long, @optional, @repeat, @short, @stops, @takes
 ]
 
 ---
@@ -157,6 +157,7 @@ fn checkOption(
   const ?takes   = option[@takes]
   const ?choices = option[@choices]
   const ?repeat  = option[@repeat]
+  const ?stops   = option[@stops]
   const noTakes  = `but no ${code("takes")}`
 
   if (!long? && !short?) {
@@ -181,6 +182,10 @@ fn checkOption(
 
   if (takes?) {
     checkType(takes, @string, `${what}'s ${code("takes")}`)
+  }
+
+  if (stops?) {
+    checkType(stops, @boolean, `${what}'s ${code("stops")}`)
   }
 
   [@empty, @optional].forEach(fn (i, flag) {
@@ -335,16 +340,20 @@ fn parse(
     })
   }
 
-  let found = {}
+  let found   = {}
+  let stopped = false
 
   // Notes an option's value, by its `repeat`: `@error` (the default)
   // throws if the option is already found, `@last` keeps the last value,
-  // and `@all` keeps every value, in an array (for a flag, the count).
+  // and `@all` keeps every value, in an array (for a flag, the count). An
+  // option with `stops` ends the parsing.
   fn note(key, written, value) {
     const option = options[key]
     const repeat = option[@repeat] ?? @error
     const ?prior = found[key]
     const isFlag = !option[@takes]?
+
+    stopped = option[@stops] ?? false
 
     if (repeat == @all) {
       found = found.with(key,
@@ -434,7 +443,10 @@ fn parse(
 
     if (!option[@takes]?) {
       note(key, written, true)
-      parseShort(arg, at + 1)
+
+      if (!stopped) {
+        parseShort(arg, at + 1)
+      }
     } else if (rest != "") {
       noteValue(key, written, rest)
     } else if (option[@optional] ?? false) {
@@ -461,13 +473,15 @@ fn parse(
       return at
     }
 
-    return parseFrom(at + 1)
+    return stopped ? (at + 1) : parseFrom(at + 1)
   }
 
   const end = parseFrom(0)
 
+  // A conflict is checked once every argument is read; parsing which
+  // stops early reads only some of them.
   index[@conflicts].forEach(fn (i, pair) {
-    if (found[pair[0]]? && found[pair[1]]?) {
+    if (!stopped && found[pair[0]]? && found[pair[1]]?) {
       raise(#core.problem.CommandOptionsConflict@1 {
         option1: nameOf(options[pair[0]]),
         option2: nameOf(options[pair[1]])
