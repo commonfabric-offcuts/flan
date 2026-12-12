@@ -2,7 +2,7 @@ import {
   CommandLinePrelude, Exit, HostGrants, SpanLocations
 } from '@this/cli-common';
 import {
-  FabricOutputStream, FabricRecord, FlanError, FlanRuntimeError,
+  FabricOutputStream, FlanError, FlanRuntimeError,
   FlanSyntaxError, FlanParser, PrintFormat, Vat, VatMaker
 } from '@this/flan';
 
@@ -249,7 +249,7 @@ export class FviRunner {
     const options = CommandLine.parse(args, io);
 
     // We make the arguments after the expression into values first; one
-    // that does not parse is a usage error. They are the vat's `cap:`'s
+    // that does not parse is a usage error. They are the vat's grant's
     // `args`, beside `argv` and `env`.
     const runArgs = RunEnvironment.runArgsOf(
       io, CommandLine.argValues(options, io));
@@ -276,7 +276,7 @@ export class FviRunner {
     // A program given on the command line (not one loaded with
     // `--load-from`) has the command-line prelude's imports, before its own.
     const prelude = (options.loadFrom === null)
-      ? CommandLinePrelude.importsOf(imports)
+      ? [...CommandLinePrelude.IMPORTS]
       : [];
     let   program;
 
@@ -295,13 +295,15 @@ export class FviRunner {
       throw e;
     }
 
-    // The environment is the vat's global environment, which binds no
-    // names: the program imports what it uses, and binds `it` to each value
-    // read, as its parameter, or not at all with `--no-read`. Every variable
-    // the program mentions must be one of those, which we check before
-    // reading any input.
+    // The program imports what it uses, binds `it` to each value read, as
+    // its parameter (or not at all with `--no-read`), and takes the run's
+    // grant through the names it uses free. Every variable the program
+    // mentions must be one of those, which we check before reading any
+    // input.
     const vat     = new Vat(imports);
-    const unbound = RunEnvironment.unboundOf(program, options.noRead);
+    const grant   = vat.grant;
+    const unbound =
+      RunEnvironment.unboundOf(program, options.noRead, grant.keys());
 
     if (unbound !== null) {
       // An unbound variable is written somewhere in the program, which is
@@ -326,7 +328,6 @@ export class FviRunner {
     try {
       // A vat's global environment is of that vat, so has its factory.
       programVat = VatMaker.STANDARD.make(program,
-        FviRunner.#grantsOf(vat, imports),
         /** @type {IotaFactory} */ (vat.globalEnvironment.iotaFactory), true);
     } catch (e) {
       if ((e instanceof FlanRuntimeError) && (e.span !== null)) {
@@ -340,8 +341,10 @@ export class FviRunner {
       throw e;
     }
 
-    // A top-level program's initialization runs none of its code.
-    programVat.initFromHost([], null);
+    // A top-level program's initialization runs none of its code: it binds
+    // the names the program uses free to the members of the grant, which
+    // is every capability the run's vat holds, under the same names.
+    programVat.initFromHost([grant], null);
 
     const runEnv = RunEnvironment.of(vat);
 
@@ -387,30 +390,6 @@ export class FviRunner {
         });
       }
     });
-  }
-
-  /**
-   * Gets what the program's vat is granted: every capability the run's vat
-   * holds, under the same names.
-   *
-   * @param {Vat} vat The run's vat.
-   * @param {ImportSources} imports Its import resolution.
-   * @returns {FabricRecord} The grants, as `vats.make()`'s `cap:` takes
-   *   them.
-   */
-  static #grantsOf(vat, imports) {
-    /** @type {Array<[string, BaseFabricValue]>} */
-    const entries = [];
-
-    for (const name of Vat.capNamesOf(imports)) {
-      const value = vat.capabilityElseNull(name);
-
-      if (value !== null) {
-        entries.push([name, value]);
-      }
-    }
-
-    return new FabricRecord(entries);
   }
 
   /**

@@ -27,8 +27,8 @@ import { AstPayload } from '#p/AstPayload';
  * with {@link Import.of} or {@link Import.namespaceOf}.
  *
  * A source is written `<scheme>:<path>`, the path possibly empty (a scheme
- * alone, such as `cap:`, names the root of its namespace): `core:base`,
- * `core:dataFormats`, `cap:`, and so on.
+ * alone, such as `core:`, names the root of its namespace): `core:base`,
+ * `core:dataFormats`, `core:`, and so on.
  *
  * As a value, it is the pickle
  * `core.flan.ast.Import@1 { source, namespace?, bindings? }` (see the

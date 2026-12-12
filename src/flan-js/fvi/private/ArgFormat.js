@@ -5,7 +5,7 @@ import { ReadFormat } from '#p/ReadFormat';
 
 /**
  * The `--arg-format` option: how the command-line arguments after the
- * expression are translated into the values of `args` (in `cap:`). The formats
+ * expression are translated into the values of `args` (granted). The formats
  * are those of `--read-format` (`fval1`, `fvj1`, `json`, `jsonc`, `string`,
  * and `flan-code`), with `string` the default: each argument is one string,
  * as given. With a value format, each argument is parsed as exactly one

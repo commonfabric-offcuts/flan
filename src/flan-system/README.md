@@ -32,7 +32,7 @@ functions: the module's exports, by name. For a `sys:` module, that record
 is the source's: what an `import` binds. A module names nothing from
 outside itself but what it imports (a program's global environment binds
 no names), and may import only from the `core:` sources (`import { tty }
-from core:`, say), never from `sys:` or `cap:`, so its functions are pure
+from core:`, say), never from `sys:`, and is granted nothing, so its functions are pure
 functions of their arguments, and a module needs no capabilities. Loading a
 module which names anything else, or imports from another source, is an
 error.

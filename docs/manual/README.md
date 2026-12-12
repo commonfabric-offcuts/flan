@@ -33,7 +33,8 @@ Contents:
     values of the data model.
   * [Code style](./flan/style.md): how to lay out and name Flan code.
 * [Runtime library](./runtime/README.md): what an evaluating context provides
-  beyond Flan itself, such as the import sources `core:` and `cap:`.
+  beyond Flan itself, such as the import sources `core:` and `sys:`, and
+  what a vat is granted.
 * [`fvi` CLI tool](./fvi/README.md)
   * [Terminal output](./fvi/fvi-tty.md): color, palettes, width, and
     wrapping when `fvi` writes to a terminal.

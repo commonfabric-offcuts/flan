@@ -1,9 +1,10 @@
 #
 # A vat made from a top-level program (`flanCode.parse(..., form:
-# @topLevel)`, a program as `fvi` runs one) runs it as a state machine:
-# `vat.run(v)` starts a run of the program with the value bound (under the
-# name `item:` gives), and gives the run's first result; `vat.run()` gives
-# its next; each gives `void` only once the run is exhausted. The statements
+# @topLevel)`, a program as `fvi` runs one) runs it as a state machine,
+# whose run function is the vat's face, which `init` gives: `step(v)`
+# starts a run of the program with the value bound (under the name `item:`
+# gives), and gives the run's first result; `step()` gives its next; each
+# gives `void` only once the run is exhausted. The statements
 # run in order, as far as each result takes: a statement which produces
 # `void` gives no result, and the emit function, `#ident("emit result")`,
 # gives results from anywhere.
@@ -13,12 +14,12 @@
 # for each value, with the run's declarations its own.
 
 steps.flan:
-const program = dataFormats.flanCode.parse("it + 1; const y = it * 10; y; void; [it, y]",
-  form: @topLevel, item: @it)
+const program = dataFormats.flanCode.parse(
+  "it + 1; const y = it * 10; y; void; [it, y]", form: @topLevel, item: @it)
 const v = vats.make(program)
-v.init()
-=> [v.run(5), v.run() ?? @done, v.run() ?? @done, v.run() ?? @done,
-  v.run(7), v.run() ?? @done]
+const step = v.init()
+=> [step(5), step() ?? @done, step() ?? @done, step() ?? @done,
+  step(7), step() ?? @done]
 --
 
 $ flan --eval "$(cat steps.flan)"
@@ -47,11 +48,12 @@ it * 2
 
 emit.flan:
 const program = dataFormats.flanCode.parse(
-  dataFormats.string.read(fileSystem.openRead("emitChild.flan"), toEnd: true), form: @topLevel,
-  item: @it)
+  dataFormats.string.read(fileSystem.openRead("emitChild.flan"),
+    toEnd: true),
+  form: @topLevel, item: @it)
 const v = vats.make(program)
-v.init()
-=> [v.run(1), v.run(), v.run(), v.run(), v.run(), v.run() ?? @done]
+const step = v.init()
+=> [step(1), step(), step(), step(), step(), step() ?? @done]
 --
 
 $ flan --eval "$(cat emit.flan)"
@@ -66,11 +68,11 @@ $ flan --eval "$(cat emit.flan)"
 --
 
 # A program which runs against no value has one run, which the first
-# `run()` starts, and which later ones continue; once it is exhausted, every
-# `run()` gives `void`. A program which runs against a value gives `void`
-# from `run()` before any run has started.
+# `step()` starts, and which later ones continue; once it is exhausted, every
+# `step()` gives `void`. A program which runs against a value gives `void`
+# from `step()` before any run has started.
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1; 2", form: @topLevel)); v.init(); => [v.run(), v.run(), v.run() ?? @done, v.run() ?? @done]'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1; 2", form: @topLevel)); const step = v.init(); => [step(), step(), step() ?? @done, step() ?? @done]'
 [
   1,
   2,
@@ -79,11 +81,11 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1; 2", form: @top
 ]
 --
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it", form: @topLevel, item: @it)); v.init(); => v.run() ?? @none'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it", form: @topLevel, item: @it)); const step = v.init(); => step() ?? @none'
 @none
 --
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1", form: @topLevel)); v.init(); => v.run(9)'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1", form: @topLevel)); const step = v.init(); => step(9)'
 --
 stderr:
 Function takes 0 arguments; got 1.
@@ -107,13 +109,14 @@ it
 
 errors.flan:
 const program = dataFormats.flanCode.parse(
-  dataFormats.string.read(fileSystem.openRead("errorsChild.flan"), toEnd: true), form: @topLevel,
-  item: @it)
+  dataFormats.string.read(fileSystem.openRead("errorsChild.flan"),
+    toEnd: true),
+  form: @topLevel, item: @it)
 const v = vats.make(program)
-v.init()
-=> [v.run(0), v.run(), v.run(),
-  try { => v.run() } catch (e) { => e.problem },
-  v.run() ?? @done, v.run(7)]
+const step = v.init()
+=> [step(0), step(), step(),
+  try { => step() } catch (e) { => e.problem },
+  step() ?? @done, step(7)]
 --
 
 $ flan --eval "$(cat errors.flan)"
@@ -133,7 +136,7 @@ $ flan --eval "$(cat errors.flan)"
 # `exit` in the program ends its vat, as for any vat: in the top-level
 # form, `exit` is the vat's own exit breaker, `intrinsics.exit`.
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3); 5", form: @topLevel, item: @it)); v.init(); => [v.run(1), try { => v.run() } catch (e) { => [e.problem, v.endReason] }]'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3); 5", form: @topLevel, item: @it)); const step = v.init(); => [step(1), try { => step() } catch (e) { => [e.problem, v.endReason] }]'
 [
   1,
   [
@@ -166,11 +169,12 @@ g()
 
 defs.flan:
 const program = dataFormats.flanCode.parse(
-  dataFormats.string.read(fileSystem.openRead("defsChild.flan"), toEnd: true), form: @topLevel,
-  item: @it)
+  dataFormats.string.read(fileSystem.openRead("defsChild.flan"),
+    toEnd: true),
+  form: @topLevel, item: @it)
 const v = vats.make(program)
-v.init()
-=> [v.run(1), v.run(), v.run(), v.run() ?? @done]
+const step = v.init()
+=> [step(1), step(), step(), step() ?? @done]
 --
 
 $ flan --eval "$(cat defs.flan)"

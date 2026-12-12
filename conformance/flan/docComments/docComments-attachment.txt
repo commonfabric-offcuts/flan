@@ -14,7 +14,6 @@ docs.flan:
 A file of a constant and a function.
 ---
 
-import { stdout } from cap:
 import { debug } from core:dataFormats
 
 ---

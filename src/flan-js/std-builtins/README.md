@@ -6,7 +6,7 @@ and the data formats. These sit above the codecs and `@this/flan-parse` (the dat
 formats read with their parsers), so that `@this/std-core`, whose object
 classes they make the built-in objects from, does not depend on the
 parsers.
-`BuiltIns` is the table of the built-in objects, which a vat's `cap:` holds,
+`BuiltIns` is the table of the built-in objects, which a vat's grant holds,
 of two kinds: `BuiltIns.makeHostObjects()` makes those which depend on no
 vat (the streams, `exit`, and `terminal`), given the print sinks and byte
 source of the streams there are; `BuiltIns.makeVatObjects()` makes those

@@ -5,7 +5,7 @@
 #
 
 element.flan:
-import { args } from cap:; [args, "abc".length]
+[args, "abc".length]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=element.flan
@@ -15,7 +15,7 @@ $ fvi --no-read --write-format=compact --load-from=element.flan
 $ fvi --read-format=fval1:whole-file < element.flan
 --
 stderr:
-stdin:1:1: Unexpected word: `import`.
+stdin:1:2: Unexpected word: `args`.
 --
 exit 1
 

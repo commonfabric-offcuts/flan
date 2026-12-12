@@ -51,8 +51,8 @@ anywhere an operand is wanted it is the misplaced-import error above.
 
 A source is <code><i>scheme</i>:<i>path</i></code>: the scheme, an identifier; a
 `:`; and the path, an identifier, or nothing at all for the scheme's root
-(`cap:`, `core:`). The three are written with nothing between them, so that a
-source with no path ends at its `:`: `import { stdout } from cap:` at the end of
+(`core:`). The three are written with nothing between them, so that a
+source with no path ends at its `:`: `import base from core:` at the end of
 a line is a whole import, and the next line a statement of its own.
 
 Which sources there are, and what each binds, is up to the context which
@@ -60,8 +60,10 @@ prepares the program (see [import sources](../runtime/imports.md)): `fvi`
 and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
 `core:errors`, `core:implementation`, `core:tty`, `core:intrinsics`, and
 `core:` itself, which hold only values
-that are the same everywhere; and `cap:`, the program's capabilities
-(`stdout`, `stdin`, `fileSystem`, and the like). An import of a source the
+that are the same everywhere; and the `sys:` modules. A program's
+capabilities (`stdout`, `stdin`, `fileSystem`, and the like) are no
+source: it takes them, as its vat [grants](../runtime/imports.md#the-grant)
+them, through the names it uses free. An import of a source the
 context does not offer, or of a name its source does not bind, is an error
 when the program is prepared, before any of it is evaluated. Every program
 has the
@@ -71,8 +73,8 @@ it has without writing them, the first of its imports, of the classes
 on), `Error`, and `Function`, and of `intrinsics`. A program given on a
 command line (`fvi '...'`, `flan --eval '...'`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
-imports of the names of `cap:`, and of the namespaces
-`base`, `dataFormats`, `errors`, `implementation`, and `tty`. A prelude's
+imports of the namespaces `base`, `dataFormats`, `errors`,
+`implementation`, and `tty`. A prelude's
 names are declared as any import's are.
 
 ```
@@ -92,8 +94,8 @@ $ flan --eval 'import { Function: F } from core:base; [errors.messageOf.class ==
   true
 ]
 
-$ flan --eval 'stdout = 1'
-program:1:1: Cannot assign to import `stdout`.
+$ flan --eval 'import { json } from core:dataFormats; json = 1'
+program:1:40: Cannot assign to import `json`.
 ```
 
 ## Errors

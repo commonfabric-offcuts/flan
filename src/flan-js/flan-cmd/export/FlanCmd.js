@@ -6,7 +6,7 @@ import { FlanRunner } from '#p/FlanRunner';
 /**
  * The `flan` command-line tool, per `docs/manual/flan-cmd/README.md`:
  * `flan [<option> ...] [--] <program-path> [<arg> ...]` reads a Flan program
- * and runs it with the arguments as `args` (from `cap:`); `--eval` takes the
+ * and runs it with the arguments as `args` (granted); `--eval` takes the
  * program text in place of the path; `--debug-ast` writes the program's AST
  * instead of running it. The tool runs against an I/O environment it is given,
  * as `Fvi` does, so that the conformance tests run it in-process.
@@ -35,12 +35,12 @@ export class FlanCmd {
    * @param {object} io The I/O environment: `version` (string, for
    *   `--version`); `argv` (the raw arguments of the invocation as the host
    *   presents them, the program first and then `args`, for
-   *   `argv` in `cap:`); `isTTY` (whether stdout is a terminal); `columns`
+   *   `argv` in its grant); `isTTY` (whether stdout is a terminal); `columns`
    *   (the terminal's width, or `null`); `stderrIsTTY` and `stderrColumns`
    *   (the same of stderr; both optional, for no terminal); `stdinIsTTY`
    *   (optional: whether stdin is a terminal); these facts are also what
    *   the program's streams' `isTerminal` and `columns` give; `env` (the
-   *   environment variables, for color detection and `env` in `cap:`);
+   *   environment variables, for color detection and `env` in its grant);
    *   `queryBackground()` (asks the terminal for its background color,
    *   returning `{ r, g, b }` or `null`; called at most once, and only for
    *   colored output to a terminal); `terminal` (optional: the

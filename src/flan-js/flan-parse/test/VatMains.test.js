@@ -1,57 +1,56 @@
 import { FlanAstError } from '@this/error';
 import {
-  Block, Function as FunctionNode, VarRef, VarSet
+  Apply, Block, Function as FunctionNode, VarSet
 } from '@this/flan-ast';
 import { FlanParser, VatMains } from '@this/flan-parse';
 
+/**
+ * Gets the function an init function which binds a program's free names
+ * calls: the one whose keyword parameters they are.
+ *
+ * @param {*} init The init function.
+ * @returns {*} The function it calls.
+ */
+const boundOf = (init) => init.expr.target;
+
 describe('VatMains.programOf()', () => {
-  test('a program without `main` gives an init function giving a function of its body', () => {
-    const program = FlanParser.parseProgram('=> 1');
+  test('a program without `main` gives an init function of the grant, binding its free names', () => {
+    const program = FlanParser.parseProgram('=> a + b');
     const init    = /** @type {*} */ (VatMains.programOf(program).body);
+    const bound   = boundOf(init);
 
     expect(init).toBeInstanceOf(FunctionNode);
-    expect(init.params).toStrictEqual([]);
-    expect(init.expr).toBeInstanceOf(FunctionNode);
-    expect(init.expr.params).toStrictEqual([]);
-    expect(init.expr.expr).toBe(program.body);
-    expect(init.systemMade).toBe(false);
-    expect(init.expr.systemMade).toBe(false);
+    expect(init.params.map((p) => [p.kind, p.name]))
+      .toStrictEqual([['opt', 'vat grant']]);
+    expect(init.expr).toBeInstanceOf(Apply);
+    expect(init.expr.name).toBe('op ()');
+    expect(bound).toBeInstanceOf(FunctionNode);
+    expect(bound.params.map((p) => [p.kind, p.name, p.key])).toStrictEqual([
+      ['keyword', 'a', 'a'], ['keyword', 'b', 'b'],
+      ['keywordRest', 'vat rest', undefined]
+    ]);
+    expect(bound.expr).toBe(program.body);
+    expect(init.systemMade).toBe(true);
+    expect(bound.systemMade).toBe(true);
   });
 
-  test('a program with `main` gives an init function of no arguments ending with `main`', () => {
+  test('a program with `main` gives an init function of any arguments, calling `main` with them', () => {
     const init = /** @type {*} */ (VatMains.programOf(
       FlanParser.parseProgram('const x = 1\nfn main(y) => x + y')).body);
 
     expect(init).toBeInstanceOf(FunctionNode);
-    expect(init.params).toStrictEqual([]);
-    expect(init.expr).toBeInstanceOf(Block);
-    expect(init.expr.result).toBeInstanceOf(VarRef);
-    expect(init.expr.result.name).toBe('main');
-  });
-
-  test('a program with `main` and `init` gives an init function calling `init`', () => {
-    const init = /** @type {*} */ (VatMains.programOf(FlanParser.parseProgram(
-      'let n = 0\nfn init(k) { n = k }\nfn main() => n')).body);
-
     expect(init.params.map((p) => [p.kind, p.name])).toStrictEqual(
       [['rest', 'vat args'], ['keywordRest', 'vat keywords']]);
-
-    // The innermost block's result: a block calling `init`, giving `main`.
-    let block = init.expr;
-
-    while (block.result.kind === 'block' && block.result.result.kind === 'block') {
-      block = block.result;
-    }
-
-    const ending = block.result;
-
-    expect(ending.statements[0].target.name).toBe('init');
-    expect(ending.result.name).toBe('main');
+    expect(init.expr).toBeInstanceOf(Block);
+    expect(init.expr.result).toBeInstanceOf(Apply);
+    expect(init.expr.result.target.name).toBe('main');
+    expect(init.expr.result.args.name).toBe('vat args');
+    expect(init.expr.result.keywords.name).toBe('vat keywords');
   });
 
   test('the names it adds avoid the program\'s', () => {
     const init = /** @type {*} */ (VatMains.programOf(FlanParser.parseProgram(
-      'const #ident("vat args") = 1\nfn init() {}\nfn main() => #ident("vat args")'))
+      'const #ident("vat args") = 1\nfn main() => #ident("vat args")'))
       .body);
 
     expect(init.params.map((p) => p.name))
@@ -65,22 +64,26 @@ describe('VatMains.programOf()', () => {
   });
 
   describe('a top-level program', () => {
-    test('gives an init function of no arguments giving a run function', () => {
-      const init = /** @type {*} */ (VatMains.programOf(
-        FlanParser.parseTopLevelProgram('it; it + 1', null, 'it')).body);
+    test('gives an init function of the grant giving a run function', () => {
+      const init  = /** @type {*} */ (VatMains.programOf(
+        FlanParser.parseTopLevelProgram('it; it + x', null, 'it')).body);
+      const bound = boundOf(init);
 
       expect(init).toBeInstanceOf(FunctionNode);
-      expect(init.params).toStrictEqual([]);
-      expect(init.expr).toBeInstanceOf(Block);
-      expect(init.expr.result).toBeInstanceOf(FunctionNode);
-      expect(init.expr.result.params.map((p) => [p.kind, p.name]))
+      expect(init.params.map((p) => [p.kind, p.name]))
+        .toStrictEqual([['opt', 'vat grant']]);
+      expect(bound.params.map((p) => [p.kind, p.name])).toStrictEqual(
+        [['keyword', 'x'], ['keywordRest', 'vat rest']]);
+      expect(bound.expr).toBeInstanceOf(Block);
+      expect(bound.expr.result).toBeInstanceOf(FunctionNode);
+      expect(bound.expr.result.params.map((p) => [p.kind, p.name]))
         .toStrictEqual([['rest', 'vatArgs']]);
     });
 
     test('binds the run\'s value under the program\'s own name for it', () => {
       const init  = /** @type {*} */ (VatMains.programOf(
         FlanParser.parseTopLevelProgram('value', null, 'value')).body);
-      const start = init.expr.vars[0].expr;
+      const start = boundOf(init).expr.vars[0].expr;
 
       expect(start).toBeInstanceOf(FunctionNode);
       expect(start.params.map((p) => p.name)).toStrictEqual(['value']);
@@ -89,7 +92,7 @@ describe('VatMains.programOf()', () => {
     test('runs each statement in a step of its own', () => {
       const init  = /** @type {*} */ (VatMains.programOf(
         FlanParser.parseTopLevelProgram('1; 2; 3')).body);
-      const start = init.expr.vars[0].expr;
+      const start = boundOf(init).expr.vars[0].expr;
 
       // The run's start stores its first step, a function whose block runs
       // the first statement, then stores the step for the rest.
@@ -115,20 +118,21 @@ describe('VatMains.programOf()', () => {
       const init = /** @type {*} */ (VatMains.programOf(
         FlanParser.parseTopLevelProgram('vatArgs', null, 'vatArgs')).body);
 
-      expect(init.expr.result.params[0].name).toBe('vatArgs2');
+      expect(boundOf(init).expr.result.params[0].name).toBe('vatArgs2');
     });
 
     test('marks its own functions system-made, and the program\'s not', () => {
       const init  = /** @type {*} */ (VatMains.programOf(
         FlanParser.parseTopLevelProgram('fn f() => 1; f()')).body);
-      const start = init.expr.vars[0].expr;
+      const bound = boundOf(init);
+      const start = bound.expr.vars[0].expr;
       const emit  = start.expr.vars
         .find((/** @type {*} */ v) => (v.name === FunctionNode.EMIT_NAME))
         .expr;
       const first = start.expr.statements[0].expr;
       const f     = first.expr.funcs[0];
 
-      for (const fn of [init, init.expr.result, start, first]) {
+      for (const fn of [init, bound, bound.expr.result, start, first]) {
         expect(fn.systemMade).toBe(true);
         expect(fn.systemIotaName).toBeNull();
       }
@@ -145,14 +149,14 @@ describe('VatMains.programOf()', () => {
 describe('FlanParser.parseImports()', () => {
   test('parses import statements alone', () => {
     const imports = FlanParser.parseImports(
-      'import { stdout } from cap:\nimport dataFormats from core:dataFormats');
+      'import { json } from core:dataFormats\nimport base from core:base');
 
     expect(imports.map((i) => i.source))
-      .toStrictEqual(['cap:', 'core:dataFormats']);
+      .toStrictEqual(['core:dataFormats', 'core:base']);
   });
 
   test('refuses anything else', () => {
-    expect(() => FlanParser.parseImports('import { stdout } from cap:\n1'))
+    expect(() => FlanParser.parseImports('import base from core:base\n1'))
       .toThrow();
   });
 });

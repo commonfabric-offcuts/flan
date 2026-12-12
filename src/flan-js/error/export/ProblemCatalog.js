@@ -148,17 +148,6 @@ export class ProblemCatalog {
    */
   static importHintOf(name) {
     switch (name) {
-      case 'args':
-      case 'argv':
-      case 'env':
-      case 'fileSystem':
-      case 'stderr':
-      case 'stdin':
-      case 'stdout':
-      case 'terminal': {
-        return `; import it with \`import { ${name} } from cap:\``;
-      }
-
       case 'intrinsics': {
         return '; import it with `import { intrinsics } from core:intrinsics`';
       }
@@ -177,7 +166,7 @@ export class ProblemCatalog {
       }
 
       case 'globals': {
-        return '; import `args`, `argv`, or `env` from `cap:`';
+        return '; use `args`, `argv`, or `env`, as the vat grants them';
       }
 
       default: {
@@ -908,10 +897,6 @@ export class ProblemCatalog {
 
       ['VatNotEnded', '',
         () => 'Cannot reap a vat which has not ended.'],
-
-      ['VatNotInitialized', '',
-        () => 'Cannot run a vat before its initialization: call `init()`'
-          + ' first.'],
 
       ['VoidUsed', 'use:string',
         (f) => `Cannot use an expression which produces \`void\` as`

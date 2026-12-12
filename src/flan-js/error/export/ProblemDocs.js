@@ -572,7 +572,7 @@ export class ProblemDocs {
           'An [import](./imports.md#imports) from a source which the context '
           + 'the program is prepared in does not offer (see [import '
           + 'sources](../runtime/imports.md)): one no context has, or one '
-          + 'this one leaves out, such as `cap:` in a system Flan module. '
+          + 'this one leaves out, such as `sys:` in a system Flan module. '
           + '_span_, present where '
           + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
           + 'import\'s span in the program the vat is made of.'
@@ -1108,18 +1108,17 @@ export class ProblemDocs {
           + 'located where the variable first appears.) _reference_ is the '
           + 'variable as a program writes it: the name, or '
           + '<code>#ident("<i>name</i>")</code> for a name which is not an '
-          + 'identifier or which is a reserved word. For a name which an '
-          + '[import source](../runtime/imports.md) binds, or which was once '
-          + 'bound in every program\'s global environment, the message adds, '
-          + 'before its period, how to import it: ``; import it with `import { '
-          + '<name> } from <source>` `` (`cap:` for `stdout`, `args`, '
-          + 'and the vat\'s other capabilities and run inputs, and '
-          + '`core:intrinsics` for `intrinsics`); for `core`, ``; import what '
-          + 'is used from a `core:` source, such as `import { json } from '
-          + 'core:dataFormats` ``; for `globals`, ``; import `args`, '
-          + '`argv`, or `env` from `cap:` ``; for `iota`, ``; make an '
-          + '`iota` with `intrinsics.iota()` ``; and for `exit`, ``; use '
-          + 'the vat\'s own, `intrinsics.exit` ``. _span_, present where '
+          + 'identifier or which is a reserved word. For a few names, the '
+          + 'message adds, before its period, what to do instead: for '
+          + '`intrinsics`, ``; import it with `import { intrinsics } from '
+          + 'core:intrinsics` ``; for `core`, ``; import what is used from a '
+          + '`core:` source, such as `import { json } from core:dataFormats` '
+          + '``; for `globals`, ``; use `args`, `argv`, or `env`, as the vat '
+          + 'grants them ``; for `iota`, ``; make an `iota` with '
+          + '`intrinsics.iota()` ``; and for `exit`, ``; use the vat\'s own, '
+          + '`intrinsics.exit` ``. (A name the vat grants, such as `stdout`, '
+          + 'is never unbound in a program which takes its grant through its '
+          + 'free names: see [vats](../runtime/vats.md).) _span_, present where '
           + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
           + 'variable\'s span in the program the vat is made of.'
       }],
@@ -1158,12 +1157,6 @@ export class ProblemDocs {
           'A [vat](../runtime/vats.md)\'s `reap()` given a child which has '
           + 'not ended: its controller ends it first (`end()`), so that ending '
           + 'and reaping stay two acts.'
-      }],
-
-      ['VatNotInitialized', {
-        doc:
-          'A [vat](../runtime/vats.md)\'s `run()` before its `init()`: a vat '
-          + 'is initialized, once, before it runs.'
       }],
 
       ['VoidUsed', {

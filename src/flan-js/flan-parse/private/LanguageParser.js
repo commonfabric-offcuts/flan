@@ -1134,7 +1134,7 @@ export class LanguageParser extends LanguageValueParser {
    * {@link #openImports}). Each name is declared, as a `const` would declare
    * it, from the statement after the import on. The source is three tokens
    * with nothing between them: the scheme, an identifier; the `:`; and the
-   * path, an identifier, or nothing (so that `cap:` at the end of a line is
+   * path, an identifier, or nothing (so that `core:` at the end of a line is
    * a source with no path, and the line after it a statement of its own).
    * What follows the source must end the statement: a `;`, a line break, or
    * the end of the text.

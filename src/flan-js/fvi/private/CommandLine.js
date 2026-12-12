@@ -45,7 +45,7 @@ Usage: fvi [<option> ...] [--] [<statements> [<arg> ...]]
 Reads FabricValue text, runs a program of statements (default: \`it\`, the
 value itself) against each value, and writes each expression's result. The
 arguments after the statements (with \`--load-from\`, all the non-option
-arguments) are \`args\` (from \`cap:\`).
+arguments) are \`args\` (granted).
 
 Input:
   --read-format=<format>[:<variants>]
@@ -103,7 +103,7 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Translates the arguments after the expression into the values of
-   * `args` (in `cap:`), per `--arg-format`: each is one string as given, or is
+   * `args` (granted), per `--arg-format`: each is one string as given, or is
    * parsed as exactly one value of the format. One that does not parse is a
    * usage error, naming the argument by its position.
    *

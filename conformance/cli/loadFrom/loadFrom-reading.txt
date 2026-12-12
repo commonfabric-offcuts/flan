@@ -11,14 +11,13 @@ value.fval:
 prog.flan:
 // The type of each value, then the arguments.
 
-import { args } from cap:
 
 it.type
 args
 --
 
 literal.flan:
-import { args } from cap:; [1, 2, 3].length; args
+[1, 2, 3].length; args
 --
 
 #
@@ -88,7 +87,7 @@ exit 2
 $ fvi --no-read --load-from=prog.flan
 --
 stderr:
-prog.flan:5:1-2: Unbound variable: `it` (there is no input with `--no-read`).
+prog.flan:4:1-2: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 

@@ -10,7 +10,6 @@
 #
 
 classes.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 
 const n = 2 as Float
@@ -38,7 +37,6 @@ OutputStream.name
 intrinsics.flan:
 import { intrinsics: i } from core:intrinsics
 import { fval1 } from core:dataFormats
-import { stdout } from cap:
 
 fval1.write(stdout, [intrinsics :==: i, intrinsics.class.name, intrinsics.iota().sequence], layout: @compact)
 --

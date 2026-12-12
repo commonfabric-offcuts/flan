@@ -12,7 +12,6 @@
 
 values.flan:
 import { messageOf } from core:errors
-import { stdout } from cap:
 import tty from core:tty
 
 fn caught(thunk) {
@@ -134,7 +133,6 @@ $ fvi --no-read --write-format=compact --load-from=calls.flan
 
 arith.flan:
 import { messageOf } from core:errors
-import { stdout } from cap:
 import base from core:base
 
 fn caught(thunk) {
@@ -203,7 +201,6 @@ $ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.
 io.flan:
 import { messageOf } from core:errors
 import { fval1, fvj1, json } from core:dataFormats
-import { stdout } from cap:
 
 fn caught(thunk) {
   return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
@@ -267,7 +264,6 @@ empty.txt: values
 --
 
 read.flan:
-import { fileSystem, stdin, stdout } from cap:
 import { messageOf } from core:errors
 import { fval1, string } from core:dataFormats
 
@@ -394,7 +390,6 @@ bad.txt: values
 --
 
 readSyntax.flan:
-import { stdin, stdout } from cap:
 import { messageOf } from core:errors
 import { fval1, json } from core:dataFormats
 

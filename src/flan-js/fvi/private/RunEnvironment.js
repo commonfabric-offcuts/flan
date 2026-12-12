@@ -103,7 +103,7 @@ export class RunEnvironment {
    *   `FabricTerminal`), none if absent.
    * @param {?{ args: Array<BaseFabricValue>, argv: Array<string>,
    *   env: object }} [runArgs] The run's `args`, `argv`, and `env`, which
-   *   the vat's `cap:` holds (see `StandardImports.of()`), or `null` (the
+   *   the vat's grant holds (see `StandardImports.of()`), or `null` (the
    *   default) for none.
    * @param {{ stdin?: ?object, fileSystem?: ?object }} [grants] The vat's
    *   `stdin`, a byte source, and its `fileSystem`'s file opener (see
@@ -149,27 +149,30 @@ export class RunEnvironment {
   /**
    * Checks that every variable a program mentions is one the run binds: one
    * the program imports (the command-line prelude's imports among them, if
-   * it has them) or declares, or `it`, which the program binds itself unless
-   * there is no input. This is checked before reading any input.
+   * it has them) or declares; `it`, which the program binds itself unless
+   * there is no input; or a member of the run's grant, which the program
+   * takes through the names it uses free. This is checked before reading
+   * any input.
    *
    * @param {Program} program The program.
    * @param {boolean} noRead Whether there is no input (`--no-read`).
+   * @param {Iterable<string>} granted The names of the run's grant.
    * @returns {?{ message: string, span: ?{ path?: string, start?: number } }}
    *   The error for the first variable which is not bound (its message, and
    *   the span of where the variable is first written, or `null` if the
    *   parser gave it none), or `null` if every one is bound.
    */
-  static unboundOf(program, noRead) {
+  static unboundOf(program, noRead, granted) {
     const item = RunEnvironment.ITEM_VARIABLE;
 
-    return ProgramChecks.unboundOf(program, [], (name) =>
+    return ProgramChecks.unboundOf(program, granted, (name) =>
       ((noRead && (name === item))
         ? ' (there is no input with `--no-read`)'
         : ProgramChecks.hintOf(name)));
   }
 
   /**
-   * Makes the `args`, `argv`, and `env` of a run, which the vat's `cap:`
+   * Makes the `args`, `argv`, and `env` of a run, which the vat's grant
    * holds, as {@link RunEnvironment.importsOf} takes them.
    *
    * @param {object} io The I/O environment, for its environment variables

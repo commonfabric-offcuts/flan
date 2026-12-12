@@ -25,12 +25,12 @@ import { ImportSources } from '#x/ImportSources';
 
 /**
  * The standard import resolution a host hands a vat (see `Vat`): the
- * `core:` sources, and `cap:` holding the host's capabilities, made from
- * the host's facilities. `fvi` and `flan` both make theirs here, and an
- * embedder can too. What a resolution holds depends on no vat; the vat adds
- * to `cap:` what mints identities from its own sequence (`fileSystem`
- * around the file opener given here, and `vats` around the vat maker given
- * here).
+ * `core:` sources, and the host's grant (`ImportSources#grant`), its
+ * capabilities, made from the host's facilities. `fvi` and `flan` both make
+ * theirs here, and an embedder can too. What a resolution holds depends on
+ * no vat; the vat adds to the grant what mints identities from its own
+ * sequence (`fileSystem` around the file opener given here, and `vats`
+ * around the vat maker given here).
  */
 export class StandardImports {
   // @defaultConstructor
@@ -39,11 +39,8 @@ export class StandardImports {
   // Static members
   //
 
-  /** @type {string} The import source of a vat's capabilities. */
-  static CAP_SOURCE = 'cap:';
-
   /**
-   * Makes a standard import resolution. Its `cap:` holds the host-made
+   * Makes a standard import resolution. Its grant holds the host-made
    * built-in objects (`@this/std-builtins`' `BuiltIns.makeHostObjects()`)
    * the host has, and `args`, `argv`, and `env`, each if it is given.
    *
@@ -59,7 +56,7 @@ export class StandardImports {
    *   environment variables, a plain object (such as Node's `process.env`)
    *   or a `Map`, of which only
    *   string values are taken; each of those three absent (the default) for
-   *   none, in which case `cap:` lacks the name; and `intrinsics`, what a
+   *   none, in which case the grant lacks the name; and `intrinsics`, what a
    *   program's `Intrinsics` nodes and its universal prelude's `intrinsics`
    *   are bound to, a vat's own copy of them in a vat
    *   (`FabricIntrinsics.STANDARD` by default).
@@ -90,7 +87,7 @@ export class StandardImports {
     }
 
     return ImportSources.CORE
-      .with(StandardImports.CAP_SOURCE, new FabricRecord(entries))
+      .withGrant(new FabricRecord(entries))
       .withIntrinsics(intrinsics)
       .withFileOpener(fileSystem)
       .withVatMaker(vats);

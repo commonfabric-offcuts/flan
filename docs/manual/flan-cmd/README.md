@@ -61,20 +61,21 @@ of the classes `Any`, `Value`, `Object`, the data types' classes, `Error`,
 and `Function`, so that `x as Float` needs no import, and of `intrinsics`.
 A program given with `--eval` (as text, not an AST) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
-imports it has without writing them, of every name `cap:` binds, and of
-the namespaces `base`, `dataFormats`, `errors`, `implementation`, and `tty`
-(so `dataFormats.json`). A prelude's imports
+imports it has without writing them, of the namespaces `base`,
+`dataFormats`, `errors`, `implementation`, and `tty` (so
+`dataFormats.json`). A prelude's imports
 are the first of the program's, and their names are declared as any
 import's are. A program from a file (or `-`, stdin), or given as an AST,
 has only the universal prelude.
 
 The program runs once, binding only what it
-[imports](../flan/imports.md#imports)
-(the [global environment](../runtime/README.md#the-global-environment) binds
-nothing, and there is no `it`), the prelude's imports included, from every
-[import source](../runtime/imports.md) `flan` offers: the `core:` sources,
-and `cap:`, which holds the vat's capabilities (its streams, `fileSystem`,
-`terminal`, and `vats`) and the run's
+[imports](../flan/imports.md#imports) from the
+[import sources](../runtime/imports.md) `flan` offers, the `core:` and
+`sys:` ones, the prelude's imports included, and what its vat
+[grants](../runtime/imports.md#the-grant) it, which it uses by name (the
+[global environment](../runtime/README.md#the-global-environment) binds
+nothing, and there is no `it`): the vat's capabilities (its streams,
+`fileSystem`, `terminal`, and `vats`) and the run's
 [`args`, `argv`, and `env`](../runtime/args.md):
 
 * `args` is the arguments after the program, each a `string`.
@@ -148,8 +149,8 @@ status 3
 ```
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
-$ printf 'import { stdin, stdout } from cap:\nimport { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
-stdin:3:21-36: Cannot read from `stdin`: it is closed.
+$ printf 'import { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
+stdin:2:21-36: Cannot read from `stdin`: it is closed.
 $ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin)[1], fval1.read(stdin)[@a]]'
 [
   2,
@@ -238,7 +239,7 @@ implementation, and run by another: `fvi` writes a program's AST with
 `--read-format=flan-code`, and `flan` runs it.
 
 ```
-$ printf 'import { stdout } from cap:\nimport { debug } from core:dataFormats\nfn sq(x) => x * x\ndebug.write(stdout, sq(7))\n' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
+$ printf 'import { debug } from core:dataFormats\nfn sq(x) => x * x\ndebug.write(stdout, sq(7))\n' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 49
 ```
 

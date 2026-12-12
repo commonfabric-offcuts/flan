@@ -162,15 +162,15 @@ order, each depending only on those before it:
   program imports from resolves to (with the intrinsics, and the host's file
   opener), depending on no vat; `StandardImports.of()` makes the standard
   one from a host's facilities, which `fvi` and `flan` both use. A `Vat` is
-  handed only that: it makes its own resolution by adding to `cap:` what
-  mints identities from its sequence (`iota`, and `fileSystem` around the
-  file opener), and has the vat's `IotaFactory` and its global environment,
+  handed only that, with the host's grant: it makes its own grant by adding
+  what mints identities from its sequence (`fileSystem` around the file
+  opener, and `vats`), and its own intrinsics, and has the vat's `IotaFactory` and its global environment,
   which binds no names. A program evaluates in environments made from
   `vat.globalEnvironment`. `new Vat(StandardImports.of({ stdout, stderr }))`
   gives the vat's streams their print sinks, where what a program prints
   goes (`@this/std-print`'s `TextPrintSink` is one over a function that
   takes text, which styles a printed value when the program's options ask
-  for it); a stream given none is not in `cap:`. It does not depend on
+  for it); a stream given none is not in its grant. It does not depend on
   `@this/flan-parse`.
 * `flan-system/` (`@this/flan-system`): system Flan, the Flan source which is
   part of the implementation (`src/flan-system/`, beside this tree, the same

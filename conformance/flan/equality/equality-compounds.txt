@@ -12,8 +12,6 @@
 #
 
 inner.flan:
-import { stdin, stdout } from cap:
-
 [intrinsics."infix :==:"([1, "x"], [1, 2]), intrinsics."infix :!=:"([1, "x"], [1, 2]), intrinsics."infix :==:"([1, 2], [1, "x"]), intrinsics."infix :!=:"([1, 2], [1, "x"])]
 [intrinsics."infix :==:"([1, 2.0], [1, 2]), intrinsics."infix :!=:"([1, 2.0], [1, 2]), intrinsics."infix :==:"([1, 2], [1, 2.0]), intrinsics."infix :!=:"([1, 2], [1, 2.0])]
 [intrinsics."infix :==:"([1, [2]], [1, { 0: 2 }]), intrinsics."infix :!=:"([1, [2]], [1, { 0: 2 }]), intrinsics."infix :==:"([1, { 0: 2 }], [1, [2]]), intrinsics."infix :!=:"([1, { 0: 2 }], [1, [2]])]
@@ -46,8 +44,6 @@ $ fvi --no-read --write-format=compact --load-from=inner.flan
 #
 
 parts.flan:
-import { stdin, stderr, stdout } from cap:
-
 [intrinsics."infix :==:"([1, 2.00, "3", @four, null, undefined, true, #0x[05], hole, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan]), intrinsics."infix :!=:"([1, 2.00, "3", @four, null, undefined, true, #0x[05], hole, nan], [1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan]), intrinsics."infix :==:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan], [1, 2.00, "3", @four, null, undefined, true, #0x[05], hole, nan]), intrinsics."infix :!=:"([1, 2.0, "3", @"four", null, undefined, true, #base64[BQ], hole, nan], [1, 2.00, "3", @four, null, undefined, true, #0x[05], hole, nan])]
 [intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.0] }, { d: #quant[u: -0.0], a: [1, { b: #T@1({ c: [hole, nan] }) }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.0] }, { d: #quant[u: -0.0], a: [1, { b: #T@1({ c: [hole, nan] }) }] }), intrinsics."infix :==:"({ d: #quant[u: -0.0], a: [1, { b: #T@1({ c: [hole, nan] }) }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.0] }), intrinsics."infix :!=:"({ d: #quant[u: -0.0], a: [1, { b: #T@1({ c: [hole, nan] }) }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }], d: #quant[u: -0.0] })]
 [intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, nan] } }] }, { a: [1, { b: #T@1 { c: [hole, 0.0] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, nan] } }] }, { a: [1, { b: #T@1 { c: [hole, 0.0] } }] }), intrinsics."infix :==:"({ a: [1, { b: #T@1 { c: [hole, 0.0] } }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }] }), intrinsics."infix :!=:"({ a: [1, { b: #T@1 { c: [hole, 0.0] } }] }, { a: [1, { b: #T@1 { c: [hole, nan] } }] })]

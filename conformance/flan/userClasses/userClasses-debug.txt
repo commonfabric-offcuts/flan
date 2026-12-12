@@ -7,7 +7,6 @@
 #
 
 write.flan:
-import { stdout } from cap:
 import { debug } from core:dataFormats
 
 class Point {

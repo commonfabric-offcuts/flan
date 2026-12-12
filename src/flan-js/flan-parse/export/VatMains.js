@@ -3,7 +3,8 @@ import {
 } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import {
-  Apply, Block, FlanAst, Function as FunctionNode, Program, VarRef, VarSet
+  Apply, Block, FlanAst, FreeVariables, Function as FunctionNode, Literal,
+  Program, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 
 import { FlanParser } from '#x/FlanParser';
@@ -23,24 +24,24 @@ import { FlanParser } from '#x/FlanParser';
 /**
  * The desugaring of a program into the form a vat is made from (see the
  * manual's page on `vats`): a program whose body evaluates to the vat's
- * _init function_, which the vat's `init` calls, once, and which gives the
- * vat's _run function_, which each `run` of the vat calls. Making a vat
- * evaluates that body once, which runs none of the program's own code. There
- * are three kinds:
+ * _init function_, which the vat's `init` calls, once, with the vat's
+ * grant (or with nothing), and which gives the vat's _face_, what the
+ * outside then calls. Making a vat evaluates that body once, which runs
+ * none of the program's own code. There are three kinds:
  *
  * * A program which declares a function `main` at its top level: its init
  *   function evaluates the program's body (its top-level code, which defines
- *   `main` and does whatever else the program does first), then, if the
- *   program also declares a function `init` there, calls that with the init
- *   function's arguments, and gives `main` as the run function. Without an
- *   `init`, the init function takes no arguments.
+ *   `main` and does whatever else the program does first), then calls
+ *   `main` with the init function's arguments (the grant), and gives what
+ *   `main` gives as the face.
  * * A top-level program, as `fvi` runs one (its body a function of the emit
- *   function and, optionally, the value it runs against): its run function
- *   is a state machine (see {@link #stepperOf}). Its init function takes no
- *   arguments.
- * * Any other program: its init function takes no arguments and does
- *   nothing more than give the run function, which runs the program's body
- *   and gives its result, each time it is called.
+ *   function and, optionally, the value it runs against): its init function
+ *   binds the program's free names from the grant (see {@link
+ *   #withGrantOf}), and gives as the face a run function which is a state
+ *   machine (see {@link #stepperOf}).
+ * * Any other program: its init function binds the program's free names
+ *   from the grant (see {@link #withGrantOf}), runs the program's body, and
+ *   gives its result as the face.
  *
  * Desugared as `Program` nodes, so that what a vat runs is an explicit AST.
  * The names the desugaring adds are not any name the program uses, however
@@ -57,12 +58,6 @@ export class VatMains {
 
   /** @type {string} The name of the function a program's main is. */
   static MAIN_NAME = 'main';
-
-  /**
-   * @type {string} The name of the function a program which declares `main`
-   * may declare to receive what the vat's `init` is given.
-   */
-  static INIT_NAME = 'init';
 
   /**
    * @type {string} The name of the `iota` of a top-level program's emit
@@ -123,24 +118,25 @@ export class VatMains {
     let init;
 
     if (VatMains.#isTopLevel(body)) {
-      init = VatMains.#stepperOf(/** @type {FunctionNode} */ (body), fresh);
+      init = VatMains.#withGrantOf(program,
+        VatMains.#stepperOf(/** @type {FunctionNode} */ (body), fresh),
+        fresh);
     } else {
       const chain   = (body instanceof Block) ? VatMains.#chainOf(body) : [];
       const hasMain = VatMains.#declares(chain, VatMains.MAIN_NAME);
 
       init = hasMain
         ? VatMains.#mainInitOf(chain, fresh)
-        : FunctionNode.of(null, [], FunctionNode.of(null, [], body, body.span),
-          body.span);
+        : VatMains.#withGrantOf(program, body, fresh);
     }
 
     return Program.of([...program.imports], init, program.span, program.doc);
   }
 
   /**
-   * Makes the init function of a program which declares `main`: of no
-   * arguments, or, if the program declares `init`, of the arguments `init`
-   * is called with.
+   * Makes the init function of a program which declares `main`: of any
+   * arguments (the grant), which it calls `main` with, after the program's
+   * top-level code, giving what `main` gives.
    *
    * @param {Array<Block>} chain The program's top-level blocks: its body,
    *   then each one's result while that is a block without a breaker (the
@@ -156,17 +152,12 @@ export class VatMains {
         'A program which declares `main` has no result of its own.');
     }
 
-    const hasInit = VatMains.#declares(chain, VatMains.INIT_NAME);
     const args     = fresh('vat args');
     const keywords = fresh('vat keywords');
 
-    // The body ends by calling `init` (if declared) and giving `main`.
-    const ending = hasInit
-      ? Block.of([
-        Apply.of(VarRef.of(VatMains.INIT_NAME, null), 'op ()',
-          VarRef.of(args, null), null, VarRef.of(keywords, null))
-      ], VarRef.of(VatMains.MAIN_NAME, null), null)
-      : VarRef.of(VatMains.MAIN_NAME, null);
+    // The body ends by calling `main`, and giving what it gives.
+    const ending = Apply.of(VarRef.of(VatMains.MAIN_NAME, null), 'op ()',
+      VarRef.of(args, null), null, VarRef.of(keywords, null));
 
     let body = VatMains.#withResult(innermost, ending);
 
@@ -175,19 +166,54 @@ export class VatMains {
     }
 
     /** @type {Array<*>} */
-    const params = hasInit
-      ? [{ kind: 'rest', name: args }, { kind: 'keywordRest', name: keywords }]
-      : [];
+    const params =
+      [{ kind: 'rest', name: args }, { kind: 'keywordRest', name: keywords }];
 
     return FunctionNode.of(null, params, body, null);
   }
 
   /**
-   * Makes the init function of a top-level program, whose run function is a
-   * state machine over the program's statements, per the manual's page on
-   * `vats`: given a value (if the program runs against one), it starts a
-   * run of the program with that value bound, and gives the run's first
-   * result; given nothing, it gives the current run's next result. A run
+   * Makes the init function of a program which takes its grant through its
+   * free names (a top-level program, or a plain one): a function of the
+   * grant, optionally (a record; none is an empty one), which calls a
+   * function whose keyword parameters are the program's free names, in the
+   * order they first appear, and whose keyword rest takes the grant's other
+   * keys, with the grant's entries as its keyword arguments. So each free
+   * name is bound to the grant's entry of that key, and one the grant lacks
+   * is that call's missing keyword argument. Both functions are system-made
+   * (see {@link #fnOf}).
+   *
+   * @param {Program} program The program, whose free names are bound.
+   * @param {FlanExpression} inner What the function of the free names
+   *   evaluates: the program's body, or its state machine's init.
+   * @param {(base: string) => string} fresh Gives a fresh name for a base.
+   * @returns {FlanExpression} The init function.
+   */
+  static #withGrantOf(program, inner, fresh) {
+    const grant = fresh('vat grant');
+    const rest  = fresh('vat rest');
+    /** @type {Array<*>} */
+    const params = FreeVariables.of(program).map(
+      (name) => ({ kind: 'keyword', name, key: name }));
+
+    params.push({ kind: 'keywordRest', name: rest });
+
+    const call = Apply.of(VatMains.#fnOf(params, inner, null), 'op ()',
+      Literal.of(new FabricArray([])), null,
+      VoidWrangler.of([VarRef.of(grant, null),
+        Literal.of(new FabricRecord([]))]));
+
+    return VatMains.#fnOf([{ kind: 'opt', name: grant }], call, null);
+  }
+
+  /**
+   * Makes what the init function of a top-level program evaluates (inside
+   * the binding of its free names; see {@link #withGrantOf}): its run
+   * function, which is a state machine over the program's statements, per
+   * the manual's page on `vats`: given a value (if the program runs against
+   * one), it starts a run of the program with that value bound, and gives
+   * the run's first result; given nothing, it gives the current run's next
+   * result. A run
    * steps through the program's statements in order, each expression
    * statement's result (unless `void`) and each call of the emit function
    * adding to the run's queue of results; it runs statements until the
@@ -205,7 +231,8 @@ export class VatMains {
    * @param {FunctionNode} topLevel The program's body: a function of the
    *   emit function and, optionally, of the value it runs against.
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
-   * @returns {FlanExpression} The init function.
+   * @returns {Block} What the init function evaluates, which gives the run
+   *   function.
    */
   static #stepperOf(topLevel, fresh) {
     const item = (topLevel.params.length === 2)
@@ -246,7 +273,7 @@ export class VatMains {
       return null;
     });
 
-    return VatMains.#fnOf([], block, null);
+    return block;
   }
 
   /**

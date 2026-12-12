@@ -216,10 +216,13 @@ describe('BuiltIns', () => {
     });
     const vat = new Vat(
       StandardImports.of({ stdout: sink('out'), stderr: sink('err') }));
-    const run = (text) => vat.prepareProgram(FlanParser.parseEvalProgram(
-      'import { stderr, stdout } from cap:\n'
-        + `import { json } from core:dataFormats\n${text}`))
-      .evaluateElseNull(vat.globalEnvironment);
+    const run = (text) => {
+      const program = FlanParser.parseEvalProgram(
+        `import { json } from core:dataFormats\n${text}`);
+
+      return vat.prepareProgram(program)
+        .evaluateElseNull(vat.environmentFor(program));
+    };
 
     expect(run('stdout.printStr("a\\n")')).toBeNull();
     expect(run('stderr.printStr("b")')).toBeNull();

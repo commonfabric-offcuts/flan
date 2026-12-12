@@ -34,7 +34,7 @@ import {
  * @typedef {{ name: string, sequence: bigint, ofVat: boolean, make:
  * (iotaFactory: ?IotaFactory, iota: FabricIota, facilities:
  * TypeFacilities) => ?BaseFabricValue }} TypeBuiltIn A built-in object: its
- * name, which is the name of its `iota` and the name `cap:` holds it under;
+ * name, which is the name of its `iota` and the name a grant holds it under;
  * its `iota`'s sequence number; whether a vat makes it (it mints identities
  * from the vat's sequence) rather than its host; and a function that makes
  * it, with the `iota` which is its own, or yields `null` if there is none.
@@ -42,7 +42,7 @@ import {
 
 /**
  * The built-in objects, per the manual's runtime chapter, which a vat's
- * `cap:` import source holds: the output streams `stdout` and `stderr`, the
+ * grant holds: the output streams `stdout` and `stderr`, the
  * input stream `stdin`, the file system `fileSystem` (`FabricFileSystem`),
  * the terminal object `terminal` (`FabricTerminal`), and `vats`
  * (`FabricVats`). (A vat's exit breaker, `exit`, is not one of them: each
@@ -129,7 +129,7 @@ export class BuiltIns {
       }
     }),
     // After `exit`'s number (`-15`, each vat's own exit breaker, in its
-    // intrinsics, not `cap:`; see `FabricBreaker.EXIT_SEQUENCE`), the emit
+    // intrinsics, not its grant; see `FabricBreaker.EXIT_SEQUENCE`), the emit
     // function's (`-16`, made per run of a top-level
     // program) and the `Terminal` class's (`-17`). Every vat has one: with
     // no facility, it answers as "no terminal."

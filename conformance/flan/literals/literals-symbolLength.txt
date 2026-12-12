@@ -10,7 +10,7 @@ $ flan --eval 'implementation.limits[@symbolLength]'
 --
 
 ident-1024.txt: values
-"import { fval1 } from core:dataFormats\nimport { stdout } from cap:\nconst #ident(\""
+"import { fval1 } from core:dataFormats\nconst #ident(\""
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -158,7 +158,6 @@ exit 1
 
 runtime.flan:
 import { fval1 } from core:dataFormats
-import { stdout } from cap:
 
 fn chars(n) {
   let s = ""

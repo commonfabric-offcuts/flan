@@ -176,7 +176,6 @@ pickles.fval:
 --
 
 pickles.flan:
-import { stdin, stdout } from cap:
 import { debug, fval1 } from core:dataFormats
 
 const one = fval1.read(stdin)
@@ -199,7 +198,7 @@ $ flan pickles.flan < pickles.fval
 "before"
 --
 stderr:
-pickles.flan:13:21-59: Cannot compare the values: nesting too deep: more than 512 levels.
+pickles.flan:12:21-59: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -214,7 +213,6 @@ picklesNe.fval:
 --
 
 picklesNe.flan:
-import { stdin, stdout } from cap:
 import { debug, fval1 } from core:dataFormats
 
 const one = fval1.read(stdin)
@@ -228,7 +226,6 @@ picklesMethod.fval:
 --
 
 picklesMethod.flan:
-import { stdin, stdout } from cap:
 import { debug, fval1 } from core:dataFormats
 
 const one = fval1.read(stdin)
@@ -242,7 +239,6 @@ picklesInside.fval:
 --
 
 picklesInside.flan:
-import { stdin, stdout } from cap:
 import { debug, fval1 } from core:dataFormats
 
 const one = fval1.read(stdin)
@@ -254,14 +250,14 @@ debug.write(stdout, intrinsics."infix :==:"({ a: 1, b: [0, one] }, { b: [0, same
 $ flan picklesNe.flan < picklesNe.fval
 --
 stderr:
-picklesNe.flan:6:21-66: Cannot compare the values: nesting too deep: more than 512 levels.
+picklesNe.flan:5:21-66: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
 $ flan picklesMethod.flan < picklesMethod.fval
 --
 stderr:
-picklesMethod.flan:6:21-50: Cannot compare the values: nesting too deep: more than 512 levels.
+picklesMethod.flan:5:21-50: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -269,7 +265,7 @@ $ flan picklesInside.flan < picklesInside.fval
 true
 --
 stderr:
-picklesInside.flan:7:21-90: Cannot compare the values: nesting too deep: more than 512 levels.
+picklesInside.flan:6:21-90: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 

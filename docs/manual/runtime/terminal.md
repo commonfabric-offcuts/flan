@@ -5,8 +5,8 @@ The terminal object is the [`object`](./object.md) through which a program
 reaches the **controlling terminal**: the terminal the process runs under,
 which a user typically started it from, whether or not its standard streams
 go to that terminal. It is a capability, as the [streams](./streams.md) and
-the [file system](./file-system.md) are, and [`cap:`](./imports.md#cap)
-holds it as `terminal`. Unlike those, every vat has one: where the
+the [file system](./file-system.md) are, and its vat's
+[grant](./imports.md#the-grant) holds it as `terminal`. Unlike those, every vat has one: where the
 evaluating context gives the program no terminal to reach, or there is none
 to give, the terminal object is there and answers as "no terminal," so a
 program has one case to handle (no terminal) and not two (no terminal, or

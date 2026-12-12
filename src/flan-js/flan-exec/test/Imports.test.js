@@ -48,9 +48,12 @@ describe('preparing imports', () => {
     expect(result).toBe(FabricDataFormats.forNameElseNull('json'));
   });
 
-  test('has only the `core:` sources outside a vat', () => {
+  test('has only the `core:` sources outside a vat, and no `cap:` in one', () => {
     expect(() => FlanRuntime.prepareProgram(
       parse('import { stdout } from cap:\n=> stdout')))
+      .toThrow('test@0+27: Cannot import from `cap:`: no such source.');
+    expect(() => new Vat(StandardImports.of({ stdout: collector().sink }))
+      .prepareProgram(parse('import { stdout } from cap:\n=> stdout')))
       .toThrow('test@0+27: Cannot import from `cap:`: no such source.');
   });
 
@@ -75,8 +78,7 @@ describe('preparing imports', () => {
     const vat = new Vat(StandardImports.of({ stdout: sink }));
 
     expect(() => vat.prepareProgram(parse(
-      'import { stdout } from cap:\nimport { x } from core:\n'
-      + 'stdout.printStr("hi")')))
+      'import { x } from core:\nstdout.printStr("hi")')))
       .toThrow(FlanRuntimeError);
     expect(out).toStrictEqual([]);
   });
@@ -243,25 +245,38 @@ describe('ImportSources', () => {
   });
 });
 
-describe('a vat\'s `cap:`', () => {
+describe('a vat\'s grant', () => {
+  /**
+   * Evaluates a program in a vat, the program taking the vat's grant
+   * through its free names (as `flan` runs one).
+   *
+   * @param {Vat} vat The vat.
+   * @param {string} text The program's text.
+   * @returns {*} What it evaluates to.
+   */
+  const evaluateIn = (vat, text) => {
+    const program = parse(text);
+
+    return vat.prepareProgram(program)
+      .evaluateElseNull(vat.environmentFor(program));
+  };
+
   test('holds the built-in objects it has', () => {
     const { sink } = collector();
     const vat      = new Vat(StandardImports.of({ stdout: sink }));
-    const cap      = /** @type {FabricRecord} */ (vat.importSources
-      .recordElseNull(Vat.CAP_SOURCE));
+    const grant    = vat.grant;
 
     // Not `exit`, which is the vat's own, in its intrinsics.
-    expect([...cap.keys()].sort()).toStrictEqual(['stdout', 'terminal']);
-    expect(cap.getElseNull('stdout')).toBe(vat.capabilityElseNull('stdout'));
+    expect([...grant.keys()].sort()).toStrictEqual(['stdout', 'terminal']);
+    expect(grant.getElseNull('stdout'))
+      .toBe(vat.capabilityElseNull('stdout'));
   });
 
   test('holds `args`, `argv`, and `env`, when its host gives them', () => {
-    const vat     = new Vat(StandardImports.of(
+    const vat    = new Vat(StandardImports.of(
       { env: { A: 'b' }, argv: ['x'], args: [new FabricInt(1n)] }));
-    const result  = vat.prepareProgram(parse(
-      'import { args, argv, env } from cap:\n'
-      + '=> [args, argv, env] :==: [[1], ["x"], { A: "b" }]'))
-      .evaluate(vat.globalEnvironment);
+    const result = evaluateIn(vat,
+      '=> [args, argv, env] :==: [[1], ["x"], { A: "b" }]');
 
     expect(/** @type {*} */ (result).value).toBe(true);
   });
@@ -269,27 +284,20 @@ describe('a vat\'s `cap:`', () => {
   test('is what the host\'s resolution gives, plus what the vat makes', () => {
     const fake   = new FabricOutputStream(new FabricIota(-99n, 'fake'),
       collector().sink);
-    const vat    = new Vat(ImportSources.CORE.with(Vat.CAP_SOURCE,
+    const vat    = new Vat(ImportSources.CORE.withGrant(
       new FabricRecord([['stdout', fake]])));
-    const result = vat.prepareProgram(
-      parse('import { stdout } from cap:\n=> stdout'))
-      .evaluate(vat.globalEnvironment);
 
-    expect(result).toBe(fake);
-    expect(() => vat.prepareProgram(
-      parse('import { stderr } from cap:\n=> stderr')))
-      .toThrow('Cannot import `stderr` from `cap:`: it has no `stderr`.');
+    expect(evaluateIn(vat, '=> stdout')).toBe(fake);
+    expect(vat.environmentFor(parse('=> stderr')).has('stderr')).toBe(false);
   });
 
   test('a mock stream gets what a program prints to it', () => {
     const { sink, out } = collector();
     const mock = new FabricOutputStream(new FabricIota(-99n, 'mock'), sink);
-    const vat  = new Vat(ImportSources.CORE.with(Vat.CAP_SOURCE,
+    const vat  = new Vat(ImportSources.CORE.withGrant(
       new FabricRecord([['stdout', mock]])));
 
-    vat.prepareProgram(parse(
-      'import { stdout } from cap:\nstdout.printStr("hello\\n")'))
-      .evaluateElseNull(vat.globalEnvironment);
+    evaluateIn(vat, 'stdout.printStr("hello\\n")');
 
     expect(out).toStrictEqual(['hello\n']);
   });
@@ -309,9 +317,7 @@ describe('a vat\'s `cap:`', () => {
   test('`StandardImports.of()` takes `env` as a `Map`, keeping strings only', () => {
     const vat    = new Vat(StandardImports.of(
       { env: new Map([['A', 'b'], ['N', /** @type {*} */ (1)]]) }));
-    const result = vat.prepareProgram(parse(
-      'import { env } from cap:\n=> env :==: { A: "b" }'))
-      .evaluate(vat.globalEnvironment);
+    const result = evaluateIn(vat, '=> env :==: { A: "b" }');
 
     expect(/** @type {*} */ (result).value).toBe(true);
   });

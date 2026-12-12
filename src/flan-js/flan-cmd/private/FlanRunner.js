@@ -68,7 +68,7 @@ Usage: flan [<option> ...] [--] <program-path> [<arg> ...]
 Reads the Flan program at <program-path> (\`-\` for stdin), or with \`--eval\`
 takes <program> as the program's text, and runs it. A program which begins
 \`fval1:\` is the program's AST, as FVAL1. The arguments after the
-program are \`args\` (from \`cap:\`), as strings. Options come before the
+program are \`args\` (granted), as strings. Options come before the
 program; everything after it is an argument.
 
 Options:
@@ -144,12 +144,14 @@ failed as it ran; 2 for a usage error.`;
    * `EngineFailure`, as a vat's controller sees it.
    *
    * @param {PreparedExpression} prepared The program, prepared.
-   * @param {Vat} vat The vat it runs in.
+   * @param {Vat} vat The vat it runs in, whose grant the program takes
+   *   through the names it uses free.
+   * @param {Program} program The program, unprepared.
    * @returns {?BaseFabricValue} Its value, or `null` for none.
    */
-  static #evaluate(prepared, vat) {
+  static #evaluate(prepared, vat, program) {
     try {
-      return prepared.evaluateElseNull(vat.globalEnvironment);
+      return prepared.evaluateElseNull(vat.environmentFor(program));
     } catch (e) {
       if ((e instanceof FlanError) || (vat.exitStatusOf(e) !== null)) {
         throw e;
@@ -347,7 +349,7 @@ failed as it ran; 2 for a usage error.`;
     // command-line prelude's imports, before its own. A program from a
     // file, or given as an AST, has none.
     const prelude = (evaluate && !isAst)
-      ? CommandLinePrelude.importsOf(imports)
+      ? [...CommandLinePrelude.IMPORTS]
       : [];
 
     // A program's body is a block without braces; with `--eval`, it may
@@ -385,8 +387,10 @@ failed as it ran; 2 for a usage error.`;
       return 0;
     }
 
+    // The program takes the vat's grant through the names it uses free:
+    // each one the grant has is bound to that member of it.
     const vat     = new Vat(imports);
-    const unbound = ProgramChecks.unboundOf(program, []);
+    const unbound = ProgramChecks.unboundOf(program, vat.grant.keys());
 
     if (unbound !== null) {
       const location = (unbound.span === null)
@@ -425,7 +429,7 @@ failed as it ran; 2 for a usage error.`;
     const fileSystem = vat.capabilityElseNull('fileSystem');
 
     try {
-      const value = FlanRunner.#evaluate(prepared, vat);
+      const value = FlanRunner.#evaluate(prepared, vat, program);
 
       if (evaluate && (value !== null)) {
         stdout.printValue(value, FlanRunner.#RESULT_FORMAT);

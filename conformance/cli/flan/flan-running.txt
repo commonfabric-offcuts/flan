@@ -7,7 +7,6 @@
 prog.flan:
 // Prints its arguments, and how many there are.
 
-import { args, stdout } from cap:
 import { debug } from core:dataFormats
 
 debug.write(stdout, args, layout: @compact)
@@ -17,8 +16,6 @@ args.length
 --
 
 errout.flan:
-import { stderr, stdout } from cap:
-
 stdout.printStr("out\n")
 stderr.printStr("err\n")
 stdout.printStr("out again\n")
@@ -124,8 +121,6 @@ no value
 #
 
 result.flan:
-import { stdout } from cap:
-
 stdout.printStr("ran\n")
 => [1, 2]
 --

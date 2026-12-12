@@ -24,16 +24,15 @@ const NO_FILES = Object.freeze({
 });
 
 /**
- * Gets the `cap:` record of a resolution.
+ * Gets the grant of a resolution.
  *
  * @param {ImportSources} sources The resolution.
  * @returns {FabricRecord} The record.
  */
-const capOf = (sources) => /** @type {FabricRecord} */ (
-  sources.recordElseNull(StandardImports.CAP_SOURCE));
+const capOf = (sources) => sources.grant;
 
 /**
- * Gets a member of the `cap:` record of a resolution.
+ * Gets a member of the grant of a resolution.
  *
  * @param {ImportSources} sources The resolution.
  * @param {string} name The name.
@@ -50,10 +49,10 @@ describe('StandardImports.of()', () => {
       .toBe(ImportSources.CORE.recordElseNull('core:base'));
     expect(sources.intrinsics).toBe(FabricIntrinsics.STANDARD);
     expect(sources.fileOpener).toBeNull();
-    expect(StandardImports.CAP_SOURCE).toBe(Vat.CAP_SOURCE);
+    expect(sources.recordElseNull('cap:')).toBeNull();
   });
 
-  test('with nothing given, its `cap:` holds only `terminal`', () => {
+  test('with nothing given, its grant holds only `terminal`', () => {
     const cap = capOf(StandardImports.of());
 
     expect([...cap.entries()].map(([k]) => k)).toStrictEqual(['terminal']);

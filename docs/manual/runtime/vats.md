@@ -4,23 +4,24 @@ Runtime library: making vats
 `vats` is the capability to make [vats](./README.md#vats): to run another
 program in a vat of its own, with its own identities and only the
 capabilities it is granted, and to call it. It is the [`object`](./object.md)
-[`cap:`](./imports.md#cap) holds as `vats` where the evaluating context
-grants it: [`flan`](../flan-cmd/README.md) does, and `fvi` does not. A
-program which is not granted it cannot make vats.
+a program has as `vats` where the evaluating context grants it:
+[`flan`](../flan-cmd/README.md) does, and `fvi` does not. A program which is
+not granted it cannot make vats.
 
 A vat made this way is one program, fixed when the vat is made. Making it
-runs none of the program's code. Initializing it, `vat.init(...)`, once,
-runs the program's initialization, which gives the vat's **run function**.
-Running the vat, `vat.run(...)`, calls its run function, its arguments and
-result crossing between the vats ([below](#what-crosses)); the state a
-program keeps between runs lives in its run function's closure, inside the
-vat. A vat is initialized before it is run:
-`run` before `init` is an error, as is a second `init`.
+runs none of the program's code. Initializing it, `vat.init(grant)`, once,
+hands it its **grant**, what it is given (conventionally a record of
+capabilities and data), and runs the program's initialization, which gives
+the vat's **face**: what the outside then calls. The grant crosses into the
+vat, and the face out of it, as values cross between vats
+([below](#what-crosses)): an object (a function included) as a forwarder,
+whose calls run in the vat; data as it is. The state a program keeps
+between calls lives in its face's closure, inside the vat.
 
 ```
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(k) { n += k; return n }"))
-v.init()
-=> [v.run(1), v.run(2), v.run(10)]'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main() => fn (k) { n += k; return n }"))
+const add = v.init()
+=> [add(1), add(2), add(10)]'
 [
   1,
   3,
@@ -28,39 +29,48 @@ v.init()
 ]
 ```
 
-## Initialization and the run function
+## Initialization and the face
 
-What `init` and `run` do depends on the program's kind:
+What `init` does depends on the program's kind:
 
 * A program which declares a function `main` at its top level has its
-  other top-level code run by `vat.init()`, and `main` called by each
-  `vat.run(...)`, with its arguments (keyword arguments included), giving
-  its result. If the program also declares a function `init`, then
-  `vat.init(...)` calls it with its arguments (keyword arguments
-  included), after the rest of the top-level code; without one,
-  `vat.init()` takes no arguments. A program which declares `main` has no
-  `=>` result of its own.
+  other top-level code run by `vat.init(...)`, and then `main` called with
+  what `init` was given (the grant, or nothing), its result the face. Its
+  free names are unbound variables, an error when the vat is made. A
+  program which declares `main` has no `=>` result of its own.
+* Any other program takes its grant through the names it uses **free**:
+  each one is bound to the grant's entry of that name, as if the program's
+  body were a function whose keyword parameters are those names, called
+  with the grant's entries as its keyword arguments. The grant must then
+  be a record (or nothing, which is an empty one); its other entries are no
+  harm, and a free name it lacks is the error of a missing keyword
+  argument, which fails the initialization. Such a program's result is
+  the face.
 * A top-level program (one parsed with `form: @topLevel`, as `fvi` runs
-  one) runs as a **state machine**: see [below](#top-level-programs).
-* Any other program has nothing for `vat.init()` to do, and has its body
-  run by each `vat.run()`, which takes no arguments and gives the body's
-  result.
+  one) takes its grant so too, and its face is a function which runs it as
+  a **state machine**: see [below](#top-level-programs).
+
+```
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
+=> v.init({ config: { n: 21 } })'
+42
+```
 
 A program is made into the form a vat runs by
 [desugaring](../flan/desugaring.md): its body becomes a function, the
-**init function**, which `vat.init(...)` calls, and which gives the run
-function.
+**init function**, which `vat.init(...)` calls, and which gives the face.
 
 ### Top-level programs
 
 A top-level program is a sequence of statements, each of whose values is a
 result, run against a value (bound under the name `item:` gives, when the
 program is parsed) or against none. In a vat, it runs as a state machine,
-one result at a time:
+one result at a time, through its face, a run function (for now; a face
+with methods is to replace it):
 
-* `vat.run(value)` starts a new run of the program, with `value` bound,
-  and gives the run's first result. A run in progress is dropped.
-* `vat.run()` gives the run's next result.
+* `step(value)` starts a new run of the program, with `value` bound, and
+  gives the run's first result. A run in progress is dropped.
+* `step()` gives the run's next result.
 * Either gives `void` once the run is exhausted: a statement which produces
   `void` gives no result, so `void` never stands for one.
 
@@ -68,25 +78,25 @@ The statements run one at a time, in order, as far as the next result
 takes. The emit function, `#ident("emit result")`, gives a result from
 anywhere, such as a nested function or a loop; a run gives its results in
 the order given. A program parsed without `item:` runs against no value:
-it has one run, which the first `vat.run()` starts and the later ones
-continue, and `vat.run(value)` is an error.
+it has one run, which the first `step()` starts and the later ones
+continue, and `step(value)` is an error.
 
 An error which a statement raises and does not catch ends the run: the run
 first gives the results it has, then raises the error (catchable, as any
 error of a vat's), and after that is exhausted. The vat lives on, and the
-next `vat.run(value)` starts a new run. `vat.init()` takes no arguments.
+next `step(value)` starts a new run.
 
 The functions which make the program a state machine are not the
 program's, and take none of the program's sequence numbers (see
 [desugaring](../flan/desugaring.md#programs-and-imports)): the `iota`s and
 objects a run makes are numbered as they are when the program runs as
 written. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
-a vat of its own.
+a vat of its own, granted what its own vat holds.
 
 ```
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, item: @it))
-v.init()
-=> [v.run(5), v.run(), v.run() ?? @done, v.run(7)]'
+const step = v.init()
+=> [step(5), step(), step() ?? @done, step(7)]'
 [
   6,
   50,
@@ -99,16 +109,14 @@ v.init()
 
 Besides [an object's](./object.md#methods), `vats` has one:
 
-* `.make(program :: Pickle, cap: ?cap :: Record) :: Vat` -- Makes a vat of
-  a program: its AST, a `Program` (as
-  [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s `parse`
-  or `read` gives one, or one from data, which is checked as text is).
-  `cap` is what the vat's `cap:` is granted, as below; without it, nothing
-  but the vat's own `iota`. A program which is not one, an unbound variable
-  in it, and an import of what is not there (such as a name its `cap:` is
-  not granted) are runtime errors of the call, which the caller can catch.
-  The last two are located in the given program, not the caller's, by the
-  fact `span` of their problems (see
+* `.make(program :: Pickle) :: Vat` -- Makes a vat of a program: its AST, a
+  `Program` (as [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s
+  `parse` or `read` gives one, or one from data, which is checked as text
+  is). It is granted nothing yet: that is its `init`'s. A program which is
+  not one, an unbound variable in a program which declares `main`, and an
+  import of what is not there are runtime errors of the call, which the
+  caller can catch. The last two are located in the given program, not the
+  caller's, by the fact `span` of their problems (see
   [`UnboundVariable`](../flan/errors.md#unboundvariable) and
   [`ImportNoName`](../flan/errors.md#importnoname) and its kin), a record
   as a stack frame's `span` is, which `core:errors`' `locationOf()` gives
@@ -123,18 +131,15 @@ $ flan --eval 'const text = "fn main() => 1\nfn f() => zork"
 ]
 ```
 
-A made vat is an object of the class `Vat`. Its main methods are `init`
-and `run`; the others are for its **controller**, the program holding it:
+A made vat is an object of the class `Vat`. Its main method is `init`; the
+others are for its **controller**, the program holding it:
 
-* `.init(...args :: [...Any]) :: void` -- Initializes the vat: calls its
-  init function with the arguments (keyword arguments included), as
-  [above](#initialization-and-the-run-function). It is called once, before
-  any `run`; a second call is the error `VatAlreadyInitialized`. An error
-  which the initialization raises reaches the caller, and ends the vat (it
-  is in no state to run), with the problem `VatInitFailed`.
-* `.run(...args :: [...Any]) :: Any | void` -- Calls the vat's run
-  function with the arguments (keyword arguments included), and gives its
-  result. Before `init`, it is the error `VatNotInitialized`.
+* `.init(grant? :: Any) :: Any | void` -- Initializes the vat, as
+  [above](#initialization-and-the-face), with the grant if one is given,
+  and gives its face. It is called once; a second call is the error
+  `VatAlreadyInitialized`. An error which the initialization raises reaches
+  the caller, and ends the vat (it is in no state to run), with the problem
+  `VatInitFailed`.
 * `.ended :: Boolean` -- Whether the vat has ended.
 * `.endReason :: Pickle | void` -- The problem which ended the vat (see
   [errors](#errors)), or `void` while it has not ended. It is data, so it
@@ -142,15 +147,15 @@ and `run`; the others are for its **controller**, the program holding it:
 * `.end() :: void` -- Ends the vat, if it has not ended, with the problem
   `EndedByController`: no more of its program runs, and it releases what
   it holds, as an ending of any kind does (see [ending](#ending)). Every
-  later call of `init` or `run` raises `VatEnded`. On a vat which has
-  ended, it does nothing, and the end reason stays what it was.
+  later call into it (an `init`, or a call through a forwarder) raises
+  `VatEnded`. On a vat which has ended, it does nothing, and the end reason
+  stays what it was.
 * `.children :: [...Vat]` -- The vats this vat made, in the order made,
   ended ones included, each a `Vat` of the controller's own (the same
-  object for a child each time), as callable and controllable as this one.
-  Through them the controller reaches the whole tree of vats beneath it,
-  whatever state each is in, much as a POSIX process manages its children.
-  A vat granted no `vats` has none. A child stays listed until the
-  controller reaps it.
+  object for a child each time), as controllable as this one. Through them
+  the controller reaches the whole tree of vats beneath it, whatever state
+  each is in, much as a POSIX process manages its children. A vat granted
+  no `vats` has none. A child stays listed until the controller reaps it.
 * `.reap(child :: Vat) :: void` -- Drops an ended child from `.children`,
   and with it everything beneath it, as a POSIX process reaps a child. It is
   the only way one is dropped. The child must be one of `.children`, else
@@ -159,9 +164,9 @@ and `run`; the others are for its **controller**, the program holding it:
   reaping two acts. The `Vat` given still answers as an ended vat.
 
 ```
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x"))
-v.init()
-const before = [v.ended, v.run(5)]
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn (x) => x"))
+const f = v.init()
+const before = [v.ended, f(5)]
 v.end()
 => [before, v.ended, v.endReason]'
 [
@@ -176,21 +181,21 @@ v.end()
 
 ## What a vat is granted
 
-The record `cap` gives what the new vat's `cap:` holds, from what the
-making program holds, each under the name given. `fileSystem` and `vats`,
-under those names, are of the vat's own making: a `fileSystem` which opens
-files with the same host facility, the streams it opens being the new
-vat's objects; and a `vats` which makes vats, its children. Everything
-else crosses into the new vat as values cross between vats
-([below](#what-crosses)): data as it is, and an object as a forwarder. A
-vat's exit breaker is not granted: every vat has its own, in its
-intrinsics, `intrinsics.exit`, which ends that vat.
+A vat is granted what its `init` is given, from what the making program
+holds, which crosses into the new vat as values cross between vats
+([below](#what-crosses)): data as it is, a built-in capability (a stream,
+the terminal, `fileSystem`, `vats`) made again in the new vat, and any
+other object as a forwarder. A `fileSystem` made again opens files with
+the same host facility, the streams it opens being the new vat's objects;
+and a `vats` made again makes vats, the new vat's children. No grant is
+reachable any other way: there is no import source for one. A vat's exit
+breaker is not granted: every vat has its own, in its intrinsics,
+`intrinsics.exit`, which ends that vat.
 
 ## What crosses
 
-Values cross between vats in both directions: the arguments of a call (of
-`init` or `run`, or of a forwarder) and its result, and what a vat is
-granted. An object or `iota` of one vat is never one of another's; what
+Values cross between vats in both directions: a vat's grant and its face,
+and the arguments of a call of a forwarder and its result. An object or `iota` of one vat is never one of another's; what
 stands for it there is the receiving vat's own:
 
 * **Data** crosses as it is.
@@ -238,10 +243,9 @@ original, not for the forwarder. Within a vat, no two `iota`s have the
 same number.
 
 ```
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(f) => [f(20), f.class.name]"))
-v.init()
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> [f(20), f.class.name]"))
 fn twice(x) => x * 2
-=> v.run(twice)'
+=> v.init({ f: twice })'
 [
   40,
   @Forwarder
@@ -280,7 +284,7 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 ### The controller's power over its tree
 
 A controller has full power over every vat beneath it: through
-`.children`, it can run each one and end it, not only watch it. That is no
+`.children`, it can end each one, not only watch it. That is no
 more than it could arrange anyway: it could grant the vat it makes a `vats`
 of its own making, one which hands it every vat made through it, and hold
 exactly this power. `.children` makes that power plain rather than hard to
@@ -303,8 +307,9 @@ erroring vat ends, and whatever has it observes that.
 
 ## Runs are synchronous
 
-`vat.init(...)` and `vat.run(...)` run the vat's program to the call's
-end before they return, in the same thread of control as their caller. Later, calls between vats are
+`vat.init(...)` and a call through a forwarder run the vat's program to
+the call's end before they return, in the same thread of control as their
+caller. Later, calls between vats are
 to be eventual sends, giving promises, as in E; a synchronous run is the
 first step there.
 
@@ -312,4 +317,4 @@ first step there.
 
 * [`dataFormats.flanCode`](./data-formats.md#reading-flan-code): parsing a
   program, its `form:`, and a `prelude:` of imports.
-* [Vats](./README.md#vats) and [`cap:`](./imports.md#cap).
+* [Vats](./README.md#vats), and what a program is granted.

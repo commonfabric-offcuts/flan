@@ -1,5 +1,6 @@
 import { FabricObject, FabricRecord, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
+import { FreeVariables } from '@this/flan-ast';
 import { BuiltIns } from '@this/std-builtins';
 import { FabricBreaker } from '@this/std-core';
 
@@ -8,7 +9,6 @@ import { VatSides } from '#p/VatSides';
 import { Environment } from '#x/Environment';
 import { FlanRuntime } from '#x/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
-import { StandardImports } from '#x/StandardImports';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
@@ -33,9 +33,10 @@ import { StandardImports } from '#x/StandardImports';
  *
  * A vat is handed one thing: its host's import resolution (an {@link
  * ImportSources}, as `StandardImports.of()` makes one), which depends on no
- * vat: the `core:` sources, the intrinsics, and the host's capabilities as
- * `cap:`. From it the vat makes its own resolution, which its programs are
- * prepared with ({@link #prepareExpression} and the like), by adding to `cap:`
+ * vat: the `core:` sources, the intrinsics, and the host's grant, its
+ * capabilities (no import source). From it the vat makes its own
+ * resolution, which its programs are prepared with ({@link
+ * #prepareExpression} and the like), adding to the grant ({@link #grant})
  * what only it can make, the members which mint identities from its own
  * sequence: if the host's resolution has a file opener, `fileSystem`, which
  * wraps it (giving the streams it opens their identities);
@@ -59,8 +60,11 @@ export class Vat {
    */
   #globalEnvironment;
 
-  /** @type {FabricRecord} What this vat's `cap:` holds. */
-  #cap;
+  /**
+   * @type {FabricRecord} This vat's grant: its host's, with what it makes
+   * itself.
+   */
+  #grant;
 
   /** @type {FabricBreaker} The exit breaker, the vat's own. */
   #exit;
@@ -76,9 +80,9 @@ export class Vat {
    *   depends on no vat (as `StandardImports.of()` makes one). There is no
    *   default: a vat can resolve only what it is handed. For the least,
    *   `ImportSources.CORE` is the `core:` sources alone, with the standard
-   *   intrinsics and no capabilities of the host's, so that the vat's
-   *   `cap:` holds nothing. The host's `cap:` cannot hold `fileSystem` or
-   *   `vats`, which the vat makes.
+   *   intrinsics and no capabilities of the host's, so that the vat's grant
+   *   holds nothing. The host's grant cannot hold `fileSystem` or `vats`,
+   *   which the vat makes.
    * @param {?IotaFactory} [iotaFactory] The maker of the vat's `iota`s, if
    *   its maker has one for it already (as `VatMaker` does, to cross the
    *   vat's grant into it before it is made); `null` (the default) for a new
@@ -97,29 +101,28 @@ export class Vat {
 
     this.#iotaFactory = iotaFactory ?? new IotaFactory();
 
-    const hostCap = imports.recordElseNull(Vat.CAP_SOURCE);
     /** @type {Array<[string, BaseFabricValue]>} */
-    const entries = (hostCap === null) ? [] : [...hostCap.entries()];
+    const entries = [...imports.grant.entries()];
 
     for (const [name] of entries) {
       if (BuiltIns.VAT_NAMES.includes(name)) {
         throw FlanArgError.mustBe('imports',
-          `ImportSources whose \`cap:\` lacks \`${name}\` (which a vat makes)`);
+          `ImportSources whose grant lacks \`${name}\` (which a vat makes)`);
       }
     }
 
     entries.push(...BuiltIns.makeVatObjects(
       this.#iotaFactory, imports.fileOpener, imports.vatMaker));
 
-    const cap = new FabricRecord(entries);
+    const grant = new FabricRecord(entries);
 
-    this.#cap               = cap;
+    this.#grant             = grant;
     this.#exit              = FabricBreaker.makeVatExit();
     this.#globalEnvironment =
       Environment.fromBindings(new Map(), this.#iotaFactory);
     // Its own copy of the host's intrinsics, whose `iota()` makes this
     // vat's `iota`s and whose `exit` is its exit breaker.
-    this.#importSources     = imports.with(Vat.CAP_SOURCE, cap)
+    this.#importSources     = imports.withGrant(grant)
       .withIntrinsics(
         imports.intrinsics.forVat(this.#iotaFactory, this.#exit))
       .withSysModules(new SysModules(this.#globalEnvironment));
@@ -131,7 +134,7 @@ export class Vat {
     side.vat = this;
 
     for (const value of
-      [...cap.values(), this.#importSources.intrinsics, this.#exit]) {
+      [...grant.values(), this.#importSources.intrinsics, this.#exit]) {
       if (value instanceof FabricObject) {
         side.claim(value.iota);
       }
@@ -154,8 +157,8 @@ export class Vat {
 
   /**
    * @returns {ImportSources} This vat's own import resolution, which its
-   * programs are prepared with: its host's, with `cap:` holding what the
-   * vat adds, and the `sys:` sources.
+   * programs are prepared with: its host's, with its grant holding what the
+   * vat adds, its own intrinsics, and the `sys:` sources.
    */
   get importSources() {
     return this.#importSources;
@@ -170,14 +173,52 @@ export class Vat {
   }
 
   /**
-   * Gets one of this vat's capabilities, what its `cap:` holds, by name.
+   * @returns {FabricRecord} This vat's grant: what its host grants it (its
+   * streams, its terminal, the run's inputs), with what it makes itself
+   * from its host's facilities (`fileSystem` and `vats`), by name. It is
+   * no import source: a host hands it to the program the vat runs (see the
+   * manual's page on `vats`).
+   */
+  get grant() {
+    return this.#grant;
+  }
+
+  /**
+   * Gets the environment a program this vat's host runs directly (as `flan`
+   * runs its program) is evaluated in: the global environment, with each
+   * name the program uses free bound to the member of this vat's grant of
+   * that name, if it has one. That is how such a program takes its grant,
+   * as a program a vat is made of takes it through its init function's
+   * keyword parameters (see `VatMains`). A free name the grant lacks stays
+   * unbound.
+   *
+   * @param {Parameters<typeof FreeVariables.of>[0]} program The program.
+   * @returns {Environment} The environment.
+   */
+  environmentFor(program) {
+    let env = this.#globalEnvironment;
+
+    for (const name of FreeVariables.of(program)) {
+      const value = this.#grant.getElseNull(name);
+
+      if (value !== null) {
+        env = env.with(name, value);
+      }
+    }
+
+    return env;
+  }
+
+  /**
+   * Gets one of the members of this vat's grant (see {@link #grant}), by
+   * name.
    *
    * @param {string} name The name (`stdout`, `fileSystem`, and so on).
-   * @returns {?BaseFabricValue} The value, or `null` if the vat's `cap:`
-   *   has none of that name.
+   * @returns {?BaseFabricValue} The value, or `null` if the vat's grant has
+   *   none of that name.
    */
   capabilityElseNull(name) {
-    return this.#cap.getElseNull(name);
+    return this.#grant.getElseNull(name);
   }
 
   /**
@@ -265,27 +306,23 @@ export class Vat {
   // Static members
   //
 
-  /** @type {string} The import source of a vat's capabilities. */
-  static CAP_SOURCE = StandardImports.CAP_SOURCE;
-
   /**
-   * Gets the names a vat's `cap:` binds, for a host's import resolution,
-   * without making the vat: those of the host's `cap:`, and those the vat
-   * adds (`fileSystem` if the resolution has a file opener, and `vats` if it
-   * has a vat maker), in
-   * the order the vat's `cap:` (a record) has them.
+   * Gets the names a vat's grant has (see {@link #grant}), for a host's
+   * import resolution, without making the vat: those of the host's grant,
+   * and those the vat adds (`fileSystem` if the resolution has a file
+   * opener, and `vats` if it has a vat maker), in the order the vat's
+   * grant (a record) has them.
    *
    * @param {ImportSources} imports The host's import resolution, as the
    *   constructor takes it.
    * @returns {Array<string>} The names.
    */
-  static capNamesOf(imports) {
+  static grantNamesOf(imports) {
     if (!(imports instanceof ImportSources)) {
       throw FlanArgError.mustBe('imports', 'ImportSources');
     }
 
-    const hostCap = imports.recordElseNull(Vat.CAP_SOURCE);
-    const names   = (hostCap === null) ? [] : [...hostCap.keys()];
+    const names = [...imports.grant.keys()];
 
     for (const name of BuiltIns.VAT_NAMES) {
       if (((name !== 'fileSystem') || (imports.fileOpener !== null))

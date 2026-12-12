@@ -19,7 +19,6 @@ exit.break(1)
 --
 
 imported.flan:
-import { exit } from cap:
 1
 --
 
@@ -167,15 +166,8 @@ exit 1
 
 $ flan imported.flan
 --
-stderr:
-imported.flan:1:1-25: Cannot import `exit` from `cap:`: it has no `exit`.
---
-exit 1
 
 $ fvi --no-read --load-from=imported.flan
+1
 --
-stderr:
-imported.flan:1:1-25: Cannot import `exit` from `cap:`: it has no `exit`.
---
-exit 2
 

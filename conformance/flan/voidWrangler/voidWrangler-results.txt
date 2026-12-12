@@ -252,8 +252,6 @@ exit 1
 #
 
 lines.flan:
-import { stdin } from cap:
-
 (intrinsics.iota().name ??
   7)
 [intrinsics.iota().name ??

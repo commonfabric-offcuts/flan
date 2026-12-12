@@ -12,7 +12,6 @@ $ fvi --no-read --write-format=compact 'try { throw #a@1(1) } catch (e) { => e.s
 --
 
 inFunctions.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 
 fn f(i) {
@@ -33,7 +32,7 @@ $ flan inFunctions.flan
     span: {
       length: 6,
       path: "inFunctions.flan",
-      start: 87
+      start: 59
     }
   },
   {
@@ -41,14 +40,14 @@ $ flan inFunctions.flan
     span: {
       length: 4,
       path: "inFunctions.flan",
-      start: 115
+      start: 87
     }
   },
   {
     span: {
       length: 3,
       path: "inFunctions.flan",
-      start: 152
+      start: 124
     }
   }
 ]
@@ -60,7 +59,6 @@ $ flan inFunctions.flan
 #
 
 anonymous.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 
 fn f() {
@@ -79,21 +77,21 @@ $ flan anonymous.flan
     span: {
       length: 13,
       path: "anonymous.flan",
-      start: 79
+      start: 51
     }
   },
   {
     span: {
       length: 3,
       path: "anonymous.flan",
-      start: 121
+      start: 93
     }
   },
   {
     span: {
       length: 3,
       path: "anonymous.flan",
-      start: 157
+      start: 129
     }
   }
 ]
@@ -105,7 +103,6 @@ $ flan anonymous.flan
 #
 
 viaMethod.flan:
-import { stdout } from cap:
 import { fval1 } from core:dataFormats
 
 fn f(x, i_unused) {
@@ -122,14 +119,14 @@ $ flan viaMethod.flan
     span: {
       length: 13,
       path: "viaMethod.flan",
-      start: 90
+      start: 62
     }
   },
   {
     span: {
       length: 13,
       path: "viaMethod.flan",
-      start: 136
+      start: 108
     }
   }
 ]

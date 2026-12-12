@@ -9,8 +9,6 @@
 #
 
 iotas.flan:
-import { stdin, stderr, stdout } from cap:
-
 const one = intrinsics.iota()
 const two = intrinsics.iota()
 [intrinsics."infix <"(one, two), intrinsics."infix <="(one, two), intrinsics."infix >"(one, two), intrinsics."infix >="(one, two), intrinsics."infix <=>"(one, two) ?? @unordered, intrinsics."infix <=>"(two, one) ?? @unordered]
@@ -31,8 +29,6 @@ $ fvi --no-read --write-format=compact --load-from=iotas.flan
 --
 
 objects.flan:
-import { stdin, stderr, stdout } from cap:
-
 [intrinsics."infix <"(stdout, stderr), intrinsics."infix <="(stdout, stderr), intrinsics."infix >"(stdout, stderr), intrinsics."infix >="(stdout, stderr), intrinsics."infix <=>"(stdout, stderr) ?? @unordered, intrinsics."infix <=>"(stderr, stdout) ?? @unordered]
 [intrinsics."infix <"(stdout, stdout), intrinsics."infix <="(stdout, stdout), intrinsics."infix >"(stdout, stdout), intrinsics."infix >="(stdout, stdout), intrinsics."infix <=>"(stdout, stdout) ?? @unordered, intrinsics."infix <=>"(stdout, stdout) ?? @unordered]
 [intrinsics."infix <"(stdin, stdin), intrinsics."infix <="(stdin, stdin), intrinsics."infix >"(stdin, stdin), intrinsics."infix >="(stdin, stdin), intrinsics."infix <=>"(stdin, stdin) ?? @unordered, intrinsics."infix <=>"(stdin, stdin) ?? @unordered]

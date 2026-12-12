@@ -15,7 +15,8 @@ An `iota` is [equal](../data-model/README.md#equality) only to itself: two
 Two `iota`s are [ordered](../data-model/README.md#order) by sequence number.
 
 The `iota` of a [built-in object](./README.md#the-global-environment)
-has a name, which is the object's: the name `cap:` binds the object under
+has a name, which is the object's: the name a vat's grant holds the object
+under
 (`stdout`, `stdin`, and so on). An `iota` that a program makes has none. A
 name says what an `iota` is the `iota` of, and is no part of its identity: it has no
 bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm).

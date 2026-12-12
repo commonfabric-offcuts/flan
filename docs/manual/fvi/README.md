@@ -355,7 +355,7 @@ $ fvi --read-value='"blorp"' --read-value='"bloop"'
 Every command-line argument after the expression argument (with `--load-from`,
 every argument from the first non-option on), options included, is an
 argument for the expression rather than for `fvi`, and the expression sees
-them as [`args`](../runtime/args.md), imported from `cap:` (see
+them as [`args`](../runtime/args.md), which it is granted (see
 [Expressions](#expressions) below): an array with one value per argument, in
 order. With no expression argument (and no `--load-from`) there are no
 arguments.
@@ -491,11 +491,12 @@ in one [vat](../runtime/README.md#vats), whatever it reads.
 That vat is the program's own, made from it as a
 [top-level program](../runtime/vats.md#top-level-programs) (as
 `flanCode.parse(text, form: @topLevel, item: @it)` makes one, `item` left
-out with `--no-read`), with the capabilities listed below. `fvi` calls the
-vat's `init` once, before reading any input, then, for each value read,
-`run` with the value, and `run` with nothing until it gives `void`,
-writing each result it gives. With `--no-read`, `fvi` calls `run` with
-nothing until it gives `void`. A run gives its results a statement at a
+out with `--no-read`). `fvi` calls the vat's `init` once, before reading
+any input, granting it the capabilities listed below, which gives the
+vat's run function; then, for each value read, it calls that with the
+value, and with nothing until it gives `void`, writing each result it
+gives. With `--no-read`, `fvi` calls it with nothing until it gives
+`void`. A run gives its results a statement at a
 time: the results a statement emits are written once it is done, so what
 it writes directly (to `stdout`, say) after it calls the emit function
 (`#ident("emit result")`) comes out before the result that call emitted.
@@ -510,9 +511,9 @@ of the classes `Any`, `Value`, `Object`, the data types' classes, `Error`,
 and `Function`, so that `it as Float` needs no import. A program given on
 the command line (not loaded with `--load-from`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
-imports it has without writing them, of every name `cap:` binds, and of
-the namespaces `base`, `dataFormats`, `errors`, `implementation`, and `tty`
-(so `dataFormats.json`). A prelude's imports
+imports it has without writing them, of the namespaces `base`,
+`dataFormats`, `errors`, `implementation`, and `tty` (so
+`dataFormats.json`). A prelude's imports
 are the first of the program's, and their names are declared as any
 import's are, so the program may not declare them again. A program loaded
 with `--load-from` has only the universal prelude. Either way, as a
@@ -522,9 +523,10 @@ uses the name without binding it.
 
 The program [imports](../flan/imports.md#imports), before its other
 statements, what else it uses, from every
-[import source](../runtime/imports.md) `fvi` offers: the `core:` sources,
-and `cap:`, which holds the vat's capabilities (the streams `stdin`,
-`stdout`, and `stderr`, the
+[import source](../runtime/imports.md) `fvi` offers, the `core:` and `sys:`
+ones; and it uses by name what its vat
+[grants](../runtime/imports.md#the-grant) it, the vat's capabilities (the
+streams `stdin`, `stdout`, and `stderr`, the
 [file system](../runtime/file-system.md) `fileSystem`, and the
 [terminal object](../runtime/terminal.md) `terminal`, which reaches the
 controlling terminal) and the run's [`args`, `argv`, and
@@ -616,7 +618,6 @@ suffix `.flan` by convention; `fvi` does not check it.
 ```
 $ cat prog.flan
 // The type of each value, then the arguments.
-import { args } from cap:
 it.type
 args
 

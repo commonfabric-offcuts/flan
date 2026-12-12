@@ -378,18 +378,20 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   optional argument <code>?<i>expr</i></code>. The [AST
   page](./ast.md#from-text-to-nodes) gives the shape.
 * A program a [vat](../runtime/vats.md) is made of is one whose body is
-  the vat's **init function**, which `vat.init(...)` calls, and which gives
-  the vat's **run function**, which `vat.run(...)` calls:
-  * Without a top-level `fn main`, the init function is
-    <code>fn () => fn () { <i>body</i> }</code>, whose run function runs
-    the body.
-  * With one, the init function is the body, ending with `=> main` in
-    place of a result. With a top-level `fn init` as well, it ends with a
-    call of `init` with the init function's arguments, positional and
-    keyword (an `Apply` of `op ()` with a rest and a keyword-rest
-    parameter's values), before `=> main`; without one, it takes none.
-  * For a top-level program, the init function gives a run function which
-    runs the program as a state machine. A run of the program is a
+  the vat's **init function**, which `vat.init(...)` calls with the grant
+  (or with nothing), and which gives the vat's **face**:
+  * With a top-level `fn main`, the init function is the body, ending, in
+    place of a result, with a call of `main` with the init function's
+    arguments, positional and keyword (an `Apply` of `op ()` with a rest
+    and a keyword-rest parameter's values), which gives the face.
+  * Without one, the init function takes the grant through the program's
+    free names: it is <code>fn (?<i>grant</i>) => (fn (:<i>a</i>,
+    :<i>b</i>, ...: <i>rest</i>) { <i>body</i> })(...:
+    <i>grant</i> ?? {})</code>, whose keyword parameters are the names the
+    program uses free, in the order they first appear. The body's result
+    is the face.
+  * For a top-level program, the function of the free names gives as the
+    face a run function which runs the program as a state machine. A run of the program is a
     function of the value (bound under the program's name for it), which
     makes a queue of results, defines the emit function as one which
     appends its argument to the queue (when it has one), and stores the

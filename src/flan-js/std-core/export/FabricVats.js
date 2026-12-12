@@ -1,7 +1,5 @@
-import {
-  BaseFabricValue, FabricClass, FabricObject, FabricRecord
-} from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { BaseFabricValue, FabricClass, FabricObject } from '@this/data-model';
+import { FlanArgError } from '@this/error';
 
 import { FabricVat } from '#x/FabricVat';
 
@@ -13,21 +11,19 @@ import { FabricVat } from '#x/FabricVat';
  * @typedef {{
  *   make: (
  *     program: BaseFabricValue,
- *     cap: ?FabricRecord,
  *     iotaFactory: IotaFactory
  *   ) => VatHandle
  * }} VatFacility
  * The host's facility for making vats, which a `vats` object makes them
- * with: given the program (a `Program` AST, as a value), the record of what
- * the new vat's `cap:` is granted (or `null` for nothing), and the factory
- * of the making vat's identities (for the errors it raises there), it makes
- * the vat and gives its host side. It throws, as errors of the making vat,
- * what making it raises.
+ * with: given the program (a `Program` AST, as a value) and the factory of
+ * the making vat's identities (for the errors it raises there), it makes
+ * the vat, granted nothing yet, and gives its host side. It throws, as
+ * errors of the making vat, what making it raises.
  */
 
 /**
  * The capability to make vats (see the manual's page on `vats`): the
- * object a vat's `cap:` binds as `vats`, if its host grants it. A vat makes
+ * object a vat's grant holds as `vats`, if its host grants it. A vat makes
  * its own, as it does its `fileSystem`, since the vats it makes are objects
  * of its own (their `iota`s are from its sequence), around its host's
  * facility for making vats.
@@ -115,29 +111,20 @@ export class FabricVats extends FabricObject {
   }
 
   /**
-   * Applies the model method `make`: makes a vat, running the given
-   * program's top level in it once, which gives the vat's main function.
+   * Applies the model method `make`: makes a vat of the given program,
+   * running none of it. Its initialization, which grants it what it gets,
+   * is the made vat's `init`.
    *
    * @param {BaseFabricValue} program The program, a `Program` AST.
-   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
-   *   arguments (see `_prot_keywordArgs()`): `cap`, a record of what the
-   *   vat's `cap:` is granted; or `null` for none.
    * @returns {FabricVat} The vat.
-   * @throws {FlanRuntimeError} Thrown if `cap` is not a record, or by the
-   *   making of the vat.
+   * @throws {Error} Thrown (as a `FlanRuntimeError`) by the making of the
+   *   vat.
    */
-  _model_make(program, keywords = null) {
+  _model_make(program) {
     BaseFabricValue.mustBeValue(program);
 
-    const cap = keywords?.get(FabricVats.#KEY_CAP) ?? null;
-
-    if ((cap !== null) && !(cap instanceof FabricRecord)) {
-      throw FlanRuntimeError.optionType(
-        FabricVats.#KEY_CAP, ['record'], cap.typeName, 'keyword');
-    }
-
     const iotas  = this.#iotaFactory;
-    const handle = this.#maker.make(program, cap, iotas);
+    const handle = this.#maker.make(program, iotas);
 
     this.#made.push(handle);
 
@@ -154,14 +141,10 @@ export class FabricVats extends FabricObject {
   /** @type {FabricClass} The class of these objects, `Vats`. */
   static CLASS = FabricClass.define('Vats', -68n);
 
-  /** @type {string} The name the object is bound under in `cap:`. */
+  /** @type {string} The name the object is conventionally granted under. */
   static NAME = 'vats';
 
-  /** @type {string} The key of the keyword `cap`. */
-  static #KEY_CAP = 'cap';
-
   static {
-    this._prot_keywordArgs('make', ['cap']);
     Object.freeze(this);
   }
 }

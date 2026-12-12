@@ -1,24 +1,22 @@
 #
 # An `fvi`-like driver written in Flan: it makes a vat for a user's
-# program, then calls it once per value read, writing what each call
-# gives.
+# program, whose face is a function, then calls that once per value read,
+# writing what each call gives.
 #
 
 user.flan:
 let count = 0
-fn main(it) {
+fn main() => fn (it) {
   count += 1
   return { n: count, doubled: it * 2 }
 }
 --
 
 driver.flan:
-import { fileSystem, stdin, stdout, vats } from cap:
 import dataFormats from core:dataFormats
 
 const user = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("user.flan")))
-user.init()
+  dataFormats.flanCode.read(fileSystem.openRead("user.flan"))).init()
 
 while (true) {
   const ?value = dataFormats.fval1.read(stdin)
@@ -27,7 +25,7 @@ while (true) {
     break
   }
 
-  dataFormats.fval1.write(stdout, user.run(value), layout: @compact)
+  dataFormats.fval1.write(stdout, user(value), layout: @compact)
   stdout.printStr("\n")
 }
 --

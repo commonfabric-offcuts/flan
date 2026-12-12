@@ -92,8 +92,6 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 #
 
 identity.flan:
-import { stdin, stderr, stdout } from cap:
-
 const one = intrinsics.iota()
 const two = intrinsics.iota()
 [intrinsics."infix =="(one, one), intrinsics."infix !="(one, one), intrinsics."infix =="(one, one), intrinsics."infix !="(one, one)]

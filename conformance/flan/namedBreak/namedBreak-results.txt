@@ -123,7 +123,6 @@ $ flan --eval 'block done { break done @early; => @late }'
 --
 
 find.flan:
-import { stdout } from cap:
 import { debug } from core:dataFormats
 
 const items = [3, 1, 4, 1, 5]
@@ -183,7 +182,6 @@ $ fvi --no-read --write-format=compact '[(block k { break k; => 1 }) ?? @none, (
 --
 
 prog.flan:
-import { stdout } from cap:
 import { debug } from core:dataFormats
 
 debug.write(stdout, (block k {
@@ -234,10 +232,6 @@ $ fvi --no-read --write-format=compact 'const f = fn (k) => k + 1; block k { bre
 named.fval1:
 fval1: #core.flan.ast.Program@1 {
   imports: [
-    #core.flan.ast.Import@1 {
-      source: "cap:",
-      bindings: [ { key: @stdout, name: @stdout } ]
-    },
     #core.flan.ast.Import@1 {
       source: "core:dataFormats",
       bindings: [ { key: @debug, name: @debug } ]

@@ -1,5 +1,6 @@
 import {
-  FabricArray, FabricInt, FabricRecord, FabricString, IotaFactory
+  FabricArray, FabricInt, FabricRecord, FabricString, FabricSymbol,
+  IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
@@ -7,26 +8,37 @@ import { FlanParser, VatMains } from '@this/flan-parse';
 import { FabricForwarder, FabricVat, FabricVats } from '@this/std-core';
 
 /**
- * Makes a vat of a program's text, with the given grant, as `vats.make()`
- * does, and initializes it, as `vat.init()` does (unless asked not to).
+ * Makes a vat of a program's text, as `vats.make()` does, and initializes
+ * it with the given grant, as `vat.init()` does (unless asked not to).
  *
  * @param {string} text The program's text.
- * @param {?FabricRecord} [cap] What the vat is granted.
+ * @param {?FabricRecord} [grant] What the vat is granted, or `null` for
+ *   nothing (an `init` with no argument).
  * @param {boolean} [init] Whether to initialize it.
- * @returns {{ handle: *, caller: IotaFactory }} The vat's host side, and
- *   the factory of the making vat's identities.
+ * @returns {{ handle: *, caller: IotaFactory, face: * }} The vat's host
+ *   side, the factory of the making vat's identities, and the vat's face,
+ *   as the making vat has it (or `null` if not initialized).
  */
-const make = (text, cap = null, init = true) => {
+const make = (text, grant = null, init = true) => {
   const caller = new IotaFactory();
   const handle =
-    VatMaker.STANDARD.make(FlanParser.parseProgram(text), cap, caller);
+    VatMaker.STANDARD.make(FlanParser.parseProgram(text), caller);
+  const face   = init
+    ? handle.init((grant === null) ? [] : [grant], null)
+    : null;
 
-  if (init) {
-    handle.init([], null);
-  }
-
-  return { handle, caller };
+  return { handle, caller, face };
 };
+
+/**
+ * Calls a vat's face, a forwarder to a function of the vat's, as a call of
+ * it does.
+ *
+ * @param {*} face The face.
+ * @param {...*} args The arguments.
+ * @returns {*} What the call gives.
+ */
+const call = (face, ...args) => face.forward('op ()', args, new Map());
 
 /**
  * Calls a function, and gives the problem of what it throws.
@@ -69,27 +81,27 @@ const errorOf = (fn) => {
 };
 
 describe('VatMaker', () => {
-  test('makes a vat whose call runs a program without `main`', () => {
-    const { handle } = make('=> 1 + 2');
+  test('makes a vat whose `init` runs a program without `main`', () => {
+    const { face } = make('=> 1 + 2');
 
-    expect(handle.call([], null)).toStrictEqual(new FabricInt(3n));
-    expect(handle.call([], null)).toStrictEqual(new FabricInt(3n));
+    expect(face).toStrictEqual(new FabricInt(3n));
   });
 
-  test('calls a program\'s `main`, keeping its state across calls', () => {
-    const { handle } = make('let n = 0\nfn main(k) { n += k; return n }');
+  test('calls a program\'s `main`, whose face keeps its state across calls', () => {
+    const { face } =
+      make('let n = 0\nfn main() => fn (k) { n += k; return n }');
 
-    expect(handle.call([new FabricInt(1n)], null))
+    expect(call(face, new FabricInt(1n)))
       .toStrictEqual(new FabricInt(1n));
-    expect(handle.call([new FabricInt(2n)], null))
+    expect(call(face, new FabricInt(2n)))
       .toStrictEqual(new FabricInt(3n));
   });
 
   test('crosses an `iota` in and out as a stand-in, and back as itself', () => {
-    const { handle, caller } = make('fn main(x) => [x, x]');
+    const { face, caller } = make('fn main() => fn (x) => [x, x]');
     const iota               = caller.makeIota();
     const result             = /** @type {FabricArray} */ (
-      handle.call([new FabricArray([new FabricInt(1n), iota])], null));
+      call(face, new FabricArray([new FabricInt(1n), iota])));
     const [inner, again]     = [result.getElseNull(0), result.getElseNull(1)];
 
     // The vat's stand-in, crossing back, is the original again.
@@ -98,8 +110,9 @@ describe('VatMaker', () => {
   });
 
   test('crosses an object as a forwarder, whose calls run in its own vat', () => {
-    const { handle } = make('fn main() => fn (x) => [x, intrinsics.iota().sequence]');
-    const forwarder  = /** @type {*} */ (handle.call([], null));
+    const { face }  =
+      make('fn main() => fn (x) => [x, intrinsics.iota().sequence]');
+    const forwarder = /** @type {*} */ (face);
 
     expect(forwarder).toBeInstanceOf(FabricForwarder);
     expect(forwarder.className).toBe('Forwarder');
@@ -114,30 +127,30 @@ describe('VatMaker', () => {
   });
 
   test('makes an uncaught error again in the calling vat', () => {
-    const { handle } = make('fn main() => [1][5]');
+    const { face } = make('fn main() => fn () => [1][5]');
 
-    expect(problemOf(() => handle.call([], null)))
+    expect(problemOf(() => call(face)))
       .toBe('core.problem.IndexOutOfRange@1');
 
     // The vat lives on.
-    expect(problemOf(() => handle.call([], null)))
+    expect(problemOf(() => call(face)))
       .toBe('core.problem.IndexOutOfRange@1');
   });
 
   test('ends the vat on an error which ends the run', () => {
-    const { handle } = make('fn main() => 1 << 600000');
+    const { face } = make('fn main() => fn () => 1 << 600000');
 
-    expect(problemOf(() => handle.call([], null)))
+    expect(problemOf(() => call(face)))
       .toBe('core.problem.VatEnded@1');
-    expect(problemOf(() => handle.call([], null)))
+    expect(problemOf(() => call(face)))
       .toBe('core.problem.VatEnded@1');
   });
 
   test('keeps the stack of an error which ends the vat in the cause', () => {
-    const { handle } = make('fn grow(n) => [1, (n): 2]\nfn main(n) => grow(n)');
+    const { face }   =
+      make('fn grow(n) => [1, (n): 2]\nfn main() => fn go(n) => grow(n)');
     const causeOf    = () =>
-      errorOf(() => handle.call([new FabricInt(4294967295n)], null))
-        .value.cause;
+      errorOf(() => call(face, new FabricInt(4294967295n))).value.cause;
     const framesOf   = (cause) => {
       const stack  = cause.stack;
       const result = [];
@@ -157,26 +170,26 @@ describe('VatMaker', () => {
     const first = causeOf();
 
     expect(first.problem.tag.string).toBe('core.problem.ArrayTooLong@1');
-    expect(framesOf(first)).toStrictEqual([['grow', 14n], ['main', 40n]]);
+    expect(framesOf(first)).toStrictEqual([['grow', 14n], ['go', 51n]]);
 
     // And so does every later call's.
     expect(framesOf(causeOf())).toStrictEqual(framesOf(first));
   });
 
   test('gives the cause no stack for an ending by `exit`', () => {
-    const { handle } = make(
-      'fn f() => intrinsics.exit.break(2)\nfn main() => f()', null);
+    const { face } = make(
+      'fn f() => intrinsics.exit.break(2)\nfn main() => fn () => f()');
 
-    const cause = errorOf(() => handle.call([], null)).value.cause;
+    const cause = errorOf(() => call(face)).value.cause;
 
     expect(cause.problem.tag.string).toBe('core.problem.Exited@1');
     expect(cause.stack.length).toBe(0);
   });
 
   test('gives a host an engine\'s failure as `EngineFailure`', () => {
-    const handle = VatMaker.STANDARD.make(
-      FlanParser.parseProgram('fn main() => (fn f(n) => f(n + 1))(0)'), null,
-      new IotaFactory(), true);
+    const handle = VatMaker.STANDARD.make(FlanParser.parseProgram(
+      'fn main() => fn () => (fn f(n) => f(n + 1))(0)'),
+    new IotaFactory(), true);
 
     handle.initFromHost([], null);
     expect(problemOf(() => handle.runFromHost([], null)))
@@ -186,42 +199,54 @@ describe('VatMaker', () => {
   });
 
   test('ends the vat on its `exit`, and not the making one', () => {
-    const { handle } = make('fn main() => intrinsics.exit.break(2)', null);
+    const { face } = make('fn main() => fn () => intrinsics.exit.break(2)');
 
-    expect(problemOf(() => handle.call([], null)))
-      .toBe('core.problem.VatEnded@1');
+    expect(problemOf(() => call(face))).toBe('core.problem.VatEnded@1');
   });
 
   test('grants an `iota` as a stand-in of the vat\'s own', () => {
     const iota       = new IotaFactory().makeIota();
-    const { handle } = make('import { x } from cap:\nfn main() => [x.sequence < 0, x.type]',
+    const { face }   = make('=> [x.sequence < 0, x.type]',
       new FabricRecord([['x', iota]]));
-    const result     = /** @type {FabricArray} */ (handle.call([], null));
+    const result     = /** @type {FabricArray} */ (face);
 
     expect(/** @type {*} */ (result.getElseNull(0)).value).toBe(true);
   });
 
   test('grants data under any name', () => {
-    const { handle } = make('import { n } from cap:\n=> n',
+    const { face } = make('=> n',
       new FabricRecord([['n', new FabricString('hi')]]));
 
-    expect(handle.call([], null)).toStrictEqual(new FabricString('hi'));
+    expect(face).toStrictEqual(new FabricString('hi'));
   });
 
-  test('refuses an unbound variable at the making', () => {
-    expect(problemOf(() => make('=> x'))).toBe('UnboundVariable');
+  test('gives `main` the grant', () => {
+    const { face } = make('fn main(g) => g',
+      new FabricRecord([['n', new FabricString('hi')]]));
+
+    expect(face).toStrictEqual(
+      new FabricRecord([['n', new FabricString('hi')]]));
+  });
+
+  test('refuses an unbound variable at the making, in a program with `main`', () => {
+    expect(problemOf(() => make('fn main() => x'))).toBe('UnboundVariable');
+
+    // Any other program takes its free names from its grant, and fails at
+    // its initialization for one the grant lacks.
+    expect(problemOf(() => make('=> x', null, false))).toBeNull();
+    expect(problemOf(() => make('=> x'))).toBe('core.problem.KeywordMissing@1');
   });
 
   test.each([
     ['fn main() => 1\nfn f() => zork', 'UnboundVariable', 25, 4],
-    ['import { foo } from cap:\nfn main() => 1', 'ImportNoName', 0, 24],
+    ['import { foo } from core:base\nfn main() => 1', 'ImportNoName', 0, 29],
     ['import ns from core:base\nfn main() => ns.zip', 'ImportNoNamespaceName',
       38, 6],
     ['import { x } from nope:x\nfn main() => 1', 'ImportNoSource', 0, 24]
   ])('locates a made program\'s error by its span fact: %j',
     (text, name, start, length) => {
       const error = errorOf(() => VatMaker.STANDARD.make(
-        FlanParser.parseProgram(text, 'made'), null, new IotaFactory()));
+        FlanParser.parseProgram(text, 'made'), new IotaFactory()));
 
       expect(error.problem?.name).toBe(name);
       expect(error.problem?.facts.span).toEqual(
@@ -239,40 +264,38 @@ describe('`vats`, as a vat has it', () => {
 
     expect(withIt.capabilityElseNull('vats')).toBeInstanceOf(FabricVats);
     expect(without.capabilityElseNull('vats')).toBeNull();
-    expect(Vat.capNamesOf(StandardImports.of({ vats: VatMaker.STANDARD })))
+    expect(Vat.grantNamesOf(StandardImports.of({ vats: VatMaker.STANDARD })))
       .toContain('vats');
   });
 
-  test('`make` gives a `Vat`, which a call calls', () => {
+  test('`make` gives a `Vat`, whose `init` gives its face', () => {
     const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
     const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
-    const made = vats._model_make(FlanParser.parseProgram('=> 7'));
+    const made = vats._model_make(FlanParser.parseProgram('=> 7 + n'));
 
     expect(made).toBeInstanceOf(FabricVat);
-    expect(made._model_init()).toBeNull();
-    expect(made['_model_run']()).toStrictEqual(new FabricInt(7n));
+    expect(made._model_init(new FabricRecord([['n', new FabricInt(1n)]])))
+      .toStrictEqual(new FabricInt(8n));
   });
 });
 
 describe('initializing a vat', () => {
-  test('`run` before `init` is an error, and so is a second `init`', () => {
+  test('a second `init` is an error', () => {
     const { handle } = make('=> 1', null, false);
 
     expect(handle.initialized).toBe(false);
-    expect(problemOf(() => handle.call([], null))).toBe('VatNotInitialized');
-    handle.init([], null);
+    expect(handle.init([], null)).toStrictEqual(new FabricInt(1n));
     expect(handle.initialized).toBe(true);
     expect(problemOf(() => handle.init([], null)))
       .toBe('VatAlreadyInitialized');
-    expect(handle.call([], null)).toStrictEqual(new FabricInt(1n));
   });
 
-  test('`init` gives a program\'s `init` its arguments, after its top level', () => {
+  test('`init` calls `main` with its arguments, after the top level', () => {
     const { handle } = make(
-      'let n = 1\nfn init(k) { n = n + k }\nfn main() => n', null, false);
+      'let n = 1\nn = n + 1\nfn main(k) => n + k', null, false);
 
-    handle.init([new FabricInt(10n)], null);
-    expect(handle.call([], null)).toStrictEqual(new FabricInt(11n));
+    expect(handle.init([new FabricInt(10n)], null))
+      .toStrictEqual(new FabricInt(12n));
   });
 
   test('an initialization which fails ends the vat', () => {
@@ -287,12 +310,11 @@ describe('initializing a vat', () => {
 
 describe('ending a vat', () => {
   test('`end()` ends a running vat, idempotently', () => {
-    const { handle } = make('fn main(x) => x');
+    const { handle, face } = make('fn main() => fn (x) => x');
 
     expect(handle.ended).toBe(false);
     expect(handle.endReasonElseNull()).toBeNull();
-    expect(handle.call([new FabricInt(5n)], null))
-      .toStrictEqual(new FabricInt(5n));
+    expect(call(face, new FabricInt(5n))).toStrictEqual(new FabricInt(5n));
 
     handle.end();
     expect(handle.ended).toBe(true);
@@ -302,14 +324,14 @@ describe('ending a vat', () => {
     handle.end();
     expect(handle.endReasonElseNull().tag.string)
       .toBe('core.problem.EndedByController@1');
-    expect(problemOf(() => handle.call([], null)))
+    expect(problemOf(() => call(face, new FabricInt(1n))))
       .toBe('core.problem.VatEnded@1');
   });
 
   test('the end reason is the problem which ended the vat', () => {
-    const exits = make('fn main() => intrinsics.exit.break(3)', null);
+    const exits = make('fn main() => fn () => intrinsics.exit.break(3)');
 
-    problemOf(() => exits.handle.call([], null));
+    problemOf(() => call(exits.face));
     expect(exits.handle.ended).toBe(true);
 
     const reason = exits.handle.endReasonElseNull();
@@ -346,15 +368,12 @@ describe('ending a vat', () => {
       fileSystem: opener, vats: VatMaker.STANDARD
     }));
     const vats   = /** @type {FabricVats} */ (parent.capabilityElseNull('vats'));
-    const made   = vats._model_make(
-      FlanParser.parseProgram('import { fileSystem } from cap:\n'
-        + 'const out = fileSystem.openWrite("x")\nfn main() => 1'),
-      new Map([['cap', new FabricRecord([
-        ['fileSystem', parent.capabilityElseNull('fileSystem')]
-      ])]]));
+    const made   = vats._model_make(FlanParser.parseProgram(
+      'const out = fileSystem.openWrite("x")\n=> 1'));
 
-    made._model_init();
-    made['_model_run']();
+    made._model_init(new FabricRecord([
+      ['fileSystem', parent.capabilityElseNull('fileSystem')]
+    ]));
     expect(closed).toBe(0);
     made._model_end();
     expect(closed).toBe(1);
@@ -364,30 +383,25 @@ describe('ending a vat', () => {
     /** @type {Array<*>} */
     const handles = [];
     const maker   = {
-      make: (program, cap, iotas) => {
-        const handle = VatMaker.STANDARD.make(program, cap, iotas);
+      make: (program, iotas) => {
+        const handle = VatMaker.STANDARD.make(program, iotas);
         handles.push(handle);
         return handle;
       }
     };
     const parent = new Vat(StandardImports.of({ vats: maker }));
     const vats   = /** @type {FabricVats} */ (parent.capabilityElseNull('vats'));
-    const grandchild = 'import { vats } from cap:\n'
-      + 'import dataFormats from core:dataFormats\n'
-      + 'const g = vats.make(dataFormats.flanCode.parse("=> 1"))\n'
-      + 'g.init()\n'
-      + 'fn main() => g.run()';
+    const grandchild = 'import dataFormats from core:dataFormats\n'
+      + '=> vats.make(dataFormats.flanCode.parse("=> 1")).init()';
     const made = vats._model_make(
       FlanParser.parseProgram(
-        'import { vats } from cap:\n'
-        + 'import dataFormats from core:dataFormats\n'
-        + `const c = vats.make(dataFormats.flanCode.parse(${JSON.stringify(grandchild)}), cap: { vats: vats })\n`
-        + 'c.init()\n'
-        + 'fn main() => c.run()'),
-      new Map([['cap', new FabricRecord([['vats', vats]])]]));
+        'import dataFormats from core:dataFormats\n'
+        + 'const c = vats.make(dataFormats.flanCode.parse('
+        + `${JSON.stringify(grandchild)}))\n`
+        + '=> c.init({ vats: vats })'));
 
-    made._model_init();
-    expect(made['_model_run']()).toStrictEqual(new FabricInt(1n));
+    expect(made._model_init(new FabricRecord([['vats', vats]])))
+      .toStrictEqual(new FabricInt(1n));
     expect(handles.length).toBe(3);
     expect(handles.map((h) => h.ended)).toStrictEqual([false, false, false]);
 
@@ -415,30 +429,26 @@ describe('ending a vat', () => {
 describe('a vat\'s children', () => {
   /**
    * Makes a vat, through a `vats` object, whose program makes two vats of
-   * its own (the second of which exits), and initializes it, so that
-   * its top level has run.
+   * its own (the second of which exits), and initializes it, granting it
+   * the `vats` object, so that its top level has run.
    *
-   * @returns {{ vats: FabricVats, made: FabricVat }} The `vats` object, and
-   *   the made vat.
+   * @returns {{ vats: FabricVats, made: FabricVat, face: * }} The `vats`
+   *   object, the made vat, and its face, a function of which child to call
+   *   (`@a` or `@b`) and its argument.
    */
   const makeParent = () => {
     const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
     const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
-    const text = 'import { vats } from cap:\n'
-      + 'import dataFormats from core:dataFormats\n'
-      + 'const a = vats.make(dataFormats.flanCode.parse("fn main(x) => x * 10"))\n'
-      + 'const b = vats.make(dataFormats.flanCode.parse('
-      + '"fn main(s) => intrinsics.exit.break(s)"))\n'
-      + 'a.init()\n'
-      + 'b.init()\n'
-      + 'fn main() => 1';
+    const text = 'import dataFormats from core:dataFormats\n'
+      + 'fn make(t) => vats.make(dataFormats.flanCode.parse(t)).init()\n'
+      + 'const a = make("fn main() => fn (x) => x * 10")\n'
+      + 'const b = make("fn main() => fn (s) => intrinsics.exit.break(s)")\n'
+      + '=> fn (which, x) => (which == @a) ? a(x) : b(x)';
     const made = /** @type {FabricVat} */ (vats._model_make(
-      FlanParser.parseProgram(text),
-      new Map([['cap', new FabricRecord([['vats', vats]])]])));
+      FlanParser.parseProgram(text)));
+    const face = made._model_init(new FabricRecord([['vats', vats]]));
 
-    made._model_init();
-
-    return { vats, made };
+    return { vats, made, face };
   };
 
   /**
@@ -451,13 +461,13 @@ describe('a vat\'s children', () => {
   const childOf = (vat, index) =>
     /** @type {FabricVat} */ (vat['_model_get children']().getElseNull(index));
 
-  test('lists the vats a vat made, in order, each callable', () => {
-    const { made } = makeParent();
-    const kids     = made['_model_get children']();
+  test('lists the vats a vat made, in order', () => {
+    const { made, face } = makeParent();
+    const kids           = made['_model_get children']();
 
     expect(kids).toBeInstanceOf(FabricArray);
     expect(kids.length).toBe(2);
-    expect(childOf(made, 0)['_model_run'](new FabricInt(4n)))
+    expect(call(face, new FabricSymbol('a'), new FabricInt(4n)))
       .toStrictEqual(new FabricInt(40n));
   });
 
@@ -468,10 +478,10 @@ describe('a vat\'s children', () => {
   });
 
   test('keeps an ended child listed, with its end reason', () => {
-    const { made } = makeParent();
-    const exits    = childOf(made, 1);
+    const { made, face } = makeParent();
+    const exits          = childOf(made, 1);
 
-    expect(problemOf(() => exits['_model_run'](new FabricInt(3n))))
+    expect(problemOf(() => call(face, new FabricSymbol('b'), new FabricInt(3n))))
       .toBe('core.problem.VatEnded@1');
     expect(made['_model_get children']().length).toBe(2);
     expect(exits['_model_get endReason']()?.tag.string)
