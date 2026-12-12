@@ -18,8 +18,8 @@ import { IotaFactory } from '#x/IotaFactory';
  * by their contents) and `Object` (the classes of identity-bearing values:
  * `Iota` and the object classes).
  *
- * The built-in classes are made once and shared by every vat, as the
- * intrinsics object is: each has a fixed negative sequence number, after
+ * The built-in classes are made once and shared by every vat: each has a
+ * fixed negative sequence number, after
  * those of the built-in objects (see "Built-in objects' sequence numbers" in
  * `docs/development/implementation-notes.md`). A class of objects is made
  * with {@link FabricClass.define} by the JS class of its objects, as that

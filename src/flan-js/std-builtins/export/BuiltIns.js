@@ -62,8 +62,8 @@ import {
  * object, as the convention among this project's implementations has it
  * (see "Built-in objects' sequence numbers" in
  * `docs/development/implementation-notes.md`): `-2` and `-3` for the
- * output streams, `-5` for `stdin` (`-4` is the intrinsics object's, which
- * every vat shares; `-1`, once the function `iota`'s, is retired), then
+ * output streams, `-5` for `stdin` (`-4` is the intrinsics object's, each
+ * vat's own; `-1`, once the function `iota`'s, is retired), then
  * `-14` for `fileSystem`, after the built-in classes' numbers, `-15` for
  * `exit`, `-18` for `terminal`, after the `Terminal` class's, and `-69` for
  * `vats`.
