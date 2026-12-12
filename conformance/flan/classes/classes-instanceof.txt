@@ -35,6 +35,9 @@ $ fvi --no-read --write-format=compact '[Int."op instanceof from"(1), intrinsics
 # of `&&` and `||` as it stands; beside another comparison, it needs
 # parentheses, as it does not chain.
 #
+# Style departure: the operands of `&&` and `||` here are not
+# parenthesized, since precedence is what this shows.
+#
 
 $ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof String, 1 instanceof String || 1 == 1, (1 instanceof Int) == true]'
 [true,true,true]
