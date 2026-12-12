@@ -7,7 +7,7 @@ syntax: where one may stand, and what it documents, are checked when the
 program is parsed, and its text can be kept in the program's
 [AST](./ast/README.md) (below).
 
-```
+```scala
 ---
 Sums of small numbers.
 ---

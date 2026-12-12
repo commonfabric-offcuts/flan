@@ -64,7 +64,7 @@ recordKey ::= tag | wholeNumber | string
 
 Examples:
 
-```
+```json5
 {}
 { a: 914, b: 226 }
 { key: "value", otherKey: ["other", "value"] }

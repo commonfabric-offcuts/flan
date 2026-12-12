@@ -71,7 +71,7 @@ method call's are: `#.round(2, mode: @half)`.
 
 Examples:
 
-```
+```json5
 #.size()
 #.round(2, mode: @half)
 #."op +"(1)

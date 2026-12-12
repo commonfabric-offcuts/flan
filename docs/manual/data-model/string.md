@@ -83,7 +83,7 @@ Any other character after a backslash (e.g. `\q`) is a syntax error.
 
 Examples:
 
-```
+```json5
 ""
 "I am stringy!"
 "quote\"inside and back\\slash"
@@ -104,7 +104,7 @@ of the same length as the opening run, or a `-` and such a run directly
 after it. That run closes the string, and what follows it on its line is read
 as it is after any other token.
 
-```
+```json5
 """
 The first line.
 The second, with "quotes" in it.
@@ -144,7 +144,7 @@ That is the string `"The first line.\nThe second, with \"quotes\" in it.\n"`.
 
 Examples:
 
-```
+```json5
 """
   two spaces begin this line, and none the next \
 which a backslash joined to it, and no newline ends the string

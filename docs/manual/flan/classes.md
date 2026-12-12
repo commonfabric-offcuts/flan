@@ -65,7 +65,7 @@ is deliberate.
 The classic object-oriented term for a static variable is "class variable",
 but Flan follows JavaScript's `static`, in its prose as in its syntax.
 
-```
+```scala
 class Point {
   const x
   const y
@@ -133,7 +133,7 @@ final class <i>name</i>? ... { ... }
   stand. A class with no name standing alone is a class expression, whose
   value is the statement's.
 
-```
+```scala
 fn withName(Super) => class extends Super {
   public name() => @named
 }
@@ -254,7 +254,7 @@ every path through it (at least once, for a `let` one), in a statement of
 its body or of a block of an `if` there, which the parser checks (see
 [definite assignment](./initialization.md#definite-assignment)).
 
-```
+```scala
 class Range {
   const low
   const high
@@ -388,7 +388,7 @@ object's instance variables, its other helper functions, and `this` in scope,
 and is a function like any other: a method may return it, or pass it on, and
 it still operates on its own object.
 
-```
+```scala
 class Counter {
   const step
 
@@ -514,7 +514,7 @@ Every bare name means the one thing everywhere in the class:
 no two of the instance variables, helper functions, static variables, and
 static helper functions have the same name.
 
-```
+```scala
 class Point {
   static const ORIGIN = new Point(0, 0)
   static const UNIT
@@ -1012,7 +1012,7 @@ helper function (before its `static`), and before a parameter of the
 constructor, a method, or a function, as before any function's parameter.
 None stands before the constructor itself, or before a static block.
 
-```
+```scala
 ---
 A point in the plane.
 ---

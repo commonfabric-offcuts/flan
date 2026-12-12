@@ -243,7 +243,7 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
   `#ident("break k").break(v)` (with no argument for `break k`).
 * A [`while`](./blocks.md#while) is two named blocks around a loop:
 
-  ```
+  ```scala
   while (c) { body }   is
   block break { loop { block continue {
     if (c) { body } else { #ident("break break").break() } } } }

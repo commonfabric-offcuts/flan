@@ -309,7 +309,7 @@ same form. A program reaches them as `core:tty`'s `defaultPalettes`, beside
 the steps below as functions ([terminal palettes](../runtime/tty.md)).
 The `light` palette:
 
-```
+```json5
 {
   default:      {},
   key:          { bold: true, color: "red" },
@@ -331,7 +331,7 @@ The `light` palette:
 
 The `dark` palette:
 
-```
+```json5
 {
   default:      {},
   key:          { bold: true, color: { ansi16: "red", rgb: "#ee4444" } },

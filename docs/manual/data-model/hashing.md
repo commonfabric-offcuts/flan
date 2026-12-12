@@ -220,7 +220,7 @@ $ flan --eval '(42.0).hash(@fid1)'
 The stream for `{ a: 1.0, b: 2.0 }` (section 7.16) is the record tag, the key
 `"a"` and its value, the key `"b"` and its value, and the end byte:
 
-```
+```json5
 11
 24 01 61  23 3f f0 00 00 00 00 00 00
 24 01 62  23 40 00 00 00 00 00 00 00

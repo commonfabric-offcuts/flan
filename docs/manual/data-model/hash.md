@@ -60,7 +60,7 @@ and `#0x[fid1:010203]` in hex. The base and the digits follow the rules of a
 
 Examples:
 
-```
+```json5
 #base64[sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
 #base64[md5: CY9rzUYh03PK3k6DJie09g]
 #base64[goodHash7: AAECAwQFBgcI]

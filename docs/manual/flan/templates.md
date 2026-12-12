@@ -37,7 +37,7 @@ $ fvi --no-read --write-format=compact 'const n = 5; `n is ${n},\tand "this" is 
 "n is 5,\tand \"this\" is `code`"
 ```
 
-````
+````scala
 const greeting = ```
   Hello, ${name}!
     This line begins with two spaces.
@@ -142,7 +142,7 @@ $ flan --eval '`$nope{5}`'
 program:1:2-9: Unknown template directive: `nope`.
 ```
 
-````
+````scala
 const price = ```$$
   ${name} costs $5; the total is $$${total}.
   -```

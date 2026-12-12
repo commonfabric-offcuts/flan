@@ -78,7 +78,7 @@ A float is a token: no whitespace is allowed inside it.
 
 Examples:
 
-```
+```json5
 3.14159
 -0.5
 0.5

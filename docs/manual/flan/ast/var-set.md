@@ -1,7 +1,7 @@
 Flan AST types: `VarSet`
 ========================
 
-```
+```json5
 #core.flan.ast.VarSet@1 { name :: Symbol, expr :: Any, opt? :: true }
 ```
 

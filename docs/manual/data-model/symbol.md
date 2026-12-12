@@ -67,7 +67,7 @@ symbolName ::= identifier ("." identifier)* ("@" version)?
 
 Examples:
 
-```
+```json5
 @MySymbol
 @florp
 @snake_case

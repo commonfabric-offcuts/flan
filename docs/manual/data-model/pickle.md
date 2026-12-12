@@ -113,7 +113,7 @@ record itself, written right after the tag with its own brackets: `#Tag@1 [1,
 
 Examples:
 
-```
+```json5
 #MyType@123 { x: 876 }
 #Zoop@1(@boop)
 #Tag@5(123)
@@ -242,7 +242,7 @@ $ flan --eval 'intrinsics.pickle(@Tag@1, [1, 2])'
 
 Examples, which only a program can write:
 
-```
+```scala
 #"widget"(1)
 #core.DataFormat { name: @json }
 #"not an identifier" [1, 2, 3]

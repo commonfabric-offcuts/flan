@@ -48,7 +48,7 @@ hole    ::= "hole" | "hole" "*" int
 
 Examples:
 
-```
+```json5
 []
 [1, "x", null]
 [[1, 2], { a: 3 }]

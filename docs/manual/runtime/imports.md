@@ -225,7 +225,7 @@ the vat's own, so that a program makes an `iota` with
 [`intrinsics.iota()`](./iota.md#making-one). For the classes, it is as if
 the program began with:
 
-```
+```scala
 import { Any, Value, Object, Array, Blob, Boolean, Float, Hash, Int,
   Message, Null, Pickle, Quant, Record, String, Symbol, Undefined, Error,
   Function } from core:base

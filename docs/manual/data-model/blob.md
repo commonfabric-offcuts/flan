@@ -69,7 +69,7 @@ the digits, and these rules for the base and the digits are a hash's too.
 
 Examples:
 
-```
+```json5
 #0x[]
 #0x[12345678]
 #0x [12345678]

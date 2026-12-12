@@ -1,7 +1,7 @@
 Flan AST types: `Program`
 =========================
 
-```
+```json5
 #core.flan.ast.Program@1 { imports? :: [...Any], body :: Any, doc? :: String }
 ```
 

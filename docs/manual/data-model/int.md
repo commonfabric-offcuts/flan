@@ -52,7 +52,7 @@ An `int` literal is a token: no whitespace is allowed inside it.
 
 Examples:
 
-```
+```json5
 0
 76543
 -42

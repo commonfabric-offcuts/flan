@@ -1,7 +1,7 @@
 Flan AST types: `Intrinsics`
 ============================
 
-```
+```json5
 #core.flan.ast.Intrinsics@1(null)
 ```
 

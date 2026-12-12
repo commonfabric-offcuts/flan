@@ -111,7 +111,7 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
 
 Examples:
 
-```
+```json5
 #quant[durationNsec: 123123456]
 #quant[epochDay: 20000]
 #quant[epochNsec: -1]

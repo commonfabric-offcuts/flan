@@ -4,7 +4,7 @@ Runtime library: the implementation
 `core:implementation` holds what the implementation running a program says
 of itself, as values a program can read. Its bindings, as a record's shape:
 
-```
+```json5
 {
   build :: { name :: String, version :: String },
   limits :: {

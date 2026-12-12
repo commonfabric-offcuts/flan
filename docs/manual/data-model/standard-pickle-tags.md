@@ -63,7 +63,7 @@ The payload is a [`record`](record.md) of exactly three properties:
 `algorithm`, a non-empty [`string`](string.md), and `publicKey` and
 `privateKey`, each a [`blob`](blob.md).
 
-```
+```json5
 #KeyPair@1 {
   algorithm: "Ed25519",
   privateKey: #0x[9d61b19d effd5a60],
@@ -89,7 +89,7 @@ a value is expected, so that a consumer can tell "not yet" from "never" from
 
 The payload is a [`record`](record.md) of [`string`](string.md)s:
 
-```
+```json5
 { reason :: "pending" | "syncing" | "error", errorKind? :: String,
   message? :: String }
 ```
@@ -106,7 +106,7 @@ The payload is a [`record`](record.md) of [`string`](string.md)s:
 
 No other property is allowed.
 
-```
+```json5
 #Unavailable@1 { reason: "pending" }
 #Unavailable@1 { reason: "error", errorKind: "network" }
 #Unavailable@1 { reason: "error", errorKind: "decode", message: "Bad byte at offset 12." }
