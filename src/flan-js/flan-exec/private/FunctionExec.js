@@ -78,16 +78,6 @@ export class FunctionExec {
   #selfName;
 
   /**
-   * @type {boolean} Whether each function this makes is system-made, taking
-   * its `iota` from the vat's system-made sequence rather than the
-   * program's.
-   */
-  #systemMade;
-
-  /** @type {?string} The name of a system-made function's `iota`s. */
-  #systemIotaName;
-
-  /**
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
@@ -100,16 +90,8 @@ export class FunctionExec {
    *   with any path it inherits filled in, or `null` if it has none.
    * @param {?string} [selfName] The name evaluating the `fn` binds to the
    *   function around its expression, or `null` (the default) for none.
-   * @param {boolean} [systemMade] Whether each function this makes is
-   *   system-made (the node's `systemMade`), taking a new `iota` from the
-   *   vat's system-made sequence; `false` (the default) for each to take one
-   *   from the program's.
-   * @param {?string} [systemIotaName] The name of a system-made function's
-   *   `iota`s (the node's `systemIotaName`), or `null` (the default) for
-   *   none.
    */
-  constructor(name, params, expr, span, selfName = null, systemMade = false,
-      systemIotaName = null) {
+  constructor(name, params, expr, span, selfName = null) {
     const restParam        = params.find((p) => (p.kind === 'rest'));
     const keywordRestParam = params.find((p) => (p.kind === 'keywordRest'));
 
@@ -130,8 +112,6 @@ export class FunctionExec {
     this.#expr     = expr;
     this.#span     = span;
     this.#selfName = selfName;
-    this.#systemMade     = systemMade;
-    this.#systemIotaName = systemIotaName;
     Object.freeze(this);
   }
 
@@ -251,10 +231,7 @@ export class FunctionExec {
       }
     };
 
-    return new FabricFunction(
-      this.#systemMade
-        ? iotaFactory.makeSystemIota(this.#systemIotaName)
-        : iotaFactory.makeIota(this.#name),
+    return new FabricFunction(iotaFactory.makeIota(this.#name),
       required.length,
       body, rest !== null, opt.length,
       keywords.map(({ key, opt: isOpt }) => ({ key, opt: isOpt })),

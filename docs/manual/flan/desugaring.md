@@ -408,13 +408,8 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 
   The names it adds (such as `vat args`, `vat keywords`, and, for a
   top-level program, `vatResults` and `VatFace`) are none the program
-  uses: a number is added to one which is. The functions a top-level
-  program's desugaring adds (its init function, the functions of the
-  grant's writing keys and of its free names, the body's function, and the
-  emit function) are the
-  desugaring's, not the program's: each one made has an
-  [`iota`](../runtime/iota.md) of its own (named `emit` for the emit
-  function, and unnamed for the others), a negative number which no other
-  `iota` of the vat has, and takes none of the program's sequence numbers.
-  The face's class and the face are ordinary, and take the program's
-  first sequence numbers.
+  uses: a number is added to one which is. What the desugaring adds is
+  ordinary code of the program: each function it makes (such as the init
+  function and the emit function), the face's class, and the face take
+  [`iota`s](../runtime/iota.md) of the program's sequence, as anything the
+  program makes does.

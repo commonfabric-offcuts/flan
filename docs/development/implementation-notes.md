@@ -221,8 +221,8 @@ and calls `main` with its arguments; for any other, it is a function of the
 grant, optionally, calling a function whose keyword parameters are the
 program's free names (and whose keyword rest takes the rest) with the
 grant's entries as its keyword arguments, so a name the grant lacks fails
-the initialization. Both are system-made, taking none of the program's
-sequence numbers. `fvi` runs its program in a vat made this way, granted
+the initialization. Both are ordinary functions, taking the program's
+sequence numbers as anything the program makes does. `fvi` runs its program in a vat made this way, granted
 what its own vat holds (`VatHandle#initFromHost()`), checking the
 program's free names against that grant first, so a name it lacks is
 still a usage error before any input is read.
@@ -391,20 +391,21 @@ shares, never has a number which anything a vat makes has.
 Within a vat, no two `iota`s have the same number, without exception.
 Besides the program's numbers (from `0` up) and the built-in objects'
 (fixed, from `-1` down), a vat has a third range: the **system-made**
-values, which the implementation makes for a program and which the
-program did not write, such as the functions a top-level program's
-desugaring makes (its init function, the functions which take its grant,
-its body's function, and its emit function; see the manual's desugaring
-page). The class of a top-level program's face, and the face, are not
-system-made: they take the program's first numbers. Each one made takes the next
-number of the vat's system-made sequence (`IotaFactory#makeSystemIota()`),
-which counts down from `IotaFactory.SYSTEM_FIRST` (`-2^32`), far below the
-built-in objects' numbers, so that the two ranges never meet. Which number
-a system-made value has is not part of the convention: only that it is its
-own. Making one takes none of the program's numbers. In JS, a `Function`
-node a desugaring makes is marked with `Function.asSystemMade()`, and each
-function made from it takes a system-made `iota`; `PreparedTopLevelProgram`
-makes its emit function the same way, one for each environment it runs in.
+values, which the runtime makes in a vat on its own account, not by
+running any program: a forwarder, an `iota`'s stand-in, or a re-made
+built-in capability, each made as a value crosses into the vat (see
+`VatSides`); `fvi`'s results stream; and the emit function
+`PreparedTopLevelProgram` makes, one for each environment it runs in.
+Each one made takes the next number of the vat's system-made sequence
+(`IotaFactory#makeSystemIota()`), which counts down from
+`IotaFactory.SYSTEM_FIRST` (`-2^32`), far below the built-in objects'
+numbers, so that the two ranges never meet. Which number a system-made
+value has is not part of the convention: only that it is its own. Making
+one takes none of the program's numbers, so values crossing in, which a
+program cannot foresee, do not shift what the program's own numbers are.
+What a desugaring makes is not system-made: its functions, and a top-level
+program's face and its class, are the program's, and take the program's
+numbers.
 
 ## System Flan
 
