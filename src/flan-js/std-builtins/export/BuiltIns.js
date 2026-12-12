@@ -175,6 +175,13 @@ export class BuiltIns {
   static NAMES = Object.freeze(BuiltIns.#TABLE.map(({ name }) => name));
 
   /**
+   * @type {ReadonlyArray<bigint>} The fixed sequence numbers of the built-in
+   * objects, in the order of {@link BuiltIns.NAMES}.
+   */
+  static SEQUENCES =
+    Object.freeze(BuiltIns.#TABLE.map(({ sequence }) => sequence));
+
+  /**
    * @type {ReadonlyArray<string>} The names of the built-in objects a vat
    * makes itself (they mint identities from its sequence), in the order of
    * their sequence numbers.

@@ -1,9 +1,10 @@
-import { FabricRecord, IotaFactory } from '@this/data-model';
+import { FabricObject, FabricRecord, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { BuiltIns } from '@this/std-builtins';
 import { FabricBreaker } from '@this/std-core';
 
 import { SysModules } from '#p/SysModules';
+import { VatSides } from '#p/VatSides';
 import { Environment } from '#x/Environment';
 import { FlanRuntime } from '#x/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
@@ -49,7 +50,7 @@ import { StandardImports } from '#x/StandardImports';
  */
 export class Vat {
   /** @type {IotaFactory} The maker of this vat's `iota`s. */
-  #iotaFactory = new IotaFactory();
+  #iotaFactory;
 
   /**
    * @type {Environment} The global environment, which binds no names: the
@@ -75,16 +76,25 @@ export class Vat {
    *   default: a vat can resolve only what it is handed. For the least,
    *   `ImportSources.CORE` is the `core:` sources alone, with the standard
    *   intrinsics and no capabilities of the host's, so that the vat's
-   *   `cap:` holds only `iota`. The host's `cap:` cannot hold `iota` or
-   *   `fileSystem`, which the vat makes.
+   *   `cap:` holds nothing. The host's `cap:` cannot hold `fileSystem` or
+   *   `vats`, which the vat makes.
+   * @param {?IotaFactory} [iotaFactory] The maker of the vat's `iota`s, if
+   *   its maker has one for it already (as `VatMaker` does, to cross the
+   *   vat's grant into it before it is made); `null` (the default) for a new
+   *   one.
    */
-  constructor(imports) {
+  constructor(imports, iotaFactory = null) {
     if (imports === undefined) {
       throw FlanArgError.missing('imports',
         'a vat needs an import resolution');
     } else if (!(imports instanceof ImportSources)) {
       throw FlanArgError.mustBe('imports', 'ImportSources');
+    } else if ((iotaFactory !== null)
+        && !(iotaFactory instanceof IotaFactory)) {
+      throw FlanArgError.mustBe('iotaFactory', 'IotaFactory');
     }
+
+    this.#iotaFactory = iotaFactory ?? new IotaFactory();
 
     const hostCap = imports.recordElseNull(Vat.CAP_SOURCE);
     /** @type {Array<[string, BaseFabricValue]>} */
@@ -101,7 +111,10 @@ export class Vat {
       this.#iotaFactory, imports.fileOpener, imports.vatMaker));
 
     const cap  = new FabricRecord(entries);
-    const exit = cap.getElseNull(FabricBreaker.EXIT_NAME);
+    // Its exit breaker, under whatever name: one a host or a making vat
+    // grants it is always a new one, its own.
+    const exit = [...cap.values()].find((v) =>
+      (v instanceof FabricBreaker) && v.isExit) ?? null;
 
     this.#cap               = cap;
     this.#exit              = (exit instanceof FabricBreaker) ? exit : null;
@@ -109,6 +122,19 @@ export class Vat {
       Environment.fromBindings(new Map(), this.#iotaFactory);
     this.#importSources     = imports.with(Vat.CAP_SOURCE, cap)
       .withSysModules(new SysModules(this.#globalEnvironment));
+
+    // This vat as crossing between vats knows it, with the fixed numbers of
+    // its own built-in objects its own.
+    const side = VatSides.of(this.#iotaFactory);
+
+    side.vat = this;
+
+    for (const value of cap.values()) {
+      if (value instanceof FabricObject) {
+        side.claim(value.iota);
+      }
+    }
+
     Object.freeze(this);
   }
 

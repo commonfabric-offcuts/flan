@@ -11,9 +11,10 @@ program which is not granted it cannot make vats.
 A vat made this way is one program, fixed when the vat is made. Making it
 runs none of the program's code. Initializing it, `vat.init(...)`, once,
 runs the program's initialization, which gives the vat's **run function**.
-Running the vat, `vat.run(...)`, calls its run function, with data in and
-data out; the state a program keeps between runs lives in its run
-function's closure, inside the vat. A vat is initialized before it is run:
+Running the vat, `vat.run(...)`, calls its run function, its arguments and
+result crossing between the vats ([below](#what-crosses)); the state a
+program keeps between runs lives in its run function's closure, inside the
+vat. A vat is initialized before it is run:
 `run` before `init` is an error, as is a second `init`.
 
 ```
@@ -176,28 +177,83 @@ v.end()
 ## What a vat is granted
 
 The record `cap` gives what the new vat's `cap:` holds, from what the
-making program holds, each under the name given:
-
-* Data, under any name: values with no object or `iota` in them, at any
-  depth.
-* The context's own streams (`stdin`, `stdout`, `stderr`) and `terminal`,
-  under any name.
-* `exit`, `fileSystem`, and `vats`, each under its own name, of which the
-  vat makes its own: an `exit` which ends the new vat (not the making one);
-  a `fileSystem` which opens files with the same host facility, the streams
-  it opens being the new vat's objects; and a `vats` which makes vats.
-
-Anything else, such as a function, a stream the program opened, or a
-record holding an object, is a runtime error:
-<code>Cannot grant &#96;<i>name</i>&#96; to a vat: ...</code>.
+making program holds, each under the name given. `exit`, `fileSystem`,
+and `vats`, under those names, are of the vat's own making: an exit
+breaker, under any name, is a new `exit` which ends the new vat (not the
+making one); a
+`fileSystem` which opens files with the same host facility, the streams
+it opens being the new vat's objects; and a `vats` which makes vats, its
+children. Everything else crosses into the new vat as values cross
+between vats ([below](#what-crosses)): data as it is, and an object as a
+forwarder.
 
 ## What crosses
 
-Only data crosses between vats, in both directions: the arguments of a
-call (of `init` or `run`), and its result. A value which is an object or an `iota`, or holds one
-at any depth, is a runtime error of the call, ``Cannot pass an object of class
-`OutputStream` between vats: only data crosses.``, which ends the call and
-not the vat. An object or `iota` of one vat means nothing in another.
+Values cross between vats in both directions: the arguments of a call (of
+`init` or `run`, or of a forwarder) and its result, and what a vat is
+granted. An object or `iota` of one vat is never one of another's; what
+stands for it there is the receiving vat's own:
+
+* **Data** crosses as it is.
+* **A built-in capability object** is made again in the receiving vat:
+  an object of the same class, bound to the same thing outside the vats.
+  A stream a file system opened is another stream of the same file, a
+  `fileSystem` or `vats` the vat's own where it has one (else another,
+  over the same host facility), and a terminal object another reaching the
+  same terminal. The one of each kind with a fixed sequence number (such
+  as `terminal`'s) keeps that number where the receiving vat has no other
+  with it, and any other takes a fresh number of the vat's own. An input
+  stream made again reads from the same source as the original, each with
+  a buffer of its own, so which bytes each one's reads get is not
+  specified. That sharing is for now, and meant to go: once cross-vat calls
+  are messages, a stream made again is to read through the vat holding the
+  original.
+* **The standard streams**, `stdin`, `stdout`, and `stderr`, cross as
+  themselves: the one sharing of an object between vats, also for now, and
+  meant to go in the same way. So `stdin`'s reads in either vat take from
+  the one stream (and its closing closes it for both), and the stream is
+  the same object, `==` in both, with the same sequence number (`-5`, `-2`,
+  and `-3`).
+* **A built-in every vat shares** (a built-in class, the intrinsics object,
+  a function of `core:tty` or `core:errors`) crosses as itself: it is the
+  same in every vat already.
+* **Any other object**, such as a function, an object of a class a program
+  defines, or a breaker (an exit breaker among them), crosses as a
+  **forwarder**: an object of the receiving
+  vat, of the class `Forwarder`, whose `iota` is a fresh one of that vat's
+  own, named as the object's is. It answers the methods every object has
+  itself (`iota`, `class`, `==`, and the rest), and every other method
+  call, a call of it included, is a **cross-vat call**: the object's method,
+  called in the object's own vat, synchronously, its arguments crossing
+  into that vat and its result back, as here. An `iota` the method makes is
+  of the object's vat.
+* **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
+  vat's own, named as the original is.
+
+One object (or `iota`) crossing into a vat twice is the one forwarder (or
+stand-in) there both times, so `==` holds; one crossing back into its own
+vat is itself again; and one passed on to a third vat stands there for the
+original, not for the forwarder. Within a vat, no two `iota`s have the
+same number.
+
+```
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(f) => [f(20), f.class.name]"))
+v.init()
+fn twice(x) => x * 2
+=> v.run(twice)'
+[
+  40,
+  @Forwarder
+]
+```
+
+An error a cross-vat call raises is made again in the calling vat, as a
+vat's own call's errors are ([below](#errors)), and one which ends the
+object's vat ends it: the call, and every later one into that vat, raises
+`VatEnded`. A cross-vat call may call back into the vat it came from,
+nesting as calls do. An exit breaker passed to another vat is a forwarder
+there: a vat which passes its own `exit` lets the receiver end it, and a
+`break` through the forwarder ends the vat whose `exit` it is.
 
 ## Errors
 

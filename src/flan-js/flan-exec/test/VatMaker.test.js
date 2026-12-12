@@ -4,7 +4,9 @@ import {
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
-import { FabricBreaker, FabricVat, FabricVats } from '@this/std-core';
+import {
+  FabricBreaker, FabricForwarder, FabricVat, FabricVats
+} from '@this/std-core';
 
 /**
  * Makes a vat of a program's text, with the given grant, as `vats.make()`
@@ -85,19 +87,32 @@ describe('VatMaker', () => {
       .toStrictEqual(new FabricInt(3n));
   });
 
-  test('refuses an object as an argument or a result', () => {
-    const { handle } = make('fn main(x) => x');
-    const object     = new FabricIota(5n);
+  test('crosses an `iota` in and out as a stand-in, and back as itself', () => {
+    const { handle, caller } = make('fn main(x) => [x, x]');
+    const iota               = caller.makeIota();
+    const result             = /** @type {FabricArray} */ (
+      handle.call([new FabricArray([new FabricInt(1n), iota])], null));
+    const [inner, again]     = [result.getElseNull(0), result.getElseNull(1)];
 
-    expect(problemOf(() => handle.call([object], null)))
-      .toBe('NotCrossable');
-    expect(problemOf(() => handle.call(
-      [new FabricArray([new FabricInt(1n), object])], null)))
-      .toBe('NotCrossable');
+    // The vat's stand-in, crossing back, is the original again.
+    expect(/** @type {*} */ (inner).getElseNull(1)).toBe(iota);
+    expect(/** @type {*} */ (again).getElseNull(1)).toBe(iota);
+  });
 
-    const { handle: h2 } = make('fn main() => fn () => 1');
+  test('crosses an object as a forwarder, whose calls run in its own vat', () => {
+    const { handle } = make('fn main() => fn (x) => [x, iota().sequence]');
+    const forwarder  = /** @type {*} */ (handle.call([], null));
 
-    expect(problemOf(() => h2.call([], null))).toBe('NotCrossable');
+    expect(forwarder).toBeInstanceOf(FabricForwarder);
+    expect(forwarder.className).toBe('Forwarder');
+    expect(forwarder.iota.sequence < IotaFactory.SYSTEM_FIRST + 1n)
+      .toBe(true);
+
+    const result = forwarder.forward('op ()', [new FabricInt(7n)], new Map());
+
+    // The `iota` is made in the function's vat, from its own count.
+    expect(result.getElseNull(0).value).toBe(7n);
+    expect(result.getElseNull(1).value >= 0n).toBe(true);
   });
 
   test('makes an uncaught error again in the calling vat', () => {
@@ -184,12 +199,13 @@ describe('VatMaker', () => {
       .toBe('core.problem.VatEnded@1');
   });
 
-  test('refuses to grant a non-data value', () => {
-    const vat  = new Vat(ImportSources.CORE);
-    const iota = vat.makeIota();
+  test('grants an `iota` as a stand-in of the vat\'s own', () => {
+    const iota       = new IotaFactory().makeIota();
+    const { handle } = make('import { x } from cap:\nfn main() => [x.sequence < 0, x.type]',
+      new FabricRecord([['x', iota]]));
+    const result     = /** @type {FabricArray} */ (handle.call([], null));
 
-    expect(problemOf(() => make('=> 1', new FabricRecord([['x', iota]]))))
-      .toBe('NotGrantable');
+    expect(/** @type {*} */ (result.getElseNull(0)).value).toBe(true);
   });
 
   test('grants data under any name', () => {

@@ -47,7 +47,8 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  * A vat, as a value of the vat which made it (see the manual's page on
  * `vats`): a handle on another vat, made by `vats.make(...)`, which runs
  * none of the vat's program. `vat.init(...)` runs its initialization, once;
- * then `vat.run(...)` calls its run function, data in and data out, as
+ * then `vat.run(...)` calls its run function, the arguments and the result
+ * crossing between the vats, as
  * often as wanted. What the vat holds (its program, its state, its
  * capabilities) is reachable only through such calls. Besides,
  * the vat's controller (the program holding this handle) can ask whether

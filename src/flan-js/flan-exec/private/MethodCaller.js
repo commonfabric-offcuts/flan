@@ -3,6 +3,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
+import { FabricForwarder } from '@this/std-core';
 
 import { ClassExec } from '#p/ClassExec';
 import { Evaluation } from '#p/Evaluation';
@@ -191,7 +192,9 @@ export class MethodCaller {
    * or a static method of a user-defined class, if the receiver is such a
    * class and has it: whatever the form, as a class may define a getter
    * (`get <name>`) and the methods of the bracket, slice, and call forms
-   * (`op []`, `op ()`, and the like) as well as plain methods.
+   * (`op []`, `op ()`, and the like) as well as plain methods. Or, for a
+   * forwarder (which has every method but those every object has), what
+   * makes the cross-vat call.
    *
    * @param {BaseFabricValue} receiver The receiver.
    * @returns {?import('@this/data-model').FabricFunction} The method, or
@@ -201,6 +204,17 @@ export class MethodCaller {
     if ((receiver instanceof FabricUserObject)
         || (receiver instanceof FabricUserClass)) {
       return receiver.methodElseNull(this.#name);
+    } else if (receiver instanceof FabricForwarder) {
+      // A forwarder answers every method but those every object has with a
+      // cross-vat call, which the method of the object it stands for checks.
+      const forwarder = receiver;
+      const name      = this.#name;
+
+      return /** @type {*} */ ({
+        call: (/** @type {Array<BaseFabricValue>} */ args,
+            /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
+          forwarder.forward(name, args, keywords ?? MethodCaller.#NO_KEYWORDS)
+      });
     } else if (receiver instanceof SuperReceiver) {
       return this.#superMethodElseNull(receiver);
     }

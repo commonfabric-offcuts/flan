@@ -72,6 +72,15 @@ export class FabricOutputStream extends FabricObject {
   // Instance members
   //
 
+  /**
+   * @returns {PrintSink} Where what the stream prints goes: what a stream
+   * made again in another vat (see the manual's page on `vats`) prints
+   * through too.
+   */
+  get sink() {
+    return this.#sink;
+  }
+
   /** @returns {boolean} Whether the stream is closed. */
   get closed() {
     return this.#closed;

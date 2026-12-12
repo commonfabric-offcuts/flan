@@ -267,7 +267,9 @@ export class FabricClass extends FabricObject {
     ].map((n, i) => /** @type {[bigint, bigint]} */ ([n, -41n - BigInt(i)])),
     // `Vat` and `Vats`, after the built-in object `vats` (`-69`).
     /** @type {[bigint, bigint]} */ ([-67n, -70n]),
-    /** @type {[bigint, bigint]} */ ([-68n, -71n])
+    /** @type {[bigint, bigint]} */ ([-68n, -71n]),
+    // `Forwarder`, right after them.
+    /** @type {[bigint, bigint]} */ ([-72n, -73n])
   ]);
 
   /** @type {FabricClass} The root class, `Any`. */

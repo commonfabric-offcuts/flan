@@ -1,19 +1,21 @@
 import {
-  FabricArray, FabricIota, FabricObject, FabricPickle, FabricRecord
-} from '@this/data-model';
-import {
   FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
-import { FabricError, FabricFileSystem, FabricVats } from '@this/std-core';
+import {
+  FabricBreaker, FabricError, FabricFileSystem, FabricVats
+} from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
+import { VatSides } from '#p/VatSides';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Frames').RawFrame} RawFrame */
 /** @typedef {import('#x/Vat').Vat} Vat */
+/** @typedef {import('#p/VatSides').VatSide} VatSide */
 /**
  * @typedef {import('@this/std-core').VatHandle} HostVat
  * A vat's host side, as `FabricVat` and `FabricVats` see it (which this
@@ -32,8 +34,8 @@ import { Frames } from '#p/Frames';
 
 /**
  * The host side of a vat made by `VatMaker`: what a call of it does, which
- * is to call the vat's main function, data in and data out (see
- * `VatMaker` for the rules), and what crossing between vats checks.
+ * is to call the vat's main function, its arguments and result crossing
+ * between the vats (see `VatSides`).
  */
 export class VatHandle {
   /**
@@ -63,6 +65,9 @@ export class VatHandle {
 
   /** @type {IotaFactory} The factory of the making vat's identities. */
   #callerIotas;
+
+  /** @type {VatSide} The vat, as crossing between vats knows it. */
+  #side;
 
   /** @type {?Ending} Why the vat has ended, or `null` while it lives. */
   #ending = null;
@@ -95,12 +100,11 @@ export class VatHandle {
     this.#init        = init;
     this.#vats        = (vats instanceof FabricVats) ? vats : null;
     this.#callerIotas = callerIotas;
+    this.#side        = VatSides.of(
+      /** @type {IotaFactory} */ (vat.globalEnvironment.iotaFactory));
+    this.#side.handle = this;
     Object.seal(this);
   }
-
-  //
-  // Instance members
-  //
 
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
@@ -143,6 +147,33 @@ export class VatHandle {
     if (this.#ending === null) {
       this.#end({ name: 'EndedByController', facts: {} });
     }
+  }
+
+  /**
+   * Gets the error a cross-vat call into this vat raises in the calling vat
+   * for an error its call raised here: an `Error` of the calling vat made
+   * again from it, or, for one which ends this vat, `VatEnded`, this vat now
+   * ended (as for a call of the vat).
+   *
+   * @param {*} e The error.
+   * @param {IotaFactory} callerIotas The factory of the calling vat's
+   *   identities.
+   * @returns {*} What to throw.
+   */
+  errorForCaller(e, callerIotas) {
+    return this.#errorFor(e, callerIotas, false);
+  }
+
+  /**
+   * Makes the error a call into this vat raises once it has ended:
+   * `VatEnded`, an `Error` of the calling vat.
+   *
+   * @param {IotaFactory} callerIotas The factory of the calling vat's
+   *   identities.
+   * @returns {FlanRuntimeError} The error's carrier.
+   */
+  endedErrorFor(callerIotas) {
+    return this.#endedError(callerIotas);
   }
 
   /**
@@ -317,7 +348,8 @@ export class VatHandle {
   }
 
   /**
-   * Calls a function of the vat's program, data in, and data out if asked.
+   * Calls a function of the vat's program, the arguments crossing into the
+   * vat, and the result out of it if asked, as values cross between vats.
    *
    * @param {FabricFunction} func The function.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
@@ -325,23 +357,22 @@ export class VatHandle {
    *   arguments, or `null` for none.
    * @param {IotaFactory} callerIotas The factory of the calling vat's
    *   identities.
-   * @param {boolean} checkResult Whether the result crosses to the caller,
-   *   to be checked as data.
+   * @param {boolean} checkResult Whether the result crosses to the caller
+   *   (as values cross between vats; see `VatSides`).
    * @param {boolean} [forHost] Whether the caller is a host running the vat
    *   directly, to which an error reaches as it is (see {@link
    *   #runFromHost}).
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
   #invoke(func, args, keywords, callerIotas, checkResult, forHost = false) {
-    const main = func;
-
-    for (const arg of args) {
-      VatHandle.checkCrossing(arg);
-    }
-
-    for (const value of keywords?.values() ?? []) {
-      VatHandle.checkCrossing(value);
-    }
+    const main       = func;
+    const side       = this.#side;
+    const callerSide = VatSides.of(callerIotas);
+    const inArgs     = args.map((a) => VatSides.cross(a, callerSide, side));
+    const inKeywords = (keywords === null)
+      ? null
+      : new Map([...keywords].map(([k, v]) =>
+        [k, VatSides.cross(v, callerSide, side)]));
 
     // The call starts at the top of the vat's program, as far as stack
     // traces go (see `Frames`), and leaves the state as it found it.
@@ -357,7 +388,7 @@ export class VatHandle {
     let result;
 
     try {
-      result = main.call(args, keywords);
+      result = main.call(inArgs, inKeywords);
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;
@@ -369,11 +400,9 @@ export class VatHandle {
       state.iotaFactory = iotaFactory;
     }
 
-    if (checkResult && (result !== null)) {
-      VatHandle.checkCrossing(result);
-    }
-
-    return result;
+    return (checkResult && (result !== null))
+      ? VatSides.cross(result, side, callerSide)
+      : result;
   }
 
   /**
@@ -395,7 +424,13 @@ export class VatHandle {
     let   ending  = null;
     let   failure = null;
 
-    if (status !== null) {
+    if ((status === null)
+        && (FabricBreaker.escapeBreakerElseNull(e) !== null)) {
+      // The escape of a breaker of another vat (the exit of a vat which
+      // called into this one, by a cross-vat call): it goes on as it is, to
+      // that vat.
+      return e;
+    } else if (status !== null) {
       ending = { name: 'Exited', facts: { status } };
     } else if (ErrorValues.endsRun(e)) {
       const stack = ErrorValues.endingStackOf(e);
@@ -440,7 +475,8 @@ export class VatHandle {
       return this.#endedError(callerIotas);
     }
 
-    return VatHandle.#remade(error, callerIotas).carrier;
+    return VatSides.remade(error, this.#side, VatSides.of(callerIotas))
+      .carrier;
   }
 
   /**
@@ -464,6 +500,18 @@ export class VatHandle {
     // The vats this one made (its controlled vats) end with it, and stay
     // listed as its children.
     this.#vats?.endAll();
+
+    // So do the files and vats of the `fileSystem` and `vats` objects which
+    // crossed into it; and it lets go of all it held of other vats.
+    for (const extra of this.#side.extras) {
+      if (extra instanceof FabricFileSystem) {
+        extra.closeAll();
+      } else {
+        extra.endAll();
+      }
+    }
+
+    this.#side.clear();
 
     // Nothing of the vat's program is needed any more.
     this.#vat  = null;
@@ -499,88 +547,6 @@ export class VatHandle {
     return new FabricError(iotas.makeIota(),
       ErrorValues.problemValueOf('VatEnded', { reason }), cause, stack)
       .carrier;
-  }
-
-  //
-  // Static members
-  //
-
-  /**
-   * Checks that a value can cross between vats: it is data, nothing in it
-   * identity-bearing (an object or an `iota`).
-   *
-   * @param {BaseFabricValue} value The value.
-   * @throws {FlanRuntimeError} Thrown if it is not (`NotCrossable`).
-   */
-  static checkCrossing(value) {
-    const found = VatHandle.identityInElseNull(value);
-
-    if (found !== null) {
-      throw FlanRuntimeError.ofProblem('NotCrossable', {
-        type:  found.typeName,
-        class: (found instanceof FabricObject) ? found.className : null
-      });
-    }
-  }
-
-  /**
-   * Finds an identity-bearing value (an object or an `iota`) in a value, if
-   * there is one: the value itself, or one held by it (an element, a
-   * property, or a pickle's payload), at any depth.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {?(FabricObject|FabricIota)} The first one found, or `null` if
-   *   the value is data.
-   */
-  static identityInElseNull(value) {
-    if ((value instanceof FabricObject) || (value instanceof FabricIota)) {
-      return value;
-    } else if (value instanceof FabricPickle) {
-      return VatHandle.identityInElseNull(value.payload);
-    } else if (value instanceof FabricRecord) {
-      for (const v of value.values()) {
-        const found = VatHandle.identityInElseNull(v);
-
-        if (found !== null) {
-          return found;
-        }
-      }
-    } else if (value instanceof FabricArray) {
-      // By item, so that a long run of holes is one step.
-      const items = value.items();
-
-      while (items.next()) {
-        const element = items.element;
-        const found   =
-          (element === null) ? null : VatHandle.identityInElseNull(element);
-
-        if (found !== null) {
-          return found;
-        }
-      }
-    }
-
-    return null;
-  }
-
-  /**
-   * Makes an `Error` of one vat again in another: of the same problem and
-   * stack, with its cause made again too.
-   *
-   * @param {FabricError} error The error.
-   * @param {IotaFactory} iotas The factory of the other vat's identities.
-   * @returns {FabricError} The error made again.
-   * @throws {FlanRuntimeError} Thrown if its problem is no data.
-   */
-  static #remade(error, iotas) {
-    VatHandle.checkCrossing(error.problem);
-
-    const cause = (error.cause === null)
-      ? null
-      : VatHandle.#remade(error.cause, iotas);
-
-    return new FabricError(iotas.makeIota(), error.problem, cause,
-      error.stack);
   }
 
   static {

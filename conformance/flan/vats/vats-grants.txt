@@ -17,26 +17,27 @@ $ flan --eval "$(cat data.flan)"
 42
 --
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { out: [stdout] })'
---
-stderr:
-program:1:1-69: Cannot grant `out` to a vat: an object of class `OutputStream` is neither data nor a capability a vat can be given.
---
-exit 1
+# Anything else crosses as values cross between vats (see
+# `vats-crossing.txt`): a standard stream as itself, inside data or not; a
+# `fileSystem` under another name made again in the vat; and a function as a
+# forwarder.
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { files: fileSystem })'
+objects.flan:
+fn one() => 1
+const v = vats.make(dataFormats.flanCode.parse("import { out, files, f } from cap:\nfn main() => [out[0].iota.sequence, files.class.name, f(), f.class.name]"),
+  cap: { out: [stdout], files: fileSystem, f: one })
+v.init()
+=> v.run()
 --
-stderr:
-program:1:1-73: Cannot grant `files` to a vat: an object of class `FileSystem` is neither data nor a capability a vat can be given.
---
-exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { f: fn () => 1 })'
+$ flan --eval "$(cat objects.flan)"
+[
+  -2,
+  @FileSystem,
+  1,
+  @Forwarder
+]
 --
-stderr:
-program:1:1-69: Cannot grant `f` to a vat: an object of class `Function` is neither data nor a capability a vat can be given.
---
-exit 1
 
 # The vat's `fileSystem` opens files with the same host facility, and the
 # streams it opens are its own (numbered in its own sequence).

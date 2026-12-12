@@ -6,7 +6,7 @@ import {
 import { FlanParser } from '@this/flan-parse';
 import { BuiltIns } from '@this/std-builtins';
 import {
-  FabricBreaker, FabricError, FabricErrors, FabricFileSystem,
+  FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
   FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
   FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
@@ -57,7 +57,7 @@ describe('BuiltIns', () => {
       FabricBreaker.CLASS, FabricError.CLASS, FabricFileSystem.CLASS,
       FabricFunction.CLASS, FabricInputStream.CLASS, FabricIntrinsics.CLASS,
       FabricOutputStream.CLASS, FabricTerminal.CLASS, FabricVat.CLASS,
-      FabricVats.CLASS
+      FabricVats.CLASS, FabricForwarder.CLASS
     ];
 
     for (const cls of classes) {
@@ -71,10 +71,10 @@ describe('BuiltIns', () => {
       expect(n).toBeGreaterThan(IotaFactory.SYSTEM_FIRST);
     }
 
-    // As the implementation notes number them: `-1` down to `-71`, but for
+    // As the implementation notes number them: `-1` down to `-73`, but for
     // `-1` and `-16`, which are no longer used. (Other tests in the same run
     // may make classes of their own, with numbers of their own.)
-    for (let n = -1n; n >= -71n; n--) {
+    for (let n = -1n; n >= -73n; n--) {
       expect(numbers.includes(n)).toBe((n !== -1n) && (n !== -16n));
     }
   });

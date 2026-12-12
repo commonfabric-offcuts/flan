@@ -663,16 +663,9 @@ export class ProblemCatalog {
       ['NotAChildVat', '',
         () => 'Cannot reap a vat which is not one of this vat\'s children.'],
 
-      ['NotCrossable', 'type:symbol class?:symbol',
-        (f) => `Cannot pass ${value(f)} between vats: only data crosses.`],
-
       ['NotExtendable', 'class:symbol sealed?:boolean',
         (f) => `Cannot extend class \`${f.class}\`: it is `
           + `${(f.sealed === true) ? 'sealed' : 'final'}.`],
-
-      ['NotGrantable', 'name:symbol type:symbol class?:symbol',
-        (f) => `Cannot grant \`${f.name}\` to a vat: ${value(f)} is neither`
-          + ' data nor a capability a vat can be given.'],
 
       ['NotHashable', 'type:symbol algorithm:symbol',
         (f) => `Cannot hash a value of type \`${f.type}\` with`
