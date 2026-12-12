@@ -1,50 +1,12 @@
 #
-# Only data crosses between vats, in both directions, checked all the way
-# down: an argument or a result which is an object or an `iota`, or holds
-# one, is an error (`NotCrossable`) which ends the call, not the vat.
+# What crosses between vats, in both directions (a call's arguments and its
+# result, and a vat's grant): data as it is; a built-in capability object
+# made again in the receiving vat (the standard streams, `stdin`, `stdout`,
+# and `stderr`, cross as themselves); a built-in every vat shares as
+# itself; and any other object as a forwarder, any other `iota` as a
+# stand-in `iota`, each of the receiving vat's own, which is the original
+# again when it crosses back.
 #
-
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")); v.init(); => v.run(stdout)'
---
-stderr:
-program:1:82-94: Cannot pass an object of class `OutputStream` between vats: only data crosses.
---
-exit 1
-
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")); v.init(); => v.run([1, { a: stdout }])'
---
-stderr:
-program:1:82-106: Cannot pass an object of class `OutputStream` between vats: only data crosses.
---
-exit 1
-
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")); v.init(); => v.run(1, k: errors.messageOf)'
---
-stderr:
-program:1:82-110: Cannot pass an object of class `Function` between vats: only data crosses.
---
-exit 1
-
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")); v.init(); => v.run([iota()])'
---
-stderr:
-program:1:82-96: Cannot pass a value of type `iota` between vats: only data crosses.
---
-exit 1
-
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => { a: iota() }")); v.init(); => v.run()'
---
-stderr:
-program:1:93-99: Cannot pass a value of type `iota` between vats: only data crosses.
---
-exit 1
-
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => 1")); v.init(); => v.run()'
---
-stderr:
-program:1:90-96: Cannot pass an object of class `Function` between vats: only data crosses.
---
-exit 1
 
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")); v.init(); => v.run([1, #my.P@1 { a: @b }, { c: "d" }])'
 [
@@ -58,21 +20,268 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")
 ]
 --
 
-# A refused result ends the call; the vat lives on.
+#
+# A function crosses as a forwarder: an object of the vat it crosses into,
+# of class `Forwarder`, with an `iota` of that vat's own, named as the
+# function is. A call of it, a cross-vat call, runs the function in its own
+# vat: its arguments and its result cross as values do, and the `iota`s it
+# makes are of its own vat's count.
+#
 
-refused.flan:
-const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main(f) { n += 1; return f ? (fn () => n) : n }"))
+forwarder.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main(f) => [f(20), f.class.name, f.iota.name, f.iota.sequence < 0, f.type]"))
 v.init()
-const first = try { => v.run(true) } catch (e) { => e.problem }
-=> [first, v.run(false)]
+fn twice(x) => x * 2
+=> v.run(twice)
 --
 
-$ flan --eval "$(cat refused.flan)"
+$ flan --eval "$(cat forwarder.flan)"
 [
-  #core.problem.NotCrossable@1 {
-    class: @Function,
-    type: @object
-  },
-  2
+  40,
+  @Forwarder,
+  "twice",
+  true,
+  @object
+]
+--
+
+childFunction.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main() => fn made(x) => [x, iota().sequence]"))
+v.init()
+const f = v.run()
+=> [f(1), f(2), f.class.name, iota().sequence]
+--
+
+$ flan --eval "$(cat childFunction.flan)"
+[
+  [
+    1,
+    3
+  ],
+  [
+    2,
+    4
+  ],
+  @Forwarder,
+  1
+]
+--
+
+#
+# An object of a class a program defines crosses as a forwarder too, whose
+# methods are cross-vat calls; the methods every object has are the
+# forwarder's own. One object crossing twice is the one forwarder, and a
+# forwarder crossing back is the object itself.
+#
+
+objects.flan:
+class Point {
+  const x = 3
+  public moved(d) => x + d
+}
+const p = new Point()
+const v = vats.make(dataFormats.flanCode.parse("let ?kept\nfn main(?q) {\n  if (q?) { kept = q }\n  return [kept, kept.moved(4), kept.class.name, q? ? q == kept : @none]\n}"))
+v.init()
+const a = v.run(p)
+const b = v.run(p)
+const c = v.run()
+=> [a[0] == p, a[1], a[2], b[3], c[0] == p]
+--
+
+$ flan --eval "$(cat objects.flan)"
+[
+  true,
+  7,
+  @Forwarder,
+  true,
+  true
+]
+--
+
+#
+# A forwarder passed on to a third vat stands there for the object itself.
+#
+
+third.flan:
+const a = vats.make(dataFormats.flanCode.parse("fn main() => fn inc(x) => x + 1"))
+a.init()
+const f = a.run()
+const b = vats.make(dataFormats.flanCode.parse("fn main(g) => [g(1), g.iota.name]"))
+b.init()
+=> b.run(f)
+--
+
+$ flan --eval "$(cat third.flan)"
+[
+  2,
+  "inc"
+]
+--
+
+#
+# A cross-vat call may call back into the vat it came from.
+#
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(cb) => cb(fn (y) => y * 10)")); v.init(); => v.run(fn (g) => g(4) + 1)'
+41
+--
+
+#
+# An `iota` crosses as a stand-in: an `iota` of the receiving vat's own,
+# named as the original is, which is the original again when it crosses
+# back.
+#
+
+iotas.flan:
+const mine = iota()
+const v = vats.make(dataFormats.flanCode.parse("fn main(i) => [i, i.sequence < 0, i == i]"))
+v.init()
+const r = v.run(mine)
+=> [r[0] == mine, r[1], r[2], v.run(stdout.iota)[0] == stdout.iota]
+--
+
+$ flan --eval "$(cat iotas.flan)"
+[
+  true,
+  true,
+  true,
+  true
+]
+--
+
+#
+# The standard streams cross as themselves: the one object vats share, so
+# that `stdin`'s reads, and its closing, are of the one stream (for now: the
+# sharing is meant to go). Every other built-in capability object is made
+# again in the receiving vat, bound to the same thing outside: a file's
+# stream to the same file, with a fresh number of the vat's own; and
+# `fileSystem` and `vats` as the vat's own, where it has its own, or made
+# again over the same host facility.
+#
+
+streams.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main(o) { o.printStr(\"from the vat\\n\"); return [o, o.iota.sequence] }"))
+v.init()
+const r = v.run(stdout)
+=> [r[0] == stdout, r[1]]
+--
+
+$ flan --eval "$(cat streams.flan)"
+from the vat
+[
+  true,
+  -2
+]
+--
+
+fileStream.flan:
+const out = fileSystem.openWrite("written.txt")
+const v = vats.make(dataFormats.flanCode.parse("fn main(o) { o.printStr(\"through a stream made again\\n\"); return [o, o.iota.sequence < 0, o.class.name] }"))
+v.init()
+const r = v.run(out)
+out.close()
+=> [r[0] == out, r[1], r[2], dataFormats.string.read(fileSystem.openRead("written.txt"), toEnd: true)]
+--
+
+$ flan --eval "$(cat fileStream.flan)"
+[
+  true,
+  true,
+  @OutputStream,
+  """
+    through a stream made again
+    """
+]
+--
+
+#
+# An exit breaker crosses as a forwarder, as any other object does: a vat
+# which passes its own `exit` lets the receiver end it, and a call of the
+# forwarder's `break` ends the vat whose `exit` it is (here, the whole run).
+#
+
+exitArg.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main(x) { x.break(7) }"))
+v.init()
+stdout.printStr("before\n")
+v.run(exit)
+stdout.printStr("never\n")
+--
+
+$ flan --eval "$(cat exitArg.flan)"
+before
+--
+exit 7
+
+#
+# Within a vat, no two `iota`s have the same number, whatever crossed into
+# it: its own, the standard streams', and the forwarders' and stand-ins'.
+#
+
+unique.flan:
+const v = vats.make(dataFormats.flanCode.parse("fn main(...xs) {\n  const all = [iota(), ...xs.map(fn (i, x) => (x.type == @iota) ? x : x.iota)]\n  return all.map(fn (i, a) => all.filter(fn (j, b) => b.sequence == a.sequence).length)\n}"))
+v.init()
+=> v.run(stdout, stderr, fn f() => 1, fn g() => 2, iota(), iota())
+--
+
+$ flan --eval "$(cat unique.flan)"
+[
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+]
+--
+
+#
+# A built-in every vat shares (a class, a built-in function) crosses as
+# itself.
+#
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(c, f) => [c, f]")); v.init(); const r = v.run(base.OutputStream, errors.messageOf); => [r[0] == base.OutputStream, r[1] == errors.messageOf]'
+[
+  true,
+  true
+]
+--
+
+#
+# An error a cross-vat call raises is made again in the calling vat, with
+# its problem and stack.
+#
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => [1][9]")); v.init(); const f = v.run(); => try { => f() } catch (e) { => [errors.messageOf(e), e.stack.length > 0] }'
+[
+  "Index 9 out of range (length 1).",
+  true
+]
+--
+
+#
+# A call of a forwarder for an object of a vat which has ended raises
+# `VatEnded`, and an `exit` in the call ends the object's vat.
+#
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => 1")); v.init(); const f = v.run(); v.end(); => try { => f() } catch (e) { => errors.messageOf(e) }'
+"The vat has ended: The vat was ended by its controller."
+--
+
+exitInCall.flan:
+const v = vats.make(dataFormats.flanCode.parse("import { exit } from cap:\nfn main() => fn () => exit.break(4)"), cap: { exit: exit })
+v.init()
+const f = v.run()
+const m = try { => f() } catch (e) { => errors.messageOf(e) }
+=> [m, v.endReason]
+--
+
+$ flan --eval "$(cat exitInCall.flan)"
+[
+  "The vat has ended: The vat's program called `exit` with status 4.",
+  #core.problem.Exited@1 {
+    status: 4
+  }
 ]
 --

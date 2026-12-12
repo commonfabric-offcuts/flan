@@ -69,6 +69,15 @@ export class FabricTerminal extends FabricObject {
   //
 
   /**
+   * @returns {?TerminalFacility} How the controlling terminal is reached
+   * (`null` for none): what a terminal object made again in another vat
+   * (see the manual's page on `vats`) reaches it through too.
+   */
+  get facility() {
+    return this.#facility;
+  }
+
+  /**
    * Applies the model method `get isPresent`: whether there is a controlling
    * terminal, as the host's facility says (`false` with no facility). The
    * answer is found the first time this is read, and is the same for the

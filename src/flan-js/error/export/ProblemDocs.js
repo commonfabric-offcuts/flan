@@ -705,14 +705,6 @@ export class ProblemDocs {
           + 'one of its `children`: not made by it, or already reaped.'
       }],
 
-      ['NotCrossable', {
-        doc:
-          'A value passed to or from a [vat](../runtime/vats.md) which is '
-          + 'not data: an object, or a value that holds one. Only data '
-          + 'crosses between vats, in both directions. The call raising it '
-          + 'ends; the vat does not.'
-      }],
-
       ['NotExtendable', {
         doc:
           'A class statement\'s `extends` which gives a class no class may '
@@ -722,14 +714,6 @@ export class ProblemDocs {
           + 'subclasses are the built-in ones alone), for which _sealed_ is '
           + '`true`.',
         forms: [{}, { sealed: true }]
-      }],
-
-      ['NotGrantable', {
-        doc:
-          'A value granted to a new [vat](../runtime/vats.md)\'s `cap:` '
-          + 'which can not be granted: a value which is neither data nor one '
-          + 'of the capabilities a vat can be given.',
-        forms: [{}]
       }],
 
       ['NotHashable', {

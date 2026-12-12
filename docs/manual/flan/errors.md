@@ -1673,16 +1673,6 @@ A coercion between `int` and `float` which is not exact: a `float` which is not
 integral, or is `nan` or an infinity, to `int`; or an `int` which a `float` does
 not hold exactly, to `float`.
 
-#### NotCrossable
-
-Problem: `core.problem.NotCrossable@1 { type :: Symbol, class? :: Symbol }`.
-
-* ``Cannot pass an object of class `<class>` between vats: only data crosses.``
-
-A value passed to or from a [vat](../runtime/vats.md) which is not data: an
-object, or a value that holds one. Only data crosses between vats, in both
-directions. The call raising it ends; the vat does not.
-
 #### NotExtendable
 
 Problem: `core.problem.NotExtendable@1 { class :: Symbol, sealed? :: Boolean }`.
@@ -1695,18 +1685,6 @@ A class statement's `extends` which gives a class no class may extend (see
 but `Object`, or a metaclass, which are final; or `Value` or `Any`, which are
 sealed (their subclasses are the built-in ones alone), for which _sealed_ is
 `true`.
-
-#### NotGrantable
-
-Problem: `core.problem.NotGrantable@1 { name :: Symbol, type :: Symbol,
-class? :: Symbol }`.
-
-* ``Cannot grant `<name>` to a vat: an object of class `<class>` is neither data
-  nor a capability a vat can be given.``
-
-A value granted to a new [vat](../runtime/vats.md)'s `cap:` which can not be
-granted: a value which is neither data nor one of the capabilities a vat can be
-given.
 
 #### NotHashable
 

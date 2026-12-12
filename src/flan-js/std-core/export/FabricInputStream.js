@@ -139,6 +139,15 @@ export class FabricInputStream extends FabricObject {
   //
 
   /**
+   * @returns {ByteSource} Where the stream's bytes come from: what a stream
+   * made again in another vat (see the manual's page on `vats`) reads from
+   * too, with a buffer of its own.
+   */
+  get source() {
+    return this.#source;
+  }
+
+  /**
    * @returns {boolean} Whether the stream is closed: by the program (or the
    * host, at the end of a program), or by whatever made its source, which
    * says so through the source's `closed`.

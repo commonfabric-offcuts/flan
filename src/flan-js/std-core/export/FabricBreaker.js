@@ -200,6 +200,18 @@ export class FabricBreaker extends FabricObject {
     return new FabricBreaker(iota, FabricBreaker.EXIT_NAME, true);
   }
 
+  /**
+   * Gets the breaker whose escape a thrown value is, if it is one: what a
+   * call of any breaker's `break` throws.
+   *
+   * @param {*} thrown A value which was thrown.
+   * @returns {?FabricBreaker} The breaker, or `null` if `thrown` is no
+   *   breaker's escape.
+   */
+  static escapeBreakerElseNull(thrown) {
+    return (thrown instanceof BreakSignal) ? thrown.breaker : null;
+  }
+
   static {
     this._prot_optArgs('break', 1);
     Object.freeze(this);

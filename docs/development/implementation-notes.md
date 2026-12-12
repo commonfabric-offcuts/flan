@@ -315,6 +315,17 @@ changes no existing number or case:
   object `vats` (`-69`), which a vat makes where its host grants it, and
   those classes' metaclasses, `metaclass Vat` (`-70`) and `metaclass Vats`
   (`-71`).
+* Then the built-in class `Forwarder` (`-72`), the class of what stands in
+  one vat for an object of another, and its metaclass, `metaclass
+  Forwarder` (`-73`).
+
+A built-in capability object made again in another vat, as values cross
+between vats (`VatSides`, in `@this/flan-exec`), keeps its fixed number
+there if that vat has no other object with it, and takes a fresh system-made
+number of that vat's otherwise; the standard streams cross as themselves.
+Each vat's side of crossing (`VatSide`) is found by its `IotaFactory`, and
+holds what stands in it for each object and `iota` of another vat which has
+crossed into it, so that `==` holds across crossings.
 
 A stream, file system, or exit breaker which a vat has no print sink, byte
 source, or file opener for (or no exit for) keeps its number, unused, so that the others do not move. In JS
