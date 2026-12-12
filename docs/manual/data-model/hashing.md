@@ -11,7 +11,7 @@ three hash algorithms: `fid1`, which hashes every value of the data model;
 the runtime library as well; and `sha256`, which hashes a
 [`blob`](./blob.md) value's content alone.
 
-```
+```console
 $ flan --eval '{ a: 1, b: "two" }.hash(@fid1)'
 #base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 ```
@@ -135,7 +135,7 @@ not data and has no row above, so hashing one with `fid1`, or a value with
 one anywhere inside it, is a runtime error naming the object's type; [the
 `flan` algorithm](#the-flan-algorithm) hashes those.
 
-```
+```console
 $ flan --eval '[1, { a: intrinsics.iota() }].hash(@fid1)'
 program:1:1-41: Cannot hash a value of type `iota` with `fid1`.
 ```
@@ -161,7 +161,7 @@ the unit's text nor the value's own tag: `#quant[epochDay: 42]` is
 `28 01 2a`, where `#EpochDay@1(42)` is `12 24 0a 45 70 6f 63 68 44 61 79 40
 31 26 01 2a` and `42` is `26 01 2a`.
 
-```
+```console
 $ flan --eval '#quant[epochDay: 42].hash(@fid1)'
 #base64[fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 ```
@@ -199,7 +199,7 @@ array, with its end byte, and then a record, with its own), so that the
 message needs no end byte of its own. So `#.m(1)` is
 `13 24 01 6d 10 26 01 01 00 11 00`.
 
-```
+```console
 $ flan --eval '#.m(1).hash(@fid1)'
 #base64[fid1: Hks9Hrl19LAo6R1orLfwRahpos9a-Rakp8RuhoWm8OU]
 ```
@@ -209,7 +209,7 @@ $ flan --eval '#.m(1).hash(@fid1)'
 The stream for `"hello"` is `24 05 68 65 6c 6c 6f` (format section 7.6), and
 for `42.0` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
 
-```
+```console
 $ flan --eval '"hello".hash(@fid1)'
 #base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
 
@@ -260,7 +260,7 @@ So the stream of `1` is `66 6c 61 6e 3a 26 01 01`; that of the first `iota` a
 program makes is `66 6c 61 6e 3a 80 01 00`; and that of an object whose
 `iota` has the sequence number `-1` is `66 6c 61 6e 3a 81 80 01 ff`.
 
-```
+```console
 $ flan --eval 'intrinsics.iota().hash(@flan)'
 #base64[flan: eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
 ```
@@ -296,7 +296,7 @@ name. (A value that is not a `blob` has a `fid1` hash, which is SHA-256 over
 the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
 produced it, <code>#base64&#91;sha256: <i>base64url</i>&#93;</code> included.
 
-```
+```console
 $ flan --eval '#0x[616263].hash(@sha256)'
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 

@@ -16,7 +16,7 @@ describe('allIn()', () => {
     const [block] = blocksOf([
       'Text.',
       '',
-      '```',
+      '```console',
       '$ fvi <<<\'1\'',
       '1',
       '',
@@ -42,7 +42,7 @@ describe('allIn()', () => {
 
   test('continues a command over an open quote or a backslash', () => {
     const [block] = blocksOf([
-      '```',
+      '```console',
       '$ fvi <<<$\'',
       '  [1]',
       '  [2]\'',
@@ -73,10 +73,18 @@ describe('allIn()', () => {
     ])).toStrictEqual([]);
   });
 
+  test('requires the info string `console` on an example block', () => {
+    expect(() => blocksOf(['```', '$ fvi', '```'])).toThrow(
+      'page.md:1: Expected the info string `console` on a command example\'s'
+        + ' block.');
+    expect(() => blocksOf(['```console', 'fvi', '$ fvi', '```'])).toThrow(
+      'page.md:1: Expected a `console` block to begin with a `$ ` command.');
+  });
+
   test('takes a skip marker\'s reason', () => {
     const [block] = blocksOf([
       '<!-- examples: skip: reads host files -->',
-      '```',
+      '```console',
       '$ fvi < some.txt',
       '```'
     ]);
@@ -87,11 +95,11 @@ describe('allIn()', () => {
 
   test.each`
     what                                   | lines
-    ${'a marker without a reason'}         | ${['<!-- examples: skip -->', '```', '$ fvi', '```']}
-    ${'an unknown marker'}                 | ${['<!-- examples: run -->', '```', '$ fvi', '```']}
+    ${'a marker without a reason'}         | ${['<!-- examples: skip -->', '```console', '$ fvi', '```']}
+    ${'an unknown marker'}                 | ${['<!-- examples: run -->', '```console', '$ fvi', '```']}
     ${'a marker before a non-example'}     | ${['<!-- examples: skip: x -->', '```', 'text', '```']}
-    ${'output after a blank line'}         | ${['```', '$ fvi', 'a', '', 'b', '```']}
-    ${'a command continuing past the end'} | ${['```', '$ fvi \'a', '```']}
+    ${'output after a blank line'}         | ${['```console', '$ fvi', 'a', '', 'b', '```']}
+    ${'a command continuing past the end'} | ${['```console', '$ fvi \'a', '```']}
   `('throws for $what', ({ lines }) => {
     expect(() => blocksOf(lines)).toThrow(/^page\.md:\d+: /);
   });

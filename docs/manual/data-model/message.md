@@ -79,7 +79,7 @@ Examples:
 #.if(null: true)
 ```
 
-```
+```console
 $ fvi <<<'#. m()'
 stdin:1:3: Expected a message name.
 
@@ -103,7 +103,7 @@ stdin:1:1: Cannot give the keyword argument `k` twice.
   with a space after a keyword's `:`, and the `)` is on a line of its own, as
   an array's elements and its `]` are.
 
-```
+```console
 $ fvi <<<'#.m(1, "two", k: [3], j: @four)'
 #.m(
   1,
@@ -148,7 +148,7 @@ message ::= "#." (memberName | part) "(" args? ")"
   literals is that call, wherever it is written, an array element or a record
   value included.
 
-```
+```console
 $ flan --eval 'const xs = [2, 3]; const opts = { b: 4 }; => #.m(1, ...xs, a: xs.length, ...: opts)'
 #.m(
   1,
@@ -182,7 +182,7 @@ another type is the runtime error ``Message name must be a value of type
 `symbol`; got `<type>`.``, and the other parts are reported as any method's
 arguments are.
 
-```
+```console
 $ flan --eval 'intrinsics.message(@m, [1], { k: 2 })'
 #.m(
   1,
@@ -228,7 +228,7 @@ The name, a [`symbol`](symbol.md); `.name.string` gets it as a string.
 
 ### Examples
 
-```
+```console
 $ fvi --write-format=compact 'it.type; it.name; it.args; it.keywords' <<<'#.round(2, mode: @half)'
 @message
 @round

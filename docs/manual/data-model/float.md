@@ -119,7 +119,7 @@ A float is written the same way in every output form.
   `10**21`), `.0` is appended: `1.0`, `100.0`, `-0.0`, and
   `1000000000000000.0`, but `1e+21`.
 
-```
+```console
 $ fvi <<<'+1_000.000'
 1000.0
 
@@ -151,7 +151,7 @@ Since a number takes a `.` only where a digit directly follows it, a getter
 call can follow a float literal directly: `1.5.type` is a getter call on
 `1.5`, and `-0.0.type` one on `-0.0`.
 
-```
+```console
 $ flan --eval '[1.5.type, -0.0.type]'
 [
   @float,
@@ -293,7 +293,7 @@ operator).
 
 ### Examples
 
-```
+```console
 $ flan --eval 'const z = 0.0; => [[-z, - -z, -(1.5), +(-1.5), - infinity, -(-infinity), - nan], (1.5)."op -"()]'
 [
   [

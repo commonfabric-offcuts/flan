@@ -27,7 +27,7 @@ under the same names (`flanCode` is `flan-code` there): `fvi` reads its
 input and writes its results with the same formats. A format a direction does not go has no method for it, so
 calling it is the usual error of a missing method.
 
-```
+```console
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
 {a:[1,"x"]}
 
@@ -82,7 +82,7 @@ it, and takes only the bytes of what it consumed, so that a program can mix
 reads of bytes and of values (see
 [mixing reads](./streams.md#mixing-reads)).
 
-```
+```console
 $ printf '[1, 2] "x"\nrest' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
 [
   [
@@ -149,7 +149,7 @@ not an input stream, and a keyword argument which is not as described, are
 source of the bytes fails, such as with an I/O error, reported by the host's
 error code alone: `` Cannot read from `stdin`: EIO. ``
 
-```
+```console
 $ printf 'one\ntwo\n' | flan --eval 'import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, split: @newlineTerminated)]'
 [
   "one",
@@ -185,7 +185,7 @@ A program reads the values of an input to its end with a loop, stopping at
 the `void` that says there are none left; an input which is exactly one
 value is read with `toEnd`, in one read.
 
-```
+```console
 $ printf '1 [2] @three' | flan --eval 'import { fval1 } from core:dataFormats
 
 let all = []
@@ -217,7 +217,7 @@ keyword arguments: a program is never one of a series. Text which is not a
 well-formed program is a [syntax error](../flan/errors.md#syntax-errors),
 located in the input as a whole, as a value format's is.
 
-```
+```console
 $ printf '=> [1, 2]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin).tag'
 @core.flan.ast.Program@1
 
@@ -260,12 +260,12 @@ program of, as a maker of [vats](./vats.md) needs:
   program is parsed after, as if it began with them; the imports of them it
   uses are the program's own.
 
-```
+```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression)); => v.init()'
 2
 ```
 
-```
+```console
 $ flan --eval 'import { fval1, string } from core:dataFormats; [fval1.parse("[1, 2]"), string.parse(#0x[6869])]'
 [
   [
@@ -284,7 +284,7 @@ the problem `core.problem.NotWellFormed@1`, with the format's name, the
 error's message, and where in the text it is (see [syntax
 errors](../flan/errors.md#syntax-errors)):
 
-```
+```console
 $ flan --eval 'import { json } from core:dataFormats; try { => json.parse("[1,", path: "settings") } catch (e) { => e.problem }'
 #core.problem.NotWellFormed@1 {
   column: 4,
@@ -367,7 +367,7 @@ of the option is the symbol of the same name: `compact` is `@compact`.
 | `debug`                      | `debug`  | none                                 |
 | `debug:compact`              | `debug`  | `layout: @compact`                   |
 
-```
+```console
 $ flan --eval 'import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.5, "x"], layout: @compact, prefixed: true)'
 // -*- jsonc -*-
 [1.5,"x"]
@@ -479,7 +479,7 @@ Every format is styled, as every write format of `fvi` is. Each styled span
 ends reset, so that what is printed does not change the style of what
 follows it.
 
-```
+```console
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { int: { color: "blue" }, key: { bold: true }, string: { color: "green" } })' | cat -v
 {^[[1ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,true]}
 

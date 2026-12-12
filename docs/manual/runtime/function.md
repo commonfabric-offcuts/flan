@@ -50,7 +50,7 @@ Besides [an object's](./object.md#methods):
   [keyword arguments](../flan/functions.md#keyword-arguments) (`f(1, k: 2)`),
   keyword spreads included (`f(1, ...: opts)`).
 
-```
+```console
 $ flan --eval '[errors.messageOf.type, errors.messageOf.iota.name, errors.messageOf.iota.sequence < 0]'
 [
   @object,
@@ -59,7 +59,7 @@ $ flan --eval '[errors.messageOf.type, errors.messageOf.iota.name, errors.messag
 ]
 ```
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '(fn (a, b) => [a, b])(...[1, 2])'
 [1,2]
 ```

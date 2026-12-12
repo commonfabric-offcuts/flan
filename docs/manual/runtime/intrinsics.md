@@ -49,7 +49,7 @@ vat has its own, an intrinsics object passed from one vat to another
 [crosses](./vats.md#what-crosses) as any other object does, as a
 forwarder.
 
-```
+```console
 $ flan --eval '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
 [
   @object,
@@ -172,7 +172,7 @@ already has methods named `op :==:`, `op ==`, `op :<=>:`, and `op <=>`, each
 of one argument: the receiver's own comparison with another value. (An
 arithmetic method calls the operand's method named with `op `.)
 
-```
+```console
 $ flan --eval '[intrinsics."infix :<:"(1, 2), intrinsics."infix =="("a", "a"), intrinsics.pickle(@Pair@1, [1, 2])]'
 [
   true,
@@ -222,7 +222,7 @@ declared again.) In a program's
 [AST](../flan/ast/intrinsics.md), the target of such a call is an
 `Intrinsics` node, which stands for the object itself.
 
-```
+```console
 $ flan --eval '(fn (intrinsics) => [intrinsics, 1 :<: 2, 1 == 1])(5)'
 [
   5,

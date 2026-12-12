@@ -69,7 +69,7 @@ Examples:
 An `int` is written the same way in every output form: always plain decimal,
 with no `_`s and no `+` prefix.
 
-```
+```console
 $ fvi <<<'+1_000'
 1000
 
@@ -92,7 +92,7 @@ Since a number takes a `.` only where a digit directly follows it, a getter
 call can follow an `int` literal directly: `1.type` is a getter call on `1`,
 and `-42.type` one on `-42`.
 
-```
+```console
 $ flan --eval '[1.type, -42.type]'
 [
   @int,
@@ -260,7 +260,7 @@ produces `void`, which is no answer (see the coercion operator).
 
 ### Examples
 
-```
+```console
 $ flan --eval 'const n = 5; => [[-n, +n, - -n, -(0), -(-0x10)], (5)."op -"()]'
 [
   [

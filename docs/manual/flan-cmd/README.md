@@ -140,13 +140,13 @@ is status 0. What the program wrote before stays written, its open files
 are closed, and with `--eval` no value is printed. (A `flan` program is a
 plain program, so the bare name `exit` is not bound in it.)
 
-```
+```console
 $ flan --eval 'stdout.printStr("partial\n"); intrinsics.exit.break(3); stdout.printStr("never\n")'; echo "status $?"
 partial
 status 3
 ```
 
-```
+```console
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
 $ printf 'import { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
@@ -160,7 +160,7 @@ $ printf '{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormat
 8080
 ```
 
-```
+```console
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)'
 2
 $ flan --eval '[1, 2].length'
@@ -201,7 +201,7 @@ reported as <code><i>path</i>: Cannot read: <i>code</i>.</code> (`stdin` for
 a host that gives none leaves it out (`Cannot open file.`). Runtime errors are
 located at the extent of the part of the program where they arose:
 
-```
+```console
 $ flan --eval '[1, 2][5]'
 program:1:1-9: Index 5 out of range (length 2).
 $ flan --eval 'it'
@@ -213,7 +213,7 @@ stack, has no location, and is reported as its message alone, as `fvi`
 reports one with `--no-read` (the problem
 [`EngineFailure`](../flan/errors.md#enginefailure)):
 
-```
+```console
 $ flan --eval '(fn f(n) => f(n + 1))(0)'
 The engine failed: the stack overflowed.
 ```
@@ -222,7 +222,7 @@ Input which `fval1.read(stdin)` cannot read is a syntax error located in the
 input, as `fvi` locates one, `stdin` and the line and column in stdin as a
 whole, whatever the program read before it:
 
-```
+```console
 $ printf '1\n[2, ]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'
 stdin:2:3: Trailing comma not allowed.
 ```
@@ -238,7 +238,7 @@ program it was parsed from would,
 implementation, and run by another: `fvi` writes a program's AST with
 `--read-format=flan-code`, and `flan` runs it.
 
-```
+```console
 $ printf 'import { debug } from core:dataFormats\nfn sq(x) => x * x\ndebug.write(stdout, sq(7))\n' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 49
 ```
@@ -249,7 +249,7 @@ text's is. A value which is not a Flan AST, or whose root is not a
 [AST error](../flan/errors.md#flan-ast-errors), reported as <code><i>path</i>:
 <i>message</i></code>, the path being the program's name:
 
-```
+```console
 $ flan --eval 'fval1: #core.flan.ast.Literal@1 { value: 1 }'
 program: At the root: Expected a `Program`; got a `Literal`.
 ```
@@ -260,7 +260,7 @@ span itself, as
 [<code><i>path</i>@<i>start</i>+<i>length</i></code>](../flan/errors.md#runtime-errors),
 the path being the source's as the AST names it (or else the program's name):
 
-```
+```console
 $ printf '=> [1][5]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 stdin@3+6: Index 5 out of range (length 1).
 ```
@@ -277,7 +277,7 @@ is reported as when running it. The AST leaves out the text of the program's
 `--debug-ast=docs`, which keeps each one's text as the `doc` of what it
 documents.
 
-```
+```console
 $ flan --debug-ast --eval 'x'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.VarRef@1 {

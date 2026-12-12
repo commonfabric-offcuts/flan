@@ -25,7 +25,7 @@ them.
 * **No `;` before a `}`,** and none ending a program: the language allows
   them, and they add nothing.
 
-```
+```console
 $ flan --eval 'const xs = [3, 8, 5]
 let total = 0
 let i = 0
@@ -70,7 +70,7 @@ the brackets or braces it already has.
 * **A list that does not fit** (arguments, elements, entries) has one item
   per line, and its closing delimiter on a line of its own.
 
-```
+```console
 $ flan --eval 'const width = 120
 const isWide = ((width > 100)
   && (width <= 10000))
@@ -117,7 +117,7 @@ $ flan --eval 'const totals = [
 * **<code>let ?<i>name</i></code> with no value** only for a variable which an
   assignment gives one later, such as a search's result.
 
-```
+```console
 $ flan --eval 'let ?found
 const xs = [3, 8, 5]
 let i = 0
@@ -145,7 +145,7 @@ while (i < xs.length) {
   (and `:?unit`), not `unit: unit`; and an import binding a name under that
   name is `{ json }`, not `{ json: json }`.
 
-```
+```console
 $ flan --eval 'fn half(n) => n / 2
 fn sizeOf(w, :unit) => [w, unit]
 const unit = @cm
@@ -176,7 +176,7 @@ const unit = @cm
 * **Another object's state is read through its methods,** `other.getX()`:
   there is no other way.
 
-```
+```console
 $ flan --eval 'class Point {
   const x
   const y
@@ -229,7 +229,7 @@ $ flan --eval 'class Point {
 * **A `return` or a `break` has its value on the same line as the
   word:** a line break right after the word means no value, as in JS.
 
-```
+```console
 $ flan --eval 'fn clamp(n) {
   if (n < 50) {
     return 50
@@ -336,7 +336,7 @@ These rules are provisional, as errors as values are new.
 * **No trailing comma:** it is a syntax error, in every list (``Cannot end
   a list with `,`.``).
 
-```
+```console
 $ flan --eval 'const r = { a: 1, b: 2 }
 => [
   r[@a] + r[@b],
@@ -357,7 +357,7 @@ $ flan --eval 'const r = { a: 1, b: 2 }
 * **A [template](./templates.md#templates)** builds a string from parts,
   rather than a chain of concatenations.
 
-```
+```console
 $ flan --eval 'const name = "Flan"
 => `hello, ${name}`'
 "hello, Flan"

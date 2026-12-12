@@ -199,7 +199,7 @@ constructor, on every path, and never holds `void`; `let ?x` may hold
   class's static code. A class which lets other code change the state
   defines a method which does.
 
-```
+```console
 $ flan --eval 'class Counter {
   let count = 0
 
@@ -332,7 +332,7 @@ found first), and a class's own methods (`op new`, `op instanceof from`,
 objects (`op as from` it may define for itself, with a [static
 method](#static-methods)); nor an `op` name no operator calls.
 
-```
+```console
 $ flan --eval 'class Vec {
   const x
   const y
@@ -372,7 +372,7 @@ static one), whose problem is
 static method are different objects' methods, so a static method may share a
 `final` method's name.
 
-```
+```console
 $ flan --eval 'class A { final public id() => @a }
 class B extends A {}
 => new B().id()'
@@ -426,7 +426,7 @@ classes](./initialization.md#member-classes) on the initialization page).
 The rest of its code runs when it is called, and may use any of the
 object's instance variables and helper functions.
 
-```
+```console
 $ flan --eval 'let log = []
 fn note(x) { log = log.append(x); return x }
 class O {
@@ -445,7 +445,7 @@ const o = new O()
 ]
 ```
 
-```
+```console
 $ flan --eval 'class Outer {
   const n
   constructor(n) {}
@@ -579,7 +579,7 @@ text, which runs when the class is made, and again for each class under it,
 on that class's own copies of the static variables. When it runs, and what it may use, are on the
 [initialization](./initialization.md#class-initialization) page.
 
-```
+```console
 $ flan --eval 'class Counter {
   static const START = 10
   static const STEPS
@@ -637,7 +637,7 @@ same name, and none is named like a static variable or a static helper function.
 A static method and a method of the class's objects may have the same name: they
 are methods of different objects.
 
-```
+```console
 $ flan --eval 'class Celsius {
   const degrees
   constructor(degrees) {}
@@ -705,7 +705,7 @@ in the class's static code, the part of the class the code runs for (its
 constructor runs for one); in its objects' code, the part of the object's
 class; and in the code of a class inside it, the class's own.
 
-```
+```console
 $ flan --eval 'class Temperature {
   static const FREEZING = 32
   static const scale = @fahrenheit
@@ -796,7 +796,7 @@ are the built-in classes alone, so no class statement extends them either,
 and the error says ``Cannot extend class `<class>`: it is sealed.``, with
 `sealed` `true` in its problem.
 
-```
+```console
 $ flan --eval 'class Shape {
   const name
   constructor(name) {}
@@ -924,7 +924,7 @@ As the instance of its metaclass, a class is made as an object is, with a
 part of each class over it holding that class's static state (see [class
 initialization](./initialization.md#class-initialization)).
 
-```
+```console
 $ flan --eval 'import { Class } from core:base
 class P {}
 => [P.class.name, P.class.superclass.name, P.class.class == Class, P instanceof P.class, P instanceof Class]'
@@ -953,7 +953,7 @@ universal methods, and its class's public methods. `.class` is its class,
 `Object` (and of every class over its class), and a class's `.name` is its
 name (`@Point`) and `.superclass` is `Object` or its superclass.
 
-```
+```console
 $ flan --eval 'class P { const x; constructor(x) {} }; const p = new P(1); => [p instanceof P, p.class.name, P.superclass.name, p == p, p == new P(1)]'
 [
   true,
@@ -974,7 +974,7 @@ the state too, as a record of the instance variables (those holding `void`
 left out): the value [`flan --eval`](../flan-cmd/README.md) prints, and
 what [`fvi`](../fvi/README.md) writes in the `debug` format.
 
-```
+```console
 $ flan --eval 'class P { const x; const y = 2; constructor(x) {} }; => new P(1)'
 #object(P) {
   x: 1,
@@ -986,7 +986,7 @@ An object of a subclass shows the instance variables of each of its
 classes, from the topmost down. A name which a class declares again under
 another is shown with its class's name before it in the other's part:
 
-```
+```console
 $ flan --eval 'class A { const x; constructor(x) {} }
 class B extends A { const x; const y = 3; constructor(a, x) { super(a) } }
 => new B(1, 2)'
@@ -1269,7 +1269,7 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   `super()` where the text calls none, so text never breaks this rule.)
   Located at the constructor.
 
-```
+```console
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'
 program:1:20: Instance variable `x` is not assigned on every path through the constructor.
 

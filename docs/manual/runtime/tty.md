@@ -17,7 +17,7 @@ whole, with each color exactly one color.
 * <code>modeOf(<i>color</i>)</code>: the color mode, `@light` or `@dark`, which
   suits a terminal of a background color.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
 
 const p = overlayPalette(defaultPalettes[@dark], { int: { bold: true } })
@@ -30,7 +30,7 @@ These are implemented natively, for now. The way `fvi` decides the depth
 which `modeOf` judges, is the [terminal object](./terminal.md)'s
 `queryBackground()`:
 
-```
+```console
 $ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#ffffff")'
 @light
 ```
@@ -42,7 +42,7 @@ $ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground(
 [built-in object](./README.md#identity-bearing-objects) shared by every
 vat.
 
-```
+```console
 $ flan --eval 'import { tty: t } from core:; [t.type, t.keys(), tty.defaultPalettes.keys()]'
 [
   @record,
@@ -107,7 +107,7 @@ of those from one of these.
   <code>xterm<i>N</i></code> is judged by its xterm RGB value, and a record of
   colors per depth by its RGB value, given or derived.
 
-```
+```console
 $ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
 {
   int: {
@@ -148,7 +148,7 @@ well-formed is ``Argument <index> of `<name>()` must be <what>: <problem>``,
 _what_ being `a palette record` or `a color`, and _problem_ what is
 wrong with it.
 
-```
+```console
 $ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "bogus" } }, @rgb)'
 program:1:42-90: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 

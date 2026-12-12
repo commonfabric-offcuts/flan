@@ -32,7 +32,7 @@ at the end of a line takes off its newline, so that the next line
 continues it; a `-` before the closing run, after a last line which ends
 so, is a syntax error, there being no newline to take off.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const n = 5; `n is ${n},\tand "this" is $`code$``'
 "n is 5,\tand \"this\" is `code`"
 ```
@@ -116,7 +116,7 @@ pieces on either side of it; an error about a hole is located at it. The call a
 template is, with each hole's value among its arguments, is on
 [desugaring](./desugaring.md#templates).
 
-```
+```console
 $ flan --eval '`[${"ab", minWidth: 4}] [${"abcdef", maxWidth: 3}] [${[1, 2]}] [${?{}[@k]}]`'
 "[ab  ] [abc] [[1,2]] []"
 
@@ -166,7 +166,7 @@ character after a `\` is a syntax error, as in a string, a `$` and a
 backtick included (`` `\${x}` `` is one, and so is `` `\` ``): a backslash
 escapes nothing the syntax reads.
 
-```
+```console
 $ flan --eval '[`$$5 and $`tick$``, `tab\there, \u{e9}, \\`, `a\nb`]'
 [
   "$5 and `tick`",
@@ -211,7 +211,7 @@ apply to the whole rendering, delimiters included, as to any hole's. The
 hole's value must be an `array` with no holes; a hole which takes `void`
 (`${?x, array: ...}`) renders as nothing where it gets none, as any does.
 
-```
+```console
 $ flan --eval 'const names = ["ann", "bo", "cy"]
 const list = { lastSep: ", and ", pairSep: " and ", sep: ", " }
 => [

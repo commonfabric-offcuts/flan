@@ -44,7 +44,7 @@ hash `labs` gives the value. Only these four units, exactly as written here,
 are standard: another case (`EpochDay`), a version (`epochDay@1`), or a prefix
 is a unit like any other.
 
-```
+```console
 $ fvi --write-format=fvj1 <<<'[#quant[epochNsec: 1700000000000000000], #quant[durationDay: -1]]'
 fvj1:[{"/EpochNsec@1":"F5ec_jYqAAA"},{"/DurationDay@1":"_w"}]
 
@@ -126,7 +126,7 @@ made up for the examples: nothing defines them. They have a prefix because a
 unit with no prefix is [reserved](README.md#tags-in-interchange) for the
 data model and for implementation-specific use.
 
-```
+```console
 $ fvi <<<'#quant(1)'
 stdin:1:7: Unexpected token `(`; expected `[`.
 
@@ -148,7 +148,7 @@ stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
   a space separates the `:` from the value, as a record's `:` from its value:
   `#quant[epochDay: 7]`.
 
-```
+```console
 $ fvi <<<'#quant [ durationNsec : 0x10 ]'
 #quant[durationNsec: 16]
 
@@ -177,7 +177,7 @@ tag   ::= (component ".")* component ("@" version)? | string
   `#quant[si.meter@1: -5]` is the number `-5`, not an operation on `5`. Flan has no form
   that makes a `quant` from a unit or a number computed by an expression.
 
-```
+```console
 $ fvi --no-read --write-format=debug '#quant["abc def": -5]'
 #quant["abc def": -5]
 
@@ -212,7 +212,7 @@ The value.
 
 ### Examples
 
-```
+```console
 $ fvi --write-format=compact 'it.type; it.unit; it.value' <<<'#quant[durationNsec: 123123456]'
 @quant
 @durationNsec

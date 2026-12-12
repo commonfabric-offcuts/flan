@@ -66,7 +66,7 @@ only on where the name is written.
 
 A value of any type can be bound, an object included:
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
 [n, n]
 const make = fn () => intrinsics.iota()
@@ -168,7 +168,7 @@ let ?<i>name</i>
   round, so a function made in one time round refers to that time round's
   variable.
 
-```
+```console
 $ flan --eval 'let n = 0
 let i = 1
 while (i <= 100) {
