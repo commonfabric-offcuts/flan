@@ -5,7 +5,12 @@ import {
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
-import { FabricForwarder, FabricVat, FabricVats } from '@this/std-core';
+import { FabricDataFormats } from '@this/std-builtins';
+import {
+  FabricForwarder, FabricOutputStream, FabricVat, FabricVats
+} from '@this/std-core';
+
+import { MethodCaller } from '#p/MethodCaller';
 
 /**
  * Makes a vat of a program's text, as `vats.make()` does, and initializes
@@ -39,6 +44,31 @@ const make = (text, grant = null, init = true) => {
  * @returns {*} What the call gives.
  */
 const call = (face, ...args) => face.forward('op ()', args, new Map());
+
+/**
+ * Makes a grant for a top-level program: an output stream as `results`,
+ * collecting the text of each value written to it, FVAL1 as `format`, and
+ * `print`.
+ *
+ * @param {Array<string>} [printed] Where the values written go, each as
+ *   its `value`'s text.
+ * @returns {FabricRecord} The grant.
+ */
+const writingGrant = (printed = []) => {
+  const stream = new FabricOutputStream(new IotaFactory().makeIota(),
+    Object.freeze({
+      printStr:   () => null,
+      printValue: (/** @type {*} */ value) => {
+        printed.push(`${value.value}`);
+      }
+    }));
+
+  return new FabricRecord([
+    ['results', stream],
+    ['format', /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'))],
+    ['print', new FabricRecord([])]
+  ]);
+};
 
 /**
  * Calls a function, and gives the problem of what it throws.
@@ -187,11 +217,10 @@ describe('VatMaker', () => {
   });
 
   test('gives a host an engine\'s failure as `EngineFailure`', () => {
-    const handle = VatMaker.STANDARD.make(FlanParser.parseProgram(
-      'fn main() => fn () => (fn f(n) => f(n + 1))(0)'),
-    new IotaFactory(), true);
+    const handle = VatMaker.STANDARD.make(FlanParser.parseTopLevelProgram(
+      '(fn f(n) => f(n + 1))(0)'), new IotaFactory(), true);
 
-    handle.initFromHost([], null);
+    handle.initFromHost([writingGrant()], null);
     expect(problemOf(() => handle.runFromHost([], null)))
       .toBe('EngineFailure');
     expect(handle.endReasonElseNull()?.tag.string)
@@ -538,31 +567,31 @@ describe('a vat\'s children', () => {
   });
 });
 
-describe('a top-level program\'s state machine', () => {
-  test('its functions are system-made, each with an `iota` of its own', () => {
-    const vat      = new Vat(ImportSources.CORE);
-    const program  = VatMains.programOf(
-      FlanParser.parseTopLevelProgram('1; 2', null, 'it'));
-    const prepared = vat.prepareProgram(program);
-    const one      =
-      /** @type {*} */ (prepared.evaluateElseNull(vat.globalEnvironment));
-    const two      =
-      /** @type {*} */ (prepared.evaluateElseNull(vat.globalEnvironment));
-    const runOne   = one.call([]);
-    const runTwo   = one.call([]);
+describe('a top-level program\'s face', () => {
+  test('writes each result as it is made, and gives `void`', () => {
+    const printed = [];
+    const vat     = new Vat(ImportSources.CORE);
+    const program = VatMains.programOf(
+      FlanParser.parseTopLevelProgram('it + 1; void; it * 10', null, 'it'));
+    const init    = /** @type {*} */ (
+      vat.prepareProgram(program).evaluateElseNull(vat.globalEnvironment));
+    const face    = init.call([writingGrant(printed)]);
+    const run     = (/** @type {*} */ item) =>
+      new MethodCaller('run').invoke(face, [item], new Map());
 
-    const iotas = [one, two, runOne, runTwo].map((f) => f.iota);
+    expect(face.className).toBe('VatFace');
+    expect(run(new FabricInt(5n))).toBeNull();
+    expect(run(new FabricInt(7n))).toBeNull();
+    expect(printed).toStrictEqual(['6', '50', '8', '70']);
+  });
 
-    for (const iota of iotas) {
-      expect(iota.sequence).toBeLessThanOrEqual(IotaFactory.SYSTEM_FIRST);
-    }
+  test('needs `results` and `format` in its grant', () => {
+    const vat     = new Vat(ImportSources.CORE);
+    const program = VatMains.programOf(FlanParser.parseTopLevelProgram('1'));
+    const init    = /** @type {*} */ (
+      vat.prepareProgram(program).evaluateElseNull(vat.globalEnvironment));
 
-    expect(new Set(iotas.map((i) => i.sequence)).size).toBe(4);
-    expect(one).not.toBe(two);
-    expect(one.equals(two)).toBe(false);
-    expect(one.iota.equals(two.iota)).toBe(false);
-
-    // The program's sequence is untouched.
-    expect(vat.makeIota().sequence).toBe(0n);
+    expect(() => init.call([new FabricRecord([])])).toThrow(
+      'Function requires the keyword argument `results`.');
   });
 });

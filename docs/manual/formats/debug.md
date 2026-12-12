@@ -62,7 +62,7 @@ is data anyone can have, never shows state.
 
 ```
 $ fvi --no-read --write-format=debug:compact '[stdout, intrinsics.iota(), { a: intrinsics.iota() }, stdout.iota]'
-[#object(stdout),#iota(0),{a:#iota(1)},#iota(stdout)]
+[#object(stdout),#iota(4),{a:#iota(5)},#iota(stdout)]
 ```
 
 Flan reads neither form: an unquoted pickle tag which is a single

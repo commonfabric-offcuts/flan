@@ -492,18 +492,18 @@ That vat is the program's own, made from it as a
 [top-level program](../runtime/vats.md#top-level-programs) (as
 `flanCode.parse(text, form: @topLevel, item: @it)` makes one, `item` left
 out with `--no-read`). `fvi` calls the vat's `init` once, before reading
-any input, granting it the capabilities listed below, which gives the
-vat's run function; then, for each value read, it calls that with the
-value, and with nothing until it gives `void`, writing each result it
-gives. With `--no-read`, `fvi` calls it with nothing until it gives
-`void`. A run gives its results a statement at a
-time: the results a statement emits are written once it is done, so what
-it writes directly (to `stdout`, say) after it calls the emit function
-(`#ident("emit result")`) comes out before the result that call emitted.
-An expression statement's own result is emitted as it ends, so only such a
-call shows this. The exit status and the text and location of an error are
-as for a program run directly: an error in the program, or its
-`exit.break(...)`, ends its vat, and `fvi` ends as it says.
+any input, granting it the capabilities listed below, and also its results
+stream, the format `--write-format` names, and that option's keyword
+arguments (as `results`, `format`, and `print`, which the program does
+not see), which gives the vat's face; then, for each value read, it calls
+the face's `run` with the value, and the program writes each result
+itself, as it is made. With `--no-read`, `fvi` calls `run` once, with
+nothing. So the results, and what the program writes directly (to
+`stdout`, say), come out in the order they are made, the emit function's
+(`#ident("emit result")`) included. The exit status and the text and
+location of an error are as for a program run directly: an error in the
+program, or its `exit.break(...)`, ends its vat, and `fvi` ends as it
+says.
 
 Every program has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports

@@ -198,6 +198,7 @@ export class FunctionExec {
     const keywordRest = this.#keywordRest;
     const expr        = this.#expr;
     const name        = this.#name;
+    const unlocated   = (this.#span === null);
 
     const body = (/** @type {Array<*>} */ ...args) => {
       let callEnv = /** @type {Environment} */ (scope.env);
@@ -243,7 +244,7 @@ export class FunctionExec {
       try {
         return expr.evaluateElseNull(callEnv);
       } catch (e) {
-        throw ErrorValues.carrierOf(e, iotaFactory);
+        throw ErrorValues.carrierOf(e, iotaFactory, unlocated);
       } finally {
         state.top      = caller;
         state.callSite = callSite;

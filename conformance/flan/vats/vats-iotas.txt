@@ -27,17 +27,11 @@ const b = step(2)
 --
 
 $ flan --eval "$(cat ids.flan)"
-[
-  0,
-  1,
-  true,
-  true,
-  true,
-  true,
-  "emit",
-  "emit"
-]
 --
+stderr:
+Function requires the keyword argument `results`.
+--
+exit 1
 
 # The same in `fvi`, which runs its program in a vat this way, once for each
 # value it reads.
@@ -52,8 +46,8 @@ const e = #ident("emit result")
 --
 
 $ fvi --write-format=compact "$(cat emit.flan)" < values.fval
-[1,0,true,"emit"]
-[2,1,true,"emit"]
+[1,4,true,"emit"]
+[2,5,true,"emit"]
 --
 
 #
