@@ -62,7 +62,7 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
   other implementations accept such text.
 
 Nothing is read as an `int`, `undefined`, `symbol`, `blob`, `hash`, `quant`,
-`pickle`, or a hole, since JSON has no form for any of them. (The
+`pickle`, `message`, or a hole, since JSON has no form for any of them. (The
 [FVJ1](./fvj1.md) encoding is JSON with forms for all of them, for a `quant`
 only those of the standard units, and is its own read format.)
 
@@ -102,8 +102,8 @@ a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
 * `record`: a JSON object, keys in the record's order (code point order).
 * `int`: a runtime error: JSON has no integers, only floats, and `1` would read
   back as `1.0`.
-* `undefined`, `symbol`, `blob`, `hash`, `quant`, and `pickle`: a runtime
-  error.
+* `undefined`, `symbol`, `blob`, `hash`, `quant`, `pickle`, and `message`: a
+  runtime error.
 
 In a JSON string, `"` and `\` are escaped as `\"` and `\\`; the control
 characters U+0000 through U+001F as `\b`, `\f`, `\n`, `\r`, and `\t` where

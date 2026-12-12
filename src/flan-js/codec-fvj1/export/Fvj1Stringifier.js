@@ -17,9 +17,10 @@ import { Fvj1Writer } from '#p/Fvj1Writer';
  * path builds no spans at all.
  *
  * A value nested deeper than FVJ1 is read (`FormatLimits.MAX_DEPTH` levels,
- * counted as the reader counts them: each array, record, and pickle a level,
- * and an escape or a standard type's state none) is a runtime error, so that
- * what is written reads back.
+ * counted as the reader counts them: each array, record, pickle, and message
+ * a level, and an escape or a standard type's state none, a message's
+ * arguments being an array and a record within it) is a runtime error, so
+ * that what is written reads back.
  */
 export class Fvj1Stringifier {
   //

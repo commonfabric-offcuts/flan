@@ -25,10 +25,9 @@ describe('CoreSources.recordElseNull()', () => {
     expect([...record.keys()].sort()).toStrictEqual([
       'Any', 'Array', 'Blob', 'Boolean', 'Breaker', 'Class', 'Error',
       'FileSystem', 'Float', 'Forwarder', 'Function', 'Hash', 'InputStream',
-      'Int',
-      'Intrinsics', 'Iota', 'Null', 'Object', 'OutputStream', 'Pickle',
-      'Quant', 'Record', 'String', 'Symbol', 'Terminal', 'Undefined', 'Value',
-      'Vat', 'Vats'
+      'Int', 'Intrinsics', 'Iota', 'Message', 'Null', 'Object',
+      'OutputStream', 'Pickle', 'Quant', 'Record', 'String', 'Symbol',
+      'Terminal', 'Undefined', 'Value', 'Vat', 'Vats'
     ]);
     expect([...record.values()].every((v) => v instanceof FabricClass))
       .toBe(true);

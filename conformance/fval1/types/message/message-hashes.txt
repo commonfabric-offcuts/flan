@@ -1,0 +1,72 @@
+#
+# The hashes of messages: each is the tag byte `13`, the name as a string,
+# and the positional and keyword arguments, each as the complete value it is.
+#
+
+hashes.fval:
+#.m(1)
+#.m()
+#.m(k: 1)
+#.m(1, k: "x")
+#."op +"(1)
+#.m([1, hole], { a: #.n() })
+--
+
+$ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
+#base64[fid1:Hks9Hrl19LAo6R1orLfwRahpos9a-Rakp8RuhoWm8OU]
+#base64[fid1:mn2ayIg10ZyF5Vc13O9PH4m12QrxsHbqpvJLBSV15Ds]
+#base64[fid1:QzCdL6RT0HYBL2P-x74iXCkkgcUw6o0ctKtHScgxKLM]
+#base64[fid1:Rx5nKeayNQeG2rsm6v1JWyQccjfDywEYSHQw0ITZCNY]
+#base64[fid1:KXKMYKeVv_Ek2T8UTu41sigN9cttlmA99sUeWtGsMrU]
+#base64[fid1:v8VYQtwqbvUhc5y4YhP-Tp4_8QSCQw47F_ZVm1MuyHM]
+--
+
+#
+# Equal messages have equal hashes, whatever the order of the keywords as
+# written; a message is not equal to the pickle or the record of its parts.
+#
+
+equality.fval:
+#.m(1, a: 2, b: 3)
+#.m(1, b: 3, a: 2)
+#Message@1 { args: [1], keywords: { a: 2, b: 3 }, name: "m" }
+{ args: [1], keywords: { a: 2, b: 3 }, name: "m" }
+--
+
+$ fvi --write-format=compact 'it.hash(@fid1)' < equality.fval
+#base64[fid1:mIUJv4zohamMCCF7NKrimNYA7NE_GIVg6tbA1irdodg]
+#base64[fid1:mIUJv4zohamMCCF7NKrimNYA7NE_GIVg6tbA1irdodg]
+#base64[fid1:9Bds2yQ5TGkkVZeSoJwFwGZbx3PQKuXiFseuRtqOJOk]
+#base64[fid1:Mu3orHKT59UXo77Qaezng_xvJ9lGu3fot5BClMfh6tQ]
+--
+
+#
+# A name is fed as a string, in the direct form up to 64 bytes and in the
+# hashed form past that.
+#
+
+names.fval:
+#.u012345678901234567890123456789012345678901234567890123456789012()
+#.u0123456789012345678901234567890123456789012345678901234567890123()
+--
+
+$ fvi --write-format=compact 'it.hash(@fid1)' < names.fval
+#base64[fid1:yejKT3FlE_bb7TNQKGg-kk3OiXYTcsjXMmYuL51iq64]
+#base64[fid1:DHbiwLxkPV37PoL7T1YpHgNPmz_iDXa012DZWIzOfBw]
+--
+
+#
+# `fid1` hashes data, and a message holding an object is not data; `flan`
+# hashes it.
+#
+
+$ fvi --no-read --write-format=compact '#.write(stdout).hash(@fid1)'
+--
+stderr:
+program:1:1-27: Cannot hash a value of type `object` with `fid1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '#.write(stdout).hash(@flan).tag'
+@flan
+--

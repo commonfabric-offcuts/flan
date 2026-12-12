@@ -62,7 +62,9 @@ chapter specifies them. The additions:
   there but a `,` or the closing bracket, a `(` in any of these places is a
   syntax error, and a
   payload's parentheses hold only a value. Each type's page states what each
-  of its positions takes.
+  of its positions takes. A [message](../data-model/message.md#flan-syntax)'s
+  arguments are written as a call's, and hold expressions, so a message is
+  always made as it is evaluated (`#.m(it)`, `#.(name)(...args, (k): 1)`).
 * **`delete` entries.** In a record literal, the reserved word `delete` may
   stand in place of a property's value, `{ a: 1, a: delete }`, meaning that
   the record has no property with that key, as the

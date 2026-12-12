@@ -10,7 +10,8 @@ each [comparison](../flan/operators.md#comparison-operators),
 call of one of its methods, and so is each
 [template](../flan/templates.md#templates), each
 [pickle literal](../data-model/pickle.md#flan-syntax) with an expression
-in it, and each array and record literal with an expression, a spread, or
+in it, each [message](../data-model/message.md#flan-syntax), and each array
+and record literal with an expression, a spread, or
 a `delete` entry in it begins with a call of its methods that make arrays and
 records. It also has getters for the built-in classes. It is a
 [built-in object](./README.md#the-global-environment), which a program
@@ -117,6 +118,10 @@ each argument must be a value. A call with another number of arguments is a
 * `.pickle(tag :: Symbol, payload :: Any) :: Pickle` -- [Makes a
   pickle](../data-model/pickle.md#the-method-pickle) from a tag and a payload,
   which a pickle literal with an expression in it calls.
+* `.message(name :: Symbol, args :: Array, keywords? :: Record) :: Message`
+  -- [Makes a message](../data-model/message.md#the-method-message) from a
+  name, positional arguments, and keyword arguments (the empty record if
+  left out), which a message calls.
 * `.array(...items :: [...Any]) :: Array` -- Makes a dense
   [array](../data-model/array.md) of its arguments, in order:
   `intrinsics.array(1, "a")` is `[1, "a"]`, and `intrinsics.array()` is `[]`. An

@@ -189,11 +189,13 @@ about 1,140 calls deep, by the shape of the function's body.
 
 * **Reading text.** FVAL1, FVJ1, JSON, and JSONC text is read to 512 levels of
   nesting, counted as levels of the value: each array, record, and pickle is a
-  level, so a pickle whose payload is an array or a record is two, and no
-  other value is a level (a `quant` included). In FVJ1, an escape (`/object`,
-  `/quote`), a `/hole` entry, and a standard type's state (that of a standard
-  pickle tag included) are none, so a value's JSON can nest deeper than the
-  value.
+  level, so a pickle whose payload is an array or a record is two; a message
+  is a level and its arguments another, as the elements of an array and the
+  values of a record within it; and no other value is a level (a `quant`
+  included). In FVJ1, an escape (`/object`, `/quote`), a `/hole` entry, and a
+  standard type's state (that of a standard pickle tag included, and that of
+  a `Message@1` but for its arguments) are none, so a value's JSON can nest
+  deeper than the value.
   Text nested deeper is a syntax error, located at the token where the level
   past the limit begins (in FVJ1, the `[` or `{` where that value's text
   starts):

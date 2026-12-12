@@ -1,0 +1,34 @@
+#
+# Values that FVJ1 has no form for, so that writing one as FVJ1 is a runtime
+# error: a message holding an object, which is not data, and a pickle tagged
+# `Message@1`, which FVJ1 gives to the message.
+#
+
+$ fvi --no-read --write-format=fvj1 '#.write(stdout)'
+--
+stderr:
+Cannot write a value of type `object` as FVJ1.
+--
+exit 1
+
+refusal-1.fval:
+#Message@1 { args: [], keywords: {}, name: "m" }
+--
+
+$ fvi --write-format=fvj1 < refusal-1.fval
+--
+stderr:
+stdin: Cannot write a pickle tagged `Message@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
+--
+exit 1
+
+refusal-2.fval:
+[#.m(#Message@1(1))]
+--
+
+$ fvi --write-format=fvj1 < refusal-2.fval
+--
+stderr:
+stdin: Cannot write a pickle tagged `Message@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
+--
+exit 1

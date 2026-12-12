@@ -1,11 +1,13 @@
 import { BaseFabricValue, FabricRecord } from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
+import { IdentifierUtil } from '@this/text-syntax';
 import {
   Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
 } from '@this/util';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').FabricMessage} FabricMessage */
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 /** @typedef {import('@this/data-model').FabricString} FabricString */
@@ -73,7 +75,8 @@ export class Fval1Writer {
    * @param {IntfOutputSink} out Where to write.
    * @param {number} [maxDepth] The most levels of nesting to write, counted as
    *   FVAL1's reader counts them: each array, record, and pickle is a
-   *   level. A value nested deeper is a runtime error. Default
+   *   level, and a message is two, itself and its argument list. A value
+   *   nested deeper is a runtime error. Default
    *   `FormatLimits.MAX_DEPTH`, what FVAL1 reads; `Infinity` for no limit, for
    *   a form that is never read back.
    * @param {TypeTagText} [tagText] Function that makes the output text of
@@ -217,6 +220,11 @@ export class Fval1Writer {
         break;
       }
 
+      case 'message': {
+        this.#message(/** @type {FabricMessage} */ (value), null, levels);
+        break;
+      }
+
       case 'pickle': {
         Fval1Writer.#checkLevels(levels);
         this.#compactPickle(value, levels - 1);
@@ -306,6 +314,11 @@ export class Fval1Writer {
 
       case 'hash': {
         this.#indentedHash(value, indent);
+        break;
+      }
+
+      case 'message': {
+        this.#message(/** @type {FabricMessage} */ (value), indent, levels);
         break;
       }
 
@@ -662,6 +675,76 @@ export class Fval1Writer {
   }
 
   /**
+   * Writes a message: `#.` and its name, one piece, then its arguments in
+   * parentheses, the positional ones and then the keyword ones, each keyword
+   * and its value as a record's key and value are written, in the order of
+   * the keywords. In indented form, a message with arguments has each on a
+   * line of its own, one level in, and its `)` on a line of its own, as an
+   * array's elements and `]` are; one with none is `#.<name>()`. The message
+   * is a level of nesting, and its argument list another.
+   *
+   * @param {FabricMessage} message The message.
+   * @param {?string} indent The indentation of the value's nesting level, or
+   *   `null` for compact form.
+   * @param {number} levels How many more levels of nesting may open here.
+   */
+  #message(message, indent, levels) {
+    Fval1Writer.#checkLevels(levels);
+    Fval1Writer.#checkLevels(levels - 1);
+
+    const out      = this.#out;
+    const spaced   = (indent !== null);
+    const inner    = spaced ? (indent + this.#indentUnit) : '';
+    const args     = message.args.items();
+    const keywords = message.keywords;
+    let   first    = true;
+
+    const startArg = () => {
+      if (!first) {
+        out.emit(SpanKind.PUNCTUATION, ',');
+      }
+      first = false;
+      if (spaced) {
+        out.newline(inner);
+      }
+    };
+
+    const writeValue = (value) => {
+      if (spaced) {
+        this.#indented(value, inner, levels - 2);
+      } else {
+        this.#compact(value, levels - 2);
+      }
+    };
+
+    out.emit(SpanKind.TYPE,
+      `#.${Fval1Writer.#memberNameText(message.name.string, spaced)}`);
+    out.emit(SpanKind.DELIMITER, '(');
+
+    // The positional arguments have no holes.
+    while (args.next()) {
+      startArg();
+      writeValue(args.element);
+    }
+
+    for (const key of keywords.keys()) {
+      startArg();
+      out.emit(SpanKind.KEY, Fval1Writer.#memberNameText(key, spaced));
+      out.emit(SpanKind.PUNCTUATION, ':');
+      if (spaced) {
+        out.emit(SpanKind.WHITESPACE, ' ');
+      }
+      writeValue(keywords.getElseNull(key));
+    }
+
+    if (spaced && !first) {
+      out.newline(indent);
+    }
+
+    out.emit(SpanKind.DELIMITER, ')');
+  }
+
+  /**
    * Writes a run of holes: `hole` for one, `hole * <N>` (indented) or
    * `hole*<N>` (compact) for more.
    *
@@ -981,6 +1064,20 @@ export class Fval1Writer {
     return TagSyntax.isUnquotedKey(key)
       ? key
       : Fval1Writer.#stringText(key, spaced);
+  }
+
+  /**
+   * Converts the name of a message or one of its keywords to its output
+   * text: as is if it is an identifier, and as a string literal otherwise.
+   *
+   * @param {string} name The name.
+   * @param {boolean} spaced Whether the output is indented.
+   * @returns {string} The text.
+   */
+  static #memberNameText(name, spaced) {
+    return IdentifierUtil.isIdentifier(name)
+      ? name
+      : Fval1Writer.#stringText(name, spaced);
   }
 
   /**

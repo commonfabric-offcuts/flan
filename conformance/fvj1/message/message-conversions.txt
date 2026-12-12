@@ -1,0 +1,89 @@
+#
+# FVJ1 states of `Message@1`, the standard type this implementation picks for
+# a `message`, read as messages and written back: an object of exactly
+# `args`, an array, `keywords`, an object, each read normally, and `name`, a
+# string. Written as FVJ1, each message is its state again, in the canonical
+# text, its keys in order and its arguments written as any array and record
+# are.
+#
+
+state-1.fvj1:
+fvj1:{"/Message@1":{"args":[],"keywords":{},"name":"size"}}
+--
+
+value-1.fval:
+#.size()
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-1.fvj1
+-- < value-1.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-1.fvj1
+-- < state-1.fvj1
+
+$ fvi --write-format=fvj1 < value-1.fval
+-- < state-1.fvj1
+
+state-2.fvj1:
+fvj1:{"/Message@1":{"args":[{"/BigInt@1":"Ag"}],"keywords":{"mode":{"/Symbol@1":"half"}},"name":"round"}}
+--
+
+value-2.fval:
+#.round(2,mode:@half)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-2.fvj1
+-- < value-2.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-2.fvj1
+-- < state-2.fvj1
+
+$ fvi --write-format=fvj1 < value-2.fval
+-- < state-2.fvj1
+
+state-3.fvj1:
+fvj1:{"/Message@1":{"args":[1.5,"x",[null,{"/hole":2}]],"keywords":{"/object":{"/k":true,"a":{"/Message@1":{"args":[],"keywords":{},"name":"n"}}}},"name":"op +"}}
+--
+
+value-3.fval:
+#."op +"(1.5,"x",[null,hole*2],"/k":true,a:#.n())
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-3.fvj1
+-- < value-3.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-3.fvj1
+-- < state-3.fvj1
+
+$ fvi --write-format=fvj1 < value-3.fval
+-- < state-3.fvj1
+
+state-4.fvj1:
+fvj1:{"/Message@1":{"args":[],"keywords":{},"name":""}}
+--
+
+value-4.fval:
+#.""()
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-4.fvj1
+-- < value-4.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-4.fvj1
+-- < state-4.fvj1
+
+$ fvi --write-format=fvj1 < value-4.fval
+-- < state-4.fvj1
+
+#
+# The state's properties in any order, with whitespace, read as the same
+# message.
+#
+
+state-5.fvj1:
+fvj1:{"/Message@1": {"name": "m", "keywords": {"k": 1}, "args": [2]}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-5.fvj1
+#.m(2.0,k:1.0)
+--

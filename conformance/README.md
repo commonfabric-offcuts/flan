@@ -20,8 +20,8 @@ The top level groups the areas by what their cases are mostly about:
   appears, not even as an error case.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
   `fvj1/encodingErrors/`, `fvj1/standardPickleTags/`, the states of the
-  standard pickle tags, and `fvj1/quant/`, the states of the standard quant
-  units).
+  standard pickle tags, `fvj1/quant/`, the states of the standard quant
+  units, and `fvj1/message/`, the state of `Message@1`).
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
 * `debug/` holds the areas for the `debug` output form: values that are an error
   to write as FVAL1, by their tags (`debug/tags/`, whose values come from
@@ -43,7 +43,7 @@ The top level groups the areas by what their cases are mostly about:
   (`flan/docComments/`), `const` declarations
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
   named `break` (`flan/namedBreak/`), `while` (`flan/while/`), keyword
-  arguments (`flan/keywords/`), the presence
+  arguments (`flan/keywords/`), messages (`flan/messages/`), the presence
   test `x?` (`flan/isVoid/`), bracket forms where `void` is accepted
   (`flan/voidBracket/`),
   the `flan` hash algorithm (`flan/hashFlan/`), and computed values

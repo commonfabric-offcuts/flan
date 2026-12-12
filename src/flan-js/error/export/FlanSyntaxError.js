@@ -2009,6 +2009,32 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A state property which is a string longer than it may be.
+   *
+   * @param {string} tag The standard type's tag.
+   * @param {string} key The property.
+   * @param {number} max The most code points it may have.
+   * @param {object} location Where the property's value is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StatePropertyTooLong(tag, key, max, location) {
+    return FlanSyntaxError.#badState(
+      tag, `\`${key}\` is at most ${max} code points.`, location);
+  }
+
+  /**
+   * A `Message@1` state whose `args` has a hole.
+   *
+   * @param {string} tag The standard type's tag.
+   * @param {object} location Where `args` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static fvj1StateArgsHole(tag, location) {
+    return FlanSyntaxError.#badState(
+      tag, '`args` must have no holes.', location);
+  }
+
+  /**
    * A state of `KeyPair@1` or `Unavailable@1` which, read as a payload, is
    * not one the tag takes (a property missing, extra, or of the wrong type, an
    * empty `algorithm`, an `Unavailable@1` reason outside its vocabulary).

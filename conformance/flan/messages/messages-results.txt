@@ -1,0 +1,93 @@
+#
+# Messages in a program: `#.<name>(<arguments>)`, whose arguments hold
+# expressions, and `#.(<expression>)(<arguments>)`, whose name is computed.
+# A message is the call of the intrinsics object's method `message`, made
+# each time it is evaluated.
+#
+
+#
+# Literal arguments, and expressions; the keyword arguments written in the
+# order of their keywords.
+#
+
+$ fvi --no-read --write-format=compact '#.m(1, k: 2); const x = 3; #.m(x, x + 1, z: x, a: [x]); #."op +"(1); #.size()'
+#.m(1,k:2)
+#.m(3,4,a:[3],z:3)
+#."op +"(1)
+#.size()
+--
+
+#
+# The arguments are written as a call's are: spreads, optional arguments,
+# keyword spreads, optional keyword arguments, the shorthands, and computed
+# keywords, each giving the message what it would give the call.
+#
+
+$ fvi --no-read --write-format=compact 'const xs = [2, 3]; const r = { b: 4 }; const k = @c; const a = 5; #.m(1, ...xs, ?void, ?6, :a, b: ?void, ...: r, (k): 7)'
+#.m(1,2,3,6,a:5,b:4,c:7)
+--
+
+$ fvi --no-read --write-format=compact 'fn g(?o) => [#.m(?o, k: ?o), #.m(...[]) == #.m()]; g(); g(1)'
+[#.m(),true]
+[#.m(1,k:1),true]
+--
+
+#
+# A computed name: any `symbol`.
+#
+
+$ fvi --no-read --write-format=compact 'const n = @"get size"; #.(n)(); #.(@"")(1); #.(@Tag@1)()'
+#."get size"()
+#.""(1)
+#."Tag@1"()
+--
+
+#
+# A message is never a literal by itself: one whose arguments are all
+# literals is still the call, wherever it is written, so it is made anew
+# each time, an equal value.
+#
+
+$ fvi --no-read --write-format=compact '[#.m(1), { a: #.n() }, #T@1(#.o()), #T@1 [#.p()]]; #.m(#.n(#.o()))'
+[#.m(1),{a:#.n()},#T@1(#.o()),#T@1[#.p()]]
+#.m(#.n(#.o()))
+--
+
+$ fvi --no-read --write-format=compact 'fn f() => #.m(1); f() == f()'
+true
+--
+
+#
+# The parts are evaluated in order: the name, then the arguments as
+# written.
+#
+
+$ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = log.append(x); => x }; #.(note(@m))(note(1), ...note([3]), k: note(2)); log'
+#.m(1,3,k:2)
+[@m,1,[3],2]
+--
+
+#
+# A message is a value like any other: compared, and its parts got by its
+# getters; and one may hold an object, which the `debug` form
+# writes.
+#
+
+$ fvi --no-read --write-format=compact 'const m = #.round(2, mode: @half); [m.name, m.args, m.keywords, m.type, m == #.round(2, mode: @half)]'
+[@round,[2],{mode:@half},@message,true]
+--
+
+$ fvi --no-read --write-format=debug:compact '#.write(stdout, "x", to: stderr)'
+#.write(#object(stdout),"x",to:#object(stderr))
+--
+
+#
+# The intrinsics object's method `message`, which a message calls, called
+# directly: the keyword arguments may be left out.
+#
+
+$ fvi --no-read --write-format=compact 'intrinsics.message(@m, [1]); intrinsics.message(@m, [1], { k: 2 }); intrinsics.message(@m, [])'
+#.m(1)
+#.m(1,k:2)
+#.m()
+--

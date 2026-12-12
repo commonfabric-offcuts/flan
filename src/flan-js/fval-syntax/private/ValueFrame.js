@@ -16,7 +16,8 @@
  */
 export class ValueFrame {
   /**
-   * @type {string} What is open: `array`, `record`, or `pickle`.
+   * @type {string} What is open: `array`, `record`, `pickle`, or
+   * `message`.
    */
   kind;
 
@@ -48,8 +49,8 @@ export class ValueFrame {
   nonValues = 0;
 
   /**
-   * @type {?ArrayBuilder} The array so far, until it holds a part.
-   * For an array.
+   * @type {?ArrayBuilder} The array so far, until it holds a part. For an
+   * array, and for a message, its positional arguments.
    */
   builder = null;
 
@@ -67,17 +68,21 @@ export class ValueFrame {
 
   /**
    * @type {?Array<*>} The entries so far: `[key, value]` pairs, and any
-   * spread entries. For a record.
+   * spread entries. For a record, and for a message, its keyword arguments.
    */
   entries = null;
 
   /**
    * @type {*} The key of the entry whose value is parsed next: a string, or a
-   * part. For a record.
+   * part. For a record, and for a message, the keyword of the argument whose
+   * value is parsed next, or `null` for a positional one.
    */
   key = null;
 
-  /** @type {?Token} The `{` token, for errors. For a record. */
+  /**
+   * @type {?Token} The `{` token, for errors. For a record, and for a
+   * message, its `#`.
+   */
   open = null;
 
   /**
@@ -88,6 +93,9 @@ export class ValueFrame {
 
   /** @type {boolean} Whether a `)` closes the payload. For a pickle. */
   closeParen = false;
+
+  /** @type {?string} The name. For a message. */
+  name = null;
 
   /**
    * Constructs an instance.

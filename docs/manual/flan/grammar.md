@@ -9,7 +9,8 @@ FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
 `value`, except that within it the productions below from `array` on are
 Flan's own, in place of FVAL1's: `array`, an array's `element`, `hole`, and
 `indexed` entry, a record's
-`property`, `pickle`, `formPayload`, `hash`, and `quant`, and `tag`, which in
+`property`, `pickle`, `formPayload`, `message`, `hash`, and `quant`, and
+`tag`, which in
 Flan is the tag of a pickle and of a hash and a `quant`'s unit, in place of
 FVAL1's `typeTag` and `tag`. An `element`, a `hole`'s count, and a
 `property`'s value take an `expression`, which the `,` or the closing bracket
@@ -151,7 +152,7 @@ memberName     ::= identifier | string
 args           ::= arg ("," arg)* ("," keywordArg)*
                  | keywordArg ("," keywordArg)*
 arg            ::= expression | spread | "?" operand
-keywordArg     ::= memberName ":" (expression | "?" operand)
+keywordArg     ::= (memberName | part) ":" (expression | "?" operand)
                  | ":" "?"? name
                  | "..." ":" expression
 
@@ -166,6 +167,7 @@ property       ::= (recordKey | part) ":" (expression | "delete" | "?" operand)
                  | spread
 pickle       ::= "#" (tag   | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
+message        ::= "#." (memberName | part) "(" args? ")"
 hash           ::= "#" base "[" tag ":" byteDigits "]"
 quant          ::= "#" "quant" "[" tag ":" number "]"
 tag            ::= (component ".")* component ("@" version)? | string
@@ -222,13 +224,17 @@ after the end of an `operand`
 is the binary operator; otherwise, directly before a digit or the word
 `infinity` or `nan`, it is the sign of a number, part of its token, and not
 a `prefixOp`. A `key` ends at the `]`
-after it, and each `arg` at the `,` or the `)` after it. Here `recordKey`,
+after it, and each `arg` at the `,` or the `)` after it; an `arg` which
+begins with a `part` followed by a `:` is a `keywordArg`. Here `recordKey`,
 `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so is `record`, made of the
 `property` above. An `indexed` entry's `int` is an `int` literal that is not
 negative. As in FVAL1, a pickle's tag, a
 `base`, and the word `quant` immediately follow the `#`. A hole's count which
-is an `int` literal by itself is a literal count. Which `literal`s are values
+is an `int` literal by itself is a literal count. A message's `.` immediately follows its `#`, and its
+`memberName` or `part` the `.`; a `#` followed by `..` begins no message. A
+message is never a value, but a computed value, whatever its arguments.
+Which `literal`s are values
 and which are
 computed values is as the [expressions](./expressions.md#expressions) section
 states.
