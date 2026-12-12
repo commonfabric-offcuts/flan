@@ -695,11 +695,10 @@ export class FabricIntrinsics extends FabricObject {
       throw FlanRuntimeError.partWrongType(
         'message name', ['symbol'], name.typeName);
     } else if (!(args instanceof FabricArray)) {
-      throw FlanRuntimeError.methodArgType(
-        'message', 2, 'array', args.typeName);
+      throw FlanRuntimeError.partWrongType('arguments', 'array', args.typeName);
     } else if ((keywords !== null) && !(keywords instanceof FabricRecord)) {
-      throw FlanRuntimeError.methodArgType(
-        'message', 3, 'record', keywords.typeName);
+      throw FlanRuntimeError.partWrongType(
+        'keyword arguments', 'record', keywords.typeName);
     }
 
     if (args.size !== args.length) {
@@ -710,7 +709,7 @@ export class FabricIntrinsics extends FabricObject {
         // Past an element.
       }
 
-      throw FlanRuntimeError.methodArgHole('message', 2, items.index);
+      throw FlanRuntimeError.argsHaveHole(items.index);
     }
 
     return (keywords === null)

@@ -6,7 +6,6 @@ import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { FlanAstErrors } from '#p/FlanAstErrors';
-import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
@@ -21,6 +20,7 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { LoopBreaks } from '#x/LoopBreaks';
+import { Message } from '#x/Message';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
@@ -70,10 +70,9 @@ export class AstReader {
    * and which of them are required.
    */
   static #TYPES = new Map([
-    ['Apply',        AstReader.#type('apply', 'target name args keywords?')],
     ['Block',        AstReader.#type('block',
       'breaker? vars? funcs? statements result?')],
-    ['Call',         AstReader.#type('call', 'target name args keywords?')],
+    ['Call',         AstReader.#type('call', 'target message')],
     ['Class',        AstReader.#type('class',
       'name? doc? final? superclass instanceVars? instanceConstructor '
       + 'instanceMethods? finalMethods? '
@@ -87,6 +86,7 @@ export class AstReader {
     ['IsVoid',       AstReader.#type('isVoid', 'expr')],
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
+    ['Message',      AstReader.#type('message', 'name args keywords?')],
     ['Program',      AstReader.#type('program', 'imports? body doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
     ['Super',        AstReader.#type('super', '')],
@@ -856,15 +856,6 @@ export class AstReader {
       (get('doc') === null) ? null : AstReader.#string(req('doc'), at('doc'));
 
     switch (typeName) {
-      case 'Apply': {
-        const target   = expr('target');
-        const name     = symbol('name');
-        const args     = expr('args');
-        const keywords = optExpr('keywords');
-
-        return Apply.of(target, name, args, span, keywords);
-      }
-
       case 'Block': {
         const breaker    = (get('breaker') === null) ? null : symbol('breaker');
         const vars       = AstReader.#nodes(get('vars'), at('vars'), 'varDef',
@@ -896,16 +887,7 @@ export class AstReader {
       }
 
       case 'Call': {
-        const target   = expr('target');
-        const name     = symbol('name');
-        const args     = AstReader.#nodes(req('args'), at('args'),
-          'expression', 'an `array` of expressions', false);
-        const keywords = (get('keywords') === null)
-          ? null
-          : /** @type {*} */ (AstReader.#keywords(req('keywords'),
-            at('keywords')));
-
-        return Call.of(target, name, args, span, keywords);
+        return Call.ofMessage(expr('target'), expr('message'), span);
       }
 
       case 'Class': {
@@ -1164,6 +1146,18 @@ export class AstReader {
         return Literal.of(value, span);
       }
 
+      case 'Message': {
+        const name     = symbol('name');
+        const args     = AstReader.#nodes(req('args'), at('args'),
+          'expression', 'an `array` of expressions', false);
+        const keywords = (get('keywords') === null)
+          ? null
+          : /** @type {*} */ (AstReader.#keywords(req('keywords'),
+            at('keywords')));
+
+        return Message.of(name, args, span, keywords);
+      }
+
       case 'Loop': {
         return Loop.of(expr('expr'), span);
       }
@@ -1210,7 +1204,7 @@ export class AstReader {
   }
 
   /**
-   * Reads a `Call`'s `keywords`: pairs of a keyword `symbol` and an
+   * Reads a `Message`'s `keywords`: pairs of a keyword `symbol` and an
    * expression, no keyword twice.
    *
    * @param {BaseFabricValue} value The field's value.

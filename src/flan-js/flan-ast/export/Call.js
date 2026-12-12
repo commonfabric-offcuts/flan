@@ -2,17 +2,17 @@ import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { Intrinsics } from '#x/Intrinsics';
+import { Literal } from '#x/Literal';
+import { Message } from '#x/Message';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
-/** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Class').Class} Class */
 /** @typedef {import('#x/Function').Function} FlanFunction */
 /** @typedef {import('#x/If').If} If */
-/** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
-/** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
 /** @typedef {import('#x/StaticRef').StaticRef} StaticRef */
 /** @typedef {import('#x/Super').Super} Super */
@@ -25,8 +25,9 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop
- *   |FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
+ * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
+ *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct
+ *   |StaticRef}
  *   FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
  * `void`).
@@ -38,34 +39,35 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * A call of a method, per the manual's page on Flan AST types: the method
- * named {@link #name} of the value of the expression {@link #target}, with
- * the values of {@link #args} as its arguments. Every form which applies to a
- * value is one of these, as the manual defines it: a getter call `.<name>` is
+ * A call of a method, per the manual's page on Flan AST types: the
+ * expression {@link #message}, whose value is a `message`, applied to the
+ * value of the expression {@link #target}, which is to say a call of the
+ * target's method that the message names, with the message's arguments.
+ * Every form which applies to a value is one of these, as the manual defines
+ * it, with a {@link Message} node as its message: a getter call `.<name>` is
  * a call of the method `get <name>` with no arguments; the bracket form
  * `[<key>]`, of the method `op []` with the key; the slice forms
  * `[<start>..<end>]` and `[<start>..!<end>]`, of the methods `op [..]` and
  * `op [..!]` with the start and the end (or the start alone for an open end,
- * and `0` for an open start); a call `(<arguments>)`, of
- * the method `op ()`; a method call `.<name>(<arguments>)`, of the method it
- * names; a prefix operator, of the operand's method it is defined as
- * calling; and a comparison operator, or a pickle literal with an
- * expression in it, of the intrinsics object's method it is defined as
- * calling, with an {@link Intrinsics} node as the target. Each argument is an
- * expression node. A call may also have plain keyword arguments
- * ({@link #keywords}): keywords with their expressions, which are evaluated
- * after the positional arguments, in the order written. A call whose shape
- * is decided only as it runs (a spread, an optional argument `?<operand>`,
- * or an optional keyword argument `<name>: ?<operand>`) is an
- * {@link Apply} instead. Make one with {@link Call.of}.
+ * and `0` for an open start); a call `(<arguments>)`, of the method
+ * `op ()`; a method call `.<name>(<arguments>)`, of the method it names; a
+ * prefix operator, of the operand's method it is defined as calling; and a
+ * comparison operator, or a pickle literal with an expression in it, of the
+ * intrinsics object's method it is defined as calling, with an
+ * {@link Intrinsics} node as the target. A call whose arguments' shape is
+ * decided only as it runs (a spread, an optional argument `?<operand>`, an
+ * optional keyword argument `<name>: ?<operand>`, a computed keyword, or a
+ * keyword spread) has as its message a call of the intrinsics object's method
+ * `message` instead (see {@link Call.applyOf}), and an application of a
+ * message, `<target>.*<message>`, has as its message whatever expression the
+ * text gives. Make one with {@link Call.of}, {@link Call.applyOf}, or
+ * {@link Call.ofMessage}.
  *
- * As a value, it is the pickle `core.flan.ast.Call@1 { target, name, args,
- * keywords? }` (see the manual's page on Flan AST types), whose `name` is a
- * `symbol`, and whose `keywords`, present only when there are keyword
- * arguments, is an array of pairs, each keyword's `symbol` followed by its
- * expression, as `.with()` takes its arguments; the getter {@link #name}
- * gives the name as a plain JS string, as {@link Call.of} takes it, and
- * {@link #keywords} gives the keywords as plain JS strings likewise.
+ * As a value, it is the pickle `core.flan.ast.Call@1 { target, message }`
+ * (see the manual's page on Flan AST types). The getters {@link #name},
+ * {@link #args}, {@link #keywords}, and {@link #argsAreLiterals} give the
+ * parts of its message where the message is a {@link Message} node (and the
+ * name also where it is the call of `message` with a literal name).
  */
 export class Call extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -74,78 +76,40 @@ export class Call extends FabricPickle {
   /** @type {FlanExpression} The target, whose method this calls. */
   #target;
 
-  /** @type {string} The name of the method. */
-  #name;
-
-  /** @type {ReadonlyArray<FlanExpression>} The arguments. */
-  #args;
+  /** @type {FlanExpression} The message, which names the method. */
+  #message;
 
   /**
-   * @type {boolean} Whether every argument is a literal (or there are none).
+   * @type {?Message} The message, if it is a {@link Message} node, or
+   * `null` if it is any other expression.
    */
-  #argsAreLiterals;
+  #staticMessage;
 
   /**
-   * @type {?ReadonlyArray<string|FlanExpression>} The keyword arguments, as
-   * pairs of a keyword and its expression, in the order written; or `null`
-   * for none.
-   */
-  #keywords;
-
-  /**
-   * Constructs an instance. Use {@link Call.of} rather than calling this
-   * directly.
+   * Constructs an instance. Use {@link Call.of}, {@link Call.applyOf}, or
+   * {@link Call.ofMessage} rather than calling this directly.
    *
    * @param {FlanExpression} target The target, an expression node.
-   * @param {string} name The name of the method.
-   * @param {Array<FlanExpression>} args The arguments, each an expression
-   *   node.
+   * @param {FlanExpression} message The message, an expression node.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {?Array<string|FlanExpression>} [keywords] The keyword arguments,
-   *   as pairs of a keyword (a string) and its expression node, in the order
-   *   written, no keyword twice; or `null` (the default) or an empty array
-   *   for none.
    */
-  constructor(target, name, args, span = null, keywords = null) {
+  constructor(target, message, span = null) {
     if (!AstPayload.isExpression(target)) {
       throw FlanArgError.mustBe('target', Call.#EXPRESSION_TYPES);
-    } else if (typeof name !== 'string') {
-      throw FlanArgError.mustBe('name', 'string');
-    } else if (!Array.isArray(args)
-        || !args.every((arg) => AstPayload.isExpression(arg))) {
-      throw FlanArgError.mustBe(
-        'args', `Array<${Call.#EXPRESSION_TYPES}>`);
-    } else if ((keywords !== null) && !Call.#isKeywords(keywords)) {
-      throw FlanArgError.mustBe('keywords',
-        `pairs of string and ${Call.#EXPRESSION_TYPES}, no key twice, or null`);
+    } else if (!AstPayload.isExpression(message)) {
+      throw FlanArgError.mustBe('message', Call.#EXPRESSION_TYPES);
     }
 
-    const theArgs     = Object.freeze([...args]);
-    const theKeywords = ((keywords === null) || (keywords.length === 0))
-      ? null
-      : Object.freeze([...keywords]);
-    const theSpan     = AstPayload.spanOf(span);
+    const theSpan = AstPayload.spanOf(span);
 
-    /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
-    const fields = [['args', AstPayload.array(theArgs)]];
+    super(Call.TAG, AstPayload.payload(
+      [['message', message], ['target', target]], theSpan));
 
-    if (theKeywords !== null) {
-      fields.push(['keywords', AstPayload.array(theKeywords.map((k, i) =>
-        ((i % 2) === 0)
-          ? AstPayload.symbol(/** @type {string} */ (k))
-          : /** @type {FlanExpression} */ (k)))]);
-    }
-
-    fields.push(['name', AstPayload.symbol(name)], ['target', target]);
-
-    super(Call.TAG, AstPayload.payload(fields, theSpan));
-
-    this.#target          = target;
-    this.#name            = name;
-    this.#args            = theArgs;
-    this.#argsAreLiterals = theArgs.every((a) => a.kind === 'literal');
-    this.#keywords        = theKeywords;
-    this.#span            = theSpan;
+    this.#target        = target;
+    this.#message       = message;
+    this.#staticMessage =
+      (message instanceof Message) ? message : null;
+    this.#span          = theSpan;
   }
 
   //
@@ -153,28 +117,31 @@ export class Call extends FabricPickle {
   //
 
   /**
-   * @returns {ReadonlyArray<FlanExpression>} The arguments, in order;
-   * frozen.
+   * @returns {?ReadonlyArray<FlanExpression>} The arguments, in order,
+   * frozen, if the message is a {@link Message} node; or `null` if it is any
+   * other expression.
    */
   get args() {
-    return this.#args;
+    return this.#staticMessage?.args ?? null;
   }
 
   /**
-   * @returns {boolean} Whether every argument is a literal, and none
-   * anything which needs evaluating (`true` if there are none).
+   * @returns {boolean} Whether the message is a {@link Message} node whose
+   * every argument is a literal, and none anything which needs evaluating
+   * (`true` if there are none).
    */
   get argsAreLiterals() {
-    return this.#argsAreLiterals;
+    return this.#staticMessage?.argsAreLiterals ?? false;
   }
 
   /**
    * @returns {?ReadonlyArray<string|FlanExpression>} The keyword arguments,
-   * as pairs of a keyword and its expression, in the order written; or
-   * `null` for none. Frozen.
+   * as pairs of a keyword and its expression, in the order written, if the
+   * message is a {@link Message} node which has any; or `null` otherwise.
+   * Frozen.
    */
   get keywords() {
-    return this.#keywords;
+    return this.#staticMessage?.keywords ?? null;
   }
 
   /** @returns {'call'} The kind of node this is. */
@@ -182,14 +149,47 @@ export class Call extends FabricPickle {
     return 'call';
   }
 
-  /** @returns {string} The name of the method. */
+  /** @returns {FlanExpression} The message, which names the method. */
+  get message() {
+    return this.#message;
+  }
+
+  /**
+   * @returns {?string} The name of the method, if the text fixes it: the
+   * name of a {@link Message} node, or the literal name of a call of the
+   * intrinsics object's method `message` (as {@link Call.applyOf} makes);
+   * or `null` if the name is decided only as the call runs.
+   */
   get name() {
-    return this.#name;
+    if (this.#staticMessage !== null) {
+      return this.#staticMessage.name;
+    }
+
+    const message = this.#message;
+
+    if ((message instanceof Call) && (message.target instanceof Intrinsics)
+        && (message.name === Call.MESSAGE_METHOD)) {
+      const name = /** @type {ReadonlyArray<*>} */ (message.args)[0];
+
+      if ((name instanceof Literal) && (name.value.typeName === 'symbol')) {
+        return /** @type {*} */ (name.value).string;
+      }
+    }
+
+    return null;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
   get span() {
     return this.#span;
+  }
+
+  /**
+   * @returns {?Message} The message, if it is a {@link Message} node, or
+   * `null` if it is any other expression.
+   */
+  get staticMessage() {
+    return this.#staticMessage;
   }
 
   /** @returns {FlanExpression} The target, whose method this calls. */
@@ -227,6 +227,12 @@ export class Call extends FabricPickle {
   static CALL_METHOD = 'op ()';
 
   /**
+   * @type {string} The name of the intrinsics object's method which makes a
+   * message, which a message whose shape is decided only as it runs calls.
+   */
+  static MESSAGE_METHOD = 'message';
+
+  /**
    * @type {string} The name of the method which `new <class>(<args>)` calls
    * on the class: a class's own method, which makes an instance of it.
    */
@@ -248,7 +254,34 @@ export class Call extends FabricPickle {
   static #EXPRESSION_TYPES = AstPayload.EXPRESSION_TYPES;
 
   /**
-   * Makes a pickle.
+   * Makes a pickle whose message's shape is decided only as it runs: the
+   * call of the intrinsics object's method `message` with the name (a
+   * literal `symbol`), the positional arguments, and the keyword arguments,
+   * if any, as expressions (an `array` and a `record`, as they evaluate).
+   *
+   * @param {FlanExpression} target The target.
+   * @param {string} name The name of the method.
+   * @param {FlanExpression} args The positional arguments, as one
+   *   expression.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?FlanExpression} [keywords] The keyword arguments, as one
+   *   expression, or `null` (the default) for none.
+   * @returns {Call} The instance.
+   */
+  static applyOf(target, name, args, span = null, keywords = null) {
+    const parts = [Literal.of(AstPayload.symbol(name)), args];
+
+    if (keywords !== null) {
+      parts.push(keywords);
+    }
+
+    return new Call(target,
+      Call.of(Intrinsics.of(), Call.MESSAGE_METHOD, parts), span);
+  }
+
+  /**
+   * Makes a pickle whose message is a {@link Message} node, with no span of
+   * its own, of the given parts.
    *
    * @param {FlanExpression} target The target.
    * @param {string} name The name of the method.
@@ -260,36 +293,19 @@ export class Call extends FabricPickle {
    * @returns {Call} The instance.
    */
   static of(target, name, args, span = null, keywords = null) {
-    return new Call(target, name, args, span, keywords);
+    return new Call(target, Message.of(name, args, null, keywords), span);
   }
 
   /**
-   * Tells whether something is keyword arguments as the constructor takes
-   * them: an array of pairs, each a string (the keyword) followed by an
-   * expression node, with no keyword twice.
+   * Makes a pickle of a target and a message.
    *
-   * @param {*} keywords The thing.
-   * @returns {boolean} Whether it is.
+   * @param {FlanExpression} target The target.
+   * @param {FlanExpression} message The message.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @returns {Call} The instance.
    */
-  static #isKeywords(keywords) {
-    if (!Array.isArray(keywords) || ((keywords.length % 2) !== 0)) {
-      return false;
-    }
-
-    const seen = new Set();
-
-    for (let i = 0; i < keywords.length; i += 2) {
-      const key = keywords[i];
-
-      if ((typeof key !== 'string') || seen.has(key)
-          || !AstPayload.isExpression(keywords[i + 1])) {
-        return false;
-      }
-
-      seen.add(key);
-    }
-
-    return true;
+  static ofMessage(target, message, span = null) {
+    return new Call(target, message, span);
   }
 
   static {

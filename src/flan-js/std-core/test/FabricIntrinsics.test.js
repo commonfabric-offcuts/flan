@@ -824,12 +824,11 @@ describe('FabricIntrinsics', () => {
     expect(() => evaluate(vat, 'intrinsics.message("m", [])')).toThrow(
       'Message name must be a value of type `symbol`; got `string`.');
     expect(() => evaluate(vat, 'intrinsics.message(@m, {})')).toThrow(
-      'Argument 2 of `.message()` must be a value of type `array`; got `record`.');
+      'Arguments must be a value of type `array`; got `record`.');
     expect(() => evaluate(vat, 'intrinsics.message(@m, [], [])')).toThrow(
-      'Argument 3 of `.message()` must be a value of type `record`; got `array`.');
+      'Keyword arguments must be a value of type `record`; got `array`.');
     expect(() => evaluate(vat, 'intrinsics.message(@m, [1, hole * 2, 3])'))
-      .toThrow(
-        'Argument 2 of `.message()` must not have holes; index 1 is a hole.');
+      .toThrow('Arguments must not have holes; index 1 is a hole.');
   });
 
   test('the method `array` takes any number of arguments', () => {

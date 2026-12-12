@@ -737,7 +737,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * The arguments of a call given as one array (an `Apply`), where that array
+   * The arguments of a call given as one array, where that array
    * has a hole: an argument is a value, and a hole is never made one.
    *
    * @param {number} index The index of the array's first hole.

@@ -2,7 +2,6 @@ import { FlanInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { AstReader } from '#p/AstReader';
-import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
@@ -12,6 +11,7 @@ import { Import } from '#x/Import';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
+import { Message } from '#x/Message';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
@@ -186,14 +186,6 @@ export class FlanAst {
       (/** @type {ReadonlyArray<*>} */ list) => list.map((n) => map(n));
 
     switch (node.kind) {
-      case 'apply': {
-        return Apply.of(/** @type {*} */ (map(node.target)), node.name,
-          /** @type {*} */ (map(node.args)), span,
-          (node.keywords === null)
-            ? null
-            : /** @type {*} */ (map(node.keywords)));
-      }
-
       case 'block': {
         return Block.of(/** @type {*} */ (mapAll(node.statements)),
           (node.result === null) ? null : /** @type {*} */ (map(node.result)),
@@ -202,15 +194,8 @@ export class FlanAst {
       }
 
       case 'call': {
-        const { keywords } = node;
-
-        return Call.of(/** @type {*} */ (map(node.target)), node.name,
-          /** @type {*} */ (mapAll(node.args)), span,
-          (keywords === null)
-            ? null
-            : keywords.map((k, i) => ((i % 2) === 0)
-              ? k
-              : /** @type {*} */ (map(/** @type {*} */ (k)))));
+        return Call.ofMessage(/** @type {*} */ (map(node.target)),
+          /** @type {*} */ (map(node.message)), span);
       }
 
       case 'class': {
@@ -260,6 +245,18 @@ export class FlanAst {
           (node.handler === null) ? null : /** @type {*} */ (map(node.handler)),
           (node.finally === null) ? null : /** @type {*} */ (map(node.finally)),
           span);
+      }
+
+      case 'message': {
+        const { keywords } = node;
+
+        return Message.of(node.name, /** @type {*} */ (mapAll(node.args)),
+          span,
+          (keywords === null)
+            ? null
+            : keywords.map((k, i) => ((i % 2) === 0)
+              ? k
+              : /** @type {*} */ (map(/** @type {*} */ (k)))));
       }
 
       case 'loop': {

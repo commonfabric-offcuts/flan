@@ -126,7 +126,8 @@ describe('Call', () => {
     // @ts-expect-error: a `VarDef` for the only argument, on purpose
     expect(() => Call.of(VarRef.of('f'), Call.CALL_METHOD, [def]))
       .toThrow(FlanArgError);
-    expect(FlanParser.parseExpression('f(1, ...a)').kind).toBe('apply');
+    expect(/** @type {Call} */ (FlanParser.parseExpression('f(1, ...a)'))
+      .staticMessage).toBeNull();
   });
 
   test('lists the free variables of its target and arguments, each once', () => {

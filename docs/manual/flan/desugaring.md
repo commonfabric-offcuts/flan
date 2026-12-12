@@ -12,9 +12,17 @@ the AST page's [from text to nodes](./ast.md#from-text-to-nodes).
 ## The core
 
 The core of an expression is a variable, a literal, a parenthesized
-expression, and the method call `.name(arguments)` applied to an expression,
-where `name` is an identifier or a string and each argument is an expression
-or an argument spread. A variable's two spellings, the identifier and
+expression, a [message](../data-model/message.md#flan-syntax)
+`#.name(arguments)` whose arguments are plain, where `name` is an identifier
+or a string and each argument is an expression, and the
+[application](../data-model/message.md#applying-a-message) of a message to an
+expression, `a.*m`. The method call `.name(arguments)` is the application of
+the message of its name and arguments: `a.name(x, k: y)` is
+`a.*#.name(x, k: y)`, and the two parse to the same node. A message whose
+arguments are not plain (with a spread, an optional argument, a computed
+keyword, or a keyword spread), or whose name is computed, is the call of the
+intrinsics object's method `message` (see
+[literals with expressions in them](#literals-with-expressions-in-them)). A variable's two spellings, the identifier and
 <code>#ident("<i>name</i>")</code>, are one form written two ways: neither is
 defined by the other. (A [`const`
 declaration](./declarations.md#const-declarations) and a [function
@@ -38,15 +46,18 @@ These are core too, each a node of the AST with a meaning of its own:
 Every other form is defined by a transformation into the core rather than by a
 meaning of its own, most as a call of a method whose name the form gives. A
 form means what its core form means, and the core form may always be written
-out instead: `it.length` and `it."get length"()` are the same method call.
+out instead: `it.length`, `it."get length"()`, and
+`it.*#."get length"()` are the same method call.
 
 ```
 $ fvi --write-format=compact 'it.length
 it."get length"()
+it.*#."get length"()
 it[1]
 it."op []"(1)
 (fn (x) => x * 2)(3)
 (fn (x) => x * 2)."op ()"(3)' <<<'["a", "b"]'
+2
 2
 2
 "b"
@@ -197,8 +208,9 @@ they build:
   <code>intrinsics.pickle(<i>tag</i>, <i>payload</i>)</code>, a call of the
   intrinsics object's method
   [`pickle`](../data-model/pickle.md#the-method-pickle).
-* A [message](../data-model/message.md#flan-syntax), whatever its arguments,
-  is <code>intrinsics.message(<i>name</i>, <i>args</i>,
+* A [message](../data-model/message.md#flan-syntax) whose name is computed or
+  whose arguments are not plain (see [the core](#the-core)) is
+  <code>intrinsics.message(<i>name</i>, <i>args</i>,
   <i>keywords</i>)</code>, a call of the intrinsics object's method
   [`message`](../data-model/message.md#the-method-message), its positional
   arguments the array literal of the same items, and its keyword arguments

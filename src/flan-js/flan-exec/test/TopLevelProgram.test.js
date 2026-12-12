@@ -3,7 +3,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Apply, FlanAst, FreeVariables, Function as FunctionNode, Program, VarDef
+  Call, FlanAst, FreeVariables, Function as FunctionNode, Program, VarDef
 } from '@this/flan-ast';
 import {
   Environment, FlanRuntime, ImportSources, Vat
@@ -163,7 +163,8 @@ describe('a top-level program', () => {
     const body      = /** @type {*} */ (program.expr);
     const statement = body.statements[0];
 
-    expect(statement).toBeInstanceOf(Apply);
+    expect(statement).toBeInstanceOf(Call);
+    expect(statement.staticMessage).toBeNull();
     expect(statement.target.name).toBe(FunctionNode.EMIT_NAME);
     expect(statement.name).toBe('op ()');
   });

@@ -116,7 +116,7 @@ export class FlanAstErrors {
   }
 
   /**
-   * A `Call` whose `keywords` gives one keyword twice.
+   * A `Message` whose `keywords` gives one keyword twice.
    *
    * @param {string} path Where: the second.
    * @param {string} key The keyword.
@@ -128,7 +128,7 @@ export class FlanAstErrors {
   }
 
   /**
-   * A `Call` whose `keywords` is not pairs.
+   * A `Message` whose `keywords` is not pairs.
    *
    * @param {string} path Where: the field.
    * @param {number} length The count of its elements.

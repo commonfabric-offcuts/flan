@@ -132,7 +132,7 @@ describe('spreads', () => {
     expect(run('{ ...x }'))
       .toThrow('Cannot convert a value of type `int` to class `Record`.');
     // Among a call's arguments, a spread's operand is the arguments of the
-    // `Apply` the call is, converted the same way.
+    // call's message made as it runs, converted the same way.
     expect(run('[1].f(...x)'))
       .toThrow('Cannot convert a value of type `int` to class `Array`.');
     expect(/** @type {FabricArray} */ (run('[..."ab"]')()).length).toBe(2);

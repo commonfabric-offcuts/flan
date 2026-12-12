@@ -55,7 +55,7 @@ const variableName = (expression) => rootOf(expression).name;
  * @returns {number} The count.
  */
 const chainLength = (node) =>
-  (((node.kind === 'call') || (node.kind === 'apply'))
+  ((node.kind === 'call')
     ? 1 + chainLength(node.target)
     : 0);
 
@@ -67,7 +67,7 @@ const chainLength = (node) =>
  * @returns {*} The root.
  */
 const rootOf = (node) =>
-  (((node.kind === 'call') || (node.kind === 'apply'))
+  ((node.kind === 'call')
     ? rootOf(node.target)
     : node);
 
@@ -1360,8 +1360,10 @@ describe('bracket forms where `void` is accepted', () => {
         && ((node.name === 'op []') || (node.name === 'op ?[]')))
       ? [node.name]
       : [];
-    const parts = ['target', 'args', 'test', 'then', 'else', 'result',
-      'vars', 'funcs', 'statements', 'operands', 'expr', 'functions'];
+    const parts = (node.kind === 'call')
+      ? ['target', 'message']
+      : ['args', 'test', 'then', 'else', 'result', 'vars', 'funcs',
+        'statements', 'operands', 'expr', 'functions'];
 
     return [
       ...parts.flatMap((part) => {

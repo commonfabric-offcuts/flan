@@ -4,7 +4,6 @@ import { Class } from '#x/Class';
 import { UniversalPrelude } from '#x/UniversalPrelude';
 import { VarRef } from '#x/VarRef';
 
-/** @typedef {import('#x/Apply').Apply} Apply */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Function').Function} FlanFunction */
@@ -68,17 +67,6 @@ export class FreeVariables {
    */
   #add(node) {
     switch (node.kind) {
-      case 'apply': {
-        this.#add(node.target);
-        this.#add(node.args);
-
-        if (node.keywords !== null) {
-          this.#add(node.keywords);
-        }
-
-        break;
-      }
-
       case 'block': {
         if (node.breaker === null) {
           this.#addBlock(node);
@@ -99,7 +87,11 @@ export class FreeVariables {
 
       case 'call': {
         this.#add(node.target);
+        this.#add(node.message);
+        break;
+      }
 
+      case 'message': {
         if (!node.argsAreLiterals) {
           for (const arg of node.args) {
             this.#add(arg);

@@ -79,14 +79,6 @@ export class AstWalk {
       (shadow === null) ? null : new Set([...shadow, ...namesOf()]);
 
     switch (node.kind) {
-      case 'apply': {
-        return walk(node.target, shadow, 'target')
-          ?? walk(node.args, shadow, 'args')
-          ?? ((node.keywords === null)
-            ? null
-            : walk(node.keywords, shadow, 'keywords'));
-      }
-
       case 'block': {
         const inner = plus(() => [
           ...((node.breaker === null) ? [] : [node.breaker]),
@@ -109,8 +101,13 @@ export class AstWalk {
       }
 
       case 'call': {
-        const got = walk(node.target, shadow, 'target')
-          ?? (node.argsAreLiterals ? null : walkAll(node.args, 'args', shadow));
+        return walk(node.target, shadow, 'target')
+          ?? walk(node.message, shadow, 'message');
+      }
+
+      case 'message': {
+        const got =
+          node.argsAreLiterals ? null : walkAll(node.args, 'args', shadow);
 
         if (got !== null) {
           return got;

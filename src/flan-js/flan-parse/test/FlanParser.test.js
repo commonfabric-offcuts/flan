@@ -1,8 +1,8 @@
 import { FabricArray, FabricInt, FabricString } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Apply, Call, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
-  Program, VarDef
+  Call, FlanAst, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
+  Message, Program, VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { StringUtil } from '@this/util';
@@ -49,24 +49,48 @@ describe('FlanParser', () => {
         .toThrow(/^1:4: /);
     });
 
-    test('parses a message as a call of the intrinsic `message`, never a literal', () => {
-      const node = /** @type {Call} */ (
+    test('parses a message of a shape known as written as a `Message`, never a literal', () => {
+      const node = /** @type {Message} */ (
         FlanParser.parseExpression('#.m(1, k: x)'));
+
+      expect(node).toBeInstanceOf(Message);
+      expect(node.name).toBe('m');
+      expect(node.span).toStrictEqual({ start: 0, length: 12 });
+      expect(node.args).toHaveLength(1);
+      expect(node.args[0]).toBeInstanceOf(Literal);
+      expect(node.keywords).toHaveLength(2);
+      expect(FreeVariables.of(node)).toStrictEqual(['x']);
+
+      const bare = /** @type {Message} */ (
+        FlanParser.parseExpression('#.m()'));
+
+      expect(bare).toBeInstanceOf(Message);
+      expect(bare.args).toHaveLength(0);
+    });
+
+    test('parses a message of another shape as a call of the intrinsic `message`', () => {
+      const node = /** @type {Call} */ (
+        FlanParser.parseExpression('#.m(...xs)'));
 
       expect(node).toBeInstanceOf(Call);
       expect(node.target).toBeInstanceOf(Intrinsics);
       expect(node.name).toBe('message');
-      expect(node.span).toStrictEqual({ start: 0, length: 12 });
-      expect(node.args).toHaveLength(3);
-      expect(/** @type {*} */ (node.args[0]).value.string).toBe('m');
-      expect(/** @type {*} */ (node.args[1]).value
-        .equals(new FabricArray([new FabricInt(1n)]))).toBe(true);
-      expect(FreeVariables.of(node)).toStrictEqual(['x']);
+      expect(/** @type {*} */ (node.args)[0].value.string).toBe('m');
+    });
 
-      const bare = /** @type {Call} */ (FlanParser.parseExpression('#.m()'));
+    test('parses the application of a message as a call, the same as the call form', () => {
+      const applied = FlanAst.withoutSpans(
+        FlanParser.parseExpression('t.*#.m(1, k: x)'));
+      const called  = FlanAst.withoutSpans(
+        FlanParser.parseExpression('t.m(1, k: x)'));
+      const other   = /** @type {Call} */ (
+        FlanParser.parseExpression('t.*msg.x'));
 
-      expect(bare).toBeInstanceOf(Call);
-      expect(bare.args).toHaveLength(2);
+      expect(applied.equals(called)).toBe(true);
+      expect(other.name).toBe('get x');
+      expect(/** @type {Call} */ (other.target).message.kind).toBe('varRef');
+      expect(() => FlanParser.parseExpression('t. *m'))
+        .toThrow('Unexpected token `*`');
     });
 
     test('parses a computed name, and a computed keyword', () => {
@@ -76,9 +100,9 @@ describe('FlanParser', () => {
       expect(node.name).toBe('message');
       expect(FreeVariables.of(node)).toStrictEqual(['n', 'k']);
 
-      const call = FlanParser.parseExpression('f((k): 1)');
+      const call = /** @type {Call} */ (FlanParser.parseExpression('f((k): 1)'));
 
-      expect(call).toBeInstanceOf(Apply);
+      expect(call.staticMessage).toBeNull();
       expect(FreeVariables.of(call)).toStrictEqual(['f', 'k']);
     });
 
@@ -105,7 +129,7 @@ describe('FlanParser', () => {
       expect(body.vars).toHaveLength(1);
       expect(body.vars[0]).toBeInstanceOf(VarDef);
       expect(body.statements).toHaveLength(2);
-      expect(body.statements[0]).toBeInstanceOf(Apply);
+      expect(body.statements[0]).toBeInstanceOf(Call);
       expect(FreeVariables.of(parsed)).toStrictEqual(['x']);
     });
 

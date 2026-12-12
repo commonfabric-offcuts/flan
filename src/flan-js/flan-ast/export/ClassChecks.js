@@ -561,13 +561,13 @@ export class ClassChecks {
               : problem('Cannot call `super(...)` outside the constructor.',
                 n.span ?? where, nAt);
           } else if (ClassChecks.#isSuperRef(n.target, shadow)
-              && ((n.kind === 'call') || (n.kind === 'apply'))) {
+              && (n.kind === 'call')) {
             targets.add(n.target);
             return null;
           } else if (ClassChecks.#isSuperRef(n, shadow) && !targets.has(n)) {
             return problem('Cannot use `super` except as `super(...)` or '
               + '`super.<name>`.', n.span ?? where, nAt);
-          } else if ((n.kind === 'call') || (n.kind === 'apply')) {
+          } else if (n.kind === 'call') {
             const ref = resolve(n, shadow);
 
             if (ref === null) {
@@ -1328,14 +1328,16 @@ export class ClassChecks {
    * Gets the text of a class's reference to itself, as an error shows it:
    * `<target>.<name>`, the name without `get ` for a getter call.
    *
-   * @param {*} node The reference's node, a `Call` or an `Apply`.
+   * @param {*} node The reference's node, a `Call`.
    * @param {import('#x/ClassRefs').ClassRef} ref The reference.
    * @returns {string} The text.
    */
   static #refTextOf(node, ref) {
     const name = (ref.kind === 'method') ? node.name : ref.member;
 
-    return `${node.target.name}.${IdentifierUtil.nameTextOf(name)}`;
+    return (name === null)
+      ? `${node.target.name}.*...`
+      : `${node.target.name}.${IdentifierUtil.nameTextOf(name)}`;
   }
 
   /**
