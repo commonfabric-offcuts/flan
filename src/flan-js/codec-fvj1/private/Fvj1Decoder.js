@@ -1,7 +1,7 @@
 import {
   FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash, FabricInt,
-  FabricNull, FabricPickle, FabricQuant, FabricRecord, FabricString,
-  FabricSymbol, FabricUndefined
+  FabricMessage, FabricNull, FabricPickle, FabricQuant, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
@@ -23,17 +23,18 @@ import { Fvj1Util } from '#p/Fvj1Util';
  * Decoder from JSON nodes (the text's structure, as `JsonReader` reads it) to
  * values, per the manual's `fvj1.md`: tagged objects become the standard
  * types (a `quant` under a standard quant unit among them, from its tag's
- * description, `StandardQuantUnit`) or pickles (one under a standard
- * pickle tag made from its state, which is checked against the tag's
- * description, `StandardPickleTag`), `/object` and `/quote` are unwrapped,
- * `/hole` runs
- * become array holes, and everything else is itself. Use the static method
+ * description, `StandardQuantUnit`, and a message, from its state's
+ * arguments, decoded as any array and record are) or pickles (one under a
+ * standard pickle tag made from its state, which is checked against the
+ * tag's description, `StandardPickleTag`), `/object` and `/quote` are
+ * unwrapped, `/hole` runs become array holes, and everything else is
+ * itself. Use the static method
  * {@link Fvj1Decoder.decode}; an instance is the state of one decode.
  */
 export class Fvj1Decoder {
   /**
-   * @type {Array<Fvj1DecodeFrame>} The arrays, records, and pickles open,
-   * innermost last.
+   * @type {Array<Fvj1DecodeFrame>} The arrays, records, pickles, and
+   * messages open, innermost last.
    */
   #stack = [];
 
@@ -163,6 +164,10 @@ export class Fvj1Decoder {
       case '/quote': {
         return this.#begin(value, true);
       }
+
+      case `/${Fvj1Util.MESSAGE_TAG}`: {
+        return this.#beginMessage(node, value);
+      }
     }
 
     // A standard type first: its tag is a type tag, which a comparison with
@@ -182,6 +187,43 @@ export class Fvj1Decoder {
     frame.tag      = new FabricSymbol(tag);
     frame.standard = StandardPickleTag.forFvj1(tag);
     frame.next     = value;
+    return Fvj1Decoder.#DECODE_VALUE;
+  }
+
+  /**
+   * Begins decoding a message, from the state of its `Message@1`: an object
+   * of exactly `args`, an array, `keywords`, an object, and `name`, a string
+   * within a symbol's limit. The message opens, and its `args` and then its
+   * `keywords` are decoded for it as any array and object are, each a level
+   * within it.
+   *
+   * @param {JsonNode} node The node where the message's text starts.
+   * @param {JsonNode} state The state node.
+   * @returns {symbol} {@link #DECODE_VALUE}.
+   */
+  #beginMessage(node, state) {
+    const tag   = Fvj1Util.MESSAGE_TAG;
+    const parts = Fvj1Decoder.#objectState(
+      tag, state, ['args', 'keywords', 'name']);
+    const name  = Fvj1Decoder.#stringState(tag, parts.name, 'name');
+
+    if (FabricSymbol.isTooLong(name)) {
+      throw FlanSyntaxError.fvj1StatePropertyTooLong(
+        tag, 'name', FabricSymbol.MAX_LENGTH, parts.name.location);
+    } else if (parts.args.kind !== 'array') {
+      throw FlanSyntaxError.fvj1StatePropertyBadKind(
+        tag, 'args', 'an array', parts.args.location);
+    } else if (parts.keywords.kind !== 'object') {
+      throw FlanSyntaxError.fvj1StatePropertyBadKind(
+        tag, 'keywords', 'a record', parts.keywords.location);
+    }
+
+    const frame = this.#open('message', node, false);
+
+    frame.tag   = new FabricSymbol(name);
+    frame.items = [parts.args, parts.keywords];
+    frame.next  = parts.args;
+
     return Fvj1Decoder.#DECODE_VALUE;
   }
 
@@ -227,6 +269,10 @@ export class Fvj1Decoder {
         return this.#recordNext(frame);
       }
 
+      case 'message': {
+        return this.#messageFeed(frame, value);
+      }
+
       default: {
         this.#stack.pop();
 
@@ -242,10 +288,51 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Opens an array, a record, or a pickle, throwing a syntax error if it
-   * would be deeper than `FormatLimits.MAX_DEPTH`.
+   * Gives an open message the value just decoded for one of its arguments:
+   * its `args`, which must have no holes, after which its `keywords` are
+   * decoded next; or its `keywords`, which must be a record, which finishes
+   * it.
    *
-   * @param {string} kind What opens: `array`, `record`, or `pickle`.
+   * @param {Fvj1DecodeFrame} frame The message.
+   * @param {BaseFabricValue} value The value.
+   * @returns {BaseFabricValue|symbol} The message, finished, or
+   *   {@link #DECODE_VALUE}.
+   */
+  #messageFeed(frame, value) {
+    const [argsNode, keywordsNode] = frame.items;
+    const tag                      = Fvj1Util.MESSAGE_TAG;
+
+    if (frame.index === 0) {
+      const args = /** @type {FabricArray} */ (value);
+
+      if (args.size !== args.length) {
+        throw FlanSyntaxError.fvj1StateArgsHole(tag, argsNode.location);
+      }
+
+      frame.args  = args;
+      frame.index = 1;
+      frame.next  = keywordsNode;
+
+      return Fvj1Decoder.#DECODE_VALUE;
+    } else if (value.typeName !== 'record') {
+      // An object which is a tagged form of another type.
+      throw FlanSyntaxError.fvj1StatePropertyBadKind(
+        tag, 'keywords', 'a record', keywordsNode.location);
+    }
+
+    this.#stack.pop();
+
+    return new FabricMessage(/** @type {FabricSymbol} */ (frame.tag),
+      /** @type {FabricArray} */ (frame.args),
+      /** @type {FabricRecord} */ (value));
+  }
+
+  /**
+   * Opens an array, a record, a pickle, or a message, throwing a syntax
+   * error if it would be deeper than `FormatLimits.MAX_DEPTH`.
+   *
+   * @param {string} kind What opens: `array`, `record`, `pickle`, or
+   *   `message`.
    * @param {JsonNode} node The node where its text starts, for the error.
    * @param {boolean} literal Whether its contents are decoded literally.
    * @returns {Fvj1DecodeFrame} Its frame, pushed.
@@ -355,14 +442,16 @@ export class Fvj1Decoder {
   static #HOLE_COUNT_MAX_DIGITS = String(FabricArray.MAX_LENGTH).length;
 
   /**
-   * Decodes a node, with a new instance. We decode arrays, records, and
-   * pickles in a loop over a stack of the open ones, so that the depth
-   * decoded is bounded by memory, not by the engine's call stack. The loop
-   * counts the value's levels as the format does, each array, record, and
-   * pickle a level, `KeyPair@1` and `Unavailable@1` included (and an
-   * escape, `/hole` entry, or standard type's state none), and throws a syntax
-   * error for one past `FormatLimits.MAX_DEPTH`, located at the `[` or `{`
-   * where its text starts.
+   * Decodes a node, with a new instance. We decode arrays, records,
+   * pickles, and messages in a loop over a stack of the open ones, so that
+   * the depth decoded is bounded by memory, not by the engine's call stack.
+   * The loop counts the value's levels as the format does, each array,
+   * record, pickle, and message a level, `KeyPair@1` and `Unavailable@1`
+   * included (and an escape, `/hole` entry, or standard type's state none,
+   * but for the arguments of a `Message@1`, an array and a record, which
+   * are levels as any are), and throws a syntax error for one past
+   * `FormatLimits.MAX_DEPTH`, located at the `[` or `{` where its text
+   * starts.
    *
    * @param {JsonNode} node The node.
    * @returns {BaseFabricValue} The value.

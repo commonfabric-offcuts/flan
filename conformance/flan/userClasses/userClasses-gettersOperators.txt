@@ -15,7 +15,9 @@ class Vec {
   public "get y"() => y
   public "get size"() => (x * x) + (y * y)
   public "op +"(?other) => other? ? new Vec(x + other.x, y + other.y) : this
-  public "op -"(?other) => other? ? new Vec(x - other.x, y - other.y) : new Vec(-x, -y)
+  public "op -"(?other) => (other?
+    ? new Vec(x - other.x, y - other.y)
+    : new Vec(-x, -y))
   public "op *"(k) => new Vec(x * k, y * k)
   public "op ~"() => new Vec(y, x)
   public "op !"() => (x == 0) && (y == 0)
@@ -172,7 +174,7 @@ program:1:11: Cannot define method `"op *"` with these parameters: its operator 
 --
 exit 1
 
-$ flan --eval 'class C { public "op *"(k: k) => 1 }'
+$ flan --eval 'class C { public "op *"(:k) => 1 }'
 --
 stderr:
 program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.

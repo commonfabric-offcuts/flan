@@ -63,7 +63,7 @@ fn raise(
   const stack = new Error(problem).stack.filter(
     fn (i, frame) => ((frame[@span][@path] ?? "") != MODULE_PATH))
 
-  throw { problem, stack: stack }
+  throw { problem, :stack }
 }
 
 ---

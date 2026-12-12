@@ -27,7 +27,10 @@ feeds a string longer than 64 bytes as the SHA-256 of its bytes, encoded a
 chunk at a time when it is long. A `quant` under one of the four standard
 quant units with an `int` value is fed in the stream form of its unit's value,
 from its description in `@this/standard-pickles`; any other `quant` is fed
-as the format's unit-and-number value. `Fid1.streamOf()` builds the whole
+as the format's unit-and-number value. A `message` is fed under the tag
+byte `13`, which this implementation picks for the format to reserve: its
+name as a string, then its arguments as an array and a record, which the walk
+feeds in turn. `Fid1.streamOf()` builds the whole
 stream, for
 checking it against the format's examples and fixtures.
 

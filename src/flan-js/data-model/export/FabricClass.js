@@ -269,7 +269,9 @@ export class FabricClass extends FabricObject {
     /** @type {[bigint, bigint]} */ ([-67n, -70n]),
     /** @type {[bigint, bigint]} */ ([-68n, -71n]),
     // `Forwarder`, right after them.
-    /** @type {[bigint, bigint]} */ ([-72n, -73n])
+    /** @type {[bigint, bigint]} */ ([-72n, -73n]),
+    // `Message`, right after `Forwarder`'s.
+    /** @type {[bigint, bigint]} */ ([-74n, -75n])
   ]);
 
   /** @type {FabricClass} The root class, `Any`. */
@@ -313,7 +315,8 @@ export class FabricClass extends FabricObject {
     ['string',    'String',    -37n],
     ['symbol',    'Symbol',    -38n],
     ['undefined', 'Undefined', -39n],
-    ['iota',      'Iota',      -40n]
+    ['iota',      'Iota',      -40n],
+    ['message',   'Message',   -74n]
   ]);
 
   /**

@@ -90,7 +90,7 @@ class P {
   const x
   const y
 
-  constructor(x, y: y) {}
+  constructor(x, :y) {}
 
   public all() => [x, y]
 }
@@ -542,6 +542,12 @@ program:1:58: Cannot call `super(...)` twice.
 --
 exit 1
 
+#
+# Style departure: the closure is bound with `const` (`const f = fn ...`),
+# since a function expression made where it is, and what it closes over, is
+# what this shows.
+#
+
 $ flan --eval 'class A {}; class B extends A { constructor() { const f = fn () => super(); f() } }'
 --
 stderr:
@@ -564,6 +570,12 @@ $ flan --eval 'class A {}; class B extends A { constructor() { h(); super() }; f
 
 $ flan --eval 'class A { public m() => 1 }; class B extends A { constructor() { super.m(); super() } }'
 --
+
+#
+# Style departure: the closure is bound with `const` (`const f = fn ...`),
+# since a function expression made where it is, and what it closes over, is
+# what this shows.
+#
 
 $ flan --eval 'class A {}; class B extends A { constructor() { const f = fn () => this; super() } }'
 --

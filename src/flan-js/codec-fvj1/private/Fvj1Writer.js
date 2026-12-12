@@ -12,6 +12,7 @@ import {
 import { Fvj1Util } from '#p/Fvj1Util';
 
 /** @typedef {import('@this/data-model').FabricInt} FabricInt */
+/** @typedef {import('@this/data-model').FabricMessage} FabricMessage */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 
 /**
@@ -173,6 +174,11 @@ export class Fvj1Writer {
         return;
       }
 
+      case 'message': {
+        this.#message(/** @type {FabricMessage} */ (value), levels);
+        return;
+      }
+
       case 'pickle': {
         this.#pickle(value, levels);
         return;
@@ -315,6 +321,37 @@ export class Fvj1Writer {
         return;
       }
     }
+  }
+
+  /**
+   * Encodes a message as the standard type `Message@1`, whose state is an
+   * object of its positional arguments (`args`, an array), its keyword
+   * arguments (`keywords`, a record), and its name (`name`, a string), in
+   * that order, the order of their keys. The message is a level of nesting,
+   * and its arguments are each a level within it.
+   *
+   * @param {FabricMessage} message The message.
+   * @param {number} levels How many more levels of nesting may open here.
+   */
+  #message(message, levels) {
+    const out = this.#out;
+
+    Fvj1Writer.#checkLevels(levels);
+    this.#openTagged(Fvj1Util.MESSAGE_TAG);
+    out.emit(SpanKind.DELIMITER, '{');
+    out.emit(SpanKind.KEY, JsonText.stringText('args'));
+    out.emit(SpanKind.PUNCTUATION, ':');
+    this.#array(message.args, levels - 1);
+    out.emit(SpanKind.PUNCTUATION, ',');
+    out.emit(SpanKind.KEY, JsonText.stringText('keywords'));
+    out.emit(SpanKind.PUNCTUATION, ':');
+    this.#record(message.keywords, levels - 1);
+    out.emit(SpanKind.PUNCTUATION, ',');
+    out.emit(SpanKind.KEY, JsonText.stringText('name'));
+    out.emit(SpanKind.PUNCTUATION, ':');
+    out.emit(SpanKind.SYMBOL, JsonText.stringText(message.name.string));
+    out.emit(SpanKind.DELIMITER, '}');
+    out.emit(SpanKind.DELIMITER, '}');
   }
 
   /**

@@ -1,9 +1,10 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricHash, FabricInt, FabricNull, FabricPickle, FabricQuant, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined
+  FabricHash, FabricInt, FabricMessage, FabricNull, FabricPickle, FabricQuant,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
+import { IdentifierUtil } from '@this/text-syntax';
 import { FormatLimits, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlPayload } from '#p/Base64UrlPayload';
@@ -15,6 +16,7 @@ import { ValueFrame } from '#p/ValueFrame';
 import { BaseParser } from '#x/BaseParser';
 import { ValueTokenizer } from '#x/ValueTokenizer';
 
+/** @typedef {import('@this/lexer').CharStream} CharStream */
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
 /**
@@ -43,9 +45,9 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  * tokenizers of its own on the same stream, one per base:
  * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
  * Just after a `#`, the parser looks at the stream itself: for a digit, which
- * begins the hex base `0x`, and otherwise for one of the words that begin a
- * form of their own (`base64`, `quant`; see {@link #WORD_FORMS}). Anything
- * else after a `#` begins a pickle.
+ * begins the hex base `0x`; for a `.`, which begins a message; and otherwise
+ * for one of the words that begin a form of their own (`base64`, `quant`; see
+ * {@link #WORD_FORMS}). Anything else after a `#` begins a pickle.
  *
  * A grammar may also admit **parts** at the value positions of a compound
  * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
@@ -587,6 +589,10 @@ export class BaseValueParser extends BaseParser {
             }
           }
 
+          if (BaseValueParser.messageAhead(this._prot_stream)) {
+            return this.#beginMessage(token, stack);
+          }
+
           const parseRest = this.#wordFormHere();
 
           return (parseRest === null)
@@ -661,6 +667,10 @@ export class BaseValueParser extends BaseParser {
         return this.#recordFeed(frame, value, stack);
       }
 
+      case 'message': {
+        return this.#messageFeed(frame, value, stack);
+      }
+
       default: {
         return this.#payloadFeed(frame, value, stack);
       }
@@ -668,10 +678,10 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gets the depth of a container (an array, a record, or a pickle) about to
-   * open inside the innermost open one, if any, throwing a syntax error if it
-   * would be deeper than `FormatLimits.MAX_DEPTH`. It is one level deeper than
-   * the container it is in.
+   * Gets the depth of a container (an array, a record, a pickle, or a
+   * message) about to open inside the innermost open one, if any, throwing a
+   * syntax error if it would be deeper than `FormatLimits.MAX_DEPTH`. It is
+   * one level deeper than the container it is in.
    *
    * @param {Token} open The container's opening token.
    * @param {Array<ValueFrame>} stack The open containers.
@@ -1512,6 +1522,207 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Begins a message, `#.<name>(<arguments>)`, with the stream right after
+   * its `#`: reads the `.`, the name (an identifier or a string literal,
+   * which follows the `.` with no whitespace or comment between), and the
+   * `(`; then reads the message whole if it has no arguments, and otherwise
+   * opens it, wanting its first argument. The message is a level of nesting,
+   * and its argument list is another, so that each argument is two levels
+   * deeper than the message's container, as the arguments of a message are
+   * the elements of an `array` and the values of a `record` within it.
+   *
+   * Each argument is a positional one, a value, or a keyword one, a keyword
+   * (an identifier or a string literal) and `:` and a value, the keyword ones
+   * after all the positional ones. A message is read only of values: a
+   * grammar which admits parts reads a message itself where one could hold
+   * them (see {@link #_impl_parseHashFormAt}).
+   *
+   * @param {Token} hash The `#` token.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The message, finished, or {@link #PARSE_VALUE}.
+   */
+  #beginMessage(hash, stack) {
+    const depth  = this.#depthOf(hash, stack);
+    const stream = this._prot_stream;
+
+    stream.advance(1); // The `.`.
+    this.#expectAdjacent(hash, 'a message name', 1);
+
+    const name = this.#messageNameFrom(this._prot_next());
+    const open = this._prot_expectPunctuation('(');
+
+    if (depth === FormatLimits.MAX_DEPTH) {
+      // The argument list is a level of its own.
+      throw FlanSyntaxError.nestingTooDeep(
+        FormatLimits.MAX_DEPTH, open.location);
+    }
+
+    const token = this._prot_next();
+    const frame = this.#newFrame('message', depth + 1, hash);
+
+    frame.name    = name;
+    frame.builder = new FabricArray.Builder();
+    frame.entries = [];
+    frame.open    = hash;
+
+    if (token.isPunctuation(')')) {
+      return this.#messageEnd(frame, stack, false);
+    }
+
+    stack.push(frame);
+
+    return this.#messageArgAt(frame, token, stack);
+  }
+
+  /**
+   * Reads an open message's arguments from the first token of one: each
+   * argument whose value is a single token, with the separator after it,
+   * until an argument's value is any other value (which the next step then
+   * parses for the message, starting at its first token) or the message is
+   * finished. An argument is a keyword one when its first token is an
+   * identifier or a string literal and a `:` follows it.
+   *
+   * @param {ValueFrame} frame The message.
+   * @param {Token} token The argument's first token.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The message, finished, or {@link #PARSE_VALUE}.
+   */
+  #messageArgAt(frame, token, stack) {
+    const entries = /** @type {Array<*>} */ (frame.entries);
+
+    for (;;) {
+      let first = token;
+      let key   = null;
+
+      if (((token.kind === 'word') || (token.kind === 'string'))
+          && this._prot_peek().isPunctuation(':')) {
+        key = this.#messageNameFrom(token);
+        this._prot_next(); // The `:`.
+        first = this._prot_next();
+      } else if (entries.length !== 0) {
+        throw FlanSyntaxError.positionalAfterKeyword(token.location);
+      }
+
+      const leaf = BaseValueParser.#leafFrom(first);
+
+      if (leaf === null) {
+        frame.key   = key;
+        frame.token = first;
+        return BaseValueParser.#PARSE_VALUE;
+      } else if (key === null) {
+        /** @type {ArrayBuilder} */ (frame.builder).addElement(leaf);
+      } else {
+        entries.push([key, leaf]);
+      }
+
+      const separator = this._prot_next();
+
+      if (separator.isPunctuation(')')) {
+        return this.#messageEnd(frame, stack, true);
+      } else if (!separator.isPunctuation(',')) {
+        throw this._prot_mismatch(separator, '`,` or `)`');
+      }
+
+      token = this._prot_afterComma(separator, this._prot_next(), ')');
+    }
+  }
+
+  /**
+   * Finishes a message, after its `)`, closing it if it is open.
+   *
+   * @param {ValueFrame} frame The message.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @param {boolean} pushed Whether the message is open (on the stack).
+   * @returns {FabricMessage} The message.
+   */
+  #messageEnd(frame, stack, pushed) {
+    if (pushed) {
+      stack.pop();
+    }
+
+    const entries  = /** @type {Array<Array<*>>} */ (frame.entries);
+    const keywords = (entries.length === 0)
+      ? BaseValueParser.#NO_KEYWORDS
+      : new FabricRecord(entries);
+
+    if (keywords.size !== entries.length) {
+      // A keyword given twice: the record kept fewer properties than were
+      // written. We find which only now, and locate it at the message.
+      const seen = new Set();
+      let   at   = 0;
+
+      while (!seen.has(entries[at][0])) {
+        seen.add(entries[at][0]);
+        at++;
+      }
+
+      throw FlanSyntaxError.keywordArgTwice(
+        StringUtil.escapeContent(entries[at][0]),
+        /** @type {Token} */ (frame.open).location);
+    }
+
+    return new FabricMessage(
+      new FabricSymbol(/** @type {string} */ (frame.name)),
+      /** @type {ArrayBuilder} */ (frame.builder).build(), keywords);
+  }
+
+  /**
+   * Gives an open message the value just parsed for one of its arguments,
+   * and reads on: the separator, and then either the next argument or the
+   * message's end.
+   *
+   * @param {ValueFrame} frame The message.
+   * @param {*} value The value.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The message, finished, or {@link #PARSE_VALUE}.
+   */
+  #messageFeed(frame, value, stack) {
+    if (frame.key === null) {
+      /** @type {ArrayBuilder} */ (frame.builder).addElement(value);
+    } else {
+      /** @type {Array<*>} */ (frame.entries).push([frame.key, value]);
+    }
+
+    const separator = this._prot_next();
+
+    if (separator.isPunctuation(')')) {
+      return this.#messageEnd(frame, stack, true);
+    } else if (!separator.isPunctuation(',')) {
+      throw this._prot_mismatch(separator, '`,` or `)`');
+    }
+
+    return this.#messageArgAt(frame,
+      this._prot_afterComma(separator, this._prot_next(), ')'), stack);
+  }
+
+  /**
+   * Interprets a token as the name of a message or one of its keywords: an
+   * identifier, a reserved word included, or a string literal, whose text is
+   * the name.
+   *
+   * @param {Token} token The token.
+   * @returns {string} The name.
+   */
+  #messageNameFrom(token) {
+    switch (token.kind) {
+      case 'word': {
+        if (!(token.isIdentifier || IdentifierUtil.isIdentifier(token.text))) {
+          throw FlanSyntaxError.notIdentifier(token.text, token.location);
+        }
+        return token.text;
+      }
+
+      case 'string': {
+        return BaseValueParser.#symbolText(token.value, token);
+      }
+
+      default: {
+        throw this._prot_mismatch(token, 'an identifier or a string');
+      }
+    }
+  }
+
+  /**
    * Finds the form other than a pickle that a `#` begins, if any, with the
    * stream right after the `#`: one of {@link #WORD_FORMS}, whose word is
    * there, and is the whole of the tag that would be read there (so neither
@@ -1534,15 +1745,18 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Checks that the token after a marker (a pickle's `#`) begins right
-   * after it, with no whitespace or comment between, or throws the `Expected`
-   * error for what must follow, located just past the marker.
+   * Checks that the token after a marker (a pickle's `#`, or a message's
+   * `#.`) begins right after it, with no whitespace or comment between, or
+   * throws the `Expected` error for what must follow, located just past the
+   * marker.
    *
    * @param {Token} marker The marker token.
    * @param {string} what What must follow, for the error.
+   * @param {number} [extra] How many characters the marker takes past its
+   *   token, read from the stream itself (the `.` of a message's `#.`).
    */
-  #expectAdjacent(marker, what) {
-    const position = marker.position + marker.text.length;
+  #expectAdjacent(marker, what, extra = 0) {
+    const position = marker.position + marker.text.length + extra;
 
     if (this._prot_peek().position !== position) {
       throw FlanSyntaxError.expected(
@@ -1996,6 +2210,9 @@ export class BaseValueParser extends BaseParser {
    */
   static #DELETE = 'delete';
 
+  /** @type {FabricRecord} The keyword arguments of a message with none. */
+  static #NO_KEYWORDS = new FabricRecord([]);
+
   /**
    * @type {string} What is required among the base64 digits of a digits
    * form, for a syntax error there.
@@ -2069,6 +2286,18 @@ export class BaseValueParser extends BaseParser {
       ['base64', (parser) => parser.#parseBase64FormRest()],
       ['quant',  (parser) => parser.#parseQuantRest()]
     ]));
+
+  /**
+   * Indicates whether a message is next in the stream, with the stream right
+   * after a `#`: a `.`, and not a second one (which begins no message, and is
+   * left to be the error of a pickle's tag). Consumes nothing.
+   *
+   * @param {CharStream} stream The stream.
+   * @returns {boolean} `true` iff a message is next.
+   */
+  static messageAhead(stream) {
+    return (stream.peek() === '.') && (stream.peek(1) !== '.');
+  }
 
   /**
    * Checks the length of a digits form's digits so far, which are taken

@@ -1,0 +1,102 @@
+#
+# Methods on `message` values: the accessors of its three parts, and the
+# universal methods.
+#
+
+value-1.fval:
+#.round(2, mode: @half)
+--
+
+$ fvi --write-format=compact \
+  'it.type; it.class.name; it.name; it.args; it.keywords; it.name.string' \
+  < value-1.fval
+@message
+@Message
+@round
+[2]
+{mode:@half}
+"round"
+--
+
+$ fvi --write-format=compact \
+  'it instanceof Message; it instanceof Value; Message.superclass == Value' \
+  < value-1.fval
+true
+true
+true
+--
+
+$ fvi it.tag < value-1.fval
+--
+stderr:
+stdin: program:1:1-6: Cannot get `.tag` of a value of type `message`.
+--
+exit 1
+
+$ fvi it.length < value-1.fval
+--
+stderr:
+stdin: program:1:1-9: Cannot get `.length` of a value of type `message`.
+--
+exit 1
+
+$ fvi 'it[0]' < value-1.fval
+--
+stderr:
+stdin: program:1:1-5: Cannot index a value of type `message`.
+--
+exit 1
+
+#
+# A message of no arguments has an empty array and an empty record.
+#
+
+value-2.fval:
+#."op +"()
+--
+
+$ fvi --write-format=compact 'it.name; it.args; it.keywords' < value-2.fval
+@"op +"
+[]
+{}
+--
+
+#
+# Equality and order: by name, then by positional arguments, and then by
+# keyword arguments; two of different parts are compared, not an error, by
+# the intra-type comparisons too.
+#
+
+values.fval:
+[#.m(1, k: 2), #.m(1, k: 2)]
+[#.m(1, k: 2), #.m(1, k: 3)]
+[#.m(1, k: 2), #.m(1)]
+[#.m(1), #.m(2)]
+[#.m(1), #.m(1.0)]
+[#.m(), #.n()]
+[#.m(k: 1), #.m([])]
+[#.m(nan), #.m(nan)]
+--
+
+$ fvi --write-format=compact \
+  '[it[0] :==: it[1], it[0] :<=>: it[1], it[0] == it[1], it[0] <=> it[1]]' \
+  < values.fval
+[true,@"==",true,@"=="]
+[false,@"<",false,@"<"]
+[false,@">",false,@">"]
+[false,@"<",false,@"<"]
+[false,@">",false,@">"]
+[false,@"<",false,@"<"]
+[false,@"<",false,@"<"]
+[true,@"==",true,@"=="]
+--
+
+value-3.fval:
+#.m(1)
+--
+
+$ fvi --write-format=compact \
+  '[it :==: #T@1(it.name), it :==: [it.args], it :<=>: 1, it :<=>: #T@1(1)]' \
+  < value-3.fval
+[false,false,@">",@"<"]
+--

@@ -8,6 +8,7 @@ export { FabricFunction } from '#x/FabricFunction';
 export { FabricHash } from '#x/FabricHash';
 export { FabricInt } from '#x/FabricInt';
 export { FabricIota } from '#x/FabricIota';
+export { FabricMessage } from '#x/FabricMessage';
 export { FabricNull } from '#x/FabricNull';
 export { FabricObject } from '#x/FabricObject';
 export { FabricPickle } from '#x/FabricPickle';

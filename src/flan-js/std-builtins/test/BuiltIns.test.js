@@ -71,10 +71,10 @@ describe('BuiltIns', () => {
       expect(n).toBeGreaterThan(IotaFactory.SYSTEM_FIRST);
     }
 
-    // As the implementation notes number them: `-1` down to `-73`, but for
+    // As the implementation notes number them: `-1` down to `-75`, but for
     // `-1` and `-16`, which are no longer used. (Other tests in the same run
     // may make classes of their own, with numbers of their own.)
-    for (let n = -1n; n >= -73n; n--) {
+    for (let n = -1n; n >= -75n; n--) {
       expect(numbers.includes(n)).toBe((n !== -1n) && (n !== -16n));
     }
   });

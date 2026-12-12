@@ -1,4 +1,4 @@
-import { FabricRecord } from '@this/data-model';
+import { FabricMessage, FabricRecord } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 import { StandardQuantUnit } from '@this/standard-pickles';
@@ -36,7 +36,8 @@ export class Fid1Encoder {
 
   /**
    * @type {Array<*>} The containers the walk is within, innermost last: a
-   * `FabricRecord`, or the `FabricArray.ItemCursor` over an array's items.
+   * `FabricRecord`, the `FabricArray.ItemCursor` over an array's items, or
+   * a `FabricMessage`, whose keyword arguments are yet to be fed.
    */
   #open;
 
@@ -75,9 +76,10 @@ export class Fid1Encoder {
   /**
    * Feeds a value, as a complete tagged encoding, walking it with a stack of
    * the containers it is within: we feed an array's or record's opening tag
-   * as we reach it, then each of its items in turn, then its end tag; and a
-   * pickle's tag, then its payload. No call recurses, so the depth of the
-   * value is bounded by memory alone.
+   * as we reach it, then each of its items in turn, then its end tag; a
+   * pickle's tag, then its payload; and a message's tag and name, then its
+   * positional arguments, then its keyword arguments. No call recurses, so
+   * the depth of the value is bounded by memory alone.
    *
    * @param {BaseFabricValue} value The value.
    */
@@ -102,11 +104,19 @@ export class Fid1Encoder {
       }
 
       // Feeds the innermost container's items, until one is a container
-      // (which `#feedValue()` has pushed) or a pickle (whose payload is
-      // `next`), or the items are used up.
+      // (which `#feedValue()` has pushed) or a pickle or a message (whose
+      // payload or arguments are `next`), or the items are used up.
       const top = open[depth - 1];
 
-      if (top instanceof FabricRecord) {
+      if (top instanceof FabricMessage) {
+        // A message whose positional arguments are fed: its keyword
+        // arguments come next, and then it is done, with no end tag of its
+        // own.
+        open.pop();
+        iterators.pop();
+        next = top.keywords;
+        continue;
+      } else if (top instanceof FabricRecord) {
         // The keys are in code point order, which is the order of their
         // UTF-8 (WTF-8) bytes, as the format requires.
         const properties = /** @type {Iterator<[string, BaseFabricValue]>} */
@@ -161,11 +171,14 @@ export class Fid1Encoder {
    * Feeds one value as a complete tagged encoding, except for a container:
    * of an array or record, feeds the opening tag and pushes it onto the
    * walk's stack, for {@link #encode} to feed its items; of a pickle, feeds
-   * the tag and returns the payload, for the walk to feed next.
+   * the tag and returns the payload, for the walk to feed next; and of a
+   * message, feeds the tag and the name, pushes it, and returns its
+   * positional arguments.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {?BaseFabricValue} The value to feed next (a pickle's
-   *   payload), or `null` if the walk goes on from its stack.
+   *   payload, or a message's positional arguments), or `null` if the walk
+   *   goes on from its stack.
    */
   #feedValue(value) {
     const sink = this.#sink;
@@ -214,6 +227,10 @@ export class Fid1Encoder {
       case 'int': {
         this.#feedInteger(Fid1Encoder.#TAG_INT, value.value);
         break;
+      }
+
+      case 'message': {
+        return this.#feedMessage(/** @type {FabricMessage} */ (value));
       }
 
       case 'null': {
@@ -284,6 +301,24 @@ export class Fid1Encoder {
     if (!this.#identity) {
       throw FlanRuntimeError.cannotHashType(value.typeName, 'fid1');
     }
+  }
+
+  /**
+   * Feeds a message: the tag byte and the name, and then (by the walk) the
+   * positional arguments as a complete array and the keyword arguments as a
+   * complete record. The message goes on the walk's stack, so that the walk
+   * feeds its keyword arguments once its positional ones are done.
+   *
+   * @param {FabricMessage} message The message.
+   * @returns {BaseFabricValue} The positional arguments, for the walk to feed
+   *   next.
+   */
+  #feedMessage(message) {
+    this.#sink.appendByte(Fid1Encoder.#TAG_MESSAGE);
+    this.#feedString(message.name.string);
+    this.#open.push(message);
+    this.#propertyIterators.push(null);
+    return message.args;
   }
 
   /**
@@ -391,6 +426,12 @@ export class Fid1Encoder {
   static #TAG_SYMBOL      = 0x2a;
   static #TAG_QUANT       = 0x30;
   static #TAG_STRING_HASH = 0xf0;
+
+  // The tag byte of a message, which this project picks for the format to
+  // reserve, as it reserves `TAG_QUANT`: a value the format leaves
+  // unassigned, in its range of compound tags, which changes if the format
+  // assigns another.
+  static #TAG_MESSAGE = 0x13;
 
   // The tag bytes of the identity-bearing objects, which are this project's
   // own: values the format leaves unassigned, which change if it assigns

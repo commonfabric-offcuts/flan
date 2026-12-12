@@ -241,7 +241,8 @@ _what_ is one of the following, each used in the situation it describes:
     `` `,` or `}` `` -- after an expression inside a delimiter, when what
     follows neither goes on with the expression nor is one of those: `` `)` ``
     inside parentheses; `` `]` `` after a bracket form's key;
-    `` `,` or `)` `` after a method call's or a call's argument; and, after an
+    `` `,` or `)` `` after a method call's, a call's, or a message's argument
+    (in FVAL1 too); and, after an
     expression among the entries of a compound literal (an array element, a
     hole count, a record value, or a spread entry's expression),
     `` `,` or `]` `` in an array and `` `,` or `}` `` in a record.
@@ -249,7 +250,12 @@ _what_ is one of the following, each used in the situation it describes:
     property) but the text ends.
   * `an identifier or a string` -- where a
     [`memberName`](./grammar.md#productions) is required: after `.` in an
-    expression, and after `public` in a [class](./classes.md)'s body.
+    expression, after `public` in a [class](./classes.md)'s body, and in a
+    [message](../data-model/message.md#fval1-syntax), FVAL1's included, its
+    name and each keyword.
+  * `a message name` -- after a message's `#.` (in FVAL1 and in a program)
+    whenever whitespace or a comment comes next, located just past the `.`,
+    as with a pickle's tag below.
   * `an identifier` -- where an identifier is required: after `@` in a
     symbol, when no word character or `"` follows. The symbol case is
     `Expected an identifier.` located just past the `@`, whatever follows,
@@ -667,7 +673,10 @@ The messages particular to FVJ1, on top of JSON's:
     `"-Infinity"` ``.
   * `` missing property `<key>`. ``
   * `` unexpected property `<key>`. ``
-  * `` `<key>` must be a string. ``
+  * `` `<key>` must be a string. ``, and for a `Message@1`'s arguments,
+    `` `args` must be an array. ``, `` `keywords` must be a record. `` (an
+    object which reads as another type, a tagged form, included), and
+    `` `args` must have no holes. ``
   * `` `<key>` must be a `Bytes@1` value. `` -- a `KeyPair@1` key.
   * `` `<key>` must be non-empty. `` -- a `KeyPair@1` algorithm.
   * `` `tag` is outside the tag syntax. `` -- a `Hash@1` algorithm tag, such
@@ -677,7 +686,9 @@ The messages particular to FVJ1, on top of JSON's:
     `Non-canonical base64url: leftover bits are not zero.`
   * `an integer needs at least one byte.` and `integer bytes are not minimal.`
   * <code>a symbol's string is at most <i>max</i> code points.</code> -- a
-    `Symbol@1` state past a symbol's limit (_max_ is 1024).
+    `Symbol@1` state past a symbol's limit (_max_ is 1024); and
+    <code>&#96;name&#96; is at most <i>max</i> code points.</code>, a
+    `Message@1` name past it.
   * The `Unavailable@1` vocabulary and pairing rules, in the same words as
     the [payload problems](#payload-problems): `` Unknown unavailable
     reason: `<reason>`. ``, `` Unknown unavailable error kind: `<kind>`. ``,
@@ -1243,8 +1254,8 @@ Problem: `core.problem.ComparedTooDeep@1 { max :: Int }`.
 
 A comparison, of either set, or the method `op :==:`, `op :<=>:`, `op ==`, or
 `op <=>`, on two values whose comparison goes more than 512 levels down, each
-array, record, and pickle a level: an implementation
-[limit](../limits.md#nesting-depth).
+array, record, pickle, and message a level (a message's arguments being an array
+and a record within it): an implementation [limit](../limits.md#nesting-depth).
 
 It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
@@ -1262,11 +1273,11 @@ methods of those names with `infix ` before them, or the method `op ==` or `op
 method's receiver's) type named first: those compare only two values of one
 type. So `1 == 1.0` reports `` Cannot compare values of different types: `int`,
 `float`. `` Only the two values compared, or the values of two `quant`s of one
-unit, can be of different types this way: the parts of arrays, records, and
-pickles are compared as the inter-type comparisons compare them, so `[1, "x"] ==
-[2, 5]` is `false`. (The inter-type comparisons compare values of any two
-types.) The method `op :<=>:` reports the same for an argument which is not of
-the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering comparisons order
+unit, can be of different types this way: the parts of arrays, records, pickles,
+and messages are compared as the inter-type comparisons compare them, so `[1,
+"x"] == [2, 5]` is `false`. (The inter-type comparisons compare values of any
+two types.) The method `op :<=>:` reports the same for an argument which is not
+of the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering comparisons order
 values of any two types.)
 
 #### ComparedUnitsDiffer
@@ -1891,10 +1902,12 @@ Argument 1 of `.record()` must be a value of type `symbol` or `string`; got
 `int`. ``, at the argument.) The [method
 `pickle`](../data-model/pickle.md#the-method-pickle) reports a tag which is not
 a `symbol` the same way, as `Pickle tag`, at the call: `#(1)(2)` reports ``
-Pickle tag must be a value of type `symbol`; got `int`. `` An
-[`if`](./blocks.md#if)'s test which produces a value other than a `boolean`
-reports `If test`, at the test: `if (1) { => 2 }` reports `` If test must be a
-value of type `boolean`; got `int`. ``
+Pickle tag must be a value of type `symbol`; got `int`. `` So does the [method
+`message`](../data-model/message.md#the-method-message) a name which is not a
+`symbol`, as `Message name`: `#.(1)()` reports `` Message name must be a value
+of type `symbol`; got `int`. `` An [`if`](./blocks.md#if)'s test which produces
+a value other than a `boolean` reports `If test`, at the test: `if (1) { => 2 }`
+reports `` If test must be a value of type `boolean`; got `int`. ``
 
 #### PrintFormatUnknown
 

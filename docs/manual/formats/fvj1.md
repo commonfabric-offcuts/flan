@@ -81,8 +81,9 @@ syntax error, since `/x.y` is not a type tag, while
 `{"/Link@1":{"/object":{"/x.y":1}}}` is a pickle whose payload has the key
 `/x.y`.
 
-The standard types and their states, exactly as the wire format defines them.
-Ten of them stand for a type of this data model: four of those are the forms
+The standard types and their states, exactly as the wire format defines them,
+and one, `Message@1`, which this implementation adds. Eleven of them stand for
+a type of this data model: four of those are the forms
 of a [`quant`](../data-model/quant.md) under the [standard quant
 units](../data-model/quant.md#overview-and-semantics). The other two are the
 [standard pickle tags](../data-model/standard-pickle-tags.md), which read
@@ -102,6 +103,15 @@ as a pickle under the tag, its payload made from the state:
   <code>{"tag":<i>string</i>,"hash":<i>base64url</i>}</code>, the tag in the
   [tag syntax](../data-model/README.md#tags) and the hash possibly empty. Read
   as `hash`.
+* `Message@1`: The state is
+  <code>{"args":<i>array</i>,"keywords":<i>object</i>,"name":<i>string</i>}</code>,
+  exactly those three properties: `args` and `keywords` read normally, as an
+  `array` with no holes and a `record` (an object which reads as a value of
+  another type, a tagged form, is a syntax error), and `name` a string of at
+  most 1024 code points, as a `Symbol@1` state is. Read as
+  [`message`](../data-model/message.md), of that name, positional arguments,
+  and keyword arguments. The wire format does not define this type: its tag
+  and state are this implementation's pick, for the format to reserve.
 * `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1`: The state is
   as `BigInt@1`. Read as `quant` of the unit `epochNsec`, `epochDay`,
   `durationNsec`, or `durationDay` respectively, with the `int` as its value.
@@ -119,7 +129,9 @@ as a pickle under the tag, its payload made from the state:
 
 The state of a standard type is no level of
 [nesting](../limits.md#nesting-depth), and neither is the value read from
-one, a `quant` included. The state of a `KeyPair@1` or `Unavailable@1` is
+one, a `quant` included, but for a message: a `Message@1` is a level, and its
+`args` and `keywords` are levels within it, as a message and its arguments
+are in FVAL1. The state of a `KeyPair@1` or `Unavailable@1` is
 read as any pickle's payload is, so that the pickle and its record are two levels, in FVJ1 as in FVAL1,
 and each key of a key pair, a `Bytes@1`, is none.
 
@@ -235,6 +247,9 @@ that specification requires, not a preference.
 * `quant` of unit `epochNsec`, `epochDay`, `durationNsec`, or `durationDay`,
   with an `int` value: <code>{"/EpochNsec@1":<i>base64url</i>}</code> and so on,
   the unit's tag and the `int` value's integer state, unpadded.
+* `message`:
+  <code>{"/Message@1":{"args":<i>array</i>,"keywords":<i>record</i>,"name":<i>string</i>}}</code>,
+  the arguments written as any array and record are.
 * `pickle` under `KeyPair@1` or `Unavailable@1`:
   <code>{"/<i>tag</i>":<i>payload</i>}</code>, as for any other pickle, so that
   each `blob` is a `Bytes@1`.
@@ -248,9 +263,9 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 U+2028, as itself.
 
 A pickle can be written only if its tag is a type tag by the rule above and
-is not one of the ten standard types in the second list that stand for another
-type, a hash only if its algorithm tag is in the tag syntax, and a `quant` only
-if its unit is one of the [standard quant
+is not one of the eleven standard types in the second list that stand for
+another type, a hash only if its algorithm tag is in the tag syntax, and a
+`quant` only if its unit is one of the [standard quant
 units](../data-model/quant.md#overview-and-semantics) and its value is an
 `int`. A pickle under a standard pickle tag can be written only if its
 payload is one the [tag takes](../data-model/standard-pickle-tags.md).

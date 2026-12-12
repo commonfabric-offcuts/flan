@@ -248,7 +248,11 @@ import base from core:base
 import fmts from core:dataFormats
 import { stdout } from cap:
 
-fmts.fval1.write(stdout, [base.Function.name, fmts.json :==: fmts.json], layout: @compact)
+fmts.fval1.write(
+  stdout,
+  [base.Function.name, fmts.json :==: fmts.json],
+  layout: @compact
+)
 --
 
 $ flan ns.flan

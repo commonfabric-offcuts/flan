@@ -48,7 +48,7 @@ order, each depending only on those before it:
   [implementation notes](../../docs/development/implementation-notes.md#value-model)).
   The implementation API is `typeName`,
   `equals()`, and each class's plain-named getters returning natural JS values.
-  The thirteen datatypes are its concrete subclasses, `FabricArray` through
+  The fourteen datatypes are its concrete subclasses, `FabricArray` through
   `FabricUndefined`.
   The base also holds the registry of hash algorithms that `hash()`
   looks up by name; `registerHashAlgorithm()` fills it.
@@ -113,8 +113,8 @@ order, each depending only on those before it:
   `PrintTextStyle`).
 * `std-core/` (`@this/std-core`): the runtime library's object classes,
   streams, the intrinsics object, and the run's inputs: `FabricIntrinsics`, the intrinsics
-  object, whose methods the comparison, arithmetic, and bitwise operators
-  and the computed pickle, array, and record literals call;
+  object, whose methods the comparison, arithmetic, and bitwise operators,
+  messages, and the computed pickle, array, and record literals call;
   `FabricOutputStream`, the output stream object, a place to print to (such
   as the standard output) which hands what a program prints to its print
   sink; `FabricInputStream`, the input stream object, a place to read

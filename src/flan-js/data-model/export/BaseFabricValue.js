@@ -747,15 +747,16 @@ export class BaseFabricValue {
 
   /**
    * @type {boolean} Whether this class's values are containers, each of which
-   * is a level of nesting, as text is read: arrays, records, and pickles,
-   * each of which overrides this.
+   * is a level of nesting, as text is read: arrays, records, pickles, and
+   * messages, each of which overrides this.
    */
   static IS_CONTAINER = false;
 
   /**
    * @type {number} The most levels of nesting a comparison for equality or
-   * for order goes through, each array, record, and pickle a level, as
-   * text is read (the same count as `FormatLimits.MAX_DEPTH`, so that values
+   * for order goes through, each array, record, pickle, and message a level
+   * (a message's arguments being an array and a record within it), as text
+   * is read (the same count as `FormatLimits.MAX_DEPTH`, so that values
    * which can be read and written can be compared). An implementation
    * limit, not a rule of the data model; the manual's `limits.md` states it,
    * with how much of the engine's call stack a comparison that deep takes.

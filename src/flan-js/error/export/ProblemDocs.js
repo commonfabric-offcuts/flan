@@ -369,8 +369,9 @@ export class ProblemDocs {
         doc:
           'A comparison, of either set, or the method `op :==:`, `op :<=>:`, '
           + '`op ==`, or `op <=>`, on two values whose comparison goes more '
-          + 'than 512 levels down, each array, record, and pickle a level: an '
-          + 'implementation [limit](../limits.md#nesting-depth).'
+          + 'than 512 levels down, each array, record, pickle, and message a '
+          + 'level (a message\'s arguments being an array and a record within '
+          + 'it): an implementation [limit](../limits.md#nesting-depth).'
       }],
 
       ['ComparedTypesDiffer', {
@@ -385,7 +386,8 @@ export class ProblemDocs {
           + 'one type. So `1 == 1.0` reports `` Cannot compare values of '
           + 'different types: `int`, `float`. `` Only the two values compared, '
           + 'or the values of two `quant`s of one unit, can be of different '
-          + 'types this way: the parts of arrays, records, and pickles are '
+          + 'types this way: the parts of arrays, records, pickles, and '
+          + 'messages are '
           + 'compared as the inter-type comparisons compare them, so `[1, "x"] '
           + '== [2, 5]` is `false`. (The inter-type comparisons compare values '
           + 'of any two types.) The method `op :<=>:` reports the same for an '
@@ -874,7 +876,10 @@ export class ProblemDocs {
           + 'The [method `pickle`](../data-model/pickle.md#the-method-pickle) '
           + 'reports a tag which is not a `symbol` the same way, as `Pickle '
           + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
-          + 'value of type `symbol`; got `int`. `` An '
+          + 'value of type `symbol`; got `int`. `` So does the [method '
+          + '`message`](../data-model/message.md#the-method-message) a name '
+          + 'which is not a `symbol`, as `Message name`: `#.(1)()` reports `` '
+          + 'Message name must be a value of type `symbol`; got `int`. `` An '
           + '[`if`](./blocks.md#if)\'s test which produces a value other than '
           + 'a `boolean` reports `If test`, at the test: `if (1) { => 2 }` '
           + 'reports `` If test must be a value of type `boolean`; got `int`. '

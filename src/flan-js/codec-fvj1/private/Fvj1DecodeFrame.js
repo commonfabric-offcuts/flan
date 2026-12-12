@@ -12,16 +12,18 @@
  */
 
 /**
- * One array, record, or pickle being decoded in `Fvj1Decoder`'s decoding
- * loop, which keeps a stack of these, so that the depth of what it decodes
- * is bounded by memory, not by the engine's call stack. A frame is the
+ * One array, record, pickle, or message being decoded in `Fvj1Decoder`'s
+ * decoding loop, which keeps a stack of these, so that the depth of what it
+ * decodes is bounded by memory, not by the engine's call stack. A frame is the
  * loop's own working state, made and changed only by that loop and never
  * shared, so it is a plain mutable shape rather than a frozen value. Each
  * kind uses only the fields listed for it, leaving the others at their
  * initial values.
  */
 export class Fvj1DecodeFrame {
-  /** @type {string} What is open: `array`, `record`, or `pickle`. */
+  /**
+   * @type {string} What is open: `array`, `record`, `pickle`, or `message`.
+   */
   kind;
 
   /**
@@ -49,7 +51,11 @@ export class Fvj1DecodeFrame {
    */
   index = 0;
 
-  /** @type {ReadonlyArray<JsonNode>} The array's items. For an array. */
+  /**
+   * @type {ReadonlyArray<JsonNode>} The array's items. For an array, and for
+   * a message, its `args` and `keywords`, of which {@link #index} counts the
+   * ones decoded.
+   */
   items;
 
   /** @type {?ArrayBuilder} The array so far. For an array. */
@@ -67,8 +73,17 @@ export class Fvj1DecodeFrame {
    */
   properties = null;
 
-  /** @type {?FabricSymbol} The tag. For a pickle. */
+  /**
+   * @type {?FabricSymbol} The tag. For a pickle, and for a message, its
+   * name.
+   */
   tag = null;
+
+  /**
+   * @type {?BaseFabricValue} The positional arguments, once decoded. For a
+   * message.
+   */
+  args = null;
 
   /**
    * @type {?StandardPickleTag} The description of the tag, if it is a

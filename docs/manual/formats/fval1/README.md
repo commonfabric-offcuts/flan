@@ -213,7 +213,7 @@ document      ::= topValue*               (exactly one, where a reader asks)
 topValue      ::= "fval1:"? value
 value         ::= null | undefined | boolean | int | float | string
                 | symbol | blob | hash | quant | array | record
-                | pickle
+                | pickle | message
 
 identifier    ::= (alpha | "_") (alpha | digit | "_")*
                                                 (at most 100 characters)
@@ -284,6 +284,12 @@ recordKey     ::= tag | wholeNumber | string
 
 pickle      ::= "#" typeTag formPayload
 formPayload   ::= "(" value ")" | array | record
+
+message       ::= "#." messageName "(" messageArgs? ")"
+messageArgs   ::= value ("," value)* ("," keywordValue)*
+                | keywordValue ("," keywordValue)*
+keywordValue  ::= messageName ":" value
+messageName   ::= identifier | string
 ```
 
 Where each group's productions and rules are defined:
@@ -316,6 +322,8 @@ Where each group's productions and rules are defined:
   duplicates.
 * [`pickle`](../../data-model/pickle.md#fval1-syntax): the tag and the
   payload.
+* [`message`](../../data-model/message.md#fval1-syntax): the `#.`, the name,
+  and the arguments, positional and keyword.
 
 See also:
 
