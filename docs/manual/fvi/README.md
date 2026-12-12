@@ -510,9 +510,9 @@ of the classes `Any`, `Value`, `Object`, the data types' classes, `Error`,
 and `Function`, so that `it as Float` needs no import. A program given on
 the command line (not loaded with `--load-from`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
-imports it has without writing them, of every name `cap:` binds, of
-`intrinsics`, and of the namespaces `base`, `dataFormats`, `errors`,
-`implementation`, and `tty` (so `dataFormats.json`). A prelude's imports
+imports it has without writing them, of every name `cap:` binds, and of
+the namespaces `base`, `dataFormats`, `errors`, `implementation`, and `tty`
+(so `dataFormats.json`). A prelude's imports
 are the first of the program's, and their names are declared as any
 import's are, so the program may not declare them again. A program loaded
 with `--load-from` has only the universal prelude.

@@ -27,7 +27,7 @@ import { stdin, stdout } from cap:
 [[1]."op :<=>:"([1, 0]), { a: 1 }."op :<=>:"({ a: 1 }), #T@1(1)."op :<=>:"(#T@1(2)), "b"."op :<=>:"("a"), @a."op :<=>:"(@a)]
 [nan."op :<=>:"(nan), nan."op :<=>:"(infinity), (-0.0)."op :<=>:"(0.0), #0x[00]."op :<=>:"(#0x[01]), #0x[h: 00]."op :<=>:"(#0x[g: 00])]
 [null."op :<=>:"(null), undefined."op :<=>:"(undefined), false."op :<=>:"(true), #quant[m: 1.0]."op :<=>:"(#quant[m: 1])]
-[stdout."op :<=>:"(stdin), stdin."op :<=>:"(stdout), stdout."op :<=>:"(stdout), stdout.iota."op :<=>:"(stdin.iota), iota()."op :<=>:"(iota())]
+[stdout."op :<=>:"(stdin), stdin."op :<=>:"(stdout), stdout."op :<=>:"(stdout), stdout.iota."op :<=>:"(stdin.iota), intrinsics.iota()."op :<=>:"(intrinsics.iota())]
 [[1, "a"]."op :<=>:"([1, 2]), [1, 2]."op :<=>:"([1, "a"]), { a: 1 }."op :<=>:"({ a: 1.0 })]
 --
 
@@ -44,8 +44,6 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 #
 
 agrees.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :==:"((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), intrinsics."infix :==:"(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
 [intrinsics."infix :==:"((-0.0)."op :<=>:"(0.0), @"=="), (-0.0)."op :==:"(0.0), intrinsics."infix :==:"([1, hole]."op :<=>:"([1, hole]), @"=="), [1, hole]."op :==:"([1, hole])]
 --
@@ -173,9 +171,9 @@ program:1:1-20: Method `."op :<=>:"()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '(1)."op :<=>:"(iota().name)'
+$ fvi --no-read '(1)."op :<=>:"(intrinsics.iota().name)'
 --
 stderr:
-program:1:16-26: Cannot use an expression which produces `void` as a method argument.
+program:1:16-37: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

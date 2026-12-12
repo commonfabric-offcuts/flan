@@ -42,7 +42,7 @@ describe('.NAMESPACES', () => {
 });
 
 describe('importsOf()', () => {
-  test('imports every name of the vat\'s `cap:`, `intrinsics`, then the namespaces', () => {
+  test('imports every name of the vat\'s `cap:`, then the namespaces', () => {
     const imports = fullImports();
     const prelude = CommandLinePrelude.importsOf(imports);
     const vat     = new Vat(imports);
@@ -50,7 +50,6 @@ describe('importsOf()', () => {
 
     expect(prelude.map((i) => [i.source, i.namespace])).toStrictEqual([
       ['cap:', null],
-      ['core:intrinsics', null],
       ['core:base', 'base'],
       ['core:dataFormats', 'dataFormats'],
       ['core:errors', 'errors'],
@@ -60,14 +59,12 @@ describe('importsOf()', () => {
     expect(prelude[0].bindings.map((b) => b.name))
       .toStrictEqual([...(cap?.keys() ?? [])]);
     expect(prelude[0].bindings.every((b) => b.key === b.name)).toBe(true);
-    expect(prelude[1].bindings)
-      .toStrictEqual([{ key: 'intrinsics', name: 'intrinsics' }]);
 
     for (const node of prelude) {
       expect(node.span).toBeNull();
     }
 
-    for (const node of prelude.slice(2)) {
+    for (const node of prelude.slice(1)) {
       expect(node.bindings).toStrictEqual([]);
     }
   });
@@ -85,7 +82,7 @@ describe('importsOf()', () => {
   test('has no `cap:` import for a resolution whose vats would have none', () => {
     const prelude = CommandLinePrelude.importsOf(ImportSources.CORE);
 
-    expect(prelude[0].source).toBe('core:intrinsics');
+    expect(prelude[0].source).toBe('core:base');
   });
 
   test('gives a parse what a command-line program has', () => {

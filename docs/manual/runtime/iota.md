@@ -4,8 +4,8 @@ Runtime library: `iota`
 An `iota` is the least thing that has identity: an
 [identity-bearing object](./README.md#identity-bearing-objects) with a
 sequence number, which is its identity, and possibly a name. A program makes
-one, with [`iota()`](#making-one), where it needs something that is equal to
-itself and to nothing else.
+one, with [`intrinsics.iota()`](#making-one), where it needs something that
+is equal to itself and to nothing else.
 
 ## The value
 
@@ -35,14 +35,14 @@ and these:
   which has none, it [produces `void`](../flan/evaluation.md#producing-void).
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.iota.name; stderr.iota.name; iota().name'
+$ fvi --no-read --write-format=compact 'stdout.iota.name; stderr.iota.name; intrinsics.iota().name'
 "stdout"
 "stderr"
 
-$ flan --eval '[iota().name]'
-program:1:2-12: Cannot use an expression which produces `void` as a method argument.
+$ flan --eval '[intrinsics.iota().name]'
+program:1:2-23: Cannot use an expression which produces `void` as a method argument.
 
-$ flan --eval '[iota().name ?? "(unnamed)"]'
+$ flan --eval '[intrinsics.iota().name ?? "(unnamed)"]'
 [
   "(unnamed)"
 ]
@@ -55,7 +55,7 @@ be
 kept and used more than once:
 
 ```
-$ fvi --no-read --write-format=compact 'const mine = iota()
+$ fvi --no-read --write-format=compact 'const mine = intrinsics.iota()
 [mine.sequence, mine.name ?? "(unnamed)", mine.sequence]'
 [0,"(unnamed)",0]
 ```
@@ -63,23 +63,21 @@ $ fvi --no-read --write-format=compact 'const mine = iota()
 An `iota`'s `.iota` is itself: it is its own identity.
 
 ```
-$ fvi --no-read --write-format=compact 'const mine = iota(); [mine.iota == mine, stdout.iota.iota == stdout.iota]'
+$ fvi --no-read --write-format=compact 'const mine = intrinsics.iota(); [mine.iota == mine, stdout.iota.iota == stdout.iota]'
 [true,true]
 ```
 
 ## Making one
 
-<code>iota()</code> makes an `iota`, with the next sequence number of the
-[vat](./README.md#vats) it is evaluated in, as making an object there takes
-one. It is a form of the language, not a function: `iota` is a [reserved
-word](../flan/grammar.md#reserved-words), written only as `iota()`, with
-nothing between the parentheses, and a program needs nothing imported for it.
-`iota` alone, or with arguments, is the [syntax
-error](../flan/errors.md#syntax-errors) ``Cannot use `iota` except as
-`iota()`.``, located at the word.
+<code>intrinsics.iota()</code> makes an `iota`, with the next sequence
+number of the [vat](./README.md#vats) it is evaluated in, as making an object
+there takes one. It is a method of the [intrinsics
+object](./intrinsics.md#methods), which every program has as
+`intrinsics` without importing it, and which each vat has its own of: the
+vat's intrinsics make the vat's `iota`s. It takes no arguments.
 
 ```
-$ flan --eval '[iota().type, [iota().sequence, iota().sequence]]'
+$ flan --eval '[intrinsics.iota().type, [intrinsics.iota().sequence, intrinsics.iota().sequence]]'
 [
   @iota,
   [
@@ -88,11 +86,11 @@ $ flan --eval '[iota().type, [iota().sequence, iota().sequence]]'
   ]
 ]
 
-$ flan --eval 'iota(1)'
-program:1:1: Cannot use `iota` except as `iota()`.
+$ flan --eval 'intrinsics.iota(1)'
+program:1:1-18: Method `.iota()` takes 0 arguments; got 1.
 
-$ flan --eval 'iota'
-program:1:1: Cannot use `iota` except as `iota()`.
+$ flan --eval 'iota()'
+program:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
 ```
 
 ## Output forms
@@ -104,6 +102,6 @@ do not write one (see [identity-bearing
 objects](./README.md#identity-bearing-objects)).
 
 ```
-$ fvi --no-read --write-format=debug:compact '[iota(), iota(), stdout.iota]'
+$ fvi --no-read --write-format=debug:compact '[intrinsics.iota(), intrinsics.iota(), stdout.iota]'
 [#iota(0),#iota(1),#iota(stdout)]
 ```

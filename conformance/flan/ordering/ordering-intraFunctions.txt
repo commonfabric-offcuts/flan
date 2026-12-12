@@ -12,8 +12,6 @@
 #
 
 answers.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2) ?? @unordered, intrinsics."infix <=>"(2, 1) ?? @unordered]
 [intrinsics."infix <"(2, 2), intrinsics."infix <="(2, 2), intrinsics."infix >"(2, 2), intrinsics."infix >="(2, 2), intrinsics."infix <=>"(2, 2) ?? @unordered, intrinsics."infix <=>"(2, 2) ?? @unordered]
 [intrinsics."infix <"(3, 2), intrinsics."infix <="(3, 2), intrinsics."infix >"(3, 2), intrinsics."infix >="(3, 2), intrinsics."infix <=>"(3, 2) ?? @unordered, intrinsics."infix <=>"(2, 3) ?? @unordered]
@@ -117,10 +115,10 @@ program:1:1-22: Method `."infix <"()` takes 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(iota().name, 1)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(intrinsics.iota().name, 1)'
 --
 stderr:
-program:1:24-34: Cannot use an expression which produces `void` as a method argument.
+program:1:24-45: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

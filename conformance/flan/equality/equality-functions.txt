@@ -32,7 +32,7 @@ true
 #
 
 opposite.flan:
-import { intrinsics } from core:intrinsics; intrinsics."infix :!=:"(intrinsics."infix :==:"(1, 2), intrinsics."infix :!=:"(1, 2)); intrinsics."infix :!=:"(intrinsics."infix :==:"(1, 1), intrinsics."infix :!=:"(1, 1)); intrinsics."infix :==:"(intrinsics."infix :==:"(1, 1), true); intrinsics."infix :==:"(intrinsics."infix :!=:"("a", @a), true)
+intrinsics."infix :!=:"(intrinsics."infix :==:"(1, 2), intrinsics."infix :!=:"(1, 2)); intrinsics."infix :!=:"(intrinsics."infix :==:"(1, 1), intrinsics."infix :!=:"(1, 1)); intrinsics."infix :==:"(intrinsics."infix :==:"(1, 1), true); intrinsics."infix :==:"(intrinsics."infix :!=:"("a", @a), true)
 --
 
 $ fvi --no-read --write-format=compact --load-from=opposite.flan
@@ -85,10 +85,10 @@ exit 1
 # Each argument must be a value.
 #
 
-$ fvi --no-read 'intrinsics."infix :==:"(iota().name, 1)'
+$ fvi --no-read 'intrinsics."infix :==:"(intrinsics.iota().name, 1)'
 --
 stderr:
-program:1:25-35: Cannot use an expression which produces `void` as a method argument.
+program:1:25-46: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -107,10 +107,9 @@ exit 1
 
 sentinel.flan:
 import { stdin, stdout } from cap:
-import { intrinsics } from core:intrinsics
 
-const none = iota()
-const found = iota().name ?? none
+const none = intrinsics.iota()
+const found = intrinsics.iota().name ?? none
 const other = stdout.iota.name ?? none
 [intrinsics."infix :==:"(found, none), intrinsics."infix :==:"(other, none), intrinsics."infix :!=:"(other, none), other]
 --
@@ -131,8 +130,8 @@ import { stdin, stdout } from cap:
 ["a"."op :==:"("a"), @a."op :==:"(@b), null."op :==:"(null), undefined."op :==:"(undefined), true."op :==:"(false)]
 [[1, "x"]."op :==:"([1, 2]), [hole, 1]."op :==:"([hole, 1]), { a: 1, b: 2 }."op :==:"({ b: 2, a: 1 })]
 [#0x[01]."op :==:"(#0x[01]), #base64[h: AQ]."op :==:"(#base64[h: AQ]), #quant[u: 1]."op :==:"(#quant[u: 1.0]), #T@1(1)."op :==:"(#T@1(1))]
-[stdin."op :==:"(stdin), stdin."op :==:"(stdout), stdin.iota."op :==:"(stdin.iota), iota()."op :==:"(iota())]
-[(1)."op :==:"("x"), (1)."op :==:"(1.0), [1]."op :==:"({}), stdin."op :==:"(stdin.iota), iota()."op :==:"(1)]
+[stdin."op :==:"(stdin), stdin."op :==:"(stdout), stdin.iota."op :==:"(stdin.iota), intrinsics.iota()."op :==:"(intrinsics.iota())]
+[(1)."op :==:"("x"), (1)."op :==:"(1.0), [1]."op :==:"({}), stdin."op :==:"(stdin.iota), intrinsics.iota()."op :==:"(1)]
 (1)."op :==:"(1).type
 --
 
@@ -164,10 +163,10 @@ program:1:1-23: Method `."op :==:"()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '"a"."op :==:"(iota().name)'
+$ fvi --no-read '"a"."op :==:"(intrinsics.iota().name)'
 --
 stderr:
-program:1:15-25: Cannot use an expression which produces `void` as a method argument.
+program:1:15-36: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

@@ -1,8 +1,8 @@
 #
-# The `void` wrangler, `a ?? b`: what `a` produces if it produces a value,
-# and otherwise what `b` does. An `iota` which `iota()` makes has no name, so
-# `iota().name` is an expression which produces `void`, and so is a call of
-# a print method; `stdout.iota.name` produces one.
+# The `void` wrangler, `a ?? b`: what `a` produces if it produces a value, and
+# otherwise what `b` does. An `iota` which `intrinsics.iota()` makes has no
+# name, so `intrinsics.iota().name` is an expression which produces `void`, and
+# so is a call of a print method; `stdout.iota.name` produces one.
 #
 
 series.fval:
@@ -16,7 +16,7 @@ series.fval:
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdout.iota.name ?? "(unnamed)"; iota().name ?? "(unnamed)"; 1 ?? 2'
+  'stdout.iota.name ?? "(unnamed)"; intrinsics.iota().name ?? "(unnamed)"; 1 ?? 2'
 "stdout"
 "(unnamed)"
 1
@@ -44,14 +44,14 @@ false
 #
 
 $ fvi --no-read --write-format=compact \
-  '"a" ?? stdout.printStr("not printed\n"); 1 ?? iota(); iota().sequence'
+  '"a" ?? stdout.printStr("not printed\n"); 1 ?? intrinsics.iota(); intrinsics.iota().sequence'
 "a"
 1
 0
 --
 
 $ fvi --no-read --write-format=compact \
-  'iota().name ?? stdout.printStr("printed\n"); iota().name ?? iota().sequence'
+  'intrinsics.iota().name ?? stdout.printStr("printed\n"); intrinsics.iota().name ?? intrinsics.iota().sequence'
 printed
 2
 --
@@ -62,24 +62,24 @@ printed
 #
 
 $ fvi --no-read --write-format=compact \
-  '1; iota().name ?? iota().name; 2; iota().name ?? stdout.printStr("")' | quote
+  '1; intrinsics.iota().name ?? intrinsics.iota().name; 2; intrinsics.iota().name ?? stdout.printStr("")' | quote
 """
 1
 2
 """
 --
 
-$ fvi --no-read '[iota().name ?? iota().name]'
+$ fvi --no-read '[intrinsics.iota().name ?? intrinsics.iota().name]'
 --
 stderr:
-program:1:2-27: Cannot use an expression which produces `void` as a method argument.
+program:1:2-49: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '(iota().name ?? iota().name).type'
+$ fvi --no-read '(intrinsics.iota().name ?? intrinsics.iota().name).type'
 --
 stderr:
-program:1:1-33: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:1-55: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -89,14 +89,14 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota().name ?? iota().name ?? 3; iota().name ?? 2 ?? stdout.printStr("no\n"); 1 ?? 2 ?? 3'
+  'intrinsics.iota().name ?? intrinsics.iota().name ?? 3; intrinsics.iota().name ?? 2 ?? stdout.printStr("no\n"); 1 ?? 2 ?? 3'
 3
 2
 1
 --
 
 $ fvi --no-read --write-format=compact \
-  'iota().name ?? (iota().name ?? 3); (iota().name ?? iota().name) ?? 3; iota().name ?? iota().name ?? iota().name ?? 4'
+  'intrinsics.iota().name ?? (intrinsics.iota().name ?? 3); (intrinsics.iota().name ?? intrinsics.iota().name) ?? 3; intrinsics.iota().name ?? intrinsics.iota().name ?? intrinsics.iota().name ?? 4'
 3
 3
 4
@@ -109,7 +109,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdout.iota.name ?? [1, 2].length; iota().name ?? [1, 2].length; (iota().name ?? [1, 2]).length; 1 ?? 2 .type; (1 ?? 2).type'
+  'stdout.iota.name ?? [1, 2].length; intrinsics.iota().name ?? [1, 2].length; (intrinsics.iota().name ?? [1, 2]).length; 1 ?? 2 .type; (1 ?? 2).type'
 "stdout"
 2
 2
@@ -118,7 +118,7 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  'iota().name ?? iota().sequence; iota().name ?? [7, 8][1]; iota().name ?? "x".hash(@flan).tag'
+  'intrinsics.iota().name ?? intrinsics.iota().sequence; intrinsics.iota().name ?? [7, 8][1]; intrinsics.iota().name ?? "x".hash(@flan).tag'
 1
 8
 @flan
@@ -131,14 +131,14 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  '[iota().name ?? 1, 2 ?? 3]; { a: iota().name ?? "d", b: 1 ?? 2 }; [hole * iota().name ?? 2].length'
+  '[intrinsics.iota().name ?? 1, 2 ?? 3]; { a: intrinsics.iota().name ?? "d", b: 1 ?? 2 }; [hole * intrinsics.iota().name ?? 2].length'
 [1,2]
 {a:"d",b:1}
 2
 --
 
 $ fvi --no-read --write-format=compact \
-  '#T@1(iota().name ?? 5); #T@1[iota().name ?? 5]; { (iota().name ?? "k"): 1 }; #(iota().name ?? @T)[1].tag'
+  '#T@1(intrinsics.iota().name ?? 5); #T@1[intrinsics.iota().name ?? 5]; { (intrinsics.iota().name ?? "k"): 1 }; #(intrinsics.iota().name ?? @T)[1].tag'
 #T@1(5)
 #T@1[5]
 {k:1}
@@ -146,21 +146,21 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  'import { debug } from core:dataFormats; [1, 2][iota().name ?? 1]; "abc".hash(iota().name ?? @flan).tag; debug.write(stdout, iota().name ?? 4, layout: @compact)'
+  'import { debug } from core:dataFormats; [1, 2][intrinsics.iota().name ?? 1]; "abc".hash(intrinsics.iota().name ?? @flan).tag; debug.write(stdout, intrinsics.iota().name ?? 4, layout: @compact)'
 2
 @flan
 4
 --
 
 $ fvi --no-read --write-format=compact \
-  '[...iota().name ?? [1, 2], 3]; { ...iota().name ?? { a: 1 } }; "x".hash(...iota().name ?? [@flan]).tag'
+  '[...intrinsics.iota().name ?? [1, 2], 3]; { ...intrinsics.iota().name ?? { a: 1 } }; "x".hash(...intrinsics.iota().name ?? [@flan]).tag'
 [1,2,3]
 {a:1}
 @flan
 --
 
 $ fvi --no-read --write-format=compact \
-  '[1 ?? 2, (iota().name) ?? 3, [iota().name ?? 4] ?? 5, ((iota().name ?? 6))]'
+  '[1 ?? 2, (intrinsics.iota().name) ?? 3, [intrinsics.iota().name ?? 4] ?? 5, ((intrinsics.iota().name ?? 6))]'
 [1,3,[4],6]
 --
 
@@ -168,7 +168,7 @@ $ fvi --no-read --write-format=compact \
 # With each value read: `it` is an operand like any other.
 #
 
-$ fvi --write-format=compact 'iota().name ?? it; it ?? 0' < series.fval
+$ fvi --write-format=compact 'intrinsics.iota().name ?? it; it ?? 0' < series.fval
 1
 1
 2
@@ -201,24 +201,24 @@ exit 1
 # which is not evaluated does not arise.
 #
 
-$ fvi --no-read 'iota().name ?? stdout.x'
+$ fvi --no-read 'intrinsics.iota().name ?? stdout.x'
 --
 stderr:
-program:1:16-23: Cannot get `.x` of `stdout`: it has no such getter.
+program:1:27-34: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
-$ fvi --no-read 'iota().name ?? iota().name ?? [1][5]'
+$ fvi --no-read 'intrinsics.iota().name ?? intrinsics.iota().name ?? [1][5]'
 --
 stderr:
-program:1:31-36: Index 5 out of range (length 1).
+program:1:53-58: Index 5 out of range (length 1).
 --
 exit 1
 
-$ fvi --no-read 'iota().name ?? (1).x ?? 2'
+$ fvi --no-read 'intrinsics.iota().name ?? (1).x ?? 2'
 --
 stderr:
-program:1:16-20: Cannot get `.x` of a value of type `int`.
+program:1:27-31: Cannot get `.x` of a value of type `int`.
 --
 exit 1
 
@@ -227,10 +227,10 @@ $ fvi --no-read --write-format=compact '1 ?? [1][5]; stdout.iota.name ?? stdout.
 "stdout"
 --
 
-$ fvi --no-read '[iota().name ?? { a: [1][5] }]'
+$ fvi --no-read '[intrinsics.iota().name ?? { a: [1][5] }]'
 --
 stderr:
-program:1:22-27: Index 5 out of range (length 1).
+program:1:33-38: Index 5 out of range (length 1).
 --
 exit 1
 
@@ -239,10 +239,10 @@ exit 1
 # around it.
 #
 
-$ fvi --no-read 'iota().name ??   /* why */   [1][5]   '
+$ fvi --no-read 'intrinsics.iota().name ??   /* why */   [1][5]   '
 --
 stderr:
-program:1:30-35: Index 5 out of range (length 1).
+program:1:41-46: Index 5 out of range (length 1).
 --
 exit 1
 
@@ -254,11 +254,11 @@ exit 1
 lines.flan:
 import { stdin } from cap:
 
-(iota().name ??
+(intrinsics.iota().name ??
   7)
-[iota().name ??
+[intrinsics.iota().name ??
   8]
-iota().name ?? [
+intrinsics.iota().name ?? [
   9
 ].length
 --

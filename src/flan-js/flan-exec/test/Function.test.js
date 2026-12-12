@@ -397,9 +397,9 @@ describe('Function', () => {
         // so each call makes one.
         expect(run('const f = fn () => 1; const g = fn () { return 1 }; '
           + 'const h = fn () { const b = #ident("break return"); return 1 }; '
-          + 'const a = iota().sequence; f(); f(); const b = iota().sequence; '
-          + 'g(); g(); const c = iota().sequence; '
-          + 'h(); h(); const d = iota().sequence; '
+          + 'const a = intrinsics.iota().sequence; f(); f(); const b = intrinsics.iota().sequence; '
+          + 'g(); g(); const c = intrinsics.iota().sequence; '
+          + 'h(); h(); const d = intrinsics.iota().sequence; '
           + '=> (b - a) * 100 + (c - b) * 10 + (d - c)')).toBe(113n);
       });
 

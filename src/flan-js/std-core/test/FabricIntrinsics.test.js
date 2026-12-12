@@ -1,7 +1,8 @@
 import {
   BaseFabricValue, FabricBoolean, FabricClass, FabricFloat, FabricInt,
-  FabricIota, FabricObject, FabricString, FabricSymbol
+  FabricIota, FabricObject, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricIntrinsics } from '@this/std-core';
@@ -148,12 +149,47 @@ describe('FabricIntrinsics', () => {
     expect(FabricIntrinsics.CLASS.iota.sequence).toBe(-11n);
   });
 
+  test('a vat\'s own copy makes the vat\'s `iota`s with `iota()`', () => {
+    const factory = new IotaFactory();
+    const own     = FabricIntrinsics.STANDARD.forVat(factory);
+
+    expect(own).not.toBe(FabricIntrinsics.STANDARD);
+    expect(own).toBeInstanceOf(FabricIntrinsics);
+    expect(own.isStandard).toBe(true);
+    expect(own.vatIotas).toBe(factory);
+    expect(own.iota.sequence).toBe(FabricIntrinsics.SEQUENCE);
+    expect(own.iota.name).toBe(FabricIntrinsics.NAME);
+    expect(own._model_iota().sequence).toBe(0n);
+    expect(factory.makeIota().sequence).toBe(1n);
+    expect(own._model_iota().sequence).toBe(2n);
+    expect(() => FabricIntrinsics.STANDARD.forVat(/** @type {*} */ (null)))
+      .toThrow(FlanArgError);
+  });
+
+  test('a copy of a derived set keeps its replacements', () => {
+    const derived = FabricIntrinsics.STANDARD.withOverrides({
+      'infix +': () => new FabricInt(0n)
+    });
+    const own     = derived.forVat(new IotaFactory());
+
+    expect(own).toBeInstanceOf(derived.constructor);
+    expect(own.isStandard).toBe(false);
+    expect(own['_model_infix +'](new FabricInt(1n), new FabricInt(2n)))
+      .toStrictEqual(new FabricInt(0n));
+  });
+
+  test('the standard set, of no vat, has no `iota` to make', () => {
+    expect(FabricIntrinsics.STANDARD.vatIotas).toBeNull();
+    expect(() => FabricIntrinsics.STANDARD._model_iota())
+      .toThrow(FlanRuntimeError);
+  });
+
   test('operators and computed literals are calls of its methods', () => {
     const vat = newVat();
 
     const program = FlanRuntime.prepareTopLevelProgram(
       FlanParser.parseTopLevelProgram(
-        'const intrinsics = 5; [intrinsics, 1 :<: 2]'));
+        '(fn (intrinsics) => [intrinsics, 1 :<: 2])(5)'));
     /** @type {Array<*>} */
     const results = [];
 
@@ -348,7 +384,7 @@ describe('FabricIntrinsics', () => {
     ['stdout', 'stdout', true],
     ['stdout', 'stdout.iota', false],
     ['stdout.iota', 'stdout.iota', true],
-    ['iota()', 'iota()', false],
+    ['intrinsics.iota()', 'intrinsics.iota()', false],
     ['stdout', 'stderr', false],
     ['stdout', 'stdout', true]
   ])('`infix :==:` of %s and %s is %p, and `infix :!=:` the opposite', (a, b, expected) => {
@@ -442,7 +478,7 @@ describe('FabricIntrinsics', () => {
     ['#quant[m: 1]', '#quant[m: 2]', false],
     ['stderr', 'stderr', true],
     ['stdout.iota', 'stdout.iota', true],
-    ['iota()', 'iota()', false],
+    ['intrinsics.iota()', 'intrinsics.iota()', false],
     ['stdout', 'stderr', false],
     ['stdout', 'stdout', true]
   ])('`infix ==` of %s and %s is %p, and `infix !=` the opposite', (a, b, expected) => {
@@ -592,7 +628,7 @@ describe('FabricIntrinsics', () => {
     ['#quant[m: nan]', '#quant[m: 2.0]', false, false, false, false],
     ['#0x[g: 02]', '#0x[h: 01]', true, true, false, false],
     ['#0x[h: 01]', '#0x[h: 01 00]', true, true, false, false],
-    ['iota()', 'iota()', true, true, false, false],
+    ['intrinsics.iota()', 'intrinsics.iota()', true, true, false, false],
     ['stdout', 'stderr', false, false, true, true],
     ['stdout.iota', 'stderr.iota', false, false, true, true],
     ['stderr', 'stdout', true, true, false, false]

@@ -12,7 +12,7 @@
 # program's `iota`s count up from `0` across the runs, untouched.
 
 ids.flan:
-const program = dataFormats.flanCode.parse("const e = #ident(\"emit result\")\n[iota().sequence, e.iota.sequence, e.hash(@flan), e.iota.name]",
+const program = dataFormats.flanCode.parse("const e = #ident(\"emit result\")\n[intrinsics.iota().sequence, e.iota.sequence, e.hash(@flan), e.iota.name]",
   form: @topLevel, item: @it)
 const v = vats.make(program)
 v.init()
@@ -43,7 +43,7 @@ values.fval:
 
 emit.flan:
 const e = #ident("emit result")
-[it, iota().sequence, e.iota.sequence < 0, e.iota.name]
+[it, intrinsics.iota().sequence, e.iota.sequence < 0, e.iota.name]
 --
 
 $ fvi --write-format=compact "$(cat emit.flan)" < values.fval

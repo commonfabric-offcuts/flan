@@ -138,7 +138,8 @@ describe('Vat', () => {
 
     expect([...(/** @type {*} */ (cap)).entries()].map(([k]) => k))
       .toStrictEqual([]);
-    expect(vat.intrinsics).toBe(FabricIntrinsics.STANDARD);
+    expect(vat.intrinsics).not.toBe(FabricIntrinsics.STANDARD);
+    expect(vat.intrinsics.isStandard).toBe(true);
   });
 
   test('takes whatever `cap:` its host resolution holds, such as a mock', () => {
@@ -159,22 +160,23 @@ describe('Vat', () => {
     expect(vat.capabilityElseNull('stdout')).toBe(mock);
   });
 
-  test('prepares with its resolution\'s intrinsics, `core:intrinsics`', () => {
+  test('prepares with its own copy of its resolution\'s intrinsics, `core:intrinsics`', () => {
     const MINUS = FabricIntrinsics.STANDARD.withOverrides({
       'infix +': (/** @type {*} */ a, /** @type {*} */ b) =>
         new FabricInt(BigInt(a.value) - BigInt(b.value))
     });
     const vat   = new Vat(StandardImports.of({ intrinsics: MINUS }));
 
-    expect(vat.intrinsics).toBe(MINUS);
+    expect(vat.intrinsics).not.toBe(MINUS);
+    expect(vat.intrinsics).toBeInstanceOf(MINUS.constructor);
     expect(vat.prepareExpression(FlanParser.parseExpression('5 + 2'))
       .evaluate(vat.globalEnvironment)).toStrictEqual(new FabricInt(3n));
     expect(vat.prepareProgram(FlanParser.parseProgram(
-      'import { intrinsics } from core:intrinsics\n=> intrinsics'))
-      .evaluate(vat.globalEnvironment)).toBe(MINUS);
+      '=> intrinsics'))
+      .evaluate(vat.globalEnvironment)).toBe(vat.intrinsics);
   });
 
-  test('`iota()` and the streams `fileSystem` opens number from the vat\'s sequence', () => {
+  test('`intrinsics.iota()` and the streams `fileSystem` opens number from the vat\'s sequence', () => {
     const opener = Object.freeze({
       openSource: () => Object.freeze({ read: () => 0, close: () => null }),
       openOutput: () => { throw new Error('nope'); }
@@ -182,8 +184,8 @@ describe('Vat', () => {
     const vat    = new Vat(StandardImports.of({ fileSystem: opener }));
     const result = vat.prepareProgram(FlanParser.parseProgram(
       'import { fileSystem } from cap:\n'
-        + '=> [iota().sequence, fileSystem.openRead("x").iota.sequence,'
-        + ' iota().sequence, fileSystem.iota.sequence]'))
+        + '=> [intrinsics.iota().sequence, fileSystem.openRead("x").iota.sequence,'
+        + ' intrinsics.iota().sequence, fileSystem.iota.sequence]'))
       .evaluate(vat.globalEnvironment);
 
     expect(result.equals(Fval1Parser.parseOne('[0, 1, 2, -14]'))).toBe(true);
@@ -196,9 +198,9 @@ describe('Vat', () => {
     const one     = new Vat(imports);
     const two     = new Vat(imports);
 
-    expect(evaluate(one, 'iota()').sequence).toBe(0n);
-    expect(evaluate(one, 'iota()').sequence).toBe(1n);
-    expect(evaluate(two, 'iota()').sequence).toBe(0n);
+    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(0n);
+    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(1n);
+    expect(evaluate(two, 'intrinsics.iota()').sequence).toBe(0n);
     expect(one.capabilityElseNull('stdout'))
       .toBe(two.capabilityElseNull('stdout'));
   });
@@ -211,17 +213,17 @@ describe('Vat', () => {
     expect(vat.makeIota().sequence).toBe(2n);
   });
 
-  test('`iota()` makes the vat\'s next `iota`', () => {
+  test('`intrinsics.iota()` makes the vat\'s next `iota`', () => {
     const vat = new Vat(ImportSources.CORE);
 
-    expect(evaluate(vat, 'iota()').sequence).toBe(0n);
+    expect(evaluate(vat, 'intrinsics.iota()').sequence).toBe(0n);
     expect(vat.makeIota().sequence).toBe(1n);
-    expect(evaluate(vat, 'iota().sequence').value).toBe(2n);
+    expect(evaluate(vat, 'intrinsics.iota().sequence').value).toBe(2n);
   });
 
   test('the count goes on from one evaluation to the next', () => {
     const vat        = new Vat(ImportSources.CORE);
-    const expression = FlanParser.parseExpression('[iota().sequence, iota().sequence]');
+    const expression = FlanParser.parseExpression('[intrinsics.iota().sequence, intrinsics.iota().sequence]');
     const env        = envOf(vat);
 
     expect(FlanRuntime.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[0, 1]')))
@@ -234,9 +236,9 @@ describe('Vat', () => {
     const one = new Vat(ImportSources.CORE);
     const two = new Vat(ImportSources.CORE);
 
-    expect(evaluate(one, 'iota()').sequence).toBe(0n);
-    expect(evaluate(one, 'iota()').sequence).toBe(1n);
-    expect(evaluate(two, 'iota()').sequence).toBe(0n);
+    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(0n);
+    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(1n);
+    expect(evaluate(two, 'intrinsics.iota()').sequence).toBe(0n);
   });
 
   test('a built-in object is the same object each time it is looked up', () => {
@@ -246,7 +248,7 @@ describe('Vat', () => {
       .toBe(true);
     expect(evaluate(vat, 'stdout.iota').equals(evaluate(vat, 'stdout.iota')))
       .toBe(true);
-    expect(evaluate(vat, 'iota()').equals(evaluate(vat, 'iota()')))
+    expect(evaluate(vat, 'intrinsics.iota()').equals(evaluate(vat, 'intrinsics.iota()')))
       .toBe(false);
   });
 });
@@ -455,7 +457,7 @@ describe('a method an object lacks', () => {
     const vat = new Vat(ImportSources.CORE);
 
     expect(vat.makeIota().name).toBeNull();
-    expect(prepare('iota().name')
+    expect(prepare('intrinsics.iota().name')
       .evaluateElseNull(envOf(vat))).toBeNull();
   });
 });

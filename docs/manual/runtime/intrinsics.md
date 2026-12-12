@@ -12,9 +12,10 @@ call of one of its methods, and so is each
 [pickle literal](../data-model/pickle.md#flan-syntax) with an expression
 in it, and each array and record literal with an expression, a spread, or
 a `delete` entry in it begins with a call of its methods that make arrays and
-records. It also has getters for the built-in classes. It is a
-[built-in object](./README.md#the-global-environment), which a program
-imports from `core:intrinsics` (see below) to call its methods directly; it
+records. It also has getters for the built-in classes, and the method
+[`iota`](#methods), which makes an `iota`. It is a
+[built-in object](./README.md#the-global-environment), which every program
+has as `intrinsics` without importing it (see below); apart from `iota`, it
 is the system's object for the calls that parsing generates, not for
 general use. What is for general use is in the
 [`core:` sources](./imports.md#core).
@@ -24,19 +25,24 @@ program for evaluation gives them, and every form above calls the ones it
 gives, bound when the program is prepared, never looked up by name. A vat
 which `fvi` or `flan` makes has the **standard set**, the one this page
 describes; a program embedding the `flan` library may prepare with another,
-derived from the standard set with some methods replaced. A program gets the
-ones it is prepared with as a value from the
-[import source](./imports.md) `core:intrinsics`
-(`import { intrinsics } from core:intrinsics`), as well as from the global
-`intrinsics`, which a vat binds to its own.
+derived from the standard set with some methods replaced. Each vat has its
+own intrinsics object, made with the vat from the set it is given: the same
+methods, with an `iota` that makes the vat's own `iota`s. A program gets
+the ones it is prepared with as the value `intrinsics`, which the
+[universal prelude](./imports.md#the-universal-prelude) imports from the
+[import source](./imports.md) `core:intrinsics` for every program.
 
 ## The value
 
 The intrinsics object is an `object` of class `Intrinsics`: `.type` yields
 `@object` and `.class` yields `Intrinsics`. Like every object it has an
 `iota` (named `intrinsics`, with a negative sequence number, as a built-in
-object's is), is [equal](../data-model/README.md#equality) only to itself,
-and has the [universal methods](../data-model/README.md#universal-methods).
+object's is, the same in every vat), is
+[equal](../data-model/README.md#equality) only to itself, and has the
+[universal methods](../data-model/README.md#universal-methods). Since each
+vat has its own, an intrinsics object passed from one vat to another
+[crosses](./vats.md#what-crosses) as any other object does, as a
+forwarder.
 
 ```
 $ flan --eval '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
@@ -52,8 +58,8 @@ $ flan --eval '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, in
 
 Each comparison, arithmetic, bitwise, and coercion method, and `pickle`,
 takes two arguments, `emptyArray`
-takes one, `array` takes any number, `interpolate` takes one or more, and
-`record` takes any even number;
+takes one, `iota` takes none, `array` takes any number, `interpolate` takes
+one or more, and `record` takes any even number;
 each argument must be a value. A call with another number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
@@ -141,6 +147,12 @@ each argument must be a value. A call with another number of arguments is a
   generates (the spreads convert with `.Array` and `.Record`). A program reaches them through
   [`core:base`](./imports.md#core) instead (`Function` and so on).
 
+* `.iota() :: Iota` -- Makes a new [`iota`](./iota.md#making-one), with the
+  next sequence number of the vat these intrinsics are of. The standard set
+  itself, which no vat has (a [`core:` source](./imports.md#core)'s own
+  code is evaluated with it), has no `iota` to make, and a call of it there
+  is the error for a method the object lacks.
+
 The comparison and arithmetic methods are named for their operators with
 `infix ` before them, not `op `, because every value, this object included,
 already has methods named `op :==:`, `op ==`, `op :<=>:`, and `op <=>`, each
@@ -191,12 +203,14 @@ $ flan --eval 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords:
 An operator, a template, a spread, or a pickle, array, or record literal
 with an expression in it, calls the intrinsics object's method without
 looking up any variable, so what a program binds the name `intrinsics` to
-(or any other name) has no bearing on what the operator does. In a program's
+in an inner scope (or any other name) has no bearing on what the operator
+does. (At a program's top, `intrinsics` is the prelude's, and may not be
+declared again.) In a program's
 [AST](../flan/ast.md#intrinsics), the target of such a call is an
 `Intrinsics` node, which stands for the object itself.
 
 ```
-$ flan --eval '{ const intrinsics = 5; => [intrinsics, 1 :<: 2, 1 == 1] }'
+$ flan --eval '(fn (intrinsics) => [intrinsics, 1 :<: 2, 1 == 1])(5)'
 [
   5,
   true,

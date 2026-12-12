@@ -160,7 +160,7 @@ true
 -1
 --
 
-$ fvi --no-read --write-format=compact 'iota().name ?? -5; -(iota().name ?? 5)'
+$ fvi --no-read --write-format=compact 'intrinsics.iota().name ?? -5; -(intrinsics.iota().name ?? 5)'
 -5
 -5
 --

@@ -46,10 +46,10 @@ $ flan --eval "$(cat forwarder.flan)"
 --
 
 childFunction.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => fn made(x) => [x, iota().sequence]"))
+const v = vats.make(dataFormats.flanCode.parse("fn main() => fn made(x) => [x, intrinsics.iota().sequence]"))
 v.init()
 const f = v.run()
-=> [f(1), f(2), f.class.name, iota().sequence]
+=> [f(1), f(2), f.class.name, intrinsics.iota().sequence]
 --
 
 $ flan --eval "$(cat childFunction.flan)"
@@ -133,7 +133,7 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(cb) => cb
 #
 
 iotas.flan:
-const mine = iota()
+const mine = intrinsics.iota()
 const v = vats.make(dataFormats.flanCode.parse("fn main(i) => [i, i.sequence < 0, i == i]"))
 v.init()
 const r = v.run(mine)
@@ -219,9 +219,9 @@ exit 7
 #
 
 unique.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main(...xs) {\n  const all = [iota(), ...xs.map(fn (i, x) => (x.type == @iota) ? x : x.iota)]\n  return all.map(fn (i, a) => all.filter(fn (j, b) => b.sequence == a.sequence).length)\n}"))
+const v = vats.make(dataFormats.flanCode.parse("fn main(...xs) {\n  const all = [intrinsics.iota(), ...xs.map(fn (i, x) => (x.type == @iota) ? x : x.iota)]\n  return all.map(fn (i, a) => all.filter(fn (j, b) => b.sequence == a.sequence).length)\n}"))
 v.init()
-=> v.run(stdout, stderr, fn f() => 1, fn g() => 2, iota(), iota())
+=> v.run(stdout, stderr, fn f() => 1, fn g() => 2, intrinsics.iota(), intrinsics.iota())
 --
 
 $ flan --eval "$(cat unique.flan)"
@@ -244,6 +244,34 @@ $ flan --eval "$(cat unique.flan)"
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(c, f) => [c, f]")); v.init(); const r = v.run(base.OutputStream, errors.messageOf); => [r[0] == base.OutputStream, r[1] == errors.messageOf]'
 [
   true,
+  true
+]
+--
+
+#
+# The intrinsics object is not one: each vat has its own, whose `iota()`
+# makes that vat's `iota`s, so it crosses as a forwarder, in both
+# directions, and a call of its `iota()` through the forwarder makes an
+# `iota` of the vat it came from.
+#
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(i) => [i.class.name, i :==: intrinsics, i.iota().sequence < 0, intrinsics.iota().sequence]")); v.init(); => [v.run(intrinsics), intrinsics.iota().sequence]'
+[
+  [
+    @Forwarder,
+    false,
+    true,
+    2
+  ],
+  2
+]
+--
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => intrinsics")); v.init(); const i = v.run(); => [i.class.name, i :==: intrinsics, i.iota.sequence :==: intrinsics.iota.sequence, i.iota().sequence < 0]'
+[
+  @Forwarder,
+  false,
+  false,
   true
 ]
 --

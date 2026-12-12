@@ -38,7 +38,6 @@ one list of them; the implementation's list is checked against it.
 | Statements and keyword forms | `import`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
 | Construction and classes | `new`, `class`, `final`, `public`, `static`, `this`, `extends`, `super` |
-| Identity | `iota` |
 | Operator words | `as`, `instanceof` |
 
 ## Productions
@@ -133,7 +132,6 @@ newExpr        ::= "new" (name | namespaceRef | "(" expression ")")
 primary        ::= name | namespaceRef | literal | template
                  | "(" expression ")" | block
                  | "breaker" name | "this" | sideRef | superRef
-                 | "iota" "(" ")"
 template       ::= "`" (templateText | templateHole)* "`"
                  | ticks ("$" "$"+)? lineBreak templateLine* indentation "-"? ticks
 templateHole   ::= marker identifier? "{" (expression | "?" operand)

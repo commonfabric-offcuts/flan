@@ -37,13 +37,13 @@ expression after the `??` is the **alternative**.
   `[void ?? 1]` is `[1]` and `{ a: void ?? 1 }` is `{ a: 1 }`.
 
 ```
-$ flan --eval '[stdout.iota.name ?? "(unnamed)", iota().name ?? "(unnamed)"]'
+$ flan --eval '[stdout.iota.name ?? "(unnamed)", intrinsics.iota().name ?? "(unnamed)"]'
 [
   "stdout",
   "(unnamed)"
 ]
 
-$ flan --eval '[null ?? 1, iota().name ?? iota().name ?? 3, (iota().name ?? [1, 2]).length]'
+$ flan --eval '[null ?? 1, intrinsics.iota().name ?? intrinsics.iota().name ?? 3, (intrinsics.iota().name ?? [1, 2]).length]'
 [
   null,
   3,
@@ -53,8 +53,8 @@ $ flan --eval '[null ?? 1, iota().name ?? iota().name ?? 3, (iota().name ?? [1, 
 $ flan --eval '"a" ?? stdout.printStr("not printed\n")'
 "a"
 
-$ flan --eval 'iota().name ?? [1][5]'
-program:1:16-21: Index 5 out of range (length 1).
+$ flan --eval 'intrinsics.iota().name ?? [1][5]'
+program:1:27-32: Index 5 out of range (length 1).
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -69,8 +69,8 @@ then asks whether the result is equal to it, with the
 [comparison operator](#comparison-operators) `:==:`.
 
 ```
-$ fvi --no-read --write-format=compact 'const none = iota()
-const found = iota().name ?? none
+$ fvi --no-read --write-format=compact 'const none = intrinsics.iota()
+const found = intrinsics.iota().name ?? none
 found :==: none
 const other = stdout.iota.name ?? none
 other :==: none'
@@ -325,8 +325,8 @@ program:1:1-27: Cannot compare quants of different units: `m`, `s`.
 $ flan --eval '1 :==: 2 :==: false'
 program:1:10: Cannot chain comparison operators.
 
-$ flan --eval 'iota().name ?? 1 :==: 1'
-program:1:18: Cannot mix `??` with `:==:` without parentheses.
+$ flan --eval 'intrinsics.iota().name ?? 1 :==: 1'
+program:1:29: Cannot mix `??` with `:==:` without parentheses.
 
 $ flan --eval '1 :==: [1][5]'
 program:1:8-13: Index 5 out of range (length 1).
@@ -842,7 +842,7 @@ $ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .type]'
 $ fvi '-it.type' <<<'5'
 stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
 
-$ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(iota().name ?? false)]'
+$ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(intrinsics.iota().name ?? false)]'
 [
   true,
   -3,
@@ -853,11 +853,11 @@ $ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(iota().name ?? fa
 $ flan --eval '!1'
 program:1:1-2: Cannot call `."op !"()` on a value of type `int`.
 
-$ flan --eval '!iota().name'
-program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
+$ flan --eval '!intrinsics.iota().name'
+program:1:1-23: Cannot use an expression which produces `void` as the receiver of a method call.
 
-$ flan --eval '!iota().name ?? true'
-program:1:14: Cannot mix `!` with `??` without parentheses.
+$ flan --eval '!intrinsics.iota().name ?? true'
+program:1:25: Cannot mix `!` with `??` without parentheses.
 ```
 
 ## Operator clusters

@@ -284,8 +284,6 @@ exit 1
 #
 
 concat.flan:
-import { intrinsics } from core:intrinsics
-
 [1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])
 [1, 2].concat()
 [].concat([], [])

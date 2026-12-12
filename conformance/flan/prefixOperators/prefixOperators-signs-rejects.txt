@@ -317,10 +317,10 @@ program:1:1-9: Cannot call `."op -"()` on a value of type `symbol`.
 --
 exit 1
 
-$ fvi --no-read '-iota().name'
+$ fvi --no-read '-intrinsics.iota().name'
 --
 stderr:
-program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:1-23: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 

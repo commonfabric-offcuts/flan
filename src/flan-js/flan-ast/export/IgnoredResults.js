@@ -507,7 +507,6 @@ export class IgnoredResults {
 
       case 'import':
       case 'intrinsics':
-      case 'iota':
       case 'literal':
       case 'super':
       case 'varRef': {

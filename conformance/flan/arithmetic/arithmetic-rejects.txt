@@ -127,10 +127,10 @@ program:1:1-9: Cannot add values of different types: `float`, `string`.
 --
 exit 1
 
-$ fvi --no-read '1 + iota().name'
+$ fvi --no-read '1 + intrinsics.iota().name'
 --
 stderr:
-program:1:5-15: Cannot use an expression which produces `void` as a method argument.
+program:1:5-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

@@ -81,7 +81,7 @@ chapter specifies them. The additions:
   by [`as`](./operators.md#spreads-and-as). In FVAL1, `...` is a syntax error.
 * **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
   produces if `a` [produces `void`](./evaluation.md#producing-void):
-  `iota().name ??
+  `intrinsics.iota().name ??
   "(unnamed)"`. In FVAL1, a `?` is a syntax error.
 * **Comparison operators.** `a :==: b`, `a :<: b`, `a == b`, `a < b`, and
   ten more say whether two values are equal and how they are ordered, as the

@@ -268,7 +268,7 @@ describe('DebugStringifier.write()', () => {
       prepare(text).evaluate(envOf(newVat()));
 
     for (const format of DebugStringifier.FORMATS) {
-      expect(DebugStringifier.stringify(result('iota()'), format))
+      expect(DebugStringifier.stringify(result('intrinsics.iota()'), format))
         .toBe('#iota(0)');
       expect(DebugStringifier.stringify(result('fn f() => 1'), format))
         .toBe('#object(f)');
@@ -276,7 +276,7 @@ describe('DebugStringifier.write()', () => {
         .toBe('#iota(f)');
     }
 
-    expect(compact(result('[fn f() => 1, { a: iota() }, #T@1(iota())]')))
+    expect(compact(result('[fn f() => 1, { a: intrinsics.iota() }, #T@1(intrinsics.iota())]')))
       .toBe('[#object(f),{a:#iota(1)},#T@1(#iota(2))]');
     expect(compact(new FabricFunction(
       new FabricIota(5n, 'odd name'), 0, () => new FabricInt(0n))))
@@ -287,7 +287,7 @@ describe('DebugStringifier.write()', () => {
       .toBe('#object(5)');
     expect(compact(result('[stdout.iota, stderr]')))
       .toBe('[#iota(stdout),#object(stderr)]');
-    expect(DebugStringifier.spans(result('iota()'), 'compact')
+    expect(DebugStringifier.spans(result('intrinsics.iota()'), 'compact')
       .map((span) => [span.kind.name, span.text])).toStrictEqual([
       ['type', '#iota'], ['delimiter', '('], ['int', '0'], ['delimiter', ')']
     ]);

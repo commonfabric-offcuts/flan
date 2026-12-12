@@ -10,7 +10,7 @@ $ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1
 [true,true,true,false]
 --
 
-$ fvi --no-read --write-format=compact 'import { Iota, OutputStream } from core:base; [stdout instanceof OutputStream, stdout instanceof Object, stdout instanceof Value, iota() instanceof Iota, #t@1(1) instanceof Pickle, [1] instanceof Array, errors.messageOf instanceof Function]'
+$ fvi --no-read --write-format=compact 'import { Iota, OutputStream } from core:base; [stdout instanceof OutputStream, stdout instanceof Object, stdout instanceof Value, intrinsics.iota() instanceof Iota, #t@1(1) instanceof Pickle, [1] instanceof Array, errors.messageOf instanceof Function]'
 [true,true,false,true,true,true,true]
 --
 

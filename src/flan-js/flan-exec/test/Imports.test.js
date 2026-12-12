@@ -349,14 +349,16 @@ describe('the intrinsics, as a parameter', () => {
       .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(7n));
   });
 
-  test('a vat prepares with its own, which `core:intrinsics` holds', () => {
+  test('a vat prepares with its own copy, which `core:intrinsics` holds', () => {
     const vat = new Vat(StandardImports.of({ intrinsics: MINUS }));
 
-    expect(vat.intrinsics).toBe(MINUS);
+    expect(vat.intrinsics).not.toBe(MINUS);
+    expect(vat.intrinsics).toBeInstanceOf(MINUS.constructor);
+    expect(vat.intrinsics.isStandard).toBe(false);
     expect(vat.globalEnvironment.has('intrinsics')).toBe(false);
     expect(vat.prepareProgram(parse(
-      'import { intrinsics } from core:intrinsics\n=> intrinsics'))
-      .evaluate(vat.globalEnvironment)).toBe(MINUS);
+      '=> intrinsics'))
+      .evaluate(vat.globalEnvironment)).toBe(vat.intrinsics);
     expect(vat.prepareProgram(parse('=> 10 + 3'))
       .evaluate(vat.globalEnvironment)).toStrictEqual(new FabricInt(7n));
   });

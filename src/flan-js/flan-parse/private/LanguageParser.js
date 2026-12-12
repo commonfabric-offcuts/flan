@@ -5,8 +5,8 @@ import {
 import { FlanSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
-  Function as FunctionNode, If, Import, Intrinsics, Iota, IsVoid, Literal,
-  Loop, StaticRef, Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet,
+  Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
+  StaticRef, Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet,
   VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
@@ -31,7 +31,7 @@ import { ReservedWords } from '#x/ReservedWords';
  */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Iota|Block|If
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct
  *   |StaticRef} FlanExpression
  * An expression node.
@@ -3354,22 +3354,6 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of the form `iota()`, after the word: its parentheses,
-   * with nothing between them.
-   *
-   * @param {Token} keyword The word `iota`, just read.
-   * @returns {Iota} The node.
-   */
-  #parseIotaRest(keyword) {
-    if ((this._prot_consumePunctuation('(') === null)
-        || (this._prot_consumePunctuation(')') === null)) {
-      throw FlanSyntaxError.iotaBare(keyword.location);
-    }
-
-    return Iota.of(this.#spanOf(keyword.position));
-  }
-
-  /**
    * Parses the rest of a use of `super`, after the word: `super(<args>)`,
    * the call of the superclass's construction (a `SuperConstruct`), or
    * `super.<name>` and `super.<name>(<args>)`, a getter call or a method
@@ -4591,8 +4575,6 @@ export class LanguageParser extends LanguageValueParser {
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
         } else if (token.text === Class.SUPER_NAME) {
           return this.#parseSuperRest(token);
-        } else if (token.text === Iota.KEYWORD) {
-          return this.#parseIotaRest(token);
         } else if ((token.text === Class.KEYWORD)
             && this._prot_peek().isPunctuation('.')) {
           return this.#parseSideRefRest(token);

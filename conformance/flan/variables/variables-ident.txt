@@ -108,7 +108,7 @@ $ fvi --write-format=compact --load-from=spellings.flan < array.fval
 # either spelling, and a reference may be a declaration's value.
 #
 
-$ fvi --no-read --write-format=compact 'iota().name ?? #ident("stdout").iota.name'
+$ fvi --no-read --write-format=compact 'intrinsics.iota().name ?? #ident("stdout").iota.name'
 "stdout"
 --
 

@@ -9,8 +9,6 @@
 #
 
 arrays.flan:
-import { intrinsics } from core:intrinsics
-
 intrinsics.array()
 intrinsics.array(1, "a", @b, [2], { c: 3 })
 intrinsics.array(...[1, 2], 3, ...[])
@@ -41,8 +39,6 @@ exit 1
 #
 
 empty.flan:
-import { intrinsics } from core:intrinsics
-
 intrinsics.emptyArray(0)
 intrinsics.emptyArray(3)
 intrinsics.emptyArray(4294967295).length

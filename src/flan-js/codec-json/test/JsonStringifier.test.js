@@ -366,9 +366,9 @@ describe('JsonStringifier.write()', () => {
 
   test.each`
     text                 | type
-    ${'iota()'}          | ${'iota'}
+    ${'intrinsics.iota()'}          | ${'iota'}
     ${'fn () => 1'}      | ${'object'}
-    ${'[1.0, iota()]'}    | ${'iota'}
+    ${'[1.0, intrinsics.iota()]'}    | ${'iota'}
     ${'{ a: [fn () => 1] }'} | ${'object'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =

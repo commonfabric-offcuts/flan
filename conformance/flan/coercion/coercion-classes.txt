@@ -27,7 +27,7 @@ $ fvi --no-read --write-format=compact '[1 as Value, "x" as Value, [1] as Any, {
 # of `Object` and `Any`.
 #
 
-$ fvi --no-read --write-format=debug:compact 'import { Iota } from core:base; const i = iota(); [i as Iota, i as Object, i as Any, stdout as Object]'
+$ fvi --no-read --write-format=debug:compact 'import { Iota } from core:base; const i = intrinsics.iota(); [i as Iota, i as Object, i as Any, stdout as Object]'
 [#iota(0),#iota(0),#iota(0),#object(stdout)]
 --
 

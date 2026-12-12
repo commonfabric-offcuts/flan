@@ -1111,8 +1111,9 @@ export class ProblemDocs {
           + 'and the vat\'s other capabilities and run inputs, and '
           + '`core:intrinsics` for `intrinsics`); for `core`, ``; import what '
           + 'is used from a `core:` source, such as `import { json } from '
-          + 'core:dataFormats` ``; and for `globals`, ``; import `args`, '
-          + '`argv`, or `env` from `cap:` ``. _span_, present where '
+          + 'core:dataFormats` ``; for `globals`, ``; import `args`, '
+          + '`argv`, or `env` from `cap:` ``; and for `iota`, ``; make an '
+          + '`iota` with `intrinsics.iota()` ``. _span_, present where '
           + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
           + 'variable\'s span in the program the vat is made of.'
       }],

@@ -110,7 +110,13 @@ describe('StandardImports.of()', () => {
     const sources = StandardImports.of({ intrinsics: set });
 
     expect(sources.intrinsics).toBe(set);
-    expect(new Vat(sources).intrinsics).toBe(set);
+
+    // A vat has its own copy of the set.
+    const own = new Vat(sources).intrinsics;
+
+    expect(own).not.toBe(set);
+    expect(own).toBeInstanceOf(set.constructor);
+    expect(own.vatIotas).not.toBeNull();
   });
 
   test('throws an argument error for a hole in `argv` or `args`', () => {

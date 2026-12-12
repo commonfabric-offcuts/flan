@@ -15,8 +15,6 @@
 #
 
 types.flan:
-import { intrinsics } from core:intrinsics
-
 [1 < 2, 1 <= 2, 1 > 2, 1 >= 2, 1 <=> 2, intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2)]
 [2 < 2, 2 <= 2, 2 > 2, 2 >= 2, 2 <=> 2, intrinsics."infix <"(2, 2), intrinsics."infix <="(2, 2), intrinsics."infix >"(2, 2), intrinsics."infix >="(2, 2), intrinsics."infix <=>"(2, 2)]
 [3 < 2, 3 <= 2, 3 > 2, 3 >= 2, 3 <=> 2, intrinsics."infix <"(3, 2), intrinsics."infix <="(3, 2), intrinsics."infix >"(3, 2), intrinsics."infix >="(3, 2), intrinsics."infix <=>"(3, 2)]
@@ -126,8 +124,8 @@ true
 identity.flan:
 import { stdin, stderr, stdout } from cap:
 
-const one = iota()
-const two = iota()
+const one = intrinsics.iota()
+const two = intrinsics.iota()
 [one < two, two < one, one <=> one, one <=> two, two <=> one]
 [stderr < stdout, stdout > stderr, stdout <=> stdout, stdout.iota <=> stderr.iota]
 --
@@ -144,7 +142,7 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 # of the others a `boolean`.
 #
 
-$ fvi --no-read --write-format=compact '[1, 2].length < 3; 3 > [1, 2].length; [1, 2][0] <= [3, 1][1]; (1).type <=> (2).type; iota().sequence < iota().sequence'
+$ fvi --no-read --write-format=compact '[1, 2].length < 3; 3 > [1, 2].length; [1, 2][0] <= [3, 1][1]; (1).type <=> (2).type; intrinsics.iota().sequence < intrinsics.iota().sequence'
 true
 true
 true
@@ -194,8 +192,6 @@ true
 #
 
 places.flan:
-import { intrinsics } from core:intrinsics
-
 const less = 1 < 2
 const which = 1 <=> 2
 less
@@ -236,14 +232,14 @@ true
 #
 # The operator calls the intrinsics object's method directly, without looking
 # up any variable, so no declaration changes what it calls: neither one of a
-# name such as `op ==`, nor one of `intrinsics`.
+# name such as `op ==`, nor one of `intrinsics` (in a scope inside the
+# program's, since at its top `intrinsics` is the universal prelude's).
 #
 
 shadow.flan:
 1 < 2
 const #ident("op <") = 5
-const intrinsics = 6
-1 < 2
+(fn (intrinsics) => 1 < 2)(6)
 --
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
@@ -304,17 +300,17 @@ false
 # An operand which produces `void`, and an error inside an operand.
 #
 
-$ fvi --no-read '1 < iota().name'
+$ fvi --no-read '1 < intrinsics.iota().name'
 --
 stderr:
-program:1:5-15: Cannot use an expression which produces `void` as a method argument.
+program:1:5-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'iota().name <=> 1'
+$ fvi --no-read 'intrinsics.iota().name <=> 1'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces `void` as a method argument.
+program:1:1-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

@@ -1,7 +1,8 @@
 #
-# Identity-bearing objects: the built-in objects and the `iota`s `iota()`
-# makes. Each has a sequence number: an `iota` which `iota()` makes counts up
-# from 0 within the run, and a built-in object's own `iota` is negative.
+# Identity-bearing objects: the built-in objects and the `iota`s
+# `intrinsics.iota()` makes. Each has a sequence number: an `iota` which
+# `intrinsics.iota()` makes counts up from 0 within the run, and a built-in
+# object's own `iota` is negative.
 #
 
 series.fval:
@@ -22,46 +23,47 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# The name is the `iota`'s: each built-in object's `iota` has one, and an
-# `iota` that `iota()` makes has none, for which `.name` produces `void`. A
+# The name is the `iota`'s: each built-in object's `iota` has one, and an `iota`
+# that `intrinsics.iota()` makes has none, for which `.name` produces `void`. A
 # name says what an `iota` is of and is no part of its identity: the sequence
 # number is as it would be, and the count is not affected.
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdout.iota.name; stderr.iota.name; iota().name; iota().sequence'
+  'stdout.iota.name; stderr.iota.name; intrinsics.iota().name; intrinsics.iota().sequence'
 "stdout"
 "stderr"
 1
 --
 
 $ fvi --no-read --write-format=compact \
-  'stdin.iota."get name"(); iota()."get name"(); stdin.iota.name.length'
+  'stdin.iota."get name"(); intrinsics.iota()."get name"(); stdin.iota.name.length'
 "stdin"
 5
 --
 
-$ fvi --no-read 'iota().name.type'
+$ fvi --no-read 'intrinsics.iota().name.type'
 --
 stderr:
-program:1:1-16: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:1-27: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
-$ fvi --no-read '[iota().name]'
+$ fvi --no-read '[intrinsics.iota().name]'
 --
 stderr:
-program:1:2-12: Cannot use an expression which produces `void` as a method argument.
+program:1:2-23: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 #
 # An `iota`: its type and its sequence number. The count goes on from one
-# `iota()` to the next and from one expression of the list to the next.
+# `intrinsics.iota()` to the next and from one expression of the list to the
+# next.
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota().type; iota().sequence; [iota().sequence, iota().sequence]'
+  'intrinsics.iota().type; intrinsics.iota().sequence; [intrinsics.iota().sequence, intrinsics.iota().sequence]'
 @iota
 1
 [2,3]
@@ -72,7 +74,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdin.iota.name; stdin.iota.sequence; iota().sequence; stdin.iota.sequence; iota().sequence'
+  'stdin.iota.name; stdin.iota.sequence; intrinsics.iota().sequence; stdin.iota.sequence; intrinsics.iota().sequence'
 "stdin"
 -5
 0
@@ -84,7 +86,7 @@ $ fvi --no-read --write-format=compact \
 # The run is one vat: the count goes on from one input value to the next.
 #
 
-$ fvi --write-format=compact '[it, iota().sequence]; iota().sequence' \
+$ fvi --write-format=compact '[it, intrinsics.iota().sequence]; intrinsics.iota().sequence' \
   < series.fval
 ["a",0]
 1
@@ -98,7 +100,7 @@ $ fvi --write-format=compact '[it, iota().sequence]; iota().sequence' \
 # Each run counts from 0.
 #
 
-$ fvi --no-read --write-format=compact 'iota().sequence'
+$ fvi --no-read --write-format=compact 'intrinsics.iota().sequence'
 0
 --
 
@@ -106,10 +108,10 @@ $ fvi --no-read --write-format=compact 'iota().sequence'
 # An `iota`'s `iota` is itself: an `iota` is its own identity.
 #
 
-$ fvi --no-read --write-format=compact 'const i = iota(); [i.iota == i, stdin.stdin.iota == stdin.iota]'
+$ fvi --no-read --write-format=compact 'const i = intrinsics.iota(); [i.iota == i, stdin.stdin.iota == stdin.iota]'
 --
 stderr:
-program:1:33-43: Cannot get `.stdin` of `stdin`: it has no such getter.
+program:1:44-54: Cannot get `.stdin` of `stdin`: it has no such getter.
 --
 exit 1
 
@@ -117,17 +119,17 @@ exit 1
 # The getters the two types do not have.
 #
 
-$ fvi --no-read 'iota().name()'
+$ fvi --no-read 'intrinsics.iota().name()'
 --
 stderr:
-program:1:1-13: Cannot call `.name()` on a value of type `iota`.
+program:1:1-24: Cannot call `.name()` on a value of type `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota()[0]'
+$ fvi --no-read 'intrinsics.iota()[0]'
 --
 stderr:
-program:1:1-9: Cannot index a value of type `iota`.
+program:1:1-20: Cannot index a value of type `iota`.
 --
 exit 1
 
@@ -169,3 +171,22 @@ $ fvi --write-format=compact '[it, stdin.iota.name, args.type]' < series.fval
 ["b","stdin",@array]
 ["c","stdin",@array]
 --
+
+#
+# `intrinsics.iota()` takes no arguments, and `iota` alone names nothing: the
+# error says how to make one.
+#
+
+$ fvi --no-read 'intrinsics.iota(1)'
+--
+stderr:
+program:1:1-18: Method `.iota()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read 'iota()'
+--
+stderr:
+program:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
+--
+exit 2

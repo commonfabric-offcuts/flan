@@ -134,9 +134,9 @@ nestedChild.flan:
 import { vats } from cap:
 import dataFormats from core:dataFormats
 fn main() {
-  const v = vats.make(dataFormats.flanCode.parse("=> iota().iota.sequence"))
+  const v = vats.make(dataFormats.flanCode.parse("=> intrinsics.iota().iota.sequence"))
   v.init()
-  return [iota().iota.sequence, iota().iota.sequence, v.run()]
+  return [intrinsics.iota().iota.sequence, intrinsics.iota().iota.sequence, v.run()]
 }
 --
 

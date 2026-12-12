@@ -30,7 +30,6 @@ export class ReservedWords {
     'break', 'continue', 'fn', 'return',
     'try', 'catch', 'finally', 'throw',
     'new', 'class', 'final', 'public', 'static', 'this', 'extends', 'super',
-    'iota',
     'as', 'instanceof'
   ]);
 

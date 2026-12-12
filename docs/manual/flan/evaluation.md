@@ -173,7 +173,7 @@ b
 $ flan --eval '[1, stdout.printStr("")]'
 program:1:5-23: Cannot use an expression which produces `void` as a method argument.
 
-$ flan --eval '[1, iota().name ?? "(unnamed)"]'
+$ flan --eval '[1, intrinsics.iota().name ?? "(unnamed)"]'
 [
   1,
   "(unnamed)"

@@ -60,7 +60,8 @@ prepares the program (see [import sources](../runtime/imports.md)): `fvi`
 and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
 `core:errors`, `core:implementation`, `core:tty`, `core:intrinsics`, and
 `core:` itself, which hold only values
-that are the same everywhere; and `cap:`, the program's capabilities
+that are the same everywhere (but for `core:intrinsics`, whose intrinsics are
+the vat's own); and `cap:`, the program's capabilities
 (`stdout`, `stdin`, `fileSystem`, and the like). An import of a source the
 context does not offer, or of a name its source does not bind, is an error
 when the program is prepared, before any of it is evaluated. Every program
@@ -68,10 +69,10 @@ has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports
 it has without writing them, the first of its imports, of the classes
 `Any`, `Value`, `Object`, the data types' classes (`Int`, `String`, and so
-on), `Error`, and `Function`. A program given on a command line
-(`fvi '...'`, `flan --eval '...'`) has the
+on), `Error`, and `Function`, and of `intrinsics`. A program given on a
+command line (`fvi '...'`, `flan --eval '...'`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
-imports of the names of `cap:`, of `intrinsics`, and of the namespaces
+imports of the names of `cap:`, and of the namespaces
 `base`, `dataFormats`, `errors`, `implementation`, and `tty`. A prelude's
 names are declared as any import's are.
 

@@ -71,7 +71,7 @@ false
 --
 
 $ fvi --no-read --write-format=compact \
-  '~[1, 2].length; ~"abc".length; !{ a: true }[@a]; ~iota().sequence'
+  '~[1, 2].length; ~"abc".length; !{ a: true }[@a]; ~intrinsics.iota().sequence'
 -3
 -4
 false
@@ -99,7 +99,7 @@ true
 --
 
 $ fvi --no-read --write-format=compact \
-  '(!true) ?? 1; iota().name ?? !true; !(iota().name ?? true)'
+  '(!true) ?? 1; intrinsics.iota().name ?? !true; !(intrinsics.iota().name ?? true)'
 false
 false
 false

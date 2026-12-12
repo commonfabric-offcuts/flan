@@ -312,8 +312,8 @@ describe('the total order', () => {
 
   test('orders the `iota`s and objects a program makes by sequence number', () => {
     const own   = newVat();
-    const first = evaluate(own, 'iota()');
-    const next  = evaluate(own, 'iota()');
+    const first = evaluate(own, 'intrinsics.iota()');
+    const next  = evaluate(own, 'intrinsics.iota()');
     const built = evaluate(own, 'stdout.iota');
 
     expect(first.compare(next)).toBe(-1);

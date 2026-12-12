@@ -94,7 +94,7 @@ Every value has `.class`, one of the
 class.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[(1).class, "a".class, {}.class, #t@1(1).class, iota().class, stdout.class]'
+$ fvi --no-read --write-format=debug:compact '[(1).class, "a".class, {}.class, #t@1(1).class, intrinsics.iota().class, stdout.class]'
 [#object(Int),#object(String),#object(Record),#object(Pickle),#object(Iota),#object(OutputStream)]
 ```
 

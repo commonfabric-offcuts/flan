@@ -99,7 +99,7 @@ $ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@
 # number.
 #
 
-$ fvi --no-read --write-format=compact 'import { Breaker } from core:base; block k { => [iota().sequence, (breaker k).iota.sequence] }; iota().sequence; Breaker.iota.sequence'
+$ fvi --no-read --write-format=compact 'import { Breaker } from core:base; block k { => [intrinsics.iota().sequence, (breaker k).iota.sequence] }; intrinsics.iota().sequence; Breaker.iota.sequence'
 [1,0]
 2
 -12

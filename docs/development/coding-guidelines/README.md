@@ -225,9 +225,9 @@ finds nothing.
 * A function or method that makes a data value is named for the value, with
   the bare type noun: `pickle(tag, payload)`, not `newPickle()`, since two
   calls with the same arguments make equal values, nothing fresh. `new…` is
-  for operations that create identity (as `iota()` does). `…Of` is for
-  accessors, "the X of this" (`typeOf`), never for makers. `…From…` names
-  conversions (`fooFromBar()`), as in each language's own guidelines.
+  for operations that create identity (as `intrinsics.iota()` does). `…Of`
+  is for accessors, "the X of this" (`typeOf`), never for makers. `…From…`
+  names conversions (`fooFromBar()`), as in each language's own guidelines.
 * Whitespace is called "whitespace" in names, never "space"
   (`WhitespaceTokenizer`, `#whitespaceTokenizer`), since in `labs`, whose data
   model this project shares, a "space" is a concept of its own.

@@ -16,8 +16,6 @@
 #
 
 arrays.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"([], [hole]), intrinsics."infix :<:"([hole], [hole, hole]), intrinsics."infix :<:"([hole, hole], [hole * 3]), intrinsics."infix :<:"([hole * 3], [hole, 1]), intrinsics."infix :<:"([hole, 1], [[]]), intrinsics."infix :<:"([[]], [[], 1]), intrinsics."infix :<:"([[], 1], [[1]]), intrinsics."infix :<:"([[1]], [#0x[]]), intrinsics."infix :<:"([#0x[]], [1.5]), intrinsics."infix :<:"([1.5], [1]), intrinsics."infix :<:"([1], [1, hole]), intrinsics."infix :<:"([1, hole], [1, hole, 0]), intrinsics."infix :<:"([1, hole, 0], [1, 1]), intrinsics."infix :<:"([1, 1], [1, 1, 1]), intrinsics."infix :<:"([1, 1, 1], [1, 2]), intrinsics."infix :<:"([1, 2], [2]), intrinsics."infix :<:"([2], ["a"]), intrinsics."infix :<:"(["a"], [undefined])]
 [intrinsics."infix :<:"([hole], []), intrinsics."infix :<:"([hole, hole], [hole]), intrinsics."infix :<:"([hole * 3], [hole, hole]), intrinsics."infix :<:"([hole, 1], [hole * 3]), intrinsics."infix :<:"([[]], [hole, 1]), intrinsics."infix :<:"([[], 1], [[]]), intrinsics."infix :<:"([[1]], [[], 1]), intrinsics."infix :<:"([#0x[]], [[1]]), intrinsics."infix :<:"([1.5], [#0x[]]), intrinsics."infix :<:"([1], [1.5]), intrinsics."infix :<:"([1, hole], [1]), intrinsics."infix :<:"([1, hole, 0], [1, hole]), intrinsics."infix :<:"([1, 1], [1, hole, 0]), intrinsics."infix :<:"([1, 1, 1], [1, 1]), intrinsics."infix :<:"([1, 2], [1, 1, 1]), intrinsics."infix :<:"([2], [1, 2]), intrinsics."infix :<:"(["a"], [2]), intrinsics."infix :<:"([undefined], ["a"])]
 --
@@ -32,8 +30,6 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 #
 
 arraysEqual.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"([1, hole, 2], [1, hole, 2]), intrinsics."infix :<=:"([1, hole, 2], [1, hole, 2]), intrinsics."infix :>:"([1, hole, 2], [1, hole, 2]), intrinsics."infix :>=:"([1, hole, 2], [1, hole, 2])]
 [intrinsics."infix :<:"([hole * 2], [hole, hole]), intrinsics."infix :<=:"([hole * 2], [hole, hole]), intrinsics."infix :>:"([hole * 2], [hole, hole]), intrinsics."infix :>=:"([hole * 2], [hole, hole])]
 [intrinsics."infix :<:"([hole], [undefined]), intrinsics."infix :<=:"([hole], [undefined]), intrinsics."infix :>:"([hole], [undefined]), intrinsics."infix :>=:"([hole], [undefined])]
@@ -54,8 +50,6 @@ $ fvi --no-read --write-format=compact --load-from=arraysEqual.flan
 #
 
 arraysLong.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"([hole * 1000000000], [hole * 1000000001]), intrinsics."infix :<:"([hole * 1000000000, 1], [hole * 1000000000, 2]), intrinsics."infix :<:"([hole * 1000000000, 1], [hole * 999999999, 1])]
 [intrinsics."infix :<=:"([1, hole * 1000000000, 2], [1, hole * 1000000000, 2]), intrinsics."infix :>:"([1, hole * 1000000000, 2], [1, hole * 1000000000]), intrinsics."infix :<:"([1, hole * 1000000000], [1, hole * 5, 0])]
 --
@@ -73,8 +67,6 @@ $ fvi --no-read --write-format=compact --load-from=arraysLong.flan
 #
 
 records.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"({}, { a: 1 }), intrinsics."infix :<:"({ a: 1 }, { a: 1, b: 0 }), intrinsics."infix :<:"({ a: 1, b: 0 }, { a: 1, c: 0 }), intrinsics."infix :<:"({ a: 1, c: 0 }, { a: 2 }), intrinsics."infix :<:"({ a: 2 }, { a: 2, b: 0 }), intrinsics."infix :<:"({ a: 2, b: 0 }, { a: "x" }), intrinsics."infix :<:"({ a: "x" }, { ab: 0 }), intrinsics."infix :<:"({ ab: 0 }, { b: 0 }), intrinsics."infix :<:"({ b: 0 }, { b: 0, c: 0 }), intrinsics."infix :<:"({ b: 0, c: 0 }, { "\u{ffff}": 0 }), intrinsics."infix :<:"({ "\u{ffff}": 0 }, { "\u{1f600}": 0 })]
 [intrinsics."infix :<:"({ a: 1 }, {}), intrinsics."infix :<:"({ a: 1, b: 0 }, { a: 1 }), intrinsics."infix :<:"({ a: 1, c: 0 }, { a: 1, b: 0 }), intrinsics."infix :<:"({ a: 2 }, { a: 1, c: 0 }), intrinsics."infix :<:"({ a: 2, b: 0 }, { a: 2 }), intrinsics."infix :<:"({ a: "x" }, { a: 2, b: 0 }), intrinsics."infix :<:"({ ab: 0 }, { a: "x" }), intrinsics."infix :<:"({ b: 0 }, { ab: 0 }), intrinsics."infix :<:"({ b: 0, c: 0 }, { b: 0 }), intrinsics."infix :<:"({ "\u{ffff}": 0 }, { b: 0, c: 0 }), intrinsics."infix :<:"({ "\u{1f600}": 0 }, { "\u{ffff}": 0 })]
 --
@@ -89,8 +81,6 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 #
 
 recordsEqual.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :<=:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :>:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :>=:"({ a: 1, b: 2 }, { b: 2, a: 1 })]
 [intrinsics."infix :<:"({ b: 0 }, { a: 1, c: 1 }), intrinsics."infix :<=:"({ b: 0 }, { a: 1, c: 1 }), intrinsics."infix :>:"({ b: 0 }, { a: 1, c: 1 }), intrinsics."infix :>=:"({ b: 0 }, { a: 1, c: 1 })]
 [intrinsics."infix :<:"({ a: 1, c: 1 }, { b: 0 }), intrinsics."infix :<=:"({ a: 1, c: 1 }, { b: 0 }), intrinsics."infix :>:"({ a: 1, c: 1 }, { b: 0 }), intrinsics."infix :>=:"({ a: 1, c: 1 }, { b: 0 })]
@@ -109,8 +99,6 @@ $ fvi --no-read --write-format=compact --load-from=recordsEqual.flan
 #
 
 pickles.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(#A@1(9), #A@2(0)), intrinsics."infix :<:"(#A@2(0), #B@1([])), intrinsics."infix :<:"(#B@1([]), #B@1(1.0)), intrinsics."infix :<:"(#B@1(1.0), #B@1(1)), intrinsics."infix :<:"(#B@1(1), #B@1(2)), intrinsics."infix :<:"(#B@1(2), #B@1("a")), intrinsics."infix :<:"(#B@1("a"), #C@1(0))]
 [intrinsics."infix :<:"(#A@2(0), #A@1(9)), intrinsics."infix :<:"(#B@1([]), #A@2(0)), intrinsics."infix :<:"(#B@1(1.0), #B@1([])), intrinsics."infix :<:"(#B@1(1), #B@1(1.0)), intrinsics."infix :<:"(#B@1(2), #B@1(1)), intrinsics."infix :<:"(#B@1("a"), #B@1(2)), intrinsics."infix :<:"(#C@1(0), #B@1("a"))]
 --
@@ -126,8 +114,6 @@ $ fvi --no-read --write-format=compact --load-from=pickles.flan
 #
 
 nested.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"({ a: [1, { b: 2.0 }] }, { a: [1, { b: 2 }] }), intrinsics."infix :<:"([{ a: 1 }, 5], [{ a: 1 }, "5"]), intrinsics."infix :<:"(#T@1 { k: [hole, 1] }, #T@1 { k: [0] })]
 [intrinsics."infix :<:"([[1, 2], [3]], [[1, 2], [3, hole]]), intrinsics."infix :>:"({ a: #T@1(2) }, { a: #S@1(3) }), intrinsics."infix :>=:"([#quant[m: 1]], [#quant[m: 1.0]]), intrinsics."infix :<=:"({ a: [nan] }, { a: [nan] })]
 [intrinsics."infix :<:"([1, "a"], [1, 2]), intrinsics."infix :<:"([1, 2], [1, "a"]), intrinsics."infix :<:"([null], [undefined]), intrinsics."infix :<:"([[]], [{}]), intrinsics."infix :<:"({ a: [] }, { a: {} })]

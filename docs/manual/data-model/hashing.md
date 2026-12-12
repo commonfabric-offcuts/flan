@@ -135,8 +135,8 @@ one anywhere inside it, is a runtime error naming the object's type; [the
 `flan` algorithm](#the-flan-algorithm) hashes those.
 
 ```
-$ flan --eval '[1, { a: iota() }].hash(@fid1)'
-program:1:1-30: Cannot hash a value of type `iota` with `fid1`.
+$ flan --eval '[1, { a: intrinsics.iota() }].hash(@fid1)'
+program:1:1-41: Cannot hash a value of type `iota` with `fid1`.
 ```
 
 ### FVAL1 forms and the stream
@@ -242,7 +242,7 @@ program makes is `66 6c 61 6e 3a 80 01 00`; and that of an object whose
 `iota` has the sequence number `-1` is `66 6c 61 6e 3a 81 80 01 ff`.
 
 ```
-$ flan --eval 'iota().hash(@flan)'
+$ flan --eval 'intrinsics.iota().hash(@flan)'
 #base64[flan: eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
 ```
 

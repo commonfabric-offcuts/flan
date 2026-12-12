@@ -120,7 +120,10 @@ export class Vat {
     this.#exit              = (exit instanceof FabricBreaker) ? exit : null;
     this.#globalEnvironment =
       Environment.fromBindings(new Map(), this.#iotaFactory);
+    // Its own copy of the host's intrinsics, whose `iota()` makes this
+    // vat's `iota`s.
     this.#importSources     = imports.with(Vat.CAP_SOURCE, cap)
+      .withIntrinsics(imports.intrinsics.forVat(this.#iotaFactory))
       .withSysModules(new SysModules(this.#globalEnvironment));
 
     // This vat as crossing between vats knows it, with the fixed numbers of
@@ -129,7 +132,7 @@ export class Vat {
 
     side.vat = this;
 
-    for (const value of cap.values()) {
+    for (const value of [...cap.values(), this.#importSources.intrinsics]) {
       if (value instanceof FabricObject) {
         side.claim(value.iota);
       }
@@ -203,7 +206,7 @@ export class Vat {
 
   /**
    * Makes an `iota`, with the next sequence number of this vat and no name.
-   * This is what `iota()` does, evaluated in an environment of this vat.
+   * This is what `intrinsics.iota()` does, with this vat's intrinsics.
    *
    * @returns {FabricIota} The `iota`.
    */

@@ -441,17 +441,17 @@ program:1:1-20: Cannot use an expression which produces `void` as the receiver o
 --
 exit 1
 
-$ fvi --no-read '~iota().name'
+$ fvi --no-read '~intrinsics.iota().name'
 --
 stderr:
-program:1:1-12: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:1-23: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
-$ fvi --no-read '(!iota().name) ?? true'
+$ fvi --no-read '(!intrinsics.iota().name) ?? true'
 --
 stderr:
-program:1:2-13: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:2-24: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
@@ -508,10 +508,10 @@ $ fvi --no-read --write-format=compact \
 # alternative could never be used. In parentheses, either way, it is fine,
 # and so is the form after a `??`.
 #
-$ fvi --no-read '!iota().name ?? true'
+$ fvi --no-read '!intrinsics.iota().name ?? true'
 --
 stderr:
-program:1:14: Cannot mix `!` with `??` without parentheses.
+program:1:25: Cannot mix `!` with `??` without parentheses.
 --
 exit 2
 
@@ -543,14 +543,14 @@ program:1:8: Cannot mix `!` with `??` without parentheses.
 --
 exit 2
 
-$ fvi --no-read 'iota().name ?? !true ?? false'
+$ fvi --no-read 'intrinsics.iota().name ?? !true ?? false'
 --
 stderr:
-program:1:22: Cannot mix `!` with `??` without parentheses.
+program:1:33: Cannot mix `!` with `??` without parentheses.
 --
 exit 2
 
-$ fvi --no-read --write-format=compact '(!true) ?? 1; !(iota().name ?? true); iota().name ?? !true; iota().name ?? (!true) ?? 1; (true."op !"()) ?? 1; true."op !"() ?? 1'
+$ fvi --no-read --write-format=compact '(!true) ?? 1; !(intrinsics.iota().name ?? true); intrinsics.iota().name ?? !true; intrinsics.iota().name ?? (!true) ?? 1; (true."op !"()) ?? 1; true."op !"() ?? 1'
 false
 false
 false

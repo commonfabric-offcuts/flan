@@ -13,8 +13,6 @@
 #
 
 booleans.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(false, true)]
 [intrinsics."infix :<:"(true, false)]
 --
@@ -29,8 +27,6 @@ $ fvi --no-read --write-format=compact --load-from=booleans.flan
 #
 
 ints.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(-1180591620717411303424, -9007199254740993), intrinsics."infix :<:"(-9007199254740993, -5), intrinsics."infix :<:"(-5, -1), intrinsics."infix :<:"(-1, 0), intrinsics."infix :<:"(0, 1), intrinsics."infix :<:"(1, 2), intrinsics."infix :<:"(2, 10), intrinsics."infix :<:"(10, 9007199254740993), intrinsics."infix :<:"(9007199254740993, 1180591620717411303424)]
 [intrinsics."infix :<:"(-9007199254740993, -1180591620717411303424), intrinsics."infix :<:"(-5, -9007199254740993), intrinsics."infix :<:"(-1, -5), intrinsics."infix :<:"(0, -1), intrinsics."infix :<:"(1, 0), intrinsics."infix :<:"(2, 1), intrinsics."infix :<:"(10, 2), intrinsics."infix :<:"(9007199254740993, 10), intrinsics."infix :<:"(1180591620717411303424, 9007199254740993)]
 --
@@ -45,8 +41,6 @@ $ fvi --no-read --write-format=compact --load-from=ints.flan
 #
 
 floats.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(-infinity, -1e300), intrinsics."infix :<:"(-1e300, -1.5), intrinsics."infix :<:"(-1.5, -5e-324), intrinsics."infix :<:"(-5e-324, -0.0), intrinsics."infix :<:"(-0.0, 0.0), intrinsics."infix :<:"(0.0, 5e-324), intrinsics."infix :<:"(5e-324, 0.1), intrinsics."infix :<:"(0.1, 1.0), intrinsics."infix :<:"(1.0, 1e300), intrinsics."infix :<:"(1e300, infinity), intrinsics."infix :<:"(infinity, nan)]
 [intrinsics."infix :<:"(-1e300, -infinity), intrinsics."infix :<:"(-1.5, -1e300), intrinsics."infix :<:"(-5e-324, -1.5), intrinsics."infix :<:"(-0.0, -5e-324), intrinsics."infix :<:"(0.0, -0.0), intrinsics."infix :<:"(5e-324, 0.0), intrinsics."infix :<:"(0.1, 5e-324), intrinsics."infix :<:"(1.0, 0.1), intrinsics."infix :<:"(1e300, 1.0), intrinsics."infix :<:"(infinity, 1e300), intrinsics."infix :<:"(nan, infinity)]
 --
@@ -61,8 +55,6 @@ $ fvi --no-read --write-format=compact --load-from=floats.flan
 #
 
 floatsEqual.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(nan, nan), intrinsics."infix :<=:"(nan, nan), intrinsics."infix :>:"(nan, nan), intrinsics."infix :>=:"(nan, nan)]
 [intrinsics."infix :<:"(0.0, 0.0), intrinsics."infix :<=:"(0.0, 0.0), intrinsics."infix :>:"(0.0, 0.0), intrinsics."infix :>=:"(0.0, 0.0)]
 [intrinsics."infix :<:"(-0.0, 0.0), intrinsics."infix :<=:"(-0.0, 0.0), intrinsics."infix :>:"(-0.0, 0.0), intrinsics."infix :>=:"(-0.0, 0.0)]
@@ -90,8 +82,6 @@ $ fvi --no-read --write-format=compact --load-from=floatsEqual.flan
 #
 
 strings.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"("", "A"), intrinsics."infix :<:"("A", "a"), intrinsics."infix :<:"("a", "ab"), intrinsics."infix :<:"("ab", "abc"), intrinsics."infix :<:"("abc", "b"), intrinsics."infix :<:"("b", "\u{7f}"), intrinsics."infix :<:"("\u{7f}", "\u{e9}"), intrinsics."infix :<:"("\u{e9}", "\u{d800}"), intrinsics."infix :<:"("\u{d800}", "\u{d800}a"), intrinsics."infix :<:"("\u{d800}a", "\u{dbff}"), intrinsics."infix :<:"("\u{dbff}", "\u{dfff}"), intrinsics."infix :<:"("\u{dfff}", "\u{e000}"), intrinsics."infix :<:"("\u{e000}", "\u{ffff}"), intrinsics."infix :<:"("\u{ffff}", "\u{10000}"), intrinsics."infix :<:"("\u{10000}", "\u{1f600}"), intrinsics."infix :<:"("\u{1f600}", "\u{1f600}a"), intrinsics."infix :<:"("\u{1f600}a", "\u{10ffff}")]
 [intrinsics."infix :<:"("A", ""), intrinsics."infix :<:"("a", "A"), intrinsics."infix :<:"("ab", "a"), intrinsics."infix :<:"("abc", "ab"), intrinsics."infix :<:"("b", "abc"), intrinsics."infix :<:"("\u{7f}", "b"), intrinsics."infix :<:"("\u{e9}", "\u{7f}"), intrinsics."infix :<:"("\u{d800}", "\u{e9}"), intrinsics."infix :<:"("\u{d800}a", "\u{d800}"), intrinsics."infix :<:"("\u{dbff}", "\u{d800}a"), intrinsics."infix :<:"("\u{dfff}", "\u{dbff}"), intrinsics."infix :<:"("\u{e000}", "\u{dfff}"), intrinsics."infix :<:"("\u{ffff}", "\u{e000}"), intrinsics."infix :<:"("\u{10000}", "\u{ffff}"), intrinsics."infix :<:"("\u{1f600}", "\u{10000}"), intrinsics."infix :<:"("\u{1f600}a", "\u{1f600}"), intrinsics."infix :<:"("\u{10ffff}", "\u{1f600}a")]
 --
@@ -106,7 +96,7 @@ $ fvi --no-read --write-format=compact --load-from=strings.flan
 #
 
 stringsNotNormalized.flan:
-import { intrinsics } from core:intrinsics; [intrinsics."infix :<:"("e\u{301}", "\u{e9}"), intrinsics."infix :<:"("\u{e9}", "e\u{301}"), intrinsics."infix :<=:"("\u{e9}", "\u{e9}"), intrinsics."infix :<:"("a\u{1f600}", "a\u{ffff}"), intrinsics."infix :<:"("a\u{ffff}", "a\u{1f600}")]
+[intrinsics."infix :<:"("e\u{301}", "\u{e9}"), intrinsics."infix :<:"("\u{e9}", "e\u{301}"), intrinsics."infix :<=:"("\u{e9}", "\u{e9}"), intrinsics."infix :<:"("a\u{1f600}", "a\u{ffff}"), intrinsics."infix :<:"("a\u{ffff}", "a\u{1f600}")]
 --
 
 $ fvi --no-read --write-format=compact --load-from=stringsNotNormalized.flan
@@ -118,8 +108,6 @@ $ fvi --no-read --write-format=compact --load-from=stringsNotNormalized.flan
 #
 
 symbols.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(@A, @a), intrinsics."infix :<:"(@a, @ab), intrinsics."infix :<:"(@ab, @b), intrinsics."infix :<:"(@b, @"\u{ffff}"), intrinsics."infix :<:"(@"\u{ffff}", @"\u{1f600}")]
 [intrinsics."infix :<:"(@a, @A), intrinsics."infix :<:"(@ab, @a), intrinsics."infix :<:"(@b, @ab), intrinsics."infix :<:"(@"\u{ffff}", @b), intrinsics."infix :<:"(@"\u{1f600}", @"\u{ffff}")]
 --
@@ -135,8 +123,6 @@ $ fvi --no-read --write-format=compact --load-from=symbols.flan
 #
 
 blobs.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(#0x[], #0x[00]), intrinsics."infix :<:"(#0x[00], #0x[0000]), intrinsics."infix :<:"(#0x[0000], #0x[0001]), intrinsics."infix :<:"(#0x[0001], #0x[01]), intrinsics."infix :<:"(#0x[01], #0x[7f]), intrinsics."infix :<:"(#0x[7f], #0x[80]), intrinsics."infix :<:"(#0x[80], #0x[ff]), intrinsics."infix :<:"(#0x[ff], #0x[ff00])]
 [intrinsics."infix :<:"(#0x[00], #0x[]), intrinsics."infix :<:"(#0x[0000], #0x[00]), intrinsics."infix :<:"(#0x[0001], #0x[0000]), intrinsics."infix :<:"(#0x[01], #0x[0001]), intrinsics."infix :<:"(#0x[7f], #0x[01]), intrinsics."infix :<:"(#0x[80], #0x[7f]), intrinsics."infix :<:"(#0x[ff], #0x[80]), intrinsics."infix :<:"(#0x[ff00], #0x[ff])]
 --
@@ -151,8 +137,6 @@ $ fvi --no-read --write-format=compact --load-from=blobs.flan
 #
 
 hashes.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(#0x[a: ff], #0x[b: 00]), intrinsics."infix :<:"(#0x[b: 00], #0x[b: 0000]), intrinsics."infix :<:"(#0x[b: 0000], #0x[b: 01]), intrinsics."infix :<:"(#0x[b: 01], #0x[c: 00])]
 [intrinsics."infix :<:"(#0x[b: 00], #0x[a: ff]), intrinsics."infix :<:"(#0x[b: 0000], #0x[b: 00]), intrinsics."infix :<:"(#0x[b: 01], #0x[b: 0000]), intrinsics."infix :<:"(#0x[c: 00], #0x[b: 01])]
 --
@@ -168,8 +152,6 @@ $ fvi --no-read --write-format=compact --load-from=hashes.flan
 #
 
 quants.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(#quant[a: 5.0], #quant[a: nan]), intrinsics."infix :<:"(#quant[a: nan], #quant[a: -1]), intrinsics."infix :<:"(#quant[a: -1], #quant[a: 5]), intrinsics."infix :<:"(#quant[a: 5], #quant[ab: 0]), intrinsics."infix :<:"(#quant[ab: 0], #quant[b: -infinity]), intrinsics."infix :<:"(#quant[b: -infinity], #quant[b: 0])]
 [intrinsics."infix :<:"(#quant[a: nan], #quant[a: 5.0]), intrinsics."infix :<:"(#quant[a: -1], #quant[a: nan]), intrinsics."infix :<:"(#quant[a: 5], #quant[a: -1]), intrinsics."infix :<:"(#quant[ab: 0], #quant[a: 5]), intrinsics."infix :<:"(#quant[b: -infinity], #quant[ab: 0]), intrinsics."infix :<:"(#quant[b: 0], #quant[b: -infinity])]
 --
@@ -184,8 +166,6 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 #
 
 ones.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<:"(null, null), intrinsics."infix :<=:"(null, null), intrinsics."infix :>:"(null, null), intrinsics."infix :>=:"(null, null)]
 [intrinsics."infix :<:"(undefined, undefined), intrinsics."infix :<=:"(undefined, undefined), intrinsics."infix :>:"(undefined, undefined), intrinsics."infix :>=:"(undefined, undefined)]
 --

@@ -31,7 +31,7 @@ $ fvi --write-format=compact --read-from=ints.fval 'it; stdout.printStr("-\n"); 
 # assignments emit nothing either, and are in scope for what follows.
 #
 
-$ fvi --write-format=compact --read-from=ints.fval 'const a = it + 1; let b = a; b = b * 2; fn f() => b; iota().name; f()'
+$ fvi --write-format=compact --read-from=ints.fval 'const a = it + 1; let b = a; b = b * 2; fn f() => b; intrinsics.iota().name; f()'
 4
 6
 --

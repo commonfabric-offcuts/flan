@@ -123,10 +123,10 @@ An [identity-bearing object](./README.md#identity-bearing-objects) is equal
 only to itself:
 
 ```
-$ flan --eval 'const mine = iota()
+$ flan --eval 'const mine = intrinsics.iota()
 => [
   mine :==: mine,
-  mine :==: iota(),
+  mine :==: intrinsics.iota(),
   stdout :==: stdout,
   stdout :==: stderr
 ]'
@@ -293,8 +293,8 @@ ordered by sequence number, an object by that of its `iota`. Those made by a
 program count up from `0`, and the built-in ones have negative numbers:
 
 ```
-$ fvi --no-read --write-format=compact 'const one = iota()
-const two = iota()
+$ fvi --no-read --write-format=compact 'const one = intrinsics.iota()
+const two = intrinsics.iota()
 [one :<: two, two :<: one, stdout.iota :<: one]'
 [true,false,true]
 ```
@@ -553,10 +553,10 @@ only to itself, and is ordered by its sequence number, an object by that of
 its `iota`, whatever its class:
 
 ```
-$ flan --eval 'const mine = iota()
+$ flan --eval 'const mine = intrinsics.iota()
 => [
   mine == mine,
-  mine == iota(),
+  mine == intrinsics.iota(),
   stdout == stdout,
   stdout == stderr,
   stderr < stdout,
@@ -617,8 +617,8 @@ An operand which produces `void` is a runtime error, as is a direct call
 of one of the methods with any number of arguments but two:
 
 ```
-$ flan --eval '1 :!=: iota().name'
-program:1:8-18: Cannot use an expression which produces `void` as a method argument.
+$ flan --eval '1 :!=: intrinsics.iota().name'
+program:1:8-29: Cannot use an expression which produces `void` as a method argument.
 
 $ flan --eval 'intrinsics."infix :==:"(1)'
 program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.

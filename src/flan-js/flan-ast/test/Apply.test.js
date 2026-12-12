@@ -173,13 +173,13 @@ describe('Apply', () => {
     test('requiring the arguments to produce a value', () => {
       // Built directly: a parsed spread's `void` operand is first an
       // argument of its conversion, `infix as`.
-      const name = FlanParser.parseExpression('iota().name');
+      const name = FlanParser.parseExpression('intrinsics.iota().name');
 
       expect(run(Apply.of(FlanParser.parseExpression('fn f() => 1'), 'op ()', name)))
         .toThrow('Cannot use an expression which produces `void` as the arguments of a call.');
       expect(run(Apply.of(Literal.of(new FabricArray([])), 'f', name)))
         .toThrow('Cannot use an expression which produces `void` as the arguments of a method call.');
-      expect(run(FlanParser.parseExpression('[1].hash(...iota().name)')))
+      expect(run(FlanParser.parseExpression('[1].hash(...intrinsics.iota().name)')))
         .toThrow('Cannot use an expression which produces `void` as a method argument.');
     });
   });
