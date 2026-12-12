@@ -66,7 +66,7 @@ export class ProblemDocs {
     const base = {};
 
     for (const { name: field, kind } of fields) {
-      if (kind === 'symbols') {
+      if ((kind === 'symbols') || (kind === 'strings')) {
         base[field] = [meta(field)];
       } else if (kind === 'boolean') {
         base[field] = false;
@@ -78,7 +78,7 @@ export class ProblemDocs {
     const forms  = ProblemDocs.#DOCS.get(name)?.forms ?? [{}];
     const result = [];
     const metaRx = new RegExp(
-      `${ProblemDocs.#META_START}([A-Za-z]+)${ProblemDocs.#META_END}`, 'gi');
+      `${ProblemDocs.#META_START}([A-Za-z0-9]+)${ProblemDocs.#META_END}`, 'gi');
 
     // A message may change a placeholder's case (a format's name is written
     // in capitals), so it is matched to its field without regard to case.
@@ -306,6 +306,63 @@ export class ProblemDocs {
           + 'options are of (see [the problems of options and '
           + 'I/O](#the-problems-of-options-and-io)).',
         forms: [{ subject: 'print' }]
+      }],
+
+      ['CommandOptionNeedsValue', {
+        doc:
+          'A command-line option which takes a value, given none, or given '
+          + 'an empty one which it does not take (see '
+          + '[`sys:options`](../runtime/options.md#problems)). _option_ is '
+          + 'the option as the argument spells it; _needs_ is what it '
+          + 'takes, as its description words it (`a path`).'
+      }],
+
+      ['CommandOptionNotAChoice', {
+        doc:
+          'A command-line option given a value which is not one of its '
+          + '_choices_ (see [`sys:options`](../runtime/options.md#problems)). '
+          + '_value_ is the value given.',
+        forms: [
+          { choices: ['ZQchoiceQZ'] },
+          { choices: ['ZQchoice1QZ', 'ZQchoice2QZ'] },
+          { choices: ['ZQchoice1QZ', 'ZQchoice2QZ', 'ZQchoice3QZ'] }
+        ]
+      }],
+
+      ['CommandOptionRepeated', {
+        doc:
+          'A command-line option given more than once, which its '
+          + 'description does not allow (see '
+          + '[`sys:options`](../runtime/options.md#problems)).'
+      }],
+
+      ['CommandOptionTakesNoValue', {
+        doc:
+          'A command-line option which takes no value, given one; or one '
+          + 'whose value is optional, given a value which is not one of its '
+          + '_choices_ (see [`sys:options`](../runtime/options.md#problems)).',
+        forms: [
+          { choices: null },
+          { choices: ['ZQchoiceQZ'] },
+          { choices: ['ZQchoice1QZ', 'ZQchoice2QZ'] }
+        ]
+      }],
+
+      ['CommandOptionUnknown', {
+        doc:
+          'A command-line option word which names no option (see '
+          + '[`sys:options`](../runtime/options.md#problems)). _arg_ is the '
+          + 'word, value and all (`--bogus=1`), or, in a cluster of short '
+          + 'options, the one unknown (`-x`).'
+      }],
+
+      ['CommandOptionsConflict', {
+        doc:
+          'Two command-line options given together which the description '
+          + 'says conflict (see '
+          + '[`sys:options`](../runtime/options.md#problems)), each named '
+          + 'by its long name (`--write-to`), or its short name if it has '
+          + 'no long one.'
       }],
 
       ['ComparedTooDeep', {

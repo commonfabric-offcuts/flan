@@ -1,0 +1,165 @@
+#
+# `sys:options`' `parse()`: a description which is not as the manual's
+# `runtime/options.md` gives it, or arguments which are not an array of
+# strings, are a wrong argument to `parse()`, an error of the program
+# rather than of its user, located at the call. `check.flan` calls
+# `parse()` with the description its argument holds, as FVAL1, and no
+# arguments, and writes the result, or the error's message.
+#
+
+check.flan:
+import { args, stdout } from cap:
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+import { parse } from sys:options
+
+const result = try {
+  => parse(fval1.parse(args[0]), [])
+} catch (e) {
+  => messageOf(e)
+}
+
+fval1.write(stdout, result, layout: @compact)
+--
+
+#
+# A description which is as it must be: an option with each key.
+#
+
+$ flan check.flan '{ conflicts: [[@a, @b]], options: { a: { choices: ["x"], empty: true, long: "a", optional: true, repeat: @all, short: "a", stops: true, takes: "x" }, b: { short: "b" } } }'
+{args:[],options:{}}
+--
+
+#
+# The description itself.
+#
+
+$ flan check.flan '1'
+"Argument 1 of `parse()` must be an options description: The description must be of type `record`."
+--
+
+$ flan check.flan '{}'
+"Argument 1 of `parse()` must be an options description: The description has no `options`."
+--
+
+$ flan check.flan '{ options: {}, extra: 1 }'
+"Argument 1 of `parse()` must be an options description: The description has an unknown key, `extra`."
+--
+
+$ flan check.flan '{ options: [] }'
+"Argument 1 of `parse()` must be an options description: The description's `options` must be of type `record`."
+--
+
+#
+# An option's description.
+#
+
+$ flan check.flan '{ options: { a: "a" } }'
+"Argument 1 of `parse()` must be an options description: Option `a` must be of type `record`."
+--
+
+$ flan check.flan '{ options: { a: {} } }'
+"Argument 1 of `parse()` must be an options description: Option `a` has no `long` or `short`."
+--
+
+$ flan check.flan '{ options: { a: { long: "a", size: 1 } } }'
+"Argument 1 of `parse()` must be an options description: Option `a` has an unknown key, `size`."
+--
+
+$ flan check.flan '{ options: { a: { long: @a } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `long` must be of type `string`."
+--
+
+$ flan check.flan '{ options: { a: { long: "" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `long` is not a name."
+--
+
+$ flan check.flan '{ options: { a: { long: "-a" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `long` is not a name."
+--
+
+$ flan check.flan '{ options: { a: { long: "a=b" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `long` is not a name."
+--
+
+$ flan check.flan '{ options: { a: { short: "ab" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `short` is not one character."
+--
+
+$ flan check.flan '{ options: { a: { short: "-" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `short` is not one character."
+--
+
+$ flan check.flan '{ options: { a: { long: "a", takes: 1 } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `takes` must be of type `string`."
+--
+
+$ flan check.flan '{ options: { a: { long: "a", optional: true } } }'
+"Argument 1 of `parse()` must be an options description: Option `a` has `optional` but no `takes`."
+--
+
+$ flan check.flan '{ options: { a: { empty: 1, long: "a", takes: "x" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `empty` must be of type `boolean`."
+--
+
+$ flan check.flan '{ options: { a: { long: "a", stops: 1 } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `stops` must be of type `boolean`."
+--
+
+$ flan check.flan '{ options: { a: { choices: ["x"], long: "a" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a` has `choices` but no `takes`."
+--
+
+$ flan check.flan '{ options: { a: { choices: [], long: "a", takes: "x" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `choices` is empty."
+--
+
+$ flan check.flan '{ options: { a: { choices: [@x], long: "a", takes: "x" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `choices` are not all strings."
+--
+
+$ flan check.flan '{ options: { a: { long: "a", repeat: @twice } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `repeat` must be `@all`, `@error`, or `@last`."
+--
+
+#
+# The options together.
+#
+
+$ flan check.flan '{ options: { a: { long: "x" }, b: { long: "x" } } }'
+"Argument 1 of `parse()` must be an options description: Two options have the `long` `x`."
+--
+
+$ flan check.flan '{ options: { a: { short: "x" }, b: { short: "x" } } }'
+"Argument 1 of `parse()` must be an options description: Two options have the `short` `x`."
+--
+
+$ flan check.flan '{ conflicts: [[@a]], options: { a: { long: "a" } } }'
+"Argument 1 of `parse()` must be an options description: Not a pair of option keys: [@a]."
+--
+
+$ flan check.flan '{ conflicts: [[@a, @b]], options: { a: { long: "a" } } }'
+"Argument 1 of `parse()` must be an options description: Not a pair of option keys: [@a,@b]."
+--
+
+$ flan check.flan '{ conflicts: @a, options: {} }'
+"Argument 1 of `parse()` must be an options description: The description's `conflicts` must be of type `array`."
+--
+
+#
+# The arguments, located at the call when uncaught.
+#
+
+$ flan --eval 'import { parse } from sys:options; parse({ options: {} }, ["a", 1])'
+--
+stderr:
+program:1:36-67: Argument 2 of `parse()` must be an array of strings: Not every element is a `string`.
+--
+exit 1
+
+$ flan --eval 'import { parse } from sys:options; parse({ options: {} }, "a")'
+--
+stderr:
+program:1:36-62: Argument 2 of `parse()` must be a value of type `array`; got `string`.
+--
+exit 1

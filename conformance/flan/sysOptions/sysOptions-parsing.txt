@@ -1,0 +1,133 @@
+#
+# `sys:options`' `parse()`: a command's arguments parsed against a
+# description of its options, in the POSIX utility syntax with GNU long
+# options, values attached only (see the manual's `runtime/options.md`).
+# `parse.flan` parses its own arguments (those after its path, which `flan`
+# passes on as they are, options and all) against a description with each
+# kind of option, and writes the result, or the error's problem and message.
+#
+
+parse.flan:
+import { args, stdout } from cap:
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+import { parse } from sys:options
+
+const description = {
+  options: {
+    all:     { short: "a" },
+    debug:   { long: "debug", optional: true, takes: "a topic" },
+    empty:   { empty: true, long: "empty", takes: "a value" },
+    input:   { long: "input", repeat: @all, short: "i", takes: "a path" },
+    mode:    {
+      choices: ["on", "off"],
+      long:    "mode",
+      short:   "m",
+      takes:   "a mode"
+    },
+    out:     { long: "out", short: "o", takes: "a path" },
+    quiet:   { long: "quiet", repeat: @last, short: "q" },
+    verbose: { long: "verbose", repeat: @all, short: "v" }
+  }
+}
+
+const result = try {
+  => parse(description, args)
+} catch (e) {
+  => [e.problem, messageOf(e)]
+}
+
+fval1.write(stdout, result, layout: @compact)
+--
+
+#
+# No arguments: no options, and no positional arguments.
+#
+
+$ flan parse.flan
+{args:[],options:{}}
+--
+
+#
+# Long options: a flag is `true`; a value follows the first `=`, which may
+# be empty only where the option takes an empty value, and may hold `=`.
+#
+
+$ flan parse.flan --quiet --out=a=b --empty=
+{args:[],options:{empty:"",out:"a=b",quiet:true}}
+--
+
+#
+# Short options: a cluster of flags, and a value attached to its option,
+# the rest of the word.
+#
+
+$ flan parse.flan -aq -oout.txt -iqa
+{args:[],options:{all:true,input:["qa"],out:"out.txt",quiet:true}}
+--
+
+$ flan parse.flan -qaifile
+{args:[],options:{all:true,input:["file"],quiet:true}}
+--
+
+#
+# The options end at the first word which is not an option word, `-`
+# included; every word after it is positional, even one which looks like
+# an option.
+#
+
+$ flan parse.flan -q file.txt --out=x -a
+{args:["file.txt","--out=x","-a"],options:{quiet:true}}
+--
+
+$ flan parse.flan -q - -a
+{args:["-","-a"],options:{quiet:true}}
+--
+
+#
+# `--` ends the options too, and is not itself an argument.
+#
+
+$ flan parse.flan -q -- -a -- x
+{args:["-a","--","x"],options:{quiet:true}}
+--
+
+#
+# A value is only ever attached: a word after an option is not its value.
+#
+
+$ flan parse.flan --debug x
+{args:["x"],options:{debug:true}}
+--
+
+#
+# `repeat`: `@all` keeps every value (a flag's count), `@last` the last.
+#
+
+$ flan parse.flan -vv --verbose -v --input=a -ib --input=c -q --quiet
+{args:[],options:{input:["a","b","c"],quiet:true,verbose:4}}
+--
+
+#
+# `optional`: the value may be left off, and is then `true`.
+#
+
+$ flan parse.flan --debug=parser
+{args:[],options:{debug:"parser"}}
+--
+
+$ flan parse.flan --debug
+{args:[],options:{debug:true}}
+--
+
+#
+# `choices`: the values an option takes.
+#
+
+$ flan parse.flan --mode=on
+{args:[],options:{mode:"on"}}
+--
+
+$ flan parse.flan -moff
+{args:[],options:{mode:"off"}}
+--

@@ -1,0 +1,214 @@
+#
+# `sys:options`' `parse()`: the problems of arguments which are not as
+# described, each an error whose message is the one `fvi` and `flan` print
+# for the same mistake (see the manual's `runtime/options.md`). `parse.flan`
+# parses its own arguments against a description of some of `fvi`'s and
+# `flan`'s options (and some short ones, which they have none of), and
+# writes the result, or the error's problem and message.
+#
+
+parse.flan:
+import { args, stdout } from cap:
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+import { parse } from sys:options
+
+const description = {
+  conflicts: [[@readFrom, @noRead], [@writeTo, @appendTo], [@all, @out]],
+  options:   {
+    all:       { short: "a" },
+    appendTo:  { long: "append-to", takes: "a path" },
+    debugAst:  {
+      choices:  ["docs"],
+      long:     "debug-ast",
+      optional: true,
+      takes:    "docs"
+    },
+    eval:      { long: "eval" },
+    incr:      {
+      choices: ["on", "off", "auto"],
+      long:    "incremental-writes",
+      takes:   "a mode"
+    },
+    level:     {
+      choices:  ["low", "high"],
+      long:     "level",
+      optional: true,
+      takes:    "a level"
+    },
+    noRead:    { long: "no-read", repeat: @last },
+    out:       { short: "o", takes: "a path" },
+    readFrom:  { long: "read-from", repeat: @all, takes: "a path" },
+    readValue: {
+      empty:  true,
+      long:   "read-value",
+      repeat: @all,
+      takes:  "a value"
+    },
+    tty:       { long: "tty", takes: "a record" },
+    writeTo:   { long: "write-to", takes: "a path" }
+  }
+}
+
+const result = try {
+  => parse(description, args)
+} catch (e) {
+  => [e.problem, messageOf(e)]
+}
+
+fval1.write(stdout, result, layout: @compact)
+--
+
+#
+# `CommandOptionUnknown`: a word naming no option, value and all; in a
+# cluster, the unknown short option. A name is matched exactly: no
+# abbreviation, and no other case.
+#
+
+$ flan parse.flan --bogus
+[#core.problem.CommandOptionUnknown@1{arg:"--bogus"},"Unknown option: --bogus"]
+--
+
+$ flan parse.flan --bogus=1
+[#core.problem.CommandOptionUnknown@1{arg:"--bogus=1"},"Unknown option: --bogus=1"]
+--
+
+$ flan parse.flan --write
+[#core.problem.CommandOptionUnknown@1{arg:"--write"},"Unknown option: --write"]
+--
+
+$ flan parse.flan --Write-to=x
+[#core.problem.CommandOptionUnknown@1{arg:"--Write-to=x"},"Unknown option: --Write-to=x"]
+--
+
+$ flan parse.flan -ax
+[#core.problem.CommandOptionUnknown@1{arg:"-x"},"Unknown option: -x"]
+--
+
+#
+# A word beginning with one `-` is an option word, a negative number
+# included; `---x` is the long option `-x`.
+#
+
+$ flan parse.flan -1
+[#core.problem.CommandOptionUnknown@1{arg:"-1"},"Unknown option: -1"]
+--
+
+$ flan parse.flan ---x
+[#core.problem.CommandOptionUnknown@1{arg:"---x"},"Unknown option: ---x"]
+--
+
+#
+# `CommandOptionNeedsValue`: no value, or an empty one which the option
+# does not take. A value is only ever attached, so a word after the option
+# is not its value.
+#
+
+$ flan parse.flan --write-to
+[#core.problem.CommandOptionNeedsValue@1{needs:"a path",option:"--write-to"},"`--write-to` needs a path."]
+--
+
+$ flan parse.flan --write-to=
+[#core.problem.CommandOptionNeedsValue@1{needs:"a path",option:"--write-to"},"`--write-to` needs a path."]
+--
+
+$ flan parse.flan --tty --read-value=1
+[#core.problem.CommandOptionNeedsValue@1{needs:"a record",option:"--tty"},"`--tty` needs a record."]
+--
+
+$ flan parse.flan -ao
+[#core.problem.CommandOptionNeedsValue@1{needs:"a path",option:"-o"},"`-o` needs a path."]
+--
+
+$ flan parse.flan --read-value=
+{args:[],options:{readValue:[""]}}
+--
+
+#
+# `CommandOptionTakesNoValue`: a value given to a flag, or one not among the
+# choices of an option whose value is optional.
+#
+
+$ flan parse.flan --eval=1
+[#core.problem.CommandOptionTakesNoValue@1{option:"--eval"},"`--eval` takes no value."]
+--
+
+$ flan parse.flan --no-read=
+[#core.problem.CommandOptionTakesNoValue@1{option:"--no-read"},"`--no-read` takes no value."]
+--
+
+$ flan parse.flan --debug-ast=1
+[#core.problem.CommandOptionTakesNoValue@1{choices:["docs"],option:"--debug-ast"},"`--debug-ast` takes no value, or `docs`."]
+--
+
+$ flan parse.flan --level=mid
+[#core.problem.CommandOptionTakesNoValue@1{choices:["low","high"],option:"--level"},"`--level` takes no value, `low`, or `high`."]
+--
+
+$ flan parse.flan --debug-ast --debug-ast=docs --level --level=low
+[#core.problem.CommandOptionRepeated@1{option:"--debug-ast"},"Cannot repeat `--debug-ast`."]
+--
+
+$ flan parse.flan --debug-ast --level=low
+{args:[],options:{debugAst:true,level:"low"}}
+--
+
+#
+# `CommandOptionNotAChoice`: a value not among the choices of an option
+# which needs one.
+#
+
+$ flan parse.flan --incremental-writes=bogus
+[#core.problem.CommandOptionNotAChoice@1{choices:["on","off","auto"],option:"--incremental-writes",value:"bogus"},"`--incremental-writes` takes `on`, `off`, or `auto`."]
+--
+
+#
+# `CommandOptionRepeated`: an option given again, which may not be.
+#
+
+$ flan parse.flan --tty=none --tty=none
+[#core.problem.CommandOptionRepeated@1{option:"--tty"},"Cannot repeat `--tty`."]
+--
+
+$ flan parse.flan -oa -ob
+[#core.problem.CommandOptionRepeated@1{option:"-o"},"Cannot repeat `-o`."]
+--
+
+#
+# `CommandOptionsConflict`: both options of a pair in `conflicts`, named in
+# the pair's order (by their long names, or short ones if they have none),
+# once every argument is read, the pairs in their order.
+#
+
+$ flan parse.flan --append-to=b --write-to=a
+[#core.problem.CommandOptionsConflict@1{option1:"--write-to",option2:"--append-to"},"Cannot combine `--write-to` with `--append-to`."]
+--
+
+$ flan parse.flan --write-to=a --append-to=b --no-read --read-from=x
+[#core.problem.CommandOptionsConflict@1{option1:"--read-from",option2:"--no-read"},"Cannot combine `--read-from` with `--no-read`."]
+--
+
+$ flan parse.flan -oa -a
+[#core.problem.CommandOptionsConflict@1{option1:"-a",option2:"-o"},"Cannot combine `-a` with `-o`."]
+--
+
+#
+# The first problem in argument order is the one thrown, and a conflict
+# only once every argument is read.
+#
+
+$ flan parse.flan --write-to=a --append-to=b --bogus --eval=1
+[#core.problem.CommandOptionUnknown@1{arg:"--bogus"},"Unknown option: --bogus"]
+--
+
+#
+# Uncaught, the error is located at the call of `parse()`, as a built-in
+# function's is, not in `sys:options`.
+#
+
+$ flan --eval 'import { parse } from sys:options; parse({ options: { out: { long: "out", takes: "a path" } } }, ["--out"])'
+--
+stderr:
+program:1:36-107: `--out` needs a path.
+--
+exit 1

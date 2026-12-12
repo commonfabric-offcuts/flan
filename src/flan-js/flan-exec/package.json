@@ -9,7 +9,8 @@
   },
   "imports": {
     "#x/*": "./export/*.js",
-    "#p/*": "./private/*.js"
+    "#p/*": "./private/*.js",
+    "#generated/*": "./generated/*.js"
   },
 
   "dependencies": {

@@ -1156,6 +1156,73 @@ Problem: `core.problem.ColorUnknown@1 { subject :: Symbol, name :: Symbol }`.
 An option naming a color which names none. _subject_ is what the options are of
 (see [the problems of options and I/O](#the-problems-of-options-and-io)).
 
+#### CommandOptionNeedsValue
+
+Problem: `core.problem.CommandOptionNeedsValue@1 { option :: String,
+needs :: String }`.
+
+* `` `<option>` needs <needs>. ``
+
+A command-line option which takes a value, given none, or given an empty one
+which it does not take (see [`sys:options`](../runtime/options.md#problems)).
+_option_ is the option as the argument spells it; _needs_ is what it takes, as
+its description words it (`a path`).
+
+#### CommandOptionNotAChoice
+
+Problem: `core.problem.CommandOptionNotAChoice@1 { option :: String,
+value :: String, choices :: [...String] }`.
+
+* `` `<option>` takes `<choice>`. ``
+* `` `<option>` takes `<choice1>` or `<choice2>`. ``
+* `` `<option>` takes `<choice1>`, `<choice2>`, or `<choice3>`. ``
+
+A command-line option given a value which is not one of its _choices_ (see
+[`sys:options`](../runtime/options.md#problems)). _value_ is the value given.
+
+#### CommandOptionRepeated
+
+Problem: `core.problem.CommandOptionRepeated@1 { option :: String }`.
+
+* ``Cannot repeat `<option>`.``
+
+A command-line option given more than once, which its description does not allow
+(see [`sys:options`](../runtime/options.md#problems)).
+
+#### CommandOptionTakesNoValue
+
+Problem: `core.problem.CommandOptionTakesNoValue@1 { option :: String,
+choices? :: [...String] }`.
+
+* `` `<option>` takes no value. ``
+* `` `<option>` takes no value, or `<choice>`. ``
+* `` `<option>` takes no value, `<choice1>`, or `<choice2>`. ``
+
+A command-line option which takes no value, given one; or one whose value is
+optional, given a value which is not one of its _choices_ (see
+[`sys:options`](../runtime/options.md#problems)).
+
+#### CommandOptionUnknown
+
+Problem: `core.problem.CommandOptionUnknown@1 { arg :: String }`.
+
+* `Unknown option: <arg>`
+
+A command-line option word which names no option (see
+[`sys:options`](../runtime/options.md#problems)). _arg_ is the word, value and
+all (`--bogus=1`), or, in a cluster of short options, the one unknown (`-x`).
+
+#### CommandOptionsConflict
+
+Problem: `core.problem.CommandOptionsConflict@1 { option1 :: String,
+option2 :: String }`.
+
+* ``Cannot combine `<option1>` with `<option2>`.``
+
+Two command-line options given together which the description says conflict (see
+[`sys:options`](../runtime/options.md#problems)), each named by its long name
+(`--write-to`), or its short name if it has no long one.
+
 #### ComparedTooDeep
 
 Problem: `core.problem.ComparedTooDeep@1 { max :: Int }`.

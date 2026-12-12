@@ -368,9 +368,12 @@ needed, and only then does the host ask (once); `colorModeOf()` then takes
 the answer, if any, as the fact `background`. Making the palette from the
 depth and the mode is still JS.
 
-The format, and the loading below, are interim: a module may now `import`
-from `core:`, but its own exports are not yet what an `import` binds (no
-scheme serves the modules yet); when one does, their form may change (an
+Those modules are internal. The modules in `src/flan-system/sys/` are
+public: each is the import source <code>sys:<i>name</i></code> (the manual's
+"`sys:`" in `runtime/imports.md`), its record what an `import` binds. The
+first is `sys:options`, the parsing of a command's arguments against a
+description of its options, for programs and, later, for `fvi`'s and
+`flan`'s own command lines. The format is interim: its form may change (an
 `export` syntax, say), and only how a module is loaded is meant to.
 
 In JS:
@@ -393,6 +396,20 @@ In JS:
   vat, which has no capabilities. Its result must be a record of functions.
   What a module makes stays in that vat: the tools call its functions and
   convert what they give back, and nothing of it reaches a program's vat.
+* **`sys:` modules.** `scripts/dev-build` writes the text of the modules
+  in `sys/` into the built `@this/flan-exec` instead, as
+  `generated/sys-sources.js` (the same generator), since the vats which
+  serve them are there. `SysModules` (private to `@this/flan-exec`) parses,
+  checks, and prepares a module once per process, as `SystemFlan` does, with
+  the path `sys:<name>` in its spans; and evaluates it once per vat, in the
+  vat's global environment, so that its functions are the vat's own. A
+  `Vat` adds its `SysModules` to its import resolution
+  (`ImportSources.withSysModules()`), which serves
+  <code>sys:<i>name</i></code> from it; a resolution outside a vat has no
+  `sys:` sources, and a module may not import from them. A module's errors
+  meant for its caller (`sys:options`' usage problems) leave out its own
+  frames from the error's stack, so that, as a built-in function's, they
+  are located at the call.
 * **Calling.** `SystemFlan.call(module, function, args, keywords)` converts
   plain JS values to Fabric values and back: a boolean, an integer, a
   string, a registered JS symbol (`Symbol.for('auto')` for `@auto`), and a
@@ -401,11 +418,13 @@ In JS:
   fails to load, or a function of one which fails, is a bug:
   `FlanInternalError.systemFlan()`.
 
-The conformance suite runs the modules' functions directly through each
-implementation's `flan` (`conformance/flan/systemFlan/`): the harness puts a
-copy of `src/flan-system/` in each case's working directory, and a case wraps
-a module's text in a function and calls it, so the same cases judge every
-implementation's evaluation of the same source.
+The conformance suite runs the internal modules' functions directly through
+each implementation's `flan` (`conformance/flan/systemFlan/`): the harness
+puts a copy of `src/flan-system/` in each case's working directory, and a
+case wraps a module's text in a function and calls it, so the same cases
+judge every implementation's evaluation of the same source. A `sys:`
+module's cases (`conformance/flan/sysOptions/`) import it, as a program
+does.
 
 ## Hashing
 

@@ -15,11 +15,13 @@ the [`Program`](../flan/ast.md#program) node's). A source, or a name, which the
 context does not have is an error when the program is prepared, before
 anything is evaluated (see [Errors](#errors)).
 
-There are two schemes:
+There are three schemes:
 
 * **`core:`**, the system's namespaces, which hold only values that are the
   same in every [vat](./README.md#vats), so that they can be shared across
   vats. They convey no authority.
+* **`sys:`**, the system's modules written in Flan, which convey no
+  authority either, but which each vat makes its own of.
 * **`cap:`**, the vat's **capabilities**: what lets a program act on the world
   outside it (print, read, open files, end the run), and anything else of
   the vat's own (its sequence of `iota`s, its arguments). What a context puts
@@ -95,6 +97,40 @@ The functions of `core:errors` and `core:tty` are
 [built-in objects](./README.md#vats) of their own, shared by every vat, as the
 classes are.
 
+## `sys:`
+
+The `sys:` sources are the system's **modules**, written in Flan (as
+[system Flan](../../../src/flan-system/README.md), the same for every
+implementation), each <code>sys:<i>module</i></code> a record of what the
+module exports:
+
+| Source        | What it binds |
+|:--------------|:--------------|
+| `sys:options` | [Command-line options](./options.md): the function `parse` |
+
+There is no naked `sys:`: each module is a source of its own. A module is
+pure, as `core:` is: it imports from the `core:` sources alone, and its
+functions are functions of their arguments, conveying no authority. Unlike
+`core:`'s, though, its values are not the same in every vat: a vat makes
+its own of a module, the first time one of its programs imports it, so
+that a module's functions are objects of the vat which calls them.
+
+```
+$ flan --eval 'import { parse } from sys:options
+parse({ options: { all: { long: "all", short: "a" } } }, ["-a", "x"])'
+{
+  args: [
+    "x"
+  ],
+  options: {
+    all: true
+  }
+}
+
+$ flan --eval 'import { nope } from sys:options; 1'
+program:1:1-32: Cannot import `nope` from `sys:options`: it has no `nope`.
+```
+
 ## `cap:`
 
 The naked scheme, `cap:`, is the one capability source. In a vat which a
@@ -133,13 +169,14 @@ object-capability model's (see the manual's
 
 ## Which context offers which sources
 
-* **`fvi` and `flan`** programs may import from every `core:` source and from
-  `cap:`.
+* **`fvi` and `flan`** programs may import from every `core:` and `sys:`
+  source, and from `cap:`.
 * A **system Flan** module (the implementation's own Flan code) may import
-  from the `core:` sources only, never `cap:`: its functions are pure
-  functions of their arguments, and need no capabilities.
+  from the `core:` sources only, never `sys:` or `cap:`: its functions are
+  pure functions of their arguments, and need no capabilities.
 * A program prepared by a program embedding the library has the `core:`
-  sources and whatever sources the embedder gives, such as a vat's `cap:`.
+  sources and whatever sources the embedder gives, such as a vat's `cap:`;
+  in a vat, it has the `sys:` sources too.
 
 A context may offer more later: sources of more schemes (files, packages).
 

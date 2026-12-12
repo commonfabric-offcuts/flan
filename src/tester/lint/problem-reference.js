@@ -114,7 +114,8 @@ const TYPE_NAMES = Object.freeze(new Map([
   ['int',     'Int'],
   ['string',  'String'],
   ['symbol',  'Symbol'],
-  ['symbols', '[...Symbol]']
+  ['symbols', '[...Symbol]'],
+  ['strings', '[...String]']
 ]));
 
 /**
