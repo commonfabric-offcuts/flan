@@ -79,11 +79,11 @@ $ fvi --no-read 'env.type'
 @record
 --
 
-$ FOO=bar fvi --no-read 'env["FOO"]'
+$ FOO=bar fvi --no-read 'env[@FOO]'
 "bar"
 --
 
-$ FOO='[1, 2]' fvi --no-read 'env["FOO"]'
+$ FOO='[1, 2]' fvi --no-read 'env[@FOO]'
 "[1, 2]"
 --
 

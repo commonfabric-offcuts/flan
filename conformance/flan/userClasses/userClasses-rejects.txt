@@ -293,6 +293,12 @@ program:1:52: Cannot assign instance variable `x` here: a constructor assigns on
 --
 exit 1
 
+#
+# Style departure: the closure is bound with `const` (`const f = fn ...`),
+# since a function expression made where it is, and what it closes over, is
+# what this shows.
+#
+
 $ flan --eval 'class A { const x; constructor(a) { const f = fn () => { x = 1 }; f(); x = 2 } }'
 --
 stderr:
@@ -319,6 +325,12 @@ $ flan --eval 'class A { const x; constructor(a) { x = a; this } }'
 
 $ flan --eval 'class A { const x; constructor(a) { this; x = a } }'
 --
+
+#
+# Style departure: the closure is bound with `const` (`const f = fn ...`),
+# since a function expression made where it is, and what it closes over, is
+# what this shows.
+#
 
 $ flan --eval 'class A { const x; constructor(a) { const f = fn () => this; x = a } }'
 --

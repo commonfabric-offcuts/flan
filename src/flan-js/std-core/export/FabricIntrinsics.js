@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
-  FabricInt, FabricObject, FabricPickle, FabricRecord, FabricSymbol,
-  FabricUserClass, FabricUserObject, IotaFactory
+  FabricInt, FabricMessage, FabricObject, FabricPickle, FabricRecord,
+  FabricSymbol, FabricUserClass, FabricUserObject, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -27,8 +27,9 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * the second);
  * `pickle`, which a pickle with an expression in it parses to a call
  * of; `array` and `emptyArray`, which make arrays; and `record`, which makes
- * records. A Flan AST's `Intrinsics` node evaluates to it, and the import
- * source `core:intrinsics` holds it, as `intrinsics`.
+ * records. A Flan AST's `Intrinsics` node evaluates to it, and so does the
+ * universal prelude's `intrinsics`; the import source `core:intrinsics`
+ * holds the standard set, as `intrinsics`.
  *
  * The intrinsics are a parameter of evaluation, which whatever prepares a
  * program for evaluation gives (a vat, by default the standard set): the
@@ -674,6 +675,50 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * The method `message`: makes a message from a name, which must be a
+   * `symbol`, positional arguments, which must be an `array` with no holes,
+   * and keyword arguments, which must be a `record`, the empty record if
+   * left out.
+   *
+   * @param {BaseFabricValue} name The name.
+   * @param {BaseFabricValue} args The positional arguments.
+   * @param {?BaseFabricValue} [keywords] The keyword arguments, or `null`
+   *   if left out.
+   * @returns {FabricMessage} The message.
+   * @throws {FlanRuntimeError} Thrown if one of the parts is not of its
+   *   type, or the positional arguments have a hole.
+   */
+  _model_message(name, args, keywords = null) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    if (!(name instanceof FabricSymbol)) {
+      throw FlanRuntimeError.partWrongType(
+        'message name', ['symbol'], name.typeName);
+    } else if (!(args instanceof FabricArray)) {
+      throw FlanRuntimeError.methodArgType(
+        'message', 2, 'array', args.typeName);
+    } else if ((keywords !== null) && !(keywords instanceof FabricRecord)) {
+      throw FlanRuntimeError.methodArgType(
+        'message', 3, 'record', keywords.typeName);
+    }
+
+    if (args.size !== args.length) {
+      const items = args.items();
+
+      // There is a hole, so this stops at it.
+      while (items.next() && (items.holeCount === 0)) {
+        // Past an element.
+      }
+
+      throw FlanRuntimeError.methodArgHole('message', 2, items.index);
+    }
+
+    return (keywords === null)
+      ? new FabricMessage(name, args)
+      : new FabricMessage(name, args, keywords);
+  }
+
+  /**
    * The method `pickle`: makes a pickle from a tag, which must be a
    * `symbol`, and a payload of any type.
    *
@@ -894,6 +939,7 @@ export class FabricIntrinsics extends FabricObject {
   static {
     this._prot_variadic('array');
     this._prot_variadic('interpolate');
+    this._prot_optArgs('message', 1);
     this._prot_variadic('record');
     Object.freeze(this);
   }

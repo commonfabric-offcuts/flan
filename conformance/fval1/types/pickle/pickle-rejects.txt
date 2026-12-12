@@ -154,7 +154,7 @@ stdin:1:2: Cannot use the pickle tag `a` in FVAL1: it is not a valid type tag.
 exit 1
 
 reject-14.fval:
-#.a(1)
+#..a(1)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-14.fval

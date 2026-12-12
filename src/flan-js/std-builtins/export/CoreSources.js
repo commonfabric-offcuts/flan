@@ -16,11 +16,11 @@ import { FabricImplementation } from '#x/FabricImplementation';
  * formats; `core:errors`, the functions on errors' parts;
  * `core:implementation`, what the implementation says of itself (its build
  * and its limits); `core:tty`, the terminal palettes and the functions on
- * them; and `core:intrinsics`, the intrinsics object an evaluation is
- * prepared with, as `intrinsics`. The naked scheme, `core:`, holds those
- * namespaces, each the record its own source is, by name (`base`,
- * `dataFormats`, `errors`, `implementation`, `intrinsics`, `tty`), and
- * nothing else.
+ * them; and `core:intrinsics`, a set of intrinsics, as `intrinsics` (the
+ * standard set, as `ImportSources` gives it, the same in every vat). The
+ * naked scheme, `core:`, holds those namespaces, each the record its own
+ * source is, by name (`base`, `dataFormats`, `errors`, `implementation`,
+ * `intrinsics`, `tty`), and nothing else.
  *
  * The records are made once, but for those which hold the intrinsics, which
  * are a parameter of evaluation: those are made for each set of intrinsics

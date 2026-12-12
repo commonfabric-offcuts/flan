@@ -93,8 +93,9 @@ outside any vat uses (system Flan's, say), and its `iota()` is an error.
 Each `Vat` makes its own copy of the set its host's resolution holds
 (`FabricIntrinsics#forVat()`), with the same methods and an `iota()` which
 mints from the vat's own sequence, and puts it in its own resolution, so
-that `core:intrinsics` and the `Intrinsics` nodes of its programs are the
-vat's own. A vat's copy of the standard set counts as the standard set
+that the `Intrinsics` nodes of its programs, and their `intrinsics`, are the
+vat's own. `core:intrinsics` holds the standard set in every resolution,
+so that `core:` is literally the same in every vat. A vat's copy of the standard set counts as the standard set
 for the translation's shortcuts (`isStandard`).
 
 A call of a block's breaker in tail position in the block (`return v` at the end
@@ -143,7 +144,7 @@ with.
 
 * **The intrinsics** (the resolution's `intrinsics`, by default
   `FabricIntrinsics.STANDARD`; `ImportSources#withIntrinsics()` changes
-  them, and so what `core:intrinsics` holds).
+  them, but not what `core:intrinsics` holds, the standard set always).
   The translation (a `Translator`, made per preparation with the parameters)
   binds them once: every `Intrinsics` node becomes a constant of the set
   given, never a lookup, so the language's meaning is not tied to scoping
@@ -158,8 +159,10 @@ with.
   standard one (`FabricIntrinsics#isStandard`), checked once per
   translation; otherwise the forms call the set's methods as written.
   Spreads and templates already go through the `Intrinsics` node, so they
-  follow the parameter with no shortcut to gate. `core:intrinsics` serves
-  the set to an import.
+  follow the parameter with no shortcut to gate. The universal prelude's
+  `intrinsics` is the set too: no import, but a binding the translation
+  makes around the program's body when the body uses the name
+  (`Translator#importBindingsOf()`), beside the imports' bindings.
 * **The import sources** (by default `ImportSources.CORE`, the `core:`
   sources alone with the standard intrinsics). The translation binds
   each of a program's imports once, to the value its source binds, around
@@ -206,7 +209,8 @@ the least, an empty `cap:`.
 
 The universal prelude (the imports every program has without writing them:
 `Any`, `Value`, `Object`, the data types' classes, `Error`, and
-`Function`, from `core:base`, and `intrinsics`, from `core:intrinsics`) is
+`Function`, from `core:base`, and `intrinsics`, which is no import but the
+set of intrinsics the program is prepared with, a vat's own; see above) is
 `@this/flan-ast`'s `UniversalPrelude`,
 the one list of its names. Every program parse in `FlanParser`
 (`parseProgram()`, `parseTopLevelProgram()`, `parseEvalProgram()`) puts
@@ -334,6 +338,8 @@ changes no existing number or case:
 * Then the built-in class `Forwarder` (`-72`), the class of what stands in
   one vat for an object of another, and its metaclass, `metaclass
   Forwarder` (`-73`).
+* Then the built-in class `Message` (`-74`), the class of the data type
+  `message`, and its metaclass, `metaclass Message` (`-75`).
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), keeps its fixed number

@@ -120,6 +120,9 @@ $ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < 
 # A value of any type is bound, an object included: a function kept under
 # another name is called by it, and an `iota` is the same one each time.
 #
+# Style departure: `make` is bound with `const` (`const make = fn ...`),
+# since a function bound as any value is what this shows.
+#
 
 $ fvi --no-read --write-format=compact \
   'const make = fn () => intrinsics.iota(); const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'

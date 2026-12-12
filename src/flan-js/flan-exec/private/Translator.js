@@ -1,6 +1,6 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  BreakPaths, Class, ClassRefs, FreeVariables, TailBreaks
+  BreakPaths, Class, ClassRefs, FreeVariables, TailBreaks, UniversalPrelude
 } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
@@ -359,7 +359,10 @@ export class Translator {
 
   /**
    * Finds the bindings of a program's imports: each name each binds, with
-   * the value its source binds its key to, found here, once.
+   * the value its source binds its key to, found here, once; and, first, if
+   * the program's body uses it, the universal prelude's `intrinsics`, which
+   * is no import, bound to the intrinsics of this translation (a vat's own,
+   * in a vat; see `UniversalPrelude`).
    *
    * @param {Program} program The program.
    * @returns {Array<[string, BaseFabricValue]>} The bindings, in order.
@@ -370,6 +373,11 @@ export class Translator {
     const path = program.span?.path ?? null;
     /** @type {Array<[string, BaseFabricValue]>} */
     const result = [];
+    const ownName = UniversalPrelude.INTRINSICS_NAME;
+
+    if (FreeVariables.of(program.body).includes(ownName)) {
+      result.push([ownName, this.#intrinsics]);
+    }
 
     for (const node of program.imports) {
       const span   = Translator.#spanOf(node, path);

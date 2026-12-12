@@ -6,8 +6,8 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
   Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
-  StaticRef, Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet,
-  VoidWrangler
+  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude, VarDef,
+  VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -440,7 +440,8 @@ export class LanguageParser extends LanguageValueParser {
    * program has without writing them (a command-line program's), declared
    * at its top before anything it writes, as its own imports are: so the
    * program may not declare their names again, and may refer to their
-   * namespaces' bindings (see {@link #importsWithRefs}).
+   * namespaces' bindings (see {@link #importsWithRefs}). So is the universal
+   * prelude's `intrinsics`, which is no import (see `UniversalPrelude`).
    *
    * @param {ReadonlyArray<string>} [boundInside] The names the program binds
    *   inside its imports' scope, around its statements, which an import may
@@ -451,6 +452,8 @@ export class LanguageParser extends LanguageValueParser {
   openImports(boundInside = [], prelude = []) {
     this.#importsOpen = true;
     this.#boundInside = boundInside;
+    this.#preludeDeclared.push(
+      [UniversalPrelude.INTRINSICS_NAME, LanguageParser.#IMPORT_DECLARATION]);
 
     for (const node of prelude) {
       if (node.namespace === null) {
@@ -3354,6 +3357,65 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses the rest of a message, after its `#`, with the stream right
+   * after it: the `.`, then its name, a `memberName` (see
+   * {@link #memberNameFrom}) written right after the `.`, or an expression
+   * in parentheses, `#.(<expression>)`, whose value is the name; then its
+   * arguments, as a call's are written, keyword ones (computed ones
+   * included), spreads, and optional ones among them (see
+   * {@link #parseArgs}). A message is the call of the intrinsics object's
+   * method `message` with its name, its positional arguments' expression,
+   * and, if it has keyword arguments, their expression, as a call with a
+   * spread among its arguments has them (see {@link #argsNodeOf} and
+   * {@link #keywordsNodeOf}): an array and a record. Its span covers it
+   * from its `#` through its `)`.
+   *
+   * @param {Token} hash The `#`, just read.
+   * @returns {Call} The node.
+   */
+  #parseMessageRest(hash) {
+    const start = hash.position;
+
+    this._prot_stream.advance(1); // The `.`.
+
+    const first = this._prot_next();
+    let   name;
+
+    if (first.position !== (start + 2)) {
+      throw FlanSyntaxError.expected(
+        'a message name', this._prot_stream.locationAt(start + 2));
+    } else if (first.isPunctuation('(')) {
+      name = this._impl_parseExpression();
+      this._prot_expectPunctuation(')');
+    } else {
+      name = Literal.of(new FabricSymbol(this.#memberNameFrom(first)),
+        this.#spanOf(first.position));
+    }
+
+    const open             = this._prot_expectPunctuation('(');
+    const { args, spans }  = this.#parseArgs();
+    const keywords         = /** @type {Array<KeywordItem>} */ (
+      args.filter((arg) => (arg instanceof KeywordItem)));
+    const count            = args.length - keywords.length;
+    const argsSpan         = this.#spanOf(open.position);
+    const callArgs         = [
+      name,
+      (count === 0)
+        ? Literal.of(new FabricArray([]), argsSpan)
+        : this.#argsNodeOf(
+          /** @type {Array<FlanExpression|SpreadItem|OptItem>} */
+          (args.slice(0, count)), spans.slice(0, count), argsSpan)
+    ];
+
+    if (keywords.length !== 0) {
+      callArgs.push(this.#keywordsNodeOf(keywords, argsSpan));
+    }
+
+    return Call.of(Intrinsics.of(), LanguageParser.#MESSAGE_METHOD, callArgs,
+      this.#spanOf(start));
+  }
+
+  /**
    * Parses the rest of a use of `super`, after the word: `super(<args>)`,
    * the call of the superclass's construction (a `SuperConstruct`), or
    * `super.<name>` and `super.<name>(<args>)`, a getter call or a method
@@ -4199,7 +4261,8 @@ export class LanguageParser extends LanguageValueParser {
 
         if ((key === null) || !Throw.KEYWORD_NAMES.includes(key)
             || seen.has(key)) {
-          throw FlanSyntaxError.throwKeyword(key ?? '...:',
+          throw FlanSyntaxError.throwKeyword(
+            key ?? ((arg.computedKey === null) ? '...:' : '(...):'),
             this._prot_stream.locationAt(arg.positions.keyStart));
         }
 
@@ -4610,6 +4673,9 @@ export class LanguageParser extends LanguageValueParser {
             && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
           return this.#referenceOf(
             this.#nameFrom(token), token.position, token);
+        } else if (token.isPunctuation('#')
+            && LanguageValueParser.messageAhead(this._prot_stream)) {
+          return this.#parseMessageRest(token);
         } else if (LanguageParser.#PREFIX_OPERATORS.has(token.text)) {
           return this.#parsePrefixRest(token, inList, closer, commaEnds);
         } else if (token.isPunctuation('{') && this._impl_blockAhead()) {
@@ -4851,10 +4917,12 @@ export class LanguageParser extends LanguageValueParser {
    * Parses one argument, through what ends it: an expression, then the `,`
    * or the closing delimiter after it, which is consumed. Among a method
    * call's or a call's arguments (where a `,` ends one), an argument may also
-   * be a spread ({@link SpreadItem}), `...` and an expression, or an optional
+   * be a spread ({@link SpreadItem}), `...` and an expression, an optional
    * argument ({@link OptItem}), `?` and one operand (see
-   * {@link #parseMarkedOperand}); in a bracket form, a `...` is a syntax error
-   * of its own.
+   * {@link #parseMarkedOperand}), or a keyword argument ({@link KeywordItem}),
+   * its keyword a name, or computed, a parenthesized expression which a `:`
+   * follows (no expression goes on from a parenthesized one with a `:`); in
+   * a bracket form, a `...` is a syntax error of its own.
    *
    * @param {Array<FlanExpression|SpreadItem|OptItem|KeywordItem>} args
    *   The arguments so far, to which this one is added.
@@ -4928,6 +4996,21 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const primary = this.#primaryFrom(token, closer, false, commaEnds);
+
+    if (commaEnds && token.isPunctuation('(')
+        && this._prot_peek().isPunctuation(':')) {
+      // A computed keyword, `(<expression>): ...`: no expression goes on
+      // from a parenthesized one with a `:`.
+      const item = this.#keywordArgRest(
+        null, token.position, this._prot_stream.position, closer, primary);
+      const { keyStart, valueEnd } = item.positions;
+
+      args.push(item);
+      spans.push(this.#spanOf(keyStart, valueEnd));
+
+      // The value ended at a `,` or the closing delimiter.
+      return this.#argEnded(closer);
+    }
 
     if (primary.kind === 'literal') {
       // A literal: if what ends the argument follows it, the literal is the
@@ -5033,8 +5116,29 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_next();
     }
 
-    const key    = this.#memberNameFrom(token);
-    const keyEnd = token.position + token.text.length;
+    return this.#keywordArgRest(this.#memberNameFrom(token), keyStart,
+      token.position + token.text.length, closer);
+  }
+
+  /**
+   * Parses the rest of a keyword argument, after its keyword (written as a
+   * name, or computed) and the `:` after it: the value, an expression, or
+   * `?` and one operand (see {@link #parseMarkedOperand}), read up to the
+   * `,` or the closing delimiter which ends it, which is left unconsumed. For
+   * a computed keyword, the `:` is consumed here.
+   *
+   * @param {?string} key The keyword, or `null` for a computed one.
+   * @param {number} keyStart Where the keyword is written.
+   * @param {number} keyEnd Where the keyword's text ends.
+   * @param {string} closer The closing delimiter of the argument list.
+   * @param {?FlanExpression} [computedKey] The computed keyword's
+   *   expression, or `null` (the default) for a keyword written as a name.
+   * @returns {KeywordItem} The keyword argument.
+   */
+  #keywordArgRest(key, keyStart, keyEnd, closer, computedKey = null) {
+    if (computedKey !== null) {
+      this._prot_next(); // The `:`.
+    }
 
     this._prot_skipWhitespace();
 
@@ -5049,7 +5153,8 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return new KeywordItem(key, value,
-      { keyStart, keyEnd, valueStart, valueEnd: this._prot_stream.position });
+      { keyStart, keyEnd, valueStart, valueEnd: this._prot_stream.position },
+      computedKey);
   }
 
   /**
@@ -5070,9 +5175,16 @@ export class LanguageParser extends LanguageValueParser {
 
     for (const item of items) {
       const { keyStart, keyEnd, valueStart, valueEnd } = item.positions;
-      const { key, value } = item;
+      const { computedKey, key, value } = item;
 
-      if (key === null) {
+      if (computedKey !== null) {
+        // A computed keyword: the record's entry of a computed key.
+        parts.push(/** @type {*} */ ([new NodeBox(computedKey),
+          (value instanceof OptItem) ? value : new NodeBox(value)]));
+        keys.push(keyStart, keyEnd);
+        values.push(valueStart, valueEnd);
+        continue;
+      } else if (key === null) {
         // A keyword spread: the record's entries, overlaid as a record
         // literal's spread is, its value converted to a record as a record
         // spread's is.
@@ -5677,6 +5789,12 @@ export class LanguageParser extends LanguageValueParser {
     ['+', 'op +'],
     ['-', 'op -']
   ]);
+
+  /**
+   * @type {string} The intrinsics object's method which a message calls
+   * (see {@link #parseMessageRest}).
+   */
+  static #MESSAGE_METHOD = 'message';
 
   /**
    * @type {string} The method which the presence test `x?` calls on an

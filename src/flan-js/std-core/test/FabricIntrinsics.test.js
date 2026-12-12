@@ -793,6 +793,45 @@ describe('FabricIntrinsics', () => {
       .equals(evaluate(vat, 'intrinsics.pickle(@Abc@1, [1][0])')))
       .toBe(true);
   });
+  test('the method `message` is a method of two arguments and an optional third', () => {
+    const method = methodOf('message');
+    const result = /** @type {*} */ (
+      method(new FabricSymbol('m'), evaluate(newVat(), '[1]')));
+
+    expect(method).toBeInstanceOf(Function);
+    expect(method.length).toBe(2);
+    expect(BaseFabricValue.optArgsOf(
+      /** @type {*} */ (FabricIntrinsics.INSTANCE)._model_message)).toBe(1);
+    expect(result.typeName).toBe('message');
+    expect(result.name.string).toBe('m');
+    expect(result.keywords.size).toBe(0);
+  });
+
+  test('the method `message` makes a message of its parts', () => {
+    const vat = newVat();
+
+    expect(evaluate(vat, 'intrinsics.message(@m, [1], { k: 2 })')
+      .equals(evaluate(vat, '#.m(1, k: 2)'))).toBe(true);
+    expect(evaluate(vat, 'intrinsics.message(@m, [])')
+      .equals(evaluate(vat, '#.m()'))).toBe(true);
+  });
+
+  test('the method `message` checks its arguments', () => {
+    const vat = newVat();
+
+    expect(() => evaluate(vat, 'intrinsics.message(@m)')).toThrow(
+      'Method `.message()` takes 2 or 3 arguments; got 1.');
+    expect(() => evaluate(vat, 'intrinsics.message("m", [])')).toThrow(
+      'Message name must be a value of type `symbol`; got `string`.');
+    expect(() => evaluate(vat, 'intrinsics.message(@m, {})')).toThrow(
+      'Argument 2 of `.message()` must be a value of type `array`; got `record`.');
+    expect(() => evaluate(vat, 'intrinsics.message(@m, [], [])')).toThrow(
+      'Argument 3 of `.message()` must be a value of type `record`; got `array`.');
+    expect(() => evaluate(vat, 'intrinsics.message(@m, [1, hole * 2, 3])'))
+      .toThrow(
+        'Argument 2 of `.message()` must not have holes; index 1 is a hole.');
+  });
+
   test('the method `array` takes any number of arguments', () => {
     const method = methodOf('array');
     const result = /** @type {*} */ (method(ONE, TWO, ONE));

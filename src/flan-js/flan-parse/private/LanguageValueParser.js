@@ -511,10 +511,12 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Parses a variable reference of the form `#ident("<name>")` at a value
-   * position, with what follows it, as the expression it begins: the `#`
-   * begins that form, and not a value, when the form's word is right after
-   * it.
+   * Parses a variable reference of the form `#ident("<name>")` or a message,
+   * `#.<name>(<arguments>)`, at a value position, with what follows it, as
+   * the expression it begins: the `#` begins one of those, and not a value,
+   * when the form's word or the message's `.` is right after it. A message is
+   * never a value as it stands, but the call it is, whose arguments are
+   * expressions.
    *
    * @override
    * @param {Token} token The `#` token.
@@ -525,7 +527,8 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _impl_parseHashFormAt(token, position) {
     // A `#` begins no optional entry, so what it parses is a box.
-    return this._prot_wordFormAhead(VarRef.FORM_WORD)
+    return (this._prot_wordFormAhead(VarRef.FORM_WORD)
+        || BaseValueParser.messageAhead(this._prot_stream))
       ? /** @type {?NodeBox} */ (
         this._impl_parseAtValuePosition(token, position))
       : null;
@@ -1411,7 +1414,7 @@ export class LanguageValueParser extends BaseValueParser {
    * expression which this grammar reads there, where the base class reads no
    * value: at an array element or a record value, a word other than the
    * reserved ones (the one other kind of token the base class asks about
-   * there), a `(`, the `#` of `#ident("<name>")` (see
+   * there), a `(`, the `#` of `#ident("<name>")` or of a message (see
    * {@link #_impl_parseHashFormAt}), or a prefix operator; and, at a
    * hole count, which this grammar takes as an expression written as it
    * stands, as an element is, any token that can begin an expression other

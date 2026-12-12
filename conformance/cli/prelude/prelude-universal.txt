@@ -1,12 +1,12 @@
 #
-# The universal prelude: the imports every program has without writing
-# them, however it is given (on a command line, from a file, or as an AST):
-# from `core:base`, the bases of the class tree (`Any`, `Value`, `Object`),
-# the classes of the data types, and `Error` and `Function`; and from
-# `core:intrinsics`, `intrinsics`, the vat's own intrinsics object. Being
-# imports, their names may not be declared or imported again at the
-# program's top (the usual error, nothing renamed), and those the program
-# uses are in its AST, before any other imports.
+# The universal prelude: the names every program has without writing them,
+# however it is given (on a command line, from a file, or as an AST): from
+# `core:base`, the bases of the class tree (`Any`, `Value`, `Object`), the
+# classes of the data types, and `Error` and `Function`; and `intrinsics`,
+# the vat's own intrinsics object, which is no import. Their names may not
+# be declared or imported again at the program's top (the usual error,
+# nothing renamed), and the imports the program uses are in its AST,
+# before any other imports.
 #
 
 classes.flan:
@@ -15,7 +15,11 @@ import { fval1 } from core:dataFormats
 
 const n = 2 as Float
 const e = new Error(#my.P@1 { n: n })
-fval1.write(stdout, [n, n instanceof Value, e instanceof Object, e.class == Error, Any.name], layout: @compact)
+fval1.write(
+  stdout,
+  [n, n instanceof Value, e instanceof Object, e.class == Error, Any.name],
+  layout: @compact
+)
 --
 
 loaded.flan:
@@ -115,15 +119,16 @@ $ echo '3' | fvi --write-format=compact --load-from=loaded.flan
 --
 
 #
-# `intrinsics` is the intrinsics object `core:intrinsics` binds, in a
-# one-liner and in a file alike, and makes the vat's `iota`s.
+# `intrinsics` is the vat's own intrinsics object, in a one-liner and in a
+# file alike, which makes the vat's `iota`s; not the standard set that
+# `core:intrinsics` holds, the same in every vat.
 #
 $ fvi --no-read --write-format=compact 'import { intrinsics: i } from core:intrinsics; [intrinsics :==: i, intrinsics.class.name, intrinsics.iota().sequence]'
-[true,@Intrinsics,0]
+[false,@Intrinsics,0]
 --
 
 $ flan intrinsics.flan
-[true,@Intrinsics,0]
+[false,@Intrinsics,0]
 --
 
 #

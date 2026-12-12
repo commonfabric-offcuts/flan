@@ -147,8 +147,13 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3)
 ]
 --
 
+#
 # Definitions keep their places: a function statement, a class statement,
 # and a declaration made in one step are there in the steps after it.
+#
+# Style departure: `g` is bound with `const` (`const g = fn ...`), since a
+# declaration, beside `f`'s function statement, is what this shows.
+#
 
 defsChild.flan:
 fn f(x) => x + 1

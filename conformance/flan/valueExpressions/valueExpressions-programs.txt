@@ -62,7 +62,7 @@ lines.flan:
   it[@list]
   ,
   it
-  ["list"].length
+  [@list].length
 ]
 { a: it[@list]
   .length }

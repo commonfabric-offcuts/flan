@@ -137,6 +137,24 @@ box(1)'
 program:7:1-6: Function requires the keyword argument `unit`.
 ```
 
+A keyword may also be **computed**:
+<code>(<i>key</i>): <i>expression</i></code> and
+<code>(<i>key</i>): ?<i>operand</i></code> take the keyword from what the
+expression in parentheses produces, a `symbol`, or a `string` naming the
+keyword, as a [record literal](../data-model/record.md#flan-syntax)'s computed
+key does. Since the keyword is known only as the call runs, a computed keyword
+may give a keyword which another keyword argument gives too, which is no
+error: as with the spreads below, a later one replaces an earlier one.
+
+```
+$ fvi --no-read --write-format=compact 'const opts = fn (...: more) => more
+const key = @size
+opts((key): 3, ("a b"): 1)
+opts((key): ?void)'
+{"a b":1,size:3}
+{}
+```
+
 Among the keyword arguments, a **keyword spread**, <code>...:
 <i>expression</i></code>, gives the entries of the record the expression
 produces as keyword arguments, each entry's key the keyword. Spreads and the
@@ -305,8 +323,10 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   [function](#functions) with two keyword parameters of the same
   keyword. Located at the second one.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
-  [keyword arguments](#keyword-arguments) of the same keyword.
-  Located at the second one.
+  [keyword arguments](#keyword-arguments) of the same keyword, each written
+  as a name (a computed keyword is no error). Located at the second one; in
+  FVAL1's [message](../data-model/message.md#fval1-syntax), whose arguments
+  are a call's, at the message's `#`.
 * ``Cannot put a positional argument after a keyword argument.`` -- A call
   with a positional argument (an expression, a spread, or an optional
   argument) after one of its [keyword

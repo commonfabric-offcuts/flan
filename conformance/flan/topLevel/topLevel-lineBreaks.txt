@@ -91,13 +91,13 @@ $ fvi --write-format=compact --load-from=chain.flan < value.fval
 
 delimiters.flan:
 it[
-  "a"
+  @a
 ][
   1
 ]
 (
   it
-    ["b"]
+    [@b]
 )
 [
   1,
@@ -106,7 +106,7 @@ it[
 ]
 {
   n: (it
-    ["b"]),
+    [@b]),
   m: delete
 }
 #T@1(
@@ -196,7 +196,7 @@ $ fvi --write-format=compact --load-from=crlf.txt < value.fval
 # run only through the shell.)
 #
 
-$ fvi --write-format=compact $'it.size\n(it["b"]\n  .length)' < value.fval
+$ fvi --write-format=compact $'it.size\n(it[@b]\n  .length)' < value.fval
 2
 2
 --

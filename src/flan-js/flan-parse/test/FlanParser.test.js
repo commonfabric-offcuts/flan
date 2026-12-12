@@ -49,6 +49,39 @@ describe('FlanParser', () => {
         .toThrow(/^1:4: /);
     });
 
+    test('parses a message as a call of the intrinsic `message`, never a literal', () => {
+      const node = /** @type {Call} */ (
+        FlanParser.parseExpression('#.m(1, k: x)'));
+
+      expect(node).toBeInstanceOf(Call);
+      expect(node.target).toBeInstanceOf(Intrinsics);
+      expect(node.name).toBe('message');
+      expect(node.span).toStrictEqual({ start: 0, length: 12 });
+      expect(node.args).toHaveLength(3);
+      expect(/** @type {*} */ (node.args[0]).value.string).toBe('m');
+      expect(/** @type {*} */ (node.args[1]).value
+        .equals(new FabricArray([new FabricInt(1n)]))).toBe(true);
+      expect(FreeVariables.of(node)).toStrictEqual(['x']);
+
+      const bare = /** @type {Call} */ (FlanParser.parseExpression('#.m()'));
+
+      expect(bare).toBeInstanceOf(Call);
+      expect(bare.args).toHaveLength(2);
+    });
+
+    test('parses a computed name, and a computed keyword', () => {
+      const node = /** @type {Call} */ (
+        FlanParser.parseExpression('#.(n)((k): 1)'));
+
+      expect(node.name).toBe('message');
+      expect(FreeVariables.of(node)).toStrictEqual(['n', 'k']);
+
+      const call = FlanParser.parseExpression('f((k): 1)');
+
+      expect(call).toBeInstanceOf(Apply);
+      expect(FreeVariables.of(call)).toStrictEqual(['f', 'k']);
+    });
+
     test('parses the same in small chunks as in one', () => {
       const text   = 'x[1].foo(2, "three")';
       const whole  = FlanParser.parseExpression(text);
@@ -108,7 +141,8 @@ describe('FlanParser', () => {
         expect(target.name).toBe('get exit');
         expect(/** @type {*} */ (target.target).name).toBe('intrinsics');
         expect(FreeVariables.of(used)).toStrictEqual([]);
-        expect(used.imports.map((i) => i.source)).toContain('core:intrinsics');
+        // `intrinsics` is the universal prelude's, no import.
+        expect(used.imports).toStrictEqual([]);
 
         // Not where it is unused, declared, or imported.
         expect(varsOf('1')).toStrictEqual([]);

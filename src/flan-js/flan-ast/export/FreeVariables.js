@@ -1,6 +1,7 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { Class } from '#x/Class';
+import { UniversalPrelude } from '#x/UniversalPrelude';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#x/Apply').Apply} Apply */
@@ -228,9 +229,11 @@ export class FreeVariables {
       }
 
       case 'program': {
-        // The names the imports bind are bound in the body.
+        // The names the imports bind are bound in the body, and so is the
+        // universal prelude's `intrinsics`, which is no import.
         const inner = new FreeVariables();
-        const bound = new Set(node.importedNames);
+        const bound = new Set(
+          [...node.importedNames, UniversalPrelude.INTRINSICS_NAME]);
 
         inner.#add(node.body);
 

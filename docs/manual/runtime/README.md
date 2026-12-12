@@ -48,8 +48,8 @@ Contents:
 * [Making vats](./vats.md): `vats`, the object through which a program runs
   another program in a vat of its own, and calls it.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
-  comparison, arithmetic, and bitwise operators and the pickle, array,
-  and record literals with expressions in them call.
+  comparison, arithmetic, and bitwise operators, messages, and the pickle,
+  array, and record literals with expressions in them call.
 * [Comparisons](./comparison.md): the intrinsics object's comparison
   methods, which the comparison operators call: `:==:` and `:!=:`, which say
   whether two values are equal; `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`,
@@ -133,10 +133,11 @@ its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
 
 The [intrinsics object](./intrinsics.md), which each vat has its own of, is
-what `core:intrinsics` holds, and what every program has as `intrinsics`.
-The comparison, arithmetic, and bitwise operators and the pickle, array,
-and record literals with expressions in them call its methods without any
-name being looked up (see
+what every program has as `intrinsics`. (`core:intrinsics` holds the
+standard set, the same in every vat.)
+The comparison, arithmetic, and bitwise operators, messages, and the
+pickle, array, and record literals with expressions in them call its
+methods without any name being looked up (see
 [Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
 binding of the name `intrinsics` does not change what they do. The vat's
 own intrinsics hold the vat's [exit breaker](./breaker.md#the-exit-breaker),
