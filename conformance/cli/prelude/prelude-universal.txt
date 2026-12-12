@@ -1,11 +1,12 @@
 #
-# The universal prelude: the imports every program has without writing
-# them, however it is given (on a command line, from a file, or as an AST):
-# from `core:base`, the bases of the class tree (`Any`, `Value`, `Object`),
-# the classes of the data types, and `Error` and `Function`. Being imports,
-# their names may not be declared or imported again at the program's top
-# (the usual error, nothing renamed), and those the program uses are in its
-# AST, before any other imports.
+# The universal prelude: the names every program has without writing them,
+# however it is given (on a command line, from a file, or as an AST): from
+# `core:base`, the bases of the class tree (`Any`, `Value`, `Object`), the
+# classes of the data types, and `Error` and `Function`; and `intrinsics`,
+# the vat's own intrinsics object, which is no import. Their names may not
+# be declared or imported again at the program's top (the usual error,
+# nothing renamed), and the imports the program uses are in its AST,
+# before any other imports.
 #
 
 classes.flan:
@@ -34,6 +35,19 @@ other.flan:
 OutputStream.name
 --
 
+intrinsics.flan:
+import { intrinsics: i } from core:intrinsics
+import { fval1 } from core:dataFormats
+import { stdout } from cap:
+
+fval1.write(stdout, [intrinsics :==: i, intrinsics.class.name, intrinsics.iota().sequence], layout: @compact)
+--
+
+declaresIntrinsics.flan:
+const intrinsics = 1
+=> intrinsics
+--
+
 documented.flan:
 ---
 A file's doc comment, beside the universal prelude's imports.
@@ -48,6 +62,20 @@ fval1:#core.flan.ast.Program@1 {
     args: [],
     name: @"get name",
     target: #core.flan.ast.VarRef@1 { name: @Float }
+  }
+}
+--
+
+astIntrinsics.fval1:
+fval1:#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    args: [],
+    name: @"get sequence",
+    target: #core.flan.ast.Call@1 {
+      args: [],
+      name: @iota,
+      target: #core.flan.ast.VarRef@1 { name: @intrinsics }
+    }
   }
 }
 --
@@ -88,6 +116,19 @@ $ flan - < classes.flan
 
 $ echo '3' | fvi --write-format=compact --load-from=loaded.flan
 [3.0,true,true]
+--
+
+#
+# `intrinsics` is the vat's own intrinsics object, in a one-liner and in a
+# file alike, which makes the vat's `iota`s; not the standard set that
+# `core:intrinsics` holds, the same in every vat.
+#
+$ fvi --no-read --write-format=compact 'import { intrinsics: i } from core:intrinsics; [intrinsics :==: i, intrinsics.class.name, intrinsics.iota().sequence]'
+[false,@Intrinsics,0]
+--
+
+$ flan intrinsics.flan
+[false,@Intrinsics,0]
 --
 
 #
@@ -135,6 +176,13 @@ $ flan declares.flan
 --
 stderr:
 declares.flan:1:7: Cannot declare `Int` twice.
+--
+exit 1
+
+$ flan declaresIntrinsics.flan
+--
+stderr:
+declaresIntrinsics.flan:1:7: Cannot declare `intrinsics` twice.
 --
 exit 1
 
@@ -208,6 +256,10 @@ $ flan ast.fval1
 
 $ flan --eval "$(cat ast.fval1)"
 @Float
+--
+
+$ flan --eval "$(cat astIntrinsics.fval1)"
+0
 --
 
 $ flan --eval "$(cat astDeclares.fval1)"

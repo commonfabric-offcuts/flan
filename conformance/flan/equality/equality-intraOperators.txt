@@ -14,8 +14,6 @@
 #
 
 types.flan:
-import { intrinsics } from core:intrinsics
-
 [1 == 1, intrinsics."infix =="(1, 1), 1 != 1, intrinsics."infix !="(1, 1)]
 [1 == 2, intrinsics."infix =="(1, 2), 1 != 2, intrinsics."infix !="(1, 2)]
 [1.5 == 1.5, intrinsics."infix =="(1.5, 1.5), 1.5 != 2.5, intrinsics."infix !="(1.5, 2.5)]
@@ -78,8 +76,8 @@ true
 identity.flan:
 import { stdin, stderr, stdout } from cap:
 
-const mine = iota()
-[mine == mine, mine == iota(), mine != iota(), stdin == stdin]
+const mine = intrinsics.iota()
+[mine == mine, mine == intrinsics.iota(), mine != intrinsics.iota(), stdin == stdin]
 [stdout == stdout, stdout != stderr, stdout.iota == stdout.iota]
 --
 
@@ -94,7 +92,7 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 # is a `boolean`.
 #
 
-$ fvi --no-read --write-format=compact '[1, 2].length == 2; 2 == [1, 2].length; [1, 2][0] != [3, 1][1]; (1).type == (2).type; iota().sequence != iota().sequence'
+$ fvi --no-read --write-format=compact '[1, 2].length == 2; 2 == [1, 2].length; [1, 2][0] != [3, 1][1]; (1).type == (2).type; intrinsics.iota().sequence != intrinsics.iota().sequence'
 true
 true
 false
@@ -140,8 +138,6 @@ false
 #
 
 places.flan:
-import { intrinsics } from core:intrinsics
-
 [1 == 1, 1 != 1]
 { a: 1 == 1, b: 1 != 1 }
 #T@1(1 == 1)
@@ -183,7 +179,7 @@ false
 # With the `void` wrangler, in parentheses.
 #
 
-$ fvi --no-read --write-format=compact '(iota().name ?? 1) == 1; 1 == (iota().name ?? 1); iota().name ?? (1 != 1); (1 == 1) ?? 2'
+$ fvi --no-read --write-format=compact '(intrinsics.iota().name ?? 1) == 1; 1 == (intrinsics.iota().name ?? 1); intrinsics.iota().name ?? (1 != 1); (1 == 1) ?? 2'
 true
 true
 false
@@ -193,15 +189,15 @@ true
 #
 # The operator calls the intrinsics object's method directly, without looking
 # up any variable, so no declaration changes what it calls: neither one of a
-# name such as `op ==`, nor one of `intrinsics`.
+# name such as `op ==`, nor one of `intrinsics` (in a scope inside the
+# program's, since at its top `intrinsics` is the universal prelude's).
 #
 
 shadow.flan:
 1 == 2
 const #ident("op ==") = 5
-const intrinsics = 6
-1 == 2
-1 != 2
+(fn (intrinsics) => 1 == 2)(6)
+(fn (intrinsics) => 1 != 2)(6)
 --
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
@@ -300,17 +296,17 @@ exit 1
 # An operand which produces `void`, and an error inside an operand.
 #
 
-$ fvi --no-read '1 == iota().name'
+$ fvi --no-read '1 == intrinsics.iota().name'
 --
 stderr:
-program:1:6-16: Cannot use an expression which produces `void` as a method argument.
+program:1:6-27: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'iota().name != 1'
+$ fvi --no-read 'intrinsics.iota().name != 1'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces `void` as a method argument.
+program:1:1-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

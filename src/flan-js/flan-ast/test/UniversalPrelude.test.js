@@ -35,61 +35,70 @@ const programText = ({ imports = '', vars = [], result }) => {
 };
 
 describe('UniversalPrelude', () => {
-  test('names the bases, the data types\' classes, `Error`, and `Function`',
-    () => {
-      expect(UniversalPrelude.NAMES).toStrictEqual([
-        'Any', 'Value', 'Object',
-        'Array', 'Blob', 'Boolean', 'Float', 'Hash', 'Int', 'Message', 'Null',
-        'Pickle', 'Quant', 'Record', 'String', 'Symbol', 'Undefined',
-        'Error', 'Function'
-      ]);
-      expect(Object.isFrozen(UniversalPrelude.NAMES)).toBe(true);
-    });
+  test('names the bases, the data types\' classes, `Error`, `Function`, and '
+    + '`intrinsics`', () => {
+    expect(UniversalPrelude.CLASS_NAMES).toStrictEqual([
+      'Any', 'Value', 'Object',
+      'Array', 'Blob', 'Boolean', 'Float', 'Hash', 'Int', 'Message', 'Null',
+      'Pickle', 'Quant', 'Record', 'String', 'Symbol', 'Undefined',
+      'Error', 'Function'
+    ]);
+    expect(UniversalPrelude.NAMES).toStrictEqual(
+      [...UniversalPrelude.CLASS_NAMES, 'intrinsics']);
+    expect(Object.isFrozen(UniversalPrelude.CLASS_NAMES)).toBe(true);
+    expect(Object.isFrozen(UniversalPrelude.NAMES)).toBe(true);
+  });
 
-  test('is one import of every name from `core:base`, without a span', () => {
-    const [imp, ...rest] = UniversalPrelude.IMPORTS;
+  test('imports every class from `core:base`, without a span, and no `intrinsics`', () => {
+    const [classes, ...rest] = UniversalPrelude.IMPORTS;
 
     expect(rest).toStrictEqual([]);
-    expect(imp).toBeInstanceOf(Import);
-    expect(imp.source).toBe('core:base');
-    expect(imp.span).toBeNull();
-    expect(imp.bindings).toStrictEqual(
-      UniversalPrelude.NAMES.map((name) => ({ key: name, name })));
+    expect(classes).toBeInstanceOf(Import);
+    expect(classes.source).toBe('core:base');
+    expect(classes.span).toBeNull();
+    expect(classes.bindings).toStrictEqual(
+      UniversalPrelude.CLASS_NAMES.map((name) => ({ key: name, name })));
   });
 
   test.each`
     name              | expected
     ${'Int'}          | ${true}
     ${'Error'}        | ${true}
-    ${'Any'}         | ${true}
+    ${'Any'}          | ${true}
+    ${'intrinsics'}   | ${true}
     ${'OutputStream'} | ${false}
     ${'Iota'}         | ${false}
     ${'int'}          | ${false}
+    ${'iota'}         | ${false}
   `('`has($name)` is $expected', ({ name, expected }) => {
     expect(UniversalPrelude.has(name)).toBe(expected);
   });
 
-  describe('importOfUsed()', () => {
-    test('imports the used names, in the prelude\'s order', () => {
-      const imp = /** @type {Import} */ (UniversalPrelude.importOfUsed(
-        ['x', 'String', 'Int', 'OutputStream'], new Set()));
+  describe('importsOfUsed()', () => {
+    test('imports the used classes, in the prelude\'s order', () => {
+      const [classes, ...rest] = UniversalPrelude.importsOfUsed(
+        ['x', 'intrinsics', 'String', 'Int', 'OutputStream'], new Set());
 
-      expect(imp.source).toBe('core:base');
-      expect(imp.bindings).toStrictEqual([
+      // Not `intrinsics`, which is no import.
+      expect(rest).toStrictEqual([]);
+      expect(classes.source).toBe('core:base');
+      expect(classes.bindings).toStrictEqual([
         { key: 'Int', name: 'Int' }, { key: 'String', name: 'String' }]);
     });
 
     test('leaves out a name already declared', () => {
-      const imp = /** @type {Import} */ (UniversalPrelude.importOfUsed(
-        ['String', 'Int'], new Set(['Int'])));
+      const [imp, ...rest] = UniversalPrelude.importsOfUsed(
+        ['String', 'Int', 'intrinsics'], new Set(['Int', 'intrinsics']));
 
+      expect(rest).toStrictEqual([]);
       expect(imp.bindings).toStrictEqual([{ key: 'String', name: 'String' }]);
     });
 
-    test('is `null` when it would bind no name', () => {
-      expect(UniversalPrelude.importOfUsed(['x'], new Set())).toBeNull();
-      expect(UniversalPrelude.importOfUsed(['Int'], new Set(['Int'])))
-        .toBeNull();
+    test('is empty when it would bind no name', () => {
+      expect(UniversalPrelude.importsOfUsed(['x'], new Set()))
+        .toStrictEqual([]);
+      expect(UniversalPrelude.importsOfUsed(['Int'], new Set(['Int'])))
+        .toStrictEqual([]);
     });
   });
 });

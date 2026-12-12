@@ -14,8 +14,6 @@
 #
 
 types.flan:
-import { intrinsics } from core:intrinsics
-
 [1 :==: 1, intrinsics."infix :==:"(1, 1), 1 :!=: 1, intrinsics."infix :!=:"(1, 1)]
 [1 :==: 2, intrinsics."infix :==:"(1, 2), 1 :!=: 2, intrinsics."infix :!=:"(1, 2)]
 [1 :==: 1.0, intrinsics."infix :==:"(1, 1.0), 1 :!=: 1.0, intrinsics."infix :!=:"(1, 1.0)]
@@ -56,8 +54,8 @@ true
 identity.flan:
 import { stdin, stderr, stdout } from cap:
 
-const mine = iota()
-[mine :==: mine, mine :==: iota(), stdin :==: stdin, stdin :==: stdin.iota]
+const mine = intrinsics.iota()
+[mine :==: mine, mine :==: intrinsics.iota(), stdin :==: stdin, stdin :==: stdin.iota]
 [stdout :==: stdout, stdout :!=: stderr, stdout.iota :==: stdout.iota]
 --
 
@@ -72,7 +70,7 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 # is a `boolean`.
 #
 
-$ fvi --no-read --write-format=compact '[1, 2].length :==: 2; 2 :==: [1, 2].length; [1, 2][0] :!=: [3, 1][1]; (1).type :==: (2).type; iota().sequence :==: iota().sequence'
+$ fvi --no-read --write-format=compact '[1, 2].length :==: 2; 2 :==: [1, 2].length; [1, 2][0] :!=: [3, 1][1]; (1).type :==: (2).type; intrinsics.iota().sequence :==: intrinsics.iota().sequence'
 true
 true
 false
@@ -125,7 +123,7 @@ const same = 1 :==: 1
 [1 :==: 1, 2 :!=: 2, same]
 { a: 1 :==: 2, b: same :==: true }
 #T@1(1 :==: 1)
-[...[[1] :==: [1]], ...(iota().name ?? [2 :!=: 2])]
+[...[[1] :==: [1]], ...(intrinsics.iota().name ?? [2 :!=: 2])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=places.flan
@@ -165,7 +163,7 @@ false
 # With the `void` wrangler, in parentheses.
 #
 
-$ fvi --no-read --write-format=compact '(iota().name ?? 1) :==: 1; 1 :==: (iota().name ?? 1); iota().name ?? (1 :==: 1); (1 :==: 1) ?? 2'
+$ fvi --no-read --write-format=compact '(intrinsics.iota().name ?? 1) :==: 1; 1 :==: (intrinsics.iota().name ?? 1); intrinsics.iota().name ?? (1 :==: 1); (1 :==: 1) ?? 2'
 true
 true
 true
@@ -180,8 +178,8 @@ true
 sentinel.flan:
 import { stdin, stdout } from cap:
 
-const none = iota()
-const found = iota().name ?? none
+const none = intrinsics.iota()
+const found = intrinsics.iota().name ?? none
 found :==: none
 const other = stdout.iota.name ?? none
 other :==: none
@@ -197,15 +195,15 @@ true
 #
 # The operator calls the intrinsics object's method directly, without looking
 # up any variable, so no declaration changes what it calls: neither one of a
-# name such as `op ==`, nor one of `intrinsics`.
+# name such as `op ==`, nor one of `intrinsics` (in a scope inside the
+# program's, since at its top `intrinsics` is the universal prelude's).
 #
 
 shadow.flan:
 1 :==: 1
 const #ident("op :==:") = 5
-const intrinsics = 6
-1 :==: 1
-1 :!=: 1
+(fn (intrinsics) => 1 :==: 1)(6)
+(fn (intrinsics) => 1 :!=: 1)(6)
 --
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
@@ -219,17 +217,17 @@ false
 # fails. The call is named by the operator and the second operand.
 #
 
-$ fvi --no-read '1 :==: iota().name'
+$ fvi --no-read '1 :==: intrinsics.iota().name'
 --
 stderr:
-program:1:8-18: Cannot use an expression which produces `void` as a method argument.
+program:1:8-29: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'iota().name :!=: 1'
+$ fvi --no-read 'intrinsics.iota().name :!=: 1'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces `void` as a method argument.
+program:1:1-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

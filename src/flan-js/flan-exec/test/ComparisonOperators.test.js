@@ -73,7 +73,7 @@ const newVat = () => new Vat(
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `x` bound to `7`. There, `iota().name` produces `void`.
+ * `x` bound to `7`. There, `intrinsics.iota().name` produces `void`.
  *
  * @param {string} text The expression.
  * @returns {*} The result, or `null` for `void`.
@@ -115,7 +115,7 @@ describe('the comparison operators', () => {
     ${'x :==: 7'}                   | ${true}
     ${'7 :!=: x'}                   | ${false}
     ${'stdout :==: stdout'}         | ${true}
-    ${'iota() :==: iota()'}         | ${false}
+    ${'intrinsics.iota() :==: intrinsics.iota()'}         | ${false}
     ${'1:==:1'}                     | ${true}
     ${'x:!=:x'}                     | ${false}
     ${'1\n:==:\n1'}                 | ${true}
@@ -171,9 +171,9 @@ describe('the comparison operators', () => {
     expect(value('((1 :==: 1))')).toBe(true);
     expect(value('(1 :==: 1) :==: (2 :==: 2)')).toBe(true);
     expect(value('(1 :==: 2) :!=: true')).toBe(true);
-    expect(value('1 :==: (iota().name ?? 1)')).toBe(true);
-    expect(value('(iota().name ?? 1) :==: 1')).toBe(true);
-    expect(value('iota().name ?? (1 :==: 1)')).toBe(true);
+    expect(value('1 :==: (intrinsics.iota().name ?? 1)')).toBe(true);
+    expect(value('(intrinsics.iota().name ?? 1) :==: 1')).toBe(true);
+    expect(value('intrinsics.iota().name ?? (1 :==: 1)')).toBe(true);
   });
 
   test.each`
@@ -226,9 +226,10 @@ describe('the comparison operators', () => {
 
   test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op :==:") = 5\nconst intrinsics = 6\n1 :==: 2; 1 :!=: 2'))
+      'const #ident("op :==:") = 5\n'
+      + '(fn (intrinsics) => 1 :==: 2)(6); (fn (intrinsics) => 1 :!=: 2)(6)'))
       .toStrictEqual([false, true]);
-    expect(runProgram('1 :==: 1\nconst intrinsics = stdout\n2'))
+    expect(runProgram('1 :==: 1\n(fn () { const intrinsics = stdout; => 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :==: 2; it :!=: 3')))
       .toStrictEqual(['it']);
@@ -238,8 +239,8 @@ describe('the comparison operators', () => {
 
   test.each`
     source                     | message
-    ${'1 :==: iota().name'}    | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'iota().name :!=: 1'}    | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'1 :==: intrinsics.iota().name'}    | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'intrinsics.iota().name :!=: 1'}    | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'1 :==: [1][5]'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'[1][5] :==: 1'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'1 :==: (y)'}            | ${'`y`: Unbound variable: `y`.'}
@@ -332,8 +333,8 @@ describe('the ordering operators', () => {
     expect(run('(1 :<=>: 2).type :==: @symbol')?.value).toBe(true);
     expect(run('(1 :<: 2).type :==: @boolean')?.value).toBe(true);
     expect(run('(1 :<=>: 2) :==: @"<"')?.value).toBe(true);
-    expect(run('1 :<: (iota().name ?? 2)')?.value).toBe(true);
-    expect(run('iota().name ?? (1 :>: 2)')?.value).toBe(false);
+    expect(run('1 :<: (intrinsics.iota().name ?? 2)')?.value).toBe(true);
+    expect(run('intrinsics.iota().name ?? (1 :>: 2)')?.value).toBe(false);
   });
 
   test.each`
@@ -364,9 +365,10 @@ describe('the ordering operators', () => {
 
   test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op :<:") = 5\nconst intrinsics = 6\n1 :<: 2; 1 :>: 2'))
+      'const #ident("op :<:") = 5\n'
+      + '(fn (intrinsics) => 1 :<: 2)(6); (fn (intrinsics) => 1 :>: 2)(6)'))
       .toStrictEqual([true, false]);
-    expect(runProgram('1 :<: 2\nconst intrinsics = stdout\n2'))
+    expect(runProgram('1 :<: 2\n(fn () { const intrinsics = stdout; => 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
       .toStrictEqual(['it']);
@@ -376,8 +378,8 @@ describe('the ordering operators', () => {
 
   test.each`
     source                     | message
-    ${'1 :<: iota().name'}     | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'iota().name :<=>: 1'}   | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'1 :<: intrinsics.iota().name'}     | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'intrinsics.iota().name :<=>: 1'}   | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][5] :>: 1'}          | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
@@ -422,7 +424,7 @@ describe('the intra-type equality operators', () => {
     ${'{ a: 1 } == { b: 1 }'}           | ${false}
     ${'#T@1(1) != #U@1(1)'}             | ${true}
     ${'stdout == stdout'}               | ${true}
-    ${'iota() != iota()'}               | ${true}
+    ${'intrinsics.iota() != intrinsics.iota()'}               | ${true}
     ${'stdout == stderr'}               | ${false}
     ${'x == 7'}                         | ${true}
     ${'1==1'}                           | ${true}
@@ -460,8 +462,8 @@ describe('the intra-type equality operators', () => {
     expect(run('2 != [1, 2].length')?.value).toBe(false);
     expect(run('(1 == 2).type == @boolean')?.value).toBe(true);
     expect(run('(1 == 1) == true')?.value).toBe(true);
-    expect(run('1 == (iota().name ?? 1)')?.value).toBe(true);
-    expect(run('iota().name ?? (1 != 2)')?.value).toBe(true);
+    expect(run('1 == (intrinsics.iota().name ?? 1)')?.value).toBe(true);
+    expect(run('intrinsics.iota().name ?? (1 != 2)')?.value).toBe(true);
   });
 
   test.each`
@@ -506,9 +508,10 @@ describe('the intra-type equality operators', () => {
 
   test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op ==") = 5\nconst intrinsics = 6\n1 == 2; 1 != 2'))
+      'const #ident("op ==") = 5\n'
+      + '(fn (intrinsics) => 1 == 2)(6); (fn (intrinsics) => 1 != 2)(6)'))
       .toStrictEqual([false, true]);
-    expect(runProgram('1 == 1\nconst intrinsics = stdout\n2'))
+    expect(runProgram('1 == 1\n(fn () { const intrinsics = stdout; => 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 == 2; it != 3')))
       .toStrictEqual(['it']);
@@ -522,8 +525,8 @@ describe('the intra-type equality operators', () => {
     ${'1.0 != 1'}                       | ${'`1.0 != 1`: Cannot compare values of different types: `float`, `int`.'}
     ${'[1] == { a: 1 }'}               | ${'`[1] == { a: 1 }`: Cannot compare values of different types: `array`, `record`.'}
     ${'#quant[m: 1.0] == #quant[s: 1.0]'} | ${'`#quant[m: 1.0] == #quant[s: 1.0]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'1 == iota().name'}              | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'iota().name != 1'}              | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'1 == intrinsics.iota().name'}              | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'intrinsics.iota().name != 1'}              | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][5] == 1'}                   | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
@@ -671,9 +674,10 @@ describe('the intra-type ordering operators', () => {
 
   test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op <") = 5\nconst intrinsics = 6\n1 < 2; 1 > 2'))
+      'const #ident("op <") = 5\n'
+      + '(fn (intrinsics) => 1 < 2)(6); (fn (intrinsics) => 1 > 2)(6)'))
       .toStrictEqual([true, false]);
-    expect(runProgram('1 < 2\nconst intrinsics = stdout\n2'))
+    expect(runProgram('1 < 2\n(fn () { const intrinsics = stdout; => 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
       .toStrictEqual(['it']);
@@ -688,8 +692,8 @@ describe('the intra-type ordering operators', () => {
     ${'{ a: 1 } >= [1]'}               | ${'`{ a: 1 } >= [1]`: Cannot compare values of different types: `record`, `array`.'}
     ${'#quant[m: 1.0] < #quant[s: 1.0]'} | ${'`#quant[m: 1.0] < #quant[s: 1.0]`: Cannot compare quants of different units: `m`, `s`.'}
     ${'#quant[m: 1] < #quant[m: 1.0]'}  | ${'`#quant[m: 1] < #quant[m: 1.0]`: Cannot compare values of different types: `int`, `float`.'}
-    ${'1 < iota().name'}               | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'iota().name <=> 1'}             | ${'`iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'1 < intrinsics.iota().name'}               | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'intrinsics.iota().name <=> 1'}             | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][5] > 1'}                    | ${'`[1][5]`: Index 5 out of range (length 1).'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);

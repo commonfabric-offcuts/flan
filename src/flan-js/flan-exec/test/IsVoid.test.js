@@ -131,7 +131,7 @@ describe('IsVoid', () => {
       ${'v?'}                | ${false}
       ${'void?'}             | ${false}
       ${'null?'}             | ${true}
-      ${'iota().name?'}      | ${false}
+      ${'intrinsics.iota().name?'}      | ${false}
       ${'(void?)?'}          | ${true}
       ${'void? ?'}           | ${true}
       ${'v /* c */ ?'}       | ${false}

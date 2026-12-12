@@ -4,8 +4,6 @@
 #
 
 records.flan:
-import { intrinsics } from core:intrinsics
-
 intrinsics.record()
 intrinsics.record(@a, 1, "b", 2)
 intrinsics.record(@a, 1, @a, 2)

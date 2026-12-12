@@ -27,8 +27,9 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * the second);
  * `pickle`, which a pickle with an expression in it parses to a call
  * of; `array` and `emptyArray`, which make arrays; and `record`, which makes
- * records. A Flan AST's `Intrinsics` node evaluates to it, and the import
- * source `core:intrinsics` holds it, as `intrinsics`.
+ * records. A Flan AST's `Intrinsics` node evaluates to it, and so does the
+ * universal prelude's `intrinsics`; the import source `core:intrinsics`
+ * holds the standard set, as `intrinsics`.
  *
  * The intrinsics are a parameter of evaluation, which whatever prepares a
  * program for evaluation gives (a vat, by default the standard set): the
@@ -36,16 +37,28 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * {@link #withOverrides} derives another from it, with some methods
  * replaced.
  *
- * The standard set's methods use no state of a vat, so there is one
- * instance, shared by every vat ({@link FabricIntrinsics.INSTANCE}). Its
- * `iota` has the sequence
+ * The standard set itself ({@link FabricIntrinsics.INSTANCE}) is of no
+ * vat, and has no `iota()` to make (a `core:` module is evaluated with it).
+ * Each vat has its own copy of the set it is given ({@link #forVat}), whose
+ * `iota()` makes the vat's `iota`s. Every set's `iota` has the sequence
  * number of its place among the built-in objects (see `BuiltIns`), the same
- * in every vat, as every built-in object's is; and since nothing tells the
- * objects of two vats apart, sharing the one instance is indistinguishable
- * from each vat having its own.
+ * in every vat, as every built-in object's is.
  */
 export class FabricIntrinsics extends FabricObject {
   // @defaultConstructor
+
+  /**
+   * @type {?IotaFactory} The maker of the `iota`s of the vat these are of,
+   * which `iota()` makes its `iota`s with (see {@link #forVat}), or `null`
+   * for a set of no vat's.
+   */
+  #vatIotas = null;
+
+  /**
+   * @type {boolean} Whether this is a vat's own copy of the standard set
+   * (see {@link #forVat}), which behaves as the standard set does.
+   */
+  #standardOfVat = false;
 
   //
   // Instance members
@@ -53,12 +66,44 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * @returns {boolean} Whether this is the standard set of intrinsics,
-   * {@link FabricIntrinsics.STANDARD}, which a translation may assume the
-   * behavior of (rather than a set derived from it with
-   * {@link #withOverrides}).
+   * {@link FabricIntrinsics.STANDARD}, or a vat's own copy of it (see
+   * {@link #forVat}), which a translation may assume the behavior of
+   * (rather than a set derived from it with {@link #withOverrides}).
    */
   get isStandard() {
-    return this === FabricIntrinsics.INSTANCE;
+    return (this === FabricIntrinsics.INSTANCE) || this.#standardOfVat;
+  }
+
+  /**
+   * @returns {?IotaFactory} The maker of the `iota`s of the vat these are
+   * of, or `null` for a set of no vat's.
+   */
+  get vatIotas() {
+    return this.#vatIotas;
+  }
+
+  /**
+   * Makes a vat's own copy of this set of intrinsics, which a vat evaluates
+   * its programs with: the same methods, with `iota()` making `iota`s with
+   * the vat's own maker. Its `iota` has the standard set's sequence number
+   * and name, as it stands in its place in the vat.
+   *
+   * @param {IotaFactory} iotaFactory The maker of the vat's `iota`s.
+   * @returns {FabricIntrinsics} The vat's own set.
+   */
+  forVat(iotaFactory) {
+    if (!(iotaFactory instanceof IotaFactory)) {
+      throw FlanArgError.mustBe('iotaFactory', 'IotaFactory');
+    }
+
+    const Cls    = /** @type {typeof FabricIntrinsics} */ (this.constructor);
+    const result = new Cls(
+      IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+
+    result.#vatIotas      = iotaFactory;
+    result.#standardOfVat = this.isStandard;
+
+    return result;
   }
 
   /**
@@ -157,6 +202,24 @@ export class FabricIntrinsics extends FabricObject {
 
     return new Derived(
       IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+  }
+
+  /**
+   * The method `iota`: makes a new `iota`, with the next sequence number of
+   * the vat these intrinsics are of. A set of no vat's (the standard set
+   * itself, which a `core:` module is evaluated with) has no `iota` to
+   * make, as if it had no such method.
+   *
+   * @returns {import('@this/data-model').FabricIota} The new `iota`.
+   * @throws {FlanRuntimeError} Thrown if this set is of no vat.
+   */
+  _model_iota() {
+    if (this.#vatIotas === null) {
+      throw FlanRuntimeError.objectLacksMethod(
+        'method', FabricIntrinsics.NAME, 'iota');
+    }
+
+    return this.#vatIotas.makeIota();
   }
 
   /**

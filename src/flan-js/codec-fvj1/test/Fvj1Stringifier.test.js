@@ -452,11 +452,11 @@ describe('Fvj1Stringifier.write()', () => {
 
   test.each`
     text                 | type
-    ${'iota()'}          | ${'iota'}
+    ${'intrinsics.iota()'}          | ${'iota'}
     ${'fn () => 1'}      | ${'object'}
-    ${'[1, iota()]'}     | ${'iota'}
+    ${'[1, intrinsics.iota()]'}     | ${'iota'}
     ${'{ a: [fn () => 1] }'} | ${'object'}
-    ${'#T@1(iota())'}    | ${'iota'}
+    ${'#T@1(intrinsics.iota())'}    | ${'iota'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =
       prepare(text).evaluate(envOf(new Vat(ImportSources.CORE)));

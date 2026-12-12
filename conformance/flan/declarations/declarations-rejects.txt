@@ -315,10 +315,10 @@ program:1:11-38: Cannot use an expression which produces `void` as the value of 
 --
 exit 1
 
-$ fvi --no-read 'const a = iota().name; 1'
+$ fvi --no-read 'const a = intrinsics.iota().name; 1'
 --
 stderr:
-program:1:11-21: Cannot use an expression which produces `void` as the value of a `const`.
+program:1:11-32: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 

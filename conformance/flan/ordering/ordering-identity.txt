@@ -13,16 +13,15 @@
 
 iotas.flan:
 import { stdin } from cap:
-import { intrinsics } from core:intrinsics
 
-const a = iota()
-const b = iota()
-const c = iota()
+const a = intrinsics.iota()
+const b = intrinsics.iota()
+const c = intrinsics.iota()
 [a.sequence, b.sequence, c.sequence]
 [intrinsics."infix :<:"(a, b), intrinsics."infix :<=:"(a, b), intrinsics."infix :>:"(a, b), intrinsics."infix :>=:"(a, b)]
 [intrinsics."infix :<:"(b, a), intrinsics."infix :<=:"(b, a), intrinsics."infix :>:"(b, a), intrinsics."infix :>=:"(b, a)]
 [intrinsics."infix :<:"(a, a), intrinsics."infix :<=:"(a, a), intrinsics."infix :>:"(a, a), intrinsics."infix :>=:"(a, a)]
-[intrinsics."infix :<:"(a, c), intrinsics."infix :<:"(b, c), intrinsics."infix :<:"(c, a), intrinsics."infix :<:"(iota(), iota()), intrinsics."infix :>:"(iota(), iota())]
+[intrinsics."infix :<:"(a, c), intrinsics."infix :<:"(b, c), intrinsics."infix :<:"(c, a), intrinsics."infix :<:"(intrinsics.iota(), intrinsics.iota()), intrinsics."infix :>:"(intrinsics.iota(), intrinsics.iota())]
 --
 
 $ fvi --no-read --write-format=compact --load-from=iotas.flan
@@ -41,10 +40,9 @@ $ fvi --no-read --write-format=compact --load-from=iotas.flan
 
 builtIns.flan:
 import { stdin, stderr, stdout } from cap:
-import { intrinsics } from core:intrinsics
 
 [stdin.iota.sequence, intrinsics.iota.sequence, stderr.iota.sequence, stdout.iota.sequence]
-[intrinsics."infix :<:"(stdin.iota, intrinsics.iota), intrinsics."infix :<:"(intrinsics.iota, stderr.iota), intrinsics."infix :<:"(stderr.iota, stdout.iota), intrinsics."infix :<:"(stdout.iota, iota())]
+[intrinsics."infix :<:"(stdin.iota, intrinsics.iota), intrinsics."infix :<:"(intrinsics.iota, stderr.iota), intrinsics."infix :<:"(stderr.iota, stdout.iota), intrinsics."infix :<:"(stdout.iota, intrinsics.iota())]
 [intrinsics."infix :<:"(stdin, intrinsics), intrinsics."infix :<:"(intrinsics, stderr), intrinsics."infix :<:"(stderr, stdout)]
 [intrinsics."infix :>:"(intrinsics, stderr), intrinsics."infix :>:"(stderr, stdout), intrinsics."infix :<=:"(stdout, stdout), intrinsics."infix :>=:"(stdout, stdout), intrinsics."infix :<:"(stdout, stdout)]
 [intrinsics."infix :<:"(stdin.iota, stdin), intrinsics."infix :<:"(stdin, stdin.iota), intrinsics."infix :<:"(stdout.iota, stderr), intrinsics."infix :<:"(stdout, stdout.iota)]

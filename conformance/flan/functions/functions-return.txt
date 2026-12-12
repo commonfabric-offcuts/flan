@@ -74,7 +74,7 @@ exit 1
 # made before and after a call are still in order.
 #
 
-$ flan --eval 'const a = iota(); fn f() { return 1 }; f(); const b = iota(); => (a < b)'
+$ flan --eval 'const a = intrinsics.iota(); fn f() { return 1 }; f(); const b = intrinsics.iota(); => (a < b)'
 true
 --
 

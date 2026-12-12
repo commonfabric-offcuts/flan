@@ -250,7 +250,6 @@ false
 
 interType.flan:
 import { stdin, stderr, stdout } from cap:
-import { intrinsics } from core:intrinsics
 
 intrinsics."infix :==:"([1], [1, 2])
 intrinsics."infix :==:"([], [hole])

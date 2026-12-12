@@ -18,8 +18,8 @@ Contents:
 * [`args`, `argv`, and `env`](./args.md): the arguments handed to the
   evaluation, the raw arguments of the invocation, and the environment
   variables.
-* [`iota`](./iota.md): the type of the least thing that has identity, and the
-  form `iota()`, which makes one.
+* [`iota`](./iota.md): the type of the least thing that has identity, and
+  `intrinsics.iota()`, which makes one.
 * [`object`](./object.md): the type of a thing which has an `iota`.
 * [Classes](./class.md): the objects `.class` yields, which say what a
   value does; and `core:base`, where a program finds them.
@@ -112,11 +112,11 @@ system's namespaces from `core:`, and an evaluating context binds its own
 names beside the imports, as `fvi` binds `it`. Every program has the
 [universal prelude](./imports.md#the-universal-prelude): imports of the
 classes `Any`, `Value`, `Object`, the data types' classes, `Error`, and
-`Function`, which it has without writing them. A program given on a command
-line has the
+`Function`, and of `intrinsics`, which it has without writing them. A
+program given on a command line has the
 [command-line prelude](./imports.md#the-command-line-prelude) too: imports
-of the names of `cap:`, of `intrinsics`, and of the `core:` namespaces
-`base`, `dataFormats`, `errors`, `implementation`, and `tty`. A program
+of the names of `cap:`, and of the `core:` namespaces `base`,
+`dataFormats`, `errors`, `implementation`, and `tty`. A program
 binds names of its own with
 [`const` declarations](../flan/declarations.md#const-declarations).
 
@@ -133,10 +133,12 @@ its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
 | `terminal`   | An object: [the terminal](./terminal.md), always (answering as "no terminal" where the context gives none) |
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
 
-The [intrinsics object](./intrinsics.md), which every vat shares, is what
-`core:intrinsics` holds. The comparison, arithmetic, and bitwise operators,
-messages, and the pickle, array, and record literals with expressions in them
-call its methods without any name being looked up (see
+The [intrinsics object](./intrinsics.md), which each vat has its own of, is
+what every program has as `intrinsics`. (`core:intrinsics` holds the
+standard set, the same in every vat.)
+The comparison, arithmetic, and bitwise operators, messages, and the
+pickle, array, and record literals with expressions in them call its
+methods without any name being looked up (see
 [Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
 binding of the name `intrinsics` does not change what they do.
 
@@ -174,8 +176,9 @@ of them:
 
 Sequence numbers are given out by the vat. The first `iota` a program makes
 has the number `0`, and each one after it the number one more than the one
-before, given at the moment it is made; [`iota()`](./iota.md#making-one) is
-the one form that makes one. The built-in objects are made with the vat,
+before, given at the moment it is made;
+[`intrinsics.iota()`](./iota.md#making-one) is the one method that makes
+one. The built-in objects are made with the vat,
 before any program runs, and their `iota`s have negative numbers, so that
 none has the number of an `iota` a program makes. So do the values which
 the implementation makes for a program, and which the program did not
@@ -185,7 +188,7 @@ own, apart from the built-in objects'. Within a vat, no two `iota`s have
 the same number.
 
 ```
-$ flan --eval '[iota().sequence, iota().sequence, stdout.iota.sequence < 0]'
+$ flan --eval '[intrinsics.iota().sequence, intrinsics.iota().sequence, stdout.iota.sequence < 0]'
 [
   0,
   1,

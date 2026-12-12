@@ -291,11 +291,11 @@ describe('a call, evaluated', () => {
   test('an argument which produces `void` is an error naming its place', () => {
     const env = envOf(new Vat(ImportSources.CORE));
 
-    expect(() => evaluate('[1][iota().name]', env))
+    expect(() => evaluate('[1][intrinsics.iota().name]', env))
       .toThrow('Cannot use an expression which produces `void` as a bracket key.');
-    expect(() => evaluate('(fn f(x) => x)(iota().name)', env))
+    expect(() => evaluate('(fn f(x) => x)(intrinsics.iota().name)', env))
       .toThrow('Cannot use an expression which produces `void` as a call argument.');
-    expect(() => evaluate('(1)."op :==:"(iota().name)', env))
+    expect(() => evaluate('(1)."op :==:"(intrinsics.iota().name)', env))
       .toThrow('Cannot use an expression which produces `void` as a method argument.');
   });
 });

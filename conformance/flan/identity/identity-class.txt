@@ -134,12 +134,12 @@ program:1:1-37: Cannot import `NoSuchClass` from `core:base`: it has no `NoSuchC
 exit 2
 
 #
-# Every value has a class, not only an object: a data type's values are of
-# its class, and an `iota` (an object's or one `iota()` makes) is of `Iota`.
-# (`classes.txt` in `flan/classes/` covers every type.)
+# Every value has a class, not only an object: a data type's values are of its
+# class, and an `iota` (an object's or one `intrinsics.iota()` makes) is of
+# `Iota`. (`classes.txt` in `flan/classes/` covers every type.)
 #
 
-$ fvi --no-read --write-format=debug:compact '[(1).class, "x".class, [1].class, (@Function).class, errors.messageOf.iota.class, iota().class]'
+$ fvi --no-read --write-format=debug:compact '[(1).class, "x".class, [1].class, (@Function).class, errors.messageOf.iota.class, intrinsics.iota().class]'
 [#object(Int),#object(String),#object(Array),#object(Symbol),#object(Iota),#object(Iota)]
 --
 

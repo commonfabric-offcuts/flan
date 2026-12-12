@@ -91,15 +91,25 @@ $ flan --eval 'import { overlayPalette, resolvePalette } from core:tty; => resol
 --
 
 #
-# `core:intrinsics`: the intrinsics the program is prepared with.
+# `core:intrinsics`: the standard set of intrinsics, the same in every vat,
+# not the vat's own, which a program has as `intrinsics` with no import; it
+# makes no `iota`.
 #
 
-$ flan --eval 'import { intrinsics: i } from core:intrinsics; => [i, i."infix +"(1, 2)]'
+$ flan --eval 'import { intrinsics: i } from core:intrinsics; => [i, i."infix +"(1, 2), i :==: intrinsics]'
 [
   #object(intrinsics),
-  3
+  3,
+  false
 ]
 --
+
+$ flan --eval 'import { intrinsics: i } from core:intrinsics; => i.iota()'
+--
+stderr:
+program:1:51-58: Cannot call `.iota()` on `intrinsics`: it has no such method.
+--
+exit 1
 
 #
 # The naked scheme, `core:`, holds the namespaces, each the record its own

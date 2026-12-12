@@ -6,7 +6,8 @@ import { FlanError, FlanRuntimeError } from '@this/error';
 import { BuiltIns } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricForwarder,
-  FabricInputStream, FabricOutputStream, FabricTerminal, FabricVats
+  FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
+  FabricVats
 } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
@@ -166,8 +167,9 @@ export class VatSide {
  *   `stdout`, and `stderr`, by their fixed numbers), which cross as
  *   themselves where the receiving vat has no other with that number: the
  *   one sharing of an object between vats.
- * * The built-in objects every vat shares (the built-in classes, the
- *   intrinsics object, and the built-in functions) cross as themselves.
+ * * The built-in objects every vat shares (the built-in classes and the
+ *   built-in functions) cross as themselves. A vat's intrinsics are its
+ *   own (their `iota()` is the vat's), and cross as any other object does.
  * * Any other object (an exit breaker or a block's breaker among them)
  *   becomes a forwarder (`FabricForwarder`) in the receiving vat, and any
  *   other `iota` a stand-in `iota`, each with a
@@ -206,10 +208,12 @@ export class VatSides {
   static #REMADE = new WeakMap();
 
   /**
-   * @type {Set<bigint>} The fixed numbers of the built-in capability
-   * objects (`BuiltIns`).
+   * @type {Set<bigint>} The fixed numbers of the built-in objects each vat
+   * has its own of: the capability objects (`BuiltIns`), and its
+   * intrinsics, whose `iota()` is the vat's.
    */
-  static #CAPABILITY_NUMBERS = new Set(BuiltIns.SEQUENCES);
+  static #CAPABILITY_NUMBERS =
+    new Set([...BuiltIns.SEQUENCES, FabricIntrinsics.SEQUENCE]);
 
   /**
    * @type {Set<bigint>} The fixed numbers of the standard streams,

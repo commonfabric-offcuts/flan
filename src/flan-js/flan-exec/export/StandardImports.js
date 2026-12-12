@@ -59,9 +59,10 @@ export class StandardImports {
    *   environment variables, a plain object (such as Node's `process.env`)
    *   or a `Map`, of which only
    *   string values are taken; each of those three absent (the default) for
-   *   none, in which case `cap:` lacks the name; and `intrinsics`, what
-   *   `core:intrinsics` holds and a program's `Intrinsics` nodes are bound
-   *   to (`FabricIntrinsics.STANDARD` by default).
+   *   none, in which case `cap:` lacks the name; and `intrinsics`, what a
+   *   program's `Intrinsics` nodes and its universal prelude's `intrinsics`
+   *   are bound to, a vat's own copy of them in a vat
+   *   (`FabricIntrinsics.STANDARD` by default).
    * @returns {ImportSources} The resolution.
    */
   static of(options = {}) {

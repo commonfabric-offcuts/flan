@@ -100,7 +100,7 @@ describe('VatMaker', () => {
   });
 
   test('crosses an object as a forwarder, whose calls run in its own vat', () => {
-    const { handle } = make('fn main() => fn (x) => [x, iota().sequence]');
+    const { handle } = make('fn main() => fn (x) => [x, intrinsics.iota().sequence]');
     const forwarder  = /** @type {*} */ (handle.call([], null));
 
     expect(forwarder).toBeInstanceOf(FabricForwarder);

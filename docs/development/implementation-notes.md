@@ -87,11 +87,16 @@ arithmetic, bitwise, and coercion operators, and the pickle, array, and record
 literals with expressions in them) are calls of the intrinsics object's
 methods, with an `Intrinsics` node as the target. The
 translation turns that node into the object itself, so evaluating it looks
-up no name. The standard intrinsics object uses no state of a vat, so in JS
-there is one (`FabricIntrinsics.STANDARD`, also `.INSTANCE`, in
-`@this/std-core`), which every vat's `core:intrinsics` holds by default;
-since nothing tells the objects of two vats apart, that is
-indistinguishable from one per vat.
+up no name. The standard set (`FabricIntrinsics.STANDARD`, also
+`.INSTANCE`, in `@this/std-core`) is of no vat: it is what a preparation
+outside any vat uses (system Flan's, say), and its `iota()` is an error.
+Each `Vat` makes its own copy of the set its host's resolution holds
+(`FabricIntrinsics#forVat()`), with the same methods and an `iota()` which
+mints from the vat's own sequence, and puts it in its own resolution, so
+that the `Intrinsics` nodes of its programs, and their `intrinsics`, are the
+vat's own. `core:intrinsics` holds the standard set in every resolution,
+so that `core:` is literally the same in every vat. A vat's copy of the standard set counts as the standard set
+for the translation's shortcuts (`isStandard`).
 
 A call of a block's breaker in tail position in the block (`return v` at the end
 of a function's body, or at the end of each branch of an `if` or of a `try`'s
@@ -139,7 +144,7 @@ with.
 
 * **The intrinsics** (the resolution's `intrinsics`, by default
   `FabricIntrinsics.STANDARD`; `ImportSources#withIntrinsics()` changes
-  them, and so what `core:intrinsics` holds).
+  them, but not what `core:intrinsics` holds, the standard set always).
   The translation (a `Translator`, made per preparation with the parameters)
   binds them once: every `Intrinsics` node becomes a constant of the set
   given, never a lookup, so the language's meaning is not tied to scoping
@@ -154,8 +159,10 @@ with.
   standard one (`FabricIntrinsics#isStandard`), checked once per
   translation; otherwise the forms call the set's methods as written.
   Spreads and templates already go through the `Intrinsics` node, so they
-  follow the parameter with no shortcut to gate. `core:intrinsics` serves
-  the set to an import.
+  follow the parameter with no shortcut to gate. The universal prelude's
+  `intrinsics` is the set too: no import, but a binding the translation
+  makes around the program's body when the body uses the name
+  (`Translator#importBindingsOf()`), beside the imports' bindings.
 * **The import sources** (by default `ImportSources.CORE`, the `core:`
   sources alone with the standard intrinsics). The translation binds
   each of a program's imports once, to the value its source binds, around
@@ -182,9 +189,10 @@ any record, a mock `stdout` say). The vat makes its own resolution from it
 by adding to `cap:` what only it can make: the members which **mint
 identities** from the vat's own sequence of `iota`s. Those are
 `fileSystem`, whose opened streams take numbers from the vat's sequence
-(`[iota(), an opened stream, iota()]` are numbered 0, 1, 2), and `vats`.
-(`iota()` itself is a form of the language, which mints from the sequence
-of the vat whose environment evaluates it.) The
+(`[intrinsics.iota(), an opened stream, intrinsics.iota()]` are numbered
+0, 1, 2), and `vats`. (`intrinsics.iota()` mints from the sequence of the
+vat whose intrinsics it is called on, the vat's own copy, outside `cap:`.)
+The
 rule: **an identity-minting capability is a host facility plus a vat-made
 wrapper.** The host's resolution carries the facility (for `fileSystem`,
 the file opener, `ImportSources#withFileOpener()`), the capability to act
@@ -200,14 +208,16 @@ the least, an empty `cap:`.
 
 The universal prelude (the imports every program has without writing them:
 `Any`, `Value`, `Object`, the data types' classes, `Error`, and
-`Function`, from `core:base`) is `@this/flan-ast`'s `UniversalPrelude`,
+`Function`, from `core:base`, and `intrinsics`, which is no import but the
+set of intrinsics the program is prepared with, a vat's own; see above) is
+`@this/flan-ast`'s `UniversalPrelude`,
 the one list of its names. Every program parse in `FlanParser`
 (`parseProgram()`, `parseTopLevelProgram()`, `parseEvalProgram()`) puts
 its imports first in the prelude it parses with, before any prelude it is
 given, so it needs no resolution and applies whatever runs the program
 (`fvi`, `flan`, system Flan, `flanCode`). `AstReader` gives a `Program`
-read from data the import of those of the names its body uses free and its
-own imports do not declare (`UniversalPrelude.importOfUsed()`), and makes
+read from data the imports of those of the names its body uses free and its
+own imports do not declare (`UniversalPrelude.importsOfUsed()`), and makes
 a declaration at the program's top of a name an import binds, the program's
 own or the universal prelude's, "declared twice", as the parser does for
 text; nothing is renamed or hidden.
@@ -217,7 +227,7 @@ has without writing them, after the universal prelude's) is imports of the
 program's, in its AST.
 `@this/cli-common`'s `CommandLinePrelude.importsOf()` makes them from the
 host's import resolution, before any vat: an import of each name a vat's
-`cap:` would bind (`Vat.capNamesOf()`), of `intrinsics`, and the namespace
+`cap:` would bind (`Vat.capNamesOf()`), and the namespace
 imports `base`, `dataFormats`, `errors`, `implementation`, and `tty`, with no
 spans. `fvi` and `flan`
 make their resolution first, then parse a command-line program with them
@@ -274,12 +284,12 @@ down, each new one taking the next number below all those before it, which
 changes no existing number or case:
 
 * The built-in objects first: `stdout` (`-2`), `stderr` (`-3`),
-  `intrinsics` (`-4`), `stdin` (`-5`). `-1` is unused. It was the number of
-  the function `iota`, which is gone: `iota()` is a form of the language.
-* Then the built-in classes, shared by every vat as the intrinsics object
-  is: `Any` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
-  (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Breaker` (`-12`),
-  `FileSystem` (`-13`).
+  `intrinsics` (`-4`, each vat's own having the same number), `stdin`
+  (`-5`). `-1` is unused. It was the number of the function `iota`, which
+  is gone: `intrinsics.iota()` makes an `iota`.
+* Then the built-in classes, shared by every vat: `Any` (`-6`), `Class`
+  (`-7`), `Function` (`-8`), `OutputStream` (`-9`), `InputStream` (`-10`),
+  `Intrinsics` (`-11`), `Breaker` (`-12`), `FileSystem` (`-13`).
 * Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`).
 * `-16` is unused. It was the number of the function a top-level program
   emits its results with, which is no built-in object, but a system-made

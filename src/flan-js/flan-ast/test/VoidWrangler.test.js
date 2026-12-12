@@ -61,7 +61,7 @@ const newVat = () => new Vat(
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `x` bound to `7`. There, `iota().name` produces `void`.
+ * `x` bound to `7`. There, `intrinsics.iota().name` produces `void`.
  *
  * @param {string} text The expression.
  * @returns {*} The result, or `null` for `void`.
@@ -151,9 +151,9 @@ describe('VoidWrangler', () => {
 
   test('produces what the first operand to produce a value does', () => {
     expect(run('x ?? 1')?.value).toBe(7n);
-    expect(run('iota().name ?? 1')?.value).toBe(1n);
-    expect(run('iota().name ?? iota().name ?? x')?.value).toBe(7n);
-    expect(run('iota().name ?? 2 ?? 3')?.value).toBe(2n);
+    expect(run('intrinsics.iota().name ?? 1')?.value).toBe(1n);
+    expect(run('intrinsics.iota().name ?? intrinsics.iota().name ?? x')?.value).toBe(7n);
+    expect(run('intrinsics.iota().name ?? 2 ?? 3')?.value).toBe(2n);
     expect(run('stdout.iota.name ?? "no"')?.value).toBe('stdout');
   });
 
@@ -164,9 +164,9 @@ describe('VoidWrangler', () => {
   });
 
   test('produces `void` when no operand does', () => {
-    expect(run('iota().name ?? iota().name')).toBeNull();
-    expect(run('iota().name ?? iota().name ?? iota().name')).toBeNull();
-    expect(() => prepare('iota().name ?? iota().name')
+    expect(run('intrinsics.iota().name ?? intrinsics.iota().name')).toBeNull();
+    expect(run('intrinsics.iota().name ?? intrinsics.iota().name ?? intrinsics.iota().name')).toBeNull();
+    expect(() => prepare('intrinsics.iota().name ?? intrinsics.iota().name')
       .evaluate(envOf(newVat())))
       .toThrow('Cannot use an expression which produces `void` as a result.');
   });
@@ -174,11 +174,11 @@ describe('VoidWrangler', () => {
   test('evaluates nothing after the operand which produces a value', () => {
     // An `iota` takes the next sequence number as it is made, so the count
     // shows which calls were evaluated.
-    expect(run('[1 ?? iota(), iota().sequence][1]')?.value).toBe(0n);
-    expect(run('[iota().name ?? iota().sequence, iota().sequence][1]')?.value)
+    expect(run('[1 ?? intrinsics.iota(), intrinsics.iota().sequence][1]')?.value).toBe(0n);
+    expect(run('[intrinsics.iota().name ?? intrinsics.iota().sequence, intrinsics.iota().sequence][1]')?.value)
       .toBe(2n);
     expect(run('1 ?? missing')?.value).toBe(1n);
-    expect(run('iota().name ?? 2 ?? missing.x')?.value).toBe(2n);
+    expect(run('intrinsics.iota().name ?? 2 ?? missing.x')?.value).toBe(2n);
   });
 
   test('leaves an error in the first operand as it is', () => {
@@ -189,13 +189,13 @@ describe('VoidWrangler', () => {
   });
 
   test('locates an error in an alternative within that alternative', () => {
-    expect(() => run('iota().name ?? [1][5]')).toThrow(
+    expect(() => run('intrinsics.iota().name ?? [1][5]')).toThrow(
       '`[1][5]`: Index 5 out of range (length 1).');
-    expect(() => run('iota().name ?? iota().name ?? x.y')).toThrow(
+    expect(() => run('intrinsics.iota().name ?? intrinsics.iota().name ?? x.y')).toThrow(
       '`x.y`: Cannot get `.y` of a value of type `int`.');
-    expect(() => run('iota().name ?? x.y ?? 2')).toThrow(
+    expect(() => run('intrinsics.iota().name ?? x.y ?? 2')).toThrow(
       /^`x\.y`: /);
-    expect(() => run('iota().name ??  /* c */ [1][5] ')).toThrow(
+    expect(() => run('intrinsics.iota().name ??  /* c */ [1][5] ')).toThrow(
       /^`\[1\]\[5\]`: /);
   });
 
@@ -207,8 +207,8 @@ describe('VoidWrangler', () => {
 
 describe('`??` in an expression', () => {
   test('binds looser than what follows an expression', () => {
-    expect(run('iota().name ?? [1, 2].length')?.value).toBe(2n);
-    expect(run('(iota().name ?? [1, 2]).length')?.value).toBe(2n);
+    expect(run('intrinsics.iota().name ?? [1, 2].length')?.value).toBe(2n);
+    expect(run('(intrinsics.iota().name ?? [1, 2]).length')?.value).toBe(2n);
     expect(run('1 ?? 2 .type')?.value).toBe(1n);
     expect(run('(1 ?? 2).type')?.typeName).toBe('symbol');
   });
@@ -216,17 +216,17 @@ describe('`??` in an expression', () => {
   test('is allowed wherever an expression is', () => {
     const size = (source) => run(source)?.value;
 
-    expect(size('[iota().name ?? 1, 2 ?? 3].length')).toBe(2n);
-    expect(size('[iota().name ?? 1, 2 ?? 3][0]')).toBe(1n);
-    expect(size('{ a: iota().name ?? 4 }["a"]')).toBe(4n);
-    expect(size('[hole * iota().name ?? 2].length')).toBe(2n);
-    expect(size('#T@1(iota().name ?? 5).payload')).toBe(5n);
-    expect(size('[1, 2][iota().name ?? 1]')).toBe(2n);
-    expect(size('[...iota().name ?? [1, 2], 3].length')).toBe(3n);
-    expect(size('{ ...iota().name ?? { a: 6 } }["a"]')).toBe(6n);
-    expect(size('{ (iota().name ?? "k"): 8 }["k"]')).toBe(8n);
-    expect(size('[...iota().name ?? [], iota()][0].sequence')).toBe(1n);
-    expect(size('((iota().name ?? 9))')).toBe(9n);
+    expect(size('[intrinsics.iota().name ?? 1, 2 ?? 3].length')).toBe(2n);
+    expect(size('[intrinsics.iota().name ?? 1, 2 ?? 3][0]')).toBe(1n);
+    expect(size('{ a: intrinsics.iota().name ?? 4 }["a"]')).toBe(4n);
+    expect(size('[hole * intrinsics.iota().name ?? 2].length')).toBe(2n);
+    expect(size('#T@1(intrinsics.iota().name ?? 5).payload')).toBe(5n);
+    expect(size('[1, 2][intrinsics.iota().name ?? 1]')).toBe(2n);
+    expect(size('[...intrinsics.iota().name ?? [1, 2], 3].length')).toBe(3n);
+    expect(size('{ ...intrinsics.iota().name ?? { a: 6 } }["a"]')).toBe(6n);
+    expect(size('{ (intrinsics.iota().name ?? "k"): 8 }["k"]')).toBe(8n);
+    expect(size('[...intrinsics.iota().name ?? [], intrinsics.iota()][0].sequence')).toBe(1n);
+    expect(size('((intrinsics.iota().name ?? 9))')).toBe(9n);
   });
 
   test.each`

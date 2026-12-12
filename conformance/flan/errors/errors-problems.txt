@@ -12,7 +12,6 @@
 
 values.flan:
 import { messageOf } from core:errors
-import { intrinsics } from core:intrinsics
 import { stdout } from cap:
 import tty from core:tty
 
@@ -135,7 +134,6 @@ $ fvi --no-read --write-format=compact --load-from=calls.flan
 
 arith.flan:
 import { messageOf } from core:errors
-import { intrinsics } from core:intrinsics
 import { stdout } from cap:
 import base from core:base
 
@@ -212,8 +210,8 @@ fn caught(thunk) {
 }
 
 caught(fn () => json.write(stdout, 1))
-caught(fn () => fval1.write(stdout, iota()))
-caught(fn () => fvj1.write(stdout, iota()))
+caught(fn () => fval1.write(stdout, intrinsics.iota()))
+caught(fn () => fvj1.write(stdout, intrinsics.iota()))
 caught(fn () => fval1.write(stdout, json))
 caught(fn () => fvj1.write(stdout, json))
 caught(fn () => fval1.write(stdout, #quant["a b": 1]))

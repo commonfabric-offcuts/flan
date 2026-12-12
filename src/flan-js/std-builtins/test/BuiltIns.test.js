@@ -183,12 +183,15 @@ describe('BuiltIns', () => {
     expect(stdout.equals(stdout)).toBe(true);
   });
 
-  test('the intrinsics object is numbered -4, and is the one every vat has', () => {
+  test('the intrinsics object is numbered -4, and each vat has its own', () => {
     const one = newVat().intrinsics;
     const two = new Vat(ImportSources.CORE).intrinsics;
 
-    expect(one).toBe(FabricIntrinsics.INSTANCE);
-    expect(two).toBe(one);
+    expect(one).not.toBe(FabricIntrinsics.INSTANCE);
+    expect(two).not.toBe(one);
+    expect(one.isStandard).toBe(true);
+    expect(one.iota.sequence).toBe(-4n);
+    expect(two.iota.sequence).toBe(-4n);
     expect(FabricIntrinsics.INSTANCE.iota.sequence).toBe(-4n);
     expect(FabricIntrinsics.INSTANCE.iota.sequence)
       .toBe(FabricIntrinsics.SEQUENCE);

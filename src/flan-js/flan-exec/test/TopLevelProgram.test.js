@@ -88,23 +88,30 @@ const evaluateDeclaration = (declaration, env) =>
     declaration.span).evaluate(env);
 
 /**
- * Makes an environment which binds `x` to `7`, over a new vat's standard
+ * Makes an environment which binds `x` to `7`, over a vat's standard
  * global environment.
  *
+ * @param {Vat} [vat] The vat; a new one by default.
  * @returns {Environment} The environment.
  */
-const env = () =>
-  envOf(new Vat(ImportSources.CORE)).with('x', new FabricInt(7n));
+const env = (vat = new Vat(ImportSources.CORE)) =>
+  envOf(vat).with('x', new FabricInt(7n));
 
 /**
- * Runs a top-level program with no item, and gives each result it emits as
- * its JS value.
+ * Runs a top-level program with no item, in a new vat, and gives each result
+ * it emits as its JS value.
  *
  * @param {string} text The program.
  * @returns {Array<*>} The results.
  */
-const run = (text) => resultsOf(prepareTopLevelProgram(text), env()).map(
-  (result) => /** @type {*} */ (result).value);
+const run = (text) => {
+  const vat      = new Vat(ImportSources.CORE);
+  const prepared = withSpanText(text, vat.prepareTopLevelProgram(
+    FlanParser.parseTopLevelProgram(text, 'test')));
+
+  return resultsOf(prepared, env(vat)).map(
+    (result) => /** @type {*} */ (result).value);
+};
 
 describe('a top-level program', () => {
   test('is prepared and run with checked arguments', () => {
@@ -231,7 +238,7 @@ describe('a top-level program', () => {
   });
 
   test('emits nothing for an expression which produces `void`', () => {
-    expect(run('iota().name; const a = 5; iota().name ?? a'))
+    expect(run('intrinsics.iota().name; const a = 5; intrinsics.iota().name ?? a'))
       .toStrictEqual([5n]);
     expect(run('?{}[@a]; ?{ a: 1 }[@a]')).toStrictEqual([1n]);
     // Only a marked statement accepts `void` where a bracket form is.
@@ -269,9 +276,11 @@ describe('a top-level program', () => {
   });
 
   test('binds a value of any type, an object included', () => {
-    const results = resultsOf(prepareTopLevelProgram(
-      'const make = fn () => iota(); const a = make(); const b = make(); a; b; a'
-    ), env());
+    const vat     = new Vat(ImportSources.CORE);
+    const results = resultsOf(vat.prepareTopLevelProgram(
+      FlanParser.parseTopLevelProgram(
+        'const make = fn () => intrinsics.iota(); const a = make(); '
+        + 'const b = make(); a; b; a')), env(vat));
 
     expect(results).toHaveLength(3);
     expect(results[0]).toBeInstanceOf(FabricIota);
@@ -280,7 +289,7 @@ describe('a top-level program', () => {
   });
 
   test('takes the whole expression as a declaration\'s value', () => {
-    expect(run('const a = iota().name ?? iota().name ?? 3; a'))
+    expect(run('const a = intrinsics.iota().name ?? intrinsics.iota().name ?? 3; a'))
       .toStrictEqual([3n]);
     expect(run('const a = (\n[1, 2]\n).length; a')).toStrictEqual([2n]);
   });
@@ -288,8 +297,8 @@ describe('a top-level program', () => {
   test('evaluates a statement when its turn comes, and each once', () => {
     const vat      = new Vat(ImportSources.CORE);
     const program  = FlanParser.parseTopLevelProgram(
-      'const a = iota(); a.sequence; iota().sequence');
-    const prepared = FlanRuntime.prepareTopLevelProgram(program);
+      'const a = intrinsics.iota(); a.sequence; intrinsics.iota().sequence');
+    const prepared = vat.prepareTopLevelProgram(program);
     /** @type {Array<bigint>} */
     const seen     = [];
 
@@ -308,10 +317,10 @@ describe('a top-level program', () => {
   });
 
   test('requires a declaration\'s expression to produce a value', () => {
-    expect(() => run('const a = iota().name')).toThrow(
-      '`iota().name`: Cannot use an expression which '
+    expect(() => run('const a = intrinsics.iota().name')).toThrow(
+      '`intrinsics.iota().name`: Cannot use an expression which '
         + 'produces `void` as the value of a `const`.');
-    expect(() => run('const a = iota().name')).toThrow(FlanRuntimeError);
+    expect(() => run('const a = intrinsics.iota().name')).toThrow(FlanRuntimeError);
     expect(() => run('1; const a = [1][5]; 2')).toThrow(
       '`[1][5]`: Index 5 out of range (length 1).');
   });

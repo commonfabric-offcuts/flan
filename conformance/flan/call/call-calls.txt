@@ -56,11 +56,11 @@ $ fvi --no-read --write-format=debug:compact 'fn zero() => 7; { f: zero }[@f]()'
 
 #
 # A computed value's parts are evaluated left to right as written, the
-# `iota()`s here among them.
+# `intrinsics.iota()`s here among them.
 #
 
 $ fvi --no-read --write-format=debug:compact \
-  '[iota(), { a: iota(), b: [iota()] }, #T@1(iota())]'
+  '[intrinsics.iota(), { a: intrinsics.iota(), b: [intrinsics.iota()] }, #T@1(intrinsics.iota())]'
 [#iota(0),{a:#iota(1),b:[#iota(2)]},#T@1(#iota(3))]
 --
 
@@ -155,10 +155,10 @@ program:1:1-6: Cannot call a value of type `string`.
 --
 exit 1
 
-$ fvi --no-read 'iota()()'
+$ fvi --no-read 'intrinsics.iota()()'
 --
 stderr:
-program:1:1-8: Cannot call a value of type `iota`.
+program:1:1-19: Cannot call a value of type `iota`.
 --
 exit 1
 

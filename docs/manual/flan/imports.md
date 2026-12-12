@@ -68,10 +68,10 @@ has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports
 it has without writing them, the first of its imports, of the classes
 `Any`, `Value`, `Object`, the data types' classes (`Int`, `String`, and so
-on), `Error`, and `Function`. A program given on a command line
-(`fvi '...'`, `flan --eval '...'`) has the
+on), `Error`, and `Function`, and of `intrinsics`. A program given on a
+command line (`fvi '...'`, `flan --eval '...'`) has the
 [command-line prelude](../runtime/imports.md#the-command-line-prelude) too:
-imports of the names of `cap:`, of `intrinsics`, and of the namespaces
+imports of the names of `cap:`, and of the namespaces
 `base`, `dataFormats`, `errors`, `implementation`, and `tty`. A prelude's
 names are declared as any import's are.
 

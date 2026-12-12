@@ -1,6 +1,7 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { Class } from '#x/Class';
+import { UniversalPrelude } from '#x/UniversalPrelude';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#x/Apply').Apply} Apply */
@@ -10,7 +11,6 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Import').Import} Import */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
-/** @typedef {import('#x/Iota').Iota} Iota */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
@@ -25,9 +25,9 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Apply|Block|Call|Class|FlanFunction|If|Import|Intrinsics|Iota
- *   |IsVoid|Literal|Loop|Program|StaticRef|Super|SuperConstruct|Throw|Try
- *   |VarDef|VarRef|VarSet|VoidWrangler}
+ * @typedef {Apply|Block|Call|Class|FlanFunction|If|Import|Intrinsics|IsVoid
+ *   |Literal|Loop|Program|StaticRef|Super|SuperConstruct|Throw|Try|VarDef
+ *   |VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
@@ -229,9 +229,11 @@ export class FreeVariables {
       }
 
       case 'program': {
-        // The names the imports bind are bound in the body.
+        // The names the imports bind are bound in the body, and so is the
+        // universal prelude's `intrinsics`, which is no import.
         const inner = new FreeVariables();
-        const bound = new Set(node.importedNames);
+        const bound = new Set(
+          [...node.importedNames, UniversalPrelude.INTRINSICS_NAME]);
 
         inner.#add(node.body);
 
@@ -250,7 +252,6 @@ export class FreeVariables {
 
       case 'import':
       case 'intrinsics':
-      case 'iota':
       case 'literal': {
         // An import refers to no variable: it binds names, which its
         // program's body sees.

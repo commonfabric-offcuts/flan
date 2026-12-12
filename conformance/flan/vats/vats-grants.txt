@@ -1,9 +1,9 @@
 #
 # What a vat's `cap:` holds is granted from what the making vat holds: data
 # under any name; the host's built-in streams and terminal; and `exit`,
-# `fileSystem`, and `vats`, of which the vat makes its own. (`iota()` is a
-# form of the language, which makes an `iota` in whichever vat evaluates it;
-# there is nothing to grant.)
+# `fileSystem`, and `vats`, of which the vat makes its own. (Each vat has its
+# own intrinsics, whose `intrinsics.iota()` makes the vat's `iota`s; there is
+# nothing to grant.)
 #
 
 data.flan:

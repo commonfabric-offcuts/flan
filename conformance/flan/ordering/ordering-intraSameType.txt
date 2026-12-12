@@ -10,8 +10,6 @@
 #
 
 scalars.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2) ?? @unordered, intrinsics."infix <=>"(2, 1) ?? @unordered]
 [intrinsics."infix <"(2, 1), intrinsics."infix <="(2, 1), intrinsics."infix >"(2, 1), intrinsics."infix >="(2, 1), intrinsics."infix <=>"(2, 1) ?? @unordered, intrinsics."infix <=>"(1, 2) ?? @unordered]
 [intrinsics."infix <"(1, 1), intrinsics."infix <="(1, 1), intrinsics."infix >"(1, 1), intrinsics."infix >="(1, 1), intrinsics."infix <=>"(1, 1) ?? @unordered, intrinsics."infix <=>"(1, 1) ?? @unordered]
@@ -44,8 +42,6 @@ $ fvi --no-read --write-format=compact --load-from=scalars.flan
 --
 
 strings.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix <"("", ""), intrinsics."infix <="("", ""), intrinsics."infix >"("", ""), intrinsics."infix >="("", ""), intrinsics."infix <=>"("", "") ?? @unordered, intrinsics."infix <=>"("", "") ?? @unordered]
 [intrinsics."infix <"("", "a"), intrinsics."infix <="("", "a"), intrinsics."infix >"("", "a"), intrinsics."infix >="("", "a"), intrinsics."infix <=>"("", "a") ?? @unordered, intrinsics."infix <=>"("a", "") ?? @unordered]
 [intrinsics."infix <"("a", "b"), intrinsics."infix <="("a", "b"), intrinsics."infix >"("a", "b"), intrinsics."infix >="("a", "b"), intrinsics."infix <=>"("a", "b") ?? @unordered, intrinsics."infix <=>"("b", "a") ?? @unordered]
@@ -72,8 +68,6 @@ $ fvi --no-read --write-format=compact --load-from=strings.flan
 --
 
 blobs.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix <"(#0x[], #0x[]), intrinsics."infix <="(#0x[], #0x[]), intrinsics."infix >"(#0x[], #0x[]), intrinsics."infix >="(#0x[], #0x[]), intrinsics."infix <=>"(#0x[], #0x[]) ?? @unordered, intrinsics."infix <=>"(#0x[], #0x[]) ?? @unordered]
 [intrinsics."infix <"(#0x[], #0x[00]), intrinsics."infix <="(#0x[], #0x[00]), intrinsics."infix >"(#0x[], #0x[00]), intrinsics."infix >="(#0x[], #0x[00]), intrinsics."infix <=>"(#0x[], #0x[00]) ?? @unordered, intrinsics."infix <=>"(#0x[00], #0x[]) ?? @unordered]
 [intrinsics."infix <"(#0x[01], #0x[02]), intrinsics."infix <="(#0x[01], #0x[02]), intrinsics."infix >"(#0x[01], #0x[02]), intrinsics."infix >="(#0x[01], #0x[02]), intrinsics."infix <=>"(#0x[01], #0x[02]) ?? @unordered, intrinsics."infix <=>"(#0x[02], #0x[01]) ?? @unordered]
@@ -97,8 +91,6 @@ $ fvi --no-read --write-format=compact --load-from=blobs.flan
 #
 
 hashes.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix <"(#0x[h: 01], #0x[h: 01]), intrinsics."infix <="(#0x[h: 01], #0x[h: 01]), intrinsics."infix >"(#0x[h: 01], #0x[h: 01]), intrinsics."infix >="(#0x[h: 01], #0x[h: 01]), intrinsics."infix <=>"(#0x[h: 01], #0x[h: 01]) ?? @unordered, intrinsics."infix <=>"(#0x[h: 01], #0x[h: 01]) ?? @unordered]
 [intrinsics."infix <"(#0x[h: 01], #0x[h: 02]), intrinsics."infix <="(#0x[h: 01], #0x[h: 02]), intrinsics."infix >"(#0x[h: 01], #0x[h: 02]), intrinsics."infix >="(#0x[h: 01], #0x[h: 02]), intrinsics."infix <=>"(#0x[h: 01], #0x[h: 02]) ?? @unordered, intrinsics."infix <=>"(#0x[h: 02], #0x[h: 01]) ?? @unordered]
 [intrinsics."infix <"(#0x[h: 01], #0x[h: 01 00]), intrinsics."infix <="(#0x[h: 01], #0x[h: 01 00]), intrinsics."infix >"(#0x[h: 01], #0x[h: 01 00]), intrinsics."infix >="(#0x[h: 01], #0x[h: 01 00]), intrinsics."infix <=>"(#0x[h: 01], #0x[h: 01 00]) ?? @unordered, intrinsics."infix <=>"(#0x[h: 01 00], #0x[h: 01]) ?? @unordered]

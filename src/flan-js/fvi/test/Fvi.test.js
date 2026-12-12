@@ -142,18 +142,18 @@ describe('variables', () => {
   });
 
   test('binds the standard global environment, with and without input', () => {
-    expect(run(['--no-read', '--write-format=debug:compact', 'stdout; iota()']))
+    expect(run(['--no-read', '--write-format=debug:compact', 'stdout; intrinsics.iota()']))
       .toStrictEqual({
         status: 0, stdout: '#object(stdout)\n#iota(0)\n', stderr: ''
       });
     expect(run(['--read-from=in.fval', '--write-format=compact',
-      '[it, iota().sequence]'], { 'in.fval': '7' }))
+      '[it, intrinsics.iota().sequence]'], { 'in.fval': '7' }))
       .toStrictEqual({ status: 0, stdout: '[7,0]\n', stderr: '' });
   });
 
   test('is one vat for the whole run: the count goes on across input values', () => {
     const result = run(['--read-from=in.fval', '--write-format=compact',
-      '[it, iota().sequence]; iota().sequence'], { 'in.fval': '"a" "b" "c"' });
+      '[it, intrinsics.iota().sequence]; intrinsics.iota().sequence'], { 'in.fval': '"a" "b" "c"' });
 
     expect(result).toStrictEqual({
       status: 0,
@@ -173,7 +173,7 @@ describe('variables', () => {
   });
 
   test('reports a result which is not data as the output format does', () => {
-    expect(run(['--no-read', 'iota()'])).toStrictEqual({
+    expect(run(['--no-read', 'intrinsics.iota()'])).toStrictEqual({
       status: 1,
       stdout: '',
       stderr: 'Cannot write a value of type `iota` as FVAL1.\n'

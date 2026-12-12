@@ -12,7 +12,6 @@ export { Function } from '#x/Function';
 export { If } from '#x/If';
 export { Import } from '#x/Import';
 export { Intrinsics } from '#x/Intrinsics';
-export { Iota } from '#x/Iota';
 export { IsVoid } from '#x/IsVoid';
 export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';

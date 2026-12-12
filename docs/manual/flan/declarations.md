@@ -69,7 +69,7 @@ A value of any type can be bound, an object included:
 ```
 $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
 [n, n]
-const make = fn () => iota()
+const make = fn () => intrinsics.iota()
 const first = make()
 const second = make()
 [first.sequence, second.sequence]

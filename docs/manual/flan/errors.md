@@ -753,9 +753,10 @@ which produces `void`. The parts of an
 so an element, a spread's operand, or a hole count which an array rejects is
 located at itself. A part of a
 program with no span of its own is located by the nearest part around it
-which has one. So `[it[5]]`, `it.hash(it[5])`, `iota().name ?? it[5]`, and
-`const x = it[5]` against `[1]` each report `Index 5 out of range (length 1).`
-located at `it[5]`: `program:1:2-6`, `program:1:9-13`, `program:1:16-20`, and
+which has one. So `[it[5]]`, `it.hash(it[5])`,
+`intrinsics.iota().name ?? it[5]`, and `const x = it[5]` against `[1]` each
+report `Index 5 out of range (length 1).` located at `it[5]`:
+`program:1:2-6`, `program:1:9-13`, `program:1:27-31`, and
 `program:1:11-15`.
 
 The one runtime error that is about a name rather than an operation is an
@@ -777,11 +778,11 @@ unbound variable:
   source](../runtime/imports.md) binds, or which was once bound in every
   program's global environment, the message adds, before its period, how to
   import it: ``; import it with `import { <name> } from <source>` `` (`cap:` for
-  `stdout`, `iota`, `args`, and the vat's other capabilities and run
-  inputs, and `core:intrinsics` for `intrinsics`); for `core`, ``; import
-  what is used from a `core:` source, such as `import { json } from
-  core:dataFormats` ``; and for `globals`, ``; import `args`, `argv`, or
-  `env` from `cap:` ``.
+  `stdout`, `args`, and the vat's other capabilities and run inputs, and
+  `core:intrinsics` for `intrinsics`); for `core`, ``; import what is used
+  from a `core:` source, such as `import { json } from core:dataFormats` ``;
+  for `globals`, ``; import `args`, `argv`, or `env` from `cap:` ``; and for
+  `iota`, ``; make an `iota` with `intrinsics.iota()` ``.
   Its problem is `core.problem.UnboundVariable@1 { reference :: String,
   span? :: Record }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the
@@ -2215,8 +2216,9 @@ global environment, the message adds, before its period, how to import it: ``;
 import it with `import { <name> } from <source>` `` (`cap:` for `stdout`,
 `args`, and the vat's other capabilities and run inputs, and `core:intrinsics`
 for `intrinsics`); for `core`, ``; import what is used from a `core:` source,
-such as `import { json } from core:dataFormats` ``; and for `globals`, ``;
-import `args`, `argv`, or `env` from `cap:` ``. _span_, present where
+such as `import { json } from core:dataFormats` ``; for `globals`, ``; import
+`args`, `argv`, or `env` from `cap:` ``; and for `iota`, ``; make an `iota` with
+`intrinsics.iota()` ``. _span_, present where
 [`vats.make()`](../runtime/vats.md#methods) raises it, is the variable's span in
 the program the vat is made of.
 

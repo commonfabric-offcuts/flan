@@ -195,13 +195,13 @@ describe('ImportSources', () => {
     expect(ImportSources.CORE.fileOpener).toBeNull();
   });
 
-  test('`withIntrinsics()` changes what `core:intrinsics` holds', () => {
+  test('`withIntrinsics()` changes the intrinsics, but not `core:intrinsics`', () => {
     const set     = FabricIntrinsics.STANDARD.withOverrides({});
     const sources = ImportSources.CORE.withIntrinsics(set);
 
     expect(sources.intrinsics).toBe(set);
     expect(sources.recordElseNull('core:intrinsics')?.getElseNull('intrinsics'))
-      .toBe(set);
+      .toBe(FabricIntrinsics.STANDARD);
     expect(ImportSources.CORE.intrinsics).toBe(FabricIntrinsics.STANDARD);
     expect(() => ImportSources.CORE.withIntrinsics(/** @type {*} */ (1)))
       .toThrow(FlanArgError);
@@ -349,25 +349,36 @@ describe('the intrinsics, as a parameter', () => {
       .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(7n));
   });
 
-  test('a vat prepares with its own, which `core:intrinsics` holds', () => {
+  test('a vat prepares with its own copy, which `core:intrinsics` holds', () => {
     const vat = new Vat(StandardImports.of({ intrinsics: MINUS }));
 
-    expect(vat.intrinsics).toBe(MINUS);
+    expect(vat.intrinsics).not.toBe(MINUS);
+    expect(vat.intrinsics).toBeInstanceOf(MINUS.constructor);
+    expect(vat.intrinsics.isStandard).toBe(false);
     expect(vat.globalEnvironment.has('intrinsics')).toBe(false);
     expect(vat.prepareProgram(parse(
-      'import { intrinsics } from core:intrinsics\n=> intrinsics'))
-      .evaluate(vat.globalEnvironment)).toBe(MINUS);
+      '=> intrinsics'))
+      .evaluate(vat.globalEnvironment)).toBe(vat.intrinsics);
     expect(vat.prepareProgram(parse('=> 10 + 3'))
       .evaluate(vat.globalEnvironment)).toStrictEqual(new FabricInt(7n));
   });
 
-  test('`core:intrinsics` holds the set prepared with', () => {
-    const block = parse('import { intrinsics: i } from core:intrinsics\n=> i');
+  test('`intrinsics` is the set prepared with, and `core:intrinsics` the standard one', () => {
+    const block = parse(
+      'import { intrinsics: i } from core:intrinsics\n=> [i, intrinsics]');
+    const result = /** @type {*} */ (
+      FlanRuntime.prepareProgram(block, withIntrinsics(MINUS))
+        .evaluate(Environment.EMPTY));
 
-    expect(FlanRuntime.prepareProgram(block, withIntrinsics(MINUS))
-      .evaluate(Environment.EMPTY)).toBe(MINUS);
-    expect(FlanRuntime.prepareProgram(block)
-      .evaluate(Environment.EMPTY)).toBe(FabricIntrinsics.STANDARD);
+    expect(result.getElseNull(0)).toBe(FabricIntrinsics.STANDARD);
+    expect(result.getElseNull(1)).toBe(MINUS);
+    expect(/** @type {*} */ (FlanRuntime.prepareProgram(block)
+      .evaluate(Environment.EMPTY)).getElseNull(1))
+      .toBe(FabricIntrinsics.STANDARD);
+
+    // The universal prelude's `intrinsics` is no import of the program's.
+    expect(block.imports.some((n) => n.bindings.some(
+      (b) => (b.name === 'intrinsics')))).toBe(false);
   });
 
   test('the forms with `?` call the set\'s methods, not shortcuts', () => {

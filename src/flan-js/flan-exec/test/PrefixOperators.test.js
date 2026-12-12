@@ -71,7 +71,8 @@ const newVat = () => new Vat(
 
 /**
  * Evaluates an expression in a new vat's standard global environment, with
- * `t` bound to `true` and `n` to `5`. There, `iota().name` produces `void`.
+ * `t` bound to `true` and `n` to `5`. There, `intrinsics.iota().name`
+ * produces `void`.
  *
  * @param {string} text The expression.
  * @returns {*} The result, or `null` for `void`.
@@ -211,8 +212,8 @@ describe('the prefix operators', () => {
     expect(run('~1 & 3')?.value).toBe(2n);
     expect(run('-n + 1')?.value).toBe(-4n);
     expect(run('(!t) ?? 1')?.value).toBe(false);
-    expect(run('iota().name ?? ~n')?.value).toBe(-6n);
-    expect(run('!(iota().name ?? t)')?.value).toBe(false);
+    expect(run('intrinsics.iota().name ?? ~n')?.value).toBe(-6n);
+    expect(run('!(intrinsics.iota().name ?? t)')?.value).toBe(false);
   });
 
   test('are allowed wherever an expression is', () => {
@@ -311,7 +312,7 @@ describe('the prefix operators', () => {
     ${'! [1]'}                 | ${'`! [1]`: Cannot call `."op !"()` on a value of type `array`.'}
     ${'!stdout'}               | ${'`!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.'}
     ${'(!n) == t'}             | ${'`!n`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'(~iota().name) ?? 1'}   | ${'`~iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
+    ${'(~intrinsics.iota().name) ?? 1'}   | ${'`~intrinsics.iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
     ${'![1][5]'}               | ${'`[1][5]`: Index 5 out of range (length 1).'}
     ${'t."op !"(1)'}           | ${'`t."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
     ${'-t'}                    | ${'`-t`: Cannot call `."op -"()` on a value of type `boolean`.'}
@@ -325,7 +326,7 @@ describe('the prefix operators', () => {
     ${'-stdout'}               | ${'`-stdout`: Cannot call `."op -"()` on `stdout`: it has no such method.'}
     ${'!-n'}                   | ${'`!-n`: Cannot call `."op !"()` on a value of type `int`.'}
     ${'-!t'}                   | ${'`-!t`: Cannot call `."op -"()` on a value of type `boolean`.'}
-    ${'(-iota().name) ?? 1'}   | ${'`-iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
+    ${'(-intrinsics.iota().name) ?? 1'}   | ${'`-intrinsics.iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
     ${'n."op -"(1, 2)'}        | ${'`n."op -"(1, 2)`: Method `."op -"()` takes 0 or 1 arguments; got 2.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(message);

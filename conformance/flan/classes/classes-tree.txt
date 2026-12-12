@@ -13,12 +13,12 @@ $ fvi --no-read --write-format=debug:compact '[[1, 2], #0x[01], true, 1.0, 1, nu
 [#object(Array),#object(Blob),#object(Boolean),#object(Float),#object(Int),#object(Null),#object(Pickle),#object(Quant),#object(Record),#object(String),#object(Symbol),#object(Undefined)]
 --
 
-$ fvi --no-read --write-format=debug:compact '[#0x[01].hash(@sha256).class, iota().class, stdin.iota.class]'
+$ fvi --no-read --write-format=debug:compact '[#0x[01].hash(@sha256).class, intrinsics.iota().class, stdin.iota.class]'
 [#object(Hash),#object(Iota),#object(Iota)]
 --
 
 # A class's name is its type's name capitalized; `.type` stays as it was.
-$ fvi --no-read --write-format=compact '[(1).class.name, (1).type, #t@1(1).class.name, #t@1(1).type, iota().class.name, iota().type, stdout.class.name, stdout.type]'
+$ fvi --no-read --write-format=compact '[(1).class.name, (1).type, #t@1(1).class.name, #t@1(1).type, intrinsics.iota().class.name, intrinsics.iota().type, stdout.class.name, stdout.type]'
 [@Int,@int,@Pickle,@pickle,@Iota,@iota,@OutputStream,@object]
 --
 
@@ -52,7 +52,7 @@ true
 # instances of `Object`, and not of `Value`.
 #
 
-$ fvi --no-read --write-format=compact 'import { Iota } from core:base; const vals = [1, "a", {}, iota(), errors.messageOf]; [Int, String, Record, Iota, Function, Value, Object, Any].map(fn (i, c) => vals.map(fn (j, v) => v instanceof c))'
+$ fvi --no-read --write-format=compact 'import { Iota } from core:base; const vals = [1, "a", {}, intrinsics.iota(), errors.messageOf]; [Int, String, Record, Iota, Function, Value, Object, Any].map(fn (i, c) => vals.map(fn (j, v) => v instanceof c))'
 [[true,false,false,false,false],[false,true,false,false,false],[false,false,true,false,false],[false,false,false,true,false],[false,false,false,false,true],[true,true,true,false,false],[false,false,false,true,true],[true,true,true,true,true]]
 --
 

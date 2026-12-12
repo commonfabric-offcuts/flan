@@ -14,8 +14,6 @@
 #
 
 object.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :<=>:"(1, 2), intrinsics."infix :<=>:"(2, 2), intrinsics."infix :<=>:"(3, 2)]
 [intrinsics."infix :<=>:"(1, 2).type, intrinsics."infix :<=>:"(1, 2).string, intrinsics."infix :<=>:"(2, 2).string, intrinsics."infix :<=>:"(3, 2).string]
 --
@@ -44,7 +42,6 @@ $ fvi --no-read --write-format=compact 'intrinsics."infix :<=>:"(1, 2); intrinsi
 
 types.flan:
 import { stdin } from cap:
-import { intrinsics } from core:intrinsics
 
 [intrinsics."infix :<=>:"([9], [9]), intrinsics."infix :<=>:"([9], #0x[ff]), intrinsics."infix :<=>:"([9], true), intrinsics."infix :<=>:"([9], 1e300), intrinsics."infix :<=>:"([9], #0x[z: ff]), intrinsics."infix :<=>:"([9], -5), intrinsics."infix :<=>:"([9], null), intrinsics."infix :<=>:"([9], stdin), intrinsics."infix :<=>:"([9], #Z@9(9)), intrinsics."infix :<=>:"([9], #quant[a: 0]), intrinsics."infix :<=>:"([9], {}), intrinsics."infix :<=>:"([9], ""), intrinsics."infix :<=>:"([9], @a), intrinsics."infix :<=>:"([9], undefined)]
 [intrinsics."infix :<=>:"(#0x[ff], [9]), intrinsics."infix :<=>:"(#0x[ff], #0x[ff]), intrinsics."infix :<=>:"(#0x[ff], true), intrinsics."infix :<=>:"(#0x[ff], 1e300), intrinsics."infix :<=>:"(#0x[ff], #0x[z: ff]), intrinsics."infix :<=>:"(#0x[ff], -5), intrinsics."infix :<=>:"(#0x[ff], null), intrinsics."infix :<=>:"(#0x[ff], stdin), intrinsics."infix :<=>:"(#0x[ff], #Z@9(9)), intrinsics."infix :<=>:"(#0x[ff], #quant[a: 0]), intrinsics."infix :<=>:"(#0x[ff], {}), intrinsics."infix :<=>:"(#0x[ff], ""), intrinsics."infix :<=>:"(#0x[ff], @a), intrinsics."infix :<=>:"(#0x[ff], undefined)]
@@ -85,14 +82,13 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 
 sameType.flan:
 import { stdin, stderr, stdout } from cap:
-import { intrinsics } from core:intrinsics
 
 [intrinsics."infix :<=>:"(false, true), intrinsics."infix :<=>:"(-5, 5), intrinsics."infix :<=>:"(1180591620717411303424, 5), intrinsics."infix :<=>:"(-0.0, 0.0), intrinsics."infix :<=>:"(0.0, 0.0), intrinsics."infix :<=>:"(infinity, nan), intrinsics."infix :<=>:"(nan, nan), intrinsics."infix :<=>:"(nan, 1.0)]
 [intrinsics."infix :<=>:"("a", "ab"), intrinsics."infix :<=>:"("\u{ffff}", "\u{1f600}"), intrinsics."infix :<=>:"("\u{d800}", "\u{e000}"), intrinsics."infix :<=>:"("b", "a"), intrinsics."infix :<=>:"(@a, @b), intrinsics."infix :<=>:"(#0x[00], #0x[0000]), intrinsics."infix :<=>:"(#0x[ff], #0x[00ff])]
 [intrinsics."infix :<=>:"(#0x[a: ff], #0x[b: 00]), intrinsics."infix :<=>:"(#quant[a: 5.0], #quant[a: -1]), intrinsics."infix :<=>:"(#quant[b: 0], #quant[a: 9]), intrinsics."infix :<=>:"(#A@1(9), #B@1(0)), intrinsics."infix :<=>:"(#B@1(1), #B@1(1))]
 [intrinsics."infix :<=>:"([], [hole]), intrinsics."infix :<=>:"([hole], [0]), intrinsics."infix :<=>:"([1], [1, 0]), intrinsics."infix :<=>:"([1, "a"], [1, 2]), intrinsics."infix :<=>:"([1, hole, 2], [1, hole, 2]), intrinsics."infix :<=>:"([hole * 1000000000, 1], [hole * 1000000000, 0])]
 [intrinsics."infix :<=>:"({}, { a: 1 }), intrinsics."infix :<=>:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :<=>:"({ a: 9 }, { b: 0 }), intrinsics."infix :<=>:"({ a: 1.0 }, { a: 1 }), intrinsics."infix :<=>:"({ b: 0 }, { a: 1, c: 1 })]
-[intrinsics."infix :<=>:"(iota(), iota()), intrinsics."infix :<=>:"(stdout, stderr), intrinsics."infix :<=>:"(stderr, stdout), intrinsics."infix :<=>:"(stdout, stdout), intrinsics."infix :<=>:"(stdin.iota, iota().sequence), intrinsics."infix :<=>:"(stdin.iota, stdout.iota)]
+[intrinsics."infix :<=>:"(intrinsics.iota(), intrinsics.iota()), intrinsics."infix :<=>:"(stdout, stderr), intrinsics."infix :<=>:"(stderr, stdout), intrinsics."infix :<=>:"(stdout, stdout), intrinsics."infix :<=>:"(stdin.iota, intrinsics.iota().sequence), intrinsics."infix :<=>:"(stdin.iota, stdout.iota)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=sameType.flan
@@ -110,8 +106,6 @@ $ fvi --no-read --write-format=compact --load-from=sameType.flan
 #
 
 agrees.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :==:"(intrinsics."infix :<=>:"(1, 2), @"<"), intrinsics."infix :<:"(1, 2), intrinsics."infix :<=:"(1, 2), intrinsics."infix :>:"(1, 2), intrinsics."infix :>=:"(1, 2), intrinsics."infix :==:"(1, 2), intrinsics."infix :!=:"(1, 2)]
 [intrinsics."infix :==:"(intrinsics."infix :<=>:"(2, 2), @"=="), intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2), intrinsics."infix :==:"(2, 2), intrinsics."infix :!=:"(2, 2)]
 [intrinsics."infix :==:"(intrinsics."infix :<=>:"(3, 2), @">"), intrinsics."infix :<:"(3, 2), intrinsics."infix :<=:"(3, 2), intrinsics."infix :>:"(3, 2), intrinsics."infix :>=:"(3, 2), intrinsics."infix :==:"(3, 2), intrinsics."infix :!=:"(3, 2)]
@@ -144,10 +138,10 @@ program:1:1-33: Method `."infix :<=>:"()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."infix :<=>:"(1, iota().name)'
+$ fvi --no-read 'intrinsics."infix :<=>:"(1, intrinsics.iota().name)'
 --
 stderr:
-program:1:29-39: Cannot use an expression which produces `void` as a method argument.
+program:1:29-50: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

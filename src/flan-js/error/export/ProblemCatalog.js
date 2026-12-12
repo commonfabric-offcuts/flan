@@ -164,6 +164,10 @@ export class ProblemCatalog {
         return '; import it with `import { intrinsics } from core:intrinsics`';
       }
 
+      case 'iota': {
+        return '; make an `iota` with `intrinsics.iota()`';
+      }
+
       case 'core': {
         return '; import what is used from a `core:` source, such as'
           + ' `import { json } from core:dataFormats`';

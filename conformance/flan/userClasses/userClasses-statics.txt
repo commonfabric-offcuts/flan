@@ -770,7 +770,7 @@ $ flan --eval 'import { Class } from core:base; class P {}; => [P.class.name, P.
 ]
 --
 
-$ fvi --no-read --write-format=compact 'class P {}; [P.iota.sequence, P.class.iota.sequence, iota().sequence]'
+$ fvi --no-read --write-format=compact 'class P {}; [P.iota.sequence, P.class.iota.sequence, intrinsics.iota().sequence]'
 [0,1,2]
 --
 

@@ -104,11 +104,11 @@ program:1:11-68: Cannot compare values of different types: `quant`, `pickle`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota(), 0); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(intrinsics.iota(), 0); "after"'
 "before"
 --
 stderr:
-program:1:11-42: Cannot compare values of different types: `iota`, `int`.
+program:1:11-53: Cannot compare values of different types: `iota`, `int`.
 --
 exit 1
 
@@ -133,8 +133,6 @@ exit 1
 #
 
 interType.flan:
-import { intrinsics } from core:intrinsics
-
 [intrinsics."infix :==:"("abc", @abc), intrinsics."infix :!=:"("abc", @abc)]
 [intrinsics."infix :==:"(@abc, "abc"), intrinsics."infix :!=:"(@abc, "abc")]
 [intrinsics."infix :==:"("1", 1), intrinsics."infix :!=:"("1", 1)]

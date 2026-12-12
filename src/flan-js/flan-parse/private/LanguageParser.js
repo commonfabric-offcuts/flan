@@ -5,9 +5,9 @@ import {
 import { FlanSyntaxError } from '@this/error';
 import {
   Apply, Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
-  Function as FunctionNode, If, Import, Intrinsics, Iota, IsVoid, Literal,
-  Loop, StaticRef, Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet,
-  VoidWrangler
+  Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
+  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude, VarDef,
+  VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -31,7 +31,7 @@ import { ReservedWords } from '#x/ReservedWords';
  */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Iota|Block|If
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct
  *   |StaticRef} FlanExpression
  * An expression node.
@@ -440,7 +440,8 @@ export class LanguageParser extends LanguageValueParser {
    * program has without writing them (a command-line program's), declared
    * at its top before anything it writes, as its own imports are: so the
    * program may not declare their names again, and may refer to their
-   * namespaces' bindings (see {@link #importsWithRefs}).
+   * namespaces' bindings (see {@link #importsWithRefs}). So is the universal
+   * prelude's `intrinsics`, which is no import (see `UniversalPrelude`).
    *
    * @param {ReadonlyArray<string>} [boundInside] The names the program binds
    *   inside its imports' scope, around its statements, which an import may
@@ -451,6 +452,8 @@ export class LanguageParser extends LanguageValueParser {
   openImports(boundInside = [], prelude = []) {
     this.#importsOpen = true;
     this.#boundInside = boundInside;
+    this.#preludeDeclared.push(
+      [UniversalPrelude.INTRINSICS_NAME, LanguageParser.#IMPORT_DECLARATION]);
 
     for (const node of prelude) {
       if (node.namespace === null) {
@@ -3354,22 +3357,6 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of the form `iota()`, after the word: its parentheses,
-   * with nothing between them.
-   *
-   * @param {Token} keyword The word `iota`, just read.
-   * @returns {Iota} The node.
-   */
-  #parseIotaRest(keyword) {
-    if ((this._prot_consumePunctuation('(') === null)
-        || (this._prot_consumePunctuation(')') === null)) {
-      throw FlanSyntaxError.iotaBare(keyword.location);
-    }
-
-    return Iota.of(this.#spanOf(keyword.position));
-  }
-
-  /**
    * Parses the rest of a message, after its `#`, with the stream right
    * after it: the `.`, then its name, a `memberName` (see
    * {@link #memberNameFrom}) written right after the `.`, or an expression
@@ -4651,8 +4638,6 @@ export class LanguageParser extends LanguageValueParser {
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
         } else if (token.text === Class.SUPER_NAME) {
           return this.#parseSuperRest(token);
-        } else if (token.text === Iota.KEYWORD) {
-          return this.#parseIotaRest(token);
         } else if ((token.text === Class.KEYWORD)
             && this._prot_peek().isPunctuation('.')) {
           return this.#parseSideRefRest(token);

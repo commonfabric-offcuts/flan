@@ -10,7 +10,7 @@
 # nothing, produce none.
 #
 
-$ fvi --no-read --write-format=compact '[1?, (void)?, null?, false?, []?, iota().name?, stdout.iota.name?]'
+$ fvi --no-read --write-format=compact '[1?, (void)?, null?, false?, []?, intrinsics.iota().name?, stdout.iota.name?]'
 [true,false,true,true,true,false,true]
 --
 

@@ -32,7 +32,7 @@ true
 #
 
 opposite.flan:
-import { intrinsics } from core:intrinsics; intrinsics."infix !="(intrinsics."infix =="(1, 2), intrinsics."infix !="(1, 2)); intrinsics."infix !="(intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1)); intrinsics."infix =="(intrinsics."infix =="(1, 1), true); intrinsics."infix =="(intrinsics."infix !="("a", "b"), true); intrinsics."infix !="(intrinsics."infix =="(nan, nan), intrinsics."infix !="(nan, nan))
+intrinsics."infix !="(intrinsics."infix =="(1, 2), intrinsics."infix !="(1, 2)); intrinsics."infix !="(intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1)); intrinsics."infix =="(intrinsics."infix =="(1, 1), true); intrinsics."infix =="(intrinsics."infix !="("a", "b"), true); intrinsics."infix !="(intrinsics."infix =="(nan, nan), intrinsics."infix !="(nan, nan))
 --
 
 $ fvi --no-read --write-format=compact --load-from=opposite.flan
@@ -86,17 +86,17 @@ exit 1
 # An argument which produces `void` is an error, in either place.
 #
 
-$ fvi --no-read 'intrinsics."infix =="(iota().name, 1)'
+$ fvi --no-read 'intrinsics."infix =="(intrinsics.iota().name, 1)'
 --
 stderr:
-program:1:23-33: Cannot use an expression which produces `void` as a method argument.
+program:1:23-44: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics."infix !="(1, iota().name)'
+$ fvi --no-read 'intrinsics."infix !="(1, intrinsics.iota().name)'
 --
 stderr:
-program:1:26-36: Cannot use an expression which produces `void` as a method argument.
+program:1:26-47: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -177,10 +177,10 @@ program:1:1-17: Method `."op =="()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '(1)."op =="(iota().name)'
+$ fvi --no-read '(1)."op =="(intrinsics.iota().name)'
 --
 stderr:
-program:1:13-23: Cannot use an expression which produces `void` as a method argument.
+program:1:13-34: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

@@ -40,7 +40,7 @@ The `core:` sources, each a namespace:
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |
 | `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` |
-| `core:intrinsics`  | `intrinsics`: the [intrinsics](./intrinsics.md) the program is prepared with |
+| `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
 The naked scheme, `core:`, binds those namespaces, each under its name
 (`base`, `dataFormats`, `errors`, `implementation`, `tty`, and `intrinsics`), each the record its own
@@ -139,8 +139,8 @@ objects](./README.md#the-global-environment), of those the vat has: `stdin`,
 `stdout`, `stderr`, `fileSystem`, `exit`, `terminal`, and `vats`
 (`terminal` though it answers as "no terminal" where there is none); and the
 run's [`args`, `argv`, and `env`](./args.md). It does not bind a way to make
-an `iota`: [`iota()`](./iota.md#making-one) is part of the language, and makes
-one in whichever vat evaluates it.
+an `iota`: [`intrinsics.iota()`](./iota.md#making-one) makes one, with the
+intrinsics of the vat the program runs in, which every program has.
 
 ```
 $ fvi --no-read --arg-format=fval1 'args
@@ -204,14 +204,21 @@ Every program, however it is given (on a command line, from a file, or as
 an AST), has the **universal prelude**: the bases of the class tree, the
 classes of the data types, and `Error` and `Function`, by their names, so
 that a program converts and tests values (`x as Float`,
-`x instanceof Record`) and makes errors (`new Error(p)`) with no import. It
-is as if the program began with:
+`x instanceof Record`) and makes errors (`new Error(p)`) with no import; and
+the [intrinsics object](./intrinsics.md), as `intrinsics`, which in a vat is
+the vat's own, so that a program makes an `iota` with
+[`intrinsics.iota()`](./iota.md#making-one). For the classes, it is as if
+the program began with:
 
 ```
 import { Any, Value, Object, Array, Blob, Boolean, Float, Hash, Int,
   Message, Null, Pickle, Quant, Record, String, Symbol, Undefined, Error,
   Function } from core:base
 ```
+
+and `intrinsics` is bound beside them, with no import: no `core:` source
+holds a vat's own intrinsics (`core:intrinsics` holds the standard set,
+the same in every vat).
 
 much as a Java program has the classes of `java.lang` without importing
 them. The other classes (`OutputStream`, `Class`, `Iota`, and the rest) a
@@ -253,8 +260,6 @@ one-liner stays short. They are:
 * `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
   `stderr`, `fileSystem`, `exit`, `terminal`, `vats`, `args`, `argv`, and
   `env` (those of them the context has; `fvi` has no `vats`, say);
-* `import { intrinsics } from core:intrinsics`, the intrinsics object
-  itself;
 * the namespace imports `base`, `dataFormats`, `errors`, `implementation`,
   and `tty`, of `core:base`, `core:dataFormats`, `core:errors`,
   `core:implementation`, and `core:tty`: so a one-liner writes
@@ -262,7 +267,7 @@ one-liner stays short. They are:
   imports if it wants it so.
 
 ```
-$ flan --eval '[args.type, stdout.class.name, intrinsics.class.name]'
+$ flan --eval '[args.type, stdout.class.name, base.Intrinsics.name]'
 [
   @array,
   @OutputStream,

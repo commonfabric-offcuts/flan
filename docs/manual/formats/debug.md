@@ -61,7 +61,7 @@ object; what a program writes in this form (with `core:dataFormats`'
 `debug`) never has it.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[stdout, iota(), { a: iota() }, stdout.iota]'
+$ fvi --no-read --write-format=debug:compact '[stdout, intrinsics.iota(), { a: intrinsics.iota() }, stdout.iota]'
 [#object(stdout),#iota(0),{a:#iota(1)},#iota(stdout)]
 ```
 

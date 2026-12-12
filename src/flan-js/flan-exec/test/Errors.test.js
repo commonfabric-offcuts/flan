@@ -39,7 +39,7 @@ const run = (text) => {
   const vat     = new Vat(StandardImports.of({}));
   const program = FlanParser.parseEvalProgram(text, 'program');
 
-  return FlanRuntime.prepareProgram(program).evaluateElseNull(envOf(vat));
+  return vat.prepareProgram(program).evaluateElseNull(envOf(vat));
 };
 
 /**
@@ -188,7 +188,7 @@ describe('evaluation', () => {
     ${'[1]."get length"(1)'}          | ${'ArgCount'}
     ${'(fn (a) => a)()'}              | ${'ArgCount'}
     ${'(fn () => 1)(k: 1)'}           | ${'KeywordUnknown'}
-    ${'[1].hash(iota().name)'}        | ${'VoidUsed'}
+    ${'[1].hash(intrinsics.iota().name)'} | ${'VoidUsed'}
     ${'1 / 0'}                        | ${'DivisionByZero'}
     ${'2 ** -1'}                      | ${'NegativeExponent'}
     ${'1 + "a"'}                      | ${'OperandTypesDiffer'}

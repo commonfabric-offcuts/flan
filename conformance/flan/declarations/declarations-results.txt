@@ -58,7 +58,7 @@ $ fvi --write-format=compact --load-from=scope.flan < record.fval
 #
 
 $ fvi --no-read --write-format=compact \
-  'const a = iota().name ?? iota().name ?? "none"; a'
+  'const a = intrinsics.iota().name ?? intrinsics.iota().name ?? "none"; a'
 "none"
 --
 
@@ -85,7 +85,7 @@ $ fvi --write-format=compact --load-from=multiLine.flan < record.fval
 # `iota`s goes on from one value to the next.
 #
 
-$ fvi --write-format=compact 'const size = it.size; const mine = iota(); [size, mine.sequence]' \
+$ fvi --write-format=compact 'const size = it.size; const mine = intrinsics.iota(); [size, mine.sequence]' \
   < series.fval
 [2,0]
 [2,1]
@@ -125,7 +125,7 @@ $ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < 
 #
 
 $ fvi --no-read --write-format=compact \
-  'const make = fn () => iota(); const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'
+  'const make = fn () => intrinsics.iota(); const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'
 [1,2,1]
 --
 

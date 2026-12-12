@@ -84,7 +84,7 @@ $ fvi --no-read --write-format=compact 'const twice = fn (f, x) => f(f(x)); twic
 # named after the function, taking the next sequence number.
 #
 
-$ fvi --no-read --write-format=compact '(fn f() => 1).class == Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; iota().sequence'
+$ fvi --no-read --write-format=compact '(fn f() => 1).class == Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; intrinsics.iota().sequence'
 true
 "g"
 @unnamed
@@ -251,7 +251,7 @@ $ flan returnsVoid.flan
 # number, is not promised.)
 #
 
-$ flan --eval 'const f = fn () => 1; const g = fn () { const r = #ident("break return"); return 1 }; const a = iota().sequence; f(); f(); const b = iota().sequence; g(); g(); const c = iota().sequence; => [b - a, c - b]'
+$ flan --eval 'const f = fn () => 1; const g = fn () { const r = #ident("break return"); return 1 }; const a = intrinsics.iota().sequence; f(); f(); const b = intrinsics.iota().sequence; g(); g(); const c = intrinsics.iota().sequence; => [b - a, c - b]'
 [
   1,
   3

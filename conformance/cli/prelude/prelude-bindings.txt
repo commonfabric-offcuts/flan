@@ -1,9 +1,8 @@
 #
 # The command-line prelude: the imports a program given on the command line
 # (`fvi '<program>'`, `flan --eval '<program>'`) has without writing them,
-# the first of its imports. They are every name `cap:` binds; `intrinsics`,
-# the intrinsics object, from `core:intrinsics`; and the namespace imports
-# `base`, `dataFormats`, `errors`, and `tty`, of `core:base`,
+# the first of its imports. They are every name `cap:` binds; and the
+# namespace imports `base`, `dataFormats`, `errors`, and `tty`, of `core:base`,
 # `core:dataFormats`, `core:errors`, and `core:tty`. Being imports, their
 # names may not be declared or imported again, and those the program uses
 # are in its AST. A program from a file, or given as an AST, has none (only
@@ -57,13 +56,8 @@ $ flan --eval '[stdin.type, stdout.type, stderr.type, fileSystem.type, exit.type
 --
 
 #
-# `intrinsics` is the intrinsics object itself, as `core:intrinsics` binds
-# it; and each namespace's bindings are its source's, in both tools.
+# Each namespace's bindings are its source's, in both tools.
 #
-$ fvi --no-read --write-format=compact 'import { intrinsics: i } from core:intrinsics; [intrinsics :==: i, intrinsics.class.name]'
-[true,@Intrinsics]
---
-
 $ fvi --no-read --write-format=compact 'import { json } from core:dataFormats; import { messageOf } from core:errors; import { modeOf } from core:tty; [base.Function :==: Function, dataFormats.json :==: json, errors.messageOf :==: messageOf, tty.modeOf :==: modeOf]'
 [true,true,true,true]
 --
