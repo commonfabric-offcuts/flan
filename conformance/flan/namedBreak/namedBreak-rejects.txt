@@ -142,6 +142,12 @@ program:1:15: Cannot use `k` as both a block's name and a variable's name where 
 --
 exit 2
 
+#
+# Style departure: the closure is bound with `const` (`const f = fn ...`),
+# since a function expression made where it is, and what it closes over, is
+# what this shows.
+#
+
 $ fvi --no-read 'block k { const f = fn (k) => k; => 1 }'
 --
 stderr:

@@ -177,7 +177,7 @@ class K {
   const rest
   const size
 
-  constructor(a, ?b, ...rest, size: size) {}
+  constructor(a, ?b, ...rest, :size) {}
 
   public all() => [a, b ?? @none, rest, size]
 }

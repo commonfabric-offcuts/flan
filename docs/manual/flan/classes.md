@@ -243,7 +243,7 @@ constructor does. `constructor(x, y) {}` makes a `Point` of its arguments.
 (CoffeeScript's class constructors have a similar form, `constructor: (@x,
 @y) ->`, which assigns a parameter straight to an instance variable.) A
 parameter named like an instance variable with an initializer assigns it twice,
-which is an error; an optional one (`?x`, or a keyword parameter `x: ?x`) is
+which is an error; an optional one (`?x`, or a keyword parameter `:?x`) is
 that only for an instance variable declared `const ?x`. Any other parameter is
 the constructor's own, as a function's is, and no other declaration in the
 constructor has an instance variable's name.

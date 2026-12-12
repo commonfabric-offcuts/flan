@@ -26,7 +26,14 @@ class Point {
 }
 
 const o = Point.origin()
-[o == Point.origin(), o.getX(), Point.unit().getX(), Point.name2, Point.me() == Point, new Point(5, 6).viaClass() == o]
+[
+  o == Point.origin(),
+  o.getX(),
+  Point.unit().getX(),
+  Point.name2,
+  Point.me() == Point,
+  new Point(5, 6).viaClass() == o
+]
 --
 
 order.flan:
@@ -988,10 +995,16 @@ program:1:51: Cannot assign static variable `X` here: a static block assigns one
 --
 exit 1
 
-$ flan --eval 'class A { static const X; static { const f = fn() { X = 1 }; f() } }'
+#
+# Style departure: the closure is bound with `const` (`const f = fn ...`),
+# since a function expression made where it is, and what it closes over, is
+# what this shows.
+#
+
+$ flan --eval 'class A { static const X; static { const f = fn () { X = 1 }; f() } }'
 --
 stderr:
-program:1:53: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
+program:1:54: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
