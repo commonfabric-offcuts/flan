@@ -55,10 +55,10 @@ program:1:2: Unexpected token `??`; expected a value.
 --
 exit 2
 
-$ fvi --no-read 'iota(1 ??)'
+$ fvi --no-read '[1 ??]'
 --
 stderr:
-program:1:10: Unexpected token `)`; expected an expression.
+program:1:6: Unexpected token `]`; expected an expression.
 --
 exit 2
 

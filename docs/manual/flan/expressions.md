@@ -2,8 +2,8 @@ Expressions
 ===========
 
 An expression is a variable, a literal, a [template](./templates.md#templates),
-a
-parenthesized expression, or one of the [keyword
+a parenthesized expression, [`iota()`](../runtime/iota.md#making-one) (which
+makes a new `iota`), or one of the [keyword
 forms](./blocks.md#keyword-forms) (a block, an `if`, a named block, a
 `while`, a function, and the escapes `break`, `continue`, and `return`); or
 it is an expression followed by a getter call, a method call, a bracket
@@ -29,6 +29,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   [`const` declarations](./declarations.md#const-declarations)), and the
   words of [classes](./classes.md) (`class`, `final`, `public`, and `this`,
   which in a class's code is the object, and is a syntax error elsewhere),
+  and `iota`, which is written only as `iota()`,
   are never variables, and nor
   are the words the value syntax reserves (`true`, `false`, `null`,
   `undefined`, `infinity`, `nan`, `void`, `hole`, and `delete`): the first

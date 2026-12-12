@@ -38,10 +38,10 @@ program:1:1-16: Method `.concat()` takes no keyword argument `k`.
 --
 exit 1
 
-$ fvi --no-read 'iota(k: 1)'
+$ fvi --no-read 'fn zero() => 7; zero(k: 1)'
 --
 stderr:
-program:1:1-10: Function `iota` takes no keyword argument `k`.
+program:1:17-26: Function `zero` takes no keyword argument `k`.
 --
 exit 1
 

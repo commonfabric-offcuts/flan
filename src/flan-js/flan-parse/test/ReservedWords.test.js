@@ -1,6 +1,6 @@
 import {
-  Block, Call, Class, Function as FunctionNode, If, Import, Intrinsics, Loop,
-  Throw, Try, VarDef
+  Block, Call, Class, Function as FunctionNode, If, Import, Intrinsics, Iota,
+  Loop, Throw, Try, VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { BaseValueParser } from '@this/fval-syntax';
@@ -25,6 +25,7 @@ const KEYWORDS = [
   Class.KEYWORD, Class.FINAL_KEYWORD, Class.PUBLIC_KEYWORD,
   Class.STATIC_KEYWORD, Class.THIS_NAME, Class.EXTENDS_KEYWORD,
   Class.SUPER_NAME,
+  Iota.KEYWORD,
   ...Intrinsics.WORD_OPERATORS
 ];
 

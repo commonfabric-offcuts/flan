@@ -21,7 +21,7 @@ import { VoidWrangler } from '#x/VoidWrangler';
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -225,7 +225,7 @@ describe('`??` in an expression', () => {
     expect(size('[...iota().name ?? [1, 2], 3].length')).toBe(3n);
     expect(size('{ ...iota().name ?? { a: 6 } }["a"]')).toBe(6n);
     expect(size('{ (iota().name ?? "k"): 8 }["k"]')).toBe(8n);
-    expect(size('iota(...iota().name ?? []).sequence')).toBe(1n);
+    expect(size('[...iota().name ?? [], iota()][0].sequence')).toBe(1n);
     expect(size('((iota().name ?? 9))')).toBe(9n);
   });
 

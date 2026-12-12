@@ -74,10 +74,10 @@ program:1:53-57: Argument 1 of `.write()` must be an object of class `OutputStre
 --
 exit 1
 
-$ flan --eval 'import { json } from core:dataFormats; json.write(iota, 1)'
+$ flan --eval 'import { json } from core:dataFormats; json.write(errors.messageOf, 1)'
 --
 stderr:
-program:1:51-54: Argument 1 of `.write()` must be an object of class `OutputStream`; got an object of class `Function`.
+program:1:51-66: Argument 1 of `.write()` must be an object of class `OutputStream`; got an object of class `Function`.
 --
 exit 1
 
@@ -136,7 +136,7 @@ $ printf 'fvj1:{"/Symbol@1":"s"} fvj1:1' | flan --eval 'import { fvj1 } from cor
 ]
 --
 
-$ flan --eval 'import { debug, fval1, fvj1, json, jsonc } from core:dataFormats; fval1.write(stdout, [1, @s], prefixed: true); fvj1.write(stdout, [1, @s]); json.write(stdout, [1.5], layout: @compact); jsonc.write(stdout, [1.5], layout: @compact, prefixed: true); debug.write(stdout, [1, iota], layout: @compact)'
+$ flan --eval 'import { debug, fval1, fvj1, json, jsonc } from core:dataFormats; fval1.write(stdout, [1, @s], prefixed: true); fvj1.write(stdout, [1, @s]); json.write(stdout, [1.5], layout: @compact); jsonc.write(stdout, [1.5], layout: @compact, prefixed: true); debug.write(stdout, [1, stderr], layout: @compact)'
 fval1: [
   1,
   @s
@@ -145,5 +145,5 @@ fvj1:[{"/BigInt@1":"AQ"},{"/Symbol@1":"s"}]
 [1.5]
 // -*- jsonc -*-
 [1.5]
-[1,#object(iota)]
+[1,#object(stderr)]
 --

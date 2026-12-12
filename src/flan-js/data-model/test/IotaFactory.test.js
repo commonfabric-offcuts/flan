@@ -36,12 +36,15 @@ describe('IotaFactory', () => {
   });
 
   describe('builtIn()', () => {
+    // A number no built-in object has (the implementation's run from `-1`
+    // down to `-71`), so that this registration, which lasts for the whole
+    // run, is no other test's business.
     test('makes an `iota` of the number and name', () => {
-      const iota = IotaFactory.builtIn(-1n, 'iota');
+      const iota = IotaFactory.builtIn(-9001n, 'testThing');
 
-      expect(iota.sequence).toBe(-1n);
-      expect(iota.name).toBe('iota');
-      expect(IotaFactory.builtIns.get(-1n)).toBe('iota');
+      expect(iota.sequence).toBe(-9001n);
+      expect(iota.name).toBe('testThing');
+      expect(IotaFactory.builtIns.get(-9001n)).toBe('testThing');
     });
 
     test.each`
@@ -55,8 +58,8 @@ describe('IotaFactory', () => {
     });
 
     test('refuses a number which another built-in object has', () => {
-      expect(() => IotaFactory.builtIn(-1n, 'notIota')).toThrow(
-        /both `iota` and `notIota`/);
+      expect(() => IotaFactory.builtIn(-9001n, 'otherThing')).toThrow(
+        /both `testThing` and `otherThing`/);
     });
   });
 });

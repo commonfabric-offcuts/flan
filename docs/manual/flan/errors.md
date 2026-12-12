@@ -929,7 +929,7 @@ min :: Int, max? :: Int, actual :: Int }`.
 
 A call of a [function](../runtime/function.md) with the wrong number of
 arguments. _name_ is the function's name, and the rest is as for a method: ``
-Function `iota` takes 0 arguments; got 1. `` For a function with no name (one a
+Function `f` takes 0 arguments; got 1. `` For a function with no name (one a
 function expression made without one), it is `Function takes ...`, with no name.
 For a function with a rest parameter, called with fewer arguments than its
 required ones, it is ``Function `<name>` takes at least <least> argument(s); got
@@ -1648,11 +1648,10 @@ class? :: Symbol }`.
 
 * ``Cannot grant `<name>` to a vat: an object of class `<class>` is neither data
   nor a capability a vat can be given.``
-* ``Cannot grant `iota` to a vat: a vat makes its own.``
 
 A value granted to a new [vat](../runtime/vats.md)'s `cap:` which can not be
-granted: `iota`, which every vat makes for itself, or a value which is neither
-data nor one of the capabilities a vat can be given.
+granted: a value which is neither data nor one of the capabilities a vat can be
+given.
 
 #### NotHashable
 
@@ -2167,10 +2166,10 @@ which is a reserved word. For a name which an [import
 source](../runtime/imports.md) binds, or which was once bound in every program's
 global environment, the message adds, before its period, how to import it: ``;
 import it with `import { <name> } from <source>` `` (`cap:` for `stdout`,
-`iota`, `args`, and the vat's other capabilities and run inputs, and
-`core:intrinsics` for `intrinsics`); for `core`, ``; import what is used from a
-`core:` source, such as `import { json } from core:dataFormats` ``; and for
-`globals`, ``; import `args`, `argv`, or `env` from `cap:` ``.
+`args`, and the vat's other capabilities and run inputs, and `core:intrinsics`
+for `intrinsics`); for `core`, ``; import what is used from a `core:` source,
+such as `import { json } from core:dataFormats` ``; and for `globals`, ``;
+import `args`, `argv`, or `env` from `cap:` ``.
 
 #### UnpairedSurrogateNotPrintable
 

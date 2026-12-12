@@ -4,9 +4,8 @@ Runtime library: functions
 A function is an [`object`](./object.md) that can be called: `f(1, 2)` calls
 the function `f` with two arguments (see
 [calls](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)).
-There are three sorts: the built-in function `iota`, which
-[`cap:`](./imports.md#cap) holds; the functions of
-[`core:tty`](./tty.md), also built in; and the functions a program makes, with a
+There are two sorts: the built-in functions, those of [`core:tty`](./tty.md)
+and [`core:errors`](./errors.md); and the functions a program makes, with a
 [function expression](../flan/functions.md#functions), each one new when the
 expression is evaluated, with an `iota` of its own named after the
 function if it has a name.
@@ -30,8 +29,7 @@ keyword argument of its keyword, required or optional, and a keyword rest
 parameter, which takes the keyword arguments no keyword parameter does, as a
 record; a call with a keyword argument the function has no keyword parameter
 for (and no keyword rest parameter), or without one a required keyword
-parameter takes, is a runtime error too. `iota` has no
-keyword parameters. What a function accepts as
+parameter takes, is a runtime error too. What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
 [`void`](../flan/evaluation.md#producing-void).
@@ -41,7 +39,7 @@ where the function is described. A call may produce
 Besides [an object's](./object.md#methods):
 
 * `.name :: Symbol` -- The function's name: the name its `fn` gives, the
-  name of a built-in function (`@iota`), or `@"(anonymous)"` for a function
+  name of a built-in function (`@messageOf`), or `@"(anonymous)"` for a function
   with no name.
 * `."op ()"(...arguments :: [...Any]) :: Any` -- What a call
   (<code><i>function</i>(<i>arguments</i>)</code>) calls: calls the function
@@ -53,15 +51,15 @@ Besides [an object's](./object.md#methods):
   keyword spreads included (`f(1, ...: opts)`).
 
 ```
-$ flan --eval '[iota.type, iota.iota.name, iota.iota.sequence < 0]'
+$ flan --eval '[errors.messageOf.type, errors.messageOf.iota.name, errors.messageOf.iota.sequence < 0]'
 [
   @object,
-  "iota",
+  "messageOf",
   true
 ]
 ```
 
 ```
-$ fvi --no-read --write-format=debug:compact 'iota(...[])'
-#iota(0)
+$ fvi --no-read --write-format=debug:compact '(fn (a, b) => [a, b])(...[1, 2])'
+[1,2]
 ```

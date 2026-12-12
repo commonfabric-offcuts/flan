@@ -391,7 +391,7 @@ export class FviRunner {
 
   /**
    * Gets what the program's vat is granted: every capability the run's vat
-   * holds but its `iota` (a vat makes its own), under the same names.
+   * holds, under the same names.
    *
    * @param {Vat} vat The run's vat.
    * @param {ImportSources} imports Its import resolution.
@@ -403,7 +403,7 @@ export class FviRunner {
     const entries = [];
 
     for (const name of Vat.capNamesOf(imports)) {
-      const value = (name === 'iota') ? null : vat.capabilityElseNull(name);
+      const value = vat.capabilityElseNull(name);
 
       if (value !== null) {
         entries.push([name, value]);

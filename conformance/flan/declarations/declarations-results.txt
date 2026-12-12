@@ -122,8 +122,8 @@ $ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < 
 #
 
 $ fvi --no-read --write-format=compact \
-  'const make = iota; const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'
-[0,1,0]
+  'const make = fn () => iota(); const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'
+[1,2,1]
 --
 
 $ fvi --no-read --write-format=compact \

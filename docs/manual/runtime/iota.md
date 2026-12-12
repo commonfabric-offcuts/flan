@@ -4,7 +4,8 @@ Runtime library: `iota`
 An `iota` is the least thing that has identity: an
 [identity-bearing object](./README.md#identity-bearing-objects) with a
 sequence number, which is its identity, and possibly a name. A program makes
-one where it needs something that is equal to itself and to nothing else.
+one, with [`iota()`](#making-one), where it needs something that is equal to
+itself and to nothing else.
 
 ## The value
 
@@ -15,8 +16,8 @@ Two `iota`s are [ordered](../data-model/README.md#order) by sequence number.
 
 The `iota` of a [built-in object](./README.md#the-global-environment)
 has a name, which is the object's: the name `cap:` binds the object under
-(the function `iota`, `stdout`, and so on). An `iota` that a program makes has none. A name says
-what an `iota` is the `iota` of, and is no part of its identity: it has no
+(`stdout`, `stdin`, and so on). An `iota` that a program makes has none. A
+name says what an `iota` is the `iota` of, and is no part of its identity: it has no
 bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm).
 
 ## Methods
@@ -34,9 +35,9 @@ and these:
   which has none, it [produces `void`](../flan/evaluation.md#producing-void).
 
 ```
-$ fvi --no-read --write-format=compact 'stdout.iota.name; iota.iota.name; iota().name'
+$ fvi --no-read --write-format=compact 'stdout.iota.name; stderr.iota.name; iota().name'
 "stdout"
-"iota"
+"stderr"
 
 $ flan --eval '[iota().name]'
 program:1:2-12: Cannot use an expression which produces `void` as a method argument.
@@ -62,15 +63,20 @@ $ fvi --no-read --write-format=compact 'const mine = iota()
 An `iota`'s `.iota` is itself: it is its own identity.
 
 ```
-$ fvi --no-read --write-format=compact 'const mine = iota(); [mine.iota == mine, iota.iota.iota == iota.iota]'
+$ fvi --no-read --write-format=compact 'const mine = iota(); [mine.iota == mine, stdout.iota.iota == stdout.iota]'
 [true,true]
 ```
 
-## The function `iota`
+## Making one
 
-`iota()` makes an `iota`, with the vat's next sequence number. It is a
-[built-in function](./README.md#the-global-environment) of no
-arguments, which a program imports from [`cap:`](./imports.md#cap).
+<code>iota()</code> makes an `iota`, with the next sequence number of the
+[vat](./README.md#vats) it is evaluated in, as making an object there takes
+one. It is a form of the language, not a function: `iota` is a [reserved
+word](../flan/grammar.md#reserved-words), written only as `iota()`, with
+nothing between the parentheses, and a program needs nothing imported for it.
+`iota` alone, or with arguments, is the [syntax
+error](../flan/errors.md#syntax-errors) ``Cannot use `iota` except as
+`iota()`.``, located at the word.
 
 ```
 $ flan --eval '[iota().type, [iota().sequence, iota().sequence]]'
@@ -83,7 +89,10 @@ $ flan --eval '[iota().type, [iota().sequence, iota().sequence]]'
 ]
 
 $ flan --eval 'iota(1)'
-program:1:1-7: Function `iota` takes 0 arguments; got 1.
+program:1:1: Cannot use `iota` except as `iota()`.
+
+$ flan --eval 'iota'
+program:1:1: Cannot use `iota` except as `iota()`.
 ```
 
 ## Output forms

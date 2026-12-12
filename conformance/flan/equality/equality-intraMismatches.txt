@@ -120,11 +120,11 @@ program:1:11-49: Cannot compare values of different types: `object`, `string`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(iota, iota.iota); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(stdin, stdin.iota); "after"'
 "before"
 --
 stderr:
-program:1:11-48: Cannot compare values of different types: `object`, `iota`.
+program:1:11-50: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 

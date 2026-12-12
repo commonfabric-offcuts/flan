@@ -11,7 +11,7 @@ Cannot write a value of type `iota` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read 'iota'
+$ fvi --no-read 'stdout'
 --
 stderr:
 Cannot write a value of type `object` as FVAL1.
@@ -25,7 +25,7 @@ Cannot write a value of type `iota` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=prefixed '#T@1(iota)'
+$ fvi --no-read --write-format=prefixed '#T@1(stdout)'
 --
 stderr:
 Cannot write a value of type `object` as FVAL1.
@@ -39,7 +39,7 @@ Cannot write a value of type `iota` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 '[iota]'
+$ fvi --no-read --write-format=fvj1 '[stdout]'
 --
 stderr:
 Cannot write a value of type `object` as FVJ1.
@@ -53,7 +53,7 @@ Cannot write a value of type `iota` as JSON.
 --
 exit 1
 
-$ fvi --no-read --write-format=json '{ a: iota }'
+$ fvi --no-read --write-format=json '{ a: stdout }'
 --
 stderr:
 Cannot write a value of type `object` as JSON.
@@ -67,10 +67,10 @@ program:1:1-18: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
-$ fvi --no-read 'iota.hash(@fid1)'
+$ fvi --no-read 'stdout.hash(@fid1)'
 --
 stderr:
-program:1:1-16: Cannot hash a value of type `object` with `fid1`.
+program:1:1-18: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 
@@ -81,10 +81,10 @@ program:1:1-32: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
-$ fvi --no-read '#T@1(iota).hash(@fid1)'
+$ fvi --no-read '#T@1(stdout).hash(@fid1)'
 --
 stderr:
-program:1:1-22: Cannot hash a value of type `object` with `fid1`.
+program:1:1-24: Cannot hash a value of type `object` with `fid1`.
 --
 exit 1
 

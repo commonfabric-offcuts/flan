@@ -150,12 +150,14 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '[...[!true]]; [10, 20][~-2]; iota(...[]).sequence; [1, 2][~ -1]'
+  '[...[!true]]; [10, 20][~-2]; [1].hash(...[@sha256]).type; [1, 2][~ -1]'
 [false]
 20
-0
-1
 --
+stderr:
+program:1:30-51: Cannot hash a value of type `array` with `sha256`.
+--
+exit 1
 
 $ fvi --no-read --write-format=compact \
   'const t = !false; const n = ~t.type.string.length; [t, n]'

@@ -76,10 +76,10 @@ true
 --
 
 identity.flan:
-import { iota, stderr, stdout } from cap:
+import { stdin, stderr, stdout } from cap:
 
 const mine = iota()
-[mine == mine, mine == iota(), mine != iota(), iota == iota]
+[mine == mine, mine == iota(), mine != iota(), stdin == stdin]
 [stdout == stdout, stdout != stderr, stdout.iota == stdout.iota]
 --
 
@@ -248,10 +248,10 @@ program:1:1-17: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
-$ fvi --no-read 'iota == iota.iota'
+$ fvi --no-read 'stdin == stdin.iota'
 --
 stderr:
-program:1:1-17: Cannot compare values of different types: `object`, `iota`.
+program:1:1-19: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
@@ -285,7 +285,7 @@ $ fvi --no-read '#T@1(1) != #U@1(1)'
 true
 --
 
-$ fvi --no-read 'stdout == iota'
+$ fvi --no-read 'stdout == stdin'
 false
 --
 
@@ -363,7 +363,7 @@ $ fvi --no-read --write-format=compact '[[1] == [1], [nan] != [nan], { a: 1 } ==
 # `int` and a `float` are still an error.
 #
 
-$ fvi --no-read --write-format=compact 'const xs = [1]; [[1, 2] == [1, 2, 3], xs == [], [] == [], [1, "x"] == [2, 5], [1] < [1, 0], { a: 1 } == { b: 1 }, #T@1(1) == #U@1(1), [nan] == [nan], [-0.0] == [0.0], stdout == iota]'
+$ fvi --no-read --write-format=compact 'const xs = [1]; [[1, 2] == [1, 2, 3], xs == [], [] == [], [1, "x"] == [2, 5], [1] < [1, 0], { a: 1 } == { b: 1 }, #T@1(1) == #U@1(1), [nan] == [nan], [-0.0] == [0.0], stdout == stdin]'
 [false,false,true,false,true,false,false,true,false,false]
 --
 

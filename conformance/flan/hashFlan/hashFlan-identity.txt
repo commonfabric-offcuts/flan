@@ -20,17 +20,17 @@ $ fvi --no-read --write-format=compact 'iota().hash(@flan)'
 --
 
 #
-# The function `iota`, and its own `iota`, numbered -1: different values,
-# different hashes. Reading either makes nothing, so each hashes the same
-# every time.
+# A built-in object, `stdout`, and its own `iota`, numbered -2: different
+# values, different hashes. Reading either makes nothing, so each hashes the
+# same every time.
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.hash(@flan); iota.iota.hash(@flan); iota.hash(@flan); iota.iota.hash(@flan)'
-#base64[flan:HwEC3EK56Ck966U6-3v_FSZW3k849hUzInQv_miktqI]
-#base64[flan:tVwSOD23Pr0B8kKuLsE03cOAtNgcbBOXCN22hfGDh9M]
-#base64[flan:HwEC3EK56Ck966U6-3v_FSZW3k849hUzInQv_miktqI]
-#base64[flan:tVwSOD23Pr0B8kKuLsE03cOAtNgcbBOXCN22hfGDh9M]
+  'stdout.hash(@flan); stdout.iota.hash(@flan); stdout.hash(@flan); stdout.iota.hash(@flan)'
+#base64[flan:GO003OQvXPnu5nfeIlymSTKtJH4GPrpKp87ddBY89qs]
+#base64[flan:Po8d9Y34Hu9KPNrEZZjOPe7J3nLnyAIr40f1AEFMZtQ]
+#base64[flan:GO003OQvXPnu5nfeIlymSTKtJH4GPrpKp87ddBY89qs]
+#base64[flan:Po8d9Y34Hu9KPNrEZZjOPe7J3nLnyAIr40f1AEFMZtQ]
 --
 
 #
@@ -47,9 +47,9 @@ $ fvi --no-read --write-format=compact 'iota().hash(@flan); (0).hash(@flan)'
 #
 
 $ fvi --no-read --write-format=compact \
-  '[iota()].hash(@flan); [1, { a: iota }, #T@1(iota())].hash(@flan)'
+  '[iota()].hash(@flan); [1, { a: stdout }, #T@1(iota())].hash(@flan)'
 #base64[flan:Kqa6ExmY_V45sftoxVoTLRmTLytIxyaVD_QdsfWOGIQ]
-#base64[flan:ir8tuAAg3EZV8TNfJCpmTLqqOeDWsOafQtYSoChXrU0]
+#base64[flan:04NDcYacZC71lfLgFHrpdKQakrVBH43Ol7N-NDyA_Fc]
 --
 
 $ fvi --no-read --write-format=compact \

@@ -19,7 +19,7 @@ Contents:
   evaluation, the raw arguments of the invocation, and the environment
   variables.
 * [`iota`](./iota.md): the type of the least thing that has identity, and the
-  function `iota`, which makes one.
+  form `iota()`, which makes one.
 * [`object`](./object.md): the type of a thing which has an `iota`.
 * [Classes](./class.md): the objects `.class` yields, which say what a
   value does; and `core:base`, where a program finds them.
@@ -125,7 +125,6 @@ its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
 
 | Name         | What it is |
 |:-------------|:-----------|
-| `iota`       | A function: [`iota`](./iota.md#the-function-iota) |
 | `stdout`     | An output stream: [the standard output](./streams.md), where the context has one |
 | `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
 | `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
@@ -151,7 +150,7 @@ implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
 ```
-$ flan --eval 'iota.class == Function'
+$ flan --eval 'stdout.class == base.OutputStream'
 true
 ```
 
@@ -175,8 +174,8 @@ of them:
 
 Sequence numbers are given out by the vat. The first `iota` a program makes
 has the number `0`, and each one after it the number one more than the one
-before, given at the moment it is made; a call of the function `iota` is the
-one operation that makes one. The built-in objects are made with the vat,
+before, given at the moment it is made; [`iota()`](./iota.md#making-one) is
+the one form that makes one. The built-in objects are made with the vat,
 before any program runs, and their `iota`s have negative numbers, so that
 none has the number of an `iota` a program makes. So do the values which
 the implementation makes for a program, and which the program did not
@@ -186,7 +185,7 @@ own, apart from the built-in objects'. Within a vat, no two `iota`s have
 the same number.
 
 ```
-$ flan --eval '[iota().sequence, iota().sequence, iota.iota.sequence < 0]'
+$ flan --eval '[iota().sequence, iota().sequence, stdout.iota.sequence < 0]'
 [
   0,
   1,

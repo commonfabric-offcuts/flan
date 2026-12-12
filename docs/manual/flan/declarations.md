@@ -51,7 +51,7 @@ one expression is wanted.
   [`let`](#let-declarations-and-assignments), or a [function
   statement](./functions.md#function-statements), is a syntax error.
 * **Shadowing.** A declaration may give a name which the environment already
-  binds, such as `it` or `iota`. From the next statement on, the name refers
+  binds, such as `it` or `stdout`. From the next statement on, the name refers
   to the declaration's value; the declaration's own expression still sees the
   environment's binding, so `const it = it[@a]` narrows `it` for the rest
   of the sequence.
@@ -69,14 +69,14 @@ A value of any type can be bound, an object included:
 ```
 $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
 [n, n]
-const make = iota
+const make = fn () => iota()
 const first = make()
 const second = make()
 [first.sequence, second.sequence]
 const shown = first.name ?? "(unnamed)"
 shown'
 [3,3]
-[0,1]
+[1,2]
 "(unnamed)"
 
 $ fvi --write-format=compact 'const it = it[@a]; it; it.length' <<<'{ a: [1, 2] }'

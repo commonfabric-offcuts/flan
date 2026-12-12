@@ -1,7 +1,7 @@
 #
-# Identity-bearing objects: the built-in function `iota` and the `iota`s it
-# makes. Each has a sequence number: an `iota` made by a call counts up from
-# 0 within the run, and the function's own `iota` is numbered -1.
+# Identity-bearing objects: the built-in objects and the `iota`s `iota()`
+# makes. Each has a sequence number: an `iota` which `iota()` makes counts up
+# from 0 within the run, and a built-in object's own `iota` is negative.
 #
 
 series.fval:
@@ -9,21 +9,21 @@ series.fval:
 --
 
 #
-# The function `iota`: its type, which is `object`, and its own `iota`,
-# which has the function's name.
+# A built-in object, `stdin`: its type, which is `object`, and its own
+# `iota`, which has the object's name.
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.type; iota.iota.type; iota.iota.name; iota.iota.sequence'
+  'stdin.type; stdin.iota.type; stdin.iota.name; stdin.iota.sequence'
 @object
 @iota
-"iota"
--1
+"stdin"
+-5
 --
 
 #
 # The name is the `iota`'s: each built-in object's `iota` has one, and an
-# `iota` that a call makes has none, for which `.name` produces `void`. A
+# `iota` that `iota()` makes has none, for which `.name` produces `void`. A
 # name says what an `iota` is of and is no part of its identity: the sequence
 # number is as it would be, and the count is not affected.
 #
@@ -36,9 +36,9 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  'iota.iota."get name"(); iota()."get name"(); iota.iota.name.length'
-"iota"
-4
+  'stdin.iota."get name"(); iota()."get name"(); stdin.iota.name.length'
+"stdin"
+5
 --
 
 $ fvi --no-read 'iota().name.type'
@@ -57,7 +57,7 @@ exit 1
 
 #
 # An `iota`: its type and its sequence number. The count goes on from one
-# call to the next and from one expression of the list to the next.
+# `iota()` to the next and from one expression of the list to the next.
 #
 
 $ fvi --no-read --write-format=compact \
@@ -68,15 +68,15 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# Reading the function, or its `iota`, makes nothing, so it does not count.
+# Reading a built-in object's `iota` makes nothing, so it does not count.
 #
 
 $ fvi --no-read --write-format=compact \
-  'iota.iota.name; iota.iota.sequence; iota().sequence; iota.iota.sequence; iota().sequence'
-"iota"
--1
+  'stdin.iota.name; stdin.iota.sequence; iota().sequence; stdin.iota.sequence; iota().sequence'
+"stdin"
+-5
 0
--1
+-5
 1
 --
 
@@ -106,9 +106,12 @@ $ fvi --no-read --write-format=compact 'iota().sequence'
 # An `iota`'s `iota` is itself: an `iota` is its own identity.
 #
 
-$ fvi --no-read --write-format=compact 'const i = iota(); [i.iota == i, iota.iota.iota == iota.iota]'
-[true,true]
+$ fvi --no-read --write-format=compact 'const i = iota(); [i.iota == i, stdin.stdin.iota == stdin.iota]'
 --
+stderr:
+program:1:33-43: Cannot get `.stdin` of `stdin`: it has no such getter.
+--
+exit 1
 
 #
 # The getters the two types do not have.
@@ -128,41 +131,41 @@ program:1:1-9: Cannot index a value of type `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota.sequence'
+$ fvi --no-read 'stdin.sequence'
 --
 stderr:
-program:1:1-13: Cannot get `.sequence` of `iota`: it has no such getter.
+program:1:1-14: Cannot get `.sequence` of `stdin`: it has no such getter.
 --
 exit 1
 
-$ fvi --no-read 'iota.length'
+$ fvi --no-read 'stdin.length'
 --
 stderr:
-program:1:1-11: Cannot get `.length` of `iota`: it has no such getter.
+program:1:1-12: Cannot get `.length` of `stdin`: it has no such getter.
 --
 exit 1
 
-$ fvi --no-read 'iota[0]'
+$ fvi --no-read 'stdin[0]'
 --
 stderr:
-program:1:1-7: Cannot index `iota`: it has no method `op []`.
+program:1:1-8: Cannot index `stdin`: it has no method `op []`.
 --
 exit 1
 
-$ fvi --no-read 'iota.name()'
+$ fvi --no-read 'stdin.name()'
 --
 stderr:
-program:1:1-11: Cannot call `.name()` on `iota`: it has no such method.
+program:1:1-12: Cannot call `.name()` on `stdin`: it has no such method.
 --
 exit 1
 
 #
-# `iota` is bound with and without input (from the command-line prelude), and
-# `args` beside it, with `it` bound to each value.
+# `stdin` is bound with and without input (from the command-line prelude),
+# and `args` beside it, with `it` bound to each value.
 #
 
-$ fvi --write-format=compact '[it, iota.iota.name, args.type]' < series.fval
-["a","iota",@array]
-["b","iota",@array]
-["c","iota",@array]
+$ fvi --write-format=compact '[it, stdin.iota.name, args.type]' < series.fval
+["a","stdin",@array]
+["b","stdin",@array]
+["c","stdin",@array]
 --

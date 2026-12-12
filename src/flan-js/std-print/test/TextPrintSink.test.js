@@ -22,7 +22,7 @@ const envOf = (vat) => {
     env = env.with(name, format);
   }
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -64,11 +64,11 @@ describe('TextPrintSink', () => {
     run('stdout.printStr("a")');
     run('debug.write(stdout, [1, "x"])');
     run('json.write(stderr, [1.5, "x"], layout: @compact)');
-    run('debug.write(stdout, iota)');
+    run('debug.write(stdout, stdout)');
     run('jsonc.write(stdout, 1.5, prefixed: true)');
 
     expect(out.join('')).toBe(
-      'a[\n  1,\n  "x"\n]\n#object(iota)\n// -*- jsonc -*-\n1.5\n');
+      'a[\n  1,\n  "x"\n]\n#object(stdout)\n// -*- jsonc -*-\n1.5\n');
     expect(err.join('')).toBe('[1.5,"x"]\n');
   });
 
@@ -79,7 +79,7 @@ describe('TextPrintSink', () => {
     const run = (text) =>
       prepare(text).evaluateElseNull(envOf(vat));
 
-    expect(() => run('fval1.write(stdout, iota)')).toThrow(
+    expect(() => run('fval1.write(stdout, stdout)')).toThrow(
       'Cannot write a value of type `object` as FVAL1.');
     expect(out).toStrictEqual([]);
   });
@@ -95,12 +95,12 @@ describe('TextPrintSink', () => {
     expect(out.join('')).toBe('[1,"x"]\n');
 
     out.length = 0;
-    expect(() => run('fval1.write(stdout, [1, iota], layout: @compact, incrementalWrites: true)'))
+    expect(() => run('fval1.write(stdout, [1, stdout], layout: @compact, incrementalWrites: true)'))
       .toThrow('Cannot write a value of type `object` as FVAL1.');
     expect(out.join('')).toBe('[1,');
 
     out.length = 0;
-    expect(() => run('fval1.write(stdout, [1, iota], layout: @compact, incrementalWrites: false)'))
+    expect(() => run('fval1.write(stdout, [1, stdout], layout: @compact, incrementalWrites: false)'))
       .toThrow('Cannot write a value of type `object` as FVAL1.');
     expect(out).toStrictEqual([]);
   });

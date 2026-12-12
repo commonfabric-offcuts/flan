@@ -7,7 +7,7 @@
 #
 
 iotas.flan:
-import { iota } from cap:
+import { stdin } from cap:
 import { intrinsics } from core:intrinsics
 
 const a = iota()
@@ -28,14 +28,14 @@ $ fvi --no-read --write-format=compact --load-from=iotas.flan
 #
 
 builtIns.flan:
-import { iota, stderr, stdout } from cap:
+import { stdin, stderr, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
-[intrinsics."infix :==:"(iota, iota), intrinsics."infix :==:"(stdout, stdout), intrinsics."infix :==:"(stderr, stderr), intrinsics."infix :==:"(intrinsics, intrinsics), intrinsics."infix :==:"(iota, iota)]
-[intrinsics."infix :==:"(iota, stdout), intrinsics."infix :==:"(stdout, stderr), intrinsics."infix :==:"(intrinsics, iota), intrinsics."infix :!=:"(intrinsics, iota), intrinsics."infix :==:"(intrinsics, intrinsics)]
-[intrinsics."infix :==:"(iota.iota, iota.iota), intrinsics."infix :==:"(stdout.iota, stdout.iota), intrinsics."infix :==:"(stdout.iota, stderr.iota)]
-[intrinsics."infix :==:"(iota, iota.iota), intrinsics."infix :!=:"(iota, iota.iota), intrinsics."infix :==:"(iota.iota, iota), intrinsics."infix :==:"(stdout, stdout.iota)]
-[intrinsics."infix :==:"(stdout.iota.name, "stdout"), intrinsics."infix :==:"(stdout.iota, "stdout"), intrinsics."infix :==:"(iota.iota.sequence, -1), intrinsics."infix :==:"(iota.iota, -1)]
+[intrinsics."infix :==:"(stdin, stdin), intrinsics."infix :==:"(stdout, stdout), intrinsics."infix :==:"(stderr, stderr), intrinsics."infix :==:"(intrinsics, intrinsics), intrinsics."infix :==:"(stdin, stdin)]
+[intrinsics."infix :==:"(stdin, stdout), intrinsics."infix :==:"(stdout, stderr), intrinsics."infix :==:"(intrinsics, stdin), intrinsics."infix :!=:"(intrinsics, stdin), intrinsics."infix :==:"(intrinsics, intrinsics)]
+[intrinsics."infix :==:"(stdin.iota, stdin.iota), intrinsics."infix :==:"(stdout.iota, stdout.iota), intrinsics."infix :==:"(stdout.iota, stderr.iota)]
+[intrinsics."infix :==:"(stdin, stdin.iota), intrinsics."infix :!=:"(stdin, stdin.iota), intrinsics."infix :==:"(stdin.iota, stdin), intrinsics."infix :==:"(stdout, stdout.iota)]
+[intrinsics."infix :==:"(stdout.iota.name, "stdout"), intrinsics."infix :==:"(stdout.iota, "stdout"), intrinsics."infix :==:"(stdin.iota.sequence, -5), intrinsics."infix :==:"(stdin.iota, -5)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=builtIns.flan
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact --load-from=builtIns.flan
 #
 
 held.flan:
-import { iota, stdout } from cap:
+import { stdin, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
 const out = stdout
@@ -76,7 +76,7 @@ pair.fval:
 
 
 perValue.flan:
-import { iota } from cap:
+import { stdin } from cap:
 import { intrinsics } from core:intrinsics
 
 const mine = iota()

@@ -171,7 +171,6 @@ making program holds, each under the name given:
   vat makes its own: an `exit` which ends the new vat (not the making one);
   a `fileSystem` which opens files with the same host facility, the streams
   it opens being the new vat's objects; and a `vats` which makes vats.
-* Not `iota`: a vat always makes its own.
 
 Anything else, such as a function, a stream the program opened, or a
 record holding an object, is a runtime error:

@@ -205,7 +205,7 @@ $ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.
 io.flan:
 import { messageOf } from core:errors
 import { fval1, fvj1, json } from core:dataFormats
-import { iota, stdout } from cap:
+import { stdout } from cap:
 
 fn caught(thunk) {
   return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }

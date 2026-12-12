@@ -520,8 +520,8 @@ with `--load-from` has only the universal prelude.
 The program [imports](../flan/imports.md#imports), before its other
 statements, what else it uses, from every
 [import source](../runtime/imports.md) `fvi` offers: the `core:` sources,
-and `cap:`, which holds the vat's capabilities (the function `iota`, the
-streams `stdin`, `stdout`, and `stderr`, the
+and `cap:`, which holds the vat's capabilities (the streams `stdin`,
+`stdout`, and `stderr`, the
 [file system](../runtime/file-system.md) `fileSystem`, the
 [exit breaker](../runtime/breaker.md#the-exit-breaker) `exit`, and the
 [terminal object](../runtime/terminal.md) `terminal`, which reaches the

@@ -221,9 +221,9 @@ $ fvi 'import { jsonc } from core:dataFormats; jsonc.write(stdout, { a: [1.5, "x
 """
 --
 
-$ fvi 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, iota] }, layout: @compact, palette: it)' < palette.fval | quote
+$ fvi 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, stderr] }, layout: @compact, palette: it)' < palette.fval | quote
 """
-{\e[1;31ma\e[0m:[\e[34m1\e[0m,#object(iota)]}
+{\e[1;31ma\e[0m:[\e[34m1\e[0m,#object(stderr)]}
 """
 --
 
@@ -676,9 +676,9 @@ program:1:70-115: Print option `palette` must be a palette record: Unknown span 
 --
 exit 1
 
-$ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, iota, palette: {})'
+$ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, stderr, palette: {})'
 --
 stderr:
-program:1:41-78: Cannot write a value of type `object` as FVAL1.
+program:1:41-80: Cannot write a value of type `object` as FVAL1.
 --
 exit 1

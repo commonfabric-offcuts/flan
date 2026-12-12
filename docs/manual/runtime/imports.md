@@ -24,7 +24,7 @@ There are three schemes:
   authority either, but which each vat makes its own of.
 * **`cap:`**, the vat's **capabilities**: what lets a program act on the world
   outside it (print, read, open files, end the run), and anything else of
-  the vat's own (its sequence of `iota`s, its arguments). What a context puts
+  the vat's own (its arguments). What a context puts
   there is up to it: a context which gives a program fewer capabilities, or
   stand-ins for them (a test's mock of `stdout`, say), does so through
   `cap:`.
@@ -50,7 +50,7 @@ source is, and nothing else. It may later be split up.
 $ flan --eval 'import { json } from core:dataFormats
 
 json.write(stdout, ["a", true], layout: @compact)
-=> iota.class == Function'
+=> stdout.class == base.OutputStream'
 ["a",true]
 true
 
@@ -66,7 +66,7 @@ import { fval1 } from core:dataFormats
 
 (These programs are given on the command line, so they have the
 [command-line prelude](#the-command-line-prelude), whose imports include
-`stdout` and `iota`, and the namespaces `dataFormats` and `tty`; the second
+`stdout`, and the namespaces `base`, `dataFormats`, and `tty`; the second
 binds the records under other names.)
 
 ## Namespace imports
@@ -136,21 +136,22 @@ program:1:1-32: Cannot import `nope` from `sys:options`: it has no `nope`.
 The naked scheme, `cap:`, is the one capability source. In a vat which a
 context such as `fvi` or `flan` makes, it binds the vat's [built-in
 objects](./README.md#the-global-environment), of those the vat has: `stdin`,
-`stdout`, `stderr`, `fileSystem`, `exit`, `iota`, `terminal`, and `vats`
-(`iota` because each vat numbers its `iota`s with its own sequence, and
-`terminal` though it answers as "no terminal" where there is none); and the
-run's [`args`, `argv`, and `env`](./args.md).
+`stdout`, `stderr`, `fileSystem`, `exit`, `terminal`, and `vats`
+(`terminal` though it answers as "no terminal" where there is none); and the
+run's [`args`, `argv`, and `env`](./args.md). It does not bind a way to make
+an `iota`: [`iota()`](./iota.md#making-one) is part of the language, and makes
+one in whichever vat evaluates it.
 
 ```
 $ fvi --no-read --arg-format=fval1 'args
-iota.class.name' '[1, 2]'
+stdout.class.name' '[1, 2]'
 [
   [
     1,
     2
   ]
 ]
-@Function
+@OutputStream
 ```
 
 A program embedding the `flan` library which makes a vat hands it an import
@@ -158,10 +159,10 @@ resolution, which says what each source holds, and must: a vat has no
 default, so it can resolve only what it is handed. `cap:` is whatever record
 the embedder gives (a mock `stdout` which collects what is printed, say, or
 none of the capabilities at all), and the vat adds to it what mints
-identities from the vat's own sequence, `iota`, `fileSystem` if the embedder
-gives it a way to open files, and [`vats`](./vats.md) if it gives it a way
-to make vats. The same resolution can serve any number of vats, each with
-its own `iota`s.
+identities from the vat's own sequence: `fileSystem` if the embedder gives
+it a way to open files, and [`vats`](./vats.md) if it gives it a way to make
+vats. The same resolution can serve any number of vats, each with its own
+`iota`s.
 
 Authority this way, only from what a program is handed, is the
 object-capability model's (see the manual's
@@ -188,7 +189,7 @@ preludes: the [universal prelude](#the-universal-prelude) in every program,
 and the [command-line prelude](#the-command-line-prelude) in a program given
 on a command line. A name a program uses without importing or declaring it
 (or having it from a prelude) is an unbound variable, and for a name which a
-source binds (`stdout`, `iota`, `intrinsics`, and so on), the error says how
+source binds (`stdout`, `intrinsics`, and so on), the error says how
 to import it. Here the program is read from stdin (`flan -`), so it is a
 program from a file, and has only the universal prelude:
 
@@ -250,8 +251,7 @@ after the universal prelude's: imports it has without writing them, so that a
 one-liner stays short. They are:
 
 * `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
-  `stderr`, `fileSystem`, `exit`, `iota`, `terminal`, `vats`, `args`,
-  `argv`, and
+  `stderr`, `fileSystem`, `exit`, `terminal`, `vats`, `args`, `argv`, and
   `env` (those of them the context has; `fvi` has no `vats`, say);
 * `import { intrinsics } from core:intrinsics`, the intrinsics object
   itself;
@@ -262,10 +262,10 @@ one-liner stays short. They are:
   imports if it wants it so.
 
 ```
-$ flan --eval '[args.type, iota.class.name, intrinsics.class.name]'
+$ flan --eval '[args.type, stdout.class.name, intrinsics.class.name]'
 [
   @array,
-  @Function,
+  @OutputStream,
   @Intrinsics
 ]
 

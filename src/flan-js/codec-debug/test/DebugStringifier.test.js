@@ -24,7 +24,7 @@ import { Base64Url } from '@this/util';
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -262,7 +262,7 @@ describe('DebugStringifier.write()', () => {
       .toThrow(FlanArgError);
   });
 
-  test('writes an `iota` by its sequence number and a function by its name', () => {
+  test('writes an `iota` by its sequence number or its name, and a function by its name', () => {
     // Each in a vat of its own, so that every count starts at 0.
     const result = (text) =>
       prepare(text).evaluate(envOf(newVat()));
@@ -270,14 +270,14 @@ describe('DebugStringifier.write()', () => {
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(result('iota()'), format))
         .toBe('#iota(0)');
-      expect(DebugStringifier.stringify(result('iota'), format))
-        .toBe('#object(iota)');
-      expect(DebugStringifier.stringify(result('iota.iota'), format))
-        .toBe('#iota(iota)');
+      expect(DebugStringifier.stringify(result('fn f() => 1'), format))
+        .toBe('#object(f)');
+      expect(DebugStringifier.stringify(result('(fn f() => 1).iota'), format))
+        .toBe('#iota(f)');
     }
 
-    expect(compact(result('[iota, { a: iota() }, #T@1(iota())]')))
-      .toBe('[#object(iota),{a:#iota(0)},#T@1(#iota(1))]');
+    expect(compact(result('[fn f() => 1, { a: iota() }, #T@1(iota())]')))
+      .toBe('[#object(f),{a:#iota(1)},#T@1(#iota(2))]');
     expect(compact(new FabricFunction(
       new FabricIota(5n, 'odd name'), 0, () => new FabricInt(0n))))
       .toBe('#object("odd name")');

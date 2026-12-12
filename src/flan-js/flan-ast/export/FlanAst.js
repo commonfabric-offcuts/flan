@@ -9,6 +9,7 @@ import { Class } from '#x/Class';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
 import { Import } from '#x/Import';
+import { Iota } from '#x/Iota';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
@@ -288,6 +289,10 @@ export class FlanAst {
 
       case 'intrinsics': {
         return node;
+      }
+
+      case 'iota': {
+        return Iota.of(span);
       }
 
       case 'literal': {

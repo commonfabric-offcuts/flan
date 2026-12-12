@@ -146,7 +146,6 @@ export class ProblemCatalog {
       case 'env':
       case 'exit':
       case 'fileSystem':
-      case 'iota':
       case 'stderr':
       case 'stdin':
       case 'stdout':
@@ -639,10 +638,8 @@ export class ProblemCatalog {
           + `${(f.sealed === true) ? 'sealed' : 'final'}.`],
 
       ['NotGrantable', 'name:symbol type:symbol class?:symbol',
-        (f) => (f.name === 'iota')
-          ? 'Cannot grant `iota` to a vat: a vat makes its own.'
-          : `Cannot grant \`${f.name}\` to a vat: ${value(f)} is neither`
-            + ' data nor a capability a vat can be given.'],
+        (f) => `Cannot grant \`${f.name}\` to a vat: ${value(f)} is neither`
+          + ' data nor a capability a vat can be given.'],
 
       ['NotHashable', 'type:symbol algorithm:symbol',
         (f) => `Cannot hash a value of type \`${f.type}\` with`

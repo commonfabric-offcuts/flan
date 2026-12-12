@@ -54,10 +54,10 @@ true
 --
 
 identity.flan:
-import { iota, stderr, stdout } from cap:
+import { stdin, stderr, stdout } from cap:
 
 const mine = iota()
-[mine :==: mine, mine :==: iota(), iota :==: iota, iota :==: iota.iota]
+[mine :==: mine, mine :==: iota(), stdin :==: stdin, stdin :==: stdin.iota]
 [stdout :==: stdout, stdout :!=: stderr, stdout.iota :==: stdout.iota]
 --
 
@@ -119,7 +119,7 @@ true
 #
 
 places.flan:
-import { iota } from cap:
+import { stdin } from cap:
 
 const same = 1 :==: 1
 [1 :==: 1, 2 :!=: 2, same]
@@ -178,7 +178,7 @@ true
 #
 
 sentinel.flan:
-import { iota, stdout } from cap:
+import { stdin, stdout } from cap:
 
 const none = iota()
 const found = iota().name ?? none

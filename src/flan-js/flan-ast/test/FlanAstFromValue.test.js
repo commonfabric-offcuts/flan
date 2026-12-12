@@ -103,6 +103,7 @@ describe('FlanAst.fromValue()', () => {
   describe('reads a parsed program back as an equal tree of typed nodes', () => {
     test.each([
       ['literals and references', '1; "x"; @a; [1, 2]; { a: 1 }; x'],
+      ['`iota()`', 'iota(); [iota(), iota().sequence]'],
       ['calls and keywords', 'f(1, k: 2, :x); a.b[c]; t.m(1); !x; -y; a + b'],
       ['applies', 'f(...xs, k: 1); g(?x, k: ?y); h(...: r, a: 1)'],
       ['blocks with definitions', 'const a = 1; let ?b; fn f(x) => g(x); fn g(y) => f(y); b = ?a; => a'],
@@ -166,7 +167,8 @@ describe('FlanAst.fromValue()', () => {
         node('If', { test: ref('a'), then: lit(1), else: lit(2) }),
         node('VoidWrangler', { operands: [ref('a'), lit(0)] }),
         node('Apply', { target: ref('f'), name: '@op ()', args: ref('xs'), keywords: ref('r') }),
-        node('Call', { target: intr(), name: '@infix +', args: [lit(1), lit(2)], keywords: ['@k', lit(3)] })
+        node('Call', { target: intr(), name: '@infix +', args: [lit(1), lit(2)], keywords: ['@k', lit(3)] }),
+        node('Iota', { span })
       ],
       result:  ref('a'),
       breaker: '@out',
@@ -181,6 +183,8 @@ describe('FlanAst.fromValue()', () => {
     expect(read.funcs[0].params).toStrictEqual([{ name: 'x', kind: 'required' }]);
     expect(read.statements[5].keywords).toStrictEqual(['k', read.statements[5].keywords[1]]);
     expect(read.breaker).toBe('out');
+    expect(read.statements[6].kind).toBe('iota');
+    expect(read.statements[6].span).toStrictEqual(span);
   });
 
   test.each([
@@ -191,6 +195,7 @@ describe('FlanAst.fromValue()', () => {
     ['a payload that is not a record', null, () => new FabricPickle(new FabricSymbol('core.flan.ast.VarRef@1'), v([1])), 'At the root: Expected the payload of a `VarRef` to be a `record`; got a value of type `array`.'],
     ['an `Intrinsics` payload that is not `null`', null, () => node('Intrinsics', {}), 'At the root: Expected the payload of an `Intrinsics` to be `null`; got a value of type `record`.'],
     ['a missing field', null, () => node('VarRef', {}), 'At the root: Missing field `name` of a `VarRef`.'],
+    ['a field an `Iota` does not have', null, () => node('Iota', { name: '@x' }), 'At the root: Unexpected field `name` in an `Iota`.'],
     ['an unexpected field', null, () => node('VarRef', { name: '@x', nope: 1 }), 'At the root: Unexpected field `nope` in a `VarRef`.'],
     ['a field of the wrong form', null, () => node('VarRef', { name: 'x' }), 'At `name`: Expected a `symbol`; got a value of type `string`.'],
     ['a flag that is not `true`', null, () => node('VarDef', { name: '@x', expr: lit(1), opt: false }), 'At `opt`: Expected `true` (or no such field); got `false`.'],

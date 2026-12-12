@@ -1,6 +1,6 @@
 #
 # The `void` wrangler, `a ?? b`: what `a` produces if it produces a value,
-# and otherwise what `b` does. An `iota` which a call makes has no name, so
+# and otherwise what `b` does. An `iota` which `iota()` makes has no name, so
 # `iota().name` is an expression which produces `void`, and so is a call of
 # a print method; `stdout.iota.name` produces one.
 #
@@ -252,7 +252,7 @@ exit 1
 #
 
 lines.flan:
-import { iota } from cap:
+import { stdin } from cap:
 
 (iota().name ??
   7)

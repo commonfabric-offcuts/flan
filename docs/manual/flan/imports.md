@@ -87,7 +87,7 @@ formats.json.write(stdout, { a: [1.5] }, layout: @compact)'
 $ flan --eval 'import formats from core:dataFormats; => formats'
 program:1:42: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
 
-$ flan --eval 'import { Function: F } from core:base; [iota.class == F]'
+$ flan --eval 'import { Function: F } from core:base; [errors.messageOf.class == F]'
 [
   true
 ]

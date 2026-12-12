@@ -28,9 +28,9 @@ export class AstPayload {
    * those which evaluate to a value (or, for some, to `void`).
    */
   static EXPRESSION_KINDS = Object.freeze([
-    'literal', 'varRef', 'call', 'apply', 'voidWrangler', 'intrinsics', 'block',
-    'if', 'loop', 'function', 'class', 'isVoid', 'try', 'throw', 'super',
-    'superConstruct', 'staticRef'
+    'literal', 'varRef', 'call', 'apply', 'voidWrangler', 'intrinsics', 'iota',
+    'block', 'if', 'loop', 'function', 'class', 'isVoid', 'try', 'throw',
+    'super', 'superConstruct', 'staticRef'
   ]);
 
   /**
@@ -38,7 +38,7 @@ export class AstPayload {
    * name what a node must be.
    */
   static EXPRESSION_TYPES =
-    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
+    'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Iota|Block|If|Loop'
     + '|Function|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef';
 
   /**

@@ -23,6 +23,7 @@ import { WithoutItem } from '#p/WithoutItem';
  *   |import('@this/flan-ast').Apply
  *   |import('@this/flan-ast').VoidWrangler
  *   |import('@this/flan-ast').Intrinsics
+ *   |import('@this/flan-ast').Iota
  *   |import('@this/flan-ast').Block
  *   |import('@this/flan-ast').If
  *   |import('@this/flan-ast').Loop|import('@this/flan-ast').Function

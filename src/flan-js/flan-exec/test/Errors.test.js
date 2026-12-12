@@ -26,8 +26,7 @@ import { ErrorValues } from '#p/ErrorValues';
  * @returns {Environment} The environment.
  */
 const envOf = (vat) => vat.globalEnvironment
-  .with('intrinsics', vat.intrinsics)
-  .with('iota', /** @type {*} */ (vat.capabilityElseNull('iota')));
+  .with('intrinsics', vat.intrinsics);
 
 /**
  * Evaluates a program's text (as `flan --eval` would, without the

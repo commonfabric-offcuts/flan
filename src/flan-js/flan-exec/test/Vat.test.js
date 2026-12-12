@@ -87,7 +87,6 @@ describe('Vat', () => {
     const cap = /** @type {*} */ (vat.importSources)
       .recordElseNull(Vat.CAP_SOURCE);
 
-    expect(vat.capabilityElseNull('iota')).toBeInstanceOf(FabricFunction);
     expect(vat.capabilityElseNull('stdout')).toBeInstanceOf(FabricOutputStream);
     expect(vat.capabilityElseNull('stderr')).toBeInstanceOf(FabricOutputStream);
     expect(vat.capabilityElseNull('stdin')).toBeInstanceOf(FabricInputStream);
@@ -126,19 +125,19 @@ describe('Vat', () => {
       .toThrow(FlanArgError);
   });
 
-  test.each(['iota', 'fileSystem'])('refuses a host `cap:` with `%s`, which the vat makes', (name) => {
+  test.each(['fileSystem', 'vats'])('refuses a host `cap:` with `%s`, which the vat makes', (name) => {
     const imports = ImportSources.CORE.with(Vat.CAP_SOURCE,
       new FabricRecord([[name, new FabricInt(1n)]]));
 
     expect(() => new Vat(imports)).toThrow(FlanArgError);
   });
 
-  test('with no host capabilities, its `cap:` holds only `iota`', () => {
+  test('with no host capabilities, its `cap:` holds nothing', () => {
     const vat = new Vat(ImportSources.CORE);
     const cap = vat.importSources.recordElseNull(Vat.CAP_SOURCE);
 
     expect([...(/** @type {*} */ (cap)).entries()].map(([k]) => k))
-      .toStrictEqual(['iota']);
+      .toStrictEqual([]);
     expect(vat.intrinsics).toBe(FabricIntrinsics.STANDARD);
   });
 
@@ -158,7 +157,6 @@ describe('Vat', () => {
       .evaluateElseNull(vat.globalEnvironment);
     expect(printed).toStrictEqual(['hi']);
     expect(vat.capabilityElseNull('stdout')).toBe(mock);
-    expect(vat.capabilityElseNull('iota')).toBeInstanceOf(FabricFunction);
   });
 
   test('prepares with its resolution\'s intrinsics, `core:intrinsics`', () => {
@@ -176,14 +174,14 @@ describe('Vat', () => {
       .evaluate(vat.globalEnvironment)).toBe(MINUS);
   });
 
-  test('`iota` and the streams `fileSystem` opens number from the vat\'s sequence', () => {
+  test('`iota()` and the streams `fileSystem` opens number from the vat\'s sequence', () => {
     const opener = Object.freeze({
       openSource: () => Object.freeze({ read: () => 0, close: () => null }),
       openOutput: () => { throw new Error('nope'); }
     });
     const vat    = new Vat(StandardImports.of({ fileSystem: opener }));
     const result = vat.prepareProgram(FlanParser.parseProgram(
-      'import { fileSystem, iota } from cap:\n'
+      'import { fileSystem } from cap:\n'
         + '=> [iota().sequence, fileSystem.openRead("x").iota.sequence,'
         + ' iota().sequence, fileSystem.iota.sequence]'))
       .evaluate(vat.globalEnvironment);
@@ -203,8 +201,6 @@ describe('Vat', () => {
     expect(evaluate(two, 'iota()').sequence).toBe(0n);
     expect(one.capabilityElseNull('stdout'))
       .toBe(two.capabilityElseNull('stdout'));
-    expect(one.capabilityElseNull('iota'))
-      .not.toBe(two.capabilityElseNull('iota'));
   });
 
   test('`makeIota()` counts up from 0', () => {
@@ -215,7 +211,7 @@ describe('Vat', () => {
     expect(vat.makeIota().sequence).toBe(2n);
   });
 
-  test('a call of `iota` makes the vat\'s next `iota`', () => {
+  test('`iota()` makes the vat\'s next `iota`', () => {
     const vat = new Vat(ImportSources.CORE);
 
     expect(evaluate(vat, 'iota()').sequence).toBe(0n);
@@ -234,22 +230,21 @@ describe('Vat', () => {
       .toBe(true);
   });
 
-  test('each vat has its own count and its own functions', () => {
+  test('each vat has its own count', () => {
     const one = new Vat(ImportSources.CORE);
     const two = new Vat(ImportSources.CORE);
 
     expect(evaluate(one, 'iota()').sequence).toBe(0n);
     expect(evaluate(one, 'iota()').sequence).toBe(1n);
     expect(evaluate(two, 'iota()').sequence).toBe(0n);
-    expect(/** @type {*} */ (one.capabilityElseNull('iota'))
-      .equals(two.capabilityElseNull('iota'))).toBe(false);
   });
 
-  test('a function is the same object each time it is looked up', () => {
-    const vat = new Vat(ImportSources.CORE);
+  test('a built-in object is the same object each time it is looked up', () => {
+    const vat = new Vat(StandardImports.of({ stdout: QUIET_SINK }));
 
-    expect(evaluate(vat, 'iota').equals(evaluate(vat, 'iota'))).toBe(true);
-    expect(evaluate(vat, 'iota.iota').equals(evaluate(vat, 'iota.iota')))
+    expect(evaluate(vat, 'stdout').equals(evaluate(vat, 'stdout')))
+      .toBe(true);
+    expect(evaluate(vat, 'stdout.iota').equals(evaluate(vat, 'stdout.iota')))
       .toBe(true);
     expect(evaluate(vat, 'iota()').equals(evaluate(vat, 'iota()')))
       .toBe(false);
@@ -385,7 +380,7 @@ describe('an expression which produces `void`', () => {
     text                               | message
     ${'stdout.printStr("a").type'}     | ${'`stdout.printStr("a").type`: Cannot use an expression which produces `void` as the receiver of a getter call.'}
     ${'(stdout.printStr("a"))[0]'}     | ${'`(stdout.printStr("a"))[0]`: Cannot use an expression which produces `void` as the receiver of a bracket form.'}
-    ${'iota(stdout.printStr("a"))'}    | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a call argument.'}
+    ${'(fn f(x) => x)(stdout.printStr("a"))'} | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a call argument.'}
     ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
     ${'{ a: stdout.printStr("a") }'}   | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[...stdout.printStr("a")]'}     | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}
@@ -436,7 +431,7 @@ describe('a method an object lacks', () => {
     ${'stdout.f(1)'}   | ${'`stdout.f(1)`: Cannot call `.f()` on `stdout`: it has no such method.'}
     ${'stdout[0]'}     | ${'`stdout[0]`: Cannot index `stdout`: it has no method `op []`.'}
     ${'stdout()'}      | ${'`stdout()`: Cannot call `stdout`: it has no method `op ()`.'}
-    ${'iota.sequence'} | ${'`iota.sequence`: Cannot get `.sequence` of `iota`: it has no such getter.'}
+    ${'stdout.sequence'} | ${'`stdout.sequence`: Cannot get `.sequence` of `stdout`: it has no such getter.'}
     ${'(1)()'}         | ${'`(1)()`: Cannot call a value of type `int`.'}
   `('is reported of the object: $text', ({ text, message }) => {
     expect(() => run(text)).toThrow(message);

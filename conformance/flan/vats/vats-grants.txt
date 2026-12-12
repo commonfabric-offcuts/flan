@@ -1,8 +1,9 @@
 #
 # What a vat's `cap:` holds is granted from what the making vat holds: data
 # under any name; the host's built-in streams and terminal; and `exit`,
-# `fileSystem`, and `vats`, of which the vat makes its own. `iota` is
-# always the vat's own.
+# `fileSystem`, and `vats`, of which the vat makes its own. (`iota()` is a
+# form of the language, which makes an `iota` in whichever vat evaluates it;
+# there is nothing to grant.)
 #
 
 data.flan:
@@ -15,13 +16,6 @@ v.init()
 $ flan --eval "$(cat data.flan)"
 42
 --
-
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { iota: iota })'
---
-stderr:
-program:1:1-66: Cannot grant `iota` to a vat: a vat makes its own.
---
-exit 1
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1"), cap: { out: [stdout] })'
 --

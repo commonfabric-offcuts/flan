@@ -74,7 +74,7 @@ The program runs once, binding only what it
 nothing, and there is no `it`), the prelude's imports included, from every
 [import source](../runtime/imports.md) `flan` offers: the `core:` sources,
 and `cap:`, which holds the vat's capabilities (its streams, `fileSystem`,
-`exit`, `iota`, `terminal`, and `vats`) and the run's
+`exit`, `terminal`, and `vats`) and the run's
 [`args`, `argv`, and `env`](../runtime/args.md):
 
 * `args` is the arguments after the program, each a `string`.

@@ -19,7 +19,7 @@ import { withSpanText } from 'flan-tester/unit/spanText.js';
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -114,7 +114,7 @@ describe('the comparison operators', () => {
     ${'{ a: 1 } :!=: { a: 2 }'}     | ${true}
     ${'x :==: 7'}                   | ${true}
     ${'7 :!=: x'}                   | ${false}
-    ${'iota :==: iota'}             | ${true}
+    ${'stdout :==: stdout'}         | ${true}
     ${'iota() :==: iota()'}         | ${false}
     ${'1:==:1'}                     | ${true}
     ${'x:!=:x'}                     | ${false}
@@ -142,7 +142,7 @@ describe('the comparison operators', () => {
     const env = envOf(newVat());
 
     expect(prepare('1 :==: [2, 3].length')
-      .evaluate(env.with('op :==:', env.lookup('iota'))))
+      .evaluate(env.with('op :==:', env.lookup('stdout'))))
       .toBe(FabricBoolean.FALSE);
     expect(prepare('1 :==: 1')
       .evaluate(env.with('intrinsics', new FabricInt(5n))))
@@ -154,7 +154,7 @@ describe('the comparison operators', () => {
     expect(run('2 :==: [1, 2].length')?.value).toBe(true);
     expect(run('x.type :==: (7).type')?.value).toBe(true);
     expect(run('(1 :==: 1).type :==: @boolean')?.value).toBe(true);
-    expect(run('iota :==: iota.iota.sequence')?.value).toBe(false);
+    expect(run('stdout :==: stdout.iota.sequence')?.value).toBe(false);
     expect(run('intrinsics."infix :==:"(1, 1) :==: true')?.value).toBe(true);
   });
 
@@ -167,7 +167,7 @@ describe('the comparison operators', () => {
     expect(value('[...[[1] :==: [1]], 3][0]')).toBe(true);
     expect(value('{ ((x :==: 7).type.string): 8 }["boolean"]')).toBe(8n);
     expect(value('[4, 5][[1 :==: 1].length]')).toBe(5n);
-    expect(value('iota(...[]).sequence :==: 0')).toBe(true);
+    expect(value('(fn () => 0)(...[]) :==: 0')).toBe(true);
     expect(value('((1 :==: 1))')).toBe(true);
     expect(value('(1 :==: 1) :==: (2 :==: 2)')).toBe(true);
     expect(value('(1 :==: 2) :!=: true')).toBe(true);
@@ -228,7 +228,7 @@ describe('the comparison operators', () => {
     expect(runProgram(
       'const #ident("op :==:") = 5\nconst intrinsics = 6\n1 :==: 2; 1 :!=: 2'))
       .toStrictEqual([false, true]);
-    expect(runProgram('1 :==: 1\nconst intrinsics = iota\n2'))
+    expect(runProgram('1 :==: 1\nconst intrinsics = stdout\n2'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :==: 2; it :!=: 3')))
       .toStrictEqual(['it']);
@@ -366,7 +366,7 @@ describe('the ordering operators', () => {
     expect(runProgram(
       'const #ident("op :<:") = 5\nconst intrinsics = 6\n1 :<: 2; 1 :>: 2'))
       .toStrictEqual([true, false]);
-    expect(runProgram('1 :<: 2\nconst intrinsics = iota\n2'))
+    expect(runProgram('1 :<: 2\nconst intrinsics = stdout\n2'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
       .toStrictEqual(['it']);
@@ -421,9 +421,9 @@ describe('the intra-type equality operators', () => {
     ${'[-0.0] == [0.0]'}                  | ${false}
     ${'{ a: 1 } == { b: 1 }'}           | ${false}
     ${'#T@1(1) != #U@1(1)'}             | ${true}
-    ${'iota == iota'}                   | ${true}
+    ${'stdout == stdout'}               | ${true}
     ${'iota() != iota()'}               | ${true}
-    ${'stdout == iota'}                 | ${false}
+    ${'stdout == stderr'}               | ${false}
     ${'x == 7'}                         | ${true}
     ${'1==1'}                           | ${true}
     ${'x!=x'}                           | ${false}
@@ -508,7 +508,7 @@ describe('the intra-type equality operators', () => {
     expect(runProgram(
       'const #ident("op ==") = 5\nconst intrinsics = 6\n1 == 2; 1 != 2'))
       .toStrictEqual([false, true]);
-    expect(runProgram('1 == 1\nconst intrinsics = iota\n2'))
+    expect(runProgram('1 == 1\nconst intrinsics = stdout\n2'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 == 2; it != 3')))
       .toStrictEqual(['it']);
@@ -569,7 +569,7 @@ describe('the intra-type ordering operators', () => {
     ${'{ a: 1 } <= { a: 1 }'}           | ${true}
     ${'{ a: 9 } < { b: 0 }'}            | ${true}
     ${'#T@1(9) < #U@1(0)'}              | ${true}
-    ${'stdout < iota'}                  | ${true}
+    ${'stderr < stdout'}                | ${true}
     ${'#quant[m: 1.0] < #quant[m: 2.0]'}  | ${true}
     ${'x > 6'}                          | ${true}
     ${'1<2'}                            | ${true}
@@ -673,7 +673,7 @@ describe('the intra-type ordering operators', () => {
     expect(runProgram(
       'const #ident("op <") = 5\nconst intrinsics = 6\n1 < 2; 1 > 2'))
       .toStrictEqual([true, false]);
-    expect(runProgram('1 < 2\nconst intrinsics = iota\n2'))
+    expect(runProgram('1 < 2\nconst intrinsics = stdout\n2'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
       .toStrictEqual(['it']);

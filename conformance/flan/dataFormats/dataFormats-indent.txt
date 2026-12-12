@@ -32,10 +32,10 @@ $ flan --eval 'dataFormats.json.write(stdout, { a: [1.5] }, indent: 3)'
 }
 --
 
-$ flan --eval 'dataFormats.debug.write(stdout, [[iota]], indent: 4)'
+$ flan --eval 'dataFormats.debug.write(stdout, [[stdin]], indent: 4)'
 [
     [
-        #object(iota)
+        #object(stdin)
     ]
 ]
 --
