@@ -4,6 +4,10 @@
 # adjacent function statements is defined all together (`letrec`): each
 # function's body sees every name of the run, whatever their order.
 #
+# Style departure: a function is bound with `const` (`const f = fn ...`)
+# where a function expression is what a case shows, rather than written as a
+# function statement.
+#
 
 #
 # A function statement defines its name for the statements after it. It is

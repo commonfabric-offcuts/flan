@@ -138,12 +138,16 @@ while (i < xs.length) {
   chosen among blocks (an `if` with a `=>` in each) is a block body with a
   `return` per case instead (see
   [Results and early exits](#results-and-early-exits)).
-* **A keyword argument passing a variable of its own name** uses the
-  shorthand: `:unit`, not `unit: unit`.
+* **A shorthand wherever there is one.** A keyword argument passing a
+  variable of its own name is `:unit`, not `unit: unit` (and `:?unit`, not
+  `unit: ?unit`), in a call, a template hole's keywords, and a braced
+  `throw`; a keyword parameter binding the name of its keyword is `:unit`
+  (and `:?unit`), not `unit: unit`; and an import binding a name under that
+  name is `{ json }`, not `{ json: json }`.
 
 ```
 $ flan --eval 'fn half(n) => n / 2
-fn sizeOf(w, unit: u) => [w, u]
+fn sizeOf(w, :unit) => [w, unit]
 const unit = @cm
 => [half(10), sizeOf(2, :unit)]'
 [

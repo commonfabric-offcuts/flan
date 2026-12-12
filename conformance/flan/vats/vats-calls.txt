@@ -77,7 +77,7 @@ initialized
 # Keyword arguments reach `main` too.
 
 keywords.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main(a, k: ?k) => [a, k ?? 0]"))
+const v = vats.make(dataFormats.flanCode.parse("fn main(a, :?k) => [a, k ?? 0]"))
 v.init()
 => [v.run(1), v.run(1, k: 2)]
 --
@@ -204,7 +204,7 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> 1")); v.init()
 
 initArgsChild.flan:
 let total = 0
-fn init(start, step: ?step) {
+fn init(start, :?step) {
   total = start + (step ?? 0)
 }
 fn main(k) {

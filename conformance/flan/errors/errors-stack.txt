@@ -54,6 +54,11 @@ $ flan inFunctions.flan
 ]
 --
 
+#
+# Style departure: `h` is bound with `const` (`const h = fn ...`), since a
+# function with no name, and its frame, is what this shows.
+#
+
 anonymous.flan:
 import { stdout } from cap:
 import { fval1 } from core:dataFormats

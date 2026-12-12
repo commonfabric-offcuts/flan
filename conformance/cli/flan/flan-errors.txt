@@ -20,7 +20,10 @@ stdout.printStr("not reached\n")
 --
 
 unbound.flan:
-import { stdout } from cap:; import { debug } from core:dataFormats; debug.write(stdout, zz)
+import { stdout } from cap:
+import { debug } from core:dataFormats
+
+debug.write(stdout, zz)
 --
 
 $ flan syntax.flan
@@ -41,7 +44,7 @@ exit 1
 $ flan unbound.flan
 --
 stderr:
-unbound.flan:1:90-91: Unbound variable: `zz`.
+unbound.flan:4:21-22: Unbound variable: `zz`.
 --
 exit 1
 

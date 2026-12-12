@@ -34,8 +34,14 @@ $ fvi --no-read --write-format=debug --load-from=source-1.flan
 --
 
 source-2.flan:
-[ #base64 ["widget": AA], #base64 ["fid1": AA], #base64 ["a.b": AA], #base64 ["a b": AA], #base64 ["a\n": AA],
-  #base64 ["x@01": AA] ]
+[
+  #base64 ["widget": AA],
+  #base64 ["fid1": AA],
+  #base64 ["a.b": AA],
+  #base64 ["a b": AA],
+  #base64 ["a\n": AA],
+  #base64 ["x@01": AA]
+]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=source-2.flan

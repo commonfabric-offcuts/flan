@@ -2,6 +2,10 @@
 # Function expressions that are errors: calls with the wrong number of
 # arguments, and the syntax errors.
 #
+# Style departure: a function is bound with `const` (`const f = fn ...`)
+# where a function expression is what a case shows, rather than written as a
+# function statement.
+#
 
 #
 # A call with the wrong number of arguments names the function, if it has a
