@@ -1,16 +1,14 @@
 import {
-  CommandLinePrelude, Exit, HostGrants, OutputBuffer, SpanLocations,
-  StreamStyles
+  CommandLinePrelude, Exit, HostGrants, SpanLocations
 } from '@this/cli-common';
 import {
-  FabricRecord, FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser,
-  PrintFormat, Utf8, ValuePrinter, Vat, VatMaker
+  FabricOutputStream, FabricRecord, FlanError, FlanRuntimeError,
+  FlanSyntaxError, FlanParser, PrintFormat, Vat, VatMaker
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
-import { Destination } from '#p/Destination';
 import { InputReader } from '#p/InputReader';
-import { ResultsOutput } from '#p/ResultsOutput';
+import { ResultsSink } from '#p/ResultsSink';
 import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
 
@@ -26,10 +24,11 @@ import { Source } from '#p/Source';
 /**
  * One run of `fvi`, for `Fvi.run()`. An instance is the state of one run:
  * {@link FviRunner.fromArgs} makes one from the command line, settling
- * everything that comes before reading any input (the output, the file named
- * by `--write-to` or `--append-to`, opened included), {@link #run} reads the
- * input and writes the results, and {@link #finish} writes what is held and
- * closes the output.
+ * everything that comes before reading any input (the results stream's
+ * output, the file named by `--write-to` or `--append-to`, opened included,
+ * once every check of the command line has passed), {@link #run} reads the
+ * input and writes the results to the results stream, and {@link #finish}
+ * writes what is held and closes the output.
  *
  * The user's program runs in a vat of its own, made from it as a top-level
  * program (see the manual's page on `vats`): its run function is a state
@@ -40,15 +39,9 @@ import { Source } from '#p/Source';
 export class FviRunner {
   /**
    * @type {object} The I/O environment, with `write(1, ...)` writing to the
-   * output through {@link #buffer} (see {@link FviRunner.#bufferedIo}).
+   * output (`ResultsSink#io`).
    */
   #io;
-
-  /** @type {Destination} Where the results go. */
-  #output;
-
-  /** @type {OutputBuffer} The results not yet written to the output. */
-  #buffer;
 
   /** @type {Options} The options. */
   #options;
@@ -56,16 +49,21 @@ export class FviRunner {
   /** @type {VatHandle} The vat the program runs in. */
   #program;
 
-  /**
-   * @type {ValuePrinter} What prints the results: the printer for the
-   * format which the options and the facts about the output resolve to
-   * (`Options#printOptions()`, like the one a program's `write()` call gets
-   * for its own options).
-   */
-  #printer;
-
-  /** @type {ResultsOutput} Where the run prints. */
+  /** @type {ResultsSink} Where the results go, its output open. */
   #results;
+
+  /**
+   * @type {FabricOutputStream} The results stream, an output stream over
+   * {@link #results}, which the results are written to.
+   */
+  #stream;
+
+  /**
+   * @type {PrintFormat} The format the results are written in: what the
+   * options record the results stream's opening gave makes, as a data
+   * format's `write()` makes one from a program's options.
+   */
+  #format;
 
   /** @type {RunEnvironment} The environment of the run. */
   #runEnv;
@@ -75,25 +73,20 @@ export class FviRunner {
    * settles before any input is read. Use {@link FviRunner.fromArgs}, which
    * makes one.
    *
-   * @param {object} io The I/O environment, with `write(1, ...)` writing to
-   *   the output through `buffer`.
-   * @param {Destination} output Where the results go.
-   * @param {OutputBuffer} buffer The results not yet written to the output.
    * @param {Options} options The options.
    * @param {VatHandle} program The vat the program runs in, initialized.
-   * @param {ValuePrinter} printer What prints the results.
+   * @param {ResultsSink} results Where the results go, its output open.
+   * @param {FabricOutputStream} stream The results stream, over `results`.
+   * @param {PrintFormat} format The format the results are written in.
    * @param {RunEnvironment} runEnv The environment of the run.
-   * @param {ResultsOutput} results Where the run prints.
    */
-  constructor(io, output, buffer, options, program, printer, runEnv,
-      results) {
-    this.#io      = io;
-    this.#output  = output;
-    this.#buffer  = buffer;
+  constructor(options, program, results, stream, format, runEnv) {
+    this.#io      = results.io;
     this.#options = options;
     this.#program = program;
-    this.#printer = printer;
     this.#results = results;
+    this.#stream  = stream;
+    this.#format  = format;
     this.#runEnv  = runEnv;
   }
 
@@ -108,12 +101,7 @@ export class FviRunner {
   finish() {
     this.#program.end();
     this.#runEnv.finish();
-
-    try {
-      this.#buffer.flush();
-    } finally {
-      this.#output.close();
-    }
+    this.#results.finish();
   }
 
   /**
@@ -164,9 +152,9 @@ export class FviRunner {
 
   /**
    * Runs the program against a value read (or against none, with
-   * `--no-read`), printing each result it gives as it is produced, to where
-   * the results go, by `ResultsOutput#printValue()`: the call a program's
-   * data format `write()` comes to, with the results' printer. The run gives
+   * `--no-read`), writing each result it gives as it is produced to the
+   * results stream, as a data format's `write()` writes to a stream
+   * (`FabricOutputStream#writeValue()`), in the results' format. The run gives
    * them one at a time (`run(it)`, then `run()` for each next one), so each
    * is printed before the program goes on, interleaved with what the
    * program writes itself. Reports a runtime error, which ends the run with
@@ -187,7 +175,7 @@ export class FviRunner {
       let result = program.runFromHost((item === null) ? [] : [item], null);
 
       while (result !== null) {
-        this.#results.printValue(ResultsOutput.RESULTS, this.#printer, result);
+        this.#stream.writeValue(result, this.#format);
         result = program.runFromHost([], null);
       }
     } catch (e) {
@@ -236,6 +224,9 @@ export class FviRunner {
    */
   static #PROGRAM_LABEL = 'program';
 
+  /** @type {string} The name of the results stream's `iota`. */
+  static #RESULTS_NAME = 'results';
+
   /**
    * Makes the run a command line asks for, settling everything that comes
    * before reading any input: writes the usage for `--help` or the version
@@ -243,7 +234,8 @@ export class FviRunner {
    * files they name), parses the statements and checks the variables they
    * mention, makes the arguments after the expression into values, and then
    * opens the output and, by what it is, resolves how the results are
-   * printed and decides whether they are written whole or as they are made.
+   * printed and decides whether they are written whole or as they are made
+   * (`ResultsSink#open()`).
    *
    * @param {Array<string>} args The arguments.
    * @param {object} io The I/O environment (see `Fvi.run()`).
@@ -264,20 +256,22 @@ export class FviRunner {
 
     // The run's own vat is made from this import resolution, and grants the
     // program's vat what it holds. Its streams print through the run's
-    // output, which does not exist until the output is open, so their print
-    // sinks reach it through `late`. The program's `stdin` is stdin, which
-    // `fvi` shares with it, reading its input through it where it reads
-    // stdin, and closing it once that is done.
-    const late    = {
-      results: /** @type {?ResultsOutput} */ (null),
-      buffer:  /** @type {?OutputBuffer} */ (null)
-    };
-    const stdin   = HostGrants.stdinOf(FviRunner.#flushingIo(io, late));
+    // output, which does not exist until the results' output is open, so
+    // their print sinks reach it through `results` when they print. The
+    // program's `stdin` is stdin, which `fvi` shares with it, reading its
+    // input through it where it reads stdin, and closing it once that is
+    // done.
+    /** @type {?ResultsSink} */
+    let   results = null;
+    const stdin   = HostGrants.stdinOf(
+      FviRunner.#flushingIo(io, () => results?.flush()));
     const imports = RunEnvironment.importsOf(
-      () => /** @type {ResultsOutput} */ (late.results), io, runArgs, {
+      () => /** @type {ResultsSink} */ (results).output, io, runArgs, {
         stdin,
         fileSystem: HostGrants.fileOpenerOf(io)
       });
+
+    results = new ResultsSink(io, options, outputBufferSize, stdin);
 
     // A program given on the command line (not one loaded with
     // `--load-from`) has the command-line prelude's imports, before its own.
@@ -351,35 +345,20 @@ export class FviRunner {
 
     const runEnv = RunEnvironment.of(vat);
 
-    // Every check of the command line has now been made; open the output,
-    // and settle what depends on it.
-    const { outputPath, appendOutput } = options;
-    const output = CommandLine.TOOL.openOptionFile(io,
-      appendOutput ? 'append-to' : 'write-to', outputPath,
-      () => Destination.open(io, outputPath, appendOutput));
+    // Every check of the command line has now been made; open the results'
+    // output, which gives the options record the results are written with,
+    // and make the results stream over it, in the run's vat. The stream's
+    // `iota` is system-made, so takes none of the numbers a program's
+    // `iota`s have.
+    const record = results.open();
+    const format = PrintFormat.fromOptions(record, null, 'print');
+    const stream = new FabricOutputStream(
+      /** @type {IotaFactory} */ (vat.globalEnvironment.iotaFactory)
+        .makeSystemIota(FviRunner.#RESULTS_NAME),
+      results);
 
-    // The terminal is asked for its background color at most once, for
-    // whatever needs the answer: the results, when they go to stdout, and
-    // the program's streams.
-    const queryBackground = StreamStyles.backgroundQueryOf(io);
-    const toStdout     = (options.outputPath === '-');
-    const printer      = FviRunner.#printerFor(options, io, output,
-      toStdout ? queryBackground : () => output.queryBackground());
-    const streamStyles =
-      StreamStyles.forIo(options.tty, io, queryBackground);
-    const isTerminal   = options.tty.isTerminal({ isTTY: output.isTTY });
-    const buffer       =
-      new OutputBuffer((text) => output.write(text), outputBufferSize);
-
-    const bufferedIo = FviRunner.#bufferedIo(io, buffer, output, stdin);
-    const results    =
-      new ResultsOutput(bufferedIo, isTerminal, toStdout, streamStyles);
-
-    late.results = results;
-    late.buffer  = buffer;
-
-    return new FviRunner(bufferedIo, output, buffer, options,
-      programVat, printer, runEnv, results);
+    return new FviRunner(options, programVat, results, stream, format,
+      runEnv);
   }
 
   /**
@@ -389,11 +368,11 @@ export class FviRunner {
    * reads do, so that whoever reads the output sees what came before.
    *
    * @param {object} io The I/O environment.
-   * @param {{ buffer: ?OutputBuffer }} late Holds the output's buffer once
-   *   it exists.
+   * @param {() => void} flush Function that writes the output held, if
+   *   there is an output.
    * @returns {object} The I/O environment for `stdin`.
    */
-  static #flushingIo(io, late) {
+  static #flushingIo(io, flush) {
     return Object.freeze({
       stdinIsTTY: io.stdinIsTTY,
       openSource: (/** @type {string} */ path) => {
@@ -401,7 +380,7 @@ export class FviRunner {
 
         return Object.freeze({
           read: (/** @type {Uint8Array} */ bytes) => {
-            late.buffer?.flush();
+            flush();
             return source.read(bytes);
           },
           close: () => source.close?.()
@@ -451,95 +430,6 @@ export class FviRunner {
   }
 
   /**
-   * Makes the I/O environment that a run does its I/O through after the
-   * command line is settled: the given one, with `write(1, ...)` writing to
-   * the output, held in an {@link OutputBuffer} and written in batches. We
-   * flush the held output before each read of an input, so that whoever
-   * reads the output sees the results of all the input read so far, whether
-   * or not more is on its way; and before writing anything to stderr, so
-   * that the results before an error message come before it. ({@link
-   * #finish} flushes it at the end, however the run ends.)
-   *
-   * The same goes for bytes, which a program writes with a stream's
-   * `writeBytes()`: `writeBytes(1, ...)` writes them to the output, and
-   * `writeBytesOutside()` to stdout or stderr themselves, each after the
-   * output held. Where the host, or the output, has no way to write bytes,
-   * they go as text, which they must then be: UTF-8.
-   *
-   * Stdin (`openSource('-')`) is the byte source the run shares with the
-   * program, which writes the output held before each read itself, and
-   * which closes for both once the run has read it.
-   *
-   * @param {object} io The I/O environment.
-   * @param {OutputBuffer} buffer The buffer for the output.
-   * @param {Destination} output The output.
-   * @param {?object} stdin Stdin, as the byte source the run shares with
-   *   the program (`HostGrants.stdinOf()`), or `null` if it cannot be
-   *   opened.
-   * @returns {object} The buffered I/O environment.
-   */
-  static #bufferedIo(io, buffer, output, stdin) {
-    const write = (fd, text) => {
-      if (fd === 1) {
-        buffer.write(text);
-      } else {
-        buffer.flush();
-        io.write(fd, text);
-      }
-    };
-
-    const openSource = (path) => {
-      if ((path === '-') && (stdin !== null)) {
-        return stdin;
-      }
-
-      const input = io.openSource(path);
-
-      return Object.freeze({
-        read: (bytes) => {
-          buffer.flush();
-          return input.read(bytes);
-        },
-        close: () => input.close()
-      });
-    };
-
-    // A write to stdout or stderr itself, whatever the output is: the
-    // output held goes first, as before a write to stderr.
-    const writeOutside = (fd, text) => {
-      buffer.flush();
-      io.write(fd, text);
-    };
-
-    const writeBytes = (fd, bytes) => {
-      if (fd !== 1) {
-        writeBytesOutside(fd, bytes);
-        return;
-      }
-
-      buffer.flush();
-
-      if (!output.writeBytes(bytes)) {
-        output.write(Utf8.decode(bytes));
-      }
-    };
-
-    const writeBytesOutside = (fd, bytes) => {
-      buffer.flush();
-
-      if (typeof io.writeBytes === 'function') {
-        io.writeBytes(fd, bytes);
-      } else {
-        io.write(fd, Utf8.decode(bytes));
-      }
-    };
-
-    return Object.freeze({
-      ...io, write, writeOutside, writeBytes, writeBytesOutside, openSource
-    });
-  }
-
-  /**
    * Gets the location of a span in the program, counted as a syntax error's
    * location is: `<path>:<line>:<column>-<endColumn>` for a span on one line,
    * `<path>:<line>:<column>-<endLine>:<endColumn>` for one which crosses
@@ -559,44 +449,6 @@ export class FviRunner {
 
     return SpanLocations.locationOf(
       expression, loadFrom ?? FviRunner.#PROGRAM_LABEL, span);
-  }
-
-  /**
-   * Makes the printer for the results: the one for the format which the
-   * options (the write format, `--tty`, and `--incremental-writes`) and the
-   * facts about the output resolve to. The resolution is
-   * `Options#printOptions()`, which gives the options record (less its
-   * format) a program would hand to a data format's `write()` to print as
-   * the results are printed; the record becomes a format and then a printer
-   * exactly as a program's would (`PrintFormat.fromOptions()`, and a
-   * `ValuePrinter`), but for one thing a program cannot ask for: the `debug`
-   * format shows an object's state (`PrintFormat#withState()`), the host's
-   * own rendering being tooling. The one thing this can find wrong is a
-   * palette that names `border` with no width to draw it at, a usage error.
-   *
-   * @param {Options} options The options.
-   * @param {object} io The I/O environment, for its environment variables.
-   * @param {Destination} output The output.
-   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
-   *   Asks the output's terminal for its background color.
-   * @returns {ValuePrinter} The printer.
-   */
-  static #printerFor(options, io, output, queryBackground) {
-    try {
-      const record = options.printOptions({
-        isTTY:   output.isTTY,
-        columns: output.columns,
-        env:     io.env ?? {},
-        queryBackground
-      });
-
-      return new ValuePrinter(PrintFormat.fromOptions(record, null, 'print').withState());
-    } catch (e) {
-      if (e instanceof FlanRuntimeError) {
-        return CommandLine.TOOL.usageError(io, `--tty: ${e.message}`);
-      }
-      throw e;
-    }
   }
 
   static {

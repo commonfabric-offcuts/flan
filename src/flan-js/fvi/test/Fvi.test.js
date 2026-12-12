@@ -2011,6 +2011,17 @@ describe('--write-to and --append-to', () => {
       .toStrictEqual(['1: fvi test\n']);
   });
 
+  test('opens no file for a syntax error or an unbound variable in the program', () => {
+    for (const program of ['(', 'nope']) {
+      const result = runWith(['--write-to=out', '--read-value=1', program],
+        { outputs: { out: 'old text\n' } });
+
+      expect(result.status).toBe(2);
+      expect(result.contents.out).toBe('old text\n');
+      expect(result.events.some((e) => e.startsWith('open'))).toBe(false);
+    }
+  });
+
   test('writes what is held to the file before an error on stderr', () => {
     const result = runWith(['--write-format=compact', '--read-from=in', '--write-to=out'],
       { files: { in: '[1] ]' }, outputs: { out: '' } });
