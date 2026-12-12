@@ -22,7 +22,7 @@ import { VarSet } from '#x/VarSet';
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -256,13 +256,12 @@ describe('a call, evaluated', () => {
   });
 
   test('a call calls its receiver\'s member `_model_op ()`, which checks its own count', () => {
-    expect(evaluate('iota.iota.sequence').value).toBe(-1n);
-    expect(evaluate('iota."op ()"()').typeName).toBe('iota');
+    expect(evaluate('(fn f() => 1)."op ()"()').value).toBe(1n);
     expect(() => evaluate('(1)()'))
       .toThrow('Cannot call a value of type `int`.');
     // Any count reaches the function, whose own check reports it.
-    expect(() => evaluate('iota(1)'))
-      .toThrow('Function `iota` takes 0 arguments; got 1.');
+    expect(() => evaluate('(fn f() => 1)(1)'))
+      .toThrow('Function `f` takes 0 arguments; got 1.');
   });
 
   test('checks a method\'s argument count against its arity', () => {
@@ -294,7 +293,7 @@ describe('a call, evaluated', () => {
 
     expect(() => evaluate('[1][iota().name]', env))
       .toThrow('Cannot use an expression which produces `void` as a bracket key.');
-    expect(() => evaluate('iota(iota().name)', env))
+    expect(() => evaluate('(fn f(x) => x)(iota().name)', env))
       .toThrow('Cannot use an expression which produces `void` as a call argument.');
     expect(() => evaluate('(1)."op :==:"(iota().name)', env))
       .toThrow('Cannot use an expression which produces `void` as a method argument.');

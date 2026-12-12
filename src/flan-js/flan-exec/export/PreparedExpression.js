@@ -13,6 +13,7 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('@this/flan-ast').Class} Class */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
+/** @typedef {import('@this/flan-ast').Iota} Iota */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
 /** @typedef {import('@this/flan-ast').Program} Program */
@@ -43,7 +44,7 @@ export class PreparedExpression {
    * Constructs an instance. Use `FlanRuntime.prepareExpression()` or
    * `FlanRuntime.prepareProgram()` rather than calling this directly.
    *
-   * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
+   * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Iota|Block|If
    *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef
    *   |Program}
    *   node The expression, an expression node; or the program, a `Program`

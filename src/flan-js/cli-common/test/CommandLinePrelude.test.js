@@ -73,22 +73,19 @@ describe('importsOf()', () => {
   });
 
   test('imports only the `cap:` names a vat would have', () => {
-    const names = CommandLinePrelude.importsOf(StandardImports.of())[0]
+    const imports = StandardImports.of({ exit: true });
+    const names   = CommandLinePrelude.importsOf(imports)[0]
       .bindings.map((b) => b.name);
 
-    expect(names).toStrictEqual(
-      Vat.capNamesOf(StandardImports.of()));
-    expect(names).toContain('iota');
+    expect(names).toStrictEqual(Vat.capNamesOf(imports));
+    expect(names).toContain('exit');
     expect(names).not.toContain('fileSystem');
   });
 
   test('has no `cap:` import for a resolution whose vats would have none', () => {
-    // A vat always makes `iota`, so its `cap:` is never empty: the first
-    // import is always `cap:`'s.
     const prelude = CommandLinePrelude.importsOf(ImportSources.CORE);
 
-    expect(prelude[0].source).toBe('cap:');
-    expect(prelude[0].bindings.map((b) => b.name)).toStrictEqual(['iota']);
+    expect(prelude[0].source).toBe('core:intrinsics');
   });
 
   test('gives a parse what a command-line program has', () => {

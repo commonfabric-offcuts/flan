@@ -21,7 +21,7 @@ import { StringUtil } from '@this/util';
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -345,9 +345,9 @@ describe('FabricIntrinsics', () => {
     ['[hole]', '[undefined]', false],
     ['[hole, 1]', '[hole, 1]', true],
     ['{ a: 1, b: 2 }', '{ b: 2, a: 1 }', true],
-    ['iota', 'iota', true],
-    ['iota', 'iota.iota', false],
-    ['iota.iota', 'iota.iota', true],
+    ['stdout', 'stdout', true],
+    ['stdout', 'stdout.iota', false],
+    ['stdout.iota', 'stdout.iota', true],
     ['iota()', 'iota()', false],
     ['stdout', 'stderr', false],
     ['stdout', 'stdout', true]
@@ -440,12 +440,11 @@ describe('FabricIntrinsics', () => {
     ['#quant[m: nan]', '#quant[m: nan]', false],
     ['#quant[m: -0.0]', '#quant[m: 0.0]', true],
     ['#quant[m: 1]', '#quant[m: 2]', false],
-    ['iota', 'iota', true],
-    ['iota.iota', 'iota.iota', true],
+    ['stderr', 'stderr', true],
+    ['stdout.iota', 'stdout.iota', true],
     ['iota()', 'iota()', false],
     ['stdout', 'stderr', false],
-    ['stdout', 'stdout', true],
-    ['stdout', 'iota', false]
+    ['stdout', 'stdout', true]
   ])('`infix ==` of %s and %s is %p, and `infix !=` the opposite', (a, b, expected) => {
     const vat = newVat();
 
@@ -463,7 +462,7 @@ describe('FabricIntrinsics', () => {
     ['"1"', '1', 'string', 'int'],
     ['null', 'undefined', 'null', 'undefined'],
     ['[1]', '{ a: 1 }', 'array', 'record'],
-    ['iota', 'iota.iota', 'object', 'iota'],
+    ['stdout', 'stdout.iota', 'object', 'iota'],
     ['@a', '"a"', 'symbol', 'string']
   ])('`infix ==` and `infix !=` of %s and %s are errors', (a, b, first, second) => {
     const vat     = newVat();
@@ -595,8 +594,8 @@ describe('FabricIntrinsics', () => {
     ['#0x[h: 01]', '#0x[h: 01 00]', true, true, false, false],
     ['iota()', 'iota()', true, true, false, false],
     ['stdout', 'stderr', false, false, true, true],
-    ['iota.iota', 'stdout.iota', false, false, true, true],
-    ['stdout', 'iota', true, true, false, false]
+    ['stdout.iota', 'stderr.iota', false, false, true, true],
+    ['stderr', 'stdout', true, true, false, false]
   ])('the intra-type ordering methods of %s and %s are %p, %p, %p, %p', (a, b, ...expected) => {
     const vat = newVat();
 

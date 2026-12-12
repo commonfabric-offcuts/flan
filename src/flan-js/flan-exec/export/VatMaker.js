@@ -122,9 +122,7 @@ export class VatMaker {
     let   vatMaker   = null;
 
     for (const [name, value] of cap?.entries() ?? []) {
-      if (name === 'iota') {
-        throw VatMaker.#notGrantable(name, value);
-      } else if (value instanceof FabricFileSystem) {
+      if (value instanceof FabricFileSystem) {
         if (name !== 'fileSystem') {
           throw VatMaker.#notGrantable(name, value);
         }

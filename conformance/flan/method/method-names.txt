@@ -23,9 +23,9 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  'iota."get iota"()."get name"(); iota."get iota"().sequence; iota()."get sequence"()'
-"iota"
--1
+  'stdout."get iota"()."get name"(); stdout."get iota"().sequence; iota()."get sequence"()'
+"stdout"
+-2
 0
 --
 
@@ -47,10 +47,10 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  'iota().sequence; iota."op ()"().sequence; iota."op ()"(...[]).sequence'
-0
-1
-2
+  'fn zero() => 7; zero(); zero."op ()"(); zero."op ()"(...[])'
+7
+7
+7
 --
 
 #
@@ -171,10 +171,10 @@ exit 1
 # the count, however the method is called.
 #
 
-$ fvi --no-read 'iota."op ()"(1, 2)'
+$ fvi --no-read 'fn zero() => 7; zero."op ()"(1, 2)'
 --
 stderr:
-program:1:1-18: Function `iota` takes 0 arguments; got 2.
+program:1:17-34: Function `zero` takes 0 arguments; got 2.
 --
 exit 1
 

@@ -106,7 +106,7 @@ exit 1
 #
 
 sentinel.flan:
-import { iota, stdout } from cap:
+import { stdin, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
 const none = iota()
@@ -125,14 +125,14 @@ $ fvi --no-read --write-format=compact --load-from=sentinel.flan
 #
 
 method.flan:
-import { iota, stdout } from cap:
+import { stdin, stdout } from cap:
 
 [(1)."op :==:"(1), (1)."op :==:"(2), nan."op :==:"(nan), (-0.0)."op :==:"(0.0)]
 ["a"."op :==:"("a"), @a."op :==:"(@b), null."op :==:"(null), undefined."op :==:"(undefined), true."op :==:"(false)]
 [[1, "x"]."op :==:"([1, 2]), [hole, 1]."op :==:"([hole, 1]), { a: 1, b: 2 }."op :==:"({ b: 2, a: 1 })]
 [#0x[01]."op :==:"(#0x[01]), #base64[h: AQ]."op :==:"(#base64[h: AQ]), #quant[u: 1]."op :==:"(#quant[u: 1.0]), #T@1(1)."op :==:"(#T@1(1))]
-[iota."op :==:"(iota), iota."op :==:"(stdout), iota.iota."op :==:"(iota.iota), iota()."op :==:"(iota())]
-[(1)."op :==:"("x"), (1)."op :==:"(1.0), [1]."op :==:"({}), iota."op :==:"(iota.iota), iota()."op :==:"(1)]
+[stdin."op :==:"(stdin), stdin."op :==:"(stdout), stdin.iota."op :==:"(stdin.iota), iota()."op :==:"(iota())]
+[(1)."op :==:"("x"), (1)."op :==:"(1.0), [1]."op :==:"({}), stdin."op :==:"(stdin.iota), iota()."op :==:"(1)]
 (1)."op :==:"(1).type
 --
 

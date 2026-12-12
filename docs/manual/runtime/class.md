@@ -111,7 +111,7 @@ A class has what every object has, and:
   is how it is usually written.
 
 ```
-$ flan --eval 'import { Class } from core:base; => [iota.class == Function, Function.name, Function.class.class == Class, Function.superclass == Object]'
+$ flan --eval 'import { Class } from core:base; => [errors.messageOf.class == Function, Function.name, Function.class.class == Class, Function.superclass == Object]'
 [
   true,
   @Function,

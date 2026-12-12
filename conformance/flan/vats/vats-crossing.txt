@@ -18,10 +18,10 @@ program:1:82-106: Cannot pass an object of class `OutputStream` between vats: on
 --
 exit 1
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")); v.init(); => v.run(1, k: iota)'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x) => x")); v.init(); => v.run(1, k: errors.messageOf)'
 --
 stderr:
-program:1:82-98: Cannot pass an object of class `Function` between vats: only data crosses.
+program:1:82-110: Cannot pass an object of class `Function` between vats: only data crosses.
 --
 exit 1
 
@@ -32,10 +32,10 @@ program:1:82-96: Cannot pass a value of type `iota` between vats: only data cros
 --
 exit 1
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("import { iota } from cap:\nfn main() => { a: iota() }")); v.init(); => v.run()'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => { a: iota() }")); v.init(); => v.run()'
 --
 stderr:
-program:1:120-126: Cannot pass a value of type `iota` between vats: only data crosses.
+program:1:93-99: Cannot pass a value of type `iota` between vats: only data crosses.
 --
 exit 1
 

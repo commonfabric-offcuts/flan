@@ -7,6 +7,7 @@ import { FlanRuntimeError } from '@this/error';
 /** @typedef {import('#p/CallExec').CallExec} CallExec */
 /** @typedef {import('#p/ClassStateExec').ClassStateExec} ClassStateExec */
 /** @typedef {import('#p/IfExec').IfExec} IfExec */
+/** @typedef {import('#p/IotaExec').IotaExec} IotaExec */
 /** @typedef {import('#p/IsVoidExec').IsVoidExec} IsVoidExec */
 /** @typedef {import('#p/LiteralExec').LiteralExec} LiteralExec */
 /** @typedef {import('#p/LoopExec').LoopExec} LoopExec */
@@ -33,9 +34,9 @@ import { FlanRuntimeError } from '@this/error';
 
 /**
  * @typedef {LiteralExec|VarRefExec|CallExec|ApplyExec|VoidWranglerExec
- *   |BlockExec|IfExec|BreakerExec|LoopExec|FunctionExec|IsVoidExec|TryExec
- *   |ThrowExec|ClassExec|ClassStateExec|SuperTargetExec|SuperConstructExec
- *   |LocalBreakExec} ExpressionExec
+ *   |BlockExec|IfExec|IotaExec|BreakerExec|LoopExec|FunctionExec|IsVoidExec
+ *   |TryExec|ThrowExec|ClassExec|ClassStateExec|SuperTargetExec
+ *   |SuperConstructExec|LocalBreakExec} ExpressionExec
  * An expression node, translated: each has `evaluateElseNull(env)`, which
  * gives its value or `null` if it produces none, and `span`, the span an
  * error about it carries.

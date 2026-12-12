@@ -113,12 +113,10 @@ describe('VatMaker', () => {
       .toBe('core.problem.VatEnded@1');
   });
 
-  test('refuses to grant `iota` or a non-data value', () => {
-    const vat = new Vat(ImportSources.CORE);
-    const iota = vat.capabilityElseNull('iota');
+  test('refuses to grant a non-data value', () => {
+    const vat  = new Vat(ImportSources.CORE);
+    const iota = vat.makeIota();
 
-    expect(problemOf(() => make('=> 1', new FabricRecord([['iota', iota]]))))
-      .toBe('NotGrantable');
     expect(problemOf(() => make('=> 1', new FabricRecord([['x', iota]]))))
       .toBe('NotGrantable');
   });

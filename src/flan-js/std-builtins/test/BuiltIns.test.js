@@ -72,23 +72,22 @@ describe('BuiltIns', () => {
     }
 
     // As the implementation notes number them: `-1` down to `-71`, but for
-    // `-16`, which is no longer used. (Other tests in the same run may make
-    // classes of their own, with numbers of their own.)
+    // `-1` and `-16`, which are no longer used. (Other tests in the same run
+    // may make classes of their own, with numbers of their own.)
     for (let n = -1n; n >= -71n; n--) {
-      expect(numbers.includes(n)).toBe(n !== -16n);
+      expect(numbers.includes(n)).toBe((n !== -1n) && (n !== -16n));
     }
   });
 
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
-      'iota', 'stdout', 'stderr', 'stdin', 'fileSystem', 'exit', 'terminal',
-      'vats'
+      'stdout', 'stderr', 'stdin', 'fileSystem', 'exit', 'terminal', 'vats'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
   });
 
   test('`VAT_NAMES` lists those a vat makes, which mint its identities', () => {
-    expect(BuiltIns.VAT_NAMES).toStrictEqual(['iota', 'fileSystem', 'vats']);
+    expect(BuiltIns.VAT_NAMES).toStrictEqual(['fileSystem', 'vats']);
     expect(Object.isFrozen(BuiltIns.VAT_NAMES)).toBe(true);
   });
 
@@ -98,15 +97,14 @@ describe('BuiltIns', () => {
     });
     const ofVat    = BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES);
     const bindings = new Map([...host, ...ofVat]);
-    const numbers  = new Map([['iota', -1n], ['stdout', -2n],
+    const numbers  = new Map([['stdout', -2n],
       ['stderr', -3n], ['stdin', -5n], ['fileSystem', -14n], ['exit', -15n],
       ['terminal', -18n]]);
 
     expect([...host.keys()])
       .toStrictEqual(['stdout', 'stderr', 'stdin', 'exit', 'terminal']);
-    expect([...ofVat.keys()]).toStrictEqual(['iota', 'fileSystem']);
+    expect([...ofVat.keys()]).toStrictEqual(['fileSystem']);
     expect(bindings.get('fileSystem')).toBeInstanceOf(FabricFileSystem);
-    expect(bindings.get('iota')).toBeInstanceOf(FabricFunction);
     expect(bindings.get('stdout')).toBeInstanceOf(FabricOutputStream);
     expect(bindings.get('stderr')).toBeInstanceOf(FabricOutputStream);
     expect(bindings.get('stdin')).toBeInstanceOf(FabricInputStream);
@@ -126,7 +124,7 @@ describe('BuiltIns', () => {
     const ofVat = BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, maker);
     const vats  = /** @type {FabricVats} */ (ofVat.get('vats'));
 
-    expect([...ofVat.keys()]).toStrictEqual(['iota', 'fileSystem', 'vats']);
+    expect([...ofVat.keys()]).toStrictEqual(['fileSystem', 'vats']);
     expect(vats).toBeInstanceOf(FabricVats);
     expect(vats.iota.sequence).toBe(-69n);
     expect(vats.iota.name).toBe('vats');
@@ -147,7 +145,7 @@ describe('BuiltIns', () => {
 
   test('`makeVatObjects()` makes a file system only given a file opener', () => {
     expect([...BuiltIns.makeVatObjects(new IotaFactory()).keys()])
-      .toStrictEqual(['iota']);
+      .toStrictEqual([]);
   });
 
   test('`makeHostObjects()` checks its options', () => {
@@ -165,26 +163,6 @@ describe('BuiltIns', () => {
       .toThrow(FlanArgError);
     expect(() => BuiltIns.makeHostObjects({ exit: /** @type {*} */ (1) }))
       .toThrow(FlanArgError);
-  });
-
-  test('the function `iota` makes its `iota`s with the factory it was made with', () => {
-    const factory = new IotaFactory();
-    const func    = /** @type {FabricFunction} */ (
-      BuiltIns.makeVatObjects(factory).get('iota'));
-
-    expect(/** @type {*} */ (func.call([])).sequence).toBe(0n);
-    expect(factory.makeIota().sequence).toBe(1n);
-    expect(/** @type {*} */ (func.call([])).sequence).toBe(2n);
-  });
-
-  test('the function `iota` has the name `iota` and the sequence number -1', () => {
-    const func = /** @type {FabricFunction} */ (
-      newVat().capabilityElseNull('iota'));
-
-    expect(func.name).toBe('iota');
-    expect(func.arity).toBe(0);
-    expect(func.iota.sequence).toBe(-1n);
-    expect(func.iota.name).toBe('iota');
   });
 
   test('the streams are objects numbered -2 and -3', () => {

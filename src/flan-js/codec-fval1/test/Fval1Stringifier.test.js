@@ -22,7 +22,7 @@ import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -965,9 +965,9 @@ describe('write()', () => {
   test.each`
     text                 | type
     ${'iota()'}          | ${'iota'}
-    ${'iota'}            | ${'object'}  
+    ${'fn () => 1'}      | ${'object'}
     ${'[1, iota()]'}     | ${'iota'}
-    ${'{ a: [iota] }'}   | ${'object'}  
+    ${'{ a: [fn () => 1] }'} | ${'object'}
     ${'#T@1(iota())'}    | ${'iota'}
   `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
     const value =

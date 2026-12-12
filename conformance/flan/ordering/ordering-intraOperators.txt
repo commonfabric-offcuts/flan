@@ -93,10 +93,10 @@ program:1:2-12: Cannot use an expression which produces `void` as a method argum
 --
 exit 1
 
-$ fvi --no-read 'iota(nan <=> 1.0)'
+$ fvi --no-read '(fn (x) => x)(nan <=> 1.0)'
 --
 stderr:
-program:1:6-16: Cannot use an expression which produces `void` as a call argument.
+program:1:15-25: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 
@@ -124,7 +124,7 @@ true
 --
 
 identity.flan:
-import { iota, stderr, stdout } from cap:
+import { stdin, stderr, stdout } from cap:
 
 const one = iota()
 const two = iota()
@@ -296,8 +296,8 @@ program:1:1-33: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read 'stdout < iota'
-true
+$ fvi --no-read 'stdout < stdin'
+false
 --
 
 #

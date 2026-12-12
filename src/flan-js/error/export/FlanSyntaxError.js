@@ -698,6 +698,18 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * The word `iota` other than as the form `iota()`, which makes a new
+   * `iota`: alone, or with arguments.
+   *
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static iotaBare(location) {
+    return new FlanSyntaxError(
+      'Cannot use `iota` except as `iota()`.', location);
+  }
+
+  /**
    * The word `super` other than as the target of a call: `super(<args>)`,
    * or `super.<name>` (and a call of it).
    *

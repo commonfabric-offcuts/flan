@@ -78,8 +78,8 @@ b
 -"""
 --
 
-$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, iota); debug.write(stdout, stdout); debug.write(stdout, iota())'
-#object(iota)
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, stdin); debug.write(stdout, stdout); debug.write(stdout, iota())'
+#object(stdin)
 #object(stdout)
 #iota(0)
 --
@@ -170,8 +170,8 @@ $ fvi --no-read 'import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.
 [1.5,{"a":"x"}]
 --
 
-$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, [1, iota], layout: @compact)'
-[1,#object(iota)]
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, [1, stdin], layout: @compact)'
+[1,#object(stdin)]
 --
 
 #

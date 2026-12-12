@@ -106,8 +106,9 @@ array of <i>Type</i>s.
 `Any` in a shape stands for a node (and, in a `Literal`, for any value); which
 nodes a field may hold is in the field's description. The `span` field, which
 every node may have, is left out of the shapes. An **expression** is an `Apply`,
-a `Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a
-`Literal`, a `Loop`, a `Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node
+a `Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `Iota`, an
+`IsVoid`, a `Literal`, a `Loop`, a `Throw`, a `Try`, a `VarRef`, or a
+`VoidWrangler`: a node
 which evaluates to a value (or, for some, to `void`, and for a `Throw`, to
 nothing). A `Class` is one too where an expression stands, and is a class
 statement among a block's `funcs`. A `StaticRef`, a `Super`, and a
@@ -581,6 +582,16 @@ the comparison, arithmetic, bitwise, coercion, and instance-test operators,
 templates, spreads, and the pickle, array, and record literals with an
 expression in them parse to. See
 [below](#the-intrinsics-object).
+
+### Iota
+
+```
+#core.flan.ast.Iota@1 {}
+```
+
+`core.flan.ast.Iota@1`, which has no fields: an expression which makes a new
+[`iota`](../runtime/iota.md), with the next sequence number of the vat it is
+evaluated in, as `iota()` does.
 
 ### IsVoid
 
@@ -1142,6 +1153,7 @@ methods and intrinsics each form calls.
   its scope call `break` on whatever it binds, as any `Call` would.
 * `void` as an expression is the empty `Block`: no statements and no
   `result`.
+* `iota()` is an `Iota`, spanning it from `iota` through `)`.
 * A variable reference is a `VarRef`.
 * A literal with no expression, spread, `delete` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it

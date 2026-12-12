@@ -57,17 +57,17 @@ true
 --
 
 identity.flan:
-import { iota, stderr, stdout } from cap:
+import { stdin, stderr, stdout } from cap:
 
 const one = iota()
 const two = iota()
 [one :<: two, two :<: one, one :<=>: one, one :<=>: two, two :<=>: one]
-[iota :>: stdout, stdout :>: stderr, stdout :<=>: stdout, stdout.iota :<=>: stderr.iota, iota :<: one]
+[stdin :>: stdout, stdout :>: stderr, stdout :<=>: stdout, stdout.iota :<=>: stderr.iota, stdin :<: one]
 --
 
 $ fvi --no-read --write-format=compact --load-from=identity.flan
 [true,false,@"==",@"<",@">"]
-[true,true,@"==",@">",false]
+[false,true,@"==",@">",false]
 --
 
 #
@@ -133,7 +133,7 @@ true
 #
 
 places.flan:
-import { iota } from cap:
+import { stdin } from cap:
 import { intrinsics } from core:intrinsics
 
 const less = 1 :<: 2

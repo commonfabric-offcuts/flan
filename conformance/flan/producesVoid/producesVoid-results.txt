@@ -102,10 +102,10 @@ program:1:10-28: Cannot use an expression which produces `void` as a method argu
 --
 exit 1
 
-$ fvi --no-read 'iota(stdout.printStr(""))'
+$ fvi --no-read '(fn (x) => x)(stdout.printStr(""))'
 --
 stderr:
-program:1:6-24: Cannot use an expression which produces `void` as a call argument.
+program:1:15-33: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 

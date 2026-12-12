@@ -26,7 +26,7 @@ import { VarDefExec } from '#p/VarDefExec';
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -264,13 +264,13 @@ describe('a top-level program', () => {
   });
 
   test('lets a declaration shadow a name the environment binds', () => {
-    expect(run('const iota = 3; iota')).toStrictEqual([3n]);
+    expect(run('const stderr = 3; stderr')).toStrictEqual([3n]);
     expect(run('const x = 1; const stdout = x; stdout')).toStrictEqual([1n]);
   });
 
   test('binds a value of any type, an object included', () => {
     const results = resultsOf(prepareTopLevelProgram(
-      'const make = iota; const a = make(); const b = make(); a; b; a'
+      'const make = fn () => iota(); const a = make(); const b = make(); a; b; a'
     ), env());
 
     expect(results).toHaveLength(3);

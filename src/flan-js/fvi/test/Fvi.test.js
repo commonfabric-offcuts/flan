@@ -142,9 +142,9 @@ describe('variables', () => {
   });
 
   test('binds the standard global environment, with and without input', () => {
-    expect(run(['--no-read', '--write-format=debug:compact', 'iota; iota()']))
+    expect(run(['--no-read', '--write-format=debug:compact', 'stdout; iota()']))
       .toStrictEqual({
-        status: 0, stdout: '#object(iota)\n#iota(0)\n', stderr: ''
+        status: 0, stdout: '#object(stdout)\n#iota(0)\n', stderr: ''
       });
     expect(run(['--read-from=in.fval', '--write-format=compact',
       '[it, iota().sequence]'], { 'in.fval': '7' }))
@@ -168,9 +168,9 @@ describe('variables', () => {
       stdout: '',
       stderr: 'Cannot write a value of type `iota` as FVAL1.\n'
     });
-    expect(run(['--no-read', '--write-format=fvj1', '[iota]']).stderr)
+    expect(run(['--no-read', '--write-format=fvj1', '[stdout]']).stderr)
       .toBe('Cannot write a value of type `object` as FVJ1.\n');
-    expect(run(['--no-read', '--write-format=json', 'iota']).stderr)
+    expect(run(['--no-read', '--write-format=json', 'stdout']).stderr)
       .toBe('Cannot write a value of type `object` as JSON.\n');
   });
 
@@ -1239,10 +1239,10 @@ describe('results and a data format\'s `write()`', () => {
     const args = ['--no-read', '--tty=none', '--write-format=fval1'];
 
     for (const mode of ['on', 'off']) {
-      const result  = run([...args, `--incremental-writes=${mode}`, '[1, iota]']);
+      const result  = run([...args, `--incremental-writes=${mode}`, '[1, stdout]']);
       const printed = run([...args, `--incremental-writes=${otherMode(mode)}`,
         'import { fval1 } from core:dataFormats; '
-        + 'fval1.write(stdout, [1, iota], '
+        + 'fval1.write(stdout, [1, stdout], '
         + `incrementalWrites: ${mode === 'on'})`]);
 
       expect(result.status).toBe(1);
@@ -1253,13 +1253,13 @@ describe('results and a data format\'s `write()`', () => {
 
     // With no `incrementalWrites`, a printed value is made whole.
     expect(run([...args, '--incremental-writes=on',
-      'import { fval1 } from core:dataFormats; fval1.write(stdout, [1, iota])']).stdout).toBe('');
+      'import { fval1 } from core:dataFormats; fval1.write(stdout, [1, stdout])']).stdout).toBe('');
 
     // And it is the same to `stderr`, which is not where the results go.
     for (const incremental of [false, true]) {
       const printed = run([...args,
         'import { fval1 } from core:dataFormats; '
-        + 'fval1.write(stderr, [1, iota], '
+        + 'fval1.write(stderr, [1, stdout], '
         + `incrementalWrites: ${incremental})`]);
 
       expect(printed.stderr.startsWith('[\n  1,\n  ')).toBe(incremental);
@@ -2252,13 +2252,13 @@ describe('Fvi: the streams\' terminal facts', () => {
 describe('the command-line prelude', () => {
   test('imports the `cap:` names, `intrinsics`, and the `core:` namespaces for a program given inline', () => {
     const result = run(['--no-read', '--write-format=compact',
-      '[args, iota.class.name, terminal.isPresent, env.type, argv.length]; '
+      '[args, stdout.class.name, terminal.isPresent, env.type, argv.length]; '
         + '[base.Function.name, dataFormats.json.type, tty.modeOf("#ffffff"), '
         + 'intrinsics.class.name]',
       'x']);
 
     expect(result.stderr).toBe('');
-    expect(result.stdout).toBe('[["x"],@Function,false,@record,5]\n'
+    expect(result.stdout).toBe('[["x"],@OutputStream,false,@record,5]\n'
       + '[@Function,@pickle,@light,@Intrinsics]\n');
   });
 
@@ -2271,7 +2271,7 @@ describe('the command-line prelude', () => {
 
   test('may be hidden in a scope inside the program\'s', () => {
     expect(run(['--read-value=1', '--write-format=compact',
-      '{ const iota = it + 1; => [iota, it] }']).stdout).toBe('[2,1]\n');
+      '{ const stdout = it + 1; => [stdout, it] }']).stdout).toBe('[2,1]\n');
   });
 
   test('is not given to a program loaded with `--load-from`', () => {

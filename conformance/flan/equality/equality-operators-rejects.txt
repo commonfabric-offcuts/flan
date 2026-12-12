@@ -77,10 +77,10 @@ program:1:18: Cannot mix `:==:` with `??` without parentheses.
 --
 exit 2
 
-$ fvi --no-read 'iota(1 :!=: 2 ?? 3)'
+$ fvi --no-read '[1 :!=: 2 ?? 3]'
 --
 stderr:
-program:1:15: Cannot mix `:!=:` with `??` without parentheses.
+program:1:11: Cannot mix `:!=:` with `??` without parentheses.
 --
 exit 2
 

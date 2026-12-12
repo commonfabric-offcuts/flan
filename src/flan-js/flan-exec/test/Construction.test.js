@@ -21,8 +21,7 @@ const envOf = (vat) => vat.globalEnvironment
   .with('Error', FabricError.CLASS)
   .with('Int',
     /** @type {FabricClass} */ (FabricClass.typeClassForNameElseNull('Int')))
-  .with('Value', FabricClass.VALUE)
-  .with('iota', /** @type {*} */ (vat.capabilityElseNull('iota')));
+  .with('Value', FabricClass.VALUE);
 
 /**
  * Evaluates a program's text (as `flan --eval` would, without the
@@ -175,7 +174,7 @@ describe('a `new` of what makes no instance', () => {
 
   test('a value which is not a class is not a class', () => {
     const data   = thrown(() => run('new (5)()'));
-    const object = thrown(() => run('new iota()'));
+    const object = thrown(() => run('new (fn f() => 1)()'));
 
     expect(data.problem).toEqual(
       { name: 'NotAClass',

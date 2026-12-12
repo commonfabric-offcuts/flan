@@ -157,10 +157,10 @@ program:1:7: Unexpected token `]`; expected an expression.
 --
 exit 2
 
-$ fvi --no-read 'iota(1 :<=:)'
+$ fvi --no-read '[1 :<=:]'
 --
 stderr:
-program:1:12: Unexpected token `)`; expected an expression.
+program:1:8: Unexpected token `]`; expected an expression.
 --
 exit 2
 

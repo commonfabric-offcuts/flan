@@ -251,7 +251,7 @@ describe('a vat\'s `cap:`', () => {
       .recordElseNull(Vat.CAP_SOURCE));
 
     expect([...cap.keys()].sort()).toStrictEqual(
-      ['exit', 'iota', 'stdout', 'terminal']);
+      ['exit', 'stdout', 'terminal']);
     expect(cap.getElseNull('stdout')).toBe(vat.capabilityElseNull('stdout'));
   });
 

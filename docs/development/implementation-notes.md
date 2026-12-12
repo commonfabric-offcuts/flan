@@ -180,9 +180,11 @@ no vat: the `core:` sources, the intrinsics, and the host's capabilities as
 facilities, which `fvi` and `flan` both use; a test or an embedder may give
 any record, a mock `stdout` say). The vat makes its own resolution from it
 by adding to `cap:` what only it can make: the members which **mint
-identities** from the vat's own sequence of `iota`s. Those are `iota`
-itself, and `fileSystem`, whose opened streams take numbers from the vat's
-sequence (`[iota(), an opened stream, iota()]` are numbered 0, 1, 2). The
+identities** from the vat's own sequence of `iota`s. Those are
+`fileSystem`, whose opened streams take numbers from the vat's sequence
+(`[iota(), an opened stream, iota()]` are numbered 0, 1, 2), and `vats`.
+(`iota()` itself is a form of the language, which mints from the sequence
+of the vat whose environment evaluates it.) The
 rule: **an identity-minting capability is a host facility plus a vat-made
 wrapper.** The host's resolution carries the facility (for `fileSystem`,
 the file opener, `ImportSources#withFileOpener()`), the capability to act
@@ -190,11 +192,11 @@ on the world; the vat wraps it, supplying the identities. Everything else
 in `cap:` (the streams, `exit`, `terminal`, `args`, `argv`, `env`) has a
 fixed negative sequence number or none, so it depends on no vat, and one
 host resolution can serve any number of vats, each with its own sequence.
-A host's `cap:` cannot hold `iota` or `fileSystem` itself. A vat has no
+A host's `cap:` cannot hold `fileSystem` or `vats` itself. A vat has no
 default resolution: `new Vat()` with none is an error (``Missing
 `imports`: a vat needs an import resolution.``), so every maker of a vat
 states what it grants; `ImportSources.CORE`, the `core:` sources alone, is
-the least, a `cap:` of `iota` only.
+the least, an empty `cap:`.
 
 The universal prelude (the imports every program has without writing them:
 `Any`, `Value`, `Object`, the data types' classes, `Error`, and
@@ -271,8 +273,9 @@ that the built-in objects and the built-in classes are numbered from `-1`
 down, each new one taking the next number below all those before it, which
 changes no existing number or case:
 
-* The built-in objects first: `iota` (`-1`), `stdout` (`-2`), `stderr`
-  (`-3`), `intrinsics` (`-4`), `stdin` (`-5`).
+* The built-in objects first: `stdout` (`-2`), `stderr` (`-3`),
+  `intrinsics` (`-4`), `stdin` (`-5`). `-1` is unused. It was the number of
+  the function `iota`, which is gone: `iota()` is a form of the language.
 * Then the built-in classes, shared by every vat as the intrinsics object
   is: `Any` (`-6`), `Class` (`-7`), `Function` (`-8`), `OutputStream`
   (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`), `Breaker` (`-12`),

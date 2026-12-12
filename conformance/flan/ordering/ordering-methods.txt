@@ -22,12 +22,12 @@ $ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); (2)."op :<=>:"(1); (1
 #
 
 types.flan:
-import { iota, stdout } from cap:
+import { stdin, stdout } from cap:
 
 [[1]."op :<=>:"([1, 0]), { a: 1 }."op :<=>:"({ a: 1 }), #T@1(1)."op :<=>:"(#T@1(2)), "b"."op :<=>:"("a"), @a."op :<=>:"(@a)]
 [nan."op :<=>:"(nan), nan."op :<=>:"(infinity), (-0.0)."op :<=>:"(0.0), #0x[00]."op :<=>:"(#0x[01]), #0x[h: 00]."op :<=>:"(#0x[g: 00])]
 [null."op :<=>:"(null), undefined."op :<=>:"(undefined), false."op :<=>:"(true), #quant[m: 1.0]."op :<=>:"(#quant[m: 1])]
-[stdout."op :<=>:"(iota), iota."op :<=>:"(stdout), stdout."op :<=>:"(stdout), stdout.iota."op :<=>:"(iota.iota), iota()."op :<=>:"(iota())]
+[stdout."op :<=>:"(stdin), stdin."op :<=>:"(stdout), stdout."op :<=>:"(stdout), stdout.iota."op :<=>:"(stdin.iota), iota()."op :<=>:"(iota())]
 [[1, "a"]."op :<=>:"([1, 2]), [1, 2]."op :<=>:"([1, "a"]), { a: 1 }."op :<=>:"({ a: 1.0 })]
 --
 
@@ -35,7 +35,7 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 [@"<",@"==",@"<",@">",@"=="]
 [@"==",@">",@"<",@"<",@">"]
 [@"==",@"==",@"<",@"<"]
-[@"<",@">",@"==",@"<",@"<"]
+[@">",@"<",@"==",@">",@"<"]
 [@">",@"<",@">"]
 --
 
@@ -95,17 +95,17 @@ program:1:1-26: Cannot compare values of different types: `null`, `undefined`.
 --
 exit 1
 
-$ fvi --no-read 'iota."op :<=>:"(iota.iota)'
+$ fvi --no-read 'stdin."op :<=>:"(stdin.iota)'
 --
 stderr:
-program:1:1-26: Cannot compare values of different types: `object`, `iota`.
+program:1:1-28: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
-$ fvi --no-read 'iota.iota."op :<=>:"(iota)'
+$ fvi --no-read 'stdin.iota."op :<=>:"(stdin)'
 --
 stderr:
-program:1:1-26: Cannot compare values of different types: `iota`, `object`.
+program:1:1-28: Cannot compare values of different types: `iota`, `object`.
 --
 exit 1
 

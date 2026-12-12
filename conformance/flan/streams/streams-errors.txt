@@ -183,9 +183,9 @@ exit 1
 # A value its format cannot write: nothing of it is written.
 #
 
-$ fvi --no-read 'import { fval1 } from core:dataFormats; stdout.printStr("before\n"); fval1.write(stdout, [1, iota])' 2>&1
+$ fvi --no-read 'import { fval1 } from core:dataFormats; stdout.printStr("before\n"); fval1.write(stdout, [1, stdin])' 2>&1
 before
-program:1:70-99: Cannot write a value of type `object` as FVAL1.
+program:1:70-100: Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 

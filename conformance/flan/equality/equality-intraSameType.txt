@@ -100,7 +100,7 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 #
 
 identity.flan:
-import { iota, stderr, stdout } from cap:
+import { stdin, stderr, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
 const one = iota()
@@ -108,8 +108,8 @@ const two = iota()
 [intrinsics."infix =="(one, one), intrinsics."infix !="(one, one), intrinsics."infix =="(one, one), intrinsics."infix !="(one, one)]
 [intrinsics."infix =="(one, two), intrinsics."infix !="(one, two), intrinsics."infix =="(two, one), intrinsics."infix !="(two, one)]
 [intrinsics."infix =="(iota(), iota()), intrinsics."infix !="(iota(), iota()), intrinsics."infix =="(iota(), iota()), intrinsics."infix !="(iota(), iota())]
-[intrinsics."infix =="(iota.iota, iota.iota), intrinsics."infix !="(iota.iota, iota.iota), intrinsics."infix =="(iota.iota, iota.iota), intrinsics."infix !="(iota.iota, iota.iota)]
-[intrinsics."infix =="(iota, iota), intrinsics."infix !="(iota, iota), intrinsics."infix =="(iota, iota), intrinsics."infix !="(iota, iota)]
+[intrinsics."infix =="(stdin.iota, stdin.iota), intrinsics."infix !="(stdin.iota, stdin.iota), intrinsics."infix =="(stdin.iota, stdin.iota), intrinsics."infix !="(stdin.iota, stdin.iota)]
+[intrinsics."infix =="(stdin, stdin), intrinsics."infix !="(stdin, stdin), intrinsics."infix =="(stdin, stdin), intrinsics."infix !="(stdin, stdin)]
 [intrinsics."infix =="(stdout, stdout), intrinsics."infix !="(stdout, stdout), intrinsics."infix =="(stdout, stdout), intrinsics."infix !="(stdout, stdout)]
 [intrinsics."infix =="(stdout, stderr), intrinsics."infix !="(stdout, stderr), intrinsics."infix =="(stderr, stdout), intrinsics."infix !="(stderr, stdout)]
 [intrinsics."infix =="(intrinsics, intrinsics), intrinsics."infix !="(intrinsics, intrinsics), intrinsics."infix =="(intrinsics, intrinsics), intrinsics."infix !="(intrinsics, intrinsics)]
@@ -131,10 +131,10 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 # compared this way.
 #
 
-$ fvi --no-read 'intrinsics."infix =="(iota, iota.iota)'
+$ fvi --no-read 'intrinsics."infix =="(stdin, stdin.iota)'
 --
 stderr:
-program:1:1-38: Cannot compare values of different types: `object`, `iota`.
+program:1:1-40: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 

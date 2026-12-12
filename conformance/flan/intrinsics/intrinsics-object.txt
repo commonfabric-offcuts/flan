@@ -45,7 +45,7 @@ $ fvi --no-read --write-format=compact --load-from=methods.flan
 #
 
 $ fvi --no-read --write-format=compact \
-  '[intrinsics :==: intrinsics, intrinsics == intrinsics, intrinsics <=> intrinsics, intrinsics :==: iota]'
+  '[intrinsics :==: intrinsics, intrinsics == intrinsics, intrinsics <=> intrinsics, intrinsics :==: stdout]'
 [true,true,@"==",false]
 --
 

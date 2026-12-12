@@ -131,11 +131,10 @@ $ flan --eval "$(cat classes.flan)"
 # made with `vats` granted can make vats of its own.
 
 nestedChild.flan:
-import { iota, vats } from cap:
+import { vats } from cap:
 import dataFormats from core:dataFormats
 fn main() {
-  const v = vats.make(dataFormats.flanCode.parse("=> iota().iota.sequence",
-    prelude: "import { iota } from cap:"))
+  const v = vats.make(dataFormats.flanCode.parse("=> iota().iota.sequence"))
   v.init()
   return [iota().iota.sequence, iota().iota.sequence, v.run()]
 }

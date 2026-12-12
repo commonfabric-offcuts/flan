@@ -20,7 +20,7 @@ import { FlanParser } from '@this/flan-parse';
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -109,11 +109,11 @@ const IN_ORDER = [
   ['-1180591620717411303424'], ['-5'], ['0', '-0'], ['1'], ['2'],
   ['1180591620717411303424'],
   // iota
-  ['intrinsics.iota'], ['stderr.iota'], ['stdout.iota'], ['iota.iota'],
+  ['intrinsics.iota'], ['stderr.iota'], ['stdout.iota'],
   // null
   ['null'],
   // object
-  ['intrinsics'], ['stderr'], ['stdout'], ['iota'],
+  ['intrinsics'], ['stderr'], ['stdout'],
   // pickle
   ['#A@1(2)'], ['#B@1(1)'], ['#B@1(2)'], ['#B@1("a")'], ['#B@2(0)'],
   // quant
@@ -314,7 +314,7 @@ describe('the total order', () => {
     const own   = newVat();
     const first = evaluate(own, 'iota()');
     const next  = evaluate(own, 'iota()');
-    const built = evaluate(own, 'iota.iota');
+    const built = evaluate(own, 'stdout.iota');
 
     expect(first.compare(next)).toBe(-1);
     expect(next.compare(first)).toBe(1);

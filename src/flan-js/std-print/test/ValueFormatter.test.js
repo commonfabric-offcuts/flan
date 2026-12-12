@@ -18,7 +18,7 @@ import {
 const envOf = (vat) => {
   let env = vat.globalEnvironment.with('intrinsics', vat.intrinsics);
 
-  for (const name of ['exit', 'fileSystem', 'iota', 'stderr', 'stdin',
+  for (const name of ['exit', 'fileSystem', 'stderr', 'stdin',
     'stdout', 'terminal']) {
     const value = vat.capabilityElseNull(name);
 
@@ -351,7 +351,7 @@ describe('ValuePrinter', () => {
 
   test('writes what was made of a value which cannot be written, then throws', () => {
     const vat   = new Vat(ImportSources.CORE);
-    const value = prepare('[1, iota]')
+    const value = prepare('[1, fn () => 1]')
       .evaluate(envOf(vat));
 
     // Plain text goes on as it is made; a rendering, a whole line at a time.

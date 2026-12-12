@@ -47,7 +47,7 @@ its type's name, and in parentheses what tells it from others of its type:
   otherwise. One with no name is <code>#iota(<i>sequence</i>)</code>, with its
   sequence number in decimal: `#iota(0)`.
 * An [`object`](../runtime/object.md) is `#object(...)`, with what its
-  `iota` is written with: `#object(iota)`, `#object(stdout)`. A function is
+  `iota` is written with: `#object(stdout)`, `#object(stdin)`. A function is
   written this way, like any other object, and so is an object of a
   [class a program defines](../flan/classes.md#output-forms), by its
   class's name: `#object(Point)`.
@@ -61,8 +61,8 @@ object; what a program writes in this form (with `core:dataFormats`'
 `debug`) never has it.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[iota, iota(), { a: iota() }, iota.iota]'
-[#object(iota),#iota(0),{a:#iota(1)},#iota(iota)]
+$ fvi --no-read --write-format=debug:compact '[stdout, iota(), { a: iota() }, stdout.iota]'
+[#object(stdout),#iota(0),{a:#iota(1)},#iota(stdout)]
 ```
 
 Flan reads neither form: an unquoted pickle tag which is a single

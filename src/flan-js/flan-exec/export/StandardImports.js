@@ -28,9 +28,9 @@ import { ImportSources } from '#x/ImportSources';
  * `core:` sources, and `cap:` holding the host's capabilities, made from
  * the host's facilities. `fvi` and `flan` both make theirs here, and an
  * embedder can too. What a resolution holds depends on no vat; the vat adds
- * to `cap:` what mints identities from its own sequence (`iota`,
- * `fileSystem` around the file opener given here, and `vats` around the vat
- * maker given here).
+ * to `cap:` what mints identities from its own sequence (`fileSystem`
+ * around the file opener given here, and `vats` around the vat maker given
+ * here).
  */
 export class StandardImports {
   // @defaultConstructor

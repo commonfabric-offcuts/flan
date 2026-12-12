@@ -45,14 +45,14 @@ $ fvi --write-format=compact 'it.length
 it."get length"()
 it[1]
 it."op []"(1)
-iota().sequence
-iota."op ()"().sequence' <<<'["a", "b"]'
+(fn (x) => x * 2)(3)
+(fn (x) => x * 2)."op ()"(3)' <<<'["a", "b"]'
 2
 2
 "b"
 "b"
-0
-1
+6
+6
 ```
 
 So everything a value responds to is a method of its type, and a method is

@@ -48,11 +48,11 @@ program:1:11-39: Cannot compare values of different types: `symbol`, `string`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(iota, iota.iota); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(stdin, stdin.iota); "after"'
 "before"
 --
 stderr:
-program:1:11-47: Cannot compare values of different types: `object`, `iota`.
+program:1:11-49: Cannot compare values of different types: `object`, `iota`.
 --
 exit 1
 
@@ -120,15 +120,15 @@ program:1:11-60: Cannot compare values of different types: `int`, `float`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(stdout, iota); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(stdout, stdin); "after"'
 "before"
-true
+false
 "after"
 --
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(iota, stderr); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(stdin, stderr); "after"'
 "before"
-false
+true
 "after"
 --
 
@@ -288,28 +288,28 @@ program:1:1-54: Cannot compare quants of different units: `s`, `m`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <="(stdout, iota)'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <="(stdout, stdin)'
+false
+--
+
+$ fvi --no-read --write-format=compact 'intrinsics."infix >"(stdout, stdin)'
 true
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix >"(stdout, iota)'
-false
+$ fvi --no-read --write-format=compact 'intrinsics."infix >="(stdout, stdin)'
+true
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix >="(stdout, iota)'
-false
---
-
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(stdout, iota)'
-@"<"
---
-
-$ fvi --no-read --write-format=compact '(stdout)."op <=>"(iota)'
-@"<"
---
-
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(iota, stdout) ?? @unordered'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(stdout, stdin)'
 @">"
+--
+
+$ fvi --no-read --write-format=compact '(stdout)."op <=>"(stdin)'
+@">"
+--
+
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(stdin, stdout) ?? @unordered'
+@"<"
 --
 
 #
@@ -362,8 +362,8 @@ $ fvi --no-read --write-format=compact 'intrinsics."infix <"([#quant[m: 1.0]], [
 true
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <"({ a: [stdout] }, { a: [iota] })'
-true
+$ fvi --no-read --write-format=compact 'intrinsics."infix <"({ a: [stdout] }, { a: [stdin] })'
+false
 --
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <"([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])'
@@ -400,7 +400,7 @@ $ fvi --no-read --write-format=compact '([1, [2]])."op <=>"([2, [2, 3]])'
 #
 
 interType.flan:
-import { iota, stderr, stdout } from cap:
+import { stdin, stderr, stdout } from cap:
 import { intrinsics } from core:intrinsics
 
 intrinsics."infix :<=>:"(1, 1.0)
@@ -408,7 +408,7 @@ intrinsics."infix :<=>:"("1", 1)
 intrinsics."infix :<=>:"(null, undefined)
 intrinsics."infix :<=>:"([1], { a: 1 })
 intrinsics."infix :<=>:"(@a, "a")
-intrinsics."infix :<=>:"(iota, iota.iota)
+intrinsics."infix :<=>:"(stdin, stdin.iota)
 intrinsics."infix :<=>:"([1], [1, 2])
 intrinsics."infix :<=>:"([], [hole])
 intrinsics."infix :<=>:"([1, 2, 3], [1, 2])
@@ -419,8 +419,8 @@ intrinsics."infix :<=>:"(#T@1(1), #U@1(1))
 intrinsics."infix :<=>:"(#T@1(1), #T@2(1))
 intrinsics."infix :<=>:"(#quant[m: 1.0], #quant[s: 1.0])
 intrinsics."infix :<=>:"(#quant[m: 1], #quant[m: 1.0])
-intrinsics."infix :<=>:"(stdout, iota)
-intrinsics."infix :<=>:"(iota, stderr)
+intrinsics."infix :<=>:"(stdout, stdin)
+intrinsics."infix :<=>:"(stdin, stderr)
 intrinsics."infix :<=>:"([1], [1.0])
 intrinsics."infix :<=>:"([1, "x"], [2, 5])
 intrinsics."infix :<=>:"([nan, "x"], [nan, 5])
@@ -432,7 +432,7 @@ intrinsics."infix :<=>:"(#T@1(1), #T@1(1.0))
 intrinsics."infix :<=>:"(#T@1[1], #T@1{ a: 1 })
 intrinsics."infix :<=>:"([#T@1(1)], [#U@1(1)])
 intrinsics."infix :<=>:"([#quant[m: 1.0]], [#quant[s: 2.0]])
-intrinsics."infix :<=>:"({ a: [stdout] }, { a: [iota] })
+intrinsics."infix :<=>:"({ a: [stdout] }, { a: [stdin] })
 intrinsics."infix :<=>:"([1, { a: [2, #T@1(3)] }], [9, { a: [8, #T@1("x")] }])
 --
 
@@ -453,19 +453,19 @@ $ fvi --no-read --write-format=compact --load-from=interType.flan
 @"<"
 @"<"
 @">"
-@"<"
-@">"
 @">"
 @"<"
 @">"
-@"<"
-@"<"
-@"<"
 @"<"
 @">"
 @"<"
 @"<"
 @"<"
 @"<"
+@">"
+@"<"
+@"<"
+@"<"
+@">"
 @"<"
 --

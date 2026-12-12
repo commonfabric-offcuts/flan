@@ -1,4 +1,4 @@
-import { FabricFunction, IotaFactory } from '@this/data-model';
+import { IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import {
   FabricBreaker, FabricFileSystem, FabricInputStream, FabricOutputStream,
@@ -44,29 +44,29 @@ import {
 
 /**
  * The built-in objects, per the manual's runtime chapter, which a vat's
- * `cap:` import source holds: the function `iota`, the output streams
- * `stdout` and `stderr`, the input stream `stdin`, the file system
- * `fileSystem` (`FabricFileSystem`), the exit breaker `exit`
- * (`FabricBreaker.makeExit`), and the terminal object `terminal`
- * (`FabricTerminal`).
+ * `cap:` import source holds: the output streams `stdout` and `stderr`, the
+ * input stream `stdin`, the file system `fileSystem` (`FabricFileSystem`),
+ * the exit breaker `exit` (`FabricBreaker.makeExit`), the terminal object
+ * `terminal` (`FabricTerminal`), and `vats` (`FabricVats`).
  *
  * They are of two kinds. Most depend on no vat, and a host makes them
  * ({@link BuiltIns.makeHostObjects}) for the import resolution it hands a
- * vat (see `Vat`). Two mint identities from a vat's own sequence, and so
- * only the vat can make them ({@link BuiltIns.makeVatObjects}): `iota`,
- * and `fileSystem`, whose opened streams get their `iota`s from the vat; the
- * vat makes the latter around the host's file opener, the host's capability
- * to open files. No name is bound in a program's global environment, which
+ * vat (see `Vat`). Those which mint identities from a vat's own sequence
+ * only the vat can make ({@link BuiltIns.makeVatObjects}): `fileSystem`,
+ * whose opened streams get their `iota`s from the vat, which the vat makes
+ * around the host's file opener, the host's capability to open files; and
+ * `vats`. No name is bound in a program's global environment, which
  * is empty: a program imports what it uses.
  *
  * The `iota` of a built-in object has a negative sequence number, fixed per
  * object, as the convention among this project's implementations has it
  * (see "Built-in objects' sequence numbers" in
- * `docs/development/implementation-notes.md`): `-1` through `-3` for the
- * first three, `-5` for `stdin` (`-4` is the intrinsics object's, which
- * every vat shares), then `-14` for `fileSystem`, after the built-in
- * classes' numbers, `-15` for `exit`, and `-18` for `terminal`, after the
- * `Terminal` class's.
+ * `docs/development/implementation-notes.md`): `-2` and `-3` for the
+ * output streams, `-5` for `stdin` (`-4` is the intrinsics object's, which
+ * every vat shares; `-1`, once the function `iota`'s, is retired), then
+ * `-14` for `fileSystem`, after the built-in classes' numbers, `-15` for
+ * `exit`, `-18` for `terminal`, after the `Terminal` class's, and `-69` for
+ * `vats`.
  */
 export class BuiltIns {
   //
@@ -75,20 +75,9 @@ export class BuiltIns {
 
   /**
    * @type {ReadonlyArray<TypeBuiltIn>} The built-in objects, in the order of
-   * their sequence numbers, `-1` first, highest to lowest.
+   * their sequence numbers, highest to lowest.
    */
   static #TABLE = Object.freeze([
-    Object.freeze({
-      name:     'iota',
-      ofVat:    true,
-      sequence: -1n,
-      make: (/** @type {?IotaFactory} */ iotaFactory,
-          /** @type {FabricIota} */ iota) => {
-        const factory = /** @type {IotaFactory} */ (iotaFactory);
-
-        return new FabricFunction(iota, 0, () => factory.makeIota());
-      }
-    }),
     Object.freeze({
       name:     'stdout',
       ofVat:    false,
@@ -236,13 +225,13 @@ export class BuiltIns {
 
   /**
    * Makes the built-in objects a vat makes itself, which mint identities
-   * from its sequence: `iota`, `fileSystem` if it is given a file opener,
-   * and `vats` if it is given a vat maker. Each is under its name, in the
-   * order of {@link BuiltIns.NAMES}.
+   * from its sequence: `fileSystem` if it is given a file opener, and
+   * `vats` if it is given a vat maker. Each is under its name, in the order
+   * of {@link BuiltIns.NAMES}.
    *
    * @param {IotaFactory} iotaFactory The vat's maker of `iota`s, which the
-   *   function `iota`, the file system for the streams it opens, and `vats`
-   *   for the vats it makes, make their `iota`s with.
+   *   file system for the streams it opens, and `vats` for the vats it makes,
+   *   make their `iota`s with.
    * @param {?FileOpener} [fileOpener] The host's file opener, which the file
    *   system opens files with (see `FabricFileSystem`), or `null` (the
    *   default) for no file system.

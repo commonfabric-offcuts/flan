@@ -14,6 +14,7 @@ import { ClassStateExec } from '#p/ClassStateExec';
 import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
+import { IotaExec } from '#p/IotaExec';
 import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
@@ -43,6 +44,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Import} Import */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
+/** @typedef {import('@this/flan-ast').Iota} Iota */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
@@ -61,7 +63,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/KeywordListExec').KeywordPiece} KeywordPiece */
 /** @typedef {import('#x/ImportSources').ImportSources} ImportSources */
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
+ * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Iota|Block|If
  *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
  *   FlanExpression
  * An expression node.
@@ -257,6 +259,10 @@ export class Translator {
         // The intrinsics object itself, as a value: an `Intrinsics` node
         // never consults the environment.
         return new LiteralExec(this.#intrinsics, null);
+      }
+
+      case 'iota': {
+        return new IotaExec(span);
       }
 
       case 'literal': {

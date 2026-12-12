@@ -97,7 +97,7 @@ is a [`boolean`](../data-model/boolean.md).
 `op :!=:`.
 
 ```
-$ flan --eval '[1 :==: 1.0, "abc" :==: @abc, null :==: undefined, iota :==: iota.iota]'
+$ flan --eval '[1 :==: 1.0, "abc" :==: @abc, null :==: undefined, stdout :==: stdout.iota]'
 [
   false,
   false,
@@ -295,7 +295,7 @@ program count up from `0`, and the built-in ones have negative numbers:
 ```
 $ fvi --no-read --write-format=compact 'const one = iota()
 const two = iota()
-[one :<: two, two :<: one, iota.iota :<: one]'
+[one :<: two, two :<: one, stdout.iota :<: one]'
 [true,false,true]
 ```
 
@@ -560,7 +560,7 @@ $ flan --eval 'const mine = iota()
   stdout == stdout,
   stdout == stderr,
   stderr < stdout,
-  stdout == iota
+  stdout == stdin
 ]'
 [
   true,

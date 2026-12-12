@@ -71,7 +71,6 @@ describe('StandardImports.of()', () => {
     expect(capMember(sources, 'stderr')).toBeInstanceOf(FabricOutputStream);
     expect(capMember(sources, 'stdin')).toBeInstanceOf(FabricInputStream);
     expect(capMember(sources, 'exit')).toBeInstanceOf(FabricBreaker);
-    expect(capMember(sources, 'iota')).toBeNull();
     expect(capMember(sources, 'fileSystem')).toBeNull();
     expect(sources.fileOpener).toBe(NO_FILES);
   });
@@ -168,7 +167,7 @@ describe('StandardImports.of()', () => {
     expect(() => StandardImports.of(options)).toThrow(FlanArgError);
   });
 
-  test('serves any number of vats, each adding its own `iota`', () => {
+  test('serves any number of vats', () => {
     const sources = StandardImports.of({ stdout: QUIET_SINK });
     const one     = new Vat(sources);
     const two     = new Vat(sources);
@@ -177,9 +176,6 @@ describe('StandardImports.of()', () => {
       .toBe(capMember(sources, 'stdout'));
     expect(two.capabilityElseNull('stdout'))
       .toBe(capMember(sources, 'stdout'));
-    expect(one.capabilityElseNull('iota'))
-      .not.toBe(two.capabilityElseNull('iota'));
-    expect(capMember(sources, 'iota')).toBeNull();
     expect(Object.isFrozen(sources)).toBe(true);
     expect(Object.isFrozen(StandardImports)).toBe(true);
   });

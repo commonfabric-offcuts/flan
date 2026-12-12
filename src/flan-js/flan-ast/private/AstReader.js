@@ -17,6 +17,7 @@ import { If } from '#x/If';
 import { IgnoredResults } from '#x/IgnoredResults';
 import { Import } from '#x/Import';
 import { Intrinsics } from '#x/Intrinsics';
+import { Iota } from '#x/Iota';
 import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
@@ -84,6 +85,7 @@ export class AstReader {
     ['Import',       AstReader.#type('import',
       'source namespace? bindings?')],
     ['Intrinsics',   AstReader.#type('intrinsics', '')],
+    ['Iota',         AstReader.#type('iota', '')],
     ['IsVoid',       AstReader.#type('isVoid', 'expr')],
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
@@ -1044,6 +1046,10 @@ export class AstReader {
           : AstReader.#bindings(req('bindings'), at('bindings'));
 
         return new Import(sourceValue.value, bindings, span, namespace);
+      }
+
+      case 'Iota': {
+        return Iota.of(span);
       }
 
       case 'IsVoid': {

@@ -1,8 +1,8 @@
 import { FabricArray, FabricInt, FabricString } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Apply, Call, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
-  Program, VarDef
+  Apply, Call, FreeVariables, Function as FunctionNode, Intrinsics, Iota,
+  Literal, Program, VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { StringUtil } from '@this/util';
@@ -47,6 +47,21 @@ describe('FlanParser', () => {
         .toThrow(/^some\/file:1:4: /);
       expect(() => FlanParser.parseExpression('[1,'))
         .toThrow(/^1:4: /);
+    });
+
+    test('parses `iota()` as an `Iota`, spanning the form', () => {
+      const node = /** @type {Call} */ (FlanParser.parseExpression('[iota( )]'));
+      const iota = /** @type {*} */ (node.args[0]);
+
+      expect(iota).toBeInstanceOf(Iota);
+      expect(iota.span).toStrictEqual({ start: 1, length: 7 });
+      expect(FreeVariables.of(FlanParser.parseExpression('iota()')))
+        .toStrictEqual([]);
+    });
+
+    test.each(['iota', 'iota(1)', 'iota.x', 'iota (', 'f(iota)'])('refuses `iota` but as `iota()`: %s', (text) => {
+      expect(() => FlanParser.parseExpression(text))
+        .toThrow('Cannot use `iota` except as `iota()`.');
     });
 
     test('parses the same in small chunks as in one', () => {

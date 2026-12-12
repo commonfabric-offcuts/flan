@@ -36,8 +36,8 @@ import { StandardImports } from '#x/StandardImports';
  * `cap:`. From it the vat makes its own resolution, which its programs are
  * prepared with ({@link #prepareExpression} and the like), by adding to `cap:`
  * what only it can make, the members which mint identities from its own
- * sequence: the function `iota`; if the host's resolution has a file opener,
- * `fileSystem`, which wraps it (giving the streams it opens their identities);
+ * sequence: if the host's resolution has a file opener, `fileSystem`, which
+ * wraps it (giving the streams it opens their identities);
  * and, if it has a vat maker, `vats`, which wraps that (giving the vats it
  * makes their identities). An identity-minting capability is in general a host
  * facility (here, the file opener) plus a vat-made wrapper. It adds the
@@ -177,7 +177,7 @@ export class Vat {
 
   /**
    * Makes an `iota`, with the next sequence number of this vat and no name.
-   * This is what a call of the built-in function `iota` does.
+   * This is what `iota()` does, evaluated in an environment of this vat.
    *
    * @returns {FabricIota} The `iota`.
    */
@@ -243,8 +243,8 @@ export class Vat {
   /**
    * Gets the names a vat's `cap:` binds, for a host's import resolution,
    * without making the vat: those of the host's `cap:`, and those the vat
-   * adds (`iota`, `fileSystem` if the resolution has a file opener, and
-   * `vats` if it has a vat maker), in
+   * adds (`fileSystem` if the resolution has a file opener, and `vats` if it
+   * has a vat maker), in
    * the order the vat's `cap:` (a record) has them.
    *
    * @param {ImportSources} imports The host's import resolution, as the

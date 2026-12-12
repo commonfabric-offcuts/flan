@@ -4,26 +4,26 @@
 # `iota`'s name.
 #
 
-$ fvi --no-read --write-format=debug:compact 'iota(); iota; iota.iota'
+$ fvi --no-read --write-format=debug:compact 'iota(); stdout; stdout.iota'
 #iota(0)
-#object(iota)
-#iota(iota)
+#object(stdout)
+#iota(stdout)
 --
 
-$ fvi --no-read --write-format=debug 'iota(); iota; iota.iota'
+$ fvi --no-read --write-format=debug 'iota(); stdout; stdout.iota'
 #iota(0)
-#object(iota)
-#iota(iota)
+#object(stdout)
+#iota(stdout)
 --
 
 $ fvi --no-read --write-format=debug:compact \
-  '[iota, { a: iota(), b: [iota()] }, #T@1(iota()), #core.Thing(iota)]'
-[#object(iota),{a:#iota(0),b:[#iota(1)]},#T@1(#iota(2)),#core.Thing(#object(iota))]
+  '[stdout, { a: iota(), b: [iota()] }, #T@1(iota()), #core.Thing(stdout)]'
+[#object(stdout),{a:#iota(0),b:[#iota(1)]},#T@1(#iota(2)),#core.Thing(#object(stdout))]
 --
 
-$ fvi --no-read --write-format=debug '[iota, { a: iota() }, #T@1(iota())]'
+$ fvi --no-read --write-format=debug '[stdout, { a: iota() }, #T@1(iota())]'
 [
-  #object(iota),
+  #object(stdout),
   {
     a: #iota(0)
   },
