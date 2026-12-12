@@ -82,13 +82,15 @@ $ flan --eval 'import { parse } from sys:options
 
 const description = {
   options: {
-    help: { long: "help", short: "h", stops: true },
-    out:  { long: "out", short: "o", takes: "a path" }
+    help:    { long: "help", short: "h", stops: true },
+    out:     { long: "out", short: "o", takes: "a path" },
+    version: { long: "version", stops: true }
   }
 }
 
 => [
   parse(description, ["-ofile", "--help", "--bogus"]),
+  parse(description, ["--version", "--help"]),
   parse(description, ["file", "--help"])
 ]'
 [
@@ -99,6 +101,14 @@ const description = {
     options: {
       help: true,
       out: "file"
+    }
+  },
+  {
+    args: [
+      "--help"
+    ],
+    options: {
+      version: true
     }
   },
   {

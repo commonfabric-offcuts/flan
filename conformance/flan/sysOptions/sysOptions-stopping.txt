@@ -42,6 +42,10 @@ $ flan parse.flan --help
 # missing, or another option which stops.
 #
 
+$ flan parse.flan --help --bogus
+{args:["--bogus"],options:{help:true}}
+--
+
 $ flan parse.flan --help --bogus --out
 {args:["--bogus","--out"],options:{help:true}}
 --
