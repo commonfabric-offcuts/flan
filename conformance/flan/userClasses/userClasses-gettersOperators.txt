@@ -38,8 +38,7 @@ class Table {
 
   constructor(pairs) {}
 
-  public "op []"(key) => pairs[key]
-  public "op ?[]"(key) => ?pairs[key]
+  public "op []"(key) => ?pairs[key]
   public "op [..]"(?from, ?to) => [@slice, from ?? @none, to ?? @none]
   public "op [..!]"(?from, ?to) => [@exclusive, from ?? @none, to ?? @none]
   public "op ()"(...args) => [@called, args]

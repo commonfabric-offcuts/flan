@@ -753,11 +753,11 @@ which produces `void`. The parts of an
 so an element, a spread's operand, or a hole count which an array rejects is
 located at itself. A part of a
 program with no span of its own is located by the nearest part around it
-which has one. So `[it[5]]`, `it.hash(it[5])`,
-`intrinsics.iota().name ?? it[5]`, and `const x = it[5]` against `[1]` each
-report `Index 5 out of range (length 1).` located at `it[5]`:
-`program:1:2-6`, `program:1:9-13`, `program:1:27-31`, and
-`program:1:11-15`.
+which has one. So `[it[@x]]`, `it.hash(it[@x])`,
+`intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]` against `[1]` each
+report ``Index must be an `int`; got a value of type `symbol`.`` located at
+`it[@x]`: `program:1:2-7`, `program:1:9-14`, `program:1:27-32`, and
+`program:1:11-16`.
 
 The one runtime error that is about a name rather than an operation is an
 unbound variable:
@@ -1482,14 +1482,6 @@ context has, or one this one leaves out, such as `sys:` in a system Flan module.
 _span_, present where [`vats.make()`](../runtime/vats.md#methods) raises it, is
 the import's span in the program the vat is made of.
 
-#### IndexIsHole
-
-Problem: `core.problem.IndexIsHole@1 { index :: Int }`.
-
-* `Cannot get index <index>: it is a hole.`
-
-An in-range array index at which the array has a hole.
-
 #### IndexNotInt
 
 Problem: `core.problem.IndexNotInt@1 { type :: Symbol }`.
@@ -1497,18 +1489,6 @@ Problem: `core.problem.IndexNotInt@1 { type :: Symbol }`.
 * ``Index must be an `int`; got a value of type `<type>`.``
 
 A bracket form on an array, string, or `blob` whose key is not an `int`.
-
-#### IndexOutOfRange
-
-Problem: `core.problem.IndexOutOfRange@1 { index :: Int, length :: Int }`.
-
-* `Index <index> out of range (length <length>).`
-
-An `int` index on an array, string, or `blob` which is negative or not less than
-the length. _index_ and _length_ are plain decimal. (A bracket form in a
-position which [accepts `void`](./evaluation.md#producing-void) produces `void`
-for it instead, as it does for a hole ([`IndexIsHole`](#indexishole)) and a
-missing key ([`NoSuchKey`](#nosuchkey)).)
 
 #### IntTooLarge
 
@@ -1587,14 +1567,6 @@ Problem: `core.problem.NegativeExponent@1 { exponent :: Int }`.
 
 The arithmetic operator `**`, or the method `op **`, of an `int` with a negative
 exponent, whose power an `int` cannot hold: `2 ** -1`.
-
-#### NoSuchKey
-
-Problem: `core.problem.NoSuchKey@1 { key :: Symbol }`.
-
-* ``No such key: `<key>`.``
-
-A key not present in the record. _key_ is the key's name.
 
 #### NotAChildVat
 

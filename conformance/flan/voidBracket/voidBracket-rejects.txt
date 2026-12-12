@@ -1,6 +1,6 @@
 #
-# Bracket forms where `void` is accepted, and the `?` marks on results, in
-# expressions that are errors.
+# Bracket forms and `void`, and the `?` marks on results, in expressions
+# that are errors.
 #
 
 #

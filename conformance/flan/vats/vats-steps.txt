@@ -101,7 +101,7 @@ it
 [1, 2, 3].forEach(fn (i, x) {
   #ident("emit result")(x)
   if (x == 2) {
-    [1][5]
+    [1][@x]
   }
 })
 99
@@ -124,9 +124,8 @@ $ flan --eval "$(cat errors.flan)"
   0,
   1,
   2,
-  #core.problem.IndexOutOfRange@1 {
-    index: 5,
-    length: 1
+  #core.problem.IndexNotInt@1 {
+    type: @symbol
   },
   @done,
   7

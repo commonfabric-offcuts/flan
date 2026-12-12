@@ -272,10 +272,10 @@ err 2
 # What was printed before an error is written before the error's message.
 #
 
-$ fvi --no-read --write-format=compact 'stdout.printStr("printed\n"); 1; [1][5]' 2>&1
+$ fvi --no-read --write-format=compact 'stdout.printStr("printed\n"); 1; [1][@x]' 2>&1
 printed
 1
-program:1:34-39: Index 5 out of range (length 1).
+program:1:34-40: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

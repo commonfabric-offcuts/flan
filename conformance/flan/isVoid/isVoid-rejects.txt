@@ -121,7 +121,7 @@ exit 1
 $ fvi --no-read '[][5].length?'
 --
 stderr:
-program:1:1-5: Index 5 out of range (length 0).
+program:1:1-12: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 

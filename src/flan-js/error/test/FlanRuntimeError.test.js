@@ -16,11 +16,11 @@ const prepare = (text) =>
 
 describe('FlanRuntimeError', () => {
   test('factories make instances of the class', () => {
-    const error = FlanRuntimeError.indexOutOfRange(5n, 2);
+    const error = FlanRuntimeError.divisionByZero();
 
     expect(error).toBeInstanceOf(FlanRuntimeError);
     expect(error).toBeInstanceOf(FlanError);
-    expect(error.message).toBe('Index 5 out of range (length 2).');
+    expect(error.message).toBe('Division by zero.');
   });
 
   test('`withSpan()` gives a span to an error which has none', () => {
@@ -37,8 +37,8 @@ describe('FlanRuntimeError', () => {
   test('`withSpan()` keeps an error which has a span, or gets none', () => {
     const span  = { path: 'p', start: 3, length: 4 };
     const inner = FlanRuntimeError.withSpan(
-      FlanRuntimeError.noSuchKey('k'), span);
-    const plain = FlanRuntimeError.noSuchKey('k');
+      FlanRuntimeError.divisionByZero(), span);
+    const plain = FlanRuntimeError.divisionByZero();
 
     expect(FlanRuntimeError.withSpan(inner, { path: 'p', start: 0, length: 9 }))
       .toBe(inner);
@@ -48,7 +48,7 @@ describe('FlanRuntimeError', () => {
   });
 
   test('a message gives as much of a span\'s location as there is', () => {
-    const cause     = FlanRuntimeError.noSuchKey('k');
+    const cause     = FlanRuntimeError.divisionByZero();
     const messageOf = (/** @type {*} */ span) =>
       FlanRuntimeError.withSpan(cause, span).message;
 

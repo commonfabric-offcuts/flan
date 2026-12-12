@@ -69,10 +69,9 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   and it may stand wherever one may.
 
 ```
-$ flan --eval 'try { => [1][5] } catch (e) { => e.problem }'
-#core.problem.IndexOutOfRange@1 {
-  index: 5,
-  length: 1
+$ flan --eval 'try { => [1][@x] } catch (e) { => e.problem }'
+#core.problem.IndexNotInt@1 {
+  type: @symbol
 }
 
 $ flan --eval 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => [e.problem, e.cause ?? @none] }'
@@ -129,9 +128,8 @@ program:1:1-25: #my.Oops@1{x:1}
 
 **What a `catch` catches:** a `catch` catches every `Error` a `throw`
 throws, and of the system's own errors those converted to problems so far: the
-errors of values and calls, such as an index out of range
-(`core.problem.IndexOutOfRange@1 { index, length }`), a missing key, a method
-or getter a value lacks, a wrong argument or count of arguments, and `void`
+errors of values and calls, such as an index of the wrong type
+(`core.problem.IndexNotInt@1 { type }`), a method or getter a value lacks, a wrong argument or count of arguments, and `void`
 where a value is needed; and the errors of arithmetic, comparison, conversion
 and coercion, and templates, such as division by zero
 (`core.problem.DivisionByZero@1 {}`) and operands of different types; and

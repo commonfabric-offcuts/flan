@@ -309,15 +309,10 @@ expression operator is what may follow an expression to go on with it.
   a value takes is a matter of its type, checked when the bracket form is
   applied: a key of the wrong type, such as the `float` in `it[1.5]` or a string
   on an array, is a runtime error, whether the key is a literal or the result of
-  an expression.
-* Where the bracket form stands in a position which [accepts
-  `void`](./evaluation.md#producing-void), it is lenient instead: it gets what
-  it gets elsewhere, from the same types, except that where the key or index
-  does not exist, it produces `void` rather than failing, so that `??` gives a
-  default (`it[@name] ?? "anonymous"`). A key of the wrong type is still an
-  error. Which of the two a bracket form does is decided by where it is written,
-  and nothing else; the lenient lookup is also the method `op ?[]`, called by
-  name like any method (`it."op ?[]"(k)`).
+  an expression. Where the key or index does not exist, the bracket form
+  [produces `void`](./evaluation.md#producing-void), so that `??` gives a
+  default (`it[@name] ?? "anonymous"`), and anywhere a value is required, the
+  `void` is the error it is there.
 * `[start..end]` and `[start..!end]` are the **slice forms**: on an
   [array](../data-model/array.md), a [string](../data-model/string.md), or a
   [`blob`](../data-model/blob.md), each yields a value of the receiver's type

@@ -85,7 +85,7 @@ exit 1
 $ fvi --no-read 'const e1 = try { => [1][5] } catch (e) { => e }; throw e1'
 --
 stderr:
-program:1:21-26: Index 5 out of range (length 1).
+program:1:12-47: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 

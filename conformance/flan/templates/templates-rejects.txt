@@ -210,7 +210,7 @@ exit 1
 $ fvi --no-read '`a ${{}[@k]} b`'
 --
 stderr:
-program:1:6-11: No such key: `k`.
+program:1:6-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

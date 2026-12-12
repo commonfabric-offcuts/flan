@@ -326,9 +326,9 @@ describe('a block with a breaker', () => {
     });
 
     test('an error in the expression is not caught', () => {
-      expect(messageOf(() => run('block k { => [1][5] }'),
+      expect(messageOf(() => run('block k { => [1][@x] }'),
         FlanRuntimeError))
-        .toMatch(/Index 5 out of range/);
+        .toMatch(/Index must be an `int`/);
     });
 
     test('the breaker takes the next `iota`', () => {

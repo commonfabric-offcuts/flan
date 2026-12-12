@@ -38,10 +38,10 @@ exit 1
 # An error in the body is not caught by the call.
 #
 
-$ fvi --no-read '(fn (xs) => xs[5])([1])'
+$ fvi --no-read '(fn (xs) => xs[@x])([1])'
 --
 stderr:
-program:1:13-17: Index 5 out of range (length 1).
+program:1:13-18: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

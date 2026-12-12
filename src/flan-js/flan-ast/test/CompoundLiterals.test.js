@@ -209,8 +209,8 @@ describe('parsing', () => {
   });
 
   test('an error in an expression is at the expression, its inner comments included', () => {
-    expect(() => run('[( x /* c */ [5] )]', { x: '[1]' }))
-      .toThrow('`x /* c */ [5]`: Index 5 out of range (length 1).');
+    expect(() => run('[( x /* c */ [@x] )]', { x: '[1]' }))
+      .toThrow('`x /* c */ [@x]`: Index must be an `int`; got a value of type `symbol`.');
   });
 });
 
@@ -561,16 +561,16 @@ describe('expressions written as they stand at value positions', () => {
   test.each`
     text                    | message
     ${'[q]'}                | ${'`q`: Unbound variable: `q`.'}
-    ${'[x[5]]'}             | ${'`x[5]`: Index 5 out of range (length 2).'}
-    ${'[x /* c */ [5]]'}    | ${'`x /* c */ [5]`: Index 5 out of range (length 2).'}
-    ${'[[1, 2][5]]'}        | ${'`[1, 2][5]`: Index 5 out of range (length 2).'}
+    ${'[x[@x]]'}             | ${'`x[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'[x /* c */ [@x]]'}    | ${'`x /* c */ [@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'[[1, 2][@x]]'}        | ${'`[1, 2][@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'{ a: s.payload }'}   | ${'`s.payload`: Cannot get `.payload` of a value of type `string`.'}
     ${'{ a: 1 .x }'}        | ${'`1 .x`: Cannot get `.x` of a value of type `int`.'}
     ${'[hole * s]'}         | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
     ${'[hole * "x"]'}       | ${'`"x"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
     ${'[hole * x[0].type]'} | ${'`x[0].type`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.'}
     ${'[hole * (n *)]'}    | ${null}
-    ${'[[x[9]]]'}           | ${'`x[9]`: Index 9 out of range (length 2).'}
+    ${'[[x[@x]]]'}           | ${'`x[@x]`: Index must be an `int`; got a value of type `symbol`.'}
   `('$text fails with: $message', ({ text, message }) => {
     if (message === null) {
       expect(() => run(text, bindings)).toThrow(FlanSyntaxError);
@@ -693,8 +693,8 @@ describe('spread entries', () => {
   });
 
   test('an error about a spread\'s operand is located at the operand', () => {
-    expect(() => run('[... /* c */ x [5] /* d */ ]', { x: '[1]' }))
-      .toThrow('`x [5]`: Index 5 out of range (length 1).');
+    expect(() => run('[... /* c */ x [@x] /* d */ ]', { x: '[1]' }))
+      .toThrow('`x [@x]`: Index must be an `int`; got a value of type `symbol`.');
     expect(() => run('{ ...x }', { x: '1' }))
       .toThrow('`x`: Cannot convert a value of type `int` to class `Record`.');
   });
@@ -774,9 +774,8 @@ describe('spread entries', () => {
       expect(run(text, bindings)).toBe(expected);
     });
 
-    test('a hole stays a hole: reading it is the error a hole is', () => {
-      expect(() => run('[0, ...a][2]', bindings))
-        .toThrow('`[0, ...a][2]`: Cannot get index 2: it is a hole.');
+    test('a hole stays a hole: reading it produces `void`', () => {
+      expect(run('[0, ...a][2] ?? @hole', bindings)).toBe('@hole');
     });
 
     test('`[...x]` equals `x`', () => {
@@ -811,10 +810,10 @@ describe('spread entries', () => {
     ${'{ ...undefined }'}                    | ${'`undefined`: Cannot convert a value of type `undefined` to class `Record`.'}
     ${'{ ..."x" }'}                          | ${'`"x"`: Cannot convert a value of type `string` to class `Record`.'}
     ${'[...q]'}                              | ${'`q`: Unbound variable: `q`.'}
-    ${'[...a[1]]'}                           | ${'`a[1]`: Cannot get index 1: it is a hole.'}
-    ${'{ ...r["x"] }'}                       | ${'`r["x"]`: No such key: `x`.'}
+    ${'[...a[1]]'}                           | ${'`a[1]`: Cannot use an expression which produces `void` as a method argument.'}
+    ${'{ ...r["x"] }'}                       | ${'`r["x"]`: Cannot use an expression which produces `void` as a method argument.'}
     ${'{ ...v["items"][0].type }'}           | ${'`v["items"][0].type`: Cannot convert a value of type `symbol` to class `Record`.'}
-    ${'[...[(a[1])]]'}                       | ${'`a[1]`: Cannot get index 1: it is a hole.'}
+    ${'[...[(a[1])]]'}                       | ${'`a[1]`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[[...n]]'}                            | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
     ${'[1, ...n]'}                           | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
     ${'[1, ...a, ...n]'}                     | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}

@@ -38,12 +38,9 @@ $ fvi --read-format=fvj1 --write-format=compact \
 "float"
 --
 
-$ fvi --read-format=fvj1 'it[1]' < value-2.fvj1
+$ fvi --read-format=fvj1 'it[1] ?? @none' < value-2.fvj1
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 1: it is a hole.
---
-exit 1
 
 $ fvi --read-format=fvj1 --write-format=compact 'it[3]; it[4].length' < \
   value-2.fvj1

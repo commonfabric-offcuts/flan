@@ -127,14 +127,14 @@ describe('VatMaker', () => {
   });
 
   test('makes an uncaught error again in the calling vat', () => {
-    const { face } = make('fn main() => fn () => [1][5]');
+    const { face } = make('fn main() => fn () => [1][@x]');
 
     expect(problemOf(() => call(face)))
-      .toBe('core.problem.IndexOutOfRange@1');
+      .toBe('core.problem.IndexNotInt@1');
 
     // The vat lives on.
     expect(problemOf(() => call(face)))
-      .toBe('core.problem.IndexOutOfRange@1');
+      .toBe('core.problem.IndexNotInt@1');
   });
 
   test('ends the vat on an error which ends the run', () => {
@@ -299,9 +299,9 @@ describe('initializing a vat', () => {
   });
 
   test('an initialization which fails ends the vat', () => {
-    const { handle } = make('[1][5]\nfn main() => 1', null, false);
+    const { handle } = make('[1][@x]\nfn main() => 1', null, false);
 
-    expect(problemOf(() => handle.init([], null))).toBe('core.problem.IndexOutOfRange@1');
+    expect(problemOf(() => handle.init([], null))).toBe('core.problem.IndexNotInt@1');
     expect(handle.ended).toBe(true);
     expect(handle.endReasonElseNull().tag.string)
       .toBe('core.problem.VatInitFailed@1');

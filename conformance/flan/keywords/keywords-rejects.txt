@@ -58,8 +58,8 @@ exit 1
 
 #
 # A plain keyword argument whose expression produces `void` is an error, as a
-# plain positional one is; only `k: ?e` passes over a `void`. A bracket form
-# as a plain keyword argument's value is strict, as a plain argument is.
+# plain positional one is; only `k: ?e` passes over a `void`, a bracket
+# form's for a missing key included.
 #
 
 $ fvi --no-read 'fn f(k: x) => x; f(k: {}[@a] ?? void)'
@@ -72,7 +72,7 @@ exit 1
 $ fvi --no-read 'fn f(k: x) => x; const r = {}; f(k: r[@a])'
 --
 stderr:
-program:1:37-41: No such key: `a`.
+program:1:37-41: Cannot use an expression which produces `void` as a keyword argument.
 --
 exit 1
 

@@ -147,14 +147,14 @@ exit 1
 $ fvi '[...it[@q]]' < values.fval
 --
 stderr:
-stdin: program:1:5-10: No such key: `q`.
+stdin: program:1:5-10: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '[...it[@a][1]]' < values.fval
 --
 stderr:
-stdin: program:1:5-13: Index 1 out of range (length 1).
+stdin: program:1:5-13: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -168,14 +168,14 @@ exit 1
 $ fvi '[...[(it[@q])]]' < values.fval
 --
 stderr:
-stdin: program:1:7-12: No such key: `q`.
+stdin: program:1:7-12: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '{ a: (it[@q]), ...it[@a] }' < values.fval
 --
 stderr:
-stdin: program:1:7-12: No such key: `q`.
+stdin: program:1:7-12: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

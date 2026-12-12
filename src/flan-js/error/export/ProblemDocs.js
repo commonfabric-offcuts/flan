@@ -526,25 +526,10 @@ export class ProblemDocs {
           + '``'
       }],
 
-      ['IndexIsHole', {
-        doc:
-          'An in-range array index at which the array has a hole.'
-      }],
-
       ['IndexNotInt', {
         doc:
           'A bracket form on an array, string, or `blob` whose key is not an '
           + '`int`.'
-      }],
-
-      ['IndexOutOfRange', {
-        doc:
-          'An `int` index on an array, string, or `blob` which is negative '
-          + 'or not less than the length. _index_ and _length_ are plain '
-          + 'decimal. (A bracket form in a position which [accepts '
-          + '`void`](./evaluation.md#producing-void) produces `void` for it '
-          + 'instead, as it does for a hole ([`IndexIsHole`](#indexishole)) '
-          + 'and a missing key ([`NoSuchKey`](#nosuchkey)).)'
       }],
 
       ['ImportNoName', {
@@ -629,11 +614,6 @@ export class ProblemDocs {
           'The arithmetic operator `**`, or the method `op **`, of an `int` '
           + 'with a negative exponent, whose power an `int` cannot hold: `2 ** '
           + '-1`.'
-      }],
-
-      ['NoSuchKey', {
-        doc:
-          'A key not present in the record. _key_ is the key\'s name.'
       }],
 
       ['NotAClass', {

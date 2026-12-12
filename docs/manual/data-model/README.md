@@ -450,8 +450,8 @@ by its method name, as `."op []"(index :: Int)`.
 
 ### Methods several types share
 
-A method means the same wherever it applies. Each of these but `op ?[]` and
-`forEach` yields a value, so one can always be followed by another; `op ?[]`
+A method means the same wherever it applies. Each of these but `op []` and
+`forEach` yields a value, so one can always be followed by another; `op []`
 may produce `void`, which takes `??` or `?` first, and `forEach` always
 produces `void`. The types that have parts get them through getters named for
 the parts: a pickle's `.tag` and `.payload`, a `hash`'s `.tag` and `.blob`, a
@@ -468,27 +468,14 @@ that make a changed copy (`.with()`, `.without()`, `.overlay()`, and
 #### Index operator `x[k]`
 
 ```
-."op []"(key :: Any) :: Any
+."op []"(key :: Any) :: Any | void
 ```
 
 What the bracket form `[key]` calls: an element or property by key or index,
 a record's by its key, a `symbol` (or a `string` naming it), and an array's,
-a string's, or a `blob`'s by a zero-based index, an `int`. A key or index that
-does not exist is an error, and so is one of the wrong type.
-
-#### Optional index operator `x[k] ?? d`
-
-```
-."op ?[]"(key :: Any) :: Any | void
-```
-
-What `[key]` gives, from the same types, except that where the key or index
-does not exist, it [produces `void`](../flan/evaluation.md#producing-void)
-rather than failing. A key of the wrong type is still the error it is for
-`[key]`. A bracket form calls it in place of `op []` where it stands in a
-position which [accepts `void`](../flan/evaluation.md#producing-void) (as in
-`it[k] ?? d`). It has no syntax of its own: an AST, or a method call by name,
-names it directly.
+a string's, or a `blob`'s by a zero-based index, an `int`. Where the key or
+index does not exist, it [produces `void`](../flan/evaluation.md#producing-void), so that `it[k] ?? d` gives a default; a key of
+the wrong type is an error.
 
 #### `.length`
 

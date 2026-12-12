@@ -15,15 +15,14 @@ fn child(text) => vats.make(dataFormats.flanCode.parse(text)).init()
 caught.flan:
 const f = child(
   "let n = 0\nfn main() => fn (i) { n += 1; return [n, [10, 20][i]] }")
-const e = try { => f(5) } catch (e) { => e }
+const e = try { => f(@x) } catch (e) { => e }
 => [e.problem, e.class.name, f(1)]
 --
 
 $ flan --eval "$(cat child.flan caught.flan)"
 [
-  #core.problem.IndexOutOfRange@1 {
-    index: 5,
-    length: 2
+  #core.problem.IndexNotInt@1 {
+    type: @symbol
   },
   @Error,
   [

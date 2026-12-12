@@ -18,19 +18,13 @@ $ fvi --write-format=compact 'it.type; it.length; it.size; it[0]' \
 1
 --
 
-$ fvi 'it[1]' < value-1.fval
+$ fvi 'it[1] ?? @none' < value-1.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Index 1 out of range (length 1).
---
-exit 1
 
-$ fvi 'it[-1]' < value-1.fval
+$ fvi 'it[-1] ?? @none' < value-1.fval
+@none
 --
-stderr:
-stdin: program:1:1-6: Index -1 out of range (length 1).
---
-exit 1
 
 $ fvi it.tag < value-1.fval
 --
@@ -93,40 +87,25 @@ $ fvi --write-format=compact \
 3
 --
 
-$ fvi 'it[1]' < value-3.fval
+$ fvi 'it[1] ?? @none' < value-3.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 1: it is a hole.
---
-exit 1
 
-$ fvi 'it[2]' < value-3.fval
+$ fvi 'it[2] ?? @none' < value-3.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 2: it is a hole.
---
-exit 1
 
-$ fvi 'it[3]' < value-3.fval
+$ fvi 'it[3] ?? @none' < value-3.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 3: it is a hole.
---
-exit 1
 
-$ fvi 'it[5]' < value-3.fval
+$ fvi 'it[5] ?? @none' < value-3.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 5: it is a hole.
---
-exit 1
 
-$ fvi 'it[6]' < value-3.fval
+$ fvi 'it[6] ?? @none' < value-3.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Index 6 out of range (length 6).
---
-exit 1
 
 #
 # Value: [undefined, hole, null, [hole]]
@@ -144,12 +123,9 @@ undefined
 @undefined
 --
 
-$ fvi 'it[1]' < value-4.fval
+$ fvi 'it[1] ?? @none' < value-4.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 1: it is a hole.
---
-exit 1
 
 $ fvi --write-format=compact 'it[2]; it[3].length; it[3].size' < \
   value-4.fval
@@ -158,12 +134,9 @@ null
 0
 --
 
-$ fvi 'it[3][0]' < value-4.fval
+$ fvi 'it[3][0] ?? @none' < value-4.fval
+@none
 --
-stderr:
-stdin: program:1:1-8: Cannot get index 0: it is a hole.
---
-exit 1
 
 #
 # Value: [hole * 1, 5, hole, hole, hole * 2]
@@ -179,19 +152,13 @@ $ fvi --write-format=compact 'it.length; it.size; it[1]' < value-5.fval
 5
 --
 
-$ fvi 'it[0]' < value-5.fval
+$ fvi 'it[0] ?? @none' < value-5.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 0: it is a hole.
---
-exit 1
 
-$ fvi 'it[5]' < value-5.fval
+$ fvi 'it[5] ?? @none' < value-5.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 5: it is a hole.
---
-exit 1
 
 $ fvi --write-format=compact it < value-5.fval
 [hole,5,hole*4]
@@ -213,26 +180,17 @@ $ fvi --write-format=compact 'it.length; it.size; it[3]; it[6]' < \
 2
 --
 
-$ fvi 'it[0]' < value-6.fval
+$ fvi 'it[0] ?? @none' < value-6.fval
+@none
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 0: it is a hole.
---
-exit 1
 
-$ fvi 'it[19]' < value-6.fval
+$ fvi 'it[19] ?? @none' < value-6.fval
+@none
 --
-stderr:
-stdin: program:1:1-6: Index 19 out of range (length 19).
---
-exit 1
 
-$ fvi 'it[20]' < value-6.fval
+$ fvi 'it[20] ?? @none' < value-6.fval
+@none
 --
-stderr:
-stdin: program:1:1-6: Index 20 out of range (length 19).
---
-exit 1
 
 $ fvi --write-format=compact it < value-6.fval
 [hole*3,1,hole*2,2,hole*12]
@@ -480,17 +438,15 @@ program:1:18-25: Argument 2 of `.overlay()` must be a value of type `array`; got
 exit 1
 
 #
-# `op ?[]`, the method a bracket form `x[k]` calls where `void` is accepted
-# (here: after a statement's `?`, before `??`, and under a presence test
-# `x?`): the lookup of `x[k]`,
-# producing `void` where there is no element (the index is negative, at or
-# beyond the length, or at a hole), so that `??` gives a default. A key that
-# is not an `int` is still `x[k]`'s error.
+# A bracket form `x[k]` (the method `op []`) produces `void` where there is
+# no element (the index is negative, at or beyond the length, or at a hole),
+# so that `??` gives a default, and a presence test `x?` says whether there
+# is one. A key that is not an `int` is an error.
 #
 
 array-get.flan:
-?[10, 20, 30][0]
-?[10, 20, 30][2]
+[10, 20, 30][0]
+[10, 20, 30][2]
 [10, 20, 30][3] ?? @out
 [10, 20, 30][-1] ?? @negative
 [10, hole, 30][1] ?? @hole
@@ -514,23 +470,16 @@ true
 false
 --
 
-$ fvi --no-read '?[1, 2][@a]'
+$ fvi --no-read '[1, 2][@a]'
 --
 stderr:
-program:1:2-11: Index must be an `int`; got a value of type `symbol`.
+program:1:1-10: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 
-$ fvi --no-read '?[1, 2]["0"]'
+$ fvi --no-read '[1, 2]["0"]'
 --
 stderr:
-program:1:2-12: Index must be an `int`; got a value of type `string`.
---
-exit 1
-
-$ fvi --no-read '[1, 2]."op ?[]"()'
---
-stderr:
-program:1:1-17: Method `."op ?[]"()` takes 1 argument; got 0.
+program:1:1-11: Index must be an `int`; got a value of type `string`.
 --
 exit 1
