@@ -23,7 +23,7 @@ $ flan --eval 'class A { static let count = 0; static public bump() { count += 1
 # the topmost down, with `this` the class being made, which is not ready
 # until the last returns.
 
-$ flan --eval 'let log = []; class A { static const tag = this.name; static { log = [...log, [@A, this.name, this.objectReady]] } }; class B extends A { static { log = [...log, [@B, this.name]] } }; class C extends B {}; => log'
+$ flan --eval 'let log = []; class A { static const TAG = this.name; static { log = [...log, [@A, this.name, this.objectReady]] } }; class B extends A { static { log = [...log, [@B, this.name]] } }; class C extends B {}; => log'
 [
   [
     @A,
@@ -54,7 +54,7 @@ $ flan --eval 'let log = []; class A { static const tag = this.name; static { lo
 # A static member class is made in its part, in the text's order: each class
 # has its own.
 
-$ flan --eval 'let log = []; class A { static const k = 1; static class I { static { log = [...log, @I] } }; static { log = [...log, @block] }; static public i() => I }; class B extends A {}; => [log, A.i() == B.i(), B.i().name, new (B.i())() instanceof A.i()]'
+$ flan --eval 'let log = []; class A { static const K = 1; static class I { static { log = [...log, @I] } }; static { log = [...log, @block] }; static public i() => I }; class B extends A {}; => [log, A.i() == B.i(), B.i().name, new (B.i())() instanceof A.i()]'
 [
   [
     @I,
@@ -72,14 +72,14 @@ $ flan --eval 'let log = []; class A { static const k = 1; static class I { stat
 # class it is called on (its `this`); the class's name in its own static
 # code reads the same part.
 
-$ flan --eval 'class A { static const t = this.name; static public who() => t }; class B extends A { static public who() => [super.who(), A.who()] }; => B.who()'
+$ flan --eval 'class A { static const T = this.name; static public who() => T }; class B extends A { static public who() => [super.who(), A.who()] }; => B.who()'
 [
   @B,
   @A
 ]
 --
 
-$ flan --eval 'class A { static const tag = this.name; public t() => class.tag; static public st() => A.tag }; class B extends A {}; => [new A().t(), new B().t(), A.st(), B.st()]'
+$ flan --eval 'class A { static const TAG = this.name; public t() => class.TAG; static public st() => A.TAG }; class B extends A {}; => [new A().t(), new B().t(), A.st(), B.st()]'
 [
   @A,
   @B,
@@ -91,7 +91,7 @@ $ flan --eval 'class A { static const tag = this.name; public t() => class.tag; 
 # A class inside another with the same name refers to its own state by that
 # name.
 
-$ flan --eval 'class K { static const v = @outer; static public get() => K.v; static public inner() { class K { static const v = @inner; static public get() => K.v }; return K.get() } }; => [K.get(), K.inner()]'
+$ flan --eval 'class K { static const V = @outer; static public get() => K.V; static public inner() { class K { static const V = @inner; static public get() => K.V }; return K.get() } }; => [K.get(), K.inner()]'
 [
   @outer,
   @inner

@@ -3,7 +3,10 @@ Coding Guidelines: Flan
 
 These apply to all the Flan in this project: the system Flan modules under
 `src/flan-system/`, the programs in the conformance suite (command lines and
-`.flan` file sections), and the examples in the manual.
+`.flan` file sections), and the examples in the manual. A test's one-liner
+is no exception: people and agents alike write new Flan after the Flan
+already here, and there is little of it, so each line is a large part of
+what they learn from.
 
 * **The manual's [style guide](../../manual/flan/style.md) is the
   authority** on how Flan is written here, as it is for anyone writing Flan.

@@ -57,7 +57,7 @@ exit 1
 # class's static state, through `class.<name>`, while the class is not
 # ready, ends the run, whether or not that variable is assigned yet.
 
-$ flan --eval 'class A { static const b = 1; static const a = new A().f(); public f() => class.b }'
+$ flan --eval 'class A { static const T = 1; static const S = new A().f(); public f() => class.T }'
 --
 stderr:
 program:1:48-58: Cannot use class `A` before its initialization is complete.
@@ -66,7 +66,7 @@ exit 1
 
 # `super.<name>` in static code, before the class is ready, ends the run.
 
-$ flan --eval 'class A { static public m() => 1 }; class B extends A { static const k = super.m() }'
+$ flan --eval 'class A { static public m() => 1 }; class B extends A { static const K = super.m() }'
 --
 stderr:
 program:1:74-82: Cannot use class `B` before its initialization is complete.
@@ -107,7 +107,7 @@ exit 1
 # A run's classes are made in order, and a subclass's static initialization
 # runs after its superclass's, which is ready by then.
 
-$ flan --eval 'class A { static const k = 1; static public get() => k }; class B extends A { static const j = A.get() + 1; static public both() => [A.get(), j] }; => B.both()'
+$ flan --eval 'class A { static const K = 1; static public get() => K }; class B extends A { static const J = A.get() + 1; static public both() => [A.get(), J] }; => B.both()'
 [
   1,
   2
@@ -118,14 +118,14 @@ $ flan --eval 'class A { static const k = 1; static public get() => k }; class B
 # variables, so the static code may use one only once every static variable
 # is assigned.
 
-$ flan --eval 'class P { static const k = 1; static fn h() => k; static const j = h() }'
+$ flan --eval 'class P { static const K = 1; static fn h() => K; static const J = h() }'
 --
 stderr:
 program:1:68: Cannot use static helper function `h` before every static variable is assigned.
 --
 exit 1
 
-$ flan --eval 'class P { static const k = 1; static const ?j; static fn h() => k; static { j = ?void; const t = h() }; static public g() => j ?? @none }; => P.g()'
+$ flan --eval 'class P { static const K = 1; static const ?J; static fn h() => K; static { J = ?void; const t = h() }; static public g() => J ?? @none }; => P.g()'
 @none
 --
 
@@ -134,29 +134,29 @@ $ flan --eval 'class P { static const k = 1; static const ?j; static fn h() => k
 # runs as it is made may use the static variables assigned before it, and
 # the static helpers once every static variable is assigned.
 
-$ flan --eval 'class O { static const k = 1; static class I { static const j = k; static public get() => j }; static public get() => I.get() }; => O.get()'
+$ flan --eval 'class O { static const K = 1; static class I { static const J = K; static public get() => J }; static public get() => I.get() }; => O.get()'
 1
 --
 
-$ flan --eval 'class O { static class I { static const j = k }; static const k = 1 }'
+$ flan --eval 'class O { static class I { static const J = K }; static const K = 1 }'
 --
 stderr:
-program:1:45: Cannot use static variable `k` before it is assigned.
+program:1:45: Cannot use static variable `K` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class O { static const k = 1; static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {} }; => O.name'
+$ flan --eval 'class O { static const K = 1; static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {} }; => O.name'
 @O
 --
 
-$ flan --eval 'class O { static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {}; static const k = 1 }'
+$ flan --eval 'class O { static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {}; static const K = 1 }'
 --
 stderr:
 program:1:56: Cannot use static helper function `h` before every static variable is assigned.
 --
 exit 1
 
-$ flan --eval 'class O { static const k = 1; static class I {}; static class J extends I { static const j = 1 }; static public j() => new J() instanceof I }; => O.j()'
+$ flan --eval 'class O { static const K = 1; static class I {}; static class J extends I { static const ONE = 1 }; static public j() => new J() instanceof I }; => O.j()'
 true
 --
 
