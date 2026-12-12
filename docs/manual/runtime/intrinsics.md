@@ -13,12 +13,13 @@ call of one of its methods, and so is each
 in it, each [message](../data-model/message.md#flan-syntax), and each array
 and record literal with an expression, a spread, or
 a `delete` entry in it begins with a call of its methods that make arrays and
-records. It also has getters for the built-in classes, and the method
-[`iota`](#methods), which makes an `iota`. It is a
+records. It also has getters for the built-in classes; the method
+[`iota`](#methods), which makes an `iota`; and the getter
+[`exit`](#methods), the vat's exit breaker. It is a
 [built-in object](./README.md#the-global-environment), which every program
-has as `intrinsics` without importing it (see below); apart from `iota`, it
-is the system's object for the calls that parsing generates, not for
-general use. What is for general use is in the
+has as `intrinsics` without importing it (see below); apart from `iota` and
+`exit`, it is the system's object for the calls that parsing generates, not
+for general use. What is for general use is in the
 [`core:` sources](./imports.md#core).
 
 The intrinsics are a **parameter of evaluation**: whatever prepares a
@@ -28,7 +29,8 @@ which `fvi` or `flan` makes has the **standard set**, the one this page
 describes; a program embedding the `flan` library may prepare with another,
 derived from the standard set with some methods replaced. Each vat has its
 own intrinsics object, made with the vat from the set it is given: the same
-methods, with an `iota` that makes the vat's own `iota`s. A program gets
+methods, with an `iota` that makes the vat's own `iota`s, and an `exit`
+that is the vat's own exit breaker. A program gets
 the ones it is prepared with as the value `intrinsics`, which the
 [universal prelude](./imports.md#the-universal-prelude) binds for every
 program, directly, with no import. The [import source](./imports.md)
@@ -159,6 +161,10 @@ each argument must be a value. A call with another number of arguments is a
   itself, which no vat has (a [`core:` source](./imports.md#core)'s own
   code is evaluated with it), has no `iota` to make, and a call of it there
   is the error for a method the object lacks.
+* `.exit :: Breaker` -- The vat's
+  [exit breaker](./breaker.md#the-exit-breaker), whose `break` ends the
+  vat's run. The standard set itself, which no vat has, has none, and the
+  getter there is the error for a getter the object lacks.
 
 The comparison and arithmetic methods are named for their operators with
 `infix ` before them, not `op `, because every value, this object included,

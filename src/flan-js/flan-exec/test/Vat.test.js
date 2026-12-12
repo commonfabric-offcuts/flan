@@ -115,7 +115,7 @@ describe('Vat', () => {
     expect(() => new Vat(/** @type {*} */ ({}))).toThrow(FlanArgError);
     expect(() => new Vat(/** @type {*} */ ({ stdout: QUIET_SINK })))
       .toThrow(FlanArgError);
-    expect(() => StandardImports.of({ exit: /** @type {*} */ (1) }))
+    expect(() => StandardImports.of(/** @type {*} */ ({ exit: true })))
       .toThrow(FlanArgError);
     expect(() => StandardImports.of(/** @type {*} */ ({ stdio: null })))
       .toThrow(FlanArgError);
@@ -255,15 +255,15 @@ describe('Vat', () => {
 
 describe('the exit breaker', () => {
   /**
-   * Evaluates an expression in a new vat with an exit breaker, catching an
-   * escape by it as a host does.
+   * Evaluates an expression in a new vat, catching an escape by its exit
+   * breaker as a host does.
    *
    * @param {string} text The expression.
    * @returns {{ status: ?number, vat: Vat }} The exit status, or `null` if
    *   the expression did not exit; and the vat.
    */
   const run = (text) => {
-    const vat = new Vat(StandardImports.of({ exit: true }));
+    const vat = new Vat(ImportSources.CORE);
 
     try {
       evaluate(vat, text);
@@ -279,15 +279,18 @@ describe('the exit breaker', () => {
     }
   };
 
-  test('is there only when asked for', () => {
-    expect(new Vat(ImportSources.CORE).capabilityElseNull('exit')).toBeNull();
-    expect(new Vat(StandardImports.of({ exit: false }))
-      .capabilityElseNull('exit')).toBeNull();
+  test('is every vat\'s own, in its intrinsics, not its `cap:`', () => {
+    const one = new Vat(ImportSources.CORE);
+    const two = new Vat(ImportSources.CORE);
 
-    const exit =
-      new Vat(StandardImports.of({ exit: true })).capabilityElseNull('exit');
+    expect(one.capabilityElseNull('exit')).toBeNull();
+
+    const exit = one.intrinsics.vatExit;
 
     expect(exit).toBeInstanceOf(FabricBreaker);
+    expect(/** @type {FabricBreaker} */ (exit).isExit).toBe(true);
+    expect(evaluate(one, 'intrinsics.exit')).toBe(exit);
+    expect(two.intrinsics.vatExit).not.toBe(exit);
 
     const { iota } = /** @type {FabricBreaker} */ (exit);
 
@@ -296,12 +299,12 @@ describe('the exit breaker', () => {
   });
 
   test.each([
-    ['exit.break()', 0],
-    ['exit.break(0)', 0],
-    ['exit.break(3)', 3],
-    ['exit.break(255)', 255],
-    ['1 + { exit.break(4); => 2 }', 4],
-    ['(fn () => exit.break(5))()', 5]
+    ['intrinsics.exit.break()', 0],
+    ['intrinsics.exit.break(0)', 0],
+    ['intrinsics.exit.break(3)', 3],
+    ['intrinsics.exit.break(255)', 255],
+    ['1 + { intrinsics.exit.break(4); => 2 }', 4],
+    ['(fn () => intrinsics.exit.break(5))()', 5]
   ])('`%s` exits with status %p', (text, status) => {
     expect(run(text).status).toBe(status);
   });
@@ -311,16 +314,16 @@ describe('the exit breaker', () => {
   });
 
   test.each([
-    ['exit.break(256)', 'Argument 1 of `.break()` must be from 0 to 255; got `256`.'],
-    ['exit.break(-1)', 'Argument 1 of `.break()` must be from 0 to 255; got `-1`.'],
-    ['exit.break("x")', 'Argument 1 of `.break()` must be a value of type `int`; got `string`.'],
-    ['exit.break(1.0)', 'Argument 1 of `.break()` must be a value of type `int`; got `float`.']
+    ['intrinsics.exit.break(256)', 'Argument 1 of `.break()` must be from 0 to 255; got `256`.'],
+    ['intrinsics.exit.break(-1)', 'Argument 1 of `.break()` must be from 0 to 255; got `-1`.'],
+    ['intrinsics.exit.break("x")', 'Argument 1 of `.break()` must be a value of type `int`; got `string`.'],
+    ['intrinsics.exit.break(1.0)', 'Argument 1 of `.break()` must be a value of type `int`; got `float`.']
   ])('`%s` is an error', (text, message) => {
     expect(() => run(text)).toThrow(message);
   });
 
   test('an escape by another breaker, or an error, is no exit', () => {
-    const vat = new Vat(StandardImports.of({ exit: true }));
+    const vat = new Vat(ImportSources.CORE);
 
     expect(vat.exitStatusOf(new Error('x'))).toBe(null);
     expect(new Vat(ImportSources.CORE).exitStatusOf(new Error('x'))).toBe(null);
@@ -337,12 +340,12 @@ describe('the exit breaker', () => {
   });
 
   test('an escape by one vat\'s exit breaker is not another\'s', () => {
-    const one = new Vat(StandardImports.of({ exit: true }));
-    const two = new Vat(StandardImports.of({ exit: true }));
+    const one = new Vat(ImportSources.CORE);
+    const two = new Vat(ImportSources.CORE);
     let thrown = null;
 
     try {
-      evaluate(one, 'exit.break(6)');
+      evaluate(one, 'intrinsics.exit.break(6)');
     } catch (e) {
       thrown = e;
     }
@@ -355,7 +358,7 @@ describe('the exit breaker', () => {
     const { vat } = run('1');
 
     vat.finish();
-    expect(() => evaluate(vat, 'exit.break(1)')).toThrow(
+    expect(() => evaluate(vat, 'intrinsics.exit.break(1)')).toThrow(
       'Cannot exit: the program has finished.');
     new Vat(ImportSources.CORE).finish();
   });

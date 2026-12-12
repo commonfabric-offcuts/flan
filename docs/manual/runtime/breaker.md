@@ -51,13 +51,14 @@ true
 
 ## The exit breaker
 
-A context which runs a program may give it an **exit breaker**, which
-[`cap:`](./imports.md#cap) holds as `exit`:
-the breaker of the program as a whole, made when the vat is. `flan` and
-`fvi` give one always. It is a breaker like any other, of class
-`Breaker`, live while the program runs; its `break` ends the whole
-program at once, from wherever it is called, and the context ends with an
-exit status:
+Every [vat](./vats.md) has its own **exit breaker**: the breaker of the
+program as a whole, made when the vat is, which the vat's
+[intrinsics](./intrinsics.md) hold as `exit`, so that a program reaches it
+as `intrinsics.exit`. A top-level program, as `fvi` runs one, has it as
+`exit` too (see [below](#exit-in-a-top-level-program)). It is a breaker
+like any other, of class `Breaker`, live while the program runs; its
+`break` ends the whole program at once, from wherever it is called, and
+the context ends with an exit status:
 
 * `.break(status? :: Int) :: void` -- Ends the program, with the status, from 0
   to 255, or 0 if none is given. A status of another
@@ -67,13 +68,33 @@ exit status:
 
 The context then does what it does when the program ends otherwise: what
 was written stays written, and the files the program left open are
-closed. Ending a run is the context's to do, so `exit` is given by it, as
-`stdin` and `fileSystem` are; a context with no use for an early exit gives
-none, and the name is not bound.
+closed. In a vat another vat made, the vat ends, and a call into it raises
+`VatEnded` (see [vats](./vats.md#errors)). It is not in
+[`cap:`](./imports.md#cap), and no context grants it: a vat's exit is its
+own.
 
 ```
-$ flan --eval 'fn check(n) { if (n > 2) { exit.break(4) }; return n }
+$ flan --eval 'fn check(n) { if (n > 2) { intrinsics.exit.break(4) }; return n }
 let i = 0
 while (true) { check(i); i = i + 1 }'; echo "status $?"
 status 4
+```
+
+### `exit` in a top-level program
+
+A top-level program (as `fvi` runs one, or `flanCode.parse()` makes with
+`form: @topLevel`) has `exit` as part of the top-level form's prelude: a
+program which uses the name `exit` without declaring or importing it is
+given it, bound to the vat's exit breaker, `intrinsics.exit`. A program
+which binds the name itself has its own. A plain program (one `flan`
+runs, or a module) has no such binding: it writes `intrinsics.exit`.
+
+```
+$ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
+1
+2
+status 5
+
+$ fvi --no-read 'const exit = 3; exit + 1'
+4
 ```

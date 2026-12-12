@@ -100,7 +100,7 @@ AB
 # with what it wrote in them.
 #
 
-$ flan --eval 'const o = fileSystem.openWrite("exited.txt"); o.printStr("kept\n"); exit.break(2)'; \
+$ flan --eval 'const o = fileSystem.openWrite("exited.txt"); o.printStr("kept\n"); intrinsics.exit.break(2)'; \
   echo "status $?"; cat exited.txt
 status 2
 kept

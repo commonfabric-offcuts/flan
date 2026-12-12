@@ -1,15 +1,13 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
-  ClassChecks, FlanAst, FreeVariables, IgnoredResults, Import, LoopBreaks,
-  Program, UniversalPrelude
+  Call, ClassChecks, FlanAst, FreeVariables, IgnoredResults, Import,
+  LoopBreaks, Program, UniversalPrelude, VarDef, VarRef
 } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
 
 /** @typedef {import('@this/flan-ast').Block} Block */
-/** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
-/** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Class} Class */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
@@ -22,7 +20,6 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').Super} Super */
 /** @typedef {import('@this/flan-ast').SuperConstruct} SuperConstruct */
 /** @typedef {import('@this/flan-ast').Try} Try */
-/** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
@@ -53,6 +50,19 @@ export class FlanParser {
   //
   // Static members
   //
+
+  /** @type {string} The name the top-level form binds its vat's exit to. */
+  static #EXIT_NAME = 'exit';
+
+  /**
+   * @type {VarDef} The declaration of the top-level form's `exit`, which a
+   * top-level program has when it uses the name without binding it: the
+   * vat's own exit breaker, from its intrinsics, without a span, since the
+   * program does not write it.
+   */
+  static #EXIT_DECLARATION = VarDef.of(FlanParser.#EXIT_NAME,
+    Call.of(VarRef.of(UniversalPrelude.INTRINSICS_NAME),
+      `get ${FlanParser.#EXIT_NAME}`, []));
 
   /**
    * Parses the text of one expression. A line break in it is whitespace like
@@ -138,9 +148,18 @@ export class FlanParser {
       parser.parseStatement();
     }
 
-    const span = FlanParser.#spanCovering([...imports, ...statements]);
-    const body = parser.topLevelProgramOf(/** @type {*} */ (statements),
-      FlanParser.#spanCovering(statements), item);
+    const span     = FlanParser.#spanCovering([...imports, ...statements]);
+    const bodySpan = FlanParser.#spanCovering(statements);
+    let   body     = parser.topLevelProgramOf(
+      /** @type {*} */ (statements), bodySpan, item);
+
+    if (FlanParser.#usesExit(body, [...whole, ...imports])) {
+      // The top-level form's prelude: `exit`, the vat's own exit breaker,
+      // for a program which uses the name without binding it.
+      body = parser.topLevelProgramOf(
+        /** @type {*} */ ([FlanParser.#EXIT_DECLARATION, ...statements]),
+        bodySpan, item);
+    }
 
     return FlanParser.#rooted(parser,
       Program.of(FlanParser.#importsOf(parser, whole, imports, body), body,
@@ -306,6 +325,27 @@ export class FlanParser {
 
     return parser.blockOf(statements, result,
       (parts.length === 0) ? null : FlanParser.#spanCovering(parts));
+  }
+
+  /**
+   * Indicates whether a top-level program's body uses `exit` without
+   * binding it: whether it refers to the name free, and no import (the
+   * prelude's or its own) binds it.
+   *
+   * @param {FlanFunction} body The program's body.
+   * @param {ReadonlyArray<Import>} imports The program's imports, the
+   *   prelude's and its own.
+   * @returns {boolean} The answer.
+   */
+  static #usesExit(body, imports) {
+    const name = FlanParser.#EXIT_NAME;
+
+    if (!FreeVariables.of(body).includes(name)) {
+      return false;
+    }
+
+    return !imports.some((node) => (node.namespace === name)
+      || node.bindings.some((b) => b.name === name));
   }
 
   /**

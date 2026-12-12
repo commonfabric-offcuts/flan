@@ -55,6 +55,12 @@ export class FabricIntrinsics extends FabricObject {
   #vatIotas = null;
 
   /**
+   * @type {?FabricBreaker} The exit breaker of the vat these are of, which
+   * `exit` gives (see {@link #forVat}), or `null` for a set of no vat's.
+   */
+  #vatExit = null;
+
+  /**
    * @type {boolean} Whether this is a vat's own copy of the standard set
    * (see {@link #forVat}), which behaves as the standard set does.
    */
@@ -83,17 +89,29 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * @returns {?FabricBreaker} The exit breaker of the vat these are of, or
+   * `null` for a set of no vat's.
+   */
+  get vatExit() {
+    return this.#vatExit;
+  }
+
+  /**
    * Makes a vat's own copy of this set of intrinsics, which a vat evaluates
    * its programs with: the same methods, with `iota()` making `iota`s with
-   * the vat's own maker. Its `iota` has the standard set's sequence number
-   * and name, as it stands in its place in the vat.
+   * the vat's own maker, and `exit` the vat's own exit breaker. Its `iota`
+   * has the standard set's sequence number and name, as it stands in its
+   * place in the vat.
    *
    * @param {IotaFactory} iotaFactory The maker of the vat's `iota`s.
+   * @param {FabricBreaker} exit The vat's exit breaker.
    * @returns {FabricIntrinsics} The vat's own set.
    */
-  forVat(iotaFactory) {
+  forVat(iotaFactory, exit) {
     if (!(iotaFactory instanceof IotaFactory)) {
       throw FlanArgError.mustBe('iotaFactory', 'IotaFactory');
+    } else if (!((exit instanceof FabricBreaker) && exit.isExit)) {
+      throw FlanArgError.mustBe('exit', 'an exit breaker');
     }
 
     const Cls    = /** @type {typeof FabricIntrinsics} */ (this.constructor);
@@ -101,6 +119,7 @@ export class FabricIntrinsics extends FabricObject {
       IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
 
     result.#vatIotas      = iotaFactory;
+    result.#vatExit       = exit;
     result.#standardOfVat = this.isStandard;
 
     return result;
@@ -202,6 +221,23 @@ export class FabricIntrinsics extends FabricObject {
 
     return new Derived(
       IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+  }
+
+  /**
+   * The getter `exit`: the exit breaker of the vat these intrinsics are of,
+   * whose `break` ends the vat's run. A set of no vat's has no exit, as if
+   * it had no such getter.
+   *
+   * @returns {FabricBreaker} The breaker.
+   * @throws {FlanRuntimeError} Thrown if this set is of no vat.
+   */
+  ['_model_get exit']() {
+    if (this.#vatExit === null) {
+      throw FlanRuntimeError.objectLacksMethod(
+        'getter', FabricIntrinsics.NAME, FabricBreaker.EXIT_NAME);
+    }
+
+    return this.#vatExit;
   }
 
   /**

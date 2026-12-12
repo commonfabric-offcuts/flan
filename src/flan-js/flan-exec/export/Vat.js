@@ -44,9 +44,10 @@ import { StandardImports } from '#x/StandardImports';
  * facility (here, the file opener) plus a vat-made wrapper. It adds the
  * `sys:` sources too, the system Flan modules which programs import, each
  * evaluated in the vat the first time one of its programs imports it, so
- * that what a module makes is the vat's own.
- * If the host's `cap:` has an exit breaker, `exit`, the vat's
- * {@link #exitStatusOf} and {@link #finish} are about it.
+ * that what a module makes is the vat's own. And it makes its own copy of
+ * the host's intrinsics, whose `iota()` makes the vat's `iota`s and whose
+ * `exit` is the vat's own exit breaker, which {@link #exitStatusOf} and
+ * {@link #finish} are about.
  */
 export class Vat {
   /** @type {IotaFactory} The maker of this vat's `iota`s. */
@@ -61,7 +62,7 @@ export class Vat {
   /** @type {FabricRecord} What this vat's `cap:` holds. */
   #cap;
 
-  /** @type {?FabricBreaker} The exit breaker, if the vat has one. */
+  /** @type {FabricBreaker} The exit breaker, the vat's own. */
   #exit;
 
   /** @type {ImportSources} This vat's own import resolution. */
@@ -110,20 +111,17 @@ export class Vat {
     entries.push(...BuiltIns.makeVatObjects(
       this.#iotaFactory, imports.fileOpener, imports.vatMaker));
 
-    const cap  = new FabricRecord(entries);
-    // Its exit breaker, under whatever name: one a host or a making vat
-    // grants it is always a new one, its own.
-    const exit = [...cap.values()].find((v) =>
-      (v instanceof FabricBreaker) && v.isExit) ?? null;
+    const cap = new FabricRecord(entries);
 
     this.#cap               = cap;
-    this.#exit              = (exit instanceof FabricBreaker) ? exit : null;
+    this.#exit              = FabricBreaker.makeVatExit();
     this.#globalEnvironment =
       Environment.fromBindings(new Map(), this.#iotaFactory);
     // Its own copy of the host's intrinsics, whose `iota()` makes this
-    // vat's `iota`s.
+    // vat's `iota`s and whose `exit` is its exit breaker.
     this.#importSources     = imports.with(Vat.CAP_SOURCE, cap)
-      .withIntrinsics(imports.intrinsics.forVat(this.#iotaFactory))
+      .withIntrinsics(
+        imports.intrinsics.forVat(this.#iotaFactory, this.#exit))
       .withSysModules(new SysModules(this.#globalEnvironment));
 
     // This vat as crossing between vats knows it, with the fixed numbers of
@@ -132,7 +130,8 @@ export class Vat {
 
     side.vat = this;
 
-    for (const value of [...cap.values(), this.#importSources.intrinsics]) {
+    for (const value of
+      [...cap.values(), this.#importSources.intrinsics, this.#exit]) {
       if (value instanceof FabricObject) {
         side.claim(value.iota);
       }
@@ -183,25 +182,25 @@ export class Vat {
 
   /**
    * Gets the exit status a thrown value gives, if it is an escape by this
-   * vat's exit breaker (a call of `exit.break(...)`): what a host which runs
-   * a program in this vat catches at the program's top, to end the run with
-   * that status.
+   * vat's exit breaker (a call of `intrinsics.exit.break(...)`): what a
+   * host which runs a program in this vat catches at the program's top, to
+   * end the run with that status.
    *
    * @param {*} thrown A value which was thrown.
    * @returns {?number} The status, 0 through 255, or `null` if `thrown` is
-   *   not an escape by the exit breaker (or the vat has none).
+   *   not an escape by the exit breaker.
    */
   exitStatusOf(thrown) {
-    return (this.#exit === null) ? null : this.#exit.exitStatusOf(thrown);
+    return this.#exit.exitStatusOf(thrown);
   }
 
   /**
    * Marks the program run in this vat as finished: after this, a call of
-   * `exit.break(...)` is an error. A host calls this when the program ends,
-   * however it ends.
+   * `intrinsics.exit.break(...)` is an error. A host calls this when the
+   * program ends, however it ends.
    */
   finish() {
-    this.#exit?.finish();
+    this.#exit.finish();
   }
 
   /**

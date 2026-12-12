@@ -960,8 +960,12 @@ methods and intrinsics each form calls.
   arguments, below). The `?` adds no acceptance of `void` to _expr_'s position;
   a marked statement (<code>?<i>operand</i></code>) has that already. Each node
   made for a statement has the statement's span; the `Function` and its `Block`
-  have the span of the statements. An expression parsed by itself, not as a
-  statement, is that expression's node.
+  have the span of the statements. When the program refers to `exit` free
+  (and imports no `exit`), the `Block` begins with the top-level form's
+  [`exit`](./programs.md#top-level-programs): a `VarDef` of `exit`, with no
+  span, whose `expr` is the `Call` of `get exit` on the `VarRef` of
+  `intrinsics`. An expression parsed by itself, not as a statement, is that
+  expression's node.
 * A program's [imports](./imports.md#imports) are its `Program`'s
   `imports`, in order, each an `Import`: <code>import { <i>name</i>, <i>key</i>:
   <i>name</i> } from <i>scheme</i>:<i>path</i></code> gives one whose `source`

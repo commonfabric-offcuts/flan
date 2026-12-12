@@ -120,6 +120,36 @@ describe('FlanParser', () => {
         .toStrictEqual(['it']);
     });
 
+    test('binds `exit`, from the intrinsics, where it is used and not bound',
+      () => {
+        /**
+         * Gets the declarations at the top of a parsed program's body.
+         *
+         * @param {string} text The program's text.
+         * @returns {Array<VarDef>} The declarations.
+         */
+        const varsOf = (text) => /** @type {*} */ (/** @type {FunctionNode} */
+          (FlanParser.parseTopLevelProgram(text).body).expr).vars;
+        const used   = FlanParser.parseTopLevelProgram('exit.break(1)');
+        const [exit] = varsOf('exit.break(1)');
+        const target = /** @type {Call} */ (exit.expr);
+
+        expect(exit).toBeInstanceOf(VarDef);
+        expect(exit.name).toBe('exit');
+        expect(exit.span).toBeNull();
+        expect(target).toBeInstanceOf(Call);
+        expect(target.name).toBe('get exit');
+        expect(/** @type {*} */ (target.target).name).toBe('intrinsics');
+        expect(FreeVariables.of(used)).toStrictEqual([]);
+        // `intrinsics` is the universal prelude's, no import.
+        expect(used.imports).toStrictEqual([]);
+
+        // Not where it is unused, declared, or imported.
+        expect(varsOf('1')).toStrictEqual([]);
+        expect(varsOf('const exit = 1; exit')).toHaveLength(1);
+        expect(varsOf('import { x: exit } from cap:; exit')).toStrictEqual([]);
+      });
+
     test('locates an error in the given path', () => {
       expect(() => FlanParser.parseTopLevelProgram('1;;', 'some/file'))
         .toThrow(/^some\/file:1:3: /);

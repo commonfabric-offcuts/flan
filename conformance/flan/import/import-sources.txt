@@ -140,11 +140,10 @@ exit 1
 # `cap:`: the vat's capabilities.
 #
 
-$ flan --eval 'import { stdout: out, stderr: err, terminal: t, exit: x, fileSystem: fs } from cap:; out.printStr("out\n"); err.printStr("err\n"); => [t.isPresent, x.class, fs.class]'
+$ flan --eval 'import { stdout: out, stderr: err, terminal: t, fileSystem: fs } from cap:; out.printStr("out\n"); err.printStr("err\n"); => [t.isPresent, fs.class]'
 out
 [
   false,
-  #object(Breaker),
   #object(FileSystem)
 ]
 --

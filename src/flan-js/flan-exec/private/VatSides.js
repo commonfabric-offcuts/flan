@@ -209,11 +209,11 @@ export class VatSides {
 
   /**
    * @type {Set<bigint>} The fixed numbers of the built-in objects each vat
-   * has its own of: the capability objects (`BuiltIns`), and its
-   * intrinsics, whose `iota()` is the vat's.
+   * has its own of: the capability objects (`BuiltIns`), its intrinsics,
+   * whose `iota()` is the vat's, and its exit breaker.
    */
-  static #CAPABILITY_NUMBERS =
-    new Set([...BuiltIns.SEQUENCES, FabricIntrinsics.SEQUENCE]);
+  static #CAPABILITY_NUMBERS = new Set([...BuiltIns.SEQUENCES,
+    FabricIntrinsics.SEQUENCE, FabricBreaker.EXIT_SEQUENCE]);
 
   /**
    * @type {Set<bigint>} The fixed numbers of the standard streams,

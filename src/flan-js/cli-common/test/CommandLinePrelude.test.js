@@ -20,7 +20,6 @@ function fullImports() {
   return StandardImports.of({
     stdout:     sink,
     stderr:     sink,
-    exit:       true,
     env:        { A: 'b' },
     argv:       ['x'],
     args:       [],
@@ -70,12 +69,12 @@ describe('importsOf()', () => {
   });
 
   test('imports only the `cap:` names a vat would have', () => {
-    const imports = StandardImports.of({ exit: true });
+    const imports = StandardImports.of({ env: {} });
     const names   = CommandLinePrelude.importsOf(imports)[0]
       .bindings.map((b) => b.name);
 
     expect(names).toStrictEqual(Vat.capNamesOf(imports));
-    expect(names).toContain('exit');
+    expect(names).toStrictEqual(['env', 'terminal']);
     expect(names).not.toContain('fileSystem');
   });
 

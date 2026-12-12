@@ -43,10 +43,10 @@ describe('BuiltIns', () => {
     // class's metaclass: each `iota` of one is made by
     // `IotaFactory.builtIn()`, which refuses a number of two of them, and one
     // in the system-made range.
-    BuiltIns.makeHostObjects({
-      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE, exit: true
-    });
+    BuiltIns.makeHostObjects(
+      { stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE });
     BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, VatMaker.STANDARD);
+    FabricBreaker.makeVatExit();
     expect(FabricTty.RECORD.size).toBeGreaterThan(0);
     expect(FabricErrors.RECORD.size).toBeGreaterThan(0);
     expect(FabricIntrinsics.INSTANCE.withOverrides({})).toBeDefined();
@@ -81,7 +81,7 @@ describe('BuiltIns', () => {
 
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
-      'stdout', 'stderr', 'stdin', 'fileSystem', 'exit', 'terminal', 'vats'
+      'stdout', 'stderr', 'stdin', 'fileSystem', 'terminal', 'vats'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
   });
@@ -92,23 +92,21 @@ describe('BuiltIns', () => {
   });
 
   test('the two kinds together make each built-in object, numbered in order', () => {
-    const host     = BuiltIns.makeHostObjects({
-      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE, exit: true
-    });
+    const host     = BuiltIns.makeHostObjects(
+      { stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE });
     const ofVat    = BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES);
     const bindings = new Map([...host, ...ofVat]);
     const numbers  = new Map([['stdout', -2n],
-      ['stderr', -3n], ['stdin', -5n], ['fileSystem', -14n], ['exit', -15n],
+      ['stderr', -3n], ['stdin', -5n], ['fileSystem', -14n],
       ['terminal', -18n]]);
 
     expect([...host.keys()])
-      .toStrictEqual(['stdout', 'stderr', 'stdin', 'exit', 'terminal']);
+      .toStrictEqual(['stdout', 'stderr', 'stdin', 'terminal']);
     expect([...ofVat.keys()]).toStrictEqual(['fileSystem']);
     expect(bindings.get('fileSystem')).toBeInstanceOf(FabricFileSystem);
     expect(bindings.get('stdout')).toBeInstanceOf(FabricOutputStream);
     expect(bindings.get('stderr')).toBeInstanceOf(FabricOutputStream);
     expect(bindings.get('stdin')).toBeInstanceOf(FabricInputStream);
-    expect(bindings.get('exit')).toBeInstanceOf(FabricBreaker);
     expect(bindings.get('terminal')).toBeInstanceOf(FabricTerminal);
 
     for (const [name, value] of bindings) {
@@ -161,7 +159,7 @@ describe('BuiltIns', () => {
       .toThrow(FlanArgError);
     expect(() => BuiltIns.makeHostObjects({ terminal: /** @type {*} */ ({}) }))
       .toThrow(FlanArgError);
-    expect(() => BuiltIns.makeHostObjects({ exit: /** @type {*} */ (1) }))
+    expect(() => BuiltIns.makeHostObjects(/** @type {*} */ ({ exit: true })))
       .toThrow(FlanArgError);
   });
 

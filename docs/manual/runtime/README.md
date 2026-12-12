@@ -129,7 +129,6 @@ its name (beside `args`, `argv`, and `env`; see [`cap:`](./imports.md#cap)):
 | `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
 | `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
 | `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
-| `exit`       | A breaker: [the exit breaker](./breaker.md#the-exit-breaker), where the context gives one |
 | `terminal`   | An object: [the terminal](./terminal.md), always (answering as "no terminal" where the context gives none) |
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
 
@@ -140,7 +139,9 @@ The comparison, arithmetic, and bitwise operators, messages, and the
 pickle, array, and record literals with expressions in them call its
 methods without any name being looked up (see
 [Flan AST types](../flan/ast.md#the-intrinsics-object)), so a program's
-binding of the name `intrinsics` does not change what they do.
+binding of the name `intrinsics` does not change what they do. The vat's
+own intrinsics hold the vat's [exit breaker](./breaker.md#the-exit-breaker),
+`intrinsics.exit`, too, which is not in `cap:`.
 
 The system's namespaces, for general use (what a program reaches for by
 name, as opposed to the intrinsics object, which is for the calls that

@@ -136,11 +136,13 @@ program:1:1-32: Cannot import `nope` from `sys:options`: it has no `nope`.
 The naked scheme, `cap:`, is the one capability source. In a vat which a
 context such as `fvi` or `flan` makes, it binds the vat's [built-in
 objects](./README.md#the-global-environment), of those the vat has: `stdin`,
-`stdout`, `stderr`, `fileSystem`, `exit`, `terminal`, and `vats`
+`stdout`, `stderr`, `fileSystem`, `terminal`, and `vats`
 (`terminal` though it answers as "no terminal" where there is none); and the
 run's [`args`, `argv`, and `env`](./args.md). It does not bind a way to make
-an `iota`: [`intrinsics.iota()`](./iota.md#making-one) makes one, with the
-intrinsics of the vat the program runs in, which every program has.
+an `iota`, or the vat's exit breaker: the intrinsics of the vat the
+program runs in, which every program has, hold those
+([`intrinsics.iota()`](./iota.md#making-one) and
+[`intrinsics.exit`](./breaker.md#the-exit-breaker)).
 
 ```
 $ fvi --no-read --arg-format=fval1 'args
@@ -258,7 +260,7 @@ after the universal prelude's: imports it has without writing them, so that a
 one-liner stays short. They are:
 
 * `import { ... } from cap:` of every name `cap:` binds: `stdin`, `stdout`,
-  `stderr`, `fileSystem`, `exit`, `terminal`, `vats`, `args`, `argv`, and
+  `stderr`, `fileSystem`, `terminal`, `vats`, `args`, `argv`, and
   `env` (those of them the context has; `fvi` has no `vats`, say);
 * the namespace imports `base`, `dataFormats`, `errors`, `implementation`,
   and `tty`, of `core:base`, `core:dataFormats`, `core:errors`,

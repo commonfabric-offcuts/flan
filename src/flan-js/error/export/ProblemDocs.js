@@ -1117,8 +1117,9 @@ export class ProblemDocs {
           + '`core:intrinsics` for `intrinsics`); for `core`, ``; import what '
           + 'is used from a `core:` source, such as `import { json } from '
           + 'core:dataFormats` ``; for `globals`, ``; import `args`, '
-          + '`argv`, or `env` from `cap:` ``; and for `iota`, ``; make an '
-          + '`iota` with `intrinsics.iota()` ``. _span_, present where '
+          + '`argv`, or `env` from `cap:` ``; for `iota`, ``; make an '
+          + '`iota` with `intrinsics.iota()` ``; and for `exit`, ``; use '
+          + 'the vat\'s own, `intrinsics.exit` ``. _span_, present where '
           + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
           + 'variable\'s span in the program the vat is made of.'
       }],

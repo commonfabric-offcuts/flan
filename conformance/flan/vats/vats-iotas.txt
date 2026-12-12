@@ -52,25 +52,27 @@ $ fvi --write-format=compact "$(cat emit.flan)" < values.fval
 --
 
 #
-# A vat granted `exit` has a new exit breaker of its own under that name,
-# and nothing else on its account: no `terminal` it was not granted.
+# Every vat has an exit breaker of its own, `intrinsics.exit`, numbered as
+# its place among the built-in objects, and nothing else it was not granted:
+# no `terminal`. An exit granted from another vat is an object like any
+# other, and crosses as a forwarder.
 #
 
 no-terminal.flan:
-const v = vats.make(dataFormats.flanCode.parse("import { terminal } from cap:\n=> terminal"), cap: { exit: exit })
+const v = vats.make(dataFormats.flanCode.parse("import { terminal } from cap:\n=> terminal"), cap: { x: intrinsics.exit })
 => v
 --
 
 $ flan --eval "$(cat no-terminal.flan)"
 --
 stderr:
-program:1:11-114: Cannot import `terminal` from `cap:`: it has no `terminal`.
+program:1:11-122: Cannot import `terminal` from `cap:`: it has no `terminal`.
 --
 exit 1
 
 granted.flan:
-const program = dataFormats.flanCode.parse("import { exit, t } from cap:\n=> [t.iota.sequence, exit.class.name]")
-const v = vats.make(program, cap: { exit: exit, t: terminal })
+const program = dataFormats.flanCode.parse("import { x, t } from cap:\n=> [t.iota.sequence, intrinsics.exit.class.name, intrinsics.exit.iota.sequence, x.class.name]")
+const v = vats.make(program, cap: { x: intrinsics.exit, t: terminal })
 v.init()
 => v.run()
 --
@@ -78,6 +80,8 @@ v.init()
 $ flan --eval "$(cat granted.flan)"
 [
   -18,
-  @Breaker
+  @Breaker,
+  -15,
+  @Forwarder
 ]
 --

@@ -5,7 +5,7 @@ import {
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricIntrinsics } from '@this/std-core';
+import { FabricBreaker, FabricIntrinsics } from '@this/std-core';
 import { StringUtil } from '@this/util';
 
 /** @typedef {import('@this/flan-exec').Environment} Environment */
@@ -151,26 +151,34 @@ describe('FabricIntrinsics', () => {
 
   test('a vat\'s own copy makes the vat\'s `iota`s with `iota()`', () => {
     const factory = new IotaFactory();
-    const own     = FabricIntrinsics.STANDARD.forVat(factory);
+    const exit    = FabricBreaker.makeVatExit();
+    const own     = FabricIntrinsics.STANDARD.forVat(factory, exit);
 
     expect(own).not.toBe(FabricIntrinsics.STANDARD);
     expect(own).toBeInstanceOf(FabricIntrinsics);
     expect(own.isStandard).toBe(true);
     expect(own.vatIotas).toBe(factory);
+    expect(own.vatExit).toBe(exit);
+    expect(own['_model_get exit']()).toBe(exit);
     expect(own.iota.sequence).toBe(FabricIntrinsics.SEQUENCE);
     expect(own.iota.name).toBe(FabricIntrinsics.NAME);
     expect(own._model_iota().sequence).toBe(0n);
     expect(factory.makeIota().sequence).toBe(1n);
     expect(own._model_iota().sequence).toBe(2n);
-    expect(() => FabricIntrinsics.STANDARD.forVat(/** @type {*} */ (null)))
-      .toThrow(FlanArgError);
+    expect(() => FabricIntrinsics.STANDARD.forVat(
+      /** @type {*} */ (null), exit)).toThrow(FlanArgError);
+    expect(() => FabricIntrinsics.STANDARD.forVat(
+      factory, /** @type {*} */ (null))).toThrow(FlanArgError);
+    expect(() => FabricIntrinsics.STANDARD.forVat(
+      factory, new FabricBreaker(factory.makeIota()))).toThrow(FlanArgError);
   });
 
   test('a copy of a derived set keeps its replacements', () => {
     const derived = FabricIntrinsics.STANDARD.withOverrides({
       'infix +': () => new FabricInt(0n)
     });
-    const own     = derived.forVat(new IotaFactory());
+    const own     =
+      derived.forVat(new IotaFactory(), FabricBreaker.makeVatExit());
 
     expect(own).toBeInstanceOf(derived.constructor);
     expect(own.isStandard).toBe(false);
@@ -178,11 +186,15 @@ describe('FabricIntrinsics', () => {
       .toStrictEqual(new FabricInt(0n));
   });
 
-  test('the standard set, of no vat, has no `iota` to make', () => {
-    expect(FabricIntrinsics.STANDARD.vatIotas).toBeNull();
-    expect(() => FabricIntrinsics.STANDARD._model_iota())
-      .toThrow(FlanRuntimeError);
-  });
+  test('the standard set, of no vat, has no `iota` to make, and no `exit`',
+    () => {
+      expect(FabricIntrinsics.STANDARD.vatIotas).toBeNull();
+      expect(FabricIntrinsics.STANDARD.vatExit).toBeNull();
+      expect(() => FabricIntrinsics.STANDARD._model_iota())
+        .toThrow(FlanRuntimeError);
+      expect(() => FabricIntrinsics.STANDARD['_model_get exit']())
+        .toThrow(FlanRuntimeError);
+    });
 
   test('operators and computed literals are calls of its methods', () => {
     const vat = newVat();

@@ -51,6 +51,12 @@ of what it does with it: `#ident("emit result")(5)` emits `5`, as the statement
 `5` would. An expression statement is in a position which accepts `void` only
 when it is marked.
 
+A top-level program has one name of the **top-level form's prelude**:
+`exit`, its vat's [exit breaker](../runtime/breaker.md#the-exit-breaker),
+`intrinsics.exit`, when it uses the name without declaring or importing it.
+Its body then begins with `const exit = intrinsics.exit`, which the program
+does not write. A program which binds `exit` itself refers to its own.
+
 The rest of this section's rules hold for a top-level program and for the
 statements of a block alike; they are stated for an expression, and a
 declaration ends where its expression does.
