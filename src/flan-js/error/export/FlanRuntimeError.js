@@ -492,6 +492,47 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A template hole with the keyword `array` whose value is an `array` with
+   * a hole.
+   *
+   * @param {number} hole The index of its first hole.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {FlanRuntimeError} The error, about that argument.
+   */
+  static templateArrayHasHole(hole, index) {
+    return FlanRuntimeError.ofProblem('TemplateArrayHasHole', { hole },
+      { method: FlanRuntimeError.#INTERPOLATE, index });
+  }
+
+  /**
+   * A template hole with the keyword `array` whose `map` gave `void` for an
+   * element.
+   *
+   * @param {number} element The element's index.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {FlanRuntimeError} The error, about that argument.
+   */
+  static templateArrayMapVoid(element, index) {
+    return FlanRuntimeError.ofProblem('TemplateArrayMapVoid',
+      { index: element }, { method: FlanRuntimeError.#INTERPOLATE, index });
+  }
+
+  /**
+   * A template hole with the keyword `array` whose value is not an `array`.
+   *
+   * @param {string} typeName The value's type name.
+   * @param {?string} className The name of its class, if it is an object,
+   *   else `null`.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {FlanRuntimeError} The error, about that argument.
+   */
+  static templateArrayNotArray(typeName, className, index) {
+    return FlanRuntimeError.ofProblem('TemplateArrayNotArray',
+      { type: typeName, class: className },
+      { method: FlanRuntimeError.#INTERPOLATE, index });
+  }
+
+  /**
    * A template hole with a keyword argument its directive (or, with none,
    * the default rendering) does not take.
    *

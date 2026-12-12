@@ -1999,6 +1999,39 @@ Writing a pickle or a hash whose tag the format cannot write: _kind_ is `pickle`
 or `hash` (see [FVAL1 encoding errors](#fval1-encoding-errors) and [FVJ1
 encoding errors](#fvj1-encoding-errors)).
 
+#### TemplateArrayHasHole
+
+Problem: `core.problem.TemplateArrayHasHole@1 { hole :: Int }`.
+
+* ``Template keyword `array` needs an `array` with no holes; index <hole> is a
+  hole.``
+
+A [template](./templates.md#rendering-an-array) hole with the keyword `array`
+whose value is an `array` with a hole; _hole_ is the index of the first. Located
+at the hole.
+
+#### TemplateArrayMapVoid
+
+Problem: `core.problem.TemplateArrayMapVoid@1 { index :: Int }`.
+
+* ``Template keyword `array`'s `map` must give a value; got `void` for index
+  <index>.``
+
+A [template](./templates.md#rendering-an-array) hole with the keyword `array`
+whose `map` produced `void` for the element at _index_. Located at the hole.
+
+#### TemplateArrayNotArray
+
+Problem: `core.problem.TemplateArrayNotArray@1 { type :: Symbol,
+class? :: Symbol }`.
+
+* ``Template keyword `array` needs an `array`; got a value of type `<type>`.``
+* ``Template keyword `array` needs an `array`; got an object of class
+  `<class>`.``
+
+A [template](./templates.md#rendering-an-array) hole with the keyword `array`
+whose value is not an `array`. Located at the hole.
+
 #### TemplateHoleCount
 
 Problem: `core.problem.TemplateHoleCount@1 { pieces :: Int, holes :: Int }`.

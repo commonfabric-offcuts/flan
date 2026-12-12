@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricObject, FabricRecord,
-  FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricFunction, FabricInt, FabricObject,
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
@@ -12,9 +12,21 @@ import { StringUtil } from '@this/util';
  * `interpolate`, which a template calls, does with the template's literal
  * pieces and the records of its holes (see the manual's Flan page,
  * "Templates"). Each hole's value is rendered by its directive (none, `quote`,
- * or a data format's name, writing with that format), then cut to its
- * `maxWidth` and padded to its `minWidth`, both in display columns; and the
- * text is the pieces with the holes' renderings between them.
+ * or a data format's name, writing with that format), or, with the keyword
+ * `array`, each of its elements is, and they are joined as it says; the
+ * rendering is then cut to its `maxWidth` and padded to its `minWidth`,
+ * both in display columns; and the text is the pieces with the holes'
+ * renderings between them.
+ */
+
+/**
+ * @typedef {{
+ *   sep: string, lastSep: string, pairSep: string, open: string,
+ *   close: string, empty: string, map: ?FabricFunction
+ * }} ArraySpec
+ * How a hole's `array` keyword says to render an array, with each fallback
+ * resolved: the separators, the delimiters, the rendering of an empty
+ * array, and the function to map each element with, if any.
  */
 export class TemplateRenderer {
   // @defaultConstructor
@@ -34,6 +46,22 @@ export class TemplateRenderer {
 
   /** @type {string} The keyword of a hole's most width. */
   static #MAX_WIDTH = 'maxWidth';
+
+  /** @type {string} The keyword of how a hole renders an array. */
+  static #ARRAY = 'array';
+
+  /**
+   * @type {string} What the `array` keyword's value must be, as its
+   * problems word it.
+   */
+  static #ARRAY_EXPECTED = 'a record of how to render an array';
+
+  /**
+   * @type {ReadonlyArray<string>} The keys of the `array` keyword's record
+   * whose values are `string`s.
+   */
+  static #ARRAY_TEXT_KEYS =
+    Object.freeze(['sep', 'lastSep', 'pairSep', 'open', 'close', 'empty']);
 
   /**
    * @type {Set<string>} The keywords a data-format directive takes
@@ -141,10 +169,15 @@ export class TemplateRenderer {
     /** @type {Array<[string, BaseFabricValue]>} */
     const options = [];
 
+    /** @type {?ArraySpec} */
+    let arraySpec = null;
+
     for (const [key, keywordValue] of keywords) {
       if ((key === TemplateRenderer.#MIN_WIDTH)
           || (key === TemplateRenderer.#MAX_WIDTH)) {
         widths.set(key, TemplateRenderer.#widthOf(key, keywordValue, index));
+      } else if (key === TemplateRenderer.#ARRAY) {
+        arraySpec = TemplateRenderer.#arraySpecOf(keywordValue, index);
       } else if ((name !== null) && (name !== TemplateRenderer.#QUOTE)
           && TemplateRenderer.#FORMAT_KEYWORDS.has(key)
           && PrintFormat.FORMATS.includes(name)) {
@@ -161,7 +194,9 @@ export class TemplateRenderer {
       throw FlanRuntimeError.templateMaxBelowMin(max, min, index);
     }
 
-    let text = TemplateRenderer.#textOf(value, name, options, index);
+    let text = (arraySpec === null)
+      ? TemplateRenderer.#textOf(value, name, options, index)
+      : TemplateRenderer.#arrayTextOf(value, arraySpec, name, options, index);
 
     if (max !== null) {
       text = TemplateRenderer.#truncated(text, Number(max));
@@ -185,6 +220,189 @@ export class TemplateRenderer {
     }
 
     return text;
+  }
+
+  /**
+   * Gets how a hole's `array` keyword says to render an array: from its
+   * value, a record of `sep` (required), `lastSep`, `pairSep`, `open`,
+   * `close`, and `empty`, each a `string`, and `map`, a function, each but
+   * `sep` optional. A missing one falls back: `pairSep` to `lastSep`, and
+   * both to `sep`; `open` and `close` to nothing; and `empty` to `open` and
+   * `close` together.
+   *
+   * @param {BaseFabricValue} value The keyword's value.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {ArraySpec} How to render the array.
+   */
+  static #arraySpecOf(value, index) {
+    const key = TemplateRenderer.#ARRAY;
+    const bad = (/** @type {string} */ why) => FlanRuntimeError.forArg(
+      FlanRuntimeError.optionNotWellFormed(key,
+        TemplateRenderer.#ARRAY_EXPECTED, why, 'keyword'),
+      TemplateRenderer.#METHOD, index);
+
+    if (!(value instanceof FabricRecord)) {
+      throw FlanRuntimeError.forArg(
+        FlanRuntimeError.optionType(key, ['record'], value.typeName,
+          'keyword'),
+        TemplateRenderer.#METHOD, index);
+    }
+
+    /** @type {Map<string, string>} */
+    const texts = new Map();
+    let   map   = null;
+
+    for (const [k, v] of value.entries()) {
+      if (TemplateRenderer.#ARRAY_TEXT_KEYS.includes(k)) {
+        if (!(v instanceof FabricString)) {
+          throw bad(
+            `Its \`${k}\` must be a \`string\`; got \`${v.typeName}\`.`);
+        }
+
+        texts.set(k, v.value);
+      } else if (k === 'map') {
+        if (!(v instanceof FabricFunction)) {
+          const what = (v instanceof FabricObject)
+            ? `an object of class \`${v.className}\``
+            : `a value of type \`${v.typeName}\``;
+
+          throw bad(`Its \`map\` must be a function; got ${what}.`);
+        }
+
+        map = v;
+      } else {
+        throw bad(`It has an unknown key, \`${k}\`.`);
+      }
+    }
+
+    const sep = texts.get('sep');
+
+    if (sep === undefined) {
+      throw bad('It has no `sep`.');
+    }
+
+    const lastSep = texts.get('lastSep') ?? sep;
+    const open    = texts.get('open') ?? '';
+    const close   = texts.get('close') ?? '';
+
+    return Object.freeze({
+      sep,
+      lastSep,
+      pairSep: texts.get('pairSep') ?? lastSep,
+      open,
+      close,
+      empty:   texts.get('empty') ?? `${open}${close}`,
+      map
+    });
+  }
+
+  /**
+   * Renders a hole's value as its `array` keyword says, before the widths
+   * apply: each element (or what `map` gives for it) rendered by the
+   * directive, as {@link #textOf} renders a value, between the delimiters,
+   * with `sep` between them, but `lastSep` between the last two of three or
+   * more, and `pairSep` between two; or `empty`, for no elements. A hole
+   * with no value renders as nothing.
+   *
+   * @param {?BaseFabricValue} value The value, or `null` for none.
+   * @param {ArraySpec} spec How to render the array.
+   * @param {?string} name The directive, or `null` for none.
+   * @param {Array<[string, BaseFabricValue]>} options The data format's
+   *   keyword arguments.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @returns {string} The rendering.
+   */
+  static #arrayTextOf(value, spec, name, options, index) {
+    TemplateRenderer.#checkDirective(name, index);
+
+    if (value === null) {
+      return '';
+    } else if (!(value instanceof FabricArray)) {
+      throw FlanRuntimeError.templateArrayNotArray(value.typeName,
+        (value instanceof FabricObject) ? value.className : null, index);
+    }
+
+    const count = value.length;
+
+    for (let i = 0; i < count; i++) {
+      if (value.getElseNull(i) === null) {
+        throw FlanRuntimeError.templateArrayHasHole(i, index);
+      }
+    }
+
+    if (count === 0) {
+      return spec.empty;
+    }
+
+    const max    = StringUtil.MAX_LENGTH;
+    let   result = spec.open;
+
+    for (let i = 0; i < count; i++) {
+      const element = /** @type {BaseFabricValue} */ (value.getElseNull(i));
+      let   item    = element;
+
+      if (spec.map !== null) {
+        const mapped = spec.map.call([FabricInt.from(i), element]);
+
+        if (mapped === null) {
+          throw FlanRuntimeError.templateArrayMapVoid(i, index);
+        }
+
+        item = mapped;
+      }
+
+      const sep  = TemplateRenderer.#sepBefore(i, count, spec);
+      const text = TemplateRenderer.#textOf(item, name, options, index);
+
+      if ((result.length + sep.length + text.length) > max) {
+        // Past the bound on strings, which the engine would reach first.
+        throw FlanRuntimeError.forArg(FlanRuntimeError.textTooLong(max),
+          TemplateRenderer.#METHOD, index);
+      }
+
+      result += sep + text;
+    }
+
+    if ((result.length + spec.close.length) > max) {
+      throw FlanRuntimeError.forArg(FlanRuntimeError.textTooLong(max),
+        TemplateRenderer.#METHOD, index);
+    }
+
+    return result + spec.close;
+  }
+
+  /**
+   * Gets the separator before an element of an array rendered by an
+   * `array` keyword: none before the first; `pairSep` before the second of
+   * two; `lastSep` before the last of three or more; and otherwise `sep`.
+   *
+   * @param {number} at The element's index.
+   * @param {number} count How many elements there are.
+   * @param {ArraySpec} spec How to render the array.
+   * @returns {string} The separator.
+   */
+  static #sepBefore(at, count, spec) {
+    if (at === 0) {
+      return '';
+    } else if (at < (count - 1)) {
+      return spec.sep;
+    }
+
+    return (count === 2) ? spec.pairSep : spec.lastSep;
+  }
+
+  /**
+   * Checks that a hole's directive is one there is.
+   *
+   * @param {?string} name The directive, or `null` for none.
+   * @param {number} index Which argument of `interpolate` the hole is.
+   * @throws {FlanRuntimeError} Thrown if it is not.
+   */
+  static #checkDirective(name, index) {
+    if ((name !== null) && (name !== TemplateRenderer.#QUOTE)
+        && !PrintFormat.FORMATS.includes(name)) {
+      throw FlanRuntimeError.templateUnknownDirective(name, index);
+    }
   }
 
   /**
@@ -267,10 +485,9 @@ export class TemplateRenderer {
    * @returns {string} The rendering.
    */
   static #textOf(value, name, options, index) {
-    if ((name !== null) && (name !== TemplateRenderer.#QUOTE)
-        && !PrintFormat.FORMATS.includes(name)) {
-      throw FlanRuntimeError.templateUnknownDirective(name, index);
-    } else if (value === null) {
+    TemplateRenderer.#checkDirective(name, index);
+
+    if (value === null) {
       return '';
     } else if (name === null) {
       return (value instanceof FabricString)

@@ -985,6 +985,28 @@ export class ProblemDocs {
           + 'Located at the hole.'
       }],
 
+      ['TemplateArrayHasHole', {
+        doc:
+          'A [template](./templates.md#rendering-an-array) hole with the '
+          + 'keyword `array` whose value is an `array` with a hole; _hole_ is '
+          + 'the index of the first. Located at the hole.'
+      }],
+
+      ['TemplateArrayMapVoid', {
+        doc:
+          'A [template](./templates.md#rendering-an-array) hole with the '
+          + 'keyword `array` whose `map` produced `void` for the element at '
+          + '_index_. Located at the hole.'
+      }],
+
+      ['TemplateArrayNotArray', {
+        doc:
+          'A [template](./templates.md#rendering-an-array) hole with the '
+          + 'keyword `array` whose value is not an `array`. Located at the '
+          + 'hole.',
+        forms: [{ class: null }, {}]
+      }],
+
       ['TemplateQuoteNotString', {
         doc:
           'A template hole with the directive `quote` whose value is not a '
