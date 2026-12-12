@@ -55,7 +55,9 @@ const greeting = ```
   of its grapheme clusters, leaving out a wide character which would go
   past it, and then `minWidth` pads it with spaces on the right. A
   `maxWidth` less than the `minWidth` is an error, and so is a keyword the
-  hole does not take.
+  hole does not take. Every hole takes `array` too, which renders an
+  array's elements one by one (see [rendering an
+  array](#rendering-an-array)).
 * **Directives.** A hole may be named, <code>&#36;<i>name</i>{...}</code>, the
   name an identifier directly after the `$`, for how its value is rendered:
 
@@ -138,6 +140,60 @@ const price = ```$$
   ${name} costs $5; the total is $$${total}.
   -```
 ````
+
+## Rendering an array
+
+A hole with the keyword `array` renders an `array` element by element: each
+element is rendered as the hole renders a value (by its directive, with its
+keywords), and the renderings are joined, so that `$quote{names, array: {
+sep: ", " }}` quotes each name. `array`'s value is a record of:
+
+* `sep`: the separator between two elements, a `string`. Required.
+* `lastSep`: the separator between the last two elements, where there are
+  three or more. By default, `sep`.
+* `pairSep`: the separator between the two elements, where there are
+  exactly two. By default, `lastSep`, and failing that, `sep`.
+* `open` and `close`: what goes before the first element and after the
+  last. By default, nothing.
+* `empty`: the whole rendering of an empty array, delimiters and all. By
+  default, `open` and `close` together.
+* `map`: a [function](../runtime/function.md), called for each element,
+  with its index and the element, as an array's
+  [`map`](../data-model/array.md#map) calls one; what it gives is rendered
+  in the element's place, by the hole's directive. It must give a value:
+  `void` is an error.
+
+Each is a `string` but `map`, and each is optional but `sep`. The widths
+apply to the whole rendering, delimiters included, as to any hole's. The
+hole's value must be an `array` with no holes; a hole which takes `void`
+(`${?x, array: ...}`) renders as nothing where it gets none, as any does.
+
+```
+$ flan --eval 'const names = ["ann", "bo", "cy"]
+const list = { lastSep: ", and ", pairSep: " and ", sep: ", " }
+=> [
+  `${names, array: list}`,
+  `${names[0..1], array: list}`,
+  `$quote{names, array: { close: "]", open: "[", sep: " | " }}`,
+  `${[], array: { close: ":]", empty: "[:]", open: "[:", sep: ", " }}`,
+  `${names, array: { map: fn (i, n) => `${i + 1}.${n}`, sep: " " }}`,
+  `${names, array: { sep: ", " }, maxWidth: 7}`
+]'
+[
+  "ann, bo, and cy",
+  "ann and bo",
+  "[\"ann\" | \"bo\" | \"cy\"]",
+  "[:]",
+  "1.ann 2.bo 3.cy",
+  "ann, bo"
+]
+
+$ flan --eval '`${[1].with(2, 3), array: { sep: "," }}`'
+program:1:2-39: Template keyword `array` needs an `array` with no holes; index 1 is a hole.
+
+$ flan --eval '`${[1], array: { lastSep: "," }}`'
+program:1:2-32: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
+```
 
 ## Errors
 

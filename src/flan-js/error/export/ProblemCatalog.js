@@ -809,6 +809,18 @@ export class ProblemCatalog {
         (f) => 'Method `.interpolate()` needs one more piece than holes; got'
           + ` ${f.pieces} and ${f.holes}.`],
 
+      ['TemplateArrayHasHole', 'hole:int',
+        (f) => 'Template keyword `array` needs an `array` with no holes;'
+          + ` index ${f.hole} is a hole.`],
+
+      ['TemplateArrayMapVoid', 'index:int',
+        (f) => 'Template keyword `array`\'s `map` must give a value; got'
+          + ` \`void\` for index ${f.index}.`],
+
+      ['TemplateArrayNotArray', 'type:symbol class?:symbol',
+        (f) => 'Template keyword `array` needs an `array`; got'
+          + ` ${value(f)}.`],
+
       ['TemplateKeywordUnknown', 'directive?:symbol key:symbol',
         (f) => {
           const what = (f.directive === null)

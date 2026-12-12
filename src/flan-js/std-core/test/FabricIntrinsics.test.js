@@ -948,6 +948,64 @@ describe('FabricIntrinsics', () => {
         'Cannot write a value of type `int` as JSON.');
     });
 
+    test('renders an array element by element, with `array`', () => {
+      const seps = '{ lastSep: ", or ", pairSep: " or ", sep: ", " }';
+
+      expect(textOf(`\`\${[], array: ${seps}}|\``)).toBe('|');
+      expect(textOf(`\`\${["a"], array: ${seps}}\``)).toBe('a');
+      expect(textOf(`\`\${["a", "b"], array: ${seps}}\``)).toBe('a or b');
+      expect(textOf(`\`\${["a", "b", "c"], array: ${seps}}\``))
+        .toBe('a, b, or c');
+      expect(textOf('`${["a", "b"], array: { lastSep: "&", sep: "," }}`'))
+        .toBe('a&b');
+      expect(textOf('`${["a", "b", "c"], array: { sep: "," }}`'))
+        .toBe('a,b,c');
+      expect(textOf('`${[1, "x"], array: { close: ")", open: "(", sep: "," }}`'))
+        .toBe('(1,x)');
+      expect(textOf('`${[], array: { close: ")", open: "(", sep: "," }}`'))
+        .toBe('()');
+      expect(textOf(
+        '`${[], array: { close: ")", empty: "-", open: "(", sep: "," }}`'))
+        .toBe('-');
+      expect(textOf('`$quote{["a", "b"], array: { sep: " " }}`'))
+        .toBe('"a" "b"');
+      expect(textOf(
+        '`$quote{[1, 2], array: { map: fn (i, x) => `${i}${x}`, sep: " " }}`'))
+        .toBe('"01" "12"');
+      expect(textOf('`${["ab", "cd"], array: { sep: "," }, maxWidth: 4}|`'))
+        .toBe('ab,c|');
+      expect(textOf('`[${?void, array: { sep: "," }}]`')).toBe('[]');
+    });
+
+    test('rejects an `array` which is not as it must be', () => {
+      const vat  = newVat();
+      const must = 'Keyword argument `array` must be a record of how to'
+        + ' render an array: ';
+
+      expect(() => evaluate(vat, '`${1, array: { sep: "," }}`')).toThrow(
+        'Template keyword `array` needs an `array`; got a value of type'
+          + ' `int`.');
+      expect(() => evaluate(vat, '`${[1, hole], array: { sep: "," }}`'))
+        .toThrow('Template keyword `array` needs an `array` with no holes;'
+          + ' index 1 is a hole.');
+      expect(() => evaluate(vat,
+        '`${[1], array: { map: fn (i, x) => ?void, sep: "," }}`')).toThrow(
+        'Template keyword `array`\'s `map` must give a value; got `void` for'
+          + ' index 0.');
+      expect(() => evaluate(vat, '`${[1], array: 1}`')).toThrow(
+        'Keyword argument `array` must be a value of type `record`; got'
+          + ' `int`.');
+      expect(() => evaluate(vat, '`${[1], array: {}}`'))
+        .toThrow(`${must}It has no \`sep\`.`);
+      expect(() => evaluate(vat, '`${[1], array: { open: 1, sep: "," }}`'))
+        .toThrow(`${must}Its \`open\` must be a \`string\`; got \`int\`.`);
+      expect(() => evaluate(vat, '`${[1], array: { map: 1, sep: "," }}`'))
+        .toThrow(`${must}Its \`map\` must be a function; got a value of type`
+          + ' `int`.');
+      expect(() => evaluate(vat, '`${[1], array: { x: 1, sep: "," }}`'))
+        .toThrow(`${must}It has an unknown key, \`x\`.`);
+    });
+
     test('rejects text longer than a string may be, before making it', () => {
       const vat = newVat();
 
@@ -956,6 +1014,12 @@ describe('FabricIntrinsics', () => {
         expect(() => evaluate(vat, '`${"abc", minWidth: 11}`')).toThrow(
           'Text too long: more than 10 UTF-16 code units.');
         expect(() => evaluate(vat, '`abcdef${"ghijk"}`')).toThrow(
+          'Text too long: more than 10 UTF-16 code units.');
+        expect(() => evaluate(vat,
+          '`${["abcd", "efgh"], array: { sep: "...." }}`')).toThrow(
+          'Text too long: more than 10 UTF-16 code units.');
+        expect(() => evaluate(vat,
+          '`${["abcd", "efgh"], array: { close: "..", sep: "," }}`')).toThrow(
           'Text too long: more than 10 UTF-16 code units.');
       });
     });

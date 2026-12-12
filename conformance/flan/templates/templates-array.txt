@@ -1,0 +1,174 @@
+#
+# The keyword `array`: a hole renders an `array` element by element, each
+# as the hole renders a value (by its directive), joined by `sep`, with
+# `lastSep` between the last two of three or more, `pairSep` between two,
+# `open` and `close` around them, and `empty` for no elements; `map` gives
+# what is rendered in each element's place. The widths apply to the whole
+# rendering.
+#
+
+#
+# The separators, and their fallbacks: `pairSep` to `lastSep`, and both to
+# `sep`.
+#
+
+$ fvi --no-read --write-format=compact 'const s = { lastSep: ", or ", pairSep: " or ", sep: ", " }; [`${["a"], array: s}`, `${["a", "b"], array: s}`, `${["a", "b", "c"], array: s}`, `${["a", "b", "c", "d"], array: s}`]'
+["a","a or b","a, b, or c","a, b, c, or d"]
+--
+
+$ fvi --no-read --write-format=compact 'const s = { lastSep: " & ", sep: "+" }; [`${["a", "b"], array: s}`, `${["a", "b", "c"], array: s}`]'
+["a & b","a+b & c"]
+--
+
+$ fvi --no-read --write-format=compact 'const s = { sep: "/" }; [`${[], array: s}`, `${["a"], array: s}`, `${["a", "b"], array: s}`, `${["a", "b", "c"], array: s}`]'
+["","a","a/b","a/b/c"]
+--
+
+#
+# The delimiters, and `empty`, which is the whole rendering of an empty
+# array: by default, the delimiters together.
+#
+
+$ fvi --no-read --write-format=compact 'const s = { close: ":]", open: "[:", sep: ", " }; [`${[], array: s}`, `${[1], array: s}`, `${[1, 2], array: s}`]'
+["[::]","[:1:]","[:1, 2:]"]
+--
+
+$ fvi --no-read --write-format=compact 'const s = { close: ":]", empty: "none", open: "[:", sep: ", " }; [`${[], array: s}`, `${[1], array: s}`]'
+["none","[:1:]"]
+--
+
+#
+# Each element is rendered by the hole's directive, with its keywords: a
+# `string` as its content and anything else as `debug` without one, and as
+# the directive renders it with one.
+#
+
+$ fvi --no-read --write-format=compact '[`${["s", 1, @y, [2]], array: { sep: " " }}`, `$quote{["a", "b\"c"], array: { sep: " " }}`, `$fval1{["s", { a: 1 }], array: { sep: " " }}`]'
+["s 1 @y [2]","\"a\" \"b\\\"c\"","\"s\" {a:1}"]
+--
+
+$ fvi --no-read --write-format=compact '`$fval1{[[1, 2]], array: { sep: "|" }, layout: @indented}`'
+"[\n  1,\n  2\n]"
+--
+
+#
+# `map`: called with each element's index and the element; what it gives is
+# rendered in the element's place, by the directive.
+#
+
+$ fvi --no-read --write-format=compact '[`${[5, 6], array: { map: fn (i, x) => x * 10, sep: "," }}`, `$quote{[@a, @b], array: { map: fn (i, s) => `${i}:${s.string}`, sep: " " }}`]'
+["50,60","\"0:a\" \"1:b\""]
+--
+
+#
+# The widths apply to the whole rendering, delimiters included.
+#
+
+$ fvi --no-read --write-format=compact '[`${["a", "b"], array: { close: ")", open: "(", sep: "," }, minWidth: 7}|`, `${["abc", "def"], array: { close: ")", open: "(", sep: "," }, maxWidth: 5}|`]'
+["(a,b)  |","(abc,|"]
+--
+
+#
+# A hole which takes `void` renders as nothing where it gets none.
+#
+
+$ fvi --no-read --write-format=compact '`[${?{}[@k], array: { sep: "," }}]`'
+"[]"
+--
+
+#
+# Errors, located at the hole: a value which is not an `array`, or one with
+# a hole; a `map` which gives `void`, or fails; an element the directive
+# cannot render; and an `array` keyword which is not as it must be.
+#
+
+$ flan --eval '`${1, array: { sep: "," }}`'
+--
+stderr:
+program:1:2-26: Template keyword `array` needs an `array`; got a value of type `int`.
+--
+exit 1
+
+$ flan --eval '`${stdout, array: { sep: "," }}`'
+--
+stderr:
+program:1:2-31: Template keyword `array` needs an `array`; got an object of class `OutputStream`.
+--
+exit 1
+
+$ flan --eval '`${[1, hole, 3], array: { sep: "," }}`'
+--
+stderr:
+program:1:2-37: Template keyword `array` needs an `array` with no holes; index 1 is a hole.
+--
+exit 1
+
+$ flan --eval '`${[1, 2], array: { map: fn (i, x) => ?{}[@k], sep: "," }}`'
+--
+stderr:
+program:1:2-58: Template keyword `array`'s `map` must give a value; got `void` for index 0.
+--
+exit 1
+
+$ flan --eval '`${[1], array: { map: fn (x) => x, sep: "," }}`'
+--
+stderr:
+program:1:1-47: Function takes 1 argument; got 2.
+--
+exit 1
+
+$ flan --eval '`$quote{["a", 1], array: { sep: "," }}`'
+--
+stderr:
+program:1:2-38: Template directive `quote` needs a `string`; got a value of type `int`.
+--
+exit 1
+
+$ flan --eval '`${[1], array: 5}`'
+--
+stderr:
+program:1:2-17: Keyword argument `array` must be a value of type `record`; got `int`.
+--
+exit 1
+
+$ flan --eval '`${[1], array: {}}`'
+--
+stderr:
+program:1:2-18: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
+--
+exit 1
+
+$ flan --eval '`${[1], array: { sep: 1 }}`'
+--
+stderr:
+program:1:2-26: Keyword argument `array` must be a record of how to render an array: Its `sep` must be a `string`; got `int`.
+--
+exit 1
+
+$ flan --eval '`${[1], array: { empty: @none, sep: "," }}`'
+--
+stderr:
+program:1:2-42: Keyword argument `array` must be a record of how to render an array: Its `empty` must be a `string`; got `symbol`.
+--
+exit 1
+
+$ flan --eval '`${[1], array: { map: "f", sep: "," }}`'
+--
+stderr:
+program:1:2-38: Keyword argument `array` must be a record of how to render an array: Its `map` must be a function; got a value of type `string`.
+--
+exit 1
+
+$ flan --eval '`${[1], array: { join: ",", sep: "," }}`'
+--
+stderr:
+program:1:2-39: Keyword argument `array` must be a record of how to render an array: It has an unknown key, `join`.
+--
+exit 1
+
+$ flan --eval '`$nope{[1], array: { sep: "," }}`'
+--
+stderr:
+program:1:2-32: Unknown template directive: `nope`.
+--
+exit 1
