@@ -1,13 +1,13 @@
 Desugaring
 ==========
 
-Flan has a small **core**: the nodes of the [Flan AST](./ast.md). Every other
+Flan has a small **core**: the nodes of the [Flan AST](./ast/README.md). Every other
 form a program writes is defined by what it **desugars** to, a combination of
 core forms, and means what that combination means. This page collects those
 definitions in one place: for each form, the method it calls, or the core
 forms it is made of. The other pages of the manual say what each form does;
 this one says what each form is. The exact nodes each form parses to are on
-the AST page's [from text to nodes](./ast.md#from-text-to-nodes).
+the AST page's [from text to nodes](./ast/from-text.md).
 
 ## The core
 
@@ -125,7 +125,7 @@ not of an operand, named `infix`, one space, and the operator, with the two
 operands as its arguments. The object is written `intrinsics` here, though the
 call reaches it without looking up any variable, so what a program binds has
 no bearing on what an operator does (see
-[the intrinsics object](./ast.md#the-intrinsics-object) on the AST page).
+[the intrinsics object](./ast/intrinsics-object.md) on the AST page).
 
 | Form | Is the call | Which then |
 |:-----|:------------|:-----------|
@@ -172,16 +172,16 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
 * The presence test `a?` is `IsVoid(a)."op !"()`: a call of `op !` on what an
   `IsVoid` of the operand produces, an AST node which has no syntax of its own
   and produces `true` when its expression produces `void` (see
-  [`IsVoid`](./ast.md#isvoid)).
+  [`IsVoid`](./ast/is-void.md)).
 * A call with an optional argument, `f(?x)`, passes its positional
   arguments as one array, made as an array literal of the same items would
-  be (see [`Apply`](./ast.md#apply)). An optional element, `[?x]`, is a
+  be (see [`Apply`](./ast/apply.md)). An optional element, `[?x]`, is a
   spread of an array of its operand's value or of none; an optional entry,
   `{ k: ?x }`, is a `with` of its key and of its operand as an optional
   argument, which is `with` of the key alone where `x` produces `void`; and
   an indexed entry with an optional value, `[(i): ?x]`, is the same with
-  arrays' `with` (see [arrays](./ast.md#arrays) and
-  [records](./ast.md#records)).
+  arrays' `with` (see [arrays](./ast/from-text.md#arrays) and
+  [records](./ast/from-text.md#records)).
 * A marked result or statement (`=> ?x`, `?x`) is its operand itself: the mark
   only puts it in a position which accepts `void`. A marked escape
   (`return ?x`, `break ?x`, `break k ?x`) calls the breaker's `break` with
@@ -209,7 +209,7 @@ they build:
   `concat`, `with`, and `without` or records' `with`, `without`, and
   `overlay`, evaluated left to right: so `[1, (x), ...y]` is
   <code>&#91;1&#93;.append(x).concat(<i>y as an array</i>)</code>. The AST
-  page's [arrays](./ast.md#arrays) and [records](./ast.md#records) give the
+  page's [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records) give the
   whole rule.
 * A **spread**, in a literal or among a call's arguments, converts its
   operand as [`as`](./operators.md#spreads-and-as) does: an array literal's
@@ -265,11 +265,11 @@ the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
 Error(<i>pickle</i>)</code> makes, and the braced form, <code>throw {
 <i>problem</i>, <i>keyword arguments</i> }</code>, what <code>new
 Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
-[`Throw`](./ast.md#throw)).
+[`Throw`](./ast/throw.md)).
 
 ## Classes
 
-* A [class statement](./classes.md) is a [`Class`](./ast.md#class) node,
+* A [class statement](./classes.md) is a [`Class`](./ast/class.md) node,
   among its block's function statements, and `this` is a reference to the
   variable `this`. A [class expression](./classes.md#class-expressions) is
   a `Class` node where it stands, with no `name` for an anonymous class.
@@ -323,7 +323,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   object's code, to the class), as is `C.x` or `C.m(...)` on the class's
   name inside its body. Where the class object has no such method, the
   call is resolved, from the class's body, to its private state instead:
-  `class.x` is a [`StaticRef`](./ast.md#staticref) of the static variable
+  `class.x` is a [`StaticRef`](./ast/static-ref.md) of the static variable
   or static helper function `x`, and `class.m(...)` the call of `op ()` on a
   `StaticRef` of the static helper function `m`. The parser resolves these
   once the class's body is complete (a getter which wins may come later in
@@ -331,10 +331,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 * A class with no `extends` is one with `extends Object`: its
   superclass is the reference `Object`, found as any name is.
 * In a class's code, `super(args)` is a node of its own, a
-  [`SuperConstruct`](./ast.md#superconstruct), which runs the superclass's
+  [`SuperConstruct`](./ast/super-construct.md), which runs the superclass's
   construction on the object being made, rather than making a new one, with
   its arguments passed as a call's are. `super.x` and `super.m(...)` are the
-  getter call and method call on a [`Super`](./ast.md#super), which call
+  getter call and method call on a [`Super`](./ast/super.md), which call
   the superclass's method with `this` unchanged.
 * Every class has a constructor, which calls `super(...)` exactly once on
   every path. A `constructor` which calls no `super(...)` has `super()`
@@ -376,7 +376,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   runs against a value, that value (`fvi`'s `it`), and in which each
   expression statement _expr_ is a call of the emit function with the
   optional argument <code>?<i>expr</i></code>. The [AST
-  page](./ast.md#from-text-to-nodes) gives the shape.
+  page](./ast/from-text.md) gives the shape.
 * A program a [vat](../runtime/vats.md) is made of is one whose body is
   the vat's **init function**, which `vat.init(...)` calls with the grant
   (or with nothing), and which gives the vat's **face**:

@@ -29,7 +29,7 @@ Contents:
   and how it extends FVAL1.
   * [Errors](./flan/errors.md): every syntax error and runtime error, of
     the formats and Flan alike, and the exact text of each.
-  * [Flan AST types](./flan/ast.md): what parsing a program produces, as
+  * [Flan AST types](./flan/ast/README.md): what parsing a program produces, as
     values of the data model.
   * [Code style](./flan/style.md): how to lay out and name Flan code.
 * [Runtime library](./runtime/README.md): what an evaluating context provides

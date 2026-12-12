@@ -517,10 +517,10 @@ Each of these is located at the start of the offending token.
 
 ## Flan AST errors
 
-A program may be given not as text but as its [AST](./ast.md), a value
-(see [ASTs from data](./ast.md#asts-from-data)), as `flan` takes a file of
+A program may be given not as text but as its [AST](./ast/README.md), a value
+(see [ASTs from data](./ast/from-data.md)), as `flan` takes a file of
 FVAL1 text which begins `fval1:`. Before it runs, the value is checked
-against the [Flan AST types](./ast.md#types), node by node, depth first, each
+against the [Flan AST types](./ast/README.md#types), node by node, depth first, each
 node's fields in the order its type lists them, and the first problem found
 is an **AST error**. Its message begins with where in the tree the problem
 is: ``At `<path>`: ``, the path being the fields and array indexes from the
@@ -598,7 +598,7 @@ keyword:
   value is, or holds at any depth, an `object` or an `iota`, which have
   identity and so are never data written as itself; located at that value.
 * A stated result which goes nowhere (see
-  [ASTs from data](./ast.md#asts-from-data)), with the message the syntax
+  [ASTs from data](./ast/from-data.md)), with the message the syntax
   error for the same program's text has (``Cannot use a `=>` statement in
   an `if` whose value is not used.`` and the rest, in
   [blocks](./blocks.md#errors)); located at the `Block`'s `result`, or at
@@ -722,11 +722,11 @@ on one line, and
 for one which crosses lines, where _endLine_ and _endColumn_ are those of the
 part's last character; a part of one character is given as its start alone,
 <code><i>path</i>:<i>line</i>:<i>column</i></code>. Where a host has only the
-[span](./ast.md#spans) of the program's AST and not the source, the location is
+[span](./ast/README.md#spans) of the program's AST and not the source, the location is
 <code><i>path</i>@<i>start</i>+<i>length</i></code>: the span's start, as a
 count of code points from the start of the source, and its length in code points
 (`+1` for a part of one character), with the path the span gives or
-[inherits](./ast.md#spans). As much of that as the span has is given: with no
+[inherits](./ast/README.md#spans). As much of that as the span has is given: with no
 path to give, nor any inherited, the location begins `@`; with no length (or a
 length of `0`), it is the start alone
 (<code><i>path</i>:<i>line</i>:<i>column</i></code>, or
@@ -735,7 +735,7 @@ span at all (an AST built without them), the message is _message_ alone.
 
 The location is the extent of the innermost part of the program being
 evaluated when the error arose, among those with a span (see
-[Flan AST types](./ast.md#spans)): the call that failed, a getter call,
+[Flan AST types](./ast/README.md#spans)): the call that failed, a getter call,
 method call, bracket form, or call, which spans all of its text, its target
 included (so `it[0].length` is located at all of `it[0].length`, and a failure
 of its `it[0]` at `it[0]` alone); for an operator, the whole of
@@ -747,9 +747,9 @@ it, from its first operand, or for a
 any parentheses, or at the spread's operand among whose elements it
 is: so an array or record literal's computed key, spread, or hole count of
 the wrong type is located there, since the literal desugars to method
-calls; see [arrays](./ast.md#arrays) and [records](./ast.md#records)); a variable with no binding; or the expression of a `const` declaration
+calls; see [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records)); a variable with no binding; or the expression of a `const` declaration
 which produces `void`. The parts of an
-[array literal](./ast.md#arrays) are arguments of the calls it desugars to,
+[array literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
 so an element, a spread's operand, or a hole count which an array rejects is
 located at itself. A part of a
 program with no span of its own is located by the nearest part around it
@@ -816,12 +816,12 @@ program it is given is an error of that call, which the making program can
 catch, with the import's (or the reference's) span in the given program as
 `span`.
 
-An AST made otherwise than by parsing (see [Flan AST types](./ast.md)) may
+An AST made otherwise than by parsing (see [Flan AST types](./ast/README.md)) may
 hold an assignment the parser would reject, which fails when it is
 evaluated:
 
 * ``Cannot assign to `<reference>`: it is not a `let` variable.`` -- A
-  [`VarSet`](./ast.md#varset) whose name is bound to a value (or to `void`)
+  [`VarSet`](./ast/var-set.md) whose name is bound to a value (or to `void`)
   rather than to a [`let`](./declarations.md#let-declarations-and-assignments)'s
   variable, or not bound at all. _reference_ is as for an unbound
   variable. An optional `VarSet` whose expression produces `void`, assigned
@@ -1072,7 +1072,7 @@ Problem: `core.problem.ArgsHaveHole@1 { index :: Int }`.
 * `Arguments must not have holes; index <index> is a hole.`
 
 The arguments of a call with an argument spread, made into one array (see [Flan
-AST types](./ast.md#apply)), where that array has a hole, which no argument can
+AST types](./ast/apply.md)), where that array has a hole, which no argument can
 be. _index_ is that of the array's first hole among all the arguments, in plain
 decimal: so `it.f(...[1, hole * 3])` reports `Arguments must not have holes;
 index 1 is a hole.`, located at the arguments (here the spread's operand, `[1,
@@ -1629,7 +1629,7 @@ Problem: `core.problem.NotAVariable@1 { reference :: String }`.
 
 * ``Cannot assign to `<reference>`: it is not a `let` variable.``
 
-A [`VarSet`](./ast.md#varset) whose name is bound to a value (or to `void`)
+A [`VarSet`](./ast/var-set.md) whose name is bound to a value (or to `void`)
 rather than to a [`let`](./declarations.md#let-declarations-and-assignments)'s
 variable, or not bound at all. _reference_ is as for an unbound variable. An
 optional `VarSet` whose expression produces `void`, assigned to a variable not
@@ -2286,8 +2286,8 @@ with an argument spread); ``the value of a `const` ``, ``the value of a `let`
 a comparison operator, a pickle's tag and payload, an array literal's elements,
 spreads' operands, and hole counts, and a record literal's computed keys and
 values and spreads' operands are method arguments: see
-[`intrinsics`](../runtime/intrinsics.md), [arrays](./ast.md#arrays), and
-[records](./ast.md#records).)
+[`intrinsics`](../runtime/intrinsics.md), [arrays](./ast/from-text.md#arrays),
+and [records](./ast/from-text.md#records).)
 
 #### WidthUnknown
 
@@ -2388,7 +2388,7 @@ a phrase the message reads as is (what an argument must be, say), and a
 reference as a program writes it, are a `string`; a list of names is an
 `array` of `symbol`s; a yes or no is a `boolean`; and where in a program's
 text something is, a span, is a `record` of the shape of an [AST
-node's span](./ast.md#spans), `{ path?, start?, length? }`, as a stack
+node's span](./ast/README.md#spans), `{ path?, start?, length? }`, as a stack
 frame's `span` is (written `Record`). A field written with a
 `?` (`name?`) may be absent. A name is the bare name: a method's or a getter's
 name which is not an identifier is `@"get length"`, say, where its message

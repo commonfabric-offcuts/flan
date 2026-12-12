@@ -5,7 +5,7 @@ A **doc comment** documents what it is attached to: a file, a file-level
 declaration, or a function's parameter. Unlike a comment, it is part of the
 syntax: where one may stand, and what it documents, are checked when the
 program is parsed, and its text can be kept in the program's
-[AST](./ast.md) (below).
+[AST](./ast/README.md) (below).
 
 ```
 ---
@@ -74,9 +74,9 @@ fn add(
 A doc comment's text is not part of the program's meaning, and is left out
 of its AST unless the parse is asked to keep it (the `docs` option of the
 library's parse, and [`flan --debug-ast=docs`](../flan-cmd/README.md)):
-then it is the `doc` of the [`Program`](./ast.md#program) (the file's), of
-the [`VarDef`](./ast.md#vardef) or [`Function`](./ast.md#function) a
-declaration or function statement is, of the [`Class`](./ast.md#class) a
+then it is the `doc` of the [`Program`](./ast/program.md) (the file's), of
+the [`VarDef`](./ast/var-def.md) or [`Function`](./ast/function.md) a
+declaration or function statement is, of the [`Class`](./ast/class.md) a
 class statement is, of a class's instance or static variable's record or its
 method's, static method's, helper function's, or static helper function's
 `Function`, and of the parameter's record.
