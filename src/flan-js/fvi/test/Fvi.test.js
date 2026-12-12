@@ -162,6 +162,16 @@ describe('variables', () => {
     });
   });
 
+  test('reports a failure of the engine after its source, with status 1', () => {
+    const result =
+      run(['--read-value=1', '--read-value=2', 'it == 2 ? (fn f(n) => f(n + 1))(0) : it']);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('1\n');
+    expect(result.stderr)
+      .toBe('--read-value #2: The engine failed: the stack overflowed.\n');
+  });
+
   test('reports a result which is not data as the output format does', () => {
     expect(run(['--no-read', 'iota()'])).toStrictEqual({
       status: 1,
@@ -250,6 +260,14 @@ describe('--no-read', () => {
 
       expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '' });
     }
+  });
+
+  test('reports a failure of the engine as its message, with status 1', () => {
+    const result = run(['--no-read', '1; (fn f(n) => f(n + 1))(0); 2']);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('1\n');
+    expect(result.stderr).toBe('The engine failed: the stack overflowed.\n');
   });
 
   test('reports a runtime error with no source name', () => {

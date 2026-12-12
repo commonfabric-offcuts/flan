@@ -120,3 +120,65 @@ describe('FlanRuntimeError', () => {
     expect(caught.message).toBe('p@0+8: Cannot index a value of type `int`.');
   });
 });
+
+describe('the engine\'s failure', () => {
+  /**
+   * Gets the error a stack overflow raises on this engine.
+   *
+   * @returns {*} The error.
+   */
+  const overflow = () => {
+    const recur = (n) => recur(n + 1) + 1;
+
+    try {
+      recur(0);
+    } catch (e) {
+      return e;
+    }
+
+    throw new Error('The stack did not overflow.');
+  };
+
+  /**
+   * Makes an error of a given name, as an engine raises one.
+   *
+   * @param {string} name The name.
+   * @param {string} message The message.
+   * @returns {Error} The error.
+   */
+  const engineError = (name, message) => {
+    const result = new Error(message);
+
+    result.name = name;
+    return result;
+  };
+
+  test('is the kind `stackOverflow` for a stack overflow, with no text of the engine\'s', () => {
+    const error = FlanRuntimeError.engineFailure(overflow());
+
+    expect(error.problem).toEqual(
+      { name: 'EngineFailure', facts: { kind: 'stackOverflow' } });
+    expect(error.message).toBe('The engine failed: the stack overflowed.');
+  });
+
+  test.each([
+    ['RangeError', 'Maximum call stack size exceeded'],
+    ['RangeError', 'Maximum call stack size exceeded.'],
+    ['InternalError', 'too much recursion']
+  ])('takes %s `%s` for a stack overflow', (name, message) => {
+    expect(FlanRuntimeError.engineFailure(engineError(name, message))
+      .problem?.facts.kind).toBe('stackOverflow');
+  });
+
+  test('is the kind `other` for any other failure, with the engine\'s text', () => {
+    const error = FlanRuntimeError.engineFailure(
+      engineError('RangeError', 'Invalid array length'));
+
+    expect(error.problem?.facts).toEqual(
+      { kind: 'other', message: 'RangeError: Invalid array length' });
+    expect(error.message)
+      .toBe('The engine failed: RangeError: Invalid array length.');
+    expect(FlanRuntimeError.engineFailure('oops').message)
+      .toBe('The engine failed: oops.');
+  });
+});

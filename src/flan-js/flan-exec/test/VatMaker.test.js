@@ -162,6 +162,18 @@ describe('VatMaker', () => {
     expect(cause.stack.length).toBe(0);
   });
 
+  test('gives a host an engine\'s failure as `EngineFailure`', () => {
+    const handle = VatMaker.STANDARD.make(
+      FlanParser.parseProgram('fn main() => (fn f(n) => f(n + 1))(0)'), null,
+      new IotaFactory(), true);
+
+    handle.initFromHost([], null);
+    expect(problemOf(() => handle.runFromHost([], null)))
+      .toBe('EngineFailure');
+    expect(handle.endReasonElseNull()?.tag.string)
+      .toBe('core.problem.EngineFailure@1');
+  });
+
   test('ends the vat on its `exit`, and not the making one', () => {
     const exit = FabricBreaker.makeExit(new FabricIota(-15n, 'exit'));
     const { handle } = make(

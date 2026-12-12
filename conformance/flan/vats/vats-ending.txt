@@ -70,7 +70,7 @@ $ flan --eval "$(cat reasons.flan)"
     max: 524288
   },
   #core.problem.EngineFailure@1 {
-    message: "RangeError: Maximum call stack size exceeded"
+    kind: @stackOverflow
   }
 ]
 --

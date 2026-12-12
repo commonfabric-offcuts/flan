@@ -205,6 +205,16 @@ $ flan --eval 'it'
 program:1:1-2: Unbound variable: `it`.
 ```
 
+A failure of the engine in running the program, such as running out of
+stack, has no location, and is reported as its message alone, as `fvi`
+reports one with `--no-read` (the problem
+[`EngineFailure`](../flan/errors.md#enginefailure)):
+
+```
+$ flan --eval '(fn f(n) => f(n + 1))(0)'
+The engine failed: the stack overflowed.
+```
+
 Input which `fval1.read(stdin)` cannot read is a syntax error located in the
 input, as `fvi` locates one, `stdin` and the line and column in stdin as a
 whole, whatever the program read before it:

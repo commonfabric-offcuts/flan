@@ -528,8 +528,18 @@ export class ProblemCatalog {
 
       // An error the engine raised, not the language: what ends the vat it
       // arose in, as seen by the vat that called it.
-      ['EngineFailure', 'message:string',
-        (f) => `The engine failed: ${f.message}.`],
+      // `kind` is `stackOverflow`, which says no more, or `other`, with the
+      // engine's own `message`.
+      ['EngineFailure', 'kind:symbol message?:string',
+        (f) => {
+          if (f.kind === 'stackOverflow') {
+            return 'The engine failed: the stack overflowed.';
+          }
+
+          return (f.message === null)
+            ? 'The engine failed.'
+            : `The engine failed: ${f.message}.`;
+        }],
 
       // A vat's program calling `exit`: what ends that vat, as seen by the
       // vat that called it.

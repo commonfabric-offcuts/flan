@@ -1,0 +1,29 @@
+#
+# A failure of the engine in evaluating the program, such as running out of
+# stack, is a value error, reported as the problem `EngineFailure`'s message,
+# with no location: after the input's source, or alone with `--no-read`. For
+# a stack overflow, the message is the same on every engine. The results
+# before it stay written.
+#
+
+$ fvi --read-value=1 '(fn f(n) => f(n + 1))(0)'
+--
+stderr:
+--read-value #1: The engine failed: the stack overflowed.
+--
+exit 1
+
+$ fvi --no-read '(fn f(n) => f(n + 1))(0)'
+--
+stderr:
+The engine failed: the stack overflowed.
+--
+exit 1
+
+$ printf '1 2 3' | fvi 'it == 2 ? (fn f(n) => f(n + 1))(0) : it'
+1
+--
+stderr:
+stdin: The engine failed: the stack overflowed.
+--
+exit 1

@@ -10,6 +10,9 @@ import {
 } from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
+/**
+ * @typedef {import('@this/flan').PreparedExpression} PreparedExpression
+ */
 /** @typedef {import('@this/flan').PrintTextStyle} PrintTextStyle */
 /** @typedef {import('@this/flan').Program} Program */
 
@@ -132,6 +135,28 @@ failed as it ran; 2 for a usage error.`;
   static #fail(io, message) {
     io.write(2, `${message}\n`);
     throw new Exit(1);
+  }
+
+  /**
+   * Evaluates the program. A failure of the engine (an error which is no
+   * `FlanError` and no `exit`, such as a stack overflow's `RangeError`) is
+   * thrown as the runtime error it is in the language, the problem
+   * `EngineFailure`, as a vat's controller sees it.
+   *
+   * @param {PreparedExpression} prepared The program, prepared.
+   * @param {Vat} vat The vat it runs in.
+   * @returns {?BaseFabricValue} Its value, or `null` for none.
+   */
+  static #evaluate(prepared, vat) {
+    try {
+      return prepared.evaluateElseNull(vat.globalEnvironment);
+    } catch (e) {
+      if ((e instanceof FlanError) || (vat.exitStatusOf(e) !== null)) {
+        throw e;
+      }
+
+      throw FlanRuntimeError.engineFailure(e);
+    }
   }
 
   /**
@@ -374,8 +399,6 @@ failed as it ran; 2 for a usage error.`;
         : `${location}: ${unbound.message}`);
     }
 
-    const env = vat.globalEnvironment;
-
     // The program is translated with the vat's intrinsics and import sources;
     // an import of a source or a name which is not there is located in the
     // program, as an unbound variable is.
@@ -403,7 +426,7 @@ failed as it ran; 2 for a usage error.`;
     const fileSystem = vat.capabilityElseNull('fileSystem');
 
     try {
-      const value = prepared.evaluateElseNull(env);
+      const value = FlanRunner.#evaluate(prepared, vat);
 
       if (evaluate && (value !== null)) {
         stdout.printValue(value, FlanRunner.#RESULT_FORMAT);
