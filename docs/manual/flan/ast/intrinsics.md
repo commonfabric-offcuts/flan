@@ -10,4 +10,4 @@ the [intrinsics object](../../runtime/intrinsics.md), the target of the calls
 the comparison, arithmetic, bitwise, coercion, and instance-test operators,
 templates, spreads, messages, and the pickle, array, and record literals with
 an expression in them parse to. See
-[below](./intrinsics-object.md).
+[the intrinsics object](./intrinsics-object.md).

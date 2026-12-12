@@ -43,7 +43,7 @@ as an item, the spread of an array of the operand's value, or of no
 elements, which is a `Block` that binds the operand's value with an
 optional [`VarDef`](./var-def.md) of the name `opt value` (or, if the text
 writes that name as `#ident("opt value")`, `opt value 2`, and so on, as for
-the names below) and produces, by an `If` on an `IsVoid` of it, an
+the names made up in [from text to nodes](./from-text.md)) and produces, by an `If` on an `IsVoid` of it, an
 empty array or an array of it. So `f(a, ?b)` is `f` with `args`
 `intrinsics.array(a).concat(Block { statements: [VarDef { name:
 @"opt value", expr: b, opt: true }], result: If { test: IsVoid {
