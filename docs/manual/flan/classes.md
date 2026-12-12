@@ -582,16 +582,16 @@ on that class's own copies of the static variables. When it runs, and what it ma
 ```
 $ flan --eval 'class Counter {
   static const START = 10
-  static const steps
-  static const last
+  static const STEPS
+  static const LAST
 
   static {
     const s = [1, 2, 3]
-    steps = s
-    last = START + s[2]
+    STEPS = s
+    LAST = START + s[2]
   }
 
-  static public summary() => [START, steps, last]
+  static public summary() => [START, STEPS, LAST]
 }
 => Counter.summary()'
 [
@@ -733,6 +733,10 @@ const t = new Temperature(50)
   ]
 ]
 ```
+
+(The static variable `scale` departs from the [style
+guide](./style.md#names)'s `UPPER_SNAKE_CASE` for a class's constants, since
+its sharing the getter's name is what the example shows.)
 
 A class-side reference is lexical, where `this.class` is not: `class.of()`
 calls the `of` of the class whose body the call is written in, and
@@ -1041,7 +1045,7 @@ class whose text has none (see [desugaring](./desugaring.md#classes)). Its
 static initialization is one function in it, its
 `staticConstructor`, in which each static variable's initializer is an
 assignment of the variable and each static block a block, in the order of the
-class's text; so `static const k = 1` and `static const k` with `static { k = 1
+class's text; so `static const K = 1` and `static const K` with `static { K = 1
 }` make the same node. Every class's node has one too, empty if there is
 nothing to run. An AST read as data (with the `flanCode` format's [AST
 reading](./ast.md#asts-from-data)) is checked for the rules above as a program's

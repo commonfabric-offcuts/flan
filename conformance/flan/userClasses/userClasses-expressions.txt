@@ -58,9 +58,9 @@ $ flan mixin.flan
 
 names.flan:
 const C = class {
-  static const k = 3
+  static const K = 3
 
-  static public viaName() => #ident("(anonymous)").k
+  static public viaName() => #ident("(anonymous)").K
   public same() => #ident("(anonymous)") == this.class
 }
 
