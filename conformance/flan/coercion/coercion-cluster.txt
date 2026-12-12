@@ -5,6 +5,10 @@
 # `instanceof` does not chain, with another `instanceof` or another
 # comparison, and stands as an operand of `&&` and `||`.
 #
+# Style departure: an `instanceof` or a comparison beside `&&` or `||` is
+# parenthesized only where a case needs it, since precedence is what this
+# file shows.
+#
 
 #
 # `as` chains, from the left.
