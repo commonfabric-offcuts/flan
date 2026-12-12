@@ -75,7 +75,8 @@ The program runs once, binding only what it
 [grants](../runtime/imports.md#the-grant) it, which it uses by name (the
 [global environment](../runtime/README.md#the-global-environment) binds
 nothing, and there is no `it`): the vat's capabilities (its streams,
-`fileSystem`, `terminal`, and `vats`) and the run's
+`fileSystem`, `terminal`, `vats`, and
+[`debugState`](../runtime/debug-state.md)) and the run's
 [`args`, `argv`, and `env`](../runtime/args.md):
 
 * `args` is the arguments after the program, each a `string`.
@@ -88,12 +89,11 @@ discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see
 [streams](../runtime/streams.md)) is its output; a program run from a file
 prints nothing more. With `--eval`, the program's value, if it has one, is
-printed to `stdout` as the program's own <code>debug.write(stdout,
-<i>value</i>)</code> (`debug` from `core:dataFormats`) would print it with no
-options, but for an object of a [class the program
-defines](../flan/classes.md#output-forms), which is printed with its instance
-variables (`#object(P) { x: 1 }`), as `flan`'s own rendering, tooling's: the
-value of the one expression, or of the block's `=>` statement. A block with no
+printed to `stdout` as the program's own <code>debugState.write(stdout,
+<i>value</i>)</code> would print it with no options (see
+[`debugState`](../runtime/debug-state.md)): an object of a [class the program
+defines](../flan/classes.md#output-forms) is printed with its instance
+variables (`#object(P) { x: 1 }`). It is the value of the one expression, or of the block's `=>` statement. A block with no
 `=>` statement, or whose result produces `void`, prints nothing, so `--eval 'a;
 b'` prints nothing where `--eval 'a; => b'` prints `b`'s value. Whether the
 program's value may be `void` is for the program to say: a result or expression

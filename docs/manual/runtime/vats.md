@@ -184,7 +184,8 @@ v.end()
 A vat is granted what its `init` is given, from what the making program
 holds, which crosses into the new vat as values cross between vats
 ([below](#what-crosses)): data as it is, a built-in capability (a stream,
-the terminal, `fileSystem`, `vats`) made again in the new vat, and any
+the terminal, `fileSystem`, `vats`, `debugState`) made again in the new
+vat, and any
 other object as a forwarder. A `fileSystem` made again opens files with
 the same host facility, the streams it opens being the new vat's objects;
 and a `vats` made again makes vats, the new vat's children. No grant is
