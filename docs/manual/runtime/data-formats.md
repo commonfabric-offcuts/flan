@@ -209,7 +209,7 @@ while (true) {
 <code>flanCode.read(<i>stream</i>)</code> reads the whole rest of the input as
 the text of a Flan program, a block without its braces as a
 [`flan` program file](../flan-cmd/README.md) is, and produces its
-[AST](../flan/ast.md): the `Program` node the text parses to (its
+[AST](../flan/ast/README.md): the `Program` node the text parses to (its
 imports, and its body, a `Block`), as a value, with the spans of its nodes
 counted from where the read starts and its own span's `path` the stream's
 name, which the nodes inside it inherit. The input is then at its end. It takes no
