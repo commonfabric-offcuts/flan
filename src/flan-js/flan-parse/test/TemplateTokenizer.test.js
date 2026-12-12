@@ -101,10 +101,36 @@ describe('TemplateTokenizer', () => {
 
   describe('readPiece()', () => {
     test('reads a single-line template\'s raw text', () => {
-      expect(readWhole('`a\\nb "c" \'d\' $5 $ x$`rest'))
+      expect(readWhole('`a\\nb "c" \'d\' $5 $ x$$`rest'))
         .toStrictEqual({ text: 'a\\nb "c" \'d\' $5 $ x$', rest: 'rest' });
       expect(readWhole('`$$`')).toStrictEqual({ text: '$', rest: '' });
       expect(readWhole('``x')).toStrictEqual({ text: '', rest: 'x' });
+    });
+
+    test('takes `` $` `` as a backtick', () => {
+      expect(readWhole('`$`a$``x'))
+        .toStrictEqual({ text: '`a`', rest: 'x' });
+      expect(() => readWhole('`a$`')).toThrow('Unterminated template.');
+    });
+
+    test('keeps each backslash escape as it is, once it is checked', () => {
+      expect(readWhole('`\\\\ \\" \\n\\t\\r\\e \\u{41} \\u{41, 42}`').text)
+        .toBe('\\\\ \\" \\n\\t\\r\\e \\u{41} \\u{41, 42}');
+    });
+
+    test.each`
+      text              | message
+      ${'`a\\q`'}       | ${'1:3: Invalid escape: `\\q`.'}
+      ${'`a\\${x}`'}    | ${'1:3: Invalid escape: `\\$`.'}
+      ${'`a\\`'}        | ${'1:3: Invalid escape: `\\``.'}
+      ${'`\\u41`'}      | ${'1:2: Expected `{` after `\\u`.'}
+      ${'`\\u{}`'}      | ${'1:2: Invalid `\\u{...}` escape.'}
+      ${'`\\u{4 1}`'}   | ${'1:2: Invalid `\\u{...}` escape.'}
+      ${'`\\u{110000}`'} | ${'1:2: Code point out of range: `\\u{110000}`.'}
+      ${'`a\\'}         | ${'Unterminated template.'}
+      ${'`a\\\nb`'}     | ${'Unterminated template.'}
+    `('rejects $text, at its backslash', ({ text, message }) => {
+      expect(() => readWhole(text)).toThrow(message);
     });
 
     test('stops at a hole, just past its `{`', () => {
@@ -125,6 +151,11 @@ describe('TemplateTokenizer', () => {
         .toStrictEqual({ text: '', name: null, start: 6, after: 'x' });
       expect(readToHole('```$$\n${x} $$q{x}'))
         .toStrictEqual({ text: '${x} ', name: 'q', start: 11, after: 'x' });
+    });
+
+    test('with a declared marker, takes its last `$` and a backtick as one', () => {
+      expect(readWhole('```$$\n  $` $$` $$$`\n  -```').text)
+        .toBe('$` ` $`');
     });
 
     test('rejects a single-line template which ends before its close', () => {
@@ -178,6 +209,20 @@ describe('TemplateTokenizer', () => {
     test('rejects a `-` with no lines', () => {
       expect(() => readWhole('```\n  -```'))
         .toThrow(/Cannot use `-` to end a multi-line template with no lines/);
+    });
+
+    test('takes a backslash at a line\'s end as it is', () => {
+      expect(readWhole('```\n  a \\\n  b\n  ```').text).toBe('a \\\nb\n');
+      expect(readWhole('```\n  a\\\\\n  -```').text).toBe('a\\\\');
+    });
+
+    test('takes `` $` `` as a backtick which begins no run', () => {
+      expect(readWhole('```\n  $```x\n  ```').text).toBe('```x\n');
+    });
+
+    test('rejects a `-` after a last line which ends with a backslash', () => {
+      expect(() => readWhole('```\n  a\\\n  -```')).toThrow(
+        /3:3: Cannot use `-` to end a multi-line template whose last line ends/);
     });
 
     test('rejects text which ends before the closing line', () => {

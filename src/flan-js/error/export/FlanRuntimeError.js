@@ -533,6 +533,20 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A template's literal piece whose backslash escapes do not cook, as a
+   * string's would not parse (in an AST made otherwise than by parsing).
+   *
+   * @param {string} why What is wrong, as a sentence.
+   * @param {number} piece The piece's index.
+   * @returns {FlanRuntimeError} The error, about the pieces, the first
+   *   argument of `interpolate`.
+   */
+  static templateEscape(why, piece) {
+    return FlanRuntimeError.ofProblem('TemplateEscapeNotWellFormed',
+      { piece, why }, { method: FlanRuntimeError.#INTERPOLATE, index: 1 });
+  }
+
+  /**
    * A template hole with a keyword argument its directive (or, with none,
    * the default rendering) does not take.
    *

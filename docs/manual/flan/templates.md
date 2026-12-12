@@ -4,13 +4,17 @@ Templates
 A **template** is a string with **holes** in it, each holding an
 expression whose value is rendered as text there. A template is written in
 backticks, `` `n is ${n}` ``, and is an expression whose value is a
-`string`. Its text is **raw**: there are no backslash escapes, and a `\` or
-a `"` stands for itself. The one special character is `$`, which begins a
-hole.
+`string`. To the syntax, its text is **raw**: the one special character is
+`$`, which begins a hole, or escapes a `$` or a backtick (see
+[escaping](#escaping)), and a `\` and a `"` stand for themselves. The
+standard interpolator, which makes a template's value (see
+[desugaring](./desugaring.md#templates)), then **cooks** the text between
+the holes by a string's backslash escapes, so that `\n` in a template is a
+newline, as in a string.
 
 A **single-line template** is between single backticks, on one line, and
-cannot hold a backtick (which would close it) or a line break. Two
-backticks alone are the empty template. A **multi-line template** opens
+holds a backtick only as `` $` `` (a backtick alone would close it), and no
+line break. Two backticks alone are the empty template. A **multi-line template** opens
 with a run of three or more backticks, which ends its line, and its lines
 are laid out as a
 [multi-line string](../data-model/string.md#multi-line-strings)'s are: they
@@ -22,12 +26,15 @@ tabs being an empty line); each content line stands for its text and a
 newline, however its line break is written; and a `-` before the closing
 run takes the last line's newline off. A line which begins with a shorter
 run of backticks is content, and one which begins with a longer run is a
-syntax error. Unlike a multi-line string's, a template's line has no
-escape: a `\` at the end of a line is content.
+syntax error; `` $` `` is a backtick which begins no run, as `\"` is a quote
+which begins none in a multi-line string. As in a multi-line string, a `\`
+at the end of a line takes off its newline, so that the next line
+continues it; a `-` before the closing run, after a last line which ends
+so, is a syntax error, there being no newline to take off.
 
 ```
-$ fvi --no-read --write-format=compact 'const n = 5; `n is ${n}, raw is \n and "this"`'
-"n is 5, raw is \\n and \"this\""
+$ fvi --no-read --write-format=compact 'const n = 5; `n is ${n},\tand "this" is $`code$``'
+"n is 5,\tand \"this\" is `code`"
 ```
 
 ````
@@ -83,19 +90,19 @@ const greeting = ```
   nothing
   where `x` produces `void`, before its widths apply. As for an optional
   argument, the `?` takes one `operand`.
-* **Escaping.** A `$` begins a hole only directly before a `{`, or before
-  an identifier and then a `{` (a directive's hole). `$$` is a literal `$`,
-  and any other `$` is literal too: `` `$5` `` is `"$5"`, and `` `$${x}` ``
-  is `"${x}"`.
+* **Escaping.** `$` escapes a `$` (`$$`) and a backtick (`` $` ``), and
+  the standard interpolator cooks a string's backslash escapes; see
+  [escaping](#escaping).
 * **Declared hole marker.** For text with many `$` in it, a multi-line
   template may declare its own hole marker: a run of two or more `$`
   directly after the opening backticks, on the opener line, ` ```$$ `.
   With a marker of N `$`, the last N `$` of a run of them, directly before
-  a `{` (or before an identifier and then a `{`), begin a hole, and any
-  before them are literal; every other `$` is literal, and `$$` is not
-  special. So in a template opened with ` ```$$ `, `$${x}` is a hole,
-  `$$${x}` is a `$` and then a hole, and `${x}`, `$5`, and `$$` are
-  literal. A marker of one `$` is a syntax error (it is the default
+  a `{` (or before an identifier and then a `{`), begin a hole, and
+  directly before a backtick, are with it a literal backtick; any before
+  them are literal, every other `$` is literal, and `$$` is not special.
+  So in a template opened with ` ```$$ `, `$${x}` is a hole, `$$${x}` is
+  a `$` and then a hole, ``$$` `` is a backtick, and `${x}`, `$5`, and `$$`
+  are literal. A marker of one `$` is a syntax error (it is the default
   already). A template in a hole has its own marker, or the default.
   A single-line template has no opener line, and so no declared marker.
 * **Where.** A template is an `operand`, like a literal, and is taken
@@ -141,6 +148,39 @@ const price = ```$$
   -```
 ````
 
+## Escaping
+
+`$` is the syntax's escape character. A `$` begins a hole only directly
+before a `{`, or before an identifier and then a `{` (a directive's hole).
+`$$` is a literal `$`, and `` $` `` a literal backtick; any other `$` is
+literal too: `` `$5` `` is `"$5"`, and `` `$${x}` `` is `"${x}"`. A `$`
+directly before the closing backtick escapes it, so a template which ends
+with a `$` ends with `$$`: `` `a$$` `` is `"a$"`. (A template with a
+[declared hole marker](#templates) escapes a backtick with its marker.)
+
+Then the standard interpolator cooks the text between the holes by a
+[string](../data-model/string.md#single-line-strings)'s backslash escapes,
+`\\`, `\"`, `\n`, `\t`, `\r`, `\e`, and `\u{...}`, with their meanings, and,
+in a multi-line template, a `\` at a line's end (see above). Any other
+character after a `\` is a syntax error, as in a string, a `$` and a
+backtick included (`` `\${x}` `` is one, and so is `` `\` ``): a backslash
+escapes nothing the syntax reads.
+
+```
+$ flan --eval '[`$$5 and $`tick$``, `tab\there, \u{e9}, \\`, `a\nb`]'
+[
+  "$5 and `tick`",
+  "tab\there, é, \\",
+  """
+    a
+    b
+    -"""
+]
+
+$ flan --eval '`cost: \$5`'
+program:1:8: Invalid escape: `\$`.
+```
+
 ## Rendering an array
 
 A hole with the keyword `array` renders an `array` element by element: each
@@ -163,7 +203,10 @@ sep: ", " }}` quotes each name. `array`'s value is a record of:
   in the element's place, by the hole's directive. It must give a value:
   `void` is an error.
 
-Each is a `string` but `map`, and each is optional but `sep`. The widths
+Each is a `string` but `map`, and each is optional but `sep`. They are
+values of the hole's expression, not template text, so a string literal
+gives each, with a string's escapes and none of a template's: `sep: "\n"`
+is a newline, and a `$` or a backtick in one is itself. The widths
 apply to the whole rendering, delimiters included, as to any hole's. The
 hole's value must be an `array` with no holes; a hole which takes `void`
 (`${?x, array: ...}`) renders as nothing where it gets none, as any does.
@@ -208,8 +251,15 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   Located at the hole's `$`.
 * ``Control character `\u{<hex>}` cannot appear in a template.`` -- The same
   control characters as in a string, raw in a
-  [template](#templates)'s text, which has no escapes. Located
+  [template](#templates)'s text, which takes them only as escapes. Located
   at the character.
+* <code>Invalid escape: &#96;\\<i>c</i>&#96;.</code>, ``Expected `{` after
+  `\u`.``, ``Invalid `\u{...}` escape.``, and <code>Code point out of range:
+  &#96;\\u{<i>hex</i>}&#96;.</code> -- A backslash in a template's text which
+  is not one of a string's escapes, which the standard interpolator could not
+  [cook](#escaping), with a string's messages. Located at the backslash.
+* ``Cannot use `-` to end a multi-line template whose last line ends with
+  `\`.`` -- As for a multi-line string. Located at the `-`.
 * <code>Cannot begin a line of a multi-line template with <i>count</i>
   backticks; the template opens with <i>opening</i>.</code>, ``Cannot use `-` to
   end a multi-line template with no lines.``, and `Cannot begin a line of a

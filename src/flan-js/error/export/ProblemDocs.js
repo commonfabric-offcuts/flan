@@ -1007,6 +1007,16 @@ export class ProblemDocs {
         forms: [{ class: null }, {}]
       }],
 
+      ['TemplateEscapeNotWellFormed', {
+        doc:
+          'A [template](./templates.md)\'s literal piece (_piece_, from 0) '
+          + 'whose backslash escapes are not a string\'s, so that the '
+          + 'standard interpolator cannot cook it: only in an AST made '
+          + 'otherwise than by parsing, since parsing reports such an escape '
+          + 'as a syntax error. _why_ is what is wrong, as a string\'s '
+          + 'syntax error says it.'
+      }],
+
       ['TemplateQuoteNotString', {
         doc:
           'A template hole with the directive `quote` whose value is not a '

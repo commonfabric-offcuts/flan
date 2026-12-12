@@ -15,6 +15,37 @@ describe('content escapers', () => {
   });
 });
 
+describe('cook()', () => {
+  test.each`
+    text                     | cooked
+    ${'abc'}                 | ${'abc'}
+    ${'a\\nb\\tc\\rd\\ee'}    | ${'a\nb\tc\rd\x1be'}
+    ${'\\\\ \\"'}             | ${'\\ "'}
+    ${'\\u{41}\\u{1f600}'}     | ${'A\u{1f600}'}
+    ${'\\u{41, 42 ,43}'}       | ${'ABC'}
+    ${'\\u{d800}'}             | ${'\ud800'}
+    ${'a\\\nb'}               | ${'ab'}
+  `('cooks $text', ({ text, cooked }) => {
+    expect(StringEscapes.cook(text)).toStrictEqual({ text: cooked });
+  });
+
+  test.each`
+    text            | error
+    ${'a\\q'}       | ${{ at: 1, kind: 'escape', char: 'q' }}
+    ${'a\\$'}       | ${{ at: 1, kind: 'escape', char: '$' }}
+    ${'\\\u{1f600}'} | ${{ at: 0, kind: 'escape', char: '\u{1f600}' }}
+    ${'ab\\'}       | ${{ at: 2, kind: 'end' }}
+    ${'\\u41'}      | ${{ at: 0, kind: 'brace' }}
+    ${'\\u{}'}      | ${{ at: 0, kind: 'unicode' }}
+    ${'\\u{ 41}'}   | ${{ at: 0, kind: 'unicode' }}
+    ${'\\u{41,}'}   | ${{ at: 0, kind: 'unicode' }}
+    ${'\\u{41'}     | ${{ at: 0, kind: 'unicode' }}
+    ${'\\u{110000}'} | ${{ at: 0, kind: 'range', hex: '110000' }}
+  `('rejects $text', ({ text, error }) => {
+    expect(StringEscapes.cook(text)).toStrictEqual({ error });
+  });
+});
+
 describe('line escapers', () => {
   test('leave a quote literal', () => {
     expect(StringEscapes.LINE_ESCAPER('a"b\\c\x01')).toBe('a"b\\\\c\\u{1}');

@@ -1024,8 +1024,21 @@ describe('FabricIntrinsics', () => {
       });
     });
 
+    test('cooks the pieces by a string\'s backslash escapes', () => {
+      expect(textOf('intrinsics.interpolate(["a\\\\nb\\\\u{41}", "\\\\\\\\"],'
+        + ' { value: 1 })')).toBe('a\nbA1\\');
+      expect(textOf('`a\\n${1}\\t`')).toBe('a\n1\t');
+    });
+
     test('rejects pieces and holes no template makes', () => {
       const vat = newVat();
+
+      expect(() => evaluate(vat, 'intrinsics.interpolate(["a\\\\q"])'))
+        .toThrow('Template piece 0 has an invalid escape: Invalid escape:'
+          + ' `\\q`.');
+      expect(() => evaluate(vat,
+        'intrinsics.interpolate(["", "a\\\\"], { value: 1 })'))
+        .toThrow('Template piece 1 has an invalid escape: A `\\` ends it.');
 
       expect(() => evaluate(vat, 'intrinsics.interpolate(["a"], {})'))
         .toThrow('Method `.interpolate()` needs one more piece than holes;'

@@ -1,5 +1,6 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import { BaseTokenizer } from '@this/lexer';
+import { StringEscapes } from '@this/text-syntax';
 
 /**
  * @typedef {{ count: number, marker: number, multiLine: boolean,
@@ -33,8 +34,12 @@ import { BaseTokenizer } from '@this/lexer';
 /**
  * Tokenizer for the literal text of a template (a backtick-quoted string
  * with holes), at the character level, as `StringTokenizer` reads a string
- * literal. The text is raw: there are no backslash escapes, and the one
- * special character is `$`, which begins a hole (see {@link #readPiece}).
+ * literal. The text is raw: the one special character is `$`, which begins
+ * a hole, or escapes a `$` or a backtick (see {@link #readPiece}). A
+ * backslash is not special to the syntax, and stays in the text; but the
+ * standard interpolator cooks the text by a string's backslash escapes
+ * (`StringEscapes.cook()`), so each escape is checked here, as a string's
+ * is, and an invalid one is a syntax error located at its backslash.
  * The parser reads the holes' contents with the ordinary tokenizer, from
  * where this leaves the stream, and calls back here for the text after each
  * hole. {@link #readOpener} reads the opening delimiter (for
@@ -101,10 +106,13 @@ export class TemplateTokenizer extends BaseTokenizer {
   /**
    * Reads a stretch of a template's literal text, up to a hole or the
    * template's close. With the default marker, `$` and then `{` (or an
-   * identifier and then `{`) begins a hole, and `$$` is a literal `$`; any
-   * other `$` is literal. With a declared marker of N `$`, the last N `$` of
-   * a run of them, right before `{` (or an identifier and then `{`), begin a
-   * hole, any before them being literal, and every other `$` is literal.
+   * identifier and then `{`) begins a hole, `$$` is a literal `$`, and
+   * `` $` `` is a literal backtick; any other `$` is literal. With a declared
+   * marker of N `$`, the last N `$` of a run of them begin a hole right
+   * before `{` (or an identifier and then `{`), and are, with it, a literal
+   * backtick right before a backtick, any before them being literal; every
+   * other `$` is literal. A backslash and what it escapes stay in the text
+   * as they are, once the escape is checked (see {@link #scanEscape}).
    *
    * @param {TemplateState} state The template's reading in progress, which
    *   this updates.
@@ -133,7 +141,7 @@ export class TemplateTokenizer extends BaseTokenizer {
    *   the closing line says.
    * @throws {FlanSyntaxError} Thrown if a content line does not begin
    *   with the closing line's indentation, or a `-` closes a template with no
-   *   lines.
+   *   lines, or one whose last line ends with a backslash.
    */
   finishMultiLine(pieces, state, close) {
     const stream          = this._prot_stream;
@@ -184,8 +192,17 @@ export class TemplateTokenizer extends BaseTokenizer {
           stream.locationAt(close.at));
       }
 
-      // The last content line's newline, which the `-` takes off.
-      const last = pieces.length - 1;
+      // The last content line's newline, which the `-` takes off: there is
+      // none to take off after a backslash which ends the line (an odd run of
+      // backslashes, since each escaped backslash is a pair).
+      const last     = pieces.length - 1;
+      const trailing =
+        TemplateTokenizer.#TRAILING_BACKSLASHES_REGEX.exec(pieces[last]);
+
+      if ((trailing !== null) && ((trailing[0].length % 2) === 0)) {
+        throw FlanSyntaxError.multiLineTemplateDashNoNewline(
+          stream.locationAt(close.at));
+      }
 
       pieces[last] = pieces[last].slice(0, -1);
     }
@@ -217,6 +234,8 @@ export class TemplateTokenizer extends BaseTokenizer {
         if (hole !== null) {
           return { text, hole, close: null };
         }
+      } else if (c === '\\') {
+        text += this.#scanEscape(false);
       } else if ((c === '') || (c === '\n') || (c === '\r')) {
         // A single-line template ends on the line it begins on.
         throw FlanSyntaxError.unterminatedTemplate(stream.location);
@@ -288,6 +307,8 @@ export class TemplateTokenizer extends BaseTokenizer {
         if (hole !== null) {
           return { text, hole, close: null };
         }
+      } else if (c === '\\') {
+        text += this.#scanEscape(true);
       } else if (this.#scanLineBreak()) {
         text += '\n';
         state.atLineStart = true;
@@ -317,9 +338,9 @@ export class TemplateTokenizer extends BaseTokenizer {
       const start = stream.position;
       const next  = stream.peek(1);
 
-      if (next === '$') {
+      if ((next === '$') || (next === '`')) {
         stream.advance(2);
-        return { literal: '$', hole: null };
+        return { literal: next, hole: null };
       }
 
       stream.advance();
@@ -334,7 +355,10 @@ export class TemplateTokenizer extends BaseTokenizer {
     const run   = this._prot_scanRun(TemplateTokenizer.#DOLLARS_RUN_REGEX);
     const after = stream.position;
 
-    if (run.length >= marker) {
+    if ((run.length >= marker) && (stream.peek() === '`')) {
+      stream.advance();
+      return { literal: `${run.slice(marker)}\``, hole: null };
+    } else if (run.length >= marker) {
       const name = this.#scanHoleOpener();
 
       if (name !== undefined) {
@@ -346,6 +370,64 @@ export class TemplateTokenizer extends BaseTokenizer {
     }
 
     return { literal: run, hole: null };
+  }
+
+  /**
+   * Scans what begins with a backslash, with the stream at it, checking that
+   * it is an escape the standard interpolator takes (see
+   * `StringEscapes.cook()`): `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, or
+   * `\u{...}`; or, in a multi-line template, a backslash at the end of a
+   * line, which is left before the line break, for the caller. Anything
+   * else after a backslash is an error, located at it, with a string's
+   * message: a `$` or a backtick included, which the syntax would read
+   * otherwise. In a single-line template, a backslash before a line break,
+   * or at the end of the text, leaves the template unterminated.
+   *
+   * @param {boolean} multiLine Whether the template is multi-line.
+   * @returns {string} The escape's text, as it is.
+   * @throws {FlanSyntaxError} Thrown if the escape is invalid.
+   */
+  #scanEscape(multiLine) {
+    const stream   = this._prot_stream;
+    const position = stream.position;
+    const next     = stream.peek(1);
+
+    if ((next === '\n') || (next === '\r') || (next === '')) {
+      stream.advance();
+
+      if (!multiLine || (next === '')) {
+        throw FlanSyntaxError.unterminatedTemplate(stream.location);
+      }
+
+      return '\\';
+    }
+
+    stream.advance(2);
+
+    let text = `\\${next}`;
+
+    if ((next === 'u') && (stream.peek() === '{')) {
+      stream.advance();
+
+      const body =
+        this._prot_scanRun(TemplateTokenizer.#UNICODE_BODY_RUN_REGEX);
+
+      text += `{${body}`;
+
+      if (stream.peek() === '}') {
+        stream.advance();
+        text += '}';
+      }
+    }
+
+    const cooked = StringEscapes.cook(text);
+
+    if ('error' in cooked) {
+      throw TemplateTokenizer.#escapeError(
+        cooked.error, stream.locationAt(position));
+    }
+
+    return text;
   }
 
   /**
@@ -422,19 +504,32 @@ export class TemplateTokenizer extends BaseTokenizer {
 
   /**
    * @type {RegExp} Run regex for the characters that stand for themselves
-   * within a line of a multi-line template: all but `$`, a line break, and
-   * the ASCII control characters (`U+0000` through `U+001F` and `U+007F`)
-   * other than tab. Written as the characters it takes: tab, space through
-   * `~` less `$`, and every code unit from `U+0080` on.
+   * within a line of a multi-line template: all but `$`, a backslash, a
+   * line break, and the ASCII control characters (`U+0000` through `U+001F`
+   * and `U+007F`) other than tab. Written as the characters it takes: tab,
+   * space through `~` less `$` and `\\`, and every code unit from `U+0080`
+   * on.
    */
-  static #MULTI_LINE_RUN_REGEX = /[\t -#%-~\u0080-￿]*/y;
+  static #MULTI_LINE_RUN_REGEX = /[\t -#%-[\]-~\u0080-￿]*/y;
 
   /**
    * @type {RegExp} Run regex for the characters that stand for themselves in
    * a single-line template: those of {@link #MULTI_LINE_RUN_REGEX} less the
    * backtick.
    */
-  static #SINGLE_LINE_RUN_REGEX = /[\t -#%-_a-~\u0080-￿]*/y;
+  static #SINGLE_LINE_RUN_REGEX = /[\t -#%-[\]-_a-~\u0080-￿]*/y;
+
+  /**
+   * @type {RegExp} Run regex for what may follow the `\\u{` of a `\\u{...}`
+   * escape, up to its `}`: hex digits, commas, and spaces.
+   */
+  static #UNICODE_BODY_RUN_REGEX = /[0-9a-fA-F, ]*/y;
+
+  /**
+   * @type {RegExp} Matcher for the backslashes at the end of a piece's last
+   * line, and its newline: the match's length is one more than their count.
+   */
+  static #TRAILING_BACKSLASHES_REGEX = /\\+\n$/;
 
   /** @type {RegExp} Run regex for backticks. */
   static #TICKS_RUN_REGEX = /`*/y;
@@ -451,6 +546,36 @@ export class TemplateTokenizer extends BaseTokenizer {
    */
   static stateOf(opener) {
     return { opener, atLineStart: opener.multiLine, lineStarts: [] };
+  }
+
+  /**
+   * Makes the syntax error of an invalid escape, with a string's message.
+   *
+   * @param {{ kind: string, char?: string, hex?: string }} error What
+   *   `StringEscapes.cook()` says of it.
+   * @param {*} location Where it is: its backslash.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static #escapeError(error, location) {
+    switch (error.kind) {
+      case 'brace': {
+        return FlanSyntaxError.expected('`{` after `\\u`', location);
+      }
+
+      case 'unicode': {
+        return FlanSyntaxError.invalidUnicodeEscape(location);
+      }
+
+      case 'range': {
+        return FlanSyntaxError.codePointOutOfRange(
+          /** @type {string} */ (error.hex), location);
+      }
+
+      default: {
+        return FlanSyntaxError.invalidEscape(
+          /** @type {string} */ (error.char), location);
+      }
+    }
   }
 
   static {
