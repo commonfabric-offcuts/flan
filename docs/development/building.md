@@ -736,9 +736,11 @@ are the stable paths that `scripts/dev-conformance` and the manual's examples
 use.
 
 The build also embeds the system Flan modules (`src/flan-system/*.flan`) in
-the built `@this/flan-system` package, as `generated/sources.js`
-(`src/tester/build/generate-flan-system.js`), so every build carries them;
-the file is never in the source tree. See "System Flan" in the
+the built `@this/flan-system` package, as `generated/sources.js`, and the
+`sys:` modules (`src/flan-system/sys/*.flan`) in the built `@this/flan-exec`,
+as `generated/sys-sources.js` (both by
+`src/tester/build/generate-flan-system.js`), so every build carries them;
+neither file is ever in the source tree. See "System Flan" in the
 [implementation notes](./implementation-notes.md#system-flan). In the same
 way it writes the build's name (`flan-js`) and version (the umbrella
 package's, `src/flan-js/flan/package.json`) into the built
@@ -862,7 +864,7 @@ The JavaScript is plain JavaScript, but the TypeScript compiler checks its
 JSDoc types. The script copies `src/flan-js` and `src/tester` into
 `out/src-for-typecheck/`, writes a `tsconfig.json` beside them (with the
 `@this/*` and `flan-tester/*` path mappings, and a declaration for the
-build-generated conformance module), writes the module of system Flan
+build-generated conformance module), writes the modules of system Flan
 sources into the copy as the build does, and runs the compiler from its
 install in `out/typecheck/` (made by `scripts/dev-install-deps`) with
 `checkJs`. The script touches nothing in `src/`, and no TypeScript syntax

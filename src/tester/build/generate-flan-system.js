@@ -1,17 +1,21 @@
 /**
- * Writes the text of every system Flan module (`src/flan-system/*.flan`)
- * into a JS module, so that the JavaScript implementation carries them in
- * every build (Node, the standalone binary, the browser bundle) and reads no
- * file to get one. Usage:
+ * Writes the text of every system Flan module in a directory (`*.flan`,
+ * not looking in subdirectories) into a JS module, so that the JavaScript
+ * implementation carries them in every build (Node, the standalone binary,
+ * the browser bundle) and reads no file to get one. Usage:
  *
- *     node generate-flan-system.js <flan-system-dir> <output-file>
+ *     node generate-flan-system.js <dir> <output-file> [<export-name>]
  *
- * The module exports `SYSTEM_FLAN_SOURCES`, a frozen object from each
- * module's name (its file name less `.flan`) to its text, in name order.
- * `scripts/dev-build` writes it into the built `@this/flan-system` package
- * (as `generated/sources.js`, which the package imports as
- * `#generated/sources`), and `scripts/dev-typecheck` into its copy of the
- * source; it is never in the source tree. See "System Flan" in
+ * The module exports `<export-name>` (by default `SYSTEM_FLAN_SOURCES`), a
+ * frozen object from each module's name (its file name less `.flan`) to
+ * its text, in name order. `scripts/dev-build` writes the modules of
+ * `src/flan-system/` into the built `@this/flan-system` package (as
+ * `generated/sources.js`, which the package imports as
+ * `#generated/sources`), and those of `src/flan-system/sys/`, which the
+ * `sys:` sources serve, into the built `@this/flan-exec` package (as
+ * `generated/sys-sources.js`, exporting `SYS_FLAN_SOURCES`);
+ * `scripts/dev-typecheck` writes both into its copy of the source. Neither
+ * is ever in the source tree. See "System Flan" in
  * `docs/development/implementation-notes.md`.
  *
  * Exits 0 on success, 1 if the directory cannot be read or holds a module
@@ -31,10 +35,11 @@ const NAME_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * @returns {Promise<number>} The exit status.
  */
 async function main() {
-  const [dir, outFile] = argv.slice(2);
+  const [dir, outFile, exportName = 'SYSTEM_FLAN_SOURCES'] = argv.slice(2);
 
-  if (!(dir && outFile)) {
-    console.error('Usage: generate-flan-system.js <flan-system-dir> <output-file>');
+  if (!(dir && outFile && /^[A-Z_]+$/.test(exportName))) {
+    console.error(
+      'Usage: generate-flan-system.js <dir> <output-file> [<export-name>]');
     return 2;
   }
 
@@ -49,7 +54,7 @@ async function main() {
     ' * @type {Readonly<Record<string, string>>} The text of each system Flan',
     ' * module, by name.',
     ' */',
-    'export const SYSTEM_FLAN_SOURCES = Object.freeze({'
+    `export const ${exportName} = Object.freeze({`
   ];
 
   for (const [i, name] of names.entries()) {

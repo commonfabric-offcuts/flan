@@ -273,7 +273,8 @@ export class FabricError extends FabricObject {
         return (value instanceof FabricBoolean) ? value.value : null;
       }
 
-      case 'symbols': {
+      case 'symbols':
+      case 'strings': {
         if (!(value instanceof FabricArray)) {
           return null;
         }
@@ -283,11 +284,14 @@ export class FabricError extends FabricObject {
         for (let i = 0; i < value.length; i++) {
           const element = value.getElseNull(i);
 
-          if (!(element instanceof FabricSymbol)) {
+          if ((kind === 'symbols') && (element instanceof FabricSymbol)) {
+            result.push(element.string);
+          } else if ((kind === 'strings')
+              && (element instanceof FabricString)) {
+            result.push(element.value);
+          } else {
             return null;
           }
-
-          result.push(element.string);
         }
 
         return result;

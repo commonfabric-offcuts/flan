@@ -3,6 +3,7 @@ import { FlanArgError } from '@this/error';
 import { BuiltIns } from '@this/std-builtins';
 import { FabricBreaker } from '@this/std-core';
 
+import { SysModules } from '#p/SysModules';
 import { Environment } from '#x/Environment';
 import { FlanRuntime } from '#x/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
@@ -39,7 +40,10 @@ import { StandardImports } from '#x/StandardImports';
  * `fileSystem`, which wraps it (giving the streams it opens their identities);
  * and, if it has a vat maker, `vats`, which wraps that (giving the vats it
  * makes their identities). An identity-minting capability is in general a host
- * facility (here, the file opener) plus a vat-made wrapper.
+ * facility (here, the file opener) plus a vat-made wrapper. It adds the
+ * `sys:` sources too, the system Flan modules which programs import, each
+ * evaluated in the vat the first time one of its programs imports it, so
+ * that what a module makes is the vat's own.
  * If the host's `cap:` has an exit breaker, `exit`, the vat's
  * {@link #exitStatusOf} and {@link #finish} are about it.
  */
@@ -103,7 +107,8 @@ export class Vat {
     this.#exit              = (exit instanceof FabricBreaker) ? exit : null;
     this.#globalEnvironment =
       Environment.fromBindings(new Map(), this.#iotaFactory);
-    this.#importSources     = imports.with(Vat.CAP_SOURCE, cap);
+    this.#importSources     = imports.with(Vat.CAP_SOURCE, cap)
+      .withSysModules(new SysModules(this.#globalEnvironment));
     Object.freeze(this);
   }
 
@@ -122,7 +127,7 @@ export class Vat {
   /**
    * @returns {ImportSources} This vat's own import resolution, which its
    * programs are prepared with: its host's, with `cap:` holding what the
-   * vat adds.
+   * vat adds, and the `sys:` sources.
    */
   get importSources() {
     return this.#importSources;

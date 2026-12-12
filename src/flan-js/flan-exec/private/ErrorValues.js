@@ -185,6 +185,11 @@ export class ErrorValues {
           [...fact].map((s) => new FabricSymbol(String(s))));
       }
 
+      case 'strings': {
+        return new FabricArray(
+          [...fact].map((s) => FabricString.from(String(s))));
+      }
+
       case 'boolean': {
         return FabricBoolean.from(Boolean(fact));
       }

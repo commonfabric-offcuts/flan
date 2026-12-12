@@ -13,31 +13,45 @@ rather than in either. Each file is one **module**,
   color depth, and the color mode (and whether deciding it needs the
   terminal's background color, which the caller asks for).
 
+The modules here are internal: the implementation loads them, and no
+program can import them. Those in `sys/` are public: each,
+<code>sys/<i>name</i>.flan</code>, is the import source
+<code>sys:<i>name</i></code>, which every vat's programs may import, an API
+which user code can rely on, specified by the manual (see "`sys:`" in
+[`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#sys)):
+
+* `sys/options.flan` -- `sys:options`, the parsing of a command's arguments
+  against a description of its options
+  ([`docs/manual/runtime/options.md`](../../docs/manual/runtime/options.md)).
+
 ## The module format (interim)
 
-A module is a Flan program as `flan` runs one (a block without its braces),
-whose result, its `=>` statement, is a record of functions: the module's
-exports, by name. A module names nothing from outside itself but what it
-imports (a program's global environment binds no names), and may import
-only from the `core:` sources (`import { tty } from core:`, say), never from
-`cap:`, so its functions are pure functions of their arguments, and a module
-needs no capabilities. Loading a module which names anything else, or imports from
-another source, is an error.
+A module, internal or in `sys/`, is a Flan program as `flan` runs one (a
+block without its braces), whose result, its `=>` statement, is a record of
+functions: the module's exports, by name. For a `sys:` module, that record
+is the source's: what an `import` binds. A module names nothing from
+outside itself but what it imports (a program's global environment binds
+no names), and may import only from the `core:` sources (`import { tty }
+from core:`, say), never from `sys:` or `cap:`, so its functions are pure
+functions of their arguments, and a module needs no capabilities. Loading a
+module which names anything else, or imports from another source, is an
+error.
 
-This format is a stepping stone. Programs can `import`, but no source serves
-these modules yet; when one does, a module's exports will be what an `import`
-binds, and its form may change (an `export` syntax, say); its functions are
-written so that only how they are loaded changes.
+This format is a stepping stone: a module's form may change (an `export`
+syntax, say), and its functions are written so that only how they are
+loaded changes.
 
 ## How an implementation uses them
 
 An implementation ships every module here with each of its builds, and
 reads none of them from the file system as it runs. The JavaScript
 implementation embeds their text when it is built and loads a module the
-first time it is used; see "System Flan" in
+first time it is used (a `sys:` module, the first time each vat imports
+it); see "System Flan" in
 [`docs/development/implementation-notes.md`](../../docs/development/implementation-notes.md#system-flan).
 
-The conformance suite runs the modules' functions directly, through each
-implementation's `flan`: a case's working directory holds a copy of this
-directory, as `flan-system/` (see "The harness" in
-[`conformance/README.md`](../../conformance/README.md#the-harness)).
+The conformance suite runs the internal modules' functions directly,
+through each implementation's `flan`: a case's working directory holds a
+copy of this directory, as `flan-system/` (see "The harness" in
+[`conformance/README.md`](../../conformance/README.md#the-harness)). The
+`sys:` modules' cases import them, as any program does.

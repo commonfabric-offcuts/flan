@@ -7,12 +7,12 @@
 #
 # Copies `src/flan-js` and `src/tester` into `out/src-for-typecheck/`,
 # writes a `tsconfig.json` beside them (plus a declaration for the build-time
-# generated conformance module, and the build-time generated module of system
-# Flan sources itself, as `scripts/dev-build` writes it; the browser harness
-# under `tester/browser/` is left out, since it depends on packages installed
-# only into the built tester tree), links the copy's `node_modules` to the
-# compiler's (which
-# holds the packages' external dependencies too), runs `tsc` from its install
+# generated conformance module, and the build-time generated modules of system
+# Flan sources themselves, as `scripts/dev-build` writes them; the browser
+# harness under `tester/browser/` is left out, since it depends on packages
+# installed only into the built tester tree), links the copy's
+# `node_modules` to the compiler's (which holds the packages' external
+# dependencies too), runs `tsc` from its install
 # in `out/typecheck/`, and filters the diagnostics through
 # `src/tester/typecheck/filter-diagnostics.js`, which suppresses the categories
 # whose only fix would be an inline annotation in the source and ratchets
@@ -85,6 +85,12 @@ ln -sfn "${checkDir}/node_modules" "${copyDir}/node_modules" || exit "$?"
 node "${srcDir}/tester/build/generate-flan-system.js" \
     "${srcDir}/flan-system" \
     "${copyDir}/flan-js/flan-system/generated/sources.js" \
+    > /dev/null \
+|| exit "$?"
+node "${srcDir}/tester/build/generate-flan-system.js" \
+    "${srcDir}/flan-system/sys" \
+    "${copyDir}/flan-js/flan-exec/generated/sys-sources.js" \
+    SYS_FLAN_SOURCES \
     > /dev/null \
 || exit "$?"
 

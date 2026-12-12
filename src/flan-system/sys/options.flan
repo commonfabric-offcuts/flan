@@ -1,0 +1,481 @@
+---
+Command-line option parsing: `sys:options`, a system Flan module which
+programs import (see `../README.md`; the manual's `runtime/options.md`
+specifies it). Its result is the record of its exports: `parse`.
+
+An argument list is parsed against a description of a command's options,
+in the POSIX utility syntax with GNU long options, values attached only:
+`--name`, `--name=value`, `-x`, a cluster `-xyz`, and `-xvalue`. The
+options end at `--` (which is dropped) or at the first word which is not
+an option word (`-` included), which begins the positional arguments.
+---
+
+---
+The facts naming `parse()` in the problem of an argument to it which is
+not as it must be.
+---
+const parseFacts = { callee: @function, name: @parse }
+
+---
+The keys an option's description may have.
+---
+const optionKeys = [
+  @choices, @empty, @long, @optional, @repeat, @short, @takes
+]
+
+---
+The keys a description may have.
+---
+const descriptionKeys = [@conflicts, @options]
+
+---
+The values an option's `repeat` may have.
+---
+const repeatModes = [@all, @error, @last]
+
+---
+A backtick, which a template cannot hold as text.
+---
+const backtick = "`"
+
+---
+The path of this module's spans, as its frames give it.
+---
+const modulePath = "sys:options"
+
+---
+Text in backticks, as a message quotes a name.
+---
+fn code(
+  ---
+  The text.
+  ---
+  text
+) => `${backtick}${text}${backtick}`
+
+---
+Throws a problem, located at the call into this module: the error's stack
+leaves out the frames of this module's own code, so that its first frame
+is the call of `parse()`, as a built-in function's error is located at
+its call.
+---
+fn raise(
+  ---
+  The problem, a pickle.
+  ---
+  problem
+) {
+  const stack = new Error(problem).stack.filter(
+    fn (i, frame) => ((frame[@span][@path] ?? "") != modulePath))
+
+  throw { problem, stack: stack }
+}
+
+---
+Throws the problem of a description which is not as it must be.
+---
+fn badDescription(
+  ---
+  Why it is not, as a sentence.
+  ---
+  why
+) {
+  raise(#core.problem.ArgNotWellFormed@1 {
+    ...parseFacts,
+    expected: "an options description",
+    index:    1,
+    why:      why
+  })
+}
+
+---
+Checks that a part of the description is of the given type.
+---
+fn checkType(
+  ---
+  The value.
+  ---
+  value,
+  ---
+  Its type, as `.type` gives it.
+  ---
+  type,
+  ---
+  What it is, as the message names it.
+  ---
+  what
+) {
+  if (value.type != type) {
+    badDescription(`${what} must be of type ${code(type.string)}.`)
+  }
+}
+
+---
+Checks that a record of the description has only the keys it may have.
+---
+fn checkKeys(
+  ---
+  The record.
+  ---
+  record,
+  ---
+  The keys it may have, an array of symbols.
+  ---
+  allowed,
+  ---
+  What the record is, as the message names it.
+  ---
+  what
+) {
+  record.keys().forEach(fn (i, key) {
+    if (!allowed.locate(key)?) {
+      badDescription(`${what} has an unknown key, ${code(key.string)}.`)
+    }
+  })
+}
+
+---
+Checks one option's description, as the manual gives it.
+---
+fn checkOption(
+  ---
+  The option's key.
+  ---
+  key,
+  ---
+  The option's description.
+  ---
+  option
+) {
+  const what = `Option ${code(key.string)}`
+
+  checkType(option, @record, what)
+  checkKeys(option, optionKeys, what)
+
+  const ?long    = option[@long]
+  const ?short   = option[@short]
+  const ?takes   = option[@takes]
+  const ?choices = option[@choices]
+  const ?repeat  = option[@repeat]
+  const noTakes  = `but no ${code("takes")}`
+
+  if (!long? && !short?) {
+    badDescription(`${what} has no ${code("long")} or ${code("short")}.`)
+  }
+
+  if (long?) {
+    checkType(long, @string, `${what}'s ${code("long")}`)
+
+    if ((long == "") || long.startsWith("-") || long.locate("=")?) {
+      badDescription(`${what}'s ${code("long")} is not a name.`)
+    }
+  }
+
+  if (short?) {
+    checkType(short, @string, `${what}'s ${code("short")}`)
+
+    if ((short.length != 1) || (short == "-") || (short == "=")) {
+      badDescription(`${what}'s ${code("short")} is not one character.`)
+    }
+  }
+
+  if (takes?) {
+    checkType(takes, @string, `${what}'s ${code("takes")}`)
+  }
+
+  [@empty, @optional].forEach(fn (i, flag) {
+    const ?value = option[flag]
+    const name   = code(flag.string)
+
+    if (value?) {
+      checkType(value, @boolean, `${what}'s ${name}`)
+
+      if (!takes?) {
+        badDescription(`${what} has ${name} ${noTakes}.`)
+      }
+    }
+  })
+
+  if (choices?) {
+    checkType(choices, @array, `${what}'s ${code("choices")}`)
+
+    if (!takes?) {
+      badDescription(`${what} has ${code("choices")} ${noTakes}.`)
+    } else if (choices.length == 0) {
+      badDescription(`${what}'s ${code("choices")} is empty.`)
+    }
+
+    choices.forEach(fn (i, choice) {
+      if (choice.type != @string) {
+        badDescription(`${what}'s ${code("choices")} are not all strings.`)
+      }
+    })
+  }
+
+  if (repeat? && !((repeat.type == @symbol) && repeatModes.locate(repeat)?)) {
+    const modes = `${code("@all")}, ${code("@error")}, or ${code("@last")}`
+
+    badDescription(`${what}'s ${code("repeat")} must be ${modes}.`)
+  }
+}
+
+---
+Checks a description, as the manual gives it, and indexes its options by
+their long and short names: a record of `conflicts` (the pairs, `[]` when
+the description has none), `longs` and `shorts` (each option's key by its
+name), and `options` (the options' descriptions, by key).
+---
+fn indexOf(
+  ---
+  The description.
+  ---
+  description
+) {
+  const what = "The description"
+
+  checkType(description, @record, what)
+  checkKeys(description, descriptionKeys, what)
+
+  const ?options = description[@options]
+
+  if (!options?) {
+    badDescription(`${what} has no ${code("options")}.`)
+  }
+
+  checkType(options, @record, `${what}'s ${code("options")}`)
+
+  let longs  = {}
+  let shorts = {}
+
+  options.forEach(fn (key, option) {
+    checkOption(key, option)
+
+    const ?long  = option[@long]
+    const ?short = option[@short]
+
+    if (long? && longs[long]?) {
+      badDescription(`Two options have the ${code("long")} ${code(long)}.`)
+    } else if (short? && shorts[short]?) {
+      badDescription(`Two options have the ${code("short")} ${code(short)}.`)
+    }
+
+    longs  = long? ? longs.with(long, key) : longs
+    shorts = short? ? shorts.with(short, key) : shorts
+  })
+
+  const conflicts = description[@conflicts] ?? []
+
+  checkType(conflicts, @array, `${what}'s ${code("conflicts")}`)
+  conflicts.forEach(fn (i, pair) {
+    const isPair = ((pair.type == @array)
+      && (pair.length == 2)
+      && (pair.filter(
+        fn (j, key) => ((key.type == @symbol) && options[key]?)).length == 2))
+
+    if (!isPair) {
+      badDescription(`Not a pair of option keys: $fval1{pair}.`)
+    }
+  })
+
+  return {
+    conflicts: conflicts,
+    longs:     longs,
+    options:   options,
+    shorts:    shorts
+  }
+}
+
+---
+An option's name as a message gives it where no word spells it: `--long`,
+or `-x` for an option with no long name.
+---
+fn nameOf(
+  ---
+  The option's description.
+  ---
+  option
+) {
+  const ?long = option[@long]
+
+  return long? ? `--${long}` : `-${option[@short]}`
+}
+
+---
+Parses an argument list against a description of a command's options. The
+manual's `sys:options` page gives the description, the result, and the
+problems thrown.
+---
+fn parse(
+  ---
+  The description: a record of `options`, each option's description by its
+  key, and optionally `conflicts`, an array of pairs of option keys.
+  ---
+  description,
+  ---
+  The arguments, an array of strings.
+  ---
+  args
+) {
+  const index   = indexOf(description)
+  const options = index[@options]
+
+  if (args.type != @array) {
+    raise(#core.problem.ArgWrongType@1 {
+      ...parseFacts,
+      expected: [@array],
+      index:    2,
+      type:     args.type
+    })
+  } else if (args.filter(fn (i, arg) => (arg.type != @string)).length != 0) {
+    raise(#core.problem.ArgNotWellFormed@1 {
+      ...parseFacts,
+      expected: "an array of strings",
+      index:    2,
+      why:      "Not every element is a `string`."
+    })
+  }
+
+  let found = {}
+
+  // Notes an option's value, by its `repeat`: `@error` (the default)
+  // throws if the option is already found, `@last` keeps the last value,
+  // and `@all` keeps every value, in an array (for a flag, the count).
+  fn note(key, written, value) {
+    const option = options[key]
+    const repeat = option[@repeat] ?? @error
+    const ?prior = found[key]
+    const isFlag = !option[@takes]?
+
+    if (repeat == @all) {
+      found = found.with(key,
+        isFlag ? ((prior ?? 0) + 1) : [...(prior ?? []), value])
+    } else if (prior? && (repeat == @error)) {
+      raise(#core.problem.CommandOptionRepeated@1 { option: written })
+    } else {
+      found = found.with(key, value)
+    }
+  }
+
+  // Throws the problem of an option which takes a value given none.
+  fn needsValue(option, written) {
+    raise(#core.problem.CommandOptionNeedsValue@1 {
+      needs:  option[@takes],
+      option: written
+    })
+  }
+
+  // Checks a value given to an option which takes one, and notes it.
+  fn noteValue(key, written, value) {
+    const option   = options[key]
+    const ?choices = option[@choices]
+
+    if ((value == "") && !(option[@empty] ?? false)) {
+      needsValue(option, written)
+    } else if (choices? && !choices.locate(value)?) {
+      raise((option[@optional] ?? false)
+        ? #core.problem.CommandOptionTakesNoValue@1 {
+          choices: choices,
+          option:  written
+        }
+        : #core.problem.CommandOptionNotAChoice@1 {
+          choices: choices,
+          option:  written,
+          value:   value
+        })
+    }
+
+    note(key, written, value)
+  }
+
+  // Parses a long option word, `--name` or `--name=value`.
+  fn parseLong(arg) {
+    const eqAt    = arg.locate("=") ?? arg.length
+    const written = arg[0..!eqAt]
+    const ?key    = index[@longs][arg[2..!eqAt]]
+
+    if (!key?) {
+      raise(#core.problem.CommandOptionUnknown@1 { arg: arg })
+    }
+
+    const option = options[key]
+    const ?value = (eqAt < arg.length) ? arg[(eqAt + 1)..] : void
+
+    if (!option[@takes]?) {
+      if (value?) {
+        raise(#core.problem.CommandOptionTakesNoValue@1 { option: written })
+      }
+
+      note(key, written, true)
+    } else if (value?) {
+      noteValue(key, written, value)
+    } else if (option[@optional] ?? false) {
+      note(key, written, true)
+    } else {
+      needsValue(option, written)
+    }
+  }
+
+  // Parses a short option word, `-x`, a cluster `-xyz`, or `-xvalue`, from
+  // the character at `at` on.
+  fn parseShort(arg, at) {
+    if (at == arg.length) {
+      return
+    }
+
+    const written = `-${arg[at]}`
+    const ?key    = index[@shorts][arg[at]]
+
+    if (!key?) {
+      raise(#core.problem.CommandOptionUnknown@1 { arg: written })
+    }
+
+    const option = options[key]
+    const rest   = arg[(at + 1)..]
+
+    if (!option[@takes]?) {
+      note(key, written, true)
+      parseShort(arg, at + 1)
+    } else if (rest != "") {
+      noteValue(key, written, rest)
+    } else if (option[@optional] ?? false) {
+      note(key, written, true)
+    } else {
+      needsValue(option, written)
+    }
+  }
+
+  // Parses the option words from the one at `at` on, and gives the index
+  // of the first positional argument.
+  fn parseFrom(at) {
+    const ?arg = args[at]
+
+    if (!arg?) {
+      return at
+    } else if (arg == "--") {
+      return at + 1
+    } else if (arg.startsWithSeq("--")) {
+      parseLong(arg)
+    } else if (arg.startsWith("-") && (arg != "-")) {
+      parseShort(arg, 1)
+    } else {
+      return at
+    }
+
+    return parseFrom(at + 1)
+  }
+
+  const end = parseFrom(0)
+
+  index[@conflicts].forEach(fn (i, pair) {
+    if (found[pair[0]]? && found[pair[1]]?) {
+      raise(#core.problem.CommandOptionsConflict@1 {
+        option1: nameOf(options[pair[0]]),
+        option2: nameOf(options[pair[1]])
+      })
+    }
+  })
+
+  return { args: args[end..], options: found }
+}
+
+=> { parse: parse }

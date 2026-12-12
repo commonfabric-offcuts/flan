@@ -9,7 +9,7 @@ import { IdentifierUtil } from '@this/text-syntax';
  */
 
 /**
- * @typedef {'int'|'symbol'|'string'|'symbols'|'boolean'} FactKind
+ * @typedef {'int'|'symbol'|'string'|'symbols'|'strings'|'boolean'} FactKind
  * The kind of one field of a problem's payload, which says what Flan value
  * the field is and what plain JS value stands for it as a fact:
  *
@@ -26,6 +26,9 @@ import { IdentifierUtil } from '@this/text-syntax';
  *   a program writes it.
  * * `symbols`: an `array` of `symbol`s; as a fact, an array of their texts.
  *   A list of names (the types an argument may have, say).
+ * * `strings`: an `array` of `string`s; as a fact, an array of their texts.
+ *   A list of words as given (the values a command-line option takes,
+ *   say).
  * * `boolean`: a `boolean`; as a fact, a `boolean`.
  */
 
@@ -173,7 +176,8 @@ export class ProblemCatalog {
   /**
    * Renders a problem's message, by its name and facts. The facts are
    * normalized first, by the kinds of the problem's fields: an `int` fact is
-   * made a `bigint`, a `symbols` fact an array of strings, and an absent one
+   * made a `bigint`, a `symbols` or `strings` fact an array of strings, and
+   * an absent one
    * `null`.
    *
    * @param {string} name The problem's name.
@@ -199,7 +203,7 @@ export class ProblemCatalog {
         normal[field] = null;
       } else if (kind === 'int') {
         normal[field] = BigInt(fact);
-      } else if (kind === 'symbols') {
+      } else if ((kind === 'symbols') || (kind === 'strings')) {
         normal[field] = [...fact].map((s) => String(s));
       } else {
         normal[field] = fact;
@@ -320,6 +324,16 @@ export class ProblemCatalog {
     const subject = (f) => ProblemCatalog.#subjectOf(f);
     const types   = (names) => names.map((t) => `\`${t}\``).join(' or ');
     const noun    = (n) => (n === 1n) ? 'argument' : 'arguments';
+
+    // A list of words in backticks, joined as a sentence lists them, with
+    // the given word before the last (`a`, `b`, or `c`).
+    const wordList = (words, last) => {
+      const quoted = words.map((w) => `\`${w}\``);
+
+      return (quoted.length <= 2)
+        ? quoted.join(` ${last} `)
+        : `${quoted.slice(0, -1).join(', ')}, ${last} ${quoted.at(-1)}`;
+    };
 
     // What an option message says of its option: its start (`Print
     // option`), its noun (`print option`), and the word for what the options
@@ -450,6 +464,37 @@ export class ProblemCatalog {
 
       ['ColorUnknown', 'subject:symbol name:symbol',
         (f) => `Unknown ${optWord(f)}color: \`${f.name}\`.`],
+
+      ['CommandOptionNeedsValue', 'option:string needs:string',
+        (f) => `\`${f.option}\` needs ${f.needs}.`],
+
+      ['CommandOptionNotAChoice',
+        'option:string value:string choices:strings',
+        (f) => `\`${f.option}\` takes ${wordList(f.choices, 'or')}.`],
+
+      ['CommandOptionRepeated', 'option:string',
+        (f) => `Cannot repeat \`${f.option}\`.`],
+
+      ['CommandOptionTakesNoValue', 'option:string choices?:strings',
+        (f) => {
+          if (f.choices === null) {
+            return `\`${f.option}\` takes no value.`;
+          }
+
+          // "No value" is listed first, then the choices: `, or `a`` for
+          // one choice, `, `a`, or `b`` for two.
+          const quoted = f.choices.map((c) => `\`${c}\``);
+          const before = quoted.slice(0, -1).map((q) => ` ${q},`).join('');
+
+          return `\`${f.option}\` takes no value,${before} or`
+            + ` ${quoted.at(-1)}.`;
+        }],
+
+      ['CommandOptionUnknown', 'arg:string',
+        (f) => `Unknown option: ${f.arg}`],
+
+      ['CommandOptionsConflict', 'option1:string option2:string',
+        (f) => `Cannot combine \`${f.option1}\` with \`${f.option2}\`.`],
 
       ['ComparedTooDeep', 'max:int',
         (f) => 'Cannot compare the values: nesting too deep: more than'

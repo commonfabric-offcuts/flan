@@ -13,7 +13,8 @@ and how such values behave.
 Contents:
 
 * [Import sources](./imports.md): what a program imports names from: the
-  `core:` namespaces, and `cap:`, the vat's capabilities.
+  `core:` namespaces, the `sys:` modules, and `cap:`, the vat's
+  capabilities.
 * [`args`, `argv`, and `env`](./args.md): the arguments handed to the
   evaluation, the raw arguments of the invocation, and the environment
   variables.
@@ -38,6 +39,8 @@ Contents:
 * [The implementation](./implementation.md): `core:implementation`, the
   build (its name and version) and the limits of the implementation running
   a program.
+* [Command-line options](./options.md): `sys:options`, which parses a
+  command's arguments against a description of its options.
 * [The file system](./file-system.md): the object through which a program
   opens files, as streams.
 * [The terminal](./terminal.md): the object through which a program reaches
