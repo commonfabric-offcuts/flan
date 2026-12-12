@@ -169,7 +169,7 @@ describe('variables', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr)
-      .toMatch(/^--read-value #2: The engine failed: RangeError: .+\.\n$/);
+      .toBe('--read-value #2: The engine failed: the stack overflowed.\n');
   });
 
   test('reports a result which is not data as the output format does', () => {
@@ -267,7 +267,7 @@ describe('--no-read', () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
-    expect(result.stderr).toMatch(/^The engine failed: RangeError: .+\.\n$/);
+    expect(result.stderr).toBe('The engine failed: the stack overflowed.\n');
   });
 
   test('reports a runtime error with no source name', () => {

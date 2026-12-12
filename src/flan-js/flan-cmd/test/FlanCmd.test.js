@@ -232,7 +232,7 @@ describe('run()', () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('x\n');
-    expect(result.stderr).toMatch(/^The engine failed: RangeError: .+\.\n$/);
+    expect(result.stderr).toBe('The engine failed: the stack overflowed.\n');
   });
 
   test.each([

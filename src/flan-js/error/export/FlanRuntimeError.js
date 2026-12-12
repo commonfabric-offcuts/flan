@@ -631,14 +631,19 @@ export class FlanRuntimeError extends FlanError {
    * A failure of the engine in evaluating a program: an error which is no
    * `FlanError`, such as a stack overflow's `RangeError`, or an internal
    * error. It ends the vat whose program it arose in, and a host which runs
-   * a program reports it as this.
+   * a program reports it as this. A stack overflow is the kind
+   * `stackOverflow`, which says no more, so that it reads the same on every
+   * engine; any other failure is the kind `other`, with the engine's own
+   * text.
    *
    * @param {*} error The engine's error.
    * @returns {FlanRuntimeError} The error.
    */
   static engineFailure(error) {
-    return FlanRuntimeError.ofProblem('EngineFailure',
-      { message: String(error) });
+    return FlanRuntimeError.#isStackOverflow(error)
+      ? FlanRuntimeError.ofProblem('EngineFailure', { kind: 'stackOverflow' })
+      : FlanRuntimeError.ofProblem('EngineFailure',
+        { kind: 'other', message: String(error) });
   }
 
   /**
@@ -1841,6 +1846,27 @@ export class FlanRuntimeError extends FlanError {
 
     return new FlanRuntimeError(error.catalogMessage,
       { cause: error, span, problem: error.problem, value: error.value });
+  }
+
+  /**
+   * Indicates whether an engine's error is a stack overflow, by the engine's
+   * own words for one, there being no standard error for it: V8's and
+   * JavaScriptCore's `RangeError` "Maximum call stack size exceeded", and
+   * SpiderMonkey's `InternalError` "too much recursion".
+   *
+   * @param {*} error The engine's error.
+   * @returns {boolean} `true` if it is a stack overflow.
+   */
+  static #isStackOverflow(error) {
+    if (!(error instanceof Error)) {
+      return false;
+    }
+
+    const { name, message } = error;
+
+    return ((name === 'RangeError')
+        && message.startsWith('Maximum call stack size exceeded'))
+      || ((name === 'InternalError') && (message === 'too much recursion'));
   }
 
   /**

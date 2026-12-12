@@ -212,7 +212,7 @@ reports one with `--no-read` (the problem
 
 ```
 $ flan --eval '(fn f(n) => f(n + 1))(0)'
-The engine failed: RangeError: Maximum call stack size exceeded.
+The engine failed: the stack overflowed.
 ```
 
 Input which `fval1.read(stdin)` cannot read is a syntax error located in the

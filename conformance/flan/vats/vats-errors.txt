@@ -105,10 +105,10 @@ v.init()
 $ flan --eval "$(cat engine.flan)"
 [
   #core.problem.VatEnded@1 {
-    reason: "The engine failed: RangeError: Maximum call stack size exceeded."
+    reason: "The engine failed: the stack overflowed."
   },
   #core.problem.EngineFailure@1 {
-    message: "RangeError: Maximum call stack size exceeded"
+    kind: @stackOverflow
   }
 ]
 --

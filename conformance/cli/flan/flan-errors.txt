@@ -69,7 +69,7 @@ exit 1
 $ flan --eval '(fn f(n) => f(n + 1))(0)'
 --
 stderr:
-The engine failed: RangeError: Maximum call stack size exceeded.
+The engine failed: the stack overflowed.
 --
 exit 1
 

@@ -156,8 +156,11 @@ the limits](./flan/errors.md#errors-which-end-the-run)). Otherwise the engine's
 own error may surface, as the engine reports it, and how it looks is not part of
 what is promised: past the other bounds on nesting depth, or where the engine
 reaches a bound of its own first (as the entries below say), `fvi` ends with the
-engine's error as a stack trace on stderr, and status `1`; and when the heap is
-exhausted, it ends with status `134`. Either way, output already written for
+engine's error as a stack trace on stderr, and status `1`, except that a stack
+overflow in evaluating the program is reported as the engine's failure, `The
+engine failed: the stack overflowed.` (see
+[`EngineFailure`](./flan/errors.md#enginefailure)), with status `1` too; and
+when the heap is exhausted, it ends with status `134`. Either way, output already written for
 earlier values stays written, as for any
 [error](./fvi/README.md#errors-and-exit-status).
 
@@ -256,9 +259,12 @@ about 1,140 calls deep, by the shape of the function's body.
   recursive, so the depth they handle is bounded by the engine's call stack
   (for calls of Flan functions, see [recursion depth](#recursion-depth));
   so is a writer called with less of the stack free than it needs. Past the
-  bound, the run ends with the engine's own error, as the engine reports it:
-  V8's is usually `RangeError: Maximum call stack size exceeded`, and
-  sometimes a `SyntaxError` about a regular expression. With
+  bound, the run ends with the engine's failure: in evaluating the program,
+  `The engine failed: the stack overflowed.` (see
+  [`EngineFailure`](./flan/errors.md#enginefailure)); elsewhere, the engine's
+  own error, as the engine reports it: V8's is usually `RangeError: Maximum
+  call stack size exceeded`, and sometimes a `SyntaxError` about a regular
+  expression. With
   `--incremental-writes=on`, a value whose writing ends that way has had its
   text before that point written, and a newline after it.
 
@@ -293,9 +299,8 @@ How far a function reaches past that depends on how deeply its call is
 nested in its body, as the table shows. The shapes are written as they are
 measured, `=>` results included, though the [style guide](./flan/style.md)
 would write some of them otherwise. Past what the stack holds, the run ends
-with the engine's own error, as for [nesting](#nesting-depth): V8's
-`RangeError: Maximum call stack size exceeded`, as a stack trace on stderr,
-and status `1`.
+with the engine's failure, `The engine failed: the stack overflowed.` (see
+[`EngineFailure`](./flan/errors.md#enginefailure)), and status `1`.
 
 | Recursion | Deepest that works |
 |-----------|--------------------|

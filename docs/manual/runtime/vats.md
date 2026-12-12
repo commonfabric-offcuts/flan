@@ -212,7 +212,7 @@ not the vat. An object or `iota` of one vat means nothing in another.
   as running out of stack). The call raises a catchable `VatEnded` error in
   the calling vat, and so does every later call: <code>The vat has ended:
   <i>reason</i></code>, whose `cause` is an `Error` of the problem which
-  ended it (`Exited { status }` for `exit`, `EngineFailure { message }` for
+  ended it (`Exited { status }` for `exit`, `EngineFailure { kind }` for
   a failure of the engine). For an error which ended it, the cause has that
   error's stack, as an error made again in the calling vat does, so that
   the controller can say where in the vat's program the error arose; for
