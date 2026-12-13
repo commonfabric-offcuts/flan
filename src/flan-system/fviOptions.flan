@@ -1,0 +1,68 @@
+---
+`fvi`'s command line, as data: the description of its options which
+`sys:options`' `parse()` takes (see the manual's `runtime/options.md`;
+`fvi`'s options are in `fvi/README.md`). A system Flan module (see this
+directory's `README.md`): its result is the record of its functions.
+
+The parse checks each option's syntax: its name, whether it takes a value,
+and whether it may be given again. What a value must be (a format, a
+record, a path `fvi` can open), and what depends on more than one value,
+`fvi` checks after it.
+---
+
+---
+The description of `fvi`'s options, by key: each as `sys:options` takes
+it, with `takes` naming what the option takes, as its "needs" message
+words it. The formats, `--incremental-writes`, and `--no-read` may be
+given again, the last one counting; `--read-from` and `--read-value` may be
+given any number of times; the others only once. The conflicts are in the
+order `fvi` reports them.
+---
+const DESCRIPTION = {
+  conflicts: [
+    [@readFrom, @noRead],
+    [@readValue, @noRead],
+    [@readValue, @readFrom],
+    [@writeTo, @appendTo]
+  ],
+  options:   {
+    appendTo:          { long: "append-to", takes: "a path" },
+    argFormat:         { long: "arg-format", repeat: @last, takes: "a format" },
+    help:              { long: "help", stops: true },
+    incrementalWrites: {
+      choices: ["on", "off", "auto"],
+      long:    "incremental-writes",
+      repeat:  @last,
+      takes:   "a mode"
+    },
+    loadFrom:          { long: "load-from", takes: "a path" },
+    noRead:            { long: "no-read", repeat: @last },
+    readFormat:        {
+      long:   "read-format",
+      repeat: @last,
+      takes:  "a format"
+    },
+    readFrom:          { long: "read-from", repeat: @all, takes: "a path" },
+    readValue:         {
+      empty:  true,
+      long:   "read-value",
+      repeat: @all,
+      takes:  "a value"
+    },
+    tty:               { long: "tty", takes: "a record" },
+    version:           { long: "version", stops: true },
+    writeFormat:       {
+      long:   "write-format",
+      repeat: @last,
+      takes:  "a format"
+    },
+    writeTo:           { long: "write-to", takes: "a path" }
+  }
+}
+
+---
+The description of `fvi`'s options, for `sys:options`' `parse()`.
+---
+fn description() => DESCRIPTION
+
+=> { description: description }

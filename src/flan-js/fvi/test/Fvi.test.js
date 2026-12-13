@@ -347,6 +347,24 @@ describe('--read-format', () => {
     expect(result.stderr).toBe(
       'fvi: Unknown option: --florp=one-value\nTry `fvi --help`.\n');
   });
+
+  test('reads a word beginning with one `-` as an option, before `--`', () => {
+    expect(run(['-it']).stderr).toBe(
+      'fvi: Unknown option: -i\nTry `fvi --help`.\n');
+    expect(run(['--no-read', '--', '-1']).stdout).toBe('-1\n');
+  });
+
+  test('takes `--help` where it is, in order', () => {
+    const before = run(['--bogus', '--help']);
+    const after  = run(['--help', '--bogus']);
+
+    expect(before.status).toBe(2);
+    expect(before.stderr).toBe('fvi: Unknown option: --bogus\nTry `fvi --help`.\n');
+    expect(after.status).toBe(0);
+    expect(after.stdout).toMatch(/^fvi: Fabric Value Inspector\n/);
+    expect(run(['--no-read', '--write-format=compact', 'args', '--help']).stdout)
+      .toBe('["--help"]\n');
+  });
 });
 
 describe('writing output', () => {
@@ -1588,13 +1606,13 @@ describe('--load-from', () => {
 });
 
 describe('text longer than a string can be', () => {
-  // We lower the limit, as no test can make strings of the real length; but
-  // not below what `fvi`'s messages take, which system Flan makes as
-  // strings (`fviErrors`).
-  const MAX           = 200;
-  const withMaxLength = (fn) => StringUtil._testing_withMaxLength(MAX, fn);
-  const TEXT_TOO_LONG = `Text too long: more than ${MAX} UTF-16 code units.`;
-  const a             = (n) => 'a'.repeat(n);
+  // We lower the limit, as no test can make strings of the real length; to
+  // no less than the longest argument, which `sys:options` makes strings of
+  // as it parses the command line, nor the longest message, which system
+  // Flan (`fviErrors`) makes as a string.
+  const LIMIT         = 200;
+  const withMaxLength = (fn) => StringUtil._testing_withMaxLength(LIMIT, fn);
+  const TEXT_TOO_LONG = `Text too long: more than ${LIMIT} UTF-16 code units.`;
 
   test('exits with status 1 for a whole input read as one string', () => {
     withMaxLength(() => {
@@ -1602,8 +1620,9 @@ describe('text longer than a string can be', () => {
         '--read-format=string:whole-file', '--read-from=in.txt', 'it.length'
       ];
 
-      expect(run(args, { 'in.txt': a(MAX) }).stdout).toBe(`${MAX}\n`);
-      expect(run(args, { 'in.txt': a(MAX + 1) })).toStrictEqual({
+      expect(run(args, { 'in.txt': 'a'.repeat(LIMIT) }).stdout)
+        .toBe(`${LIMIT}\n`);
+      expect(run(args, { 'in.txt': 'a'.repeat(LIMIT + 1) })).toStrictEqual({
         status: 1, stdout: '', stderr: `in.txt: ${TEXT_TOO_LONG}\n`
       });
     });
@@ -1613,7 +1632,7 @@ describe('text longer than a string can be', () => {
     withMaxLength(() => {
       const args = ['--read-format=string', '--read-from=in.txt'];
 
-      expect(run(args, { 'in.txt': `abc\n${a(MAX + 1)}\nxyz` }))
+      expect(run(args, { 'in.txt': `abc\n${'a'.repeat(LIMIT + 1)}\nxyz` }))
         .toStrictEqual({
           status: 1, stdout: '"abc"\n',
           stderr: `in.txt: ${TEXT_TOO_LONG}\n`
@@ -1623,7 +1642,8 @@ describe('text longer than a string can be', () => {
 
   test('exits with status 2 for a program, as a usage error', () => {
     withMaxLength(() => {
-      expect(run(['--no-read', '--load-from=p.flan'], { 'p.flan': '1 ; '.repeat(MAX) }))
+      expect(run(['--no-read', '--load-from=p.flan'],
+        { 'p.flan': '1 ; '.repeat(LIMIT / 4) + '1' }))
         .toStrictEqual({
           status: 2, stdout: '',
           stderr: `fvi: --load-from: p.flan: ${TEXT_TOO_LONG}\nTry \`fvi --help\`.\n`
@@ -1633,10 +1653,12 @@ describe('text longer than a string can be', () => {
 
   test('exits with status 1 for a token, as a syntax error at its start', () => {
     withMaxLength(() => {
-      expect(run(['--read-from=in.fval'], { 'in.fval': `1 "${a(MAX - 1)}"` }))
+      expect(run(['--read-from=in.fval'],
+        { 'in.fval': `1 "${'a'.repeat(LIMIT - 1)}"` }))
         .toStrictEqual({
           status: 1, stdout: '1\n',
-          stderr: `in.fval:1:3: Token too long: more than ${MAX} UTF-16 code units.\n`
+          stderr: `in.fval:1:3: Token too long: more than ${LIMIT} UTF-16`
+            + ' code units.\n'
         });
     });
   });
@@ -1644,13 +1666,14 @@ describe('text longer than a string can be', () => {
   test('cannot be written, and no part of the value is', () => {
     withMaxLength(() => {
       const args = ['--read-format=string', '--read-from=in.txt'];
-      const tooLong = `Cannot write the value: its text would be more than ${MAX} UTF-16 code units.`;
+      const tooLong = 'Cannot write the value: its text would be more than'
+        + ` ${LIMIT} UTF-16 code units.`;
 
       // The second line is short enough to read, and its escape makes it
       // too long to write.
       for (const format of ['fval1', 'json', 'fvj1', 'debug']) {
         expect(run([...args, `--write-format=${format}`],
-          { 'in.txt': `abc\n\t${a(MAX - 3)}\nxyz` })).toStrictEqual({
+          { 'in.txt': `abc\n\t${'a'.repeat(LIMIT - 3)}\nxyz` })).toStrictEqual({
           status: 1,
           stdout: `${(format === 'fvj1') ? 'fvj1:' : ''}"abc"\n`,
           stderr: `in.txt: ${tooLong}\n`
@@ -1662,8 +1685,10 @@ describe('text longer than a string can be', () => {
   test('can be written when it is as long as a string can be', () => {
     withMaxLength(() => {
       expect(run(['--read-format=string', '--read-from=in.txt'],
-        { 'in.txt': a(MAX - 2) }))
-        .toStrictEqual({ status: 0, stdout: `"${a(MAX - 2)}"\n`, stderr: '' });
+        { 'in.txt': 'a'.repeat(LIMIT - 2) }))
+        .toStrictEqual({
+          status: 0, stdout: `"${'a'.repeat(LIMIT - 2)}"\n`, stderr: ''
+        });
     });
   });
 });
@@ -1750,7 +1775,8 @@ describe('--incremental-writes', () => {
   test('is a usage error for an unknown mode, or none', () => {
     expect(run(['--incremental-writes=bogus'])).toStrictEqual({
       status: 2, stdout: '',
-      stderr: 'fvi: Unknown incremental-writes mode: bogus\nTry `fvi --help`.\n'
+      stderr: 'fvi: `--incremental-writes` takes `on`, `off`, or `auto`.\n'
+        + 'Try `fvi --help`.\n'
     });
     expect(run(['--incremental-writes'])).toStrictEqual({
       status: 2, stdout: '',
@@ -1882,23 +1908,25 @@ describe('--incremental-writes', () => {
   });
 
   test('with `on`, writes a value whose text is longer than a string can be, without making that text', () => {
-    // The limit is lowered, but not below what `fvi`'s messages take (see
-    // above).
-    const max = 200;
+    // As low as the longest argument or message (see "text longer than a
+    // string can be").
+    const limit = 200;
 
-    StringUtil._testing_withMaxLength(max, () => {
+    StringUtil._testing_withMaxLength(limit, () => {
       const args  = ['--write-format=compact', '--read-from=in'];
-      const items = ['abc', 'def', 'ghi'].map((s) => s.repeat(30));
-      const files = { in: JSON.stringify(items) };
-      const on    = runLogged(['--incremental-writes=on', ...args], files);
+      const item  = 'a'.repeat(90);
+      const files = { in: `["${item}", "${item}", "${item}"]` };
+      const on   = runLogged(['--incremental-writes=on', ...args], files);
 
       expect(on.status).toBe(0);
-      expect(joined(on.events, 1)).toBe(`${JSON.stringify(items)}\n`);
-      expect(on.events.every((e) => e.length <= ('1: '.length + max))).toBe(true);
+      expect(joined(on.events, 1)).toBe(`["${item}","${item}","${item}"]\n`);
+      expect(on.events.every((e) => e.length <= ('1: '.length + limit)))
+        .toBe(true);
 
       expect(run(['--incremental-writes=off', ...args], files)).toStrictEqual({
         status: 1, stdout: '',
-        stderr: `in: Cannot write the value: its text would be more than ${max} UTF-16 code units.\n`
+        stderr: 'in: Cannot write the value: its text would be more than'
+          + ` ${limit} UTF-16 code units.\n`
       });
     });
   });

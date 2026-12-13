@@ -839,7 +839,7 @@ $ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .type]'
   @int
 ]
 
-$ fvi '-it.type' <<<'5'
+$ fvi -- '-it.type' <<<'5'
 stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
 
 $ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(intrinsics.iota().name ?? false)]'
