@@ -1,5 +1,8 @@
-import { BaseFabricValue, FabricClass, FabricObject } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import {
+  BaseFabricValue, FabricArray, FabricClass, FabricObject, FabricString,
+  FabricSymbol
+} from '@this/data-model';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { FabricVat } from '#x/FabricVat';
 
@@ -11,14 +14,18 @@ import { FabricVat } from '#x/FabricVat';
  * @typedef {{
  *   make: (
  *     program: BaseFabricValue,
- *     iotaFactory: IotaFactory
+ *     iotaFactory: IotaFactory,
+ *     forHost?: boolean,
+ *     grantNames?: ?ReadonlyArray<string>
  *   ) => VatHandle
  * }} VatFacility
  * The host's facility for making vats, which a `vats` object makes them
- * with: given the program (a `Program` AST, as a value) and the factory of
- * the making vat's identities (for the errors it raises there), it makes
- * the vat, granted nothing yet, and gives its host side. It throws, as
- * errors of the making vat, what making it raises.
+ * with: given the program (a `Program` AST, as a value), the factory of the
+ * making vat's identities (for the errors it raises there), whether a host
+ * makes it (never, here), and the names the grant will have to check the
+ * program's free names against (or `null`), it makes the vat, granted
+ * nothing yet, and gives its host side. It throws, as errors of the making
+ * vat, what making it raises.
  */
 
 /**
@@ -113,18 +120,24 @@ export class FabricVats extends FabricObject {
   /**
    * Applies the model method `make`: makes a vat of the given program,
    * running none of it. Its initialization, which grants it what it gets,
-   * is the made vat's `init`.
+   * is the made vat's `init`. With the keyword argument `grantNames`, an
+   * array of the names (each a `symbol` or a `string`) the grant will have,
+   * a free name of the program not among them is an unbound variable now,
+   * located in the program, as one in a program declaring `main` is.
    *
    * @param {BaseFabricValue} program The program, a `Program` AST.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` (the default) for none.
    * @returns {FabricVat} The vat.
    * @throws {Error} Thrown (as a `FlanRuntimeError`) by the making of the
-   *   vat.
+   *   vat, or if `grantNames` is not as it must be.
    */
-  _model_make(program) {
+  _model_make(program, keywords = null) {
     BaseFabricValue.mustBeValue(program);
 
     const iotas  = this.#iotaFactory;
-    const handle = this.#maker.make(program, iotas);
+    const handle = this.#maker.make(program, iotas, false,
+      FabricVats.#grantNamesOf(keywords));
 
     this.#made.push(handle);
 
@@ -144,7 +157,54 @@ export class FabricVats extends FabricObject {
   /** @type {string} The name the object is conventionally granted under. */
   static NAME = 'vats';
 
+  /** @type {string} The keyword of `make`'s grant names. */
+  static #GRANT_NAMES = 'grantNames';
+
+  /**
+   * Gets the names `make`'s keyword argument `grantNames` gives.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?Array<string>} The names, or `null` without the keyword.
+   * @throws {FlanRuntimeError} Thrown if it is not an array of names.
+   */
+  static #grantNamesOf(keywords) {
+    const value = keywords?.get(FabricVats.#GRANT_NAMES) ?? null;
+
+    if (value === null) {
+      return null;
+    } else if (!(value instanceof FabricArray)) {
+      throw FlanRuntimeError.optionType(FabricVats.#GRANT_NAMES, ['array'],
+        value.typeName, 'keyword');
+    }
+
+    /** @type {Array<string>} */
+    const result = [];
+
+    const items = value.items();
+
+    while (items.next()) {
+      const name = items.element;
+
+      if (name instanceof FabricSymbol) {
+        result.push(name.string);
+      } else if (name instanceof FabricString) {
+        result.push(name.value);
+      } else {
+        throw FlanRuntimeError.optionWrongValue(FabricVats.#GRANT_NAMES,
+          'an array of names, each a `symbol` or a `string`',
+          (name === null)
+            ? 'a hole'
+            : `an element of type \`${name.typeName}\``,
+          'keyword');
+      }
+    }
+
+    return result;
+  }
+
   static {
+    this._prot_keywordArgs('make', [FabricVats.#GRANT_NAMES]);
     Object.freeze(this);
   }
 }
