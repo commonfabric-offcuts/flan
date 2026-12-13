@@ -14,9 +14,9 @@
 # `--full` runs the whole set, which takes about twenty minutes, and is
 # worth running about once a day: it builds everything (the Rust tree
 # included), runs the whole conformance suite against the standalone binary
-# and against the JS build, checks that the suite's updater has nothing to
-# update, and regenerates the cases made from the `labs` fixtures (which
-# changes files only if the fixtures or their importers changed).
+# and against the JS build, each as an update, which must change nothing (so
+# every case passes, and the updater has nothing to update), and regenerates the cases made from the `labs` fixtures
+# (which changes files only if the fixtures or their importers changed).
 #
 # Before the first step, checks that what all the steps need is in place,
 # at both layers (for the everyday set, the `sea` and `rust` scopes; the full
@@ -73,6 +73,32 @@ function run-step {
     echo ''
 }
 
+# Prints the state of the conformance suite in the working tree, as far as
+# telling whether a step changed it: the files' status, and a checksum of
+# their changes.
+function conformance-state {
+    git -C "${projectDir}" status --porcelain -- conformance
+    git -C "${projectDir}" diff -- conformance | cksum
+}
+
+# Runs one step which updates the conformance suite's expectations
+# (`dev-conformance --update`), and exits if it fails or changes anything
+# under `conformance/`: an update which changes nothing is a run in which
+# every case passed and every expectation is as the updater writes it.
+function run-update-step {
+    local before
+    before="$(conformance-state)"
+
+    run-step "$@"
+
+    if [[ "$(conformance-state)" != "${before}" ]]; then
+        git -C "${projectDir}" status --short -- conformance
+        echo "Failed: scripts/$* changed the conformance suite;" \
+            'see `git diff -- conformance`.' 1>&2
+        exit 1
+    fi
+}
+
 
 #
 # Main script
@@ -108,15 +134,14 @@ run-step dev-test
 # lines of `--shell-only`), so the everyday set runs through the binary only
 # the CLI's own area and those command lines; the full set runs all of it.
 if (( doFull )); then
-    run-step dev-conformance --sea
+    run-update-step dev-conformance --update --sea
 else
     run-step dev-conformance --sea --only=cli/
     run-step dev-conformance --sea --shell-only
 fi
 
 if (( doFull )); then
-    run-step dev-conformance --js
-    run-step dev-conformance --update --js
+    run-update-step dev-conformance --update --js
     run-step dev-sync-labs-fixtures
 fi
 

@@ -39,8 +39,9 @@
  * what it changed and what it kept for review. Review is `git diff`.
  *
  * Exits 0 if every case passes (or, with `--update`, once the files are
- * written), 1 if any fails or if a file under the conformance directory is
- * not a case file (by its path) or is malformed, 2 on usage problems.
+ * written, if it kept no command for review), 1 if any fails (or, with
+ * `--update`, if it kept any) or if a file under the conformance directory
+ * is not a case file (by its path) or is malformed, 2 on usage problems.
  */
 
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -206,6 +207,7 @@ function report(path, command, problem, result, quoted) {
  * @param {Array<{ file: object, cmd: object, result: object }>} results The
  *   outcomes, in file and command order.
  * @param {{ contentOf: Function }} quoted The comparer for `| quote` outputs.
+ * @returns {Promise<number>} How many commands were kept for review.
  */
 async function updateFiles(dir, sources, results, quoted) {
   const originals = new Map(sources.map((s) => [s.path, s.text]));
@@ -239,6 +241,8 @@ async function updateFiles(dir, sources, results, quoted) {
   }
 
   console.log(`Updated: ${changed} command(s) in ${filesTouched} file(s); ${kept} kept for review.`);
+
+  return kept;
 }
 
 async function main() {
@@ -320,6 +324,7 @@ async function main() {
   const start     = hrtime.bigint();
   const runDir    = await mkdtemp(join(tmpdir(), 'flan-conformance-'));
   let   failed      = 0;
+  let   kept        = 0;
   let   total       = 0;
   let   skippedFlan = 0;
 
@@ -373,7 +378,7 @@ async function main() {
     const results = await ShellHarness.runAll(tasks, jobs);
 
     if (update) {
-      await updateFiles(dir, sources, results, quoted);
+      kept = await updateFiles(dir, sources, results, quoted);
     } else {
       for (const { file, cmd, problem, result } of results) {
         if (problem !== null) {
@@ -391,7 +396,10 @@ async function main() {
 
   if (update) {
     console.log(`Ran ${total} command(s) in ${files.length} file(s). (${seconds.toFixed(1)}s)`);
-    return 0;
+
+    // A command kept for review is a case which does not pass, and whose
+    // expectation the update left as it was.
+    return (kept === 0) ? 0 : 1;
   }
 
   console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);
