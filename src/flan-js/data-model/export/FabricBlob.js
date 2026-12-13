@@ -150,24 +150,6 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
-   * which accepts `void`: the byte at the given index, or `void` if the
-   * index is out of range (negative included). The lookup of `op []`, with
-   * `void` in place of that error.
-   *
-   * @param {BaseFabricValue} key The index, an `int`.
-   * @returns {?FabricInt} The byte, in the range 0 through 255, or `null` for
-   *   `void`.
-   * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
-   */
-  ['_model_op ?[]'](key) {
-    const bytes = this.#bytes;
-    const index = this._prot_getIndexElseNull(key, bytes.length);
-
-    return (index === null) ? null : FabricInt.from(bytes[index]);
-  }
-
-  /**
    * The method `forEach`: calls the given function once for each byte, in
    * order of index, with two arguments, the index and the byte (both
    * `int`s). The function is called as any call is (see
@@ -425,15 +407,19 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * Gets the byte at the given index.
+   * The method `op []`, which a bracket form (`x[k]`) calls: the byte at the
+   * given index, or `void` if the index is out of range (negative included).
    *
    * @param {BaseFabricValue} key The index, an `int`.
-   * @returns {FabricInt} The byte, in the range 0 through 255.
+   * @returns {?FabricInt} The byte, in the range 0 through 255, or `null` for
+   *   `void`.
+   * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
    */
   ['_model_op []'](key) {
-    const index = this._prot_indexFromKey(key, this.#bytes.length);
+    const bytes = this.#bytes;
+    const index = this._prot_getIndexElseNull(key, bytes.length);
 
-    return FabricInt.from(this.#bytes[index]);
+    return (index === null) ? null : FabricInt.from(bytes[index]);
   }
 
   /**

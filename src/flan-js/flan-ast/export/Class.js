@@ -227,7 +227,7 @@ export class Class extends FabricPickle {
       finalMethods = [], staticFinalMethods = []
     } = statics ?? {};
     const staticConstructor = statics?.staticConstructor
-      ?? FunctionNode.of(null, [], Block.of([], null, null), null);
+      ?? FunctionNode.of(null, [], Block.of([], null, null), null, null, true);
 
     if ((staticConstructor?.kind !== 'function')
         || (staticConstructor.name !== null)

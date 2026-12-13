@@ -38,8 +38,7 @@ class Table {
 
   constructor(pairs) {}
 
-  public "op []"(key) => pairs[key]
-  public "op ?[]"(key) => ?pairs[key]
+  public "op []"(key) => ?pairs[key]
   public "op [..]"(?from, ?to) => [@slice, from ?? @none, to ?? @none]
   public "op [..!]"(?from, ?to) => [@exclusive, from ?? @none, to ?? @none]
   public "op ()"(...args) => [@called, args]
@@ -71,7 +70,7 @@ $ fvi --no-read --load-from=brackets.flan --write-format=compact
 # `as` asks the object's `op as` first; `void` from it is no answer.
 #
 
-$ flan --eval 'class V { public "op as"(cls) => (cls == String) ? "v" : void }; const v = new V(); => [v as String, try { => v as Int } catch (e) { => e.problem.tag }]'
+$ flan --eval 'class V { public "op as"(cls) => ?((cls == String) ? "v" : void) }; const v = new V(); => [v as String, try { => v as Int } catch (e) { => e.problem.tag }]'
 [
   "v",
   @core.problem.NotConvertible@1

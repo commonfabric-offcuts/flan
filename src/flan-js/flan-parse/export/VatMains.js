@@ -176,7 +176,7 @@ export class VatMains {
     const params =
       [{ kind: 'rest', name: args }, { kind: 'keywordRest', name: keywords }];
 
-    return FunctionNode.of(null, params, body, null);
+    return FunctionNode.of(null, params, body, null, null, true);
   }
 
   /**
@@ -337,7 +337,7 @@ export class VatMains {
         }
       }
       class ${n.face} {
-        public run(${item}) => ${n.body}(${n.emit}${hasItem ? ', ' : ''}${item})
+        public run(${item}) => ?${n.body}(${n.emit}${hasItem ? ', ' : ''}${item})
       }
       => new ${n.face}()`;
   }
@@ -351,7 +351,7 @@ export class VatMains {
    * @returns {FunctionNode} The function.
    */
   static #fnOf(params, expr) {
-    return FunctionNode.of(null, params, expr, null);
+    return FunctionNode.of(null, params, expr, null, null, true);
   }
 
   /**
@@ -415,7 +415,7 @@ export class VatMains {
    */
   static #withResult(block, result) {
     return Block.of([...block.statements], result, block.span, block.breaker,
-      [...block.vars], [...block.funcs]);
+      [...block.vars], [...block.funcs], true);
   }
 
   /**

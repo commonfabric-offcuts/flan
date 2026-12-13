@@ -601,14 +601,8 @@ export class ProblemCatalog {
       ['IntTooLarge', 'max:int',
         (f) => `\`int\` too large: more than ${f.max} bits.`],
 
-      ['IndexIsHole', 'index:int',
-        (f) => `Cannot get index ${f.index}: it is a hole.`],
-
       ['IndexNotInt', 'type:symbol',
         (f) => `Index must be an \`int\`; got a value of type \`${f.type}\`.`],
-
-      ['IndexOutOfRange', 'index:int length:int',
-        (f) => `Index ${f.index} out of range (length ${f.length}).`],
 
       ['JsonFloatNotWritable', 'text:string',
         (f) => `Cannot write the float \`${f.text}\` as JSON.`],
@@ -624,9 +618,6 @@ export class ProblemCatalog {
 
       ['NegativeExponent', 'exponent:int',
         (f) => `Exponent must not be negative; got \`${f.exponent}\`.`],
-
-      ['NoSuchKey', 'key:symbol',
-        (f) => `No such key: \`${f.key}\`.`],
 
       ['NotAVariable', 'reference:string',
         (f) => `Cannot assign to \`${f.reference}\`: it is not a \`let\``

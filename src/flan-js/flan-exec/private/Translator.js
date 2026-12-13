@@ -6,6 +6,7 @@ import {
 import { ApplyExec } from '#p/ApplyExec';
 import { ArgListExec } from '#p/ArgListExec';
 import { BlockExec } from '#p/BlockExec';
+import { BlockResultExec } from '#p/BlockResultExec';
 import { BreakSignal } from '#p/BreakSignal';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
@@ -184,7 +185,8 @@ export class Translator {
 
       case 'block': {
         if (node.breaker !== null) {
-          return this.#translateBreaker(node, span, inner);
+          return this.#resultChecked(node,
+            this.#translateBreaker(node, span, inner), inner);
         }
 
         const result = (node.result === null)
@@ -192,10 +194,10 @@ export class Translator {
           : this.translateExpression(node.result, inner);
         const vars   = this.#translateVars(node.vars, inner);
 
-        return new BlockExec(vars,
+        return this.#resultChecked(node, new BlockExec(vars,
           this.#translateFuncs(node.funcs, span, inner),
           this.#blockStatements(node.statements, inner),
-          result, span, this.#checksOf(node.statements));
+          result, span, this.#checksOf(node.statements)), inner);
       }
 
       case 'call': {
@@ -239,7 +241,8 @@ export class Translator {
           : null;
 
         return new FunctionExec(node.name, node.params,
-          this.translateExpression(node.expr, inner), span, selfName);
+          this.translateExpression(node.expr, inner), span, selfName,
+          node.resultOpt);
       }
 
       case 'if': {
@@ -1082,13 +1085,30 @@ export class Translator {
           const span  = Translator.#spanOf(node, path);
           const inner = span?.path ?? path;
 
-          return this.#tailBlockBody(node, span, inner, tail, false);
+          return this.#resultChecked(node,
+            this.#tailBlockBody(node, span, inner, tail, false), inner);
         }
         break;
       }
     }
 
     return this.translateExpression(node, path);
+  }
+
+  /**
+   * Gets a block's translation as it is evaluated: as it is, or, where the
+   * block's result must produce a value (a result not marked `=> ?`), checked
+   * that the block produces one (see `BlockResultExec`).
+   *
+   * @param {Block} node The block.
+   * @param {ExpressionExec} exec Its translation.
+   * @param {?string} path The path its spans inherit, or `null` for none.
+   * @returns {ExpressionExec} The translation to evaluate.
+   */
+  #resultChecked(node, exec, path) {
+    return ((node.result === null) || node.resultOpt)
+      ? exec
+      : new BlockResultExec(exec, Translator.#spanOf(node.result, path));
   }
 
   /**

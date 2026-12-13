@@ -152,6 +152,6 @@ g()
 $ flan uncaught.flan
 --
 stderr:
-uncaught.flan:2:10-15: Index 5 out of range (length 1).
+uncaught.flan:2:10-15: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1

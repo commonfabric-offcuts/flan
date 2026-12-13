@@ -182,21 +182,21 @@ describe('VoidWrangler', () => {
   });
 
   test('leaves an error in the first operand as it is', () => {
-    expect(() => run('[1][5].length ?? 2'))
-      .toThrow('`[1][5]`: Index 5 out of range (length 1).');
-    expect(() => run('[1][5].length ?? 2')).not.toThrow(/alternative/);
+    expect(() => run('[1][@x].length ?? 2'))
+      .toThrow('`[1][@x]`: Index must be an `int`; got a value of type `symbol`.');
+    expect(() => run('[1][@x].length ?? 2')).not.toThrow(/alternative/);
     expect(() => run('missing ?? 2')).toThrow(FlanRuntimeError);
   });
 
   test('locates an error in an alternative within that alternative', () => {
-    expect(() => run('intrinsics.iota().name ?? [1][5]')).toThrow(
-      '`[1][5]`: Index 5 out of range (length 1).');
+    expect(() => run('intrinsics.iota().name ?? [1][@x]')).toThrow(
+      '`[1][@x]`: Index must be an `int`; got a value of type `symbol`.');
     expect(() => run('intrinsics.iota().name ?? intrinsics.iota().name ?? x.y')).toThrow(
       '`x.y`: Cannot get `.y` of a value of type `int`.');
     expect(() => run('intrinsics.iota().name ?? x.y ?? 2')).toThrow(
       /^`x\.y`: /);
-    expect(() => run('intrinsics.iota().name ??  /* c */ [1][5] ')).toThrow(
-      /^`\[1\]\[5\]`: /);
+    expect(() => run('intrinsics.iota().name ??  /* c */ [1][@x] ')).toThrow(
+      /^`\[1\]\[@x\]`: /);
   });
 
   test('is evaluated in the environment it is given', () => {

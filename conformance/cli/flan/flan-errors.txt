@@ -13,7 +13,7 @@ stdout.printStr("before\n")
 runtime.flan:
 stdout.printStr("before\n")
 const xs = [1, 2]
-xs[5]
+xs[@x]
 stdout.printStr("not reached\n")
 --
 
@@ -34,7 +34,7 @@ $ flan runtime.flan
 before
 --
 stderr:
-runtime.flan:3:1-5: Index 5 out of range (length 2).
+runtime.flan:3:1-6: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 
@@ -59,10 +59,10 @@ program:1:1-2: Unbound variable: `it`.
 --
 exit 1
 
-$ flan --eval '[1, 2][5]'
+$ flan --eval '[1, 2][@x]'
 --
 stderr:
-program:1:1-9: Index 5 out of range (length 2).
+program:1:1-10: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

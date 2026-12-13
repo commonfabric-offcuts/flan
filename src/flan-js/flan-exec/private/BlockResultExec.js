@@ -1,0 +1,77 @@
+import { FlanRuntimeError } from '@this/error';
+
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#x/Environment').Environment} Environment */
+
+/**
+ * The executable form of a block whose result must produce a value (one
+ * written `=> <expression>`, not `=> ?<operand>`): what evaluating one does,
+ * which is to evaluate the block, and fail where it produces `void`, by its
+ * result or by its breaker given none. One of the internal objects that
+ * `Translator` makes from a parsed expression.
+ */
+export class BlockResultExec {
+  /** @type {ExpressionExec} The block, translated. */
+  #block;
+
+  /** @type {?FlanSpan} The span of the block's result, for the error. */
+  #span;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {ExpressionExec} block The block, translated.
+   * @param {?FlanSpan} span The span of the block's result, with any path
+   *   it inherits filled in, or `null` if it has none.
+   */
+  constructor(block, span) {
+    this.#block = block;
+    this.#span  = span;
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * @returns {?FlanSpan} The span an error about the result carries, or
+   * `null` if it has none.
+   */
+  get span() {
+    return this.#span;
+  }
+
+  /**
+   * Evaluates the block, which must produce a value.
+   *
+   * @param {Environment} env The environment.
+   * @returns {*} The block's value, or a breaking value it gives.
+   * @throws {FlanRuntimeError} Thrown if the block produces `void`.
+   */
+  evaluateElseNull(env) {
+    const result = this.#block.evaluateElseNull(env);
+
+    if (result === null) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.voidFor(BlockResultExec.#USE), this.#span);
+    }
+
+    return result;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {string} What a block's result is for, in the error for one which
+   * produces `void` where it may not.
+   */
+  static #USE = 'the result of a block';
+
+  static {
+    Object.freeze(this);
+  }
+}

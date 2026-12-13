@@ -1,4 +1,6 @@
-import { FabricObject, FabricPickle, FabricRecord } from '@this/data-model';
+import {
+  FabricBoolean, FabricObject, FabricPickle, FabricRecord
+} from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -41,15 +43,18 @@ import { OwnlessFunctions } from '#p/OwnlessFunctions';
  * produces there, value or `void`. A named one also binds its own name to
  * itself, in that scope, so that it can call itself. The syntax is `fn
  * <name>?(<params>) <block>`, or with `=> <expression>` in place of the
- * block. Make one with {@link Function.of}.
+ * block. A call must produce a value, unless the function may produce `void`
+ * (`resultOpt`), as one written `=> ?<expression>`, or with a block (whose
+ * own result says), may. Make one with {@link Function.of}.
  *
  * A function statement may carry its doc comment's text, its `doc` (see
  * the manual's Flan page), which the parser keeps only when asked to; so may
  * each parameter.
  *
  * As a value, it is the pickle `core.flan.ast.Function@1 { name?, params,
- * expr, doc? }`, whose `name` is a `symbol`, whose `params` is an array of
- * records `{ name, kind, key?, doc? }`, each `name` a `symbol`, each `kind`
+ * expr, doc?, resultOpt? }`, `resultOpt` (`true`) only if so, whose `name`
+ * is a `symbol`, whose `params` is an array of records `{ name, kind, key?,
+ * doc? }`, each `name` a `symbol`, each `kind`
  * the symbol `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
  * `@keywordRest`, each `key` (a keyword parameter's only) a `symbol`, and
  * each `doc` a `string`, and whose `doc` is a `string` (see the manual's
@@ -71,6 +76,9 @@ export class Function extends FabricPickle {
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
 
+  /** @type {boolean} Whether a call may produce `void`. */
+  #resultOpt;
+
   /**
    * Constructs an instance. Use {@link Function.of} rather than calling this
    * directly.
@@ -85,14 +93,21 @@ export class Function extends FabricPickle {
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [doc] The doc comment's text, or `null` (the default)
    *   for none.
+   * @param {boolean} [resultOpt] Whether a call may produce `void`, as a
+   *   function written `=> ?<operand>`, or with a block (whose own result
+   *   says), may; `false` (the default) for one whose calls must produce a
+   *   value.
    */
-  constructor(name, params, expr, span = null, doc = null) {
+  constructor(name, params, expr, span = null, doc = null,
+      resultOpt = false) {
     if ((name !== null) && (typeof name !== 'string')) {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if (!AstPayload.isExpression(expr)) {
       throw FlanArgError.mustBe('expr', Function.#EXPRESSION);
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('doc', 'string|null');
+    } else if (typeof resultOpt !== 'boolean') {
+      throw FlanArgError.mustBe('resultOpt', 'boolean');
     }
 
     const theParams = Function.#checkParams(params);
@@ -128,13 +143,18 @@ export class Function extends FabricPickle {
       fields.push(['doc', AstPayload.string(doc)]);
     }
 
+    if (resultOpt) {
+      fields.push(['resultOpt', FabricBoolean.TRUE]);
+    }
+
     super(Function.TAG, AstPayload.payload(fields, theSpan));
 
     this.#name   = name;
     this.#params = theParams;
     this.#expr   = expr;
-    this.#doc    = doc;
-    this.#span   = theSpan;
+    this.#doc       = doc;
+    this.#resultOpt = resultOpt;
+    this.#span      = theSpan;
   }
 
   //
@@ -149,6 +169,14 @@ export class Function extends FabricPickle {
   /** @returns {FlanExpression} The expression a call evaluates. */
   get expr() {
     return this.#expr;
+  }
+
+  /**
+   * @returns {boolean} Whether a call may produce `void`. A call of a
+   * function which may not is a runtime error where it would produce `void`.
+   */
+  get resultOpt() {
+    return this.#resultOpt;
   }
 
   /** @returns {'function'} The kind of node this is. */
@@ -236,10 +264,12 @@ export class Function extends FabricPickle {
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [doc] The doc comment's text, or `null` (the default)
    *   for none.
+   * @param {boolean} [resultOpt] Whether a call may produce `void` (default
+   *   `false`).
    * @returns {FlanFunction} The instance.
    */
-  static of(name, params, expr, span = null, doc = null) {
-    return new Function(name, params, expr, span, doc);
+  static of(name, params, expr, span = null, doc = null, resultOpt = false) {
+    return new Function(name, params, expr, span, doc, resultOpt);
   }
 
   /**

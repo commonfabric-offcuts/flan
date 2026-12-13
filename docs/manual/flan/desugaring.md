@@ -71,17 +71,12 @@ it:
 | Form | Is the method call |
 |:-----|:-------------------|
 | the getter call `a.name` | `a."get name"()` |
-| the bracket form `a[k]` | `a."op []"(k)`, or `a."op ?[]"(k)` (below) |
+| the bracket form `a[k]` | `a."op []"(k)` |
 | the slice form `a[s..e]` | `a."op [..]"(s, e)` |
 | the slice form `a[s..!e]` | `a."op [..!]"(s, e)` |
 | the call `f(x, y)` | `f."op ()"(x, y)` |
 | `new C(x, y)` | `C."op new"(x, y)` |
 
-* A bracket form in a position which
-  [accepts `void`](./evaluation.md#producing-void) calls `op ?[]`, and
-  anywhere else `op []`. Which of the two it calls is decided by where it is
-  written, and nothing else; `op ?[]` has no syntax of its own, and is called
-  by name like any method (`it."op ?[]"(k)`).
 * A slice form with no end calls its method with the start alone; one with no
   start has the start `0`.
 * `new`'s method `op new` is the class's own, and for a
@@ -182,8 +177,9 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   an indexed entry with an optional value, `[(i): ?x]`, is the same with
   arrays' `with` (see [arrays](./ast/from-text.md#arrays) and
   [records](./ast/from-text.md#records)).
-* A marked result or statement (`=> ?x`, `?x`) is its operand itself: the mark
-  only puts it in a position which accepts `void`. A marked escape
+* A marked result (`=> ?x`) is its operand itself, with the block's or the
+  function's `resultOpt` set (see [`Block`](./ast/block.md) and
+  [`Function`](./ast/function.md)). A marked escape
   (`return ?x`, `break ?x`, `break k ?x`) calls the breaker's `break` with
   `x` as an optional argument.
 

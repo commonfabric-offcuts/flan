@@ -3,6 +3,7 @@ import { FlanRuntimeError } from '@this/error';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/ApplyExec').ApplyExec} ApplyExec */
 /** @typedef {import('#p/BlockExec').BlockExec} BlockExec */
+/** @typedef {import('#p/BlockResultExec').BlockResultExec} BlockResultExec */
 /** @typedef {import('#p/BreakerExec').BreakerExec} BreakerExec */
 /** @typedef {import('#p/CallExec').CallExec} CallExec */
 /** @typedef {import('#p/ClassStateExec').ClassStateExec} ClassStateExec */
@@ -35,7 +36,7 @@ import { FlanRuntimeError } from '@this/error';
  * @typedef {LiteralExec|VarRefExec|CallExec|ApplyExec|VoidWranglerExec
  *   |BlockExec|IfExec|BreakerExec|LoopExec|FunctionExec|IsVoidExec|TryExec
  *   |ThrowExec|ClassExec|ClassStateExec|SuperTargetExec|SuperConstructExec
- *   |LocalBreakExec} ExpressionExec
+ *   |LocalBreakExec|BlockResultExec} ExpressionExec
  * An expression node, translated: each has `evaluateElseNull(env)`, which
  * gives its value or `null` if it produces none, and `span`, the span an
  * error about it carries.

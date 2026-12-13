@@ -156,7 +156,7 @@ describe('Loop', () => {
     });
 
     test('passes an error in its expression on out', () => {
-      const node = Loop.of(FlanParser.parseExpression('[1][5]'));
+      const node = Loop.of(FlanParser.parseExpression('[1][@x]'));
 
       expect(() => FlanRuntime.prepareExpression(node)
         .evaluateElseNull(envOf(new Vat(ImportSources.CORE))))

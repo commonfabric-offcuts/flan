@@ -179,13 +179,13 @@ $ fvi --write-format=compact 'intrinsics.iota().name ?? it; it ?? 0' < series.fv
 # An error in the first operand is that expression's own, and nothing is
 # caught: the alternative does not stand in for an expression which fails.
 # (A bracket form as the operand itself produces `void` where its key does
-# not exist; as the target of another form, it fails.)
+# not exist; as the target of another form, its `void` is an error.)
 #
 
 $ fvi --no-read '[1][5].length ?? 2'
 --
 stderr:
-program:1:1-6: Index 5 out of range (length 1).
+program:1:1-13: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -208,10 +208,10 @@ program:1:27-34: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.iota().name ?? intrinsics.iota().name ?? [1][5]'
+$ fvi --no-read 'intrinsics.iota().name ?? intrinsics.iota().name ?? [1][@x]'
 --
 stderr:
-program:1:53-58: Index 5 out of range (length 1).
+program:1:53-59: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 
@@ -230,7 +230,7 @@ $ fvi --no-read --write-format=compact '1 ?? [1][5]; stdout.iota.name ?? stdout.
 $ fvi --no-read '[intrinsics.iota().name ?? { a: [1][5] }]'
 --
 stderr:
-program:1:33-38: Index 5 out of range (length 1).
+program:1:33-38: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -239,10 +239,10 @@ exit 1
 # around it.
 #
 
-$ fvi --no-read 'intrinsics.iota().name ??   /* why */   [1][5]   '
+$ fvi --no-read 'intrinsics.iota().name ??   /* why */   [1][@x]   '
 --
 stderr:
-program:1:41-46: Index 5 out of range (length 1).
+program:1:41-47: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

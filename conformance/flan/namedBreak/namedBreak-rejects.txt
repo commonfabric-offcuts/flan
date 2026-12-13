@@ -18,10 +18,10 @@ exit 1
 # An error inside the block is not caught by it.
 #
 
-$ fvi --no-read 'block k { => [1][5] }'
+$ fvi --no-read 'block k { => [1][@x] }'
 --
 stderr:
-program:1:14-19: Index 5 out of range (length 1).
+program:1:14-20: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

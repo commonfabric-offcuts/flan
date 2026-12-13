@@ -220,10 +220,10 @@ describe('run()', () => {
   });
 
   test('locates a runtime error and exits with status 1', () => {
-    expect(run(['--eval', 'stdout.printStr("x\\n"); [1][3]'])).toEqual({
+    expect(run(['--eval', 'stdout.printStr("x\\n"); [1][@x]'])).toEqual({
       status: 1,
       stdout: 'x\n',
-      stderr: 'program:1:25-30: Index 3 out of range (length 1).\n'
+      stderr: 'program:1:25-31: Index must be an `int`; got a value of type `symbol`.\n'
     });
   });
 
@@ -363,12 +363,12 @@ describe('run()', () => {
     });
 
     test('locates a runtime error and an unbound variable by their spans', () => {
-      const bad     = { 'b.fval1': astOf('const x = [1]\n=> x[5]', 'b.flan') };
+      const bad     = { 'b.fval1': astOf('const x = [1]\n=> x[@x]', 'b.flan') };
       const unbound = { 'u.fval1': astOf('zz + 1', 'u.flan') };
 
       expect(run(['b.fval1'], { files: bad })).toEqual({
         status: 1, stdout: '',
-        stderr: 'b.flan@17+4: Index 5 out of range (length 1).\n'
+        stderr: 'b.flan@17+5: Index must be an `int`; got a value of type `symbol`.\n'
       });
       expect(run(['u.fval1'], { files: unbound })).toEqual({
         status: 1, stdout: '', stderr: 'u.flan@0+2: Unbound variable: `zz`.\n'

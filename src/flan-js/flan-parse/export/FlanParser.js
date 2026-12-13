@@ -312,11 +312,12 @@ export class FlanParser {
    * statements and result.
    *
    * @param {LanguageParser} parser The parser which parsed it.
-   * @param {{ statements: Array<*>, result: ?FlanExpression }} body The
-   *   parsed statements and result.
+   * @param {{ statements: Array<*>, result: ?FlanExpression,
+   *   resultOpt: boolean }} body The parsed statements and result, and
+   *   whether the result is marked with `?`.
    * @returns {Block} The block.
    */
-  static #blockOf(parser, { statements, result }) {
+  static #blockOf(parser, { statements, result, resultOpt }) {
     const parts = [...statements];
 
     if (result !== null) {
@@ -324,7 +325,8 @@ export class FlanParser {
     }
 
     return parser.blockOf(statements, result,
-      (parts.length === 0) ? null : FlanParser.#spanCovering(parts));
+      (parts.length === 0) ? null : FlanParser.#spanCovering(parts), null,
+      resultOpt);
   }
 
   /**

@@ -100,9 +100,9 @@ method call, bracket form, or call produces `void` produces `void` itself, and
 so does that expression in parentheses. A getter may produce `void` too, where
 what it gets is not there, as the `.name` of an [`iota`](../runtime/iota.md)
 which has no name does, and so may a method which looks something up, where
-what it looks for is not there: a bracket form in a position which accepts
-`void` (see below) for a key or index that does not exist, and a
-`.locate()` (or one of its kin) for an element it does not find. The
+what it looks for is not there: a bracket form for a key or index that does
+not exist, and a `.locate()` (or one of its kin) for an element it does not
+find. The
 expression `void` produces `void` and does nothing else, as does a
 [block](./blocks.md#blocks) without a result. A reference to a
 [function](./functions.md#functions)'s optional parameter which the call did not
@@ -128,41 +128,45 @@ give produces
   value: `a?` is `true` or `false`.
 * Since `void` is never stored, a lookup that produces it can be lenient without
   the absence going anywhere unnoticed: it cannot surface somewhere else later.
-  Choosing to accept a possible `void` is always an explicit act, made where it
-  is produced: a `?` before what may be `void` marks each place that takes one,
+  Choosing to accept a possible `void` where a value is otherwise required is
+  an explicit act, made where it is produced: a `?` before what may be `void`
+  marks each place that takes one,
   an [optional parameter](./functions.md#functions) (`fn (?x)`, `fn (k: ?x)`),
   an [optional argument](./expressions.md#expressions) (`f(?x)`, `f(k: ?x)`), an
   [optional declaration](./declarations.md#const-declarations)
   (`const ?x = ...`, `let ?x = ...`, and `let ?x` alone), an [optional
   assignment](./declarations.md#let-declarations-and-assignments) (`x = ?y`), an
   [optional element, entry, or indexed value](./expressions.md#expressions)
-  (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), a marked result (`=> ?x`, a function's
-  `=> ?x`, `return ?x`, `break ?x`, `break k ?x`), and a marked expression
-  statement (`?x`); and `??` and the `?` operator take one by what they are.
+  (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), a marked result (a block's or a
+  program's `=> ?x`, a function's `=> ?x`), and a marked escape (`return ?x`,
+  `break ?x`, `break k ?x`); and `??` and the `?` operator take one by what
+  they are. A statement whose value is not used takes one as it is, and has
+  no mark.
 
-**Positions which accept `void`.** Where an expression stands decides, by the
-syntax alone, whether it is in a position which accepts `void`, and so what a
-bracket form there does with a key or index that does not exist: produce `void`,
-or fail with its own error (``No such key: `b`.``,
-``Index 5 out of range (length 2).``). So `{ a: 1 }[@b] ?? 5` is `5`, with no
-companion form that is
-lenient, while `{ a: 1 }[@b] + 1` fails at the bracket form, saying why.
+**Positions which accept `void`.** Where an expression stands decides, by
+the syntax alone, whether a `void` it produces is accepted there or is an
+error. So `{ a: 1 }[@b] ?? 5` is `5`, while `const v = { a: 1 }[@b]` fails at
+the bracket form, saying that it produced `void` where a value is required.
 
 | Position | Accepts `void`? |
 |---|---|
-| the operand of the `?` operator (`x[k]?`) | yes |
-| each operand of `??` but the last (`x[k] ?? d`) | yes |
-| an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value (`f(?x[k])`, `f(k: ?x[k])`, `[?x[k]]`, `{ a: ?x[k] }`) | yes |
-| an optional declaration's expression (`const ?v = x[k]`, `let ?v = x[k]`) | yes |
-| the operand of an optional assignment (`v = ?x[k]`) | yes |
-| a marked result (`=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`, `break ?x[k]`, `break b ?x[k]`) | yes |
-| a marked expression statement (`?x[k]`), at the top level too (`fvi '?it[@a]'`, `flan --eval '?x[k]'`) | yes |
-| a block's result (`=> x[k]`), an `if`'s or a conditional's branches, the last operand of `??`, and parentheses | as the position of the form around it |
-| anything else: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value without `?`, a function's result without `?`, `return` or `break` without `?`, and a statement whose value is not used | no |
+| the operand of the `?` operator (`x[k]?`), and each operand of `??` but the last (`x[k] ?? d`) | yes |
+| an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value, an optional declaration's or assignment's expression, a result, and an escape's value (`f(?x[k])`, `[?x[k]]`, `const ?v = x[k]`, `v = ?x[k]`, `=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`) | yes |
+| a statement whose value is not used, and a top-level statement | yes |
+| anything else, where a value is required: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value, and a result (`=> x[k]`, `fn () => x[k]`), `return`, or `break` without `?` | no |
 
-A function's result, a program's, and a top-level statement's are told only
-by their own `?`: whether `void` is accepted where the function is called,
-or by the context which runs the program, cannot be known from the text.
+An `if`'s or a conditional's branches, the last operand of `??`, and
+parentheses pass a `void` through to the position of the form around them.
+A block, a program, or a function whose result is unmarked must produce a
+value, whether its result gives none or an escape out of it gives none (a
+`break` or `return` with no value); one which produces `void` is a runtime
+error, as a `return` of `void` without `?` is. A function or a program
+which may produce `void` says so with `=> ?`; a function with a block, and
+a program with no `=>`, produce what their blocks do.
+
+A top-level statement passes a `void` on to the context which runs the
+program, which decides what it means there: `fvi` writes no result for
+it.
 
 ```console
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
@@ -185,10 +189,10 @@ $ flan --eval '[{ a: 1 }[@b] ?? 5, [1, hole, 3][1] ?? @hole]'
   @hole
 ]
 
-$ flan --eval '{ a: 1 }[@b] + 1'
-program:1:1-12: No such key: `b`.
+$ flan --eval 'const v = { a: 1 }[@b]; => v'
+program:1:11-22: Cannot use an expression which produces `void` as the value of a `const`.
 
-$ fvi --write-format=compact '?it[@name]' <<<'{ name: "x" } { id: 1 } { name: "z" }'
+$ fvi --write-format=compact 'it[@name]' <<<'{ name: "x" } { id: 1 } { name: "z" }'
 "x"
 "z"
 ```

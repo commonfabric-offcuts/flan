@@ -11,7 +11,7 @@ $ fvi --no-read --write-format=compact 'try { => 1 } catch (e) { => 2 }'
 1
 --
 
-$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => 2 }'
+$ fvi --no-read --write-format=compact 'try { => [1][@x] } catch (e) { => 2 }'
 2
 --
 
@@ -23,8 +23,8 @@ $ fvi --no-read --write-format=compact 'try { throw #my.Oops@1(1) } catch { => @
 @caught
 --
 
-$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => [e.type, e.problem] }'
-[@object,#core.problem.IndexOutOfRange@1{index:5,length:1}]
+$ fvi --no-read --write-format=compact 'try { => [1][@x] } catch (e) { => [e.type, e.problem] }'
+[@object,#core.problem.IndexNotInt@1{type:@symbol}]
 --
 
 #
@@ -58,7 +58,7 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 1
 --
 
-$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { => [1][5] } catch (e) { say(@handled); => 2 } finally { say(@fin) }'
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { => [1][@x] } catch (e) { say(@handled); => 2 } finally { say(@fin) }'
 @handled
 @fin
 2
@@ -72,12 +72,12 @@ program:1:57-69: #a@1(1)
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { [1][5] } catch (e) { say(@handled); [2][9] } finally { say(@fin) }'
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { [1][@x] } catch (e) { say(@handled); [2][@y] } finally { say(@fin) }'
 @handled
 @fin
 --
 stderr:
-program:1:93-98: Index 9 out of range (length 1).
+program:1:94-100: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 
@@ -176,7 +176,7 @@ $ fvi --no-read --write-format=compact 'try { => dataFormats.json.parse("[") } c
 --
 
 # A converted one is caught.
-$ fvi --no-read --write-format=compact 'try { => {}[@nope] } catch (e) { => @caught }'
+$ fvi --no-read --write-format=compact 'try { => {}[1] } catch (e) { => @caught }'
 @caught
 --
 
@@ -189,8 +189,8 @@ $ fvi --no-read --write-format=compact 'const e1 = try { throw #a@1(1) } catch (
 [true,true]
 --
 
-$ fvi --no-read --write-format=compact 'const e1 = try { => [1][5] } catch (e) { => e }; try { throw { #my.Wrapped@1(@outer), cause: e1 } } catch (e) { => [e.problem, e.cause.problem] }'
-[#my.Wrapped@1(@outer),#core.problem.IndexOutOfRange@1{index:5,length:1}]
+$ fvi --no-read --write-format=compact 'const e1 = try { => [1][@x] } catch (e) { => e }; try { throw { #my.Wrapped@1(@outer), cause: e1 } } catch (e) { => [e.problem, e.cause.problem] }'
+[#my.Wrapped@1(@outer),#core.problem.IndexNotInt@1{type:@symbol}]
 --
 
 #
@@ -212,8 +212,8 @@ program:1:40: Unbound variable: `e`.
 --
 exit 2
 
-$ fvi --no-read --write-format=compact 'fn f(x) { try { return [x][1] } catch (e) { return e.problem } }; f(@a)'
-#core.problem.IndexOutOfRange@1{index:1,length:1}
+$ fvi --no-read --write-format=compact 'fn f(x) { try { return [x][@y] } catch (e) { return e.problem } }; f(@a)'
+#core.problem.IndexNotInt@1{type:@symbol}
 --
 
 #

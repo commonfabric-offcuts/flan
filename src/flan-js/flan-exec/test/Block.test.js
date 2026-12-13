@@ -224,6 +224,29 @@ describe('Block', () => {
     });
   });
 
+  describe('a result which must produce a value', () => {
+    test('is a runtime error where the block produces `void`', () => {
+      expect(() => run('{ => void }')).toThrow(
+        'Cannot use an expression which produces `void` as the result of a block.');
+      expect(() => run('block k { break k; => 1 }')).toThrow(
+        /as the result of a block/);
+    });
+
+    test('is no error where marked `=> ?`', () => {
+      expect(run('{ => ?void }')).toBeNull();
+      expect(run('block k { break k; => ?1 }')).toBeNull();
+      expect(/** @type {*} */ (FlanParser.parseExpression('{ => ?x }'))
+        .resultOpt).toBe(true);
+      expect(/** @type {*} */ (FlanParser.parseExpression('{ => x }'))
+        .resultOpt).toBe(false);
+    });
+
+    test('an expression statement cannot be marked', () => {
+      expect(() => FlanParser.parseBlock('?1'))
+        .toThrow('1:1: Unexpected token `?`; expected an expression.');
+    });
+  });
+
   describe('`void` as an expression', () => {
     test('parses to an empty block, spanning the word', () => {
       const node = /** @type {Block} */ (
@@ -247,7 +270,7 @@ describe('Block', () => {
 
     test('produces `void`', () => {
       expect(run('void')).toBeNull();
-      expect(run('{ => void }')).toBeNull();
+      expect(run('{ => ?void }')).toBeNull();
       expect(run('(void)')).toBeNull();
     });
 
@@ -335,7 +358,7 @@ describe('Block', () => {
       ${'{ const ?a = 1; => a ?? 5 }'}             | ${1n}
       ${'{ const ?a = void; => a? }'}              | ${false}
       ${'{ const ? a = x; => a? }'}                | ${true}
-      ${'{ const ?a = void; => a }'}               | ${null}
+      ${'{ const ?a = void; => ?a }'}              | ${null}
     `('`$text` is $expected', ({ text, expected }) => {
       expect(run(text)).toBe(expected);
     });

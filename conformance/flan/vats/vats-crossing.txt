@@ -339,13 +339,13 @@ $ flan --eval "$(cat child.flan intrinsicsOut.flan)"
 #
 
 error.flan:
-const f = child("fn main() => fn () => [1][9]")
+const f = child("fn main() => fn () => [1][@x]")
 => try { => f() } catch (e) { => [errors.messageOf(e), e.stack.length > 0] }
 --
 
 $ flan --eval "$(cat child.flan error.flan)"
 [
-  "Index 9 out of range (length 1).",
+  "Index must be an `int`; got a value of type `symbol`.",
   true
 ]
 --

@@ -744,23 +744,6 @@ export class FabricArray extends BaseFabricValue {
       && this.#matchesAt(search, 0));
   }
 
-  /**
-   * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
-   * which accepts `void`: the element at the given index, or `void` if there
-   * is none: if the index is out of range (negative included) or at a hole.
-   * The lookup of `op []`, with `void` in place of those errors.
-   *
-   * @param {BaseFabricValue} key The index, an `int`.
-   * @returns {?BaseFabricValue} The element, or `null` for `void`.
-   * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
-   */
-  ['_model_op ?[]'](key) {
-    const elements = this.#elements;
-    const index    = this._prot_getIndexElseNull(key, elements.length);
-
-    return (index === null) ? null : (elements[index] ?? null);
-  }
-
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
     return FabricInt.from(this.length);
@@ -772,22 +755,19 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Gets the element at the given index.
+   * The method `op []`, which a bracket form (`x[k]`) calls: the element at
+   * the given index, or `void` if there is none: if the index is out of
+   * range (negative included) or at a hole.
    *
    * @param {BaseFabricValue} key The index, an `int`.
-   * @returns {BaseFabricValue} The element.
-   * @throws {FlanRuntimeError} Thrown if the index is out of range or at a
-   *   hole.
+   * @returns {?BaseFabricValue} The element, or `null` for `void`.
+   * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
    */
   ['_model_op []'](key) {
-    const index  = this._prot_indexFromKey(key, this.#elements.length);
-    const result = this.#elements[index];
+    const elements = this.#elements;
+    const index    = this._prot_getIndexElseNull(key, elements.length);
 
-    if (result === undefined) {
-      throw FlanRuntimeError.indexIsHole(index);
-    }
-
-    return result;
+    return (index === null) ? null : (elements[index] ?? null);
   }
 
   /**
