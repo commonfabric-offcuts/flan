@@ -361,9 +361,12 @@ export class LanguageParser extends LanguageValueParser {
    * `funcs`, and the statements after those its `statements`. At the first
    * declaration after a statement, or `const` or `let` after a function
    * statement, a block nested in it begins, which has the rest (and the
-   * result) and is its result in turn, and so on: the nesting gives each
-   * definition the scope it has in the text. A nested block's span runs from
-   * its first definition to the end of the whole block's.
+   * result), and so on: the nesting gives each definition the scope it has
+   * in the text. The nested block is as the text is: with a result, it is
+   * the result of the block it is nested in, which takes the result's
+   * `resultOpt`; without one, it is that block's last statement, so that no
+   * result is made which the text does not state. A nested block's span
+   * runs from its first definition to the end of the whole block's.
    *
    * @param {Array<FlanStatement>} statements The statements, as parsed.
    * @param {?FlanExpression} result The result, or `null` for none.
@@ -371,8 +374,8 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} [breaker] The name the whole block's breaker is bound
    *   to, or `null` (the default) for none.
    * @param {boolean} [resultOpt] Whether the result may produce `void`
-   *   (default `false`). A block made around a nested one passes the nested
-   *   one's result through, `void` included.
+   *   (default `false`), as written; a block made around a nested one
+   *   which has the result has it too.
    * @returns {Block} The block.
    */
   blockOf(statements, result, span, breaker = null, resultOpt = false) {
@@ -394,7 +397,9 @@ export class LanguageParser extends LanguageValueParser {
         const restSpan = LanguageParser.#restSpanOf(statement, span);
         const inner    = this.blockOf(rest, result, restSpan, null, resultOpt);
 
-        return Block.of(body, inner, span, breaker, vars, funcs, true);
+        return (result === null)
+          ? Block.of([...body, inner], null, span, breaker, vars, funcs)
+          : Block.of(body, inner, span, breaker, vars, funcs, resultOpt);
       } else if (isVar) {
         vars.push(/** @type {VarDef} */ (statement));
       } else if (isFunc) {
