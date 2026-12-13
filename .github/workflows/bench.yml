@@ -93,7 +93,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           EVENT_PR: ${{ github.event.pull_request.number }}
-          INPUT_PR: ${{ inputs.pr }}
+          INPUT_PR: ${{ inputs.pr || (github.event_name == 'push' && '26') || '' }}
           INPUT_REF: ${{ inputs.ref }}
           INPUT_BASE: ${{ inputs.base }}
         run: |
