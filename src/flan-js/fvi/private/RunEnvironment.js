@@ -142,6 +142,7 @@ export class RunEnvironment {
       stdin:      grants.stdin ?? null,
       fileSystem: grants.fileSystem ?? null,
       terminal:   io.terminal ?? null,
+      debugState: true,
       ...(runArgs ?? {})
     });
   }

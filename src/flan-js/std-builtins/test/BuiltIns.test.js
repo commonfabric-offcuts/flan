@@ -4,7 +4,7 @@ import {
   ImportSources, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { BuiltIns } from '@this/std-builtins';
+import { BuiltIns, FabricDebugState } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
   FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
@@ -43,8 +43,10 @@ describe('BuiltIns', () => {
     // class's metaclass: each `iota` of one is made by
     // `IotaFactory.builtIn()`, which refuses a number of two of them, and one
     // in the system-made range.
-    BuiltIns.makeHostObjects(
-      { stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE });
+    BuiltIns.makeHostObjects({
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
+      debugState: true
+    });
     BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, VatMaker.STANDARD);
     FabricBreaker.makeVatExit();
     expect(FabricTty.RECORD.size).toBeGreaterThan(0);
@@ -57,7 +59,7 @@ describe('BuiltIns', () => {
       FabricBreaker.CLASS, FabricError.CLASS, FabricFileSystem.CLASS,
       FabricFunction.CLASS, FabricInputStream.CLASS, FabricIntrinsics.CLASS,
       FabricOutputStream.CLASS, FabricTerminal.CLASS, FabricVat.CLASS,
-      FabricVats.CLASS, FabricForwarder.CLASS
+      FabricVats.CLASS, FabricForwarder.CLASS, FabricDebugState.CLASS
     ];
 
     for (const cls of classes) {
@@ -71,17 +73,18 @@ describe('BuiltIns', () => {
       expect(n).toBeGreaterThan(IotaFactory.SYSTEM_FIRST);
     }
 
-    // As the implementation notes number them: `-1` down to `-75`, but for
+    // As the implementation notes number them: `-1` down to `-78`, but for
     // `-1` and `-16`, which are no longer used. (Other tests in the same run
     // may make classes of their own, with numbers of their own.)
-    for (let n = -1n; n >= -75n; n--) {
+    for (let n = -1n; n >= -78n; n--) {
       expect(numbers.includes(n)).toBe((n !== -1n) && (n !== -16n));
     }
   });
 
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
-      'stdout', 'stderr', 'stdin', 'fileSystem', 'terminal', 'vats'
+      'stdout', 'stderr', 'stdin', 'fileSystem', 'terminal', 'vats',
+      'debugState'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
   });
@@ -139,6 +142,18 @@ describe('BuiltIns', () => {
       .toBe(-2n);
     expect(outOnly.has('stderr')).toBe(false);
     expect(outOnly.has('stdin')).toBe(false);
+  });
+
+  test('`makeHostObjects()` makes `debugState` only if asked', () => {
+    const debugState = /** @type {*} */ (
+      BuiltIns.makeHostObjects({ debugState: true }).get('debugState'));
+
+    expect(BuiltIns.makeHostObjects().has('debugState')).toBe(false);
+    expect(debugState).toBeInstanceOf(FabricDebugState);
+    expect(debugState.iota.sequence).toBe(-78n);
+    expect(debugState.iota.name).toBe('debugState');
+    expect(() => BuiltIns.makeHostObjects(
+      { debugState: /** @type {*} */ (1) })).toThrow(FlanArgError);
   });
 
   test('`makeVatObjects()` makes a file system only given a file opener', () => {
