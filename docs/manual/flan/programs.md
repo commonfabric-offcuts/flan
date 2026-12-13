@@ -135,8 +135,8 @@ with the grant, its result the face. A program which declares `main` has
 no `=>` result of its own. Any other program takes its grant through the
 names it uses free, and its result is the face. A
 [top-level program](#top-level-programs) takes its grant so too, and its
-face runs it as a [state machine](../runtime/vats.md#top-level-programs),
-giving its results one run at a time.
+face runs it, [writing its results](../runtime/vats.md#top-level-programs)
+itself to a stream its grant has.
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let calls = 0\nfn main() => fn (x) { calls += 1; return [calls, x] }"))

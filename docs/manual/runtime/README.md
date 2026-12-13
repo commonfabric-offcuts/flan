@@ -181,8 +181,9 @@ of them:
   `.class` yields.
 
 Sequence numbers are given out by the vat. The first `iota` a program makes
-has the number `0`, and each one after it the number one more than the one
-before, given at the moment it is made;
+has the number `0` (for a [top-level program](./vats.md#top-level-programs),
+its face and the face's class make the first ones), and each one after it
+the number one more than the one before, given at the moment it is made;
 [`intrinsics.iota()`](./iota.md#making-one) is the one method that makes
 one. The built-in objects are made with the vat,
 before any program runs, and their `iota`s have negative numbers, so that

@@ -11,7 +11,7 @@ import { FabricIota } from '#x/FabricIota';
  *   sequence number `0`, and each after it the next number up.
  * * The `iota`s of the values the implementation makes for a program, which
  *   the program did not write ({@link #makeSystemIota}), such as the
- *   functions of a top-level program's state machine: from {@link
+ *   functions a top-level program's desugaring makes: from {@link
  *   IotaFactory.SYSTEM_FIRST} down, so that they take none of the program's
  *   numbers.
  *

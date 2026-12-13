@@ -81,7 +81,7 @@ b
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, stdin); debug.write(stdout, stdout); debug.write(stdout, intrinsics.iota())'
 #object(stdin)
 #object(stdout)
-#iota(0)
+#iota(4)
 --
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stderr, { a: 1 })'

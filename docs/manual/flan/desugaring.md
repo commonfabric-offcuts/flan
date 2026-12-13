@@ -386,30 +386,31 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
     <i>grant</i> ?? {})</code>, whose keyword parameters are the names the
     program uses free, in the order they first appear. The body's result
     is the face.
-  * For a top-level program, the function of the free names gives as the
-    face a run function which runs the program as a state machine. A run of the program is a
-    function of the value (bound under the program's name for it), which
-    makes a queue of results, defines the emit function as one which
-    appends its argument to the queue (when it has one), and stores the
-    run's first **step**. The body is split into steps, one per statement:
-    a step is a function whose block holds the declarations of the
-    statement's own block (so they are in scope for the steps after it),
-    runs the statement, and stores the next step (a function of the same
-    shape, for the rest of the block, a nested block's steps included).
-    The run function, called with a value, starts a new run with it; then,
-    while the queue is empty and a step is stored, it runs the stored step
-    (catching an error, which it keeps). It gives the queue's first result,
-    if there is one; else it raises the kept error, if there is one; else
-    it gives `void`. A top-level program which runs against no value
-    starts its one run on the run function's first call.
+  * For a top-level program, the init function first takes from the grant
+    the keyword arguments `results`, `format`, and, optionally, `print`,
+    and gives the rest of it to the function of the free names: it is
+    <code>fn (?<i>grant</i>) => (fn (:results <i>r</i>, :format <i>f</i>,
+    ?:print <i>p</i>, ...: <i>rest</i>) => (fn (:<i>a</i>, ...:
+    <i>rest2</i>) { <i>face</i> })(...: <i>rest</i>))(...: <i>grant</i> ??
+    {})</code>. The face's block defines the program's body as a function
+    (of the emit function and, if the program runs against a value, of
+    it), and the emit function, <code>fn (?<i>v</i>) { if (<i>v</i>?) {
+    <i>f</i>.write(<i>r</i>, <i>v</i>, ...: (<i>p</i> ?? {})) } }</code>;
+    declares a class, `VatFace`, whose one method, `run`, calls the body
+    with the emit function (and the value it is given); and gives a new
+    object of that class, the face. The program gets an import of
+    `Object`, the class's superclass, from the universal prelude's source,
+    unless it imports `Object` itself.
 
   The names it adds (such as `vat args`, `vat keywords`, and, for a
-  top-level program, `vatRun` and `vatNextStep`) are none the program uses:
-  a number is added to one which is. The functions a top-level program's
-  state machine adds (its init function, run function, runs, emit
-  function, and steps) are the desugaring's, not the program's: each one
-  made has an [`iota`](../runtime/iota.md) of its own (named `emit` for the
-  emit function, and unnamed for the others), a negative number which no
-  other `iota` of the vat has, and takes none of the program's sequence
-  numbers, so the `iota`s and objects the program makes are numbered as
-  when it runs as written.
+  top-level program, `vatResults` and `VatFace`) are none the program
+  uses: a number is added to one which is. The functions a top-level
+  program's desugaring adds (its init function, the functions of the
+  grant's writing keys and of its free names, the body's function, and the
+  emit function) are the
+  desugaring's, not the program's: each one made has an
+  [`iota`](../runtime/iota.md) of its own (named `emit` for the emit
+  function, and unnamed for the others), a negative number which no other
+  `iota` of the vat has, and takes none of the program's sequence numbers.
+  The face's class and the face are ordinary, and take the program's
+  first sequence numbers.

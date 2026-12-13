@@ -205,6 +205,7 @@ export class FunctionExec {
     const expr        = this.#expr;
     const name        = this.#name;
     const resultOpt   = this.#resultOpt;
+    const unlocated   = (this.#span === null);
 
     const body = (/** @type {Array<*>} */ ...args) => {
       let callEnv = /** @type {Environment} */ (scope.env);
@@ -258,7 +259,7 @@ export class FunctionExec {
 
         return result;
       } catch (e) {
-        throw ErrorValues.carrierOf(e, iotaFactory);
+        throw ErrorValues.carrierOf(e, iotaFactory, unlocated);
       } finally {
         state.top      = caller;
         state.callSite = callSite;
