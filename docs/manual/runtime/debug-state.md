@@ -36,7 +36,7 @@ Besides [an object's](./object.md#methods), `debugState` has one:
   and `width`), but showing the state of each object of a class a program
   defines. It has no `read` or `parse`.
 
-```
+```console
 $ flan --eval 'class Point { const x = 3; const y = 4 }
 const p = new Point()
 debugState.write(stdout, [p, 1], layout: @compact)
