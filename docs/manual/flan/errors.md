@@ -2134,6 +2134,65 @@ the limit.
 
 It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
+#### ThrowCauseNotError
+
+Problem: `core.problem.ThrowCauseNotError@1 { type :: Symbol, class? :: Symbol
+}`.
+
+* ``The `cause` of a `throw` must be an `Error`; got a value of type `<type>`.``
+* ``The `cause` of a `throw` must be an `Error`; got an object of class
+  `<class>`.``
+
+A braced `throw` whose keyword argument `cause` is not an `Error`. Located at
+the `throw`.
+
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
+
+#### ThrowKeywordUnknown
+
+Problem: `core.problem.ThrowKeywordUnknown@1 { key :: Symbol }`.
+
+* ``Cannot use keyword `<key>` in a `throw`: it takes only `cause` and
+  `stack`.``
+
+A `Throw` whose `keywords` record has a _key_ other than `cause` and `stack`,
+which only an AST built by other means than parsing can give it. Located at the
+`throw`.
+
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
+
+#### ThrowStackNotArray
+
+Problem: `core.problem.ThrowStackNotArray@1 { type :: Symbol, class? :: Symbol
+}`.
+
+* ``The `stack` of a `throw` must be an `array`; got a value of type `<type>`.``
+* ``The `stack` of a `throw` must be an `array`; got an object of class
+  `<class>`.``
+
+A braced `throw` whose keyword argument `stack` is not an `array`. Located at
+the `throw`.
+
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
+
+#### ThrowWrongValue
+
+Problem: `core.problem.ThrowWrongValue@1 { type :: Symbol, class? :: Symbol,
+braced :: Boolean }`.
+
+* ``Cannot throw a value of type `<type>`: a `throw` takes an `Error` or a
+  pickle.``
+* ``Cannot throw an object of class `<class>`: a `throw` takes an `Error` or a
+  pickle.``
+* ``Cannot throw a value of type `<type>`: the problem of a braced `throw` must
+  be a pickle.``
+
+A <code>throw <i>x</i></code> whose value is neither an `Error` nor a pickle
+(_braced_ `false`), located at the value; or a braced `throw` whose problem is
+not a pickle (an `Error` included; _braced_ `true`), located at the problem.
+
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
+
 #### TypeLacksGetter
 
 Problem: `core.problem.TypeLacksGetter@1 { name :: Symbol, type :: Symbol }`.
@@ -2301,25 +2360,16 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 ### Errors as values
 
-These are the runtime errors of [`try` and
-`throw`](./try-and-throw.md#errors-as-values-try-and-throw), each located at the
-`throw` unless said otherwise:
-
-* ``Cannot throw <value>: a `throw` takes an `Error` or a pickle.`` -- A
-  <code>throw <i>x</i></code> whose value is neither. _value_ is ``a value of
-  type `<type>` `` or, for an object, ``an object of class `<class>` ``. Located
-  at the value.
-* ``Cannot throw <value>: the problem of a braced `throw` must be a
-  pickle.`` -- A braced `throw` whose problem is not a pickle (an `Error`
-  included). Located at the problem.
-* ``Cannot use an expression which produces `void` as the problem of a
-  `throw`.`` -- Located at the problem.
-* ``The `cause` of a `throw` must be an `Error`; got <value>.``; ``The
-  `stack` of a `throw` must be an `array`; got <value>.`` -- A braced
-  `throw`'s keyword argument of the wrong kind.
-* ``Cannot use keyword `<key>` in a `throw`: it takes only `cause` and
-  `stack`.`` -- A `Throw` whose `keywords` record has another key, which
-  only an AST built by other means than parsing can give it.
+The runtime errors of [`try` and
+`throw`](./try-and-throw.md#errors-as-values-try-and-throw) are a `throw`
+of something which is not an `Error` or a pickle
+([`ThrowWrongValue`](#throwwrongvalue)), a braced `throw`'s keyword
+argument of the wrong kind ([`ThrowCauseNotError`](#throwcausenoterror),
+[`ThrowStackNotArray`](#throwstacknotarray)), or of a keyword it does not
+take ([`ThrowKeywordUnknown`](#throwkeywordunknown)), each of which [ends
+the run](#errors-which-end-the-run); and a problem which is `void`
+([`VoidUsed`](#voidused): ``Cannot use an expression which
+produces `void` as the problem of a `throw`.``, located at the problem).
 
 An uncaught `Error` itself is reported as a runtime error is, at the span of
 its stack's first frame (with no location if its stack is empty), and with
@@ -2385,10 +2435,11 @@ than `` `.<name>()` ``), `name` is the method's or function's name, and
 
 ### Errors which end the run
 
-Two kinds of error **end the run**: an error which says a value or text is
-past one of the implementation's [limits](../limits.md), and the use of an
+Three kinds of error **end the run**: an error which says a value or text
+is past one of the implementation's [limits](../limits.md), the use of an
 object, or of a user-defined class, before it is
-[ready](./initialization.md#readiness). Once one is raised,
+[ready](./initialization.md#readiness), and a `throw` of what cannot be
+thrown. Once one is raised,
 the run ends at once, running as little of the program as possible: no
 `Error` is made of it, no `catch` catches it, and no `finally` runs on its
 way out. Uncaught, each is reported as before. In the future, the plan is
@@ -2409,6 +2460,16 @@ An object which is not ready may outlive the construction which failed to
 finish it, and no code which is handed an object should have to defend
 against one; so a use of it is the problem
 [`ObjectNotReady`](#objectnotready), which ends the run.
+
+A `throw` whose value, or keyword argument, is not what a `throw` takes is
+a mistake in the program's text rather than a condition it could handle,
+so it is no `Error` a `catch` could mistake for the one meant: the problems
+[`ThrowWrongValue`](#throwwrongvalue),
+[`ThrowCauseNotError`](#throwcausenoterror),
+[`ThrowStackNotArray`](#throwstacknotarray), and
+[`ThrowKeywordUnknown`](#throwkeywordunknown) end the run. In a vat a
+program made, such a `throw` ends the vat, and its controller sees
+`VatEnded`, whose cause is an `Error` of that problem.
 
 The syntax errors past the limits end the run the same way, when a data
 format a program calls raises one: `` `int` too large ``, `Array too long`,

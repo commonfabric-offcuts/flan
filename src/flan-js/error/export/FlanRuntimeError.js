@@ -234,9 +234,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static throwCauseNotError(typeName, className) {
-    return new FlanRuntimeError(
-      'The `cause` of a `throw` must be an `Error`; got '
-      + `${FlanRuntimeError.#describeValue(typeName, className)}.`);
+    return FlanRuntimeError.ofProblem('ThrowCauseNotError',
+      { type: typeName, class: className });
   }
 
   /**
@@ -247,9 +246,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static throwKeyword(key) {
-    return new FlanRuntimeError(
-      `Cannot use keyword \`${key}\` in a \`throw\`: it takes only `
-      + '`cause` and `stack`.');
+    return FlanRuntimeError.ofProblem('ThrowKeywordUnknown', { key });
   }
 
   /**
@@ -261,9 +258,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static throwStackNotArray(typeName, className) {
-    return new FlanRuntimeError(
-      'The `stack` of a `throw` must be an `array`; got '
-      + `${FlanRuntimeError.#describeValue(typeName, className)}.`);
+    return FlanRuntimeError.ofProblem('ThrowStackNotArray',
+      { type: typeName, class: className });
   }
 
   /**
@@ -278,12 +274,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static throwWrongValue(typeName, className, braced) {
-    const what = FlanRuntimeError.#describeValue(typeName, className);
-
-    return new FlanRuntimeError(braced
-      ? `Cannot throw ${what}: the problem of a braced \`throw\` must be a `
-        + 'pickle.'
-      : `Cannot throw ${what}: a \`throw\` takes an \`Error\` or a pickle.`);
+    return FlanRuntimeError.ofProblem('ThrowWrongValue',
+      { type: typeName, class: className, braced });
   }
 
   /**
@@ -428,8 +420,10 @@ export class FlanRuntimeError extends FlanError {
    * an argument of a function of the same name: for a built-in function
    * which checks its arguments with the method argument errors' factories
    * (which word the call as `.<name>()`), so that its errors word the call
-   * as `<name>()`, as a call of the function is written. Any other error is
-   * returned as is.
+   * as `<name>()`, as a call of the function is written. An uncatalogued
+   * error about the method's argument has its text reworded alike. Any
+   * other error, a catalogued one whose facts do not word the call as the
+   * method's included, is returned as is, its problem kept.
    *
    * @param {*} error The error.
    * @param {string} name The function's name, which is the method's.
@@ -443,8 +437,16 @@ export class FlanRuntimeError extends FlanError {
 
     const problem = error.problem;
 
-    if ((problem !== null) && (problem.facts.callee === 'method')
-        && (problem.facts.name === name)) {
+    if (problem !== null) {
+      if ((problem.facts.callee !== 'method')
+          || (problem.facts.name !== name)) {
+        // A problem which does not word the call as this method's: its
+        // message is the catalog's for its facts, which rewording would
+        // part from them, and the problem is what makes it an `Error` a
+        // program can catch, and one which crosses between vats.
+        return error;
+      }
+
       const result = FlanRuntimeError.ofProblem(problem.name,
         { ...problem.facts, callee: 'function' }, error.arg);
 
@@ -1859,22 +1861,6 @@ export class FlanRuntimeError extends FlanError {
     return ((name === 'RangeError')
         && message.startsWith('Maximum call stack size exceeded'))
       || ((name === 'InternalError') && (message === 'too much recursion'));
-  }
-
-  /**
-   * Describes a value by its type, or by its class if it is an object, as a
-   * message names a value it does not show: `a value of type \`<type>\``, or
-   * `an object of class \`<class>\``.
-   *
-   * @param {string} typeName The value's type name.
-   * @param {?string} className The name of its class, if it is an object,
-   *   else `null`.
-   * @returns {string} The description.
-   */
-  static #describeValue(typeName, className) {
-    return (className === null)
-      ? `a value of type \`${typeName}\``
-      : `an object of class \`${className}\``;
   }
 
   /**

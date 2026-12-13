@@ -1051,6 +1051,40 @@ export class ProblemDocs {
           + 'length. _max_ is the limit.'
       }],
 
+      ['ThrowCauseNotError', {
+        doc:
+          'A braced `throw` whose keyword argument `cause` is not an `Error`. '
+          + 'Located at the `throw`.',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['ThrowKeywordUnknown', {
+        doc:
+          'A `Throw` whose `keywords` record has a _key_ other than `cause` '
+          + 'and `stack`, which only an AST built by other means than '
+          + 'parsing can give it. Located at the `throw`.'
+      }],
+
+      ['ThrowStackNotArray', {
+        doc:
+          'A braced `throw` whose keyword argument `stack` is not an '
+          + '`array`. Located at the `throw`.',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['ThrowWrongValue', {
+        doc:
+          'A <code>throw <i>x</i></code> whose value is neither an `Error` '
+          + 'nor a pickle (_braced_ `false`), located at the value; or a '
+          + 'braced `throw` whose problem is not a pickle (an `Error` '
+          + 'included; _braced_ `true`), located at the problem.',
+        forms: [
+          { class: null, braced: false },
+          { braced: false },
+          { class: null, braced: true }
+        ]
+      }],
+
       ['TypeLacksGetter', {
         doc:
           'A getter call on a value whose type has no getter of that _name_: '

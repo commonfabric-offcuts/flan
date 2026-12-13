@@ -77,7 +77,6 @@ export class FunctionExec {
    */
   #selfName;
 
-  /**
   /** @type {boolean} Whether a call may produce `void`. */
   #resultOpt;
 
