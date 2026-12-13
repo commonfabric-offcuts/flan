@@ -3,6 +3,7 @@ import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { OwnlessFunctions } from '#p/OwnlessFunctions';
+import { TopLevelBlocks } from '#x/TopLevelBlocks';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -25,9 +26,15 @@ import { OwnlessFunctions } from '#p/OwnlessFunctions';
  * A program may carry its file's doc comment's text, its `doc` (see the
  * manual's Flan page), which the parser keeps only when asked to.
  *
+ * A module's program has `exports`: the names of what it exports, each a
+ * `const`, function, or class defined at its top level (see {@link
+ * TopLevelBlocks}), whose values, once its body has run, are what an import
+ * of the module binds. A program which is not a module's has none.
+ *
  * As a value, it is the pickle `core.flan.ast.Program@1 { imports, body,
- * doc? }`, `imports` only if not empty and `doc`, a `string`, only if it has
- * one (see the manual's page on Flan AST types).
+ * exports?, doc? }`, `imports` and `exports` (an array of `symbol`s) only if
+ * not empty, and `doc`, a `string`, only if it has one (see the manual's
+ * page on Flan AST types).
  */
 export class Program extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -42,6 +49,9 @@ export class Program extends FabricPickle {
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
 
+  /** @type {ReadonlyArray<string>} The names exported, in order. */
+  #exports;
+
   /**
    * Constructs an instance. Use {@link Program.of} (or `FlanParser`) rather
    * than calling this directly.
@@ -52,8 +62,11 @@ export class Program extends FabricPickle {
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [doc] The file's doc comment's text, or `null` (the
    *   default) for none.
+   * @param {Array<string>} [exports] The names exported, in order, each
+   *   defined at the body's top level (see {@link Program.exportProblemOf});
+   *   none by default.
    */
-  constructor(imports, body, span = null, doc = null) {
+  constructor(imports, body, span = null, doc = null, exports = []) {
     if (!Array.isArray(imports)
         || !imports.every((i) => i?.kind === 'import')) {
       throw FlanArgError.mustBe('imports', 'Array<Import>');
@@ -61,6 +74,16 @@ export class Program extends FabricPickle {
       throw FlanArgError.mustBe('body', AstPayload.EXPRESSION_TYPES);
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('doc', 'string|null');
+    } else if (!Array.isArray(exports)
+        || !exports.every((e) => typeof e === 'string')) {
+      throw FlanArgError.mustBe('exports', 'Array<string>');
+    } else if (Program.exportProblemOf(body, exports) !== null) {
+      throw FlanArgError.mustBe('exports',
+        'names of `const`s, functions, and classes the body defines at its '
+        + 'top level, each once');
+    } else if ((exports.length !== 0) && Program.hasTopResult(body)) {
+      throw FlanArgError.mustBe('body',
+        'a block with no result at its top level, with `exports`');
     }
 
     const names = new Set();
@@ -74,6 +97,7 @@ export class Program extends FabricPickle {
     }
 
     const theImports = Object.freeze([...imports]);
+    const theExports = Object.freeze([...exports]);
     const theSpan    = AstPayload.spanOf(span);
 
     /** @type {Array<[string, *]>} */
@@ -85,6 +109,11 @@ export class Program extends FabricPickle {
 
     fields.push(['body', body]);
 
+    if (theExports.length !== 0) {
+      fields.push(['exports',
+        AstPayload.array(theExports.map((e) => AstPayload.symbol(e)))]);
+    }
+
     if (doc !== null) {
       fields.push(['doc', AstPayload.string(doc)]);
     }
@@ -94,6 +123,7 @@ export class Program extends FabricPickle {
     this.#imports = theImports;
     this.#body    = body;
     this.#doc     = doc;
+    this.#exports = theExports;
     this.#span    = theSpan;
 
     if (body.kind === 'function') {
@@ -115,6 +145,14 @@ export class Program extends FabricPickle {
   /** @returns {?string} The file's doc comment's text, or `null` for none. */
   get doc() {
     return this.#doc;
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} The names exported, in order; none for
+   * a program which is not a module's. Frozen.
+   */
+  get exports() {
+    return this.#exports;
   }
 
   /** @returns {ReadonlyArray<Import>} The imports, in order. */
@@ -145,6 +183,12 @@ export class Program extends FabricPickle {
   // Static members
   //
 
+  /**
+   * @type {string} The keyword which marks a module's statement as
+   * exported.
+   */
+  static EXPORT_KEYWORD = 'export';
+
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('Program');
 
@@ -163,6 +207,66 @@ export class Program extends FabricPickle {
   }
 
   /**
+   * Gets what is wrong with a program's exports, if anything: each must be
+   * the name of a `const`, function, or class which the body, a block,
+   * defines at its top level (see {@link TopLevelBlocks}), and none may be
+   * given twice. (A program with exports, a module's, has no result either:
+   * see {@link Program.hasTopResult}.)
+   *
+   * @param {FlanExpression} body The body.
+   * @param {ReadonlyArray<string>} exports The names exported.
+   * @returns {?{ index: number, name: string, problem: string }} The first
+   *   problem (the index of the export, its name, and what is wrong, as an
+   *   error says it), or `null` if there is none.
+   */
+  static exportProblemOf(body, exports) {
+    if (exports.length === 0) {
+      return null;
+    }
+
+    const definitions = (body.kind === 'block')
+      ? TopLevelBlocks.definitionsOf(/** @type {*} */ (body))
+      : [];
+    const seen        = new Set();
+
+    for (const [index, name] of exports.entries()) {
+      const found = definitions.find((d) => d.name === name);
+      let   problem = null;
+
+      if (seen.has(name)) {
+        problem = 'is exported twice';
+      } else if (found === undefined) {
+        problem = 'is not defined at the program\'s top level';
+      } else if ((found.kind === 'varDef') && found.mutable) {
+        problem = 'is a `let`, which cannot be exported';
+      }
+
+      if (problem !== null) {
+        return { index, name, problem };
+      }
+
+      seen.add(name);
+    }
+
+    return null;
+  }
+
+  /**
+   * Indicates whether a program's body has a result at its top level: is a
+   * block whose innermost top-level block (see {@link TopLevelBlocks}) has
+   * one, or is not a block at all. A module's has none, since it gives what
+   * it exports.
+   *
+   * @param {FlanExpression} body The body.
+   * @returns {boolean} Whether it has one.
+   */
+  static hasTopResult(body) {
+    return (body.kind !== 'block')
+      || (/** @type {*} */ (TopLevelBlocks.chainOf(/** @type {*} */ (body))
+        .at(-1)).result !== null);
+  }
+
+  /**
    * Makes a pickle.
    *
    * @param {Array<Import>} imports The imports, in order, possibly none.
@@ -170,10 +274,12 @@ export class Program extends FabricPickle {
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [doc] The file's doc comment's text, or `null` (the
    *   default) for none.
+   * @param {Array<string>} [exports] The names exported, in order; none by
+   *   default.
    * @returns {Program} The instance.
    */
-  static of(imports, body, span = null, doc = null) {
-    return new Program(imports, body, span, doc);
+  static of(imports, body, span = null, doc = null, exports = []) {
+    return new Program(imports, body, span, doc, exports);
   }
 
   static {

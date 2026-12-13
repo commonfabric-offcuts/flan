@@ -1597,6 +1597,59 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * An `export` anywhere but at a module's top level: in a program which is
+   * not a module's, or inside a block or a function.
+   *
+   * @param {object} location Where the `export` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static exportNotInModule(location) {
+    return new FlanSyntaxError(
+      'Cannot use `export` except at the top level of a module.', location);
+  }
+
+  /**
+   * An `export` of a `let` declaration, which an import could only take a
+   * copy of, as it binds a `const`.
+   *
+   * @param {object} location Where the `export` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static exportLet(location) {
+    return new FlanSyntaxError(
+      'Cannot export a `let`: an import binds a `const`.', location);
+  }
+
+  /**
+   * An `export` of a statement which defines nothing it could export: one
+   * which is not a `const` declaration, a function statement, or a class
+   * statement.
+   *
+   * @param {object} location Where the `export` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static exportNotDefinition(location) {
+    return new FlanSyntaxError(
+      'Cannot export anything but a `const`, a function statement, or a '
+        + 'class statement.',
+      location);
+  }
+
+  /**
+   * A `=>` statement at a module's top level: a module gives what it
+   * exports, and has no result.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static moduleResult(location) {
+    return new FlanSyntaxError(
+      'Cannot use a `=>` statement at a module\'s top level: a module gives '
+        + 'what it exports.',
+      location);
+  }
+
+  /**
    * An `import` anywhere but at the top of a program, before its other
    * statements: after one, inside a block, or in text which is not a
    * program (an expression).

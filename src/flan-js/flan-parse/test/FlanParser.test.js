@@ -204,6 +204,51 @@ describe('FlanParser', () => {
     });
   });
 
+  describe('parseModule()', () => {
+    test('gives the names written with `export`, in order', () => {
+      const module = FlanParser.parseModule(
+        'export fn f() => 1\nconst y = 2\nexport const X = y\n'
+        + 'f()\nexport class C {}\n', 'm');
+
+      expect(module).toBeInstanceOf(Program);
+      expect(module.exports).toStrictEqual(['f', 'X', 'C']);
+      expect(FlanParser.parseModule('const a = 1', 'm').exports)
+        .toStrictEqual([]);
+    });
+
+    test('keeps an exported statement\'s doc comment', () => {
+      const module = /** @type {*} */ (FlanParser.parseModule(
+        '---\nThe answer.\n---\nexport fn f() => 42', 'm', { docs: true }));
+
+      expect(module.body.funcs[0].doc).toBe('The answer.\n');
+    });
+
+    test.each`
+      text                           | message
+      ${'export let a = 1'}          | ${'Cannot export a `let`'}
+      ${'export 1 + 2'}              | ${'Cannot export anything but'}
+      ${'export fn () => 1'}         | ${'Cannot export anything but'}
+      ${'{ export const a = 1 }'}    | ${'Cannot use `export` except at the top level of a module'}
+      ${'fn f() { export fn g() => 1 }'} | ${'Cannot use `export` except at the top level of a module'}
+      ${'export const a = 1\n=> a'} | ${'Cannot use a `=>` statement at a module\'s top level'}
+    `('rejects `$text`', ({ text, message }) => {
+      expect(() => FlanParser.parseModule(text, 'm')).toThrow(FlanSyntaxError);
+      expect(() => FlanParser.parseModule(text, 'm')).toThrow(message);
+    });
+
+    test('`export` is a syntax error in any other parse', () => {
+      for (const parse of [
+        (/** @type {string} */ t) => FlanParser.parseProgram(t),
+        (/** @type {string} */ t) => FlanParser.parseBlock(t),
+        (/** @type {string} */ t) => FlanParser.parseTopLevelProgram(t),
+        (/** @type {string} */ t) => FlanParser.parseEvalProgram(t)
+      ]) {
+        expect(() => parse('export const a = 1')).toThrow(
+          'Cannot use `export` except at the top level of a module');
+      }
+    });
+  });
+
   describe('a template', () => {
     /**
      * Parses an expression which is a template, checking that it is a call

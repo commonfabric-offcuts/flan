@@ -28,6 +28,33 @@ export class FlanAstErrors {
   }
 
   /**
+   * A `Program`'s export which is not a `const`, function, or class its body
+   * defines at its top level, or one exported twice.
+   *
+   * @param {string} path Where: the export.
+   * @param {string} name The name.
+   * @param {string} problem What is wrong, as `Program.exportProblemOf()`
+   *   says it.
+   * @returns {FlanAstError} The error.
+   */
+  static exportNotDefined(path, name, problem) {
+    return FlanAstErrors.#error(path,
+      `Cannot export \`${name}\`: it ${problem}.`);
+  }
+
+  /**
+   * A `Program` with `exports`, a module's, whose body has a result at its
+   * top level: a module gives what it exports.
+   *
+   * @param {string} path Where: the program.
+   * @returns {FlanAstError} The error.
+   */
+  static moduleResult(path) {
+    return FlanAstErrors.#error(path,
+      'A `Program` with `exports` has no result at its top level.');
+  }
+
+  /**
    * A stated result which goes nowhere, as the analysis `IgnoredResults`
    * finds it (which composes the message, by the construct).
    *

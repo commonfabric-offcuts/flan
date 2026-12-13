@@ -5,7 +5,8 @@
 # with `ttyPolicy` (see `systemFlan-ttyPolicy.txt`, whose header says how),
 # each command runs, with `flan --eval`, the program `compose.txt` makes of
 # the module, wrapped in a function, `fviErrors()`, whose result is the
-# module's record, and a driver. These commands run only through the shell.
+# record of the module's exports, and a driver. These commands run only
+# through the shell.
 #
 # Each driver prints one line per row, in the order of its comments.
 #
@@ -17,7 +18,10 @@ module=flan-system/fviErrors.flan
 grep '^import ' "$module"
 grep '^import ' "$1"
 echo 'fn fviErrors() {'
-sed '/^---$/,/^---$/d' "$module" | grep -v '^import '
+sed '/^---$/,/^---$/d' "$module" | grep -v '^import ' | sed 's/^export //'
+names="$(grep -oE '^export (const|fn|class|final class) [A-Za-z0-9_]+' "$module" \
+  | awk '{ print ":" $NF }' | paste -sd, -)"
+echo "=> { $names }"
 echo '}'
 grep -v '^import ' "$1"
 --

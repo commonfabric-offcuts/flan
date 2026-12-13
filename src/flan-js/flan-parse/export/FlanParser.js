@@ -233,6 +233,40 @@ export class FlanParser {
   }
 
   /**
+   * Parses the text of a module, per the manual's page on import sources: a
+   * program as {@link #parseProgram} parses one, whose top-level `const`,
+   * function, and class statements may be written with `export`, and which
+   * has no `=>` statement at its top level. The program's `exports` are the
+   * names exported, in order.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The source's designation, for error locations;
+   *   `null` if it has none.
+   * @param {{ origin?: object, docs?: boolean }} [options] The read and
+   *   parse options; see {@link #parseProgram}.
+   * @returns {Program} The parsed module.
+   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
+   *   valid module.
+   */
+  static parseModule(source, path = null, options = {}) {
+    const parser = FlanParser.#parserOf(source, path, options);
+    const whole  = FlanParser.#preludeOf([]);
+
+    parser.openImports([], whole);
+    parser.openModule();
+
+    const parsed = parser.parseBlockBody(null);
+    const body   = FlanParser.#blockOf(parser, parsed);
+
+    return FlanParser.#rooted(parser,
+      FlanParser.#programOf(
+        FlanParser.#importsOf(parser, whole, parsed.imports, body),
+        parsed.imports, body, parser.fileDoc, parsed.exports),
+      path);
+  }
+
+  /**
    * Parses the text of a block without its braces, per the manual's Flan
    * page: statements, ended as a top-level program's are, and optionally a
    * final `=>` statement, whose expression is the block's result. A
@@ -415,13 +449,16 @@ export class FlanParser {
    * @param {FlanExpression} body The body.
    * @param {?string} doc The text of the file's doc comment, or `null` for
    *   none.
+   * @param {Array<string>} [exports] The names a module exports; none by
+   *   default.
    * @returns {Program} The program.
    */
-  static #programOf(imports, written, body, doc) {
+  static #programOf(imports, written, body, doc, exports = []) {
     const parts = (body.span === null) ? written : [...written, body];
 
     return Program.of(imports, body,
-      (parts.length === 0) ? null : FlanParser.#spanCovering(parts), doc);
+      (parts.length === 0) ? null : FlanParser.#spanCovering(parts), doc,
+      exports);
   }
 
   /**

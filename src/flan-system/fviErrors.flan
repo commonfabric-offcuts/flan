@@ -1,7 +1,7 @@
 ---
 `fvi`'s error messages: the one line it writes to stderr for each kind of
 thing which goes wrong in a run. A system Flan module (see this
-directory's `README.md`): its result is the record of its functions.
+directory's `README.md`), which exports its functions.
 
 Several functions take `program`, a record of the user's program: `path`,
 the path its spans name (`program` for a program given on the command
@@ -38,7 +38,7 @@ Where a span is in the program: by lines and columns of its text (see
 or, for a span of another source than the program, where it is there, by
 code points. `void` for a span with neither a path nor a start.
 ---
-fn programLocationOf(
+export fn programLocationOf(
   ---
   The span: a record of a `string` `path` and `int`s `start` and
   `length`, any of which may be absent.
@@ -64,7 +64,7 @@ program's call raised, whose message is located already; and, before
 that, the name of the source of the value it ran against, if there is
 one.
 ---
-fn runErrorLine(
+export fn runErrorLine(
   ---
   The error, an `Error`.
   ---
@@ -123,7 +123,7 @@ error is no doing of the input's; for a stream which cannot be read, the
 message of reading which failed (`Cannot read: <why>.`), after the
 source's name; and any other's message after the source's name.
 ---
-fn inputErrorLine(
+export fn inputErrorLine(
   ---
   The problem: a pickle, `core.problem.<name>@1`.
   ---
@@ -155,7 +155,7 @@ period: with `--no-read`, for the name of the value read, that there is
 no input; else the hint the runtime gives for the name (how to import a
 name once bound in every program's global environment), if any.
 ---
-fn unboundHintOf(
+export fn unboundHintOf(
   ---
   The variable's name.
   ---
@@ -174,11 +174,4 @@ fn unboundHintOf(
   importHint
 ) {
   => (noRead && (name == item)) ? NO_INPUT_HINT : importHint
-}
-
-=> {
-  inputErrorLine:    inputErrorLine,
-  programLocationOf: programLocationOf,
-  runErrorLine:      runErrorLine,
-  unboundHintOf:     unboundHintOf
 }
