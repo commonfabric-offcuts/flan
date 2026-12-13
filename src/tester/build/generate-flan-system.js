@@ -41,7 +41,7 @@ async function filesIn(dir) {
   try {
     return await readdir(dir);
   } catch (e) {
-    if (/** @type {NodeJS.ErrnoException} */ (e)?.code === 'ENOENT') {
+    if (/** @type {*} */ (e)?.code === 'ENOENT') {
       return [];
     }
 
