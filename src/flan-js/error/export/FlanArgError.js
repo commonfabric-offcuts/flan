@@ -252,6 +252,17 @@ export class FlanArgError extends FlanError {
   }
 
   /**
+   * A name which names none of the things of some kind.
+   *
+   * @param {string} what The kind, e.g. "system Flan program".
+   * @param {string} name The name.
+   * @returns {FlanArgError} The error.
+   */
+  static noSuch(what, name) {
+    return new FlanArgError(`No such ${what}: \`${name}\`.`);
+  }
+
+  /**
    * Something which had to be a `FabricValue` but is not.
    *
    * @param {*} actual What was passed.

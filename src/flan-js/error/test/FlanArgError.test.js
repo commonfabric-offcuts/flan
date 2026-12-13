@@ -10,6 +10,7 @@ describe('FlanArgError', () => {
     expect(FlanArgError.mustBeOneOf('value', ['string', 'FabricString']).message)
       .toBe('`value` must be of type `string` or `FabricString`.');
     expect(FlanArgError.mustBeOneOf('x', ['a', 'b', 'c']).message).toBe('`x` must be of type `a`, `b`, or `c`.');
+    expect(FlanArgError.noSuch('thing', 'x').message).toBe('No such thing: `x`.');
     expect(FlanArgError.limitedInstances('FabricNull', 'FabricNull.INSTANCE', 1).message)
       .toBe('Use `FabricNull.INSTANCE`; `FabricNull` has exactly one instance.');
     expect(FlanArgError.limitedInstances('FabricBoolean', 'FabricBoolean.from()', 2).message)

@@ -88,6 +88,12 @@ node "${srcDir}/tester/build/generate-flan-system.js" \
     > /dev/null \
 || exit "$?"
 node "${srcDir}/tester/build/generate-flan-system.js" \
+    "${srcDir}/flan-system/programs" \
+    "${copyDir}/flan-js/flan-system/generated/programs.js" \
+    SYSTEM_FLAN_PROGRAMS \
+    > /dev/null \
+|| exit "$?"
+node "${srcDir}/tester/build/generate-flan-system.js" \
     "${srcDir}/flan-system/sys" \
     "${copyDir}/flan-js/flan-exec/generated/sys-sources.js" \
     SYS_FLAN_SOURCES \

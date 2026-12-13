@@ -608,6 +608,28 @@ gh workflow run ci.yml --ref <i>branch</i> [-f set=<i>set</i>]
 The sets are `everyday`; `main`, that of a merge; `js`, the two runs left
 out of `main`; and `full`, all of them (the daily set, and the default).
 
+### Benchmarks in CI
+
+The workflow `.github/workflows/bench.yml` compares the speed of a change
+with that of its base, as <code>scripts/dev-bench --baseline</code> does
+locally (see "Benchmarking" below): in one job, on the runner that
+`FLAN_CI_PR_HEAVY_RUNNER` names (or a standard one), it builds both trees and
+runs the bench over them, each round alternating between the two, so that the
+runner's variance falls on both alike. It never runs by itself. Start it by
+hand for a pull request, which benches the pull request merged with `main`
+against `main`, or for a ref against a base ref (`main` by default):
+
+<pre>
+gh workflow run bench.yml -f pr=<i>number</i> [-f only=<i>text</i>[,<i>text</i>...]] [-f rounds=<i>n</i>]
+gh workflow run bench.yml -f ref=<i>ref</i> [-f base=<i>ref</i>] [-f only=...] [-f rounds=<i>n</i>]
+</pre>
+
+`only` is a list of `--only` filters (`fvi-,lang-` by default) and `rounds`
+the number of rounds (3 by default). Giving a pull request the label `bench`
+starts it for that pull request too. The comparison table goes to the run's
+summary, and, for a pull request, to a comment on it, which a separate job
+posts, so that the job running the change's code has no write permission.
+
 ## Linting
 
 ```
@@ -739,11 +761,13 @@ are the stable paths that `scripts/dev-conformance` and the manual's examples
 use.
 
 The build also embeds the system Flan modules (`src/flan-system/*.flan`) in
-the built `@this/flan-system` package, as `generated/sources.js`, and the
+the built `@this/flan-system` package, as `generated/sources.js`, the system
+programs (`src/flan-system/programs/*.flan`) beside them, as
+`generated/programs.js`, and the
 `sys:` modules (`src/flan-system/sys/*.flan`) in the built `@this/flan-exec`,
-as `generated/sys-sources.js` (both by
+as `generated/sys-sources.js` (all by
 `src/tester/build/generate-flan-system.js`), so every build carries them;
-neither file is ever in the source tree. See "System Flan" in the
+none of those files is ever in the source tree. See "System Flan" in the
 [implementation notes](./implementation-notes.md#system-flan). In the same
 way it writes the build's name (`flan-js`) and version (the umbrella
 package's, `src/flan-js/flan/package.json`) into the built
