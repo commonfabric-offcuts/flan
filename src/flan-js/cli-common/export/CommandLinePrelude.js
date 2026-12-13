@@ -36,6 +36,14 @@ export class CommandLinePrelude {
   ]);
 
   /**
+   * @type {string} The prelude as text: its import statements, one to a
+   * line, as `core:dataFormats`' `flanCode.parse()` takes a `prelude`.
+   */
+  static TEXT = CommandLinePrelude.NAMESPACES
+    .map(([name, source]) => `import ${name} from ${source}\n`)
+    .join('');
+
+  /**
    * @type {ReadonlyArray<Import>} The prelude's imports, in order: the
    * {@link CommandLinePrelude.NAMESPACES}, as a parse of a program takes them
    * (`FlanParser`'s `prelude`); none has a span, since the program does not
