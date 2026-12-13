@@ -140,13 +140,13 @@ describe('Environment and variables', () => {
 describe('the AST', () => {
   test('`let` parses to a mutable `VarDef`, and an assignment to a `VarSet`', () => {
     // `let ?y` after the statement `x = 2` begins a nested block, the
-    // outer block's result.
+    // outer block's last statement, since the text states no result.
     const block = /** @type {*} */ (
       FlanParser.parseBlock('let x = 1; x = 2; let ?y; y = ?3'));
-    const [letX]  = block.vars;
-    const [setX]  = block.statements;
-    const [letY]  = block.result.vars;
-    const [setY]  = block.result.statements;
+    const [letX]       = block.vars;
+    const [setX, nest] = block.statements;
+    const [letY]       = nest.vars;
+    const [setY]       = nest.statements;
 
     expect(letX).toBeInstanceOf(VarDef);
     expect(letX.mutable).toBe(true);
