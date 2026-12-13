@@ -10,7 +10,7 @@ standard input, which the grant likewise holds where the context has it (see
 [input streams](#input-streams)). A program which has a
 [file system](./file-system.md) opens files as streams of both kinds.
 
-```
+```console
 $ flan --eval 'stdout.printStr("Hello!\n")'
 Hello!
 ```
@@ -69,7 +69,7 @@ standard output and standard error. A stream a
 [file system](./file-system.md) opens is never a terminal: its
 `isTerminal` is `false`, and its `columns` is `void`.
 
-```
+```console
 $ flan --eval '[stdout.isTerminal, stdout.columns ?? @none]' | cat
 [
   false,
@@ -83,7 +83,7 @@ argument and prints the value in its format, and then a newline, laid out
 and styled as the [print keyword arguments](./data-formats.md#the-print-keyword-arguments) and
 the stream's host settings say.
 
-```
+```console
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] })'
 {
   a: [
@@ -124,7 +124,7 @@ host:
 with no `style`, the string is plain, whatever the stream and the `--tty`
 option.
 
-```
+```console
 $ flan --eval 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { color: "#888", dim: true })' | cat -v
 ^[[1;31mwarning: ^[[0m^[[2;38;2;136;136;136mtwo^[[0m
 ^[[2;38;2;136;136;136mlines^[[0m
@@ -193,7 +193,7 @@ argument. The reads share one position in the input: each starts where the
 last one stopped, whichever method or format made it, so that a program can
 mix reads of bytes and of values (see [mixing reads](#mixing-reads)).
 
-```
+```console
 $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
 [
   104,
@@ -203,7 +203,7 @@ $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readA
 ]
 ```
 
-```
+```console
 $ printf '[1, 2] "x"\nrest' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
 [
   [
@@ -237,7 +237,7 @@ column, so a character is one. Each read looks only at the input from where
 it starts: a `\n` just after a `\r` which a byte read took is, for a
 `string` read, a newline of its own.
 
-```
+```console
 $ printf '42\n#0x[ff]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), stdin.readByte(), fval1.read(stdin)]'
 [
   42,

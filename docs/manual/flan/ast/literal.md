@@ -1,7 +1,7 @@
 Flan AST types: `Literal`
 =========================
 
-```
+```json5
 #core.flan.ast.Literal@1 { value :: Any }
 ```
 

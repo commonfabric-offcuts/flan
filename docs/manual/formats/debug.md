@@ -27,7 +27,7 @@ same layout:
 * An [identity-bearing object](#identity-bearing-objects) is written in a
   form of its own.
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #base64["x-y": AA], #quant["a b": 1]]'
 [#"Odd Tag"(1),#base64["x-y":AA],#quant["a b":1]]
 
@@ -60,7 +60,7 @@ form, and how [`flan --eval`](../flan-cmd/README.md) prints its value.
 What a program writes in this form with `core:dataFormats`' `debug`, which
 is data anyone can have, never shows state.
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '[stdout, intrinsics.iota(), { a: intrinsics.iota() }, stdout.iota]'
 [#object(stdout),#iota(4),{a:#iota(5)},#iota(stdout)]
 ```

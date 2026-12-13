@@ -68,7 +68,7 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
 * **A `throw` produces no value**, as `return` does not: it is an escape,
   and it may stand wherever one may.
 
-```
+```console
 $ flan --eval 'try { => [1][5] } catch (e) { => e.problem }'
 #core.problem.IndexOutOfRange@1 {
   index: 5,
@@ -93,7 +93,7 @@ program and for an anonymous function). Making an error, with its stack,
 takes time in proportion to the depth of the calls; throwing an error
 already made does not.
 
-```
+```console
 $ flan --eval 'fn f() { throw #a@1(1) }; => try { => f() } catch (e) { => e.stack }'
 [
   {
@@ -122,7 +122,7 @@ errors catalog's for a system problem and the compact `debug` form of any
 other pickle. [`core:errors`](../runtime/errors.md) has the functions which
 render these, `messageOf()` and `locationOf()`.
 
-```
+```console
 $ flan --eval 'throw #my.Oops@1 { x: 1 }'
 program:1:1-25: #my.Oops@1{x:1}
 ```

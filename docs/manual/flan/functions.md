@@ -78,7 +78,7 @@ value is required, as for any expression which produces `void`. A
 given or
 not (`f(?x)`).
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y
 add(2, 3)
 const fact = fn f(n) => (n <= 1) ? 1 : n * f(n - 1)
@@ -123,7 +123,7 @@ any order among themselves, and are evaluated in the order written, after the
 positional ones; no keyword may be given twice. A positional argument after a
 keyword argument, or a keyword given twice, is a syntax error.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const box = fn (w, ?h, unit: u, label: ?l) => [w, h ?? w, u, l ?? @none]
 box(2, unit: @cm)
 box(2, 3, label: "door", unit: @in)
@@ -146,7 +146,7 @@ key does. Since the keyword is known only as the call runs, a computed keyword
 may give a keyword which another keyword argument gives too, which is no
 error: as with the spreads below, a later one replaces an earlier one.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const opts = fn (...: more) => more
 const key = @size
 opts((key): 3, ("a b"): 1)
@@ -167,7 +167,7 @@ which does not convert is a runtime error. A keyword rest parameter and
 a keyword spread together let a function pass on the keyword arguments it
 does not take itself:
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const opts = fn (x, ...: more) => [x, more]
 opts(1)
 opts(1, b: 2, a: 3)
@@ -201,7 +201,7 @@ function it is in; with no function around it, it is a syntax error. A function
 whose body uses `return` makes the breaker `return` invokes (taking the next
 sequence number) on each call; one whose body does not makes none.
 
-```
+```console
 $ flan --eval 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
 => [
   sign(-5),
@@ -231,7 +231,7 @@ scope stops at the function's boundary, so in a function with no `while` of its
 own around it, it is a syntax error, even when a `while` encloses the
 function (see [`while`](./blocks.md#while)).
 
-```
+```console
 $ fvi --no-read --write-format=compact 'block k { const f = fn () { break k @out }; f(); => @never }
 const late = block k { => fn () { break k 1 } }
 late()'
@@ -290,7 +290,7 @@ expression](./classes.md#class-expressions)'s code reaches the class. Its
 `iota` has no name, so its written form shows its sequence number
 (`#object(0)`).
 
-```
+```console
 $ flan --eval 'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1); => fact(5)'
 120
 ```
@@ -298,7 +298,7 @@ $ flan --eval 'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n
 How deeply calls can nest is bounded: see [the limit on recursion
 depth](../limits.md#recursion-depth).
 
-```
+```console
 $ fvi --no-read --write-format=compact 'fn isEven(n) => (n == 0) ? true : isOdd(n - 1)
 fn isOdd(n) => (n == 0) ? false : isEven(n - 1)
 [isEven(10), isOdd(10)]

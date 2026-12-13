@@ -45,7 +45,7 @@ The naked scheme, `core:`, binds those namespaces, each under its name
 (`base`, `dataFormats`, `errors`, `implementation`, `tty`, and `intrinsics`), each the record its own
 source is, and nothing else. It may later be split up.
 
-```
+```console
 $ flan --eval 'import { json } from core:dataFormats
 
 json.write(stdout, ["a", true], layout: @compact)
@@ -79,7 +79,7 @@ name: alone, it is no value, and an error, as is a reference to a name the
 source does not bind. A nearer declaration of the name hides the namespace, as
 it would any name.
 
-```
+```console
 $ flan --eval 'import formats from core:dataFormats
 formats.json.write(stdout, [1.5], layout: @compact)'
 [1.5]
@@ -114,7 +114,7 @@ functions are functions of their arguments, conveying no authority. Unlike
 its own of a module, the first time one of its programs imports it, so
 that a module's functions are objects of the vat which calls them.
 
-```
+```console
 $ flan --eval 'import { parse } from sys:options
 parse({ options: { all: { long: "all", short: "a" } } }, ["-a", "x"])'
 {
@@ -149,7 +149,7 @@ breaker: the intrinsics of the vat the program runs in, which every program
 has, hold those ([`intrinsics.iota()`](./iota.md#making-one) and
 [`intrinsics.exit`](./breaker.md#the-exit-breaker)).
 
-```
+```console
 $ fvi --no-read --arg-format=fval1 'args
 stdout.class.name' '[1, 2]'
 [
@@ -206,7 +206,7 @@ on), the error says what to use instead. Here the program is read from
 stdin (`flan -`), so it is a program from a file, and has only the
 universal prelude:
 
-```
+```console
 $ echo 'dataFormats' | flan -
 stdin:1:1-11: Unbound variable: `dataFormats`.
 
@@ -226,7 +226,7 @@ the vat's own, so that a program makes an `iota` with
 [`intrinsics.iota()`](./iota.md#making-one). For the classes, it is as if
 the program began with:
 
-```
+```scala
 import { Any, Value, Object, Array, Blob, Boolean, Float, Hash, Int,
   Message, Null, Pickle, Quant, Record, String, Symbol, Undefined, Error,
   Function } from core:base
@@ -241,7 +241,7 @@ them. The other classes (`OutputStream`, `Class`, `Iota`, and the rest) a
 program imports from `core:base`, or names through a namespace
 (`base.OutputStream` in a one-liner).
 
-```
+```console
 $ flan --eval '[1 as Float, [1] instanceof Array, "a".class == String]'
 [
   1.0,
@@ -261,7 +261,7 @@ supplies those its body refers to and its own imports do not declare, as a
 parse of its text would have written them; and a declaration of one at its
 top is the same error as in text.
 
-```
+```console
 $ flan --eval 'const String = 1'
 program:1:7: Cannot declare `String` twice.
 ```
@@ -279,7 +279,7 @@ imports if it wants it so. (What its vat grants, `stdout` and the rest, a
 program uses free, from a command line or a file alike: see
 [the grant](#the-grant).)
 
-```
+```console
 $ flan --eval '[args.type, stdout.class.name, base.Intrinsics.name]'
 [
   @array,
@@ -303,7 +303,7 @@ before those it writes:
   has. An import of a name the program never refers to would bind nothing
   it sees, so the AST (`--debug-ast`) leaves it out.
 
-```
+```console
 $ flan --eval 'const dataFormats = 1; dataFormats'
 program:1:7: Cannot declare `dataFormats` twice.
 
@@ -327,7 +327,7 @@ a namespace import, at the reference which names it):
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.``
 * ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.``
 
-```
+```console
 $ flan --eval 'stdout.printStr("not printed\n")
 import { nope } from core:base'
 program:2:1: Cannot use `import` except at the top of a program, before its other statements.

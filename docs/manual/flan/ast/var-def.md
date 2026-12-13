@@ -1,7 +1,7 @@
 Flan AST types: `VarDef`
 ========================
 
-```
+```json5
 #core.flan.ast.VarDef@1 {
   name :: Symbol, expr :: Any, mutable? :: true, opt? :: true, doc? :: String
 }
@@ -29,6 +29,6 @@ Flan AST types: `VarDef`
   written
   <code>const ?<i>name</i> = <i>expression</i></code> or <code>let ?<i>name</i>
   = <i>expression</i></code>, and an [optional
-  argument](../expressions.md#expressions) desugars to one, as [above](./apply.md). A
+  argument](../expressions.md#expressions) desugars to one, as in [`Apply`](./apply.md). A
   mutable optional declaration's variable may hold `void`, and may be given it
   by an optional `VarSet`.

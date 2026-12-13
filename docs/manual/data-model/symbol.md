@@ -67,7 +67,7 @@ symbolName ::= identifier ("." identifier)* ("@" version)?
 
 Examples:
 
-```
+```json5
 @MySymbol
 @florp
 @snake_case
@@ -83,7 +83,7 @@ Examples:
 A symbol is "barely structured," and is written the same way in every output
 form: unquoted if its string is a `symbolName`, and quoted otherwise.
 
-```
+```console
 $ fvi <<<'@"florp"'
 @florp
 
@@ -106,7 +106,7 @@ identifier follows, `@sym.string` is the one symbol whose string is
 `sym.string`, not the getter call `.string` applied to `@sym`. To apply a
 getter call to a symbol literal, parenthesize it:
 
-```
+```console
 $ flan --eval '[(@sym).string, @sym.string]'
 [
   "sym",
@@ -137,7 +137,7 @@ The symbol's string (its "key string").
 
 ### Examples
 
-```
+```console
 $ fvi 'it.string' <<<'@florp'
 "florp"
 ```

@@ -7,7 +7,7 @@ syntax: where one may stand, and what it documents, are checked when the
 program is parsed, and its text can be kept in the program's
 [AST](./ast/README.md) (below).
 
-```
+```scala
 ---
 Sums of small numbers.
 ---
@@ -81,7 +81,7 @@ class statement is, of a class's instance or static variable's record or its
 method's, static method's, helper function's, or static helper function's
 `Function`, and of the parameter's record.
 
-```
+```console
 $ printf 'const a = 1\n---\nDoc.\n---\n\nconst b = 2\n' | flan -
 stdin:2:1: Cannot have a blank line between a doc comment and what it documents.
 

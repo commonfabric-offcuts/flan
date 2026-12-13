@@ -46,7 +46,7 @@ read is never a terminal either: its `.isTerminal` is `false`. Close a
 stream with its `.close()`; the evaluating context closes the ones still
 open when the program ends.
 
-```
+```console
 $ flan --eval 'import { fval1, string } from core:dataFormats
 
 const out = fileSystem.openWrite("notes.txt")

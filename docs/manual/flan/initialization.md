@@ -40,7 +40,7 @@ nothing yet, and then runs `C`'s construction on it:
 When `C`'s construction returns, the object is [ready](#readiness), and
 `new` gives it.
 
-```
+```console
 $ flan --eval 'let log = []
 fn note(x) { log = log.append(x); return x }
 class A {
@@ -154,7 +154,7 @@ against that.
 Work which needs the whole object, such as calling its methods, goes in a
 static method which calls `new` and then works with the result:
 
-```
+```console
 $ flan --eval 'class Account {
   const owner
   const balance
@@ -206,7 +206,7 @@ part of `C`, from the topmost down, then its own, each with `this` the class
 `C`, as `new` runs each class's constructor on its part of an object. When
 the last returns, `C` is [ready](#class-readiness).
 
-```
+```console
 $ flan --eval 'let log = []
 class A {
   static const TAG = this.name
@@ -247,7 +247,7 @@ classes over it: a pattern which is useful in its own right, and anything
 which should exist once for a whole hierarchy has a place of its own, the
 scope outside the class:
 
-```
+```console
 $ flan --eval 'let made = 0
 class Shape {
   constructor() { made += 1 }
@@ -280,7 +280,7 @@ class's, reads the static variables without going through the class, so
 the static constructor uses a static helper function or a static member
 class only once every static variable is assigned.
 
-```
+```console
 $ flan --eval 'class P {
   static const K = 1
   static fn h() => K
@@ -323,7 +323,7 @@ ready. Before then:
   above.
 * A class whose static initialization fails, by a `throw`, is never ready.
 
-```
+```console
 $ flan --eval 'class Point {
   const x
   constructor(x) {}

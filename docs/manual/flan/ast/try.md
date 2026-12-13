@@ -1,7 +1,7 @@
 Flan AST types: `Try`
 =====================
 
-```
+```json5
 #core.flan.ast.Try@1 {
   body :: Any, catchName? :: Symbol, handler? :: Any, finally? :: Any
 }
