@@ -24,7 +24,7 @@ which it passes on, and, for itself alone:
   `sources`, an array of records, each a source's `name` and its `path` (a
   file, or `-` for stdin) or its `text` (a `--read-value`), empty with
   `--no-read`.
-* `openResults`, the host's function which opens the results' output, once
+* `openResultFile`, the host's function which opens the results' output, once
   every check of the program has passed, and gives `{ results, format,
   print }`, what the program's vat is initialized with besides; or, having
   reported an output it cannot open as a usage error, nothing.
@@ -49,7 +49,7 @@ import {
 The keys of this program's grant which are its own, not passed on to the
 user's program.
 ---
-const OWN_KEYS = [@options, @openResults, @progress, @inputFiles, @vats]
+const OWN_KEYS = [@options, @openResultFile, @progress, @inputFiles, @vats]
 
 ---
 The tag of the problem of a call of a vat which has ended.
@@ -125,18 +125,18 @@ fn main(
     fail(`${where}${message}`, 2)
   }
 
-  // Opens the results' output: `openResults()` reports an output which
+  // Opens the results' output: `openResultFile()` reports an output which
   // cannot be opened (or a `--tty` palette which cannot be drawn on it) as
   // the usage error it is, and gives nothing, for which `fvi` exits with
   // the status `2`.
-  fn openResults() {
-    const opened = grant[@openResults]() ?? {}
+  fn openResultFile() {
+    const resultFile = grant[@openResultFile]() ?? {}
 
-    if (opened.size == 0) {
+    if (resultFile.size == 0) {
       exit.break(2)
     }
 
-    => opened
+    => resultFile
   }
 
   // Reports an error the user's program raised as it ran, which ends the run:
@@ -259,8 +259,8 @@ fn main(
     ---
     public run() {
       const vat    = make(parse())
-      const opened = openResults()
-      const face   = vat.init({ ...userGrant, ...opened })
+      const resultFile = openResultFile()
+      const face       = vat.init({ ...userGrant, ...resultFile })
 
       if (noRead) {
         runOn(face)

@@ -31,7 +31,7 @@ import { Source } from '#p/Source';
  * the command line (to the options record the program takes as data), the
  * tty and the rendering of the results (`ResultsSink`), and the grant: what
  * the user's program is granted, which the system program passes on, and
- * the system program's own capabilities, `openResults` (which opens the
+ * the system program's own capabilities, `openResultFile` (which opens the
  * results' output, once the program has checked the user's program) and
  * `progress` (where it notes each source's name before reading it). An
  * error which ends the system program's vat itself (one past a limit of the
@@ -221,15 +221,15 @@ export class FviRunner {
     const progress   = { last: /** @type {?string} */ (null) };
 
     // The system program's own capabilities, beside the user's program's
-    // grant, which it passes on: `openResults`, which opens the results'
+    // grant, which it passes on: `openResultFile`, which opens the results'
     // output (once, when the user's program has been checked) and gives
     // what the user's program's vat is initialized with besides; `progress`,
     // where each source's name is noted before it is read; and
     // `inputFiles`, the file system it opens the input files with (the
     // run's, or a read-only one where the host grants none).
-    const openResults = new FabricFunction(
-      iotas.makeSystemIota('openResults'), 0,
-      () => FviRunner.#openResults(runResults, grant, iotas));
+    const openResultFile = new FabricFunction(
+      iotas.makeSystemIota('openResultFile'), 0,
+      () => FviRunner.#openResultFile(runResults, grant, iotas));
     const noted       = new FabricOutputStream(
       iotas.makeSystemIota('progress'), Object.freeze({
         printStr:   (/** @type {string} */ text) => {
@@ -251,7 +251,7 @@ export class FviRunner {
       new FabricRecord([
         ...grant.entries(),
         ['options', FviRunner.#optionsOf(options)],
-        ['openResults', openResults],
+        ['openResultFile', openResultFile],
         ['progress', noted],
         ['inputFiles', inputFiles]
       ])
@@ -314,7 +314,7 @@ export class FviRunner {
   }
 
   /**
-   * Opens the results' output, for the system program's `openResults()`:
+   * Opens the results' output, for the system program's `openResultFile()`:
    * resolves how the results are printed and written, by what the output
    * is, and gives what the user's program's vat is initialized with besides
    * its grant: the results stream (`results`), the format the results are
@@ -334,7 +334,7 @@ export class FviRunner {
    * @returns {?FabricRecord} `{ results, format, print }`, or `null`
    *   (`void`) for a usage error, which has been reported.
    */
-  static #openResults(results, grant, iotas) {
+  static #openResultFile(results, grant, iotas) {
     let record;
 
     try {

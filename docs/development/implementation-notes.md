@@ -550,7 +550,7 @@ In JS:
   The grant is what the user's program is granted (the run's vat's), which
   `fviMain` passes on. Beside it are `fviMain`'s own capabilities:
   - `vats`;
-  - `openResults`, which opens the results' output once the user's program
+  - `openResultFile`, which opens the results' output once the user's program
     has been checked (reporting an output it cannot open as a usage error
     itself) and gives `{ results, format, print }`;
   - `progress`, where `fviMain` notes each source's name before reading it;
