@@ -430,12 +430,12 @@ object's instance variables and helper functions.
 $ flan --eval 'let log = []
 fn note(x) { log = log.append(x); return x }
 class O {
-  const a = note(@a)
-  class I { static { note(@I) } }
-  const b = note(@b)
+  unused const a = note(@a)
+  unused class I { static { note(@I) } }
+  unused const b = note(@b)
   constructor() { note(@body) }
 }
-const o = new O()
+unused const o = new O()
 => log'
 [
   @a,
@@ -713,7 +713,7 @@ class; and in the code of a class inside it, the class's own.
 ```console
 $ flan --eval 'class Temperature {
   static const FREEZING = 32
-  static const scale = @fahrenheit
+  unused static const scale = @fahrenheit
   static fn toCelsius(f) => (f - 32) * 5 / 9
   static public of(degrees) => new Temperature(degrees)
   static public "get scale"() => @celsius
@@ -959,7 +959,7 @@ universal methods, and its class's public methods. `.class` is its class,
 name (`@Point`) and `.superclass` is `Object` or its superclass.
 
 ```console
-$ flan --eval 'class P { const x; constructor(x) {} }; const p = new P(1); => [p instanceof P, p.class.name, P.superclass.name, p == p, p == new P(1)]'
+$ flan --eval 'class P { unused const x; constructor(x) {} }; const p = new P(1); => [p instanceof P, p.class.name, P.superclass.name, p == p, p == new P(1)]'
 [
   true,
   @P,
@@ -980,7 +980,7 @@ left out): the value [`flan --eval`](../flan-cmd/README.md) prints, and
 what [`fvi`](../fvi/README.md) writes in the `debug` format.
 
 ```console
-$ flan --eval 'class P { const x; const y = 2; constructor(x) {} }; => new P(1)'
+$ flan --eval 'class P { unused const x; unused const y = 2; constructor(x) {} }; => new P(1)'
 #object(P) {
   x: 1,
   y: 2
@@ -992,8 +992,8 @@ classes, from the topmost down. A name which a class declares again under
 another is shown with its class's name before it in the other's part:
 
 ```console
-$ flan --eval 'class A { const x; constructor(x) {} }
-class B extends A { const x; const y = 3; constructor(a, x) { super(a) } }
+$ flan --eval 'class A { unused const x; constructor(x) {} }
+class B extends A { unused const x; unused const y = 3; constructor(a, x) { super(a) } }
 => new B(1, 2)'
 #object(B) {
   "A.x": 1,

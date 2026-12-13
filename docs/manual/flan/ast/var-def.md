@@ -3,7 +3,8 @@ Flan AST types: `VarDef`
 
 ```json5
 #core.flan.ast.VarDef@1 {
-  name :: Symbol, expr :: Any, mutable? :: true, opt? :: true, doc? :: String
+  name :: Symbol, expr :: Any, mutable? :: true, opt? :: true,
+  unused? :: true, doc? :: String
 }
 ```
 
@@ -24,6 +25,9 @@ Flan AST types: `VarDef`
   `void`, as an omitted [optional parameter](../functions.md#functions) is
   bound: a reference to it then produces `void`. Without it, an `expr` which
   produces `void` is a runtime error.
+* `unused`: `true` for a declaration marked
+  [unused](../declarations.md#unused-bindings) (`unused const x = 1`),
+  whose name nothing reads.
 * `doc`: the text of the declaration's
   [doc comment](../doc-comments.md#doc-comments). An optional declaration is
   written

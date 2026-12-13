@@ -3,7 +3,8 @@ Flan AST types: `Try`
 
 ```json5
 #core.flan.ast.Try@1 {
-  body :: Any, catchName? :: Symbol, handler? :: Any, finally? :: Any
+  body :: Any, catchName? :: Symbol, catchUnused? :: true, handler? :: Any,
+  finally? :: Any
 }
 ```
 
@@ -18,6 +19,9 @@ every way out, and what it produces goes nowhere. Breakers pass through.
 * `body`: an expression.
 * `catchName`: the name the caught error is bound to in the
   handler. Not present for a `catch` with no name, or with no `handler`.
+* `catchUnused`: `true` for a catch name marked
+  [unused](../declarations.md#unused-bindings) (`catch (unused e)`), which
+  nothing reads. Only with a `catchName`.
 * `handler`: an expression. Not present if there is no `catch`.
 * `finally`: an expression. Not present if there is no `finally`. A `Try`
   has a `handler`, a `finally`, or both.

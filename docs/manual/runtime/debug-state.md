@@ -37,7 +37,7 @@ Besides [an object's](./object.md#methods), `debugState` has one:
   defines. It has no `read` or `parse`.
 
 ```console
-$ flan --eval 'class Point { const x = 3; const y = 4 }
+$ flan --eval 'class Point { unused const x = 3; unused const y = 4 }
 const p = new Point()
 debugState.write(stdout, [p, 1], layout: @compact)
 dataFormats.debug.write(stdout, [p, 1], layout: @compact)'

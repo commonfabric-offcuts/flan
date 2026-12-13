@@ -77,6 +77,15 @@ other means. Before it is evaluated, the value is checked against the
   message the parse of a class's text gives (``At `body.funcs[0]`:
   Instance variable `x` is not assigned on every path through the
   constructor.``). This is checked after the results which go nowhere.
+* Every binding is read, or marked `unused` and not read, as for a
+  program's text (see [unused bindings](../declarations.md#unused-bindings)),
+  the first which is not an error at its definition's path (``At
+  `body.vars[0]`: Unused variable `x`: use it, or mark it `unused`.``, or
+  ``Cannot mark `x` unused: it is used.``); and a mark only on what has a
+  name to mark (an `unused` on a `Function` or `Class` with no `name`, or a
+  `catchUnused` with no `catchName`, is ``Expected no such field (only a
+  name is marked unused)``). This is checked last, after the rules of
+  classes.
 
 The nodes are checked depth first, each node's fields in the order its type's
 page lists them, and the first problem is a

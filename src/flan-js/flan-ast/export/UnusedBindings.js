@@ -43,11 +43,11 @@ import { VarRef } from '#x/VarRef';
  */
 
 /**
- * The analysis of bindings which are never used, as the manual's Flan page
- * describes it (its section "Unused bindings"): every name a program binds
- * must be read somewhere in its scope, unless its definition is marked
- * `unused`, and a definition so marked must not be. An assignment is no
- * read. The bindings which count are the `const` and `let` declarations,
+ * The analysis of bindings which are never used, as the manual's page on
+ * declarations describes it (its section "Unused bindings"): every name a
+ * program binds must be read somewhere in its scope, unless its definition
+ * is marked `unused`, and a definition so marked must not be. An assignment
+ * is no read. The bindings which count are the `const` and `let` declarations,
  * the function and class statements, the parameters, the catch names, the
  * imports (a namespace import counts as read through any reference to it,
  * `ns.name`), and a class's private members: its instance and static
@@ -102,6 +102,7 @@ export class UnusedBindings {
    * @param {ReadonlyArray<string|number>} path Its definition's path.
    * @param {?FlanSpan} span Its definition's span, or the nearest around.
    * @param {*} [definition] Its definition's node, if it has one of its own.
+   * @returns {?Binding} The binding, or `null` for one which does not count.
    */
   #declare(name, what, marked, path, span, definition = null) {
     /** @type {?Binding} */

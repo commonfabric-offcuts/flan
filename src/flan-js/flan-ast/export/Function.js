@@ -104,6 +104,8 @@ export class Function extends FabricPickle {
    *   function written `=> ?<operand>`, or with a block (whose own result
    *   says), may; `false` (the default) for one whose calls must produce a
    *   value.
+   * @param {boolean} [unused] Whether the function is marked unused (default
+   *   `false`); only a named one may be.
    */
   constructor(name, params, expr, span = null, doc = null,
       resultOpt = false, unused = false) {
