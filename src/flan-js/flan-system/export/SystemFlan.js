@@ -73,10 +73,11 @@ export class SystemFlan {
   static #environment = null;
 
   /**
-   * @type {?Vat} The vat the implementation reads the `sys:` modules
-   * through (see {@link #sysModule}), made the first time one is asked for.
+   * @type {?Vat} The vat the implementation reads the `core:` sources
+   * through (see {@link #coreSource}), made the first time one is asked
+   * for.
    */
-  static #sysVat = null;
+  static #coreVat = null;
 
   /**
    * @type {ReadonlyArray<string>} The names of the system modules, in
@@ -273,27 +274,30 @@ export class SystemFlan {
   }
 
   /**
-   * Gets a `sys:` module's record, the record of its exports, as a program
-   * importing <code>sys:<i>name</i></code> gets it: for the implementation's
-   * own use of a public module (`fvi`'s use of `sys:options`, say). The
-   * modules are read through one vat of the implementation's own, made the
+   * Gets a `core:` source's record, as a program importing
+   * <code>core:<i>name</i></code> in a vat gets it, the members its system
+   * Flan module exports included: for the implementation's own use of a
+   * source written in Flan (`fvi`'s use of `core:options`, say). The
+   * sources are read through one vat of the implementation's own, made the
    * first time, with no capabilities; what a module's functions make is of
    * that vat. Unlike {@link #call}, nothing here converts values or wraps
    * errors: a caller calls the functions as Fabric functions, and handles
    * what they throw.
    *
-   * @param {string} name The module's name, as in <code>sys:<i>name</i></code>.
-   * @returns {FabricRecord} The module's record.
-   * @throws {FlanArgError} Thrown if there is no such module.
+   * @param {string} name The source's path, as in
+   *   <code>core:<i>name</i></code>.
+   * @returns {FabricRecord} The source's record.
+   * @throws {FlanArgError} Thrown if there is no such source.
    */
-  static sysModule(name) {
-    SystemFlan.#sysVat ??= new Vat(ImportSources.CORE);
+  static coreSource(name) {
+    SystemFlan.#coreVat ??= new Vat(ImportSources.CORE);
 
-    const record =
-      SystemFlan.#sysVat.importSources.recordElseNull(`sys:${name}`);
+    const record = (name === '')
+      ? null
+      : SystemFlan.#coreVat.importSources.recordElseNull(`core:${name}`);
 
     if (record === null) {
-      throw FlanArgError.mustBe('name', 'the name of a `sys:` module');
+      throw FlanArgError.mustBe('name', 'the name of a `core:` source');
     }
 
     return record;

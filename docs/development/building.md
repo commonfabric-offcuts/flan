@@ -765,8 +765,9 @@ The build also embeds the system Flan modules (`src/flan-system/*.flan`) in
 the built `@this/flan-system` package, as `generated/sources.js`, the system
 programs (`src/flan-system/programs/*.flan`) beside them, as
 `generated/programs.js`, and the
-`sys:` modules (`src/flan-system/sys/*.flan`) in the built `@this/flan-exec`,
-as `generated/sys-sources.js` (all by
+modules of the `core:` sources written in Flan
+(`src/flan-system/core/*.flan`) in the built `@this/flan-exec`, as
+`generated/core-sources.js` (all by
 `src/tester/build/generate-flan-system.js`), so every build carries them;
 none of those files is ever in the source tree. See "System Flan" in the
 [implementation notes](./implementation-notes.md#system-flan). In the same

@@ -1,5 +1,5 @@
 #
-# `sys:options`' `parse()`: a command's arguments parsed against a
+# `core:options`' `parse()`: a command's arguments parsed against a
 # description of its options, in the POSIX utility syntax with GNU long
 # options, values attached only (see the manual's `runtime/options.md`).
 # `parse.flan` parses its own arguments (those after its path, which `flan`
@@ -10,7 +10,7 @@
 parse.flan:
 import { fval1 } from core:dataFormats
 import { messageOf } from core:errors
-import { parse } from sys:options
+import { parse } from core:options
 
 const description = {
   options: {

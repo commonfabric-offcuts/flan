@@ -1,5 +1,5 @@
 ---
-Command-line option parsing: `sys:options`, a system Flan module which
+Command-line option parsing: `core:options`, a system Flan module which
 programs import (see `../README.md`; the manual's `runtime/options.md`
 specifies it). Its result is the record of its exports: `parse`.
 
@@ -36,7 +36,7 @@ const REPEAT_MODES = [@all, @error, @last]
 ---
 The path of this module's spans, as its frames give it.
 ---
-const MODULE_PATH = "sys:options"
+const MODULE_PATH = "core:options"
 
 ---
 Text in backticks, as a message quotes a name.
@@ -302,7 +302,7 @@ fn nameOf(
 
 ---
 Parses an argument list against a description of a command's options. The
-manual's `sys:options` page gives the description, the result, and the
+manual's `core:options` page gives the description, the result, and the
 problems thrown.
 ---
 fn parse(

@@ -1,5 +1,5 @@
 #
-# `sys:options`' `parse()`: an option with `stops: true`, as `--help` and
+# `core:options`' `parse()`: an option with `stops: true`, as `--help` and
 # `--version` are, ends the parsing when it is reached, in order, as
 # `flan`'s own `--help` does: a problem before it is thrown, the words after
 # it are left unparsed in `args`, and the conflicts are not checked. After
@@ -11,7 +11,7 @@
 parse.flan:
 import { fval1 } from core:dataFormats
 import { messageOf } from core:errors
-import { parse } from sys:options
+import { parse } from core:options
 
 const description = {
   conflicts: [[@out, @all]],

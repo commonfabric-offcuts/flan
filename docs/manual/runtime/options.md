@@ -1,7 +1,7 @@
 Runtime library: command-line options
 =====================================
 
-`sys:options` parses a command's arguments against a description of its
+`core:options` parses a command's arguments against a description of its
 options, as `fvi` and `flan` parse theirs: the POSIX utility syntax, with
 GNU long options, each option's value attached to it. It holds one
 function:
@@ -12,7 +12,7 @@ function:
   (see [problems](#problems)).
 
 ```console
-$ flan --eval 'import { parse } from sys:options
+$ flan --eval 'import { parse } from core:options
 
 const description = {
   options: {
@@ -37,7 +37,8 @@ const description = {
 It is written in Flan, as [system Flan](../../../src/flan-system/README.md),
 the same for every implementation, and it is pure: what it gives depends
 only on its arguments. A program imports it from its [import
-source](./imports.md#sys), `sys:options`.
+source](./imports.md#sources-written-in-flan), `core:options`, which each
+vat makes its own of.
 
 ## The arguments
 
@@ -78,7 +79,7 @@ utilities' and Go's `flag` package's, for instance): `--help` works
 whatever follows it, and a mistake before it is still reported.
 
 ```console
-$ flan --eval 'import { parse } from sys:options
+$ flan --eval 'import { parse } from core:options
 
 const description = {
   options: {
@@ -150,7 +151,7 @@ described here, or arguments which are not an array of strings, are a
 of the program rather than of its user:
 
 ```console
-$ flan --eval 'import { parse } from sys:options
+$ flan --eval 'import { parse } from core:options
 parse({ options: { all: { short: "all" } } }, [])'
 program:2:1-49: Argument 1 of `parse()` must be an options description: Option `all`'s `short` is not one character.
 ```
@@ -172,7 +173,7 @@ program:2:1-49: Argument 1 of `parse()` must be an options description: Option `
   the words after it.
 
 ```console
-$ flan --eval 'import { parse } from sys:options
+$ flan --eval 'import { parse } from core:options
 
 const description = {
   options: {
@@ -229,7 +230,7 @@ anything which depends on more than one option's value, are the program's
 to check after it.
 
 ```console
-$ flan --eval 'import { parse } from sys:options
+$ flan --eval 'import { parse } from core:options
 import { messageOf } from core:errors
 
 const description = {
@@ -263,7 +264,7 @@ fn check(args) {
 
 ## The value
 
-`sys:options` is a [`record`](../data-model/record.md), made in each vat
+`core:options` is a [`record`](../data-model/record.md), made in each vat
 whose programs import it, the first time one does, of that vat's own
 [functions](./function.md): `parse`, in two vats, is two functions, which
 give the same results.

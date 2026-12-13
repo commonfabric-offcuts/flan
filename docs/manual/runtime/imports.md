@@ -17,11 +17,12 @@ anything is evaluated (see [Errors](#errors)).
 
 There are two schemes:
 
-* **`core:`**, the system's namespaces, which hold only values that are the
-  same in every [vat](./README.md#vats), so that they can be shared across
-  vats. They convey no authority.
-* **`sys:`**, the system's modules written in Flan, which convey no
-  authority either, but which each vat makes its own of.
+* **`core:`**, the system's namespaces, which convey no authority. A
+  source's members are built in, the same in every [vat](./README.md#vats)
+  so that they can be shared across vats; or written in Flan, a module of
+  the system's, which each vat makes its own of; or some of each.
+* **`sys:`**, reserved for the implementation's own Flan, from which no
+  program imports.
 
 A vat's **capabilities**, what lets a program act on the world outside it
 (print, read, open files), and anything else of the vat's own (its
@@ -38,12 +39,14 @@ The `core:` sources, each a namespace:
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |
+| `core:options`     | [Command-line options](./options.md): the function `parse` (written in Flan) |
 | `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` |
 | `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
 The naked scheme, `core:`, binds those namespaces, each under its name
-(`base`, `dataFormats`, `errors`, `implementation`, `tty`, and `intrinsics`), each the record its own
-source is, and nothing else. It may later be split up.
+(`base`, `dataFormats`, `errors`, `implementation`, `options`, `tty`, and
+`intrinsics`), each the record its own source is, and nothing else. It may
+later be split up.
 
 ```console
 $ flan --eval 'import { json } from core:dataFormats
@@ -96,26 +99,25 @@ The functions of `core:errors` and `core:tty` are
 [built-in objects](./README.md#vats) of their own, shared by every vat, as the
 classes are.
 
-## `sys:`
+### Sources written in Flan
 
-The `sys:` sources are the system's **modules**, written in Flan (as
-[system Flan](../../../src/flan-system/README.md), the same for every
-implementation), each <code>sys:<i>module</i></code> a record of what the
-module exports:
-
-| Source        | What it binds |
-|:--------------|:--------------|
-| `sys:options` | [Command-line options](./options.md): the function `parse` |
-
-There is no naked `sys:`: each module is a source of its own. A module is
-pure, as `core:` is: it imports from the `core:` sources alone, and its
-functions are functions of their arguments, conveying no authority. Unlike
-`core:`'s, though, its values are not the same in every vat: a vat makes
-its own of a module, the first time one of its programs imports it, so
-that a module's functions are objects of the vat which calls them.
+A `core:` source's members may be written in Flan, as `core:options`' are:
+a module of the system's
+([system Flan](../../../src/flan-system/README.md), the same for every
+implementation) whose exports are the source's members, or join its built-in
+ones, if it has any, under names of their own. Such a member is no
+built-in object: each vat makes its own of the module, the first time one of
+its programs imports the source (or the naked `core:`), so that the
+module's functions are objects of the vat which calls them, and a vat which
+never imports the source never makes them. They are pure all the same, as
+every `core:` member is: a module imports only the built-in members of
+`core:` sources, and its functions are functions of their arguments,
+conveying no authority. A program prepared outside a vat, which no vat
+makes the module for, has no such member, and so no `core:options` (see
+[Which context offers which sources](#which-context-offers-which-sources)).
 
 ```console
-$ flan --eval 'import { parse } from sys:options
+$ flan --eval 'import { parse } from core:options
 parse({ options: { all: { long: "all", short: "a" } } }, ["-a", "x"])'
 {
   args: [
@@ -126,8 +128,18 @@ parse({ options: { all: { long: "all", short: "a" } } }, ["-a", "x"])'
   }
 }
 
-$ flan --eval 'import { nope } from sys:options; 1'
-program:1:1-32: Cannot import `nope` from `sys:options`: it has no `nope`.
+$ flan --eval 'import { nope } from core:options; 1'
+program:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
+```
+
+## `sys:`
+
+The `sys:` scheme is reserved for the implementation's own Flan: no
+program imports from it.
+
+```console
+$ flan --eval 'import { parse } from sys:options; 1'
+program:1:1-33: Cannot import from `sys:options`: no such source.
 ```
 
 ## The grant
@@ -180,15 +192,14 @@ object-capability model's (see the manual's
 
 ## Which context offers which sources
 
-* **`fvi` and `flan`** programs may import from every `core:` and `sys:`
-  source.
+* **`fvi` and `flan`** programs may import from every `core:` source.
 * A **system Flan** module (the implementation's own Flan code) may import
-  from the `core:` sources only, never `sys:`, and is granted nothing: its
-  functions are pure functions of their arguments, and need no
+  from the built-in members of the `core:` sources only, and is granted
+  nothing: its functions are pure functions of their arguments, and need no
   capabilities.
 * A program prepared by a program embedding the library has the `core:`
-  sources and whatever sources the embedder gives; in a vat, it has the
-  `sys:` sources too.
+  sources and whatever sources the embedder gives, but for the members
+  written in Flan, which only a vat makes: in a vat, it has those too.
 
 A context may offer more later: sources of more schemes (files, packages).
 

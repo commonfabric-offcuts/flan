@@ -4,7 +4,7 @@ import { FreeVariables } from '@this/flan-ast';
 import { BuiltIns } from '@this/std-builtins';
 import { FabricBreaker } from '@this/std-core';
 
-import { SysModules } from '#p/SysModules';
+import { CoreModules } from '#p/CoreModules';
 import { VatSides } from '#p/VatSides';
 import { Environment } from '#x/Environment';
 import { FlanRuntime } from '#x/FlanRuntime';
@@ -43,11 +43,11 @@ import { ImportSources } from '#x/ImportSources';
  * and, if it has a vat maker, `vats`, which wraps that (giving the vats it
  * makes their identities). An identity-minting capability is in general a host
  * facility (here, the file opener) plus a vat-made wrapper. It adds the
- * `sys:` sources too, the system Flan modules which programs import, each
- * evaluated in the vat the first time one of its programs imports it, so
- * that what a module makes is the vat's own. And it makes its own copy of
- * the host's intrinsics, whose `iota()` makes the vat's `iota`s and whose
- * `exit` is the vat's own exit breaker, which {@link #exitStatusOf} and
+ * `core:` sources written in Flan too, each source's system Flan module
+ * evaluated in the vat the first time one of its programs imports the
+ * source, so that what a module makes is the vat's own. And it makes its own
+ * copy of the host's intrinsics, whose `iota()` makes the vat's `iota`s and
+ * whose `exit` is the vat's own exit breaker, which {@link #exitStatusOf} and
  * {@link #finish} are about.
  */
 export class Vat {
@@ -125,7 +125,7 @@ export class Vat {
     this.#importSources     = imports.withGrant(grant)
       .withIntrinsics(
         imports.intrinsics.forVat(this.#iotaFactory, this.#exit))
-      .withSysModules(new SysModules(this.#globalEnvironment));
+      .withCoreModules(new CoreModules(this.#globalEnvironment));
 
     // This vat as crossing between vats knows it, with the fixed numbers of
     // its own built-in objects its own.
@@ -158,7 +158,7 @@ export class Vat {
   /**
    * @returns {ImportSources} This vat's own import resolution, which its
    * programs are prepared with: its host's, with its grant holding what the
-   * vat adds, its own intrinsics, and the `sys:` sources.
+   * vat adds, its own intrinsics, and the `core:` sources written in Flan.
    */
   get importSources() {
     return this.#importSources;

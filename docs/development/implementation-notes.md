@@ -436,16 +436,17 @@ needed, and only then does the host ask (once); `colorModeOf()` then takes
 the answer, if any, as the fact `background`. Making the palette from the
 depth and the mode is still JS. `fviOptions` is `fvi`'s command line as
 data, the description of its options, which `fvi`'s `CommandLine` parses
-its arguments by, with `sys:options`' `parse()` (through
-`SystemFlan.sysModule()`, which reads a `sys:` module through a vat of the
-implementation's own); a problem `parse()` throws, `CommandOption*`, is a
+its arguments by, with `core:options`' `parse()` (through
+`SystemFlan.coreSource()`, which reads a `core:` source through a vat of
+the implementation's own); a problem `parse()` throws, `CommandOption*`, is a
 usage error, and what an option's value must be is still checked in JS
 after it.
 
-Those modules are internal. The modules in `src/flan-system/sys/` are
-public: each is the import source <code>sys:<i>name</i></code> (the manual's
-"`sys:`" in `runtime/imports.md`), its record what an `import` binds. The
-first is `sys:options`, the parsing of a command's arguments against a
+Those modules are internal. The modules in `src/flan-system/core/` are
+public: each gives the import source <code>core:<i>name</i></code> its
+exports (the manual's "Sources written in Flan" in `runtime/imports.md`),
+joining the source's built-in members, if it has any. The first is
+`core:options`, the parsing of a command's arguments against a
 description of its options, for programs and for `fvi`'s own command line
 (later, `flan`'s). The format is interim: its form may change (an
 `export` syntax, say), and only how a module is loaded is meant to.
@@ -470,18 +471,27 @@ In JS:
   vat, which has no capabilities. Its result must be a record of functions.
   What a module makes stays in that vat: the tools call its functions and
   convert what they give back, and nothing of it reaches a program's vat.
-* **`sys:` modules.** `scripts/dev-build` writes the text of the modules
-  in `sys/` into the built `@this/flan-exec` instead, as
-  `generated/sys-sources.js` (the same generator), since the vats which
-  serve them are there. `SysModules` (private to `@this/flan-exec`) parses,
-  checks, and prepares a module once per process, as `SystemFlan` does, with
-  the path `sys:<name>` in its spans; and evaluates it once per vat, in the
-  vat's global environment, so that its functions are the vat's own. A
-  `Vat` adds its `SysModules` to its import resolution
-  (`ImportSources.withSysModules()`), which serves
-  <code>sys:<i>name</i></code> from it; a resolution outside a vat has no
-  `sys:` sources, and a module may not import from them. A module's errors
-  meant for its caller (`sys:options`' usage problems) leave out its own
+* **`core:` modules.** `scripts/dev-build` writes the text of the modules
+  in `core/` into the built `@this/flan-exec` instead, as
+  `generated/core-sources.js` (the same generator), since the vats which
+  serve them are there. `CoreModules` (private to `@this/flan-exec`)
+  parses, checks, and prepares a module once per process, as `SystemFlan`
+  does, with the path `core:<name>` in its spans, against the built-in
+  `core:` sources alone and the standard intrinsics (`ImportSources.CORE`);
+  and evaluates it once per vat, in the vat's global environment, so that
+  its functions are the vat's own. What it prepares holds nothing of any
+  vat's: its imports' values are built-in members, the same in every vat;
+  its `Intrinsics` nodes are the standard set, which behave as a vat's copy
+  but for `iota()` and `exit`, which a module does not use; and what it
+  makes as it runs (functions, classes) takes its `iota` from the
+  environment it runs in. A `Vat` adds its `CoreModules` to its import
+  resolution (`ImportSources.withCoreModules()`), which serves
+  <code>core:<i>name</i></code> from it, the module's record joined to the
+  built-in one (a module may not export a built-in name), and the naked
+  `core:` with each such source; a resolution outside a vat has the built-in
+  members alone, and so a module may import only those. The `sys:` scheme
+  serves nothing: no resolution has a `sys:` source. A module's errors
+  meant for its caller (`core:options`' usage problems) leave out its own
   frames from the error's stack, so that, as a built-in function's, they
   are located at the call.
 * **Calling.** `SystemFlan.call(module, function, args, keywords)` converts
@@ -514,9 +524,9 @@ The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness
 puts a copy of `src/flan-system/` in each case's working directory, and a
 case wraps a module's text in a function and calls it, so the same cases
-judge every implementation's evaluation of the same source. A `sys:`
-module's cases (`conformance/flan/sysOptions/`) import it, as a program
-does.
+judge every implementation's evaluation of the same source. A `core:`
+module's cases (`conformance/flan/coreOptions/`) import its source, as a
+program does.
 
 ## Hashing
 

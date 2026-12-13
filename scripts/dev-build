@@ -9,9 +9,9 @@
 # `package.json` and the install of its external dependencies), embeds the
 # system Flan modules (`src/flan-system/`) and programs
 # (`src/flan-system/programs/`) in the built `@this/flan-system` package
-# (its `generated/sources.js` and `generated/programs.js`) and the `sys:`
-# modules (`src/flan-system/sys/`) in the built `@this/flan-exec` (its
-# `generated/sys-sources.js`), writes the build's name and version
+# (its `generated/sources.js` and `generated/programs.js`) and the modules
+# of the `core:` sources written in Flan (`src/flan-system/core/`) in the
+# built `@this/flan-exec` (its `generated/core-sources.js`), writes the build's name and version
 # into the built `@this/std-builtins` (its `generated/build.js`), generates the
 # `out/flan-js/bin/fvi.js` and `flan.js` runners, copies `src/tester` to
 # `out/tester`, and generates the module of conformance cases
@@ -125,11 +125,12 @@ if (( doJs )); then
         SYSTEM_FLAN_PROGRAMS \
     || exit "$?"
 
-    # The `sys:` modules, embedded in the package which serves them.
+    # The `core:` sources written in Flan, embedded in the package which
+    # serves them.
     node "${outDir}/tester/build/generate-flan-system.js" \
-        "${srcDir}/flan-system/sys" \
-        "${outDir}/flan-js/node_modules/${umbrellaName}/flan-exec/generated/sys-sources.js" \
-        SYS_FLAN_SOURCES \
+        "${srcDir}/flan-system/core" \
+        "${outDir}/flan-js/node_modules/${umbrellaName}/flan-exec/generated/core-sources.js" \
+        CORE_FLAN_SOURCES \
     || exit "$?"
 
     # What the build says of itself (`core:implementation`'s `build`), in

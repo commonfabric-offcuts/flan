@@ -314,7 +314,7 @@ export class ProblemDocs {
         doc:
           'A command-line option which takes a value, given none, or given '
           + 'an empty one which it does not take (see '
-          + '[`sys:options`](../runtime/options.md#problems)). _option_ is '
+          + '[`core:options`](../runtime/options.md#problems)). _option_ is '
           + 'the option as the argument spells it; _needs_ is what it '
           + 'takes, as its description words it (`a path`).'
       }],
@@ -322,7 +322,7 @@ export class ProblemDocs {
       ['CommandOptionNotAChoice', {
         doc:
           'A command-line option given a value which is not one of its '
-          + '_choices_ (see [`sys:options`](../runtime/options.md#problems)). '
+          + '_choices_ (see [`core:options`](../runtime/options.md#problems)). '
           + '_value_ is the value given.',
         forms: [
           { choices: ['ZQchoiceQZ'] },
@@ -335,14 +335,14 @@ export class ProblemDocs {
         doc:
           'A command-line option given more than once, which its '
           + 'description does not allow (see '
-          + '[`sys:options`](../runtime/options.md#problems)).'
+          + '[`core:options`](../runtime/options.md#problems)).'
       }],
 
       ['CommandOptionTakesNoValue', {
         doc:
           'A command-line option which takes no value, given one; or one '
           + 'whose value is optional, given a value which is not one of its '
-          + '_choices_ (see [`sys:options`](../runtime/options.md#problems)).',
+          + '_choices_ (see [`core:options`](../runtime/options.md#problems)).',
         forms: [
           { choices: null },
           { choices: ['ZQchoiceQZ'] },
@@ -353,7 +353,7 @@ export class ProblemDocs {
       ['CommandOptionUnknown', {
         doc:
           'A command-line option word which names no option (see '
-          + '[`sys:options`](../runtime/options.md#problems)). _arg_ is the '
+          + '[`core:options`](../runtime/options.md#problems)). _arg_ is the '
           + 'word, value and all (`--bogus=1`), or, in a cluster of short '
           + 'options, the one unknown (`-x`).'
       }],
@@ -362,7 +362,7 @@ export class ProblemDocs {
         doc:
           'Two command-line options given together which the description '
           + 'says conflict (see '
-          + '[`sys:options`](../runtime/options.md#problems)), each named '
+          + '[`core:options`](../runtime/options.md#problems)), each named '
           + 'by its long name (`--write-to`), or its short name if it has '
           + 'no long one.'
       }],
@@ -559,7 +559,8 @@ export class ProblemDocs {
           'An [import](./imports.md#imports) from a source which the context '
           + 'the program is prepared in does not offer (see [import '
           + 'sources](../runtime/imports.md)): one no context has, or one '
-          + 'this one leaves out, such as `sys:` in a system Flan module. '
+          + 'this one leaves out, such as `core:options` in a program '
+          + 'prepared outside a vat. '
           + '_span_, present where '
           + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
           + 'import\'s span in the program the vat is made of.'

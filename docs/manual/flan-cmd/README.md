@@ -70,8 +70,8 @@ has only the universal prelude.
 
 The program runs once, binding only what it
 [imports](../flan/imports.md#imports) from the
-[import sources](../runtime/imports.md) `flan` offers, the `core:` and
-`sys:` ones, the prelude's imports included, and what its vat
+[import sources](../runtime/imports.md) `flan` offers, the `core:` ones,
+the prelude's imports included, and what its vat
 [grants](../runtime/imports.md#the-grant) it, which it uses by name (the
 [global environment](../runtime/README.md#the-global-environment) binds
 nothing, and there is no `it`): the vat's capabilities (its streams,

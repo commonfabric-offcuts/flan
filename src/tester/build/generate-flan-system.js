@@ -13,9 +13,10 @@
  * built `@this/flan-system` package (as `generated/sources.js`, which the
  * package imports as `#generated/sources`), and the programs of
  * `src/flan-system/programs/` beside them (as `generated/programs.js`,
- * exporting `SYSTEM_FLAN_PROGRAMS`), and those of `src/flan-system/sys/`,
- * which the `sys:` sources serve, into the built `@this/flan-exec` package
- * (as `generated/sys-sources.js`, exporting `SYS_FLAN_SOURCES`);
+ * exporting `SYSTEM_FLAN_PROGRAMS`), and those of `src/flan-system/core/`,
+ * which the `core:` sources written in Flan serve, into the built
+ * `@this/flan-exec` package (as `generated/core-sources.js`, exporting
+ * `CORE_FLAN_SOURCES`);
  * `scripts/dev-typecheck` writes both into its copy of the source. Neither
  * is ever in the source tree. See "System Flan" in
  * `docs/development/implementation-notes.md`.

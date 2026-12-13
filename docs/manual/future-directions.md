@@ -167,12 +167,13 @@ Decided so far: `core:` may be split up later; the design waits until
 
 Open: the grouping, and how the names are written in imports.
 
-## Sharing `sys:` modules across vats
+## Sharing `core:` modules across vats
 
-Each vat makes its own of a [`sys:` module](./runtime/imports.md#sys), the
-first time one of its programs imports it: the module is evaluated in the
-vat, so that its functions are the vat's own objects. The module's text is
-parsed, and prepared, once per process, but each vat evaluates it again.
+Each vat makes its own of a [`core:` source written in
+Flan](./runtime/imports.md#sources-written-in-flan), the first time one of
+its programs imports it: the source's module is evaluated in the vat, so
+that its functions are the vat's own objects. The module's text is parsed,
+and prepared, once per process, but each vat evaluates it again.
 
 Decided so far: the aim is to avoid even that, sharing a module's pure
 representation (its parse tree, or a [bytecode](#a-bytecode)) across vats,
