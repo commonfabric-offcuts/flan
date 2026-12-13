@@ -99,6 +99,21 @@ export class VatMains {
     VatMains.#faceParsedOf(VatMains.#FACE_NAMES, hasItem)));
 
   /**
+   * Tells whether a program declares a function `main` at its top level,
+   * and so is initialized by calling it with the grant (see {@link
+   * #programOf}). A top-level program (as `fvi` runs one) declares none.
+   *
+   * @param {Program} program The program.
+   * @returns {boolean} Whether it declares `main`.
+   */
+  static declaresMain(program) {
+    const body = program.body;
+
+    return (body instanceof Block)
+      && VatMains.#declares(VatMains.#chainOf(body), VatMains.MAIN_NAME);
+  }
+
+  /**
    * Desugars a program into the form a vat is made from: one whose body
    * evaluates to the vat's init function.
    *

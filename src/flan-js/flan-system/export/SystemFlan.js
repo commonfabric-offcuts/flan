@@ -4,10 +4,19 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
-import { Environment, FlanRuntime, ImportSources } from '@this/flan-exec';
-import { FlanParser } from '@this/flan-parse';
+import {
+  Environment, FlanRuntime, ImportSources, VatMaker
+} from '@this/flan-exec';
+import { FlanParser, VatMains } from '@this/flan-parse';
 
+import { SYSTEM_FLAN_PROGRAMS } from '#generated/programs';
 import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
+
+/** @typedef {import('@this/flan-ast').Program} Program */
+/**
+ * @typedef {ReturnType<VatMaker['make']>} VatHandle
+ * The host side of a vat a system program runs in.
+ */
 
 /**
  * The system Flan modules: Flan source which is part of the implementation,
@@ -26,6 +35,13 @@ import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
  * module makes (its functions, say) is of the system modules' vat, and is
  * not handed to a program's.
  *
+ * Beside the modules are the system **programs** (`src/flan-system/
+ * programs/`), which the build embeds too: each an ordinary program which
+ * declares `main(grant)`, run in a vat of its own as a program's
+ * `vats.make` would make one (see {@link SystemFlan.makeProgram} and
+ * {@link SystemFlan.runProgram}), with what the host grants it, its data
+ * (`options`) included, and nothing else.
+ *
  * This is the interim loading of system Flan; `import` (the backlog's
  * BL-102) is to bind the same modules' exports for programs.
  */
@@ -38,6 +54,9 @@ export class SystemFlan {
 
   /** @type {Map<string, FabricRecord>} The modules loaded so far, by name. */
   static #modules = new Map();
+
+  /** @type {Map<string, Program>} The programs parsed so far, by name. */
+  static #programs = new Map();
 
   /**
    * @type {?Environment} The environment modules are evaluated in, made
@@ -52,6 +71,14 @@ export class SystemFlan {
    */
   static get NAMES() {
     return Object.freeze(Object.keys(SYSTEM_FLAN_SOURCES).sort());
+  }
+
+  /**
+   * @type {ReadonlyArray<string>} The names of the system programs, in
+   * order.
+   */
+  static get PROGRAM_NAMES() {
+    return Object.freeze(Object.keys(SYSTEM_FLAN_PROGRAMS).sort());
   }
 
   /**
@@ -139,6 +166,30 @@ export class SystemFlan {
   }
 
   /**
+   * Makes a vat of a system program, as `vats.make` makes one of a program
+   * (with `VatMaker`), for the host to run directly: not yet initialized.
+   * The host then calls its `initFromHost([grant])`, which gives the
+   * program's face, and its `runFromHost([])`, which calls the face's
+   * `run()`; an error either raises reaches the host as it is (as a user's
+   * program's would), and {@link VatHandle#exitStatusElseNull} gives the
+   * status of the program's `exit`, if it called it.
+   *
+   * @param {string} name The program's name, one of {@link
+   *   SystemFlan.PROGRAM_NAMES}.
+   * @param {IotaFactory} [iotaFactory] The factory of the host's
+   *   identities, for the errors the vat raises there; a new one (the
+   *   default) for none of the host's own.
+   * @returns {VatHandle} The vat.
+   * @throws {FlanArgError} Thrown if there is no such program.
+   * @throws {FlanInternalError} Thrown if the program fails to parse, does
+   *   not declare `main`, or fails to be made into a vat (an unbound
+   *   variable, or an import of what is not there).
+   */
+  static makeProgram(name, iotaFactory = new IotaFactory()) {
+    return SystemFlan.#makeVat(name, SystemFlan.program(name), iotaFactory);
+  }
+
+  /**
    * Gets a system module: the record of its functions, loading it if it
    * has not been loaded yet.
    *
@@ -156,6 +207,53 @@ export class SystemFlan {
     }
 
     return result;
+  }
+
+  /**
+   * Gets a system program, parsed (once per process) and checked to declare
+   * `main`.
+   *
+   * @param {string} name The program's name, one of {@link
+   *   SystemFlan.PROGRAM_NAMES}.
+   * @returns {Program} The program.
+   * @throws {FlanArgError} Thrown if there is no such program.
+   * @throws {FlanInternalError} Thrown if the program fails to parse, or
+   *   does not declare `main`.
+   */
+  static program(name) {
+    let result = SystemFlan.#programs.get(name);
+
+    if (result === undefined) {
+      if (!Object.hasOwn(SYSTEM_FLAN_PROGRAMS, name)) {
+        throw FlanArgError.noSuch('system Flan program', name);
+      }
+
+      result = SystemFlan.#parseProgram(name, SYSTEM_FLAN_PROGRAMS[name]);
+      SystemFlan.#programs.set(name, result);
+    }
+
+    return result;
+  }
+
+  /**
+   * Runs a system program, as a host runs one: makes its vat (see {@link
+   * #makeProgram}), initializes it with the grant, and calls the face's
+   * `run()`. A host which needs the vat itself (for the status of the
+   * program's `exit`, say) makes it with {@link #makeProgram} instead.
+   *
+   * @param {string} name The program's name, one of {@link
+   *   SystemFlan.PROGRAM_NAMES}.
+   * @param {*} grant The grant: a plain JS object or a `record`, converted
+   *   as {@link SystemFlan.toFabric} converts a value (so its `options` may
+   *   be plain JS data, and its capabilities Fabric values).
+   * @returns {*} What `run()` gives, as {@link SystemFlan.fromFabric}
+   *   converts it.
+   * @throws {FlanInternalError} Thrown if the program cannot be made into a
+   *   vat (see {@link #makeProgram}).
+   * @throws {*} What the program's initialization or run raises, as it is.
+   */
+  static runProgram(name, grant) {
+    return SystemFlan.#run(SystemFlan.makeProgram(name), grant);
   }
 
   /**
@@ -234,6 +332,21 @@ export class SystemFlan {
   }
 
   /**
+   * Runs a program from the given text, as a system program is run (see
+   * {@link #runProgram}), and without keeping it: for a unit test, which
+   * cannot change the embedded programs.
+   *
+   * @param {string} name The program's name, for messages.
+   * @param {string} text The program's text.
+   * @param {*} grant The grant.
+   * @returns {*} What `run()` gives.
+   */
+  static _testing_runProgramText(name, text, grant) {
+    return SystemFlan.#run(SystemFlan.#makeVat(name,
+      SystemFlan.#parseProgram(name, text), new IotaFactory()), grant);
+  }
+
+  /**
    * Loads a system module.
    *
    * @param {string} name The module's name.
@@ -298,6 +411,67 @@ export class SystemFlan {
     }
 
     return result;
+  }
+
+  /**
+   * Makes a vat of a system program (see {@link #makeProgram}).
+   *
+   * @param {string} name The program's name, for messages.
+   * @param {Program} program The program.
+   * @param {IotaFactory} iotaFactory The factory of the host's identities.
+   * @returns {VatHandle} The vat.
+   * @throws {FlanInternalError} Thrown if the program fails to be made into
+   *   a vat.
+   */
+  static #makeVat(name, program, iotaFactory) {
+    try {
+      return VatMaker.STANDARD.make(program, iotaFactory, true);
+    } catch (e) {
+      throw FlanInternalError.systemFlanProgram(
+        name, SystemFlan.#messageOf(e), e);
+    }
+  }
+
+  /**
+   * Parses a system program's text, and checks that it declares `main`.
+   *
+   * @param {string} name The program's name.
+   * @param {string} text The program's text.
+   * @returns {Program} The program.
+   * @throws {FlanInternalError} Thrown if it fails to parse, or does not
+   *   declare `main`.
+   */
+  static #parseProgram(name, text) {
+    let program;
+
+    try {
+      program = FlanParser.parseProgram(
+        text, `flan-system/programs/${name}.flan`);
+    } catch (e) {
+      throw FlanInternalError.systemFlanProgram(
+        name, SystemFlan.#messageOf(e), e);
+    }
+
+    if (!VatMains.declaresMain(program)) {
+      throw FlanInternalError.systemFlanProgram(name,
+        `It declares no \`${VatMains.MAIN_NAME}\`; a program declares`
+        + ' `main(grant)`.');
+    }
+
+    return program;
+  }
+
+  /**
+   * Initializes a system program's vat with a grant, and runs it.
+   *
+   * @param {VatHandle} vat The vat.
+   * @param {*} grant The grant (see {@link #runProgram}).
+   * @returns {*} What `run()` gives, converted.
+   */
+  static #run(vat, grant) {
+    vat.initFromHost([SystemFlan.toFabric(grant)], null);
+
+    return SystemFlan.fromFabric(vat.runFromHost([], null));
   }
 
   /**
