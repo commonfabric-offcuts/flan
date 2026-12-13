@@ -59,7 +59,7 @@ import { Message } from '#x/Message';
  * optional keyword argument `<name>: ?<operand>`, a computed keyword, or a
  * keyword spread) has as its message a call of the intrinsics object's method
  * `message` instead (see {@link Call.applyOf}), and an application of a
- * message, `<target>.*<message>`, has as its message whatever expression the
+ * message, `<target>(*<message>)`, has as its message whatever expression the
  * text gives. Make one with {@link Call.of}, {@link Call.applyOf}, or
  * {@link Call.ofMessage}.
  *
