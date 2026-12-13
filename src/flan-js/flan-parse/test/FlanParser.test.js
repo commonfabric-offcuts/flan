@@ -253,6 +253,25 @@ describe('FlanParser', () => {
         .toStrictEqual(['x', 'k', 'n', 'r']);
     });
 
+    test('nests a block for a declaration after a statement as the text is', () => {
+      const withResult = /** @type {*} */ (FlanParser.parseBlock(
+        'f(); const a = 1; => a', 'f'));
+      const marked     = /** @type {*} */ (FlanParser.parseBlock(
+        'f(); const a = 1; => ?a', 'f'));
+      const without    = /** @type {*} */ (FlanParser.parseBlock(
+        'f(); const a = 1; g(a)', 'f'));
+
+      expect(withResult.result.vars[0].name).toBe('a');
+      expect(withResult.resultOpt).toBe(false);
+      expect(marked.resultOpt).toBe(true);
+      expect(marked.result.resultOpt).toBe(true);
+      expect(without.result).toBeNull();
+      expect(without.resultOpt).toBe(false);
+      expect(without.statements.length).toBe(2);
+      expect(without.statements[1].vars[0].name).toBe('a');
+      expect(without.statements[1].result).toBeNull();
+    });
+
     test('parses nested templates and lines in a hole', () => {
       expect(FreeVariables.of(callOf('`${`${x\n+\ny}`}`')))
         .toStrictEqual(['x', 'y']);
