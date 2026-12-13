@@ -1462,6 +1462,45 @@ describe('optional elements and entries', () => {
   });
 });
 
+describe('shorthand entries of a record literal', () => {
+  /**
+   * Evaluates an expression with `value` bound, giving its FVAL1 text.
+   *
+   * @param {string} expr The expression.
+   * @returns {string} The result's text.
+   */
+  const textOf = (expr) => Fval1Stringifier.stringify(
+    evaluate(expr, '{ a: 1 }'), Fval1Stringifier.COMPACT);
+
+  test.each`
+    expr                                       | expected
+    ${'{ :value }'}                            | ${'{value:{a:1}}'}
+    ${'{ :?value }'}                           | ${'{value:{a:1}}'}
+    ${'{ x: 1, :value, ...value }'}            | ${'{a:1,value:{a:1},x:1}'}
+    ${'{ :value, value: 2 }'}                  | ${'{value:2}'}
+    ${'{ value: 2, :value, value: delete }'}   | ${'{}'}
+    ${'{ :#ident("value") }'}                  | ${'{value:{a:1}}'}
+    ${'{ : value }'}                           | ${'{value:{a:1}}'}
+    ${'{ const ?v = value[@z]; => { :?v, w: 1 } }'} | ${'{w:1}'}
+  `('evaluates `$expr` to $expected', ({ expr, expected }) => {
+    expect(textOf(expr)).toBe(expected);
+  });
+
+  test.each`
+    text                 | message
+    ${'{ a }'}           | ${'1:3: A record entry needs a `:`; write `:a` for `a: a`.'}
+    ${'{ x: 1, a, y: 2 }'} | ${'1:9: A record entry needs a `:`; write `:a` for `a: a`.'}
+    ${'{ :true }'}       | ${'1:4: Cannot declare `true`: it is a reserved word.'}
+    ${'{ :a.b }'}        | ${'1:5: Unexpected token `.`; expected `,` or `}`.'}
+    ${'{ :1 }'}          | ${'1:4: Unexpected token `1`; expected an identifier.'}
+  `('reports $message for $text', ({ text, message }) => {
+    const parse = () => FlanParser.parseExpression(text);
+
+    expect(parse).toThrow(FlanSyntaxError);
+    expect(parse).toThrow(message);
+  });
+});
+
 describe('indexed entries of an array literal', () => {
   /**
    * Evaluates an expression with `value` bound, giving its FVAL1 text.

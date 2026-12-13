@@ -94,7 +94,7 @@ describe('SystemFlan.call()', () => {
 describe('SystemFlan._testing_loadText()', () => {
   test('loads a module of functions', () => {
     const module = SystemFlan._testing_loadText('ok',
-      'fn twice(x) => x * 2;\n=> { twice: twice }\n');
+      'fn twice(x) => x * 2;\n=> { :twice }\n');
 
     expect(module.getElseNull('twice')).toBeInstanceOf(FabricFunction);
   });
@@ -102,7 +102,7 @@ describe('SystemFlan._testing_loadText()', () => {
   test.each`
     what                              | text
     ${'text which does not parse'}    | ${'fn (\n'}
-    ${'a name from outside'}          | ${'fn f() => stdout;\n=> { f: f }\n'}
+    ${'a name from outside'}          | ${'fn f() => stdout;\n=> { :f }\n'}
     ${'a global even unused'}         | ${'const c = core;\n=> {}\n'}
     ${'a result not a record'}        | ${'=> 1\n'}
     ${'a record not of functions'}    | ${'=> { a: 1 }\n'}
@@ -118,7 +118,7 @@ describe('SystemFlan._testing_loadText()', () => {
   test('allows the intrinsics, which every program has', () => {
     const module = SystemFlan._testing_loadText('ok',
       ''
-      + 'fn add(a, b) => intrinsics."infix +"(a, b);\n=> { add: add }\n');
+      + 'fn add(a, b) => intrinsics."infix +"(a, b);\n=> { :add }\n');
 
     expect(module.getElseNull('add')).toBeInstanceOf(FabricFunction);
   });
@@ -126,7 +126,7 @@ describe('SystemFlan._testing_loadText()', () => {
   test('allows imports from `core:`', () => {
     const module = SystemFlan._testing_loadText('ok',
       'import { modeOf } from core:tty\n'
-      + 'fn mode(c) => modeOf(c);\n=> { mode: mode }\n');
+      + 'fn mode(c) => modeOf(c);\n=> { :mode }\n');
     const mode   = /** @type {FabricFunction} */ (module.getElseNull('mode'));
 
     expect(mode.call([new FabricString('#ffffff')]))

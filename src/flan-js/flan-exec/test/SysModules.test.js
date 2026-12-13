@@ -117,7 +117,7 @@ describe('SysModules', () => {
   test('loads a module of functions', () => {
     const module = SysModules._testing_loadText('ok',
       'import { modeOf } from core:tty\n'
-      + 'fn twice(x) => x * 2\n=> { modeOf: modeOf, twice: twice }\n',
+      + 'fn twice(x) => x * 2\n=> { :modeOf, :twice }\n',
       freshEnvironment());
 
     expect(module.getElseNull('twice')).toBeInstanceOf(FabricFunction);
@@ -126,7 +126,7 @@ describe('SysModules', () => {
   test.each`
     what                            | text
     ${'text which does not parse'}  | ${'fn (\n'}
-    ${'a name from outside'}        | ${'fn f() => stdout\n=> { f: f }\n'}
+    ${'a name from outside'}        | ${'fn f() => stdout\n=> { :f }\n'}
     ${'a result not a record'}      | ${'=> 1\n'}
     ${'a record not of functions'}  | ${'=> { a: 1 }\n'}
     ${'no result'}                  | ${'const a = 1\n'}

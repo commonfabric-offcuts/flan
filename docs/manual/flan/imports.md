@@ -106,8 +106,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- The name of a
   [namespace import](#imports) anywhere but before a `.` and the
-  name of one of its source's bindings: alone, as a keyword argument's
-  shorthand, or assigned to. Located at the name.
+  name of one of its source's bindings: alone, as a keyword argument's or a
+  record entry's shorthand, or assigned to. Located at the name.
 * ``Cannot use `import` except at the top of a program, before its other
   statements.`` -- An [import](#imports) after another statement
   of a program, inside a block or a function, or in text which is not a

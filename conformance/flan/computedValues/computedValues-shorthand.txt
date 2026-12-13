@@ -1,0 +1,91 @@
+#
+# Shorthand entries: `:a` is `a: a`, and `:?a` is `a: ?a`, as in a call's
+# keyword arguments, mixed freely with the other entries of a record.
+#
+
+$ fvi --no-read --write-format=compact 'const a = 1; const ?b = void; const c = @three; [{ :a }, { :a, :?b, :c }, { :?a }, { :?b }]'
+[{a:1},{a:1,c:@three},{a:1},{}]
+--
+
+$ fvi --no-read --write-format=compact 'const name = "Ada"; const size = 2; const r = { size: 1, x: 0 }; [{ ...r, :size, x: delete }, { :size, ...r }, { (@name): 0, :name }]'
+[{size:2},{size:1,x:0},{name:"Ada"}]
+--
+
+#
+# The name is any `name`: an identifier which is not a reserved word, or
+# `#ident(...)`. Whitespace and line breaks may stand between the `:`, the
+# `?`, and the name.
+#
+
+$ fvi --no-read --write-format=compact \
+  'const #ident("a b") = 1; const ?x = 2; [{ :#ident("a b") }, { : x, :? x }]'
+[{"a b":1},{x:2}]
+--
+
+$ fvi --no-read --write-format=compact $'const x = 2; {\n  :x,\n  :?x\n}'
+{x:2}
+--
+
+#
+# A `:` after a `{` begins a record, not a block.
+#
+
+$ fvi --read-value=5 --write-format=compact '{:it}'
+{it:5}
+--
+
+#
+# As in a computed record, a key may be repeated, and the last entry for it
+# wins.
+#
+
+$ fvi --no-read --write-format=compact 'const a = 1; [{ :a, a: 2 }, { a: 2, :a }, { a: 2, :?a }]'
+[{a:2},{a:1},{a:1}]
+--
+
+#
+# What is not a shorthand: a name alone (a reserved form), anything but a
+# name after the `:`, a namespace import's name, and an unbound name.
+#
+
+$ fvi --no-read '{ x: 1, a }'
+--
+stderr:
+program:1:9: A record entry needs a `:`; write `:a` for `a: a`.
+--
+exit 2
+
+$ fvi --no-read 'const a = { b: 1 }; { :a.b }'
+--
+stderr:
+program:1:25: Unexpected token `.`; expected `,` or `}`.
+--
+exit 2
+
+$ fvi --no-read '{ :true }'
+--
+stderr:
+program:1:4: Cannot declare `true`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '{ :"a" }'
+--
+stderr:
+program:1:4: Unexpected token `"a"`; expected an identifier.
+--
+exit 2
+
+$ fvi --no-read 'import cb from core:base; { :cb }'
+--
+stderr:
+program:1:30: Cannot use namespace `cb` as a value; name one of its bindings, `cb.<name>`.
+--
+exit 2
+
+$ fvi --no-read '{ :nope }'
+--
+stderr:
+program:1:4-7: Unbound variable: `nope`.
+--
+exit 2

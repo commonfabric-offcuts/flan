@@ -496,7 +496,9 @@ describe('expressions written as they stand at value positions', () => {
     ${'{ a: delete.x }'}    | ${'1:12: Unexpected token `.`; expected `,` or `}`.'}
     ${'[hole * 0]'}         | ${'1:9: Hole count must be a positive integer.'}
     ${'[hole * x y]'}       | ${'1:11: Unexpected token `y`; expected `,` or `]`.'}
-    ${'{ x }'}              | ${'1:5: Unexpected token `}`; expected `:`.'}
+    ${'{ x }'}              | ${'1:3: A record entry needs a `:`; write `:x` for `x: x`.'}
+    ${'{ :x }'}             | ${null}
+    ${'{ "x" : 1, y }'}     | ${'1:12: A record entry needs a `:`; write `:y` for `y: y`.'}
     ${'{ x.y: 1 }'}         | ${'1:3: Invalid record key: `x.y`.'}
     ${'#x [1]'}             | ${'1:2: The pickle tag `x` must be quoted: write `#"x"`.'}
     ${'[x.f(y)]'}           | ${null}

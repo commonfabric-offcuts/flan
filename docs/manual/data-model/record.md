@@ -110,11 +110,13 @@ In Flan, a property's value is a [value
 position](../flan/expressions.md#expressions), holding an expression, and its
 key
 is a key position, holding a literal key or a part; a value may also be
-`delete`, or optional, and an entry may be a
+`delete`, or optional, an entry may be a shorthand for a variable of the
+key's name, and an entry may be a
 [spread entry](../flan/expressions.md#expressions):
 
 ```
 property ::= (recordKey | part) ":" (expression | "delete" | "?" operand)
+           | ":" "?"? name
            | spread
 spread   ::= "..." expression
 ```
@@ -146,6 +148,16 @@ spread   ::= "..." expression
   the operand produces a value, and no entry at all where it produces
   `void`, which removes nothing (unlike a `delete` entry): `{ a: 1, a: ?void
   }` is `{ a: 1 }`.
+* An entry may be a **shorthand entry**, <code>:<i>name</i></code> or
+  <code>:?<i>name</i></code>, for <code><i>name</i>: <i>name</i></code> and
+  <code><i>name</i>: ?<i>name</i></code>, a variable as the entry of its own
+  name, as a [keyword argument's
+  shorthand](../flan/functions.md#keyword-arguments) is: `{ :a, :?b, c: 1 }`.
+  The name is a [`name`](../flan/grammar.md#productions) (an identifier
+  which is not a reserved word, or `#ident(...)`), and is the key:
+  `{ :#ident("a b") }` is `{ "a b": #ident("a b") }`. A name alone,
+  `{ a }`, is not an entry; that form is reserved, and is a syntax error
+  (``A record entry needs a `:`; write `:a` for `a: a`.``).
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. A value of another type is converted to a record by
