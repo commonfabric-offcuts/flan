@@ -80,17 +80,30 @@ describe('FlanParser', () => {
 
     test('parses the application of a message as a call, the same as the call form', () => {
       const applied = FlanAst.withoutSpans(
-        FlanParser.parseExpression('t.*#.m(1, k: x)'));
+        FlanParser.parseExpression('t(*#.m(1, k: x))'));
       const called  = FlanAst.withoutSpans(
         FlanParser.parseExpression('t.m(1, k: x)'));
       const other   = /** @type {Call} */ (
-        FlanParser.parseExpression('t.*msg.x'));
+        FlanParser.parseExpression('t( * a ?? b).x'));
+      const target  = /** @type {Call} */ (other.target);
 
       expect(applied.equals(called)).toBe(true);
       expect(other.name).toBe('get x');
-      expect(/** @type {Call} */ (other.target).message.kind).toBe('varRef');
-      expect(() => FlanParser.parseExpression('t. *m'))
-        .toThrow('Unexpected token `*`');
+      expect(target.message.kind).toBe('voidWrangler');
+      expect(target.span).toEqual({ start: 0, length: 12 });
+    });
+
+    test.each`
+      text                 | message
+      ${'t(*m, 1)'}        | ${'Cannot use `*` except as the only argument of a call'}
+      ${'t(1, *m)'}        | ${'Cannot use `*` except as the only argument of a call'}
+      ${'t(k: 1, *m)'}     | ${'Cannot use `*` except as the only argument of a call'}
+      ${'new C(*m)'}       | ${'Cannot use `*` except as the only argument of a call'}
+      ${'#.f(*m)'}         | ${'Cannot use `*` except as the only argument of a call'}
+      ${'t.m(*m)'}         | ${'Cannot apply a message in a method call'}
+      ${'t.*m'}            | ${'Unexpected token `*`'}
+    `('rejects `*` in `$text`', ({ text, message }) => {
+      expect(() => FlanParser.parseExpression(text)).toThrow(message);
     });
 
     test('parses a computed name, and a computed keyword', () => {

@@ -369,12 +369,14 @@ expression operator is what may follow an expression to go on with it.
   start
   of a line begins a new expression, as anything at the start of a line
   does, so a call's `(` is on the line of what it calls.
-* <code>.&#42;<i>message</i></code> is the **application of a message**: it
-  calls the receiver's method which the message names, with the message's
-  arguments, as the method call written out would; the message is a
-  `primary`, a variable, a message, or an expression in parentheses (see
+* <code>(&#42;<i>message</i>)</code> is the **application of a message**:
+  it calls the receiver's method which the message names, with the
+  message's arguments, as the method call written out would; the message
+  is an expression, and the only thing in the parentheses (see
   [applying a message](../data-model/message.md#applying-a-message)):
-  `it.*m`, `it.*#.hash(@fid1)`, `it.*(ms[0])`.
+  `it(*m)`, `it(*#.hash(@fid1))`, `it(*ms[0])`. After a method call's
+  name, the parentheses hold its arguments, never a message:
+  `(it.length)(*m)` applies one to a getter's value.
 * In a method call and in a getter call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
@@ -544,6 +546,16 @@ $ flan --eval '#Pair@1 [...[1, 2], ...args]'
 The syntax errors of expressions, each with where it is located. See [syntax
 errors](./errors.md#syntax-errors) for how syntax errors are reported.
 
+* ``Cannot apply a message in a method call: to apply one to the value of
+  a getter, write `(<target>.<name>)(*<message>)`.`` -- A method call whose
+  arguments begin with `*` (`it.m(*msg)`), where only a
+  [call](#getter-calls-method-calls-bracket-forms-and-calls) applies a
+  message. Located at the `*`.
+* ``Cannot use `*` except as the only argument of a call, as
+  `<target>(*<message>)`.`` -- An
+  [application of a message](../data-model/message.md#applying-a-message)
+  with other arguments (`f(*msg, 1)`, `f(1, *msg)`), or a `*` in the
+  arguments of a `new` or of a message. Located at the `*`.
 * ``A slice needs a start, an end, or both; `x[<separator>]` would be `x`
   itself.`` -- A [slice
   form](#getter-calls-method-calls-bracket-forms-and-calls)

@@ -1722,21 +1722,12 @@ export class LanguageParser extends LanguageValueParser {
         };
       } else if (token.isPunctuation('[')) {
         ({ name, args } = this.#parseBracketRest());
-      } else if (token.isPunctuation('.')
-          && (this._prot_stream.peek() === '*')) {
-        // The application of a message, `.*` and a `primary`.
-        this._prot_stream.advance(1);
-        node = Call.ofMessage(node,
-          LanguageParser.#unspanned(this.#primaryFrom(
-            this._prot_next(), closer, inList, commaEnds)),
-          this.#spanOf(start));
-        bare = false;
-        continue;
       } else if (token.isPunctuation('.')) {
         const written = this.#parseMemberName();
         const open    = this._prot_consumePunctuation('(');
 
         if (open !== null) {
+          this.#checkNotApplied();
           name      = written;
           argsStart = open.position;
           ({ args, spans: argSpans } = this.#parseArgs());
@@ -1744,6 +1735,13 @@ export class LanguageParser extends LanguageValueParser {
           name = `${Call.GETTER_PREFIX}${written}`;
           args = [];
         }
+      } else if (token.isPunctuation('(')
+          && this._prot_peek().isPunctuation('*')) {
+        // The application of a message, `(*<message>)`.
+        node = Call.ofMessage(node, this.#parseAppliedMessage(),
+          this.#spanOf(start));
+        bare = false;
+        continue;
       } else if (token.isPunctuation('(')) {
         name      = Call.CALL_METHOD;
         argsStart = token.position;
@@ -3468,6 +3466,10 @@ export class LanguageParser extends LanguageValueParser {
     const call   = this._prot_consumePunctuation('(');
 
     if (call !== null) {
+      if (this._prot_peek().isPunctuation('*')) {
+        throw FlanSyntaxError.superApplied(keyword.location);
+      }
+
       const { args, spans } = this.#parseArgs();
       const keywords        = /** @type {Array<KeywordItem>} */ (
         args.filter((arg) => (arg instanceof KeywordItem)));
@@ -3488,14 +3490,14 @@ export class LanguageParser extends LanguageValueParser {
           : this.#keywordsNodeOf(keywords, argsSpan));
     } else if (this._prot_consumePunctuation('.') === null) {
       throw FlanSyntaxError.superBare(keyword.location);
-    } else if (this._prot_stream.peek() === '*') {
-      throw FlanSyntaxError.superApplied(keyword.location);
     }
 
     const written = this.#parseMemberName();
     const open    = this._prot_consumePunctuation('(');
 
     if (open !== null) {
+      this.#checkNotApplied();
+
       const { args, spans } = this.#parseArgs();
 
       return this.#callNodeOf(target, written, args, spans, open.position,
@@ -3886,15 +3888,16 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of a class-side reference, after the word `class`,
-   * which a `.` follows: `class.<name>` or `class.<name>(<args>)`, a getter
-   * call or a method call (as on any value) whose target is `class`, the
-   * class whose body it is in (the nearest). What the call reaches, of the
-   * class object's methods or of the class's private state, is resolved
-   * from the class's body (see `ClassRefs`), which this need not have seen
-   * all of yet. Outside every class's body it is a syntax error, and so is
-   * an assignment to one; inside one, which of the class's code may make
-   * one, and what it may name, is `ClassChecks`'s (an object's code, and
-   * what the class has).
+   * which a `.` or a `(` follows: `class.<name>` or `class.<name>(<args>)`,
+   * a getter call or a method call (as on any value), or
+   * `class(*<message>)`, the application of a message, whose target is
+   * `class`, the class whose body it is in (the nearest). What the call
+   * reaches, of the class object's methods or of the class's private state,
+   * is resolved from the class's body (see `ClassRefs`), which this need
+   * not have seen all of yet. Outside every class's body it is a syntax
+   * error, and so is an assignment to one; inside one, which of the class's
+   * code may make one, and what it may name, is `ClassChecks`'s (an object's
+   * code, and what the class has).
    *
    * @param {Token} keyword The word `class`, just read.
    * @returns {Call} The call.
@@ -3907,15 +3910,15 @@ export class LanguageParser extends LanguageValueParser {
     const start  = keyword.position;
     const target = VarRef.of(Class.KEYWORD, this.#spanOf(start));
 
-    this._prot_next();
+    if (this._prot_next().isPunctuation('(')) {
+      // The application of a message to the class, `class(*<message>)`.
+      const star = this._prot_peek();
 
-    if (this._prot_stream.peek() === '*') {
-      // The application of a message to the class, `class.*<primary>`.
-      this._prot_stream.advance(1);
+      if (!star.isPunctuation('*')) {
+        throw this._prot_mismatch(star, '`*`');
+      }
 
-      return Call.ofMessage(target,
-        LanguageParser.#unspanned(
-          this.#primaryFrom(this._prot_next(), null, false, false)),
+      return Call.ofMessage(target, this.#parseAppliedMessage(),
         this.#spanOf(start));
     }
 
@@ -3923,6 +3926,8 @@ export class LanguageParser extends LanguageValueParser {
     const open    = this._prot_consumePunctuation('(');
 
     if (open !== null) {
+      this.#checkNotApplied();
+
       const { args, spans } = this.#parseArgs();
 
       return this.#callNodeOf(target, written, args, spans, open.position,
@@ -4676,7 +4681,8 @@ export class LanguageParser extends LanguageValueParser {
         } else if (token.text === Class.SUPER_NAME) {
           return this.#parseSuperRest(token);
         } else if ((token.text === Class.KEYWORD)
-            && this._prot_peek().isPunctuation('.')) {
+            && (this._prot_peek().isPunctuation('.')
+              || this._prot_peek().isPunctuation('('))) {
           return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)) {
@@ -5010,6 +5016,10 @@ export class LanguageParser extends LanguageValueParser {
 
       // The expression ended at a `,` or the closing delimiter.
       return this.#argEnded(closer);
+    } else if (commaEnds && token.isPunctuation('*')) {
+      // An applied message is a call's only argument, which the call's own
+      // parse takes before its arguments are parsed.
+      throw FlanSyntaxError.appliedNotAlone(token.location);
     } else if (commaEnds && token.isPunctuation('?')) {
       const item = this.#parseOptItem(token, closer);
 
@@ -5312,6 +5322,43 @@ export class LanguageParser extends LanguageValueParser {
         span),
       span, null,
       [VarDef.of(name, /** @type {*} */ (item.expression), span, true)]);
+  }
+
+  /**
+   * Checks that a method call's arguments, about to be parsed, do not begin
+   * with `*`: a message is applied to a value (`(<target>.<name>)(*<message>)`
+   * to a getter's), not in a method call.
+   *
+   * @throws {FlanSyntaxError} Thrown if they do.
+   */
+  #checkNotApplied() {
+    const next = this._prot_peek();
+
+    if (next.isPunctuation('*')) {
+      throw FlanSyntaxError.appliedInMethodCall(next.location);
+    }
+  }
+
+  /**
+   * Parses the message of an application, `<target>(*<message>)`, after the
+   * `(`, with the `*` next: the `*`, the message (an expression), and the
+   * `)`, the message being the call's only argument.
+   *
+   * @returns {FlanExpression} The message's node, as a call takes it (see
+   *   {@link #unspanned}).
+   * @throws {FlanSyntaxError} Thrown if anything but the `)` follows the
+   *   message.
+   */
+  #parseAppliedMessage() {
+    const star    = this._prot_next();
+    const message = this.expressionOf(this.parseExpression(false, ')', true));
+
+    if (!this._prot_next().isPunctuation(')')) {
+      // What ended the message was a `,`.
+      throw FlanSyntaxError.appliedNotAlone(star.location);
+    }
+
+    return LanguageParser.#unspanned(message);
   }
 
   /**
@@ -6277,7 +6324,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Gets the node of a message to apply, as a call's: a {@link Message} node
    * with no span of its own, as a call form's message has (so that
-   * `<target>.*#.<name>(...)` is the node `<target>.<name>(...)` is), and any
+   * `<target>(*#.<name>(...))` is the node `<target>.<name>(...)` is), and any
    * other expression as it is.
    *
    * @param {FlanExpression} node The message's node.
