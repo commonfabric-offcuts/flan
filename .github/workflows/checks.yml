@@ -3,9 +3,9 @@
 # in `docs/development/building.md`):
 #
 # * `everyday`: the everyday set.
-# * `main`: the full set but for the two runs of the conformance suite
-#   against the JS build.
-# * `js`: those two runs alone.
+# * `main`: the full set but for the run of the conformance suite against
+#   the JS build.
+# * `js`: that run alone.
 # * `full`: the full set.
 #
 # Each job sets up its own runner (`.github/actions/setup`, which also runs
@@ -23,13 +23,15 @@
 #   `scripts/dev-build --rust`, together so that they share one Cargo build.
 # * `conformance-sea` (everyday, main, full): `scripts/dev-build --js --sea`,
 #   then, in the everyday set, `scripts/dev-conformance --sea` with
-#   `--only=cli/` and with `--shell-only`; otherwise the whole suite.
+#   `--only=cli/` and with `--shell-only`; otherwise the whole suite as an
+#   update, `scripts/dev-conformance --update --sea`, which must change no
+#   file.
 # * `labs-sync` (main, full): `scripts/dev-sync-labs-fixtures` at the `labs`
 #   commit that `conformance/labs/provenance.json` records, which must change
 #   no file.
-# * `conformance-js` (js, full): `scripts/dev-conformance --js`.
-# * `conformance-update` (js, full): `scripts/dev-conformance --update --js`,
-#   which must change no file.
+# * `conformance-update` (js, full): the whole suite against the JS build as
+#   an update, `scripts/dev-conformance --update --js`, which must change no
+#   file.
 #
 # Then `result` succeeds only if every job of the set did, which makes one
 # check to require.
@@ -59,7 +61,7 @@ permissions:
 # standard runner, but that the three longest jobs of the everyday set, which
 # a pull request waits for, run on the runner that the repository variable
 # `FLAN_CI_PR_HEAVY_RUNNER` names, if it is set: a larger runner, for a
-# quicker result.
+# quicker result. So does `conformance-update`, in every set.
 env:
   RUNNER: &runner ubuntu-latest
   HEAVY_RUNNER: &heavy-runner >-
@@ -177,35 +179,30 @@ jobs:
       - name: Conformance (shell-only command lines)
         if: inputs.set == 'everyday'
         run: scripts/dev-conformance --sea --shell-only
-      - name: Conformance
+      # The whole suite, as an update: an update which exits 0 and changes
+      # nothing is a run in which every case passed and every expectation is
+      # already as the updater writes it.
+      - name: Conformance, as an update
         if: inputs.set != 'everyday'
-        run: scripts/dev-conformance --sea
-
-  conformance-js:
-    name: Conformance (JS build)
-    if: inputs.set == 'js' || inputs.set == 'full'
-    runs-on: *runner
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - name: Set up
-        uses: ./.github/actions/setup
-        with:
-          scopes: js
-      - name: Build
-        run: scripts/dev-build --js
-      - name: Conformance
-        run: scripts/dev-conformance --js
+        run: scripts/dev-conformance --update --sea
+      - name: Check that the update changed nothing
+        if: inputs.set != 'everyday'
+        run: |
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git status --short
+            git diff
+            echo '::error::The conformance update (--update --sea) changed files.'
+            exit 1
+          fi
 
   conformance-update:
     name: Conformance update (JS build)
     if: inputs.set == 'js' || inputs.set == 'full'
-    runs-on: *runner
-    timeout-minutes: 60
+    # The larger runner, where the repository variable names one, in every
+    # set: the whole suite through the JS build took 51 minutes on a
+    # standard runner (2026-12-13).
+    runs-on: ${{ vars.FLAN_CI_PR_HEAVY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -290,7 +287,6 @@ jobs:
       - test
       - rust
       - conformance-sea
-      - conformance-js
       - conformance-update
       - labs-sync
     runs-on: *runner

@@ -5,8 +5,7 @@
 #   reopened: `everyday`, on the pull request merged with `main` (the merge
 #   commit that GitHub makes for it).
 # * On each push to `main`, which is to say after each merge: `main`, the
-#   full set but for the two runs of the conformance suite against the JS
-#   build.
+#   full set but for the run of the conformance suite against the JS build.
 # * Once a day: `full`, every check, on the head of `main`, unless the
 #   scheduled run before it was on the same commit.
 # * Started by hand (`workflow_dispatch`): the set chosen, on the head of the

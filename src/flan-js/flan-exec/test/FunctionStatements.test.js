@@ -154,12 +154,15 @@ describe('function statements', () => {
         'fn a() => 1; fn b() => 2\nconst c = 3; fn d() => 4; d()'));
 
       expect(block.funcs.map((f) => f.name)).toEqual(['a', 'b']);
-      expect(block.statements).toEqual([]);
+      expect(block.statements).toHaveLength(1);
 
-      // The `const` after the run begins a nested block.
-      expect(block.result.vars.map((v) => v.name)).toEqual(['c']);
-      expect(block.result.funcs.map((f) => f.name)).toEqual(['d']);
-      expect(block.result.statements.map((s) => s.kind)).toEqual(['call']);
+      // The `const` after the run begins a nested block, the last statement,
+      // since the text states no result.
+      expect(block.result).toBeNull();
+      expect(block.statements[0].vars.map((v) => v.name)).toEqual(['c']);
+      expect(block.statements[0].funcs.map((f) => f.name)).toEqual(['d']);
+      expect(block.statements[0].statements.map((s) => s.kind))
+        .toEqual(['call']);
     });
 
     test('makes runs in a block too', () => {
