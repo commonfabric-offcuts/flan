@@ -78,7 +78,7 @@ describe('preparing imports', () => {
     const vat = new Vat(StandardImports.of({ stdout: sink }));
 
     expect(() => vat.prepareProgram(parse(
-      'import { x } from core:\nstdout.printStr("hi")')))
+      'import { x } from core:\nstdout.printStr("hi")\n=> x')))
       .toThrow(FlanRuntimeError);
     expect(out).toStrictEqual([]);
   });
@@ -150,7 +150,7 @@ describe('imports of a top-level program', () => {
 
   test('reports an import a source has not, when prepared', () => {
     expect(() => FlanRuntime.prepareTopLevelProgram(
-      FlanParser.parseTopLevelProgram('import { x } from core:base\n1',
+      FlanParser.parseTopLevelProgram('import { x } from core:base\nx',
         'test', 'it')))
       .toThrow('test@0+27: Cannot import `x` from `core:base`: it has no `x`.');
   });
@@ -452,7 +452,7 @@ describe('namespace imports, prepared', () => {
 
     try {
       FlanRuntime.prepareProgram(
-        parse('import ns from core:base\nconst a = 1\n=> [ns.Nope, ns.Nope]'));
+        parse('import ns from core:base\nconst a = 1\n=> [ns.Nope, ns.Nope, a]'));
     } catch (e) {
       thrown = e;
     }
@@ -466,7 +466,7 @@ describe('namespace imports, prepared', () => {
 
   test('of a source there is not, report it at the import', () => {
     expect(() => FlanRuntime.prepareProgram(
-      parse('import ns from core:nope\n=> 1')))
+      parse('import ns from core:nope\n=> ns.x')))
       .toThrow('test@0+24: Cannot import from `core:nope`: no such source.');
   });
 });

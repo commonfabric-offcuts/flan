@@ -330,12 +330,16 @@ describe('namespace imports', () => {
 
   test('reads one from data', () => {
     const node = read('#core.flan.ast.Program@1 { imports: [' + NS_IMPORT
-      + ', #core.flan.ast.Import@1 { source: "core:tty", namespace: @t }], '
-      + 'body: #core.flan.ast.VarRef@1 { name: @"ns.Function" } }');
+      + '], body: #core.flan.ast.VarRef@1 { name: @"ns.Function" } }');
 
     expect(node.imports[0].namespace).toBe('ns');
-    expect(node.imports[1].namespace).toBe('t');
-    expect(node.imports[1].bindings).toStrictEqual([]);
+  });
+
+  test('reads one with no `bindings` as binding nothing, so unused', () => {
+    expect(() => read('#core.flan.ast.Program@1 { imports: [' + NS_IMPORT
+      + ', #core.flan.ast.Import@1 { source: "core:tty", namespace: @t }], '
+      + 'body: #core.flan.ast.VarRef@1 { name: @"ns.Function" } }'))
+      .toThrow('At `imports[1]`: Unused import `t`: use it, or remove it.');
   });
 
   test.each`

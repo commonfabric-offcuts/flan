@@ -17,8 +17,7 @@ const printed = (text) => {
   const vat     = new Vat(StandardImports.of({
     stdout: new TextPrintSink((t) => out.push(t)), debugState: true
   }));
-  const program = FlanParser.parseEvalProgram(
-    `import { debug } from core:dataFormats\n${text}`);
+  const program = FlanParser.parseEvalProgram(text);
 
   vat.prepareProgram(program).evaluateElseNull(vat.environmentFor(program));
 
@@ -38,12 +37,14 @@ describe('FabricDebugState', () => {
   });
 
   test('`write` shows an object\'s state, as `debug`\'s does not', () => {
-    const program = 'class P { const x = 3 }\nconst p = new P()\n';
+    const program = 'class P { unused const x = 3 }\nconst p = new P()\n';
+    const importing = 'import { debug } from core:dataFormats\n';
 
     expect(printed(
       `${program}debugState.write(stdout, [p, 1], layout: @compact)`)).toBe(
       '[#object(P) {x:3},1]\n');
-    expect(printed(`${program}debug.write(stdout, [p, 1], layout: @compact)`))
+    expect(printed(`${importing}${program}`
+      + 'debug.write(stdout, [p, 1], layout: @compact)'))
       .toBe('[#object(P),1]\n');
   });
 

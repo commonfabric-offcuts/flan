@@ -120,18 +120,18 @@ describe('FlanAst.fromValue()', () => {
       ['literals and references', '1; "x"; @a; [1, 2]; { a: 1 }; x'],
       ['calls and keywords', 'f(1, k: 2, :x); a.b[c]; t.m(1); !x; -y; a + b'],
       ['applies', 'f(...xs, k: 1); g(?x, k: ?y); h(...: r, a: 1)'],
-      ['blocks with definitions', 'const a = 1; let ?b; fn f(x) => g(x); fn g(y) => f(y); b = ?a; => a'],
+      ['blocks with definitions', 'const a = 1; unused let ?b; fn f(x) => g(x); fn g(y) => f(y); b = ?a; => a'],
       ['nested blocks', 'fn f() => 1; const x = f(); x; const y = 2; => y'],
       ['named blocks and loops', '=> block k { while (true) { break k 1 } }'],
-      ['functions of every parameter kind', 'fn (a, ?b, ...c, k: d, j: ?e, :f, ...: g) => [a, c]'],
+      ['functions of every parameter kind', 'fn (a, unused ?b, ...c, k: d, unused j: ?e, unused :f, unused ...: g) => [a, c, d]'],
       ['ifs, wranglers, and tests', 'if (x) { 1 } else if (y) { 2 } else { 3 }; a ?? b ?? c; x?; c ? 1 : 2'],
       ['compound literals', '[1, ...xs, 2: ?y]; { ...r, a: 1, b: ?c }; #Tag@1(x)'],
-      ['returns', 'fn f(x) { if (x) { return ?x[0] }; => 1 }'],
-      ['class-side references', 'class P { static const k = 1; public m() => class.k }'],
-      ['static blocks', 'class P { static const a = 1; static const b; static { b = a + 1 }; static public m() => b }'],
+      ['returns', 'unused fn f(x) { if (x) { return ?x[0] }; => 1 }'],
+      ['class-side references', 'class P { static const k = 1; public m() => class.k }; => P'],
+      ['static blocks', 'unused class P { static const a = 1; static const b; static { b = a + 1 }; static public m() => b }'],
       ['class expressions', 'const P = class { public m() => 1 }; const Q = (class N extends P {}); => Q'],
-      ['final methods', 'class P { final public m() => 1; static final public s() => 2 }'],
-      ['member classes', 'class P { const n = 1; class I { public g() => n }; static class S {}; public m() => new I().g() }']
+      ['final methods', 'class P { final public m() => 1; static final public s() => 2 }; => P'],
+      ['member classes', 'class P { const n = 1; class I { public g() => n }; unused static class S {}; public m() => new I().g() }; => P']
     ])('%s', (label_unused, text) => {
       const ast    = FlanParser.parseBlock(text, 'prog.flan');
       const asText = Fval1Stringifier.stringify(ast);
@@ -145,7 +145,7 @@ describe('FlanAst.fromValue()', () => {
 
     test('a top-level program, a `Program` of a `Function`', () => {
       const ast  = FlanParser.parseTopLevelProgram(
-        'import { Breaker } from core:base\nconst a = 1; a; a', 'p', 'it');
+        'import { Breaker } from core:base\nconst a = 1; a; Breaker', 'p', 'it');
       const read = FlanAst.fromValue(Fval1Parser.parseOne(
         Fval1Stringifier.stringify(ast)));
 
@@ -230,8 +230,8 @@ describe('FlanAst.fromValue()', () => {
     ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of type `int`.'],
     ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
     ['a class-side reference outside a class', null, () => node('Program', { body: call(ref('class'), '@"get k"', []) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
-    ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [{ name: '@x', expr: lit(1) }], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `memberClass`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class\'s `instanceConstructor`); got a value of type `pickle`.'],
-    ['a static variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticVars: [{ name: '@k', expr: lit(1) }], staticConstructor: staticNode() }), 'At `staticVars[0].expr`: Expected no such field (a static variable has `name`, `memberClass`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class\'s `staticConstructor`); got a value of type `pickle`.'],
+    ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [{ name: '@x', expr: lit(1) }], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `memberClass`, `opt`, `mutable`, `unused`, and `doc`; its initializer is an assignment in the class\'s `instanceConstructor`); got a value of type `pickle`.'],
+    ['a static variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticVars: [{ name: '@k', expr: lit(1) }], staticConstructor: staticNode() }), 'At `staticVars[0].expr`: Expected no such field (a static variable has `name`, `memberClass`, `opt`, `mutable`, `unused`, and `doc`; its initializer is an assignment in the class\'s `staticConstructor`); got a value of type `pickle`.'],
     ['an unnamed class in `funcs`', null, () => node('Block', { funcs: [node('Class', { superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: staticNode() })], statements: [] }), 'At `funcs[0]`: Expected a `Class` with a `name`; got one without.'],
     ['a `final` method name of no method', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), finalMethods: ['@m'], staticConstructor: staticNode() }), 'At `finalMethods[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class\'s methods of that side, no name twice (or no such field); got a value of type `symbol`.'],
     ['a member class among the helper functions', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), instanceFuncs: [node('Class', { name: '@I', superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: staticNode() })], staticConstructor: staticNode() }), 'At `instanceFuncs[0]`: Expected a `Function` with a `name`; got a `Class`.'],

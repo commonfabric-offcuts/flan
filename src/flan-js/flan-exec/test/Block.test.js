@@ -182,7 +182,7 @@ describe('Block', () => {
 
     test('allows a block to declare a name one around it declares', () => {
       expect(() => FlanParser.parseExpression(
-        '{ const a = 1; => { const a = 2; => a } }')).not.toThrow();
+        '{ unused const a = 1; => { const a = 2; => a } }')).not.toThrow();
     });
 
     test('ends statements at line breaks', () => {
@@ -215,11 +215,11 @@ describe('Block', () => {
 
     test('scopes its declarations to itself', () => {
       expect(run('{ const x = 1; => x }')).toBe(1n);
-      expect(run('{ const y = { const x = 1; => x }; => x }')).toBe(7n);
+      expect(run('{ unused const y = { const x = 1; => x }; => x }')).toBe(7n);
     });
 
     test('lets an inner declaration hide an outer one', () => {
-      expect(run('{ const a = 1; => { const a = 2; => a } }')).toBe(2n);
+      expect(run('{ unused const a = 1; => { const a = 2; => a } }')).toBe(2n);
     });
 
     test('fails with a runtime error from a statement', () => {
@@ -306,7 +306,7 @@ describe('Block', () => {
     });
 
     test('is a runtime error as a `const` value', () => {
-      expect(() => run('{ const a = void; => 1 }'))
+      expect(() => run('{ unused const a = void; => 1 }'))
         .toThrow(FlanRuntimeError);
     });
 
@@ -331,7 +331,7 @@ describe('Block', () => {
     });
 
     test('include a name used before the block declares it', () => {
-      const block = FlanParser.parseExpression('{ a; const a = 1 }');
+      const block = FlanParser.parseExpression('{ a; unused const a = 1 }');
 
       expect(FreeVariables.of(block)).toEqual(['a']);
     });
@@ -349,7 +349,7 @@ describe('Block', () => {
   describe('an optional declaration, `const ?<name>`', () => {
     test('parses to a `VarDef` with `opt`', () => {
       const block = /** @type {*} */ (
-        FlanParser.parseExpression('{ const ?a = 1; const b = 2 }'));
+        FlanParser.parseExpression('{ unused const ?a = 1; unused const b = 2 }'));
 
       expect(block.vars[0].opt).toBe(true);
       expect(block.vars[1].opt).toBe(false);
