@@ -160,9 +160,8 @@ export class VatMains {
    * arguments (the grant), which it calls `main` with, after the program's
    * top-level code, giving what `main` gives.
    *
-   * @param {Array<Block>} chain The program's top-level blocks: its body,
-   *   then each one's result while that is a block without a breaker (the
-   *   nesting that text whose definitions follow statements is parsed as).
+   * @param {Array<Block>} chain The program's top-level blocks (see
+   *   {@link #chainOf}).
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
    * @returns {FlanExpression} The init function.
    */
@@ -184,7 +183,8 @@ export class VatMains {
     let body = VatMains.#withResult(innermost, ending);
 
     for (let i = chain.length - 2; i >= 0; i--) {
-      body = VatMains.#withResult(chain[i], body);
+      body = VatMains.#withResult(chain[i], body,
+        chain[i].result === null);
     }
 
     /** @type {Array<*>} */
@@ -405,17 +405,18 @@ export class VatMains {
 
   /**
    * Gets the top-level blocks of a program's body: the body, then each
-   * block's result while that is a block without a breaker.
+   * block nested in it, as text whose definitions follow statements is
+   * parsed: a block without a breaker which begins with a definition, and
+   * which is the block's result or, where it has none, its last statement.
    *
    * @param {Block} body The body.
    * @returns {Array<Block>} The blocks, outermost first.
    */
   static #chainOf(body) {
     const result = [body];
-    let   block  = body;
 
-    while ((block.result instanceof Block) && (block.result.breaker === null)) {
-      block = block.result;
+    for (let block = VatMains.#nestedIn(body); block !== null;
+      block = VatMains.#nestedIn(block)) {
       result.push(block);
     }
 
@@ -423,14 +424,40 @@ export class VatMains {
   }
 
   /**
-   * Makes a block like a given one, with another result.
+   * Gets the block nested in a block, as {@link #chainOf} describes it, if
+   * there is one.
+   *
+   * @param {Block} block The block.
+   * @returns {?Block} The nested block, or `null` if there is none.
+   */
+  static #nestedIn(block) {
+    const { result, statements } = block;
+    const last                   = (result === null)
+      ? (statements.at(-1) ?? null)
+      : result;
+
+    return ((last instanceof Block) && (last.breaker === null)
+        && ((last.vars.length !== 0) || (last.funcs.length !== 0)))
+      ? last
+      : null;
+  }
+
+  /**
+   * Makes a block like a given one, with another result, and without its
+   * last statement if asked (where that statement is a nested block, which
+   * the result replaces).
    *
    * @param {Block} block The block.
    * @param {FlanExpression} result The result.
+   * @param {boolean} [dropLast] Whether to drop its last statement.
    * @returns {Block} The new block.
    */
-  static #withResult(block, result) {
-    return Block.of([...block.statements], result, block.span, block.breaker,
+  static #withResult(block, result, dropLast = false) {
+    const statements = dropLast
+      ? block.statements.slice(0, -1)
+      : [...block.statements];
+
+    return Block.of(statements, result, block.span, block.breaker,
       [...block.vars], [...block.funcs], true);
   }
 

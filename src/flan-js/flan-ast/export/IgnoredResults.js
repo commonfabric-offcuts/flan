@@ -32,10 +32,12 @@ import { Loop } from '#x/Loop';
  * `construct`, what it would give the value of; `name`, the named block's
  * name, for a `namedBlock`, else `null`; `lastInFunction`, whether the
  * construct is the last statement of a function's body, a body with no
- * result of its own (where `return` is what gives the function's result);
- * `path`, the steps from the root to the result's node (fields and array
- * indexes, as an AST error's path is written); and `span`, the span of the
- * result's node, or of the nearest node around it with one, or `null`.
+ * result of its own (where `return` is what gives the function's result),
+ * or of a bare block which is, in turn; `path`, the steps from the root to
+ * the result's node, the innermost result where the result is a block with
+ * a result of its own (fields and array indexes, as an AST error's path is
+ * written); and `span`, the span of that node, or of the nearest node around
+ * it with one, or `null`.
  */
 
 /**
@@ -626,13 +628,24 @@ export class IgnoredResults {
         ? IgnoredResults.#namingOf(breaker)
         : { construct: discard.construct, name: null };
 
+      // Located at the innermost result: a result which is a block with a
+      // result of its own (as a declaration after a statement nests one)
+      // gives the value that result gives.
+      const resultPath = [...path, 'result'];
+      let   at         = result;
+
+      while ((at.kind === 'block') && (at.result !== null)) {
+        at = at.result;
+        resultPath.push('result');
+      }
+
       return Object.freeze({
         kind:           'result',
         construct:      named.construct,
         name:           named.name,
         lastInFunction: discard.lastInFunction,
-        path:           Object.freeze([...path, 'result']),
-        span:           result.span ?? span
+        path:           Object.freeze(resultPath),
+        span:           at.span ?? result.span ?? span
       });
     }
 
@@ -682,8 +695,14 @@ export class IgnoredResults {
           lastInFunction: isFunctionBody && (i === lastIndex)
             && (result === null)
         };
-      const stFound = IgnoredResults.#visit(statement, stDiscard,
-        AstWalk.step(path, 'statements', i), inner, span);
+      const stPath  = AstWalk.step(path, 'statements', i);
+      // A function's body's last statement, when it is a bare block (as a
+      // declaration after a statement nests one), ends the body in turn.
+      const stFound = (stDiscard?.lastInFunction
+          && (statement.kind === 'block') && (statement.breaker === null))
+        ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (statement),
+          stDiscard, stPath, inner, statement.span ?? span, true)
+        : IgnoredResults.#visit(statement, stDiscard, stPath, inner, span);
 
       if (stFound !== null) {
         return stFound;

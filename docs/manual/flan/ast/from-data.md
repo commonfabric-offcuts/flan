@@ -57,7 +57,12 @@ other means. Before it is evaluated, the value is checked against the
   around it which binds that `breaker`, through any `Function`s between them,
   unless a declaration, a parameter, or an import of the name is nearer. This
   is checked after the references to loops' breakers, and the first such
-  result found, depth first, is the error.
+  result found, depth first, is the error, at the innermost `result` where
+  that `result` is a `Block` with a `result` of its own (as a nested block
+  is). A `Function`'s body ends with its last statement, and so does a
+  `Block` with no `breaker` which is that statement (as a nested block can
+  be): what the function's error says of a result in an `If` there holds
+  in either.
 * The rules of [classes](../classes.md) hold of each `Class`: what its
   constructor and its static constructor assign and when, what its
   static code and the rest of its code name of

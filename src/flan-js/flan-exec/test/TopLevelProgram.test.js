@@ -213,10 +213,13 @@ describe('a top-level program', () => {
     const program = /** @type {FunctionNode} */ (parsed.body);
     const body    = /** @type {*} */ (program.expr);
 
+    // The second declaration begins a nested block, the last statement,
+    // since the text states no result.
     expect(body.vars.map((v) => v.name)).toStrictEqual(['a']);
-    expect(body.statements).toHaveLength(1);
-    expect(body.result.vars.map((v) => v.name)).toStrictEqual(['b']);
-    expect(body.result.statements).toHaveLength(1);
+    expect(body.statements).toHaveLength(2);
+    expect(body.result).toBeNull();
+    expect(body.statements[1].vars.map((v) => v.name)).toStrictEqual(['b']);
+    expect(body.statements[1].statements).toHaveLength(1);
 
     const first = /** @type {VarDef} */ (body.vars[0]);
 

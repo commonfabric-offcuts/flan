@@ -379,9 +379,9 @@ The syntax errors of blocks and control flow, each with where it is located. See
   `block` which is a statement (or inside one, as an `if`'s blocks and a
   `try`'s body and handler are), the block of a `while`, or a `try`'s
   `finally`. Where the expression is the last statement of a function's
-  body, which has no `=>` of its own, the message ends ``; to give the
-  function's result, use `return`.`` in place of its `.`. Located at the
-  value after the `=>`.
+  body, which has no `=>` of its own (a declaration earlier in the body
+  included), the message ends ``; to give the function's result, use
+  `return`.`` in place of its `.`. Located at the value after the `=>`.
 * ``Cannot `break` with a value out of a `while` whose value is not
   used.``; ``Cannot `break <name>` with a value out of `block <name>`,
   whose value is not used.`` -- A `break` with a value whose `while` or

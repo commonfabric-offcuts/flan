@@ -60,6 +60,8 @@ describe('firstOf()', () => {
       ${'a `while` statement with bare breaks'}    | ${block([whileOf(block([brk('break break', []), brk('break continue', [])]))])}
       ${'a named block statement, valueless'}      | ${block([block([brk('break k', [])], null, 'break k')])}
       ${'a named block whose value is used'}       | ${block([], block([brk('break k', [ref('v')])], null, 'break k'))}
+      ${'a `while` ending in a nested block'}      | ${block([whileOf(block([ref('a'), block([ref('v')], null, null, [VarDef.of('v', ref('a'))])]))])}
+      ${'an `if` statement ending in one'}         | ${block([If.of(ref('c'), block([ref('a'), block([], null, null, [VarDef.of('v', ref('a'))])]))])}
       ${'a `Program` whose body is an `if`'}       | ${Program.of([], If.of(ref('c'), block([], ref('a'))))}
       ${'a top-level program\'s emitted `if`'}     | ${Program.of([], fn(block([Call.of(ref('emit result'), 'call', [If.of(ref('c'), block([], ref('a')))])])))}
     `('$label', ({ node }) => {
@@ -138,6 +140,26 @@ describe('firstOf()', () => {
         { construct: 'if', lastInFunction: true });
     });
 
+    test('in an `if` which ends a bare block ending a function\'s body, with the hint', () => {
+      // `fn () { a; const v = a; if (c) { => v } }`, nested as the text is.
+      const nested = block([If.of(ref('c'), block([], ref('v')))], null, null,
+        [VarDef.of('v', ref('a'))]);
+      const node   = fn(block([ref('a'), nested]));
+
+      expect(find(node)).toMatchObject({
+        construct: 'if', lastInFunction: true,
+        path: ['expr', 'statements', 1, 'statements', 0, 'then', 'result']
+      });
+    });
+
+    test('in an `if` which ends a named block ending a function\'s body, without it', () => {
+      const named = block([If.of(ref('c'), block([], ref('v')))], null,
+        'break k');
+      const node  = fn(block([ref('a'), named]));
+
+      expect(find(node)?.lastInFunction).toBe(false);
+    });
+
     test('in an `if` before a function\'s last statement, without it', () => {
       const node = fn(block([If.of(ref('c'), block([], ref('a'))), ref('b')]));
 
@@ -148,6 +170,16 @@ describe('firstOf()', () => {
       const node = fn(block([If.of(ref('c'), block([], ref('a')))], ref('b')));
 
       expect(find(node)?.lastInFunction).toBe(false);
+    });
+
+    test('at the innermost result, where the result is a block with one', () => {
+      // `while (c) { a; const v = a; => v }`, nested as the text is.
+      const nested = block([], ref('v'), null, [VarDef.of('v', ref('a'))]);
+      const node   = block([If.of(ref('c'), block([ref('a')], nested))]);
+
+      expect(find(node)).toMatchObject({
+        construct: 'if', path: ['statements', 0, 'then', 'result', 'result']
+      });
     });
 
     test('nested in a statement\'s block, not the outer one', () => {
