@@ -19,7 +19,7 @@ Runtime library: rendering errors
   be absent; the path is left out where there is none, and with no `start`, the
   location is the path alone, or `void` if there is none either.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'import { locationOf, messageOf } from core:errors
 const e = try { => [1][@x] } catch (e) { => e }
 [messageOf(e), locationOf(e.stack[0][@span]), locationOf({ start: 3, length: 3 }, "ab\ncdef")]'
@@ -52,7 +52,7 @@ limits](../flan/errors.md#errors-which-end-the-run)).
 
 A wrong argument is a runtime error, located at the argument:
 
-```
+```console
 $ flan --eval 'import { messageOf } from core:errors; messageOf(1)'
 program:1:40-51: Argument 1 of `messageOf()` must be a value of type `pickle`; got `int`.
 ```

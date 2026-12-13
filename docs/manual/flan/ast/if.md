@@ -1,7 +1,7 @@
 Flan AST types: `If`
 ====================
 
-```
+```json5
 #core.flan.ast.If@1 { test :: Any, then :: Any, else? :: Any }
 ```
 

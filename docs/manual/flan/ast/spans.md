@@ -5,7 +5,7 @@ Every node may have a field `span`, which says where in its source the text of
 the node is. It is a record of up to three fields, each of which may be left
 out:
 
-```
+```json5
 { path? :: String, start? :: Int, length? :: Int }
 ```
 

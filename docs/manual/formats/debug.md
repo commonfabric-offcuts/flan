@@ -27,7 +27,7 @@ same layout:
 * An [identity-bearing object](#identity-bearing-objects) is written in a
   form of its own.
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #base64["x-y": AA], #quant["a b": 1]]'
 [#"Odd Tag"(1),#base64["x-y":AA],#quant["a b":1]]
 
@@ -52,15 +52,15 @@ its type's name, and in parentheses what tells it from others of its type:
   [class a program defines](../flan/classes.md#output-forms), by its
   class's name: `#object(Point)`.
 
-A host's own rendering of the results it is given (what
-[`fvi`](../fvi/README.md#debug) writes in this form, and the value
-[`flan --eval`](../flan-cmd/README.md) prints) writes an object of a class
-a program defines with its state after it, a record of its instance
-variables: `#object(Point) { x: 3, y: 4 }`. That is tooling's view of the
-object; what a program writes in this form (with `core:dataFormats`'
-`debug`) never has it.
+Written with [`debugState`](../runtime/debug-state.md), the capability a
+host may grant, an object of a class a program defines has its state after
+it, a record of its instance variables: `#object(Point) { x: 3, y: 4 }`.
+That is how [`fvi`](../fvi/README.md#debug) writes its results in this
+form, and how [`flan --eval`](../flan-cmd/README.md) prints its value.
+What a program writes in this form with `core:dataFormats`' `debug`, which
+is data anyone can have, never shows state.
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '[stdout, intrinsics.iota(), { a: intrinsics.iota() }, stdout.iota]'
 [#object(stdout),#iota(0),{a:#iota(1)},#iota(stdout)]
 ```

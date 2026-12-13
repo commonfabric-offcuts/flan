@@ -168,7 +168,7 @@ A top-level statement passes a `void` on to the context which runs the
 program, which decides what it means there: `fvi` writes no result for
 it.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
 a
 1

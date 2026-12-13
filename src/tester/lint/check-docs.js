@@ -41,7 +41,8 @@ function constantText(source, name) {
 }
 
 /**
- * Extracts the fenced block that follows a line ending in the given lead-in.
+ * Extracts the fenced block that follows a line ending in the given lead-in,
+ * whatever its info string (the manual tags its blocks for highlighting).
  *
  * @param {string} manual The manual text.
  * @param {string} leadIn The text the preceding line ends with.
@@ -51,7 +52,7 @@ function fencedBlockAfter(manual, leadIn) {
   const lines = manual.split('\n');
   const at    = lines.findIndex((line) => line.endsWith(leadIn));
 
-  if ((at < 0) || (lines[at + 1] !== '') || (lines[at + 2] !== '```')) {
+  if ((at < 0) || (lines[at + 1] !== '') || !/^```\w*$/.test(lines[at + 2])) {
     throw new Error(`No fenced block after "${leadIn}" in the manual.`);
   }
 

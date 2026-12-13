@@ -93,7 +93,7 @@ Every value has `.class`, one of the
 [universal methods](../data-model/README.md#universal-methods): the value's
 class.
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '[(1).class, "a".class, {}.class, #t@1(1).class, intrinsics.iota().class, stdout.class]'
 [#object(Int),#object(String),#object(Record),#object(Pickle),#object(Iota),#object(OutputStream)]
 ```
@@ -110,7 +110,7 @@ A class has what every object has, and:
   <code><i>value</i> instanceof <i>class</i></code>, which calls it, and which
   is how it is usually written.
 
-```
+```console
 $ flan --eval 'import { Class } from core:base; => [errors.messageOf.class == Function, Function.name, Function.class.class == Class, Function.superclass == Object]'
 [
   true,
@@ -120,7 +120,7 @@ $ flan --eval 'import { Class } from core:base; => [errors.messageOf.class == Fu
 ]
 ```
 
-```
+```console
 $ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdout instanceof Function, Function instanceof Class], [1 instanceof Int, 1 instanceof Value, 1 instanceof Any, 1 instanceof Object]]'
 [
   [
@@ -194,7 +194,7 @@ class](../flan/classes.md#member-classes) is named the name it is declared
 with, and one is made for each object of its outer class, each with an
 `iota` of its own.
 
-```
+```console
 $ flan --eval 'import { Class } from core:base; => [[Int.class.name, Int.class.superclass.name, Any.class.superclass == Class, Class.class.name, Class.class.class == Class], [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]]'
 [
   [
@@ -243,7 +243,7 @@ Each is a catchable [problem](../flan/errors.md#runtime-errors),
 `core.problem.NotConstructable@1 { class }` and
 `core.problem.NotAClass@1 { type, class?, operator }`.
 
-```
+```console
 $ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem], try { new Int(1) } catch (e) { => e.problem }]'
 [
   [
@@ -277,7 +277,7 @@ program defines, by its class's name, its `iota`'s (see
 [classes](../flan/classes.md#output-forms)). The interchange formats do not
 write one, and a value's written form never mentions its class.
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '[stdout.class, Any, (1).class]'
 [#object(OutputStream),#object(Any),#object(Int)]
 ```

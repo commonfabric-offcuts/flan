@@ -1,7 +1,7 @@
 Flan AST types: `Function`
 ==========================
 
-```
+```json5
 #core.flan.ast.Function@1 {
   name? :: Symbol,
   params :: [...{

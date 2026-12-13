@@ -69,7 +69,7 @@ the digits, and these rules for the base and the digits are a hash's too.
 
 Examples:
 
-```
+```json5
 #0x[]
 #0x[12345678]
 #0x [12345678]
@@ -99,7 +99,7 @@ Examples:
     line and a space every four bytes.
   * `]` on its own line.
 
-```
+```console
 $ fvi <<<'#0x[1234 5678 9a]'
 #0x[12345678 9a]
 
@@ -123,7 +123,7 @@ error. After an expression, `[start..end]` and `[start..!end]` are the
 forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 (see the methods `op [..]` and `op [..!]` below).
 
-```
+```console
 $ flan --eval '[#0x[01020304][1..2], #0x[01020304][..!1]]'
 [
   #0x[0203],
@@ -308,7 +308,7 @@ with `#0x[]`.
 
 ### Examples
 
-```
+```console
 $ flan --eval '#0x[00ff10][1]'
 255
 

@@ -75,7 +75,8 @@ The program runs once, binding only what it
 [grants](../runtime/imports.md#the-grant) it, which it uses by name (the
 [global environment](../runtime/README.md#the-global-environment) binds
 nothing, and there is no `it`): the vat's capabilities (its streams,
-`fileSystem`, `terminal`, and `vats`) and the run's
+`fileSystem`, `terminal`, `vats`, and
+[`debugState`](../runtime/debug-state.md)) and the run's
 [`args`, `argv`, and `env`](../runtime/args.md):
 
 * `args` is the arguments after the program, each a `string`.
@@ -88,16 +89,15 @@ discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see
 [streams](../runtime/streams.md)) is its output; a program run from a file
 prints nothing more. With `--eval`, the program's value, if it has one, is
-printed to `stdout` as the program's own <code>debug.write(stdout,
-<i>value</i>)</code> (`debug` from `core:dataFormats`) would print it with no
-options, but for an object of a [class the program
-defines](../flan/classes.md#output-forms), which is printed with its instance
-variables (`#object(P) { x: 1 }`), as `flan`'s own rendering, tooling's: the
-value of the one expression, or of the block's `=>` statement. A block with no
-`=>` statement, or whose result [produces
-`void`](../flan/evaluation.md#producing-void), prints nothing, so `--eval 'a;
-b'` prints nothing where `--eval 'a; => b'` prints `b`'s value, and `--eval
-'{ a: 1 }[@b]'` prints nothing.
+printed to `stdout` as the program's own <code>debugState.write(stdout,
+<i>value</i>)</code> would print it with no options (see
+[`debugState`](../runtime/debug-state.md)): an object of a [class the program
+defines](../flan/classes.md#output-forms) is printed with its instance
+variables (`#object(P) { x: 1 }`). It is the value of the one expression, or
+of the block's `=>` statement. A block with no `=>` statement, or whose result
+[produces `void`](../flan/evaluation.md#producing-void) (as one marked `=> ?`
+may), prints nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; =>
+b'` prints `b`'s value, and `--eval '{ a: 1 }[@b]'` prints nothing.
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
@@ -137,13 +137,13 @@ is status 0. What the program wrote before stays written, its open files
 are closed, and with `--eval` no value is printed. (A `flan` program is a
 plain program, so the bare name `exit` is not bound in it.)
 
-```
+```console
 $ flan --eval 'stdout.printStr("partial\n"); intrinsics.exit.break(3); stdout.printStr("never\n")'; echo "status $?"
 partial
 status 3
 ```
 
-```
+```console
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
 $ printf 'import { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
@@ -157,7 +157,7 @@ $ printf '{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormat
 8080
 ```
 
-```
+```console
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)'
 2
 $ flan --eval '[1, 2].length'
@@ -198,7 +198,7 @@ reported as <code><i>path</i>: Cannot read: <i>code</i>.</code> (`stdin` for
 a host that gives none leaves it out (`Cannot open file.`). Runtime errors are
 located at the extent of the part of the program where they arose:
 
-```
+```console
 $ flan --eval '[1, 2][@x]'
 program:1:1-10: Index must be an `int`; got a value of type `symbol`.
 $ flan --eval 'it'
@@ -210,7 +210,7 @@ stack, has no location, and is reported as its message alone, as `fvi`
 reports one with `--no-read` (the problem
 [`EngineFailure`](../flan/errors.md#enginefailure)):
 
-```
+```console
 $ flan --eval '(fn f(n) => f(n + 1))(0)'
 The engine failed: the stack overflowed.
 ```
@@ -219,7 +219,7 @@ Input which `fval1.read(stdin)` cannot read is a syntax error located in the
 input, as `fvi` locates one, `stdin` and the line and column in stdin as a
 whole, whatever the program read before it:
 
-```
+```console
 $ printf '1\n[2, ]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'
 stdin:2:3: Trailing comma not allowed.
 ```
@@ -235,7 +235,7 @@ program it was parsed from would,
 implementation, and run by another: `fvi` writes a program's AST with
 `--read-format=flan-code`, and `flan` runs it.
 
-```
+```console
 $ printf 'import { debug } from core:dataFormats\nfn sq(x) => x * x\ndebug.write(stdout, sq(7))\n' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 49
 ```
@@ -246,7 +246,7 @@ text's is. A value which is not a Flan AST, or whose root is not a
 [AST error](../flan/errors.md#flan-ast-errors), reported as <code><i>path</i>:
 <i>message</i></code>, the path being the program's name:
 
-```
+```console
 $ flan --eval 'fval1: #core.flan.ast.Literal@1 { value: 1 }'
 program: At the root: Expected a `Program`; got a `Literal`.
 ```
@@ -257,7 +257,7 @@ span itself, as
 [<code><i>path</i>@<i>start</i>+<i>length</i></code>](../flan/errors.md#runtime-errors),
 the path being the source's as the AST names it (or else the program's name):
 
-```
+```console
 $ printf '=> [1][@x]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 stdin@3+7: Index must be an `int`; got a value of type `symbol`.
 ```
@@ -274,7 +274,7 @@ is reported as when running it. The AST leaves out the text of the program's
 `--debug-ast=docs`, which keeps each one's text as the `doc` of what it
 documents.
 
-```
+```console
 $ flan --debug-ast --eval 'x'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.VarRef@1 {

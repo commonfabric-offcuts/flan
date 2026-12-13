@@ -72,7 +72,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   `#`: `#ident@1(...)` and `#ident.x@1(...)` are pickles, whose tags
   those are.
 
-  ```
+  ```console
   $ fvi --write-format=compact '#ident("it").length; [#ident("it")[0], it[0]]' <<<'[7, 8]'
   2
   [7,7]
@@ -340,7 +340,7 @@ expression operator is what may follow an expression to go on with it.
   first `.`, and then `...` is read, so `x[1...2]` is a syntax error at the
   `...`.
 
-  ```
+  ```console
   $ flan --eval '[[10, 20, 30, 40][1..2], "abcdef"[2..!4], #0x[010203][1..], [1, 2, 3][..!2]]'
   [
     [
@@ -405,7 +405,7 @@ abstract classes, the classes of the data types, and the classes of objects
 only the system makes) is a runtime error, and so is a `new` of a value
 which is not a class.
 
-```
+```console
 $ flan --eval 'new Error(#my.Oops@1 { x: 1 }).problem'
 #my.Oops@1 {
   x: 1
@@ -420,7 +420,7 @@ program:1:1-10: Cannot make an instance of class `Int` with `new`.
 From `flan`, and from `fvi`, which binds the variable `it` to each value
 read:
 
-```
+```console
 $ flan --eval '["a", "b", "c", "d"][2]'
 "c"
 
@@ -441,7 +441,7 @@ $ fvi 'it.type; it.length' <<<'["a", "b"]'
 A key or a method's argument is an expression, evaluated in the same
 environment:
 
-```
+```console
 $ fvi 'it[@items][it[@n]]
 it[it[@k]].length
 it[@data].hash(it[@algorithm]).tag
@@ -455,7 +455,7 @@ it[@data].hash(...[it[@algorithm]]).tag' <<<'{ algorithm: @fid1, data: [1], item
 A getter call or a bracket form applies to a literal as to any expression, and
 the variable `it` need not appear at all:
 
-```
+```console
 $ flan --eval '[1, 2, 3].length'
 3
 
@@ -472,7 +472,7 @@ $ flan --eval '#0x[0102].hash(@fid1)'
 
 A getter call applies to a parenthesized expression:
 
-```
+```console
 $ fvi '(1).type; (-42).type' <<<'null'
 @int
 @int
@@ -491,7 +491,7 @@ $ flan --eval '[(@sym).string, @sym.string]'
 
 Expressions in a literal make it a computed value, built when it is evaluated:
 
-```
+```console
 $ flan --eval 'const x = [10, 20]; => { first: x[0], n: x.length }'
 {
   first: 10,
@@ -508,7 +508,7 @@ $ flan --eval '[hole * 2, [1, 2].length]'
 Spread entries place an array's elements, or a record's properties, among the
 literal's own:
 
-```
+```console
 $ flan --eval 'const x = { a: [1, hole] }; => [...x[@a], 3, ...x[@a]]'
 [
   1,

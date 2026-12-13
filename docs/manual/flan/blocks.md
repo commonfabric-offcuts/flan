@@ -48,7 +48,7 @@ are records (not valid ones yet), and `{ a; }` and `{ a.b() }` are blocks.
 A reserved word is not an identifier, so `{ void }` and `{ true }` are
 blocks.
 
-```
+```console
 $ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
 const n = 5
 { const n = 1; => n }
@@ -82,7 +82,7 @@ are not, nor is a `break` (named or not) or `continue` with no value. A
 kind
 of statement: it emits their values.
 
-```
+```console
 $ flan --eval 'fn sign(n) {
   if (n < 0) { => @neg } else { => @pos }
 }
@@ -148,7 +148,7 @@ records, its `else` is on the line of the `}` before it (an `else` at the
 start of a line is a syntax error), and it is an operand only in
 parentheses.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
 if (n > 2) { => @long } else { => @short }
 if (n == 1) { => @one } else if (n == 3) { => @three } else { => @other }
@@ -232,7 +232,7 @@ A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is a
 [`name`](./grammar.md#productions), after `block`, `break`, and `breaker`
 alike: an identifier which is not a reserved word, or `#ident(...)`.
 
-```
+```console
 $ flan --eval 'const items = [3, 1, 4]
 => [
   block found { if (items[1] == 1) { break found @one }; => @none },
@@ -296,7 +296,7 @@ each time round evaluates the inner `block`, each may make a new breaker (see
 sequence numbers). To end an outer `while` from an inner one, name a `block`
 around it: there is no other syntax for it.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
 block done { while (true) { while (true) { break done @outer } } }
 [while (true) { break @value }]'
@@ -323,7 +323,7 @@ carry a value from one time round to the next, and so compute over as many
 items as it likes, well past what [recursion](../limits.md#recursion-depth)
 is guaranteed to reach:
 
-```
+```console
 $ flan --eval 'const xs = [3, 1, 4, 1, 5, 9, 2, 6]
 let sum = 0
 let i = 0
@@ -342,7 +342,7 @@ each index (or key) and value, skipping holes. A `break` or `continue` in
 that function is a syntax error, since its scope stops at the function (to
 stop early, name a `block` around the call and `break` it):
 
-```
+```console
 $ flan --eval 'let sum = 0
 [3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (i, v) { sum = sum + v })
 => sum'

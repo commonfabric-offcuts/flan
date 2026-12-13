@@ -83,7 +83,7 @@ Any other character after a backslash (e.g. `\q`) is a syntax error.
 
 Examples:
 
-```
+```json5
 ""
 "I am stringy!"
 "quote\"inside and back\\slash"
@@ -104,7 +104,7 @@ of the same length as the opening run, or a `-` and such a run directly
 after it. That run closes the string, and what follows it on its line is read
 as it is after any other token.
 
-```
+```json5
 """
 The first line.
 The second, with "quotes" in it.
@@ -144,7 +144,7 @@ That is the string `"The first line.\nThe second, with \"quotes\" in it.\n"`.
 
 Examples:
 
-```
+```json5
 """
   two spaces begin this line, and none the next \
 which a backslash joined to it, and no newline ends the string
@@ -178,7 +178,7 @@ and the string ends here, with no newline
 
 Each of these is a syntax error:
 
-```
+```console
 $ fvi <<<$'"""\n-"""'
 stdin:2:1: Cannot use `-` to end a multi-line string with no lines.
 
@@ -205,7 +205,7 @@ form writes it as a multi-line string (below).
   (`\u{0,7f}`, `\u{0, 7f}`). Any other character ends a run, a `\t` or a
   raw C1 control as much as a letter.
 
-```
+```console
 $ fvi <<<'"\u{41}\u{e9}"'
 "Aé"
 
@@ -237,7 +237,7 @@ in the compact form.)
   a run of quotes, after any spaces and then a `-` if there is one: then one
   more than the longest such run.
 
-```
+```console
 $ fvi <<<'{ text: "first\n  second\nlast, with no newline", words: ["x\n", "y"] }'
 {
   text: """
@@ -284,7 +284,7 @@ forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 which slice a string by code points (see the methods `op [..]` and
 `op [..!]` below).
 
-```
+```console
 $ flan --eval '["abcdef"[1..3], "abcdef"[..!2], "a\u{1f600}b"[1..]]'
 [
   "bcd",
@@ -514,7 +514,7 @@ Whether this string starts with the given string. Every string starts with
 
 ### Examples
 
-```
+```console
 $ flan --eval '"aé🎉"[1]'
 "é"
 

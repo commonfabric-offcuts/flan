@@ -267,7 +267,7 @@ direct, with a [computed value](./flan/expressions.md) or a method:
 `{...r, k: v}`, `r.with(k, v)`, `a.with(i, v)`. More than one level is
 rebuilt by hand, each level spreading the one it replaces:
 
-```
+```scala
 {...x, a: {...x[a], b: {...x[a][b], c: v}}}
 ```
 

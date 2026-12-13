@@ -1,7 +1,7 @@
 Flan AST types: `StaticRef`
 ===========================
 
-```
+```json5
 #core.flan.ast.StaticRef@1 { target :: Any, name :: Symbol }
 ```
 

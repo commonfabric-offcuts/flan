@@ -654,12 +654,15 @@ automatic fixes, runs `rustfmt`, and regenerates the runtime error catalog. See 
 
 ### Command examples
 
-An example block is a fenced block with no info string whose first non-blank
-line begins with `$ `. Each `$ ` line is a command, as typed at a shell (it
-continues over the following lines while a quote is open or a line ends in a
-backslash), and the lines after it, up to the next command or a blank line,
-are what the terminal shows: stdout and stderr together. In those lines,
-`...` elides any text, line breaks included.
+An example block is a fenced block with the info string `console` (which
+GitHub highlights as a shell session) whose first non-blank line begins with
+`$ `. A block with no info string whose first non-blank line begins with `$ `
+is an error, so that no example goes unchecked for want of its tag, and so is a
+`console` block whose first non-blank line does not. Each `$ ` line is a
+command, as typed at a shell (it continues over the following lines while a
+quote is open or a line ends in a backslash), and the lines after it, up to the
+next command or a blank line, are what the terminal shows: stdout and stderr
+together. In those lines, `...` elides any text, line breaks included.
 
 The check runs each example block as one shell session, in a fresh empty
 directory with empty stdin, under the conformance harness's environment (see

@@ -36,7 +36,7 @@ expression after the `??` is the **alternative**.
 * `void` as an expression produces `void`, so `void ?? 1` is `1`, and
   `[void ?? 1]` is `[1]` and `{ a: void ?? 1 }` is `{ a: 1 }`.
 
-```
+```console
 $ flan --eval '[stdout.iota.name ?? "(unnamed)", intrinsics.iota().name ?? "(unnamed)"]'
 [
   "stdout",
@@ -68,7 +68,7 @@ alternative, and
 then asks whether the result is equal to it, with the
 [comparison operator](#comparison-operators) `:==:`.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const none = intrinsics.iota()
 const found = intrinsics.iota().name ?? none
 found :==: none
@@ -115,7 +115,7 @@ about; a `?` *before* a name marks one that may be `void`, as an
 * `??` is one token, so the test of a test is written `(a?)?` or `a? ?`,
   and `a??` is the start of a `void` wrangler.
 
-```
+```console
 $ fvi --no-read --write-format=compact '[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]
 fn f(?x) { if (x?) { return x }; return @none }
 [f(1), f()]'
@@ -220,7 +220,7 @@ of neither group. What follows holds for all fifteen:
   runtime error, the
   one for an argument of a call, which it is.
 
-```
+```console
 $ flan --eval '[1 :==: 1, 1 :==: 1.0, 1 :!=: 1.0, [1, "a"] :==: [1, "a"], nan :==: nan]'
 [
   true,
@@ -403,7 +403,7 @@ an infinity, `-0.0` is kept, and `**` takes any exponent (`2.0 ** -1.0` is
   runtime error, the
   one for an argument of a call, which it is.
 
-```
+```console
 $ flan --eval '[1 + 2, 5 - 7, 6 * 7, 7 / 2, -7 / 2, -7 % 2]'
 [
   3,
@@ -446,7 +446,7 @@ side, is the `if` test's error, located at that operand. Unlike
 JavaScript's, the operators do not produce an operand's value: Flan has no
 truthiness.
 
-```
+```console
 $ flan --eval '[true && false, (1 == 1) && (2 < 3), false || !false, false && ((1 / 0) == 1)]'
 [
   false,
@@ -473,7 +473,7 @@ so that only the part the test chooses is evaluated, and the test must be a
 test). Unlike the boolean operators, the result is whatever the chosen part
 produces, a value of any type or `void`.
 
-```
+```console
 $ flan --eval '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
 [
   1,
@@ -537,7 +537,7 @@ operators of one level join from the left: `1 | 2 ^ 3 & 4 << 1` is
 Each operator is one token, the longest that matches: `a&&b` is `&&`, and
 `a<<b` is `<<`.
 
-```
+```console
 $ flan --eval '[12 & 10, 12 | 10, 12 ^ 10, 1 << 4, -5 >> 1, ~5]'
 [
   8,
@@ -599,7 +599,7 @@ error, written `(x as Int) + 1`, as are `x as Boolean && y` and
 form as its left operand must be in parentheses: `-x as Float` would be
 `(-x) as Float`. The word `as` is reserved, and is no operand.
 
-```
+```console
 $ flan --eval '[5 as Float, 4.0 as Int, 1.5 as Float, (2 as Float) / 4.0]'
 [
   5.0,
@@ -639,7 +639,7 @@ being a runtime error that says which and why:
 * `array as Record`: every element a record of exactly the two properties
   `key`, a `symbol`, and `value`, no two elements with the same key.
 
-```
+```console
 $ flan --eval '[..."a😀b", ...#0x[01ff]]'
 [
   "a",
@@ -698,7 +698,7 @@ form as its left operand must be in parentheses: `!x instanceof C` would be
 likely meant. The word `instanceof` is
 reserved, and is no operand.
 
-```
+```console
 $ flan --eval '[1 instanceof Int, 1 instanceof Value, 1 instanceof Object, stdout instanceof Object]'
 [
   true,
@@ -801,7 +801,7 @@ may the binary operators' methods.
   runtime error, the
   one for the receiver of a method call, which it is.
 
-```
+```console
 $ flan --eval '[!true, !false, [~0, ~5, ~-1, ~~5]]'
 [
   false,

@@ -73,7 +73,7 @@ methods and intrinsics each form calls.
   adjacent function statements for the whole run and what follows it. So
   `{ const a = 1; f(a); fn g() => a; => g() }` is:
 
-  ```
+  ```json5
   Block { vars: [VarDef @a ...], statements: [<f(a)>], result:
     Block { funcs: [Function @g ...], statements: [], result: <g()> } }
   ```
@@ -254,7 +254,7 @@ methods and intrinsics each form calls.
   <code>&#36;{?<i>operand</i>}</code> has the optional entry <code>value:
   ?<i>operand</i></code>. So `` `a${x}b` `` is:
 
-  ```
+  ```json5
   Call { target: Intrinsics, name: @interpolate, args: [
     Literal ["a", "b"],
     Call { target: Intrinsics, name: @record,

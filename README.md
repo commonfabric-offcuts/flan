@@ -39,7 +39,7 @@ in the `src` subdirectories for more detail.)
 
 `flan` runs a program, and writes the value it produces in canonical form:
 
-```
+```console
 $ flan --eval '#Donut@2 { filled: false, coated: true, id: 0x2a }'
 #Donut@2 {
   coated: true,
@@ -58,7 +58,7 @@ $ flan --eval 'fn square(x) => x * x
 
 Classes define their own methods and operators:
 
-```
+```console
 $ flan --eval 'class Point {
   const x; const y
   constructor(x, y) {}

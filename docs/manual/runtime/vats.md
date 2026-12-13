@@ -18,7 +18,7 @@ vat, and the face out of it, as values cross between vats
 whose calls run in the vat; data as it is. The state a program keeps
 between calls lives in its face's closure, inside the vat.
 
-```
+```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main() => fn (k) { n += k; return n }"))
 const add = v.init()
 => [add(1), add(2), add(10)]'
@@ -50,7 +50,7 @@ What `init` does depends on the program's kind:
   one) takes its grant so too, and its face is a function which runs it as
   a **state machine**: see [below](#top-level-programs).
 
-```
+```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
 => v.init({ config: { n: 21 } })'
 42
@@ -93,7 +93,7 @@ objects a run makes are numbered as they are when the program runs as
 written. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
 a vat of its own, granted what its own vat holds.
 
-```
+```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, item: @it))
 const step = v.init()
 => [step(5), step(), step() ?? @done, step(7)]'
@@ -122,7 +122,7 @@ Besides [an object's](./object.md#methods), `vats` has one:
   as a stack frame's `span` is, which `core:errors`' `locationOf()` gives
   by lines and columns with the program's text (as below).
 
-```
+```console
 $ flan --eval 'const text = "fn main() => 1\nfn f() => zork"
 => try { vats.make(dataFormats.flanCode.parse(text)) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] }'
 [
@@ -163,7 +163,7 @@ others are for its **controller**, the program holding it:
   else `VatNotEnded`: a controller ends a child first, keeping ending and
   reaping two acts. The `Vat` given still answers as an ended vat.
 
-```
+```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn (x) => x"))
 const f = v.init()
 const before = [v.ended, f(5)]
@@ -184,7 +184,8 @@ v.end()
 A vat is granted what its `init` is given, from what the making program
 holds, which crosses into the new vat as values cross between vats
 ([below](#what-crosses)): data as it is, a built-in capability (a stream,
-the terminal, `fileSystem`, `vats`) made again in the new vat, and any
+the terminal, `fileSystem`, `vats`, `debugState`) made again in the new
+vat, and any
 other object as a forwarder. A `fileSystem` made again opens files with
 the same host facility, the streams it opens being the new vat's objects;
 and a `vats` made again makes vats, the new vat's children. No grant is
@@ -242,7 +243,7 @@ vat is itself again; and one passed on to a third vat stands there for the
 original, not for the forwarder. Within a vat, no two `iota`s have the
 same number.
 
-```
+```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> [f(20), f.class.name]"))
 fn twice(x) => x * 2
 => v.init({ f: twice })'

@@ -13,7 +13,7 @@ a pickle no methods of its own: `it.payload[@reason]` is the reason
 of an `Unavailable@1`. It [hashes](./hashing.md) as any pickle does, which
 is the hash `labs` gives the value.
 
-```
+```console
 $ fvi --write-format=compact 'it.type; it.tag; it.payload[@reason]' <<<'#Unavailable@1 { reason: "pending" }'
 @pickle
 @Unavailable@1
@@ -30,7 +30,7 @@ writes as it is. Writing a pickle whose payload its tag does not take as
 FVJ1 is a [runtime error](../flan/errors.md#fvj1-encoding-errors), naming the
 tag and what is wrong with the payload.
 
-```
+```console
 $ fvi --write-format=compact <<<'#KeyPair@1(1)'
 #KeyPair@1(1)
 
@@ -63,7 +63,7 @@ The payload is a [`record`](record.md) of exactly three properties:
 `algorithm`, a non-empty [`string`](string.md), and `publicKey` and
 `privateKey`, each a [`blob`](blob.md).
 
-```
+```json5
 #KeyPair@1 {
   algorithm: "Ed25519",
   privateKey: #0x[9d61b19d effd5a60],
@@ -75,7 +75,7 @@ Its FVJ1 state is the payload, written as any pickle's is, so that each key
 is a `Bytes@1` of its own. FVJ1 checks the payload, on reading and on
 writing; nothing else does.
 
-```
+```console
 $ fvi --write-format=fvj1 <<<'#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x[0102], privateKey: #0x[03] }'
 fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Aw"},"publicKey":{"/Bytes@1":"AQI"}}}
 ```
@@ -89,7 +89,7 @@ a value is expected, so that a consumer can tell "not yet" from "never" from
 
 The payload is a [`record`](record.md) of [`string`](string.md)s:
 
-```
+```json5
 { reason :: "pending" | "syncing" | "error", errorKind? :: String,
   message? :: String }
 ```
@@ -106,7 +106,7 @@ The payload is a [`record`](record.md) of [`string`](string.md)s:
 
 No other property is allowed.
 
-```
+```json5
 #Unavailable@1 { reason: "pending" }
 #Unavailable@1 { reason: "error", errorKind: "network" }
 #Unavailable@1 { reason: "error", errorKind: "decode", message: "Bad byte at offset 12." }
@@ -115,7 +115,7 @@ No other property is allowed.
 Its FVJ1 state is the payload, written as any pickle's is. FVJ1 checks the
 payload, on reading and on writing; nothing else does.
 
-```
+```console
 $ fvi --write-format=fvj1 <<<'#Unavailable@1 { reason: "error", errorKind: "network" }'
 fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
 

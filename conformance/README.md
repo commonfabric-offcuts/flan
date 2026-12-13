@@ -167,7 +167,7 @@ the suite, as a preflight of that parser.
 ### Commands
 
 <!-- examples: skip: case-file syntax, not a terminal session -->
-```
+```console
 $ <command line>
 <expected output lines>
 --
@@ -190,7 +190,7 @@ like, and the expected output begins after the last of them. The case files
 here keep command lines within 80 columns this way:
 
 <!-- examples: skip: case-file syntax, not a terminal session -->
-```
+```console
 $ fvi --read-format=fvj1 --write-format=compact \
   'it.hash(@fid1); it.hash(@fid1).tag' < value.txt
 ```

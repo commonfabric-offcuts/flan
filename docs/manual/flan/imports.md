@@ -77,7 +77,7 @@ imports of the namespaces `base`, `dataFormats`, `errors`,
 `implementation`, and `tty`. A prelude's
 names are declared as any import's are.
 
-```
+```console
 $ flan --eval 'import { json } from core:dataFormats
 json.write(stdout, { a: [1.5] }, layout: @compact)'
 {"a":[1.5]}

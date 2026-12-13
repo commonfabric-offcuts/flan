@@ -132,7 +132,7 @@ Processing stops at the first value that cannot be parsed or (if an
 expression is given) evaluated, with an error after any output already
 produced for the values before it.
 
-```
+```console
 $ fvi <<<$'true\nfalse'
 true
 false
@@ -192,7 +192,7 @@ straddle the boundary between two files), and `-` can be mixed freely with
 file names. A file named twice is opened, and read, twice.
 
 <!-- examples: skip: reads files the page does not provide -->
-```
+```console
 $ fvi --read-from=first.txt --read-from=second.txt
 ...
 
@@ -213,7 +213,7 @@ stream](../runtime/streams.md#input-streams) is: ``stdin: Cannot read from
 `stdin`: it is closed.`` The program's `stdin` is the same stdin, and is
 closed with it (see [Expressions](#expressions)).
 
-```
+```console
 $ printf 'a\n' | fvi --read-format=string --write-format=compact --read-from=- --read-from=-
 "a"
 ""
@@ -229,12 +229,12 @@ stdin by default, or the one file named by <code>--read-from=<i>path</i></code>;
 with this variant the option may not be repeated.
 
 <!-- examples: skip: reads files the page does not provide -->
-```
+```console
 $ fvi --read-format=fval1:whole-file --read-from=config.txt 'it[@port]'
 8080
 ```
 
-```
+```console
 $ fvi --read-format=fval1:whole-file <<<'@florp'
 @florp
 ```
@@ -252,7 +252,7 @@ any `whole-file` read) becomes the content of a single string, which is then
 the one value to process. This is how arbitrary text, such as the output of
 another program, is turned into a string in FVAL:
 
-```
+```console
 $ printf 'hello\nworld' | fvi --read-format=string:whole-file
 """
 hello
@@ -285,7 +285,7 @@ Each `--read-from` source splits on its own; a string never straddles files.
 `--read-value` with `string` takes each `--read-value` as one whole string (and,
 as always, takes no variants).
 
-```
+```console
 $ printf 'a\nb\n' | fvi --read-format=string --write-format=compact
 "a"
 "b"
@@ -302,7 +302,7 @@ $ printf 'x\ny\rz\r\n' | fvi --read-format=string:newline-terminated --write-for
 ```
 
 <!-- examples: skip: reads the host's files -->
-```
+```console
 $ find . -name '*.txt' -print0 | fvi --read-format=string:null-terminated
 ...
 ```
@@ -317,7 +317,7 @@ text parses to (its imports, and its body, a `Block`), with spans whose
 `path` is the source's name. A program which is not well-formed is a syntax
 error in the input, located there.
 
-```
+```console
 $ printf 'const x = 1
 => x' | fvi --read-format=flan-code 'it.tag'
 @core.flan.ast.Program@1
@@ -339,7 +339,7 @@ read. Each value is read in the `--read-format` format (as a whole string, for
 `string`), but since nothing is read, the option's variants, which describe
 input, cannot be given with it.
 
-```
+```console
 $ fvi --read-value='123'
 123
 
@@ -370,7 +370,7 @@ found before any input is read, and located in the argument's text:
 ``argument #2:1:1: Unexpected word: `x`.`` The option takes no variants, since an
 argument is a whole item, and is accepted with no arguments to describe.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'args' one '[2]'
 ["one","[2]"]
 
@@ -404,7 +404,7 @@ has nothing to describe yet: it names the default format for whatever reading
 may later be done from an expression. This is the option for computing something
 from values written on the command line:
 
-```
+```console
 $ fvi --no-read '[1, 2, 3].length'
 3
 
@@ -424,7 +424,7 @@ is none: <code><i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>:
 instead of FVAL, with either `multi` or `whole-file`. With `multi` the input
 is a series of `fvj1:` texts, with JSON whitespace allowed between them.
 
-```
+```console
 $ fvi --read-format=fvj1 <<<'fvj1:{"/Donut@2":{"coated":true,"filled":false}}'
 #Donut@2 {
   coated: true,
@@ -446,7 +446,7 @@ line and column.
 whitespace (and comments, for JSONC) allowed between. Every JSON number is a
 float; nothing JSON cannot carry is invented.
 
-```
+```console
 $ fvi --read-format=json <<<'{"a": [1, 2.5], "b": null}'
 {
   a: [
@@ -527,9 +527,10 @@ statements, what else it uses, from every
 ones; and it uses by name what its vat
 [grants](../runtime/imports.md#the-grant) it, the vat's capabilities (the
 streams `stdin`, `stdout`, and `stderr`, the
-[file system](../runtime/file-system.md) `fileSystem`, and the
+[file system](../runtime/file-system.md) `fileSystem`, the
 [terminal object](../runtime/terminal.md) `terminal`, which reaches the
-controlling terminal) and the run's [`args`, `argv`, and
+controlling terminal, and [`debugState`](../runtime/debug-state.md)) and
+the run's [`args`, `argv`, and
 `env`](../runtime/args.md): `env` is a record of the environment variables,
 `argv` an array of the raw command-line arguments (the program as the host
 names it, then every argument exactly as given), and `args` the arguments
@@ -576,7 +577,7 @@ expression which starts from a literal and not from `it` (see the expressions
 page): `[1, 2].length` yields `2` once per value read, and nothing at all when
 the input holds no values.
 
-```
+```console
 $ fvi 'it.type; it.length' <<<'[1, 2] "abc"'
 @array
 2
@@ -595,7 +596,7 @@ value, and processing stops there: with a list, the results of the statements
 before it in the list are written, and nothing after. A program that does not parse, in any
 of its statements, is a usage error, found before any input is read.
 
-```
+```console
 $ fvi 'it[0] + 1' <<<$'[1]\n[2]\n[]\n[4]'
 2
 3
@@ -615,7 +616,7 @@ expression. It combines with `--read-value`, `--read-from`, and
 suffix `.flan` by convention; `fvi` does not check it.
 
 <!-- examples: skip: reads files the page does not provide -->
-```
+```console
 $ cat prog.flan
 // The type of each value, then the arguments.
 it.type
@@ -688,7 +689,7 @@ take one line, except that a string with a newline in it is written as a
 structured values are spread across lines with two-space indentation, or
 the <code>indent=<i>n</i></code> variant's number of spaces.
 
-```
+```console
 $ fvi <<<'undefined'
 undefined
 
@@ -741,7 +742,7 @@ $ fvi --write-format=json:indent=1 <<<'{ a: [1.0, "x"] }'
 `--write-format=compact` selects compact single-line form: one line per
 result, with no spaces other than those inside quoted strings.
 
-```
+```console
 $ fvi --write-format=compact <<<$'[10, 20]\n[30]'
 [10,20]
 [30]
@@ -765,12 +766,12 @@ another program line by line, or compared textually.
 form](../formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
 write, and otherwise the same layout with the tags FVAL1 cannot carry written
 anyway. It takes `indented` (the default) and `compact`, but not
-`prefixed`. As the tool's own rendering of results, it writes an object of
-a [class a program defines](../flan/classes.md#output-forms) with its
-instance variables, `#object(P) {x:1}`, which what a program writes in the
-`debug` form does not.
+`prefixed`. It writes as [`debugState`](../runtime/debug-state.md) does,
+an object of a [class a program defines](../flan/classes.md#output-forms)
+with its instance variables, `#object(P) {x:1}`, which what a program writes
+with `core:dataFormats`' `debug` does not.
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'
 #"Odd Tag"(#base64["x-y":AA])
 
@@ -786,7 +787,7 @@ $ fvi --no-read --write-format=debug 'import { json } from core:dataFormats; jso
 encoding](../formats/fvj1.md), one text per line. This is the canonical FVJ1
 form: `fvj1:` and compact JSON with keys in code point order.
 
-```
+```console
 $ fvi --write-format=fvj1 <<<'#Donut@2 { filled: false, coated: true }'
 fvj1:{"/Donut@2":{"coated":true,"filled":false}}
 
@@ -808,7 +809,7 @@ before each result, as `fval1:prefixed` writes `fval1:` before each. A result JS
 runtime error, reported like an access error and stopping the run: death
 before confusion.
 
-```
+```console
 $ fvi --write-format=json <<<'{ a: 1.0, b: [true, "x"] }'
 {
   "a": 1,
@@ -855,7 +856,7 @@ Each option may be given once, and the two cannot be combined: either is a
 usage error, ``fvi: Cannot repeat `--write-to`.`` or ``fvi: Cannot combine
 `--write-to` with `--append-to`.``
 
-```
+```console
 $ fvi --write-format=compact --write-to=out.txt --read-value='[1, 2]'
 $ fvi --write-format=compact --append-to=out.txt --read-value='"x"'
 $ cat out.txt
@@ -912,7 +913,7 @@ partial text ends where it ends. So with `on`, a value nested one level too deep
 the openers of its first 512 levels, and a JSON array with an `int` in it as its
 text before the `int`:
 
-```
+```console
 $ fvi --incremental-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
 [1.5,--read-value #1: Cannot write a value of type `int` as JSON.
 
@@ -956,7 +957,7 @@ a data format's `write` and a stream's methods: a width or a
 results themselves are printed as a data format's `write` prints, with the
 options that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).
 
-```
+```console
 $ fvi --write-format=compact 'import { debug } from core:dataFormats; stdout.printStr("before\n"); it; debug.write(stdout, it.length)' <<<'[1, 2]'
 before
 [1,2]
@@ -980,7 +981,7 @@ Either one does nothing else: no input is read, no expression is evaluated, and
 the exit status is zero.
 
 <!-- examples: skip: the version varies -->
-```
+```console
 $ fvi --version
 fvi <version>
 ```
@@ -1003,7 +1004,7 @@ once: the results written before stay written, and nothing more is read.
 Since the program chooses the status, `1` and `2` from it mean whatever the
 program means by them, as the program likes; no message is written for it.
 
-```
+```console
 $ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
 1
 2
@@ -1142,7 +1143,7 @@ argument (<code>argument #<i>N</i>:<i>line</i>:<i>column</i>:
 Pretty-print a value held in a file, or normalize it to its canonical text:
 
 <!-- examples: skip: reads files the page does not provide -->
-```
+```console
 $ fvi < some-value.txt
 $ fvi --write-format=compact < some-value.txt > some-value.compact.txt
 ```
@@ -1150,7 +1151,7 @@ $ fvi --write-format=compact < some-value.txt > some-value.compact.txt
 Pull one field out of a value:
 
 <!-- examples: skip: reads files the page does not provide -->
-```
+```console
 $ fvi 'it[@config][@port]' < service.txt
 8080
 ```
@@ -1159,7 +1160,7 @@ Validate that a file holds exactly one well-formed value, caring only about
 the exit status:
 
 <!-- examples: skip: reads files the page does not provide -->
-```
+```console
 $ if fvi --read-format=fval1:whole-file < candidate.txt > /dev/null; then
     echo valid
   fi
@@ -1167,7 +1168,7 @@ $ if fvi --read-format=fval1:whole-file < candidate.txt > /dev/null; then
 
 Check a value written inline, without a here-string:
 
-```
+```console
 $ fvi --read-value='{ a: 1, b: [2, 3] }' 'it[@b].length'
 2
 ```

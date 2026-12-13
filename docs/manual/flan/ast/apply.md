@@ -1,7 +1,7 @@
 Flan AST types: `Apply`
 =======================
 
-```
+```json5
 #core.flan.ast.Apply@1 {
   target :: Any, name :: Symbol, args :: Any, keywords? :: Any
 }

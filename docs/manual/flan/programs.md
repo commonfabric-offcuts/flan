@@ -109,7 +109,7 @@ by the rule above), are syntax errors.
 Write a line break between statements, and `;` only between statements that
 share a line.
 
-```
+```console
 $ fvi '[1, 2, 3].length
 it[@a]
 it[@b]
@@ -138,7 +138,7 @@ names it uses free, and its result is the face. A
 face runs it as a [state machine](../runtime/vats.md#top-level-programs),
 giving its results one run at a time.
 
-```
+```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let calls = 0\nfn main() => fn (x) { calls += 1; return [calls, x] }"))
 const f = v.init()
 => [f(@a), f(@b)]'

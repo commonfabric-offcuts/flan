@@ -1,7 +1,7 @@
 Flan AST types: `VarDef`
 ========================
 
-```
+```json5
 #core.flan.ast.VarDef@1 {
   name :: Symbol, expr :: Any, mutable? :: true, opt? :: true, doc? :: String
 }
