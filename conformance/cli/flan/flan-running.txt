@@ -104,7 +104,7 @@ $ flan --eval 'const n = [1, 2, 3].length; => [n, n]'
 ]
 --
 
-$ flan --eval 'const n = 1'
+$ flan --eval 'unused const n = 1'
 --
 
 $ flan --eval '{ const n = 2; => n }'

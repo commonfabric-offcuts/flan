@@ -36,7 +36,7 @@ one list of them; the implementation's list is checked against it.
 | Kind | Words |
 |---|---|
 | Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void`, `hole`, `delete` |
-| Statements and keyword forms | `import`, `export`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
+| Statements and keyword forms | `import`, `export`, `unused`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
 | Construction and classes | `new`, `class`, `final`, `public`, `static`, `this`, `extends`, `super` |
 | Operator words | `as`, `instanceof` |
@@ -54,6 +54,7 @@ import         ::= "import" "{" binding ("," binding)* "}" "from" source
 binding        ::= name | memberName ":" name
 source         ::= identifier ":" identifier?
 statement      ::= declaration | assignment | functionStmt | classStmt
+                 | "unused" (declaration | functionStmt | classStmt)
                  | expression | "?" operand
 declaration    ::= ("const" | "let") "?"? name "=" expression
                  | "let" "?" name
@@ -83,6 +84,7 @@ member         ::= ("const" | "let") "?"? name ("=" expression)?
                  | "static" "final"? "class" name
                    ("extends" postfixed)? "{" (member (";" member)* ";"?)? "}"
                  | "static" block
+                 | "unused" member
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
                  | ifExpr | namedBlock | namedBreak | whileExpr | loopCall
                  | functionExpr | classExpr | tryExpr | throwExpr
@@ -95,18 +97,18 @@ whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" result? | "continue"
                  | "return" result?
 functionExpr   ::= "fn" name? "(" params? ")" (block | "=>" result)
-tryExpr        ::= "try" block ("catch" ("(" name ")")? block)?
+tryExpr        ::= "try" block ("catch" ("(" "unused"? name ")")? block)?
                    ("finally" block)?
 throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
 params         ::= positionals ("," keywordParam)* ("," keywordRest)?
                  | keywordParam ("," keywordParam)* ("," keywordRest)?
                  | keywordRest
-keywordRest    ::= "..." ":" name
-positionals    ::= param ("," param)* ("," "..." name)?
-                 | "..." name
-param          ::= "?"? name
-keywordParam   ::= memberName ":" "?"? name
-                 | ":" "?"? name
+keywordRest    ::= "unused"? "..." ":" name
+positionals    ::= param ("," param)* ("," "unused"? "..." name)?
+                 | "unused"? "..." name
+param          ::= "unused"? "?"? name
+keywordParam   ::= "unused"? memberName ":" "?"? name
+                 | "unused"? ":" "?"? name
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -357,8 +359,11 @@ may; its `member`s are each on a line of their own or ended by a `;`
 `block` included, so a `member` after a `}` on the same line, with no `;`,
 is a syntax error), at most one is a
 `constructor`, and a `constructor` member is the word `constructor`
-directly followed by its `(`, which is not otherwise a reserved word. The
-rules of [classes](./classes.md) beyond these are checked of the parsed
+directly followed by its `(`, which is not otherwise a reserved word. A
+`member` after `unused` is a variable, a helper function (`fn`), or a
+member class, `static` or not (see [unused
+bindings](./declarations.md#unused-bindings)). The rules of
+[classes](./classes.md) beyond these are checked of the parsed
 `classStmt`. A `tryExpr` has a `catch`, a `finally`, or both. In a
 `throwExpr`'s braced form, the `keywordArg`s are `cause` and `stack`, each at
 most once, and no keyword spread.

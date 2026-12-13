@@ -189,7 +189,7 @@ describe('run()', () => {
   });
 
   test('prints nothing with `--eval` for a last `const` or `void`', () => {
-    expect(run(['--eval', '1; const n = 2']))
+    expect(run(['--eval', '1; unused const n = 2']))
       .toEqual({ status: 0, stdout: '', stderr: '' });
     expect(run(['--eval', 'stdout.printStr("x")']))
       .toEqual({ status: 0, stdout: 'x', stderr: '' });

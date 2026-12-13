@@ -83,7 +83,7 @@ $ fvi --write-format=compact 'const it = it[@a]; it; it.length' <<<'{ a: [1, 2] 
 [1,2]
 2
 
-$ flan --eval 'x; const x = 1'
+$ flan --eval 'x; unused const x = 1'
 program:1:1: Unbound variable: `x`.
 
 $ flan --eval 'const x = 1; const x = 2'
@@ -211,6 +211,56 @@ $ flan --eval 'const c = 1; c = 2'
 program:1:14: Cannot assign to `const c`.
 ```
 
+## Unused bindings
+
+Every name a program binds is read somewhere in its scope: one it never
+reads is an error, found when the program is parsed (or its AST is read),
+before anything is evaluated. An assignment is no read, so a `let` which is
+only ever assigned is unused too. The names which count:
+
+* `const` and `let` declarations, and function and class statements;
+* a function's parameters, and a `catch`'s name;
+* imports (a [namespace import](../runtime/imports.md#namespace-imports) is
+  read through any reference to it, `ns.name`);
+* a class's private members: its instance and static variables, its member
+  classes, and its helper functions (a static one is read through
+  `class.<name>` or `C.<name>` too).
+
+A method is no binding: a message reaches it, by name, as the program runs.
+Neither is a function's or a class's own name inside its own code, so a
+function which only calls itself is unused. A
+[module](../runtime/imports.md#modules)'s exported definitions, and a
+program's top-level function `main`, which its [vat](../runtime/vats.md)
+calls, are read by definition, as are the names a top-level program's run
+binds (`it`) and the prelude's.
+
+A binding which is unused on purpose is marked so, with the word `unused`
+before its definition: a parameter which a caller's shape requires, say.
+The mark keeps the name, which documentation shows, and has no effect on
+evaluation; a binding marked `unused` which is read is an error, so that
+the mark stays true.
+
+```scala
+unused const DEBUG = false
+unused fn helper() => 1
+[1, 2].map(fn (unused i, v) => v * 2)
+try { risky() } catch (unused e) { => @failed }
+
+class Point {
+  const x
+  unused const created
+  constructor(x) { created = now() }
+  public getX() => x
+}
+```
+
+`unused` comes first, before a declaration, a function or class
+statement, a parameter of any form (`unused ?x`, `unused ...xs`, `unused
+k: v`, `unused :k`, `unused ...: kws`), a catch name, or a class's
+variable, helper function, or member class (`unused static let n`). An
+import has no such mark: one which is not used is removed. `unused` is a
+[reserved word](./grammar.md#reserved-words).
+
 ## Errors
 
 The syntax errors of declarations and assignments, each with where it is
@@ -260,6 +310,23 @@ are reported.
   not an expression (`if (x = 1)`, `f(x += 1)`, `a = b = c`,
   `const c = x = 1`, `return x = 1`, `fn () => x = 1`). Located at the
   operator.
+* ``Unused variable `<name>`: use it, or mark it `unused`.`` -- A binding
+  which nothing reads, and which is not marked `unused` (see [unused
+  bindings](#unused-bindings)); in place of `variable` (a `const`, a `let`,
+  or a catch name), the message names the kind of binding: `parameter`,
+  `function`, `class`, `instance variable`, `static variable`, `member
+  class`, `static member class`, `helper function`, or `static helper
+  function`. Located at the definition (a parameter's at its function, a
+  catch name's at its `try`, and a class's variable's at its class).
+* ``Unused import `<name>`: use it, or remove it.`` -- An import which
+  nothing reads. Located at the import.
+* ``Cannot mark `<name>` unused: it is used.`` -- A binding marked
+  `unused` which something reads. Located as for an unused one.
+* ``Cannot mark anything unused but a definition: a `const`, `let`,
+  function, or class statement, a parameter, a catch name, or a class's
+  variable, helper function, or member class.`` -- The word `unused` before
+  anything else: an expression, or a class's method or constructor.
+  Located at the `unused`.
 * ``Cannot use `const` except to begin a statement.`` -- The word `const`
   anywhere an expression is read: inside an expression, where a declaration
   cannot be; as a variable, which it cannot name; and where one expression

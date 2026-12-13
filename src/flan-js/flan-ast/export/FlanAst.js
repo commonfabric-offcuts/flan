@@ -1,4 +1,4 @@
-import { FlanInternalError } from '@this/error';
+import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { AstReader } from '#p/AstReader';
@@ -25,6 +25,7 @@ import { VoidWrangler } from '#x/VoidWrangler';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
+/** @typedef {import('#x/Function').Function} FlanFunction */
 
 /**
  * Operations on Flan AST nodes as the values they are, per the manual's page
@@ -172,6 +173,51 @@ export class FlanAst {
   }
 
   /**
+   * Makes a definition like a given one, marked unused (its name bound and,
+   * on purpose, never used; see `UnusedBindings`): a `VarDef`, a named
+   * `Function`, or a named `Class`, the same in all else, the nodes inside
+   * it the same nodes.
+   *
+   * @template {VarDef|FlanFunction|Class} T
+   * @param {T} node The definition.
+   * @returns {T} The definition, marked unused.
+   */
+  static withUnused(node) {
+    const n = /** @type {*} */ (node);
+
+    switch (n.kind) {
+      case 'varDef': {
+        return /** @type {T} */ (VarDef.of(n.name, n.expr, n.span, n.opt,
+          n.mutable, n.doc, true));
+      }
+
+      case 'function': {
+        return /** @type {T} */ (Function.of(n.name, n.params, n.expr,
+          n.span, n.doc, n.resultOpt, true));
+      }
+
+      case 'class': {
+        return /** @type {T} */ (Class.of(n.name, n.instanceVars,
+          n.instanceConstructor, [...n.instanceMethods],
+          [...n.instanceFuncs], n.span, n.isFinal, n.doc,
+          {
+            staticVars:         n.staticVars,
+            staticConstructor:  n.staticConstructor,
+            staticMethods:      [...n.staticMethods],
+            staticFuncs:        [...n.staticFuncs],
+            finalMethods:       n.finalMethods,
+            staticFinalMethods: n.staticFinalMethods
+          },
+          n.superclass, true));
+      }
+
+      default: {
+        throw FlanArgError.mustBe('node', 'VarDef, Function, or Class');
+      }
+    }
+  }
+
+  /**
    * Makes a node like a given one, with the nodes inside it mapped by a
    * function and with a given span of its own.
    *
@@ -213,12 +259,13 @@ export class FlanAst {
             finalMethods:       node.finalMethods,
             staticFinalMethods: node.staticFinalMethods
           },
-          /** @type {*} */ (map(node.superclass)));
+          /** @type {*} */ (map(node.superclass)), node.unused);
       }
 
       case 'function': {
         return Function.of(node.name, node.params,
-          /** @type {*} */ (map(node.expr)), span, node.doc, node.resultOpt);
+          /** @type {*} */ (map(node.expr)), span, node.doc, node.resultOpt,
+          node.unused);
       }
 
       case 'if': {
@@ -244,7 +291,7 @@ export class FlanAst {
         return Try.of(/** @type {*} */ (map(node.body)), node.catchName,
           (node.handler === null) ? null : /** @type {*} */ (map(node.handler)),
           (node.finally === null) ? null : /** @type {*} */ (map(node.finally)),
-          span);
+          span, node.catchUnused);
       }
 
       case 'message': {
@@ -265,7 +312,7 @@ export class FlanAst {
 
       case 'varDef': {
         return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
-          span, node.opt, node.mutable, node.doc);
+          span, node.opt, node.mutable, node.doc, node.unused);
       }
 
       case 'varSet': {

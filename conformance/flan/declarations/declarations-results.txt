@@ -24,7 +24,7 @@ $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length; n; [n, n]'
 [3,3]
 --
 
-$ fvi --no-read --write-format=compact 'const n = 1'
+$ fvi --no-read --write-format=compact 'unused const n = 1'
 --
 
 $ fvi --no-read --write-format=compact \

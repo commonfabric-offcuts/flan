@@ -250,8 +250,8 @@ exit 7
 
 uniqueChild.flan:
 const all = [intrinsics.iota(),
-  ...xs.map(fn (i, x) => (x.type == @iota) ? x : x.iota)]
-=> all.map(fn (i, a) => all.filter(fn (j, b) => b.sequence == a.sequence)
+  ...xs.map(fn (unused i, x) => (x.type == @iota) ? x : x.iota)]
+=> all.map(fn (unused i, a) => all.filter(fn (unused j, b) => b.sequence == a.sequence)
   .length)
 --
 

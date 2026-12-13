@@ -105,7 +105,7 @@ $ flan anonymous.flan
 viaMethod.flan:
 import { fval1 } from core:dataFormats
 
-fn f(x, i_unused) {
+fn f(x, unused i_unused) {
   throw #a@1(x)
 }
 
@@ -119,14 +119,14 @@ $ flan viaMethod.flan
     span: {
       length: 13,
       path: "viaMethod.flan",
-      start: 62
+      start: 69
     }
   },
   {
     span: {
       length: 13,
       path: "viaMethod.flan",
-      start: 108
+      start: 115
     }
   }
 ]

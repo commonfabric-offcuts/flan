@@ -12,9 +12,9 @@ class P {
   constructor() { x = 1 }
   public a() { return x }
   public b() => 2 // A comment.
-  fn c() { }
+  unused fn c() { }
   static { }
-  class Q { }
+  unused class Q { }
 }
 [new P().a(), new P().b()]
 --
@@ -23,7 +23,7 @@ $ fvi --no-read --write-format=compact --load-from=members.flan
 [1,2]
 --
 
-$ fvi --no-read --write-format=compact 'class P { public a() { return 1 }; public b() => 2; static { }; class Q { }; fn c() { }; }; [new P().a(), new P().b()]'
+$ fvi --no-read --write-format=compact 'class P { public a() { return 1 }; public b() => 2; static { }; unused class Q { }; unused fn c() { }; }; [new P().a(), new P().b()]'
 [1,2]
 --
 

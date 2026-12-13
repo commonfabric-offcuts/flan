@@ -82,7 +82,7 @@ $ flan --eval "$(cat checked.flan)"
 
 kinds.flan:
 const imports = dataFormats.flanCode.parse(
-  "import { nope } from core:base\n=> x")
+  "import { nope } from core:base\n=> [nope, x]")
 const main = dataFormats.flanCode.parse("fn main() => 1")
 fn messageOf(program) => try {
   => vats.make(program, grantNames: []).type

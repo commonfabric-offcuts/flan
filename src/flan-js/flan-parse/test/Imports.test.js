@@ -15,7 +15,7 @@ const importsOf = (text) => FlanParser.parseProgram(text).imports;
 
 describe('imports in a program as `flan` runs one', () => {
   test('parses one, its source and names', () => {
-    const [imp] = importsOf('import { a, b: c } from core:base\n=> a');
+    const [imp] = importsOf('import { a, b: c } from core:base\n=> [a, c]');
 
     expect(imp).toBeInstanceOf(Import);
     expect(imp.source).toBe('core:base');
@@ -26,13 +26,13 @@ describe('imports in a program as `flan` runs one', () => {
 
   test('parses several, each ended as a statement is', () => {
     const imports =
-      importsOf('import { a } from cap:; import { b } from core:\n=> a');
+      importsOf('import { a } from cap:; import { b } from core:\n=> [a, b]');
 
     expect(imports.map((i) => i.source)).toStrictEqual(['cap:', 'core:']);
   });
 
   test('allows line breaks inside the braces', () => {
-    const [imp] = importsOf('import {\n  a,\n  b: c\n} from cap:\n=> a');
+    const [imp] = importsOf('import {\n  a,\n  b: c\n} from cap:\n=> [a, c]');
 
     expect(imp.bindings.map((b) => b.name)).toStrictEqual(['a', 'c']);
   });
@@ -51,7 +51,7 @@ describe('imports in a program as `flan` runs one', () => {
 
   test('gives a `Program`, its imports around its body, a block', () => {
     const program = FlanParser.parseProgram(
-      'import { a } from cap:\nb\nconst c = 1\n=> c');
+      'import { a } from cap:\na\nconst c = 1\n=> c');
 
     expect(program).toBeInstanceOf(Program);
     expect(program.imports.length).toBe(1);
@@ -122,7 +122,7 @@ describe('imports in a program as `flan` runs one', () => {
 describe('imports in a top-level program', () => {
   test('parses them onto the program, around its function', () => {
     const program = FlanParser.parseTopLevelProgram(
-      'import { a } from cap:; import { b } from core:\na', null, 'it');
+      'import { a } from cap:; import { b } from core:\n[a, b]', null, 'it');
     const func    = /** @type {FunctionNode} */ (program.body);
 
     expect(program).toBeInstanceOf(Program);
@@ -237,11 +237,9 @@ describe('namespace imports', () => {
     expect(/** @type {VarRef} */ (program.body).name).toBe('ns.a b');
   });
 
-  test('gives no bindings to a namespace no reference names', () => {
-    const [imp] = importsOf('import ns from core:tty\n=> 1');
-
-    expect(imp.namespace).toBe('ns');
-    expect(imp.bindings).toStrictEqual([]);
+  test('rejects a namespace no reference names, which binds nothing', () => {
+    expect(() => importsOf('import ns from core:tty\n=> 1'))
+      .toThrow('1:1: Unused import `ns`: use it, or remove it.');
   });
 
   test('lets a nearer declaration of the name hide the namespace', () => {
@@ -286,7 +284,8 @@ describe('a prelude', () => {
 
   test('makes its imports the first of the program\'s, those it refers to', () => {
     const program = FlanParser.parseEvalProgram(
-      'import { x } from core:base; out.printStr(formats.json.name)', null,
+      'import { x } from core:base; out.printStr(formats.json.name); x',
+      null,
       PRELUDE);
 
     expect(program.imports.map((i) => [i.source, i.bindings, i.span]))

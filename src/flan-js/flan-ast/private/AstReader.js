@@ -28,6 +28,7 @@ import { SuperConstruct } from '#x/SuperConstruct';
 import { Throw } from '#x/Throw';
 import { Try } from '#x/Try';
 import { UniversalPrelude } from '#x/UniversalPrelude';
+import { UnusedBindings } from '#x/UnusedBindings';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -77,9 +78,9 @@ export class AstReader {
       'name? doc? final? superclass instanceVars? instanceConstructor '
       + 'instanceMethods? finalMethods? '
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
-      + 'staticFinalMethods? staticFuncs?')],
+      + 'staticFinalMethods? staticFuncs? unused?')],
     ['Function',     AstReader.#type('function',
-      'name? params expr doc? resultOpt?')],
+      'name? params expr doc? resultOpt? unused?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
       'source namespace? bindings?')],
@@ -95,9 +96,9 @@ export class AstReader {
     ['SuperConstruct', AstReader.#type('superConstruct', 'args keywords?')],
     ['Throw',        AstReader.#type('throw', 'problem keywords?')],
     ['Try',          AstReader.#type('try',
-      'body catchName? handler? finally?')],
+      'body catchName? catchUnused? handler? finally?')],
     ['VarDef',       AstReader.#type('varDef',
-      'name expr mutable? opt? doc?')],
+      'name expr mutable? opt? unused? doc?')],
     ['VarRef',       AstReader.#type('varRef', 'name')],
     ['VarSet',       AstReader.#type('varSet', 'name expr opt?')],
     ['VoidWrangler', AstReader.#type('voidWrangler', 'operands')]
@@ -217,8 +218,9 @@ export class AstReader {
    * Checks a tree read whole, as a program's text is checked when parsed:
    * that every unnamed `break` and `continue` in it has a loop in its
    * function to refer to (see {@link LoopBreaks}), that no stated result in
-   * it goes nowhere (see {@link IgnoredResults}), and that its classes keep
-   * their rules (see {@link ClassChecks}).
+   * it goes nowhere (see {@link IgnoredResults}), that its classes keep
+   * their rules (see {@link ClassChecks}), and that every binding in it is
+   * used, or marked `unused` and not used (see {@link UnusedBindings}).
    *
    * @param {FlanNode} root The tree's root.
    * @returns {FlanNode} The root.
@@ -244,6 +246,13 @@ export class AstReader {
     if (classProblem !== null) {
       throw FlanAstErrors.classRule(
         FlanAstErrors.pathText(classProblem.path), classProblem.message);
+    }
+
+    const unused = UnusedBindings.firstOf(root);
+
+    if (unused !== null) {
+      throw FlanAstErrors.unusedBinding(FlanAstErrors.pathText(unused.path),
+        UnusedBindings.messageOf(unused));
     }
 
     return root;
@@ -473,18 +482,21 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          `a ${what} record \`{ name, opt?, mutable?, memberClass?, doc? }\``,
+          `a ${what} record \`{ name, opt?, mutable?, memberClass?, unused?, `
+            + 'doc? }`',
           AstReader.#got(element));
       }
 
-      const fields = ['doc', 'memberClass', 'mutable', 'name', 'opt'];
+      const fields =
+        ['doc', 'memberClass', 'mutable', 'name', 'opt', 'unused'];
 
       for (const field of element.keys()) {
         if (!fields.includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
             `no such field (a${isClassSide ? '' : 'n'} ${what} has \`name\`, `
-              + '`memberClass`, `opt`, `mutable`, and `doc`; its initializer '
+              + '`memberClass`, `opt`, `mutable`, `unused`, and `doc`; its '
+              + 'initializer '
               + 'is an '
               + 'assignment in the '
               + `class's \`${isClassSide ? 'static' : 'instance'}`
@@ -529,6 +541,13 @@ export class AstReader {
         entry.memberClass = true;
       }
 
+      const unused = element.getElseNull('unused');
+
+      if ((unused !== null)
+          && AstReader.#flag(unused, AstReader.#step(here, 'unused'))) {
+        entry.unused = true;
+      }
+
       if (doc !== null) {
         entry.doc = AstReader.#string(doc, AstReader.#step(here, 'doc'));
       }
@@ -566,10 +585,11 @@ export class AstReader {
       }
 
       for (const field of element.keys()) {
-        if (!['doc', 'key', 'kind', 'name'].includes(field)) {
+        if (!['doc', 'key', 'kind', 'name', 'unused'].includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
-            'no such field (a parameter has `name`, `kind`, `key`, and `doc`)',
+            'no such field (a parameter has `name`, `kind`, `key`, `unused`, '
+              + 'and `doc`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
         }
       }
@@ -640,6 +660,13 @@ export class AstReader {
 
       if (docValue !== null) {
         param.doc = AstReader.#string(docValue, AstReader.#step(here, 'doc'));
+      }
+
+      const unusedValue = element.getElseNull('unused');
+
+      if ((unusedValue !== null)
+          && AstReader.#flag(unusedValue, AstReader.#step(here, 'unused'))) {
+        param.unused = true;
       }
 
       result.push(Object.freeze(param));
@@ -856,6 +883,19 @@ export class AstReader {
       AstReader.#symbol(req(name), at(name));
     const doc = () =>
       (get('doc') === null) ? null : AstReader.#string(req('doc'), at('doc'));
+    // A mark that something is unused, `field` (`unused` or `catchUnused`),
+    // which only a node with a name to mark (`hasName`) may have.
+    const unusedFlag = (/** @type {string} */ field, hasName = true) => {
+      if (!flag(field)) {
+        return false;
+      } else if (!hasName) {
+        throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at(field)),
+          'no such field (only a name is marked unused)',
+          AstReader.#got(req(field)));
+      }
+
+      return true;
+    };
 
     switch (typeName) {
       case 'Block': {
@@ -991,7 +1031,7 @@ export class AstReader {
             finalMethods:       finals,
             staticFinalMethods: staticFinals
           },
-          expr('superclass'));
+          expr('superclass'), unusedFlag('unused', name !== null));
       }
 
       case 'Function': {
@@ -999,7 +1039,7 @@ export class AstReader {
         const params = AstReader.#params(req('params'), at('params'));
 
         return Function.of(name, params, expr('expr'), span, doc(),
-          flag('resultOpt'));
+          flag('resultOpt'), unusedFlag('unused', name !== null));
       }
 
       case 'If': {
@@ -1078,7 +1118,8 @@ export class AstReader {
             'handler');
         }
 
-        return Try.of(body, catchName, handler, finallyExpr, span);
+        return Try.of(body, catchName, handler, finallyExpr, span,
+          unusedFlag('catchUnused', catchName !== null));
       }
 
       case 'Program': {
@@ -1181,7 +1222,8 @@ export class AstReader {
         const mutable = flag('mutable');
         const opt     = flag('opt');
 
-        return VarDef.of(name, body, span, opt, mutable, doc());
+        return VarDef.of(name, body, span, opt, mutable, doc(),
+          unusedFlag('unused'));
       }
 
       case 'VarRef': {

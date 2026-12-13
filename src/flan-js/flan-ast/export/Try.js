@@ -1,4 +1,4 @@
-import { FabricPickle, FabricSymbol } from '@this/data-model';
+import { FabricBoolean, FabricPickle, FabricSymbol } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -17,9 +17,13 @@ import { AstPayload } from '#p/AstPayload';
  * through a `try` uncaught. There is a handler or a `finally`, or both.
  * Make one with {@link Try.of}.
  *
+ * Its catch name may be marked unused (`catch (unused e)`): bound and, on
+ * purpose, never used (see `UnusedBindings`).
+ *
  * As a value, it is the pickle `core.flan.ast.Try@1 { body, catchName,
- * handler, finally }`, each but `body` only if there is one (`catchName`
- * only with `handler`).
+ * catchUnused, handler, finally }`, each but `body` only if there is one
+ * (`catchName` only with `handler`, and `catchUnused`, `true`, only with
+ * `catchName`).
  */
 export class Try extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -30,6 +34,9 @@ export class Try extends FabricPickle {
 
   /** @type {?string} The name the caught error is bound to, or `null`. */
   #catchName;
+
+  /** @type {boolean} Whether the catch name is marked unused. */
+  #catchUnused;
 
   /** @type {?FlanExpression} The handler, or `null` for none. */
   #handler;
@@ -48,8 +55,11 @@ export class Try extends FabricPickle {
    * @param {?FlanExpression} [finallyExpr] The `finally` expression, or
    *   `null` (the default) for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {boolean} [catchUnused] Whether the catch name is marked unused
+   *   (`false` by default, and always without one).
    */
-  constructor(body, catchName, handler, finallyExpr = null, span = null) {
+  constructor(body, catchName, handler, finallyExpr = null, span = null,
+      catchUnused = false) {
     if (!AstPayload.isExpression(body)) {
       throw FlanArgError.mustBe('body', Try.#EXPRESSION);
     } else if ((handler !== null) && !AstPayload.isExpression(handler)) {
@@ -64,6 +74,10 @@ export class Try extends FabricPickle {
         && ((typeof catchName !== 'string') || (handler === null))) {
       throw FlanArgError.mustBe('catchName',
         'a string, with a handler, or `null`');
+    } else if ((typeof catchUnused !== 'boolean')
+        || (catchUnused && (catchName === null))) {
+      throw FlanArgError.mustBe('catchUnused',
+        'boolean, `false` without a catch name');
     }
 
     const theSpan = AstPayload.spanOf(span);
@@ -73,6 +87,10 @@ export class Try extends FabricPickle {
 
     if (catchName !== null) {
       fields.push(['catchName', new FabricSymbol(catchName)]);
+    }
+
+    if (catchUnused) {
+      fields.push(['catchUnused', FabricBoolean.TRUE]);
     }
 
     if (handler !== null) {
@@ -86,8 +104,9 @@ export class Try extends FabricPickle {
     super(Try.TAG, AstPayload.payload(fields, theSpan));
 
     this.#body      = body;
-    this.#catchName = catchName;
-    this.#handler   = handler;
+    this.#catchName   = catchName;
+    this.#catchUnused = catchUnused;
+    this.#handler     = handler;
     this.#finally   = finallyExpr;
     this.#span      = theSpan;
   }
@@ -107,6 +126,14 @@ export class Try extends FabricPickle {
    */
   get catchName() {
     return this.#catchName;
+  }
+
+  /**
+   * @returns {boolean} Whether the catch name is marked unused: bound and,
+   * on purpose, never used.
+   */
+  get catchUnused() {
+    return this.#catchUnused;
   }
 
   /** @returns {?FlanExpression} The `finally` expression, or `null`. */
@@ -158,10 +185,13 @@ export class Try extends FabricPickle {
    * @param {?FlanExpression} [finallyExpr] The `finally` expression, or
    *   `null` (the default) for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {boolean} [catchUnused] Whether the catch name is marked unused
+   *   (`false` by default).
    * @returns {Try} The instance.
    */
-  static of(body, catchName, handler, finallyExpr = null, span = null) {
-    return new Try(body, catchName, handler, finallyExpr, span);
+  static of(body, catchName, handler, finallyExpr = null, span = null,
+      catchUnused = false) {
+    return new Try(body, catchName, handler, finallyExpr, span, catchUnused);
   }
 
   static {

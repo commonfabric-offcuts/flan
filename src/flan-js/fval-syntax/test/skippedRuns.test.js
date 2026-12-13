@@ -104,7 +104,7 @@ describe('a long run skipped between tokens', () => {
 
   test.each`
   label                                    | prefix                  | filler                | suffix
-  ${'a block comment between statements'}  | ${'const a = 1\n/*'}    | ${'x'.repeat(CHUNK)}  | ${'*/\nconst b = 2\n=> a'}
+  ${'a block comment between statements'}  | ${'const a = 1\n/*'}    | ${'x'.repeat(CHUNK)}  | ${'*/\nunused const b = 2\n=> a'}
   ${'whitespace in a call\'s arguments'}   | ${'f(1,'}               | ${' '.repeat(CHUNK)}  | ${' 2)'}
   ${'line breaks between statements'}      | ${'{ const a = 1'}      | ${'\n'.repeat(CHUNK)} | ${'a }'}
   `('through the Flan parser, whose errors are located: $label', ({ prefix, filler, suffix }) => {

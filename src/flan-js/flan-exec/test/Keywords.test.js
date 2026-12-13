@@ -78,7 +78,8 @@ describe('keyword parameters and arguments', () => {
 
   test('evaluates keyword arguments after positional ones, in order', () => {
     const result = run('let log = []; fn n(x) { log = [...log, x]; => x }; '
-      + 'fn f(a, k: v, j: w) => 0; f(n(1), j: n(2), k: n(3)); => log');
+      + 'fn f(unused a, unused k: v, unused j: w) => 0; '
+      + 'f(n(1), j: n(2), k: n(3)); => log');
 
     expect(elementsOf(result)).toStrictEqual([1, 2, 3]);
   });
@@ -272,8 +273,9 @@ describe('keyword rest parameters and keyword spreads', () => {
   };
 
   test.each([
-    ['fn f(k: x, ...: r) => r; => f(k: 1)', []],
-    ['fn f(k: x, ...: r) => r; => f(k: 1, b: 2, a: 3)', [['a', 3], ['b', 2]]],
+    ['fn f(unused k: x, ...: r) => r; => f(k: 1)', []],
+    ['fn f(unused k: x, ...: r) => r; => f(k: 1, b: 2, a: 3)',
+      [['a', 3], ['b', 2]]],
     ['fn f(...: r) => r; => f(...: { a: 1 }, a: 2)', [['a', 2]]],
     ['fn f(...: r) => r; => f(a: 2, ...: { a: 1, b: 3 })', [['a', 1], ['b', 3]]],
     ['fn f(...: r) => r; => f(...: {})', []]

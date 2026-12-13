@@ -154,7 +154,8 @@ describe('function statements', () => {
   describe('parsing', () => {
     test('makes each run of function statements a block\'s `funcs`', () => {
       const block = /** @type {*} */ (FlanParser.parseBlock(
-        'fn a() => 1; fn b() => 2\nconst c = 3; fn d() => 4; d()'));
+        'unused fn a() => 1; unused fn b() => 2\n'
+        + 'unused const c = 3; fn d() => 4; d()'));
 
       expect(block.funcs.map((f) => f.name)).toEqual(['a', 'b']);
       expect(block.statements).toHaveLength(1);
@@ -170,7 +171,7 @@ describe('function statements', () => {
 
     test('makes runs in a block too', () => {
       const block = /** @type {Block} */ (
-        FlanParser.parseExpression('{ fn a() => 1; fn b() => 2; => a }'));
+        FlanParser.parseExpression('{ fn a() => 1; unused fn b() => 2; => a }'));
 
       expect(block.funcs.map((f) => f.name)).toEqual(['a', 'b']);
       expect(block.statements).toEqual([]);
@@ -211,7 +212,8 @@ describe('function statements', () => {
 
     test('do not bind the names before the run', () => {
       const block = FlanParser.parseBlock(
-        'f; fn f() => 1; fn g() => h; const x = 1; fn h() => 2');
+        'f; unused fn f() => 1; unused fn g() => h; unused const x = 1; '
+        + 'unused fn h() => 2');
 
       expect([...FreeVariables.of(block)]).toEqual(['f', 'h']);
     });

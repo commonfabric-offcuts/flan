@@ -196,8 +196,8 @@ true
 shadow.flan:
 1 :==: 1
 const #ident("op :==:") = 5
-(fn (intrinsics) => 1 :==: 1)(6)
-(fn (intrinsics) => 1 :!=: 1)(6)
+(fn (unused intrinsics) => 1 :==: 1)(6)
+(fn (unused intrinsics) => 1 :!=: 1)(6)
 --
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan

@@ -5,9 +5,10 @@ Flan AST types: `Function`
 #core.flan.ast.Function@1 {
   name? :: Symbol,
   params :: [...{
-    name :: Symbol, kind :: Symbol, key? :: Symbol, doc? :: String
+    name :: Symbol, kind :: Symbol, key? :: Symbol, doc? :: String,
+    unused? :: true
   }],
-  expr :: Any, doc? :: String, resultOpt? :: true
+  expr :: Any, doc? :: String, resultOpt? :: true, unused? :: true
 }
 ```
 
@@ -37,11 +38,12 @@ without one which a `keyword` parameter takes.
 * `params`: the parameters, each with `name`, the name the parameter binds;
   `kind`, `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
   `@keywordRest`; for `@keyword` and `@optKeyword` only, `key`, the keyword;
-  and, optionally, `doc`, the text of the parameter's
-  [doc comment](../doc-comments.md#doc-comments). The `required` ones
-  come first, then the `opt` ones, then at most one `rest`, then the keyword
-  ones in any order, then at most one `keywordRest`; no two with the same
-  `name`, and no two with the same `key`.
+  optionally, `doc`, the text of the parameter's
+  [doc comment](../doc-comments.md#doc-comments); and `unused`, `true`,
+  for a parameter marked [unused](../declarations.md#unused-bindings). The
+  `required` ones come first, then the `opt` ones, then at most one `rest`,
+  then the keyword ones in any order, then at most one `keywordRest`; no
+  two with the same `name`, and no two with the same `key`.
 * `expr`: an expression.
 * `doc`: the text of a function statement's
   [doc comment](../doc-comments.md#doc-comments).
@@ -50,3 +52,6 @@ without one which a `keyword` parameter takes.
   block saying what it produces). Without it, a call whose `expr` produces
   `void` is a runtime error, ``Cannot use an expression which produces `void`
   as the result of this function.``, located at `expr`.
+* `unused`: `true` for a function statement, or a class's helper
+  function, marked [unused](../declarations.md#unused-bindings), whose name
+  nothing reads; only a `Function` with a `name` may have it.

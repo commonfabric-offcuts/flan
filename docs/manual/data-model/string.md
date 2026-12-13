@@ -566,10 +566,10 @@ $ flan --eval '"aé🎉".keys()'
   2
 ]
 
-$ fvi --write-format=compact 'let n = 0; it.forEach(fn (i, c) { if (c == "l") { n = n + 1 } }); n' <<<'"hello"'
+$ fvi --write-format=compact 'let n = 0; it.forEach(fn (unused i, c) { if (c == "l") { n = n + 1 } }); n' <<<'"hello"'
 2
 
-$ flan --eval '"hello".map(fn (i, c) => (c == "l") ? "L" : c)'
+$ flan --eval '"hello".map(fn (unused i, c) => (c == "l") ? "L" : c)'
 "heLLo"
 
 $ flan --eval '"a,,b,".split(",")'

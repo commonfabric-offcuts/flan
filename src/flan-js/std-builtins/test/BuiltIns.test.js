@@ -235,8 +235,7 @@ describe('BuiltIns', () => {
     const vat = new Vat(
       StandardImports.of({ stdout: sink('out'), stderr: sink('err') }));
     const run = (text) => {
-      const program = FlanParser.parseEvalProgram(
-        `import { json } from core:dataFormats\n${text}`);
+      const program = FlanParser.parseEvalProgram(text);
 
       return vat.prepareProgram(program)
         .evaluateElseNull(vat.environmentFor(program));
@@ -244,7 +243,8 @@ describe('BuiltIns', () => {
 
     expect(run('stdout.printStr("a\\n")')).toBeNull();
     expect(run('stderr.printStr("b")')).toBeNull();
-    expect(run('json.write(stderr, 1)')).toBeNull();
+    expect(run('import { json } from core:dataFormats\njson.write(stderr, 1)'))
+      .toBeNull();
     expect(calls[0]).toStrictEqual(['out', 'str', 'a\n']);
     expect(calls[1]).toStrictEqual(['err', 'str', 'b']);
     expect(calls[2][0]).toBe('err');

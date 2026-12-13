@@ -102,7 +102,7 @@ Pair.checked(2, 3).total()
 
 identity.flan:
 class P {
-  const x = 1
+  unused const x = 1
 }
 
 const p = new P()
@@ -114,7 +114,7 @@ const p = new P()
 perEval.flan:
 fn make() {
   class C {
-    const x = 1
+    unused const x = 1
   }
 
   return C
@@ -313,10 +313,10 @@ $ flan --eval 'final class F { const x = 1; public get() => x }; => [new F().get
 ]
 --
 
-$ flan --eval 'class A { const x = 1 }; => new A(1)'
+$ flan --eval 'class A { unused const x = 1 }; => new A(1)'
 --
 stderr:
-program:1:29-36: Method `."op new"()` takes 0 arguments; got 1.
+program:1:36-43: Method `."op new"()` takes 0 arguments; got 1.
 --
 exit 1
 
@@ -336,10 +336,10 @@ $ fvi --no-read --load-from=params.flan --write-format=compact
 # is a call of an instance variable's name, which is no method.
 #
 
-$ flan --eval 'class P { const x = 1 }; => new P().x()'
+$ flan --eval 'class P { unused const x = 1 }; => new P().x()'
 --
 stderr:
-program:1:29-39: Cannot call `.x()` on `P`: it has no such method.
+program:1:36-46: Cannot call `.x()` on `P`: it has no such method.
 --
 exit 1
 
