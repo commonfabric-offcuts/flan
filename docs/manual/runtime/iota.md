@@ -58,7 +58,7 @@ kept and used more than once:
 ```console
 $ fvi --no-read --write-format=compact 'const mine = intrinsics.iota()
 [mine.sequence, mine.name ?? "(unnamed)", mine.sequence]'
-[4,"(unnamed)",4]
+[9,"(unnamed)",9]
 ```
 
 An `iota`'s `.iota` is itself: it is its own identity.
@@ -104,5 +104,5 @@ objects](./README.md#identity-bearing-objects)).
 
 ```console
 $ fvi --no-read --write-format=debug:compact '[intrinsics.iota(), intrinsics.iota(), stdout.iota]'
-[#iota(4),#iota(5),#iota(stdout)]
+[#iota(9),#iota(10),#iota(stdout)]
 ```

@@ -61,7 +61,7 @@ $ fvi --no-read --write-format=debug:compact 'fn zero() => 7; { f: zero }[@f]()'
 
 $ fvi --no-read --write-format=debug:compact \
   '[intrinsics.iota(), { a: intrinsics.iota(), b: [intrinsics.iota()] }, #T@1(intrinsics.iota())]'
-[#iota(4),{a:#iota(5),b:[#iota(6)]},#T@1(#iota(7))]
+[#iota(9),{a:#iota(10),b:[#iota(11)]},#T@1(#iota(12))]
 --
 
 #

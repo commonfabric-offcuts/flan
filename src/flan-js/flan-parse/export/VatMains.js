@@ -61,12 +61,6 @@ export class VatMains {
   static MAIN_NAME = 'main';
 
   /**
-   * @type {string} The name of the `iota` of a top-level program's emit
-   * function (see {@link #fnOf}).
-   */
-  static #EMIT_IOTA_NAME = 'emit';
-
-  /**
    * @type {FaceNames} The names the face of a top-level program binds (see
    * {@link #faceOf}), before any is made fresh: identifier-shaped, since
    * some are parameters, which text names only by an identifier.
@@ -193,8 +187,7 @@ export class VatMains {
    * order they first appear, and whose keyword rest takes the grant's other
    * keys, with the grant's entries as its keyword arguments. So each free
    * name is bound to the grant's entry of that key, and one the grant lacks
-   * is that call's missing keyword argument. Both functions are system-made
-   * (see {@link #fnOf}).
+   * is that call's missing keyword argument.
    *
    * @param {Program} program The program, whose free names are bound.
    * @param {FlanExpression} inner What the function of the free names
@@ -210,12 +203,12 @@ export class VatMains {
       VoidWrangler.of([VarRef.of(grant, null),
         Literal.of(new FabricRecord([]))]));
 
-    return VatMains.#fnOf([{ kind: 'opt', name: grant }], call, null);
+    return VatMains.#fnOf([{ kind: 'opt', name: grant }], call);
   }
 
   /**
    * Makes the function which binds a program's free names (see {@link
-   * #withGrantOf}): a system-made function whose keyword parameters are the
+   * #withGrantOf}): a function whose keyword parameters are the
    * names the program uses free, in the order they first appear, and whose
    * keyword rest takes any other keys, which evaluates what it is given.
    *
@@ -231,7 +224,7 @@ export class VatMains {
 
     params.push({ kind: 'keywordRest', name: fresh('vat rest') });
 
-    return VatMains.#fnOf(params, inner, null);
+    return VatMains.#fnOf(params, inner);
   }
 
   /**
@@ -270,12 +263,12 @@ export class VatMains {
       fresh);
     const take   = Apply.of(bound, 'op ()', Literal.of(new FabricArray([])),
       null, VarRef.of(rest, null));
-    const call   = Apply.of(VatMains.#fnOf(params, take, null), 'op ()',
+    const call   = Apply.of(VatMains.#fnOf(params, take), 'op ()',
       Literal.of(new FabricArray([])), null,
       VoidWrangler.of([VarRef.of(grant, null),
         Literal.of(new FabricRecord([]))]));
 
-    return VatMains.#fnOf([{ kind: 'opt', name: grant }], call, null);
+    return VatMains.#fnOf([{ kind: 'opt', name: grant }], call);
   }
 
   /**
@@ -287,9 +280,7 @@ export class VatMains {
    * method, `run`, takes the value the program runs against (if it runs
    * against one), and calls the body with the emit function and it, so
    * that each result is written as it is made; and which gives a new
-   * object of that class, the face. The class and the face are ordinary
-   * (they take the program's sequence numbers); the body's function and the
-   * emit function are system-made (see {@link #fnOf}).
+   * object of that class, the face.
    *
    * @param {FunctionNode} topLevel The program's body: a function of the
    *   emit function and, optionally, of the value it runs against.
@@ -306,22 +297,11 @@ export class VatMains {
       ? VatMains.#FACE_PARSED[hasItem ? 1 : 0]
       : VatMains.#faceParsedOf(n, hasItem);
 
-    return /** @type {Block} */ (FlanAst.rewritten(parsed, (node, walk) => {
-      if ((node.kind === 'varRef') && (node.name === n.mark)) {
-        // Where the program's body goes.
-        return VatMains.#fnOf(topLevel.params, topLevel.expr, topLevel.span);
-      } else if (node.kind === 'function') {
-        const fn = /** @type {FunctionNode} */ (node);
-
-        if ((fn.params.length === 1) && (fn.params[0].name === n.value)) {
-          // The emit function.
-          return VatMains.#fnOf(fn.params, /** @type {*} */ (walk(fn.expr)),
-            null, VatMains.#EMIT_IOTA_NAME);
-        }
-      }
-
-      return null;
-    }));
+    // The program's body goes where the template has the mark.
+    return /** @type {Block} */ (FlanAst.rewritten(parsed, (node) =>
+      (((node.kind === 'varRef') && (node.name === n.mark))
+        ? topLevel
+        : null)));
   }
 
   /**
@@ -363,22 +343,15 @@ export class VatMains {
   }
 
   /**
-   * Makes an anonymous function of the desugaring, not one the program
-   * wrote: system-made, so that each function it makes takes its `iota`
-   * from the vat's system-made sequence, and none of the program's sequence
-   * numbers.
+   * Makes an anonymous function of the desugaring, with no span (being none
+   * of the program's text).
    *
    * @param {ReadonlyArray<*>} params The parameters.
    * @param {FlanExpression} expr The expression a call evaluates.
-   * @param {FunctionNode['span']} span The span, or `null` for none.
-   * @param {?string} [iotaName] The name of the `iota`s the function makes:
-   *   `null` (the default) for none, or {@link #EMIT_IOTA_NAME} for the emit
-   *   function.
    * @returns {FunctionNode} The function.
    */
-  static #fnOf(params, expr, span, iotaName = null) {
-    return FunctionNode.asSystemMade(
-      FunctionNode.of(null, params, expr, span), iotaName);
+  static #fnOf(params, expr) {
+    return FunctionNode.of(null, params, expr, null);
   }
 
   /**

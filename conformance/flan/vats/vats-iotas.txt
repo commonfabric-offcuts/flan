@@ -1,11 +1,9 @@
 #
-# Within a vat, no two `iota`s have the same number. The functions a
-# top-level program's desugaring makes (the emit function,
-# `#ident("emit result")`, among them) are the vat's own: each one made has
-# an `iota` of its own, from numbers apart from the program's. Which number
-# such an `iota` has is not specified, only that it is negative and no
-# other `iota` of the vat has it. The face and its class take the program's
-# first numbers, before the `iota`s the program's own text makes.
+# Within a vat, no two `iota`s have the same number. What a top-level
+# program's desugaring makes (its init function, the emit function,
+# `#ident("emit result")`, the face, and the face's class) is the
+# program's: each takes the program's next number, as anything the program
+# makes does, before the `iota`s the program's own text makes.
 #
 
 # The emit function is the face's, the same in every run; the program's
@@ -13,7 +11,7 @@
 
 idsChild.flan:
 const e = #ident("emit result")
-[it, intrinsics.iota().sequence, e.iota.sequence < 0, e.iota.name]
+[it, intrinsics.iota().sequence, e.iota.sequence, e.iota.name ?? @unnamed]
 --
 
 ids.flan:
@@ -27,8 +25,8 @@ face.run(@a)
 --
 
 $ flan --eval "$(cat ids.flan)"
-[@a,4,true,"emit"]
-[@b,5,true,"emit"]
+[@a,9,4,@unnamed]
+[@b,10,4,@unnamed]
 @done
 --
 
@@ -41,12 +39,12 @@ values.fval:
 
 emit.flan:
 const e = #ident("emit result")
-[it, intrinsics.iota().sequence, e.iota.sequence < 0, e.iota.name]
+[it, intrinsics.iota().sequence, e.iota.sequence, e.iota.name ?? @unnamed]
 --
 
 $ fvi --write-format=compact "$(cat emit.flan)" < values.fval
-[1,4,true,"emit"]
-[2,5,true,"emit"]
+[1,9,4,@unnamed]
+[2,10,4,@unnamed]
 --
 
 #

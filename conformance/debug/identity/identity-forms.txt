@@ -5,28 +5,28 @@
 #
 
 $ fvi --no-read --write-format=debug:compact 'intrinsics.iota(); stdout; stdout.iota'
-#iota(4)
+#iota(9)
 #object(stdout)
 #iota(stdout)
 --
 
 $ fvi --no-read --write-format=debug 'intrinsics.iota(); stdout; stdout.iota'
-#iota(4)
+#iota(9)
 #object(stdout)
 #iota(stdout)
 --
 
 $ fvi --no-read --write-format=debug:compact \
   '[stdout, { a: intrinsics.iota(), b: [intrinsics.iota()] }, #T@1(intrinsics.iota()), #core.Thing(stdout)]'
-[#object(stdout),{a:#iota(4),b:[#iota(5)]},#T@1(#iota(6)),#core.Thing(#object(stdout))]
+[#object(stdout),{a:#iota(9),b:[#iota(10)]},#T@1(#iota(11)),#core.Thing(#object(stdout))]
 --
 
 $ fvi --no-read --write-format=debug '[stdout, { a: intrinsics.iota() }, #T@1(intrinsics.iota())]'
 [
   #object(stdout),
   {
-    a: #iota(4)
+    a: #iota(9)
   },
-  #T@1(#iota(5))
+  #T@1(#iota(10))
 ]
 --
