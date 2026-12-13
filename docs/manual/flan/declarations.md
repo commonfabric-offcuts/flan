@@ -316,9 +316,8 @@ are reported.
   or a catch name), the message names the kind of binding: `parameter`,
   `function`, `class`, `instance variable`, `static variable`, `member
   class`, `static member class`, `helper function`, or `static helper
-  function`. Located at the definition: a declaration's `const` or `let`
-  (a class's variable's too), a function's or class's first word, and a
-  parameter's or a catch name's name.
+  function`. Located at the definition (a parameter's at its function, a
+  catch name's at its `try`, and a class's variable's at its class).
 * ``Unused import `<name>`: use it, or remove it.`` -- An import which
   nothing reads. Located at the import.
 * ``Cannot mark `<name>` unused: it is used.`` -- A binding marked

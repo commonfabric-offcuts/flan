@@ -542,7 +542,7 @@ export class FlanParser {
 
     if (unused !== null) {
       throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf(unused),
-        locationOf(parser.bindingSpanOf(unused) ?? unused.span));
+        locationOf(unused.span));
     }
 
     return (path === null) ? root : FlanAst.withPath(root, path);

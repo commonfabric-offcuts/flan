@@ -35,14 +35,14 @@ exit 1
 $ flan --eval 'fn f(x, y) => x; => f(1, 2)'
 --
 stderr:
-program:1:9: Unused parameter `y`: use it, or mark it `unused`.
+program:1:1: Unused parameter `y`: use it, or mark it `unused`.
 --
 exit 1
 
 $ flan --eval 'try { 1 } catch (e) { 2 }; => 3'
 --
 stderr:
-program:1:18: Unused variable `e`: use it, or mark it `unused`.
+program:1:1: Unused variable `e`: use it, or mark it `unused`.
 --
 exit 1
 
@@ -63,14 +63,14 @@ exit 1
 $ flan --eval 'class C { const x; constructor() { x = 1 }; public m() => 1 }; => new C().m()'
 --
 stderr:
-program:1:11: Unused instance variable `x`: use it, or mark it `unused`.
+program:1:1: Unused instance variable `x`: use it, or mark it `unused`.
 --
 exit 1
 
 $ flan --eval 'class C { static const s = 1; public m() => 1 }; => new C().m()'
 --
 stderr:
-program:1:18: Unused static variable `s`: use it, or mark it `unused`.
+program:1:1: Unused static variable `s`: use it, or mark it `unused`.
 --
 exit 1
 
@@ -91,7 +91,7 @@ exit 1
 $ flan --eval 'class C { class Inner {}; public m() => 2 }; => new C().m()'
 --
 stderr:
-program:1:11: Unused member class `Inner`: use it, or mark it `unused`.
+program:1:1: Unused member class `Inner`: use it, or mark it `unused`.
 --
 exit 1
 
@@ -174,7 +174,7 @@ exit 1
 $ flan --eval 'fn f(unused x) => x; => f(1)'
 --
 stderr:
-program:1:13: Cannot mark `x` unused: it is used.
+program:1:1: Cannot mark `x` unused: it is used.
 --
 exit 1
 
