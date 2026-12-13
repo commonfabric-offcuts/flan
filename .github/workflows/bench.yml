@@ -1,0 +1,241 @@
+# Compares the speed of a change with that of its base: builds both in one
+# job, on one runner, and runs `scripts/dev-bench --baseline` over them, its
+# rounds alternating between the two trees so that the runner's variance
+# falls on both alike (see "Benchmarking" and "Continuous integration" in
+# `docs/development/building.md`). Never run on its own; only:
+#
+# * Started by hand (`workflow_dispatch`): for a pull request, by its number,
+#   its merge with its base against that base; or for a ref, that ref against
+#   a base ref (`main` by default).
+# * When a pull request into `main` is given the label `bench`: that pull
+#   request, as above.
+#
+# The comparison goes to the run's summary, and, for a pull request, to a
+# comment on it, which a job of its own posts, so that the job which builds
+# and runs the change's code holds no write permission.
+
+name: Bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: >-
+          A pull request's number: bench its merge with its base against the
+          base. Leave empty to bench a ref instead.
+        type: string
+        default: ''
+      ref:
+        description: >-
+          Without a pull request: the ref or SHA to bench (by default the
+          head of the branch the run is started on).
+        type: string
+        default: ''
+      base:
+        description: >-
+          Without a pull request: the ref or SHA to compare it with.
+        type: string
+        default: main
+      only:
+        description: >-
+          Which cases, as `scripts/dev-bench --only` takes them, several
+          separated by commas.
+        type: string
+        default: fvi-,lang-
+      rounds:
+        description: The number of rounds (`scripts/dev-bench --rounds`).
+        type: string
+        default: '3'
+  pull_request:
+    branches:
+      - main
+    types: [labeled]
+
+# One run at a time for a pull request; every other run is a group of its
+# own. None is cancelled: a run is asked for on purpose.
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.pr || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bench:
+    name: Bench
+    if: >-
+      github.event_name != 'pull_request'
+      || github.event.label.name == 'bench'
+    # The larger runner, which a pull request's heavy checks run on, where
+    # the repository variable names one.
+    runs-on: ${{ vars.FLAN_CI_PR_HEAVY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.what.outputs.pr }}
+    steps:
+      # What to bench: for a pull request, its merge commit (whose first
+      # parent is the base it merges into); otherwise the ref given.
+      - name: Choose the commits
+        id: what
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+          INPUT_PR: ${{ inputs.pr }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_BASE: ${{ inputs.base }}
+        run: |
+          pr="${EVENT_PR:-${INPUT_PR}}"
+          if [[ -n ${pr} ]]; then
+            if [[ ! ${pr} =~ ^[0-9]+$ ]]; then
+              echo "::error::Not a pull request number: '${pr}'"
+              exit 1
+            fi
+            # GitHub computes whether a pull request merges in the
+            # background, so its answer may take a moment.
+            mergeable='null'
+            for attempt in 1 2 3 4 5 6; do
+              mergeable="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}" \
+                --jq '.mergeable')"
+              if [[ ${mergeable} != 'null' ]]; then
+                break
+              fi
+              sleep "$(( attempt * 5 ))"
+            done
+            if [[ ${mergeable} != 'true' ]]; then
+              echo "::error::Pull request #${pr} has no merge commit to bench (mergeable: ${mergeable})."
+              exit 1
+            fi
+            {
+              echo "pr=${pr}"
+              echo "head=refs/pull/${pr}/merge"
+              echo "base="
+            } >> "${GITHUB_OUTPUT}"
+          else
+            {
+              echo "pr="
+              echo "head=${INPUT_REF:-${GITHUB_SHA}}"
+              echo "base=${INPUT_BASE:-main}"
+            } >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Check out the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.what.outputs.head }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Find the base
+        id: base
+        env:
+          BASE: ${{ steps.what.outputs.base }}
+        run: |
+          {
+            if [[ -z ${BASE} ]]; then
+              echo "ref=$(git rev-parse HEAD^1)"
+            else
+              echo "ref=${BASE}"
+            fi
+            echo "head=$(git rev-parse HEAD)"
+          } >> "${GITHUB_OUTPUT}"
+
+      # Inside the workspace, as a checkout must be, under a directory no
+      # script of the change's tree reads.
+      - name: Check out the base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.base.outputs.ref }}
+          path: .bench-base
+          persist-credentials: false
+
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js
+
+      - name: Build the change
+        run: scripts/dev-build --js
+
+      - name: Build the base
+        working-directory: .bench-base
+        run: |
+          scripts/dev-install-deps --js
+          scripts/dev-build --js
+
+      - name: Bench
+        env:
+          ONLY: ${{ inputs.only || 'fvi-,lang-' }}
+          ROUNDS: ${{ inputs.rounds || '3' }}
+          HEAD_SHA: ${{ steps.base.outputs.head }}
+          BASE_REF: ${{ steps.base.outputs.ref }}
+          PR: ${{ steps.what.outputs.pr }}
+        run: |
+          if [[ ! ${ROUNDS} =~ ^[0-9]+$ ]]; then
+            echo "::error::Not a number of rounds: '${ROUNDS}'"
+            exit 1
+          fi
+          args=(--baseline=.bench-base/out/flan-js "--rounds=${ROUNDS}")
+          IFS=',' read -r -a filters <<< "${ONLY}"
+          for f in "${filters[@]}"; do
+            f="${f## }"
+            f="${f%% }"
+            if [[ -n ${f} ]]; then
+              args+=("--only=${f}")
+            fi
+          done
+          scripts/dev-bench "${args[@]}" | tee "${RUNNER_TEMP}/bench.txt"
+          base_sha="$(git -C .bench-base rev-parse HEAD)"
+          {
+            echo '### Bench'
+            echo
+            if [[ -n ${PR} ]]; then
+              echo "Pull request #${PR}: its merge \`${HEAD_SHA:0:10}\` against its base \`${base_sha:0:10}\`."
+            else
+              echo "\`${HEAD_SHA:0:10}\` against \`${BASE_REF}\` (\`${base_sha:0:10}\`)."
+            fi
+            echo "Cases: \`${ONLY}\`; ${ROUNDS} rounds; runner: \`${RUNNER_NAME}\` (${RUNNER_ARCH})."
+            echo
+            echo '```text'
+            cat "${RUNNER_TEMP}/bench.txt"
+            echo '```'
+          } > "${RUNNER_TEMP}/bench.md"
+          cat "${RUNNER_TEMP}/bench.md" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Keep the report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bench-report
+          path: ${{ runner.temp }}/bench.md
+          retention-days: 30
+
+  # Posts the report on the pull request: the one job with write
+  # permission, which runs none of the change's code.
+  comment:
+    name: Comment
+    needs: bench
+    if: needs.bench.outputs.pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Fetch the report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bench-report
+
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.bench.outputs.pr }}
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body-file bench.md
