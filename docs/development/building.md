@@ -640,7 +640,8 @@ JavaScript: ESLint over the trees under `src/`, with the configuration in
 `src/eslint.config.mjs`, run from its install in `out/lint/` (made by
 `scripts/dev-install-deps`, from `scripts/lib/lint/package.json` and its
 lockfile); nothing lands in `src/`. Paths (relative to `src/`) narrow the run.
-It also checks that each `TODO` in the shell scripts under `scripts/` names
+A warning fails the lint as an error does, whatever the rule's level. It also
+checks that each `TODO` in the shell scripts under `scripts/` names
 its person, as ESLint does in the JavaScript (see "`TODO` comments" in the
 coding guidelines), and that the package diagram's source,
 `docs/development/packages.dot`, is what the package manifests make (see

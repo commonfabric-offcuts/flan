@@ -191,7 +191,9 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   the operand produces a value, and nothing at all where it produces `void`,
   as for an optional argument (with the same rules for the operand). So
   `[a, ?b, c]` has two elements or three, and `{ a: 1, b: ?x }` has the
-  key `b` only where `x` has a value. An omitted element leaves no hole (the
+  key `b` only where `x` has a value; `{ :?x }`, the shorthand, is
+  `{ x: ?x }` (see [record](../data-model/record.md#flan-syntax)). An
+  omitted element leaves no hole (the
   elements after it moving up), and an omitted entry removes nothing (an
   earlier entry or spread's property of the same key stays). A `?` marks no
   key, nor a spread (`{ ?a: 1 }` and `[...?x]` are syntax errors), and at
@@ -559,6 +561,12 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   form](#getter-calls-method-calls-bracket-forms-and-calls)
   with neither a start nor an end (`it[..]`, `it[..!]`). _separator_ is
   `..` or `..!`, as written. Located at the separator.
+* ``A record entry needs a `:`; write `:<name>` for `<name>: <name>`.``
+  -- A record literal's entry which is a name alone, an identifier which is
+  not a reserved word followed by a `,` or the `}` (`{ a }`, `{ x: 1, a }`),
+  a reserved form; the [shorthand
+  entry](../data-model/record.md#flan-syntax) for `a: a` is `:a`. Located at
+  the name.
 * ``Cannot use a spread in a bracket form; write it in a method call,
   `."op []"(...)`.`` -- A `...` at the start of a
   bracket form's key (`it[...k]`), where an

@@ -164,6 +164,7 @@ element        ::= expression | hole | spread | "?" operand
 hole           ::= "hole" | "hole" "*" expression
 indexed        ::= (int | part) ":" (expression | "hole" | "?" operand)
 property       ::= (recordKey | part) ":" (expression | "delete" | "?" operand)
+                 | ":" "?"? name
                  | spread
 pickle       ::= "#" (tag   | part) formPayload
 formPayload    ::= "(" expression ")" | array | record

@@ -140,14 +140,17 @@ describe('Block', () => {
     ${'{ 10: 1 }'}
     ${'{ (x): 1 }'}
     ${'{ ...x }'}
+    ${'{ :x }'}
+    ${'{ :?x }'}
     `('parses $text as a record, not a block', ({ text }) => {
       expect(FlanParser.parseExpression(text).kind).not.toBe('block');
     });
 
     test.each`
     text            | message
-    ${'{ a }'}      | ${'expected `:`'}
-    ${'{ a, b }'}   | ${'expected `:`'}
+    ${'{ a }'}      | ${'A record entry needs a `:`; write `:a` for `a: a`.'}
+    ${'{ a, b }'}   | ${'A record entry needs a `:`; write `:a` for `a: a`.'}
+    ${'{ a: 1, "b" }'} | ${'1:13: Unexpected token `}`; expected `:`.'}
     `('reads $text as a record, a syntax error', ({ text, message }) => {
       expect(() => FlanParser.parseExpression(text)).toThrow(message);
     });

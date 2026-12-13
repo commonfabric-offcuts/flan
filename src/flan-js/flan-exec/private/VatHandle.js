@@ -1,6 +1,5 @@
 import {
-  FlanError, FlanInternalError, FlanRuntimeError, FlanSyntaxError,
-  ProblemCatalog
+  FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricVats
@@ -8,7 +7,6 @@ import {
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
-import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -52,13 +50,6 @@ export class VatHandle {
    * calls, or `null` once called (or once ended).
    */
   #init;
-
-  /**
-   * @type {?BaseFabricValue} Its face, as a host which runs it directly
-   * has it (see {@link #initFromHost}): a top-level program's, whose `run`
-   * each of the host's runs calls; or `null` before then (or once ended).
-   */
-  #main = null;
 
   /**
    * @type {?FabricVats} The vat's own `vats`, which lists the vats it made
@@ -115,10 +106,6 @@ export class VatHandle {
     this.#side.handle = this;
     Object.seal(this);
   }
-
-  //
-  // Instance members
-  //
 
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
@@ -177,7 +164,7 @@ export class VatHandle {
    * @returns {*} What to throw.
    */
   errorForCaller(e, callerIotas) {
-    return this.#errorFor(e, callerIotas, false);
+    return this.#errorFor(e, callerIotas);
   }
 
   /**
@@ -269,7 +256,7 @@ export class VatHandle {
     this.#init = null;
 
     try {
-      return this.#invoke(init, args, keywords, callerIotas, true);
+      return this.#invoke(init, args, keywords, callerIotas);
     } catch (e) {
       // A vat whose initialization did not finish is in no state to run:
       // it ends, and the error reaches the caller.
@@ -279,71 +266,6 @@ export class VatHandle {
 
       throw e;
     }
-  }
-
-  /**
-   * Initializes the vat for a host which runs it directly, as a tool runs a
-   * user's program: as {@link #init}, except that the face (a top-level
-   * program's, whose `run` writes its results) is kept for {@link
-   * #runFromHost} rather than given, and an error the initialization
-   * raises reaches the host as it is (see {@link #runFromHost}).
-   *
-   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
-   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments, or `null` for none.
-   */
-  initFromHost(args, keywords) {
-    if (this.#ending !== null) {
-      throw this.#endedError(this.#callerIotas);
-    } else if (this.#init === null) {
-      throw FlanRuntimeError.ofProblem('VatAlreadyInitialized', {});
-    }
-
-    const init = this.#init;
-
-    this.#init = null;
-
-    try {
-      this.#main =
-        this.#invoke(init, args, keywords, this.#callerIotas, false, true);
-    } catch (e) {
-      if (this.#ending === null) {
-        this.#end({ name: 'VatInitFailed', facts: {} });
-      }
-
-      throw e;
-    }
-  }
-
-  /**
-   * Runs the vat for a host which runs it directly, as a tool runs a user's
-   * program: calls the method `run` of the face its initialization gave
-   * (see {@link #initFromHost}), a top-level program's, whose result is the
-   * host's,
-   * whatever it is (not checked as data, the host being no vat), and an
-   * error the vat's program raises reaches the host as it is (not made
-   * again in a vat), so the host reports it as it reports any of its own
-   * program's errors. A vat which ends ends as a call into it through a
-   * forwarder would end it ({@link #exitStatusElseNull} giving the status
-   * of an `exit`), and the error which ended it reaches the host as it is too,
-   * but for a failure of the engine, which reaches it as a runtime error of
-   * the problem `EngineFailure`, the problem the vat ended with.
-   *
-   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
-   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments, or `null` for none.
-   * @returns {?BaseFabricValue} The result, or `null` for `void`.
-   */
-  runFromHost(args, keywords) {
-    if (this.#ending !== null) {
-      throw this.#endedError(this.#callerIotas);
-    } else if (this.#main === null) {
-      throw FlanInternalError.unexpectedState(
-        'a vat run by its host before its initialization');
-    }
-
-    return this.#invoke(this.#main, args, keywords, this.#callerIotas, false,
-      true, VatHandle.#RUN_METHOD);
   }
 
   /**
@@ -365,28 +287,18 @@ export class VatHandle {
   }
 
   /**
-   * Calls a function of the vat's program, or a method of an object of it,
-   * the arguments crossing into the vat, and the result out of it if asked,
-   * as values cross between vats.
+   * Calls a function of the vat's program, the arguments crossing into the
+   * vat, and the result out of it, as values cross between vats.
    *
-   * @param {*} func The function, or the object whose method is called.
+   * @param {FabricFunction} func The function.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
    * @param {IotaFactory} callerIotas The factory of the calling vat's
    *   identities.
-   * @param {boolean} checkResult Whether the result crosses to the caller
-   *   (as values cross between vats; see `VatSides`).
-   * @param {boolean} [forHost] Whether the caller is a host running the vat
-   *   directly, to which an error reaches as it is (see {@link
-   *   #runFromHost}).
-   * @param {?string} [method] The name of the method of `func` to call, or
-   *   `null` (the default) to call `func` itself.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  #invoke(func, args, keywords, callerIotas, checkResult, forHost = false,
-      method = null) {
-    const main       = func;
+  #invoke(func, args, keywords, callerIotas) {
     const side       = this.#side;
     const callerSide = VatSides.of(callerIotas);
     const inArgs     = args.map((a) => VatSides.cross(a, callerSide, side));
@@ -409,24 +321,21 @@ export class VatHandle {
     let result;
 
     try {
-      result = (method === null)
-        ? main.call(inArgs, inKeywords)
-        : new MethodCaller(method).invoke(main, inArgs,
-          inKeywords ?? VatHandle.#NO_KEYWORDS);
+      result = func.call(inArgs, inKeywords);
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
-      throw this.#errorFor(e, callerIotas, forHost);
+      throw this.#errorFor(e, callerIotas);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
     }
 
-    return (checkResult && (result !== null))
-      ? VatSides.cross(result, side, callerSide)
-      : result;
+    return (result === null)
+      ? null
+      : VatSides.cross(result, side, callerSide);
   }
 
   /**
@@ -437,16 +346,12 @@ export class VatHandle {
    * @param {*} e The error.
    * @param {IotaFactory} callerIotas The factory of the calling vat's
    *   identities.
-   * @param {boolean} forHost Whether the caller is a host, to which the
-   *   error reaches as it is (an engine's failure as the problem
-   *   `EngineFailure`), the vat ending (or not) as for any caller.
    * @returns {*} What to throw.
    */
-  #errorFor(e, callerIotas, forHost) {
+  #errorFor(e, callerIotas) {
     const vat    = /** @type {Vat} */ (this.#vat);
-    const status  = vat.exitStatusOf(e);
-    let   ending  = null;
-    let   failure = null;
+    const status = vat.exitStatusOf(e);
+    let   ending = null;
 
     if ((status === null)
         && (FabricBreaker.escapeBreakerElseNull(e) !== null)) {
@@ -470,18 +375,12 @@ export class VatHandle {
         }
         : { ...(/** @type {FlanRuntimeError} */ (e).problem), stack };
     } else if (!(e instanceof FlanError)) {
-      failure = FlanRuntimeError.engineFailure(e);
-      ending  = failure.problem;
+      ending = FlanRuntimeError.engineFailure(e).problem;
     }
 
     if (ending !== null) {
       this.#end(/** @type {Ending} */ (ending));
-
-      // A host gets an engine's failure as the runtime error it is in the
-      // language, which it reports as it does any other.
-      return forHost ? (failure ?? e) : this.#endedError(callerIotas);
-    } else if (forHost) {
-      return e;
+      return this.#endedError(callerIotas);
     }
 
     // An error which ends the call: as an `Error` of this vat, then made
@@ -543,7 +442,6 @@ export class VatHandle {
     // Nothing of the vat's program is needed any more.
     this.#vat  = null;
     this.#init = null;
-    this.#main = null;
 
     const listeners = this.#endListeners;
 
@@ -576,16 +474,6 @@ export class VatHandle {
       .carrier;
   }
 
-
-  //
-  // Static members
-  //
-
-  /** @type {string} The method of a top-level program's face a host runs. */
-  static #RUN_METHOD = 'run';
-
-  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
-  static #NO_KEYWORDS = new Map();
 
   static {
     Object.freeze(this);
