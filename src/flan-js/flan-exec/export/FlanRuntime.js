@@ -2,11 +2,13 @@ import { FlanArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
 import { ErrorValues } from '#p/ErrorValues';
+import { MethodCaller } from '#p/MethodCaller';
 import { Translator } from '#p/Translator';
 import { ImportSources } from '#x/ImportSources';
 import { PreparedExpression } from '#x/PreparedExpression';
 import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
@@ -52,6 +54,30 @@ export class FlanRuntime {
   //
   // Static members
   //
+
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
+
+  /**
+   * Calls a method of a value, as a program's call of it does (`x.m(...)`):
+   * for a host which uses the language's objects as a program would, such
+   * as `fvi` reading its input with a data format's `read`. The arguments
+   * and the result are as the call's in a program; an error is the
+   * program's would be, before any of the program's handling (a runtime or
+   * syntax error, not an `Error`).
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @param {string} name The method's name.
+   * @param {ReadonlyArray<BaseFabricValue>} [args] The positional
+   *   arguments; none by default.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` (the default) for none.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
+   */
+  static callMethod(receiver, name, args = [], keywords = null) {
+    return new MethodCaller(name).invoke(
+      receiver, args, keywords ?? FlanRuntime.#NO_KEYWORDS);
+  }
 
   /**
    * Gets the problem of an error a host met outside any program's

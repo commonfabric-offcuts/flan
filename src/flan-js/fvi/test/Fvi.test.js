@@ -581,12 +581,12 @@ describe('--read-format=string', () => {
       .toStrictEqual({ status: 0, stdout: '"a\\nb"\n""\n', stderr: '' });
   });
 
-  test('reports invalid UTF-8 as a syntax error', () => {
+  test('reports invalid UTF-8 as a syntax error, after the strings before it', () => {
     const result = run(['--read-format=string', ...compact, '--read-from=in.txt'],
       { 'in.txt': new Uint8Array([0x61, 0x0a, 0xff]) });
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toBe('');
+    expect(result.stdout).toBe('"a"\n');
     expect(result.stderr).toMatch(/^in\.txt:2:1: /);
   });
 });

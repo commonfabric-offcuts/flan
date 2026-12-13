@@ -119,6 +119,14 @@ export class FabricInputStream extends FabricObject {
   #atStringStart = true;
 
   /**
+   * @type {boolean} Whether the last thing taken was a `-separated` newline
+   * string read's carriage return, given before the next byte was read, so
+   * that a newline after it, if the next read is such a read too, is the
+   * second byte of the same break, and is skipped.
+   */
+  #afterReturn = false;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The stream's `iota`.
@@ -403,6 +411,7 @@ export class FabricInputStream extends FabricObject {
 
     if (count !== 0) {
       this.#atStringStart = false;
+      this.#afterReturn   = false;
     }
   }
 
@@ -571,6 +580,18 @@ export class FabricInputStream extends FabricObject {
    * @returns {?FabricString} The string, or `null` if there is none left.
    */
   #readString(newline, terminated) {
+    if (this.#afterReturn) {
+      // The last string ended at a carriage return given before the byte
+      // after it was read: a newline here is the rest of that break.
+      this.#afterReturn = false;
+
+      if (newline && !terminated && this.#fill(1)
+          && (this.#buffer[this.#start] === 0x0a)) {
+        this.#consume(1);
+        this.#atStringStart = true;
+      }
+    }
+
     let at = this.#indexOfBreak(newline, 0);
 
     // Read until there is a break, or the input ends, looking at each byte
@@ -605,9 +626,14 @@ export class FabricInputStream extends FabricObject {
     }
 
     // A carriage return and a newline after it are one break, so we look at
-    // the byte after a carriage return.
-    const isPair = newline
-      && (this.#buffer[this.#start + at] === 0x0d)
+    // the byte after a carriage return. With a `-separated` split, whose
+    // strings do not include their breaks, a carriage return whose next
+    // byte has not been read yet ends the string at once, without waiting
+    // for that byte (as for interactive input), and the next such read
+    // skips a newline there.
+    const isReturn = newline && (this.#buffer[this.#start + at] === 0x0d);
+    const early    = isReturn && !terminated && (this.#available < (at + 2));
+    const isPair   = isReturn && !early
       && this.#fill(at + 2)
       && (this.#buffer[this.#start + at + 1] === 0x0a);
     const breakLength = isPair ? 2 : 1;
@@ -615,6 +641,7 @@ export class FabricInputStream extends FabricObject {
 
     this.#consume(at + breakLength);
     this.#atStringStart = !terminated;
+    this.#afterReturn   = early;
 
     return new FabricString(text);
   }
