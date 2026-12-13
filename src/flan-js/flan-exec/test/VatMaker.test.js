@@ -216,13 +216,18 @@ describe('VatMaker', () => {
     expect(cause.stack.length).toBe(0);
   });
 
-  test('gives a host an engine\'s failure as `EngineFailure`', () => {
+  test('gives a host which runs a top-level program as a controller would the vat\'s ending on an engine\'s failure', () => {
     const handle = VatMaker.STANDARD.make(FlanParser.parseTopLevelProgram(
       '(fn f(n) => f(n + 1))(0)'), new IotaFactory(), true);
+    const face   = /** @type {FabricForwarder} */
+      (handle.init([writingGrant()], null));
+    const error  = /** @type {*} */
+      (errorOf(() => face.forward('run', [], new Map())));
 
-    handle.initFromHost([writingGrant()], null);
-    expect(problemOf(() => handle.runFromHost([], null)))
-      .toBe('EngineFailure');
+    expect(face).toBeInstanceOf(FabricForwarder);
+    expect(error.value.problem.tag.string).toBe('core.problem.VatEnded@1');
+    expect(error.value.cause.problem.tag.string)
+      .toBe('core.problem.EngineFailure@1');
     expect(handle.endReasonElseNull()?.tag.string)
       .toBe('core.problem.EngineFailure@1');
   });

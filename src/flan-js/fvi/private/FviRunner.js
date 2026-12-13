@@ -2,8 +2,9 @@ import {
   CommandLinePrelude, Exit, HostGrants, SpanLocations
 } from '@this/cli-common';
 import {
-  FabricDataFormats, FabricOutputStream, FabricRecord, FlanError,
-  FlanRuntimeError, FlanSyntaxError, FlanParser, PrintFormat, Vat, VatMaker
+  FabricDataFormats, FabricError, FabricForwarder, FabricOutputStream,
+  FabricRecord, FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser,
+  PrintFormat, ProblemCatalog, Vat, VatMaker
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
@@ -36,6 +37,16 @@ import { Source } from '#p/Source';
  * written in (`format`), and the options they are written with (`print`):
  * its face's `run(it)` runs the program against a value read (or `run()`
  * against none), the program writing each result as it is made.
+ *
+ * The run's vat is the program's vat's controller, as a Flan program which
+ * made it with `vats.make` would be: it initializes the vat with
+ * `init(grant)`, which gives the face, as a forwarder, and calls the face's
+ * `run` through it, each value read crossing into the program's vat as
+ * values cross between vats. An error the program raises reaches the run
+ * as an `Error` of the run's vat, made again from the program's, and the
+ * program's vat's ending as the `VatEnded` error, whose cause is an `Error`
+ * of the problem it ended with; the run reports either from its problem
+ * and its stack's location.
  */
 export class FviRunner {
   /**
@@ -46,6 +57,9 @@ export class FviRunner {
 
   /** @type {Options} The options. */
   #options;
+
+  /** @type {FabricForwarder} The program's face, as the run's vat has it. */
+  #face;
 
   /** @type {VatHandle} The vat the program runs in. */
   #program;
@@ -63,12 +77,15 @@ export class FviRunner {
    *
    * @param {Options} options The options.
    * @param {VatHandle} program The vat the program runs in, initialized.
+   * @param {FabricForwarder} face The program's face, as the run's vat has
+   *   it.
    * @param {ResultsSink} results Where the results go, its output open.
    * @param {RunEnvironment} runEnv The environment of the run.
    */
-  constructor(options, program, results, runEnv) {
+  constructor(options, program, face, results, runEnv) {
     this.#io      = results.io;
     this.#options = options;
+    this.#face    = face;
     this.#program = program;
     this.#results = results;
     this.#runEnv  = runEnv;
@@ -148,18 +165,18 @@ export class FviRunner {
    *   or `null` if there is no source.
    */
   #writeResults(item, sourceName) {
-    const program = this.#program;
-
     try {
-      program.runFromHost((item === null) ? [] : [item], null);
+      this.#face.forward(FviRunner.#RUN_METHOD,
+        (item === null) ? [] : [item], FviRunner.#NO_KEYWORDS);
     } catch (e) {
-      const status = program.exitStatusElseNull()
+      const status = this.#program.exitStatusElseNull()
         ?? this.#runEnv.exitStatusOf(e);
 
       if (status !== null) {
         throw new Exit(status);
       } else if (e instanceof FlanError) {
-        this.#io.write(2, `${this.#formatRunError(e, sourceName)}\n`);
+        this.#io.write(2,
+          `${this.#formatRunError(FviRunner.#reportedOf(e), sourceName)}\n`);
         throw new Exit(1);
       }
       throw e;
@@ -200,6 +217,15 @@ export class FviRunner {
 
   /** @type {string} The name of the results stream's `iota`. */
   static #RESULTS_NAME = 'results';
+
+  /** @type {string} The method of the program's face which runs it. */
+  static #RUN_METHOD = 'run';
+
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
+
+  /** @type {string} The problem of a call of a vat which has ended. */
+  static #VAT_ENDED = 'VatEnded';
 
   /**
    * Makes the run a command line asks for, settling everything that comes
@@ -330,11 +356,11 @@ export class FviRunner {
     // the names the program uses free to the members of the grant, which
     // is every capability the run's vat holds, under the same names; and
     // it takes the results stream, the format, and the write options.
-    programVat.initFromHost(
+    const face = programVat.init(
       [FviRunner.#programGrantOf(grant, stream, record)], null);
 
-    return new FviRunner(options, programVat, results,
-      RunEnvironment.of(vat));
+    return new FviRunner(options, programVat,
+      /** @type {FabricForwarder} */ (face), results, RunEnvironment.of(vat));
   }
 
   /**
@@ -364,6 +390,26 @@ export class FviRunner {
       ['format', /** @type {*} */ (format)],
       ['print', print]
     ]);
+  }
+
+  /**
+   * Gets the error to report for one a call of the program's vat raised: for
+   * the `VatEnded` error, the carrier of its cause (an `Error` of the
+   * problem the vat ended with), and otherwise the error itself.
+   *
+   * @param {FlanError} error The error.
+   * @returns {FlanError} The error to report.
+   */
+  static #reportedOf(error) {
+    const value = (error instanceof FlanRuntimeError) ? error.value : null;
+
+    if (!(value instanceof FabricError) || (value.cause === null)) {
+      return error;
+    }
+
+    const name = ProblemCatalog.nameOfTag(value.problem.tag.string);
+
+    return (name === FviRunner.#VAT_ENDED) ? value.cause.carrier : error;
   }
 
   /**
