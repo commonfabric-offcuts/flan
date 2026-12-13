@@ -104,22 +104,6 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
-   * which accepts `void`: the code point at the given code-point index, as a
-   * string, or `void` if the index is out of range (negative included). The
-   * lookup of `op []`, with `void` in place of that error.
-   *
-   * @param {BaseFabricValue} key The index, an `int`.
-   * @returns {?FabricString} The code point, or `null` for `void`.
-   * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
-   */
-  ['_model_op ?[]'](key) {
-    const index = this._prot_getIndexElseNull(key, this.length);
-
-    return (index === null) ? null : this.#codePointAt(index);
-  }
-
-  /**
    * The method `forEach`: calls the given function once for each code
    * point, in order of index, with two arguments, the code-point index (an
    * `int`) and the code point (a one-code-point `string`, as `[index]` gives
@@ -389,13 +373,18 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets the code point at the given index, as a one-code-point string.
+   * The method `op []`, which a bracket form (`x[k]`) calls: the code point
+   * at the given code-point index, as a string, or `void` if the index is
+   * out of range (negative included).
    *
    * @param {BaseFabricValue} key The index, an `int`.
-   * @returns {FabricString} The code point.
+   * @returns {?FabricString} The code point, or `null` for `void`.
+   * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
    */
   ['_model_op []'](key) {
-    return this.#codePointAt(this._prot_indexFromKey(key, this.length));
+    const index = this._prot_getIndexElseNull(key, this.length);
+
+    return (index === null) ? null : this.#codePointAt(index);
   }
 
   /**

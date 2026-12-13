@@ -93,14 +93,11 @@ printed to `stdout` as the program's own <code>debugState.write(stdout,
 <i>value</i>)</code> would print it with no options (see
 [`debugState`](../runtime/debug-state.md)): an object of a [class the program
 defines](../flan/classes.md#output-forms) is printed with its instance
-variables (`#object(P) { x: 1 }`). It is the value of the one expression, or of the block's `=>` statement. A block with no
-`=>` statement, or whose result produces `void`, prints nothing, so `--eval 'a;
-b'` prints nothing where `--eval 'a; => b'` prints `b`'s value. Whether the
-program's value may be `void` is for the program to say: a result or expression
-marked with a `?` (<code>=> ?<i>operand</i></code>, or <code>--eval
-'?<i>operand</i>'</code>) is in a position which [accepts
-`void`](../flan/evaluation.md#producing-void), so that `--eval '?{ a: 1 }[@b]'`
-prints nothing where `--eval '{ a: 1 }[@b]'` is the error ``No such key: `b`.``
+variables (`#object(P) { x: 1 }`). It is the value of the one expression, or
+of the block's `=>` statement. A block with no `=>` statement, or whose result
+[produces `void`](../flan/evaluation.md#producing-void) (as one marked `=> ?`
+may), prints nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; =>
+b'` prints `b`'s value, and `--eval '{ a: 1 }[@b]'` prints nothing.
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
@@ -202,8 +199,8 @@ a host that gives none leaves it out (`Cannot open file.`). Runtime errors are
 located at the extent of the part of the program where they arose:
 
 ```console
-$ flan --eval '[1, 2][5]'
-program:1:1-9: Index 5 out of range (length 2).
+$ flan --eval '[1, 2][@x]'
+program:1:1-10: Index must be an `int`; got a value of type `symbol`.
 $ flan --eval 'it'
 program:1:1-2: Unbound variable: `it`.
 ```
@@ -261,8 +258,8 @@ span itself, as
 the path being the source's as the AST names it (or else the program's name):
 
 ```console
-$ printf '=> [1][5]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
-stdin@3+6: Index 5 out of range (length 1).
+$ printf '=> [1][@x]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
+stdin@3+7: Index must be an `int`; got a value of type `symbol`.
 ```
 
 ## Writing the AST

@@ -87,6 +87,25 @@ export class FlanInternalError extends FlanError {
   }
 
   /**
+   * A system Flan program (one of the implementation's own, in
+   * `src/flan-system/programs/`) which fails to load: it does not parse,
+   * does not declare `main`, or cannot be made into a vat (it names
+   * something it does not declare or import, or imports what is not
+   * there).
+   *
+   * @param {string} name The program's name.
+   * @param {string} problem What is wrong, as a sentence.
+   * @param {*} [cause] The error that was thrown, if any; `undefined` (the
+   *   default) for none.
+   * @returns {FlanInternalError} The error.
+   */
+  static systemFlanProgram(name, problem, cause = undefined) {
+    return new FlanInternalError(
+      `System Flan program \`${name}\`: ${problem}`,
+      (cause === undefined) ? undefined : { cause });
+  }
+
+  /**
    * A node of a parsed program whose kind is not one the code was written to
    * handle.
    *

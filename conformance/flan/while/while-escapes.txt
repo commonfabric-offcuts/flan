@@ -47,7 +47,7 @@ $ flan --eval 'fn f(n) { let i = 0; let s = 0; while (i < n) { i += 1; if ((i % 
 25
 --
 
-$ flan --eval 'fn f(x) { => while (true) { if (x) { break @value } else { break } } }; => [f(true), f(false) ?? @none]'
+$ flan --eval 'fn f(x) { => ?(while (true) { if (x) { break @value } else { break } }) }; => [f(true), f(false) ?? @none]'
 [
   @value,
   @none

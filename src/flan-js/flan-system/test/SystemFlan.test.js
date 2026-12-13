@@ -1,9 +1,12 @@
 import {
   FabricArray, FabricBoolean, FabricFunction, FabricInt, FabricRecord,
-  FabricString, FabricSymbol
+  FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
-import { FlanArgError, FlanInternalError } from '@this/error';
+import {
+  FlanArgError, FlanInternalError, FlanRuntimeError
+} from '@this/error';
 import { SystemFlan } from '@this/flan-system';
+import { FabricOutputStream } from '@this/std-core';
 
 describe('SystemFlan.NAMES', () => {
   test('lists the embedded modules, in order', () => {
@@ -167,6 +170,92 @@ describe('SystemFlan._testing_loadText()', () => {
   test('names the module in its message', () => {
     expect(() => SystemFlan._testing_loadText('bad', '=> 1\n'))
       .toThrow(/^System Flan module `bad`: /);
+  });
+});
+
+describe('SystemFlan.PROGRAM_NAMES', () => {
+  test('lists the embedded programs, in order', () => {
+    expect([...SystemFlan.PROGRAM_NAMES].sort())
+      .toStrictEqual([...SystemFlan.PROGRAM_NAMES]);
+  });
+});
+
+describe('SystemFlan.program(), .makeProgram(), and .runProgram()', () => {
+  test('reject a name which is not a program', () => {
+    for (const name of ['noSuch', 'toString', 'ttyPolicy']) {
+      expect(() => SystemFlan.program(name)).toThrow(FlanArgError);
+      expect(() => SystemFlan.makeProgram(name)).toThrow(FlanArgError);
+      expect(() => SystemFlan.runProgram(name, {})).toThrow(FlanArgError);
+    }
+  });
+
+  test('give each embedded program', () => {
+    for (const name of SystemFlan.PROGRAM_NAMES) {
+      expect(SystemFlan.program(name)).toBe(SystemFlan.program(name));
+      expect(SystemFlan.makeProgram(name).initialized).toBe(false);
+    }
+  });
+});
+
+describe('SystemFlan._testing_runProgramText()', () => {
+  /**
+   * A small system program: its face's `run()` gives a record of what it
+   * was granted, and writes a line to the stream it was granted, if any.
+   */
+  const text = [
+    'fn main(grant) {',
+    '  const options = grant[@options]',
+    '  class Face {',
+    '    public run() {',
+    '      if (grant[@out]?) { grant[@out].printStr("ran") }',
+    '      => { greeting: options[@greeting], next: options[@count] + 1 }',
+    '    }',
+    '  }',
+    '  => new Face()',
+    '}',
+    ''
+  ].join('\n');
+
+  test('runs a program with its grant, its `options` included', () => {
+    expect(SystemFlan._testing_runProgramText('ok', text,
+      { options: { greeting: 'hi', count: 2 } }))
+      .toStrictEqual({ greeting: 'hi', next: 3 });
+  });
+
+  test('grants it a capability as a vat is granted one', () => {
+    /** @type {Array<string>} */
+    const printed = [];
+    const out     = new FabricOutputStream(new IotaFactory().makeIota(),
+      Object.freeze({
+        printStr:   (/** @type {*} */ s) => { printed.push(`${s}`); },
+        printValue: () => null
+      }));
+
+    SystemFlan._testing_runProgramText('ok', text,
+      { options: { greeting: 'hi', count: 0 }, out });
+    expect(printed).toStrictEqual(['ran']);
+  });
+
+  test('gives an error of the program\'s run as it is', () => {
+    expect(() => SystemFlan._testing_runProgramText('ok', text,
+      { options: { greeting: 'hi', count: 'two' } }))
+      .toThrow(FlanRuntimeError);
+  });
+
+  test('rejects a program which does not declare `main`', () => {
+    expect(() => SystemFlan._testing_runProgramText('bad', '=> 1\n', {}))
+      .toThrow('System Flan program `bad`: It declares no `main`');
+  });
+
+  test('rejects a program which names what it is not granted', () => {
+    expect(() => SystemFlan._testing_runProgramText('bad',
+      'fn main(grant) => stdout\n', {}))
+      .toThrow('System Flan program `bad`: Unbound variable: `stdout`.');
+  });
+
+  test('rejects a program which does not parse', () => {
+    expect(() => SystemFlan._testing_runProgramText('bad', 'fn main(\n', {}))
+      .toThrow(FlanInternalError);
   });
 });
 

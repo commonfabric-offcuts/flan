@@ -219,26 +219,13 @@ than an array may be (see [limits](../limits.md)) is an error.
 ### Index operator `x[i]`
 
 ```
-."op []"(index :: Int) :: Any
+."op []"(index :: Int) :: Any | void
 ```
 
-What the bracket form `[index]` calls: the element at the given index. An
-index that is negative, at or beyond the length, or at a hole is an error, and
-so is a key that is not an `int`.
-
-### Optional index operator `x[i] ?? d`
-
-```
-."op ?[]"(index :: Int) :: Any | void
-```
-
-The element at the given index, as `[index]` gives it, or, where there is none
-(the index is negative, at or beyond the length, or at a hole),
-[`void`](../flan/evaluation.md#producing-void) rather than an error, so that
-`??` gives a default. A key that is not an `int` is still an error. A bracket
-form calls it in place of `op []` where it stands in a position which [accepts
-`void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`); it has no
-syntax of its own.
+What the bracket form `[index]` calls: the element at the given index, or,
+where there is none (the index is negative, at or beyond the length, or at a
+hole), it [produces `void`](../flan/evaluation.md#producing-void), so that `??` gives a default (`it[i] ?? d`). A key that is not
+an `int` is an error.
 
 ### Coercion operator `x as C`
 

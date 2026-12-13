@@ -97,7 +97,7 @@ describe('calls with optional arguments', () => {
     ${'f(v(), ?1)'}         | ${'@44+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'f(1, v(), ?1)'}      | ${'@47+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'f(?1, v())'}         | ${'@48+3: Cannot use an expression which produces `void` as a method argument.'}
-    ${'f(?{}[@a].type)'}    | ${'@45+6: No such key: `a`.'}
+    ${'f(?{}[@a].type)'}    | ${'@45+11: Cannot use an expression which produces `void` as the receiver of a getter call.'}
     ${'f(1, ?(1 + "a"))'}   | ${'@49+7: Cannot add values of different types: `int`, `string`.'}
   `('locates errors as before: $text', ({ text, message }) => {
     expect(messageOf(`${ERROR_PRELUDE}${text}`)).toBe(`program${message}`);

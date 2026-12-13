@@ -26,23 +26,16 @@ describe('FabricString', () => {
     expect(s['_model_get length']().value).toBe(BigInt(codePoints.length));
 
     for (let i = 0; i < codePoints.length; i++) {
-      expect(s['_model_op []'](FabricInt.from(i)).value).toBe(codePoints[i]);
+      expect(s['_model_op []'](FabricInt.from(i))?.value).toBe(codePoints[i]);
     }
 
-    expect(() => s['_model_op []'](FabricInt.from(codePoints.length)))
-      .toThrow(FlanRuntimeError);
-
-    // `op ?[]` gets the same, and `null` (for `void`) out of range.
-    for (let i = 0; i < codePoints.length; i++) {
-      expect(s['_model_op ?[]'](FabricInt.from(i))?.value).toBe(codePoints[i]);
-    }
-
-    expect(s['_model_op ?[]'](FabricInt.from(codePoints.length))).toBeNull();
-    expect(s['_model_op ?[]'](FabricInt.from(-1))).toBeNull();
+    // `null` (for `void`) out of range.
+    expect(s['_model_op []'](FabricInt.from(codePoints.length))).toBeNull();
+    expect(s['_model_op []'](FabricInt.from(-1))).toBeNull();
   });
 
-  test('`op ?[]` throws `op []`\'s error for a key that is not an `int`', () => {
-    expect(() => new FabricString('abc')['_model_op ?[]'](new FabricString('a')))
+  test('`op []` throws for a key that is not an `int`', () => {
+    expect(() => new FabricString('abc')['_model_op []'](new FabricString('a')))
       .toThrow(new FlanRuntimeError(
         'Index must be an `int`; got a value of type `string`.'));
   });
@@ -277,7 +270,7 @@ describe('FabricString `keys` and `forEach`', () => {
     s._model_forEach(recorder(calls));
 
     for (const [index, element] of calls) {
-      expect(s['_model_op []'](FabricInt.from(index)).value).toBe(element);
+      expect(s['_model_op []'](FabricInt.from(index))?.value).toBe(element);
     }
   });
 

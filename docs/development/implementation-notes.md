@@ -416,8 +416,8 @@ module, <code><i>name</i>.flan</code>: a Flan program as `flan` runs one, whose
 result is the record of its functions, and which names nothing from outside
 itself but what it imports, from the `core:` sources only (and is granted
 nothing, so has no capabilities). Its functions are pure functions of their
-arguments. The directory's `README.md` states the format. The first
-module is `ttyPolicy`, the tools' decisions about an output from the tty
+arguments. The directory's `README.md` states the format. Beside the
+modules are the system programs (below). The first module is `ttyPolicy`, the tools' decisions about an output from the tty
 options and the facts about it (whether it is treated as a terminal, its
 width, what `--incremental-writes=auto` comes to, the color depth, and the
 color mode), which `TtyOptions` in `@this/cli-common` calls. Asking the
@@ -482,6 +482,23 @@ In JS:
 * **Failures.** A module is the implementation's own code, so one which
   fails to load, or a function of one which fails, is a bug:
   `FlanInternalError.systemFlan()`.
+* **Programs.** The system programs, in `src/flan-system/programs/`, are
+  written into the built `@this/flan-system` as `generated/programs.js`
+  (the same generator, which takes a directory that is not there as one of
+  no programs). A program is no new kind: an ordinary program declaring
+  `main(grant)`, as `vats.make` takes one. `SystemFlan.program(name)`
+  parses it once per process and checks that it declares `main`
+  (`VatMains.declaresMain()`); `SystemFlan.makeProgram(name)` makes a vat
+  of it with `VatMaker`, for a host (`forHost`), as a tool makes its user's
+  program's; and `SystemFlan.runProgram(name, grant)` calls the vat's
+  `initFromHost([grant])` and then `runFromHost([])`, which calls the
+  face's `run()`. The grant holds the program's data, as `options`, and
+  the capabilities the host gives that program, and nothing reaches the
+  program otherwise. A program which fails to parse, does not declare
+  `main`, or cannot be made into a vat is a bug,
+  `FlanInternalError.systemFlanProgram()`; an error of its initialization
+  or its run reaches the host as it is, as a user's program's does, since
+  a program may run a user's program (as `fvi`'s is to).
 
 The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness

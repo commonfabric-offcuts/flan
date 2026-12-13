@@ -53,8 +53,8 @@ $ flan --eval '[null ?? 1, intrinsics.iota().name ?? intrinsics.iota().name ?? 3
 $ flan --eval '"a" ?? stdout.printStr("not printed\n")'
 "a"
 
-$ flan --eval 'intrinsics.iota().name ?? [1][5]'
-program:1:27-32: Index 5 out of range (length 1).
+$ flan --eval 'intrinsics.iota().name ?? [1][@x]'
+program:1:27-33: Index must be an `int`; got a value of type `symbol`.
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -328,8 +328,8 @@ program:1:10: Cannot chain comparison operators.
 $ flan --eval 'intrinsics.iota().name ?? 1 :==: 1'
 program:1:29: Cannot mix `??` with `:==:` without parentheses.
 
-$ flan --eval '1 :==: [1][5]'
-program:1:8-13: Index 5 out of range (length 1).
+$ flan --eval '1 :==: [1][@x]'
+program:1:8-14: Index must be an `int`; got a value of type `symbol`.
 ```
 
 An error from the function, or from the second operand, names the call by
@@ -916,8 +916,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
   marked with a prefix `?`: an
   [optional argument, element, or entry](./expressions.md#expressions), or a
-  [marked result or statement](./evaluation.md#producing-void) (`=> ?x`,
-  `return ?x`, `?x`), which is one operand, so that what the `?` applies to
+  [marked result or escape](./evaluation.md#producing-void) (`=> ?x`,
+  `return ?x`), which is one operand, so that what the `?` applies to
   is plain (`f(?a + 1)`, `=> ?a ?? b`). It is written `f(?(a + 1))`,
   `=> ?(a ?? b)`. Located at the operator.
 * ``Cannot use `<token>` after a `?` test without parentheses.`` -- A `.`,

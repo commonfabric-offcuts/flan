@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact 'const x = 3; [block k { => while (true) 
 # Breaking with a value, with `void`, and not breaking.
 #
 
-$ fvi --no-read --write-format=compact 'block k { break k 1; => 2 }; block k { break k; => 2 }; block k { => 3 }; block k {}'
+$ fvi --no-read --write-format=compact 'block k { break k 1; => 2 }; block k { break k; => ?2 }; block k { => 3 }; block k {}'
 1
 3
 --
@@ -89,7 +89,7 @@ $ fvi --no-read --write-format=compact 'import { Breaker } from core:base; block
 [true,@Breaker,true]
 --
 
-$ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@via); => @not }; block k { const b = breaker k; b.break(); => @not }; block k { #ident("break k").break(5) }'
+$ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@via); => @not }; block k { const b = breaker k; b.break(); => ?@not }; block k { #ident("break k").break(5) }'
 @via
 5
 --
@@ -177,7 +177,7 @@ $ fvi --no-read --write-format=compact 'block k { break k false ? 1 : 2 }'
 # part of the value.
 #
 
-$ fvi --no-read --write-format=compact '[(block k { break k; => 1 }) ?? @none, (block k { [(break k), 1] }) ?? @none]'
+$ fvi --no-read --write-format=compact '[(block k { break k; => ?1 }) ?? @none, (block k { [(break k), 1] }) ?? @none]'
 [@none,@none]
 --
 

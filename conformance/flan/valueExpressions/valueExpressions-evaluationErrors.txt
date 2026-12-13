@@ -10,7 +10,7 @@ value.fval:
 $ fvi '[it[@list][5]]' < value.fval
 --
 stderr:
-stdin: program:1:2-13: Index 5 out of range (length 2).
+stdin: program:1:2-13: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -24,7 +24,7 @@ exit 1
 $ fvi '[[1, 2][5]]' < value.fval
 --
 stderr:
-stdin: program:1:2-10: Index 5 out of range (length 2).
+stdin: program:1:2-10: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

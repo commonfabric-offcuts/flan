@@ -58,12 +58,9 @@ stdin: program:1:1-10: Record key must be a `symbol` or `string`; got a value of
 --
 exit 1
 
-$ fvi 'it[it[@k].type]' < value.fval
+$ fvi 'it[it[@k].type] ?? @none' < value.fval
+@none
 --
-stderr:
-stdin: program:1:1-15: No such key: `string`.
---
-exit 1
 
 $ fvi 'it[@items]."op []"(it[@k])' < value.fval
 --
@@ -81,42 +78,42 @@ exit 1
 $ fvi 'it[@items][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:12-24: Index 5 out of range (length 3).
+stdin: program:1:12-24: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
 $ fvi 'it[@items].hash(it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:17-29: Index 5 out of range (length 3).
+stdin: program:1:17-29: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[@items].hash(@fid1, (it[@items][5]))' < value.fval
 --
 stderr:
-stdin: program:1:25-37: Index 5 out of range (length 3).
+stdin: program:1:25-37: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[it[it[@k]][5]]' < value.fval
 --
 stderr:
-stdin: program:1:4-16: Index 5 out of range (length 3).
+stdin: program:1:4-16: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
 $ fvi 'it[[it[@items][5]][0]]' < value.fval
 --
 stderr:
-stdin: program:1:5-17: Index 5 out of range (length 3).
+stdin: program:1:5-17: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.hash(it[@nope].type)' < value.fval
 --
 stderr:
-stdin: program:1:9-17: No such key: `nope`.
+stdin: program:1:9-22: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -128,7 +125,7 @@ exit 1
 $ fvi 'it.hash([it[@items][5]])' < value.fval
 --
 stderr:
-stdin: program:1:10-22: Index 5 out of range (length 3).
+stdin: program:1:10-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -141,42 +138,42 @@ exit 1
 $ fvi 'it[@nope][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:1-9: No such key: `nope`.
+stdin: program:1:1-24: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 
 $ fvi 'it.f(it[@items][5], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:6-18: Index 5 out of range (length 3).
+stdin: program:1:6-18: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(it[@n], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:14-26: Index 6 out of range (length 3).
+stdin: program:1:14-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:6-18: Index 5 out of range (length 3).
+stdin: program:1:6-18: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[@n][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:8-20: Index 5 out of range (length 3).
+stdin: program:1:8-20: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
 $ fvi 'it.hash(@fid1, it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:16-28: Index 5 out of range (length 3).
+stdin: program:1:16-28: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -278,7 +275,7 @@ exit 1
 $ fvi 'it[@items]."op []"(...it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:23-35: Index 5 out of range (length 3).
+stdin: program:1:23-35: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -291,21 +288,21 @@ exit 1
 $ fvi 'it.f(...it[@items][5], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:9-21: Index 5 out of range (length 3).
+stdin: program:1:9-21: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(it[@items][5], ...it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:6-18: Index 5 out of range (length 3).
+stdin: program:1:6-18: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(1, ...[hole], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:20-32: Index 6 out of range (length 3).
+stdin: program:1:20-32: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

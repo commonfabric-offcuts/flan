@@ -173,7 +173,7 @@ $ fvi --no-read --write-format=compact 'const sum = fn s(n, ?acc) => (n == 0) ? 
 # from a closure.
 #
 
-$ fvi --no-read --write-format=compact '(fn (?a) => a)() ?? @nothing; (fn (?a) => a)(1); (fn (?a) => fn () => a)()() ?? @still'
+$ fvi --no-read --write-format=compact '(fn (?a) => ?a)() ?? @nothing; (fn (?a) => ?a)(1); (fn (?a) => fn () => ?a)()() ?? @still'
 @nothing
 1
 @still

@@ -44,7 +44,7 @@ The top level groups the areas by what their cases are mostly about:
   (`flan/declarations/`), blocks (`flan/blocks/`), `if` (`flan/if/`),
   named `break` (`flan/namedBreak/`), `while` (`flan/while/`), keyword
   arguments (`flan/keywords/`), messages (`flan/messages/`), the presence
-  test `x?` (`flan/isVoid/`), bracket forms where `void` is accepted
+  test `x?` (`flan/isVoid/`), bracket forms and the `void` they produce
   (`flan/voidBracket/`),
   the `flan` hash algorithm (`flan/hashFlan/`), and computed values
   (`flan/computedValues/`), and the syntax that is nearly FVAL1 but not FVAL1,
@@ -403,11 +403,12 @@ converter writes:
   * `{"array": n}` becomes `.type.string` expecting `"array"` and `.length`
     expecting `n`; `{"record": n}` becomes `.type.string` expecting
     `"record"` and `.size` expecting `n`; these are written compact.
-  * `{"holes": k}` at index `i` becomes a command for
-    <code>value<i>array</i>&#91;i&#93;</code> and one for
-    <code>value<i>array</i>&#91;i + k - 1&#93;</code>, each expecting the
-    reference implementation's error and exit 1, and the array gets `.size`
-    expecting its length minus its holes.
+  * `{"holes": k}` at index `i` becomes
+    <code>value<i>array</i>&#91;i&#93; ?? @hole</code> and
+    <code>value<i>array</i>&#91;i + k - 1&#93; ?? @hole</code>, each
+    expecting `@hole` (a bracket form gives `void` for a hole), written
+    compact, and the array gets `.size` expecting its length minus its
+    holes.
   * `{"pickle": "T"}` and `{"unknown": "T"}` both become `.type.string`
     expecting `"pickle"` and `.tag.string` expecting `"T"`, since a
     pickle of a `labs` type and an unknown tag are the same thing here.

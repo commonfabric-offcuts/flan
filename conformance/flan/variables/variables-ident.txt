@@ -65,13 +65,10 @@ $ fvi --write-format=debug:compact '#"T"(#ident("it")[@b]); #"T"[#ident("it")[@b
 #"T"{two:1}
 --
 
-$ fvi --write-format=compact 'it[@a][#ident("it")[@a][0]]; #ident("it")[#ident("it")[@b]]' < record.fval
+$ fvi --write-format=compact 'it[@a][#ident("it")[@a][0]]; #ident("it")[#ident("it")[@b]] ?? @none' < record.fval
 2
+@none
 --
-stderr:
-stdin: program:1:30-59: No such key: `two`.
---
-exit 1
 
 $ fvi --no-read 'stdout.printStr(#ident("stdout").iota.name)'
 stdout

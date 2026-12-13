@@ -120,7 +120,7 @@ describe('errors about a method argument', () => {
 
     expect(error.arg).toStrictEqual({ method: 'concat', index: 2 });
     expect(Object.isFrozen(error.arg)).toBe(true);
-    expect(FlanRuntimeError.noSuchKey('k').arg).toBe(null);
+    expect(FlanRuntimeError.divisionByZero().arg).toBe(null);
   });
 
   test('are located at the argument, inside any parentheses', () => {

@@ -47,6 +47,6 @@ a record literal records' own methods `with`, `without`, and `overlay`,
 which are methods of the value they are called on, not intrinsics.
 
 The other operators and the access forms parse to calls of the methods of
-the values they apply to (`op !`, `op []`, `op ?[]`, `op [..]`,
-`op [..!]`, `op ()`, <code>get <i>name</i></code>, and so on), which the data
+the values they apply to (`op !`, `op []`, `op [..]`, `op [..!]`,
+`op ()`, <code>get <i>name</i></code>, and so on), which the data
 model's types define.

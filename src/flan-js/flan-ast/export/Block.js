@@ -1,4 +1,4 @@
-import { FabricPickle } from '@this/data-model';
+import { FabricBoolean, FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -41,12 +41,17 @@ import { AstPayload } from '#p/AstPayload';
  * the name `break <name>` (which the forms `break <name> => ...` and `breaker
  * <name>` refer to); the node itself binds whatever name it holds.
  *
+ * A result written `=> ?<operand>` may produce `void` (`resultOpt`); any other
+ * must produce a value, and is a runtime error where the block would produce
+ * `void`, by its result or by its breaker given none.
+ *
  * As a value, it is the pickle
- * `core.flan.ast.Block@1 { breaker, vars, funcs, statements, result }`,
- * `breaker` and `result` only if there are such and `vars` and `funcs` only
- * if not empty (see the manual's page on Flan AST types); `breaker` is a
- * `symbol`, which the getter {@link #breaker} gives as a string. (A
- * program's imports are its `Program` node's, around its body.)
+ * `core.flan.ast.Block@1 { breaker, vars, funcs, statements, result,
+ * resultOpt }`, `breaker` and `result` only if there are such, `resultOpt`
+ * (`true`) only if so, and `vars` and `funcs` only if not empty (see the
+ * manual's page on Flan AST types); `breaker` is a `symbol`, which the
+ * getter {@link #breaker} gives as a string. (A program's imports are its
+ * `Program` node's, around its body.)
  */
 export class Block extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -69,6 +74,9 @@ export class Block extends FabricPickle {
   /** @type {?FlanExpression} The result, or `null` for none. */
   #result;
 
+  /** @type {boolean} Whether the result may produce `void`. */
+  #resultOpt;
+
   /**
    * Constructs an instance. Use {@link Block.of} (or `FlanParser`) rather
    * than calling this directly.
@@ -85,9 +93,13 @@ export class Block extends FabricPickle {
    * @param {ReadonlyArray<FlanFunction|Class>} [funcs] The functions, each
    *   with a name, and classes, in order, possibly none (the default). No
    *   name may be both a variable's and a function's, nor any one's twice.
+   * @param {boolean} [resultOpt] Whether the result may produce `void`, as
+   *   a result written `=> ?<operand>` may; `false` (the default) for a
+   *   result which must produce a value. Only a block with a result may
+   *   have it.
    */
   constructor(statements, result = null, span = null, breaker = null,
-      vars = [], funcs = []) {
+      vars = [], funcs = [], resultOpt = false) {
     if (!Array.isArray(statements)
         || !statements.every((s) => AstPayload.isStatement(s))) {
       throw FlanArgError.mustBe('statements', Block.#STATEMENTS);
@@ -102,6 +114,9 @@ export class Block extends FabricPickle {
       throw FlanArgError.mustBe('result', Block.#RESULT);
     } else if ((breaker !== null) && (typeof breaker !== 'string')) {
       throw FlanArgError.mustBe('breaker', 'string|null');
+    } else if ((typeof resultOpt !== 'boolean')
+        || (resultOpt && (result === null))) {
+      throw FlanArgError.mustBe('resultOpt', 'boolean, `false` with no result');
     }
 
     const declared = new Set();
@@ -144,12 +159,17 @@ export class Block extends FabricPickle {
       fields.push(['result', result]);
     }
 
+    if (resultOpt) {
+      fields.push(['resultOpt', FabricBoolean.TRUE]);
+    }
+
     super(Block.TAG, AstPayload.payload(fields, theSpan));
 
     this.#vars       = theVars;
     this.#funcs      = theFuncs;
     this.#statements = theStatements;
     this.#result     = result;
+    this.#resultOpt  = resultOpt;
     this.#span       = theSpan;
     this.#breaker    = breaker;
   }
@@ -182,6 +202,15 @@ export class Block extends FabricPickle {
   /** @returns {?FlanExpression} The result, or `null` for none. */
   get result() {
     return this.#result;
+  }
+
+  /**
+   * @returns {boolean} Whether the result may produce `void`, as a result
+   * written `=> ?<operand>` may. A result which may not is a runtime error
+   * where it produces `void` (where the block would produce none).
+   */
+  get resultOpt() {
+    return this.#resultOpt;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -261,11 +290,14 @@ export class Block extends FabricPickle {
    *   possibly none (the default).
    * @param {ReadonlyArray<FlanFunction|Class>} [funcs] The functions, each
    *   with a name, and classes, in order, possibly none (the default).
+   * @param {boolean} [resultOpt] Whether the result may produce `void`
+   *   (default `false`).
    * @returns {Block} The instance.
    */
   static of(statements, result = null, span = null, breaker = null,
-      vars = [], funcs = []) {
-    return new Block(statements, result, span, breaker, vars, funcs);
+      vars = [], funcs = [], resultOpt = false) {
+    return new Block(statements, result, span, breaker, vars, funcs,
+      resultOpt);
   }
 
   static {

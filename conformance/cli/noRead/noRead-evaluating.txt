@@ -88,10 +88,10 @@ exit 2
 #
 # A runtime error is reported with no source name.
 #
-$ fvi --no-read '1; [1][5]; 2'
+$ fvi --no-read '1; [1][@x]; 2'
 1
 --
 stderr:
-program:1:4-9: Index 5 out of range (length 1).
+program:1:4-10: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1

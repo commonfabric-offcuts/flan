@@ -18,12 +18,9 @@ $ fvi --write-format=compact 'it.type; it.size; it[@a]; it[@b]' \
 true
 --
 
-$ fvi 'it[@c]' < value-1.fval
+$ fvi 'it[@c] ?? @none' < value-1.fval
+@none
 --
-stderr:
-stdin: program:1:1-6: No such key: `c`.
---
-exit 1
 
 $ fvi it.length < value-1.fval
 --
@@ -136,12 +133,9 @@ $ fvi --write-format=compact \
 # shows.
 #
 
-$ fvi 'it["Tag"]' < value-4.fval
+$ fvi 'it["Tag"] ?? @none' < value-4.fval
+@none
 --
-stderr:
-stdin: program:1:1-9: No such key: `Tag`.
---
-exit 1
 
 #
 # The method `with`: this record's properties with the given pairs laid over
@@ -245,23 +239,22 @@ program:1:22-24: Argument 2 of `.overlay()` must be a value of type `record`; go
 exit 1
 
 #
-# `op ?[]`, the method a bracket form `x[k]` calls where `void` is accepted
-# (here: after a statement's `?`, before `??`, and under a presence test
-# `x?`): the lookup of `x[k]`,
-# producing `void` where the key isn't present (so that `??` gives a
-# default). A key of the wrong type is still `x[k]`'s error.
+# A bracket form `x[k]` (the method `op []`) produces `void` where the key
+# isn't present, so that `??` gives a default, and a presence test `x?` says
+# whether it is. A key of the wrong type is an error, and so is the `void`
+# anywhere a value is required.
 #
 
 record-get.flan:
-?{ a: 1 }[@a]
-?{ a: 1 }[@a]
-?{ a: 1 }[@b]
+{ a: 1 }[@a]
+{ a: 1 }[@a]
+{ a: 1 }[@b]
 { a: 1 }[@b] ?? @none
 { a: 1 }[@b] ?? @none
 {}[@a] ?? @none
 { a: 1 }[@a]?
 { a: 1 }[@b]?
-?{ a: { b: 2 } }[@a][@b]
+{ a: { b: 2 } }[@a][@b]
 --
 
 $ fvi --no-read --write-format=compact --load-from=record-get.flan
@@ -275,44 +268,30 @@ false
 2
 --
 
-$ fvi --no-read '?{ a: 1 }[1]'
+$ fvi --no-read '{ a: 1 }[1]'
 --
 stderr:
-program:1:2-12: Record key must be a `symbol` or `string`; got a value of type `int`.
+program:1:1-11: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
-$ fvi --no-read '{ a: 1 }."op ?[]"()'
+$ fvi --no-read '[{ a: 1 }[@b]]'
 --
 stderr:
-program:1:1-19: Method `."op ?[]"()` takes 1 argument; got 0.
+program:1:2-13: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '{ a: 1 }."op ?[]"(@a, @b)'
+$ fvi --no-read '{ a: 1 }[@b].size'
 --
 stderr:
-program:1:1-25: Method `."op ?[]"()` takes 1 argument; got 2.
+program:1:1-17: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
-$ fvi --no-read '[{ a: 1 }."op ?[]"(@b)]'
+$ flan --eval 'const v = { a: 1 }[@b]; => v'
 --
 stderr:
-program:1:2-22: Cannot use an expression which produces `void` as a method argument.
---
-exit 1
-
-$ fvi --no-read '{ a: 1 }."op ?[]"(@b).size'
---
-stderr:
-program:1:1-26: Cannot use an expression which produces `void` as the receiver of a getter call.
---
-exit 1
-
-$ flan --eval 'const v = { a: 1 }."op ?[]"(@b); => v'
---
-stderr:
-program:1:11-31: Cannot use an expression which produces `void` as the value of a `const`.
+program:1:11-22: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1

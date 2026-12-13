@@ -130,7 +130,7 @@ describe('FlanAst.fromValue()', () => {
 
     test('a top-level program, a `Program` of a `Function`', () => {
       const ast  = FlanParser.parseTopLevelProgram(
-        'import { Breaker } from core:base\nconst a = 1; a; ?a', 'p', 'it');
+        'import { Breaker } from core:base\nconst a = 1; a; a', 'p', 'it');
       const read = FlanAst.fromValue(Fval1Parser.parseOne(
         Fval1Stringifier.stringify(ast)));
 
@@ -283,6 +283,31 @@ describe('stated results which go nowhere', () => {
 
   test('reads an `if` whose value is used', () => {
     expect(FlanAst.expressionFromValue(ifWith(lit(1))).kind).toBe('if');
+  });
+});
+
+describe('a result which may produce `void`, as `resultOpt`', () => {
+  test('reads a block\'s and a function\'s, as `=> ?` parses them', () => {
+    for (const text of ['{ => ?x }', 'fn () => ?x', 'fn () { => x }']) {
+      const ast  = FlanParser.parseExpression(text);
+      const read = FlanAst.fromValue(
+        Fval1Parser.parseOne(Fval1Stringifier.stringify(ast)));
+
+      expect(read.equals(ast)).toBe(true);
+    }
+
+    const block = node('Block',
+      { statements: [], result: lit(1), resultOpt: true });
+
+    expect(/** @type {*} */ (FlanAst.fromValue(block)).resultOpt).toBe(true);
+    expect(/** @type {*} */ (FlanAst.fromValue(
+      node('Function', { params: [], expr: lit(1), resultOpt: true })))
+      .resultOpt).toBe(true);
+  });
+
+  test('rejects it on a block with no result', () => {
+    expect(errorOf(node('Block', { statements: [], resultOpt: true })))
+      .toMatch(/resultOpt/);
   });
 });
 

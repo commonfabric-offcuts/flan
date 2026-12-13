@@ -18,9 +18,8 @@
  *   at a path becomes an expression writing the accessed node as FVJ1 and
  *   expecting the fragment's text (method 2 of `value-probes.md`); a special
  *   form becomes type, length, size, tag, and hole checks, as the
- *   translation table in `conformance/README.md` lays out, written compact;
- *   a hole check is a command of its own, expecting the reference's error
- *   and exit 1. Last comes the re-encode
+ *   translation table in `conformance/README.md` lays out, written compact.
+ *   Last comes the re-encode
  *   step: a command writing the value as FVJ1 and expecting `canonical`
  *   where the entry has it and `text` otherwise.
  * * `<area>-rejects.txt`: for each `refused` entry, a `reject-<N>.fvj1`
@@ -350,9 +349,8 @@ function translatePath(path, pickleTags) {
 
 /**
  * Translates a `probes` entry into probe checks, each `{ expr, fvj1 }` (the
- * accessed node written as FVJ1 must be `fvj1`), `{ expr, value }` (written
- * compact, it must be the canonical form of the value text), or
- * `{ expr, error: true }` (evaluating it must fail).
+ * accessed node written as FVJ1 must be `fvj1`) or `{ expr, value }` (written
+ * compact, it must be the canonical form of the value text).
  *
  * @param {object} entry The fixture entry.
  * @param {Array<string>} notes Where to append per-probe notes.
@@ -436,11 +434,12 @@ function probeChecksOf(entry, notes) {
         const arrayExpr = expr.slice(0, expr.lastIndexOf('['));
         const last      = index + n - 1;
 
-        // We probe the run's ends as holes; the array's `.length` and `.size`
-        // checks fix its extent (a run may be a million long).
-        lines.push({ expr: `${arrayExpr}[${index}]`, error: true });
+        // We probe the run's ends as holes, which a bracket form gives as
+        // `void`; the array's `.length` and `.size` checks fix its extent (a
+        // run may be a million long).
+        lines.push({ expr: `${arrayExpr}[${index}] ?? @hole`, value: '@hole' });
         if (last !== index) {
-          lines.push({ expr: `${arrayExpr}[${last}]`, error: true });
+          lines.push({ expr: `${arrayExpr}[${last}] ?? @hole`, value: '@hole' });
         }
 
         holeTotals.set(arrayExpr, (holeTotals.get(arrayExpr) ?? 0) + n);
@@ -621,7 +620,7 @@ function probedCaseOf(fvi, entry, checks, reencoded) {
   writer.file('value.fvj1', value);
 
   // Consecutive checks written in the same format become one command with
-  // a top-level program; a failing check is a command of its own.
+  // a top-level program.
   for (let i = 0; i < checks.length; i++) {
     const check = checks[i];
 
@@ -632,20 +631,13 @@ function probedCaseOf(fvi, entry, checks, reencoded) {
           [...read, '--write-format=fvj1', exprListOf(run)], 'value.fvj1'),
         { stdout: run.map((c) => `${c.fvj1}\n`).join('') });
       i += run.length - 1;
-    } else if (check.value !== undefined) {
+    } else {
       const run = runOf(checks, i, (c) => c.value !== undefined);
       writer.command(
         CaseWriter.fviCommand(
           [...read, '--write-format=compact', exprListOf(run)], 'value.fvj1'),
         { stdout: run.map((c) => compactOf(fvi, c.value)).join('') });
       i += run.length - 1;
-    } else {
-      const result = runFvi(fvi, [...read, check.expr], value);
-      if (result.status !== 1) {
-        throw new Error(`${entry.name}: expected \`${check.expr}\` to fail; got status ${result.status}`);
-      }
-      writer.command(CaseWriter.fviCommand([...read, check.expr], 'value.fvj1'),
-        { stdout: '', stderr: result.stderr, status: 1 });
     }
   }
 

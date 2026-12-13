@@ -606,17 +606,17 @@ the expression and then its arguments, even if it begins with `--`. (Only
 arguments beginning with `--` are options, so a negative number such as
 `(-42).type` needs no `--`; it is there for shell users who expect it.)
 
-An expression that fails on a value (a missing key, an index out of range, a
-getter the value's type doesn't have) is an error for that value, and
-processing stops there: with a list, the results of the statements before it in the list
-are written, and nothing after. A program that does not parse, in any
+An expression that fails on a value (a key of the wrong type, a `void` where a
+value is required, a getter the value's type doesn't have) is an error for that
+value, and processing stops there: with a list, the results of the statements
+before it in the list are written, and nothing after. A program that does not parse, in any
 of its statements, is a usage error, found before any input is read.
 
 ```console
-$ fvi 'it[0]' <<<$'[1]\n[2]\n[]\n[4]'
-1
+$ fvi 'it[0] + 1' <<<$'[1]\n[2]\n[]\n[4]'
 2
-stdin: program:1:1-5: Index 0 out of range (length 0).
+3
+stdin: program:1:1-5: Cannot use an expression which produces `void` as a method argument.
 ```
 
 ### Loading the program from a file
@@ -659,11 +659,9 @@ output form, followed by a newline. The output is canonical: it does not depend
 on how the input was written, so `fvi` with no expression works as a
 pretty-printer or a normalizer. An expression which
 [produces `void`](../flan/evaluation.md#producing-void) has no result, and
-nothing is written for it: no line, in any form. An expression marked with a
-`?` (<code>?<i>operand</i></code>) is in a position which
-[accepts `void`](../flan/evaluation.md#producing-void), so `fvi '?it[@name]'`
-writes the `name` of each value which has one and nothing for the others,
-where `fvi 'it[@name]'` fails at the first value without one.
+nothing is written for it: no line, in any form. So `fvi 'it[@name]'` writes
+the `name` of each value which has one, and nothing for the others, a
+[bracket form](../flan/expressions.md) producing `void` for a missing key.
 
 The form is selected with
 <code>--write-format=<i>format</i>&#91;:<i>variants</i>&#93;</code>:

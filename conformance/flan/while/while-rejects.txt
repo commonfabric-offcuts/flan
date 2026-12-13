@@ -26,10 +26,10 @@ exit 1
 # An error in the block is not caught by the `while`.
 #
 
-$ fvi --no-read 'while (true) { [1][5] }'
+$ fvi --no-read 'while (true) { [1][@x] }'
 --
 stderr:
-program:1:16-21: Index 5 out of range (length 1).
+program:1:16-22: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

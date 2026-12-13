@@ -271,12 +271,12 @@ describe('--no-read', () => {
   });
 
   test('reports a runtime error with no source name', () => {
-    const result = run(['--no-read', '1; [1][5]; 2']);
+    const result = run(['--no-read', '1; [1][@x]; 2']);
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr).toBe(
-      'program:1:4-9: Index 5 out of range (length 1).\n');
+      'program:1:4-10: Index must be an `int`; got a value of type `symbol`.\n');
   });
 });
 
@@ -445,12 +445,12 @@ describe('writing output', () => {
         ]
       });
 
-    expect(runLogged(['--no-read', ...compact, '1; 2; [1][5]; 3']))
+    expect(runLogged(['--no-read', ...compact, '1; 2; [1][@x]; 3']))
       .toStrictEqual({
         status: 1,
         events: [
           '1: 1\n2\n',
-          '2: program:1:7-12: Index 5 out of range (length 1).\n'
+          '2: program:1:7-13: Index must be an `int`; got a value of type `symbol`.\n'
         ]
       });
   });

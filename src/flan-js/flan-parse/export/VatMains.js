@@ -99,6 +99,21 @@ export class VatMains {
     VatMains.#faceParsedOf(VatMains.#FACE_NAMES, hasItem)));
 
   /**
+   * Tells whether a program declares a function `main` at its top level,
+   * and so is initialized by calling it with the grant (see {@link
+   * #programOf}). A top-level program (as `fvi` runs one) declares none.
+   *
+   * @param {Program} program The program.
+   * @returns {boolean} Whether it declares `main`.
+   */
+  static declaresMain(program) {
+    const body = program.body;
+
+    return (body instanceof Block)
+      && VatMains.#declares(VatMains.#chainOf(body), VatMains.MAIN_NAME);
+  }
+
+  /**
    * Desugars a program into the form a vat is made from: one whose body
    * evaluates to the vat's init function.
    *
@@ -176,7 +191,7 @@ export class VatMains {
     const params =
       [{ kind: 'rest', name: args }, { kind: 'keywordRest', name: keywords }];
 
-    return FunctionNode.of(null, params, body, null);
+    return FunctionNode.of(null, params, body, null, null, true);
   }
 
   /**
@@ -337,7 +352,7 @@ export class VatMains {
         }
       }
       class ${n.face} {
-        public run(${item}) => ${n.body}(${n.emit}${hasItem ? ', ' : ''}${item})
+        public run(${item}) => ?${n.body}(${n.emit}${hasItem ? ', ' : ''}${item})
       }
       => new ${n.face}()`;
   }
@@ -351,7 +366,7 @@ export class VatMains {
    * @returns {FunctionNode} The function.
    */
   static #fnOf(params, expr) {
-    return FunctionNode.of(null, params, expr, null);
+    return FunctionNode.of(null, params, expr, null, null, true);
   }
 
   /**
@@ -415,7 +430,7 @@ export class VatMains {
    */
   static #withResult(block, result) {
     return Block.of([...block.statements], result, block.span, block.breaker,
-      [...block.vars], [...block.funcs]);
+      [...block.vars], [...block.funcs], true);
   }
 
   /**

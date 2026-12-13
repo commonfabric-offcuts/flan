@@ -27,6 +27,11 @@ which user code can rely on, specified by the manual (see "`sys:`" in
   against a description of its options
   ([`docs/manual/runtime/options.md`](../../docs/manual/runtime/options.md)).
 
+Beside the modules are the system **programs**, in `programs/`, each
+<code>programs/<i>name</i>.flan</code>: the implementation's own programs,
+which it runs in vats of their own (see [below](#programs)). There are none
+yet.
+
 ## The module format (interim)
 
 A module, internal or in `sys/`, is a Flan program as `flan` runs one (a
@@ -44,13 +49,40 @@ This format is a stepping stone: a module's form may change (an `export`
 syntax, say), and its functions are written so that only how they are
 loaded changes.
 
+## Programs
+
+A system program is an ordinary program, as `vats.make` takes one, which
+declares <code>fn main(<i>grant</i>)</code> (see "Initialization and the
+face" in
+[`docs/manual/runtime/vats.md`](../../docs/manual/runtime/vats.md#initialization-and-the-face)).
+The implementation makes a vat of it as `vats.make` makes one, initializes
+it with a grant, which gives the program's face, and calls the face's
+`run()`. The grant is a record of what the program may use, and the
+program uses only what the grant passes: it holds the program's data, as
+`options`, and whatever capabilities the implementation grants that
+program (streams, say). A program may import from the `core:` and `sys:`
+sources, as any program a vat runs may, and names nothing else from
+outside itself: it declares `main`, so a free name is an unbound variable.
+
+```scala
+fn main(grant) {
+  const options = grant[@options]
+
+  class Face {
+    public run() => options[@count] + 1
+  }
+
+  => new Face()
+}
+```
+
 ## How an implementation uses them
 
-An implementation ships every module here with each of its builds, and
-reads none of them from the file system as it runs. The JavaScript
-implementation embeds their text when it is built and loads a module the
-first time it is used (a `sys:` module, the first time each vat imports
-it); see "System Flan" in
+An implementation ships every module and program here with each of its
+builds, and reads none of them from the file system as it runs. The
+JavaScript implementation embeds their text when it is built, loads a
+module the first time it is used (a `sys:` module, the first time each vat
+imports it), and makes a program's vat each time it runs the program; see "System Flan" in
 [`docs/development/implementation-notes.md`](../../docs/development/implementation-notes.md#system-flan).
 
 The conformance suite runs the internal modules' functions directly,
