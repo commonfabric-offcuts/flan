@@ -52,6 +52,66 @@ $ flan --eval "$(cat missing.flan)"
 ]
 --
 
+# With `grantNames`, `make` checks the program's free names against the
+# names the grant will have: the first one not among them, in the order the
+# program first uses them, is an unbound variable now, located in the
+# program by the problem's `span`. The names are symbols or strings; a
+# program declaring `main` has no free names to check; and the check comes
+# before that of the program's imports.
+
+checked.flan:
+const text = "c + a\nb + d"
+const program = dataFormats.flanCode.parse(text, path: "kid")
+fn made(names) => try {
+  => vats.make(program, grantNames: names).type
+} catch (e) {
+  => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)]
+}
+dataFormats.fval1.write(stdout, made([@a, "b"]), layout: @compact)
+dataFormats.fval1.write(stdout, made([@a, @b, @c]), layout: @compact)
+dataFormats.fval1.write(stdout, made([@a, @b, @c, @d]), layout: @compact)
+dataFormats.fval1.write(stdout, made([]), layout: @compact)
+--
+
+$ flan --eval "$(cat checked.flan)"
+["Unbound variable: `c`.","kid:1:1"]
+["Unbound variable: `d`.","kid:2:5"]
+@object
+["Unbound variable: `c`.","kid:1:1"]
+--
+
+kinds.flan:
+const imports = dataFormats.flanCode.parse(
+  "import { nope } from core:base\n=> x")
+const main = dataFormats.flanCode.parse("fn main() => 1")
+fn messageOf(program) => try {
+  => vats.make(program, grantNames: []).type
+} catch (e) {
+  => errors.messageOf(e)
+}
+dataFormats.fval1.write(stdout, messageOf(imports), layout: @compact)
+dataFormats.fval1.write(stdout, messageOf(main), layout: @compact)
+--
+
+$ flan --eval "$(cat kinds.flan)"
+"Unbound variable: `x`."
+@object
+--
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grantNames: @a)'
+--
+stderr:
+program:1:1-58: Keyword argument `grantNames` must be a value of type `array`; got `symbol`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grantNames: [@a, 1])'
+--
+stderr:
+program:1:1-63: Keyword argument `grantNames` must be an array of names, each a `symbol` or a `string`; got an element of type `int`.
+--
+exit 1
+
 # A standard stream crosses as itself, inside data or not; a `fileSystem`
 # under another name is made again in the vat; and a function crosses as a
 # forwarder.

@@ -71,24 +71,38 @@ export class VatMaker {
    *   makes one of its user's program, in which case an error in
    *   preparing the program reaches it as it is, located in the program's
    *   text, which the host has.
+   * @param {?ReadonlyArray<string>} [grantNames] The names the grant the vat
+   *   is to be initialized with will have, to check the program's free
+   *   names against (see the manual's page on `vats`); or `null` (the
+   *   default) for no such check.
    * @returns {VatHandle} The vat's host side (see `FabricVat`).
    * @throws {FlanRuntimeError} Thrown if the program is not one, or has an
-   *   unbound variable or an import of what is not there; the last two say
-   *   where in the program by their problems' fact `span`, except that a
-   *   host gets an import's error as it is, located by its own span.
+   *   unbound variable (a free name of a program declaring `main`, or one
+   *   not among the `grantNames`) or an import of what is not there; the
+   *   last two say where in the program by their problems' fact `span`,
+   *   except that a host gets an import's error as it is, located by its
+   *   own span.
    */
-  make(program, iotaFactory, forHost = false) {
-    const desugared = VatMaker.#programOf(program);
+  make(program, iotaFactory, forHost = false, grantNames = null) {
+    const given     = VatMaker.#givenProgramOf(program);
+    const desugared = VatMaker.#programOf(given);
     const iotas     = new IotaFactory();
     const vat       = new Vat(this.#sources, iotas);
-    const unbound   = FreeVariables.occurrencesOf(desugared)[0];
+    const granted   = (grantNames === null) ? null : new Set(grantNames);
+    const unbound   = FreeVariables.occurrencesOf(desugared)[0]
+      ?? ((granted === null)
+        ? undefined
+        : FreeVariables.occurrencesOf(given)
+          .find((occurrence) => !granted.has(occurrence.name)));
 
     if (unbound !== undefined) {
       // Located in the made program's text by a fact, which the making vat
-      // may not have, rather than by the error's own span.
+      // may not have, rather than by the error's own span. A free name not
+      // among the grant's names is checked in the program as given, whose
+      // free names its desugaring binds to the grant's entries.
       throw FlanRuntimeError.unboundVariable(
         VarRef.referenceTextOf(unbound.name),
-        VatMaker.#spanIn(unbound, desugared));
+        VatMaker.#spanIn(unbound, given));
     }
 
     let prepared;
@@ -148,21 +162,42 @@ export class VatMaker {
   }
 
   /**
-   * Gets the program a vat is made from: the given one, as a `Program`,
-   * desugared (`VatMains`) so that its body evaluates to the init function.
+   * Gets the given program, as a `Program`.
    *
    * @param {BaseFabricValue} value The program, as a value.
-   * @returns {Program} The desugared program.
-   * @throws {FlanRuntimeError} Thrown if it is not a program, or not one a
-   *   vat can be made from.
+   * @returns {Program} The program.
+   * @throws {FlanRuntimeError} Thrown if it is not a program.
    */
-  static #programOf(value) {
-    try {
-      const program = (value instanceof Program)
-        ? value
-        : FlanAst.programFromValue(value);
+  static #givenProgramOf(value) {
+    return VatMaker.#asMakeArg(() => ((value instanceof Program)
+      ? value
+      : FlanAst.programFromValue(value)));
+  }
 
-      return VatMains.programOf(program);
+  /**
+   * Gets the program a vat is made from: the given one, desugared
+   * (`VatMains`) so that its body evaluates to the init function.
+   *
+   * @param {Program} program The program.
+   * @returns {Program} The desugared program.
+   * @throws {FlanRuntimeError} Thrown if it is not one a vat can be made
+   *   from.
+   */
+  static #programOf(program) {
+    return VatMaker.#asMakeArg(() => VatMains.programOf(program));
+  }
+
+  /**
+   * Calls a function, making an AST error it throws the error of `make`'s
+   * argument which is not a `Program`.
+   *
+   * @template T
+   * @param {() => T} func The function.
+   * @returns {T} What it gives.
+   */
+  static #asMakeArg(func) {
+    try {
+      return func();
     } catch (e) {
       if (e instanceof FlanAstError) {
         throw FlanRuntimeError.ofProblem('ArgNotWellFormed', {

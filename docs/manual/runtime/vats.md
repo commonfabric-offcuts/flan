@@ -114,14 +114,22 @@ face.run(5)
 
 Besides [an object's](./object.md#methods), `vats` has one:
 
-* `.make(program :: Pickle) :: Vat` -- Makes a vat of a program: its AST, a
+* `.make(program :: Pickle, grantNames: ?names :: [...(Symbol | String)])
+  :: Vat` -- Makes a vat of a program: its AST, a
   `Program` (as [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s
   `parse` or `read` gives one, or one from data, which is checked as text
-  is). It is granted nothing yet: that is its `init`'s. A program which is
-  not one, an unbound variable in a program which declares `main`, and an
+  is). It is granted nothing yet: that is its `init`'s. With `grantNames`,
+  the names the grant it will be initialized with is to have, a name the
+  program uses free which is not among them is an unbound variable now,
+  rather than a missing keyword argument at `init`: the first such name, in
+  the order the program first uses them. (A program which declares `main`
+  has no free names to check.) A program which is
+  not one, an unbound variable (in a program which declares `main`, or
+  one `grantNames` rules out), and an
   import of what is not there are runtime errors of the call, which the
-  caller can catch. The last two are located in the given program, not the
-  caller's, by the fact `span` of their problems (see
+  caller can catch, the unbound variable found first. The last two are
+  located in the given program, not the caller's, by the fact `span` of
+  their problems (see
   [`UnboundVariable`](../flan/errors.md#unboundvariable) and
   [`ImportNoName`](../flan/errors.md#importnoname) and its kin), a record
   as a stack frame's `span` is, which `core:errors`' `locationOf()` gives
@@ -133,6 +141,14 @@ $ flan --eval 'const text = "fn main() => 1\nfn f() => zork"
 [
   "Unbound variable: `zork`.",
   "text:2:11-14"
+]
+
+$ flan --eval 'const text = "it + rate\nit * tax"
+const program = dataFormats.flanCode.parse(text, form: @topLevel, item: @it)
+=> try { vats.make(program, grantNames: [@rate]) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] }'
+[
+  "Unbound variable: `tax`.",
+  "text:2:6-8"
 ]
 ```
 
