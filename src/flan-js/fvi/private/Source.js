@@ -89,6 +89,9 @@ export class Source {
   // Static members
   //
 
+  /** @type {string} The path which names stdin. */
+  static STDIN_PATH = '-';
+
   /**
    * Makes a source for a file or stdin.
    *
@@ -97,7 +100,8 @@ export class Source {
    * @returns {Source} The source.
    */
   static forPath(path, oneValue) {
-    return new Source((path === '-') ? 'stdin' : path, null, path, oneValue);
+    return new Source((path === Source.STDIN_PATH) ? 'stdin' : path, null,
+      path, oneValue);
   }
 
   /**

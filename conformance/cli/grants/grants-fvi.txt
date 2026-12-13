@@ -35,19 +35,21 @@ $ fvi --write-format=compact --read-from=values.fval '[it, stdin.readAll()]' < h
 --
 
 #
-# Reading values from stdin shares it with the program. Here `fvi` has
-# read the whole (short) input before the first value's run, and has not
-# yet closed it, so the program finds it at its end.
+# Reading values from stdin shares it with the program: `fvi` and the
+# program read the same stream, and what one of them reads, the other does
+# not. Which bytes each gets is unspecified. These two show the current
+# implementation, not a promise: `fvi` takes the bytes of each value it
+# reads, and leaves the rest, so the program finds the bytes after the
+# value read, and what it takes, `fvi` does not find.
 #
 
 $ fvi --write-format=compact '[it, stdin.readAll()]' < values.fval
-[1,#0x[]]
-[2,#0x[]]
+[1,#0x[20320a]]
 --
 
 $ fvi --write-format=compact --read-from=- '[it, stdin.readByte() ?? @end]' < values.fval
-[1,@end]
-[2,@end]
+[1,32]
+[2,10]
 --
 
 #
@@ -67,12 +69,16 @@ stdin: program:1:6-21: Cannot read from `stdin`: it is closed.
 --
 exit 1
 
-$ fvi --read-from=- --read-from=values.fval --write-format=compact '[it, stdin.readByte() ?? @end]' < values.fval
-[1,@end]
-[2,@end]
+three.fval:
+3
+--
+
+$ fvi --read-from=- --read-from=three.fval --write-format=compact 'it == 3 ? stdin.readByte() : it' < values.fval
+1
+2
 --
 stderr:
-values.fval: program:1:6-21: Cannot read from `stdin`: it is closed.
+three.fval: program:1:11-26: Cannot read from `stdin`: it is closed.
 --
 exit 1
 
