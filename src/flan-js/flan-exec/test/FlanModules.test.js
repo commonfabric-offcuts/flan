@@ -5,7 +5,7 @@ import {
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-import { CoreModules } from '#p/CoreModules';
+import { FlanModules } from '#p/FlanModules';
 
 /**
  * Parses a program as `flan` runs one, from a source named `test`.
@@ -93,17 +93,81 @@ describe('a vat\'s `core:` sources written in Flan', () => {
   });
 });
 
-describe('ImportSources and `sys:`', () => {
-  test('has no `sys:` source, in a vat or out of one', () => {
+describe('the `sys:` sources', () => {
+  test('are a vat of system Flan\'s, each module as the record of its exports', () => {
+    const vat    = new Vat(ImportSources.SYSTEM);
+    const record = /** @type {FabricRecord} */ (
+      vat.importSources.recordElseNull('sys:ttyPolicy'));
+
+    expect(record.getElseNull('decide')).toBeInstanceOf(FabricFunction);
+    expect(vat.importSources.recordElseNull('sys:ttyPolicy')).toBe(record);
+    expect(runIn(vat, 'import { decide } from sys:ttyPolicy\n=> decide'))
+      .toBe(record.getElseNull('decide'));
+    expect(new Vat(ImportSources.SYSTEM).importSources
+      .recordElseNull('sys:ttyPolicy')).not.toBe(record);
+  });
+
+  test.each`
+    what                       | source
+    ${'the naked scheme'}      | ${'sys:'}
+    ${'a module there is not'} | ${'sys:nope'}
+    ${'a `core:` module'}      | ${'sys:options'}
+    ${'an inherited name'}     | ${'sys:toString'}
+  `('of system Flan have no $what', ({ source }) => {
+    expect(new Vat(ImportSources.SYSTEM).importSources.recordElseNull(source))
+      .toBeNull();
+  });
+
+  test('are no other vat\'s, nor of any resolution outside a vat', () => {
     const vat = new Vat(ImportSources.CORE);
 
-    for (const source of ['sys:', 'sys:options', 'sys:ttyPolicy']) {
+    for (const source of ['sys:', 'sys:ttyPolicy', 'sys:fviOptions']) {
       expect(vat.importSources.recordElseNull(source)).toBeNull();
       expect(ImportSources.CORE.recordElseNull(source)).toBeNull();
+      expect(ImportSources.SYSTEM.recordElseNull(source)).toBeNull();
     }
 
-    expect(() => runIn(vat, 'import { parse } from sys:options\n=> parse'))
-      .toThrow('Cannot import from `sys:options`: no such source.');
+    expect(() => runIn(vat, 'import { decide } from sys:ttyPolicy\n=> 1'))
+      .toThrow('Cannot import from `sys:ttyPolicy`: no such source.');
+  });
+
+  test('`SYS_NAMES` lists them, in order', () => {
+    expect(ImportSources.SYS_NAMES).toContain('ttyPolicy');
+    expect(ImportSources.SYS_NAMES).not.toContain('options');
+    expect([...ImportSources.SYS_NAMES].sort())
+      .toStrictEqual([...ImportSources.SYS_NAMES]);
+  });
+});
+
+describe('ImportSources and `sys:`', () => {
+  test('`isSystem` tells a resolution of system Flan', () => {
+    expect(ImportSources.SYSTEM.isSystem).toBe(true);
+    expect(ImportSources.CORE.isSystem).toBe(false);
+    expect(ImportSources.SYSTEM.with('my:', new FabricRecord([])).isSystem)
+      .toBe(true);
+  });
+
+  test('`withSysModules()` takes a set of modules, or `null`, only of system Flan', () => {
+    const record = new FabricRecord([]);
+
+    /**
+     * Gets a source's record: only `sys:mine` has one.
+     *
+     * @param {string} path The source's path.
+     * @returns {?FabricRecord} The record, or `null`.
+     */
+    const recordElseNull = (path) => ((path === 'mine') ? record : null);
+    const modules = Object.freeze({ recordElseNull });
+    const sources = ImportSources.SYSTEM.withSysModules(modules);
+
+    expect(sources.recordElseNull('sys:mine')).toBe(record);
+    expect(sources.recordElseNull('sys:')).toBeNull();
+    expect(sources.withSysModules(null).recordElseNull('sys:mine'))
+      .toBeNull();
+    expect(() => ImportSources.CORE.withSysModules(modules))
+      .toThrow(FlanArgError);
+    expect(() => ImportSources.SYSTEM.withSysModules(/** @type {*} */ ({})))
+      .toThrow(FlanArgError);
   });
 
   test('rejects a `sys:` or `core:` source given', () => {
@@ -142,18 +206,30 @@ describe('ImportSources and `core:` modules', () => {
   });
 });
 
-describe('CoreModules', () => {
-  test('`NAMES` lists the embedded modules, in order', () => {
-    expect(CoreModules.NAMES).toContain('options');
-    expect([...CoreModules.NAMES].sort()).toStrictEqual([...CoreModules.NAMES]);
+describe('FlanModules', () => {
+  test('`namesOf()` lists the embedded modules of a scheme, in order', () => {
+    expect(FlanModules.namesOf('core')).toContain('options');
+    expect(FlanModules.namesOf('sys')).toContain('ttyPolicy');
+    expect([...FlanModules.namesOf('core')].sort())
+      .toStrictEqual([...FlanModules.namesOf('core')]);
   });
 
   test('a module\'s spans have its source as their path', () => {
-    expect(CoreModules.pathOf('options')).toBe('core:options');
+    expect(FlanModules.pathOf('core', 'options')).toBe('core:options');
+    expect(FlanModules.pathOf('sys', 'ttyPolicy')).toBe('sys:ttyPolicy');
   });
 
-  test('loads a module of functions', () => {
-    const module = CoreModules._testing_loadText('ok',
+  test('takes only a scheme it has', () => {
+    expect(() => new FlanModules('cap', freshEnvironment()))
+      .toThrow(FlanArgError);
+  });
+
+  test.each`
+    scheme
+    ${'core'}
+    ${'sys'}
+  `('loads a `$scheme:` module of functions', ({ scheme }) => {
+    const module = FlanModules._testing_loadText(scheme, 'ok',
       'import { modeOf } from core:tty\n'
       + 'fn twice(x) => x * 2\n=> { :modeOf, :twice }\n',
       freshEnvironment());
@@ -161,10 +237,18 @@ describe('CoreModules', () => {
     expect(module.getElseNull('twice')).toBeInstanceOf(FabricFunction);
   });
 
-  test('joins a module to its source\'s built-in members', () => {
+  test('allows the intrinsics, which every program has', () => {
+    const module = FlanModules._testing_loadText('sys', 'ok',
+      'fn add(a, b) => intrinsics."infix +"(a, b)\n=> { :add }\n',
+      freshEnvironment());
+
+    expect(module.getElseNull('add')).toBeInstanceOf(FabricFunction);
+  });
+
+  test('joins a `core:` module to its source\'s built-in members', () => {
     const builtIn = /** @type {FabricRecord} */ (
       ImportSources.CORE.recordElseNull('core:tty'));
-    const module  = CoreModules._testing_loadText('tty',
+    const module  = FlanModules._testing_loadText('core', 'tty',
       'import { modeOf } from core:tty\n'
       + 'fn mode(c) => modeOf(c)\n=> { :mode }\n',
       freshEnvironment());
@@ -177,7 +261,7 @@ describe('CoreModules', () => {
   test('reports a module which exports a built-in member\'s name', () => {
     const text = 'fn modeOf(c) => c\n=> { :modeOf }\n';
 
-    expect(() => CoreModules._testing_loadText('tty', text,
+    expect(() => FlanModules._testing_loadText('core', 'tty', text,
       freshEnvironment()))
       .toThrow('System Flan module `core:tty`: It exports `modeOf`, which '
         + 'its source has built in.');
@@ -187,17 +271,23 @@ describe('CoreModules', () => {
     what                            | text
     ${'text which does not parse'}  | ${'fn (\n'}
     ${'a name from outside'}        | ${'fn f() => stdout\n=> { :f }\n'}
+    ${'a global even unused'}       | ${'const c = core\n=> {}\n'}
     ${'a result not a record'}      | ${'=> 1\n'}
     ${'a record not of functions'}  | ${'=> { a: 1 }\n'}
     ${'no result'}                  | ${'const a = 1\n'}
     ${'a failure as it runs'}       | ${'const a = 1 / 0\n=> {}\n'}
     ${'an import from `cap:`'}      | ${'import { stdout } from cap:\n=> {}\n'}
-    ${'an import from `sys:`'}      | ${'import { parse } from sys:options\n=> {}\n'}
+    ${'an import of nothing there'} | ${'import { nope } from core:base\n=> {}\n'}
+    ${'an import from `sys:`'}      | ${'import { decide } from sys:ttyPolicy\n=> {}\n'}
     ${'an import of a Flan source'} | ${'import { parse } from core:options\n=> {}\n'}
   `('reports $what as a bug, naming the module', ({ text }) => {
-    expect(() => CoreModules._testing_loadText('bad', text, freshEnvironment()))
-      .toThrow(FlanInternalError);
-    expect(() => CoreModules._testing_loadText('bad', text, freshEnvironment()))
-      .toThrow(/^System Flan module `core:bad`: /);
+    for (const scheme of ['core', 'sys']) {
+      const load = () => FlanModules._testing_loadText(scheme, 'bad', text,
+        freshEnvironment());
+
+      expect(load).toThrow(FlanInternalError);
+      expect(load).toThrow(
+        new RegExp(`^System Flan module \`${scheme}:bad\`: `));
+    }
   });
 });

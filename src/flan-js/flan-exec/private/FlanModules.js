@@ -1,11 +1,12 @@
 import { FabricFunction, FabricRecord } from '@this/data-model';
-import { FlanInternalError } from '@this/error';
+import { FlanArgError, FlanInternalError } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { CoreSources } from '@this/std-builtins';
 import { FabricIntrinsics } from '@this/std-core';
 
 import { CORE_FLAN_SOURCES } from '#generated/core-sources';
+import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
 import { FlanRuntime } from '#x/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
 
@@ -16,14 +17,21 @@ import { ImportSources } from '#x/ImportSources';
  */
 
 /**
- * The `core:` sources written in Flan, as one vat has them: the system
- * Flan modules of `src/flan-system/core/` (whose text the build embeds in
- * this package), each of which gives the source <code>core:<i>name</i></code>
- * the members it exports, its result being the record of them. A source
- * may be a module alone (`core:options`), or both a module and a built-in
- * record (`@this/std-builtins`' `CoreSources`), whose members are then the
- * built-in record's and the module's together; and the naked `core:` holds
- * each such source by name, as it holds the built-in ones.
+ * The sources of one scheme which are written in Flan, as one vat has
+ * them: the system Flan modules (whose text the build embeds in this
+ * package), each of which gives the source
+ * <code><i>scheme</i>:<i>name</i></code> the members it exports, its result
+ * being the record of them. There are two schemes:
+ *
+ * * `core:`, the modules of `src/flan-system/core/`, which every vat has:
+ *   public APIs. A source may be a module alone (`core:options`), or both a
+ *   module and a built-in record (`@this/std-builtins`' `CoreSources`),
+ *   whose members are then the built-in record's and the module's
+ *   together; and the naked `core:` holds each such source by name, as it
+ *   holds the built-in ones.
+ * * `sys:`, the internal modules of `src/flan-system/`, which only a vat of
+ *   system Flan has (see `ImportSources.SYSTEM`): the implementation's own
+ *   code, which no user program imports. There is no naked `sys:`.
  *
  * A module's text is parsed, checked, and prepared once per process, the
  * first time any vat asks for it: checked to name nothing but what it
@@ -38,7 +46,10 @@ import { ImportSources } from '#x/ImportSources';
  * the implementation's own code, so one which fails to load (or which
  * exports a name its source has built in) is a bug: a `FlanInternalError`.
  */
-export class CoreModules {
+export class FlanModules {
+  /** @type {string} The scheme: `core` or `sys`. */
+  #scheme;
+
   /** @type {Environment} The environment the modules are evaluated in. */
   #environment;
 
@@ -51,10 +62,17 @@ export class CoreModules {
   /**
    * Constructs an instance.
    *
+   * @param {string} scheme The scheme: `core` or `sys`.
    * @param {Environment} environment The environment the modules are
    *   evaluated in: the vat's global environment.
    */
-  constructor(environment) {
+  constructor(scheme, environment) {
+    if (!Object.hasOwn(FlanModules.#SOURCES, scheme)) {
+      throw FlanArgError.mustBeOneOf('scheme',
+        Object.keys(FlanModules.#SOURCES));
+    }
+
+    this.#scheme      = scheme;
     this.#environment = environment;
     Object.freeze(this);
   }
@@ -64,32 +82,35 @@ export class CoreModules {
   //
 
   /**
-   * Gets the record of a `core:` source which has a module, or the naked
-   * scheme's, making it if this is the first time: the module's members,
-   * with those of the source's built-in record, if it has one; or, for the
-   * naked scheme, the built-in one's, with each source which has a module
-   * as this gives it. Evaluates the modules it needs, the first time.
+   * Gets the record of a source which has a module, or the naked `core:`'s,
+   * making it if this is the first time: the module's members, with those
+   * of the source's built-in record, if it has one; or, for the naked
+   * `core:`, the built-in one's, with each source which has a module as
+   * this gives it. Evaluates the modules it needs, the first time.
    *
    * @param {string} path The source's path, or `''` for the naked scheme.
-   * @param {FabricRecord|null} builtIn The source's built-in record, or
-   *   `null` if it has none.
+   * @param {?FabricRecord} builtIn The source's built-in record, or `null`
+   *   if it has none.
    * @returns {?FabricRecord} The record, or `null` if the source has no
    *   module (and so is the built-in record alone, if any), and is not the
-   *   naked scheme.
+   *   naked `core:`.
    * @throws {FlanInternalError} Thrown if a module fails to load.
    */
   recordElseNull(path, builtIn) {
-    if ((path !== '') && !Object.hasOwn(CORE_FLAN_SOURCES, path)) {
+    const scheme = this.#scheme;
+    const naked  = (path === '') && (builtIn !== null);
+
+    if (!(naked || FlanModules.#has(scheme, path))) {
       return null;
     }
 
     let result = this.#records.get(path);
 
     if (result === undefined) {
-      result = (path === '')
-        ? this.#nakedRecord(/** @type {FabricRecord} */ (builtIn))
-        : CoreModules.#merged(path, builtIn,
-          CoreModules.#evaluate(path, this.#environment));
+      result = naked
+        ? this.#nakedRecord(builtIn)
+        : FlanModules.#merged(scheme, path, builtIn,
+          FlanModules.#evaluate(scheme, path, this.#environment));
       this.#records.set(path, result);
     }
 
@@ -104,9 +125,10 @@ export class CoreModules {
    * @returns {FabricRecord} The record.
    */
   #nakedRecord(builtIn) {
-    const sources = CoreModules.NAMES.map((name) => [name,
+    const scheme  = this.#scheme;
+    const sources = FlanModules.namesOf(scheme).map((name) => [name,
       /** @type {FabricRecord} */ (this.recordElseNull(name,
-        CoreSources.recordElseNull(name, FabricIntrinsics.STANDARD)))]);
+        FlanModules.#builtInOf(scheme, name)))]);
 
     // The later of two entries of a key wins.
     return new FabricRecord([...builtIn.entries(), ...sources]);
@@ -117,26 +139,40 @@ export class CoreModules {
   //
 
   /**
+   * @type {{ [scheme: string]: { readonly [name: string]: string } }} The
+   * modules' texts, by scheme, and by name.
+   */
+  static #SOURCES = Object.freeze({
+    core: CORE_FLAN_SOURCES,
+    sys:  SYS_FLAN_SOURCES
+  });
+
+  /**
    * @type {Map<string, PreparedExpression>} The modules prepared so far,
-   * by name.
+   * by source (`<scheme>:<name>`).
    */
   static #prepared = new Map();
 
   /**
-   * @returns {ReadonlyArray<string>} The names of the modules, in order.
+   * Gets the names of a scheme's modules.
+   *
+   * @param {string} scheme The scheme: `core` or `sys`.
+   * @returns {ReadonlyArray<string>} The names, in order.
    */
-  static get NAMES() {
-    return Object.freeze(Object.keys(CORE_FLAN_SOURCES).sort());
+  static namesOf(scheme) {
+    return Object.freeze(Object.keys(FlanModules.#SOURCES[scheme]).sort());
   }
 
   /**
-   * Gets the path a module's spans have: its source, `core:<name>`.
+   * Gets the path a module's spans have: its source,
+   * `<scheme>:<name>`.
    *
+   * @param {string} scheme The scheme.
    * @param {string} name The module's name.
    * @returns {string} The path.
    */
-  static pathOf(name) {
-    return `${CoreSources.SCHEME}:${name}`;
+  static pathOf(scheme, name) {
+    return `${scheme}:${name}`;
   }
 
   /**
@@ -144,6 +180,7 @@ export class CoreModules {
    * keeping it: for a unit test of the loading, which cannot change the
    * embedded modules.
    *
+   * @param {string} scheme The scheme.
    * @param {string} name The module's name, for its spans and messages, and
    *   the source whose built-in record it joins, if there is one.
    * @param {string} text The module's text.
@@ -152,54 +189,71 @@ export class CoreModules {
    *   its built-in record's, if any.
    * @throws {FlanInternalError} Thrown if the module fails to load.
    */
-  static _testing_loadText(name, text, environment) {
-    return CoreModules.#merged(name,
-      CoreSources.recordElseNull(name, FabricIntrinsics.STANDARD),
-      CoreModules.#evaluateIn(name, CoreModules.#prepare(name, text),
-        environment));
+  static _testing_loadText(scheme, name, text, environment) {
+    return FlanModules.#merged(scheme, name,
+      FlanModules.#builtInOf(scheme, name),
+      FlanModules.#evaluateIn(scheme, name,
+        FlanModules.#prepare(scheme, name, text), environment));
+  }
+
+  /**
+   * Gets a source's built-in record, if it has one.
+   *
+   * @param {string} scheme The scheme.
+   * @param {string} name The source's path.
+   * @returns {?FabricRecord} The record, or `null` if there is none.
+   */
+  static #builtInOf(scheme, name) {
+    return (scheme === CoreSources.SCHEME)
+      ? CoreSources.recordElseNull(name, FabricIntrinsics.STANDARD)
+      : null;
   }
 
   /**
    * Evaluates a module, preparing it if no vat has yet.
    *
+   * @param {string} scheme The scheme.
    * @param {string} name The module's name.
    * @param {Environment} environment The environment to evaluate it in.
    * @returns {FabricRecord} The module's record.
    * @throws {FlanInternalError} Thrown if the module fails to load.
    */
-  static #evaluate(name, environment) {
-    let prepared = CoreModules.#prepared.get(name);
+  static #evaluate(scheme, name, environment) {
+    const source   = FlanModules.pathOf(scheme, name);
+    let   prepared = FlanModules.#prepared.get(source);
 
     if (prepared === undefined) {
-      prepared = CoreModules.#prepare(name, CORE_FLAN_SOURCES[name]);
-      CoreModules.#prepared.set(name, prepared);
+      prepared = FlanModules.#prepare(scheme, name,
+        FlanModules.#SOURCES[scheme][name]);
+      FlanModules.#prepared.set(source, prepared);
     }
 
-    return CoreModules.#evaluateIn(name, prepared, environment);
+    return FlanModules.#evaluateIn(scheme, name, prepared, environment);
   }
 
   /**
    * Evaluates a prepared module, and checks that its result is a record of
    * functions.
    *
+   * @param {string} scheme The scheme.
    * @param {string} name The module's name.
    * @param {PreparedExpression} prepared The module, prepared.
    * @param {Environment} environment The environment to evaluate it in.
    * @returns {FabricRecord} The module's record.
    * @throws {FlanInternalError} Thrown if the module fails to load.
    */
-  static #evaluateIn(name, prepared, environment) {
+  static #evaluateIn(scheme, name, prepared, environment) {
     let result;
 
     try {
       result = prepared.evaluate(environment);
     } catch (e) {
-      throw CoreModules.#failure(name, e);
+      throw FlanModules.#failure(scheme, name, e);
     }
 
     if (!((result instanceof FabricRecord)
         && [...result.values()].every((v) => (v instanceof FabricFunction)))) {
-      throw FlanInternalError.systemFlan(CoreModules.pathOf(name),
+      throw FlanInternalError.systemFlan(FlanModules.pathOf(scheme, name),
         'Its result is not a record of functions.');
     }
 
@@ -209,37 +263,50 @@ export class CoreModules {
   /**
    * Makes the error of a module which fails to load.
    *
+   * @param {string} scheme The scheme.
    * @param {string} name The module's name.
    * @param {*} thrown What its loading threw.
    * @returns {FlanInternalError} The error.
    */
-  static #failure(name, thrown) {
+  static #failure(scheme, name, thrown) {
     const message = (thrown instanceof Error) ? thrown.message : String(thrown);
 
-    return FlanInternalError.systemFlan(CoreModules.pathOf(name), message,
-      thrown);
+    return FlanInternalError.systemFlan(FlanModules.pathOf(scheme, name),
+      message, thrown);
+  }
+
+  /**
+   * Tells whether a scheme has a module of a name.
+   *
+   * @param {string} scheme The scheme.
+   * @param {string} name The name.
+   * @returns {boolean} `true` iff it does.
+   */
+  static #has(scheme, name) {
+    return Object.hasOwn(FlanModules.#SOURCES[scheme], name);
   }
 
   /**
    * Gets a source's record from its module's, and its built-in record, if
    * it has one: the two together, which must name no member twice.
    *
+   * @param {string} scheme The scheme.
    * @param {string} name The module's name.
-   * @param {FabricRecord|null} builtIn The source's built-in record, or
-   *   `null` for none.
+   * @param {?FabricRecord} builtIn The source's built-in record, or `null`
+   *   for none.
    * @param {FabricRecord} module The module's record.
    * @returns {FabricRecord} The source's record.
    * @throws {FlanInternalError} Thrown if the module exports a name the
    *   built-in record has.
    */
-  static #merged(name, builtIn, module) {
+  static #merged(scheme, name, builtIn, module) {
     if (builtIn === null) {
       return module;
     }
 
     for (const key of module.keys()) {
       if (builtIn.getElseNull(key) !== null) {
-        throw FlanInternalError.systemFlan(CoreModules.pathOf(name),
+        throw FlanInternalError.systemFlan(FlanModules.pathOf(scheme, name),
           `It exports \`${key}\`, which its source has built in.`);
       }
     }
@@ -252,24 +319,26 @@ export class CoreModules {
    * it names nothing but what it imports, and prepares it with the built-in
    * `core:` sources alone, so that an import from any other is an error.
    *
+   * @param {string} scheme The scheme.
    * @param {string} name The module's name.
    * @param {string} text The module's text.
    * @returns {PreparedExpression} The module, prepared.
    * @throws {FlanInternalError} Thrown if the module fails to load.
    */
-  static #prepare(name, text) {
-    let program;
+  static #prepare(scheme, name, text) {
+    const path = FlanModules.pathOf(scheme, name);
+    let   program;
 
     try {
-      program = FlanParser.parseProgram(text, CoreModules.pathOf(name));
+      program = FlanParser.parseProgram(text, path);
     } catch (e) {
-      throw CoreModules.#failure(name, e);
+      throw FlanModules.#failure(scheme, name, e);
     }
 
     const others = FreeVariables.of(program);
 
     if (others.length !== 0) {
-      throw FlanInternalError.systemFlan(CoreModules.pathOf(name),
+      throw FlanInternalError.systemFlan(path,
         `It names \`${others[0]}\`; a module may name nothing from outside`
         + ' itself but what it imports.');
     }
@@ -278,7 +347,7 @@ export class CoreModules {
       return FlanRuntime.prepareProgram(program,
         { sources: ImportSources.CORE });
     } catch (e) {
-      throw CoreModules.#failure(name, e);
+      throw FlanModules.#failure(scheme, name, e);
     }
   }
 

@@ -182,9 +182,9 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * An import from a source which the context the program is prepared in
-   * does not offer: one no context has, or one this one leaves out
-   * (`core:options` in a program prepared outside a vat, say). Found when
-   * the program is prepared, before anything is evaluated.
+   * does not offer: one no context has, or one this one leaves out (`sys:`
+   * in a user program, say). Found when the program is prepared, before
+   * anything is evaluated.
    *
    * @param {string} source The source, `<scheme>:<path>`.
    * @returns {FlanRuntimeError} The error.

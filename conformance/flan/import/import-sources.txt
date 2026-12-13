@@ -343,7 +343,8 @@ program:1:1-37: Cannot import from `core:ttyPolicy`: no such source.
 exit 1
 
 #
-# `sys:` is reserved for system Flan: a program imports nothing from it.
+# `sys:` holds the implementation's internal modules, which only its own
+# Flan imports: a user program imports nothing from it.
 #
 
 $ flan --eval 'import { parse } from sys:options; => 1'

@@ -21,8 +21,8 @@ There are two schemes:
   source's members are built in, the same in every [vat](./README.md#vats)
   so that they can be shared across vats; or written in Flan, a module of
   the system's, which each vat makes its own of; or some of each.
-* **`sys:`**, reserved for the implementation's own Flan, from which no
-  program imports.
+* **`sys:`**, the implementation's internal modules, which only its own
+  Flan imports: no user program can.
 
 A vat's **capabilities**, what lets a program act on the world outside it
 (print, read, open files), and anything else of the vat's own (its
@@ -112,8 +112,9 @@ module's functions are objects of the vat which calls them, and a vat which
 never imports the source never makes them. They are pure all the same, as
 every `core:` member is: a module imports only the built-in members of
 `core:` sources, and its functions are functions of their arguments,
-conveying no authority. A program prepared outside a vat, which no vat
-makes the module for, has no such member, and so no `core:options` (see
+conveying no authority. Flan is evaluated only in a vat, so it is a vat
+which has such a member: an import resolution a host makes, to hand to a
+vat, holds the built-in members alone, and the vat adds the rest (see
 [Which context offers which sources](#which-context-offers-which-sources)).
 
 ```console
@@ -134,8 +135,13 @@ program:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
 
 ## `sys:`
 
-The `sys:` scheme is reserved for the implementation's own Flan: no
-program imports from it.
+The `sys:` sources are the implementation's **internal modules**, written
+in Flan ([system Flan](../../../src/flan-system/README.md)), each
+<code>sys:<i>module</i></code> a record of what the module exports: the
+implementation's own code, which its own Flan (the programs it runs in vats
+of system Flan, such as `fvi`'s) imports, as a vat of system Flan makes its
+own of each. No user program imports from `sys:`: in a vat of any other
+kind, there is no such source.
 
 ```console
 $ flan --eval 'import { parse } from sys:options; 1'
@@ -193,13 +199,16 @@ object-capability model's (see the manual's
 ## Which context offers which sources
 
 * **`fvi` and `flan`** programs may import from every `core:` source.
-* A **system Flan** module (the implementation's own Flan code) may import
-  from the built-in members of the `core:` sources only, and is granted
-  nothing: its functions are pure functions of their arguments, and need no
-  capabilities.
-* A program prepared by a program embedding the library has the `core:`
-  sources and whatever sources the embedder gives, but for the members
-  written in Flan, which only a vat makes: in a vat, it has those too.
+* A **system Flan** module (the implementation's own Flan code, a `sys:`
+  source or a `core:` one's module) may import from the built-in members of
+  the `core:` sources only, and is granted nothing: its functions are pure
+  functions of their arguments, and need no capabilities. A **system
+  program** (one the implementation runs in a vat of its own) may import
+  from every `core:` and `sys:` source.
+* A program which a program embedding the library runs, in a vat, has the
+  `core:` sources and whatever sources the embedder gives. (The resolution
+  the embedder makes, to hand the vat, has the built-in `core:` members
+  alone: the vat adds those written in Flan.)
 
 A context may offer more later: sources of more schemes (files, packages).
 

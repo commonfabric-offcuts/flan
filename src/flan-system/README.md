@@ -20,8 +20,12 @@ rather than in either. Each file is one **module**,
   color depth, and the color mode (and whether deciding it needs the
   terminal's background color, which the caller asks for).
 
-The modules here are internal: the implementation loads them, and no
-program can import them. Those in `core/` are public: each,
+The modules here are internal: each, <code><i>name</i>.flan</code>, is the
+import source <code>sys:<i>name</i></code>, which only system Flan (the
+programs here, which the implementation runs in vats of system Flan, and
+the implementation itself) imports; no user program can (see "`sys:`" in
+[`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#sys)).
+Those in `core/` are public: each,
 <code>core/<i>name</i>.flan</code>, gives the import source
 <code>core:<i>name</i></code> what it exports, which every vat's programs
 may import, an API which user code can rely on, specified by the manual
@@ -75,8 +79,8 @@ it with a grant, which gives the program's face, and calls the face's
 program uses only what the grant passes: it holds the program's data, as
 `options`, and whatever capabilities the implementation grants that
 program (streams, say). A program may import from the `core:` sources, as
-any program a vat runs may, and names nothing else from
-outside itself: it declares `main`, so a free name is an unbound variable.
+any program a vat runs may, and, as system Flan, from the `sys:` sources,
+the internal modules; and it names nothing else from outside itself: it declares `main`, so a free name is an unbound variable.
 
 ```scala
 fn main(grant) {
@@ -95,9 +99,9 @@ fn main(grant) {
 An implementation ships every module and program here with each of its
 builds, and reads none of them from the file system as it runs. The
 JavaScript implementation embeds their text when it is built, loads a
-module the first time it is used (a module in `core/`, the first time each
-vat imports its source, though it is parsed and prepared only once), and
-makes a program's vat each time it runs the program; see "System Flan" in
+module the first time a vat uses it (each vat evaluating its own, though
+the module is parsed and prepared only once per process), and makes a
+program's vat each time it runs the program; see "System Flan" in
 [`docs/development/implementation-notes.md`](../../docs/development/implementation-notes.md#system-flan).
 
 The conformance suite runs the internal modules' functions directly,

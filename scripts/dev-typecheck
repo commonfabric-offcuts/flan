@@ -84,7 +84,8 @@ ln -sfn "${checkDir}/node_modules" "${copyDir}/node_modules" || exit "$?"
 # The system Flan modules, embedded as `scripts/dev-build` embeds them.
 node "${srcDir}/tester/build/generate-flan-system.js" \
     "${srcDir}/flan-system" \
-    "${copyDir}/flan-js/flan-system/generated/sources.js" \
+    "${copyDir}/flan-js/flan-exec/generated/sys-sources.js" \
+    SYS_FLAN_SOURCES \
     > /dev/null \
 || exit "$?"
 node "${srcDir}/tester/build/generate-flan-system.js" \

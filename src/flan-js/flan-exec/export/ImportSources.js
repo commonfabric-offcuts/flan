@@ -4,15 +4,30 @@ import { Import } from '@this/flan-ast';
 import { CoreSources } from '@this/std-builtins';
 import { FabricIntrinsics } from '@this/std-core';
 
+import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
+
 /** @typedef {import('@this/std-core').FileOpener} FileOpener */
 /**
  * @typedef {{ recordElseNull: (path: string, builtIn: ?FabricRecord) =>
- *   ?FabricRecord }} CoreModuleSet
- * The `core:` sources written in Flan as one vat has them: the record of
- * each source which has a module, by its path, given its built-in record if
- * it has one (and of the naked scheme, `''`, given the built-in one), made
- * the first time it is asked for; `null` for a source with no module (see
- * `CoreModules`).
+ *   ?FabricRecord }} ModuleSet
+ * The sources of a scheme written in Flan as one vat has them: the record
+ * of each source which has a module, by its path, given its built-in record
+ * if it has one (and of the naked `core:`, `''`, given the built-in one),
+ * made the first time it is asked for; `null` for a source with no module
+ * (see `FlanModules`).
+ */
+/**
+ * @typedef {{
+ *   records: ReadonlyMap<string, FabricRecord>,
+ *   intrinsics: FabricIntrinsics,
+ *   fileOpener: ?FileOpener,
+ *   vatMaker: ?VatFacility,
+ *   coreModules: ?ModuleSet,
+ *   sysModules: ?ModuleSet,
+ *   system: boolean,
+ *   grant: FabricRecord
+ * }} ImportSourcesFields
+ * What a resolution is made of (see the instance fields).
  */
 /** @typedef {import('@this/std-core').VatFacility} VatFacility */
 
@@ -32,8 +47,10 @@ import { FabricIntrinsics } from '@this/std-core';
  * system Flan module exports, are a vat's (see {@link #withCoreModules}):
  * each module is evaluated in the vat which imports its source, so a
  * resolution which depends on no vat has none of them. The other sources
- * are what whatever makes the resolution gives; the `sys:` scheme is
- * reserved for system Flan, and no program imports from it.
+ * are what whatever makes the resolution gives; but the `sys:` sources, the
+ * implementation's internal modules, which only a vat of system Flan has
+ * ({@link ImportSources.SYSTEM}, and see {@link #withSysModules}), so that
+ * no user program imports them.
  *
  * A resolution depends on no vat: it is what a host hands a vat (see
  * `Vat`), with the host's grant ({@link #grant}), which is no source: the
@@ -44,10 +61,13 @@ import { FabricIntrinsics } from '@this/std-core';
  * file opener ({@link #fileOpener}) the vat's `fileSystem` opens files
  * with, and the vat maker ({@link #vatMaker}) its `vats` makes vats with.
  *
- * {@link ImportSources.CORE} is the resolution of the `core:` sources alone,
- * with the standard intrinsics, which a program prepared outside a vat (and
- * a system Flan module) gets. Instances are immutable; the `with...()`
- * methods make new ones from existing ones.
+ * {@link ImportSources.CORE} is the resolution of the built-in `core:`
+ * sources alone, with the standard intrinsics, which a host hands a vat it
+ * makes (and which a system Flan module is prepared with, to be evaluated
+ * in any vat); {@link ImportSources.SYSTEM} is the same, of system Flan.
+ * Flan is evaluated only in vats: a resolution which no vat has added to
+ * has none of the members written in Flan. Instances are immutable; the
+ * `with...()` methods make new ones from existing ones.
  */
 export class ImportSources {
   /**
@@ -66,10 +86,22 @@ export class ImportSources {
   #vatMaker;
 
   /**
-   * @type {?CoreModuleSet} The `core:` modules, as the vat this resolution
-   * is of has them, or `null` for none.
+   * @type {?ModuleSet} The `core:` modules, as the vat this resolution is
+   * of has them, or `null` for none.
    */
   #coreModules;
+
+  /**
+   * @type {?ModuleSet} The `sys:` modules, as the vat of system Flan this
+   * resolution is of has them, or `null` for none.
+   */
+  #sysModules;
+
+  /**
+   * @type {boolean} Whether this is a resolution of system Flan, of whose
+   * vats the `sys:` sources are (see {@link #isSystem}).
+   */
+  #system;
 
   /**
    * @type {FabricRecord} The host's grant: what a vat made from this
@@ -81,26 +113,18 @@ export class ImportSources {
    * Constructs an instance. Use {@link ImportSources.CORE} and the
    * `with...()` methods rather than calling this directly.
    *
-   * @param {ReadonlyMap<string, FabricRecord>} records The sources other than
-   *   the `core:` ones, by source, which this instance takes ownership of.
-   * @param {FabricIntrinsics} intrinsics The intrinsics.
-   * @param {?FileOpener} fileOpener The host's file opener, or `null` for
-   *   none.
-   * @param {?VatFacility} [vatMaker] The host's vat maker, or `null` (the
-   *   default) for none.
-   * @param {?CoreModuleSet} [coreModules] The `core:` modules, or `null`
-   *   (the default) for none.
-   * @param {FabricRecord} [grant] The host's grant (an empty record by
-   *   default).
+   * @param {ImportSourcesFields} fields What it is made of, the `records`
+   *   of which this instance takes ownership of.
    */
-  constructor(records, intrinsics, fileOpener, vatMaker = null,
-      coreModules = null, grant = ImportSources.#EMPTY_GRANT) {
-    this.#records    = records;
-    this.#intrinsics = intrinsics;
-    this.#fileOpener = fileOpener;
-    this.#vatMaker   = vatMaker;
-    this.#coreModules = coreModules;
-    this.#grant      = grant;
+  constructor(fields) {
+    this.#records     = fields.records;
+    this.#intrinsics  = fields.intrinsics;
+    this.#fileOpener  = fields.fileOpener;
+    this.#vatMaker    = fields.vatMaker;
+    this.#coreModules = fields.coreModules;
+    this.#sysModules  = fields.sysModules;
+    this.#system      = fields.system;
+    this.#grant       = fields.grant;
     Object.freeze(this);
   }
 
@@ -117,6 +141,16 @@ export class ImportSources {
    */
   get grant() {
     return this.#grant;
+  }
+
+  /**
+   * @returns {boolean} Whether this is a resolution of system Flan (see
+   * {@link ImportSources.SYSTEM}): a vat made of it serves the `sys:`
+   * sources, the implementation's internal modules, which a vat of any
+   * other resolution never does, so that no user program imports them.
+   */
+  get isSystem() {
+    return this.#system;
   }
 
   /**
@@ -167,8 +201,10 @@ export class ImportSources {
       }
 
       case ImportSources.SYS_SCHEME: {
-        // Reserved for system Flan: no program imports from it.
-        return null;
+        // There is no naked `sys:`: each module is a source of its own.
+        return (path === '')
+          ? null
+          : (this.#sysModules?.recordElseNull(path, null) ?? null);
       }
 
       default: {
@@ -200,8 +236,7 @@ export class ImportSources {
     const records = new Map(this.#records);
 
     records.set(source, record);
-    return new ImportSources(records, this.#intrinsics, this.#fileOpener,
-      this.#vatMaker, this.#coreModules, this.#grant);
+    return this.#with({ records });
   }
 
   /**
@@ -221,8 +256,7 @@ export class ImportSources {
       throw FlanArgError.mustBe('fileOpener', 'FileOpener|null');
     }
 
-    return new ImportSources(this.#records, this.#intrinsics, fileOpener,
-      this.#vatMaker, this.#coreModules, this.#grant);
+    return this.#with({ fileOpener });
   }
 
   /**
@@ -238,8 +272,7 @@ export class ImportSources {
       throw FlanArgError.mustBe('vatMaker', 'VatFacility|null');
     }
 
-    return new ImportSources(this.#records, this.#intrinsics,
-      this.#fileOpener, vatMaker, this.#coreModules, this.#grant);
+    return this.#with({ vatMaker });
   }
 
   /**
@@ -255,8 +288,7 @@ export class ImportSources {
       throw FlanArgError.mustBe('intrinsics', 'FabricIntrinsics');
     }
 
-    return new ImportSources(this.#records, intrinsics, this.#fileOpener,
-      this.#vatMaker, this.#coreModules, this.#grant);
+    return this.#with({ intrinsics });
   }
 
   /**
@@ -264,18 +296,38 @@ export class ImportSources {
    * gives its own, which evaluates each module in the vat the first time
    * one of its programs imports its source.
    *
-   * @param {?CoreModuleSet} coreModules The modules, or `null` for none.
+   * @param {?ModuleSet} coreModules The modules, or `null` for none.
    * @returns {ImportSources} The new resolution.
    */
   withCoreModules(coreModules) {
     if ((coreModules !== null)
         && (typeof coreModules?.recordElseNull !== 'function')) {
-      throw FlanArgError.mustBe('coreModules', 'CoreModuleSet|null');
+      throw FlanArgError.mustBe('coreModules', 'ModuleSet|null');
     }
 
-    return new ImportSources(this.#records, this.#intrinsics,
-      this.#fileOpener, this.#vatMaker, coreModules, this.#grant);
+    return this.#with({ coreModules });
   }
+
+  /**
+   * Makes a resolution like this one, with the given `sys:` modules: a vat
+   * of system Flan gives its own, which evaluates each module in the vat
+   * the first time one of its programs imports it. Only a resolution of
+   * system Flan (see {@link #isSystem}) may have them.
+   *
+   * @param {?ModuleSet} sysModules The modules, or `null` for none.
+   * @returns {ImportSources} The new resolution.
+   */
+  withSysModules(sysModules) {
+    if ((sysModules !== null)
+        && (typeof sysModules?.recordElseNull !== 'function')) {
+      throw FlanArgError.mustBe('sysModules', 'ModuleSet|null');
+    } else if ((sysModules !== null) && !this.#system) {
+      throw FlanArgError.mustBe('this', 'a resolution of system Flan');
+    }
+
+    return this.#with({ sysModules });
+  }
+
 
   /**
    * Makes a resolution like this one, with the given grant: what a vat made
@@ -289,8 +341,27 @@ export class ImportSources {
       throw FlanArgError.mustBe('grant', 'FabricRecord');
     }
 
-    return new ImportSources(this.#records, this.#intrinsics,
-      this.#fileOpener, this.#vatMaker, this.#coreModules, grant);
+    return this.#with({ grant });
+  }
+
+  /**
+   * Makes a resolution like this one, with the given fields changed.
+   *
+   * @param {Partial<ImportSourcesFields>} changes The changes.
+   * @returns {ImportSources} The new resolution.
+   */
+  #with(changes) {
+    return new ImportSources({
+      records:     this.#records,
+      intrinsics:  this.#intrinsics,
+      fileOpener:  this.#fileOpener,
+      vatMaker:    this.#vatMaker,
+      coreModules: this.#coreModules,
+      sysModules:  this.#sysModules,
+      system:      this.#system,
+      grant:       this.#grant,
+      ...changes
+    });
   }
 
   //
@@ -298,8 +369,8 @@ export class ImportSources {
   //
 
   /**
-   * @type {string} The scheme reserved for system Flan, from which no
-   * program imports.
+   * @type {string} The scheme of the implementation's internal modules,
+   * which only system Flan imports from.
    */
   static SYS_SCHEME = 'sys';
 
@@ -310,8 +381,32 @@ export class ImportSources {
    * @type {ImportSources} The `core:` sources alone, with the standard
    * intrinsics and no file opener.
    */
-  static CORE =
-    new ImportSources(new Map(), FabricIntrinsics.STANDARD, null);
+  static CORE = new ImportSources({
+    records:     new Map(),
+    intrinsics:  FabricIntrinsics.STANDARD,
+    fileOpener:  null,
+    vatMaker:    null,
+    coreModules: null,
+    sysModules:  null,
+    system:      false,
+    grant:       ImportSources.#EMPTY_GRANT
+  });
+
+  /**
+   * @type {ImportSources} The resolution of system Flan: the `core:`
+   * sources alone, as {@link ImportSources.CORE}, and, in a vat made of
+   * it, the `sys:` sources too, the implementation's internal modules. Only
+   * the implementation's own code makes vats of it (see `VatMaker.SYSTEM`).
+   */
+  static SYSTEM = ImportSources.CORE.#with({ system: true });
+
+  /**
+   * @returns {ReadonlyArray<string>} The names of the `sys:` sources, the
+   * implementation's internal modules, in order.
+   */
+  static get SYS_NAMES() {
+    return Object.freeze(Object.keys(SYS_FLAN_SOURCES).sort());
+  }
 
   static {
     Object.freeze(this);

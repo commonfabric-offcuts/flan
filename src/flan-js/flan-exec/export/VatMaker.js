@@ -41,7 +41,20 @@ import { Vat } from '#x/Vat';
  *   ended it.
  */
 export class VatMaker {
-  // @defaultConstructor
+  /** @type {ImportSources} The resolution the vats are made of. */
+  #sources;
+
+  /**
+   * Constructs an instance. Use {@link VatMaker.STANDARD} or {@link
+   * VatMaker.SYSTEM} rather than calling this directly.
+   *
+   * @param {ImportSources} [sources] The resolution the vats are made of
+   *   (`ImportSources.CORE` by default).
+   */
+  constructor(sources = ImportSources.CORE) {
+    this.#sources = sources;
+    Object.freeze(this);
+  }
 
   //
   // Instance members
@@ -67,7 +80,7 @@ export class VatMaker {
   make(program, iotaFactory, forHost = false) {
     const desugared = VatMaker.#programOf(program);
     const iotas     = new IotaFactory();
-    const vat       = new Vat(ImportSources.CORE, iotas);
+    const vat       = new Vat(this.#sources, iotas);
     const unbound   = FreeVariables.occurrencesOf(desugared)[0];
 
     if (unbound !== undefined) {
@@ -107,6 +120,13 @@ export class VatMaker {
 
   /** @type {VatMaker} The standard instance, which a host grants. */
   static STANDARD = new VatMaker();
+
+  /**
+   * @type {VatMaker} The instance of system Flan, whose vats have the
+   * `sys:` sources (see `ImportSources.SYSTEM`): for the implementation's
+   * own programs, and never granted.
+   */
+  static SYSTEM = new VatMaker(ImportSources.SYSTEM);
 
 
   /**

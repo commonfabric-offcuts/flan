@@ -1479,10 +1479,9 @@ Problem: `core.problem.ImportNoSource@1 { source :: String, span? :: Record }`.
 
 An [import](./imports.md#imports) from a source which the context the program is
 prepared in does not offer (see [import sources](../runtime/imports.md)): one no
-context has, or one this one leaves out, such as `core:options` in a program
-prepared outside a vat. _span_, present where
-[`vats.make()`](../runtime/vats.md#methods) raises it, is the import's span in
-the program the vat is made of.
+context has, or one this one leaves out, such as `sys:` in a user program.
+_span_, present where [`vats.make()`](../runtime/vats.md#methods) raises it, is
+the import's span in the program the vat is made of.
 
 #### IndexNotInt
 
