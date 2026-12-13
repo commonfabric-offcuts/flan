@@ -24,7 +24,7 @@ import { SYSTEM_FLAN_PROGRAMS } from '#generated/programs';
  * through a vat of its own, of system Flan, made the first time, which has
  * no capabilities, and in which a module is evaluated the first time it is
  * asked for (and parsed and prepared once per process, as for any vat),
- * giving the record of its functions. {@link SystemFlan.call} calls one of
+ * giving the record of its exports. {@link SystemFlan.call} calls one of
  * them from JavaScript, with plain JS values in and out.
  *
  * A module is the implementation's own code, so its failing to load, or one

@@ -1,6 +1,6 @@
 import {
   Block, Call, Class, Function as FunctionNode, If, Import, Intrinsics, Loop,
-  Throw, Try, VarDef
+  Program, Throw, Try, VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { BaseValueParser } from '@this/fval-syntax';
@@ -15,7 +15,7 @@ import { ReservedWords } from '#x/ReservedWords';
  */
 const KEYWORDS = [
   ...BaseValueParser.RESERVED_WORDS,
-  Import.KEYWORD, VarDef.KEYWORD, VarDef.LET_KEYWORD,
+  Import.KEYWORD, Program.EXPORT_KEYWORD, VarDef.KEYWORD, VarDef.LET_KEYWORD,
   If.KEYWORD, If.ELSE_KEYWORD,
   Block.KEYWORD, Block.BREAKER_KEYWORD,
   Loop.WHILE_KEYWORD, Loop.BREAK_KEYWORD, Loop.CONTINUE_KEYWORD,

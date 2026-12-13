@@ -36,7 +36,7 @@ one list of them; the implementation's list is checked against it.
 | Kind | Words |
 |---|---|
 | Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void`, `hole`, `delete` |
-| Statements and keyword forms | `import`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
+| Statements and keyword forms | `import`, `export`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
 | Construction and classes | `new`, `class`, `final`, `public`, `static`, `this`, `extends`, `super` |
 | Operator words | `as`, `instanceof` |
@@ -45,6 +45,10 @@ one list of them; the implementation's list is checked against it.
 
 ```
 topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
+module         ::= (import ";")* moduleStmt (";" moduleStmt)* ";"?
+moduleStmt     ::= statement
+                 | "export" ("const" "?"? name "=" expression
+                   | functionStmt | classStmt)
 import         ::= "import" "{" binding ("," binding)* "}" "from" source
                  | "import" name "from" source
 binding        ::= name | memberName ":" name
@@ -283,7 +287,9 @@ line break is
 whitespace. An `import` comes only at the top of a program: first in a
 `topLevelProgram`, or first in a block without braces, as `flan` runs one
 (see [imports](./imports.md#imports)), never in a `block`; `import` is a
-reserved word. In a
+reserved word. A `module` is a [module's](../runtime/imports.md#modules)
+text, and the only place an `export` comes, before a statement at its top
+level; `export` is a reserved word. In a
 `binding`, the `name` is the name bound, and the `memberName` before it,
 or with none the `name`'s text, is the key of the source's binding; a
 namespace import's `name` is the namespace's name. A `namespaceRef` is a

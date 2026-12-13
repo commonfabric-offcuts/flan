@@ -1,4 +1,6 @@
-import { FabricFunction, FabricRecord, IotaFactory } from '@this/data-model';
+import {
+  FabricFunction, FabricInt, FabricRecord, IotaFactory
+} from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -228,18 +230,37 @@ describe('FlanModules', () => {
     scheme
     ${'core'}
     ${'sys'}
-  `('loads a `$scheme:` module of functions', ({ scheme }) => {
+  `('loads a `$scheme:` module, whose members are its exports', ({ scheme }) => {
     const module = FlanModules._testing_loadText(scheme, 'ok',
       'import { modeOf } from core:tty\n'
-      + 'fn twice(x) => x * 2\n=> { :modeOf, :twice }\n',
+      + 'export fn twice(x) => x * 2\nfn hidden() => 1\n'
+      + 'export const LIMIT = twice(modeOf("#000000") == @dark ? 2 : 3)\n'
+      + 'export class Point {}\n',
       freshEnvironment());
 
+    expect([...module.keys()].sort()).toStrictEqual(['LIMIT', 'Point', 'twice']);
     expect(module.getElseNull('twice')).toBeInstanceOf(FabricFunction);
+    expect(module.getElseNull('LIMIT')).toStrictEqual(new FabricInt(4n));
+  });
+
+  test('loads a module which exports nothing as the empty record', () => {
+    const module = FlanModules._testing_loadText('sys', 'none',
+      'const a = 1\n', freshEnvironment());
+
+    expect(module.size).toBe(0);
+  });
+
+  test('loads exports defined after a statement, in a nested block', () => {
+    const module = FlanModules._testing_loadText('sys', 'nested',
+      'export fn a() => 1\na()\nexport fn b() => a() + 1\n',
+      freshEnvironment());
+
+    expect([...module.keys()].sort()).toStrictEqual(['a', 'b']);
   });
 
   test('allows the intrinsics, which every program has', () => {
     const module = FlanModules._testing_loadText('sys', 'ok',
-      'fn add(a, b) => intrinsics."infix +"(a, b)\n=> { :add }\n',
+      'export fn add(a, b) => intrinsics."infix +"(a, b)\n',
       freshEnvironment());
 
     expect(module.getElseNull('add')).toBeInstanceOf(FabricFunction);
@@ -250,7 +271,7 @@ describe('FlanModules', () => {
       ImportSources.CORE.recordElseNull('core:tty'));
     const module  = FlanModules._testing_loadText('core', 'tty',
       'import { modeOf } from core:tty\n'
-      + 'fn mode(c) => modeOf(c)\n=> { :mode }\n',
+      + 'export fn mode(c) => modeOf(c)\n',
       freshEnvironment());
 
     expect(module.getElseNull('mode')).toBeInstanceOf(FabricFunction);
@@ -259,7 +280,7 @@ describe('FlanModules', () => {
   });
 
   test('reports a module which exports a built-in member\'s name', () => {
-    const text = 'fn modeOf(c) => c\n=> { :modeOf }\n';
+    const text = 'export fn modeOf(c) => c\n';
 
     expect(() => FlanModules._testing_loadText('core', 'tty', text,
       freshEnvironment()))
@@ -270,16 +291,15 @@ describe('FlanModules', () => {
   test.each`
     what                            | text
     ${'text which does not parse'}  | ${'fn (\n'}
-    ${'a name from outside'}        | ${'fn f() => stdout\n=> { :f }\n'}
-    ${'a global even unused'}       | ${'const c = core\n=> {}\n'}
-    ${'a result not a record'}      | ${'=> 1\n'}
-    ${'a record not of functions'}  | ${'=> { a: 1 }\n'}
-    ${'no result'}                  | ${'const a = 1\n'}
-    ${'a failure as it runs'}       | ${'const a = 1 / 0\n=> {}\n'}
-    ${'an import from `cap:`'}      | ${'import { stdout } from cap:\n=> {}\n'}
-    ${'an import of nothing there'} | ${'import { nope } from core:base\n=> {}\n'}
-    ${'an import from `sys:`'}      | ${'import { decide } from sys:ttyPolicy\n=> {}\n'}
-    ${'an import of a Flan source'} | ${'import { parse } from core:options\n=> {}\n'}
+    ${'a name from outside'}        | ${'export fn f() => stdout\n'}
+    ${'a global even unused'}       | ${'const c = core\n'}
+    ${'a result'}                   | ${'export const a = 1\n=> { :a }\n'}
+    ${'an exported `let`'}          | ${'export let a = 1\n'}
+    ${'a failure as it runs'}       | ${'const a = 1 / 0\n'}
+    ${'an import from `cap:`'}      | ${'import { stdout } from cap:\n'}
+    ${'an import of nothing there'} | ${'import { nope } from core:base\n'}
+    ${'an import from `sys:`'}      | ${'import { decide } from sys:ttyPolicy\n'}
+    ${'an import of a Flan source'} | ${'import { parse } from core:options\n'}
   `('reports $what as a bug, naming the module', ({ text }) => {
     for (const scheme of ['core', 'sys']) {
       const load = () => FlanModules._testing_loadText(scheme, 'bad', text,

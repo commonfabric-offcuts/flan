@@ -421,8 +421,9 @@ numbers.
 Some of the implementation is written in Flan, the same for every
 implementation: **system Flan**, in `src/flan-system/`, beside
 `flan-js` and `flan-rust` rather than in either. Each file is a
-module, <code><i>name</i>.flan</code>: a Flan program as `flan` runs one, whose
-result is the record of its functions, and which names nothing from outside
+module, <code><i>name</i>.flan</code>: a Flan module (a program whose
+top-level `const`, function, and class statements written with `export` are
+what it gives, with no result of its own), which names nothing from outside
 itself but what it imports, from the built-in `core:` members only (and is granted
 nothing, so has no capabilities). Its functions are pure functions of their
 arguments. The directory's `README.md` states the format. Beside the
@@ -457,8 +458,11 @@ exports (the manual's "Sources written in Flan" in `runtime/imports.md`),
 joining the source's built-in members, if it has any. The first is
 `core:options`, the parsing of a command's arguments against a
 description of its options, for programs and for `fvi`'s own command line
-(later, `flan`'s). The format is interim: its form may change (an
-`export` syntax, say), and only how a module is loaded is meant to.
+(later, `flan`'s). `FlanModules` parses a module with
+`FlanParser.parseModule()`, whose `Program` has the names exported as
+`exports`, and prepares it with a result added: the record of those names'
+values, made in the innermost of its top-level blocks
+(`TopLevelBlocks.withResult()`), where every name is in scope.
 
 In JS:
 

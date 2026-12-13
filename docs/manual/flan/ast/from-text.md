@@ -14,7 +14,11 @@ shape is known as written has it, and a call written
   program `flan` runs has a `Block` as its body, made as a block's are
   (below), and with `flan --eval`, a lone expression statement (with no `;`
   after it and no `=>`) is the body itself. A top-level program's body is a
-  `Function` (next). The `Program`'s span covers its imports and its body;
+  `Function` (next). A [module](../../runtime/imports.md#modules) parses to
+  a `Program` whose body is a `Block`, as a program `flan` runs, and whose
+  `exports` are the names its `export`s define, in order; the word
+  `export` itself leaves no trace. The `Program`'s span covers its imports
+  and its body;
   the body's covers its statements alone. The source's path, if it has one,
   is in the `Program`'s span alone, and the nodes inside it inherit it.
 * A [doc comment](../doc-comments.md#doc-comments) is no node: its text is the

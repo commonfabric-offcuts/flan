@@ -133,6 +133,61 @@ $ flan --eval 'import { nope } from core:options; 1'
 program:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
 ```
 
+### Modules
+
+A **module** is Flan text which gives a source its members: its imports, as
+any program's, and then statements, among which a `const` declaration, a
+function statement, or a class statement at the top level (not inside a
+block or a function) may be written with `export` first. What a module
+exports is those, each by its name, once its statements have run:
+
+```scala
+import { tty } from core:
+
+const LIGHT = @light
+
+---
+Whether a color is light.
+---
+export fn isLight(color) => tty.modeOf(color) == LIGHT
+```
+
+* A module is a program, but one which has no result: it gives what it
+  exports, so a `=>` statement at its top level is a syntax error (inside a
+  block or a function, a `=>` is as anywhere).
+* Only a `const`, a function, or a class is exported, never a `let`: an
+  import binds a `const`, which a later assignment could not reach. What a
+  module does not export (`LIGHT`, above) is its own.
+* A name is exported where it is defined, once: there is no list of
+  exports, no renaming, and no exporting of what the module imports.
+* An import of a module, by name or as a namespace, binds what it exports,
+  each vat making its own of the module, as for any source written in Flan
+  (above).
+
+The modules so far are the system's ([system
+Flan](../../../src/flan-system/README.md)), each the text of a `core:` or
+`sys:` source. A program's text is not a module: `export` in it, anywhere,
+is a syntax error. (Modules a program writes itself, in files, are to come.)
+`export` is a reserved word.
+
+The syntax errors of a module's text, each located at its `export` (or
+`=>`):
+
+* ``Cannot use `export` except at the top level of a module.`` -- An
+  `export` in a program which is not a module, or inside a block or a
+  function.
+* ``Cannot export a `let`: an import binds a `const`.``
+* ``Cannot export anything but a `const`, a function statement, or a class
+  statement.`` -- An `export` before an expression, or an anonymous
+  function.
+* ``Cannot use a `=>` statement at a module's top level: a module gives what
+  it exports.``
+
+```console
+$ flan --eval 'export const a = 1'
+program:1:1: Cannot use `export` except at the top level of a module.
+```
+
 ## `sys:`
 
 The `sys:` sources are the implementation's **internal modules**, written

@@ -280,7 +280,8 @@ export class FlanAst {
 
       case 'program': {
         return Program.of(/** @type {*} */ (mapAll(node.imports)),
-          /** @type {*} */ (map(node.body)), span, node.doc);
+          /** @type {*} */ (map(node.body)), span, node.doc,
+          [...node.exports]);
       }
 
       case 'intrinsics': {
