@@ -76,9 +76,15 @@ export class ErrorValues {
    * @param {*} error The error.
    * @param {?IotaFactory} iotaFactory The factory of the vat's identities,
    *   or `null` if there is none (and so no `Error` can be made).
+   * @param {boolean} [fromUnlocated] Whether the error is on its way out of
+   *   a function which has no span, being none of a program's text (code
+   *   which a desugaring made): an error which ends the run, and which
+   *   nothing in that function located, is then located by nothing outside
+   *   it either (see `FlanRuntimeError.unlocated()`), as the function's
+   *   frame is not. `false` (the default) for any other.
    * @returns {*} The error to throw on.
    */
-  static carrierOf(error, iotaFactory) {
+  static carrierOf(error, iotaFactory, fromUnlocated = false) {
     if (ErrorValues.endsRun(error)) {
       if (!ErrorValues.#endingStacks.has(error)) {
         // The innermost function it leaves: where its stack is.
@@ -86,6 +92,10 @@ export class ErrorValues {
           (error instanceof FlanSyntaxError)
             ? Frames.state.callSite
             : /** @type {FlanRuntimeError} */ (error).span));
+      }
+
+      if (fromUnlocated) {
+        FlanRuntimeError.unlocated(error);
       }
 
       return error;

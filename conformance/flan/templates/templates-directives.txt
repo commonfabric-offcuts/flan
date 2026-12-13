@@ -13,7 +13,7 @@ $ fvi --no-read --write-format=compact '`$quote{"a\"b"} | $quote{"tab\there"} | 
 
 $ fvi --no-read --write-format=compact \
   '`$fval1{[1, "x", @y]}|$fvj1{[1, 2.5]}|$json{{ a: [1.5, null] }}|$jsonc{[true]}|$debug{[hole, intrinsics.iota()]}`'
-"[1,\"x\",@y]|fvj1:[{\"/BigInt@1\":\"AQ\"},2.5]|{\"a\":[1.5,null]}|[true]|[hole,#iota(0)]"
+"[1,\"x\",@y]|fvj1:[{\"/BigInt@1\":\"AQ\"},2.5]|{\"a\":[1.5,null]}|[true]|[hole,#iota(9)]"
 --
 
 #

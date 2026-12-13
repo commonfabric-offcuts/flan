@@ -492,18 +492,18 @@ That vat is the program's own, made from it as a
 [top-level program](../runtime/vats.md#top-level-programs) (as
 `flanCode.parse(text, form: @topLevel, item: @it)` makes one, `item` left
 out with `--no-read`). `fvi` calls the vat's `init` once, before reading
-any input, granting it the capabilities listed below, which gives the
-vat's run function; then, for each value read, it calls that with the
-value, and with nothing until it gives `void`, writing each result it
-gives. With `--no-read`, `fvi` calls it with nothing until it gives
-`void`. A run gives its results a statement at a
-time: the results a statement emits are written once it is done, so what
-it writes directly (to `stdout`, say) after it calls the emit function
-(`#ident("emit result")`) comes out before the result that call emitted.
-An expression statement's own result is emitted as it ends, so only such a
-call shows this. The exit status and the text and location of an error are
-as for a program run directly: an error in the program, or its
-`exit.break(...)`, ends its vat, and `fvi` ends as it says.
+any input, granting it the capabilities listed below, and also its results
+stream, the format `--write-format` names, and that option's keyword
+arguments (as `results`, `format`, and `print`, which the program does
+not see), which gives the vat's face; then, for each value read, it calls
+the face's `run` with the value, and the program writes each result
+itself, as it is made. With `--no-read`, `fvi` calls `run` once, with
+nothing. So the results, and what the program writes directly (to
+`stdout`, say), come out in the order they are made, the emit function's
+(`#ident("emit result")`) included. The exit status and the text and
+location of an error are as for a program run directly: an error in the
+program, or its `exit.break(...)`, ends its vat, and `fvi` ends as it
+says.
 
 Every program has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports
@@ -527,9 +527,10 @@ statements, what else it uses, from every
 ones; and it uses by name what its vat
 [grants](../runtime/imports.md#the-grant) it, the vat's capabilities (the
 streams `stdin`, `stdout`, and `stderr`, the
-[file system](../runtime/file-system.md) `fileSystem`, and the
+[file system](../runtime/file-system.md) `fileSystem`, the
 [terminal object](../runtime/terminal.md) `terminal`, which reaches the
-controlling terminal) and the run's [`args`, `argv`, and
+controlling terminal, and [`debugState`](../runtime/debug-state.md)) and
+the run's [`args`, `argv`, and
 `env`](../runtime/args.md): `env` is a record of the environment variables,
 `argv` an array of the raw command-line arguments (the program as the host
 names it, then every argument exactly as given), and `args` the arguments
@@ -767,10 +768,10 @@ another program line by line, or compared textually.
 form](../formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
 write, and otherwise the same layout with the tags FVAL1 cannot carry written
 anyway. It takes `indented` (the default) and `compact`, but not
-`prefixed`. As the tool's own rendering of results, it writes an object of
-a [class a program defines](../flan/classes.md#output-forms) with its
-instance variables, `#object(P) {x:1}`, which what a program writes in the
-`debug` form does not.
+`prefixed`. It writes as [`debugState`](../runtime/debug-state.md) does,
+an object of a [class a program defines](../flan/classes.md#output-forms)
+with its instance variables, `#object(P) {x:1}`, which what a program writes
+with `core:dataFormats`' `debug` does not.
 
 ```console
 $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'

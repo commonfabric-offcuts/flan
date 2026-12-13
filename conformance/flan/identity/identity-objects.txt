@@ -33,7 +33,7 @@ $ fvi --no-read --write-format=compact \
   'stdout.iota.name; stderr.iota.name; intrinsics.iota().name; intrinsics.iota().sequence'
 "stdout"
 "stderr"
-1
+10
 --
 
 $ fvi --no-read --write-format=compact \
@@ -65,8 +65,8 @@ exit 1
 $ fvi --no-read --write-format=compact \
   'intrinsics.iota().type; intrinsics.iota().sequence; [intrinsics.iota().sequence, intrinsics.iota().sequence]'
 @iota
-1
-[2,3]
+10
+[11,12]
 --
 
 #
@@ -77,9 +77,9 @@ $ fvi --no-read --write-format=compact \
   'stdin.iota.name; stdin.iota.sequence; intrinsics.iota().sequence; stdin.iota.sequence; intrinsics.iota().sequence'
 "stdin"
 -5
-0
+9
 -5
-1
+10
 --
 
 #
@@ -88,12 +88,12 @@ $ fvi --no-read --write-format=compact \
 
 $ fvi --write-format=compact '[it, intrinsics.iota().sequence]; intrinsics.iota().sequence' \
   < series.fval
-["a",0]
-1
-["b",2]
-3
-["c",4]
-5
+["a",9]
+10
+["b",11]
+12
+["c",13]
+14
 --
 
 #
@@ -101,7 +101,7 @@ $ fvi --write-format=compact '[it, intrinsics.iota().sequence]; intrinsics.iota(
 #
 
 $ fvi --no-read --write-format=compact 'intrinsics.iota().sequence'
-0
+9
 --
 
 #

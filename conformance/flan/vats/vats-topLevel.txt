@@ -1,0 +1,225 @@
+#
+# A vat made from a top-level program (`flanCode.parse(..., form:
+# @topLevel)`, a program as `fvi` runs one) writes its own results. Its
+# grant must have `results`, the output stream they are written to, and
+# `format`, the format they are written in (a data format, or
+# `debugState`), and may have `print`, the keyword arguments `write` is
+# given; the rest of it the program takes through the names it uses free.
+# Its face has one method, `run`, which runs the program against a value
+# (bound under the name `item:` gives) or against none, writing each result
+# as it is made, with `format.write(results, value, ...: print)`, and gives
+# `void`. A statement which produces `void` writes nothing.
+#
+# `face.flan` makes such a vat of a program and initializes it, its results
+# written to `stdout` as compact FVAL1.
+#
+
+face.flan:
+fn face(text, ?item) {
+  const program = (item?
+    ? dataFormats.flanCode.parse(text, form: @topLevel, :item)
+    : dataFormats.flanCode.parse(text, form: @topLevel))
+  => vats.make(program).init({ results: stdout, format: dataFormats.fval1,
+    print: { layout: @compact }, stdout: stdout })
+}
+--
+
+# Several results per run; `void` writes nothing; each run is the whole
+# program again, with its declarations its own.
+
+runs.flan:
+const f = face("it + 1; const y = it * 10; y; void; [it, y]", @it)
+f.run(5)
+f.run(7)
+=> f.run(1) ?? @void
+--
+
+$ flan --eval "$(cat face.flan runs.flan)"
+6
+50
+[5,50]
+8
+70
+[7,70]
+2
+10
+[1,10]
+@void
+--
+
+# The emit function, `#ident("emit result")`, writes a result from anywhere,
+# such as a nested function or a loop, at once: results and what the
+# program writes itself come out in the order they are made.
+
+emitChild.flan:
+it
+#ident("emit result")(100)
+stdout.printStr("written directly\n")
+[1, 2].forEach(fn (i, x) { #ident("emit result")(x) })
+it * 2
+--
+
+emit.flan:
+face(dataFormats.string.read(fileSystem.openRead("emitChild.flan"),
+  toEnd: true), @it).run(1)
+--
+
+$ flan --eval "$(cat face.flan emit.flan)"
+1
+100
+written directly
+1
+2
+2
+--
+
+# A program which runs against no value takes no argument to `run`, and
+# one which runs against a value takes one.
+
+noItem.flan:
+face("1; 2").run()
+face("3").run()
+--
+
+extraItem.flan:
+face("1").run(9)
+--
+
+missingItem.flan:
+face("it", @it).run()
+--
+
+$ flan --eval "$(cat face.flan noItem.flan)"
+1
+2
+3
+--
+
+$ flan --eval "$(cat face.flan extraItem.flan)"
+--
+stderr:
+Function `run` takes 0 arguments; got 1.
+--
+exit 1
+
+$ flan --eval "$(cat face.flan missingItem.flan)"
+--
+stderr:
+Function `run` takes 1 argument; got 0.
+--
+exit 1
+
+# An error in a statement ends the run, the results written before it
+# staying written; the error reaches `run`'s caller, catchable, and the vat
+# lives on for the next run.
+
+errorsChild.flan:
+it
+[1, 2, 3].forEach(fn (i, x) {
+  #ident("emit result")(x)
+  if ((x == 2) && (it == 0)) {
+    [1][5]
+  }
+})
+99
+--
+
+errors.flan:
+const f = face(dataFormats.string.read(fileSystem.openRead("errorsChild.flan"),
+  toEnd: true), @it)
+const e = try { => f.run(0) } catch (e) { => e.problem }
+dataFormats.fval1.write(stdout, e, layout: @compact)
+f.run(7)
+--
+
+$ flan --eval "$(cat face.flan errors.flan)"
+0
+1
+2
+#core.problem.IndexOutOfRange@1{index:5,length:1}
+7
+1
+2
+3
+99
+--
+
+# `exit` in the program ends its vat, as for any vat: in the top-level
+# form, `exit` is the vat's own exit breaker, `intrinsics.exit`.
+
+exit.flan:
+const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3); 5",
+  form: @topLevel, item: @it))
+const f = v.init({ results: stdout, format: dataFormats.fval1 })
+=> [try { => f.run(1) } catch (e) { => e.problem }, v.endReason]
+--
+
+$ flan --eval "$(cat exit.flan)"
+1
+[
+  #core.problem.VatEnded@1 {
+    reason: "The vat's program called `exit` with status 3."
+  },
+  #core.problem.Exited@1 {
+    status: 3
+  }
+]
+--
+
+# The grant must have `results` and `format`; `print` may be left out.
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1", form: @topLevel)); => try { v.init({ results: stdout }) } catch (e) { => [errors.messageOf(e), v.endReason] }'
+[
+  "Function requires the keyword argument `format`.",
+  #core.problem.VatInitFailed@1 {}
+]
+--
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topLevel)).init({ results: stdout, format: dataFormats.json }).run()'
+[
+  "a",
+  true
+]
+--
+
+# The format may be `debugState`, which shows objects' state.
+
+state.flan:
+const v = vats.make(dataFormats.flanCode.parse(
+  "class P { const x = 3 }\nnew P()", form: @topLevel))
+const f = v.init(
+  { results: stdout, format: debugState, print: { layout: @compact } })
+f.run()
+--
+
+$ flan --eval "$(cat state.flan)"
+#object(P) {x:3}
+--
+
+#
+# Definitions keep their places: a function statement, a class statement,
+# and a declaration are there for the statements after them.
+#
+# Style departure: `g` is bound with `const` (`const g = fn ...`), since a
+# declaration, beside `f`'s function statement, is what this shows.
+#
+
+defsChild.flan:
+fn f(x) => x + 1
+f(it)
+class C { public m() => @m }
+new C().m()
+const g = fn () => f(10)
+g()
+--
+
+defs.flan:
+face(dataFormats.string.read(fileSystem.openRead("defsChild.flan"),
+  toEnd: true), @it).run(1)
+--
+
+$ flan --eval "$(cat face.flan defs.flan)"
+2
+@m
+11
+--

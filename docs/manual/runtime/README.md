@@ -26,6 +26,8 @@ Contents:
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
+* [`debugState`](./debug-state.md): the object which writes a value in the
+  `debug` form showing objects' state, a capability a host may grant.
 * [Data formats](./data-formats.md): `core:dataFormats`, the formats a
   program reads values from a stream in, and prints them to one in.
 * [Terminal palettes](./tty.md): `core:tty`, the default palettes and what
@@ -133,6 +135,7 @@ its name (beside `args`, `argv`, and `env`; see
 | `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
 | `terminal`   | An object: [the terminal](./terminal.md), always (answering as "no terminal" where the context gives none) |
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
+| `debugState` | An object: [the `debug` that shows object state](./debug-state.md), where the context grants it |
 
 The [intrinsics object](./intrinsics.md), which each vat has its own of, is
 what every program has as `intrinsics`. (`core:intrinsics` holds the
@@ -178,17 +181,18 @@ of them:
   `.class` yields.
 
 Sequence numbers are given out by the vat. The first `iota` a program makes
-has the number `0`, and each one after it the number one more than the one
-before, given at the moment it is made;
+has the number `0` (the [desugaring](../flan/desugaring.md) of a program a
+vat runs makes the first ones, such as its init function), and each one
+after it the number one more than the one before, given at the moment it
+is made;
 [`intrinsics.iota()`](./iota.md#making-one) is the one method that makes
 one. The built-in objects are made with the vat,
 before any program runs, and their `iota`s have negative numbers, so that
 none has the number of an `iota` a program makes. So do the values which
-the implementation makes for a program, and which the program did not
-write, such as the functions which run a top-level program in a vat (see
-[vats](./vats.md#top-level-programs)): each has a negative number of its
-own, apart from the built-in objects'. Within a vat, no two `iota`s have
-the same number.
+the runtime makes in a vat on its own account, such as the forwarder an
+object of another vat [arrives as](./vats.md#what-crosses): each
+has a negative number of its own, apart from the built-in objects'.
+Within a vat, no two `iota`s have the same number.
 
 ```console
 $ flan --eval '[intrinsics.iota().sequence, intrinsics.iota().sequence, stdout.iota.sequence < 0]'

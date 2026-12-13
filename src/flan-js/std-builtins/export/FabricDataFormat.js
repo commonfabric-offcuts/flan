@@ -218,11 +218,14 @@ export class FabricDataFormat extends FabricPickle {
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments (see `BaseFabricValue.keywordArgsOf()`), or `null` for
    *   none.
+   * @param {boolean} [showsState] Whether an object's state is shown (in
+   *   the `debug` form; see `PrintFormat#withState()`), as `DebugState`'s
+   *   `write` shows it; `false` by default.
    * @returns {null} `void`.
    * @throws {FlanRuntimeError} Thrown if an argument is not as needed,
    *   the stream is closed, or the value cannot be written in the format.
    */
-  static writeTo(name, stream, value, keywords) {
+  static writeTo(name, stream, value, keywords, showsState = false) {
     const output = FabricDataFormat.outputStreamArg('write', 1, stream);
 
     BaseFabricValue.mustBeValue(value);
@@ -233,7 +236,7 @@ export class FabricDataFormat extends FabricPickle {
       : PrintFormat.fromOptions(
         options ?? FabricDataFormat.#NO_OPTIONS, name, 'keyword');
 
-    output.writeValue(value, format);
+    output.writeValue(value, showsState ? format.withState() : format);
 
     return null;
   }

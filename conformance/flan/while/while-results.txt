@@ -135,8 +135,8 @@ $ fvi --no-read --write-format=compact '(while (true) { break 5 }).type; const n
 #
 
 $ fvi --no-read --write-format=compact 'intrinsics.iota().sequence; let i = 0; while (i < 3) { const b = #ident("break continue"); const c = #ident("break break"); i += 1 }; intrinsics.iota().sequence'
-0
-6
+9
+15
 --
 
 #

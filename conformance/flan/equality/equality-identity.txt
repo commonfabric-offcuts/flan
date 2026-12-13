@@ -11,13 +11,13 @@ const a = intrinsics.iota()
 const b = intrinsics.iota()
 [intrinsics."infix :==:"(a, a), intrinsics."infix :!=:"(a, a), intrinsics."infix :==:"(a, b), intrinsics."infix :!=:"(a, b), intrinsics."infix :==:"(b, a)]
 [intrinsics."infix :==:"(intrinsics.iota(), intrinsics.iota()), intrinsics."infix :!=:"(intrinsics.iota(), intrinsics.iota())]
-[a.sequence, b.sequence, intrinsics."infix :==:"(a.sequence, 0), intrinsics."infix :==:"(a, a.sequence)]
+[a.sequence, b.sequence, intrinsics."infix :==:"(b.sequence, a.sequence + 1), intrinsics."infix :==:"(a, a.sequence)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=iotas.flan
 [true,false,false,true,false]
 [false,true]
-[0,1,true,false]
+[9,10,true,false]
 --
 
 #
@@ -72,6 +72,6 @@ const mine = intrinsics.iota()
 --
 
 $ fvi --write-format=compact --load-from=perValue.flan < pair.fval
-[1,0,true,false]
-[2,2,true,false]
+[1,9,true,false]
+[2,11,true,false]
 --

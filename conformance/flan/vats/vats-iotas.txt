@@ -1,42 +1,33 @@
 #
-# Within a vat, no two `iota`s have the same number. The functions which
-# make a top-level program a state machine (the emit function,
-# `#ident("emit result")`, among them) are the vat's own: each one made has
-# an `iota` of its own, from numbers apart from the program's, so that the
-# `iota`s the program makes are numbered from `0` as when it runs as
-# written. Which number such an `iota` has is not specified, only that it
-# is negative and no other `iota` of the vat has it.
+# Within a vat, no two `iota`s have the same number. What a top-level
+# program's desugaring makes (its init function, the emit function,
+# `#ident("emit result")`, the face, and the face's class) is the
+# program's: each takes the program's next number, as anything the program
+# makes does, before the `iota`s the program's own text makes.
 #
 
-# Each run's emit function is a new one, with a number of its own; the
-# program's `iota`s count up from `0` across the runs, untouched.
+# The emit function is the face's, the same in every run; the program's
+# `iota`s count up across the runs.
 
 idsChild.flan:
 const e = #ident("emit result")
-[intrinsics.iota().sequence, e.iota.sequence, e.hash(@flan), e.iota.name]
+[it, intrinsics.iota().sequence, e.iota.sequence, e.iota.name ?? @unnamed]
 --
 
 ids.flan:
 const program = dataFormats.flanCode.parse(
   dataFormats.string.read(fileSystem.openRead("idsChild.flan"), toEnd: true),
   form: @topLevel, item: @it)
-const step = vats.make(program).init()
-const a = step(1)
-const b = step(2)
-=> [a[0], b[0], a[1] != b[1], a[2] != b[2], a[1] < 0, b[1] < 0, a[3], b[3]]
+const face = vats.make(program).init({ results: stdout,
+  format: dataFormats.fval1, print: { layout: @compact } })
+face.run(@a)
+=> face.run(@b) ?? @done
 --
 
 $ flan --eval "$(cat ids.flan)"
-[
-  0,
-  1,
-  true,
-  true,
-  true,
-  true,
-  "emit",
-  "emit"
-]
+[@a,9,4,@unnamed]
+[@b,10,4,@unnamed]
+@done
 --
 
 # The same in `fvi`, which runs its program in a vat this way, once for each
@@ -48,12 +39,12 @@ values.fval:
 
 emit.flan:
 const e = #ident("emit result")
-[it, intrinsics.iota().sequence, e.iota.sequence < 0, e.iota.name]
+[it, intrinsics.iota().sequence, e.iota.sequence, e.iota.name ?? @unnamed]
 --
 
 $ fvi --write-format=compact "$(cat emit.flan)" < values.fval
-[1,0,true,"emit"]
-[2,1,true,"emit"]
+[1,9,4,@unnamed]
+[2,10,4,@unnamed]
 --
 
 #

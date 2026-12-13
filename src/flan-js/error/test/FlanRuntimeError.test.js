@@ -47,6 +47,25 @@ describe('FlanRuntimeError', () => {
     expect(plain.catalogMessage).toBe(plain.message);
   });
 
+  test('`withSpan()` keeps an error marked `unlocated()`, and only one with no span', () => {
+    const span    = { path: 'p', start: 3, length: 4 };
+    const settled = FlanRuntimeError.noSuchKey('k');
+    const located = FlanRuntimeError.withSpan(
+      FlanRuntimeError.noSuchKey('k'), span);
+
+    FlanRuntimeError.unlocated(settled);
+    FlanRuntimeError.unlocated(located);
+
+    expect(FlanRuntimeError.withSpan(settled, span)).toBe(settled);
+    expect(settled.span).toBe(null);
+    expect(FlanRuntimeError.withSpan(located, null)).toBe(located);
+    expect(located.span).toStrictEqual(span);
+
+    // A wrapper of a located error still takes no other span.
+    expect(FlanRuntimeError.withSpan(located, { path: 'p', start: 0 }))
+      .toBe(located);
+  });
+
   test('a message gives as much of a span\'s location as there is', () => {
     const cause     = FlanRuntimeError.noSuchKey('k');
     const messageOf = (/** @type {*} */ span) =>

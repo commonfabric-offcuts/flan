@@ -10,13 +10,13 @@
 
 $ fvi --no-read --write-format=compact \
   'intrinsics.iota().hash(@flan); intrinsics.iota().hash(@flan); intrinsics.iota().hash(@flan)'
-#base64[flan:eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
-#base64[flan:sIMUb1NRXqo9fDIA2RI7mqPM1LJaIi96yifG81wGFAc]
-#base64[flan:yF3T--1KzacMGs8XvjuHuEy0CtAKy4cCCN2lj1UEpHw]
+#base64[flan:gFV9KcEnb43y1jQISIpX40iXGvfBux6xZ2K_kbYwqAc]
+#base64[flan:YaiIa4ZPmp92VSJ0umt9OqDIdWBkixbb70TGVTTQVzI]
+#base64[flan:OlG8WoIgVOGYx1I-no4vW6RlSFd1MNRRAqANQgz89NE]
 --
 
 $ fvi --no-read --write-format=compact 'intrinsics.iota().hash(@flan)'
-#base64[flan:eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
+#base64[flan:gFV9KcEnb43y1jQISIpX40iXGvfBux6xZ2K_kbYwqAc]
 --
 
 #
@@ -38,7 +38,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact 'intrinsics.iota().hash(@flan); (0).hash(@flan)'
-#base64[flan:eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
+#base64[flan:gFV9KcEnb43y1jQISIpX40iXGvfBux6xZ2K_kbYwqAc]
 #base64[flan:qT9YdHw_qwHHaOhBCZCi5CPqsAK6l05FSeblDDzYC7w]
 --
 
@@ -48,14 +48,14 @@ $ fvi --no-read --write-format=compact 'intrinsics.iota().hash(@flan); (0).hash(
 
 $ fvi --no-read --write-format=compact \
   '[intrinsics.iota()].hash(@flan); [1, { a: stdout }, #T@1(intrinsics.iota())].hash(@flan)'
-#base64[flan:Kqa6ExmY_V45sftoxVoTLRmTLytIxyaVD_QdsfWOGIQ]
-#base64[flan:04NDcYacZC71lfLgFHrpdKQakrVBH43Ol7N-NDyA_Fc]
+#base64[flan:2hLtUkLGnNDPzvszpdmoY2J3eBIsRMmQat1wySGx6Vs]
+#base64[flan:_NSYTEPgU3fmLrMWbDiGkT-az6rUoQ8h68r36J3NKoE]
 --
 
 $ fvi --no-read --write-format=compact \
   '{ a: [intrinsics.iota(), intrinsics.iota()] }.hash(@flan); { a: [intrinsics.iota(), intrinsics.iota()] }.hash(@flan)'
-#base64[flan:zoDtxmork5AbHvQXsI2FnNqMrXThtLFCvSUGsbvr7iQ]
-#base64[flan:eVI8Qhu5PlcBb6S661OO-SjcLnc_zrNBZ2f-UaT6Blg]
+#base64[flan:hQpNlnSBLAJ-3BT7POiNij_3Cv1HYaiz9utRlrfQi4U]
+#base64[flan:Iv3AvkZRJufpCeCzlKqUHQqmT4JVZBnX1I4YZAfzTXs]
 --
 
 #
@@ -63,15 +63,15 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read 'intrinsics.iota().hash(@flan)'
-#base64[flan: eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
+#base64[flan: gFV9KcEnb43y1jQISIpX40iXGvfBux6xZ2K_kbYwqAc]
 --
 
 $ fvi --no-read --write-format=fvj1 'intrinsics.iota().hash(@flan)'
-fvj1:{"/Hash@1":{"hash":"eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE","tag":"flan"}}
+fvj1:{"/Hash@1":{"hash":"gFV9KcEnb43y1jQISIpX40iXGvfBux6xZ2K_kbYwqAc","tag":"flan"}}
 --
 
 $ fvi --no-read --write-format=compact 'intrinsics.iota().hash(@flan).hash(@fid1)'
-#base64[fid1:Hlzm3LkjYIViphRArB4WTRSp-q02jbop_rfNYW3tOgw]
+#base64[fid1:F3PckSYTnEngC4YRTWPy81RSum7aSMaBPfgKrYN5SBw]
 --
 
 #
@@ -83,6 +83,6 @@ series.fval:
 --
 
 $ fvi --write-format=compact '[it, intrinsics.iota()].hash(@flan)' < series.fval
-#base64[flan:fYzHZ4RzH83oXjSmAzkQURQ3M66QgE3vnQzfYzVYbzc]
-#base64[flan:X4z4NgRk5-wQmhqldvFFnOLLVPHfkVk6zOc1Z3s1uaU]
+#base64[flan:aH8NIe7_hxNN0_vY4AlyayeKoPERRuiYGHxoKUNWr3w]
+#base64[flan:s1uEjuQCh8DS6MRVn1wk1g8jt_Z3pktcIREql064Zh8]
 --

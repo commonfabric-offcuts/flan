@@ -9,9 +9,9 @@ import { FabricIota } from '#x/FabricIota';
  *
  * * The `iota`s a program makes ({@link #makeIota}): the first has the
  *   sequence number `0`, and each after it the next number up.
- * * The `iota`s of the values the implementation makes for a program, which
- *   the program did not write ({@link #makeSystemIota}), such as the
- *   functions of a top-level program's state machine: from {@link
+ * * The `iota`s of the values the runtime makes in a vat on its own
+ *   account, not by running a program ({@link #makeSystemIota}), such as a
+ *   forwarder of an object of another vat: from {@link
  *   IotaFactory.SYSTEM_FIRST} down, so that they take none of the program's
  *   numbers.
  *

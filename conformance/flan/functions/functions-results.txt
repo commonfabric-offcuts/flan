@@ -88,11 +88,11 @@ $ fvi --no-read --write-format=compact '(fn f() => 1).class == Function; (fn g()
 true
 "g"
 @unnamed
-3
+12
 --
 
 $ fvi --no-read --write-format=debug:compact '[fn sq(x) => x * x, fn (x) => x]'
-[#object(sq),#object(1)]
+[#object(sq),#object(10)]
 --
 
 #

@@ -75,7 +75,7 @@ $ fvi --no-read --write-format=compact \
 -3
 -4
 false
--1
+-10
 --
 
 #
