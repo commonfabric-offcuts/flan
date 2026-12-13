@@ -18,7 +18,9 @@ import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonStringifier } from '@this/codec-json';
+import { FabricSymbol } from '@this/data-model';
 import { Flan } from '@this/flan';
+import { SystemFlan } from '@this/flan-system';
 import { Fvi } from '@this/fvi';
 import { TextPassSink } from '@this/output';
 import {
@@ -249,13 +251,25 @@ const FORMATS = Object.freeze([
 ]);
 
 /**
+ * Gets a default palette, resolved for a depth by `core:tty`'s
+ * `resolvePalette()` (written in Flan), as `fvi` resolves it.
+ *
+ * @param {string} mode The color mode.
+ * @param {string} depth The depth.
+ * @returns {Palette} The palette.
+ */
+const defaultPaletteFor = (mode, depth) => Palette.fromValue(
+  /** @type {*} */ (SystemFlan.coreSource('tty').getElseNull('resolvePalette'))
+    .call([DefaultPalette.recordForMode(mode), new FabricSymbol(depth)]));
+
+/**
  * @type {ReadonlyArray<(depth: string) => Palette>} The palettes the values
  * render in, each as a function of the depth its colors are resolved for.
  */
 const PALETTES = Object.freeze([
-  (depth) => DefaultPalette.forMode('light', depth),
-  (depth) => DefaultPalette.forMode('dark', depth),
-  (depth) => DefaultPalette.forMode('dark', depth).withOverrides(new Palette([
+  (depth) => defaultPaletteFor('light', depth),
+  (depth) => defaultPaletteFor('dark', depth),
+  (depth) => defaultPaletteFor('dark', depth).withOverrides(new Palette([
     ['rightMargin', new Style({ background: Color.WHITE })],
     ['border',      new Style({ background: Color.BLUE })]
   ]))

@@ -2,9 +2,8 @@ import { Fval1Parser } from '@this/codec-fval1';
 import {
   FabricFunction, FabricInt, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanRuntimeError } from '@this/error';
 import { FabricTty } from '@this/std-core';
-import { DefaultPalette, DepthColor } from '@this/std-tty';
+import { DefaultPalette } from '@this/std-tty';
 
 const parse = (text) => Fval1Parser.parseOne(text);
 
@@ -20,14 +19,13 @@ const call = (name, ...args) =>
     .call(args);
 
 describe('FabricTty', () => {
-  test('`RECORD` is `core:tty`: the palettes and three functions', () => {
+  test('`RECORD` is `core:tty`\'s built-in members: the palettes and `modeOf`', () => {
     const record = FabricTty.RECORD;
 
-    expect([...record.keys()]).toStrictEqual(
-      ['defaultPalettes', 'modeOf', 'overlayPalette', 'resolvePalette']);
+    expect([...record.keys()]).toStrictEqual(['defaultPalettes', 'modeOf']);
     expect(record.getElseNull('modeOf')).toBeInstanceOf(FabricFunction);
-    expect(/** @type {*} */ (record.getElseNull('resolvePalette')).iota
-      .sequence).toBe(-21n);
+    expect(/** @type {*} */ (record.getElseNull('modeOf')).iota.sequence)
+      .toBe(-19n);
   });
 
   test('holds `defaultPalettes`', () => {
@@ -38,48 +36,6 @@ describe('FabricTty', () => {
     expect([...palettes.keys()].sort()).toStrictEqual(['dark', 'light']);
     expect(palettes.getElseNull('light')).toBe(DefaultPalette.LIGHT);
     expect(palettes.getElseNull('dark')).toBe(DefaultPalette.DARK);
-  });
-});
-
-describe('FabricTty `resolvePalette`', () => {
-  test.each(DepthColor.DEPTHS)('resolves as `DepthColor` does, at `%s`', (depth) => {
-    const got = call('resolvePalette',
-      DefaultPalette.LIGHT, new FabricSymbol(depth));
-
-    expect(got.equals(DepthColor.resolvePalette(DefaultPalette.LIGHT, depth)))
-      .toBe(true);
-  });
-
-  test.each`
-    palette                         | depth                       | message
-    ${new FabricInt(1n)}            | ${new FabricSymbol('rgb')}  | ${'Argument 1 of `resolvePalette()` must be a value of type `record`; got `int`.'}
-    ${parse('{ int: { color: "x" } }')} | ${new FabricSymbol('rgb')} | ${/^Argument 1 of `resolvePalette\(\)` must be a palette record: Invalid color/}
-    ${parse('{}')}                  | ${new FabricString('rgb')}  | ${'Argument 2 of `resolvePalette()` must be a value of type `symbol`; got `string`.'}
-    ${parse('{}')}                  | ${new FabricSymbol('none')} | ${'Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.'}
-  `('rejects ($palette, $depth)', ({ palette, depth, message }) => {
-    expect(() => call('resolvePalette', palette, depth))
-      .toThrow(FlanRuntimeError);
-    expect(() => call('resolvePalette', palette, depth)).toThrow(message);
-  });
-});
-
-describe('FabricTty `overlayPalette`', () => {
-  test('lays one palette record over another', () => {
-    const got = call('overlayPalette',
-      parse('{ int: { color: "red", bold: true }, key: { dim: true } }'),
-      parse('{ int: { color: null }, key: null, string: { color: "blue" } }'));
-
-    expect(got.equals(parse('{ int: { bold: true }, string: { color: "blue" } }')))
-      .toBe(true);
-  });
-
-  test.each`
-    palette             | overrides                | message
-    ${new FabricInt(1n)} | ${parse('{}')}          | ${'Argument 1 of `overlayPalette()` must be a value of type `record`; got `int`.'}
-    ${parse('{}')}      | ${parse('{ bogus: {} }')} | ${'Argument 2 of `overlayPalette()` must be a palette record: Unknown span kind: `bogus`.'}
-  `('rejects ($palette, $overrides)', ({ palette, overrides, message }) => {
-    expect(() => call('overlayPalette', palette, overrides))
-      .toThrow(message);
   });
 });
 

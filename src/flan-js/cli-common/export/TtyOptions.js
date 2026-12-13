@@ -380,7 +380,8 @@ export class TtyOptions {
    */
   #paletteFor(facts, depth) {
     const mode     = this.#colorModeFor(facts);
-    const base     = DefaultPalette.forMode(mode, depth);
+    const base     =
+      PaletteOverride.paletteOf(DefaultPalette.recordForMode(mode), depth);
     const override = this.#paletteOverrides?.forMode(mode, depth) ?? null;
 
     return (override === null) ? base : base.withOverrides(override);

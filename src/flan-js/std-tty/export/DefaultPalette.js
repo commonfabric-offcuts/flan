@@ -1,9 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FlanArgError } from '@this/error';
 
-import { DepthColor } from '#x/DepthColor';
-import { Palette } from '#x/Palette';
-
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
@@ -11,10 +8,10 @@ import { Palette } from '#x/Palette';
  * `--tty` option laid over them: one for each color mode, `light` for a light
  * terminal background and `dark` for a dark one. Each is defined as a record
  * in FVAL1, so that the manual's `fvi/fvi-tty.md` can state it verbatim. Its
- * colors are `fvi`'s own kind, which may give a color per depth
- * ({@link DepthColor}); {@link DefaultPalette.forMode} resolves them for the
- * depth in force, into a palette of the kind a renderer takes, in which each
- * color is exactly one.
+ * colors are `fvi`'s own kind, which may give a color per depth (see
+ * `DepthColor`); `core:tty`'s `resolvePalette()`, written in Flan, resolves
+ * them for the depth in force, into a palette record of the kind a renderer
+ * takes, in which each color is exactly one.
  */
 export class DefaultPalette {
   //
@@ -64,19 +61,6 @@ export class DefaultPalette {
 
   /** @type {BaseFabricValue} The `dark` palette record. */
   static DARK = Fval1Parser.parseOne(DefaultPalette.DARK_TEXT);
-
-  /**
-   * Gets the palette for a color mode at a depth: the mode's palette record
-   * with each color resolved to the one color it is at the depth.
-   *
-   * @param {string} mode The mode, `light` or `dark`.
-   * @param {string} depth The depth, one of `DepthColor.DEPTHS`.
-   * @returns {Palette} The palette.
-   */
-  static forMode(mode, depth) {
-    return Palette.fromValue(
-      DepthColor.resolvePalette(DefaultPalette.recordForMode(mode), depth));
-  }
 
   /**
    * Gets the palette record for a color mode, as defined: its colors are

@@ -40,7 +40,7 @@ The `core:` sources, each a namespace:
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |
 | `core:options`     | [Command-line options](./options.md): the function `parse` (written in Flan) |
-| `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` |
+| `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` (the last two written in Flan) |
 | `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
 The naked scheme, `core:`, binds those namespaces, each under its name
@@ -101,7 +101,8 @@ classes are.
 
 ### Sources written in Flan
 
-A `core:` source's members may be written in Flan, as `core:options`' are:
+A `core:` source's members may be written in Flan, as `core:options`' are,
+and `core:tty`'s `resolvePalette` and `overlayPalette`:
 a module of the system's
 ([system Flan](../../../src/flan-system/README.md), the same for every
 implementation) whose exports are the source's members, or join its built-in

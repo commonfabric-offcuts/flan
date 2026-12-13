@@ -38,6 +38,11 @@ one:
 * `core/options.flan` -- `core:options`, the parsing of a command's
   arguments against a description of its options
   ([`docs/manual/runtime/options.md`](../../docs/manual/runtime/options.md)).
+* `core/tty.flan` -- `core:tty`'s `resolvePalette` and `overlayPalette`,
+  the resolving of a palette record's colors for a depth and the laying of
+  one palette record over another
+  ([`docs/manual/runtime/tty.md`](../../docs/manual/runtime/tty.md)),
+  beside the source's built-in members, `defaultPalettes` and `modeOf`.
 
 Beside the modules are the system **programs**, in `programs/`, each
 <code>programs/<i>name</i>.flan</code>: the implementation's own programs,

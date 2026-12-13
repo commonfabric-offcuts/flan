@@ -25,7 +25,9 @@ resolvePalette(p, @ansi16)[@int]'
 {bold:true,color:"brightBlue"}
 ```
 
-These are implemented natively, for now. The way `fvi` decides the depth
+`resolvePalette` and `overlayPalette` are [written in
+Flan](./imports.md#sources-written-in-flan); `defaultPalettes` and `modeOf`
+are built in. The way `fvi` decides the depth
 (from the environment) is not here; asking the terminal for its background,
 which `modeOf` judges, is the [terminal object](./terminal.md)'s
 `queryBackground()`:
@@ -37,10 +39,13 @@ $ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground(
 
 ## The value
 
-`core:tty` is a [`record`](../data-model/record.md), the same in every vat:
-`defaultPalettes`, and the three functions, each a
-[built-in object](./README.md#identity-bearing-objects) shared by every
-vat.
+`core:tty` is a [`record`](../data-model/record.md): `defaultPalettes`, and
+the three functions. `defaultPalettes` and `modeOf` are the same in every
+vat, `modeOf` a [built-in object](./README.md#identity-bearing-objects)
+shared by every vat; `resolvePalette` and `overlayPalette`, written in
+Flan, are each vat's own, made the first time a program of the vat imports
+`core:tty`. `fvi` and `flan` resolve their own palettes with the same
+`resolvePalette`.
 
 ```console
 $ flan --eval 'import { tty: t } from core:; [t.type, t.keys(), tty.defaultPalettes.keys()]'

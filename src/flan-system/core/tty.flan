@@ -1,0 +1,681 @@
+---
+Terminal palettes: the members of `core:tty` written in Flan, a system
+Flan module (see `../README.md`; the manual's `runtime/tty.md` specifies
+it). Its result is the record of its exports, `resolvePalette` and
+`overlayPalette`, which join the source's built-in members,
+`defaultPalettes` and `modeOf`.
+
+A palette record maps each span kind (or `default`) to a style record, or
+`null`; a style record has any of `bold` and `dim` (each a `boolean` or
+`null`), and `color` and `background` (each a color, or `null`). A color is
+one color, as a string: one of the sixteen standard colors' names, an
+`xterm<N>` index from `xterm0` through `xterm255`, or an RGB value, `#` and
+three or six hex digits. In a palette record which is not yet resolved, it
+may also be a record of the color per depth, with any of `ansi16` (a
+standard color's name), `xterm256` (an `xterm<N>` index), and `rgb` (an RGB
+value).
+---
+
+---
+The facts naming `resolvePalette()` in the problem of an argument to it
+which is not as it must be.
+---
+const RESOLVE_FACTS = { callee: @function, name: @resolvePalette }
+
+---
+The facts naming `overlayPalette()` likewise.
+---
+const OVERLAY_FACTS = { callee: @function, name: @overlayPalette }
+
+---
+The path of this module's spans, as its frames give it.
+---
+const MODULE_PATH = "core:tty"
+
+---
+The depths a palette resolves for, from the least precise to the most.
+---
+const DEPTHS = [@ansi16, @xterm256, @rgb]
+
+---
+The depths, as an argument error names them.
+---
+const DEPTHS_TEXT = "`@ansi16`, `@xterm256`, or `@rgb`"
+
+---
+The keys a palette record may have: the span kinds, and `default`.
+---
+const PALETTE_KEYS = [
+  @punctuation, @delimiter, @key, @string, @int, @float, @boolean, @null,
+  @keyword, @type, @blob, @symbol, @whitespace, @indent, @rightMargin,
+  @border, @prefix, @continuation, @default
+]
+
+---
+The keys of a style record which are colors.
+---
+const COLOR_KEYS = [@color, @background]
+
+---
+The keys of a style record which are flags.
+---
+const FLAG_KEYS = [@bold, @dim]
+
+---
+The sixteen standard colors' names, in the order of their indices, `0`
+through `15`.
+---
+const NAMES = [
+  "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+  "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue",
+  "brightMagenta", "brightCyan", "brightWhite"
+]
+
+---
+The RGB components of the sixteen standard colors, as the xterm tables
+give them, in the order of their indices.
+---
+const STANDARD_RGB = [
+  [0, 0, 0], [205, 0, 0], [0, 205, 0], [205, 205, 0],
+  [0, 0, 238], [205, 0, 205], [0, 205, 205], [229, 229, 229],
+  [127, 127, 127], [255, 0, 0], [0, 255, 0], [255, 255, 0],
+  [92, 92, 255], [255, 0, 255], [0, 255, 255], [255, 255, 255]
+]
+
+---
+The levels of each component of the xterm color cube, indices `16`
+through `231`.
+---
+const CUBE_LEVELS = [0, 95, 135, 175, 215, 255]
+
+---
+The hex digits, as an RGB value is written, and their values, a digit's
+value being its index, less 16 for an upper-case one.
+---
+const HEX = "0123456789abcdef"
+const HEX_DIGITS = "0123456789abcdef0123456789ABCDEF"
+
+---
+The decimal digits, a digit's value being its index.
+---
+const DECIMAL = "0123456789"
+
+---
+An RGB value, as the problem of a color which is not one says it.
+---
+const AN_RGB_VALUE = "an RGB value (`#` and three or six hex digits)"
+
+---
+An `xterm<N>` index, as the problem of a color which is not one says it.
+---
+const AN_XTERM_INDEX = "an `xterm<N>` index, `xterm0` through `xterm255`"
+
+---
+What a string which is no color is not, as its problem says it.
+---
+const NOT_A_COLOR = (
+  `a standard color name, an $`xterm<N>$` index, or ${AN_RGB_VALUE}`)
+
+---
+Throws a problem, located at the call into this module: the error's stack
+leaves out the frames of this module's own code, so that its first frame
+is the call of the function, as a built-in function's error is located at
+its call.
+---
+fn raise(
+  ---
+  The problem, a pickle.
+  ---
+  problem
+) {
+  const stack = new Error(problem).stack.filter(
+    fn (i, frame) => ((frame[@span][@path] ?? "") != MODULE_PATH))
+
+  throw { problem, :stack }
+}
+
+---
+Throws the problem of an argument which is not a palette record as it
+must be.
+---
+fn badPalette(
+  ---
+  The facts naming the function.
+  ---
+  facts,
+  ---
+  The argument's position, from `1`.
+  ---
+  index,
+  ---
+  What is wrong with it, as a sentence.
+  ---
+  why
+) {
+  raise(#core.problem.ArgNotWellFormed@1 {
+    ...facts,
+    expected: "a palette record",
+    :index,
+    :why
+  })
+}
+
+---
+Gives the value of a run of hex digits, or `-1` if a character of it is
+not one.
+---
+fn hexValue(
+  ---
+  The digits, a string.
+  ---
+  digits
+) {
+  let result = 0
+  let at     = 0
+
+  while (at < digits.length) {
+    const digit = HEX_DIGITS.locate(digits[at]) ?? -1
+
+    if (digit < 0) {
+      return -1
+    }
+
+    result = (result * 16) + (digit % 16)
+    at += 1
+  }
+
+  => result
+}
+
+---
+Gives the RGB components of an RGB value written as a color is (`#` and
+three or six hex digits), or an empty array if the text is not one.
+---
+fn rgbOf(
+  ---
+  The text.
+  ---
+  text
+) {
+  if (!text.startsWith("#")) {
+    return []
+  }
+
+  const digits = text[1..!text.length]
+  const short  = (digits.length == 3)
+
+  if (!short && (digits.length != 6)) {
+    return []
+  }
+
+  const width = short ? 1 : 2
+  const rgb   = [0, 1, 2].map(fn (i, c) =>
+    hexValue(digits[(c * width)..!((c + 1) * width)]) * (short ? 17 : 1))
+
+  => (rgb.filter(fn (i, c) => (c < 0)).length == 0) ? rgb : []
+}
+
+---
+Gives the index of an `xterm<N>` index written as a color is (`xterm`, and
+`0` through `255` in decimal with no leading zero), or `-1` if the text is
+not one.
+---
+fn xtermOf(
+  ---
+  The text.
+  ---
+  text
+) {
+  if (!text.startsWithSeq("xterm")) {
+    return -1
+  }
+
+  const digits = text[5..!text.length]
+
+  if ((digits.length == 0) || (digits.length > 3)
+      || ((digits.length > 1) && (digits[0] == "0"))) {
+    return -1
+  }
+
+  let result = 0
+  let at     = 0
+
+  while (at < digits.length) {
+    const digit = DECIMAL.locate(digits[at]) ?? -1
+
+    if (digit < 0) {
+      return -1
+    }
+
+    result = (result * 10) + digit
+    at += 1
+  }
+
+  => (result <= 255) ? result : -1
+}
+
+---
+Gives the one color a string is, as a record of the parts a color is made
+from: `{ name }` for a standard color, `{ index }` for an `xterm<N>`
+index, or `{ rgb }` (an array of the three components) for an RGB value;
+or an empty record if the string is none of those.
+---
+fn colorOf(
+  ---
+  The string.
+  ---
+  text
+) {
+  if (NAMES.locate(text)?) {
+    return { name: text }
+  }
+
+  const index = xtermOf(text)
+
+  if (index >= 0) {
+    return { :index }
+  }
+
+  const rgb = rgbOf(text)
+
+  => (rgb.length == 0) ? {} : { :rgb }
+}
+
+---
+Gives the parts of a color as a palette record gives it, one color or a
+record of the color per depth, as a record of any of `name`, `index`, and
+`rgb` (see `colorOf()`); or calls `fail` with what is wrong with it, as the
+end of the sentence after `Invalid color: `.
+---
+fn partsOf(
+  ---
+  The color.
+  ---
+  value,
+  ---
+  What to call with what is wrong with the color, which throws.
+  ---
+  fail
+) {
+  if (value.type == @string) {
+    const color = colorOf(value)
+
+    if (color.size == 0) {
+      fail(`$`"${value}"$` is not ${NOT_A_COLOR}`)
+    }
+
+    return color
+  } else if (value.type != @record) {
+    fail(`a value of type $`${value.type.string}$` is not a color`)
+  }
+
+  let parts = {}
+
+  value.forEach(fn (key, member) {
+    const color = (member.type == @string) ? colorOf(member) : {}
+
+    if (key == @ansi16) {
+      if (!color[@name]?) {
+        fail("`ansi16` must be a standard color name")
+      }
+
+      parts = parts.with(@name, color[@name])
+    } else if (key == @xterm256) {
+      if (!color[@index]?) {
+        fail(`$`xterm256$` must be ${AN_XTERM_INDEX}`)
+      }
+
+      parts = parts.with(@index, color[@index])
+    } else if (key == @rgb) {
+      if (!color[@rgb]?) {
+        fail(`$`rgb$` must be ${AN_RGB_VALUE}`)
+      }
+
+      parts = parts.with(@rgb, color[@rgb])
+    } else {
+      fail(`unknown depth $`${key.string}$``)
+    }
+  })
+
+  if (parts.size == 0) {
+    fail("no depth given")
+  }
+
+  => parts
+}
+
+---
+Gives the RGB components of a color of the xterm tables, by its index:
+a standard color's, from `0` through `15`; the color cube's, from `16`
+through `231`; and the gray ramp's, from `232` through `255`.
+---
+fn rgbOfIndex(
+  ---
+  The index.
+  ---
+  index
+) {
+  if (index < 16) {
+    return STANDARD_RGB[index]
+  } else if (index < 232) {
+    const n = index - 16
+
+    return [CUBE_LEVELS[n / 36], CUBE_LEVELS[(n / 6) % 6], CUBE_LEVELS[n % 6]]
+  }
+
+  const gray = 8 + ((index - 232) * 10)
+
+  => [gray, gray, gray]
+}
+
+---
+Gives the square of the distance between two colors' RGB components.
+---
+fn distance(
+  ---
+  One color's components.
+  ---
+  a,
+  ---
+  The other's.
+  ---
+  b
+) {
+  const dr = a[0] - b[0]
+  const dg = a[1] - b[1]
+  const db = a[2] - b[2]
+
+  => (dr * dr) + (dg * dg) + (db * db)
+}
+
+---
+Gives the index of the color of the xterm tables, from `first` through
+`last`, nearest a color by the square of the distance between their RGB
+components, the lowest index winning a tie.
+---
+fn nearest(
+  ---
+  The color's components.
+  ---
+  rgb,
+  ---
+  The first index to consider.
+  ---
+  first,
+  ---
+  The last.
+  ---
+  last
+) {
+  let best     = first
+  let bestDist = distance(rgb, rgbOfIndex(first))
+  let at       = first + 1
+
+  while (at <= last) {
+    const dist = distance(rgb, rgbOfIndex(at))
+
+    if (dist < bestDist) {
+      best     = at
+      bestDist = dist
+    }
+
+    at += 1
+  }
+
+  => best
+}
+
+---
+Gives the index of the color of the xterm tables from `16` through `255`
+(the color cube and the gray ramp) nearest a color, as `nearest()` gives
+it, without trying each: the cube's nearest color is the nearest level of
+each component (the lower of two as near), and the gray ramp's is tried
+color by color; a color of the cube wins a tie, its index being lower.
+---
+fn nearestXterm(
+  ---
+  The color's components.
+  ---
+  rgb
+) {
+  const levels = rgb.map(fn (i, c) {
+    let best     = 0
+    let bestDist = (c - CUBE_LEVELS[0]) * (c - CUBE_LEVELS[0])
+    let at       = 1
+
+    while (at < CUBE_LEVELS.length) {
+      const d    = c - CUBE_LEVELS[at]
+      const dist = d * d
+
+      if (dist < bestDist) {
+        best     = at
+        bestDist = dist
+      }
+
+      at += 1
+    }
+
+    => best
+  })
+  const cube     = 16 + (levels[0] * 36) + (levels[1] * 6) + levels[2]
+  const cubeDist = distance(rgb, rgbOfIndex(cube))
+  const gray     = nearest(rgb, 232, 255)
+
+  => (distance(rgb, rgbOfIndex(gray)) < cubeDist) ? gray : cube
+}
+
+---
+Gives the RGB value a color's components are written as, `#` and six
+lower-case hex digits.
+---
+fn rgbText(
+  ---
+  The components.
+  ---
+  rgb
+) {
+  const hex = fn (c) => `${HEX[c / 16]}${HEX[c % 16]}`
+
+  => `#${hex(rgb[0])}${hex(rgb[1])}${hex(rgb[2])}`
+}
+
+---
+Gives the one color a color is at a depth, as a string: the color given at
+that depth if there is one; else, derived from the most precise one given,
+by the xterm tables upward (a standard color's or an index's RGB value)
+and the nearest color downward (by `nearest()`), a standard color's name
+being its index at the `xterm256` depth.
+---
+fn atDepth(
+  ---
+  The color's parts (see `partsOf()`).
+  ---
+  parts,
+  ---
+  The depth.
+  ---
+  depth
+) {
+  const hasName = parts[@name]?
+  const name    = parts[@name] ?? ""
+  const hasRgb  = parts[@rgb]?
+  const index   = (parts[@index]
+    ?? (hasName ? NAMES.locate(name) : -1))
+  const rgb     = parts[@rgb] ?? rgbOfIndex(index)
+
+  if (depth == @ansi16) {
+    return hasName ? name : NAMES[nearest(rgb, 0, 15)]
+  } else if (depth == @xterm256) {
+    // A standard color's name is its own index, unless an RGB value is
+    // given too, which is more precise.
+    const at = (parts[@index]?
+      ? index
+      : ((hasName && !hasRgb) ? index : nearestXterm(rgb)))
+
+    return `xterm${at}`
+  }
+
+  => rgbText(rgb)
+}
+
+---
+Checks that a value is a palette record, as the argument of a function at
+a position, throwing the problem of the argument if it is not: first that
+it is a record, then that each color in it is a color (in the order of the
+palette's keys and of the style records' keys), then that each style
+record is one (likewise), and then that each key is a span kind or
+`default`.
+---
+fn checkPalette(
+  ---
+  The facts naming the function.
+  ---
+  facts,
+  ---
+  The argument's position, from `1`.
+  ---
+  index,
+  ---
+  The value.
+  ---
+  palette
+) {
+  if (palette.type != @record) {
+    raise(#core.problem.ArgWrongType@1 {
+      ...facts,
+      expected: [@record],
+      :index,
+      type:     palette.type
+    })
+  }
+
+  const fail = fn (why) => badPalette(facts, index, `Invalid color: ${why}.`)
+
+  palette.forEach(fn (kind, style) {
+    if (style.type == @record) {
+      style.forEach(fn (key, member) {
+        if (COLOR_KEYS.locate(key)? && (member.type != @null)) {
+          partsOf(member, fail)
+        }
+      })
+    }
+  })
+
+  palette.forEach(fn (kind, style) {
+    if (style.type == @null) {
+      return
+    } else if (style.type != @record) {
+      badPalette(facts, index, "`style` must be of type `record` or `null`.")
+    }
+
+    style.forEach(fn (key, member) {
+      if (FLAG_KEYS.locate(key)?) {
+        if ((member.type != @boolean) && (member.type != @null)) {
+          badPalette(facts, index,
+            `$`${key.string}$` must be of type $`boolean$` or $`null$`.`)
+        }
+      } else if (!COLOR_KEYS.locate(key)?) {
+        badPalette(facts, index,
+          `$`style$` has unrecognized option $`${key.string}$`.`)
+      }
+    })
+  })
+
+  palette.keys().forEach(fn (i, kind) {
+    if (!PALETTE_KEYS.locate(kind)?) {
+      badPalette(facts, index, `Unknown span kind: $`${kind.string}$`.`)
+    }
+  })
+}
+
+---
+Gives a palette record with each color, the `color` and the `background`
+of each style record, replaced by the one color it is at a depth (see
+`atDepth()`), everything else kept as it is.
+---
+fn resolvePalette(
+  ---
+  The palette record.
+  ---
+  palette,
+  ---
+  The depth: `@ansi16`, `@xterm256`, or `@rgb`.
+  ---
+  depth
+) {
+  checkPalette(RESOLVE_FACTS, 1, palette)
+
+  if (depth.type != @symbol) {
+    raise(#core.problem.ArgWrongType@1 {
+      ...RESOLVE_FACTS,
+      expected: [@symbol],
+      index:    2,
+      type:     depth.type
+    })
+  } else if (!DEPTHS.locate(depth)?) {
+    raise(#core.problem.ArgWrongValue@1 {
+      ...RESOLVE_FACTS,
+      index:    2,
+      expected: DEPTHS_TEXT,
+      actual:   `$`${depth}$``
+    })
+  }
+
+  const fail = fn (why) => badPalette(RESOLVE_FACTS, 1, why)
+
+  => palette.map(fn (kind, style) => ((style.type != @record)
+    ? style
+    : style.map(fn (key, member) =>
+      ((COLOR_KEYS.locate(key)? && (member.type != @null))
+        ? atDepth(partsOf(member, fail), depth)
+        : member))))
+}
+
+---
+Gives a palette record laid over another, name by name and property by
+property: for each name the overrides give a style record, each property
+it gives replaces the palette's, each it gives as `null` is removed, and
+each it leaves out is kept, over the palette's entry for the name or over
+the empty style; a name the overrides give as `null` has no entry in the
+result; and a name they leave out keeps the palette's entry.
+---
+fn overlayPalette(
+  ---
+  The palette record.
+  ---
+  palette,
+  ---
+  The palette record laid over it.
+  ---
+  overrides
+) {
+  checkPalette(OVERLAY_FACTS, 1, palette)
+  checkPalette(OVERLAY_FACTS, 2, overrides)
+
+  let result = palette
+
+  overrides.forEach(fn (name, style) {
+    if (style.type == @null) {
+      result = result.without(name)
+      return
+    }
+
+    const under = result[name] ?? {}
+    let   props = (under.type == @record) ? under : {}
+
+    style.forEach(fn (key, value) {
+      props = ((value.type == @null)
+        ? props.without(key)
+        : props.with(key, value))
+    })
+
+    result = result.with(name, props)
+  })
+
+  => result
+}
+
+=> {
+  overlayPalette: overlayPalette,
+  resolvePalette: resolvePalette
+}
