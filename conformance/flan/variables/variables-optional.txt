@@ -40,14 +40,14 @@ exit 1
 # error, even to a variable declared with `?`.
 #
 
-$ flan --eval 'let ?x = 1; x = void'
+$ flan --eval 'unused let ?x = 1; x = void'
 --
 stderr:
 program:1:17-20: Cannot use an expression which produces `void` as the value of an assignment.
 --
 exit 1
 
-$ flan --eval 'let x = 1; x = void'
+$ flan --eval 'unused let x = 1; x = void'
 --
 stderr:
 program:1:16-19: Cannot use an expression which produces `void` as the value of an assignment.

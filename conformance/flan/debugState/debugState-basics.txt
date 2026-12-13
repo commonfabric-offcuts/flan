@@ -25,8 +25,8 @@ $ fvi --no-read --write-format=compact 'debugState.class.name'
 
 point.flan:
 class Point {
-  const x = 3
-  const y = 4
+  unused const x = 3
+  unused const y = 4
 }
 const p = new Point()
 debugState.write(stdout, [p, { q: p }], layout: @compact)
@@ -75,7 +75,7 @@ exit 1
 
 childPoint.flan:
 class Q {
-  const z = 5
+  unused const z = 5
 }
 d.write(o, new Q(), layout: @compact)
 => [d.class.name, d.iota.sequence, d == d]

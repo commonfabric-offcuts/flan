@@ -13,7 +13,7 @@
 #
 
 child.flan:
-fn child(source, ?grant) {
+unused fn child(source, ?grant) {
   const program = ((source.type == @string)
     ? dataFormats.flanCode.parse(source)
     : source)
@@ -23,7 +23,7 @@ fn child(source, ?grant) {
 --
 
 read.flan:
-fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
+unused fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
 --
 
 data.flan:
@@ -250,8 +250,8 @@ exit 7
 
 uniqueChild.flan:
 const all = [intrinsics.iota(),
-  ...xs.map(fn (i, x) => (x.type == @iota) ? x : x.iota)]
-=> all.map(fn (i, a) => all.filter(fn (j, b) => b.sequence == a.sequence)
+  ...xs.map(fn (unused i, x) => (x.type == @iota) ? x : x.iota)]
+=> all.map(fn (unused i, a) => all.filter(fn (unused j, b) => b.sequence == a.sequence)
   .length)
 --
 

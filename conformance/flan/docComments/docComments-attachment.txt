@@ -40,13 +40,13 @@ fn add(
   ---
   The rest.
   ---
-  ...: rest
+  unused ...: rest
 ) => (a + (b ?? 0)) * k
 
 ---
 A variable.
 ---
-let ?last
+unused let ?last
 
 debug.write(stdout, [count, add(1, 2, scale: 3)])
 --
@@ -71,8 +71,8 @@ The file.
 ---
 One.
 ---
-const one = 1
-fn id(
+unused const one = 1
+unused fn id(
   ---
   The value.
   ---
@@ -88,13 +88,13 @@ layout.flan:
   ---
   A line of three dashes, inside a run of four.
   ----
-const a = 1
+unused const a = 1
 --
 
 sameLine.flan:
 ---
 The closing run's line goes on.
---- const a = 1
+--- unused const a = 1
 --
 
 $ flan docs.flan

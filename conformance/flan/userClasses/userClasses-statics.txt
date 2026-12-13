@@ -10,7 +10,7 @@ class Point {
   static const ORIGIN = new Point(0, 0)
 
   const x
-  const y
+  unused const y
 
   constructor(x, y) {}
 
@@ -585,14 +585,14 @@ $ flan --eval 'class B { static const T = 10; static public get() => T }; class 
 11
 --
 
-$ flan --eval 'class A { static const S = B.get() }; class B { static const T = 10; static public get() => T }'
+$ flan --eval 'unused class A { unused static const S = B.get() }; class B { static const T = 10; static public get() => T }'
 --
 stderr:
 program:1:28-34: Cannot use class `B` before its initialization is complete.
 --
 exit 1
 
-$ flan --eval 'try { class A { static const S = A.f(); static public f() => 1 } } catch (e) { => e.problem }'
+$ flan --eval 'try { unused class A { unused static const S = A.f(); static public f() => 1 } } catch (e) { => e.problem }'
 --
 stderr:
 program:1:34-38: Cannot use class `A` before its initialization is complete.
@@ -660,14 +660,14 @@ $ flan --eval 'class Outer { static const COUNT = 7; public m() { class Inner { 
 ]
 --
 
-$ flan --eval 'class P { static const K = 1; public m(P) => P.K }; => new P().m(new P())'
+$ flan --eval 'class P { unused static const K = 1; public m(P) => P.K }; => new P().m(new P())'
 --
 stderr:
 program:1:46-48: Cannot get `.K` of `P`: it has no such getter.
 --
 exit 1
 
-$ flan --eval 'class P { static const K = 1 }; => P.K'
+$ flan --eval 'class P { unused static const K = 1 }; => P.K'
 --
 stderr:
 program:1:36-38: Cannot get `.K` of `P`: it has no such getter.
@@ -680,14 +680,14 @@ exit 1
 # when it is made.
 #
 
-$ flan --eval 'class P { static const K = 1; public m() => P.z }; => new P().m()'
+$ flan --eval 'class P { unused static const K = 1; public m() => P.z }; => new P().m()'
 --
 stderr:
 program:1:45-47: Cannot get `.z` of `P`: it has no such getter.
 --
 exit 1
 
-$ flan --eval 'class P { static const K = 1; public m() => class.K(1) }; => new P().m()'
+$ flan --eval 'class P { unused static const K = 1; public m() => class.K(1) }; => new P().m()'
 --
 stderr:
 program:1:45-54: Cannot call `.K()` on `P`: it has no such method.
@@ -727,7 +727,7 @@ $ flan --eval 'class P { static fn h() => 1; public m() { class.h(); => 2 } }; =
 2
 --
 
-$ flan --eval 'class A { static const S = new A().f(); static const T = 1; public f() => class.T }'
+$ flan --eval 'unused class A { unused static const S = new A().f(); static const T = 1; public f() => class.T }'
 --
 stderr:
 program:1:28-38: Cannot use class `A` before its initialization is complete.
@@ -768,7 +768,7 @@ exit 1
 # instance variables; a program's `debug` shows the class by name.
 #
 
-$ flan --eval 'class K { static const N = 1 }; => [K, K.class]'
+$ flan --eval 'class K { unused static const N = 1 }; => [K, K.class]'
 [
   #object(K) {
     N: 1
@@ -813,7 +813,7 @@ $ flan --eval 'class P { static const N = this.name; static public f() => N }; =
 @P
 --
 
-$ flan --eval 'class A { static const K; static { K = A.f() }; static public f() => K }'
+$ flan --eval 'unused class A { static const K; static { K = A.f() }; static public f() => K }'
 --
 stderr:
 program:1:40-44: Cannot use class `A` before its initialization is complete.
@@ -825,7 +825,7 @@ exit 1
 # `staticConstructor`, in order: an initializer is an assignment there.
 #
 
-$ flan --debug-ast --eval 'class P { static const A = 1; static const B; static { B = A } }'
+$ flan --debug-ast --eval 'unused class P { static const A = 1; unused static const B; static { B = A } }'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
@@ -1031,7 +1031,7 @@ program:1:11: Cannot use `return` in a static block.
 --
 exit 1
 
-$ flan --eval 'class A { static const X; static { throw #my.P@1 {} } }'
+$ flan --eval 'unused class A { unused static const X; static { throw #my.P@1 {} } }'
 --
 stderr:
 program:1:36-51: #my.P@1{}
@@ -1183,7 +1183,7 @@ program:1:52: Cannot use `class.K` in the class's static code.
 --
 exit 1
 
-$ flan --eval 'class A { static const K = 1; public f() => class.z }; => new A().f()'
+$ flan --eval 'class A { unused static const K = 1; public f() => class.z }; => new A().f()'
 --
 stderr:
 program:1:45-51: Cannot get `.z` of `A`: it has no such getter.

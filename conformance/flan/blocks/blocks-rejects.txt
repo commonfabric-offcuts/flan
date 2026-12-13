@@ -62,7 +62,7 @@ program:1:22: Cannot declare `a` twice.
 --
 exit 2
 
-$ fvi --no-read '{ const a = 1 }; a'
+$ fvi --no-read '{ unused const a = 1 }; a'
 --
 stderr:
 program:1:18: Unbound variable: `a`.

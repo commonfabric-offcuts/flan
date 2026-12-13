@@ -56,7 +56,7 @@ program:1:3-6: Cannot use an expression which produces `void` as a method argume
 --
 exit 1
 
-$ fvi --no-read 'const x = void; 1'
+$ fvi --no-read 'unused const x = void; 1'
 --
 stderr:
 program:1:11-14: Cannot use an expression which produces `void` as the value of a `const`.

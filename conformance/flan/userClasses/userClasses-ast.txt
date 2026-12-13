@@ -6,15 +6,15 @@
 #
 
 small.flan:
-final class P {
+unused final class P {
   const x
-  const ?y = 2
+  unused const ?y = 2
 
   constructor(x) {}
 
   public get() => this
 
-  fn h() => x
+  unused fn h() => x
 }
 --
 

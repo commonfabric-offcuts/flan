@@ -56,7 +56,7 @@ $ fvi --no-read --write-format=compact '`$fval1{[[1, 2]], array: { sep: "|" }, l
 # rendered in the element's place, by the directive.
 #
 
-$ fvi --no-read --write-format=compact '[`${[5, 6], array: { map: fn (i, x) => x * 10, sep: "," }}`, `$quote{[@a, @b], array: { map: fn (i, s) => `${i}:${s.string}`, sep: " " }}`]'
+$ fvi --no-read --write-format=compact '[`${[5, 6], array: { map: fn (unused i, x) => x * 10, sep: "," }}`, `$quote{[@a, @b], array: { map: fn (i, s) => `${i}:${s.string}`, sep: " " }}`]'
 ["50,60","\"0:a\" \"1:b\""]
 --
 
@@ -103,7 +103,7 @@ program:1:2-37: Template keyword `array` needs an `array` with no holes; index 1
 --
 exit 1
 
-$ flan --eval '`${[1, 2], array: { map: fn (i, x) => ?{}[@k], sep: "," }}`'
+$ flan --eval '`${[1, 2], array: { map: fn (unused i, unused x) => ?{}[@k], sep: "," }}`'
 --
 stderr:
 program:1:2-58: Template keyword `array`'s `map` must give a value; got `void` for index 0.

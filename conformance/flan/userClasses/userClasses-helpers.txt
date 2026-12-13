@@ -91,7 +91,7 @@ $ fvi --no-read --load-from=calls.flan --write-format=compact
 # A helper function is no method.
 #
 
-$ flan --eval 'class C { fn h() => 1 }; => new C().h()'
+$ flan --eval 'class C { unused fn h() => 1 }; => new C().h()'
 --
 stderr:
 program:1:29-39: Cannot call `.h()` on `C`: it has no such method.

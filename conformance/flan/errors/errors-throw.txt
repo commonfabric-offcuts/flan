@@ -145,7 +145,7 @@ exit 1
 
 # Ending the run, it passes through a `catch`, and runs no `finally`.
 
-$ flan --eval 'try { throw 5 } catch (e) { => @caught } finally { stdout.printStr("finally\n") }'
+$ flan --eval 'try { throw 5 } catch (unused e) { => @caught } finally { stdout.printStr("finally\n") }'
 --
 stderr:
 program:1:13: Cannot throw a value of type `int`: a `throw` takes an `Error` or a pickle.

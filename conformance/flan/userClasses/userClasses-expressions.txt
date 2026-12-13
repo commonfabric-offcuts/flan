@@ -74,7 +74,7 @@ const D = (class Inner {
 $ flan names.flan
 --
 
-$ flan --eval 'const D = (class Inner {}); => Inner'
+$ flan --eval 'unused const D = (class Inner {}); => Inner'
 --
 stderr:
 program:1:32-36: Unbound variable: `Inner`.
@@ -182,7 +182,7 @@ program:1:11: Cannot use a `fn` as an operand without parentheses.
 --
 exit 1
 
-$ flan --eval 'final class F {}; class C extends F {}; => 1'
+$ flan --eval 'final class F {}; unused class C extends F {}; => 1'
 --
 stderr:
 program:1:35: Cannot extend class `F`: it is final.
@@ -228,7 +228,7 @@ exit 1
 # anonymous class.
 #
 
-$ flan --debug-ast --eval 'const C = class {}'
+$ flan --debug-ast --eval 'unused const C = class {}'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     span: {

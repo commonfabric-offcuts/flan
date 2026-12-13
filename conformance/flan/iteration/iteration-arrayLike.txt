@@ -21,11 +21,11 @@ $ fvi --no-read --write-format=compact 'let seen = []; #0x[00ff10].forEach(fn (i
 [[0,0],[1,255],[2,16]]
 --
 
-$ fvi --no-read --write-format=compact '["ab".forEach(fn (i, c) => c)?, #0x[01].forEach(fn (i, b) => b)?]'
+$ fvi --no-read --write-format=compact '["ab".forEach(fn (unused i, c) => c)?, #0x[01].forEach(fn (unused i, b) => b)?]'
 [false,false]
 --
 
-$ fvi --no-read --write-format=compact 'let calls = 0; "".forEach(fn (i, c) { calls = calls + 1 }); #0x[].forEach(fn (i, b) { calls = calls + 1 }); calls'
+$ fvi --no-read --write-format=compact 'let calls = 0; "".forEach(fn (unused i, unused c) { calls = calls + 1 }); #0x[].forEach(fn (unused i, unused b) { calls = calls + 1 }); calls'
 0
 --
 
@@ -33,7 +33,7 @@ $ fvi --no-read --write-format=compact 'let calls = 0; "".forEach(fn (i, c) { ca
 # Escapes pass through, as with arrays.
 #
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".forEach(fn (i, c) { if (c == "c") { break out }; n = n + 1 }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".forEach(fn (unused i, c) { if (c == "c") { break out }; n = n + 1 }) }; n'
 2
 --
 

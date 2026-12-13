@@ -69,7 +69,7 @@ $ fvi --no-read --load-from=siblings.flan --write-format=compact
 [@B,@o]
 --
 
-$ flan --eval 'class O { final class I {}; class J extends I {}; public f() => 1 }; new O(); => 1'
+$ flan --eval 'class O { final class I {}; unused class J extends I {}; public f() => 1 }; new O(); => 1'
 --
 stderr:
 program:1:45: Cannot extend class `I`: it is final.
@@ -83,7 +83,7 @@ program:1:27: Cannot use member class `I` before it is made.
 --
 exit 1
 
-$ flan --eval 'class O { class I {}; class J extends I.k {} }'
+$ flan --eval 'unused class O { class I {}; unused class J extends I.k {} }'
 --
 
 #
@@ -97,15 +97,15 @@ let log = []
 fn note(x) { log = log.append(x); return x }
 fn sup(tag) { note(tag); return Object }
 class O {
-  const a = note(@a)
-  class I extends sup(@I) {
-    static const S = note(@s)
+  unused const a = note(@a)
+  unused class I extends sup(@I) {
+    unused static const S = note(@s)
     static { note(@block) }
   }
-  const b = note(@b)
+  unused const b = note(@b)
   constructor() { note(@body) }
 }
-const o = new O()
+unused const o = new O()
 log
 --
 
@@ -134,16 +134,16 @@ program:1:47: Cannot use instance variable `n` as member class `I` is made: only
 --
 exit 1
 
-$ flan --eval 'class O { fn h() => 1; class I { static const S = h() } }'
+$ flan --eval 'unused class O { fn h() => 1; unused class I { unused static const S = h() } }'
 --
 
-$ flan --eval 'class O { class I { static fn g() => 1; static { g() } } }'
+$ flan --eval 'unused class O { unused class I { static fn g() => 1; static { g() } } }'
 --
 
-$ flan --eval 'class O { class I { static { this } } }'
+$ flan --eval 'unused class O { unused class I { static { this } } }'
 --
 
-$ flan --eval 'class O { class I { static const INSTANCE = new I() } }'
+$ flan --eval 'unused class O { unused class I { unused static const INSTANCE = new I() } }'
 --
 
 $ flan --eval 'class O { class I { static const S = h() }; const k = 1; fn h() => k }'
@@ -212,7 +212,7 @@ exit 1
 # class, which an object's code reaches as `class.<name>`).
 #
 
-$ flan --eval 'class O { class I {}; constructor() { const x = I } }'
+$ flan --eval 'unused class O { class I {}; constructor() { unused const x = I } }'
 --
 
 $ flan --eval 'class O { class I {}; const k; constructor() { const x = I; k = 1 } }'
@@ -265,7 +265,7 @@ exit 1
 #
 
 small.flan:
-class O { fn h() => 1; class I {}; static class S {} }
+unused unused class O { unused fn h() => 1; unused class I {}; static class S {} }
 --
 
 $ flan --debug-ast small.flan | grep -c 'core.flan.ast.Class@1'

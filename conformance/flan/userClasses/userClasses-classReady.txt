@@ -34,9 +34,9 @@ $ fvi --no-read --load-from=origin.flan --write-format=compact
 # `catch` does not catch it, and the `finally` does not run.
 
 early.flan:
-const r = try {
+unused const r = try {
   => (class A {
-    static const K = A.f()
+    unused static const K = A.f()
     static public f() => 1
   })
 } catch { => @caught } finally {
@@ -56,7 +56,7 @@ exit 1
 # class's static state, through `class.<name>`, while the class is not
 # ready, ends the run, whether or not that variable is assigned yet.
 
-$ flan --eval 'class A { static const T = 1; static const S = new A().f(); public f() => class.T }'
+$ flan --eval 'unused class A { static const T = 1; unused static const S = new A().f(); public f() => class.T }'
 --
 stderr:
 program:1:48-58: Cannot use class `A` before its initialization is complete.
@@ -65,7 +65,7 @@ exit 1
 
 # `super.<name>` in static code, before the class is ready, ends the run.
 
-$ flan --eval 'class A { static public m() => 1 }; class B extends A { static const K = super.m() }'
+$ flan --eval 'class A { static public m() => 1 }; unused class B extends A { unused static const K = super.m() }'
 --
 stderr:
 program:1:74-82: Cannot use class `B` before its initialization is complete.
@@ -96,7 +96,7 @@ $ flan --eval 'let ?saved; const r = try { => (class C { static { saved = this; 
 ]
 --
 
-$ flan --eval 'let ?saved; const r = try { => (class C { static { saved = this; throw #x.Y@1 {} }; static public m() => 1 }) } catch { => @caught }; => saved.m()'
+$ flan --eval 'let ?saved; unused const r = try { => (class C { static { saved = this; throw #x.Y@1 {} }; static public m() => 1 }) } catch { => @caught }; => saved.m()'
 --
 stderr:
 program:1:138-146: Cannot use class `C` before its initialization is complete.
@@ -124,7 +124,7 @@ program:1:68: Cannot use static helper function `h` before every static variable
 --
 exit 1
 
-$ flan --eval 'class P { static const K = 1; static const ?J; static fn h() => K; static { J = ?void; const t = h() }; static public g() => J ?? @none }; => P.g()'
+$ flan --eval 'class P { static const K = 1; static const ?J; static fn h() => K; static { J = ?void; unused const t = h() }; static public g() => J ?? @none }; => P.g()'
 @none
 --
 
@@ -144,7 +144,7 @@ program:1:45: Cannot use static variable `K` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class O { static const K = 1; static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {} }; => O.name'
+$ flan --eval 'class O { unused static const K = 1; static fn h() => 2; unused static class I extends ((h() == 2) ? Object : Object) {} }; => O.name'
 @O
 --
 
@@ -155,7 +155,7 @@ program:1:56: Cannot use static helper function `h` before every static variable
 --
 exit 1
 
-$ flan --eval 'class O { static const K = 1; static class I {}; static class J extends I { static const ONE = 1 }; static public j() => new J() instanceof I }; => O.j()'
+$ flan --eval 'class O { unused static const K = 1; static class I {}; static class J extends I { unused static const ONE = 1 }; static public j() => new J() instanceof I }; => O.j()'
 true
 --
 

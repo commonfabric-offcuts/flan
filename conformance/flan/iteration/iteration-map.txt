@@ -11,11 +11,11 @@
 # methods visit their keys in key order.
 #
 
-$ fvi --no-read --write-format=compact '[[1, 2, 3].map(fn (i, v) => v * 2), [1, hole * 2, 3].map(fn (i, v) => v * 10), [].map(fn (i, v) => v)]'
+$ fvi --no-read --write-format=compact '[[1, 2, 3].map(fn (unused i, v) => v * 2), [1, hole * 2, 3].map(fn (unused i, v) => v * 10), [].map(fn (unused i, v) => v)]'
 [[2,4,6],[10,hole*2,30],[]]
 --
 
-$ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
+$ fvi --no-read --write-format=compact '[1, 2, 3, 4].map(fn (unused i, v) => ?(((v % 2) == 0) ? v : (void)))'
 [hole,2,hole,4]
 --
 
@@ -23,15 +23,15 @@ $ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 2 }; let seen
 [{a:11,b:12,c:13},[@a,@b,@c]]
 --
 
-$ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, v) => ?keep[k])'
+$ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, unused v) => ?keep[k])'
 {a:1,c:3}
 --
 
-$ fvi --no-read --write-format=compact '["abc".map(fn (i, c) => (i == 1) ? "X" : c), "a\u{1f389}\u{d83d}b".map(fn (i, c) => (c == "a") ? "\u{1f600}" : c), "".map(fn (i, c) => "x")]'
+$ fvi --no-read --write-format=compact '["abc".map(fn (i, c) => (i == 1) ? "X" : c), "a\u{1f389}\u{d83d}b".map(fn (unused i, c) => (c == "a") ? "\u{1f600}" : c), "".map(fn (unused i, unused c) => "x")]'
 ["aXc","😀🎉\u{d83d}b",""]
 --
 
-$ fvi --no-read --write-format=compact '[#0x[0102ff].map(fn (i, b) => 255 - b), #0x[].map(fn (i, b) => 0)]'
+$ fvi --no-read --write-format=compact '[#0x[0102ff].map(fn (unused i, b) => 255 - b), #0x[].map(fn (unused i, unused b) => 0)]'
 [#0x[fefd00],#0x[]]
 --
 
@@ -39,7 +39,7 @@ $ fvi --no-read --write-format=compact '[#0x[0102ff].map(fn (i, b) => 255 - b), 
 # Every result the element it was called with: the value itself.
 #
 
-$ fvi --no-read --write-format=compact '[[1, hole, 3].map(fn (i, v) => v), { a: 1 }.map(fn (k, v) => v), "ab".map(fn (i, c) => c), #0x[01].map(fn (i, b) => b)]'
+$ fvi --no-read --write-format=compact '[[1, hole, 3].map(fn (unused i, v) => v), { a: 1 }.map(fn (unused k, v) => v), "ab".map(fn (unused i, c) => c), #0x[01].map(fn (unused i, b) => b)]'
 [[1,hole,3],{a:1},"ab",#0x[01]]
 --
 
@@ -51,7 +51,7 @@ $ fvi --no-read --write-format=compact 'block found { [5, 6, 7].map(fn (i, v) { 
 1
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".map(fn (i, c) { if (c == "b") { break out }; n = n + 1; return c }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".map(fn (unused i, c) { if (c == "b") { break out }; n = n + 1; return c }) }; n'
 1
 --
 
@@ -71,49 +71,49 @@ $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const m = it.map(fn (i,
 # Misuse.
 #
 
-$ fvi --no-read '"ab".map(fn (i, c) => "xy")'
+$ fvi --no-read '"ab".map(fn (unused i, unused c) => "xy")'
 --
 stderr:
 program:1:1-27: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points.
 --
 exit 1
 
-$ fvi --no-read '"ab".map(fn (i, c) => 1)'
+$ fvi --no-read '"ab".map(fn (unused i, unused c) => 1)'
 --
 stderr:
 program:1:1-24: The result of the function given to `.map()` must be a one-code-point `string`; got `int`.
 --
 exit 1
 
-$ fvi --no-read '"ab".map(fn (i, c) => ?{}[@a])'
+$ fvi --no-read '"ab".map(fn (unused i, unused c) => ?{}[@a])'
 --
 stderr:
 program:1:1-30: The result of the function given to `.map()` must be a one-code-point `string`; got `void`.
 --
 exit 1
 
-$ fvi --no-read '#0x[01].map(fn (i, b) => 256)'
+$ fvi --no-read '#0x[01].map(fn (unused i, unused b) => 256)'
 --
 stderr:
 program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `256`.
 --
 exit 1
 
-$ fvi --no-read '#0x[01].map(fn (i, b) => -1)'
+$ fvi --no-read '#0x[01].map(fn (unused i, unused b) => -1)'
 --
 stderr:
 program:1:1-28: The result of the function given to `.map()` must be an `int` from 0 to 255; got `-1`.
 --
 exit 1
 
-$ fvi --no-read '#0x[01].map(fn (i, b) => "x")'
+$ fvi --no-read '#0x[01].map(fn (unused i, unused b) => "x")'
 --
 stderr:
 program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `string`.
 --
 exit 1
 
-$ fvi --no-read '#0x[01].map(fn (i, b) => ?{}[@a])'
+$ fvi --no-read '#0x[01].map(fn (unused i, unused b) => ?{}[@a])'
 --
 stderr:
 program:1:1-33: The result of the function given to `.map()` must be an `int` from 0 to 255; got `void`.

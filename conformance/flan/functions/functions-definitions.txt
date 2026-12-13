@@ -93,7 +93,7 @@ $ fvi --no-read --write-format=debug:compact '(fn f(x) => x); (fn f(x) => x)(@ca
 # statement is not one, so the text is a block, which produces `void`.
 #
 
-$ flan --eval 'fn f(x) => x'
+$ flan --eval 'unused fn f(x) => x'
 --
 
 $ flan --eval 'fn f(x) => x; => f(@result)'
@@ -109,14 +109,14 @@ $ flan --eval 'fn f(x) => x; => f(@result)'
 # not see it, nor does a function in a run which ends before it.
 #
 
-$ fvi --no-read 'f(); fn f() => 1'
+$ fvi --no-read 'f(); unused fn f() => 1'
 --
 stderr:
 program:1:1: Unbound variable: `f`.
 --
 exit 2
 
-$ fvi --no-read 'fn a() => b(); const x = 1; fn b() => 2; a()'
+$ fvi --no-read 'fn a() => b(); unused const x = 1; unused fn b() => 2; a()'
 --
 stderr:
 program:1:11: Unbound variable: `b`.

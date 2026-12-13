@@ -273,28 +273,28 @@ exit 2
 # expression. `fvi` finds the unbound variable before evaluating anything.
 #
 
-$ fvi --no-read 'x; const x = 1'
+$ fvi --no-read 'x; unused const x = 1'
 --
 stderr:
 program:1:1: Unbound variable: `x`.
 --
 exit 2
 
-$ fvi --no-read 'const x = x'
+$ fvi --no-read 'unused const x = x'
 --
 stderr:
 program:1:11: Unbound variable: `x`.
 --
 exit 2
 
-$ fvi --no-read 'const x = [1, y]; const y = 2'
+$ fvi --no-read 'unused const x = [1, y]; unused const y = 2'
 --
 stderr:
 program:1:15: Unbound variable: `y`.
 --
 exit 2
 
-$ fvi 'stdout.printStr("not printed\n"); late; const late = 1' < record.fval
+$ fvi 'stdout.printStr("not printed\n"); late; unused const late = 1' < record.fval
 --
 stderr:
 program:1:35-38: Unbound variable: `late`.
@@ -307,7 +307,7 @@ exit 2
 # named.
 #
 
-$ fvi --no-read 'const a = stdout.printStr("printed\n")'
+$ fvi --no-read 'unused const a = stdout.printStr("printed\n")'
 printed
 --
 stderr:
@@ -315,14 +315,14 @@ program:1:11-38: Cannot use an expression which produces `void` as the value of 
 --
 exit 1
 
-$ fvi --no-read 'const a = intrinsics.iota().name; 1'
+$ fvi --no-read 'unused const a = intrinsics.iota().name; 1'
 --
 stderr:
 program:1:11-32: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
-$ fvi --write-format=compact 'it[@a]; const b = it[@a][5]; 2' < record.fval
+$ fvi --write-format=compact 'it[@a]; unused const b = it[@a][5]; 2' < record.fval
 [1,2]
 --
 stderr:
@@ -330,7 +330,7 @@ stdin: program:1:19-27: Cannot use an expression which produces `void` as the va
 --
 exit 1
 
-$ fvi --write-format=compact 'const b = [it[@nope]]' < record.fval
+$ fvi --write-format=compact 'unused const b = [it[@nope]]' < record.fval
 --
 stderr:
 stdin: program:1:12-20: Cannot use an expression which produces `void` as a method argument.

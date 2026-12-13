@@ -10,8 +10,8 @@ write.flan:
 import { debug } from core:dataFormats
 
 class Point {
-  const x
-  const y
+  unused const x
+  unused const y
 
   constructor(x, y) {}
 }
@@ -23,7 +23,7 @@ $ flan write.flan
 [#object(Point),#object(Point)]
 --
 
-$ flan --eval 'class Point { const x; const y; constructor(x, y) {} }; => [new Point(3, 4), Point]'
+$ flan --eval 'class Point { unused const x; unused const y; constructor(x, y) {} }; => [new Point(3, 4), Point]'
 [
   #object(Point) {
     x: 3,
@@ -69,14 +69,14 @@ $ fvi --no-read \
 # FVAL1 and FVJ1 refuse an object of a class, as any object.
 #
 
-$ fvi --no-read 'class P { const x = 1 }; new P()'
+$ fvi --no-read 'class P { unused const x = 1 }; new P()'
 --
 stderr:
 Cannot write a value of type `object` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 'class P { const x = 1 }; new P()'
+$ fvi --no-read --write-format=fvj1 'class P { unused const x = 1 }; new P()'
 --
 stderr:
 Cannot write a value of type `object` as FVJ1.

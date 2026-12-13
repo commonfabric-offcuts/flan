@@ -20,14 +20,14 @@ program:1:1-20: Function `f` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '(fn (x, y) => x)(1)'
+$ fvi --no-read '(fn (x, unused y) => x)(1)'
 --
 stderr:
 program:1:1-19: Function takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read '(fn g(a, ...r) => r)()'
+$ fvi --no-read '(fn g(unused a, ...r) => r)()'
 --
 stderr:
 program:1:1-22: Function `g` takes at least 1 argument; got 0.
@@ -141,28 +141,28 @@ exit 1
 # least its required ones.
 #
 
-$ fvi --no-read '(fn f(a, ?b) => a)()'
+$ fvi --no-read '(fn f(a, unused ?b) => a)()'
 --
 stderr:
 program:1:1-20: Function `f` takes 1 or 2 arguments; got 0.
 --
 exit 1
 
-$ fvi --no-read '(fn f(a, ?b) => a)(1, 2, 3)'
+$ fvi --no-read '(fn f(a, unused ?b) => a)(1, 2, 3)'
 --
 stderr:
 program:1:1-27: Function `f` takes 1 or 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read '(fn (?a, ?b, ?c) => a)(1, 2, 3, 4)'
+$ fvi --no-read '(fn (?a, unused ?b, unused ?c) => a)(1, 2, 3, 4)'
 --
 stderr:
 program:1:1-34: Function takes 0 through 3 arguments; got 4.
 --
 exit 1
 
-$ fvi --no-read '(fn g(a, ?b, ...r) => r)()'
+$ fvi --no-read '(fn g(unused a, unused ?b, ...r) => r)()'
 --
 stderr:
 program:1:1-26: Function `g` takes at least 1 argument; got 0.

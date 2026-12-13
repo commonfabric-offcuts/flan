@@ -9,7 +9,7 @@
 # methods visit their keys in key order.
 #
 
-$ fvi --no-read --write-format=compact '[[1, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0), [1, hole * 2, 3].filter(fn (i, v) => true), [].filter(fn (i, v) => true)]'
+$ fvi --no-read --write-format=compact '[[1, 2, 3, 4].filter(fn (unused i, v) => (v % 2) == 0), [1, hole * 2, 3].filter(fn (unused i, unused v) => true), [].filter(fn (unused i, unused v) => true)]'
 [[2,4],[1,3],[]]
 --
 
@@ -21,7 +21,7 @@ $ fvi --no-read --write-format=compact 'const r = { c: 3, a: 1, b: 20 }; let see
 [{a:1,c:3},[@a,@b,@c]]
 --
 
-$ fvi --no-read --write-format=compact '[{ a: 1 }.filter(fn (k, v) => false), {}.filter(fn (k, v) => true)]'
+$ fvi --no-read --write-format=compact '[{ a: 1 }.filter(fn (unused k, unused v) => false), {}.filter(fn (unused k, unused v) => true)]'
 [{},{}]
 --
 
@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact '[{ a: 1 }.filter(fn (k, v) => false), {}
 # Nothing left out (and, for an array, no holes): the value itself.
 #
 
-$ fvi --no-read --write-format=compact '[[1, 2].filter(fn (i, v) => true), { a: 1 }.filter(fn (k, v) => true), [hole, 1].filter(fn (i, v) => true)]'
+$ fvi --no-read --write-format=compact '[[1, 2].filter(fn (unused i, unused v) => true), { a: 1 }.filter(fn (unused k, unused v) => true), [hole, 1].filter(fn (unused i, unused v) => true)]'
 [[1,2],{a:1},[1]]
 --
 
@@ -41,7 +41,7 @@ $ fvi --no-read --write-format=compact 'block found { [5, 6, 7].filter(fn (i, v)
 1
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { { a: 1, b: 2 }.filter(fn (k, v) { if (k == @b) { break out }; n = n + 1; return true }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { { a: 1, b: 2 }.filter(fn (k, unused v) { if (k == @b) { break out }; n = n + 1; return true }) }; n'
 1
 --
 
@@ -57,21 +57,21 @@ $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const a = it.keys().map
 # Misuse.
 #
 
-$ fvi --no-read '[1].filter(fn (i, v) => 1)'
+$ fvi --no-read '[1].filter(fn (unused i, unused v) => 1)'
 --
 stderr:
 program:1:1-26: The result of the function given to `.filter()` must be a `boolean`; got `int`.
 --
 exit 1
 
-$ fvi --no-read '[1].filter(fn (i, v) => ?{}[@x])'
+$ fvi --no-read '[1].filter(fn (unused i, unused v) => ?{}[@x])'
 --
 stderr:
 program:1:1-32: The result of the function given to `.filter()` must be a `boolean`; got `void`.
 --
 exit 1
 
-$ fvi --no-read '{ a: 1 }.filter(fn (k, v) => "x")'
+$ fvi --no-read '{ a: 1 }.filter(fn (unused k, unused v) => "x")'
 --
 stderr:
 program:1:1-33: The result of the function given to `.filter()` must be a `boolean`; got `string`.
@@ -85,14 +85,14 @@ program:1:12: Argument 1 of `.filter()` must be an object of class `Function`; g
 --
 exit 1
 
-$ fvi --no-read '[1].filter(fn (v) => true)'
+$ fvi --no-read '[1].filter(fn (unused v) => true)'
 --
 stderr:
 program:1:1-26: Function takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '"ab".filter(fn (i, c) => true)'
+$ fvi --no-read '"ab".filter(fn (unused i, unused c) => true)'
 --
 stderr:
 program:1:1-30: Cannot call `.filter()` on a value of type `string`.

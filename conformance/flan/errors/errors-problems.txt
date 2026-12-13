@@ -85,11 +85,11 @@ fn one(a) {
   return a
 }
 
-fn atLeast(a, ...r) {
+fn atLeast(a, unused ...r) {
   return a
 }
 
-fn opts(a, ?b, ?c) {
+fn opts(a, unused ?b, unused ?c) {
   return a
 }
 

@@ -31,7 +31,7 @@ $ flan --eval 'fn f() => 1; const x = f() + 1; => x'
 # A `const`'s value can't use a function defined after it in the text.
 #
 
-$ flan --eval 'const x = f(); fn f() => 1; => x'
+$ flan --eval 'const x = f(); unused fn f() => 1; => x'
 --
 stderr:
 program:1:11: Unbound variable: `f`.
@@ -43,7 +43,7 @@ exit 1
 # sees the first, but not the other way around.
 #
 
-$ flan --eval 'fn f() => g(); const x = 1; fn g() => 2; => f()'
+$ flan --eval 'fn f() => g(); unused const x = 1; unused fn g() => 2; => f()'
 --
 stderr:
 program:1:11: Unbound variable: `g`.
