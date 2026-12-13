@@ -71,16 +71,27 @@ shape is known as written has it, and a call written
   A declaration after a statement, or a `const` or `let` after a function
   statement, begins a `Block` nested in it, which has all the rest (that
   declaration onward, and the `=>` statement's expression as its own
-  `result`) and is the outer one's `result`, and so on; each nested
-  `Block`'s span runs from its first definition to the end of the outer
-  one's. The nesting gives each definition the scope it has in the text: a
-  `const` or `let` is in scope from the next statement on, and a run of
-  adjacent function statements for the whole run and what follows it. So
+  `result`), and so on. The nested `Block` is as the text is: where the
+  block has a `=>` statement, it is the outer one's `result`, and the outer
+  one has the `resultOpt` the `=>` was written with; where the block has
+  none, it is the outer one's last statement, so that no `result` is made
+  which the text does not state. Each nested `Block`'s span runs from its
+  first definition to the end of the outer one's. The nesting gives each
+  definition the scope it has in the text: a `const` or `let` is in scope
+  from the next statement on, and a run of adjacent function statements
+  for the whole run and what follows it. So
   `{ const a = 1; f(a); fn g() => a; => g() }` is:
 
   ```json5
   Block { vars: [VarDef @a ...], statements: [<f(a)>], result:
     Block { funcs: [Function @g ...], statements: [], result: <g()> } }
+  ```
+
+  and `{ const a = 1; f(a); fn g() => a; g() }` is:
+
+  ```json5
+  Block { vars: [VarDef @a ...], statements: [<f(a)>,
+    Block { funcs: [Function @g ...], statements: [<g()>] }] }
   ```
 
   A program that `flan` runs is a `Block` too, whose text has no braces.

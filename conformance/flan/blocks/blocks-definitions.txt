@@ -65,8 +65,8 @@ hi
 --
 
 #
-# The nesting, as `--debug-ast` shows it: each nested block is
-# the result of the one around it.
+# The nesting, as `--debug-ast` shows it: each nested block is the result
+# of the one around it, as the text's `=>` is.
 #
 
 $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
@@ -113,7 +113,6 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
       },
       statements: []
     },
-    resultOpt: true,
     span: {
       length: 38,
       start: 0

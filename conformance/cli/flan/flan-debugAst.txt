@@ -886,7 +886,8 @@ $ flan --debug-ast --eval '(fn f(a, ?b, ...c) => a)'
 
 #
 # Function statements: each run of adjacent ones is a block's `funcs`; a
-# `const` after a run begins a nested block, the outer one's result.
+# `const` after a run begins a nested block, the outer one's last
+# statement, since the text has no `=>`.
 #
 
 $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
@@ -934,52 +935,52 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
         }
       }
     ],
-    result: #core.flan.ast.Block@1 {
-      funcs: [
-        #core.flan.ast.Function@1 {
-          expr: #core.flan.ast.VarRef@1 {
-            name: @c,
-            span: {
-              length: 1,
-              start: 51
-            }
-          },
-          name: @d,
-          params: [],
-          span: {
-            length: 11,
-            start: 41
-          }
-        }
-      ],
-      span: {
-        length: 24,
-        start: 28
-      },
-      statements: [],
-      vars: [
-        #core.flan.ast.VarDef@1 {
-          expr: #core.flan.ast.Literal@1 {
-            span: {
-              length: 1,
-              start: 38
-            },
-            value: 2
-          },
-          name: @c,
-          span: {
-            length: 11,
-            start: 28
-          }
-        }
-      ]
-    },
-    resultOpt: true,
     span: {
       length: 52,
       start: 0
     },
-    statements: []
+    statements: [
+      #core.flan.ast.Block@1 {
+        funcs: [
+          #core.flan.ast.Function@1 {
+            expr: #core.flan.ast.VarRef@1 {
+              name: @c,
+              span: {
+                length: 1,
+                start: 51
+              }
+            },
+            name: @d,
+            params: [],
+            span: {
+              length: 11,
+              start: 41
+            }
+          }
+        ],
+        span: {
+          length: 24,
+          start: 28
+        },
+        statements: [],
+        vars: [
+          #core.flan.ast.VarDef@1 {
+            expr: #core.flan.ast.Literal@1 {
+              span: {
+                length: 1,
+                start: 38
+              },
+              value: 2
+            },
+            name: @c,
+            span: {
+              length: 11,
+              start: 28
+            }
+          }
+        ]
+      }
+    ]
   },
   span: {
     length: 52,
@@ -1146,46 +1147,6 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
 $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
-    result: #core.flan.ast.Block@1 {
-      span: {
-        length: 16,
-        start: 16
-      },
-      statements: [
-        #core.flan.ast.VarSet@1 {
-          expr: #core.flan.ast.Literal@1 {
-            span: {
-              length: 1,
-              start: 31
-            },
-            value: 3
-          },
-          name: @y,
-          span: {
-            length: 5,
-            start: 27
-          }
-        }
-      ],
-      vars: [
-        #core.flan.ast.VarDef@1 {
-          expr: #core.flan.ast.Literal@1 {
-            span: {
-              length: 1,
-              start: 24
-            },
-            value: 2
-          },
-          mutable: true,
-          name: @y,
-          span: {
-            length: 9,
-            start: 16
-          }
-        }
-      ]
-    },
-    resultOpt: true,
     span: {
       length: 32,
       start: 0
@@ -1205,6 +1166,45 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
           length: 6,
           start: 8
         }
+      },
+      #core.flan.ast.Block@1 {
+        span: {
+          length: 16,
+          start: 16
+        },
+        statements: [
+          #core.flan.ast.VarSet@1 {
+            expr: #core.flan.ast.Literal@1 {
+              span: {
+                length: 1,
+                start: 31
+              },
+              value: 3
+            },
+            name: @y,
+            span: {
+              length: 5,
+              start: 27
+            }
+          }
+        ],
+        vars: [
+          #core.flan.ast.VarDef@1 {
+            expr: #core.flan.ast.Literal@1 {
+              span: {
+                length: 1,
+                start: 24
+              },
+              value: 2
+            },
+            mutable: true,
+            name: @y,
+            span: {
+              length: 9,
+              start: 16
+            }
+          }
+        ]
       }
     ],
     vars: [
