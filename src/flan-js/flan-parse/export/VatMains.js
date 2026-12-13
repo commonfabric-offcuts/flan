@@ -4,7 +4,7 @@ import {
 import { FlanAstError } from '@this/error';
 import {
   Block, Call, FlanAst, FreeVariables, Function as FunctionNode, Import,
-  Literal, Program, UniversalPrelude, VarRef, VoidWrangler
+  Literal, Program, TopLevelBlocks, UniversalPrelude, VarRef, VoidWrangler
 } from '@this/flan-ast';
 
 import { FlanParser } from '#x/FlanParser';
@@ -110,7 +110,7 @@ export class VatMains {
     const body = program.body;
 
     return (body instanceof Block)
-      && VatMains.#declares(VatMains.#chainOf(body), VatMains.MAIN_NAME);
+      && VatMains.#declares(body, VatMains.MAIN_NAME);
   }
 
   /**
@@ -144,11 +144,11 @@ export class VatMains {
           [{ key: VatMains.#OBJECT_NAME, name: VatMains.#OBJECT_NAME }]));
       }
     } else {
-      const chain   = (body instanceof Block) ? VatMains.#chainOf(body) : [];
-      const hasMain = VatMains.#declares(chain, VatMains.MAIN_NAME);
+      const hasMain = (body instanceof Block)
+        && VatMains.#declares(body, VatMains.MAIN_NAME);
 
       init = hasMain
-        ? VatMains.#mainInitOf(chain, fresh)
+        ? VatMains.#mainInitOf(/** @type {Block} */ (body), fresh)
         : VatMains.#withGrantOf(program, body, fresh);
     }
 
@@ -160,13 +160,13 @@ export class VatMains {
    * arguments (the grant), which it calls `main` with, after the program's
    * top-level code, giving what `main` gives.
    *
-   * @param {Array<Block>} chain The program's top-level blocks (see
-   *   {@link #chainOf}).
+   * @param {Block} body The program's body.
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
    * @returns {FlanExpression} The init function.
    */
-  static #mainInitOf(chain, fresh) {
-    const innermost = /** @type {Block} */ (chain.at(-1));
+  static #mainInitOf(body, fresh) {
+    const innermost =
+      /** @type {Block} */ (TopLevelBlocks.chainOf(body).at(-1));
 
     if (innermost.result !== null) {
       throw new FlanAstError(
@@ -180,18 +180,12 @@ export class VatMains {
     const ending = Call.applyOf(VarRef.of(VatMains.MAIN_NAME, null), 'op ()',
       VarRef.of(args, null), null, VarRef.of(keywords, null));
 
-    let body = VatMains.#withResult(innermost, ending);
-
-    for (let i = chain.length - 2; i >= 0; i--) {
-      body = VatMains.#withResult(chain[i], body,
-        chain[i].result === null);
-    }
-
     /** @type {Array<*>} */
     const params =
       [{ kind: 'rest', name: args }, { kind: 'keywordRest', name: keywords }];
 
-    return FunctionNode.of(null, params, body, null, null, true);
+    return FunctionNode.of(null, params,
+      TopLevelBlocks.withResult(body, ending, true), null, null, true);
   }
 
   /**
@@ -392,73 +386,15 @@ export class VatMains {
 
   /**
    * Tells whether a program declares a function of a given name at its top
-   * level (in any of its top-level blocks).
+   * level (in any of its top-level blocks; see `TopLevelBlocks`).
    *
-   * @param {Array<Block>} chain The program's top-level blocks.
+   * @param {Block} body The program's body.
    * @param {string} name The name.
    * @returns {boolean} Whether it does.
    */
-  static #declares(chain, name) {
-    return chain.some((b) => b.funcs.some(
-      (f) => (f.kind === 'function') && (f.name === name)));
-  }
-
-  /**
-   * Gets the top-level blocks of a program's body: the body, then each
-   * block nested in it, as text whose definitions follow statements is
-   * parsed: a block without a breaker which begins with a definition, and
-   * which is the block's result or, where it has none, its last statement.
-   *
-   * @param {Block} body The body.
-   * @returns {Array<Block>} The blocks, outermost first.
-   */
-  static #chainOf(body) {
-    const result = [body];
-
-    for (let block = VatMains.#nestedIn(body); block !== null;
-      block = VatMains.#nestedIn(block)) {
-      result.push(block);
-    }
-
-    return result;
-  }
-
-  /**
-   * Gets the block nested in a block, as {@link #chainOf} describes it, if
-   * there is one.
-   *
-   * @param {Block} block The block.
-   * @returns {?Block} The nested block, or `null` if there is none.
-   */
-  static #nestedIn(block) {
-    const { result, statements } = block;
-    const last                   = (result === null)
-      ? (statements.at(-1) ?? null)
-      : result;
-
-    return ((last instanceof Block) && (last.breaker === null)
-        && ((last.vars.length !== 0) || (last.funcs.length !== 0)))
-      ? last
-      : null;
-  }
-
-  /**
-   * Makes a block like a given one, with another result, and without its
-   * last statement if asked (where that statement is a nested block, which
-   * the result replaces).
-   *
-   * @param {Block} block The block.
-   * @param {FlanExpression} result The result.
-   * @param {boolean} [dropLast] Whether to drop its last statement.
-   * @returns {Block} The new block.
-   */
-  static #withResult(block, result, dropLast = false) {
-    const statements = dropLast
-      ? block.statements.slice(0, -1)
-      : [...block.statements];
-
-    return Block.of(statements, result, block.span, block.breaker,
-      [...block.vars], [...block.funcs], true);
+  static #declares(body, name) {
+    return TopLevelBlocks.definitionsOf(body).some(
+      (d) => (d.kind === 'function') && (d.name === name));
   }
 
   /**

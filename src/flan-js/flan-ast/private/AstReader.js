@@ -88,7 +88,8 @@ export class AstReader {
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Message',      AstReader.#type('message', 'name args keywords?')],
-    ['Program',      AstReader.#type('program', 'imports? body doc?')],
+    ['Program',      AstReader.#type('program',
+      'imports? body exports? doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
     ['Super',        AstReader.#type('super', '')],
     ['SuperConstruct', AstReader.#type('superConstruct', 'args keywords?')],
@@ -1143,8 +1144,11 @@ export class AstReader {
         // a parse of the program's text would have. (A parse writes the
         // ones it uses into the AST, as imports like these.)
         const universal = UniversalPrelude.importsOfUsed(free, names);
+        const exports   = AstReader.#exports(get('exports'), at('exports'),
+          body);
 
-        return Program.of([...universal, ...imports], body, span, doc());
+        return Program.of([...universal, ...imports], body, span, doc(),
+          exports);
       }
 
       case 'Literal': {
@@ -1210,6 +1214,49 @@ export class AstReader {
           FlanAstErrors.pathText(AstReader.#parentOf(at(''))), typeName);
       }
     }
+  }
+
+  /**
+   * Reads a `Program`'s `exports`, if it has the field: a non-empty `array`
+   * of `symbol`s, each the name of a `const`, function, or class the body
+   * defines at its top level, none twice (see `Program.exportProblemOf()`);
+   * and the body, if there are any, has no result at its top level (see
+   * `Program.hasTopResult()`).
+   *
+   * @param {?BaseFabricValue} value The field's value, or `null` if it has
+   *   none.
+   * @param {?Array<string|number>} path Where.
+   * @param {FlanNode} body The program's body.
+   * @returns {Array<string>} The names, none if there is no field.
+   */
+  static #exports(value, path, body) {
+    if (value === null) {
+      return [];
+    }
+
+    const elements = AstReader.#elements(value, path,
+      'a non-empty `array` of `symbol`s (or no such field)');
+
+    if (elements.length === 0) {
+      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path),
+        'a non-empty `array` of `symbol`s (or no such field)',
+        AstReader.#got(value));
+    }
+
+    const names   = elements.map((e, i) =>
+      AstReader.#symbol(e, AstReader.#step(path, i)));
+    const problem = Program.exportProblemOf(/** @type {*} */ (body), names);
+
+    if (problem !== null) {
+      throw FlanAstErrors.exportNotDefined(
+        FlanAstErrors.pathText(AstReader.#step(path, problem.index)),
+        problem.name, problem.problem);
+    } else if (Program.hasTopResult(/** @type {*} */ (body))) {
+      throw FlanAstErrors.moduleResult(
+        FlanAstErrors.pathText(AstReader.#parentOf(path)));
+    }
+
+    return names;
   }
 
   /**
