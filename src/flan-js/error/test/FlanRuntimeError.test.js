@@ -49,9 +49,9 @@ describe('FlanRuntimeError', () => {
 
   test('`withSpan()` keeps an error marked `unlocated()`, and only one with no span', () => {
     const span    = { path: 'p', start: 3, length: 4 };
-    const settled = FlanRuntimeError.noSuchKey('k');
+    const settled = FlanRuntimeError.divisionByZero();
     const located = FlanRuntimeError.withSpan(
-      FlanRuntimeError.noSuchKey('k'), span);
+      FlanRuntimeError.divisionByZero(), span);
 
     FlanRuntimeError.unlocated(settled);
     FlanRuntimeError.unlocated(located);
