@@ -69,7 +69,7 @@ export class BlockResultExec {
    * @type {string} What a block's result is for, in the error for one which
    * produces `void` where it may not.
    */
-  static #USE = 'the result of a block';
+  static #USE = 'the result of this block';
 
   static {
     Object.freeze(this);

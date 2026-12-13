@@ -231,9 +231,9 @@ describe('Block', () => {
   describe('a result which must produce a value', () => {
     test('is a runtime error where the block produces `void`', () => {
       expect(() => run('{ => void }')).toThrow(
-        'Cannot use an expression which produces `void` as the result of a block.');
+        'Cannot use an expression which produces `void` as the result of this block.');
       expect(() => run('block k { break k; => 1 }')).toThrow(
-        /as the result of a block/);
+        /as the result of this block/);
     });
 
     test('is no error where marked `=> ?`', () => {

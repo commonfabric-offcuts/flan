@@ -261,7 +261,7 @@ export class FunctionExec {
    * @type {string} What a function's result is for, in the error for one
    * which produces `void` where it may not.
    */
-  static #RESULT_USE = 'the result of a function';
+  static #RESULT_USE = 'the result of this function';
 
   /**
    * Binds a call's keyword arguments: each keyword parameter to the keyword

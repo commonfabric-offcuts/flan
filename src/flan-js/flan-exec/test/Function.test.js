@@ -225,9 +225,9 @@ describe('Function', () => {
     test('is a runtime error where a call produces `void`', () => {
       expect(messageOf(() => run('const f = fn () => void; => f()'),
         FlanRuntimeError)).toMatch(
-        /Cannot use an expression which produces `void` as the result of a function\./);
+        /Cannot use an expression which produces `void` as the result of this function\./);
       expect(messageOf(() => run('const f = fn (b) => b ? 1 : (return); => f(false)'),
-        FlanRuntimeError)).toMatch(/as the result of a function/);
+        FlanRuntimeError)).toMatch(/as the result of this function/);
     });
 
     test('is no error where marked, or for a block\'s function', () => {

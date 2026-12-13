@@ -85,6 +85,6 @@ $ flan --eval '1; => ?void'
 $ flan --eval '1; => void'
 --
 stderr:
-program:1:7-10: Cannot use an expression which produces `void` as the result of a block.
+program:1:7-10: Cannot use an expression which produces `void` as the result of this block.
 --
 exit 1
