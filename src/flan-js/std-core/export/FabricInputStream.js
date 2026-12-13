@@ -897,8 +897,12 @@ export class FabricInputStream extends FabricObject {
       } else {
         const stop = Math.min(chars, end);
 
-        bytes += FabricInputStream.#utf8LengthOf(
-          chunk.text, from - chunk.charStart, stop - chunk.charStart);
+        // A chunk whose bytes are as many as its characters is all ASCII, a
+        // byte a character.
+        bytes += ((chunk.byteEnd - chunk.byteStart) === chunk.text.length)
+          ? (stop - from)
+          : FabricInputStream.#utf8LengthOf(
+            chunk.text, from - chunk.charStart, stop - chunk.charStart);
         from = stop;
       }
 
