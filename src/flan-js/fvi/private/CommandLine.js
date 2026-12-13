@@ -143,7 +143,7 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Parses the command line: its options by `fvi`'s description of them
-   * (the system Flan module `fviOptions`), with `sys:options`' `parse()`;
+   * (the system Flan module `fviOptions`), with `core:options`' `parse()`;
    * then writes the usage for `--help` or the version for `--version`, to
    * stdout, ending the run; and otherwise checks the options' values,
    * reading the files they name.
@@ -275,7 +275,7 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Indicates whether something thrown by `sys:options`' `parse()` is a
+   * Indicates whether something thrown by `core:options`' `parse()` is a
    * problem with the command line: a Flan error whose problem is one of the
    * catalog's `CommandOption*`.
    *
@@ -320,7 +320,7 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Parses the command line's options with `sys:options`' `parse()`, by
+   * Parses the command line's options with `core:options`' `parse()`, by
    * `fvi`'s description of them (the system Flan module `fviOptions`). A
    * problem with them (an unknown option, a value missing or not taken, a
    * value not among an option's choices, an option repeated, or two which
@@ -335,7 +335,7 @@ evaluated; 2 for a usage error.`;
    */
   static #parseOptions(args, io) {
     const parse = /** @type {FabricFunction} */ (
-      SystemFlan.sysModule('options').getElseNull('parse'));
+      SystemFlan.coreSource('options').getElseNull('parse'));
     const describe = /** @type {FabricFunction} */ (
       SystemFlan.module(CommandLine.#OPTIONS_MODULE)
         .getElseNull('description'));

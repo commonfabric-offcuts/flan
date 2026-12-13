@@ -78,7 +78,7 @@ exit 1
 $ fvi --no-read 'const r = { a: 1 }; fn f() => r[@b]; f() ?? 5'
 --
 stderr:
-program:1:31-35: Cannot use an expression which produces `void` as the result of a function.
+program:1:31-35: Cannot use an expression which produces `void` as the result of this function.
 --
 exit 1
 

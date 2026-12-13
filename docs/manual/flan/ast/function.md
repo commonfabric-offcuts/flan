@@ -49,4 +49,4 @@ without one which a `keyword` parameter takes.
   <code>=> ?<i>operand</i></code> may, and as one with a block does (its
   block saying what it produces). Without it, a call whose `expr` produces
   `void` is a runtime error, ``Cannot use an expression which produces `void`
-  as the result of a function.``, located at `expr`.
+  as the result of this function.``, located at `expr`.

@@ -1,10 +1,10 @@
 #
 # `import { <name>, <key>: <name>, ... } from <source>` binds each name to
 # the source's binding of its key, as a `const` would. The sources a program
-# run by `fvi` or `flan` may import from are the `core:` ones, which hold
-# only values that are the same in every vat, and the `sys:` ones, the
-# system's modules written in Flan. What the vat is granted is no source: a
-# program takes it through the names it uses free.
+# run by `fvi` or `flan` may import from are the `core:` ones, whose
+# members are built in, the same in every vat, or written in Flan, each
+# vat's own. What the vat is granted is no source: a program takes it
+# through the names it uses free.
 #
 
 pair.fval:
@@ -299,34 +299,58 @@ program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 exit 2
 
 #
-# `sys:<module>`: the system's modules written in Flan, each a source of its
-# own, which bind what the module exports. There is no naked `sys:`, and an
+# A `core:` source may be written in Flan: `core:options` is a system Flan
+# module, which binds what the module exports, made in each vat which
+# imports it. The naked `core:` holds it beside the built-in sources. An
 # internal system Flan module (`ttyPolicy`) is no source.
 #
 
-$ flan --eval 'import { parse } from sys:options; => parse.class'
+$ flan --eval 'import { parse } from core:options; => parse.class'
 #object(Function)
 --
 
-$ fvi --no-read --write-format=compact 'import { parse } from sys:options; parse({ options: {} }, ["a"])'
+$ fvi --no-read --write-format=compact 'import { parse } from core:options; parse({ options: {} }, ["a"])'
 {args:["a"],options:{}}
 --
 
-$ flan --eval 'import options from sys:options; => options.parse({ options: {} }, [])'
+$ flan --eval 'import options from core:options; => options.parse({ options: {} }, [])'
 {
   args: [],
   options: {}
 }
 --
 
-$ flan --eval 'import { parse: p1 } from sys:options; import { parse: p2 } from sys:options; => p1 == p2'
+$ flan --eval 'import { parse: p1 } from core:options; import { parse: p2 } from core:options; => p1 == p2'
 true
 --
 
-$ flan --eval 'import { nope } from sys:options; => 1'
+$ flan --eval 'import { options } from core:; import { parse } from core:options; => options[@parse] == parse'
+true
+--
+
+$ flan --eval 'import { nope } from core:options; => 1'
 --
 stderr:
-program:1:1-32: Cannot import `nope` from `sys:options`: it has no `nope`.
+program:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
+--
+exit 1
+
+$ flan --eval 'import { decide } from core:ttyPolicy; => 1'
+--
+stderr:
+program:1:1-37: Cannot import from `core:ttyPolicy`: no such source.
+--
+exit 1
+
+#
+# `sys:` holds the implementation's internal modules, which only its own
+# Flan imports: a user program imports nothing from it.
+#
+
+$ flan --eval 'import { parse } from sys:options; => 1'
+--
+stderr:
+program:1:1-33: Cannot import from `sys:options`: no such source.
 --
 exit 1
 

@@ -49,5 +49,5 @@ caught. A block with no breaker makes none.
   written <code>=> ?<i>operand</i></code> may. Only present with a `result`.
   Without it, a block with a result which would produce `void`, by its
   result or by its breaker given no value, is a runtime error, ``Cannot use
-  an expression which produces `void` as the result of a block.``, located
-  at the result.
+  an expression which produces `void` as the result of this block.``,
+  located at the result.

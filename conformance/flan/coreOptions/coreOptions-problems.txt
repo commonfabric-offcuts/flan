@@ -1,5 +1,5 @@
 #
-# `sys:options`' `parse()`: the problems of arguments which are not as
+# `core:options`' `parse()`: the problems of arguments which are not as
 # described, each an error whose message is the one `fvi` and `flan` print
 # for the same mistake (see the manual's `runtime/options.md`). `parse.flan`
 # parses its own arguments against a description of some of `fvi`'s and
@@ -10,7 +10,7 @@
 parse.flan:
 import { fval1 } from core:dataFormats
 import { messageOf } from core:errors
-import { parse } from sys:options
+import { parse } from core:options
 
 const description = {
   conflicts: [[@readFrom, @noRead], [@writeTo, @appendTo], [@all, @out]],
@@ -202,12 +202,12 @@ $ flan parse.flan --write-to=a --append-to=b --bogus --eval=1
 
 #
 # Uncaught, the error is located at the call of `parse()`, as a built-in
-# function's is, not in `sys:options`.
+# function's is, not in `core:options`.
 #
 
-$ flan --eval 'import { parse } from sys:options; parse({ options: { out: { long: "out", takes: "a path" } } }, ["--out"])'
+$ flan --eval 'import { parse } from core:options; parse({ options: { out: { long: "out", takes: "a path" } } }, ["--out"])'
 --
 stderr:
-program:1:36-107: `--out` needs a path.
+program:1:37-108: `--out` needs a path.
 --
 exit 1

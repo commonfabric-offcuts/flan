@@ -767,12 +767,13 @@ two-line runners that import the CLIs from `@this/fvi` and `@this/flan-cmd`; the
 are the stable paths that `scripts/dev-conformance` and the manual's examples
 use.
 
-The build also embeds the system Flan modules (`src/flan-system/*.flan`) in
-the built `@this/flan-system` package, as `generated/sources.js`, the system
-programs (`src/flan-system/programs/*.flan`) beside them, as
-`generated/programs.js`, and the
-`sys:` modules (`src/flan-system/sys/*.flan`) in the built `@this/flan-exec`,
-as `generated/sys-sources.js` (all by
+The build also embeds the system Flan programs
+(`src/flan-system/programs/*.flan`) in the built `@this/flan-system`
+package, as `generated/programs.js`, and the system Flan modules in the
+built `@this/flan-exec`, which serves them: the internal ones
+(`src/flan-system/*.flan`, the `sys:` sources) as `generated/sys-sources.js`,
+and those of the `core:` sources written in Flan
+(`src/flan-system/core/*.flan`) as `generated/core-sources.js` (all by
 `src/tester/build/generate-flan-system.js`), so every build carries them;
 none of those files is ever in the source tree. See "System Flan" in the
 [implementation notes](./implementation-notes.md#system-flan). In the same

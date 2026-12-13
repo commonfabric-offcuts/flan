@@ -15,28 +15,34 @@ describe('SystemFlan.NAMES', () => {
   });
 });
 
-describe('SystemFlan.sysModule()', () => {
-  test('gives a `sys:` module\'s record, the same each time', () => {
-    const module = SystemFlan.sysModule('options');
+describe('SystemFlan.coreSource()', () => {
+  test('gives a `core:` source\'s record, written in Flan, the same each time', () => {
+    const module = SystemFlan.coreSource('options');
 
     expect(module).toBeInstanceOf(FabricRecord);
     expect(module.getElseNull('parse')).toBeInstanceOf(FabricFunction);
-    expect(SystemFlan.sysModule('options')).toBe(module);
+    expect(SystemFlan.coreSource('options')).toBe(module);
   });
 
-  test('rejects a name which is not a `sys:` module', () => {
-    expect(() => SystemFlan.sysModule('nope')).toThrow(FlanArgError);
-    expect(() => SystemFlan.sysModule('ttyPolicy')).toThrow(FlanArgError);
+  test('gives a built-in `core:` source\'s record', () => {
+    expect(SystemFlan.coreSource('base').getElseNull('Int'))
+      .not.toBeNull();
+  });
+
+  test('rejects a name which is not a `core:` source', () => {
+    expect(() => SystemFlan.coreSource('nope')).toThrow(FlanArgError);
+    expect(() => SystemFlan.coreSource('ttyPolicy')).toThrow(FlanArgError);
+    expect(() => SystemFlan.coreSource('')).toThrow(FlanArgError);
   });
 });
 
 describe('the module `fviOptions`', () => {
-  test('describes options `sys:options` parses', () => {
+  test('describes options `core:options` parses', () => {
     const describe = /** @type {FabricFunction} */ (
       SystemFlan.module('fviOptions').getElseNull('description'));
     const description = /** @type {FabricRecord} */ (describe.call([]));
     const parse = /** @type {FabricFunction} */ (
-      SystemFlan.sysModule('options').getElseNull('parse'));
+      SystemFlan.coreSource('options').getElseNull('parse'));
     const args = ['--no-read', '--read-format=json', 'it', '--help']
       .map((a) => new FabricString(a));
     const result = /** @type {FabricRecord} */ (
@@ -66,9 +72,10 @@ describe('SystemFlan.module()', () => {
     expect(SystemFlan.module('ttyPolicy')).toBe(SystemFlan.module('ttyPolicy'));
   });
 
-  test('rejects a name which is not a module', () => {
+  test('rejects a name which is not an internal module', () => {
     expect(() => SystemFlan.module('noSuch')).toThrow(FlanArgError);
     expect(() => SystemFlan.module('toString')).toThrow(FlanArgError);
+    expect(() => SystemFlan.module('options')).toThrow(FlanArgError);
   });
 });
 
@@ -122,54 +129,6 @@ describe('SystemFlan.call()', () => {
       .toThrow(FlanInternalError);
     expect(() => SystemFlan.call('ttyPolicy', 'isTerminal', [{}]))
       .toThrow(FlanInternalError);
-  });
-});
-
-describe('SystemFlan._testing_loadText()', () => {
-  test('loads a module of functions', () => {
-    const module = SystemFlan._testing_loadText('ok',
-      'fn twice(x) => x * 2;\n=> { :twice }\n');
-
-    expect(module.getElseNull('twice')).toBeInstanceOf(FabricFunction);
-  });
-
-  test.each`
-    what                              | text
-    ${'text which does not parse'}    | ${'fn (\n'}
-    ${'a name from outside'}          | ${'fn f() => stdout;\n=> { :f }\n'}
-    ${'a global even unused'}         | ${'const c = core;\n=> {}\n'}
-    ${'a result not a record'}        | ${'=> 1\n'}
-    ${'a record not of functions'}    | ${'=> { a: 1 }\n'}
-    ${'no result'}                    | ${'const a = 1;\n'}
-    ${'a failure as it runs'}         | ${'const a = 1 / 0;\n=> {}\n'}
-    ${'an import from `cap:`'}        | ${'import { stdout } from cap:\n=> {}\n'}
-    ${'an import of nothing there'}   | ${'import { nope } from core:base\n=> {}\n'}
-  `('reports $what as a bug', ({ text }) => {
-    expect(() => SystemFlan._testing_loadText('bad', text))
-      .toThrow(FlanInternalError);
-  });
-
-  test('allows the intrinsics, which every program has', () => {
-    const module = SystemFlan._testing_loadText('ok',
-      ''
-      + 'fn add(a, b) => intrinsics."infix +"(a, b);\n=> { :add }\n');
-
-    expect(module.getElseNull('add')).toBeInstanceOf(FabricFunction);
-  });
-
-  test('allows imports from `core:`', () => {
-    const module = SystemFlan._testing_loadText('ok',
-      'import { modeOf } from core:tty\n'
-      + 'fn mode(c) => modeOf(c);\n=> { :mode }\n');
-    const mode   = /** @type {FabricFunction} */ (module.getElseNull('mode'));
-
-    expect(mode.call([new FabricString('#ffffff')]))
-      .toStrictEqual(new FabricSymbol('light'));
-  });
-
-  test('names the module in its message', () => {
-    expect(() => SystemFlan._testing_loadText('bad', '=> 1\n'))
-      .toThrow(/^System Flan module `bad`: /);
   });
 });
 
@@ -240,6 +199,24 @@ describe('SystemFlan._testing_runProgramText()', () => {
     expect(() => SystemFlan._testing_runProgramText('ok', text,
       { options: { greeting: 'hi', count: 'two' } }))
       .toThrow(FlanRuntimeError);
+  });
+
+  test('lets it import the `sys:` and `core:` sources', () => {
+    const importing = [
+      'import { isTerminal } from sys:ttyPolicy',
+      'import { parse } from core:options',
+      'fn main(grant) {',
+      '  class Face {',
+      '    public run() => { terminal: isTerminal({}, { isTerminal: true }),',
+      '      first: parse({ options: {} }, ["a"])[@args][0] }',
+      '  }',
+      '  => new Face()',
+      '}',
+      ''
+    ].join('\n');
+
+    expect(SystemFlan._testing_runProgramText('ok', importing, {}))
+      .toStrictEqual({ terminal: true, first: 'a' });
   });
 
   test('rejects a program which does not declare `main`', () => {

@@ -103,7 +103,7 @@ one per line or separated by `;`) to evaluate against each value, unless
 `--load-from` names a file holding it. Passing no expression is the same as passing `it`.
 
 The options come before the program, and are read as
-[`sys:options`](../runtime/options.md) reads a command line: each value is
+[`core:options`](../runtime/options.md) reads a command line: each value is
 attached to its option (`--write-to=out.txt`), and every argument which
 begins with `-` is an option word until the options end, at `--` or at the
 first argument which is not one (`-` alone included). So a program which
@@ -540,8 +540,8 @@ uses the name without binding it.
 
 The program [imports](../flan/imports.md#imports), before its other
 statements, what else it uses, from every
-[import source](../runtime/imports.md) `fvi` offers, the `core:` and `sys:`
-ones; and it uses by name what its vat
+[import source](../runtime/imports.md) `fvi` offers, the `core:` ones; and
+it uses by name what its vat
 [grants](../runtime/imports.md#the-grant) it, the vat's capabilities (the
 streams `stdin`, `stdout`, and `stderr`, the
 [file system](../runtime/file-system.md) `fileSystem`, the
@@ -998,7 +998,7 @@ treating the output as not a terminal. The
 to stdout (whatever `--write-to` or `--append-to` names, which is not opened).
 Either one does nothing else: no input is read, no expression is evaluated, and
 the exit status is zero. Each acts where it is among the options, as
-[`sys:options`](../runtime/options.md#options-which-stop-the-parsing) reads
+[`core:options`](../runtime/options.md#options-which-stop-the-parsing) reads
 them: a mistake before it is reported, and nothing after it is read, so the
 first of the two acts; after the program, `--help` is the program's argument.
 

@@ -1607,7 +1607,7 @@ describe('--load-from', () => {
 
 describe('text longer than a string can be', () => {
   // We lower the limit, as no test can make strings of the real length; to
-  // no less than the longest argument, which `sys:options` makes strings of
+  // no less than the longest argument, which `core:options` makes strings of
   // as it parses the command line, nor the longest message, which system
   // Flan (`fviErrors`) makes as a string.
   const LIMIT         = 200;
