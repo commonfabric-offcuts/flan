@@ -1058,8 +1058,10 @@ A usage error (status `2`) is any of:
 * An option that takes a value is given without one, or with an empty one
   (`--write-to=`), reported as ``fvi: `--<option>` needs <what>.``, what it
   needs being what its usage line calls its value (``fvi: `--write-to` needs a
-  path.``). `--read-value` and `--tty` take text to read, so an empty value
-  for either is read, and is the syntax error of an empty text.
+  path.``). `--read-value` takes text to read, so an empty value is read,
+  and is the syntax error of an empty text (or, with `--read-format=string`,
+  the empty string). `--tty`'s empty value is no record, so it is this
+  error: ``fvi: `--tty` needs a record.``
 * An option is unrecognized, malformed, or combined with an incompatible
   option (such as `--read-value` with `--read-from`, with `--no-read`, or with a
   `--read-format` variant; a repeated `--read-from` with `whole-file`; or
