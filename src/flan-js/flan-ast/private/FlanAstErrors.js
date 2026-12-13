@@ -55,6 +55,20 @@ export class FlanAstErrors {
   }
 
   /**
+   * A binding never used and not marked `unused`, or one marked so which is
+   * used, as the analysis `UnusedBindings` finds it (which composes the
+   * message).
+   *
+   * @param {string} path Where: the binding's definition.
+   * @param {string} message The message, as `UnusedBindings.messageOf()`
+   *   composes it.
+   * @returns {FlanAstError} The error.
+   */
+  static unusedBinding(path, message) {
+    return FlanAstErrors.#error(path, message);
+  }
+
+  /**
    * A stated result which goes nowhere, as the analysis `IgnoredResults`
    * finds it (which composes the message, by the construct).
    *

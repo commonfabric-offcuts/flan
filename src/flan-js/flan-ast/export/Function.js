@@ -18,14 +18,16 @@ import { OwnlessFunctions } from '#p/OwnlessFunctions';
 /**
  * @typedef {{ name: string,
  *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
- *   key?: string, doc?: string }}
+ *   key?: string, doc?: string, unused?: boolean }}
  *   FunctionParam
  * A function's parameter: the name it binds, its kind, for a keyword parameter
- * its keyword (`key`), and, if it has one, its doc comment's text (`doc`, which
- * the parser keeps only when asked to). A `required` parameter binds one
- * positional argument; an `opt` one binds one if the call gives it, and
- * otherwise binds its name to `void`; a `rest` one, the last positional one if
- * there is one, binds an array of the positional arguments after those the
+ * its keyword (`key`), if it has one, its doc comment's text (`doc`, which
+ * the parser keeps only when asked to), and, if it is marked unused (its name
+ * bound and, on purpose, never used), `unused`, `true`. A `required`
+ * parameter binds one positional argument; an `opt` one binds one if the
+ * call gives it, and otherwise binds its name to `void`; a `rest` one, the
+ * last positional one if there is one, binds an array of the positional
+ * arguments after those the
  * others take. A `keyword` parameter binds the keyword argument of its keyword,
  * which the call must give; an `optKeyword` one binds it if the call gives it,
  * and otherwise binds its name to `void`. Keyword parameters come after all the
@@ -49,16 +51,18 @@ import { OwnlessFunctions } from '#p/OwnlessFunctions';
  *
  * A function statement may carry its doc comment's text, its `doc` (see
  * the manual's Flan page), which the parser keeps only when asked to; so may
- * each parameter.
+ * each parameter. A function statement (or a class's helper function) may be
+ * marked `unused`, as may each parameter (see `UnusedBindings`).
  *
  * As a value, it is the pickle `core.flan.ast.Function@1 { name?, params,
- * expr, doc?, resultOpt? }`, `resultOpt` (`true`) only if so, whose `name`
- * is a `symbol`, whose `params` is an array of records `{ name, kind, key?,
- * doc? }`, each `name` a `symbol`, each `kind`
+ * expr, doc?, resultOpt?, unused? }`, `resultOpt` and `unused` (`true`) only
+ * if so, whose `name` is a `symbol`, whose `params` is an array of records
+ * `{ name, kind, key?, doc?, unused? }`, each `name` a `symbol`, each `kind`
  * the symbol `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
- * `@keywordRest`, each `key` (a keyword parameter's only) a `symbol`, and
- * each `doc` a `string`, and whose `doc` is a `string` (see the manual's
- * page on Flan AST types); the getters give the names as strings.
+ * `@keywordRest`, each `key` (a keyword parameter's only) a `symbol`, each
+ * `doc` a `string`, and each `unused` `true`, and whose `doc` is a
+ * `string` (see the manual's page on Flan AST types); the getters give the
+ * names as strings.
  */
 export class Function extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -66,6 +70,9 @@ export class Function extends FabricPickle {
 
   /** @type {?string} The function's name, or `null` for none. */
   #name;
+
+  /** @type {boolean} Whether the function is marked unused. */
+  #unused;
 
   /** @type {ReadonlyArray<FunctionParam>} The parameters, in order. */
   #params;
@@ -99,7 +106,7 @@ export class Function extends FabricPickle {
    *   value.
    */
   constructor(name, params, expr, span = null, doc = null,
-      resultOpt = false) {
+      resultOpt = false, unused = false) {
     if ((name !== null) && (typeof name !== 'string')) {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if (!AstPayload.isExpression(expr)) {
@@ -108,6 +115,8 @@ export class Function extends FabricPickle {
       throw FlanArgError.mustBe('doc', 'string|null');
     } else if (typeof resultOpt !== 'boolean') {
       throw FlanArgError.mustBe('resultOpt', 'boolean');
+    } else if ((typeof unused !== 'boolean') || (unused && (name === null))) {
+      throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
     }
 
     const theParams = Function.#checkParams(params);
@@ -135,6 +144,10 @@ export class Function extends FabricPickle {
       paramFields.push(['kind', AstPayload.symbol(p.kind)],
         ['name', AstPayload.symbol(p.name)]);
 
+      if (p.unused) {
+        paramFields.push(['unused', FabricBoolean.TRUE]);
+      }
+
       return new FabricRecord(paramFields);
     }))]);
     fields.push(['expr', expr]);
@@ -147,6 +160,10 @@ export class Function extends FabricPickle {
       fields.push(['resultOpt', FabricBoolean.TRUE]);
     }
 
+    if (unused) {
+      fields.push(['unused', FabricBoolean.TRUE]);
+    }
+
     super(Function.TAG, AstPayload.payload(fields, theSpan));
 
     this.#name   = name;
@@ -154,6 +171,7 @@ export class Function extends FabricPickle {
     this.#expr   = expr;
     this.#doc       = doc;
     this.#resultOpt = resultOpt;
+    this.#unused    = unused;
     this.#span      = theSpan;
   }
 
@@ -182,6 +200,15 @@ export class Function extends FabricPickle {
   /** @returns {'function'} The kind of node this is. */
   get kind() {
     return 'function';
+  }
+
+  /**
+   * @returns {boolean} Whether the function (a function statement, or a
+   * class's helper function) is marked unused: its name bound and, on
+   * purpose, never used.
+   */
+  get unused() {
+    return this.#unused;
   }
 
   /** @returns {?string} The function's name, or `null` for none. */
@@ -266,10 +293,13 @@ export class Function extends FabricPickle {
    *   for none.
    * @param {boolean} [resultOpt] Whether a call may produce `void` (default
    *   `false`).
+   * @param {boolean} [unused] Whether the function is marked unused (default
+   *   `false`); only a named one may be.
    * @returns {FlanFunction} The instance.
    */
-  static of(name, params, expr, span = null, doc = null, resultOpt = false) {
-    return new Function(name, params, expr, span, doc, resultOpt);
+  static of(name, params, expr, span = null, doc = null, resultOpt = false,
+      unused = false) {
+    return new Function(name, params, expr, span, doc, resultOpt, unused);
   }
 
   /**
@@ -282,7 +312,8 @@ export class Function extends FabricPickle {
   static #checkParams(params) {
     const what = 'array of `{ name: string, kind: '
       + '\'required\'|\'opt\'|\'rest\'|\'keyword\''
-      + '|\'optKeyword\'|\'keywordRest\', key?: string, doc?: string }`, '
+      + '|\'optKeyword\'|\'keywordRest\', key?: string, doc?: string, '
+      + 'unused?: boolean }`, '
       + 'in that order '
       + 'of kind (keyword kinds mixed), at most one `rest` and one '
       + '`keywordRest`, `key` for exactly the keyword kinds, no name or key '
@@ -296,7 +327,7 @@ export class Function extends FabricPickle {
     const keys   = new Set();
     let   order  = 0;
     const result = params.map((param) => {
-      const { name, kind, key, doc } = param ?? {};
+      const { name, kind, key, doc, unused } = param ?? {};
       const kindOrder = Function.#KIND_RANKS.get(kind) ?? -1;
       const isKeyword = (kindOrder === 3);
 
@@ -307,7 +338,8 @@ export class Function extends FabricPickle {
           || (isKeyword
             ? ((typeof key !== 'string') || keys.has(key))
             : (key !== undefined))
-          || ((doc !== undefined) && (typeof doc !== 'string'))) {
+          || ((doc !== undefined) && (typeof doc !== 'string'))
+          || ((unused !== undefined) && (typeof unused !== 'boolean'))) {
         throw FlanArgError.mustBe('params', what);
       }
 
@@ -324,6 +356,10 @@ export class Function extends FabricPickle {
 
       if (doc !== undefined) {
         checked.doc = doc;
+      }
+
+      if (unused) {
+        checked.unused = true;
       }
 
       return Object.freeze(checked);

@@ -25,6 +25,7 @@ export { TopLevelBlocks } from '#x/TopLevelBlocks';
 export { Throw } from '#x/Throw';
 export { Try } from '#x/Try';
 export { UniversalPrelude } from '#x/UniversalPrelude';
+export { UnusedBindings } from '#x/UnusedBindings';
 export { VarDef } from '#x/VarDef';
 export { VarRef } from '#x/VarRef';
 export { VarSet } from '#x/VarSet';

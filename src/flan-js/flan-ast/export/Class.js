@@ -18,11 +18,12 @@ import { Function as FunctionNode } from '#x/Function';
 
 /**
  * @typedef {{ name: string, opt?: boolean, mutable?: boolean,
- *   memberClass?: boolean, doc?: string }} MemberVar
+ *   memberClass?: boolean, unused?: boolean, doc?: string }} MemberVar
  * One instance variable or static variable of a class: its name; whether it may
  * hold `void` (`const ?x`, `let ?x`); whether it is mutable (a `let`, which the
  * class's own code may assign after construction); whether it is a member
- * class's slot (an instance variable only: see {@link Class}); and its doc
+ * class's slot (see {@link Class}); whether it is marked unused (its name
+ * bound and, on purpose, never used: see `UnusedBindings`); and its doc
  * comment's text, if it has one and the parser kept it. Its initializer, if it
  * has one, is an assignment in the class's constructor (`instanceConstructor`)
  * or static constructor (`staticConstructor`).
@@ -120,9 +121,10 @@ import { Function as FunctionNode } from '#x/Function';
  * of `symbol`s, there only if not empty; whose `name`, a `symbol`, is
  * absent for an anonymous class; whose `final`, the `boolean` `true`, is there
  * only for a class declared `final`; whose `superclass` is an expression; whose
- * `instanceVars` are records `{ name, opt?, mutable?, memberClass?, doc? }` and
- * `staticVars` records `{ name, opt?, mutable?, memberClass?, doc? }`;
- * and whose lists are there only if not empty. Make one with {@link Class.of}.
+ * `instanceVars` are records `{ name, opt?, mutable?, memberClass?, unused?,
+ * doc? }` and `staticVars` records of the same; whose `unused`, the
+ * `boolean` `true`, is there only for a class statement marked unused; and
+ * whose lists are there only if not empty. Make one with {@link Class.of}.
  */
 export class Class extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -153,6 +155,9 @@ export class Class extends FabricPickle {
 
   /** @type {boolean} Whether the class is declared `final`. */
   #final;
+
+  /** @type {boolean} Whether the class statement is marked unused. */
+  #unused;
 
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
@@ -195,10 +200,13 @@ export class Class extends FabricPickle {
    * @param {?FlanExpression} [superclass] The superclass expression, which
    *   must be given (a class's superclass is required), though the argument
    *   comes after optional ones.
+   * @param {boolean} [unused] Whether the class statement is marked unused
+   *   (`false` by default); only a named class may be.
    */
   constructor(name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
-      isFinal = false, doc = null, statics = null, superclass = null) {
+      isFinal = false, doc = null, statics = null, superclass = null,
+      unused = false) {
     if ((name !== null) && (typeof name !== 'string')) {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if ((instanceConstructor?.kind !== 'function')
@@ -213,6 +221,8 @@ export class Class extends FabricPickle {
         'Array<Function>, each named');
     } else if (typeof isFinal !== 'boolean') {
       throw FlanArgError.mustBe('isFinal', 'boolean');
+    } else if ((typeof unused !== 'boolean') || (unused && (name === null))) {
+      throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('doc', 'string|null');
     } else if ((statics !== null) && (typeof statics !== 'object')) {
@@ -313,6 +323,10 @@ export class Class extends FabricPickle {
       fields.push(['staticFuncs', AstPayload.array(theStaticFns)]);
     }
 
+    if (unused) {
+      fields.push(['unused', FabricBoolean.TRUE]);
+    }
+
     super(Class.TAG, AstPayload.payload(fields, theSpan));
 
     this.#name            = name;
@@ -320,6 +334,7 @@ export class Class extends FabricPickle {
     this.#instanceMethods = theMethods;
     this.#instanceFuncs   = theFuncs;
     this.#final           = isFinal;
+    this.#unused          = unused;
     this.#doc             = doc;
     this.#span            = theSpan;
     this.#superclass      = superclass;
@@ -396,6 +411,14 @@ export class Class extends FabricPickle {
   /** @returns {boolean} Whether the class is declared `final`. */
   get isFinal() {
     return this.#final;
+  }
+
+  /**
+   * @returns {boolean} Whether the class statement is marked unused: its name
+   * bound and, on purpose, never used.
+   */
+  get unused() {
+    return this.#unused;
   }
 
   /** @returns {'class'} The kind of node this is. */
@@ -544,15 +567,18 @@ export class Class extends FabricPickle {
    * @param {?FlanExpression} [superclass] The superclass expression, which
    *   must be given (a class's superclass is required), though the argument
    *   comes after optional ones.
+   * @param {boolean} [unused] Whether the class statement is marked unused
+   *   (`false` by default).
    * @returns {Class} The node.
    */
   static of(name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
-      isFinal = false, doc = null, statics = null, superclass = null) {
+      isFinal = false, doc = null, statics = null, superclass = null,
+      unused = false) {
     return new Class(
       name, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span, isFinal, doc,
-      statics, superclass);
+      statics, superclass, unused);
   }
 
   /**
@@ -565,8 +591,8 @@ export class Class extends FabricPickle {
    */
   static #checkVars(vars, argName) {
     const what = 'array of `{ name: string, opt?: boolean, mutable?: '
-      + 'boolean, memberClass?: boolean, doc?: string }`, no name twice, a '
-      + 'member class neither `opt` nor `mutable`';
+      + 'boolean, memberClass?: boolean, unused?: boolean, doc?: string }`, '
+      + 'no name twice, a member class neither `opt` nor `mutable`';
 
     if (!Array.isArray(vars)) {
       throw FlanArgError.mustBe(argName, what);
@@ -575,7 +601,7 @@ export class Class extends FabricPickle {
     const names = new Set();
 
     return Object.freeze(vars.map((v) => {
-      const { name, opt, mutable, memberClass, expr, doc } = v ?? {};
+      const { name, opt, mutable, memberClass, unused, expr, doc } = v ?? {};
 
       if ((typeof name !== 'string') || names.has(name)
           || ((opt !== undefined) && (typeof opt !== 'boolean'))
@@ -583,6 +609,7 @@ export class Class extends FabricPickle {
           || ((memberClass !== undefined)
             && ((typeof memberClass !== 'boolean')
               || (memberClass && (opt || mutable))))
+          || ((unused !== undefined) && (typeof unused !== 'boolean'))
           || (expr !== undefined)
           || ((doc !== undefined) && (typeof doc !== 'string'))) {
         throw FlanArgError.mustBe(argName, what);
@@ -605,6 +632,10 @@ export class Class extends FabricPickle {
         checked.memberClass = true;
       }
 
+      if (unused) {
+        checked.unused = true;
+      }
+
       if (doc !== undefined) {
         checked.doc = doc;
       }
@@ -615,7 +646,8 @@ export class Class extends FabricPickle {
 
   /**
    * Makes the value of a class's `instanceVars` or `staticVars` field: an
-   * `array` of records `{ name, opt?, mutable?, memberClass?, doc? }`.
+   * `array` of records `{ name, opt?, mutable?, memberClass?, unused?, doc?
+   * }`.
    *
    * @param {ReadonlyArray<MemberVar>} vars The variables.
    * @returns {import('@this/data-model').FabricArray} The value.
@@ -641,6 +673,10 @@ export class Class extends FabricPickle {
 
       if (v.opt) {
         varFields.push(['opt', FabricBoolean.TRUE]);
+      }
+
+      if (v.unused) {
+        varFields.push(['unused', FabricBoolean.TRUE]);
       }
 
       return new FabricRecord(varFields);

@@ -1,0 +1,603 @@
+import { FlanArgError, FlanInternalError } from '@this/error';
+
+import { AstWalk } from '#p/AstWalk';
+import { Class } from '#x/Class';
+import { Function } from '#x/Function';
+import { TopLevelBlocks } from '#x/TopLevelBlocks';
+import { UniversalPrelude } from '#x/UniversalPrelude';
+import { VarRef } from '#x/VarRef';
+
+/** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
+
+/**
+ * @typedef {{
+ *   kind:  'unused'|'markedUsed',
+ *   what:  string,
+ *   name:  string,
+ *   path:  ReadonlyArray<string|number>,
+ *   span:  ?FlanSpan
+ * }} UnusedBinding
+ * A binding which breaks the rule: one never used and not marked `unused`
+ * (`unused`), or one marked `unused` which is used (`markedUsed`); `what`,
+ * the kind of binding, as an error names it (`variable`, `parameter`,
+ * `function`, `class`, `import`, `instance variable`, `static variable`,
+ * `member class`, `static member class`, `helper function`, or `static
+ * helper function`); `name`, its name; `path`, the steps from the root to
+ * its node (fields and array indexes, as an AST error's path is written);
+ * and `span`, the span of its node, or of the nearest node around it with
+ * one, or `null`.
+ */
+
+/**
+ * @typedef {{
+ *   name:   string,
+ *   what:   string,
+ *   marked: boolean,
+ *   used:   boolean,
+ *   path:   ReadonlyArray<string|number>,
+ *   span:   ?FlanSpan
+ * }} Binding
+ * A binding as the walk tracks it: what {@link UnusedBinding} has, whether
+ * it is marked `unused`, and whether anything reads it.
+ */
+
+/**
+ * The analysis of bindings which are never used, as the manual's Flan page
+ * describes it (its section "Unused bindings"): every name a program binds
+ * must be read somewhere in its scope, unless its definition is marked
+ * `unused`, and a definition so marked must not be. An assignment is no
+ * read. The bindings which count are the `const` and `let` declarations,
+ * the function and class statements, the parameters, the catch names, the
+ * imports (a namespace import counts as read through any reference to it,
+ * `ns.name`), and a class's private members: its instance and static
+ * variables, its member classes, and its helper functions (read by name in
+ * its code, or a static one as `class.x` or `C.x`). The rest is no binding
+ * of a program's own and does not count: a method, which a message reaches;
+ * a function expression's or a class's own name inside its own code, so
+ * that a function which only calls itself is unused; the names the parser
+ * makes (each with a space in it); a top-level program's parameters, which
+ * its run binds; and the universal prelude's `intrinsics`. A module's
+ * exported definitions, and a program's top-level function `main` (which
+ * its vat calls), are read by definition.
+ */
+export class UnusedBindings {
+  /**
+   * @type {Array<Map<string, ?Binding>>} The scopes, outermost first: each
+   * name bound, to its binding, or to `null` for a binding which does not
+   * count.
+   */
+  #scopes = [];
+
+  /**
+   * @type {Array<{ ownName: string, statics: Map<string, Binding> }>} The
+   * classes whose code the walk is in, outermost first: each class's own
+   * name, and its static variables' and static helper functions' bindings,
+   * which a class-side reference (`StaticRef`) reads.
+   */
+  #classes = [];
+
+  /** @type {Array<Binding>} Every binding which counts, in walk order. */
+  #bindings = [];
+
+  /**
+   * @type {Set<*>} The definitions which are read by definition: a module's
+   * exported ones, and a program's top-level `main`.
+   */
+  #readAnyway = new Set();
+
+  // @defaultConstructor
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Declares a name in the innermost scope.
+   *
+   * @param {string} name The name.
+   * @param {?string} what What it is, as an error names it, or `null` for a
+   *   binding which does not count.
+   * @param {boolean} marked Whether it is marked `unused`.
+   * @param {ReadonlyArray<string|number>} path Its definition's path.
+   * @param {?FlanSpan} span Its definition's span, or the nearest around.
+   * @param {*} [definition] Its definition's node, if it has one of its own.
+   */
+  #declare(name, what, marked, path, span, definition = null) {
+    /** @type {?Binding} */
+    let binding = null;
+
+    if ((what !== null) && !UnusedBindings.#isMadeName(name)) {
+      binding = {
+        name, what, marked, path, span,
+        used: (definition !== null) && this.#readAnyway.has(definition)
+      };
+      this.#bindings.push(binding);
+    }
+
+    /** @type {Map<string, ?Binding>} */ (this.#scopes.at(-1))
+      .set(name, binding);
+
+    return binding;
+  }
+
+  /**
+   * Finds the binding a name refers to, if it is one which counts.
+   *
+   * @param {string} name The name.
+   * @returns {?Binding} The binding, or `null` if it is none which counts
+   *   (or the name is free).
+   */
+  #lookup(name) {
+    for (let i = this.#scopes.length - 1; i >= 0; i--) {
+      const scope = this.#scopes[i];
+
+      if (scope.has(name)) {
+        return /** @type {?Binding} */ (scope.get(name));
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Walks a node, in a scope of its own if asked.
+   *
+   * @param {FlanNode} node The node.
+   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {?FlanSpan} outerSpan The nearest span around it.
+   */
+  #walk(node, path, outerSpan) {
+    const span = node.span ?? outerSpan;
+    const walk = (/** @type {*} */ n, /** @type {string|number} */ a,
+        /** @type {string|number|undefined} */ b = undefined,
+        /** @type {string|number|undefined} */ c = undefined) =>
+      this.#walk(n, /** @type {*} */ (AstWalk.step(/** @type {*} */ (path),
+        a, b, c)), span);
+    const walkAll = (/** @type {ReadonlyArray<*>} */ list,
+        /** @type {string} */ field) => {
+      for (const [i, n] of list.entries()) {
+        walk(n, field, i);
+      }
+    };
+
+    switch (node.kind) {
+      case 'program': {
+        this.#walkProgram(node, path, span);
+        break;
+      }
+
+      case 'block': {
+        this.#scopes.push(new Map());
+
+        if (node.breaker !== null) {
+          this.#declare(node.breaker, null, false, path, span);
+        }
+
+        for (const [i, v] of node.vars.entries()) {
+          walk(v.expr, 'vars', i, 'expr');
+          this.#declare(v.name, 'variable', v.unused,
+            [...path, 'vars', i], v.span ?? span, v);
+        }
+
+        for (const [i, f] of node.funcs.entries()) {
+          this.#declare(/** @type {string} */ (f.name),
+            (f.kind === 'class') ? 'class' : 'function', f.unused,
+            [...path, 'funcs', i], f.span ?? span, f);
+        }
+
+        walkAll(node.funcs, 'funcs');
+        walkAll(node.statements, 'statements');
+
+        if (node.result !== null) {
+          walk(node.result, 'result');
+        }
+
+        this.#scopes.pop();
+        break;
+      }
+
+      case 'function': {
+        this.#walkFunction(node, path, span, true);
+        break;
+      }
+
+      case 'class': {
+        this.#walkClass(node, path, span);
+        break;
+      }
+
+      case 'try': {
+        walk(node.body, 'body');
+
+        if (node.handler !== null) {
+          this.#scopes.push(new Map());
+
+          if (node.catchName !== null) {
+            this.#declare(node.catchName, 'variable', node.catchUnused,
+              [...path, 'catchName'], span);
+          }
+
+          walk(node.handler, 'handler');
+          this.#scopes.pop();
+        }
+
+        if (node.finally !== null) {
+          walk(node.finally, 'finally');
+        }
+        break;
+      }
+
+      case 'varRef': {
+        const binding = this.#lookup(node.name);
+
+        if (binding !== null) {
+          binding.used = true;
+        }
+        break;
+      }
+
+      case 'varSet': {
+        // An assignment is no read of its variable.
+        walk(node.expr, 'expr');
+        break;
+      }
+
+      case 'staticRef': {
+        walk(node.target, 'target');
+        this.#readStatic(node);
+        break;
+      }
+
+      case 'call': {
+        walk(node.target, 'target');
+        walk(node.message, 'message');
+        break;
+      }
+
+      case 'message': {
+        walkAll(node.args, 'args');
+        this.#walkKeywords(node.keywords, walk);
+        break;
+      }
+
+      case 'if': {
+        walk(node.test, 'test');
+        walk(node.then, 'then');
+
+        if (node.else !== null) {
+          walk(node.else, 'else');
+        }
+        break;
+      }
+
+      case 'isVoid':
+      case 'loop':
+      case 'varDef': {
+        walk(node.expr, 'expr');
+        break;
+      }
+
+      case 'throw': {
+        walk(node.problem, 'problem');
+
+        if (node.keywords !== null) {
+          walk(node.keywords, 'keywords');
+        }
+        break;
+      }
+
+      case 'superConstruct': {
+        walk(node.args, 'args');
+
+        if (node.keywords !== null) {
+          walk(node.keywords, 'keywords');
+        }
+        break;
+      }
+
+      case 'voidWrangler': {
+        walkAll(node.operands, 'operands');
+        break;
+      }
+
+      case 'import':
+      case 'intrinsics':
+      case 'literal':
+      case 'super': {
+        break;
+      }
+
+      default: {
+        throw FlanInternalError.unexpectedNodeKind(
+          /** @type {{ kind: string }} */ (node).kind);
+      }
+    }
+  }
+
+  /**
+   * Walks a message's keyword arguments' expressions, the odd elements of
+   * its pairs.
+   *
+   * @param {?ReadonlyArray<*>} keywords The pairs, or `null` for none.
+   * @param {(n: *, a: string, b: number) => void} walk Walks a node of the
+   *   message, by its field and index.
+   */
+  #walkKeywords(keywords, walk) {
+    if (keywords !== null) {
+      for (let i = 1; i < keywords.length; i += 2) {
+        walk(keywords[i], 'keywords', i);
+      }
+    }
+  }
+
+  /**
+   * Walks a program: its imports bind their names around its body, and so
+   * does the universal prelude's `intrinsics`.
+   *
+   * @param {*} node The program.
+   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {?FlanSpan} span Its span, or the nearest around.
+   */
+  #walkProgram(node, path, span) {
+    const { body } = node;
+
+    if (body.kind === 'block') {
+      // A module's exports, and the function `main` a program's vat calls,
+      // are read by definition.
+      const exported = new Set(node.exports);
+
+      for (const d of TopLevelBlocks.definitionsOf(body)) {
+        if (exported.has(d.name)
+            || ((d.kind === 'function') && (d.name === UnusedBindings.#MAIN))) {
+          this.#readAnyway.add(d);
+        }
+      }
+    }
+
+    this.#scopes.push(new Map());
+    this.#declare(UniversalPrelude.INTRINSICS_NAME, null, false, path, span);
+
+    for (const [i, imp] of node.imports.entries()) {
+      const at       = [...path, 'imports', i];
+      const impSpan  = imp.span ?? span;
+
+      if (imp.namespace !== null) {
+        // A namespace import's bindings are its references: it is read if
+        // it has any.
+        const binding = this.#declare(imp.namespace, 'import', false, at,
+          impSpan);
+
+        if (binding !== null) {
+          binding.used = (imp.bindings.length !== 0);
+        }
+      }
+
+      for (const { name } of imp.bindings) {
+        this.#declare(name, (imp.namespace === null) ? 'import' : null,
+          false, at, impSpan);
+      }
+    }
+
+    if ((body.kind === 'function')
+        && (body.params[0]?.name === Function.EMIT_NAME)) {
+      // A top-level program's function, whose parameters its run binds.
+      this.#walkFunction(body, [...path, 'body'], span, false);
+    } else {
+      this.#walk(body, [...path, 'body'], span);
+    }
+
+    this.#scopes.pop();
+  }
+
+  /**
+   * Walks a function: its parameters, and its own name if it binds one, are
+   * bound in its expression.
+   *
+   * @param {*} node The function.
+   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {?FlanSpan} outerSpan The nearest span around it.
+   * @param {boolean} paramsCount Whether its parameters are bindings which
+   *   count (not a top-level program's, which its run binds).
+   */
+  #walkFunction(node, path, outerSpan, paramsCount) {
+    const span = node.span ?? outerSpan;
+
+    this.#scopes.push(new Map());
+
+    if (node.bindsOwnName) {
+      this.#declare(node.ownName, null, false, path, span);
+    }
+
+    for (const [i, p] of node.params.entries()) {
+      this.#declare(p.name, paramsCount ? 'parameter' : null,
+        p.unused ?? false, [...path, 'params', i], span);
+    }
+
+    this.#walk(node.expr, [...path, 'expr'], span);
+    this.#scopes.pop();
+  }
+
+  /**
+   * Walks a class: its superclass expression in the scope around it, and
+   * its code in a scope which binds `this`, `class`, `super`, its own name,
+   * and its private members.
+   *
+   * @param {*} node The class.
+   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {?FlanSpan} span Its span, or the nearest around.
+   */
+  #walkClass(node, path, span) {
+    this.#walk(node.superclass, [...path, 'superclass'], span);
+
+    this.#scopes.push(new Map());
+
+    for (const name of [Class.THIS_NAME, Class.KEYWORD, Class.SUPER_NAME,
+      node.ownName]) {
+      this.#declare(name, null, false, path, span);
+    }
+
+    /** @type {Map<string, Binding>} */
+    const statics = new Map();
+    const member  = (/** @type {*} */ m, /** @type {string} */ what,
+        /** @type {string} */ field, /** @type {number} */ i,
+        isStatic = false) => {
+      const binding = this.#declare(m.name, what, m.unused ?? false,
+        [...path, field, i], m.span ?? span);
+
+      if (isStatic && (binding !== null)) {
+        statics.set(m.name, binding);
+      }
+    };
+
+    for (const [i, v] of node.instanceVars.entries()) {
+      member(v, v.memberClass ? 'member class' : 'instance variable',
+        'instanceVars', i);
+    }
+
+    for (const [i, f] of node.instanceFuncs.entries()) {
+      member(f, 'helper function', 'instanceFuncs', i);
+    }
+
+    for (const [i, v] of node.staticVars.entries()) {
+      member(v, v.memberClass ? 'static member class' : 'static variable',
+        'staticVars', i, true);
+    }
+
+    for (const [i, f] of node.staticFuncs.entries()) {
+      member(f, 'static helper function', 'staticFuncs', i, true);
+    }
+
+    this.#classes.push({ ownName: node.ownName, statics });
+
+    const walkFn = (/** @type {*} */ f, /** @type {string} */ field,
+        /** @type {?number} */ i = null) =>
+      this.#walkFunction(f,
+        (i === null) ? [...path, field] : [...path, field, i], span, true);
+
+    walkFn(node.instanceConstructor, 'instanceConstructor');
+    walkFn(node.staticConstructor, 'staticConstructor');
+
+    for (const field of ['instanceMethods', 'instanceFuncs', 'staticMethods',
+      'staticFuncs']) {
+      for (const [i, f] of node[field].entries()) {
+        walkFn(f, field, i);
+      }
+    }
+
+    this.#classes.pop();
+    this.#scopes.pop();
+  }
+
+  /**
+   * Notes the read a class-side reference makes of a class's static
+   * variable or static helper function: of the class `class` refers to (the
+   * nearest), or the one its name does.
+   *
+   * @param {*} node The `StaticRef`.
+   */
+  #readStatic(node) {
+    const { target } = node;
+
+    if (target.kind !== 'varRef') {
+      return;
+    }
+
+    for (let i = this.#classes.length - 1; i >= 0; i--) {
+      const cls = this.#classes[i];
+
+      if ((target.name === Class.KEYWORD) || (target.name === cls.ownName)) {
+        const binding = cls.statics.get(node.name);
+
+        if (binding !== undefined) {
+          binding.used = true;
+        }
+        return;
+      }
+    }
+  }
+
+  /**
+   * Gets the first binding found which breaks the rule, in the order the
+   * walk declared them.
+   *
+   * @returns {?UnusedBinding} The binding, or `null` if there is none.
+   */
+  #firstFound() {
+    for (const b of this.#bindings) {
+      if (b.used === b.marked) {
+        return Object.freeze({
+          kind: b.marked ? 'markedUsed' : 'unused',
+          what: b.what,
+          name: b.name,
+          path: Object.freeze([...b.path]),
+          span: b.span
+        });
+      }
+    }
+
+    return null;
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {string} The name of the function a program's vat calls. */
+  static #MAIN = 'main';
+
+  /**
+   * Finds the first binding in a tree (a program's, or any node's) which
+   * breaks the rule, as the class header describes it.
+   *
+   * @param {FlanNode} node The root.
+   * @returns {?UnusedBinding} The first, or `null` if there is none.
+   */
+  static firstOf(node) {
+    if (typeof node?.kind !== 'string') {
+      throw FlanArgError.mustBe('node', 'a node of a parsed program');
+    }
+
+    const walker = new UnusedBindings();
+
+    walker.#scopes.push(new Map());
+    walker.#walk(node, [], null);
+
+    return walker.#firstFound();
+  }
+
+  /**
+   * Composes the message for a binding which breaks the rule, without its
+   * location, as the manual's errors page catalogs it.
+   *
+   * @param {UnusedBinding} found The binding.
+   * @returns {string} The message.
+   */
+  static messageOf(found) {
+    const { kind, name, what } = found;
+    const text = VarRef.referenceTextOf(name);
+
+    if (kind === 'markedUsed') {
+      return `Cannot mark \`${text}\` unused: it is used.`;
+    } else if (what === 'import') {
+      return `Unused import \`${text}\`: use it, or remove it.`;
+    }
+
+    return `Unused ${what} \`${text}\`: use it, or mark it \`unused\`.`;
+  }
+
+  /**
+   * Indicates whether a name is one the parser makes, which has a space in
+   * it, as no name the text writes plainly has.
+   *
+   * @param {string} name The name.
+   * @returns {boolean} Whether it is.
+   */
+  static #isMadeName(name) {
+    return name.includes(' ');
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

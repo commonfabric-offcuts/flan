@@ -1597,6 +1597,36 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A binding never used and not marked `unused`, or one marked so which is
+   * used, as the AST analysis `UnusedBindings` finds it (which composes the
+   * message).
+   *
+   * @param {string} message The message, as `UnusedBindings.messageOf()`
+   *   composes it.
+   * @param {object} location Where the binding's definition is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unusedBinding(message, location) {
+    return new FlanSyntaxError(message, location);
+  }
+
+  /**
+   * The word `unused` before something which defines no name it could mark:
+   * a statement which is no `const`, `let`, function, or class statement, or
+   * a class's member which is no variable, helper function, or member class.
+   *
+   * @param {object} location Where the `unused` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unusedNotDefinition(location) {
+    return new FlanSyntaxError(
+      'Cannot mark anything unused but a definition: a `const`, `let`, '
+        + 'function, or class statement, a parameter, a catch name, or a '
+        + 'class\'s variable, helper function, or member class.',
+      location);
+  }
+
+  /**
    * An `export` anywhere but at a module's top level: in a program which is
    * not a module's, or inside a block or a function.
    *
