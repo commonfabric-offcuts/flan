@@ -1,7 +1,7 @@
 import { FlanRuntimeError } from '@this/error';
 
 import { Evaluation } from '#p/Evaluation';
-import { Variable } from '#x/Variable';
+import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */

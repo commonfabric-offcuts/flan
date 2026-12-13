@@ -2,7 +2,7 @@ import { FabricUserClass } from '@this/data-model';
 import { FlanInternalError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
-import { Variable } from '#x/Variable';
+import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 

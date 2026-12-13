@@ -6,7 +6,7 @@ import { Class } from '@this/flan-ast';
 
 import { FuncsExec } from '#p/FuncsExec';
 import { PendingVariables } from '#p/PendingVariables';
-import { Variable } from '#x/Variable';
+import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 

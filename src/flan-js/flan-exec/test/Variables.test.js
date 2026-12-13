@@ -6,8 +6,10 @@ import {
   Block, FlanAst, FreeVariables, Literal, VarDef, VarRef,
   VarSet
 } from '@this/flan-ast';
-import { ImportSources, Variable, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+import { Variable } from '#p/Variable';
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
