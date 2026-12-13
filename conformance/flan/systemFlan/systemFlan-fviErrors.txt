@@ -1,0 +1,145 @@
+#
+# The system Flan module `fviErrors` (`src/flan-system/fviErrors.flan`):
+# `fvi`'s error messages, the one line it writes for each kind of thing
+# which goes wrong, as pure functions, run directly through `flan`. As
+# with `ttyPolicy` (see `systemFlan-ttyPolicy.txt`, whose header says how),
+# each command runs, with `flan --eval`, the program `compose.txt` makes of
+# the module, wrapped in a function, `fviErrors()`, whose result is the
+# module's record, and a driver. These commands run only through the shell.
+#
+# Each driver prints one line per row, in the order of its comments.
+#
+
+compose.txt:
+# Prints the program of the module `flan-system/fviErrors.flan` and the
+# driver named by the argument, as the file's header describes.
+module=flan-system/fviErrors.flan
+grep '^import ' "$module"
+grep '^import ' "$1"
+echo 'fn fviErrors() {'
+sed '/^---$/,/^---$/d' "$module" | grep -v '^import '
+echo '}'
+grep -v '^import ' "$1"
+--
+
+exports.flan:
+import { fval1 } from core:dataFormats
+// The module's functions, by name.
+fval1.write(stdout, fviErrors().keys(), layout: @compact)
+--
+
+programLocationOf.flan:
+import { fval1 } from core:dataFormats
+const rules   = fviErrors()
+const program = { path: "p", text: "ab\ncdef" }
+fn show(span) {
+  fval1.write(stdout, rules[@programLocationOf](span, program) ?? @none,
+    layout: @compact)
+}
+// A span in the program, by lines and columns.
+show({ path: "p", start: 3, length: 3 })
+// A span with no path, which is the program's.
+show({ start: 0, length: 1 })
+// A span which crosses lines.
+show({ start: 1, length: 3 })
+// A span of another source, by code points.
+show({ path: "sys:x", start: 3, length: 3 })
+// A span with no start: the path alone.
+show({ path: "p" })
+--
+
+runErrorLine.flan:
+import { fval1, json } from core:dataFormats
+const rules   = fviErrors()
+const program = { path: "p", text: "ab\ncdef" }
+fn errorOf(stack) => try {
+  throw { #my.Oops@1(1), stack: stack }
+} catch (e) { => e }
+fn show(error, ?source) {
+  const line = (source?
+    ? rules[@runErrorLine](error, program, source)
+    : rules[@runErrorLine](error, program))
+
+  fval1.write(stdout, line, layout: @compact)
+}
+// Located by its stack's first frame, after the value's source.
+show(errorOf([{ span: { path: "p", start: 3, length: 3 } }, { span: {} }]),
+  "stdin")
+// With `--no-read`, no source.
+show(errorOf([{ span: { start: 3, length: 3 } }]))
+// A first frame of another source: located there, by code points.
+show(errorOf([{ span: { path: "sys:x", start: 3, length: 3 } }]), "stdin")
+// A first frame with no span: not located.
+show(errorOf([{ span: {} }]), "stdin")
+// An empty stack: not located.
+show(errorOf([]), "stdin")
+// A syntax error a call raised, whose message is located already.
+show(try { json.parse("[1", path: "x") } catch (e) { => e }, "stdin")
+--
+
+inputErrorLine.flan:
+import { fval1 } from core:dataFormats
+const rules = fviErrors()
+fn show(problem) {
+  fval1.write(stdout, rules[@inputErrorLine](problem, "in.txt"),
+    layout: @compact)
+}
+// A syntax error: its message, located in the input already.
+show(#core.problem.NotWellFormed@1({ message: "Expected a value.",
+  path: "in.txt", line: 2, column: 1 }))
+// A file which cannot be opened: after `fvi:` and its path.
+show(#core.problem.FileOpenFailed@1({ why: "ENOENT" }))
+// A stream which cannot be read: the message of reading which failed.
+show(#core.problem.StreamReadFailed@1({ object: @stdin, why: "EIO" }))
+// Anything else: after the source's name.
+show(#core.problem.TextTooLong@1({ max: 10 }))
+--
+
+unboundHintOf.flan:
+import { fval1 } from core:dataFormats
+const rules = fviErrors()
+fn show(name, noRead, importHint) {
+  fval1.write(stdout, rules[@unboundHintOf](name, "it", noRead, importHint),
+    layout: @compact)
+}
+// `it` with `--no-read`: there is no input.
+show("it", true, "")
+// `it` with input: the runtime's hint, none here.
+show("it", false, "")
+// Another name with `--no-read`: the runtime's hint.
+show("x", true, " (a hint)")
+--
+
+$ flan --eval "$(sh compose.txt exports.flan)"
+[@inputErrorLine,@programLocationOf,@runErrorLine,@unboundHintOf]
+--
+
+$ flan --eval "$(sh compose.txt programLocationOf.flan)"
+"p:2:1-3"
+"p:1:1"
+"p:1:2-2:1"
+"sys:x@3+3"
+"p"
+--
+
+$ flan --eval "$(sh compose.txt runErrorLine.flan)"
+"stdin: p:2:1-3: #my.Oops@1(1)"
+"p:2:1-3: #my.Oops@1(1)"
+"stdin: sys:x@3+3: #my.Oops@1(1)"
+"stdin: #my.Oops@1(1)"
+"stdin: #my.Oops@1(1)"
+"stdin: x:1:3: Expected `,` or `]`."
+--
+
+$ flan --eval "$(sh compose.txt inputErrorLine.flan)"
+"in.txt:2:1: Expected a value."
+"fvi: in.txt: Cannot open file: ENOENT."
+"in.txt: Cannot read: EIO."
+"in.txt: Text too long: more than 10 UTF-16 code units."
+--
+
+$ flan --eval "$(sh compose.txt unboundHintOf.flan)"
+" (there is no input with `--no-read`)"
+""
+" (a hint)"
+--

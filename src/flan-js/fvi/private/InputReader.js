@@ -1,13 +1,12 @@
-import { Exit, TextInput } from '@this/cli-common';
-import { FabricDataFormats, FabricString } from '@this/flan';
+import { TextInput } from '@this/cli-common';
+import {
+  FabricDataFormats, FabricString, FlanError, FlanRuntimeError
+} from '@this/flan';
 
 import { ReadFormat } from '#p/ReadFormat';
 import { StringSplitter } from '#p/StringSplitter';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/**
- * @typedef {import('@this/flan').FlanRuntimeError} FlanRuntimeError
- */
 /** @typedef {import('@this/flan').FabricDataFormat} FabricDataFormat */
 /** @typedef {import('#p/Source').Source} Source */
 
@@ -41,8 +40,9 @@ export class InputReader {
    * Gets the text of a source, for a parser: as given for a `--read-value`
    * source, or, for a file or stdin, as an iterator of chunks of text, which
    * reads and decodes the input incrementally as the parser consumes it, so
-   * that each value is processed as soon as it has been read. Reports a file
-   * that cannot be opened, and ends the run with status 1.
+   * that each value is processed as soon as it has been read. A source
+   * which cannot be opened is the error `FileOpenFailed`, with the host's
+   * error code, if it gave one.
    *
    * @param {object} io The I/O environment.
    * @param {Source} source The source.
@@ -58,8 +58,12 @@ export class InputReader {
     try {
       input = io.openSource(source.path);
     } catch (e) {
-      io.write(2, `fvi: ${source.name}: ${e.message}\n`);
-      throw new Exit(1);
+      const code = /** @type {{ code?: string }} */ (e)?.code;
+
+      throw (e instanceof FlanError)
+        ? e
+        : FlanRuntimeError.cannotOpenFile(
+          (typeof code === 'string') ? code : null);
     }
 
     return TextInput.readChunks(input, source.name);

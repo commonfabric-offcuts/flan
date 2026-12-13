@@ -153,6 +153,27 @@ export class ErrorValues {
   }
 
   /**
+   * Gets the problem of an error, as the `Error` made of it has it: for a
+   * syntax error, `NotWellFormed`, of its facts; for a runtime error which
+   * is a catalogued problem, that problem's pickle (see
+   * {@link #problemValueOf}).
+   *
+   * @param {*} error The error.
+   * @returns {?FabricPickle} The problem, or `null` if the error is neither.
+   */
+  static problemOfElseNull(error) {
+    if (error instanceof FlanSyntaxError) {
+      return ErrorValues.#syntaxProblemOf(error);
+    } else if ((error instanceof FlanRuntimeError)
+        && (error.problem !== null)) {
+      return ErrorValues.problemValueOf(
+        error.problem.name, error.problem.facts);
+    }
+
+    return null;
+  }
+
+  /**
    * Makes a system problem's pickle: `core.problem.<name>@1`, its payload a
    * record of its facts, each field made the Flan value its kind says (see
    * the catalog's `FactKind`): an `int` an `int`, a `symbol` a `symbol`, a
@@ -194,17 +215,27 @@ export class ErrorValues {
    * @returns {FlanRuntimeError} The carrier.
    */
   static #syntaxCarrierOf(error, iotaFactory) {
-    const problem = ErrorValues.problemValueOf('NotWellFormed', {
+    const problem = ErrorValues.#syntaxProblemOf(error);
+    const value   = new FabricError(iotaFactory.makeIota(), problem, null,
+      Frames.capture(Frames.state.callSite));
+
+    return value.carrier;
+  }
+
+  /**
+   * Makes the problem of a syntax error: `NotWellFormed`, of its facts.
+   *
+   * @param {FlanSyntaxError} error The syntax error.
+   * @returns {FabricPickle} The problem.
+   */
+  static #syntaxProblemOf(error) {
+    return ErrorValues.problemValueOf('NotWellFormed', {
       format:  error.format,
       message: error.catalogMessage,
       path:    error.path,
       line:    error.line,
       column:  error.column
     });
-    const value   = new FabricError(iotaFactory.makeIota(), problem, null,
-      Frames.capture(Frames.state.callSite));
-
-    return value.carrier;
   }
 
   /**

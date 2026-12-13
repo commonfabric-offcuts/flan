@@ -444,3 +444,36 @@ describe('evaluation', () => {
       .toThrow(/Cannot use keyword `nope` in a `throw`/);
   });
 });
+
+describe('FlanRuntime.problemOf()', () => {
+  test('gives a runtime error\'s problem as a pickle', () => {
+    const problem = /** @type {*} */ (FlanRuntime.problemOf(
+      FlanRuntimeError.cannotOpenFile('ENOENT')));
+
+    expect(problem).toBeInstanceOf(FabricPickle);
+    expect(problem.tag.string).toBe('core.problem.FileOpenFailed@1');
+    expect(problem.payload.getElseNull('why')?.value).toBe('ENOENT');
+  });
+
+  test('gives a syntax error\'s as `NotWellFormed`, of its facts', () => {
+    let error;
+
+    try {
+      FlanParser.parseExpression('[1', 'p');
+    } catch (e) {
+      error = e;
+    }
+
+    const problem = /** @type {*} */ (FlanRuntime.problemOf(error));
+
+    expect(error).toBeInstanceOf(FlanSyntaxError);
+    expect(problem.tag.string).toBe('core.problem.NotWellFormed@1');
+    expect(problem.payload.getElseNull('path')?.value).toBe('p');
+    expect(problem.payload.getElseNull('line')?.value).toBe(1n);
+  });
+
+  test('gives `null` for an error which is no catalogued problem', () => {
+    expect(FlanRuntime.problemOf(new Error('x'))).toBeNull();
+    expect(FlanRuntime.problemOf(new FlanRuntimeError('x'))).toBeNull();
+  });
+});
