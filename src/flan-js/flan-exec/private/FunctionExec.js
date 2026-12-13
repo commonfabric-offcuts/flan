@@ -15,7 +15,7 @@ import { Frames } from '#p/Frames';
  */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * @typedef {{ env: ?Environment }} FunctionScope

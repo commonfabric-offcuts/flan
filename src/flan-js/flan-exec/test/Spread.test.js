@@ -6,7 +6,7 @@ import { FlanParser } from '@this/flan-parse';
 
 import { Translator } from '#p/Translator';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -41,7 +41,7 @@ const TRANSLATOR =
  * that it throws.
  *
  * @param {string} text The text.
- * @param {import('@this/flan-exec').Environment} env The environment.
+ * @param {import('#p/Environment').Environment} env The environment.
  * @returns {() => *} The function.
  */
 const runner = (text, env) => () =>

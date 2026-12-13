@@ -2,8 +2,8 @@ import { FabricFunction, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { Function as FunctionNode } from '@this/flan-ast';
 
+import { Environment } from '#p/Environment';
 import { Frames } from '#p/Frames';
-import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
@@ -48,7 +48,7 @@ class EmitSignal {
 
 /**
  * A parsed top-level program made ready to run, in any number of
- * environments: what `FlanRuntime.prepareTopLevelProgram()` returns. The
+ * environments: what `Vat#prepareTopLevelProgram()` returns. The
  * program's body is a function (see `FlanParser.parseTopLevelProgram()`) of
  * the function to emit its results with and, if it has a second parameter,
  * of the value it runs against; {@link #run} runs it as a call of it would,
@@ -75,8 +75,8 @@ export class PreparedTopLevelProgram {
   #item;
 
   /**
-   * Constructs an instance. Use `FlanRuntime.prepareTopLevelProgram()`
-   * rather than calling this directly.
+   * Constructs an instance. Use `Vat#prepareTopLevelProgram()` rather than
+   * calling this directly.
    *
    * @param {Program} program The program: a `Program` whose body is a
    *   `Function` whose parameters are one or two `required` ones, the first

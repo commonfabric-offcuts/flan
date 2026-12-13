@@ -5,14 +5,16 @@ import {
 import {
   Call, FlanAst, FreeVariables, Function as FunctionNode, Program, VarDef
 } from '@this/flan-ast';
-import {
-  Environment, FlanRuntime, ImportSources, Vat
-} from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
+import { Environment } from '#p/Environment';
 import { Translator } from '#p/Translator';
 import { VarDefExec } from '#p/VarDefExec';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -48,18 +50,18 @@ const TRANSLATOR =
  * message, what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareTopLevelProgram>} The
+ * @returns {ReturnType<typeof coreVat.prepareTopLevelProgram>} The
  *   prepared program, as `withSpanText()` wraps it.
  */
 const prepareTopLevelProgram = (text) => withSpanText(text,
-  FlanRuntime.prepareTopLevelProgram(
+  coreVat.prepareTopLevelProgram(
     FlanParser.parseTopLevelProgram(text, 'test')));
 
 /**
  * Runs a prepared program in an environment, and gives the results it
  * emits.
  *
- * @param {ReturnType<typeof FlanRuntime.prepareTopLevelProgram>} prepared
+ * @param {ReturnType<typeof coreVat.prepareTopLevelProgram>} prepared
  *   The program.
  * @param {Environment} environment The environment.
  * @param {*} [item] The item, if the program has one.
@@ -118,14 +120,14 @@ describe('a top-level program', () => {
     const bad     = (/** @type {*} */ thing) => thing;
     const program = FlanParser.parseTopLevelProgram('1');
 
-    expect(() => FlanRuntime.prepareTopLevelProgram(
+    expect(() => coreVat.prepareTopLevelProgram(
       bad(FlanParser.parseExpression('1')))).toThrow(FlanArgError);
-    expect(() => FlanRuntime.prepareTopLevelProgram(
+    expect(() => coreVat.prepareTopLevelProgram(
       bad(FlanParser.parseExpression('fn (a) => a'))))
       .toThrow(FlanArgError);
 
-    const prepared = FlanRuntime.prepareTopLevelProgram(program);
-    const withItem = FlanRuntime.prepareTopLevelProgram(
+    const prepared = coreVat.prepareTopLevelProgram(program);
+    const withItem = coreVat.prepareTopLevelProgram(
       FlanParser.parseTopLevelProgram('it', null, 'it'));
 
     expect(prepared.item).toBeNull();
@@ -170,7 +172,7 @@ describe('a top-level program', () => {
   });
 
   test('runs many times through one runner, in any environments', () => {
-    const prepared = FlanRuntime.prepareTopLevelProgram(
+    const prepared = coreVat.prepareTopLevelProgram(
       FlanParser.parseTopLevelProgram('[x, it]', null, 'it'));
     const results  = [];
     const runner   = prepared.runnerFor((r) => { results.push(r); });
@@ -459,7 +461,7 @@ describe('VarDef', () => {
       .string).toBe('int');
     expect(environment.has('a')).toBe(false);
     expect(FreeVariables.of(declaration)).toStrictEqual(['x']);
-    expect(() => evaluateDeclaration(declaration, Environment.EMPTY))
+    expect(() => evaluateDeclaration(declaration, coreVat.globalEnvironment))
       .toThrow('p@0+1: Unbound variable: `x`.');
   });
 });

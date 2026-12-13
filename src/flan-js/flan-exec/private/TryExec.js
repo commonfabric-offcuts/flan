@@ -3,7 +3,7 @@ import { FlanRuntimeError } from '@this/error';
 import { BreakSignal } from '#p/BreakSignal';
 import { ErrorValues } from '#p/ErrorValues';
 
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 

@@ -98,6 +98,21 @@ name `@this`: one directory per package, named for the package
 * `bin/`: CLI entry points, for a package that has them (`@this/fvi`).
 * `README.md`: a sentence or two on what the package is for.
 
+### Public API and internals
+
+In JavaScript almost any safeguard can be worked around, so the aim is not to
+make internals unreachable but to make the intended API look right, and
+everything else plainly look and be marked as internal:
+
+* A class used only within its package is in `private/`, not exported.
+* What has to stay exported though it is not for hosts or other packages in
+  general (a member one other package of the implementation uses, or one only
+  the package's own classes call) says so at the start of its doc comment:
+  <code>Internal: for <i>who</i> only.</code>, naming the package or class it
+  is for (`ImportSources.SYSTEM`, for `@this/flan-system`).
+* Members meant for subclasses or tests have their prefixes, `_impl_`,
+  `_prot_`, and `_testing_` (see [member naming](#member-naming)).
+
 Imports name what they import by where it lives: a sibling in the same package
 as <code>#x/<i>Name</i></code> (exported) or <code>#p/<i>Name</i></code>
 (private), and another package only by its entry point,

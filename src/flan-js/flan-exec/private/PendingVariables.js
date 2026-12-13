@@ -1,6 +1,6 @@
 import { FlanRuntimeError } from '@this/error';
 
-import { Variable } from '#x/Variable';
+import { Variable } from '#p/Variable';
 
 /**
  * The variables which stand for the names of a run of definitions not yet

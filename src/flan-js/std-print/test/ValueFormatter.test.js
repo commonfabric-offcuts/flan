@@ -1,10 +1,14 @@
 import {
-  AnsiRenderer, FabricDataFormats, FlanParser, FlanRuntime, FlanRuntimeError,
-  Fval1Parser, ImportSources, PrintFormat, PrintStyle, PrintTextStyle, SpanKind,
-  StandardImports, TextPrintSink, ValueFormatter, ValuePrinter, Vat
+  AnsiRenderer, FabricDataFormats, FlanParser, FlanRuntimeError,
+  Fval1Parser, ImportSources, PrintFormat, PrintStyle, PrintTextStyle,
+  SpanKind, StandardImports, TextPrintSink, ValueFormatter, ValuePrinter,
+  Vat
 } from '@this/flan';
 
-/** @typedef {import('@this/flan').Environment} Environment */
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
+
+/** @typedef {import('@this/flan-exec').Vat['globalEnvironment']} Environment */
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -34,11 +38,11 @@ const envOf = (vat) => {
  * Parses the text of an expression and prepares it for evaluation.
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression.
  */
 const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+  coreVat.prepareExpression(FlanParser.parseExpression(text));
 
 const parse = (text) => Fval1Parser.parseOne(text);
 

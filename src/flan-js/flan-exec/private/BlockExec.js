@@ -8,7 +8,7 @@ import { VarSetExec } from '#p/VarSetExec';
 /** @typedef {import('#p/FuncsExec').FuncsExec} FuncsExec */
 /** @typedef {import('#p/VarDefExec').VarDefExec} VarDefExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * @typedef {ExpressionExec|VarSetExec} BlockStatementExec A block's

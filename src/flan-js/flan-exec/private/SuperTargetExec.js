@@ -4,7 +4,7 @@ import { SuperReceiver } from '#p/SuperReceiver';
 
 /** @typedef {import('@this/data-model').FabricClass} FabricClass */
 
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 

@@ -5,10 +5,15 @@ import {
 import {
   Block, Call, FlanAst, FreeVariables, Literal, VarRef
 } from '@this/flan-ast';
-import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { CoreSources } from '@this/std-builtins';
 import { FabricBreaker, FabricIntrinsics } from '@this/std-core';
+
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -43,7 +48,7 @@ const envOf = (vat) => {
  */
 const run = (text) => {
   const vat    = new Vat(ImportSources.CORE);
-  const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
+  const result = coreVat.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(envOf(vat));
 
   return (result === null) ? null : /** @type {*} */ (result).value;
@@ -349,7 +354,7 @@ describe('a block with a breaker', () => {
     });
 
     test('needs an environment of a vat', () => {
-      const prepared = FlanRuntime.prepareExpression(
+      const prepared = coreVat.prepareExpression(
         FlanParser.parseExpression('block k { => breaker k }'));
 
       expect(() => prepared.evaluateElseNull(Environment.EMPTY))

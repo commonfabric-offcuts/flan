@@ -5,8 +5,11 @@ import {
 import {
   Block, FlanAst, FreeVariables, Function, Literal, VarDef, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 
@@ -26,7 +29,7 @@ const DEPTH = 256;
 const run = (text) => {
   const vat = new Vat(ImportSources.CORE);
 
-  return FlanRuntime.prepareExpression(FlanParser.parseBlock(text))
+  return coreVat.prepareExpression(FlanParser.parseBlock(text))
     .evaluateElseNull(vat.globalEnvironment);
 };
 
@@ -42,7 +45,7 @@ const runProgram = (text) => {
   /** @type {Array<*>} */
   const results = [];
 
-  FlanRuntime.prepareTopLevelProgram(FlanParser.parseTopLevelProgram(text))
+  coreVat.prepareTopLevelProgram(FlanParser.parseTopLevelProgram(text))
     .run(vat.globalEnvironment, (r) => { results.push(r); });
 
   return results;

@@ -13,7 +13,7 @@ import { PendingVariables } from '#p/PendingVariables';
  * a class statement's.
  */
 /** @typedef {import('#p/FunctionExec').FunctionScope} FunctionScope */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * The executable form of a block's `funcs`: what making them does, which is

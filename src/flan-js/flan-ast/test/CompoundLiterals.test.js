@@ -1,12 +1,12 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString
+  BaseFabricValue, FabricArray, FabricInt, FabricRecord
 } from '@this/data-model';
 import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
-import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -14,17 +14,22 @@ import { Call } from '#x/Call';
 import { Intrinsics } from '#x/Intrinsics';
 import { Literal } from '#x/Literal';
 
+/** @typedef {import('@this/flan-exec').Vat['globalEnvironment']} Environment */
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
+
 /**
  * Parses the text of an expression, from a source named `test`, and prepares
  * it for evaluation; a runtime error from it says, in its message, what text
  * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression, as `withSpanText()` wraps it.
  */
 const prepare = (text) => withSpanText(text,
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
  * Evaluates a computed value, as an expression.
@@ -34,7 +39,7 @@ const prepare = (text) => withSpanText(text,
  * @returns {BaseFabricValue} The value.
  */
 const evaluateComputedValue = (computedValue, env) =>
-  FlanRuntime.prepareExpression(computedValue).evaluate(env);
+  coreVat.prepareExpression(computedValue).evaluate(env);
 
 /**
  * Makes an environment binding the given names to the values the given FVAL1
@@ -160,7 +165,7 @@ describe('parsing', () => {
     const primary = /** @type {*} */ (FlanParser.parseExpression('[(1), [2]]'));
     const result =
       /** @type {FabricArray} */
-      (evaluateComputedValue(primary, Environment.EMPTY));
+      (evaluateComputedValue(primary, coreVat.globalEnvironment));
 
     expect(result.getElseNull(1)).toBeInstanceOf(FabricArray);
   });
@@ -258,7 +263,7 @@ describe('evaluation', () => {
       const env = envOf({ value: text });
 
       expect(Fval1Stringifier.stringify(
-        FlanRuntime.prepareExpression(expression).evaluate(env),
+        coreVat.prepareExpression(expression).evaluate(env),
         Fval1Stringifier.COMPACT)).toBe(expected);
     }
   });
@@ -337,36 +342,6 @@ describe('evaluation', () => {
       expect(() => run('{ (1): delete }'))
         .toThrow('`1`: Argument 1 of `.without()` must be a value of type `symbol` or `string`; got `int`.');
     });
-  });
-
-  test('evaluates parts left to right, each once', () => {
-    const looked = [];
-
-    /** An environment which notes each name looked up. */
-    class TracingEnvironment extends Environment {
-      /** @override */
-      lookupElseNull(name) {
-        looked.push(name);
-        return super.lookupElseNull(name);
-      }
-    }
-
-    /** @type {Map<string, BaseFabricValue>} */
-    const bindings = new Map();
-
-    bindings.set('k', new FabricString('a'));
-    bindings.set('x', new FabricInt(1n));
-    bindings.set('y', new FabricInt(2n));
-    bindings.set('z', new FabricInt(3n));
-
-    const env = new TracingEnvironment(bindings);
-
-    prepare('{ (k): (y), b: [(x), hole * (z)], c: #(@T)((x)) }')
-      .evaluate(env);
-
-    // A pickle is a call of the intrinsics object's method, which looks
-    // up no variable; its tag and payload are evaluated in order.
-    expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'x']);
   });
 });
 
@@ -848,7 +823,7 @@ describe('spread entries', () => {
         [...(/** @type {*} */ (inner.args))])
     ], outer.span);
     const caught = thrownBy(() =>
-      withSpanText(text, FlanRuntime.prepareExpression(ast))
+      withSpanText(text, coreVat.prepareExpression(ast))
         .evaluate(envOf({ b: '[hole * 2147483648]' })));
 
     expect(caught).toBeInstanceOf(FlanRuntimeError);
@@ -862,31 +837,6 @@ describe('spread entries', () => {
 
     expect(result.equals(Fval1Parser.parseOne('[hole * 4294967294, 1]')))
       .toBe(true);
-  });
-
-  test('evaluates spreads in order with parts, each once', () => {
-    const looked = [];
-
-    /** An environment which notes each name looked up. */
-    class TracingEnvironment extends Environment {
-      /** @override */
-      lookupElseNull(name) {
-        looked.push(name);
-        return super.lookupElseNull(name);
-      }
-    }
-
-    /** @type {Map<string, BaseFabricValue>} */
-    const values = new Map();
-
-    for (const [name, text] of [['x', '[1]'], ['y', '{}'], ['z', '"a"']]) {
-      values.set(name, Fval1Parser.parseOne(text));
-    }
-
-    prepare('{ (z): [...x, (z), ...x], ...y, b: { ...y } }')
-      .evaluate(new TracingEnvironment(values));
-
-    expect(looked).toStrictEqual(['z', 'x', 'z', 'x', 'y', 'y']);
   });
 
   test.each`
