@@ -14,9 +14,8 @@
 # `--full` runs the whole set, which takes about twenty minutes, and is
 # worth running about once a day: it builds everything (the Rust tree
 # included), runs the whole conformance suite against the standalone binary
-# as an update, which must change nothing (so every case passes, and the
-# updater has nothing to update), and against the JS build, plainly and as
-# such an update, and regenerates the cases made from the `labs` fixtures
+# and against the JS build, each as an update, which must change nothing (so
+# every case passes, and the updater has nothing to update), and regenerates the cases made from the `labs` fixtures
 # (which changes files only if the fixtures or their importers changed).
 #
 # Before the first step, checks that what all the steps need is in place,
@@ -142,7 +141,6 @@ else
 fi
 
 if (( doFull )); then
-    run-step dev-conformance --js
     run-update-step dev-conformance --update --js
     run-step dev-sync-labs-fixtures
 fi

@@ -3,9 +3,9 @@
 # in `docs/development/building.md`):
 #
 # * `everyday`: the everyday set.
-# * `main`: the full set but for the two runs of the conformance suite
-#   against the JS build.
-# * `js`: those two runs alone.
+# * `main`: the full set but for the run of the conformance suite against
+#   the JS build.
+# * `js`: that run alone.
 # * `full`: the full set.
 #
 # Each job sets up its own runner (`.github/actions/setup`, which also runs
@@ -29,9 +29,9 @@
 # * `labs-sync` (main, full): `scripts/dev-sync-labs-fixtures` at the `labs`
 #   commit that `conformance/labs/provenance.json` records, which must change
 #   no file.
-# * `conformance-js` (js, full): `scripts/dev-conformance --js`.
-# * `conformance-update` (js, full): `scripts/dev-conformance --update --js`,
-#   which must change no file.
+# * `conformance-update` (js, full): the whole suite against the JS build as
+#   an update, `scripts/dev-conformance --update --js`, which must change no
+#   file.
 #
 # Then `result` succeeds only if every job of the set did, which makes one
 # check to require.
@@ -195,26 +195,6 @@ jobs:
             exit 1
           fi
 
-  conformance-js:
-    name: Conformance (JS build)
-    if: inputs.set == 'js' || inputs.set == 'full'
-    runs-on: *runner
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - name: Set up
-        uses: ./.github/actions/setup
-        with:
-          scopes: js
-      - name: Build
-        run: scripts/dev-build --js
-      - name: Conformance
-        run: scripts/dev-conformance --js
-
   conformance-update:
     name: Conformance update (JS build)
     if: inputs.set == 'js' || inputs.set == 'full'
@@ -304,7 +284,6 @@ jobs:
       - test
       - rust
       - conformance-sea
-      - conformance-js
       - conformance-update
       - labs-sync
     runs-on: *runner

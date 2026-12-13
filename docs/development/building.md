@@ -520,13 +520,12 @@ Before the first, it checks that what all of them need is in place (see
 * With `--full`, it runs the whole set, which takes about twenty minutes and
   is worth running about once a day: it builds everything, the Rust tree
   included, and besides the steps of the everyday set it runs the whole
-  conformance suite against the standalone binary as an update
-  (`scripts/dev-conformance --update --sea`), and against the JS build both
-  plainly and as an update, and regenerates the cases made from the `labs`
-  fixtures. An update must change nothing under `conformance/`: one which
-  exits 0 and changes nothing is a run in which every case passed and the
-  updater has nothing to update, so it says all that a plain run does, and
-  more.
+  conformance suite against the standalone binary and against the JS build,
+  each as an update (`scripts/dev-conformance --update --sea` and `--update
+  --js`), and regenerates the cases made from the `labs` fixtures. An update
+  must change nothing under `conformance/`: one which exits 0 and changes
+  nothing is a run in which every case passed and the updater has nothing to
+  update, so it says all that a plain run does, and more.
 
 A change calls for a step of the full set by itself when that step is about
 what the change touches: the fixture sync after a change to the importers or
@@ -547,14 +546,14 @@ workflow `.github/workflows/ci.yml`:
   merge commit that GitHub makes for it. A later push cancels the run it
   supersedes.
 * On each push to `main`, which is to say after each merge: the full set,
-  but for the two runs of the conformance suite against the JS build.
+  but for the run of the conformance suite against the JS build.
 * Once a day: the full set, on the head of `main`. The run is skipped, with
   a notice saying so, when the last scheduled run that was not cancelled was
   on the same commit, so a day with no merge costs nothing.
 
-The two runs left out after a merge, `scripts/dev-conformance --js` and
-`scripts/dev-conformance --update --js`, are left for the daily run because
-they take the longest of all the checks and find the least: the JS build
+The run left out after a merge, `scripts/dev-conformance --update --js`, is
+left for the daily run because it takes the longest of all the checks and
+finds the least: the JS build
 nearly always agrees with the standalone binary, which runs the whole suite
 after each merge, as an update. The daily run repeats the rest as well, which
 also turns up a check that passes only some of the time.
@@ -586,9 +585,9 @@ steps, with networking denied as it is locally:
   `conformance/labs/provenance.json` records. The job fails if the sync
   changes a file. A new commit of `labs` does not change the result;
   importing one is a change of its own.
-* Conformance (JS build), daily: `scripts/dev-conformance --js`.
-* Conformance update (JS build), daily: `scripts/dev-conformance --update
-  --js`. The job fails if the update changes a file.
+* Conformance update (JS build), daily: the whole suite as an update,
+  `scripts/dev-conformance --update --js`. The job fails if the update
+  changes a file.
 
 Each job runs on one of GitHub's standard Linux runners, except that the
 three longest jobs a pull request waits for (Lint, Unit tests (JS), and
@@ -611,8 +610,8 @@ run:
 gh workflow run ci.yml --ref <i>branch</i> [-f set=<i>set</i>]
 </pre>
 
-The sets are `everyday`; `main`, that of a merge; `js`, the two runs left
-out of `main`; and `full`, all of them (the daily set, and the default).
+The sets are `everyday`; `main`, that of a merge; `js`, the run left out of
+`main`; and `full`, all of them (the daily set, and the default).
 
 ### Benchmarks in CI
 
