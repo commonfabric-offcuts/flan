@@ -424,6 +424,35 @@ describe('the errors past the limits', () => {
       expect(ProblemCatalog.endsRun(name)).toBe(true);
     });
 
+  test.each([
+    [() => FlanRuntimeError.throwWrongValue('int', null, false),
+      'ThrowWrongValue',
+      'Cannot throw a value of type `int`: a `throw` takes an `Error` or a'
+        + ' pickle.'],
+    [() => FlanRuntimeError.throwWrongValue('object', 'Error', true),
+      'ThrowWrongValue',
+      'Cannot throw an object of class `Error`: the problem of a braced'
+        + ' `throw` must be a pickle.'],
+    [() => FlanRuntimeError.throwCauseNotError('int', null),
+      'ThrowCauseNotError',
+      'The `cause` of a `throw` must be an `Error`; got a value of type'
+        + ' `int`.'],
+    [() => FlanRuntimeError.throwStackNotArray('object', 'Point'),
+      'ThrowStackNotArray',
+      'The `stack` of a `throw` must be an `array`; got an object of class'
+        + ' `Point`.'],
+    [() => FlanRuntimeError.throwKeyword('extra'), 'ThrowKeywordUnknown',
+      'Cannot use keyword `extra` in a `throw`: it takes only `cause` and'
+        + ' `stack`.']
+  ])('a `throw` of what it does not take is the problem %#, which ends the run',
+    (make, name, message) => {
+      const error = make();
+
+      expect(error.problem?.name).toBe(name);
+      expect(error.catalogMessage).toBe(message);
+      expect(ProblemCatalog.endsRun(name)).toBe(true);
+    });
+
   test('no other problem ends the run', () => {
     for (const name of ['SliceEndBeforeStart', 'DivisionByZero',
       'NotWellFormed', 'RecordKeyWrongType', 'TypeNotWritable']) {
@@ -521,6 +550,15 @@ describe('the errors of values and calls', () => {
     const error = FlanRuntimeError.methodArgType('m', 1, 'string', 'int');
 
     expect(FlanRuntimeError.forFunction(error, 'other')).toBe(error);
+  });
+
+  test('`forFunction()` keeps the problem of an error about its argument which does not word the call', () => {
+    const error = FlanRuntimeError.forArg(
+      FlanRuntimeError.ofProblem('DivisionByZero', {}), 'modeOf', 1);
+    const result = FlanRuntimeError.forFunction(error, 'modeOf');
+
+    expect(result).toBe(error);
+    expect(result.problem?.name).toBe('DivisionByZero');
   });
 
   test('`importHintOf()` is the catalog\'s', () => {
