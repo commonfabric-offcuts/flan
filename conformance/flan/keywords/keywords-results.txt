@@ -153,8 +153,9 @@ $ flan --debug-ast --eval 'f(1, k: x, :y)'
 
 #
 # With an optional keyword argument, whether that keyword is passed is decided
-# only as it runs, so it is an `Apply`, whose `keywords` is the record of the
-# keyword arguments, as a record literal of the same entries.
+# only as it runs, so its message is made as it runs, the call of the
+# intrinsic `message`, whose keyword arguments are the record of them, as a
+# record literal of the same entries.
 #
 
 $ flan --debug-ast --eval 'f(1, k: ?x)'

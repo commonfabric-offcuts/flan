@@ -76,8 +76,9 @@ $ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, [1,
 
 #
 # The keyword rest parameter is a `Function` parameter of the kind
-# `@keywordRest`; a call with a keyword spread is an `Apply`, whose
-# `keywords` is the record literal of the same entries.
+# `@keywordRest`; a call with a keyword spread has a message made as it
+# runs, the call of the intrinsic `message`, whose keyword arguments are the
+# record literal of the same entries.
 #
 
 $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
