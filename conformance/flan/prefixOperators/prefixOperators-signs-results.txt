@@ -52,7 +52,7 @@ $ fvi --write-format=compact \
 [-infinity,infinity,infinity,-infinity,nan,nan]
 --
 
-$ fvi --write-format=compact '-it[8]; - -it[8]; +it[8]' < values.fval
+$ fvi --write-format=compact -- '-it[8]; - -it[8]; +it[8]' < values.fval
 -18446744073709551616
 18446744073709551616
 18446744073709551616
@@ -121,7 +121,7 @@ $ fvi --no-read --write-format=compact '[-~5, ~-5, ~ -5, -(~5)]; !(-1 == 1)'
 true
 --
 
-$ fvi --write-format=compact '-it[0]; -(it[0]); - it[0]; -it.length' \
+$ fvi --write-format=compact -- '-it[0]; -(it[0]); - it[0]; -it.length' \
   < values.fval
 -5
 -5
@@ -135,7 +135,7 @@ $ fvi --write-format=compact '-it[0]; -(it[0]); - it[0]; -it.length' \
 #
 
 $ fvi --no-read --write-format=compact \
-  '-1.type; (-1).type; -1.5.type; -infinity.type; [-1][0]; -[1, 2].length; -(1).type.string.length'
+  -- '-1.type; (-1).type; -1.5.type; -infinity.type; [-1][0]; -[1, 2].length; -(1).type.string.length'
 @int
 @int
 @float
@@ -150,7 +150,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  '-1 == - 1; (- 1) :<: 0; 2 <- 1; 2 <-1; -2 :==: -(2); (- 1) ?? 2; -1 ?? 2'
+  -- '-1 == - 1; (- 1) :<: 0; 2 <- 1; 2 <-1; -2 :==: -(2); (- 1) ?? 2; -1 ?? 2'
 true
 true
 false

@@ -102,6 +102,22 @@ each an expression, a declaration, or an assignment,
 one per line or separated by `;`) to evaluate against each value, unless
 `--load-from` names a file holding it. Passing no expression is the same as passing `it`.
 
+The options come before the program, and are read as
+[`sys:options`](../runtime/options.md) reads a command line: each value is
+attached to its option (`--write-to=out.txt`), and every argument which
+begins with `-` is an option word until the options end, at `--` or at the
+first argument which is not one (`-` alone included). So a program which
+begins with `-` follows `--`:
+
+```console
+$ fvi --no-read -- '-1 + 3'
+2
+
+$ fvi --no-read '-1 + 3'
+fvi: Unknown option: -1
+Try `fvi --help`.
+```
+
 ## Input
 
 ### Reading a series of values (the default)
@@ -980,7 +996,19 @@ treating the output as not a terminal. The
 `--help` prints a usage summary and `--version` prints the tool's version, each
 to stdout (whatever `--write-to` or `--append-to` names, which is not opened).
 Either one does nothing else: no input is read, no expression is evaluated, and
-the exit status is zero.
+the exit status is zero. Each acts where it is among the options, as
+[`sys:options`](../runtime/options.md#options-which-stop-the-parsing) reads
+them: a mistake before it is reported, and nothing after it is read, so the
+first of the two acts; after the program, `--help` is the program's argument.
+
+```console
+$ fvi --bogus --help
+fvi: Unknown option: --bogus
+Try `fvi --help`.
+
+$ fvi --no-read --write-format=compact 'args' --help
+["--help"]
+```
 
 <!-- examples: skip: the version varies -->
 ```console

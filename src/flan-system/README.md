@@ -7,6 +7,9 @@ and any other), and so kept here, beside `flan-js` and `flan-rust`,
 rather than in either. Each file is one **module**,
 <code><i>name</i>.flan</code>.
 
+* `fviOptions.flan` -- `fvi`'s command line as data: the description of its
+  options which `sys:options`' `parse()` takes, which `fvi` parses its
+  arguments by.
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
   terminal, its width, whether results are written as they are made, the

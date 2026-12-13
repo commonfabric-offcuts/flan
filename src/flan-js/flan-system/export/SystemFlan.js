@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
-import { Environment, FlanRuntime, ImportSources } from '@this/flan-exec';
+import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
@@ -45,6 +45,12 @@ export class SystemFlan {
    * vat.
    */
   static #environment = null;
+
+  /**
+   * @type {?Vat} The vat the implementation reads the `sys:` modules
+   * through (see {@link #sysModule}), made the first time one is asked for.
+   */
+  static #sysVat = null;
 
   /**
    * @type {ReadonlyArray<string>} The names of the system modules, in
@@ -156,6 +162,33 @@ export class SystemFlan {
     }
 
     return result;
+  }
+
+  /**
+   * Gets a `sys:` module's record, the record of its exports, as a program
+   * importing <code>sys:<i>name</i></code> gets it: for the implementation's
+   * own use of a public module (`fvi`'s use of `sys:options`, say). The
+   * modules are read through one vat of the implementation's own, made the
+   * first time, with no capabilities; what a module's functions make is of
+   * that vat. Unlike {@link #call}, nothing here converts values or wraps
+   * errors: a caller calls the functions as Fabric functions, and handles
+   * what they throw.
+   *
+   * @param {string} name The module's name, as in <code>sys:<i>name</i></code>.
+   * @returns {FabricRecord} The module's record.
+   * @throws {FlanArgError} Thrown if there is no such module.
+   */
+  static sysModule(name) {
+    SystemFlan.#sysVat ??= new Vat(ImportSources.CORE);
+
+    const record =
+      SystemFlan.#sysVat.importSources.recordElseNull(`sys:${name}`);
+
+    if (record === null) {
+      throw FlanArgError.mustBe('name', 'the name of a `sys:` module');
+    }
+
+    return record;
   }
 
   /**
