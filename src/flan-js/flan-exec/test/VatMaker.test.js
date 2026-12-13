@@ -111,6 +111,28 @@ const errorOf = (fn) => {
 };
 
 describe('VatMaker', () => {
+  test('with `grantNames`, makes a free name not among them an unbound variable, located by a fact', () => {
+    const program = FlanParser.parseTopLevelProgram('a + b\nc', 'kid', 'it');
+    const made    = (/** @type {?Array<string>} */ names) =>
+      VatMaker.STANDARD.make(program, new IotaFactory(), false, names);
+    /** @type {*} */
+    let error = null;
+
+    try {
+      made(['a']);
+    } catch (e) {
+      error = e;
+    }
+
+    expect(error).toBeInstanceOf(FlanRuntimeError);
+    expect(error.problem.name).toBe('UnboundVariable');
+    expect(error.problem.facts.reference).toBe('b');
+    expect(error.problem.facts.span).toStrictEqual(
+      { path: 'kid', start: 4, length: 1 });
+    expect(() => made(['a', 'b', 'c'])).not.toThrow();
+    expect(() => made(null)).not.toThrow();
+  });
+
   test('makes a vat whose `init` runs a program without `main`', () => {
     const { face } = make('=> 1 + 2');
 
