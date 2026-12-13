@@ -1,11 +1,13 @@
 import { FlanArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
+import { ErrorValues } from '#p/ErrorValues';
 import { Translator } from '#p/Translator';
 import { ImportSources } from '#x/ImportSources';
 import { PreparedExpression } from '#x/PreparedExpression';
 import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 
+/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/flan-ast').Apply} Apply */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
@@ -50,6 +52,22 @@ export class FlanRuntime {
   //
   // Static members
   //
+
+  /**
+   * Gets the problem of an error a host met outside any program's
+   * evaluation (one of its own reading, say), as the `Error` a program
+   * would have been given for it has it: the system problem's pickle,
+   * `core.problem.<name>@1`, its payload a record of the problem's facts;
+   * for a syntax error, `NotWellFormed`, of the syntax error's facts. So a
+   * host can render it as it renders one which reached it as an `Error`.
+   *
+   * @param {*} error The error.
+   * @returns {?FabricPickle} The problem, or `null` if the error is neither
+   *   a syntax error nor a runtime error which is a catalogued problem.
+   */
+  static problemOf(error) {
+    return ErrorValues.problemOfElseNull(error);
+  }
 
   /**
    * Prepares a parsed expression for evaluation. An expression has no

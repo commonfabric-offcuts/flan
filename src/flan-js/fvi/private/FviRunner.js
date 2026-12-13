@@ -1,10 +1,8 @@
-import {
-  CommandLinePrelude, Exit, HostGrants, SpanLocations
-} from '@this/cli-common';
+import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
   FabricDataFormats, FabricError, FabricForwarder, FabricOutputStream,
-  FabricRecord, FlanError, FlanRuntimeError, FlanSyntaxError, FlanParser,
-  PrintFormat, ProblemCatalog, Vat, VatMaker
+  FabricRecord, FlanError, FlanParser, FlanRuntime, FlanRuntimeError,
+  PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
@@ -131,9 +129,8 @@ export class FviRunner {
     // Stdin, which the program shares, is closed once read as a source, so a
     // later `-` is the error of a read of a closed stream.
     for (const source of sources) {
-      const text = InputReader.textOf(io, source);
-
       try {
+        const text   = InputReader.textOf(io, source);
         const values = InputReader.valuesOf(text, source, readFormat);
 
         for (const value of values) {
@@ -185,11 +182,12 @@ export class FviRunner {
 
   /**
    * Formats an error from evaluating the program, or from writing its
-   * results, for stderr: the input's source, if there is one, and the
-   * message, with no `fvi:` (which is for what is not the program's own
-   * doing). A runtime error which carries the span of where in the program
-   * it arose is located by the span's extent, as lines and columns of the
-   * program's text, counted as a syntax error's location is.
+   * results, for stderr, by `fvi`'s message rules (system Flan's
+   * `fviErrors`, `runErrorLine()`): the input's source, if there is one,
+   * then where in the program the error arose, by its stack's first frame,
+   * and its message, with no `fvi:` (which is for what is not the program's
+   * own doing). An error which is no `Error` (an internal error) is given
+   * by its message.
    *
    * @param {FlanError} error The error.
    * @param {?string} source Description of the input source, or `null` if
@@ -197,11 +195,22 @@ export class FviRunner {
    * @returns {string} The message line.
    */
   #formatRunError(error, source) {
-    const { expression, loadFrom } = this.#options;
-    const message                  = SpanLocations.messageOf(
-      error, expression, loadFrom ?? FviRunner.#PROGRAM_LABEL);
+    const value = (error instanceof FlanRuntimeError) ? error.value : null;
 
-    return (source === null) ? message : `${source}: ${message}`;
+    if (!(value instanceof FabricError)) {
+      return (source === null)
+        ? error.message
+        : `${source}: ${error.message}`;
+    }
+
+    /** @type {Array<*>} */
+    const args = [value, FviRunner.#programOf(this.#options)];
+
+    if (source !== null) {
+      args.push(source);
+    }
+
+    return SystemFlan.call(FviRunner.#ERRORS_MODULE, 'runErrorLine', args);
   }
 
 
@@ -217,6 +226,9 @@ export class FviRunner {
 
   /** @type {string} The name of the results stream's `iota`. */
   static #RESULTS_NAME = 'results';
+
+  /** @type {string} The system Flan module of `fvi`'s message rules. */
+  static #ERRORS_MODULE = 'fviErrors';
 
   /** @type {string} The method of the program's face which runs it. */
   static #RUN_METHOD = 'run';
@@ -441,26 +453,32 @@ export class FviRunner {
   }
 
   /**
-   * Formats an error in the input's data for stderr: located in the input,
-   * and so with no `fvi:`.
+   * Formats an error in opening or reading the input for stderr, by `fvi`'s
+   * message rules (system Flan's `fviErrors`, `inputErrorLine()`), from its
+   * problem: a syntax error's message, located in the input already; a
+   * file which cannot be opened after `fvi:` and its path; and anything
+   * else after the source's name. An error which is no catalogued problem
+   * (an internal error) is given by its message, after the source's name.
    *
    * @param {FlanError} error The error.
    * @param {string} source Description of the input source.
    * @returns {string} The message line.
    */
   static #formatInputError(error, source) {
-    // A syntax error's message already carries its location, source
-    // included.
-    return (error instanceof FlanSyntaxError)
-      ? error.message
-      : `${source}: ${error.message}`;
+    const problem = FlanRuntime.problemOf(error);
+
+    return (problem === null)
+      ? `${source}: ${error.message}`
+      : SystemFlan.call(
+        FviRunner.#ERRORS_MODULE, 'inputErrorLine', [problem, source]);
   }
 
   /**
-   * Gets the location of a span in the program, counted as a syntax error's
-   * location is: `<path>:<line>:<column>-<endColumn>` for a span on one line,
-   * `<path>:<line>:<column>-<endLine>:<endColumn>` for one which crosses
-   * lines, the end being the span's last character; and
+   * Gets the location of a span in the program, by `fvi`'s message rules
+   * (system Flan's `fviErrors`, `programLocationOf()`), counted as a syntax
+   * error's location is: `<path>:<line>:<column>-<endColumn>` for a span on
+   * one line, `<path>:<line>:<column>-<endLine>:<endColumn>` for one which
+   * crosses lines, the end being the span's last character; and
    * `<path>:<line>:<column>` for a span of one character, or with no length,
    * or length `0`.
    *
@@ -468,14 +486,24 @@ export class FviRunner {
    *   path.
    * @param {{ path?: string, start?: number, length?: number }} span The
    *   span.
-   * @returns {?string} The location, or `null` if the span is not in the
-   *   program.
+   * @returns {?string} The location, or `null` if the span has none.
    */
   static #locationOf(options, span) {
+    return SystemFlan.call(FviRunner.#ERRORS_MODULE, 'programLocationOf',
+      [{ ...span }, FviRunner.#programOf(options)]) ?? null;
+  }
+
+  /**
+   * Gets the record of the user's program `fvi`'s message rules take: its
+   * `path` (`program` for one given on the command line) and its `text`.
+   *
+   * @param {Options} options The run's options.
+   * @returns {{ path: string, text: string }} The record.
+   */
+  static #programOf(options) {
     const { expression, loadFrom } = options;
 
-    return SpanLocations.locationOf(
-      expression, loadFrom ?? FviRunner.#PROGRAM_LABEL, span);
+    return { path: loadFrom ?? FviRunner.#PROGRAM_LABEL, text: expression };
   }
 
   static {

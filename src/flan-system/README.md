@@ -7,6 +7,10 @@ and any other), and so kept here, beside `flan-js` and `flan-rust`,
 rather than in either. Each file is one **module**,
 <code><i>name</i>.flan</code>.
 
+* `fviErrors.flan` -- `fvi`'s error messages: the one line it writes for
+  an error the program raised as it ran (located in the program, after the
+  input's source), for an error in reading the input, and for where in the
+  program a span is; and the hint for an unbound `it` with `--no-read`.
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
   terminal, its width, whether results are written as they are made, the

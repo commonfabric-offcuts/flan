@@ -1,0 +1,184 @@
+---
+`fvi`'s error messages: the one line it writes to stderr for each kind of
+thing which goes wrong in a run. A system Flan module (see this
+directory's `README.md`): its result is the record of its functions.
+
+Several functions take `program`, a record of the user's program: `path`,
+the path its spans name (`program` for a program given on the command
+line, else the file it was loaded from), and `text`, its source text.
+---
+
+import { locationOf, messageOf } from core:errors
+
+---
+The tag of the problem of a syntax error raised as a program runs, whose
+message is located already.
+---
+const NOT_WELL_FORMED = @"core.problem.NotWellFormed@1"
+
+---
+The tag of the problem of a file which cannot be opened.
+---
+const FILE_OPEN_FAILED = @"core.problem.FileOpenFailed@1"
+
+---
+The tag of the problem of a stream which cannot be read.
+---
+const STREAM_READ_FAILED = @"core.problem.StreamReadFailed@1"
+
+---
+The hint an unbound variable's message gives for the name of the value
+read, with `--no-read`, where there is none.
+---
+const NO_INPUT_HINT = " (there is no input with `--no-read`)"
+
+---
+Where a span is in the program: by lines and columns of its text (see
+`core:errors`' `locationOf()`), a span with no path being the program's;
+or, for a span of another source than the program, where it is there, by
+code points. `void` for a span with neither a path nor a start.
+---
+fn programLocationOf(
+  ---
+  The span: a record of a `string` `path` and `int`s `start` and
+  `length`, any of which may be absent.
+  ---
+  span,
+  ---
+  The program, as the module's doc comment describes it.
+  ---
+  program
+) {
+  const path = program[@path]
+
+  => ? ((span[@path]? && (span[@path] != path))
+    ? locationOf(span)
+    : locationOf({ path: path, ...span }, program[@text]))
+}
+
+---
+The line for an error the program raised as it ran, which reaches `fvi`
+as an `Error`: its problem's message, located by its stack's first frame's
+span (see `spanWhere()`), but for a syntax error the
+program's call raised, whose message is located already; and, before
+that, the name of the source of the value it ran against, if there is
+one.
+---
+fn runErrorLine(
+  ---
+  The error, an `Error`.
+  ---
+  error,
+  ---
+  The program, as the module's doc comment describes it.
+  ---
+  program,
+  ---
+  The name of the input source of the value the program ran against
+  (`stdin`, a file's path, or `--read-value #<n>`), or nothing with
+  `--no-read`.
+  ---
+  ?source
+) {
+  const head  = source? ? `${source}: ` : ""
+  const stack = error.stack
+  const where = (((error.problem.tag == NOT_WELL_FORMED)
+      || (stack.length == 0) || !stack[0][@span]?)
+    ? ""
+    : spanWhere(stack[0][@span], program))
+
+  => `${head}${where}${messageOf(error)}`
+}
+
+---
+The text a line gives before its message for where a span is in the
+program (see `programLocationOf()`): the location and `: `, or nothing if
+the span is empty (a frame's which has no span, such as one in code which
+a desugaring made) or has no location.
+---
+fn spanWhere(
+  ---
+  The span.
+  ---
+  span,
+  ---
+  The program, as the module's doc comment describes it.
+  ---
+  program
+) {
+  if (span.keys().length == 0) {
+    return ""
+  }
+
+  const location = programLocationOf(span, program) ?? ""
+
+  => (location == "") ? "" : `${location}: `
+}
+
+---
+The line for an error in reading the input, by its problem: a syntax
+error's message, which is located in the input already; for a file which
+cannot be opened, the message after `fvi: ` and the file's path, as the
+error is no doing of the input's; for a stream which cannot be read, the
+message of reading which failed (`Cannot read: <why>.`), after the
+source's name; and any other's message after the source's name.
+---
+fn inputErrorLine(
+  ---
+  The problem: a pickle, `core.problem.<name>@1`.
+  ---
+  problem,
+  ---
+  The name of the input source (`stdin`, a file's path, or
+  `--read-value #<n>`).
+  ---
+  source
+) {
+  const tag = problem.tag
+
+  if (tag == NOT_WELL_FORMED) {
+    return messageOf(problem)
+  } else if (tag == FILE_OPEN_FAILED) {
+    return `fvi: ${source}: ${messageOf(problem)}`
+  } else if (tag == STREAM_READ_FAILED) {
+    const why = problem.payload[@why]
+
+    return `${source}: ${messageOf(#core.problem.ReadFailed@1({ why: why }))}`
+  }
+
+  => `${source}: ${messageOf(problem)}`
+}
+
+---
+The hint an unbound variable's message gives, just before its final
+period: with `--no-read`, for the name of the value read, that there is
+no input; else the hint the runtime gives for the name (how to import a
+name once bound in every program's global environment), if any.
+---
+fn unboundHintOf(
+  ---
+  The variable's name.
+  ---
+  name,
+  ---
+  The name the value read is bound under (`it`).
+  ---
+  item,
+  ---
+  Whether there is no input (`--no-read`).
+  ---
+  noRead,
+  ---
+  The runtime's hint for the name, possibly empty.
+  ---
+  importHint
+) {
+  => (noRead && (name == item)) ? NO_INPUT_HINT : importHint
+}
+
+=> {
+  inputErrorLine:    inputErrorLine,
+  programLocationOf: programLocationOf,
+  runErrorLine:      runErrorLine,
+  unboundHintOf:     unboundHintOf
+}

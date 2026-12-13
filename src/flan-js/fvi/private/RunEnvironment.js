@@ -1,5 +1,5 @@
 import { ProgramChecks } from '@this/cli-common';
-import { StandardImports, ValuePrinter } from '@this/flan';
+import { StandardImports, SystemFlan, ValuePrinter } from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/flan').Environment} Environment */
@@ -84,6 +84,9 @@ export class RunEnvironment {
    */
   static ITEM_VARIABLE = 'it';
 
+  /** @type {string} The system Flan module of `fvi`'s message rules. */
+  static #ERRORS_MODULE = 'fviErrors';
+
   /**
    * Makes the import resolution of the run's own vat, the standard one
    * (`StandardImports`), from which the run makes its vat, and grants the
@@ -164,12 +167,13 @@ export class RunEnvironment {
    *   parser gave it none), or `null` if every one is bound.
    */
   static unboundOf(program, noRead, granted) {
-    const item = RunEnvironment.ITEM_VARIABLE;
-
+    // The hint is `fvi`'s message rules' (system Flan's `fviErrors`): with
+    // `--no-read`, there is no input for `it`.
     return ProgramChecks.unboundOf(program, granted, (name) =>
-      ((noRead && (name === item))
-        ? ' (there is no input with `--no-read`)'
-        : ProgramChecks.hintOf(name)));
+      SystemFlan.call(RunEnvironment.#ERRORS_MODULE, 'unboundHintOf', [
+        name, RunEnvironment.ITEM_VARIABLE, noRead,
+        ProgramChecks.hintOf(name)
+      ]));
   }
 
   /**
