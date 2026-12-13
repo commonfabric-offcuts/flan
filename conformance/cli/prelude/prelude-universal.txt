@@ -13,7 +13,7 @@ classes.flan:
 import { fval1 } from core:dataFormats
 
 const n = 2 as Float
-const e = new Error(#my.P@1 { n: n })
+const e = new Error(#my.P@1 { :n })
 fval1.write(
   stdout,
   [n, n instanceof Value, e instanceof Object, e.class == Error, Any.name],

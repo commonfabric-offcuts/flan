@@ -796,7 +796,8 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Tells whether the `{` just read begins a block rather than a record, by
    * what follows it, per the manual's Flan page: a record if the `{` is
-   * followed by a `}` (the empty record), a `...`, a key and a `:`, a
+   * followed by a `}` (the empty record), a `...`, a `:` (which begins a
+   * shorthand entry), a key and a `:`, a
    * parenthesized expression and a `:`, or an identifier and a `,` or a `}`;
    * a block otherwise. The key is read as a record's is, in a tag's place.
    * Consumes nothing: the tokens are read past a mark, which is then reset.
@@ -810,7 +811,8 @@ export class LanguageParser extends LanguageValueParser {
     try {
       const first = this._prot_nextInTagPlace();
 
-      if (first.isPunctuation('}') || first.isPunctuation('...')) {
+      if (first.isPunctuation('}') || first.isPunctuation('...')
+          || first.isPunctuation(':')) {
         return false;
       } else if (first.isPunctuation('(')) {
         return !this.#colonAfterParentheses();
@@ -910,6 +912,51 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return super._impl_parseAtValuePosition(token, position);
+  }
+
+  /**
+   * Parses a record's shorthand entry, if the token is a `:`: `:<name>` or
+   * `:?<name>`, for `<name>: <name>` and `<name>: ?<name>`, as a keyword
+   * argument's shorthand is (see {@link #keywordArgFrom}).
+   *
+   * @override
+   * @param {Token} token The token.
+   * @returns {?[string, (NodeBox|OptItem)]} The entry, or `null` if the
+   *   token is not a `:`.
+   */
+  _impl_parseShorthandEntry(token) {
+    if (!token.isPunctuation(':')) {
+      return null;
+    }
+
+    const opt       = this._prot_consumePunctuation('?') !== null;
+    const nameToken = this._prot_next();
+    const name      = this.#nameFrom(nameToken);
+    const varRef    = this.#referenceOf(name, nameToken.position, nameToken);
+    const value     = opt
+      ? new OptItem(varRef, this.#spanOf(token.position + 1))
+      : new NodeBox(varRef);
+
+    return [name, value];
+  }
+
+  /**
+   * Gets the syntax error of a record entry which is a name alone, `{ a }`,
+   * or `{ a, b }`: its form is reserved, and the error points to the
+   * shorthand which says `a: a`, `:a`. Any other key which no `:` follows is
+   * the general mismatch.
+   *
+   * @override
+   * @param {Token} key The key's token.
+   * @param {Token} next The token after it.
+   * @returns {?FlanSyntaxError} The error, or `null` for the general one.
+   */
+  _impl_entryWithoutColon(key, next) {
+    return ((next.isPunctuation(',') || next.isPunctuation('}'))
+        && LanguageParser.#isIdentifier(key)
+        && !LanguageParser.#isReservedWord(key.text))
+      ? FlanSyntaxError.recordNameAlone(key.text, key.location)
+      : null;
   }
 
   /**
@@ -1235,7 +1282,8 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Makes the reference for a name written in a program, at a `primary` or
-   * as a keyword argument's shorthand: the variable it names; or, for the
+   * as a keyword argument's or a record entry's shorthand: the variable it
+   * names; or, for the
    * name of a namespace import in scope (one no declaration nearer hides),
    * the binding its `.<name>`, which must come next, names (see {@link
    * #namespaceRefOf}). A namespace's name anywhere else is no value, and so
@@ -4422,8 +4470,8 @@ export class LanguageParser extends LanguageValueParser {
    * Every position that declares a variable, a function, a class, a
    * parameter, a catch name, a block's name, or an import's binding, or
    * that refers to one by its name alone (a variable reference, `new`'s
-   * class, a keyword shorthand, a named `break`, `breaker`), reads its name
-   * here, and nowhere else.
+   * class, a keyword or record entry shorthand, a named `break`,
+   * `breaker`), reads its name here, and nowhere else.
    *
    * @param {Token} token The name's first token.
    * @returns {string} The name.

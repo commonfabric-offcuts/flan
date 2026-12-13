@@ -88,7 +88,7 @@ fn main(grant) => fn (p) => dataFormats.string.read(
 files.flan:
 const v = vats.make(
   dataFormats.flanCode.read(fileSystem.openRead("filesChild.flan")))
-=> v.init({ fileSystem: fileSystem })("data.txt")
+=> v.init({ :fileSystem })("data.txt")
 --
 
 data.txt:

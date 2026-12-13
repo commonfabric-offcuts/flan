@@ -79,7 +79,7 @@ fn badDescription(
     ...PARSE_FACTS,
     expected: "an options description",
     index:    1,
-    why:      why
+    :why
   })
 }
 
@@ -278,10 +278,10 @@ fn indexOf(
   })
 
   return {
-    conflicts: conflicts,
-    longs:     longs,
-    options:   options,
-    shorts:    shorts
+    :conflicts,
+    :longs,
+    :options,
+    :shorts
   }
 }
 
@@ -378,13 +378,13 @@ fn parse(
     } else if (choices? && !choices.locate(value)?) {
       raise((option[@optional] ?? false)
         ? #core.problem.CommandOptionTakesNoValue@1 {
-          choices: choices,
-          option:  written
+          :choices,
+          option: written
         }
         : #core.problem.CommandOptionNotAChoice@1 {
-          choices: choices,
-          option:  written,
-          value:   value
+          :choices,
+          option: written,
+          :value
         })
     }
 
@@ -398,7 +398,7 @@ fn parse(
     const ?key    = index[@longs][arg[2..!eqAt]]
 
     if (!key?) {
-      raise(#core.problem.CommandOptionUnknown@1 { arg: arg })
+      raise(#core.problem.CommandOptionUnknown@1 { :arg })
     }
 
     const option = options[key]
@@ -511,4 +511,4 @@ fn parse(
   return { args: args[end..], options: found }
 }
 
-=> { parse: parse }
+=> { :parse }

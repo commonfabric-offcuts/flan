@@ -371,6 +371,21 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A record entry which is a name alone (`{ a }`, `{ a, b }`), a reserved
+   * form; the shorthand for `a: a` is `:a`.
+   *
+   * @param {string} name The name.
+   * @param {object} location Where the name is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static recordNameAlone(name, location) {
+    return new FlanSyntaxError(
+      `A record entry needs a \`:\`; write \`:${name}\` for `
+        + `\`${name}: ${name}\`.`,
+      location);
+  }
+
+  /**
    * An unquoted pickle or hash tag which does not fit the tag syntax, or
    * a `#` and a run beginning with a digit which is not the base `0x`.
    *
