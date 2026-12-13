@@ -1,9 +1,8 @@
 ---
 Terminal palettes: the members of `core:tty` written in Flan, a system
 Flan module (see `../README.md`; the manual's `runtime/tty.md` specifies
-it). Its result is the record of its exports, `resolvePalette` and
-`overlayPalette`, which join the source's built-in members,
-`defaultPalettes` and `modeOf`.
+it). It exports `resolvePalette` and `overlayPalette`, which join the
+source's built-in members, `defaultPalettes` and `modeOf`.
 
 A palette record maps each span kind (or `default`) to a style record, or
 `null`; a style record has any of `bold` and `dim` (each a `boolean` or
@@ -593,7 +592,7 @@ Gives a palette record with each color, the `color` and the `background`
 of each style record, replaced by the one color it is at a depth (see
 `atDepth()`), everything else kept as it is.
 ---
-fn resolvePalette(
+export fn resolvePalette(
   ---
   The palette record.
   ---
@@ -639,7 +638,7 @@ each it leaves out is kept, over the palette's entry for the name or over
 the empty style; a name the overrides give as `null` has no entry in the
 result; and a name they leave out keeps the palette's entry.
 ---
-fn overlayPalette(
+export fn overlayPalette(
   ---
   The palette record.
   ---
@@ -673,9 +672,4 @@ fn overlayPalette(
   })
 
   => result
-}
-
-=> {
-  overlayPalette: overlayPalette,
-  resolvePalette: resolvePalette
 }
