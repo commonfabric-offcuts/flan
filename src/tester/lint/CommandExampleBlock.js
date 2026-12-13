@@ -5,9 +5,13 @@ import { CommandExample } from './CommandExample.js';
  * ("Command examples") specifies them. Runtime-neutral: callers hand in a
  * `MarkdownDoc`.
  *
- * An example block is a fenced block with no info string whose first
- * non-blank line begins with `$ `. It holds `CommandExample`s, separated by
- * blank lines; anything but a `$ ` line after a blank line is malformed.
+ * An example block is a fenced block with the info string `console` (which
+ * GitHub highlights as a shell session) whose first non-blank line begins
+ * with `$ `. It holds `CommandExample`s, separated by blank lines; anything
+ * but a `$ ` line after a blank line is malformed. So is a block with no
+ * info string whose first non-blank line begins with `$ `, which would
+ * otherwise go unchecked, and a `console` block whose first non-blank line
+ * does not.
  *
  * An example block is skipped when the line before it (blank lines aside) is
  * the HTML comment `<!-- examples: skip: <reason> -->`; any other comment
@@ -71,6 +75,9 @@ export class CommandExampleBlock {
   // Static members
   //
 
+  /** @type {string} The info string of an example block. */
+  static #INFO = 'console';
+
   /** @type {RegExp} Matcher for a comment addressed to this check. */
   static #MARKER_REGEX = /^examples:/;
 
@@ -93,7 +100,14 @@ export class CommandExampleBlock {
       const isMarker  = CommandExampleBlock.#MARKER_REGEX.test(comment);
       const skipMatch = CommandExampleBlock.#SKIP_REGEX.exec(comment);
       const first     = block.lines.find((line) => line.trim() !== '');
-      const isExample = (block.info === '') && (first?.startsWith('$ ') ?? false);
+      const isSession = first?.startsWith('$ ') ?? false;
+      const isExample = (block.info === CommandExampleBlock.#INFO) && isSession;
+
+      if ((block.info === '') && isSession) {
+        throw new Error(`${doc.path}:${block.line}: Expected the info string \`${CommandExampleBlock.#INFO}\` on a command example's block.`);
+      } else if ((block.info === CommandExampleBlock.#INFO) && !isSession) {
+        throw new Error(`${doc.path}:${block.line}: Expected a \`${CommandExampleBlock.#INFO}\` block to begin with a \`$ \` command.`);
+      }
 
       if (isMarker && !(skipMatch && isExample)) {
         throw new Error(`${doc.path}:${block.line}: Expected \`<!-- examples: skip: <reason> -->\` before an example block, found \`<!-- ${comment} -->\`.`);

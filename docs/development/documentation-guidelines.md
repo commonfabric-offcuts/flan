@@ -121,8 +121,12 @@ of its own.
   line and never continues onto another row, and a table whose cells need
   sentences is a list.
 * A fenced block whose first line begins with `$ ` is a command example, which
-  `scripts/dev-lint --docs` runs: see "Command examples" in
-  [building](./building.md#command-examples).
+  `scripts/dev-lint --docs` runs, and is tagged `console`: see "Command
+  examples" in [building](./building.md#command-examples).
+* In the manual, a block of Flan is tagged `scala`, and one of FVAL1 (a
+  value, or an AST type's shape) `json5`, so that GitHub highlights them with
+  those languages' highlighters, the nearest it has (it has none for Flan or
+  FVAL1). A method signature, a grammar, or a diagram has no tag.
 * A syntax synopsis, a block showing the form of a construct with
   metavariables, is an HTML `<pre>` block with each metavariable in `<i>`
   (`try { <i>body</i> } catch { <i>handler</i> }`), not a fenced block with

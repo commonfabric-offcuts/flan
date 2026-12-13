@@ -157,7 +157,7 @@ functions which [render errors](./errors.md); `core:implementation` what [the
 implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
-```
+```console
 $ flan --eval 'stdout.class == base.OutputStream'
 true
 ```
@@ -194,7 +194,7 @@ object of another vat [arrives as](./vats.md#what-crosses): each
 has a negative number of its own, apart from the built-in objects'.
 Within a vat, no two `iota`s have the same number.
 
-```
+```console
 $ flan --eval '[intrinsics.iota().sequence, intrinsics.iota().sequence, stdout.iota.sequence < 0]'
 [
   0,

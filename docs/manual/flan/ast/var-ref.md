@@ -1,7 +1,7 @@
 Flan AST types: `VarRef`
 ========================
 
-```
+```json5
 #core.flan.ast.VarRef@1 { name :: Symbol }
 ```
 

@@ -64,7 +64,7 @@ recordKey ::= tag | wholeNumber | string
 
 Examples:
 
-```
+```json5
 {}
 { a: 914, b: 226 }
 { key: "value", otherKey: ["other", "value"] }
@@ -87,7 +87,7 @@ Examples:
   the colon) and is followed by a comma unless it is the last property, and `}`
   is on its own line.
 
-```
+```console
 $ fvi <<<'{ b: 226, a: 914 }'
 {
   a: 914,
@@ -182,7 +182,7 @@ spread   ::= "..." expression
   the argument; see [arrays and records](../flan/ast/from-text.md#records) on the
   page on Flan AST types.
 
-```
+```console
 $ flan --eval 'const x = [10, 20]; => { first: x[0], n: x.length }'
 {
   first: 10,
@@ -363,7 +363,7 @@ number of arguments, none included; a key the record lacks is no matter.
 
 ### Examples
 
-```
+```console
 $ flan --eval '{ x: 10.2, y: 56.7 }[@x]'
 10.2
 
@@ -380,7 +380,7 @@ $ flan --eval '{ x: 10.2, y: 56.7 }[@z] ?? 0'
 0
 ```
 
-```
+```console
 $ flan --eval '{ a: 1 }.with(@b, 2, "a", 3)'
 {
   a: 3,
@@ -411,12 +411,12 @@ $ flan --eval '{ zip: 3, apple: 1 }.keys()'
 ]
 ```
 
-```
+```console
 $ flan --eval 'let total = 0; { a: 1, b: 2, c: 3 }.forEach(fn (k, v) { total = total + v }); => total'
 6
 ```
 
-```
+```console
 $ flan --eval '{ a: 1, b: 2 }.map(fn (k, v) => v * 10)'
 {
   a: 10,
@@ -427,7 +427,7 @@ $ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b:
 {a:1,c:3}
 ```
 
-```
+```console
 $ flan --eval '{ a: 1, b: 20, c: 3 }.filter(fn (k, v) => v < 10)'
 {
   a: 1,

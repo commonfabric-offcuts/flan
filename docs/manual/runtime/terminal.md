@@ -42,7 +42,7 @@ Besides [an object's](./object.md#methods):
   Each call asks anew. Whether the color suits light or dark text is
   [`core:tty`'s `modeOf()`](./tty.md#what-it-holds)'s to judge, not this method's.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'import { modeOf } from core:tty
 
 const color = terminal.queryBackground() ?? "#ffffff"
@@ -76,7 +76,7 @@ is lost.
 called with too many. Nothing about the terminal itself is an error: no
 terminal, or one which does not answer, is `void`.
 
-```
+```console
 $ flan --eval 'terminal.queryBackground(1)'
 program:1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
 ```

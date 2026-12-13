@@ -66,7 +66,7 @@ Nothing is read as an `int`, `undefined`, `symbol`, `blob`, `hash`, `quant`,
 [FVJ1](./fvj1.md) encoding is JSON with forms for all of them, for a `quant`
 only those of the standard units, and is its own read format.)
 
-```
+```console
 $ fvi --read-format=json <<<'{"a": [1, 2.5, "xé"], "b": null}'
 {
   a: [
@@ -128,7 +128,7 @@ takes each such line as the comment it is, so `jsonc:prefixed` output, a
 series of values included, round-trips through `--read-format=jsonc`; for a
 `json` reader it is a syntax error.
 
-```
+```console
 $ fvi --write-format=json <<<'{ a: 1.0, b: "é\n", c: [true, null], d: {} }'
 {
   "a": 1,

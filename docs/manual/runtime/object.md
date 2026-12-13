@@ -72,7 +72,7 @@ messages.
   `.iota.sequence` is the object's sequence number, and `.iota.name` its
   name.
 
-```
+```console
 $ flan --eval '[stdout.type, stderr.type, stdout.iota.sequence < 0, stdout.iota.name]'
 [
   @object,
@@ -82,7 +82,7 @@ $ flan --eval '[stdout.type, stderr.type, stdout.iota.sequence < 0, stdout.iota.
 ]
 ```
 
-```
+```console
 $ flan --eval '[errors.messageOf.class == Function, stdout.class == stderr.class, stdout.class.name]'
 [
   true,
@@ -98,7 +98,7 @@ object as <code>#object(<i>name</i>)</code>, with its `iota`'s name. The
 interchange formats do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '[stderr, stdout, stdout.iota]'
 [#object(stderr),#object(stdout),#iota(stdout)]
 ```

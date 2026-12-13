@@ -34,7 +34,7 @@ Each is data, written and hashed as any value of its type is.
 
 From `fvi`:
 
-```
+```console
 $ fvi --no-read --write-format=compact 'args' one '[2]'
 ["one","[2]"]
 
