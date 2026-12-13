@@ -1,6 +1,6 @@
 import {
-  FabricBoolean, FabricFunction, FabricInt, FabricRecord, FabricString,
-  FabricSymbol, IotaFactory
+  FabricArray, FabricBoolean, FabricFunction, FabricInt, FabricRecord,
+  FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import {
   FlanArgError, FlanInternalError, FlanRuntimeError
@@ -12,6 +12,40 @@ describe('SystemFlan.NAMES', () => {
   test('lists the embedded modules, in order', () => {
     expect(SystemFlan.NAMES).toContain('ttyPolicy');
     expect([...SystemFlan.NAMES].sort()).toStrictEqual([...SystemFlan.NAMES]);
+  });
+});
+
+describe('SystemFlan.sysModule()', () => {
+  test('gives a `sys:` module\'s record, the same each time', () => {
+    const module = SystemFlan.sysModule('options');
+
+    expect(module).toBeInstanceOf(FabricRecord);
+    expect(module.getElseNull('parse')).toBeInstanceOf(FabricFunction);
+    expect(SystemFlan.sysModule('options')).toBe(module);
+  });
+
+  test('rejects a name which is not a `sys:` module', () => {
+    expect(() => SystemFlan.sysModule('nope')).toThrow(FlanArgError);
+    expect(() => SystemFlan.sysModule('ttyPolicy')).toThrow(FlanArgError);
+  });
+});
+
+describe('the module `fviOptions`', () => {
+  test('describes options `sys:options` parses', () => {
+    const describe = /** @type {FabricFunction} */ (
+      SystemFlan.module('fviOptions').getElseNull('description'));
+    const description = /** @type {FabricRecord} */ (describe.call([]));
+    const parse = /** @type {FabricFunction} */ (
+      SystemFlan.sysModule('options').getElseNull('parse'));
+    const args = ['--no-read', '--read-format=json', 'it', '--help']
+      .map((a) => new FabricString(a));
+    const result = /** @type {FabricRecord} */ (
+      parse.call([description, new FabricArray(args)]));
+    const options = /** @type {FabricRecord} */ (result.getElseNull('options'));
+
+    expect([...options.keys()]).toStrictEqual(['noRead', 'readFormat']);
+    expect(SystemFlan.fromFabric(result.getElseNull('args')))
+      .toBeInstanceOf(FabricArray);
   });
 });
 
