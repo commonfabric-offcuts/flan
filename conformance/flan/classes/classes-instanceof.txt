@@ -113,23 +113,25 @@ exit 2
 $ flan --debug-ast --eval 'x instanceof y'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.VarRef@1 {
-        name: @x,
-        span: {
-          length: 1,
-          start: 0
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 0
+          }
+        },
+        #core.flan.ast.VarRef@1 {
+          name: @y,
+          span: {
+            length: 1,
+            start: 13
+          }
         }
-      },
-      #core.flan.ast.VarRef@1 {
-        name: @y,
-        span: {
-          length: 1,
-          start: 13
-        }
-      }
-    ],
-    name: @"infix instanceof",
+      ],
+      name: @"infix instanceof"
+    },
     span: {
       length: 14,
       start: 0

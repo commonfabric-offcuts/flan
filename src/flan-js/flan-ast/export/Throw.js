@@ -18,8 +18,9 @@ import { AstPayload } from '#p/AstPayload';
  *
  * As a value, it is the pickle `core.flan.ast.Throw@1 { problem, keywords
  * }`, `keywords` only if there are keyword arguments: an expression which
- * produces a record of them (as an `Apply`'s does), so that every form of
- * keyword argument, `?`-marked ones included, has its meaning.
+ * produces a record of them (as a call's message made as it runs has), so
+ * that every form of keyword argument, `?`-marked ones included, has its
+ * meaning.
  */
 export class Throw extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */

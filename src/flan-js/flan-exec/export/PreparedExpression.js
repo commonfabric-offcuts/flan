@@ -7,7 +7,7 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Translator').Translator} Translator */
-/** @typedef {import('@this/flan-ast').Apply} Apply */
+/** @typedef {import('@this/flan-ast').Message} Message */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Class} Class */
@@ -43,7 +43,7 @@ export class PreparedExpression {
    * Constructs an instance. Use `FlanRuntime.prepareExpression()` or
    * `FlanRuntime.prepareProgram()` rather than calling this directly.
    *
-   * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
+   * @param {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
    *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef
    *   |Program}
    *   node The expression, an expression node; or the program, a `Program`

@@ -1,7 +1,7 @@
 #
 # Blocks that are errors: a `=>` statement misplaced, a block not closed, a
 # name declared twice in one block, a name used outside the block that
-# declares it, and the record forms a `{` begins that are not records yet.
+# declares it, and a record entry which is a name alone (`{ a }`).
 #
 
 null.fval:
@@ -70,20 +70,20 @@ program:1:18: Unbound variable: `a`.
 exit 2
 
 #
-# An identifier followed by a `,` or a `}` begins a record, which is not a
-# valid one yet.
+# An identifier followed by a `,` or a `}` begins a record, whose entry is
+# not valid: a name alone is reserved, and the shorthand is `:a`.
 #
 
 $ fvi --no-read '{ a }'
 --
 stderr:
-program:1:5: Unexpected token `}`; expected `:`.
+program:1:3: A record entry needs a `:`; write `:a` for `a: a`.
 --
 exit 2
 
 $ fvi --no-read '{ a, b }'
 --
 stderr:
-program:1:4: Unexpected token `,`; expected `:`.
+program:1:3: A record entry needs a `:`; write `:a` for `a: a`.
 --
 exit 2

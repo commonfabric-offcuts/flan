@@ -141,21 +141,25 @@ while (i < xs.length) {
 * **A shorthand wherever there is one.** A keyword argument passing a
   variable of its own name is `:unit`, not `unit: unit` (and `:?unit`, not
   `unit: ?unit`), in a call, a template hole's keywords, and a braced
-  `throw`; a keyword parameter binding the name of its keyword is `:unit`
-  (and `:?unit`), not `unit: unit`; and an import binding a name under that
-  name is `{ json }`, not `{ json: json }`.
+  `throw`, and so is a record's entry, `{ :unit }`; a keyword parameter
+  binding the name of its keyword is `:unit` (and `:?unit`), not
+  `unit: unit`; and an import binding a name under that name is `{ json }`,
+  not `{ json: json }`.
 
 ```console
 $ flan --eval 'fn half(n) => n / 2
 fn sizeOf(w, :unit) => [w, unit]
 const unit = @cm
-=> [half(10), sizeOf(2, :unit)]'
+=> [half(10), sizeOf(2, :unit), { :unit }]'
 [
   5,
   [
     2,
     @cm
-  ]
+  ],
+  {
+    unit: @cm
+  }
 ]
 ```
 

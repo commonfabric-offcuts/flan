@@ -9,12 +9,13 @@ import { Class } from '#x/Class';
 /** @typedef {import('#x/Function').Function} FlanFunction */
 
 /**
- * @typedef {{ viaKeyword: boolean, kind: ClassRefKind, member: string }}
+ * @typedef {{ viaKeyword: boolean, kind: ClassRefKind, member: ?string }}
  *   ClassRef
  * A reference to a class in its own code (see {@link ClassRefs}): whether
  * it is written with `class` (rather than the class's name); what it
  * reaches; and the member's name (for a `method`, the method's whole name,
- * as the call names it; for the rest, the static variable's or static helper
+ * as the call names it, or `null` where the call's message is decided only
+ * as it runs; for the rest, the static variable's or static helper
  * function's name, or the name no member has).
  */
 
@@ -229,7 +230,7 @@ export class ClassRefs {
     const targetOf    = ClassRefs.targetResolverOf(node);
 
     return (n, shadow) => {
-      if ((n.kind !== 'call') && (n.kind !== 'apply')) {
+      if (n.kind !== 'call') {
         return null;
       }
 
@@ -240,14 +241,20 @@ export class ClassRefs {
       }
 
       const { viaKeyword } = target;
-      const method         = /** @type {string} */ (n.name);
+      const method         = n.name;
+
+      if (method === null) {
+        // A message decided only as the call runs, which may name any of
+        // the class object's methods, and nothing else.
+        return { viaKeyword, kind: 'method', member: null };
+      }
 
       if (staticMeths.has(method) || classMeths.has(method)
           || method.startsWith(ClassRefs.#OPERATOR_PREFIX)) {
         return { viaKeyword, kind: 'method', member: method };
       }
 
-      const isGetter = (n.kind === 'call')
+      const isGetter = (n.args !== null)
         && method.startsWith(Call.GETTER_PREFIX)
         && (n.args.length === 0) && (n.keywords === null);
 
@@ -278,7 +285,7 @@ export class ClassRefs {
    *
    * @param {Class} node The class statement.
    * @returns {Map<FlanNode, ClassRef>} The references, by node (each a
-   *   `Call` or an `Apply`).
+   *   `Call`).
    */
   static stateRefsOf(node) {
     /** @type {Map<FlanNode, ClassRef>} */

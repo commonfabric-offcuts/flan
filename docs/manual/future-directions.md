@@ -259,6 +259,61 @@ direction rather than optimized away on its own.
 Open: which of the techniques, when, and with what effect on memory use and
 on the cost of making values.
 
+## Cheaper loops over values
+
+Making Flan code that steps through values, keeping its state in
+variables and compounds, cost less. Such code pays for what a native loop
+does not: binding variables in environments, a `while` and often a `try`
+per step, a call per step, and copying a compound each time it grows or
+shrinks, since `.append` and a slice each make a new value.
+
+The reason is the cost measured when `fvi`'s per-value loop was written
+in Flan, as a state machine run as a vat's top-level program: the
+`fvi-*/stream` benchmarks (many small values, one per line) became about
+five times slower, almost all of it in the state machine's Flan code. The
+cost was accepted, and the choice made then was to make *code like this*
+cheaper, for the benefit of all such code, rather than writing such loops
+natively. That loop has since changed, but the direction stands.
+
+Decided so far: nothing beyond the direction. The candidates are:
+
+* Value representations that let appending and slicing share storage
+  rather than copy, such as ropes and overlay trees.
+* Loop constructs which iterate over a compound directly, rather than by
+  index or by taking it apart.
+* New fundamental types, such as generators.
+
+The `fvi-*/stream` benchmarks are the measuring stick.
+
+Open: which of these, in what order, and how each keeps the data model's
+rules (immutability, equality, and ordering) while sharing storage.
+
+## Lazy AST payloads
+
+Building an AST node's payload only when something needs it. An
+[AST node](./flan/ast/README.md) is a `pickle`, and the JS implementation
+builds each node's payload as it makes the node: a `record` of its fields,
+the `array`s and `symbol`s in it, and the `pickle` itself, each a frozen
+value. Parsing makes the nodes, and then needs only their fields, which a
+node also keeps directly; the payload is needed only when something writes
+the node, hashes it, or compares it with another.
+
+The reason is the speed of reading Flan. A profile of the parse of a
+program of calls (the `lang-identifier-parse` benchmark) puts about a fifth
+of its time in making those values (constructing the `record`s and
+`pickle`s, and freezing each value). And a call, getter call, or method
+call is two nodes since the `Call` came to take a `Message`, which made
+that case about 15% slower, most of it in making the second node's
+payload. Building payloads lazily would likely make parsing faster than it
+was before then.
+
+Decided so far: nothing beyond the direction; the cost was accepted when
+the `Message` node came in, with this as the way to recover it.
+
+Open: how a `pickle` would hold a payload it has not built yet while
+keeping the data model's rules (immutability, equality, and ordering), and
+whether the same would pay for other values made in bulk.
+
 ## Nested update
 
 Changing a value deep inside another. Every value is immutable, so an

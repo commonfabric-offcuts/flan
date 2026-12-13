@@ -26,7 +26,7 @@ fn main(grant) {
 tree.flan:
 const parent = vats.make(dataFormats.flanCode.read(
   fileSystem.openRead("parent.flan")))
-const call = parent.init({ vats: vats })
+const call = parent.init({ :vats })
 --
 
 # The children, in the order made, the same `Vat` each time. A child's face

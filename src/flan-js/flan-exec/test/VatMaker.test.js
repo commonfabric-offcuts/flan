@@ -432,7 +432,7 @@ describe('ending a vat', () => {
         'import dataFormats from core:dataFormats\n'
         + 'const c = vats.make(dataFormats.flanCode.parse('
         + `${JSON.stringify(grandchild)}))\n`
-        + '=> c.init({ vats: vats })'));
+        + '=> c.init({ :vats })'));
 
     expect(made._model_init(new FabricRecord([['vats', vats]])))
       .toStrictEqual(new FabricInt(1n));

@@ -91,8 +91,10 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
         }
       ],
       result: #core.flan.ast.Call@1 {
-        args: [],
-        name: @"op ()",
+        message: #core.flan.ast.Message@1 {
+          args: [],
+          name: @"op ()"
+        },
         span: {
           length: 3,
           start: 35
@@ -118,16 +120,18 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
     },
     statements: [
       #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.VarRef@1 {
-            name: @a,
-            span: {
-              length: 1,
-              start: 15
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @a,
+              span: {
+                length: 1,
+                start: 15
+              }
             }
-          }
-        ],
-        name: @"op ()",
+          ],
+          name: @"op ()"
+        },
         span: {
           length: 4,
           start: 13

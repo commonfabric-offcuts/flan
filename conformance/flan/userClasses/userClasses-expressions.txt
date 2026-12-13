@@ -315,7 +315,7 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     statements: [
       #core.flan.ast.Call@1 {
-        target: #core.flan.ast.Apply@1 {
+        target: #core.flan.ast.Call@1 {
           target: #core.flan.ast.Class@1 {
             superclass: #core.flan.ast.VarRef@1 { name: @Object },
             instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
@@ -334,17 +334,26 @@ fval1: #core.flan.ast.Program@1 {
                 params: [],
                 expr: #core.flan.ast.Call@1 {
                   target: #core.flan.ast.VarRef@1 { name: @stdout },
-                  name: @printStr,
-                  args: [ #core.flan.ast.Literal@1 { value: "anonymous\n" } ]
+                  message: #core.flan.ast.Message@1 {
+                    name: @printStr,
+                    args: [ #core.flan.ast.Literal@1 { value: "anonymous\n" } ]
+                  }
                 }
               }
             ]
           },
-          name: @"op new",
-          args: #core.flan.ast.Literal@1 { value: [] }
+          message: #core.flan.ast.Call@1 {
+            target: #core.flan.ast.Intrinsics@1(null),
+            message: #core.flan.ast.Message@1 {
+              name: @message,
+              args: [
+                #core.flan.ast.Literal@1 { value: @"op new" },
+                #core.flan.ast.Literal@1 { value: [] }
+              ]
+            }
+          }
         },
-        name: @show,
-        args: []
+        message: #core.flan.ast.Message@1 { name: @show, args: [] }
       }
     ]
   }

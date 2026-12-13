@@ -5,7 +5,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Apply, Call, FlanAst, FreeVariables, Function, Literal, VarRef
+  Call, FlanAst, FreeVariables, Function, Literal, VarRef
 } from '@this/flan-ast';
 import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -124,9 +124,11 @@ describe('keyword parameters and arguments', () => {
       expect(keywords[2]).toBe('y');
       expect(keywords[3].equals(VarRef.of('y'))).toBe(true);
       expect(FreeVariables.of(node)).toStrictEqual(['f', 'x', 'y']);
-      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...node.args],
+      const args = /** @type {*} */ (node.args);
+
+      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...args],
         null, ['k', VarRef.of('x'), 'y', VarRef.of('y')]))).toBe(true);
-      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...node.args])))
+      expect(node.equals(Call.of(VarRef.of('f'), 'op ()', [...args])))
         .toBe(false);
     });
 
@@ -137,25 +139,31 @@ describe('keyword parameters and arguments', () => {
     expect(node.equals(Call.of(VarRef.of('f'), 'op ()', []))).toBe(true);
   });
 
-  test('a call with an optional keyword argument is an `Apply` with '
-    + '`keywords`', () => {
-    const node = /** @type {Apply} */ (FlanAst.withoutSpans(
+  test('a call with an optional keyword argument has a message made as it '
+    + 'runs, with keyword arguments', () => {
+    const node    = /** @type {Call} */ (FlanAst.withoutSpans(
       FlanParser.parseExpression('f(1, k: ?x)')));
+    const message = /** @type {*} */ (node.message);
 
-    expect(node).toBeInstanceOf(Apply);
-    expect(node.keywords).not.toBe(null);
+    expect(node).toBeInstanceOf(Call);
+    expect(node.staticMessage).toBeNull();
+    expect(node.name).toBe('op ()');
+    expect(message.name).toBe('message');
+    expect(message.args).toHaveLength(3);
     expect(FreeVariables.of(node)).toStrictEqual(['f', 'x']);
-    expect(node.args).toBeInstanceOf(Literal);
-    expect(node.equals(Apply.of(VarRef.of('f'), 'op ()', node.args, null,
-      node.keywords))).toBe(true);
-    expect(node.equals(Apply.of(VarRef.of('f'), 'op ()', node.args)))
-      .toBe(false);
+    expect(message.args[1]).toBeInstanceOf(Literal);
+    expect(node.equals(Call.applyOf(VarRef.of('f'), 'op ()', message.args[1],
+      null, message.args[2]))).toBe(true);
+    expect(node.equals(Call.applyOf(VarRef.of('f'), 'op ()',
+      message.args[1]))).toBe(false);
   });
 
-  test('a call with a spread and plain keywords is an `Apply`', () => {
-    const node = FlanParser.parseExpression('f(...xs, k: 1)');
+  test('a call with a spread and plain keywords has a message made as it '
+    + 'runs', () => {
+    const node = /** @type {Call} */ (
+      FlanParser.parseExpression('f(...xs, k: 1)'));
 
-    expect(node).toBeInstanceOf(Apply);
+    expect(node.staticMessage).toBeNull();
   });
 
   test.each([
@@ -170,9 +178,9 @@ describe('keyword parameters and arguments', () => {
       .toThrow(FlanArgError);
   });
 
-  test('an `Apply` checks that its keywords are an expression', () => {
-    // @ts-expect-error: a string for the keywords, on purpose
-    expect(() => Apply.of(VarRef.of('f'), 'm', VarRef.of('xs'), null, 'k'))
+  test('a call checks that its message is an expression', () => {
+    // @ts-expect-error: a string for the message, on purpose
+    expect(() => Call.ofMessage(VarRef.of('f'), 'm'))
       .toThrow(FlanArgError);
   });
 
@@ -277,9 +285,11 @@ describe('keyword rest parameters and keyword spreads', () => {
     expect(elementsOf(result)).toStrictEqual([1, 2]);
   });
 
-  test('a call with a keyword spread is an `Apply`', () => {
-    expect(FlanParser.parseExpression('f(...: r)')).toBeInstanceOf(Apply);
-    expect(FlanParser.parseExpression('f(k: 1, ...: r)')).toBeInstanceOf(Apply);
+  test('a call with a keyword spread has a message made as it runs', () => {
+    for (const text of ['f(...: r)', 'f(k: 1, ...: r)']) {
+      expect(/** @type {Call} */ (FlanParser.parseExpression(text))
+        .staticMessage).toBeNull();
+    }
   });
 
   test('a `Function` node holds a keyword rest parameter', () => {

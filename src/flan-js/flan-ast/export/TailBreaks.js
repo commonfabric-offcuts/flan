@@ -286,8 +286,9 @@ export class TailBreaks {
 
   /**
    * Indicates whether a node is a call of the breaker of the given name, of
-   * the form the parser makes: the method `break`, with at most one argument
-   * and no keyword arguments, on a reference to the name.
+   * the form the parser makes: a `Message` node of the method `break`, with
+   * at most one argument and no keyword arguments, on a reference to the
+   * name.
    *
    * @param {FlanNode} node The node.
    * @param {string} name The breaker's name.
@@ -295,9 +296,10 @@ export class TailBreaks {
    */
   static #isBreak(node, name) {
     return (node.kind === 'call')
+      && (node.staticMessage !== null)
       && (node.name === 'break')
       && (node.keywords === null)
-      && (node.args.length <= 1)
+      && (/** @type {ReadonlyArray<*>} */ (node.args).length <= 1)
       && (node.target.kind === 'varRef')
       && (node.target.name === name);
   }

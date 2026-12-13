@@ -3,7 +3,7 @@ import {
 } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import {
-  Apply, Block, FlanAst, FreeVariables, Function as FunctionNode, Import,
+  Block, Call, FlanAst, FreeVariables, Function as FunctionNode, Import,
   Literal, Program, UniversalPrelude, VarRef, VoidWrangler
 } from '@this/flan-ast';
 
@@ -178,7 +178,7 @@ export class VatMains {
     const keywords = fresh('vat keywords');
 
     // The body ends by calling `main`, and giving what it gives.
-    const ending = Apply.of(VarRef.of(VatMains.MAIN_NAME, null), 'op ()',
+    const ending = Call.applyOf(VarRef.of(VatMains.MAIN_NAME, null), 'op ()',
       VarRef.of(args, null), null, VarRef.of(keywords, null));
 
     let body = VatMains.#withResult(innermost, ending);
@@ -213,7 +213,8 @@ export class VatMains {
    */
   static #withGrantOf(program, inner, fresh) {
     const grant = fresh('vat grant');
-    const call  = Apply.of(VatMains.#boundOf(program, inner, fresh), 'op ()',
+    const bound = VatMains.#boundOf(program, inner, fresh);
+    const call  = Call.applyOf(bound, 'op ()',
       Literal.of(new FabricArray([])), null,
       VoidWrangler.of([VarRef.of(grant, null),
         Literal.of(new FabricRecord([]))]));
@@ -276,9 +277,9 @@ export class VatMains {
     ];
     const bound  = VatMains.#boundOf(program, VatMains.#faceOf(topLevel, n),
       fresh);
-    const take   = Apply.of(bound, 'op ()', Literal.of(new FabricArray([])),
+    const take   = Call.applyOf(bound, 'op ()', Literal.of(new FabricArray([])),
       null, VarRef.of(rest, null));
-    const call   = Apply.of(VatMains.#fnOf(params, take), 'op ()',
+    const call   = Call.applyOf(VatMains.#fnOf(params, take), 'op ()',
       Literal.of(new FabricArray([])), null,
       VoidWrangler.of([VarRef.of(grant, null),
         Literal.of(new FabricRecord([]))]));

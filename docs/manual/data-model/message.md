@@ -18,6 +18,10 @@ arguments has the empty record. A message holds no `void`, which is no value:
 an [optional argument](../flan/evaluation.md#producing-void) which is left out
 is absent from the message, as it is from the call.
 
+A message is applied to a value with
+[<code><i>target</i>.&#42;<i>message</i></code>](#applying-a-message), which
+calls the method it names with its arguments.
+
 A message is data, like any value of the data model: it is its content, and
 has no identity. Two messages are [equal](README.md#equality) when their names
 are equal, their positional arguments are equal, and their keyword arguments
@@ -135,18 +139,23 @@ message ::= "#." (memberName | part) "(" args? ")"
   (`...: opts`), optional keyword arguments (`k: ?e`), the shorthands `:k`
   and `:?k`, and keywords computed by a part, `(key): value`, all go into it
   as they would go into the call.
-* A message is the call of the [intrinsics object](../runtime/intrinsics.md)'s
+* A message whose name is written as a `memberName` and whose arguments are
+  plain (no spread, optional argument, computed keyword, or keyword spread) is
+  core: the AST's [`Message`](../flan/ast/message.md) node, which makes the
+  message of its name and its arguments' values, the arguments evaluated in
+  order. Any other is the call of the
+  [intrinsics object](../runtime/intrinsics.md)'s
   [method `message`](#the-method-message) with its name, its positional
   arguments as an array, and its keyword arguments, if it has any, as a
   record, each of the last two the [array or
   record literal](../flan/desugaring.md) of the same items: `#.m(a, ...xs, k:
   b)` means `intrinsics.message(@m, [a, ...xs], { k: b })`, but with the
   intrinsics object itself, whatever a program binds the name `intrinsics` to.
-  So its name is evaluated first, then its arguments, in order, and a runtime
-  error in any is located as a call's is.
+  Either way its name is evaluated first, then its arguments, in order, and a
+  runtime error in any is located as a call's is.
 * A message is never a literal by itself: even one whose arguments are all
-  literals is that call, wherever it is written, an array element or a record
-  value included.
+  literals is made as it is evaluated, wherever it is written, an array
+  element or a record value included.
 
 ```console
 $ flan --eval 'const xs = [2, 3]; const opts = { b: 4 }; => #.m(1, ...xs, a: xs.length, ...: opts)'
@@ -179,8 +188,11 @@ which makes the message of those parts. The name must be a `symbol`, any
 symbol; the positional arguments an `array` with no holes; and the keyword
 arguments, if given, a `record`, the empty record if left out. A name of
 another type is the runtime error ``Message name must be a value of type
-`symbol`; got `<type>`.``, and the other parts are reported as any method's
-arguments are.
+`symbol`; got `<type>`.``, and the other parts are reported as a call's
+arguments given as one array and one record are: ``Arguments must be a value
+of type `array`; got `<type>`.``, ``Keyword arguments must be a value of type
+`record`; got `<type>`.``, and ``Arguments must not have holes; index
+<index> is a hole.``
 
 ```console
 $ flan --eval 'intrinsics.message(@m, [1], { k: 2 })'
@@ -190,7 +202,56 @@ $ flan --eval 'intrinsics.message(@m, [1], { k: 2 })'
 )
 
 $ flan --eval 'intrinsics.message(@m, [1, hole])'
-program:1:24-32: Argument 2 of `.message()` must not have holes; index 1 is a hole.
+program:1:1-33: Arguments must not have holes; index 1 is a hole.
+```
+
+## Applying a message
+
+<code><i>target</i>.&#42;<i>message</i></code> applies a message to a value,
+its **target**: it calls the target's method which the message names, with the
+message's arguments, as the call written out would. It is a postfix form, as a
+method call's `.` is, and what follows the `.*` is a `primary` (a variable, a
+message, or an expression in parentheses), so that `t.*m.x` is `(t.*m).x`, and
+an expression with more to it is written in parentheses: `t.*(ms[0])`. The `.`
+and the `*` are written with nothing between them.
+
+The target is evaluated, then the message, which must be a `message`; then the
+method the message names is looked up on the target's value and called with
+the message's arguments, exactly as for any call: a method the target does not
+have, an argument count it does not take, and a keyword it does not take are
+the errors a call gives. Any value may be the target, since every value has
+methods. A function's call is its method `op ()`, so `f.*#."op ()"(x)` is
+`f(x)`.
+
+Every form which applies to a value is the application of a message: the
+method call <code>t.<i>name</i>(<i>arguments</i>)</code> is
+<code>t.&#42;#.<i>name</i>(<i>arguments</i>)</code>, and the two parse to the
+same node (see [desugaring](../flan/desugaring.md#the-core)). A message applied
+to `super` is a syntax error: a method of the superclass is called by its name,
+<code>super.<i>name</i>(...)</code>.
+
+```console
+$ flan --eval 'const m = #.with(@b, 2); => [{ a: 1 }.*m, [1, 2].*#."get size"(), [10, 20].*#."op []"(1)]'
+[
+  {
+    a: 1,
+    b: 2
+  },
+  2,
+  20
+]
+
+$ flan --eval 'const ms = [#."get size"(), #."op []"(0)]; => ms.map(fn (i, m) => [7, 8].*m)'
+[
+  2,
+  7
+]
+
+$ flan --eval '[1].*1'
+program:1:6: Message to apply must be a value of type `message`; got `int`.
+
+$ flan --eval '[1].*#.nope()'
+program:1:1-13: Cannot call `.nope()` on a value of type `array`.
 ```
 
 ## Methods

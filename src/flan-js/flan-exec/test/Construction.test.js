@@ -1,6 +1,6 @@
 import { FabricArray, FabricClass, FabricSymbol } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
-import { Apply, Call } from '@this/flan-ast';
+import { Call } from '@this/flan-ast';
 import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricError } from '@this/std-core';
@@ -64,10 +64,14 @@ describe('parsing `new`', () => {
     expect(node.args.length).toBe(2);
   });
 
-  test('a `new` with a spread or optional argument is an `Apply`', () => {
-    expect(FlanParser.parseExpression('new C(...xs)')).toBeInstanceOf(Apply);
-    expect(FlanParser.parseExpression('new C(a, k: ?b)'))
-      .toBeInstanceOf(Apply);
+  test('a `new` with a spread or optional argument has a message made as it runs', () => {
+    for (const text of ['new C(...xs)', 'new C(a, k: ?b)']) {
+      const node = /** @type {Call} */ (FlanParser.parseExpression(text));
+
+      expect(node).toBeInstanceOf(Call);
+      expect(node.staticMessage).toBeNull();
+      expect(node.name).toBe(Call.NEW_METHOD);
+    }
   });
 
   test('a parenthesized class, and what follows the `)`', () => {

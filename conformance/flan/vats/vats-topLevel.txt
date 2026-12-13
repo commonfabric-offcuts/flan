@@ -20,7 +20,7 @@ fn face(text, ?item) {
     ? dataFormats.flanCode.parse(text, form: @topLevel, :item)
     : dataFormats.flanCode.parse(text, form: @topLevel))
   => vats.make(program).init({ results: stdout, format: dataFormats.fval1,
-    print: { layout: @compact }, stdout: stdout })
+    print: { layout: @compact }, :stdout })
 }
 --
 

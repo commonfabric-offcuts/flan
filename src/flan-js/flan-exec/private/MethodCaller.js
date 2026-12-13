@@ -10,7 +10,7 @@ import { Evaluation } from '#p/Evaluation';
 import { SuperReceiver } from '#p/SuperReceiver';
 
 /**
- * The calling of one named method, as both a `Call` and an `Apply` do it,
+ * The calling of one named method, as `CallExec` and `ApplyExec` do it,
  * once they have the receiver and the arguments: the method is looked up on
  * the receiver as its member named `_model_` and then the method's name
  * (this is the one place where a method's name becomes a member's; see

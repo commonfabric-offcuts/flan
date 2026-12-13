@@ -13,7 +13,7 @@ classes.flan:
 import { fval1 } from core:dataFormats
 
 const n = 2 as Float
-const e = new Error(#my.P@1 { n: n })
+const e = new Error(#my.P@1 { :n })
 fval1.write(
   stdout,
   [n, n instanceof Value, e instanceof Object, e.class == Error, Any.name],
@@ -57,9 +57,8 @@ A file's doc comment, beside the universal prelude's imports.
 ast.fval1:
 fval1:#core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [],
-    name: @"get name",
-    target: #core.flan.ast.VarRef@1 { name: @Float }
+    target: #core.flan.ast.VarRef@1 { name: @Float },
+    message: #core.flan.ast.Message@1 { name: @"get name", args: [] }
   }
 }
 --
@@ -67,13 +66,11 @@ fval1:#core.flan.ast.Program@1 {
 astIntrinsics.fval1:
 fval1:#core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [],
-    name: @"get sequence",
     target: #core.flan.ast.Call@1 {
-      args: [],
-      name: @iota,
-      target: #core.flan.ast.VarRef@1 { name: @intrinsics }
-    }
+      target: #core.flan.ast.VarRef@1 { name: @intrinsics },
+      message: #core.flan.ast.Message@1 { name: @iota, args: [] }
+    },
+    message: #core.flan.ast.Message@1 { name: @"get sequence", args: [] }
   }
 }
 --
@@ -202,23 +199,25 @@ $ fvi --no-read --write-format=compact 'fn f(Int) => Int + 1; f(1)'
 $ flan --debug-ast --eval '1 as Float'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 0
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 0
+          },
+          value: 1
         },
-        value: 1
-      },
-      #core.flan.ast.VarRef@1 {
-        name: @Float,
-        span: {
-          length: 5,
-          start: 5
+        #core.flan.ast.VarRef@1 {
+          name: @Float,
+          span: {
+            length: 5,
+            start: 5
+          }
         }
-      }
-    ],
-    name: @"infix as",
+      ],
+      name: @"infix as"
+    },
     span: {
       length: 10,
       start: 0
@@ -280,23 +279,25 @@ $ flan --debug-ast=docs documented.flan
     },
     statements: [
       #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.Literal@1 {
-            span: {
-              length: 1,
-              start: 71
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.Literal@1 {
+              span: {
+                length: 1,
+                start: 71
+              },
+              value: 1
             },
-            value: 1
-          },
-          #core.flan.ast.VarRef@1 {
-            name: @Float,
-            span: {
-              length: 5,
-              start: 76
+            #core.flan.ast.VarRef@1 {
+              name: @Float,
+              span: {
+                length: 5,
+                start: 76
+              }
             }
-          }
-        ],
-        name: @"infix as",
+          ],
+          name: @"infix as"
+        },
         span: {
           length: 10,
           start: 71

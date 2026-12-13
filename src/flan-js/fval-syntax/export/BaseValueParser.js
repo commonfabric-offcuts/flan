@@ -355,6 +355,41 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Parses a shorthand record entry, if the grammar admits one and the given
+   * token begins one: an entry written without its key's own text, whose
+   * key comes from what follows (Flan's `:<name>`, for `<name>: <name>`).
+   * This class hands the value to {@link #_impl_construct} as it would an
+   * entry's computed value, and the entry makes the record a computed value.
+   * Called only for a punctuation token, which begins no key (but for a
+   * `(`, which may begin a key's part instead). A grammar which admits no
+   * shorthand entry leaves this unimplemented: this default returns `null`,
+   * and the token is then the syntax error it would be with no such hook (or
+   * the part it begins).
+   *
+   * @param {Token} token_unused The token.
+   * @returns {?[string, *]} The entry, its key and its value, which must
+   *   not be a value, consumed through its end, before the `,` or `}` after
+   *   it; or `null` if the token begins none, with nothing more consumed.
+   */
+  _impl_parseShorthandEntry(token_unused) {
+    return null;
+  }
+
+  /**
+   * Gets the syntax error of a record entry whose key no `:` follows, if
+   * the grammar has one more telling than the general mismatch, given the
+   * key's token and the token read after it. This default returns
+   * `null`, for the general mismatch.
+   *
+   * @param {Token} key_unused The key's token.
+   * @param {Token} next_unused The token after it, not a `:`.
+   * @returns {?FlanSyntaxError} The error, or `null` for the general one.
+   */
+  _impl_entryWithoutColon(key_unused, next_unused) {
+    return null;
+  }
+
+  /**
    * Gets what stands for `delete` as the value of a record entry,
    * `{ <key>: delete }`, which means that the record is without that key, if
    * the grammar admits such an entry. This class hands it to
@@ -1928,10 +1963,17 @@ export class BaseValueParser extends BaseParser {
         ? this.#spreadAt(token, 'record')
         : null;
 
+      const shorthand = ((spread === null) && (token.kind === 'punctuation'))
+        ? this.#shorthandAt(frame, token)
+        : null;
+
       let separator;
 
       if (spread !== null) {
         entries.push(spread);
+        separator = this._prot_next();
+      } else if (shorthand !== null) {
+        entries.push(shorthand);
         separator = this._prot_next();
       } else {
         const key = this.#recordKeyFrom(token);
@@ -1941,7 +1983,12 @@ export class BaseValueParser extends BaseParser {
             token.position, this._prot_stream.position);
         }
 
-        this._prot_expectPunctuation(':');
+        const colon = this._prot_next();
+
+        if (!colon.isPunctuation(':')) {
+          throw this._impl_entryWithoutColon(token, colon)
+            ?? this._prot_mismatch(colon, '`:`');
+        }
 
         const first    = this._prot_next();
         const isDelete =
@@ -2161,6 +2208,34 @@ export class BaseValueParser extends BaseParser {
     this._impl_checkTag(tag, token, kind);
 
     return new FabricSymbol(tag);
+  }
+
+  /**
+   * Parses a shorthand record entry beginning with the given token, if the
+   * grammar admits one (see {@link #_impl_parseShorthandEntry}), counting
+   * it and noting its positions: the whole entry is both its key's and its
+   * value's.
+   *
+   * @param {ValueFrame} frame The record.
+   * @param {Token} token The token, just read at the start of the entry.
+   * @returns {?[string, *]} The entry, or `null` if the token begins none.
+   */
+  #shorthandAt(frame, token) {
+    const entry = this._impl_parseShorthandEntry(token);
+
+    if (entry === null) {
+      return null;
+    }
+
+    this.#nonValueCount++;
+
+    if (this.#itemPositions) {
+      /** @type {PositionedFrame} */ (frame).keys.push(
+        token.position, this._prot_stream.position);
+      this.#notePosition(frame, token.position);
+    }
+
+    return entry;
   }
 
   /**

@@ -128,8 +128,8 @@ describe('a block with a breaker', () => {
         .statements[0]);
 
       expect(node.name).toBe('break');
-      expect(node.args.length).toBe(1);
-      expect(node.args[0]).toBeInstanceOf(Literal);
+      expect(/** @type {*} */ (node.args).length).toBe(1);
+      expect(/** @type {*} */ (node.args)[0]).toBeInstanceOf(Literal);
       expect(/** @type {VarRef} */ (node.target).name).toBe('break k');
     });
 

@@ -60,7 +60,7 @@ const program = dataFormats.flanCode.read(
   fileSystem.openRead("initChild.flan"))
 const v = vats.make(program)
 stdout.printStr("made\n")
-const double = v.init({ stdout: stdout })
+const double = v.init({ :stdout })
 stdout.printStr("initialized\n")
 => [double(1), double(2)]
 --
@@ -139,7 +139,7 @@ fn main(grant) {
 nested.flan:
 const inner = dataFormats.flanCode.read(
   fileSystem.openRead("nestedChild.flan"))
-=> vats.make(inner).init({ vats: vats })
+=> vats.make(inner).init({ :vats })
 --
 
 $ flan --eval "$(cat nested.flan)"
@@ -157,7 +157,7 @@ forms.flan:
 const e = dataFormats.flanCode.parse("1 + 1", form: @expression)
 const p = dataFormats.flanCode.parse("json.write(stdout, \"hi\")",
   prelude: "import { json } from core:dataFormats")
-vats.make(p).init({ stdout: stdout })
+vats.make(p).init({ :stdout })
 => vats.make(e).init()
 --
 

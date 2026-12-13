@@ -47,23 +47,25 @@ $ fvi --no-read --write-format=compact '[(5)."op as"(Float), (5)."op as"(String)
 $ flan --debug-ast --eval 'x as Int'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.VarRef@1 {
-        name: @x,
-        span: {
-          length: 1,
-          start: 0
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 0
+          }
+        },
+        #core.flan.ast.VarRef@1 {
+          name: @Int,
+          span: {
+            length: 3,
+            start: 5
+          }
         }
-      },
-      #core.flan.ast.VarRef@1 {
-        name: @Int,
-        span: {
-          length: 3,
-          start: 5
-        }
-      }
-    ],
-    name: @"infix as",
+      ],
+      name: @"infix as"
+    },
     span: {
       length: 8,
       start: 0
