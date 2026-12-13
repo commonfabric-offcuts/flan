@@ -11,7 +11,7 @@ function:
   [below](#the-description)); and if they are not as described, an error
   (see [problems](#problems)).
 
-```
+```console
 $ flan --eval 'import { parse } from sys:options
 
 const description = {
@@ -77,7 +77,7 @@ other. This is the common rule among option parsers (`flan`'s, and GNU's
 utilities' and Go's `flag` package's, for instance): `--help` works
 whatever follows it, and a mistake before it is still reported.
 
-```
+```console
 $ flan --eval 'import { parse } from sys:options
 
 const description = {
@@ -149,7 +149,7 @@ described here, or arguments which are not an array of strings, are a
 [wrong argument](../flan/errors.md#argnotwellformed) to `parse()`, an error
 of the program rather than of its user:
 
-```
+```console
 $ flan --eval 'import { parse } from sys:options
 parse({ options: { all: { short: "all" } } }, [])'
 program:2:1-49: Argument 1 of `parse()` must be an options description: Option `all`'s `short` is not one character.
@@ -171,7 +171,7 @@ program:2:1-49: Argument 1 of `parse()` must be an options description: Option `
   where an option [stopped the parsing](#options-which-stop-the-parsing),
   the words after it.
 
-```
+```console
 $ flan --eval 'import { parse } from sys:options
 
 const description = {
@@ -228,7 +228,7 @@ only what the description says: a value's form (a number, say), and
 anything which depends on more than one option's value, are the program's
 to check after it.
 
-```
+```console
 $ flan --eval 'import { parse } from sys:options
 import { messageOf } from core:errors
 

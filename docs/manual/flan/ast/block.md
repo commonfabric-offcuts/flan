@@ -1,7 +1,7 @@
 Flan AST types: `Block`
 =======================
 
-```
+```json5
 #core.flan.ast.Block@1 {
   breaker? :: Symbol, vars? :: [...Any], funcs? :: [...Any],
   statements :: [...Any], result? :: Any

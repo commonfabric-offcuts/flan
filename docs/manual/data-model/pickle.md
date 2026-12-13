@@ -113,7 +113,7 @@ record itself, written right after the tag with its own brackets: `#Tag@1 [1,
 
 Examples:
 
-```
+```json5
 #MyType@123 { x: 876 }
 #Zoop@1(@boop)
 #Tag@5(123)
@@ -122,7 +122,7 @@ Examples:
 [#Zoop@1(@boop), #Zoop@1(@beep)]
 ```
 
-```
+```console
 $ fvi <<<'#"Odd Tag"(1)'
 stdin:1:2: Cannot use the pickle tag `"Odd Tag"` in FVAL1: it is not a valid type tag.
 
@@ -149,7 +149,7 @@ stdin:1:2: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type t
   around it: `#Bag@1 [`, then the elements one level in, then `]` on a line
   of its own; and `#Bag@1 []` when it is empty.
 
-```
+```console
 $ fvi <<<'#Donut@2 { filled: false, coated: true }'
 #Donut@2 {
   coated: true,
@@ -232,7 +232,7 @@ string is the pickle's tag; the payload may be any value. A tag of another
 type is the runtime error
 `` Pickle tag must be a value of type `symbol`; got `<type>`. ``
 
-```
+```console
 $ flan --eval 'intrinsics.pickle(@Tag@1, [1, 2])'
 #Tag@1 [
   1,
@@ -242,7 +242,7 @@ $ flan --eval 'intrinsics.pickle(@Tag@1, [1, 2])'
 
 Examples, which only a program can write:
 
-```
+```scala
 #"widget"(1)
 #core.DataFormat { name: @json }
 #"not an identifier" [1, 2, 3]
@@ -250,7 +250,7 @@ Examples, which only a program can write:
 #(it.tag)(it.payload)
 ```
 
-```
+```console
 $ flan --eval 'const x = [7, 8]; => #Pair@1 { first: x[0], size: x.size }'
 #Pair@1 {
   first: 7,
@@ -292,7 +292,7 @@ The payload.
 
 ### Examples
 
-```
+```console
 $ flan --eval '#Donut@2 { filled: false, coated: true }.tag'
 @Donut@2
 

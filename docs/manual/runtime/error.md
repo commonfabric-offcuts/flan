@@ -21,7 +21,7 @@ An error, in a program, is an object of the class `Error`, which
 * `cause`: the error this one wraps, if it was made with one, else
   [`void`](../flan/evaluation.md#producing-void).
 
-```
+```console
 $ flan --eval 'try { => [1][5] } catch (e) { => [e.problem, e.stack.length, e.cause ?? @none] }'
 [
   #core.problem.IndexOutOfRange@1 {

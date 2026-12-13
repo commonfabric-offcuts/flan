@@ -56,7 +56,7 @@ such part). Its message is the syntax error's, location and all, and it is
 reported uncaught by that message alone, as it always was, not at a place in
 the program; its stack's first frame is the call which raised it.
 
-```
+```console
 $ flan --eval 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem }'
 #core.problem.NotWellFormed@1 {
   column: 2,

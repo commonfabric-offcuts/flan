@@ -73,7 +73,7 @@ go. `--tty='{ color: @none, width: @none }'` gives no color and no layout
 too, and differs in that alone: with a record, an output which is a terminal
 is still treated as one.
 
-```
+```console
 $ fvi --tty=none --write-format=compact <<<'{ a: [1, "x", true] }'
 {a:[1,"x",true]}
 ```
@@ -103,7 +103,7 @@ Text which does not parse is located in it: <code><i>line</i>:<i>column</i>:
 `--tty` with no value or an empty one (``fvi: `--tty` needs a record.``),
 `--tty` given twice, and `--tty=@-` are usage errors too.
 
-```
+```console
 $ fvi --tty='{ color: @on }' <<<'1'
 fvi: --tty: Unknown tty color: `on`.
 Try `fvi --help`.
@@ -195,7 +195,7 @@ when `COLORTERM` is `truecolor` or `24bit`, `xterm256` when `TERM` contains
 variable, and nothing in the environment defines the colors themselves.
 Diagnostics on stderr are never colored.
 
-```
+```console
 $ fvi --tty='{ color: @ansi16 }' --write-format=compact \
   <<<'{ a: [1, "x", true] }' | cat -v
 {^[[1;31ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,^[[1;34mtrue^[[0m]}
@@ -309,7 +309,7 @@ same form. A program reaches them as `core:tty`'s `defaultPalettes`, beside
 the steps below as functions ([terminal palettes](../runtime/tty.md)).
 The `light` palette:
 
-```
+```json5
 {
   default:      {},
   key:          { bold: true, color: "red" },
@@ -331,7 +331,7 @@ The `light` palette:
 
 The `dark` palette:
 
-```
+```json5
 {
   default:      {},
   key:          { bold: true, color: { ansi16: "red", rgb: "#ee4444" } },
@@ -393,7 +393,7 @@ style record or `null`, or give a malformed color are a
 [usage error](#the---tty-option). The overrides are checked whether or not
 the results end up colored, and are not used when they are not.
 
-```
+```console
 $ fvi --write-format=compact <<<'{ a: "x" }' --tty="{ color: @ansi16, \
     paletteOverrides: { string: { color: \"red\" }, \
       key: { bold: null, color: null } } }" | cat -v
@@ -511,7 +511,7 @@ and a cut never splits a grapheme cluster: a two-column cluster which would
 straddle the cut moves whole to the next piece, so a piece may end one
 column short, which padding then fills.
 
-```
+```console
 $ fvi --write-format=compact --tty='{ width: 50 }' \
     <<<'"0123456789 0123456789 0123456789 0123456789 0123456789 01234567"'
 "0123456789 0123456789 0123456789 0123456789 0123\

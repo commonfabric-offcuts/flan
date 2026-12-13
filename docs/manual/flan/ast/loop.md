@@ -1,7 +1,7 @@
 Flan AST types: `Loop`
 ======================
 
-```
+```json5
 #core.flan.ast.Loop@1 { expr :: Any }
 ```
 

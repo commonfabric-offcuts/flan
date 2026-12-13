@@ -164,7 +164,7 @@ A function's result, a program's, and a top-level statement's are told only
 by their own `?`: whether `void` is accepted where the function is called,
 or by the context which runs the program, cannot be known from the text.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
 a
 1

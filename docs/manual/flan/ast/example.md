@@ -6,7 +6,7 @@ parses a program file (a `Program` whose body is a block without braces),
 parses to this AST (written in FVAL1, with the spans left out); its array is
 `intrinsics.array(n).concat(intrinsics.emptyArray(n)).append(n.f(1))`:
 
-```
+```json5
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     statements: [

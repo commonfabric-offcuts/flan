@@ -1,7 +1,7 @@
 Flan AST types: `Class`
 =======================
 
-```
+```json5
 #core.flan.ast.Class@1 {
   name? :: Symbol, doc? :: String, final? :: true, superclass :: Any,
   instanceVars? :: [...{

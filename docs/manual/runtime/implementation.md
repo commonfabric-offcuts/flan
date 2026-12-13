@@ -4,7 +4,7 @@ Runtime library: the implementation
 `core:implementation` holds what the implementation running a program says
 of itself, as values a program can read. Its bindings, as a record's shape:
 
-```
+```json5
 {
   build :: { name :: String, version :: String },
   limits :: {
@@ -55,7 +55,7 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     key's included: a rule of the data model, not of this implementation
     alone (see [`symbol`](../data-model/symbol.md#overview-and-semantics)).
 
-```
+```console
 $ flan --eval 'import { build, limits } from core:implementation; [build[@name], limits[@intBits], limits[@nestingDepth]]'
 [
   "flan-js",
@@ -74,7 +74,7 @@ until the engine's own bound ends the run. The figures in `fvj1` are
 guarantees too: past one, the implementation may still handle a value, except
 for depth, where `fvj1[@nestingDepth]` is the very limit `nestingDepth` names.
 
-```
+```console
 $ flan --eval 'implementation.limits[@fvj1]'
 {
   arrayLength: 16777216,

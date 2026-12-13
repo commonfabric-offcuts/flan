@@ -1,7 +1,7 @@
 Flan AST types: `IsVoid`
 ========================
 
-```
+```json5
 #core.flan.ast.IsVoid@1 { expr :: Any }
 ```
 

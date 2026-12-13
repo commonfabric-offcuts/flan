@@ -1,7 +1,7 @@
 Flan AST types: `Call`
 ======================
 
-```
+```json5
 #core.flan.ast.Call@1 {
   target :: Any, name :: Symbol, args :: [...Any], keywords? :: [...Any]
 }
