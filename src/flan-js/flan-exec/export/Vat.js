@@ -4,14 +4,16 @@ import { FreeVariables } from '@this/flan-ast';
 import { BuiltIns } from '@this/std-builtins';
 import { FabricBreaker } from '@this/std-core';
 
+import { Environment } from '#p/Environment';
+import { ErrorValues } from '#p/ErrorValues';
 import { FlanModules } from '#p/FlanModules';
+import { FlanRuntime } from '#p/FlanRuntime';
 import { VatSides } from '#p/VatSides';
-import { Environment } from '#x/Environment';
-import { FlanRuntime } from '#x/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /**
  * @typedef {import('#x/PreparedExpression').PreparedExpression}
@@ -21,7 +23,7 @@ import { ImportSources } from '#x/ImportSources';
  * @typedef {import('#x/PreparedTopLevelProgram').PreparedTopLevelProgram}
  *   PreparedTopLevelProgram
  */
-/** @typedef {import('#x/FlanRuntime').PrepareOptions} PrepareOptions */
+/** @typedef {import('#p/FlanRuntime').PrepareOptions} PrepareOptions */
 
 /**
  * A vat, per the manual's runtime chapter: the place where identity-bearing
@@ -315,6 +317,22 @@ export class Vat {
   //
   // Static members
   //
+
+  /**
+   * Gets the problem of an error a host met outside any program's
+   * evaluation (one of its own reading, say), as the `Error` a program
+   * would have been given for it has it: the system problem's pickle,
+   * `core.problem.<name>@1`, its payload a record of the problem's facts;
+   * for a syntax error, `NotWellFormed`, of the syntax error's facts. So a
+   * host can render it as it renders one which reached it as an `Error`.
+   *
+   * @param {*} error The error.
+   * @returns {?FabricPickle} The problem, or `null` if the error is neither
+   *   a syntax error nor a runtime error which is a catalogued problem.
+   */
+  static problemOf(error) {
+    return ErrorValues.problemOfElseNull(error);
+  }
 
   /**
    * Gets the names a vat's grant has (see {@link #grant}), for a host's

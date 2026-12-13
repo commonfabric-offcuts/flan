@@ -7,15 +7,15 @@ import {
 import {
   Block, FlanAst, FreeVariables, IgnoredResults, Literal, Throw, Try
 } from '@this/flan-ast';
-import {
-  FlanRuntime, ImportSources, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricError } from '@this/std-core';
 
+import { Environment } from '#p/Environment';
 import { ErrorValues } from '#p/ErrorValues';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -208,7 +208,7 @@ describe('evaluation', () => {
     const vat    = new Vat(ImportSources.CORE);
     const node   = FlanParser.parseExpression(
       'try { => nope } catch (e) { => e.problem }');
-    const result = /** @type {*} */ (FlanRuntime.prepareExpression(node)
+    const result = /** @type {*} */ (coreVat.prepareExpression(node)
       .evaluateElseNull(vat.globalEnvironment));
 
     expect(result.tag.string).toBe('core.problem.UnboundVariable@1');
@@ -336,7 +336,7 @@ describe('evaluation', () => {
     const runOut  = (text) => {
       const program = FlanParser.parseEvalProgram(text, 'program');
 
-      return FlanRuntime.prepareProgram(program).evaluateElseNull(
+      return coreVat.prepareProgram(program).evaluateElseNull(
         envOf(vat).with('stdout', /** @type {*} */ (
           vat.capabilityElseNull('stdout'))));
     };
@@ -421,7 +421,7 @@ describe('evaluation', () => {
     const program = FlanParser.parseEvalProgram(
       'try { throw #a@1(1) } catch (e) { => 1 }', 'program');
 
-    const result = /** @type {*} */ (FlanRuntime.prepareProgram(program)
+    const result = /** @type {*} */ (coreVat.prepareProgram(program)
       .evaluateElseNull(vat.globalEnvironment));
 
     expect(result.value).toBe(1n);
@@ -439,15 +439,15 @@ describe('evaluation', () => {
     const node    = Throw.of(Literal.of(problem.value),
       Literal.of(new FabricRecord([['nope', new FabricInt(1n)]])));
 
-    expect(() => FlanRuntime.prepareExpression(node)
+    expect(() => coreVat.prepareExpression(node)
       .evaluateElseNull(new Vat(ImportSources.CORE).globalEnvironment))
       .toThrow(/Cannot use keyword `nope` in a `throw`/);
   });
 });
 
-describe('FlanRuntime.problemOf()', () => {
+describe('Vat.problemOf()', () => {
   test('gives a runtime error\'s problem as a pickle', () => {
-    const problem = /** @type {*} */ (FlanRuntime.problemOf(
+    const problem = /** @type {*} */ (Vat.problemOf(
       FlanRuntimeError.cannotOpenFile('ENOENT')));
 
     expect(problem).toBeInstanceOf(FabricPickle);
@@ -464,7 +464,7 @@ describe('FlanRuntime.problemOf()', () => {
       error = e;
     }
 
-    const problem = /** @type {*} */ (FlanRuntime.problemOf(error));
+    const problem = /** @type {*} */ (Vat.problemOf(error));
 
     expect(error).toBeInstanceOf(FlanSyntaxError);
     expect(problem.tag.string).toBe('core.problem.NotWellFormed@1');
@@ -473,7 +473,7 @@ describe('FlanRuntime.problemOf()', () => {
   });
 
   test('gives `null` for an error which is no catalogued problem', () => {
-    expect(FlanRuntime.problemOf(new Error('x'))).toBeNull();
-    expect(FlanRuntime.problemOf(new FlanRuntimeError('x'))).toBeNull();
+    expect(Vat.problemOf(new Error('x'))).toBeNull();
+    expect(Vat.problemOf(new FlanRuntimeError('x'))).toBeNull();
   });
 });

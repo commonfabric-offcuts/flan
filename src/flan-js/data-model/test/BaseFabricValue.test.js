@@ -5,12 +5,15 @@ import {
   FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { Environment, FlanRuntime } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { FabricDataFormats } from '@this/std-builtins';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Parses the text of an expression, from a source named `test`, and prepares
@@ -18,13 +21,13 @@ import { withSpanText } from 'flan-tester/unit/spanText.js';
  * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression, as `withSpanText()` wraps it.
  */
 const prepare = (text) => withSpanText(text,
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
-const env = (value) => Environment.EMPTY.with('value', value);
+const env = (value) => coreVat.globalEnvironment.with('value', value);
 
 const int    = (n) => new FabricInt(BigInt(n));
 const str    = (s) => new FabricString(s);

@@ -5,12 +5,13 @@ import {
 import {
   Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
 } from '@this/flan-ast';
-import {
-  FlanRuntime, ImportSources, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -65,7 +66,7 @@ const makeSink = () => {
 const run = (text, stdout = undefined) => {
   const vat    = new Vat(
     StandardImports.of((stdout === undefined) ? {} : { stdout }));
-  const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
+  const result = coreVat.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(envOf(vat));
 
   return (result === null) ? null : /** @type {*} */ (result).value;
@@ -148,7 +149,7 @@ describe('Loop', () => {
       ]);
       const loop = Block.of([], Loop.of(body), null, 'k');
       const vat  = new Vat(StandardImports.of({ stdout: sink }));
-      const got  = FlanRuntime.prepareExpression(loop)
+      const got  = coreVat.prepareExpression(loop)
         .evaluateElseNull(envOf(vat));
 
       expect(printed).toEqual(['a']);
@@ -158,7 +159,7 @@ describe('Loop', () => {
     test('passes an error in its expression on out', () => {
       const node = Loop.of(FlanParser.parseExpression('[1][@x]'));
 
-      expect(() => FlanRuntime.prepareExpression(node)
+      expect(() => coreVat.prepareExpression(node)
         .evaluateElseNull(envOf(new Vat(ImportSources.CORE))))
         .toThrow(FlanRuntimeError);
     });

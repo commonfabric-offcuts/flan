@@ -3,8 +3,11 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { Class, FlanAst } from '@this/flan-ast';
-import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Evaluates a block's text, without its braces, in a new vat's standard
@@ -18,7 +21,7 @@ import { FlanParser } from '@this/flan-parse';
 const run = (text) => {
   const vat = new Vat(ImportSources.CORE);
 
-  return FlanRuntime.prepareExpression(FlanParser.parseBlock(text))
+  return coreVat.prepareExpression(FlanParser.parseBlock(text))
     .evaluateElseNull(
       vat.globalEnvironment.with('Object', FabricClass.OBJECT));
 };

@@ -7,8 +7,11 @@ import {
 import {
   Call, FlanAst, FreeVariables, Function, Literal, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Evaluates a block's text in a new vat's standard global environment, giving
@@ -20,7 +23,7 @@ import { FlanParser } from '@this/flan-parse';
 const run = (text) => {
   const vat = new Vat(ImportSources.CORE);
 
-  return FlanRuntime.prepareExpression(FlanParser.parseExpression(`{ ${text} }`))
+  return coreVat.prepareExpression(FlanParser.parseExpression(`{ ${text} }`))
     .evaluateElseNull(vat.globalEnvironment);
 };
 

@@ -6,10 +6,11 @@ import {
   Block, FlanAst, FreeVariables, Literal, VarDef, VarRef,
   VarSet
 } from '@this/flan-ast';
-import {
-  Environment, FlanRuntime, ImportSources, Variable, Vat
-} from '@this/flan-exec';
+import { ImportSources, Variable, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the JS value of a value with one (such as an `int`), as text.
@@ -29,7 +30,7 @@ const textOf = (value) => String(value.value);
  */
 const run = (text) => {
   const vat    = new Vat(ImportSources.CORE);
-  const result = FlanRuntime.prepareExpression(FlanParser.parseBlock(text))
+  const result = coreVat.prepareExpression(FlanParser.parseBlock(text))
     .evaluateElseNull(vat.globalEnvironment);
 
   return (result === null) ? null : textOf(result);
@@ -47,7 +48,7 @@ const runList = (text) => {
   /** @type {Array<string>} */
   const results = [];
 
-  FlanRuntime.prepareTopLevelProgram(FlanParser.parseTopLevelProgram(text))
+  coreVat.prepareTopLevelProgram(FlanParser.parseTopLevelProgram(text))
     .run(vat.globalEnvironment, (r) => { results.push(textOf(r)); });
 
   return results;
@@ -106,7 +107,7 @@ describe('Variable', () => {
 describe('Environment and variables', () => {
   test('`withVariable()` binds a name to a variable, seen by lookup', () => {
     const v   = new Variable(new FabricInt(1n), true);
-    const env = Environment.EMPTY.withVariable('x', v);
+    const env = coreVat.globalEnvironment.withVariable('x', v);
     const env2 = env.with('y', new FabricInt(9n));
 
     expect(env.has('x')).toBe(true);
@@ -123,7 +124,7 @@ describe('Environment and variables', () => {
   });
 
   test('`variableElseNull()` is `null` for a name bound otherwise', () => {
-    const env = Environment.EMPTY.with('a', new FabricInt(1n)).withVoid('b');
+    const env = coreVat.globalEnvironment.with('a', new FabricInt(1n)).withVoid('b');
 
     expect(env.variableElseNull('a')).toBeNull();
     expect(env.variableElseNull('b')).toBeNull();
@@ -132,7 +133,7 @@ describe('Environment and variables', () => {
 
   test('`withVariable()` rejects what is no variable', () => {
     // @ts-expect-error: a value for a variable, on purpose
-    expect(() => Environment.EMPTY.withVariable('x', new FabricInt(1n)))
+    expect(() => coreVat.globalEnvironment.withVariable('x', new FabricInt(1n)))
       .toThrow(FlanArgError);
   });
 });
@@ -289,7 +290,7 @@ describe('evaluation', () => {
     const env = vat.globalEnvironment.with('c', new FabricInt(0n));
 
     const e = errorOf(() =>
-      FlanRuntime.prepareExpression(Block.of([VarSet.of('c', one)]))
+      coreVat.prepareExpression(Block.of([VarSet.of('c', one)]))
         .evaluateElseNull(env),
     FlanRuntimeError);
 
@@ -303,7 +304,7 @@ describe('evaluation', () => {
       [VarDef.of('x', Literal.of(new FabricInt(1n)), null, false, true)]);
 
     const e = errorOf(() =>
-      FlanRuntime.prepareExpression(block)
+      coreVat.prepareExpression(block)
         .evaluateElseNull(vat.globalEnvironment),
     FlanRuntimeError);
 

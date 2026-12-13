@@ -1,10 +1,10 @@
 import { FabricBoolean, FabricIota, FabricString } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import { StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricTerminal } from '@this/std-core';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+/** @typedef {import('@this/flan-exec').Vat['globalEnvironment']} Environment */
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -145,7 +145,7 @@ describe('FabricTerminal', () => {
   });
 
   test('is `terminal` in a vat, given or not given a facility', () => {
-    const run = (vat, text) => FlanRuntime
+    const run = (vat, text) => vat
       .prepareExpression(FlanParser.parseExpression(text))
       .evaluateElseNull(envOf(vat));
     const { facility } = facilityOf(true, { r: 0xab, g: 0xcd, b: 0xef });

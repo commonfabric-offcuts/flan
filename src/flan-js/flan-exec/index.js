@@ -1,5 +1,3 @@
-export { Environment } from '#x/Environment';
-export { FlanRuntime } from '#x/FlanRuntime';
 export { ImportSources } from '#x/ImportSources';
 export { PreparedExpression } from '#x/PreparedExpression';
 export { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';

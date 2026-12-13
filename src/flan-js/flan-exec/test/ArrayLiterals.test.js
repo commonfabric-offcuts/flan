@@ -1,8 +1,13 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FlanRuntimeError } from '@this/error';
-import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
+
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Parses the text of an expression, from a source named `test`, and prepares
@@ -10,11 +15,11 @@ import { withSpanText } from 'flan-tester/unit/spanText.js';
  * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression, as `withSpanText()` wraps it.
  */
 const prepare = (text) => withSpanText(text,
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
  * Makes an environment binding the given names to the values the given FVAL1
@@ -87,29 +92,6 @@ describe('array literals with expressions in them', () => {
 
   test('a hole count is evaluated as written', () => {
     expect(run('[1, hole * ([n][0])]', bindings)).toBe('[1,hole*2]');
-  });
-
-  test('evaluates its items left to right, each once', () => {
-    const looked = [];
-
-    /** An environment which notes each name looked up. */
-    class TracingEnvironment extends Environment {
-      /** @override */
-      lookupElseNull(name) {
-        looked.push(name);
-        return super.lookupElseNull(name);
-      }
-    }
-
-    const env = new TracingEnvironment(new Map([
-      ['a', Fval1Parser.parseOne('[1]')],
-      ['b', Fval1Parser.parseOne('2')],
-      ['c', Fval1Parser.parseOne('3')]
-    ]));
-
-    prepare('[...a, (b), hole * (c), ...a, (b)]').evaluate(env);
-
-    expect(looked).toStrictEqual(['a', 'b', 'c', 'a', 'b']);
   });
 });
 

@@ -147,9 +147,10 @@ order, each depending only on those before it:
   `LanguageParser`). An expression's literals are read by the private
   `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag
   forms (any quoted tag, and an unquoted tag with a prefix and no version).
-* `flan-exec/` (`@this/flan-exec`): Flan's evaluation. `FlanRuntime`
-  prepares an AST for evaluation, translating it once into private internal
-  objects which carry the behavior: `prepareTopLevelProgram()` makes a
+* `flan-exec/` (`@this/flan-exec`): Flan's evaluation, whose only way in
+  is a vat. A `Vat` prepares an AST for evaluation in it (with the private
+  `FlanRuntime`), translating it once into private internal objects which
+  carry the behavior: `prepareTopLevelProgram()` makes a
   `PreparedTopLevelProgram` of a `Program` whose body is a top-level
   program's function, whose `run(env, onResult, item)` evaluates the
   statements in order and emits each expression's result to `onResult`;
@@ -157,8 +158,8 @@ order, each depending only on those before it:
   `prepareExpression()` (of an expression) make a
   `PreparedExpression`, whose `evaluate(env)` returns a value, and throws if
   the expression produces none, and whose `evaluateElseNull(env)` returns
-  `null` then, for a caller which accepts that. An `Environment` holds the
-  bindings. An `ImportSources` is an import resolution, what each source a
+  `null` then, for a caller which accepts that. An `Environment` (private)
+  holds the bindings. An `ImportSources` is an import resolution, what each source a
   program imports from resolves to (with the intrinsics, and the host's file
   opener), depending on no vat; `StandardImports.of()` makes the standard
   one from a host's facilities, which `fvi` and `flan` both use. A `Vat` is

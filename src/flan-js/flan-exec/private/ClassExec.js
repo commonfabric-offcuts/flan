@@ -12,7 +12,7 @@ import { Variable } from '#x/Variable';
 
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
 

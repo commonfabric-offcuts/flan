@@ -1,7 +1,7 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
   FabricDataFormats, FabricError, FabricForwarder, FabricOutputStream,
-  FabricRecord, FlanError, FlanParser, FlanRuntime, FlanRuntimeError,
+  FabricRecord, FlanError, FlanParser, FlanRuntimeError,
   PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
 
@@ -465,7 +465,7 @@ export class FviRunner {
    * @returns {string} The message line.
    */
   static #formatInputError(error, source) {
-    const problem = FlanRuntime.problemOf(error);
+    const problem = Vat.problemOf(error);
 
     return (problem === null)
       ? `${source}: ${error.message}`

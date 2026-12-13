@@ -3,15 +3,18 @@ import {
   FabricFunction, FabricInt, FabricIota, FabricRecord
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import {
-  Environment, FlanRuntime, ImportSources, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { BuiltIns } from '@this/std-builtins';
 import {
   FabricBreaker, FabricInputStream, FabricIntrinsics, FabricOutputStream
 } from '@this/std-core';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
+
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -42,11 +45,11 @@ const envOf = (vat) => {
  * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression, as `withSpanText()` wraps it.
  */
 const prepare = (text) => withSpanText(text,
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -222,9 +225,9 @@ describe('Vat', () => {
     const expression = FlanParser.parseExpression('[intrinsics.iota().sequence, intrinsics.iota().sequence]');
     const env        = envOf(vat);
 
-    expect(FlanRuntime.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[0, 1]')))
+    expect(coreVat.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[0, 1]')))
       .toBe(true);
-    expect(FlanRuntime.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[2, 3]')))
+    expect(coreVat.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[2, 3]')))
       .toBe(true);
   });
 
@@ -367,9 +370,9 @@ describe('an expression which produces `void`', () => {
   test('`evaluateElseNull()` yields `null`, and `evaluate()` throws', () => {
     const expression = FlanParser.parseExpression('stdout.printStr("a")');
 
-    expect(FlanRuntime.prepareExpression(expression).evaluateElseNull(env()))
+    expect(coreVat.prepareExpression(expression).evaluateElseNull(env()))
       .toBeNull();
-    expect(() => FlanRuntime.prepareExpression(expression).evaluate(env()))
+    expect(() => coreVat.prepareExpression(expression).evaluate(env()))
       .toThrow(
         'Cannot use an expression which produces `void` as a result.');
     expect(prepare('(stdout.printStr("a"))').evaluateElseNull(env()))

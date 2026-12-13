@@ -8,7 +8,7 @@ import { Variable } from '#x/Variable';
 
 /** @typedef {import('@this/data-model').FabricUserObject} FabricUserObject */
 
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 
