@@ -58,5 +58,5 @@ literal with an expression in it, `#Tag@1(e)` or `#(t) [e]`, is likewise the
 call of the intrinsics object's method `pickle`: a `Call` whose `target` is an
 `Intrinsics` node, whose `name` is `@pickle`, and whose `args` are the tag and
 the payload. An array or record literal with an expression in it is calls too,
-as [below](./from-text.md#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
+as in [arrays](./from-text.md#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
 `@"op []"` has as its `target` the `Call` of `@"get a"`.
