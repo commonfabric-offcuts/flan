@@ -265,8 +265,12 @@ has without writing them, after the universal prelude's) is imports of the
 program's, in its AST.
 `@this/cli-common`'s `CommandLinePrelude.IMPORTS` are the namespace
 imports `base`, `dataFormats`, `errors`, `implementation`, and `tty`, with
-no spans, which `fvi` and `flan` parse a command-line program with as its
-`prelude` (`FlanParser.parseTopLevelProgram()`, `parseEvalProgram()`). The
+no spans, which `flan` parses a command-line program with as its `prelude`
+(`FlanParser.parseEvalProgram()`). `fvi` parses its program as a program
+would, with `core:dataFormats`' `flanCode.parse(text, form: @topLevel,
+item: @it, path:, prelude:)`, its prelude the same imports as text
+(`CommandLinePrelude.TEXT`), as the Flan `fvi` is to; its texts and
+locations of syntax errors are the same either way. The
 parser declares the prelude's names at the program's top before anything
 the program writes, so "declared twice" applies to them as to any import's;
 it resolves <code><i>namespace</i>.<i>name</i></code> (a prelude namespace's or

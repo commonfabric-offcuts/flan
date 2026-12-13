@@ -2,7 +2,7 @@ import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
   FabricBoolean, FabricDataFormats, FabricError, FabricFileSystem,
   FabricForwarder, FabricOutputStream, FabricRecord, FabricString,
-  FabricSymbol, FlanError, FlanParser, FlanRuntime, FlanRuntimeError,
+  FabricSymbol, FlanError, FlanRuntime, FlanRuntimeError,
   PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
 
@@ -309,6 +309,12 @@ export class FviRunner {
    */
   static #PROGRAM_LABEL = 'program';
 
+  /** @type {string} The data format a program is parsed with. */
+  static #FLAN_CODE = 'flanCode';
+
+  /** @type {string} The form of program `fvi` runs. */
+  static #TOP_LEVEL_FORM = 'topLevel';
+
   /** @type {string} The name of the results stream's `iota`. */
   static #RESULTS_NAME = 'results';
 
@@ -387,19 +393,36 @@ export class FviRunner {
 
     results = new ResultsSink(io, options, outputBufferSize, stdin);
 
-    // A program given on the command line (not one loaded with
-    // `--load-from`) has the command-line prelude's imports, before its own.
-    const prelude = (options.loadFrom === null)
-      ? [...CommandLinePrelude.IMPORTS]
-      : [];
-    let   program;
+    // The program is parsed as `core:dataFormats`' `flanCode.parse()` parses
+    // a top-level program (as a Flan `fvi` will): with the item `it` (none
+    // with `--no-read`); with the path its errors and spans are located in
+    // (`program`, for one given on the command line, which has no path of
+    // its own, as an input's are in its source); and, for a program given on
+    // the command line (not one loaded with `--load-from`), with the
+    // command-line prelude, as text, whose imports come before its own.
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const keywords = [
+      ['form', new FabricSymbol(FviRunner.#TOP_LEVEL_FORM)],
+      ['path',
+        new FabricString(options.loadFrom ?? FviRunner.#PROGRAM_LABEL)]
+    ];
+
+    if (!options.noRead) {
+      keywords.push(['item', new FabricSymbol(RunEnvironment.ITEM_VARIABLE)]);
+    }
+
+    if (options.loadFrom === null) {
+      keywords.push(['prelude', new FabricString(CommandLinePrelude.TEXT)]);
+    }
+
+    let program;
 
     try {
-      // A program from the command line has no path, so its errors are
-      // located in `program`, as an input's are in its source.
-      program = FlanParser.parseTopLevelProgram(
-        options.expression, options.loadFrom ?? FviRunner.#PROGRAM_LABEL,
-        options.noRead ? null : RunEnvironment.ITEM_VARIABLE, prelude);
+      program = /** @type {*} */ (FlanRuntime.callMethod(
+        /** @type {BaseFabricValue} */ (
+          FabricDataFormats.forNameElseNull(FviRunner.#FLAN_CODE)),
+        'parse', [new FabricString(options.expression)],
+        new Map(keywords)));
     } catch (e) {
       if (e instanceof FlanError) {
         // A syntax error in the program has a location to cite, and so no
