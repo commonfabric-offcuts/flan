@@ -21,7 +21,8 @@
  * given text; `--shell-only` restricts it to the command lines outside the
  * shape `CommandLine` recognizes, the ones the in-process run (the unit test
  * `flan/test/conformance.test.js`) skips; `--jobs` sets how many commands run
- * at once (default 8).
+ * at once (default 8). As commands finish, it writes a progress line every
+ * ten case files done (see `RunProgress`).
  * `--library` names the library's entry point, used to decode `values`
  * sections and to read `| quote` outputs (default: the built JS tree beside
  * this tooling). `--flan` names the implementation's `flan` (a `.js` file
@@ -53,6 +54,7 @@ import { CaseFile } from './CaseFile.js';
 import { CaseUpdater } from './CaseUpdater.js';
 import { CommandLine } from './CommandLine.js';
 import { QuotedOutput } from './QuotedOutput.js';
+import { RunProgress } from './RunProgress.js';
 import { ShellHarness } from './ShellHarness.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 import { loadFiles } from './loadFiles.js';
@@ -327,9 +329,10 @@ async function main() {
   let   skippedFlan = 0;
 
   try {
-    const harness = await ShellHarness.make(runDir, command,
+    const harness  = await ShellHarness.make(runDir, command,
       (flan === null) ? null : ShellHarness.commandOfPath(flan));
-    const tasks   = [];
+    const tasks    = [];
+    const progress = new RunProgress(files.length);
 
     for (const [i, file] of files.entries()) {
       const workDir = join(runDir, `case-${i}`);
@@ -340,6 +343,8 @@ async function main() {
         await writeFile(join(workDir, section.name), section.bytes);
       }
 
+      let left = 0;
+
       for (const cmd of file.commands.filter(selects)) {
         if ((flan === null) && FLAN_COMMAND_REGEX.test(cmd.text)) {
           skippedFlan++;
@@ -347,6 +352,7 @@ async function main() {
         }
 
         total++;
+        left++;
         tasks.push(async () => {
           const result  = await harness.run(cmd.text, workDir);
 
@@ -354,8 +360,18 @@ async function main() {
           // to be replaced, and need not even be readable (a new case's is
           // typically empty).
           const problem = update ? null : problemOf(cmd, result, quoted);
+
+          left--;
+          if (left === 0) {
+            progress.fileDone();
+          }
+
           return { file, cmd, problem, result };
         });
+      }
+
+      if (left === 0) {
+        progress.fileDone();
       }
     }
 
