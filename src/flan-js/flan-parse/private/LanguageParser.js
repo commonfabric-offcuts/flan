@@ -119,6 +119,18 @@ export class LanguageParser extends LanguageValueParser {
   #isModule = false;
 
   /**
+   * Where the text names each binding which has no node, and so no span, of
+   * its own: a parameter, a class's variable or member class, and a catch
+   * name, each by its place's start (its function's, class's, or `try`'s
+   * position), its kind (`params`, `vars`, or `catchName`), and its name;
+   * so that an error about one (see {@link #bindingSpanOf}) is located at
+   * the binding itself.
+   *
+   * @type {Map<string, TextSpan>}
+   */
+  #bindingSpans = new Map();
+
+  /**
    * The names the program binds inside its imports' scope, around its
    * statements (the value a top-level program runs against, `it` for
    * `fvi`), which an import may not bind, since they would hide it; from
@@ -438,6 +450,28 @@ export class LanguageParser extends LanguageValueParser {
 
     return Block.of(body, result, span, breaker, vars, funcs,
       resultOpt && (result !== null));
+  }
+
+  /**
+   * Gets where the text names a binding which `UnusedBindings` found, if it
+   * is one with no span of its own (a parameter, a class's variable or
+   * member class, or a catch name): the finding's span is its place's, and
+   * its path ends at the binding.
+   *
+   * @param {{ name: string, path: ReadonlyArray<string|number>,
+   *   span: ?{ start?: number } }} found The finding.
+   * @returns {?TextSpan} The span, or `null` if there is none noted.
+   */
+  bindingSpanOf(found) {
+    const { name, path, span } = found;
+    const field = (path.at(-1) === 'catchName') ? 'catchName' : path.at(-2);
+    const kind  = ((field === 'instanceVars') || (field === 'staticVars'))
+      ? 'vars'
+      : field;
+
+    return ((span?.start === undefined) || (typeof kind !== 'string'))
+      ? null
+      : (this.#bindingSpans.get(`${span.start}|${kind}|${name}`) ?? null);
   }
 
   /**
@@ -1478,6 +1512,22 @@ export class LanguageParser extends LanguageValueParser {
     return (first.text === Class.FINAL_KEYWORD)
       || ((first.text === Class.KEYWORD)
         && !this._prot_peek().isPunctuation('.'));
+  }
+
+  /**
+   * Notes where the text names a binding which has no span of its own (see
+   * {@link #bindingSpans}).
+   *
+   * @param {number} placeStart Where its place (its function, class, or
+   *   `try`) starts.
+   * @param {'params'|'vars'|'catchName'} kind What kind of binding it is.
+   * @param {string} name Its name.
+   * @param {number} position Where the text names it.
+   */
+  #noteBindingSpan(placeStart, kind, name, position) {
+    // Located at the name's start, as an error at a node's start is.
+    this.#bindingSpans.set(`${placeStart}|${kind}|${name}`,
+      { start: position, length: 0 });
   }
 
   /**
@@ -2808,6 +2858,8 @@ export class LanguageParser extends LanguageValueParser {
      *   key?: string, doc?: string, unused?: boolean }>}
      */
     const params         = [];
+    /** @type {Map<string, number>} Where each parameter's name is. */
+    const paramPositions = new Map();
     const names          = new Set();
     const keys           = new Set();
     let   hadOpt         = false;
@@ -2865,6 +2917,7 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         names.add(restName);
+        paramPositions.set(restName, nameToken.position);
         params.push({ name: restName, kind: 'keywordRest', ...docOf });
         hadKeywordRest = true;
 
@@ -2898,6 +2951,7 @@ export class LanguageParser extends LanguageValueParser {
 
         keys.add(key);
         names.add(binding);
+        paramPositions.set(binding, namePosition);
         params.push({
           name: binding, kind: opt ? 'optKeyword' : 'keyword', key, ...docOf
         });
@@ -2940,6 +2994,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       names.add(paramName);
+      paramPositions.set(paramName, token.position);
 
       const after = this._prot_next();
       /** @type {'required'|'opt'|'rest'} */
@@ -3036,6 +3091,10 @@ export class LanguageParser extends LanguageValueParser {
 
     const node = FunctionNode.of(name, params, expr,
       this.#spanOf(keyword.position), null, resultOpt);
+
+    for (const [paramName, position] of paramPositions) {
+      this.#noteBindingSpan(keyword.position, 'params', paramName, position);
+    }
 
     this.#bareForms.set(node, keyword);
 
@@ -3187,6 +3246,8 @@ export class LanguageParser extends LanguageValueParser {
       const memberName = /** @type {string} */ (cls.name);
 
       vars.push({ name: memberName, memberClass: true, ...unusedOf() });
+      this.#noteBindingSpan(first.position, 'vars', memberName,
+        cls.span?.start ?? position);
       varFrom ??= position;
       varInit.push(VarSet.of(memberName, cls, this.#spanOf(position), false));
       varSpan = this.#spanOf(varFrom);
@@ -3200,6 +3261,8 @@ export class LanguageParser extends LanguageValueParser {
       const memberName = /** @type {string} */ (cls.name);
 
       staticVars.push({ name: memberName, memberClass: true, ...unusedOf() });
+      this.#noteBindingSpan(first.position, 'vars', memberName,
+        cls.span?.start ?? position);
       staticFrom ??= position;
       staticInit.push(VarSet.of(memberName, cls, this.#spanOf(position),
         false));
@@ -3263,6 +3326,9 @@ export class LanguageParser extends LanguageValueParser {
             ...unusedOf()
           };
 
+          this.#noteBindingSpan(first.position, 'vars', v.name,
+            token.position);
+
           if (v.expr === undefined) {
             vars.push(v);
           } else {
@@ -3286,6 +3352,9 @@ export class LanguageParser extends LanguageValueParser {
               ...this.#parseInstanceVarRest(memberDoc, true, nextWord),
               ...unusedOf()
             };
+
+            this.#noteBindingSpan(first.position, 'vars', v.name,
+              next.position);
 
             if (v.expr === undefined) {
               staticVars.push(v);
@@ -4559,6 +4628,8 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         catchName = this.#bindingNameOf(nameToken);
+        this.#noteBindingSpan(keyword.position, 'catchName', catchName,
+          nameToken.position);
         this._prot_expectPunctuation(')');
 
         if (inList) {
