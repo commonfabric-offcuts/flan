@@ -21,6 +21,11 @@ shape is known as written has it, and a call written
   and its body;
   the body's covers its statements alone. The source's path, if it has one,
   is in the `Program`'s span alone, and the nodes inside it inherit it.
+* The word [`unused`](../declarations.md#unused-bindings) is no node: it
+  is the `unused` of the definition it marks (a `VarDef`, a function
+  statement's `Function`, a class statement's `Class`, a class's variable's
+  record or helper function's `Function`, or a parameter's record), or the
+  `catchUnused` of the `Try` whose catch name it marks.
 * A [doc comment](../doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
   function statement's `Function`, the `Class`, a class's instance or static

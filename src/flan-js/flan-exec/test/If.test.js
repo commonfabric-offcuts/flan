@@ -268,7 +268,7 @@ describe('If', () => {
   describe('free variables', () => {
     test('are those of the test and both branches', () => {
       const node = FlanParser.parseExpression(
-        'if (a) { => b } else { const c = 1; => d }');
+        'if (a) { => b } else { unused const c = 1; => d }');
 
       expect(FreeVariables.of(node)).toEqual(['a', 'b', 'd']);
     });

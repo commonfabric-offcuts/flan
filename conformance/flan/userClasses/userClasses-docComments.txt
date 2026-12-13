@@ -9,7 +9,7 @@ documented.flan:
 ---
 A point.
 ---
-class P {
+unused class P {
   ---
   Across.
   ---
@@ -29,7 +29,7 @@ class P {
   ---
   Helps.
   ---
-  fn help() => x
+  unused fn help() => x
 }
 --
 

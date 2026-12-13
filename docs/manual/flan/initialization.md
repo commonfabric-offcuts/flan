@@ -44,18 +44,18 @@ When `C`'s construction returns, the object is [ready](#readiness), and
 $ flan --eval 'let log = []
 fn note(x) { log = log.append(x); return x }
 class A {
-  const a = note(@a)
+  unused const a = note(@a)
   constructor() { note(@aBody) }
 }
 class B extends A {
-  const b = note(@b)
+  unused const b = note(@b)
   constructor() {
     note(@bBody)
     super()
     note(@bAfter)
   }
 }
-const obj = new B()
+unused const obj = new B()
 => log'
 [
   @b,
@@ -212,7 +212,7 @@ class A {
   static const TAG = this.name
   static { log = [...log, [@A, TAG]] }
 }
-class B extends A {
+unused class B extends A {
   static { log = [...log, [@B, this.name]] }
 }
 => log'

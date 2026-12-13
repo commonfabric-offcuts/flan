@@ -1,7 +1,7 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
   Call, ClassChecks, FlanAst, FreeVariables, IgnoredResults, Import,
-  LoopBreaks, Program, UniversalPrelude, VarDef, VarRef
+  LoopBreaks, Program, UniversalPrelude, UnusedBindings, VarDef, VarRef
 } from '@this/flan-ast';
 
 import { LanguageParser } from '#p/LanguageParser';
@@ -536,6 +536,13 @@ export class FlanParser {
     if (classProblem !== null) {
       throw FlanSyntaxError.classRule(classProblem.message,
         locationOf(classProblem.span));
+    }
+
+    const unused = UnusedBindings.firstOf(/** @type {*} */ (root));
+
+    if (unused !== null) {
+      throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf(unused),
+        locationOf(unused.span));
     }
 
     return (path === null) ? root : FlanAst.withPath(root, path);

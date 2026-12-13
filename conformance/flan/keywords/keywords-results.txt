@@ -88,7 +88,7 @@ $ fvi --no-read --write-format=compact 'fn f(a) => a; f(1); f(1, k: ?void)'
 # (see the rejects).
 #
 
-$ fvi --no-read --write-format=compact 'fn g(k: v) => v; [1, 2].map(fn (i, x) => g(k: x * 10))'
+$ fvi --no-read --write-format=compact 'fn g(k: v) => v; [1, 2].map(fn (unused i, x) => g(k: x * 10))'
 [10,20]
 --
 
@@ -310,7 +310,7 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
 }
 --
 
-$ flan --debug-ast --eval 'fn f(a, k: b, :?c) => a'
+$ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
@@ -319,7 +319,7 @@ $ flan --debug-ast --eval 'fn f(a, k: b, :?c) => a'
           name: @a,
           span: {
             length: 1,
-            start: 22
+            start: 43
           }
         },
         name: @f,
@@ -331,30 +331,33 @@ $ flan --debug-ast --eval 'fn f(a, k: b, :?c) => a'
           {
             key: @k,
             kind: @keyword,
-            name: @b
+            name: @b,
+            unused: true
           },
           {
             key: @c,
             kind: @optKeyword,
-            name: @c
+            name: @c,
+            unused: true
           }
         ],
         span: {
-          length: 23,
-          start: 0
-        }
+          length: 37,
+          start: 7
+        },
+        unused: true
       }
     ],
     span: {
-      length: 23,
-      start: 0
+      length: 37,
+      start: 7
     },
     statements: []
   },
   span: {
-    length: 23,
+    length: 37,
     path: "program",
-    start: 0
+    start: 7
   }
 }
 --

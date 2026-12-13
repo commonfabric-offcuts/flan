@@ -130,7 +130,7 @@ parse({ options: { all: { long: "all", short: "a" } } }, ["-a", "x"])'
   }
 }
 
-$ flan --eval 'import { nope } from core:options; 1'
+$ flan --eval 'import { nope } from core:options; => nope'
 program:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
 ```
 
@@ -200,7 +200,7 @@ own of each. No user program imports from `sys:`: in a vat of any other
 kind, there is no such source.
 
 ```console
-$ flan --eval 'import { parse } from sys:options; 1'
+$ flan --eval 'import { parse } from sys:options; => parse'
 program:1:1-33: Cannot import from `sys:options`: no such source.
 ```
 
@@ -234,7 +234,7 @@ stdout.class.name' '[1, 2]'
 ]
 @OutputStream
 
-$ flan --eval 'import { stdout } from cap:; => 1'
+$ flan --eval 'import { stdout } from cap:; => stdout'
 program:1:1-27: Cannot import from `cap:`: no such source.
 ```
 
@@ -409,7 +409,8 @@ import { nope } from core:base'
 program:2:1: Cannot use `import` except at the top of a program, before its other statements.
 
 $ flan --eval 'import { nope } from core:base
-stdout.printStr("not printed\n")'
+stdout.printStr("not printed\n")
+=> nope'
 program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 
 $ flan --eval 'stdout.printStr("not printed\n")

@@ -48,7 +48,7 @@ $ flan --eval '#Donut@2 { filled: false, coated: true, id: 0x2a }'
 }
 
 $ flan --eval 'fn square(x) => x * x
-=> [1, 2, 3].map(fn (i, x) => square(x))'
+=> [1, 2, 3].map(fn (unused i, x) => square(x))'
 [
   1,
   4,

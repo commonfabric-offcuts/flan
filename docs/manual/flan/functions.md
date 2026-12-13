@@ -310,7 +310,7 @@ const start = 100
 [true,false]
 101
 
-$ flan --eval 'twice(2); fn twice(x) => x * 2'
+$ flan --eval 'twice(2); unused fn twice(x) => x * 2'
 program:1:1-5: Unbound variable: `twice`.
 
 $ flan --eval 'const f = 1; fn f() => 2'

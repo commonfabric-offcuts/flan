@@ -55,7 +55,7 @@ emitChild.flan:
 it
 #ident("emit result")(100)
 stdout.printStr("written directly\n")
-[1, 2].forEach(fn (i, x) { #ident("emit result")(x) })
+[1, 2].forEach(fn (unused i, x) { #ident("emit result")(x) })
 it * 2
 --
 
@@ -115,7 +115,7 @@ exit 1
 
 errorsChild.flan:
 it
-[1, 2, 3].forEach(fn (i, x) {
+[1, 2, 3].forEach(fn (unused i, x) {
   #ident("emit result")(x)
   if ((x == 2) && (it == 0)) {
     [1][@x]
@@ -186,7 +186,7 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topL
 
 state.flan:
 const v = vats.make(dataFormats.flanCode.parse(
-  "class P { const x = 3 }\nnew P()", form: @topLevel))
+  "class P { unused const x = 3 }\nnew P()", form: @topLevel))
 const f = v.init(
   { results: stdout, format: debugState, print: { layout: @compact } })
 f.run()

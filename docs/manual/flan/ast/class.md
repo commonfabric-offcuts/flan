@@ -6,14 +6,15 @@ Flan AST types: `Class`
   name? :: Symbol, doc? :: String, final? :: true, superclass :: Any,
   instanceVars? :: [...{
     name :: Symbol, opt? :: true, mutable? :: true, memberClass? :: true,
-    doc? :: String }],
+    unused? :: true, doc? :: String }],
   instanceConstructor :: Any, instanceMethods? :: [...Any],
   finalMethods? :: [...Symbol], instanceFuncs? :: [...Any],
   staticVars? :: [...{
     name :: Symbol, opt? :: true, mutable? :: true, memberClass? :: true,
-    doc? :: String }],
+    unused? :: true, doc? :: String }],
   staticConstructor :: Any, staticMethods? :: [...Any],
-  staticFinalMethods? :: [...Symbol], staticFuncs? :: [...Any]
+  staticFinalMethods? :: [...Symbol], staticFuncs? :: [...Any],
+  unused? :: true
 }
 ```
 
@@ -95,9 +96,10 @@ it, and for a class, the superclass's static method bound to the class.
   one declared `let`, which the class's methods and helper functions may
   assign; `memberClass`, for a [member class](../classes.md#member-classes)'s
   slot (neither `opt` nor `mutable`), which `instanceConstructor` assigns the
-  member class, a `Class`; and its `doc`, if any. Not present if there are
-  none. (A `let ?x` without an initializer has the initializer `void`, an
-  empty `Block`, as a local `let ?x` does.)
+  member class, a `Class`; `unused`, for one marked
+  [unused](../declarations.md#unused-bindings); and its `doc`, if any. Not
+  present if there are none. (A `let ?x` without an initializer has the
+  initializer `void`, an empty `Block`, as a local `let ?x` does.)
 * `instanceConstructor`: a `Function` with no `name`, the constructor, which
   assigns each of `instanceVars` (an instance variable's initializer is a
   `VarSet` of it there, as is the assignment a parameter named like it makes
@@ -131,6 +133,9 @@ it, and for a class, the superclass's static method bound to the class.
   Not present if there are none.
 * `staticFuncs`: `Function`s, each with a `name`, the static helper
   functions. Not present if there are none.
+* `unused`: `true` for a class statement marked
+  [unused](../declarations.md#unused-bindings), whose name nothing reads.
+  Only a `Class` with a `name` may have it.
 
 A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also

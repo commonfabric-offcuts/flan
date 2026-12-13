@@ -18,7 +18,8 @@ describe('of()', () => {
 
   test('leaves out a class\'s own names, class-side references included', () => {
     const program = FlanParser.parseTopLevelProgram(
-      'class P { static const k = 1; const x = class.k; public m() => [x, a] }',
+      'unused class P { static const k = 1; const x = class.k; '
+      + 'public m() => [x, a] }',
       'test');
 
     expect(FreeVariables.of(program)).toStrictEqual(['a']);
@@ -34,7 +35,7 @@ describe('of()', () => {
   test('gives a name a class\'s member uses as its own, which it binds not', () => {
     const node = FlanParser.parseExpression(
       '(class P { public m() => m; '
-      + 'constructor() { const z = #ident("(anonymous)") } })');
+      + 'constructor() { unused const z = #ident("(anonymous)") } })');
 
     expect(FreeVariables.of(node))
       .toStrictEqual(['Object', '(anonymous)', 'm']);
@@ -71,7 +72,7 @@ describe('occurrencesOf()', () => {
   });
 
   test('locates a name used before a later declaration at its first use', () => {
-    const program = FlanParser.parseTopLevelProgram('const a = 1; b; const b = 2; b', 'test');
+    const program = FlanParser.parseTopLevelProgram('const a = 1; b; const b = a; b', 'test');
     const [first] = FreeVariables.occurrencesOf(program);
 
     expect(first.name).toBe('b');

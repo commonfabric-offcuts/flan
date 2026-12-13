@@ -175,7 +175,7 @@ program:1:1-12: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
-$ fvi --no-read '#ident("n"); const n = 1'
+$ fvi --no-read '#ident("n"); unused const n = 1'
 --
 stderr:
 program:1:1-11: Unbound variable: `n`.

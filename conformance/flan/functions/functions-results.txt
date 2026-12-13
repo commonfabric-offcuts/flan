@@ -62,10 +62,10 @@ $ fvi --no-read --write-format=compact 'const fact = fn f(n) => (n <= 1) ? 1 : n
 610
 --
 
-$ fvi --no-read 'const g = fn f() => 1; f'
+$ fvi --no-read 'unused const g = fn f() => 1; f'
 --
 stderr:
-program:1:24: Unbound variable: `f`.
+program:1:31: Unbound variable: `f`.
 --
 exit 2
 
@@ -250,7 +250,7 @@ $ flan returnsVoid.flan
 # number, is not promised.)
 #
 
-$ flan --eval 'const f = fn () => 1; const g = fn () { const r = #ident("break return"); return 1 }; const a = intrinsics.iota().sequence; f(); f(); const b = intrinsics.iota().sequence; g(); g(); const c = intrinsics.iota().sequence; => [b - a, c - b]'
+$ flan --eval 'const f = fn () => 1; const g = fn () { unused const r = #ident("break return"); return 1 }; const a = intrinsics.iota().sequence; f(); f(); const b = intrinsics.iota().sequence; g(); g(); const c = intrinsics.iota().sequence; => [b - a, c - b]'
 [
   1,
   3

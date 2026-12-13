@@ -26,7 +26,7 @@ $ fvi --no-read --write-format=compact 'fn f(n) { const m = n + 1; return m }; f
 # call produces `void`. `return` with no value produces `void` too.
 #
 
-$ fvi --no-read --write-format=compact 'fn f(x) { if (x) { return 1 } else { const y = 2 } }; f(false) ?? @fell; fn g() { return }; g() ?? @none'
+$ fvi --no-read --write-format=compact 'fn f(x) { if (x) { return 1 } else { unused const y = 2 } }; f(false) ?? @fell; fn g() { return }; g() ?? @none'
 @fell
 @none
 --

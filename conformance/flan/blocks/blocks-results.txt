@@ -12,7 +12,7 @@ values.flan:
 { const n = [1, 2, 3].length; => [n, n] }
 { => 1 }.type
 { 1; 2 }
-{ const x = 1 }
+{ unused const x = 1 }
 --
 
 $ fvi --no-read --write-format=compact --load-from=values.flan
@@ -41,7 +41,7 @@ c
 scopes.flan:
 const a = 5
 { const a = 1; => a }
-{ const a = 1; => { const a = 2; => [a] } }
+{ unused const a = 1; => { const a = 2; => [a] } }
 a
 --
 

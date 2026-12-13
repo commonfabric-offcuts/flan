@@ -60,7 +60,7 @@ fn note(x) {
 }
 
 class A {
-  const a = note(@aInit)
+  unused const a = note(@aInit)
 
   constructor() {
     note(@aBody)
@@ -68,7 +68,7 @@ class A {
 }
 
 class B extends A {
-  const b = note(@bInit)
+  unused const b = note(@bInit)
 
   constructor(x) {
     note(@bBody)
@@ -78,10 +78,10 @@ class B extends A {
 }
 
 class C extends B {
-  const c = note(@cInit)
+  unused const c = note(@cInit)
 }
 
-const c = new C(1)
+unused const c = new C(1)
 log
 --
 
@@ -217,14 +217,14 @@ class B extends A {
 
 subState.flan:
 class A {
-  const x
+  unused const x
 
   constructor(x) {}
 }
 
 class B extends A {
-  const x
-  const y = 3
+  unused const x
+  unused const y = 3
 
   constructor(a, x) {
     super(a)
@@ -330,38 +330,38 @@ $ fvi --no-read --load-from=subState.flan --write-format=debug:compact
 # The superclass: a class, not `final`, of a class statement or `Object`.
 #
 
-$ flan --eval 'class B extends 5 {}'
+$ flan --eval 'unused class B extends 5 {}'
 --
 stderr:
-program:1:17: Cannot use `extends` with a value of type `int`: it is not a class.
+program:1:24: Cannot use `extends` with a value of type `int`: it is not a class.
 --
 exit 1
 
-$ flan --eval 'final class A {}; class B extends A {}'
+$ flan --eval 'final class A {}; unused class B extends A {}'
 --
 stderr:
-program:1:35: Cannot extend class `A`: it is final.
+program:1:42: Cannot extend class `A`: it is final.
 --
 exit 1
 
-$ flan --eval 'class B extends Int {}'
+$ flan --eval 'unused class B extends Int {}'
 --
 stderr:
-program:1:17-19: Cannot extend class `Int`: it is final.
+program:1:24-26: Cannot extend class `Int`: it is final.
 --
 exit 1
 
-$ flan --eval 'class A {}; class B extends A.class {}'
+$ flan --eval 'class A {}; unused class B extends A.class {}'
 --
 stderr:
-program:1:29-35: Cannot extend class `metaclass A`: it is final.
+program:1:36-42: Cannot extend class `metaclass A`: it is final.
 --
 exit 1
 
-$ flan --eval 'class B extends Error {}'
+$ flan --eval 'unused class B extends Error {}'
 --
 stderr:
-program:1:17-21: Cannot extend class `Error`: it is final.
+program:1:24-28: Cannot extend class `Error`: it is final.
 --
 exit 1
 
@@ -370,17 +370,17 @@ exit 1
 # alone.
 #
 
-$ flan --eval 'class B extends Value {}'
+$ flan --eval 'unused class B extends Value {}'
 --
 stderr:
-program:1:17-21: Cannot extend class `Value`: it is sealed.
+program:1:24-28: Cannot extend class `Value`: it is sealed.
 --
 exit 1
 
-$ flan --eval 'class B extends Any {}'
+$ flan --eval 'unused class B extends Any {}'
 --
 stderr:
-program:1:17-19: Cannot extend class `Any`: it is sealed.
+program:1:24-26: Cannot extend class `Any`: it is sealed.
 --
 exit 1
 
@@ -398,10 +398,10 @@ $ flan --eval 'class A { const x; constructor(x) { super() }; public m() => [sup
 ]
 --
 
-$ flan --eval 'fn f() => ?void; class B extends f() {}'
+$ flan --eval 'fn f() => ?void; unused class B extends f() {}'
 --
 stderr:
-program:1:34-36: Cannot use an expression which produces `void` as a class's superclass.
+program:1:41-43: Cannot use an expression which produces `void` as a class's superclass.
 --
 exit 1
 
@@ -410,10 +410,10 @@ exit 1
 # comes first.
 #
 
-$ flan --eval 'class A extends B {}; class B {}'
+$ flan --eval 'unused class A extends B {}; class B {}'
 --
 stderr:
-program:1:17: Cannot use `B` before its definition is evaluated.
+program:1:24: Cannot use `B` before its definition is evaluated.
 --
 exit 1
 
@@ -424,7 +424,7 @@ program:1:17: Cannot use `A` before its definition is evaluated.
 --
 exit 1
 
-$ flan --eval 'try { class A extends B {}; class B {} } catch (e) { => e.problem }'
+$ flan --eval 'try { unused class A extends B {}; class B {} } catch (e) { => e.problem }'
 #core.problem.DefinitionNotEvaluated@1 {
   name: @B
 }
@@ -448,10 +448,10 @@ program:1:47-56: Cannot call `super.zork`: class `A` has no such method.
 --
 exit 1
 
-$ flan --eval 'class A { const x; constructor(x) {} }; class B extends A { constructor() { super() } }; => new B()'
+$ flan --eval 'class A { unused const x; constructor(x) {} }; class B extends A { constructor() { super() } }; => new B()'
 --
 stderr:
-program:1:77-83: Function takes 1 argument; got 0.
+program:1:84-90: Function takes 1 argument; got 0.
 --
 exit 1
 
@@ -494,7 +494,7 @@ program:1:47: Cannot use `super` except as `super(...)` or `super.<name>`.
 --
 exit 1
 
-$ flan --eval 'class A {}; class B extends A { const z = super.foo }'
+$ flan --eval 'class A {}; unused class B extends A { unused const z = super.foo }'
 --
 
 $ flan --eval 'class A {}; class B extends A { public m() { super() } }'
@@ -521,10 +521,10 @@ $ flan --eval 'class A {}; class B extends A { const x; constructor(x) {}; publi
 7
 --
 
-$ flan --eval 'class A { const n; constructor(n) {} }; class B extends A { constructor() {} }; => new B()'
+$ flan --eval 'class A { unused const n; constructor(n) {} }; class B extends A { constructor() {} }; => new B()'
 --
 stderr:
-program:1:84-90: Function takes 1 argument; got 0.
+program:1:91-97: Function takes 1 argument; got 0.
 --
 exit 1
 
@@ -562,13 +562,13 @@ program:1:64: Cannot call `super(...)` here: a constructor calls it only in a st
 --
 exit 1
 
-$ flan --eval 'class A {}; class B extends A { constructor() { this.m(); super() }; public m() => 1 }'
+$ flan --eval 'class A {}; unused class B extends A { constructor() { this.m(); super() }; public m() => 1 }'
 --
 
-$ flan --eval 'class A {}; class B extends A { constructor() { h(); super() }; fn h() => 1 }'
+$ flan --eval 'class A {}; unused class B extends A { constructor() { h(); super() }; fn h() => 1 }'
 --
 
-$ flan --eval 'class A { public m() => 1 }; class B extends A { constructor() { super.m(); super() } }'
+$ flan --eval 'class A { public m() => 1 }; unused class B extends A { constructor() { super.m(); super() } }'
 --
 
 #
@@ -577,7 +577,7 @@ $ flan --eval 'class A { public m() => 1 }; class B extends A { constructor() { 
 # what this shows.
 #
 
-$ flan --eval 'class A {}; class B extends A { constructor() { const f = fn () => this; super() } }'
+$ flan --eval 'class A {}; unused class B extends A { constructor() { unused const f = fn () => this; super() } }'
 --
 
 $ flan --eval 'class A {}; class B extends A { public m() { super.x = 1 } }'
@@ -608,8 +608,8 @@ exit 1
 
 small.flan:
 class A {}
-class B extends A {
-  constructor(x) {
+unused class B extends A {
+  constructor(unused x) {
     super()
   }
 
@@ -672,20 +672,20 @@ $ flan --debug-ast small.flan
           expr: #core.flan.ast.Block@1 {
             span: {
               length: 17,
-              start: 48
+              start: 62
             },
             statements: [
               #core.flan.ast.SuperConstruct@1 {
                 args: #core.flan.ast.Literal@1 {
                   span: {
                     length: 2,
-                    start: 59
+                    start: 73
                   },
                   value: []
                 },
                 span: {
                   length: 7,
-                  start: 54
+                  start: 68
                 }
               }
             ]
@@ -693,13 +693,14 @@ $ flan --debug-ast small.flan
           params: [
             {
               kind: @required,
-              name: @x
+              name: @x,
+              unused: true
             }
           ],
           resultOpt: true,
           span: {
-            length: 32,
-            start: 33
+            length: 39,
+            start: 40
           }
         },
         instanceMethods: [
@@ -711,12 +712,12 @@ $ flan --debug-ast small.flan
               },
               span: {
                 length: 9,
-                start: 83
+                start: 97
               },
               target: #core.flan.ast.Super@1 {
                 span: {
                   length: 5,
-                  start: 83
+                  start: 97
                 }
               }
             },
@@ -724,14 +725,14 @@ $ flan --debug-ast small.flan
             params: [],
             span: {
               length: 23,
-              start: 69
+              start: 83
             }
           }
         ],
         name: @B,
         span: {
-          length: 83,
-          start: 11
+          length: 90,
+          start: 18
         },
         staticConstructor: #core.flan.ast.Function@1 {
           expr: #core.flan.ast.Block@1 {
@@ -744,13 +745,14 @@ $ flan --debug-ast small.flan
           name: @A,
           span: {
             length: 1,
-            start: 27
+            start: 34
           }
-        }
+        },
+        unused: true
       }
     ],
     span: {
-      length: 94,
+      length: 108,
       start: 0
     },
     statements: []
@@ -767,7 +769,7 @@ $ flan --debug-ast small.flan
     }
   ],
   span: {
-    length: 94,
+    length: 108,
     path: "small.flan",
     start: 0
   }

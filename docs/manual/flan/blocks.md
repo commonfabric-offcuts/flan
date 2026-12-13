@@ -346,7 +346,7 @@ stop early, name a `block` around the call and `break` it):
 
 ```console
 $ flan --eval 'let sum = 0
-[3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (i, v) { sum = sum + v })
+[3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (unused i, v) { sum = sum + v })
 => sum'
 31
 ```

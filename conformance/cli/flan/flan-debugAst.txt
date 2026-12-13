@@ -846,14 +846,14 @@ $ flan --debug-ast --eval 'c ? a : b'
 # statement.
 #
 
-$ flan --debug-ast --eval '(fn f(a, ?b, ...c) => a)'
+$ flan --debug-ast --eval '(fn f(a, unused ?b, unused ...c) => a)'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
     expr: #core.flan.ast.VarRef@1 {
       name: @a,
       span: {
         length: 1,
-        start: 22
+        start: 36
       }
     },
     name: @f,
@@ -864,20 +864,22 @@ $ flan --debug-ast --eval '(fn f(a, ?b, ...c) => a)'
       },
       {
         kind: @opt,
-        name: @b
+        name: @b,
+        unused: true
       },
       {
         kind: @rest,
-        name: @c
+        name: @c,
+        unused: true
       }
     ],
     span: {
-      length: 22,
+      length: 36,
       start: 1
     }
   },
   span: {
-    length: 22,
+    length: 36,
     path: "program",
     start: 1
   }
@@ -890,7 +892,7 @@ $ flan --debug-ast --eval '(fn f(a, ?b, ...c) => a)'
 # statement, since the text has no `=>`.
 #
 
-$ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
+$ flan --debug-ast --eval 'unused fn a() => b(); fn b() => 1; const c = 2; unused fn d() => c'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
@@ -902,13 +904,13 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
           },
           span: {
             length: 3,
-            start: 10
+            start: 17
           },
           target: #core.flan.ast.VarRef@1 {
             name: @b,
             span: {
               length: 1,
-              start: 10
+              start: 17
             }
           }
         },
@@ -916,14 +918,15 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
         params: [],
         span: {
           length: 13,
-          start: 0
-        }
+          start: 7
+        },
+        unused: true
       },
       #core.flan.ast.Function@1 {
         expr: #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 25
+            start: 32
           },
           value: 1
         },
@@ -931,13 +934,13 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
         params: [],
         span: {
           length: 11,
-          start: 15
+          start: 22
         }
       }
     ],
     span: {
-      length: 52,
-      start: 0
+      length: 59,
+      start: 7
     },
     statements: [
       #core.flan.ast.Block@1 {
@@ -947,20 +950,21 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
               name: @c,
               span: {
                 length: 1,
-                start: 51
+                start: 65
               }
             },
             name: @d,
             params: [],
             span: {
               length: 11,
-              start: 41
-            }
+              start: 55
+            },
+            unused: true
           }
         ],
         span: {
-          length: 24,
-          start: 28
+          length: 31,
+          start: 35
         },
         statements: [],
         vars: [
@@ -968,14 +972,14 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
             expr: #core.flan.ast.Literal@1 {
               span: {
                 length: 1,
-                start: 38
+                start: 45
               },
               value: 2
             },
             name: @c,
             span: {
               length: 11,
-              start: 28
+              start: 35
             }
           }
         ]
@@ -983,9 +987,9 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
     ]
   },
   span: {
-    length: 52,
+    length: 59,
     path: "program",
-    start: 0
+    start: 7
   }
 }
 --
@@ -1144,19 +1148,19 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
 # `VarSet`, with `opt` for `= ?`.
 #
 
-$ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
+$ flan --debug-ast --eval 'unused let ?x; x = ?1; unused let y = 2; y = 3'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     span: {
-      length: 32,
-      start: 0
+      length: 39,
+      start: 7
     },
     statements: [
       #core.flan.ast.VarSet@1 {
         expr: #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 13
+            start: 20
           },
           value: 1
         },
@@ -1164,27 +1168,27 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
         opt: true,
         span: {
           length: 6,
-          start: 8
+          start: 15
         }
       },
       #core.flan.ast.Block@1 {
         span: {
           length: 16,
-          start: 16
+          start: 30
         },
         statements: [
           #core.flan.ast.VarSet@1 {
             expr: #core.flan.ast.Literal@1 {
               span: {
                 length: 1,
-                start: 31
+                start: 45
               },
               value: 3
             },
             name: @y,
             span: {
               length: 5,
-              start: 27
+              start: 41
             }
           }
         ],
@@ -1193,7 +1197,7 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
             expr: #core.flan.ast.Literal@1 {
               span: {
                 length: 1,
-                start: 24
+                start: 38
               },
               value: 2
             },
@@ -1201,8 +1205,9 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
             name: @y,
             span: {
               length: 9,
-              start: 16
-            }
+              start: 30
+            },
+            unused: true
           }
         ]
       }
@@ -1212,7 +1217,7 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
         expr: #core.flan.ast.Block@1 {
           span: {
             length: 6,
-            start: 0
+            start: 7
           },
           statements: []
         },
@@ -1221,15 +1226,16 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
         opt: true,
         span: {
           length: 6,
-          start: 0
-        }
+          start: 7
+        },
+        unused: true
       }
     ]
   },
   span: {
-    length: 32,
+    length: 39,
     path: "program",
-    start: 0
+    start: 7
   }
 }
 --

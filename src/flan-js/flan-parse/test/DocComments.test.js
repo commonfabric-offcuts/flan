@@ -33,11 +33,11 @@ const NOT_EXPECTED = 'Unexpected doc comment; a doc comment documents a '
 describe('where a doc comment is kept', () => {
   const text = '---\nThe file.\n---\n\n'
     + '---\nOne.\n---\nconst one = 1\n'
-    + '---\nA variable.\n---\nlet ?v\n'
+    + '---\nA variable.\n---\nunused let ?v\n'
     + '---\nAdds.\n---\n'
     + 'fn add(\n  ---\n  First.\n  ---\n  a,\n  ---\n  Second.\n  ---\n'
-    + '  ?b,\n  ---\n  Key.\n  ---\n  k: kk,\n  ---\n  Rest.\n  ---\n'
-    + '  ...: rest) => a\n'
+    + '  unused ?b,\n  ---\n  Key.\n  ---\n  unused k: kk,\n'
+    + '  ---\n  Rest.\n  ---\n  unused ...: rest) => a\n'
     + '=> add(one)';
 
   test('with `docs: true`, as each node\'s `doc`', () => {
@@ -52,8 +52,9 @@ describe('where a doc comment is kept', () => {
   });
 
   test('without it, nowhere, and the AST is as with no doc comments', () => {
-    const plain = 'const one = 1\nlet ?v\n'
-      + 'fn add(a, ?b, k: kk, ...: rest) => a\n=> add(one)';
+    const plain = 'const one = 1\nunused let ?v\n'
+      + 'fn add(a, unused ?b, unused k: kk, unused ...: rest) => a\n'
+      + '=> add(one)';
     const prog  = FlanAst.withoutSpans(program(text));
 
     expect(prog.doc).toBeNull();

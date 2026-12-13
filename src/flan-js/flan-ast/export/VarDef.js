@@ -21,15 +21,18 @@ import { AstPayload } from '#p/AstPayload';
  * one with {@link VarDef.of}.
  *
  * A declaration may carry its doc comment's text, its `doc` (see the
- * manual's Flan page), which the parser keeps only when asked to.
+ * manual's Flan page), which the parser keeps only when asked to; and may be
+ * marked `unused`, which says that its name is bound and never used, on
+ * purpose (see `UnusedBindings`).
  *
  * As a value, it is the pickle
- * `core.flan.ast.VarDef@1 { name, expr, opt?, mutable?, doc? }` (see the
- * manual's page on Flan AST types), whose `name` is a `symbol`, whose `opt`
- * and `mutable`, each the `boolean` `true`, are there only for an
- * optional declaration and a mutable one, and whose `doc`, a `string`, is
- * there only if it has one; the getter {@link #name} gives the name as a
- * plain JS string, as {@link VarDef.of} takes it.
+ * `core.flan.ast.VarDef@1 { name, expr, opt?, mutable?, unused?, doc? }`
+ * (see the manual's page on Flan AST types), whose `name` is a `symbol`,
+ * whose `opt`, `mutable`, and `unused`, each the `boolean` `true`, are there
+ * only for an optional declaration, a mutable one, and one marked unused,
+ * and whose `doc`, a `string`, is there only if it has one; the getter
+ * {@link #name} gives the name as a plain JS string, as {@link VarDef.of}
+ * takes it.
  */
 export class VarDef extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -50,6 +53,9 @@ export class VarDef extends FabricPickle {
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
 
+  /** @type {boolean} Whether the declaration is marked unused. */
+  #unused;
+
   /**
    * Constructs an instance. Use {@link VarDef.of} rather than calling
    * this directly.
@@ -63,9 +69,11 @@ export class VarDef extends FabricPickle {
    *   (`false` by default, a `const`).
    * @param {?string} [doc] The doc comment's text, or `null` (the default)
    *   for none.
+   * @param {boolean} [unused] Whether the declaration is marked unused
+   *   (`false` by default).
    */
   constructor(name, expr, span = null, opt = false, mutable = false,
-      doc = null) {
+      doc = null, unused = false) {
     if (typeof name !== 'string') {
       throw FlanArgError.mustBe('name', 'string');
     } else if (!AstPayload.isExpression(expr)) {
@@ -76,6 +84,8 @@ export class VarDef extends FabricPickle {
       throw FlanArgError.mustBe('mutable', 'boolean');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('doc', 'string|null');
+    } else if (typeof unused !== 'boolean') {
+      throw FlanArgError.mustBe('unused', 'boolean');
     }
 
     const theSpan = AstPayload.spanOf(span);
@@ -94,6 +104,10 @@ export class VarDef extends FabricPickle {
       fields.push(['opt', FabricBoolean.TRUE]);
     }
 
+    if (unused) {
+      fields.push(['unused', FabricBoolean.TRUE]);
+    }
+
     super(VarDef.TAG, AstPayload.payload(fields, theSpan));
 
     this.#name    = name;
@@ -101,6 +115,7 @@ export class VarDef extends FabricPickle {
     this.#opt     = opt;
     this.#mutable = mutable;
     this.#doc     = doc;
+    this.#unused  = unused;
     this.#span    = theSpan;
   }
 
@@ -149,6 +164,14 @@ export class VarDef extends FabricPickle {
     return this.#span;
   }
 
+  /**
+   * @returns {boolean} Whether the declaration is marked unused: its name
+   * bound and, on purpose, never used.
+   */
+  get unused() {
+    return this.#unused;
+  }
+
   //
   // Static members
   //
@@ -163,6 +186,12 @@ export class VarDef extends FabricPickle {
   static TAG = AstPayload.tag('VarDef');
 
   /**
+   * @type {string} The word which marks a definition (or a parameter, or a
+   * catch name) as unused on purpose.
+   */
+  static UNUSED_KEYWORD = 'unused';
+
+  /**
    * Makes a pickle.
    *
    * @param {string} name The name.
@@ -174,11 +203,13 @@ export class VarDef extends FabricPickle {
    *   (`false` by default, a `const`).
    * @param {?string} [doc] The doc comment's text, or `null` (the default)
    *   for none.
+   * @param {boolean} [unused] Whether the declaration is marked unused
+   *   (`false` by default).
    * @returns {VarDef} The instance.
    */
   static of(name, expr, span = null, opt = false, mutable = false,
-      doc = null) {
-    return new VarDef(name, expr, span, opt, mutable, doc);
+      doc = null, unused = false) {
+    return new VarDef(name, expr, span, opt, mutable, doc, unused);
   }
 
   static {

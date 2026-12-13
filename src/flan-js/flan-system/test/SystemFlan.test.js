@@ -205,7 +205,7 @@ describe('SystemFlan._testing_runProgramText()', () => {
     const importing = [
       'import { isTerminal } from sys:ttyPolicy',
       'import { parse } from core:options',
-      'fn main(grant) {',
+      'fn main(unused grant) {',
       '  class Face {',
       '    public run() => { terminal: isTerminal({}, { isTerminal: true }),',
       '      first: parse({ options: {} }, ["a"])[@args][0] }',
@@ -226,7 +226,7 @@ describe('SystemFlan._testing_runProgramText()', () => {
 
   test('rejects a program which names what it is not granted', () => {
     expect(() => SystemFlan._testing_runProgramText('bad',
-      'fn main(grant) => stdout\n', {}))
+      'fn main(unused grant) => stdout\n', {}))
       .toThrow('System Flan program `bad`: Unbound variable: `stdout`.');
   });
 

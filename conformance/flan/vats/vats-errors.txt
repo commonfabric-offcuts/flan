@@ -90,7 +90,7 @@ const v = vats.make(dataFormats.flanCode.parse(text, path: "grower"))
 const go = v.init()
 const e = try { => go(4294967295) } catch (e) { => e }
 => [errors.messageOf(e.cause), e.cause.stack.map(
-  fn (i, f) => [errors.locationOf(f[@span], text), f[@name]])]
+  fn (unused i, f) => [errors.locationOf(f[@span], text), f[@name]])]
 --
 
 $ flan --eval "$(cat ended-stack.flan)"
@@ -164,10 +164,10 @@ program:1:1-55: Unbound variable: `x`.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { nope } from core:base\n=> 1"))'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { nope } from core:base\n=> nope"))'
 --
 stderr:
-program:1:1-77: Cannot import `nope` from `core:base`: it has no `nope`.
+program:1:1-80: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 1
 
@@ -184,12 +184,12 @@ exit 1
 
 made.flan:
 const texts = [
-  "fn main() => 1\nfn f() => zork",
-  "import { nope } from core:base\nfn main() => 1",
+  "fn main() => 1\nunused fn f() => zork",
+  "import { nope } from core:base\nfn main() => nope",
   "import ns from core:base\nfn main() => ns.zip",
-  "import { x } from nope:x\nfn main() => 1"
+  "import { x } from nope:x\nfn main() => x"
 ]
-=> texts.map(fn (i, text) => try {
+=> texts.map(fn (unused i, text) => try {
   vats.make(dataFormats.flanCode.parse(text, path: "made"))
 } catch (e) {
   => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)]
@@ -200,7 +200,7 @@ $ flan --eval "$(cat made.flan)"
 [
   [
     "Unbound variable: `zork`.",
-    "made:2:11-14"
+    "made:2:18-21"
   ],
   [
     "Cannot import `nope` from `core:base`: it has no `nope`.",
@@ -217,7 +217,7 @@ $ flan --eval "$(cat made.flan)"
 ]
 --
 
-$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("import { nope } from core:base\n=> 1")) } catch (e) { => e.problem }'
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("import { nope } from core:base\n=> nope")) } catch (e) { => e.problem }'
 #core.problem.ImportNoName@1 {
   name: @nope,
   source: "core:base",

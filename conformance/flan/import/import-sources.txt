@@ -130,7 +130,7 @@ $ flan --eval 'import { dataFormats: d } from core:; import { json } from core:d
 true
 --
 
-$ flan --eval 'import { core } from core:; => 1'
+$ flan --eval 'import { core } from core:; => core'
 --
 stderr:
 program:1:1-26: Cannot import `core` from `core:`: it has no `core`.
@@ -142,7 +142,7 @@ exit 1
 # and the run's inputs) is no source, and a program uses a granted name free.
 #
 
-$ flan --eval 'import { stdout } from cap:; => 1'
+$ flan --eval 'import { stdout } from cap:; => stdout'
 --
 stderr:
 program:1:1-27: Cannot import from `cap:`: no such source.
@@ -176,7 +176,7 @@ $ flan --eval 'import { json: j } from core:dataFormats; j.write(stdout, ["a", t
 ]
 --
 
-$ flan --eval 'import { json: j, nope: n } from core:dataFormats; => 1'
+$ flan --eval 'import { json: j, nope: n } from core:dataFormats; => [j, n]'
 --
 stderr:
 program:1:1-49: Cannot import `nope` from `core:dataFormats`: it has no `nope`.
@@ -256,42 +256,42 @@ $ fvi 'import { fval1 } from core:dataFormats; fval1.write(stdout, it, layout: @
 # is read), located at the import.
 #
 
-$ flan --eval 'import { nope } from core:base; stdout.printStr("never\n")'
+$ flan --eval 'import { nope } from core:base; stdout.printStr("never\n"); => nope'
 --
 stderr:
 program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 1
 
-$ flan --eval 'import { x } from core:nope; => 1'
+$ flan --eval 'import { x } from core:nope; => x'
 --
 stderr:
 program:1:1-27: Cannot import from `core:nope`: no such source.
 --
 exit 1
 
-$ flan --eval 'import { x } from web:; => 1'
+$ flan --eval 'import { x } from web:; => x'
 --
 stderr:
 program:1:1-22: Cannot import from `web:`: no such source.
 --
 exit 1
 
-$ flan --eval 'import { x } from cap:stuff; => 1'
+$ flan --eval 'import { x } from cap:stuff; => x'
 --
 stderr:
 program:1:1-27: Cannot import from `cap:stuff`: no such source.
 --
 exit 1
 
-$ fvi --no-read 'import { nope } from core:base; 1'
+$ fvi --no-read 'import { nope } from core:base; nope'
 --
 stderr:
 program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 2
 
-$ fvi 'import { nope } from core:base; it' < pair.fval
+$ fvi 'import { nope } from core:base; [nope, it]' < pair.fval
 --
 stderr:
 program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
@@ -328,14 +328,14 @@ $ flan --eval 'import { options } from core:; import { parse } from core:options
 true
 --
 
-$ flan --eval 'import { nope } from core:options; => 1'
+$ flan --eval 'import { nope } from core:options; => nope'
 --
 stderr:
 program:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
 --
 exit 1
 
-$ flan --eval 'import { decide } from core:ttyPolicy; => 1'
+$ flan --eval 'import { decide } from core:ttyPolicy; => decide'
 --
 stderr:
 program:1:1-37: Cannot import from `core:ttyPolicy`: no such source.
@@ -347,28 +347,28 @@ exit 1
 # Flan imports: a user program imports nothing from it.
 #
 
-$ flan --eval 'import { parse } from sys:options; => 1'
+$ flan --eval 'import { parse } from sys:options; => parse'
 --
 stderr:
 program:1:1-33: Cannot import from `sys:options`: no such source.
 --
 exit 1
 
-$ flan --eval 'import { x } from sys:; => 1'
+$ flan --eval 'import { x } from sys:; => x'
 --
 stderr:
 program:1:1-22: Cannot import from `sys:`: no such source.
 --
 exit 1
 
-$ flan --eval 'import { x } from sys:nope; => 1'
+$ flan --eval 'import { x } from sys:nope; => x'
 --
 stderr:
 program:1:1-26: Cannot import from `sys:nope`: no such source.
 --
 exit 1
 
-$ flan --eval 'import { decide } from sys:ttyPolicy; => 1'
+$ flan --eval 'import { decide } from sys:ttyPolicy; => decide'
 --
 stderr:
 program:1:1-36: Cannot import from `sys:ttyPolicy`: no such source.

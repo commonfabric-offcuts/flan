@@ -145,7 +145,7 @@ describe('the AST', () => {
     // `let ?y` after the statement `x = 2` begins a nested block, the
     // outer block's last statement, since the text states no result.
     const block = /** @type {*} */ (
-      FlanParser.parseBlock('let x = 1; x = 2; let ?y; y = ?3'));
+      FlanParser.parseBlock('unused let x = 1; x = 2; unused let ?y; y = ?3'));
     const [letX]       = block.vars;
     const [setX, nest] = block.statements;
     const [letY]       = nest.vars;
@@ -218,7 +218,7 @@ describe('the AST', () => {
   });
 
   test('`FlanAst.withoutSpans()` keeps `mutable` and `VarSet`', () => {
-    const block = FlanParser.parseBlock('let ?x = 1; x = ?2');
+    const block = FlanParser.parseBlock('unused let ?x = 1; x = ?2');
     const bare  = /** @type {*} */ (FlanAst.withoutSpans(block));
 
     expect(bare.vars[0].mutable).toBe(true);
@@ -230,7 +230,7 @@ describe('the AST', () => {
     const set = VarSet.of('x', VarRef.of('y'));
 
     expect(FreeVariables.of(set)).toStrictEqual(['y', 'x']);
-    expect(FreeVariables.of(FlanParser.parseBlock('let x = 1; x = 2')))
+    expect(FreeVariables.of(FlanParser.parseBlock('unused let x = 1; x = 2')))
       .toStrictEqual([]);
   });
 });
@@ -240,7 +240,7 @@ describe('evaluation', () => {
     text                                                                                      | expected
     ${'let x = 1; x = x + 1; => x'}                                                           | ${'2'}
     ${'let x = 1; { x = 10 }; => x'}                                                          | ${'10'}
-    ${'let x = 1; { let x = 2; x = 3 }; => x'}                                                | ${'1'}
+    ${'let x = 1; { unused let x = 2; x = 3 }; => x'}                                         | ${'1'}
     ${'let s = 0; let i = 0; while (i < 10000) { s = s + i; i = i + 1 }; => s'}               | ${'49995000'}
     ${'let x = 0; const get = fn () => x; x = 5; => get()'}                                   | ${'5'}
     ${'let n = 0; const inc = fn () { n = n + 1 }; inc(); inc(); => n'}                       | ${'2'}
@@ -273,13 +273,13 @@ describe('evaluation', () => {
   });
 
   test.each`
-    text                         | message
-    ${'let x = 1; x = void'}     | ${'@15+4: Cannot use an expression which produces `void` as the value of an assignment.'}
-    ${'let ?x = 1; x = void'}    | ${'@16+4: Cannot use an expression which produces `void` as the value of an assignment.'}
-    ${'let x = void'}            | ${'@8+4: Cannot use an expression which produces `void` as the value of a `let`.'}
-    ${'let ?x; [x]'}             | ${'@9+1: Cannot use an expression which produces `void` as a method argument.'}
-    ${'let ?x; x += 1'}          | ${'@8+1: Cannot use an expression which produces `void` as a method argument.'}
-    ${'let x = 1; x -= void'}    | ${'@16+4: Cannot use an expression which produces `void` as a method argument.'}
+    text                            | message
+    ${'unused let x = 1; x = void'}  | ${'@22+4: Cannot use an expression which produces `void` as the value of an assignment.'}
+    ${'unused let ?x = 1; x = void'} | ${'@23+4: Cannot use an expression which produces `void` as the value of an assignment.'}
+    ${'unused let x = void'}         | ${'@15+4: Cannot use an expression which produces `void` as the value of a `let`.'}
+    ${'let ?x; [x]'}                 | ${'@9+1: Cannot use an expression which produces `void` as a method argument.'}
+    ${'let ?x; x += 1'}              | ${'@8+1: Cannot use an expression which produces `void` as a method argument.'}
+    ${'let x = 1; x -= void'}        | ${'@16+4: Cannot use an expression which produces `void` as a method argument.'}
   `('fails for $text', ({ text, message }) => {
     const e = errorOf(() => run(text), FlanRuntimeError);
 

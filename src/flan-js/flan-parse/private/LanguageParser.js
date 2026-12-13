@@ -355,14 +355,29 @@ export class LanguageParser extends LanguageValueParser {
 
     if (LanguageParser.#isExportWord(first)) {
       throw FlanSyntaxError.exportNotInModule(first.location);
-    } else if (LanguageParser.#isDeclarationWord(first)) {
-      return this.#parseDeclaration(first, null, this.#docTextOf(docToken));
-    } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
-      throw FlanSyntaxError.resultOutsideBlock(first.location);
     }
 
-    return this.#documented(
-      this.#parseExpressionStatement(first, null, docToken), docToken);
+    const marked = LanguageParser.#isUnusedWord(first) ? first : null;
+
+    if (marked !== null) {
+      first = this._prot_next();
+    }
+
+    let statement;
+
+    if (LanguageParser.#isDeclarationWord(first)) {
+      statement =
+        this.#parseDeclaration(first, null, this.#docTextOf(docToken));
+    } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+      throw FlanSyntaxError.resultOutsideBlock(first.location);
+    } else {
+      statement = this.#documented(
+        this.#parseExpressionStatement(first, null, docToken), docToken);
+    }
+
+    return (marked === null)
+      ? statement
+      : this.#markedUnused(statement, marked);
   }
 
   /**
@@ -754,8 +769,16 @@ export class LanguageParser extends LanguageValueParser {
           first = this._prot_next();
         }
 
+        const marked = LanguageParser.#isUnusedWord(first) ? first : null;
+
+        if (marked !== null) {
+          first = this._prot_next();
+        }
+
         if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
-          if (atTop && this.#isModule) {
+          if (marked !== null) {
+            throw FlanSyntaxError.unusedNotDefinition(marked.location);
+          } else if (atTop && this.#isModule) {
             throw FlanSyntaxError.moduleResult(first.location);
           }
 
@@ -791,6 +814,11 @@ export class LanguageParser extends LanguageValueParser {
           statements.push(this.#documented(
             this.#parseExpressionStatement(first, closer, docToken),
             docToken));
+        }
+
+        if (marked !== null) {
+          statements.push(this.#markedUnused(
+            /** @type {FlanStatement} */ (statements.pop()), marked));
         }
 
         if (exported !== null) {
@@ -1450,6 +1478,30 @@ export class LanguageParser extends LanguageValueParser {
     return (first.text === Class.FINAL_KEYWORD)
       || ((first.text === Class.KEYWORD)
         && !this._prot_peek().isPunctuation('.'));
+  }
+
+  /**
+   * Marks a statement written with `unused` before it as unused: a
+   * declaration, a function statement, or a class statement, made anew
+   * with its `unused` (see `UnusedBindings`).
+   *
+   * @param {FlanStatement} statement The statement.
+   * @param {Token} marked The word `unused`.
+   * @returns {FlanStatement} The statement, marked.
+   * @throws {FlanSyntaxError} Thrown if the statement is no definition.
+   */
+  #markedUnused(statement, marked) {
+    if (statement.kind === 'varDef') {
+      return FlanAst.withUnused(/** @type {VarDef} */ (statement));
+    } else if (!this.isFunctionStatement(statement)) {
+      throw FlanSyntaxError.unusedNotDefinition(marked.location);
+    }
+
+    const result = FlanAst.withUnused(/** @type {*} */ (statement));
+
+    this.#functionStatements.add(result);
+
+    return result;
   }
 
   /**
@@ -2753,7 +2805,7 @@ export class LanguageParser extends LanguageValueParser {
     /**
      * @type {Array<{ name: string,
      *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
-     *   key?: string, doc?: string }>}
+     *   key?: string, doc?: string, unused?: boolean }>}
      */
     const params         = [];
     const names          = new Set();
@@ -2765,8 +2817,9 @@ export class LanguageParser extends LanguageValueParser {
     for (;;) {
       let token = this._prot_next();
 
-      // A parameter's doc comment, which it carries if the text is kept.
-      /** @type {{ doc?: string }} */
+      // A parameter's doc comment, which it carries if the text is kept, and
+      // its mark of being unused, if it has one.
+      /** @type {{ doc?: string, unused?: boolean }} */
       let docOf = {};
 
       if (token.kind === 'docComment') {
@@ -2791,6 +2844,12 @@ export class LanguageParser extends LanguageValueParser {
       } else if (hadKeywordRest) {
         // The keyword rest parameter is the last one.
         throw this._prot_mismatch(token, '`)`');
+      }
+
+      // A parameter marked unused, `unused <param>`, of any form.
+      if (LanguageParser.#isUnusedWord(token)) {
+        docOf = { ...docOf, unused: true };
+        token = this._prot_next();
       }
 
       if (token.isPunctuation('...') && this._prot_peek().isPunctuation(':')) {
@@ -3119,11 +3178,15 @@ export class LanguageParser extends LanguageValueParser {
     // A member class (not a static one) is a slot of each object, which the
     // constructor assigns the class, made in the text's order among the
     // instance variables' initializers.
+    // Whether the member being parsed is marked unused (`unused <member>`),
+    // which its variable, or its member class's slot, carries.
+    let memberUnused = false;
+    const unusedOf   = () => (memberUnused ? { unused: true } : {});
     const addMemberClass = (/** @type {Class} */ cls,
         /** @type {number} */ position) => {
       const memberName = /** @type {string} */ (cls.name);
 
-      vars.push({ name: memberName, memberClass: true });
+      vars.push({ name: memberName, memberClass: true, ...unusedOf() });
       varFrom ??= position;
       varInit.push(VarSet.of(memberName, cls, this.#spanOf(position), false));
       varSpan = this.#spanOf(varFrom);
@@ -3136,7 +3199,7 @@ export class LanguageParser extends LanguageValueParser {
         /** @type {number} */ position) => {
       const memberName = /** @type {string} */ (cls.name);
 
-      staticVars.push({ name: memberName, memberClass: true });
+      staticVars.push({ name: memberName, memberClass: true, ...unusedOf() });
       staticFrom ??= position;
       staticInit.push(VarSet.of(memberName, cls, this.#spanOf(position),
         false));
@@ -3174,10 +3237,31 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         const memberDoc = this.#docTextOf(docToken);
-        const word      = (token.kind === 'word') ? token.text : null;
+        const marked    = LanguageParser.#isUnusedWord(token) ? token : null;
+
+        memberUnused = (marked !== null);
+
+        if (memberUnused) {
+          token = this._prot_next();
+        }
+
+        const word = (token.kind === 'word') ? token.text : null;
+        // A helper function, marked unused if it is so written.
+        const helper = (/** @type {FlanFunction} */ f) =>
+          (memberUnused ? FlanAst.withUnused(f) : f);
+        // No member but a variable, a helper function, or a member class
+        // may be marked unused.
+        const unmarked = () => {
+          if (marked !== null) {
+            throw FlanSyntaxError.unusedNotDefinition(marked.location);
+          }
+        };
 
         if ((word === VarDef.KEYWORD) || (word === VarDef.LET_KEYWORD)) {
-          const v = this.#parseInstanceVarRest(memberDoc, false, word);
+          const v = {
+            ...this.#parseInstanceVarRest(memberDoc, false, word),
+            ...unusedOf()
+          };
 
           if (v.expr === undefined) {
             vars.push(v);
@@ -3198,7 +3282,10 @@ export class LanguageParser extends LanguageValueParser {
 
           if ((nextWord === VarDef.KEYWORD)
               || (nextWord === VarDef.LET_KEYWORD)) {
-            const v = this.#parseInstanceVarRest(memberDoc, true, nextWord);
+            const v = {
+              ...this.#parseInstanceVarRest(memberDoc, true, nextWord),
+              ...unusedOf()
+            };
 
             if (v.expr === undefined) {
               staticVars.push(v);
@@ -3212,6 +3299,8 @@ export class LanguageParser extends LanguageValueParser {
               staticSpan = this.#spanOf(staticFrom);
             }
           } else if (next.isPunctuation('{')) {
+            unmarked();
+
             if (docToken !== null) {
               throw FlanSyntaxError.docCommentNotExpected(docToken.location);
             }
@@ -3220,13 +3309,16 @@ export class LanguageParser extends LanguageValueParser {
             staticInit.push(this.#parseStaticBlockRest(token, next));
             staticSpan = this.#spanOf(staticFrom);
           } else if (nextWord === Class.PUBLIC_KEYWORD) {
+            unmarked();
             staticMeth.push(this.#parseMemberRest(next, memberDoc, false));
           } else if (nextWord === FunctionNode.KEYWORD) {
-            staticFns.push(this.#parseMemberRest(next, memberDoc, true));
+            staticFns.push(
+              helper(this.#parseMemberRest(next, memberDoc, true)));
           } else if (nextWord === Class.KEYWORD) {
             addStaticMemberClass(this.#parseMemberClassRest(next, memberDoc),
               token.position);
           } else if (nextWord === Class.FINAL_KEYWORD) {
+            unmarked();
             this.#parseFinalMemberRest(next, memberDoc, staticMeth,
               (cls) => addStaticMemberClass(cls, token.position), staticFin);
           } else {
@@ -3236,6 +3328,8 @@ export class LanguageParser extends LanguageValueParser {
           }
         } else if ((word === Class.CONSTRUCTOR_WORD)
             && this._prot_peek().isPunctuation('(')) {
+          unmarked();
+
           if (docToken !== null) {
             throw FlanSyntaxError.docCommentNotExpected(docToken.location);
           } else if (construct !== null) {
@@ -3244,13 +3338,15 @@ export class LanguageParser extends LanguageValueParser {
 
           construct = this.#parseMemberRest(token, null, false);
         } else if (word === Class.PUBLIC_KEYWORD) {
+          unmarked();
           methods.push(this.#parseMemberRest(token, memberDoc, false));
         } else if (word === FunctionNode.KEYWORD) {
-          funcs.push(this.#parseMemberRest(token, memberDoc, true));
+          funcs.push(helper(this.#parseMemberRest(token, memberDoc, true)));
         } else if (word === Class.KEYWORD) {
           addMemberClass(this.#parseMemberClassRest(token, memberDoc),
             token.position);
         } else if (word === Class.FINAL_KEYWORD) {
+          unmarked();
           this.#parseFinalMemberRest(token, memberDoc, methods,
             (cls) => addMemberClass(cls, token.position), finals);
         } else {
@@ -4437,6 +4533,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const body = this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
     let   catchName   = null;
+    let   catchUnused = false;
     let   handler     = null;
     let   finallyExpr = null;
     const wordAhead   = (/** @type {string} */ word) => {
@@ -4453,7 +4550,15 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_next();
 
       if (this._prot_consumePunctuation('(') !== null) {
-        catchName = this.#bindingNameOf(this._prot_next());
+        let nameToken = this._prot_next();
+
+        // A catch name marked unused, `catch (unused <name>)`.
+        if (LanguageParser.#isUnusedWord(nameToken)) {
+          catchUnused = true;
+          nameToken   = this._prot_next();
+        }
+
+        catchName = this.#bindingNameOf(nameToken);
         this._prot_expectPunctuation(')');
 
         if (inList) {
@@ -4493,7 +4598,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const node = Try.of(body, catchName, handler, finallyExpr,
-      this.#spanOf(keyword.position));
+      this.#spanOf(keyword.position), catchUnused);
 
     this.#bareForms.set(node, keyword);
 
@@ -6145,6 +6250,17 @@ export class LanguageParser extends LanguageValueParser {
     return (token.kind === 'word')
       && ((token.text === VarDef.KEYWORD)
         || (token.text === VarDef.LET_KEYWORD));
+  }
+
+  /**
+   * Indicates whether a token is the word `unused`, which marks a
+   * definition (or a parameter, or a catch name) as unused on purpose.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} Whether it is.
+   */
+  static #isUnusedWord(token) {
+    return (token.kind === 'word') && (token.text === VarDef.UNUSED_KEYWORD);
   }
 
   /**

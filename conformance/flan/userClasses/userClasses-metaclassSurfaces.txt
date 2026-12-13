@@ -6,7 +6,7 @@
 # static members.
 #
 
-$ flan --eval 'import { Class } from core:base; class A { static const K = 1; static public s() => K }; class B extends A { static let n = 0 }; => [B.class.name, B.class.class == Class, B.class.superclass == A.class, A.class.superclass == Object.class, B instanceof B.class, B instanceof A.class, B instanceof Class, B instanceof Object, B.class instanceof Class, B.class instanceof B.class, B.type, B.class.type, B.objectReady, B.class.objectReady, B == B, B.class == B.class, B.class != A.class, B.iota.sequence < B.class.iota.sequence, B.s()]'
+$ flan --eval 'import { Class } from core:base; class A { static const K = 1; static public s() => K }; class B extends A { unused static let n = 0 }; => [B.class.name, B.class.class == Class, B.class.superclass == A.class, A.class.superclass == Object.class, B instanceof B.class, B instanceof A.class, B instanceof Class, B instanceof Object, B.class instanceof Class, B.class instanceof B.class, B.type, B.class.type, B.objectReady, B.class.objectReady, B == B, B.class == B.class, B.class != A.class, B.iota.sequence < B.class.iota.sequence, B.s()]'
 [
   @"metaclass B",
   true,
@@ -30,7 +30,7 @@ $ flan --eval 'import { Class } from core:base; class A { static const K = 1; st
 ]
 --
 
-$ fvi --no-read --write-format=debug 'class A { static const K = 1; static let n = @x }; class B extends A { static const K = 2 }; [A, A.class, B, B.class, new B()]'
+$ fvi --no-read --write-format=debug 'class A { unused static const K = 1; unused static let n = @x }; class B extends A { unused static const K = 2 }; [A, A.class, B, B.class, new B()]'
 [
   #object(A) {
     K: 1,
@@ -47,10 +47,10 @@ $ fvi --no-read --write-format=debug 'class A { static const K = 1; static let n
 ]
 --
 
-$ flan --eval 'class B { static const K = 1 }; new (B.class)()'
+$ flan --eval 'class B { unused static const K = 1 }; new (B.class)()'
 --
 stderr:
-program:1:33-47: Cannot make an instance of class `metaclass B` with `new`.
+program:1:40-54: Cannot make an instance of class `metaclass B` with `new`.
 --
 exit 1
 

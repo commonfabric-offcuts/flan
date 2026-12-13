@@ -136,11 +136,11 @@ Besides [an object's](./object.md#methods), `vats` has one:
   by lines and columns with the program's text (as below).
 
 ```console
-$ flan --eval 'const text = "fn main() => 1\nfn f() => zork"
+$ flan --eval 'const text = "fn main() => 1\nunused fn f() => zork"
 => try { vats.make(dataFormats.flanCode.parse(text)) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] }'
 [
   "Unbound variable: `zork`.",
-  "text:2:11-14"
+  "text:2:18-21"
 ]
 
 $ flan --eval 'const text = "it + rate\nit * tax"

@@ -15,7 +15,8 @@ import { ReservedWords } from '#x/ReservedWords';
  */
 const KEYWORDS = [
   ...BaseValueParser.RESERVED_WORDS,
-  Import.KEYWORD, Program.EXPORT_KEYWORD, VarDef.KEYWORD, VarDef.LET_KEYWORD,
+  Import.KEYWORD, Program.EXPORT_KEYWORD, VarDef.UNUSED_KEYWORD,
+  VarDef.KEYWORD, VarDef.LET_KEYWORD,
   If.KEYWORD, If.ELSE_KEYWORD,
   Block.KEYWORD, Block.BREAKER_KEYWORD,
   Loop.WHILE_KEYWORD, Loop.BREAK_KEYWORD, Loop.CONTINUE_KEYWORD,

@@ -411,23 +411,23 @@ $ flan --eval '{ zip: 3, apple: 1 }.keys()'
 ```
 
 ```console
-$ flan --eval 'let total = 0; { a: 1, b: 2, c: 3 }.forEach(fn (k, v) { total = total + v }); => total'
+$ flan --eval 'let total = 0; { a: 1, b: 2, c: 3 }.forEach(fn (unused k, v) { total = total + v }); => total'
 6
 ```
 
 ```console
-$ flan --eval '{ a: 1, b: 2 }.map(fn (k, v) => v * 10)'
+$ flan --eval '{ a: 1, b: 2 }.map(fn (unused k, v) => v * 10)'
 {
   a: 10,
   b: 20
 }
 
-$ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, v) => ?keep[k])'
+$ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, unused v) => ?keep[k])'
 {a:1,c:3}
 ```
 
 ```console
-$ flan --eval '{ a: 1, b: 20, c: 3 }.filter(fn (k, v) => v < 10)'
+$ flan --eval '{ a: 1, b: 20, c: 3 }.filter(fn (unused k, v) => v < 10)'
 {
   a: 1,
   c: 3
