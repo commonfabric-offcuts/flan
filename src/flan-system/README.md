@@ -46,8 +46,12 @@ one:
 
 Beside the modules are the system **programs**, in `programs/`, each
 <code>programs/<i>name</i>.flan</code>: the implementation's own programs,
-which it runs in vats of their own (see [below](#programs)). There are none
-yet.
+which it runs in vats of their own (see [below](#programs)):
+
+* `programs/fviMain.flan` -- `fvi`'s top level: given the run's options
+  as data, it parses the user's program, makes and initializes its vat,
+  reads the input, runs the program against each value, and reports what
+  goes wrong, with the statuses `fvi` exits with.
 
 ## The module format
 

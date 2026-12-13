@@ -1,9 +1,8 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
-  FabricBoolean, FabricDataFormats, FabricError, FabricFileSystem,
-  FabricForwarder, FabricOutputStream, FabricRecord, FabricString,
-  FabricSymbol, FlanError, FlanRuntime, FlanRuntimeError,
-  PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
+  FabricArray, FabricDataFormats, FabricError, FabricFileSystem,
+  FabricFunction, FabricOutputStream, FabricRecord, FlanError,
+  FlanRuntimeError, PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
@@ -13,99 +12,69 @@ import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').ImportSources} ImportSources */
+/** @typedef {import('@this/flan').FabricForwarder} FabricForwarder */
 /** @typedef {import('@this/flan').IotaFactory} IotaFactory */
 /**
  * @typedef {ReturnType<import('@this/flan').VatMaker['make']>} VatHandle
- * The host side of the vat the program runs in.
+ * The host side of a vat.
  */
 /** @typedef {import('#p/Options').Options} Options */
 
 /**
  * One run of `fvi`, for `Fvi.run()`. An instance is the state of one run:
- * {@link FviRunner.fromArgs} makes one from the command line, settling
- * everything that comes before reading any input (the results stream's
- * output, the file named by `--write-to` or `--append-to`, opened included,
- * once every check of the command line has passed), {@link #run} reads the
- * input and writes the results to the results stream, and {@link #finish}
- * writes what is held and closes the output.
+ * {@link FviRunner.fromArgs} makes one from the command line, and {@link
+ * #run} runs `fvi`'s top level, the system program `fviMain` (system Flan's
+ * `programs/fviMain.flan`), in a vat of its own; {@link #finish} writes what
+ * is held and closes the output.
  *
- * The user's program runs in a vat of its own, made from it as a top-level
- * program (see the manual's page on `vats`), granted what the run's own vat
- * holds, and the results stream (`results`), the format the results are
- * written in (`format`), and the options they are written with (`print`):
- * its face's `run(it)` runs the program against a value read (or `run()`
- * against none), the program writing each result as it is made.
- *
- * The run's vat is the program's vat's controller, as a Flan program which
- * made it with `vats.make` would be: it initializes the vat with
- * `init(grant)`, which gives the face, as a forwarder, and calls the face's
- * `run` through it, each value read crossing into the program's vat as
- * values cross between vats. An error the program raises reaches the run
- * as an `Error` of the run's vat, made again from the program's, and the
- * program's vat's ending as the `VatEnded` error, whose cause is an `Error`
- * of the problem it ended with; the run reports either from its problem
- * and its stack's location.
+ * What stays here is what comes before the system program and around it:
+ * the command line (to the options record the program takes as data), the
+ * tty and the rendering of the results (`ResultsSink`), and the grant: what
+ * the user's program is granted, which the system program passes on, and
+ * the system program's own capabilities, `openResults` (which opens the
+ * results' output, once the program has checked the user's program) and
+ * `progress` (where it notes each source's name before reading it). An
+ * error which ends the system program's vat itself (one past a limit of the
+ * implementation, met in reading) is reported here, by `fvi`'s message
+ * rules, after the name of the source being read.
  */
 export class FviRunner {
-  /**
-   * @type {object} The I/O environment, with `write(1, ...)` writing to the
-   * output (`ResultsSink#io`).
-   */
+  /** @type {object} The I/O environment. */
   #io;
 
-  /** @type {Options} The options. */
-  #options;
-
-  /** @type {FabricForwarder} The program's face, as the run's vat has it. */
-  #face;
-
-  /** @type {VatHandle} The vat the program runs in. */
-  #program;
-
-  /** @type {ResultsSink} Where the results go, its output open. */
+  /** @type {ResultsSink} Where the results go. */
   #results;
 
   /** @type {RunEnvironment} The environment of the run. */
   #runEnv;
 
-  /**
-   * @type {?BaseFabricValue} The run's `stdin`, as its vat holds it, or
-   * `null` if there is none.
-   */
-  #stdin;
+  /** @type {VatHandle} The system program's vat. */
+  #system;
+
+  /** @type {FabricForwarder} The system program's face. */
+  #face;
+
+  /** @type {{ last: ?string }} The name of the source last noted. */
+  #progress;
 
   /**
-   * @type {BaseFabricValue} The `fileSystem` the run opens its input files
-   * with: its vat's.
-   */
-  #fileSystem;
-
-  /**
-   * Constructs an instance, the state of one run, from what the command line
-   * settles before any input is read. Use {@link FviRunner.fromArgs}, which
-   * makes one.
+   * Constructs an instance. Use {@link FviRunner.fromArgs}, which makes
+   * one.
    *
-   * @param {Options} options The options.
-   * @param {VatHandle} program The vat the program runs in, initialized.
-   * @param {FabricForwarder} face The program's face, as the run's vat has
-   *   it.
-   * @param {ResultsSink} results Where the results go, its output open.
+   * @param {object} io The I/O environment.
+   * @param {ResultsSink} results Where the results go.
    * @param {RunEnvironment} runEnv The environment of the run.
-   * @param {FabricRecord} grant The run's vat's grant, whose `stdin` the run
-   *   reads its input from stdin through.
-   * @param {BaseFabricValue} fileSystem The `fileSystem` the run opens its
-   *   input files with.
+   * @param {VatHandle} system The system program's vat, initialized.
+   * @param {FabricForwarder} face The system program's face.
+   * @param {{ last: ?string }} progress The name of the source last noted.
    */
-  constructor(options, program, face, results, runEnv, grant, fileSystem) {
-    this.#io         = results.io;
-    this.#options    = options;
-    this.#face       = face;
-    this.#program    = program;
-    this.#results    = results;
-    this.#runEnv     = runEnv;
-    this.#stdin      = grant.getElseNull(FviRunner.#STDIN_NAME);
-    this.#fileSystem = fileSystem;
+  constructor(io, results, runEnv, system, face, progress) {
+    this.#io       = io;
+    this.#results  = results;
+    this.#runEnv   = runEnv;
+    this.#system   = system;
+    this.#face     = face;
+    this.#progress = progress;
   }
 
   //
@@ -113,191 +82,65 @@ export class FviRunner {
   //
 
   /**
-   * Ends the run, however it ended: writes the results held, and closes the
-   * output.
+   * Ends the run, however it ended: ends the system program's vat (and so
+   * the user's program's, which it made), writes the results held, and
+   * closes the output.
    */
   finish() {
-    this.#program.end();
+    this.#system.end();
     this.#runEnv.finish();
     this.#results.finish();
   }
 
   /**
-   * Runs the tool over its input, exiting by throwing {@link Exit}.
+   * Runs the system program, exiting by throwing {@link Exit} with the
+   * status it gives with its `exit`.
    *
    * @returns {number} The exit status, when the run gets to its natural end.
    */
   run() {
-    const io      = this.#io;
-    const options = this.#options;
-
-    // With `--no-read`, the program is run exactly once, against no value.
-    if (options.noRead) {
-      this.#writeResults(null, null);
-      return 0;
-    }
-
-    // Sources to process. Each `--read-value` is exactly one value; each file
-    // is a series (the `multi` variant) or exactly one value (`whole-file`).
-    const readFormat = options.readFormat;
-    const sources    = (options.values !== null)
-      ? options.values.map((text, i) => Source.forValue(i + 1, text))
-      : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
-        .map((path) => Source.forPath(path, readFormat.wholeFile));
-
-    for (const source of sources) {
-      try {
-        for (const value of this.#valuesOf(source, readFormat)) {
-          this.#writeResults(value, source.name);
-        }
-      } catch (e) {
-        if (e instanceof FlanError) {
-          io.write(2, `${FviRunner.#formatInputError(e, source.name)}\n`);
-          throw new Exit(1);
-        }
-        throw e;
-      }
-    }
-
-    return 0;
-  }
-
-  /**
-   * Reads the values of a source, as the read format says, with the data
-   * format of that name's `read` (or `parse`), as a program would read
-   * them (see `core:dataFormats`): a `--read-value` source's text with
-   * `parse(text, path: <name>)`; and stdin, through the run's `stdin`, or a
-   * file, through `fileSystem.openRead(path)`, with `read(stream, toEnd:
-   * true)` for the `whole-file` variant (`read(stream)` for `flan-code`),
-   * and otherwise `read(stream)` (with `split:` for a `string` split
-   * variant) until it gives `void`. Each value is produced as soon as it is
-   * read. Stdin, which the program shares, is closed once read to its end,
-   * so a later `-` is the error of a read of a closed stream; a file is
-   * closed once read.
-   *
-   * @param {Source} source The source.
-   * @param {ReadFormat} readFormat The read format.
-   * @yields {BaseFabricValue} The values.
-   */
-  *#valuesOf(source, readFormat) {
-    const call   = FlanRuntime.callMethod;
-    const format = ReadFormat.dataFormatFor(readFormat.format);
-
-    if (source.hasText) {
-      yield /** @type {BaseFabricValue} */ (call(format, 'parse',
-        [new FabricString(source.text)],
-        new Map([['path', new FabricString(source.name)]])));
-      return;
-    }
-
-    const isStdin = (source.path === Source.STDIN_PATH);
-    const stream  = isStdin
-      ? this.#stdin
-      : call(this.#fileSystem, 'openRead', [new FabricString(source.path)]);
-
-    if (stream === null) {
-      throw FlanRuntimeError.cannotOpenFile();
-    }
-
-    if (readFormat.wholeFile) {
-      const keywords = (readFormat.format === ReadFormat.FLAN_CODE)
-        ? null
-        : FviRunner.#TO_END;
-      const value    = /** @type {BaseFabricValue} */ (
-        call(format, 'read', [stream], keywords));
-
-      // Read to its end: closed (stdin for the program too) before the
-      // program runs against it.
-      call(stream, 'close');
-      yield value;
-      return;
-    }
-
-    const separator = readFormat.separator;
-    const keywords  = (separator === null)
-      ? null
-      : new Map([['split', new FabricSymbol(
-        ReadFormat.dataFormatNameOf(separator))]]);
-
-    for (;;) {
-      const value = call(format, 'read', [stream], keywords);
-
-      if (value === null) {
-        break;
-      }
-
-      yield value;
-    }
-
-    // Read to its end: closed, stdin for the program too.
-    call(stream, 'close');
-  }
-
-  /**
-   * Runs the program against a value read (or against none, with
-   * `--no-read`): its face's `run(it)` (or `run()`), the program writing
-   * each result to the results stream as it is made, interleaved with what
-   * it writes itself. Reports a runtime error, which ends the run with
-   * status 1. A call of `exit.break(...)` ends the run at once, with the
-   * status it gives.
-   *
-   * @param {?BaseFabricValue} item The value read, which the program's `it`
-   *   is bound to, or `null` with `--no-read`.
-   * @param {?string} sourceName The name of the value's source, for errors,
-   *   or `null` if there is no source.
-   */
-  #writeResults(item, sourceName) {
     try {
-      this.#face.forward(FviRunner.#RUN_METHOD,
-        (item === null) ? [] : [item], FviRunner.#NO_KEYWORDS);
+      this.#face.forward(FviRunner.#RUN_METHOD, [], FviRunner.#NO_KEYWORDS);
+      return 0;
     } catch (e) {
-      const status = this.#program.exitStatusElseNull()
+      const status = this.#system.exitStatusElseNull()
         ?? this.#runEnv.exitStatusOf(e);
 
       if (status !== null) {
         throw new Exit(status);
       } else if (e instanceof FlanError) {
-        this.#io.write(2,
-          `${this.#formatRunError(FviRunner.#reportedOf(e), sourceName)}\n`);
-        throw new Exit(1);
+        this.#reportEnding(e);
       }
+
       throw e;
     }
   }
 
   /**
-   * Formats an error from evaluating the program, or from writing its
-   * results, for stderr, by `fvi`'s message rules (system Flan's
-   * `fviErrors`, `runErrorLine()`): the input's source, if there is one,
-   * then where in the program the error arose, by its stack's first frame,
-   * and its message, with no `fvi:` (which is for what is not the program's
-   * own doing). An error which is no `Error` (an internal error) is given
-   * by its message.
+   * Reports an error which ended the system program's vat itself, and exits:
+   * one which is no catalogued problem by its message; a syntax error
+   * (located already) as it is; and any other after the name of the source
+   * being read, by `fvi`'s message rules (system Flan's `fviErrors`,
+   * `inputErrorLine()`). With status `1` while reading, and `2` before any
+   * source is read (as for an error in parsing the user's program).
    *
-   * @param {FlanError} error The error.
-   * @param {?string} source Description of the input source, or `null` if
-   *   there is none (with `--no-read`).
-   * @returns {string} The message line.
+   * @param {FlanError} error The error the call of the vat raised.
+   * @returns {never} Never returns.
+   * @throws {Exit} Always.
    */
-  #formatRunError(error, source) {
-    const value = (error instanceof FlanRuntimeError) ? error.value : null;
+  #reportEnding(error) {
+    const ending  = FviRunner.#causeOf(error);
+    const value   = (ending instanceof FlanRuntimeError) ? ending.value : null;
+    const problem = (value instanceof FabricError) ? value.problem : null;
+    const name    = this.#progress.last;
+    const line    = ((problem === null) || (name === null))
+      ? ending.message
+      : SystemFlan.call(FviRunner.#ERRORS_MODULE, 'inputErrorLine',
+        [problem, name]);
 
-    if (!(value instanceof FabricError)) {
-      return (source === null)
-        ? error.message
-        : `${source}: ${error.message}`;
-    }
-
-    /** @type {Array<*>} */
-    const args = [value, FviRunner.#programOf(this.#options)];
-
-    if (source !== null) {
-      args.push(source);
-    }
-
-    return SystemFlan.call(FviRunner.#ERRORS_MODULE, 'runErrorLine', args);
+    this.#io.write(2, `${line}\n`);
+    throw new Exit((name === null) ? 2 : 1);
   }
-
 
   //
   // Static members
@@ -309,31 +152,13 @@ export class FviRunner {
    */
   static #PROGRAM_LABEL = 'program';
 
-  /** @type {string} The data format a program is parsed with. */
-  static #FLAN_CODE = 'flanCode';
-
-  /** @type {string} The form of program `fvi` runs. */
-  static #TOP_LEVEL_FORM = 'topLevel';
-
-  /** @type {string} The name of the results stream's `iota`. */
-  static #RESULTS_NAME = 'results';
+  /** @type {string} The system program `fvi` runs. */
+  static #MAIN_PROGRAM = 'fviMain';
 
   /** @type {string} The system Flan module of `fvi`'s message rules. */
   static #ERRORS_MODULE = 'fviErrors';
 
-  /** @type {string} The name of the run's grant's standard input. */
-  static #STDIN_NAME = 'stdin';
-
-  /** @type {string} The name of the run's grant's file system. */
-  static #FILE_SYSTEM_NAME = 'fileSystem';
-
-  /**
-   * @type {ReadonlyMap<string, BaseFabricValue>} The keyword arguments of a
-   * `read` of the whole rest of the input.
-   */
-  static #TO_END = new Map([['toEnd', FabricBoolean.TRUE]]);
-
-  /** @type {string} The method of the program's face which runs it. */
+  /** @type {string} The method of a face which runs it. */
   static #RUN_METHOD = 'run';
 
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
@@ -344,13 +169,11 @@ export class FviRunner {
 
   /**
    * Makes the run a command line asks for, settling everything that comes
-   * before reading any input: writes the usage for `--help` or the version
-   * for `--version`, to stdout; and otherwise parses the options (reading the
-   * files they name), parses the statements and checks the variables they
-   * mention, makes the arguments after the expression into values, and then
-   * opens the output and, by what it is, resolves how the results are
-   * printed and decides whether they are written whole or as they are made
-   * (`ResultsSink#open()`).
+   * before the system program: writes the usage for `--help` or the
+   * version for `--version`, to stdout; and otherwise parses the options
+   * (reading the files they name), makes the arguments after the expression
+   * into values, makes the grant, and makes and initializes the system
+   * program's vat with it.
    *
    * @param {Array<string>} args The arguments.
    * @param {object} io The I/O environment (see `Fvi.run()`).
@@ -364,195 +187,89 @@ export class FviRunner {
     const options = CommandLine.parse(args, io);
 
     // We make the arguments after the expression into values first; one
-    // that does not parse is a usage error. They are the vat's grant's
-    // `args`, beside `argv` and `env`.
+    // that does not parse is a usage error. They are the user's program's
+    // grant's `args`, beside `argv` and `env`.
     const runArgs = RunEnvironment.runArgsOf(
       io, CommandLine.argValues(options, io));
 
-    // The run's own vat is made from this import resolution, and grants the
-    // program's vat what it holds. Its streams print through the run's
-    // output, which does not exist until the results' output is open, so
-    // their print sinks reach it through `results` when they print. The
-    // program's `stdin` is stdin, which `fvi` shares with it, reading its
-    // input through it where it reads stdin, and closing it once that is
-    // done.
-    // `fvi` reads its input through those, with `core:dataFormats`' readers,
-    // as a program would: stdin through `stdin`, and a file through
-    // `fileSystem.openRead()`, each of which writes the output held before
-    // each read.
+    // The run's own vat is made from this import resolution: its grant is
+    // what the user's program is granted, and, beside it, `vats`, which the
+    // system program makes the user's program's vat with. The streams print
+    // through the run's output, once it is open (and straight to stdout or
+    // stderr before then: the system program's messages about the user's
+    // program come before it is opened). Stdin is the byte source `fvi`'s
+    // reading and the user's program share, and it and the files the run's
+    // `fileSystem` opens write the output held before each read.
     /** @type {?ResultsSink} */
     let   results  = null;
-    const flushing =
-      FviRunner.#flushingIo(io, () => results?.flush());
+    const flushing = FviRunner.#flushingIo(io, () => results?.flush());
     const stdin    = HostGrants.stdinOf(flushing);
     const imports  = RunEnvironment.importsOf(
-      () => /** @type {ResultsSink} */ (results).output, io, runArgs, {
+      () => (results?.isOpen ? results.output : null), io, runArgs, {
         stdin,
-        fileSystem: HostGrants.fileOpenerOf(flushing)
+        fileSystem: HostGrants.fileOpenerOf(flushing),
+        vats:       VatMaker.STANDARD
       });
 
     results = new ResultsSink(io, options, outputBufferSize, stdin);
 
-    // The program is parsed as `core:dataFormats`' `flanCode.parse()` parses
-    // a top-level program (as a Flan `fvi` will): with the item `it` (none
-    // with `--no-read`); with the path its errors and spans are located in
-    // (`program`, for one given on the command line, which has no path of
-    // its own, as an input's are in its source); and, for a program given on
-    // the command line (not one loaded with `--load-from`), with the
-    // command-line prelude, as text, whose imports come before its own.
-    /** @type {Array<[string, BaseFabricValue]>} */
-    const keywords = [
-      ['form', new FabricSymbol(FviRunner.#TOP_LEVEL_FORM)],
-      ['path',
-        new FabricString(options.loadFrom ?? FviRunner.#PROGRAM_LABEL)]
-    ];
-
-    if (!options.noRead) {
-      keywords.push(['item', new FabricSymbol(RunEnvironment.ITEM_VARIABLE)]);
-    }
-
-    if (options.loadFrom === null) {
-      keywords.push(['prelude', new FabricString(CommandLinePrelude.TEXT)]);
-    }
-
-    let program;
-
-    try {
-      program = /** @type {*} */ (FlanRuntime.callMethod(
-        /** @type {BaseFabricValue} */ (
-          FabricDataFormats.forNameElseNull(FviRunner.#FLAN_CODE)),
-        'parse', [new FabricString(options.expression)],
-        new Map(keywords)));
-    } catch (e) {
-      if (e instanceof FlanError) {
-        // A syntax error in the program has a location to cite, and so no
-        // `fvi:`.
-        CommandLine.TOOL.locatedError(io, e.message);
-      }
-      throw e;
-    }
-
-    // The program imports what it uses, binds `it` to each value read, as
-    // its parameter (or not at all with `--no-read`), and takes the run's
-    // grant through the names it uses free. Every variable the program
-    // mentions must be one of those, which we check before reading any
-    // input.
-    const vat     = new Vat(imports);
-    const grant   = vat.grant;
-    const unbound =
-      RunEnvironment.unboundOf(program, options.noRead, grant.keys());
-
-    if (unbound !== null) {
-      // An unbound variable is written somewhere in the program, which is
-      // where its error is located; there is no `fvi:` for it.
-      const location = (unbound.span === null)
-        ? null
-        : FviRunner.#locationOf(options, unbound.span);
-
-      if (location === null) {
-        CommandLine.TOOL.usageError(io, unbound.message);
-      } else {
-        CommandLine.TOOL.locatedError(io, `${location}: ${unbound.message}`);
-      }
-    }
-
-    // The program's vat is made here, once, for every input it runs over,
-    // granted what the run's vat holds; the program is translated as it is
-    // made, and an import of a source or a name which is not there is
-    // located in the program, as an unbound variable is.
-    let programVat;
-
-    try {
-      // A vat's global environment is of that vat, so has its factory.
-      programVat = VatMaker.STANDARD.make(program,
-        /** @type {IotaFactory} */ (vat.globalEnvironment.iotaFactory), true);
-    } catch (e) {
-      if ((e instanceof FlanRuntimeError) && (e.span !== null)) {
-        const location = FviRunner.#locationOf(options, e.span);
-
-        if (location !== null) {
-          CommandLine.TOOL.locatedError(io,
-            `${location}: ${e.catalogMessage}`);
-        }
-      }
-      throw e;
-    }
-
-    // Every check of the command line has now been made; open the results'
-    // output, which gives the options record the results are written with,
-    // and make the results stream over it, in the run's vat. The stream's
-    // `iota` is system-made, so takes none of the numbers a program's
-    // `iota`s have.
-    const record = results.open();
-    const stream = new FabricOutputStream(
-      /** @type {IotaFactory} */ (vat.globalEnvironment.iotaFactory)
-        .makeSystemIota(FviRunner.#RESULTS_NAME),
-      results);
-
-    // A top-level program's initialization runs none of its code: it binds
-    // the names the program uses free to the members of the grant, which
-    // is every capability the run's vat holds, under the same names; and
-    // it takes the results stream, the format, and the write options.
-    const face = programVat.init(
-      [FviRunner.#programGrantOf(grant, stream, record)], null);
-
-    // The run reads its input files through its vat's `fileSystem`; where
-    // the host can open files only to read (and so grants none), through
-    // one of its own, which opens them so.
+    const runResults = results;
+    const vat        = new Vat(imports);
+    const grant      = vat.grant;
     const iotas      = /** @type {IotaFactory} */
       (vat.globalEnvironment.iotaFactory);
-    const fileSystem = grant.getElseNull(FviRunner.#FILE_SYSTEM_NAME)
-      ?? new FabricFileSystem(iotas.makeSystemIota(FviRunner.#FILE_SYSTEM_NAME),
-        iotas, Object.freeze({
+    const progress   = { last: /** @type {?string} */ (null) };
+
+    // The system program's own capabilities, beside the user's program's
+    // grant, which it passes on: `openResults`, which opens the results'
+    // output (once, when the user's program has been checked) and gives
+    // what the user's program's vat is initialized with besides; `progress`,
+    // where each source's name is noted before it is read; and
+    // `inputFiles`, the file system it opens the input files with (the
+    // run's, or a read-only one where the host grants none).
+    const openResults = new FabricFunction(
+      iotas.makeSystemIota('openResults'), 0,
+      () => FviRunner.#openResults(runResults, grant, iotas));
+    const noted       = new FabricOutputStream(
+      iotas.makeSystemIota('progress'), Object.freeze({
+        printStr:   (/** @type {string} */ text) => {
+          progress.last = text;
+        },
+        printValue: () => null
+      }));
+    const inputFiles  = grant.getElseNull('fileSystem')
+      ?? new FabricFileSystem(iotas.makeSystemIota('inputFiles'), iotas,
+        Object.freeze({
           openSource: flushing.openSource,
           openOutput: () => {
             throw FlanRuntimeError.cannotOpenFile();
           }
         }));
 
-    return new FviRunner(options, programVat,
-      /** @type {FabricForwarder} */ (face), results, RunEnvironment.of(vat),
-      grant, fileSystem);
+    const system = SystemFlan.makeProgram(FviRunner.#MAIN_PROGRAM, iotas);
+    const face   = /** @type {FabricForwarder} */ (system.init([
+      new FabricRecord([
+        ...grant.entries(),
+        ['options', FviRunner.#optionsOf(options)],
+        ['openResults', openResults],
+        ['progress', noted],
+        ['inputFiles', inputFiles]
+      ])
+    ], null));
+
+    return new FviRunner(
+      io, results, RunEnvironment.of(vat), system, face, progress);
   }
 
   /**
-   * Gets what the program's vat is granted: every member of the run's vat's
-   * grant, and the results stream (`results`), the format the results are
-   * written in (`format`: the data format the options name, but
-   * `debugState` for `debug`, so that objects' state shows), and the options
-   * they are written with (`print`: the options record, but its `format`).
-   *
-   * @param {FabricRecord} grant The run's vat's grant.
-   * @param {FabricOutputStream} stream The results stream.
-   * @param {FabricRecord} record The options record the results stream's
-   *   opening gave (`{ format, ...options }`).
-   * @returns {FabricRecord} The grant.
-   */
-  static #programGrantOf(grant, stream, record) {
-    const name   = PrintFormat.fromOptions(record, null, 'print').format;
-    const format = (name === PrintFormat.DEBUG)
-      ? grant.getElseNull('debugState')
-      : FabricDataFormats.forNameElseNull(name);
-    const print  = new FabricRecord(
-      [...record.entries()].filter(([key]) => (key !== 'format')));
-
-    return new FabricRecord([
-      ...grant.entries(),
-      ['results', stream],
-      ['format', /** @type {*} */ (format)],
-      ['print', print]
-    ]);
-  }
-
-  /**
-   * Gets the error to report for one a call of the program's vat raised: for
-   * the `VatEnded` error, the carrier of its cause (an `Error` of the
-   * problem the vat ended with), and otherwise the error itself.
+   * Gets the error to report for one a call of the system program's vat
+   * raised: for the `VatEnded` error, the carrier of its cause (an `Error`
+   * of the problem the vat ended with), and otherwise the error itself.
    *
    * @param {FlanError} error The error.
    * @returns {FlanError} The error to report.
    */
-  static #reportedOf(error) {
+  static #causeOf(error) {
     const value = (error instanceof FlanRuntimeError) ? error.value : null;
 
     if (!(value instanceof FabricError) || (value.cause === null)) {
@@ -597,57 +314,105 @@ export class FviRunner {
   }
 
   /**
-   * Formats an error in opening or reading the input for stderr, by `fvi`'s
-   * message rules (system Flan's `fviErrors`, `inputErrorLine()`), from its
-   * problem: a syntax error's message, located in the input already; a
-   * file which cannot be opened after `fvi:` and its path; and anything
-   * else after the source's name. An error which is no catalogued problem
-   * (an internal error) is given by its message, after the source's name.
+   * Opens the results' output, for the system program's `openResults()`:
+   * resolves how the results are printed and written, by what the output
+   * is, and gives what the user's program's vat is initialized with besides
+   * its grant: the results stream (`results`), the format the results are
+   * written in (`format`: the data format the options name, but
+   * `debugState` for `debug`, so that objects' state shows), and the
+   * options they are written with (`print`: the options record, but its
+   * `format`).
    *
-   * @param {FlanError} error The error.
-   * @param {string} source Description of the input source.
-   * @returns {string} The message line.
+   * An output which cannot be opened, or a palette which names `border`
+   * with no width to draw it at, is a usage error, which this reports, as
+   * `ResultsSink#open()` does, giving nothing; the system program then
+   * exits with status `2`.
+   *
+   * @param {ResultsSink} results Where the results go.
+   * @param {FabricRecord} grant The run's vat's grant.
+   * @param {IotaFactory} iotas The run's vat's identities.
+   * @returns {?FabricRecord} `{ results, format, print }`, or `null`
+   *   (`void`) for a usage error, which has been reported.
    */
-  static #formatInputError(error, source) {
-    const problem = FlanRuntime.problemOf(error);
+  static #openResults(results, grant, iotas) {
+    let record;
 
-    return (problem === null)
-      ? `${source}: ${error.message}`
-      : SystemFlan.call(
-        FviRunner.#ERRORS_MODULE, 'inputErrorLine', [problem, source]);
+    try {
+      record = results.open();
+    } catch (e) {
+      if (e instanceof Exit) {
+        return null;
+      }
+
+      throw e;
+    }
+
+    const stream = new FabricOutputStream(
+      iotas.makeSystemIota('results'), results);
+    const name   = PrintFormat.fromOptions(record, null, 'print').format;
+    const format = (name === PrintFormat.DEBUG)
+      ? grant.getElseNull('debugState')
+      : FabricDataFormats.forNameElseNull(name);
+    const print  = new FabricRecord(
+      [...record.entries()].filter(([key]) => (key !== 'format')));
+
+    return new FabricRecord([
+      ['results', stream],
+      ['format', /** @type {*} */ (format)],
+      ['print', print]
+    ]);
   }
 
   /**
-   * Gets the location of a span in the program, by `fvi`'s message rules
-   * (system Flan's `fviErrors`, `programLocationOf()`), counted as a syntax
-   * error's location is: `<path>:<line>:<column>-<endColumn>` for a span on
-   * one line, `<path>:<line>:<column>-<endLine>:<endColumn>` for one which
-   * crosses lines, the end being the span's last character; and
-   * `<path>:<line>:<column>` for a span of one character, or with no length,
-   * or length `0`.
-   *
-   * @param {Options} options The run's options, for the program's text and
-   *   path.
-   * @param {{ path?: string, start?: number, length?: number }} span The
-   *   span.
-   * @returns {?string} The location, or `null` if the span has none.
-   */
-  static #locationOf(options, span) {
-    return SystemFlan.call(FviRunner.#ERRORS_MODULE, 'programLocationOf',
-      [{ ...span }, FviRunner.#programOf(options)]) ?? null;
-  }
-
-  /**
-   * Gets the record of the user's program `fvi`'s message rules take: its
-   * `path` (`program` for one given on the command line) and its `text`.
+   * Gets the system program's options, its data: the user's program (its
+   * text, the path its spans name, and, for one given on the command line,
+   * the command-line prelude), the name the value read is bound under
+   * (none with `--no-read`), the read format, and the sources.
    *
    * @param {Options} options The run's options.
-   * @returns {{ path: string, text: string }} The record.
+   * @returns {BaseFabricValue} The options record.
    */
-  static #programOf(options) {
-    const { expression, loadFrom } = options;
+  static #optionsOf(options) {
+    const { expression, loadFrom, noRead, readFormat } = options;
+    const paths   = (options.readFrom.length === 0)
+      ? [Source.STDIN_PATH]
+      : options.readFrom;
+    /** @type {Array<Source>} */
+    let   sources;
 
-    return { path: loadFrom ?? FviRunner.#PROGRAM_LABEL, text: expression };
+    if (noRead) {
+      sources = [];
+    } else if (options.values !== null) {
+      sources = options.values.map((text, i) => Source.forValue(i + 1, text));
+    } else {
+      sources =
+        paths.map((path) => Source.forPath(path, readFormat.wholeFile));
+    }
+    const split   = readFormat.separator;
+    const record  = SystemFlan.toFabric({
+      program: {
+        text:    expression,
+        path:    loadFrom ?? FviRunner.#PROGRAM_LABEL,
+        prelude: (loadFrom === null) ? CommandLinePrelude.TEXT : undefined
+      },
+      item:       Symbol.for(RunEnvironment.ITEM_VARIABLE),
+      noRead,
+      readFormat: {
+        format: Symbol.for(ReadFormat.dataFormatNameOf(readFormat.format)),
+        toEnd:  readFormat.wholeFile,
+        split:  (split === null)
+          ? undefined
+          : Symbol.for(ReadFormat.dataFormatNameOf(split))
+      }
+    });
+
+    return new FabricRecord([
+      ...(/** @type {FabricRecord} */ (record).entries()),
+      ['sources', new FabricArray(sources.map((source) => SystemFlan.toFabric(
+        source.hasText
+          ? { name: source.name, text: source.text }
+          : { name: source.name, path: source.path })))]
+    ]);
   }
 
   static {

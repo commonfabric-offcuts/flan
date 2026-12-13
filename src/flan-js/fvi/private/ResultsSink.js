@@ -133,6 +133,13 @@ export class ResultsSink {
   }
 
   /**
+   * @returns {boolean} Whether the output is open (see {@link #open}).
+   */
+  get isOpen() {
+    return this.#results !== null;
+  }
+
+  /**
    * @returns {boolean} Whether the output is treated as a terminal, by the
    * one determination of that (`TtyOptions#isTerminal()`): the print sink's
    * `isTerminal`, which the results stream gives as its own. The output must
