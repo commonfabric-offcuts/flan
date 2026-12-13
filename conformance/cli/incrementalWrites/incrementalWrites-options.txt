@@ -27,7 +27,7 @@ $ fvi --incremental-writes=on --write-format=compact --read-value='[1, 2]'
 $ fvi --incremental-writes=sometimes --read-value='1'
 --
 stderr:
-fvi: Unknown incremental-writes mode: sometimes
+fvi: `--incremental-writes` takes `on`, `off`, or `auto`.
 Try `fvi --help`.
 --
 exit 2
@@ -35,7 +35,7 @@ exit 2
 $ fvi --incremental-writes=ON --read-value='1'
 --
 stderr:
-fvi: Unknown incremental-writes mode: ON
+fvi: `--incremental-writes` takes `on`, `off`, or `auto`.
 Try `fvi --help`.
 --
 exit 2
@@ -81,7 +81,7 @@ $ fvi --no-read --incremental-writes=off '[1, 2]; "x"; { a: @b }'
 $ fvi --no-read --incremental-writes=always '1'
 --
 stderr:
-fvi: Unknown incremental-writes mode: always
+fvi: `--incremental-writes` takes `on`, `off`, or `auto`.
 Try `fvi --help`.
 --
 exit 2

@@ -419,13 +419,10 @@ fn parse(
     }
   }
 
-  // Parses a short option word, `-x`, a cluster `-xyz`, or `-xvalue`, from
-  // the character at `at` on.
-  fn parseShort(arg, at) {
-    if (at == arg.length) {
-      return
-    }
-
+  // Parses the short option at `at` in a short option word (`-x`, a
+  // cluster `-xyz`, or `-xvalue`), and gives whether the word goes on with
+  // another.
+  fn parseShortAt(arg, at) {
     const written = `-${arg[at]}`
     const ?key    = index[@shorts][arg[at]]
 
@@ -438,10 +435,7 @@ fn parse(
 
     if (!option[@takes]?) {
       note(key, written, true)
-
-      if (!stopped) {
-        parseShort(arg, at + 1)
-      }
+      return !stopped && (rest != "")
     } else if (rest != "") {
       noteValue(key, written, rest)
     } else if (option[@optional] ?? false) {
@@ -449,29 +443,59 @@ fn parse(
     } else {
       needsValue(option, written)
     }
+
+    return false
   }
 
-  // Parses the option words from the one at `at` on, and gives the index
-  // of the first positional argument.
-  fn parseFrom(at) {
+  // Parses a short option word, a short option at a time. (A loop, not
+  // recursion, so that a long word needs no deep calls.)
+  fn parseShort(arg) {
+    let at = 1
+
+    while (parseShortAt(arg, at)) {
+      at += 1
+    }
+  }
+
+  // Parses the word at `at`, if it is an option word, and gives the index
+  // of the next one to read, or `void` where the options end, at a
+  // positional argument or `--` (or after an option which stops the
+  // parsing).
+  fn parseAt(at) {
     const ?arg = args[at]
 
-    if (!arg?) {
-      return at
-    } else if (arg == "--") {
-      return at + 1
+    if (!arg? || (arg == "--")) {
+      return ?void
     } else if (arg.startsWithSeq("--")) {
       parseLong(arg)
     } else if (arg.startsWith("-") && (arg != "-")) {
-      parseShort(arg, 1)
+      parseShort(arg)
     } else {
-      return at
+      return ?void
     }
 
-    return stopped ? (at + 1) : parseFrom(at + 1)
+    if (stopped) {
+      return ?void
+    }
+
+    return at + 1
   }
 
-  const end = parseFrom(0)
+  // The options, a word at a time. (A loop, not recursion, so that a long
+  // command line needs no deep calls.)
+  let at = 0
+  let ?next = 0
+
+  while (next?) {
+    at   = next
+    next = ?parseAt(at)
+  }
+
+  const ?last = args[at]
+
+  // The positional arguments start after `--`, and after an option which
+  // stops the parsing; else at the word which ended the options.
+  const end = ((last? && (last == "--")) || stopped) ? (at + 1) : at
 
   // A conflict is checked once every argument is read; parsing which
   // stops early reads only some of them.

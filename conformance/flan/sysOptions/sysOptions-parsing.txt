@@ -130,3 +130,11 @@ $ flan parse.flan --mode=on
 $ flan parse.flan -moff
 {args:[],options:{mode:"off"}}
 --
+
+#
+# The arguments are read a word at a time, however many there are.
+#
+
+$ flan parse.flan $(for i in $(seq 1000); do echo -v; done) --input=a x
+{args:["x"],options:{input:["a"],verbose:1000}}
+--
