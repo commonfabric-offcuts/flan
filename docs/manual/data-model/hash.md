@@ -60,7 +60,7 @@ and `#0x[fid1:010203]` in hex. The base and the digits follow the rules of a
 
 Examples:
 
-```
+```json5
 #base64[sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
 #base64[md5: CY9rzUYh03PK3k6DJie09g]
 #base64[goodHash7: AAECAwQFBgcI]
@@ -71,7 +71,7 @@ Examples:
 #base64[fid1:]
 ```
 
-```
+```console
 $ fvi <<<'#base64["abc def": AA]'
 stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
 ```
@@ -98,7 +98,7 @@ stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
     per line.
   * `]` on its own line.
 
-```
+```console
 $ fvi <<<$'
   #base64[goodHash7: AAECAwQFBgcI]
   #0x[a.digest@1: 000102030405060708]
@@ -133,7 +133,7 @@ tag  ::= (component ".")* component ("@" version)? | string
   place is a syntax error. Flan has no form that makes a hash from a tag or
   bytes computed by an expression.
 
-```
+```console
 $ fvi --no-read --write-format=debug '#base64[com.example.digest: AA]'
 #base64[com.example.digest: AA]
 
@@ -168,7 +168,7 @@ The payload, a [`blob`](blob.md).
 
 ### Examples
 
-```
+```console
 $ flan --eval '#base64[goodHash7: AAECAwQFBgcI].tag'
 @goodHash7
 

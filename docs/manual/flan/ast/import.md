@@ -1,7 +1,7 @@
 Flan AST types: `Import`
 ========================
 
-```
+```json5
 #core.flan.ast.Import@1 {
   source :: String, namespace? :: Symbol,
   bindings? :: [...{ key :: Symbol, name :: Symbol }]

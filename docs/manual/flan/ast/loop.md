@@ -1,7 +1,7 @@
 Flan AST types: `Loop`
 ======================
 
-```
+```json5
 #core.flan.ast.Loop@1 { expr :: Any }
 ```
 
@@ -14,4 +14,4 @@ anything.
 * `expr`: an expression.
 
 There is no syntax for a `Loop` alone: a [`while`](../blocks.md#while) is
-made of one, as [below](./from-text.md).
+made of one, as in [from text to nodes](./from-text.md).

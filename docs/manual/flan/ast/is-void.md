@@ -1,7 +1,7 @@
 Flan AST types: `IsVoid`
 ========================
 
-```
+```json5
 #core.flan.ast.IsVoid@1 { expr :: Any }
 ```
 
@@ -13,4 +13,4 @@ which evaluates `expr`, fully, and produces `true` if it produced
 
 There is no syntax for an `IsVoid` alone: the
 [`?` operator](../operators.md#the--operator) is a `Call` of `op !` on one, as
-[below](./from-text.md).
+in [from text to nodes](./from-text.md).

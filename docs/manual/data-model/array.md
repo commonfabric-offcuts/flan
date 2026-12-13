@@ -48,7 +48,7 @@ hole    ::= "hole" | "hole" "*" int
 
 Examples:
 
-```
+```json5
 []
 [1, "x", null]
 [[1, 2], { a: 3 }]
@@ -70,7 +70,7 @@ Examples:
   Adjacent holes on input are merged into a single run on output, however they
   were written (so `[hole, hole * 2]` is written as `[hole*3]` in compact form).
 
-```
+```console
 $ fvi <<<'["x", "y"]'
 [
   "x",
@@ -161,7 +161,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   or count at fault. [Flan AST types](../flan/ast/from-text.md#arrays) gives the
   details.
 
-```
+```console
 $ flan --eval '[1 .type, hole * [1, 2].length, "x"]'
 [
   @int,
@@ -194,7 +194,7 @@ forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 (see the methods `op [..]` and `op [..!]` below); at the start of an
 expression, `[` always begins an array literal.
 
-```
+```console
 $ fvi --write-format=compact '[it[1..2], it[1..!2], it[2..], it[..!1], [hole, 1, hole * 2][1..]]' <<<'[10, 20, 30]'
 [[20,30],[20],[30],[10],[1,hole*2]]
 ```
@@ -483,7 +483,7 @@ include it, with holes. It takes any number of arguments, none included.
 
 ### Examples
 
-```
+```console
 $ flan --eval '["a", "b", "c", "d"][2]'
 "c"
 
@@ -563,12 +563,12 @@ $ flan --eval '[@a, hole * 2, @b].keys()'
 ]
 ```
 
-```
+```console
 $ flan --eval 'let sum = 0; [10, hole, 30].forEach(fn (i, v) { sum = sum + v }); => sum'
 40
 ```
 
-```
+```console
 $ flan --eval '[1, hole, 3].map(fn (i, v) => v * 2)'
 [
   2,
@@ -585,7 +585,7 @@ $ flan --eval '[1, 2, 3, 4].map(fn (i, v) => ?(((v % 2) == 0) ? v : (void)))'
 ]
 ```
 
-```
+```console
 $ flan --eval '[1, hole, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0)'
 [
   2,
@@ -593,7 +593,7 @@ $ flan --eval '[1, hole, 2, 3, 4].filter(fn (i, v) => (v % 2) == 0)'
 ]
 ```
 
-```
+```console
 $ flan --eval '[[1, "1", 2, "1"].locate("1"), [1, "1", 2, "1"].locateLast("1")]'
 [
   1,

@@ -1,7 +1,7 @@
 Flan AST types: `Super`
 =======================
 
-```
+```json5
 #core.flan.ast.Super@1 {}
 ```
 

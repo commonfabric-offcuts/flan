@@ -35,7 +35,7 @@ and these:
 * `.name :: String | void` -- The name. For an `iota`
   which has none, it [produces `void`](../flan/evaluation.md#producing-void).
 
-```
+```console
 $ fvi --no-read --write-format=compact 'stdout.iota.name; stderr.iota.name; intrinsics.iota().name'
 "stdout"
 "stderr"
@@ -55,7 +55,7 @@ alternative, as in the last of those. With a
 be
 kept and used more than once:
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const mine = intrinsics.iota()
 [mine.sequence, mine.name ?? "(unnamed)", mine.sequence]'
 [0,"(unnamed)",0]
@@ -63,7 +63,7 @@ $ fvi --no-read --write-format=compact 'const mine = intrinsics.iota()
 
 An `iota`'s `.iota` is itself: it is its own identity.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'const mine = intrinsics.iota(); [mine.iota == mine, stdout.iota.iota == stdout.iota]'
 [true,true]
 ```
@@ -77,7 +77,7 @@ object](./intrinsics.md#methods), which every program has as
 `intrinsics` without importing it, and which each vat has its own of: the
 vat's intrinsics make the vat's `iota`s. It takes no arguments.
 
-```
+```console
 $ flan --eval '[intrinsics.iota().type, [intrinsics.iota().sequence, intrinsics.iota().sequence]]'
 [
   @iota,
@@ -102,7 +102,7 @@ The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
 do not write one (see [identity-bearing
 objects](./README.md#identity-bearing-objects)).
 
-```
+```console
 $ fvi --no-read --write-format=debug:compact '[intrinsics.iota(), intrinsics.iota(), stdout.iota]'
 [#iota(0),#iota(1),#iota(stdout)]
 ```

@@ -1,7 +1,7 @@
 Flan AST types: `Throw`
 =======================
 
-```
+```json5
 #core.flan.ast.Throw@1 { problem :: Any, keywords? :: Any }
 ```
 

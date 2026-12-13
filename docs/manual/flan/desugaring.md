@@ -49,7 +49,7 @@ form means what its core form means, and the core form may always be written
 out instead: `it.length`, `it."get length"()`, and
 `it.*#."get length"()` are the same method call.
 
-```
+```console
 $ fvi --write-format=compact 'it.length
 it."get length"()
 it.*#."get length"()
@@ -255,7 +255,7 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
   `#ident("break k").break(v)` (with no argument for `break k`).
 * A [`while`](./blocks.md#while) is two named blocks around a loop:
 
-  ```
+  ```scala
   while (c) { body }   is
   block break { loop { block continue {
     if (c) { body } else { #ident("break break").break() } } } }

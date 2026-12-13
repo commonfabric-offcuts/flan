@@ -1,7 +1,7 @@
 Flan AST types: `VoidWrangler`
 ==============================
 
-```
+```json5
 #core.flan.ast.VoidWrangler@1 { operands :: [...Any] }
 ```
 

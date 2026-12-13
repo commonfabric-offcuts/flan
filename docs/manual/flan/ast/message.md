@@ -1,7 +1,7 @@
 Flan AST types: `Message`
 =========================
 
-```
+```json5
 #core.flan.ast.Message@1 {
   name :: Symbol, args :: [...Any], keywords? :: [...Any]
 }

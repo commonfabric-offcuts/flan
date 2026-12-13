@@ -56,7 +56,7 @@ such part). Its message is the syntax error's, location and all, and it is
 reported uncaught by that message alone, as it always was, not at a place in
 the program; its stack's first frame is the call which raised it.
 
-```
+```console
 $ flan --eval 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem }'
 #core.problem.NotWellFormed@1 {
   column: 2,
@@ -722,11 +722,11 @@ on one line, and
 for one which crosses lines, where _endLine_ and _endColumn_ are those of the
 part's last character; a part of one character is given as its start alone,
 <code><i>path</i>:<i>line</i>:<i>column</i></code>. Where a host has only the
-[span](./ast/README.md#spans) of the program's AST and not the source, the location is
+[span](./ast/spans.md) of the program's AST and not the source, the location is
 <code><i>path</i>@<i>start</i>+<i>length</i></code>: the span's start, as a
 count of code points from the start of the source, and its length in code points
 (`+1` for a part of one character), with the path the span gives or
-[inherits](./ast/README.md#spans). As much of that as the span has is given: with no
+[inherits](./ast/spans.md). As much of that as the span has is given: with no
 path to give, nor any inherited, the location begins `@`; with no length (or a
 length of `0`), it is the start alone
 (<code><i>path</i>:<i>line</i>:<i>column</i></code>, or
@@ -735,7 +735,7 @@ span at all (an AST built without them), the message is _message_ alone.
 
 The location is the extent of the innermost part of the program being
 evaluated when the error arose, among those with a span (see
-[Flan AST types](./ast/README.md#spans)): the call that failed, a getter call,
+[spans](./ast/spans.md)): the call that failed, a getter call,
 method call, bracket form, or call, which spans all of its text, its target
 included (so `it[0].length` is located at all of `it[0].length`, and a failure
 of its `it[0]` at `it[0]` alone); for an operator, the whole of
@@ -2393,7 +2393,7 @@ a phrase the message reads as is (what an argument must be, say), and a
 reference as a program writes it, are a `string`; a list of names is an
 `array` of `symbol`s; a yes or no is a `boolean`; and where in a program's
 text something is, a span, is a `record` of the shape of an [AST
-node's span](./ast/README.md#spans), `{ path?, start?, length? }`, as a stack
+node's span](./ast/spans.md), `{ path?, start?, length? }`, as a stack
 frame's `span` is (written `Record`). A field written with a
 `?` (`name?`) may be absent. A name is the bare name: a method's or a getter's
 name which is not an identifier is `@"get length"`, say, where its message

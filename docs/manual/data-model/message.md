@@ -75,7 +75,7 @@ method call's are: `#.round(2, mode: @half)`.
 
 Examples:
 
-```
+```json5
 #.size()
 #.round(2, mode: @half)
 #."op +"(1)
@@ -83,7 +83,7 @@ Examples:
 #.if(null: true)
 ```
 
-```
+```console
 $ fvi <<<'#. m()'
 stdin:1:3: Expected a message name.
 
@@ -107,7 +107,7 @@ stdin:1:1: Cannot give the keyword argument `k` twice.
   with a space after a keyword's `:`, and the `)` is on a line of its own, as
   an array's elements and its `]` are.
 
-```
+```console
 $ fvi <<<'#.m(1, "two", k: [3], j: @four)'
 #.m(
   1,
@@ -157,7 +157,7 @@ message ::= "#." (memberName | part) "(" args? ")"
   literals is made as it is evaluated, wherever it is written, an array
   element or a record value included.
 
-```
+```console
 $ flan --eval 'const xs = [2, 3]; const opts = { b: 4 }; => #.m(1, ...xs, a: xs.length, ...: opts)'
 #.m(
   1,
@@ -194,7 +194,7 @@ of type `array`; got `<type>`.``, ``Keyword arguments must be a value of type
 `record`; got `<type>`.``, and ``Arguments must not have holes; index
 <index> is a hole.``
 
-```
+```console
 $ flan --eval 'intrinsics.message(@m, [1], { k: 2 })'
 #.m(
   1,
@@ -230,7 +230,7 @@ same node (see [desugaring](../flan/desugaring.md#the-core)). A message applied
 to `super` is a syntax error: a method of the superclass is called by its name,
 <code>super.<i>name</i>(...)</code>.
 
-```
+```console
 $ flan --eval 'const m = #.with(@b, 2); => [{ a: 1 }.*m, [1, 2].*#."get size"(), [10, 20].*#."op []"(1)]'
 [
   {
@@ -289,7 +289,7 @@ The name, a [`symbol`](symbol.md); `.name.string` gets it as a string.
 
 ### Examples
 
-```
+```console
 $ fvi --write-format=compact 'it.type; it.name; it.args; it.keywords' <<<'#.round(2, mode: @half)'
 @message
 @round

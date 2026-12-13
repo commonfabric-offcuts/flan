@@ -1,7 +1,7 @@
 Flan AST types: `SuperConstruct`
 ================================
 
-```
+```json5
 #core.flan.ast.SuperConstruct@1 { args :: Any, keywords? :: Any }
 ```
 

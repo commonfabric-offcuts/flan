@@ -39,7 +39,7 @@ Besides [an object's](./object.md#methods):
   [runtime error](../flan/errors.md#runtime-error-catalog), located at the
   call.
 
-```
+```console
 $ fvi --no-read --write-format=compact 'import { Breaker } from core:base
 
 block k { const b = breaker k; b.break(@early); => @late }
@@ -73,7 +73,7 @@ closed. In a vat another vat made, the vat ends, and a call into it raises
 [grant](./imports.md#the-grant), and no context grants it: a vat's exit is
 its own.
 
-```
+```console
 $ flan --eval 'fn check(n) { if (n > 2) { intrinsics.exit.break(4) }; return n }
 let i = 0
 while (true) { check(i); i = i + 1 }'; echo "status $?"
@@ -89,7 +89,7 @@ given it, bound to the vat's exit breaker, `intrinsics.exit`. A program
 which binds the name itself has its own. A plain program (one `flan`
 runs, or a module) has no such binding: it writes `intrinsics.exit`.
 
-```
+```console
 $ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
 1
 2

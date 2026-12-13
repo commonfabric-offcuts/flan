@@ -78,7 +78,7 @@ shape is known as written has it, and a call written
   adjacent function statements for the whole run and what follows it. So
   `{ const a = 1; f(a); fn g() => a; => g() }` is:
 
-  ```
+  ```json5
   Block { vars: [VarDef @a ...], statements: [<f(a)>], result:
     Block { funcs: [Function @g ...], statements: [], result: <g()> } }
   ```
@@ -230,7 +230,7 @@ shape is known as written has it, and a call written
 * A literal with no expression, spread, `delete` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
   is a compound literal. A pickle literal with any of them is a `Call` of the
-  intrinsics object's method `pickle`, as [above](./call.md); and an array or record
+  intrinsics object's method `pickle`, as in [`Call`](./call.md); and an array or record
   literal with any of them is the calls it desugars to, as [below](#arrays).
 * A [message](../../data-model/message.md#flan-syntax) is never a `Literal`.
   One whose name is a `memberName` and whose arguments are plain is a
@@ -241,7 +241,7 @@ shape is known as written has it, and a call written
   name (a `Literal` of the `symbol`, or the expression in parentheses), then
   the node of its positional arguments, and then, if it has keyword
   arguments, the node of those, each made from the arguments as a call's
-  message made as it runs has them ([above](./call.md#calls-whose-message-is-made-as-they-run)), with the
+  message made as it runs has them (see [calls whose message is made as they run](./call.md#calls-whose-message-is-made-as-they-run)), with the
   argument list's span. So `#.m(...xs)` is `intrinsics.message(@m,
   intrinsics."infix as"(xs, intrinsics.Array))`.
 * <code><i>target</i>.&#42;<i>message</i></code> is a `Call` whose `target`
@@ -267,7 +267,7 @@ shape is known as written has it, and a call written
   <code>&#36;{?<i>operand</i>}</code> has the optional entry <code>value:
   ?<i>operand</i></code>. So `` `a${x}b` `` is:
 
-  ```
+  ```json5
   Call { target: Intrinsics, name: @interpolate, args: [
     Literal ["a", "b"],
     Call { target: Intrinsics, name: @record,
@@ -276,12 +276,12 @@ shape is known as written has it, and a call written
 * Each getter call, method call, bracket form, and call, each prefix
   operator, and each comparison, arithmetic, bitwise, and coercion
   operator,
-  is a `Call`, as [above](./call.md), whose message is a `Message` with its
+  is a `Call`, as in [`Call`](./call.md), whose message is a `Message` with its
   plain keyword arguments, if any, as its `keywords`; except that a method
   call or a call with an argument written with `...` or `?`, or with a
   keyword argument written with `?` (`k: ?e`, `:?k`), a computed keyword
   (`(k): e`), or a keyword spread (`...: e`), has a message made as it
-  runs, as [above](./call.md#calls-whose-message-is-made-as-they-run). A bracket form's `Call` names
+  runs, as in [calls whose message is made as they run](./call.md#calls-whose-message-is-made-as-they-run). A bracket form's `Call` names
   `op ?[]` where it stands in a position which accepts `void`, and `op []`
   elsewhere (see the Flan page's
   [Producing `void`](../evaluation.md#producing-void)); the parser decides which

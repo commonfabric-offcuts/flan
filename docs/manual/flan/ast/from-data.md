@@ -3,10 +3,10 @@ Flan AST types: ASTs from data
 
 A program can be given as its AST: a value, made by a parse in this or
 another implementation, written in a format and read back, or built by any
-other means. Before it is evaluated, the value is checked against the types
-above and read as their nodes:
+other means. Before it is evaluated, the value is checked against the
+[types](./README.md#types) and read as their nodes:
 
-* Every node is a `pickle` of one of the tags above, whose payload is a
+* Every node is a `pickle` of one of their [tags](./README.md#tags), whose payload is a
   `record` (`null` for an `Intrinsics`) with exactly the type's fields: each
   required one, any of the optional ones, and `span`, and no others.
 * Each field holds what its type says: a `symbol` for a name, an `array`
@@ -68,8 +68,8 @@ above and read as their nodes:
   Instance variable `x` is not assigned on every path through the
   constructor.``). This is checked after the results which go nowhere.
 
-The nodes are checked depth first, each node's fields in the order its type
-lists them above, and the first problem is a
+The nodes are checked depth first, each node's fields in the order its type's
+page lists them, and the first problem is a
 [Flan AST error](../errors.md#flan-ast-errors), whose message says where in
 the tree it is. A value which passes is read as nodes equal to it: an AST
 written in a format and read back is the AST it was, spans included, and is
