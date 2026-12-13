@@ -432,6 +432,30 @@ describe('reading values through a data format', () => {
     expect(readValues(streamOfText(text, 1), options)).toStrictEqual(values);
   });
 
+  test('a `-separated` newline read gives a string at a carriage return whose next byte is not read yet, and skips a newline after it on the next read', () => {
+    const options        = '{ format: @string }';
+    const { source, reads } = sourceOver(Utf8.encode('a\r\nb\r'), 2);
+    const stream         = new FabricInputStream(new FabricIota(-5n), source);
+
+    // The source gives `a\r` first: the string comes without another read.
+    expect(readValue(stream, options)).toBe('"a"');
+    expect(reads.length).toBe(1);
+
+    // `\nb` is next: its newline is the rest of the first break.
+    expect(readValue(stream, options)).toBe('"b"');
+    expect(readValue(stream, options)).toBe('""');
+    expect(readValue(stream, options)).toBeNull();
+  });
+
+  test('a `\r\n` split across reads is one break, but another read between them takes the newline', () => {
+    const options = '{ format: @string }';
+    const stream  = streamOfText('a\r\nb', 2);
+
+    expect(readValue(stream, options)).toBe('"a"');
+    expect(readByte(stream)).toBe(0x0a);
+    expect(readValue(stream, options)).toBe('"b"');
+  });
+
   test('a `-separated` string read gives the final empty string only after a separator it read', () => {
     const options = '{ format: @string }';
     const stream  = streamOfText('a\n');
