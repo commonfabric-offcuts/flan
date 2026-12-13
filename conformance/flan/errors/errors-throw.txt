@@ -91,7 +91,7 @@ exit 1
 
 #
 # What a `throw` takes, and its keyword arguments: runtime errors, at the
-# value.
+# value, which end the run.
 #
 
 $ fvi --no-read 'throw 5'
@@ -142,6 +142,45 @@ stderr:
 program:1:7-12: Cannot throw an object of class `OutputStream`: a `throw` takes an `Error` or a pickle.
 --
 exit 1
+
+# Ending the run, it passes through a `catch`, and runs no `finally`.
+
+$ flan --eval 'try { throw 5 } catch (e) { => @caught } finally { stdout.printStr("finally\n") }'
+--
+stderr:
+program:1:13: Cannot throw a value of type `int`: a `throw` takes an `Error` or a pickle.
+--
+exit 1
+
+# In a vat a program made, it ends the vat: the controller sees `VatEnded`,
+# whose cause is an `Error` of the problem, with the stack of where it arose.
+
+bad.flan:
+fn main() => fn () => throw { #a@1(1), cause: 5 }
+--
+
+ended.flan:
+const v = vats.make(dataFormats.flanCode.parse(
+  dataFormats.string.read(fileSystem.openRead("bad.flan"), toEnd: true)))
+const f = v.init()
+=> try { f() } catch (e) {
+  => [errors.messageOf(e), e.cause.problem, e.cause.stack.length > 0,
+    v.endReason]
+}
+--
+
+$ flan --eval "$(cat ended.flan)"
+[
+  "The vat has ended: The `cause` of a `throw` must be an `Error`; got a value of type `int`.",
+  #core.problem.ThrowCauseNotError@1 {
+    type: @int
+  },
+  true,
+  #core.problem.ThrowCauseNotError@1 {
+    type: @int
+  }
+]
+--
 
 #
 # Syntax errors: a `throw` with nothing after it; a braced `throw` which

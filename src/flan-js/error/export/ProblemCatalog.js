@@ -98,7 +98,9 @@ export class ProblemCatalog {
    */
   static #ENDS_RUN = new Set([
     'ArrayTooLong', 'ComparedTooDeep', 'IntTooLarge', 'ObjectNotReady',
-    'TextTooLong', 'WrittenTooDeep', 'WrittenTooLong'
+    'TextTooLong', 'ThrowCauseNotError', 'ThrowKeywordUnknown',
+    'ThrowStackNotArray', 'ThrowWrongValue', 'WrittenTooDeep',
+    'WrittenTooLong'
   ]);
 
   /**
@@ -856,6 +858,23 @@ export class ProblemCatalog {
 
       ['TextTooLong', 'max:int',
         (f) => `Text too long: more than ${f.max} UTF-16 code units.`],
+
+      ['ThrowCauseNotError', 'type:symbol class?:symbol',
+        (f) => `The \`cause\` of a \`throw\` must be an \`Error\`; got`
+          + ` ${value(f)}.`],
+
+      ['ThrowKeywordUnknown', 'key:symbol',
+        (f) => `Cannot use keyword \`${f.key}\` in a \`throw\`: it takes`
+          + ' only `cause` and `stack`.'],
+
+      ['ThrowStackNotArray', 'type:symbol class?:symbol',
+        (f) => `The \`stack\` of a \`throw\` must be an \`array\`; got`
+          + ` ${value(f)}.`],
+
+      ['ThrowWrongValue', 'type:symbol class?:symbol braced:boolean',
+        (f) => `Cannot throw ${value(f)}: ` + (f.braced
+          ? 'the problem of a braced `throw` must be a pickle.'
+          : 'a `throw` takes an `Error` or a pickle.')],
 
       ['TypeLacksGetter', 'name:symbol type:symbol',
         (f) => `Cannot get \`.${method(f.name)}\` of a value of type`
