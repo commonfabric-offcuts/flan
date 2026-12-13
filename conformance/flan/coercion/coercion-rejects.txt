@@ -19,7 +19,7 @@ program:1:1-10: Cannot convert a `float` to `int`: it is not finite.
 --
 exit 1
 
-$ fvi --no-read '-infinity as Int'
+$ fvi --no-read -- '-infinity as Int'
 --
 stderr:
 program:1:1-16: Cannot convert a `float` to `int`: it is not finite.

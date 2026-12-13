@@ -2,8 +2,8 @@ import {
   CliTool, Exit, TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
 import {
-  AnsiRenderer, FabricString, FlanArgError, FlanError,
-  FlanRuntimeError, FlanSyntaxError
+  AnsiRenderer, FabricArray, FabricBoolean, FabricString, FlanArgError,
+  FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog, SystemFlan
 } from '@this/flan';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -14,6 +14,8 @@ import { ReadFormat } from '#p/ReadFormat';
 import { RunEnvironment } from '#p/RunEnvironment';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/flan').FabricFunction} FabricFunction */
+/** @typedef {import('@this/flan').FabricRecord} FabricRecord */
 
 /**
  * `fvi`'s command line: the usage text, the parsing of the arguments into
@@ -33,6 +35,12 @@ export class CommandLine {
    * opening the files options name, and reading `--tty`.
    */
   static TOOL = new CliTool('fvi');
+
+  /**
+   * @type {string} The system Flan module of `fvi`'s command line as data:
+   * the description of its options.
+   */
+  static #OPTIONS_MODULE = 'fviOptions';
 
   /** @type {string} Usage summary, for `--help`. */
   static #USAGE = `fvi: Fabric Value Inspector
@@ -135,8 +143,10 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Parses the command line: writes the usage for `--help` or the version for
-   * `--version`, to stdout, ending the run; and otherwise parses the options,
+   * Parses the command line: its options by `fvi`'s description of them
+   * (the system Flan module `fviOptions`), with `sys:options`' `parse()`;
+   * then writes the usage for `--help` or the version for `--version`, to
+   * stdout, ending the run; and otherwise checks the options' values,
    * reading the files they name.
    *
    * @param {Array<string>} args The arguments.
@@ -147,225 +157,73 @@ evaluated; 2 for a usage error.`;
    *   `--version`, and with status 2 for a usage error.
    */
   static parse(args, io) {
-    // `--help` and `--version` take precedence over everything else,
-    // including otherwise-invalid arguments. Only arguments before a `--`
-    // count.
-    const optionArgs =
-      args.slice(0, args.includes('--') ? args.indexOf('--') : args.length);
+    const { options, rest } = CommandLine.#parseOptions(args, io);
 
-    if (optionArgs.includes('--help')) {
+    // `--help` and `--version` end the parsing where they are (`stops`), so
+    // a mistake before one is reported, and anything after it is not read.
+    if (options.help) {
       io.write(1, `${CommandLine.#USAGE}\n`);
       throw new Exit(0);
-    } else if (optionArgs.includes('--version')) {
+    } else if (options.version) {
       io.write(1, `fvi ${io.version}\n`);
       throw new Exit(0);
     }
 
-    let   readFormat  = ReadFormat.DEFAULT;
-    let   writeFormat = WriteFormat.DEFAULT;
-    let   noRead      = false;
-    const readFrom    = [];
-    let   values      = null;
-    let   expression  = null;
-    let   loadFrom    = null;
-    let   argsStarted = false;
-    const extraArgs   = [];
-    let   argFormat  = ArgFormat.DEFAULT;
-    let   writeTo      = null;
-    let   appendTo     = null;
-    let   tty          = null;
-
-    let incrementalWrites = IncrementalWrites.DEFAULT;
-
-    let doneWithOptions = false;
-
-    for (const arg of args) {
-      // Everything after the expression argument, options included, is an
-      // argument for `args`; with `--load-from` there is no
-      // expression argument, and the arguments start at the first
-      // non-option.
-      if (argsStarted) {
-        extraArgs.push(arg);
-        continue;
-      } else if (doneWithOptions || !arg.startsWith('--')) {
-        argsStarted = true;
-        if (loadFrom === null) {
-          expression = arg;
-        } else {
-          extraArgs.push(arg);
+    const valueOf = (/** @type {() => *} */ parse) => {
+      try {
+        return parse();
+      } catch (e) {
+        if (e instanceof FlanArgError) {
+          return CommandLine.TOOL.usageError(io, e.message);
         }
-        continue;
+        throw e;
       }
+    };
 
-      if (arg === '--') {
-        doneWithOptions = true;
-        continue;
-      }
+    const readFormat = (options.readFormat === undefined)
+      ? ReadFormat.DEFAULT
+      : valueOf(() => ReadFormat.parse(options.readFormat));
+    const writeFormat = (options.writeFormat === undefined)
+      ? WriteFormat.DEFAULT
+      : valueOf(() => WriteFormat.parse(options.writeFormat));
+    const incrementalWrites = (options.incrementalWrites === undefined)
+      ? IncrementalWrites.DEFAULT
+      : IncrementalWrites.parse(options.incrementalWrites);
+    const argFormat = (options.argFormat === undefined)
+      ? ArgFormat.DEFAULT
+      : valueOf(() => ArgFormat.parse(options.argFormat));
+    const noRead   = options.noRead ?? false;
+    const readFrom = options.readFrom ?? [];
+    const values   = options.readValue ?? null;
+    const loadFrom = options.loadFrom ?? null;
+    const writeTo  = options.writeTo ?? null;
+    const appendTo = options.appendTo ?? null;
 
-      const match = /^--([a-z-]+)(?:=(.*))?$/s.exec(arg);
-      const name  = match?.[1];
-      const value = match?.[2];
-
-      switch (name) {
-        case 'read-format': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--read-format` needs a format.');
-          }
-          try {
-            readFormat = ReadFormat.parse(value);
-          } catch (e) {
-            if (e instanceof FlanArgError) {
-              CommandLine.TOOL.usageError(io, e.message);
-            }
-            throw e;
-          }
-          break;
-        }
-
-        case 'write-format': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--write-format` needs a format.');
-          }
-          try {
-            writeFormat = WriteFormat.parse(value);
-          } catch (e) {
-            if (e instanceof FlanArgError) {
-              CommandLine.TOOL.usageError(io, e.message);
-            }
-            throw e;
-          }
-          break;
-        }
-
-        case 'write-to': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--write-to` needs a path.');
-          } else if (writeTo !== null) {
-            CommandLine.TOOL.usageError(io, 'Cannot repeat `--write-to`.');
-          }
-          writeTo = value;
-          break;
-        }
-
-        case 'append-to': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--append-to` needs a path.');
-          } else if (appendTo !== null) {
-            CommandLine.TOOL.usageError(io, 'Cannot repeat `--append-to`.');
-          }
-          appendTo = value;
-          break;
-        }
-
-        case 'incremental-writes': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--incremental-writes` needs a mode.');
-          }
-          const choice = IncrementalWrites.parse(value);
-          if (choice === null) {
-            CommandLine.TOOL.usageError(io, `Unknown incremental-writes mode: ${value}`);
-          }
-          incrementalWrites = choice;
-          break;
-        }
-
-        case 'no-read': {
-          if (value !== undefined) {
-            CommandLine.TOOL.usageError(io, '`--no-read` takes no value.');
-          }
-          noRead = true;
-          break;
-        }
-
-        case 'arg-format': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--arg-format` needs a format.');
-          }
-          try {
-            argFormat = ArgFormat.parse(value);
-          } catch (e) {
-            if (e instanceof FlanArgError) {
-              CommandLine.TOOL.usageError(io, e.message);
-            }
-            throw e;
-          }
-          break;
-        }
-
-        case 'read-from': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--read-from` needs a path.');
-          }
-          readFrom.push(value);
-          break;
-        }
-
-        case 'load-from': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--load-from` needs a path.');
-          } else if (loadFrom !== null) {
-            CommandLine.TOOL.usageError(io, 'Cannot repeat `--load-from`.');
-          } else if (value === '-') {
-            CommandLine.TOOL.usageError(io, 'Cannot read `--load-from` from stdin.');
-          }
-          loadFrom = value;
-          break;
-        }
-
-        case 'read-value': {
-          if (value === undefined) {
-            CommandLine.TOOL.usageError(io, '`--read-value` needs a value.');
-          }
-          (values ??= []).push(value);
-          break;
-        }
-
-        case 'tty': {
-          if ((value === undefined) || (value === '')) {
-            CommandLine.TOOL.usageError(io, '`--tty` needs a record.');
-          } else if (tty !== null) {
-            CommandLine.TOOL.usageError(io, 'Cannot repeat `--tty`.');
-          }
-          tty = CommandLine.TOOL.ttyOptionsOf(value, io);
-          break;
-        }
-
-        default: {
-          CommandLine.TOOL.usageError(io, `Unknown option: ${arg}`);
-        }
-      }
+    if (loadFrom === '-') {
+      CommandLine.TOOL.usageError(io, 'Cannot read `--load-from` from stdin.');
     }
 
-    if (noRead) {
+    const tty = (options.tty === undefined)
+      ? TtyOptions.DEFAULT
+      : CommandLine.TOOL.ttyOptionsOf(options.tty, io);
+
+    // With `--load-from` there is no expression argument, and every
+    // positional argument is an argument for `args`.
+    const expression = (loadFrom === null) ? (rest[0] ?? null) : null;
+    const extraArgs  = (loadFrom === null) ? rest.slice(1) : rest;
+
+    // The combinations which depend on more than which options are given;
+    // those which depend only on that are the description's `conflicts`.
+    if (noRead && (expression === null) && (loadFrom === null)) {
       // `--read-format` is allowed here, though it has nothing to describe
       // yet: it names the default format for whatever reading may later be
       // done from an expression.
-      if (readFrom.length !== 0) {
-        CommandLine.TOOL.usageError(io,
-          'Cannot combine `--read-from` with `--no-read`.');
-      } else if (values !== null) {
-        CommandLine.TOOL.usageError(io, 'Cannot combine `--read-value` with `--no-read`.');
-      } else if ((expression === null) && (loadFrom === null)) {
-        CommandLine.TOOL.usageError(io, '`--no-read` needs an expression.');
-      }
-    }
-
-    if (values !== null) {
-      if (readFrom.length !== 0) {
-        CommandLine.TOOL.usageError(io, 'Cannot combine `--read-value` with `--read-from`.');
-      } else if (readFormat.hasVariants) {
-        // The variants describe input, and `--read-value` reads none.
-        CommandLine.TOOL.usageError(io,
-          'Cannot combine `--read-value` with `--read-format` variants.');
-      }
-    }
-
-    if ((writeTo !== null) && (appendTo !== null)) {
+      CommandLine.TOOL.usageError(io, '`--no-read` needs an expression.');
+    } else if ((values !== null) && readFormat.hasVariants) {
+      // The variants describe input, and `--read-value` reads none.
       CommandLine.TOOL.usageError(io,
-        'Cannot combine `--write-to` with `--append-to`.');
-    }
-
-    if (readFormat.wholeFile && (readFrom.length > 1)) {
+        'Cannot combine `--read-value` with `--read-format` variants.');
+    } else if (readFormat.wholeFile && (readFrom.length > 1)) {
       CommandLine.TOOL.usageError(io,
         'Cannot repeat `--read-from` without the `multi` variant.');
     }
@@ -388,8 +246,52 @@ evaluated; 2 for a usage error.`;
       incrementalWrites,
       outputPath:   writeTo ?? appendTo ?? '-',
       appendOutput: appendTo !== null,
-      tty:          tty ?? TtyOptions.DEFAULT
+      tty
     });
+  }
+
+  /**
+   * Converts a value of a parse's result to JS: a `string` to its text, a
+   * `boolean` to a JS boolean, and an `array` to an array of those.
+   *
+   * @param {*} value The value.
+   * @returns {*} The JS value.
+   */
+  static #jsOf(value) {
+    if (value instanceof FabricArray) {
+      const result = [];
+
+      for (let i = 0; i < value.length; i++) {
+        result.push(CommandLine.#jsOf(value.getElseNull(i)));
+      }
+
+      return result;
+    } else if (value instanceof FabricString) {
+      return value.value;
+    } else if (value instanceof FabricBoolean) {
+      return value.value;
+    }
+
+    throw FlanArgError.mustBe('value', 'a string, a boolean, or an array');
+  }
+
+  /**
+   * Indicates whether something thrown by `sys:options`' `parse()` is a
+   * problem with the command line: a Flan error whose problem is one of the
+   * catalog's `CommandOption*`.
+   *
+   * @param {*} thrown What was thrown.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isUsageProblem(thrown) {
+    if (!(thrown instanceof FlanRuntimeError) || (thrown.value === null)) {
+      return false;
+    }
+
+    const tag  = thrown.value.problem.tag.string;
+    const name = ProblemCatalog.nameOfTag(tag);
+
+    return (name !== null) && name.startsWith('CommandOption');
   }
 
   /**
@@ -416,6 +318,56 @@ evaluated; 2 for a usage error.`;
       }
       throw e;
     }
+  }
+
+  /**
+   * Parses the command line's options with `sys:options`' `parse()`, by
+   * `fvi`'s description of them (the system Flan module `fviOptions`). A
+   * problem with them (an unknown option, a value missing or not taken, a
+   * value not among an option's choices, an option repeated, or two which
+   * conflict) is a usage error, with the message the errors catalog gives
+   * it; any other failure is a bug.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {object} io The I/O environment, for reporting a usage error.
+   * @returns {{ options: Readonly<Record<string, *>>, rest: Array<string> }}
+   *   The options given, by key, each a string, an array of strings, or
+   *   `true`; and the arguments after the options.
+   */
+  static #parseOptions(args, io) {
+    const parse = /** @type {FabricFunction} */ (
+      SystemFlan.sysModule('options').getElseNull('parse'));
+    const describe = /** @type {FabricFunction} */ (
+      SystemFlan.module(CommandLine.#OPTIONS_MODULE)
+        .getElseNull('description'));
+    const description =
+      /** @type {BaseFabricValue} */ (describe.call([]));
+    let result;
+
+    try {
+      result = /** @type {FabricRecord} */ (parse.call([
+        description,
+        new FabricArray(args.map((arg) => new FabricString(arg)))
+      ]));
+    } catch (e) {
+      if (CommandLine.#isUsageProblem(e)) {
+        return CommandLine.TOOL.usageError(io,
+          /** @type {FlanRuntimeError} */ (e).catalogMessage);
+      }
+      throw e;
+    }
+
+    const options = {};
+
+    for (const [key, value] of
+      /** @type {FabricRecord} */ (result.getElseNull('options')).entries()) {
+      options[key] = CommandLine.#jsOf(value);
+    }
+
+    return {
+      options: Object.freeze(options),
+      rest:    CommandLine.#jsOf(result.getElseNull('args'))
+    };
   }
 
   static {

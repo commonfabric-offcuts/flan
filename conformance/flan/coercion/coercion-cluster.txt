@@ -161,7 +161,7 @@ exit 2
 # as a right operand, it stands.
 #
 
-$ fvi --no-read '-(1.0) as Int'
+$ fvi --no-read -- '-(1.0) as Int'
 --
 stderr:
 program:1:8: Cannot mix `-` with `as` without parentheses.

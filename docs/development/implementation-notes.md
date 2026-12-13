@@ -425,14 +425,20 @@ terminal for its background color is not a pure function, so the host does
 it, between two calls: `needsBackground()` says whether the answer is
 needed, and only then does the host ask (once); `colorModeOf()` then takes
 the answer, if any, as the fact `background`. Making the palette from the
-depth and the mode is still JS.
+depth and the mode is still JS. `fviOptions` is `fvi`'s command line as
+data, the description of its options, which `fvi`'s `CommandLine` parses
+its arguments by, with `sys:options`' `parse()` (through
+`SystemFlan.sysModule()`, which reads a `sys:` module through a vat of the
+implementation's own); a problem `parse()` throws, `CommandOption*`, is a
+usage error, and what an option's value must be is still checked in JS
+after it.
 
 Those modules are internal. The modules in `src/flan-system/sys/` are
 public: each is the import source <code>sys:<i>name</i></code> (the manual's
 "`sys:`" in `runtime/imports.md`), its record what an `import` binds. The
 first is `sys:options`, the parsing of a command's arguments against a
-description of its options, for programs and, later, for `fvi`'s and
-`flan`'s own command lines. The format is interim: its form may change (an
+description of its options, for programs and for `fvi`'s own command line
+(later, `flan`'s). The format is interim: its form may change (an
 `export` syntax, say), and only how a module is loaded is meant to.
 
 In JS:
