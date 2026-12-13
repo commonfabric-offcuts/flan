@@ -33,8 +33,8 @@ shape is known as written has it, and a call written
   the call of the emit function with the optional argument
   <code>?<i>expr</i></code>: a `Call` of `op ()` on the `VarRef` of `emit
   result` whose message is made as it runs, with the positional arguments
-  <code>f(?<i>expr</i>)</code> gives (see optional arguments, below). The `?` adds no acceptance of `void` to _expr_'s position;
-  a marked statement (<code>?<i>operand</i></code>) has that already. Each node
+  <code>f(?<i>expr</i>)</code> gives (see optional arguments, below), so that
+  a statement which produces `void` emits nothing. Each node
   made for a statement has the statement's span; the `Function` and its `Block`
   have the span of the statements. When the program refers to `exit` free
   (and imports no `exit`), the `Block` begins with the top-level form's
@@ -211,12 +211,13 @@ shape is known as written has it, and a call written
 * A value marked with `?` (<code>return ?<i>operand</i></code>, <code>break
   ?<i>operand</i></code>, <code>break <i>name</i> ?<i>operand</i></code>)
   makes the escape a `Call` of `break` whose message is made as it runs
-  instead, whose arguments are those of an optional argument (the _operand_ as <code>f(?<i>operand</i>)</code> gives
-  it): the breaker gets the operand's value, or no argument where it produces
-  `void`. A marked result (<code>=> ?<i>operand</i></code>, as a block's result
-  or a function's body) and a marked expression statement
-  (<code>?<i>operand</i></code>) are the operand's node itself: the mark only
-  puts it in a position which accepts `void`.
+  instead, whose arguments are those of an optional argument (the _operand_
+  as <code>f(?<i>operand</i>)</code> gives it): the breaker gets the operand's value, or no argument where it produces
+  `void`. A marked result (<code>=> ?<i>operand</i></code>) is the operand's
+  node itself, with the block's `resultOpt` (or, as a function's body, the
+  function's) `true`; an unmarked one leaves it absent (see the Flan page's
+  [Producing `void`](../evaluation.md#producing-void)). A function with a
+  block has `resultOpt` `true`, its block saying what it produces.
 * So every escape is a `Call` of `break` on a `VarRef`, of a name that a
   `Block`'s `breaker` binds: <code>break <i>name</i></code>, `break break`,
   `break continue`, or `break return`. None of these names is an
@@ -281,11 +282,9 @@ shape is known as written has it, and a call written
   call or a call with an argument written with `...` or `?`, or with a
   keyword argument written with `?` (`k: ?e`, `:?k`), a computed keyword
   (`(k): e`), or a keyword spread (`...: e`), has a message made as it
-  runs, as in [calls whose message is made as they run](./call.md#calls-whose-message-is-made-as-they-run). A bracket form's `Call` names
-  `op ?[]` where it stands in a position which accepts `void`, and `op []`
-  elsewhere (see the Flan page's
-  [Producing `void`](../evaluation.md#producing-void)); the parser decides which
-  from the syntax around the form, and an AST may name either. A slice
+  runs, as in [calls whose message is made as they
+  run](./call.md#calls-whose-message-is-made-as-they-run). A bracket form's
+  `Call` names `op []`, wherever the form stands. A slice
   form's `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start
   and the end as its `args`, the start alone where no end is written, and a
   `Literal` of `0` with no span where no start is written.

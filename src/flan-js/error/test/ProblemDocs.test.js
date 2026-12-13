@@ -30,8 +30,8 @@ describe('ProblemDocs', () => {
   });
 
   test('writes a placeholder for each field as `<field>`', () => {
-    expect(ProblemDocs.templatesOf('IndexOutOfRange'))
-      .toStrictEqual(['Index <index> out of range (length <length>).']);
+    expect(ProblemDocs.templatesOf('SliceEndBeforeStart')).toStrictEqual(
+      ['Slice end must not be less than its start (`<start>`); got `<end>`.']);
   });
 
   test('writes one template per form of a message', () => {

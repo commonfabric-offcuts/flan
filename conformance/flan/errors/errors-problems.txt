@@ -18,10 +18,8 @@ fn caught(thunk) {
   return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
 }
 
-caught(fn () => [1, hole][1])
 caught(fn () => [1]["a"])
 caught(fn () => 1[0])
-caught(fn () => {}[@nope])
 caught(fn () => {}[1])
 caught(fn () => 1[0..1])
 caught(fn () => [1][@a..1])
@@ -46,10 +44,8 @@ caught(fn () => [1].filter(fn (i, v) => 1))
 --
 
 $ fvi --no-read --write-format=compact --load-from=values.flan
-[#core.problem.IndexIsHole@1{index:1},"Cannot get index 1: it is a hole."]
 [#core.problem.IndexNotInt@1{type:@string},"Index must be an `int`; got a value of type `string`."]
 [#core.problem.NotIndexable@1{type:@int},"Cannot index a value of type `int`."]
-[#core.problem.NoSuchKey@1{key:@nope},"No such key: `nope`."]
 [#core.problem.RecordKeyWrongType@1{type:@int},"Record key must be a `symbol` or `string`; got a value of type `int`."]
 [#core.problem.NotSliceable@1{type:@int},"Cannot slice a value of type `int`."]
 [#core.problem.SliceBoundNotInt@1{bound:@start,type:@symbol},"Slice start must be an `int`; got a value of type `symbol`."]
@@ -325,14 +321,14 @@ exit 1
 # an argument's error, the argument), and `messageOf` is the uncaught text.
 #
 
-$ fvi --no-read --write-format=compact 'try { => {}[@nope] } catch (e) { => [e.problem, errors.messageOf(e), errors.locationOf(e.stack[0][@span])] }'
-[#core.problem.NoSuchKey@1{key:@nope},"No such key: `nope`.","program@9+9"]
+$ fvi --no-read --write-format=compact 'try { => {}[1] } catch (e) { => [e.problem, errors.messageOf(e), errors.locationOf(e.stack[0][@span])] }'
+[#core.problem.RecordKeyWrongType@1{type:@int},"Record key must be a `symbol` or `string`; got a value of type `int`.","program@9+5"]
 --
 
-$ fvi --no-read --write-format=compact '{}[@nope]'
+$ fvi --no-read --write-format=compact '{}[1]'
 --
 stderr:
-program:1:1-9: No such key: `nope`.
+program:1:1-5: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 

@@ -5,6 +5,7 @@ import { FlanRuntimeError } from '@this/error';
 /** @typedef {import('#p/MessageExec').MessageExec} MessageExec */
 /** @typedef {import('#p/SendExec').SendExec} SendExec */
 /** @typedef {import('#p/BlockExec').BlockExec} BlockExec */
+/** @typedef {import('#p/BlockResultExec').BlockResultExec} BlockResultExec */
 /** @typedef {import('#p/BreakerExec').BreakerExec} BreakerExec */
 /** @typedef {import('#p/CallExec').CallExec} CallExec */
 /** @typedef {import('#p/ClassStateExec').ClassStateExec} ClassStateExec */
@@ -37,7 +38,7 @@ import { FlanRuntimeError } from '@this/error';
  * @typedef {LiteralExec|VarRefExec|CallExec|ApplyExec|SendExec|MessageExec
  *   |VoidWranglerExec|BlockExec|IfExec|BreakerExec|LoopExec|FunctionExec
  *   |IsVoidExec|TryExec|ThrowExec|ClassExec|ClassStateExec|SuperTargetExec
- *   |SuperConstructExec|LocalBreakExec} ExpressionExec
+ *   |SuperConstructExec|LocalBreakExec|BlockResultExec} ExpressionExec
  * An expression node, translated: each has `evaluateElseNull(env)`, which
  * gives its value or `null` if it produces none, and `span`, the span an
  * error about it carries.

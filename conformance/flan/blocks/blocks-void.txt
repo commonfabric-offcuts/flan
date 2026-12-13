@@ -6,10 +6,10 @@
 
 #
 # A `void` statement produces no result; so do a block of it and a block
-# whose result is it.
+# whose result (marked `=> ?`) is it.
 #
 
-$ fvi --no-read --write-format=compact 'void; { void }; { => void }; (void); 1'
+$ fvi --no-read --write-format=compact 'void; { void }; { => ?void }; (void); 1'
 1
 --
 
@@ -71,11 +71,20 @@ program:1:7-10: Cannot use an expression which produces `void` as a method argum
 exit 1
 
 #
-# `flan --eval` prints nothing for a program which produces `void`.
+# `flan --eval` prints nothing for a program which produces `void`. A `=>`
+# result which may produce `void` is marked `=> ?`; unmarked, its `void` is
+# an error.
 #
 
 $ flan --eval 'void'
 --
 
+$ flan --eval '1; => ?void'
+--
+
 $ flan --eval '1; => void'
 --
+stderr:
+program:1:7-10: Cannot use an expression which produces `void` as the result of a block.
+--
+exit 1

@@ -178,7 +178,6 @@ export class ClassChecks {
   static #OBJECT_OPERATORS = new Map([
     ['op ()',    null],
     ['op []',    null],
-    ['op ?[]',   null],
     ['op [..]',  null],
     ['op [..!]', null],
     ['op as',    { min: 1, max: 1 }],

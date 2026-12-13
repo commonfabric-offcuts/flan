@@ -380,10 +380,10 @@ describe('literals', () => {
   });
 
   test('reports a runtime error inside parentheses once, naming where', () => {
-    expect(() => evaluate('(value[5])[0]', '[1]'))
-      .toThrow('`value[5]`: Index 5 out of range (length 1).');
-    expect(() => evaluate('(value)[5]', '[1]'))
-      .toThrow('`(value)[5]`: Index 5 out of range (length 1).');
+    expect(() => evaluate('(value[@x])[0]', '[1]'))
+      .toThrow('`value[@x]`: Index must be an `int`; got a value of type `symbol`.');
+    expect(() => evaluate('(value)[@x]', '[1]'))
+      .toThrow('`(value)[@x]`: Index must be an `int`; got a value of type `symbol`.');
     expect(() => evaluate('("x".displayWidth)[0]', '[1]'))
       .toThrow('`("x".displayWidth)[0]`: Cannot index a value of type `int`.');
   });
@@ -420,8 +420,8 @@ describe('literals', () => {
   });
 
   test('reports a runtime error in a bracket form on a literal as usual', () => {
-    expect(() => evaluate('[1][5]', '1'))
-      .toThrow('`[1][5]`:');
+    expect(() => evaluate('[1][@x]', '1'))
+      .toThrow('`[1][@x]`:');
     expect(() => evaluate('1[0]', '1'))
       .toThrow('`1[0]`: Cannot index a value of type `int`.');
   });
@@ -680,8 +680,8 @@ describe('evaluate()', () => {
   test('names what failed in the error, with its inner whitespace', () => {
     expect(() => evaluate('value[0].florp', '[1]'))
       .toThrow(/`value\[0\]\.florp`: /);
-    expect(() => evaluate('value [ 5 ]', '[1]'))
-      .toThrow('`value [ 5 ]`: Index 5 out of range (length 1).');
+    expect(() => evaluate('value [ @x ]', '[1]'))
+      .toThrow('`value [ @x ]`: Index must be an `int`; got a value of type `symbol`.');
   });
 
   test('throws an argument error for a non-value', () => {
@@ -1043,10 +1043,10 @@ describe('calls', () => {
     ${'pair."op ()"(1)'}    | ${'`pair."op ()"(1)`: Function `pair` takes 2 arguments; got 1.'}
     ${'self(1)'}            | ${'`self(1)`: Function `self` takes 0 arguments; got 1.'}
     ${'note()'}             | ${'`note()`: Function `note` takes 1 argument; got 0.'}
-    ${'pair(value[5], 1)'}  | ${'`value[5]`: Index 5 out of range (length 3).'}
-    ${'pair(1, (value[5]))'} | ${'`value[5]`: Index 5 out of range (length 3).'}
+    ${'pair(value[@x], 1)'}  | ${'`value[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'pair(1, (value[@x]))'} | ${'`value[@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'pair(q, 1)'}         | ${'`q`: Unbound variable: `q`.'}
-    ${'pair([value[5]], 1)'} | ${'`value[5]`: Index 5 out of range (length 3).'}
+    ${'pair([value[@x]], 1)'} | ${'`value[@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'pair(...1)'}         | ${'`1`: Cannot convert a value of type `int` to class `Array`.'}
     ${'pair(...[1, hole])'} | ${'`[1, hole]`: Arguments must not have holes; index 1 is a hole.'}
     ${'pair(1, 2).pair'}    | ${'`pair(1, 2).pair`: Cannot get `.pair` of a value of type `array`.'}
@@ -1127,8 +1127,7 @@ describe('arguments and keys', () => {
 
   test('a `symbol` and a `string` of one name are the same record key', () => {
     expect(run('r[@a]', bindings)).toBe(run('r["a"]', bindings));
-    expect(() => run('r[k.type]', bindings))
-      .toThrow('`r[k.type]`: No such key: `string`.');
+    expect(run('r[k.type] ?? @none', bindings)).toBe('@none');
   });
 
   test('a variable in brackets is a reference to a binding, not a literal key', () => {
@@ -1197,16 +1196,16 @@ describe('arguments and keys', () => {
 
   test.each`
     text                         | message
-    ${'arr[arr[5]]'}             | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash(arr[5])'}   | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash(s, arr[5])'} | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash((arr[5]))'} | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash( arr /* c */ [5] )'} | ${'`arr /* c */ [5]`: Index 5 out of range (length 3).'}
+    ${'arr[arr[@x]]'}             | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr.hash(arr[@x])'}   | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr.hash(s, arr[@x])'} | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr.hash((arr[@x]))'} | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr.hash( arr /* c */ [@x] )'} | ${'`arr /* c */ [@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'arr[q]'}                  | ${'`q`: Unbound variable: `q`.'}
     ${'arr.f(q)'}                | ${'`q`: Unbound variable: `q`.'}
-    ${'arr[[arr[5]]]'}           | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr[[arr[5]][0]]'}        | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr[arr[arr[5]]]'}        | ${'`arr[5]`: Index 5 out of range (length 3).'}
+    ${'arr[[arr[@x]]]'}           | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[[arr[@x]][0]]'}        | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[arr[arr[@x]]]'}        | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'arr[1 .type]'}            | ${'`arr[1 .type]`: Index must be an `int`; got a value of type `symbol`.'}
   `('an error in an argument names the argument: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(message);
@@ -1216,12 +1215,12 @@ describe('arguments and keys', () => {
     text                         | message
     ${'q.f(z)'}                  | ${'Unbound variable: `q`.'}
     ${'q[z]'}                    | ${'Unbound variable: `q`.'}
-    ${'arr[5].f(arr[6])'}        | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr.f(arr[5], arr[6])'}   | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr.f(1, arr[6])'}        | ${'`arr[6]`: Index 6 out of range (length 3).'}
-    ${'arr.f(arr[5])'}           | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hash(s, arr[5])'} | ${'`arr[5]`: Index 5 out of range (length 3).'}
-    ${'(1)[arr[5]]'}             | ${'`arr[5]`: Index 5 out of range (length 3).'}
+    ${'arr[@x].f(arr[@y])'}        | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr.f(arr[@x], arr[@y])'}   | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr.f(1, arr[@y])'}        | ${'`arr[@y]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr.f(arr[@x])'}           | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr.hash(s, arr[@x])'} | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'(1)[arr[@x]]'}             | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'arr.f(arr[0])'}           | ${'`arr.f(arr[0])`: Cannot call `.f()` on a value of type `array`.'}
     ${'(1)[i]'}                  | ${'`(1)[i]`: Cannot index a value of type `int`.'}
     ${'arr.hash(s, s)'}     | ${'`arr.hash(s, s)`: Method `.hash()` takes 1 argument; got 2.'}
@@ -1264,7 +1263,7 @@ describe('arguments and keys', () => {
       ${'arr.f(...[hole])'}             | ${'`[hole]`: Arguments must not have holes; index 0 is a hole.'}
       ${'arr.f(1, ...[1, hole * 9])'}   | ${'`(1, ...[1, hole * 9])`: Arguments must not have holes; index 2 is a hole.'}
       ${'arr.f(...[...arr, hole])'}     | ${'`[...arr, hole]`: Arguments must not have holes; index 3 is a hole.'}
-      ${'arr.f(...arr[5])'}             | ${'`arr[5]`: Index 5 out of range (length 3).'}
+      ${'arr.f(...arr[@x])'}             | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
       ${'arr.f(...q)'}                  | ${'`q`: Unbound variable: `q`.'}
       ${'arr.hash(...[])'}         | ${'`arr.hash(...[])`: Method `.hash()` takes 1 argument; got 0.'}
       ${'arr.hash(...arr)'}        | ${'`arr.hash(...arr)`: Method `.hash()` takes 1 argument; got 3.'}
@@ -1276,9 +1275,9 @@ describe('arguments and keys', () => {
 
     test.each`
       text                                | message
-      ${'arr.f(...arr[5], arr[6])'}       | ${'`arr[5]`:'}
-      ${'arr.f(arr[5], ...arr[6])'}       | ${'`arr[5]`:'}
-      ${'arr.f(1, ...[hole], arr[6])'}    | ${'`arr[6]`: Index 6 out of range (length 3).'}
+      ${'arr.f(...arr[@x], arr[@y])'}       | ${'`arr[@x]`:'}
+      ${'arr.f(arr[@x], ...arr[@y])'}       | ${'`arr[@x]`:'}
+      ${'arr.f(1, ...[hole], arr[@y])'}    | ${'`arr[@y]`: Index must be an `int`; got a value of type `symbol`.'}
       ${'arr.f(...i, ...[hole])'}         | ${'`i`: Cannot convert a value of type `int` to class `Array`.'}
       ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of type `array`.'}
       ${'(1).hash(...[1, hole])'}    | ${'`[1, hole]`: Arguments must not have holes; index 1 is a hole.'}
@@ -1332,7 +1331,7 @@ describe('`.hash`', () => {
   });
 });
 
-describe('bracket forms where `void` is accepted', () => {
+describe('bracket forms and `void`', () => {
   /**
    * Parses a block without braces, and evaluates it with `value` bound.
    *
@@ -1344,95 +1343,37 @@ describe('bracket forms where `void` is accepted', () => {
     FlanRuntime.prepareExpression(FlanParser.parseBlock(text, 'test')))
     .evaluate(env(value));
 
-  /**
-   * Gets the names of the bracket forms' methods in a parsed expression, in
-   * the order a depth-first walk meets them.
-   *
-   * @param {*} node The node.
-   * @returns {Array<string>} The names.
-   */
-  const bracketMethods = (node) => {
-    if ((node === null) || (typeof node !== 'object')) {
-      return [];
-    }
-
-    const own = ((node.kind === 'call')
-        && ((node.name === 'op []') || (node.name === 'op ?[]')))
-      ? [node.name]
-      : [];
-    const parts = (node.kind === 'call')
-      ? ['target', 'message']
-      : ['args', 'test', 'then', 'else', 'result', 'vars', 'funcs',
-        'statements', 'operands', 'expr', 'functions'];
-
-    return [
-      ...parts.flatMap((part) => {
-        const child = node[part];
-
-        if (child === undefined) {
-          return [];
-        }
-
-        return Array.isArray(child)
-          ? child.flatMap(bracketMethods)
-          : bracketMethods(child);
-      }),
-      ...own
-    ];
-  };
-
   test.each`
-    text                                 | methods
-    ${'value[k]'}                        | ${['op []']}
-    ${'value[k]?'}                       | ${['op ?[]']}
-    ${'value[k] ?? 1'}                   | ${['op ?[]']}
-    ${'value[a] ?? value[b]'}            | ${['op ?[]', 'op []']}
-    ${'(value[a] ?? value[b])?'}         | ${['op ?[]', 'op ?[]']}
-    ${'value[a][b] ?? 1'}                | ${['op []', 'op ?[]']}
-    ${'(value[k]) ?? 1'}                 | ${['op ?[]']}
-    ${'(c ? value[a] : value[b]) ?? 1'}  | ${['op ?[]', 'op ?[]']}
-    ${'(c && value[a]) ?? 1'}            | ${['op []']}
-    ${'{ => value[k] } ?? 1'}            | ${['op ?[]']}
-    ${'(if (c) { => value[k] }) ?? 1'}   | ${['op ?[]']}
-    ${'f(?value[k])'}                    | ${['op ?[]']}
-    ${'f(value[k])'}                     | ${['op []']}
-    ${'[?value[k], value[j]]'}           | ${['op ?[]', 'op []']}
-    ${'{ a: ?value[k] }'}                | ${['op ?[]']}
-    ${'value[k] + 1'}                    | ${['op []']}
-    ${'value."op ?[]"(k)'}               | ${['op ?[]']}
-  `('parses `$text` with bracket methods $methods', ({ text, methods }) => {
-    const node = FlanParser.parseExpression(text);
+    text
+    ${'value[k]'}
+    ${'value[k]?'}
+    ${'value[k] ?? 1'}
+    ${'f(?value[k])'}
+    ${'(c ? value[a] : value[b]) ?? 1'}
+  `('parses `$text` with a call of `op []`, wherever it stands', ({ text }) => {
+    /**
+     * Gets the names of the calls in a node, depth first.
+     *
+     * @param {*} node The node.
+     * @returns {Array<string>} The names.
+     */
+    const callNames = (node) => {
+      if ((node === null) || (typeof node !== 'object')) {
+        return [];
+      }
 
-    expect(bracketMethods(node)).toEqual(methods);
+      const parts = Array.isArray(node)
+        ? node
+        : Object.getOwnPropertyNames(Object.getPrototypeOf(node))
+          .filter((name) => (name !== 'constructor') && (name !== 'span'))
+          .map((name) => node[name]);
+      const own   = (node.kind === 'call') ? [node.name] : [];
+
+      return [...own, ...parts.flatMap(callNames)];
+    };
+
+    expect(callNames(FlanParser.parseExpression(text))).toContain('op []');
   });
-
-  test('gives a call of `op ?[]` the bracket form\'s span and key', () => {
-    const node = /** @type {*} */ (FlanParser.parseExpression('value[k] ?? 1'));
-    const call = node.operands[0];
-
-    expect(call.name).toBe('op ?[]');
-    expect(call.args[0].name).toBe('k');
-    expect(call.span).toEqual({ start: 0, length: 8 });
-  });
-
-  test.each`
-    text                                          | methods
-    ${'const ?v = value[k]'}                      | ${['op ?[]']}
-    ${'const v = value[k]'}                       | ${['op []']}
-    ${'?value[k]'}                                | ${['op ?[]']}
-    ${'value[k]'}                                 | ${['op []']}
-    ${'=> ?value[k]'}                             | ${['op ?[]']}
-    ${'=> value[k]'}                              | ${['op []']}
-    ${'fn f() => ?value[k]'}                      | ${['op ?[]']}
-    ${'fn f() => value[k]'}                       | ${['op []']}
-    ${'fn f() { return ?value[k] }'}              | ${['op ?[]']}
-    ${'fn f() { return value[k] }'}               | ${['op []']}
-    ${'=> block b { break b ?value[k] }'}      | ${['op ?[]']}
-    ${'=> while (c) { break ?value[k] }'}         | ${['op ?[]']}
-  `('parses the block `$text` with bracket methods $methods',
-    ({ text, methods }) => {
-      expect(bracketMethods(FlanParser.parseBlock(text))).toEqual(methods);
-    });
 
   test.each`
     text                                                  | value          | expected
@@ -1447,16 +1388,16 @@ describe('bracket forms where `void` is accepted', () => {
     ${'=> (block b { break b ?value[@b] }) ?? 4'}      | ${'{ a: 1 }'}  | ${4n}
     ${'=> (while (true) { break ?value[@b] }) ?? 5'}      | ${'{ a: 1 }'}  | ${5n}
     ${'=> (while (true) { break ?value[@a] })'}           | ${'{ a: 1 }'}  | ${1n}
+    ${'fn f() => ?value[@b]; => f() ?? 7'}                | ${'{ a: 1 }'}  | ${7n}
+    ${'value[@b]; => 8'}                                  | ${'{ a: 1 }'}  | ${8n}
   `('evaluates `$text` on $value to $expected', ({ text, value, expected }) => {
     expect(/** @type {*} */ (evaluateBlock(text, value)).value).toBe(expected);
   });
 
   test.each`
     text                                     | message
-    ${'=> value[@b]'}                        | ${'No such key: `b`.'}
-    ${'=> value[@x][@b] ?? 0'}               | ${'No such key: `x`.'}
-    ${'fn f() => value[@b]; => f() ?? 0'}    | ${'No such key: `b`.'}
-    ${'value[@b]; => 1'}                     | ${'No such key: `b`.'}
+    ${'=> value[@x][@b] ?? 0'}               | ${'Cannot use an expression which produces `void` as the receiver of a bracket form.'}
+    ${'const v = value[@b]; => v'}           | ${'Cannot use an expression which produces `void` as the value of a `const`.'}
     ${'=> ?value[1]'}                        | ${'Record key must be a `symbol` or `string`; got a value of type `int`.'}
   `('reports $message for `$text`', ({ text, message }) => {
     expect(() => evaluateBlock(text, '{ a: 1 }')).toThrow(message);
@@ -1476,7 +1417,7 @@ describe('bracket forms where `void` is accepted', () => {
     text                         | message
     ${'=> ?a ?? b'}              | ${'1:7: Cannot use `??` in an operand marked with `?` without parentheses.'}
     ${'=> ?a ? 1 : 2'}           | ${'1:7: Cannot use `?` in an operand marked with `?` without parentheses.'}
-    ${'?a + 1'}                  | ${'1:4: Cannot use `+` in an operand marked with `?` without parentheses.'}
+    ${'?a + 1'}                  | ${'1:1: Unexpected token `?`; expected an expression.'}
     ${'fn f() { return ?a + 1 }'} | ${'1:20: Cannot use `+` in an operand marked with `?` without parentheses.'}
     ${'while (c) { continue ?a }'} | ${'1:22: Cannot give a value to `continue`.'}
   `('reports $message for the block $text', ({ text, message }) => {

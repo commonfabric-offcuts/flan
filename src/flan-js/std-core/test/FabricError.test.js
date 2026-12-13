@@ -15,14 +15,14 @@ import { FabricError, FabricErrors } from '@this/std-core';
 const pickle = (tag, fields) =>
   new FabricPickle(new FabricSymbol(tag), new FabricRecord(fields));
 
-const INDEX_PROBLEM = pickle('core.problem.IndexOutOfRange@1',
-  [['index', new FabricInt(5n)], ['length', new FabricInt(1n)]]);
+const SLICE_PROBLEM = pickle('core.problem.SliceEndBeforeStart@1',
+  [['start', new FabricInt(3n)], ['end', new FabricInt(1n)]]);
 
 const iotas = new IotaFactory();
 
 describe('FabricError', () => {
   test('carries its problem, cause, and class', () => {
-    const cause = new FabricError(iotas.makeIota(), INDEX_PROBLEM, null, []);
+    const cause = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, []);
     const error = new FabricError(iotas.makeIota(),
       pickle('my.Oops@1', []), cause, []);
 
@@ -35,7 +35,7 @@ describe('FabricError', () => {
   });
 
   test('makes its stack from raw frames once, on first read', () => {
-    const error = new FabricError(iotas.makeIota(), INDEX_PROBLEM, null, [
+    const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, [
       { span: { path: 'p', start: 3, length: 2 }, name: 'f' },
       { span: { start: 9 }, name: null }
     ]);
@@ -58,20 +58,20 @@ describe('FabricError', () => {
 
   test('keeps a stack given as a value', () => {
     const given = new FabricArray([]);
-    const error = new FabricError(iotas.makeIota(), INDEX_PROBLEM, null, given);
+    const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, given);
 
     expect(error.stack).toBe(given);
   });
 
   test('has one carrier, with its message and first frame\'s span', () => {
-    const error = new FabricError(iotas.makeIota(), INDEX_PROBLEM, null,
+    const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null,
       [{ span: { path: 'p', start: 3, length: 2 }, name: null }]);
     const carrier = error.carrier;
 
     expect(carrier).toBeInstanceOf(FlanRuntimeError);
     expect(error.carrier).toBe(carrier);
     expect(carrier.value).toBe(error);
-    expect(carrier.catalogMessage).toBe('Index 5 out of range (length 1).');
+    expect(carrier.catalogMessage).toBe('Slice end must not be less than its start (`3`); got `1`.');
     expect(carrier.span).toEqual({ path: 'p', start: 3, length: 2 });
   });
 
@@ -89,15 +89,15 @@ describe('FabricError', () => {
     // @ts-expect-error: Deliberately not a pickle.
     expect(() => new FabricError(iotas.makeIota(), 1, null, []))
       .toThrow(FlanArgError);
-    expect(() => new FabricError(iotas.makeIota(), INDEX_PROBLEM,
+    expect(() => new FabricError(iotas.makeIota(), SLICE_PROBLEM,
       // @ts-expect-error: Deliberately not an error.
-      INDEX_PROBLEM, [])).toThrow(FlanArgError);
+      SLICE_PROBLEM, [])).toThrow(FlanArgError);
   });
 
   describe('messageOf()', () => {
     test('renders a system problem from the catalog', () => {
-      expect(FabricError.messageOf(INDEX_PROBLEM))
-        .toBe('Index 5 out of range (length 1).');
+      expect(FabricError.messageOf(SLICE_PROBLEM))
+        .toBe('Slice end must not be less than its start (`3`); got `1`.');
     });
 
     test('renders any other pickle in compact `debug` form', () => {
@@ -119,9 +119,9 @@ describe('FabricError', () => {
     });
 
     test('renders a system problem missing a fact in `debug` form', () => {
-      expect(FabricError.messageOf(pickle('core.problem.IndexOutOfRange@1',
-        [['index', new FabricInt(5n)]])))
-        .toBe('#core.problem.IndexOutOfRange@1{index:5}');
+      expect(FabricError.messageOf(pickle('core.problem.SliceEndBeforeStart@1',
+        [['start', new FabricInt(3n)]])))
+        .toBe('#core.problem.SliceEndBeforeStart@1{start:3}');
     });
   });
 });
@@ -165,12 +165,12 @@ describe('FabricErrors', () => {
   });
 
   test('`messageOf()` renders a problem, or an error\'s', () => {
-    const error = new FabricError(iotas.makeIota(), INDEX_PROBLEM, null, []);
+    const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, []);
 
-    expect(call('messageOf', INDEX_PROBLEM).value)
-      .toBe('Index 5 out of range (length 1).');
+    expect(call('messageOf', SLICE_PROBLEM).value)
+      .toBe('Slice end must not be less than its start (`3`); got `1`.');
     expect(call('messageOf', error).value)
-      .toBe('Index 5 out of range (length 1).');
+      .toBe('Slice end must not be less than its start (`3`); got `1`.');
     expect(() => call('messageOf', new FabricInt(1n)))
       .toThrow(/Argument 1 of `messageOf\(\)` must be/);
   });

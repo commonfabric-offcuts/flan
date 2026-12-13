@@ -252,15 +252,9 @@ describe('equality', () => {
 });
 
 describe('getters', () => {
-  test('`[i]` gets an element, and throws a runtime error for a hole or an index out of range', () => {
+  test('`.length` and `.size` count elements and holes, and elements', () => {
     const array = build({ holes: 2 }, str('x'), { holes: 1 });
 
-    expect(array['_model_op []'](int(2))).toBe(array.getElseNull(2));
-    expect(() => array['_model_op []'](int(0)))
-      .toThrow(new FlanRuntimeError('Cannot get index 0: it is a hole.'));
-    expect(() => array['_model_op []'](int(3)))
-      .toThrow(new FlanRuntimeError('Cannot get index 3: it is a hole.'));
-    expect(() => array['_model_op []'](int(4))).toThrow(FlanRuntimeError);
     expect(array['_model_get length']().value).toBe(4n);
     expect(array['_model_get size']().value).toBe(1n);
   });
@@ -274,7 +268,7 @@ describe('getters', () => {
   });
 });
 
-describe('the model method `op ?[]`', () => {
+describe('the model method `op []`', () => {
   const array = build(str('a'), { holes: 1 }, str('c'));
 
   test.each`
@@ -287,7 +281,7 @@ describe('the model method `op ?[]`', () => {
     ${'a negative index'}       | ${-1}                       | ${null}
     ${'a huge index'}           | ${2n ** 70n}                | ${null}
   `('gets the element, or `null` (for `void`) for $label', ({ index, expected }) => {
-    const got = array['_model_op ?[]'](int(index));
+    const got = array['_model_op []'](int(index));
 
     if (expected === null) {
       expect(got).toBeNull();
@@ -297,15 +291,15 @@ describe('the model method `op ?[]`', () => {
   });
 
   test('gets the element itself, not a copy', () => {
-    expect(array['_model_op ?[]'](int(0))).toBe(array.getElseNull(0));
+    expect(array['_model_op []'](int(0))).toBe(array.getElseNull(0));
   });
 
   test('gives `null` for any index of an empty array', () => {
-    expect(build()['_model_op ?[]'](int(0))).toBeNull();
+    expect(build()['_model_op []'](int(0))).toBeNull();
   });
 
-  test('throws `op []`\'s error for a key that is not an `int`', () => {
-    expect(() => array['_model_op ?[]'](str('0'))).toThrow(new FlanRuntimeError(
+  test('throws for a key that is not an `int`', () => {
+    expect(() => array['_model_op []'](str('0'))).toThrow(new FlanRuntimeError(
       'Index must be an `int`; got a value of type `string`.'));
   });
 });

@@ -20,7 +20,7 @@ x + 1
 
 bad.flan:
 const x = [1]
-=> x[5]
+=> x[@x]
 --
 
 unbound.flan:
@@ -280,7 +280,7 @@ $ flan --eval '  fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@
 $ flan - < <(fvi --read-format=flan-code --read-from=bad.flan --write-format=fval1:prefixed 'it')
 --
 stderr:
-bad.flan@17+4: Index 5 out of range (length 1).
+bad.flan@17+5: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

@@ -7,7 +7,7 @@ Flan AST types: `Function`
   params :: [...{
     name :: Symbol, kind :: Symbol, key? :: Symbol, doc? :: String
   }],
-  expr :: Any, doc? :: String
+  expr :: Any, doc? :: String, resultOpt? :: true
 }
 ```
 
@@ -28,7 +28,7 @@ there are none), and so is the function itself, under its `name`, or
 `(anonymous)` if it has none (but for a class's member, see
 [`Class`](./class.md), and for a top-level program's function, see
 [`Program`](./program.md), which bind no name of their own); it produces what
-`expr` produces, a value or `void`. A call with too few positional arguments, or with too many and
+`expr` produces, a value or, with `resultOpt`, `void`. A call with too few positional arguments, or with too many and
 no `rest` parameter, is a runtime error, as is one with a keyword argument
 of no `key` among the parameters (with no `keywordRest` parameter), or
 without one which a `keyword` parameter takes.
@@ -45,3 +45,8 @@ without one which a `keyword` parameter takes.
 * `expr`: an expression.
 * `doc`: the text of a function statement's
   [doc comment](../doc-comments.md#doc-comments).
+* `resultOpt`: `true` where a call may produce `void`, as a function written
+  <code>=> ?<i>operand</i></code> may, and as one with a block does (its
+  block saying what it produces). Without it, a call whose `expr` produces
+  `void` is a runtime error, ``Cannot use an expression which produces `void`
+  as the result of a function.``, located at `expr`.

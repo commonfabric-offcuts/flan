@@ -41,7 +41,7 @@ $ fvi --no-read --write-format=compact 'fn f(x:y, z :w) => [y, w]; f(x:1, z :2);
 #
 # `<keyword>: ?<operand>` leaves the keyword argument out where the operand
 # produces `void`, and, as any operand marked with `?`, is a position which
-# accepts `void`, so a bracket form there produces `void` for a missing key.
+# accepts `void`, as for a bracket form's `void` for a missing key.
 #
 
 $ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(k: ?v) => v ?? @none; f(k: ?r[@b]); f(k: ?r[@a]); f(k: ?void); f()'

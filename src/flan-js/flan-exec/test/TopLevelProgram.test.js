@@ -241,9 +241,8 @@ describe('a top-level program', () => {
   test('emits nothing for an expression which produces `void`', () => {
     expect(run('intrinsics.iota().name; const a = 5; intrinsics.iota().name ?? a'))
       .toStrictEqual([5n]);
-    expect(run('?{}[@a]; ?{ a: 1 }[@a]')).toStrictEqual([1n]);
-    // Only a marked statement accepts `void` where a bracket form is.
-    expect(() => run('{}[@a]')).toThrow('No such key: `a`.');
+    expect(run('{}[@a]; { a: 1 }[@a]')).toStrictEqual([1n]);
+    expect(run('{}[@a]; [][0]')).toStrictEqual([]);
   });
 
   test('binds a name for the statements after its declaration only', () => {
@@ -322,8 +321,8 @@ describe('a top-level program', () => {
       '`intrinsics.iota().name`: Cannot use an expression which '
         + 'produces `void` as the value of a `const`.');
     expect(() => run('const a = intrinsics.iota().name')).toThrow(FlanRuntimeError);
-    expect(() => run('1; const a = [1][5]; 2')).toThrow(
-      '`[1][5]`: Index 5 out of range (length 1).');
+    expect(() => run('1; const a = [1][@x]; 2')).toThrow(
+      '`[1][@x]`: Index must be an `int`; got a value of type `symbol`.');
   });
 
   test('stops at the statement which fails', () => {

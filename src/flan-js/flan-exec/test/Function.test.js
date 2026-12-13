@@ -211,6 +211,30 @@ describe('Function', () => {
     });
   });
 
+  describe('a result which must produce a value', () => {
+    test('is parsed as such from an unmarked `=>`, and not from `=> ?`', () => {
+      expect(/** @type {*} */ (FlanParser.parseExpression('fn () => 1'))
+        .resultOpt).toBe(false);
+      expect(/** @type {*} */ (FlanParser.parseExpression('fn () => ?1'))
+        .resultOpt).toBe(true);
+      expect(/** @type {*} */ (FlanParser.parseExpression('fn () { 1 }'))
+        .resultOpt).toBe(true);
+    });
+
+    test('is a runtime error where a call produces `void`', () => {
+      expect(messageOf(() => run('const f = fn () => void; => f()'),
+        FlanRuntimeError)).toMatch(
+        /Cannot use an expression which produces `void` as the result of a function\./);
+      expect(messageOf(() => run('const f = fn (b) => b ? 1 : (return); => f(false)'),
+        FlanRuntimeError)).toMatch(/as the result of a function/);
+    });
+
+    test('is no error where marked, or for a block\'s function', () => {
+      expect(run('const f = fn () => ?void; => f() ?? 1')).toBe(1n);
+      expect(run('const f = fn () { void }; => f() ?? 2')).toBe(2n);
+    });
+  });
+
   describe('evaluation', () => {
     test('makes a function', () => {
       const fn = evaluate('fn f(a) => a');
@@ -253,7 +277,7 @@ describe('Function', () => {
     });
 
     test('binds an omitted optional parameter to `void`', () => {
-      expect(evaluate('(fn (?a) => a)()')).toBeNull();
+      expect(evaluate('(fn (?a) => ?a)()')).toBeNull();
       expect(run('const f = fn (?a) => a ?? 5; => f()')).toBe(5n);
       expect(run('const f = fn (?a) => a?; => f()')).toBe(false);
       expect(run('const f = fn (?a) => a?; => f(1)')).toBe(true);

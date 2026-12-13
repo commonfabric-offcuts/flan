@@ -25,9 +25,9 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @P,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @x } ],
-        instanceConstructor: #core.flan.ast.Function@1 {
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [ { kind: @required, name: @"param x" } ],
           expr: #core.flan.ast.Block@1 {
             statements: [
@@ -40,7 +40,7 @@ fval1: #core.flan.ast.Program@1 {
           }
         },
         instanceMethods: [
-          #core.flan.ast.Function@1 {
+          #core.flan.ast.Function@1 { resultOpt: true,
             name: @show,
             params: [],
             expr: #core.flan.ast.Call@1 {
@@ -83,9 +83,9 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @P,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceVars: [ { name: @b }, { name: @a } ],
-        instanceConstructor: #core.flan.ast.Function@1 {
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [ { kind: @required, name: @"param b" } ],
           expr: #core.flan.ast.Block@1 {
             statements: [
@@ -102,7 +102,7 @@ fval1: #core.flan.ast.Program@1 {
           }
         },
         instanceMethods: [
-          #core.flan.ast.Function@1 {
+          #core.flan.ast.Function@1 { resultOpt: true,
             name: @show,
             params: [],
             expr: #core.flan.ast.Call@1 {
@@ -322,6 +322,7 @@ $ flan --debug-ast small.flan
                 },
                 statements: []
               },
+              resultOpt: true,
               span: {
                 length: 17,
                 start: 44
@@ -334,6 +335,7 @@ $ flan --debug-ast small.flan
                 }
               ]
             },
+            resultOpt: true,
             span: {
               length: 17,
               start: 44
@@ -368,6 +370,7 @@ $ flan --debug-ast small.flan
               name: @"param x"
             }
           ],
+          resultOpt: true,
           span: {
             length: 17,
             start: 44
@@ -425,7 +428,8 @@ $ flan --debug-ast small.flan
           expr: #core.flan.ast.Block@1 {
             statements: []
           },
-          params: []
+          params: [],
+          resultOpt: true
         },
         superclass: #core.flan.ast.VarRef@1 {
           name: @Object

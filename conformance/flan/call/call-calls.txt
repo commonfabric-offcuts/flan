@@ -191,28 +191,28 @@ exit 1
 $ fvi 'it(it[5])' < value.fval
 --
 stderr:
-stdin: program:1:4-8: Index 5 out of range (length 3).
+stdin: program:1:4-8: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero((it[5]), 1)' < value.fval
 --
 stderr:
-stdin: program:1:23-27: Index 5 out of range (length 3).
+stdin: program:1:23-27: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero([it[5]])' < value.fval
 --
 stderr:
-stdin: program:1:23-27: Index 5 out of range (length 3).
+stdin: program:1:23-27: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero(...it[5])' < value.fval
 --
 stderr:
-stdin: program:1:25-29: Index 5 out of range (length 3).
+stdin: program:1:25-29: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

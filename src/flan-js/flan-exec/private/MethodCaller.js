@@ -431,16 +431,16 @@ export class MethodCaller {
   }
 
   /**
-   * Gets the form a method name is the sugar for: `bracket` for `op []` and
-   * `op ?[]`, `slice` for `op [..]` and `op [..!]`, `call` for `op ()`,
-   * `new` for `op new`, `getter` for a name beginning `get `, and `method`
-   * for any other.
+   * Gets the form a method name is the sugar for: `bracket` for `op []`,
+   * `slice` for `op [..]` and `op [..!]`, `call` for `op ()`, `new` for
+   * `op new`, `getter` for a name beginning `get `, and `method` for any
+   * other.
    *
    * @param {string} name The method name.
    * @returns {string} The form.
    */
   static #formOf(name) {
-    if ((name === Call.BRACKET_METHOD) || (name === Call.VOID_BRACKET_METHOD)) {
+    if (name === Call.BRACKET_METHOD) {
       return 'bracket';
     } else if ((name === Call.SLICE_METHOD)
         || (name === Call.EXCLUSIVE_SLICE_METHOD)) {

@@ -148,26 +148,12 @@ a `blob`, are errors.
 ### Index operator `x[i]`
 
 ```
-."op []"(index :: Int) :: Int
+."op []"(index :: Int) :: Int | void
 ```
 
-What the bracket form `[index]` calls: the byte at the given index. An index
-that is negative or at or beyond the length is an error, and so is a key that
-is not an `int`.
-
-### Optional index operator `x[i] ?? d`
-
-```
-."op ?[]"(index :: Int) :: Int | void
-```
-
-The byte at the given index, as `[index]` gives it, or, where the index is
-negative or at or beyond the length,
-[`void`](../flan/evaluation.md#producing-void) rather than an error, so that
-`??` gives a default. A key that is not an `int` is still an error. A bracket
-form calls it in place of `op []` where it stands in a position which [accepts
-`void`](../flan/evaluation.md#producing-void) (as in `it[i] ?? d`); it has no
-syntax of its own.
+What the bracket form `[index]` calls: the byte at the given index, or, where
+the index is negative or at or beyond the length, it [produces `void`](../flan/evaluation.md#producing-void), so that `??` gives a
+default (`it[i] ?? d`). A key that is not an `int` is an error.
 
 ### Coercion operator `x as C`
 

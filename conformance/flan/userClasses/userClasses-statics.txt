@@ -68,9 +68,9 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @P,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
         staticVars: [ { name: @k } ],
-        staticConstructor: #core.flan.ast.Function@1 {
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
@@ -79,7 +79,7 @@ fval1: #core.flan.ast.Program@1 {
           }
         },
         staticMethods: [
-          #core.flan.ast.Function@1 {
+          #core.flan.ast.Function@1 { resultOpt: true,
             name: @get,
             params: [],
             expr: #core.flan.ast.VarRef@1 { name: @k }
@@ -143,9 +143,9 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @P,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
         staticVars: [ { name: @k } ],
-        staticConstructor: #core.flan.ast.Function@1 {
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
@@ -154,7 +154,7 @@ fval1: #core.flan.ast.Program@1 {
           }
         },
         instanceMethods: [
-          #core.flan.ast.Function@1 {
+          #core.flan.ast.Function@1 { resultOpt: true,
             name: @get,
             params: [],
             expr: #core.flan.ast.StaticRef@1 {
@@ -267,9 +267,9 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @P,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
         staticVars: [ { name: @k } ],
-        staticConstructor: #core.flan.ast.Function@1 {
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
@@ -278,7 +278,7 @@ fval1: #core.flan.ast.Program@1 {
           }
         },
         instanceMethods: [
-          #core.flan.ast.Function@1 {
+          #core.flan.ast.Function@1 { resultOpt: true,
             name: @get,
             params: [],
             expr: #core.flan.ast.Call@1 {
@@ -398,9 +398,9 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @P,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        instanceConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
         staticVars: [ { name: @k } ],
-        staticConstructor: #core.flan.ast.Function@1 {
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
@@ -416,7 +416,7 @@ fval1: #core.flan.ast.Program@1 {
           }
         },
         staticMethods: [
-          #core.flan.ast.Function@1 {
+          #core.flan.ast.Function@1 { resultOpt: true,
             name: @get,
             params: [],
             expr: #core.flan.ast.VarRef@1 { name: @k }
@@ -853,6 +853,7 @@ $ flan --debug-ast --eval 'class P { static const A = 1; static const B; static 
               name: @"new keywords"
             }
           ],
+          resultOpt: true,
           span: {
             length: 64,
             start: 0
@@ -909,6 +910,7 @@ $ flan --debug-ast --eval 'class P { static const A = 1; static const B; static 
             ]
           },
           params: [],
+          resultOpt: true,
           span: {
             length: 52,
             start: 10

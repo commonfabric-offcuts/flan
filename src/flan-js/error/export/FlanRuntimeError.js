@@ -194,16 +194,6 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An array index that lands on a hole.
-   *
-   * @param {bigint|number} index The index.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static indexIsHole(index) {
-    return FlanRuntimeError.ofProblem('IndexIsHole', { index });
-  }
-
-  /**
    * A bracket-form key on an indexable value which is not an `int`.
    *
    * @param {string} keyTypeName Type name of the key that was given.
@@ -211,17 +201,6 @@ export class FlanRuntimeError extends FlanError {
    */
   static indexNotInt(keyTypeName) {
     return FlanRuntimeError.ofProblem('IndexNotInt', { type: keyTypeName });
-  }
-
-  /**
-   * An index outside `0 <= index < length`.
-   *
-   * @param {bigint|number} index The index.
-   * @param {number} length The length of the thing being indexed.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static indexOutOfRange(index, length) {
-    return FlanRuntimeError.ofProblem('IndexOutOfRange', { index, length });
   }
 
   /**
@@ -1534,16 +1513,6 @@ export class FlanRuntimeError extends FlanError {
   static methodArgsUnpaired(name, actual, single = false) {
     return FlanRuntimeError.ofProblem('ArgsUnpaired',
       { callee: 'method', name, actual, single });
-  }
-
-  /**
-   * A record key which is not present.
-   *
-   * @param {string} key The key.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static noSuchKey(key) {
-    return FlanRuntimeError.ofProblem('NoSuchKey', { key });
   }
 
   /**

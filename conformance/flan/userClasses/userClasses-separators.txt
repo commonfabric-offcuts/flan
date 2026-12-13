@@ -81,7 +81,7 @@ exit 2
 # the expression is evaluated for its effect, and its value is not used.
 #
 
-$ fvi --no-read --write-format=compact 'class P { constructor(s) => stdout.printStr(s) }; new P("hi\n").class.name'
+$ fvi --no-read --write-format=compact 'class P { constructor(s) => ?stdout.printStr(s) }; new P("hi\n").class.name'
 hi
 @P
 --

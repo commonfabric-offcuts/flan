@@ -313,7 +313,7 @@ describe('the prefix operators', () => {
     ${'!stdout'}               | ${'`!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.'}
     ${'(!n) == t'}             | ${'`!n`: Cannot call `."op !"()` on a value of type `int`.'}
     ${'(~intrinsics.iota().name) ?? 1'}   | ${'`~intrinsics.iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
-    ${'![1][5]'}               | ${'`[1][5]`: Index 5 out of range (length 1).'}
+    ${'![1][@x]'}               | ${'`[1][@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'t."op !"(1)'}           | ${'`t."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
     ${'-t'}                    | ${'`-t`: Cannot call `."op -"()` on a value of type `boolean`.'}
     ${'+t'}                    | ${'`+t`: Cannot call `."op +"()` on a value of type `boolean`.'}

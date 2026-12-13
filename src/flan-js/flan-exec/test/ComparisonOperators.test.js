@@ -241,8 +241,8 @@ describe('the comparison operators', () => {
     source                     | message
     ${'1 :==: intrinsics.iota().name'}    | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'intrinsics.iota().name :!=: 1'}    | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'1 :==: [1][5]'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
-    ${'[1][5] :==: 1'}         | ${'`[1][5]`: Index 5 out of range (length 1).'}
+    ${'1 :==: [1][@x]'}         | ${'`[1][@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'[1][@x] :==: 1'}         | ${'`[1][@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'1 :==: (y)'}            | ${'`y`: Unbound variable: `y`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
@@ -380,7 +380,7 @@ describe('the ordering operators', () => {
     source                     | message
     ${'1 :<: intrinsics.iota().name'}     | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'intrinsics.iota().name :<=>: 1'}   | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'[1][5] :>: 1'}          | ${'`[1][5]`: Index 5 out of range (length 1).'}
+    ${'[1][@x] :>: 1'}          | ${'`[1][@x]`: Index must be an `int`; got a value of type `symbol`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
     expect(() => run(source)).toThrow(message);
@@ -527,7 +527,7 @@ describe('the intra-type equality operators', () => {
     ${'#quant[m: 1.0] == #quant[s: 1.0]'} | ${'`#quant[m: 1.0] == #quant[s: 1.0]`: Cannot compare quants of different units: `m`, `s`.'}
     ${'1 == intrinsics.iota().name'}              | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'intrinsics.iota().name != 1'}              | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'[1][5] == 1'}                   | ${'`[1][5]`: Index 5 out of range (length 1).'}
+    ${'[1][@x] == 1'}                   | ${'`[1][@x]`: Index must be an `int`; got a value of type `symbol`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
     expect(() => run(source)).toThrow(message);
@@ -694,7 +694,7 @@ describe('the intra-type ordering operators', () => {
     ${'#quant[m: 1] < #quant[m: 1.0]'}  | ${'`#quant[m: 1] < #quant[m: 1.0]`: Cannot compare values of different types: `int`, `float`.'}
     ${'1 < intrinsics.iota().name'}               | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'intrinsics.iota().name <=> 1'}             | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'[1][5] > 1'}                    | ${'`[1][5]`: Index 5 out of range (length 1).'}
+    ${'[1][@x] > 1'}                    | ${'`[1][@x]`: Index must be an `int`; got a value of type `symbol`.'}
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
     expect(() => run(source)).toThrow(message);

@@ -4,10 +4,10 @@ import {
 } from '@this/error';
 
 describe('ProblemCatalog', () => {
-  test('renders `IndexOutOfRange` from its facts', () => {
-    expect(ProblemCatalog.messageOf('IndexOutOfRange',
-      { index: 5n, length: 1 }))
-      .toBe('Index 5 out of range (length 1).');
+  test('renders `SliceEndBeforeStart` from its facts', () => {
+    expect(ProblemCatalog.messageOf('SliceEndBeforeStart',
+      { start: 3n, end: 1 }))
+      .toBe('Slice end must not be less than its start (`3`); got `1`.');
   });
 
   test('has no problem of an unknown name', () => {
@@ -55,21 +55,21 @@ describe('ProblemCatalog', () => {
   });
 
   test('gives the fields of a problem\'s payload', () => {
-    expect(ProblemCatalog.fieldsOf('IndexOutOfRange')).toEqual([
-      { name: 'index', kind: 'int', opt: false },
-      { name: 'length', kind: 'int', opt: false }
+    expect(ProblemCatalog.fieldsOf('SliceEndBeforeStart')).toEqual([
+      { name: 'start', kind: 'int', opt: false },
+      { name: 'end', kind: 'int', opt: false }
     ]);
   });
 
   test('maps between names and tags', () => {
-    const tag = ProblemCatalog.tagOf('IndexOutOfRange');
+    const tag = ProblemCatalog.tagOf('SliceEndBeforeStart');
 
-    expect(tag).toBe('core.problem.IndexOutOfRange@1');
-    expect(ProblemCatalog.nameOfTag(tag)).toBe('IndexOutOfRange');
+    expect(tag).toBe('core.problem.SliceEndBeforeStart@1');
+    expect(ProblemCatalog.nameOfTag(tag)).toBe('SliceEndBeforeStart');
     expect(ProblemCatalog.nameOfTag('core.problem.Nope@1')).toBeNull();
-    expect(ProblemCatalog.nameOfTag('core.problem.IndexOutOfRange@2'))
+    expect(ProblemCatalog.nameOfTag('core.problem.SliceEndBeforeStart@2'))
       .toBeNull();
-    expect(ProblemCatalog.nameOfTag('my.IndexOutOfRange@1')).toBeNull();
+    expect(ProblemCatalog.nameOfTag('my.SliceEndBeforeStart@1')).toBeNull();
   });
 });
 
@@ -77,10 +77,8 @@ describe('ProblemCatalog', () => {
 // the problem each makes.
 /** @type {Array<[() => FlanRuntimeError, string]>} */
 const VALUES_AND_CALLS = [
-  [() => FlanRuntimeError.indexIsHole(2n), 'IndexIsHole'],
   [() => FlanRuntimeError.indexNotInt('string'), 'IndexNotInt'],
   [() => FlanRuntimeError.notIndexable('int'), 'NotIndexable'],
-  [() => FlanRuntimeError.noSuchKey('k'), 'NoSuchKey'],
   [() => FlanRuntimeError.recordKeyWrongType('int'), 'RecordKeyWrongType'],
   [() => FlanRuntimeError.notSliceable('int'), 'NotSliceable'],
   [() => FlanRuntimeError.sliceNotInt('op [..]', 2, 'symbol'),
@@ -427,8 +425,8 @@ describe('the errors past the limits', () => {
     });
 
   test('no other problem ends the run', () => {
-    for (const name of ['IndexOutOfRange', 'DivisionByZero', 'NotWellFormed',
-      'NoSuchKey', 'TypeNotWritable']) {
+    for (const name of ['SliceEndBeforeStart', 'DivisionByZero',
+      'NotWellFormed', 'RecordKeyWrongType', 'TypeNotWritable']) {
       expect(ProblemCatalog.endsRun(name)).toBe(false);
     }
   });
@@ -478,7 +476,7 @@ describe('syntax errors, as a problem', () => {
 
   test('`NotWellFormed`\'s message carries its own location', () => {
     expect(ProblemCatalog.isSelfLocated('NotWellFormed')).toBe(true);
-    expect(ProblemCatalog.isSelfLocated('IndexOutOfRange')).toBe(false);
+    expect(ProblemCatalog.isSelfLocated('SliceEndBeforeStart')).toBe(false);
   });
 
   test('`NotWellFormed`\'s fields', () => {
@@ -502,10 +500,10 @@ describe('the errors of values and calls', () => {
 
   test('`forArg()` keeps the problem', () => {
     const error = FlanRuntimeError.forArg(
-      FlanRuntimeError.noSuchKey('k'), 'm', 2);
+      FlanRuntimeError.divisionByZero(), 'm', 2);
 
     expect(error.arg).toEqual({ method: 'm', index: 2 });
-    expect(error.problem?.name).toBe('NoSuchKey');
+    expect(error.problem?.name).toBe('DivisionByZero');
   });
 
   test('`forFunction()` makes the problem a function\'s', () => {
@@ -536,21 +534,21 @@ describe('the errors of values and calls', () => {
 });
 
 describe('FlanRuntimeError, as problems', () => {
-  test('`indexOutOfRange()` is the catalogued problem', () => {
-    const error = FlanRuntimeError.indexOutOfRange(5n, 1);
+  test('`sliceEndBeforeStart()` is the catalogued problem', () => {
+    const error = FlanRuntimeError.sliceEndBeforeStart('op [..]', 3n, 1n);
 
-    expect(error.catalogMessage).toBe('Index 5 out of range (length 1).');
+    expect(error.catalogMessage).toBe('Slice end must not be less than its start (`3`); got `1`.');
     expect(error.problem).toEqual(
-      { name: 'IndexOutOfRange', facts: { index: 5n, length: 1 } });
+      { name: 'SliceEndBeforeStart', facts: { start: 3n, end: 1n } });
     expect(error.value).toBeNull();
   });
 
   test('`withSpan()` keeps the problem', () => {
     const error = FlanRuntimeError.withSpan(
-      FlanRuntimeError.indexOutOfRange(5n, 1), { start: 2, length: 3 });
+      FlanRuntimeError.divisionByZero(), { start: 2, length: 3 });
 
     expect(error.span).toEqual({ start: 2, length: 3 });
-    expect(error.problem?.name).toBe('IndexOutOfRange');
+    expect(error.problem?.name).toBe('DivisionByZero');
   });
 
   test('`withSpan()` leaves an error which carries a value as it is', () => {
@@ -590,14 +588,14 @@ describe('SpanText', () => {
   test('lists its problems\' names in order', () => {
     const names = ProblemCatalog.names();
 
-    expect(names).toContain('IndexOutOfRange');
+    expect(names).toContain('SliceEndBeforeStart');
     expect(names).toStrictEqual([...names].sort());
   });
 
   test('renders a template from facts as given, without normalizing', () => {
-    expect(ProblemCatalog.templateTextOf('IndexOutOfRange',
-      { index: '<i>', length: '<n>' }))
-      .toBe('Index <i> out of range (length <n>).');
+    expect(ProblemCatalog.templateTextOf('SliceEndBeforeStart',
+      { start: '<s>', end: '<e>' }))
+      .toBe('Slice end must not be less than its start (`<s>`); got `<e>`.');
     expect(ProblemCatalog.templateTextOf('Nope', {})).toBeNull();
   });
 });

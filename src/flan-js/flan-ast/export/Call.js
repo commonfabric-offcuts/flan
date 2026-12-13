@@ -205,13 +205,6 @@ export class Call extends FabricPickle {
   static BRACKET_METHOD = 'op []';
 
   /**
-   * @type {string} The name of the method which a bracket form (`x[k]`)
-   * calls in a position which accepts `void`, producing `void` where
-   * `op []` fails for a missing key. No syntax names it directly.
-   */
-  static VOID_BRACKET_METHOD = 'op ?[]';
-
-  /**
    * @type {string} The name of the method which the slice form with an
    * inclusive end (`x[a..b]`) calls.
    */

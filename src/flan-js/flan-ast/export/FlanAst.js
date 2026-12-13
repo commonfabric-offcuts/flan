@@ -190,7 +190,7 @@ export class FlanAst {
         return Block.of(/** @type {*} */ (mapAll(node.statements)),
           (node.result === null) ? null : /** @type {*} */ (map(node.result)),
           span, node.breaker, /** @type {*} */ (mapAll(node.vars)),
-          /** @type {*} */ (mapAll(node.funcs)));
+          /** @type {*} */ (mapAll(node.funcs)), node.resultOpt);
       }
 
       case 'call': {
@@ -218,7 +218,7 @@ export class FlanAst {
 
       case 'function': {
         return Function.of(node.name, node.params,
-          /** @type {*} */ (map(node.expr)), span, node.doc);
+          /** @type {*} */ (map(node.expr)), span, node.doc, node.resultOpt);
       }
 
       case 'if': {

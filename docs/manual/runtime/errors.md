@@ -21,9 +21,9 @@ Runtime library: rendering errors
 
 ```console
 $ fvi --no-read --write-format=compact 'import { locationOf, messageOf } from core:errors
-const e = try { => [1][5] } catch (e) { => e }
+const e = try { => [1][@x] } catch (e) { => e }
 [messageOf(e), locationOf(e.stack[0][@span]), locationOf({ start: 3, length: 3 }, "ab\ncdef")]'
-["Index 5 out of range (length 1).","program@69+6","2:1-3"]
+["Index must be an `int`; got a value of type `symbol`.","program@69+7","2:1-3"]
 ```
 
 An uncaught error is reported, by `fvi` and `flan`, as <code><i>location</i>:

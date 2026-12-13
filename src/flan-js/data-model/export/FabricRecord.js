@@ -244,41 +244,20 @@ export class FabricRecord extends BaseFabricValue {
     return mine.size - theirs.size;
   }
 
-  /**
-   * The method `op ?[]`, which a bracket form (`x[k]`) calls in a position
-   * which accepts `void`: the property with the given key, or `void` if
-   * there is none. The lookup of `op []`, with `void` in place of its error
-   * for a missing key.
-   *
-   * @param {BaseFabricValue} key The key: a `symbol`, or a `string` naming
-   *   the same key.
-   * @returns {?BaseFabricValue} The property's value, or `null` for `void`.
-   * @throws {FlanRuntimeError} Thrown if `key` is neither a `symbol` nor a
-   *   `string`.
-   */
-  ['_model_op ?[]'](key) {
-    const name = FabricRecord.keyNameElseNull(key);
-
-    if (name === null) {
-      throw FlanRuntimeError.recordKeyWrongType(key.typeName);
-    }
-
-    return this.getElseNull(name);
-  }
-
   /** @returns {FabricInt} The model method `get size`: the size. */
   ['_model_get size']() {
     return FabricInt.from(this.#properties.size);
   }
 
   /**
-   * Gets the property with the given key.
+   * The method `op []`, which a bracket form (`x[k]`) calls: the property
+   * with the given key, or `void` if there is none.
    *
    * @param {BaseFabricValue} key The key: a `symbol`, or a `string` naming
    *   the same key.
-   * @returns {BaseFabricValue} The property's value.
+   * @returns {?BaseFabricValue} The property's value, or `null` for `void`.
    * @throws {FlanRuntimeError} Thrown if `key` is neither a `symbol` nor a
-   *   `string`, or if there is no such property.
+   *   `string`.
    */
   ['_model_op []'](key) {
     const name = FabricRecord.keyNameElseNull(key);
@@ -287,13 +266,7 @@ export class FabricRecord extends BaseFabricValue {
       throw FlanRuntimeError.recordKeyWrongType(key.typeName);
     }
 
-    const result = this.getElseNull(name);
-
-    if (result === null) {
-      throw FlanRuntimeError.noSuchKey(name);
-    }
-
-    return result;
+    return this.getElseNull(name);
   }
 
   /**

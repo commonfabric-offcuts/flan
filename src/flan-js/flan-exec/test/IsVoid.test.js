@@ -191,7 +191,7 @@ describe('IsVoid', () => {
     test.each`
       source             | message
       ${'x?'}            | ${'`x`: Unbound variable: `x`.'}
-      ${'[][5].length?'} | ${'`[][5]`: Index 5 out of range (length 0).'}
+      ${'[][@x].length?'} | ${'`[][@x]`: Index must be an `int`; got a value of type `symbol`.'}
       ${'[v][0]?'}       | ${'`v`: Cannot use an expression which produces `void` as a method argument.'}
     `('reports $message for $source', ({ source, message }) => {
       expect(() => run(source)).toThrow(message);
