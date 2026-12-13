@@ -23,7 +23,9 @@
 #   `scripts/dev-build --rust`, together so that they share one Cargo build.
 # * `conformance-sea` (everyday, main, full): `scripts/dev-build --js --sea`,
 #   then, in the everyday set, `scripts/dev-conformance --sea` with
-#   `--only=cli/` and with `--shell-only`; otherwise the whole suite.
+#   `--only=cli/` and with `--shell-only`; otherwise the whole suite as an
+#   update, `scripts/dev-conformance --update --sea`, which must change no
+#   file.
 # * `labs-sync` (main, full): `scripts/dev-sync-labs-fixtures` at the `labs`
 #   commit that `conformance/labs/provenance.json` records, which must change
 #   no file.
@@ -177,9 +179,21 @@ jobs:
       - name: Conformance (shell-only command lines)
         if: inputs.set == 'everyday'
         run: scripts/dev-conformance --sea --shell-only
-      - name: Conformance
+      # The whole suite, as an update: an update which exits 0 and changes
+      # nothing is a run in which every case passed and every expectation is
+      # already as the updater writes it.
+      - name: Conformance, as an update
         if: inputs.set != 'everyday'
-        run: scripts/dev-conformance --sea
+        run: scripts/dev-conformance --update --sea
+      - name: Check that the update changed nothing
+        if: inputs.set != 'everyday'
+        run: |
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git status --short
+            git diff
+            echo '::error::The conformance update (--update --sea) changed files.'
+            exit 1
+          fi
 
   conformance-js:
     name: Conformance (JS build)

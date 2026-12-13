@@ -520,9 +520,13 @@ Before the first, it checks that what all of them need is in place (see
 * With `--full`, it runs the whole set, which takes about twenty minutes and
   is worth running about once a day: it builds everything, the Rust tree
   included, and besides the steps of the everyday set it runs the whole
-  conformance suite against the standalone binary and against the JS build,
-  checks that the suite's updater has nothing to update, and regenerates the
-  cases made from the `labs` fixtures.
+  conformance suite against the standalone binary as an update
+  (`scripts/dev-conformance --update --sea`), and against the JS build both
+  plainly and as an update, and regenerates the cases made from the `labs`
+  fixtures. An update must change nothing under `conformance/`: one which
+  exits 0 and changes nothing is a run in which every case passed and the
+  updater has nothing to update, so it says all that a plain run does, and
+  more.
 
 A change calls for a step of the full set by itself when that step is about
 what the change touches: the fixture sync after a change to the importers or
@@ -552,8 +556,7 @@ The two runs left out after a merge, `scripts/dev-conformance --js` and
 `scripts/dev-conformance --update --js`, are left for the daily run because
 they take the longest of all the checks and find the least: the JS build
 nearly always agrees with the standalone binary, which runs the whole suite
-after each merge, and the work on a branch that changes an expectation
-already runs the updater. The daily run repeats the rest as well, which
+after each merge, as an update. The daily run repeats the rest as well, which
 also turns up a check that passes only some of the time.
 
 The results show as checks on the commit or the pull request, and in the
@@ -574,7 +577,10 @@ steps, with networking denied as it is locally:
   one Cargo build.
 * Conformance (standalone binary): in the everyday set,
   `scripts/dev-conformance --sea` with `--only=cli/` and with
-  `--shell-only`; otherwise the whole suite.
+  `--shell-only`; otherwise the whole suite as an update,
+  `scripts/dev-conformance --update --sea`. The job fails if the update
+  changes a file, so each merge also checks that the updater has nothing to
+  update.
 * Labs fixture sync, after a merge and daily:
   `scripts/dev-sync-labs-fixtures`, at the `labs` commit that
   `conformance/labs/provenance.json` records. The job fails if the sync
@@ -954,8 +960,9 @@ expect output are the positive controls.
 `--update`, with exactly one implementation option, rewrites the case files'
 expectations to what that implementation produced, touching nothing else in
 them; `conformance/README.md` ("Updating expectations") states exactly what is
-rewritten and what is kept for review. Use it when a code change warrants new
-expectations, and review the result with `git diff`.
+rewritten and what is kept for review. It exits with status 1 if it kept
+anything, as a run with a failing case does. Use it when a code change warrants
+new expectations, and review the result with `git diff`.
 
 The same cases also reach the unit tests, in Node and in the browser, via the
 generated module `out/tester/conformance/generated/files.js` and the parser
