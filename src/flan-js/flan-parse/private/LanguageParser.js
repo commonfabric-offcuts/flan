@@ -6,8 +6,8 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
   Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
-  Message, StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
-  VarDef, VarRef, VarSet, VoidWrangler
+  Message, Program, StaticRef, Super, SuperConstruct, Throw, Try,
+  UniversalPrelude, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -46,13 +46,14 @@ import { ReservedWords } from '#x/ReservedWords';
 
 /**
  * @typedef {{ imports: Array<Import>, statements: Array<FlanStatement>,
- * result: ?FlanExpression, resultOpt: boolean, separated: boolean }}
- * ParsedBody
+ * exports: Array<string>, result: ?FlanExpression, resultOpt: boolean,
+ * separated: boolean }} ParsedBody
  * What {@link LanguageParser#parseBlockBody} parses: the imports before the
  * statements (only at a program's top, which `FlanParser` makes the
- * program's), the statements, the result (`null` if there is none), whether
- * the result is marked with `?` (`=> ?<operand>`), and whether a `;` ended
- * any of the statements or the result.
+ * program's), the statements, the names exported (only at a module's top;
+ * see {@link LanguageParser#openModule}), the result (`null` if there is
+ * none), whether the result is marked with `?` (`=> ?<operand>`), and
+ * whether a `;` ended any of the statements or the result.
  */
 
 /**
@@ -107,6 +108,15 @@ export class LanguageParser extends LanguageValueParser {
    * @type {boolean}
    */
   #importsOpen = false;
+
+  /**
+   * Whether the text is a module's, whose top-level `const`, function, and
+   * class statements may be exported, and which has no result; from {@link
+   * #openModule}.
+   *
+   * @type {boolean}
+   */
+  #isModule = false;
 
   /**
    * The names the program binds inside its imports' scope, around its
@@ -343,7 +353,9 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#importsOpen = false;
 
-    if (LanguageParser.#isDeclarationWord(first)) {
+    if (LanguageParser.#isExportWord(first)) {
+      throw FlanSyntaxError.exportNotInModule(first.location);
+    } else if (LanguageParser.#isDeclarationWord(first)) {
       return this.#parseDeclaration(first, null, this.#docTextOf(docToken));
     } else if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
       throw FlanSyntaxError.resultOutsideBlock(first.location);
@@ -411,6 +423,17 @@ export class LanguageParser extends LanguageValueParser {
 
     return Block.of(body, result, span, breaker, vars, funcs,
       resultOpt && (result !== null));
+  }
+
+  /**
+   * Notes that the text is a module's (after {@link #openImports}, as for
+   * any program): its top-level `const`, function, and class statements may
+   * be written with `export`, which {@link #parseBlockBody} gives the names
+   * of, and its top level may have no `=>` statement, since a module gives
+   * what it exports.
+   */
+  openModule() {
+    this.#isModule = true;
   }
 
   /**
@@ -632,7 +655,9 @@ export class LanguageParser extends LanguageValueParser {
    * text, for a block without braces. A block is a scope of its own: the
    * names it declares are noted apart from those of any block around it, so
    * that it may declare a name one around it declares, and may declare a
-   * name only once itself.
+   * name only once itself. At a module's top (see {@link #openModule}), a
+   * `const`, function, or class statement may be written with `export`
+   * first, and there is no `=>` statement.
    *
    * @param {?string} closer The closing delimiter, `}`, or `null` for a
    *   block without braces, which the end of the text ends.
@@ -658,6 +683,8 @@ export class LanguageParser extends LanguageValueParser {
       const imports    = [];
       /** @type {Array<FlanStatement>} */
       const statements = [];
+      /** @type {Array<string>} */
+      const exports    = [];
       let   result     = null;
       let   resultOpt  = false;
       let   separated  = false;
@@ -717,7 +744,21 @@ export class LanguageParser extends LanguageValueParser {
           this.#importsOpen = false;
         }
 
+        const exported = LanguageParser.#isExportWord(first) ? first : null;
+
+        if (exported !== null) {
+          if (!(atTop && this.#isModule)) {
+            throw FlanSyntaxError.exportNotInModule(exported.location);
+          }
+
+          first = this._prot_next();
+        }
+
         if (first.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+          if (atTop && this.#isModule) {
+            throw FlanSyntaxError.moduleResult(first.location);
+          }
+
           this._prot_endAtLineBreaks();
           this._prot_tokenizer.atEnd();
           resultOpt = (this._prot_consumePunctuation('?') !== null);
@@ -752,10 +793,15 @@ export class LanguageParser extends LanguageValueParser {
             docToken));
         }
 
+        if (exported !== null) {
+          exports.push(this.#exportedNameOf(
+            /** @type {FlanStatement} */ (statements.at(-1)), exported));
+        }
+
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
       }
 
-      return { imports, statements, result, resultOpt, separated };
+      return { imports, statements, exports, result, resultOpt, separated };
     } finally {
       this.#nesting--;
       this.#declared = /** @type {Map<string, string>} */ (
@@ -1404,6 +1450,30 @@ export class LanguageParser extends LanguageValueParser {
     return (first.text === Class.FINAL_KEYWORD)
       || ((first.text === Class.KEYWORD)
         && !this._prot_peek().isPunctuation('.'));
+  }
+
+  /**
+   * Gets the name an exported statement exports: a `const` declaration's,
+   * or a function or class statement's.
+   *
+   * @param {FlanStatement} statement The statement, written after `export`.
+   * @param {Token} exported The word `export`.
+   * @returns {string} The name.
+   * @throws {FlanSyntaxError} Thrown if the statement is a `let`, or is not
+   *   a declaration, a function statement, or a class statement.
+   */
+  #exportedNameOf(statement, exported) {
+    if (statement.kind === 'varDef') {
+      if (/** @type {VarDef} */ (statement).mutable) {
+        throw FlanSyntaxError.exportLet(exported.location);
+      }
+
+      return /** @type {VarDef} */ (statement).name;
+    } else if (this.isFunctionStatement(statement)) {
+      return /** @type {string} */ (/** @type {*} */ (statement).name);
+    }
+
+    throw FlanSyntaxError.exportNotDefinition(exported.location);
   }
 
   /**
@@ -6064,7 +6134,6 @@ export class LanguageParser extends LanguageValueParser {
       /** @type {string} */ (operator))?.conjunct === true;
   }
 
-
   /**
    * Indicates whether a token is a declaration's first word, `const` or
    * `let`.
@@ -6076,6 +6145,17 @@ export class LanguageParser extends LanguageValueParser {
     return (token.kind === 'word')
       && ((token.text === VarDef.KEYWORD)
         || (token.text === VarDef.LET_KEYWORD));
+  }
+
+  /**
+   * Indicates whether a token is the word `export`, which begins an
+   * exported statement in a module.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} Whether it is.
+   */
+  static #isExportWord(token) {
+    return (token.kind === 'word') && (token.text === Program.EXPORT_KEYWORD);
   }
 
   /**

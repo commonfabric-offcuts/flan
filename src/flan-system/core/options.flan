@@ -1,7 +1,7 @@
 ---
 Command-line option parsing: `core:options`, a system Flan module which
 programs import (see `../README.md`; the manual's `runtime/options.md`
-specifies it). Its result is the record of its exports: `parse`.
+specifies it). It exports `parse`.
 
 An argument list is parsed against a description of a command's options,
 in the POSIX utility syntax with GNU long options, values attached only:
@@ -305,7 +305,7 @@ Parses an argument list against a description of a command's options. The
 manual's `core:options` page gives the description, the result, and the
 problems thrown.
 ---
-fn parse(
+export fn parse(
   ---
   The description: a record of `options`, each option's description by its
   key, and optionally `conflicts`, an array of pairs of option keys.
@@ -510,5 +510,3 @@ fn parse(
 
   return { args: args[end..], options: found }
 }
-
-=> { :parse }

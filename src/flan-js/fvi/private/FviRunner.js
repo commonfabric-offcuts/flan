@@ -1,12 +1,13 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
-  FabricDataFormats, FabricError, FabricForwarder, FabricOutputStream,
-  FabricRecord, FlanError, FlanParser, FlanRuntime, FlanRuntimeError,
+  FabricBoolean, FabricDataFormats, FabricError, FabricFileSystem,
+  FabricForwarder, FabricOutputStream, FabricRecord, FabricString,
+  FabricSymbol, FlanError, FlanParser, FlanRuntime, FlanRuntimeError,
   PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
-import { InputReader } from '#p/InputReader';
+import { ReadFormat } from '#p/ReadFormat';
 import { ResultsSink } from '#p/ResultsSink';
 import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
@@ -69,6 +70,18 @@ export class FviRunner {
   #runEnv;
 
   /**
+   * @type {?BaseFabricValue} The run's `stdin`, as its vat holds it, or
+   * `null` if there is none.
+   */
+  #stdin;
+
+  /**
+   * @type {BaseFabricValue} The `fileSystem` the run opens its input files
+   * with: its vat's.
+   */
+  #fileSystem;
+
+  /**
    * Constructs an instance, the state of one run, from what the command line
    * settles before any input is read. Use {@link FviRunner.fromArgs}, which
    * makes one.
@@ -79,14 +92,20 @@ export class FviRunner {
    *   it.
    * @param {ResultsSink} results Where the results go, its output open.
    * @param {RunEnvironment} runEnv The environment of the run.
+   * @param {FabricRecord} grant The run's vat's grant, whose `stdin` the run
+   *   reads its input from stdin through.
+   * @param {BaseFabricValue} fileSystem The `fileSystem` the run opens its
+   *   input files with.
    */
-  constructor(options, program, face, results, runEnv) {
-    this.#io      = results.io;
-    this.#options = options;
-    this.#face    = face;
-    this.#program = program;
-    this.#results = results;
-    this.#runEnv  = runEnv;
+  constructor(options, program, face, results, runEnv, grant, fileSystem) {
+    this.#io         = results.io;
+    this.#options    = options;
+    this.#face       = face;
+    this.#program    = program;
+    this.#results    = results;
+    this.#runEnv     = runEnv;
+    this.#stdin      = grant.getElseNull(FviRunner.#STDIN_NAME);
+    this.#fileSystem = fileSystem;
   }
 
   //
@@ -126,14 +145,9 @@ export class FviRunner {
       : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
         .map((path) => Source.forPath(path, readFormat.wholeFile));
 
-    // Stdin, which the program shares, is closed once read as a source, so a
-    // later `-` is the error of a read of a closed stream.
     for (const source of sources) {
       try {
-        const text   = InputReader.textOf(io, source);
-        const values = InputReader.valuesOf(text, source, readFormat);
-
-        for (const value of values) {
+        for (const value of this.#valuesOf(source, readFormat)) {
           this.#writeResults(value, source.name);
         }
       } catch (e) {
@@ -146,6 +160,77 @@ export class FviRunner {
     }
 
     return 0;
+  }
+
+  /**
+   * Reads the values of a source, as the read format says, with the data
+   * format of that name's `read` (or `parse`), as a program would read
+   * them (see `core:dataFormats`): a `--read-value` source's text with
+   * `parse(text, path: <name>)`; and stdin, through the run's `stdin`, or a
+   * file, through `fileSystem.openRead(path)`, with `read(stream, toEnd:
+   * true)` for the `whole-file` variant (`read(stream)` for `flan-code`),
+   * and otherwise `read(stream)` (with `split:` for a `string` split
+   * variant) until it gives `void`. Each value is produced as soon as it is
+   * read. Stdin, which the program shares, is closed once read to its end,
+   * so a later `-` is the error of a read of a closed stream; a file is
+   * closed once read.
+   *
+   * @param {Source} source The source.
+   * @param {ReadFormat} readFormat The read format.
+   * @yields {BaseFabricValue} The values.
+   */
+  *#valuesOf(source, readFormat) {
+    const call   = FlanRuntime.callMethod;
+    const format = ReadFormat.dataFormatFor(readFormat.format);
+
+    if (source.hasText) {
+      yield /** @type {BaseFabricValue} */ (call(format, 'parse',
+        [new FabricString(source.text)],
+        new Map([['path', new FabricString(source.name)]])));
+      return;
+    }
+
+    const isStdin = (source.path === Source.STDIN_PATH);
+    const stream  = isStdin
+      ? this.#stdin
+      : call(this.#fileSystem, 'openRead', [new FabricString(source.path)]);
+
+    if (stream === null) {
+      throw FlanRuntimeError.cannotOpenFile();
+    }
+
+    if (readFormat.wholeFile) {
+      const keywords = (readFormat.format === ReadFormat.FLAN_CODE)
+        ? null
+        : FviRunner.#TO_END;
+      const value    = /** @type {BaseFabricValue} */ (
+        call(format, 'read', [stream], keywords));
+
+      // Read to its end: closed (stdin for the program too) before the
+      // program runs against it.
+      call(stream, 'close');
+      yield value;
+      return;
+    }
+
+    const separator = readFormat.separator;
+    const keywords  = (separator === null)
+      ? null
+      : new Map([['split', new FabricSymbol(
+        ReadFormat.dataFormatNameOf(separator))]]);
+
+    for (;;) {
+      const value = call(format, 'read', [stream], keywords);
+
+      if (value === null) {
+        break;
+      }
+
+      yield value;
+    }
+
+    // Read to its end: closed, stdin for the program too.
+    call(stream, 'close');
   }
 
   /**
@@ -230,6 +315,18 @@ export class FviRunner {
   /** @type {string} The system Flan module of `fvi`'s message rules. */
   static #ERRORS_MODULE = 'fviErrors';
 
+  /** @type {string} The name of the run's grant's standard input. */
+  static #STDIN_NAME = 'stdin';
+
+  /** @type {string} The name of the run's grant's file system. */
+  static #FILE_SYSTEM_NAME = 'fileSystem';
+
+  /**
+   * @type {ReadonlyMap<string, BaseFabricValue>} The keyword arguments of a
+   * `read` of the whole rest of the input.
+   */
+  static #TO_END = new Map([['toEnd', FabricBoolean.TRUE]]);
+
   /** @type {string} The method of the program's face which runs it. */
   static #RUN_METHOD = 'run';
 
@@ -273,14 +370,19 @@ export class FviRunner {
     // program's `stdin` is stdin, which `fvi` shares with it, reading its
     // input through it where it reads stdin, and closing it once that is
     // done.
+    // `fvi` reads its input through those, with `core:dataFormats`' readers,
+    // as a program would: stdin through `stdin`, and a file through
+    // `fileSystem.openRead()`, each of which writes the output held before
+    // each read.
     /** @type {?ResultsSink} */
-    let   results = null;
-    const stdin   = HostGrants.stdinOf(
-      FviRunner.#flushingIo(io, () => results?.flush()));
-    const imports = RunEnvironment.importsOf(
+    let   results  = null;
+    const flushing =
+      FviRunner.#flushingIo(io, () => results?.flush());
+    const stdin    = HostGrants.stdinOf(flushing);
+    const imports  = RunEnvironment.importsOf(
       () => /** @type {ResultsSink} */ (results).output, io, runArgs, {
         stdin,
-        fileSystem: HostGrants.fileOpenerOf(io)
+        fileSystem: HostGrants.fileOpenerOf(flushing)
       });
 
     results = new ResultsSink(io, options, outputBufferSize, stdin);
@@ -371,8 +473,23 @@ export class FviRunner {
     const face = programVat.init(
       [FviRunner.#programGrantOf(grant, stream, record)], null);
 
+    // The run reads its input files through its vat's `fileSystem`; where
+    // the host can open files only to read (and so grants none), through
+    // one of its own, which opens them so.
+    const iotas      = /** @type {IotaFactory} */
+      (vat.globalEnvironment.iotaFactory);
+    const fileSystem = grant.getElseNull(FviRunner.#FILE_SYSTEM_NAME)
+      ?? new FabricFileSystem(iotas.makeSystemIota(FviRunner.#FILE_SYSTEM_NAME),
+        iotas, Object.freeze({
+          openSource: flushing.openSource,
+          openOutput: () => {
+            throw FlanRuntimeError.cannotOpenFile();
+          }
+        }));
+
     return new FviRunner(options, programVat,
-      /** @type {FabricForwarder} */ (face), results, RunEnvironment.of(vat));
+      /** @type {FabricForwarder} */ (face), results, RunEnvironment.of(vat),
+      grant, fileSystem);
   }
 
   /**
@@ -425,19 +542,23 @@ export class FviRunner {
   }
 
   /**
-   * Gets the I/O environment stdin is opened through, as the byte source
-   * `fvi` and the program share: the given one, but whose sources write the
-   * output held before each read (once the output exists), as the run's own
-   * reads do, so that whoever reads the output sees what came before.
+   * Gets the I/O environment stdin and the files a run reads are opened
+   * through, as the byte sources `fvi` and the program share: the given one,
+   * but whose sources write the output held before each read (once the
+   * output exists), so that whoever reads the output sees what came before.
    *
    * @param {object} io The I/O environment.
    * @param {() => void} flush Function that writes the output held, if
    *   there is an output.
-   * @returns {object} The I/O environment for `stdin`.
+   * @returns {object} The I/O environment for `stdin` and `fileSystem`.
    */
   static #flushingIo(io, flush) {
     return Object.freeze({
       stdinIsTTY: io.stdinIsTTY,
+      openOutput: (typeof io.openOutput === 'function')
+        ? (/** @type {string} */ path, /** @type {boolean} */ append) =>
+          io.openOutput(path, append)
+        : undefined,
       openSource: (/** @type {string} */ path) => {
         const source = io.openSource(path);
 

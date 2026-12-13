@@ -49,13 +49,25 @@ Beside the modules are the system **programs**, in `programs/`, each
 which it runs in vats of their own (see [below](#programs)). There are none
 yet.
 
-## The module format (interim)
+## The module format
 
-A module, internal or in `core/`, is a Flan program as `flan` runs one (a
-block without its braces), whose result, its `=>` statement, is a record of
-functions: the module's exports, by name. For a module in `core/`, that
-record is what it gives its source: what an `import` binds, with the
-source's built-in members, if it has any. A module names nothing from
+A module, internal or in `core/`, is a Flan module, as the manual's
+"Modules" in `runtime/imports.md` describes one: a program whose top-level
+`const`, function, and class statements written with `export` are what it
+exports, and which has no result (no `=>` at its top level). The exports,
+by name, are what a module in `core/` gives its source: what an `import`
+binds, with the source's built-in members, if it has any.
+
+```scala
+import { tty } from core:
+
+---
+Whether a color is light.
+---
+export fn isLight(color) => tty.modeOf(color) == @light
+```
+
+A module names nothing from
 outside itself but what it imports (a program's global environment binds
 no names), and may import only from the built-in members of the `core:`
 sources (`import { tty } from core:`, say; a module of a source with
@@ -68,9 +80,6 @@ source, is an error. A module does not use its intrinsics' `iota()` or
 which have neither. (What it makes as it runs, its functions and classes,
 is the vat's own all the same.)
 
-This format is a stepping stone: a module's form may change (an `export`
-syntax, say), and its functions are written so that only how they are
-loaded changes.
 
 ## Programs
 

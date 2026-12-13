@@ -21,6 +21,7 @@ export { StaticRef } from '#x/StaticRef';
 export { Super } from '#x/Super';
 export { SuperConstruct } from '#x/SuperConstruct';
 export { TailBreaks } from '#x/TailBreaks';
+export { TopLevelBlocks } from '#x/TopLevelBlocks';
 export { Throw } from '#x/Throw';
 export { Try } from '#x/Try';
 export { UniversalPrelude } from '#x/UniversalPrelude';

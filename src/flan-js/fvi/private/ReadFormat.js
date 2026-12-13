@@ -1,5 +1,7 @@
 import { FormatSpec } from '@this/cli-common';
-import { FlanArgError } from '@this/flan';
+import { FabricDataFormats, FlanArgError } from '@this/flan';
+
+/** @typedef {import('@this/flan').FabricDataFormat} FabricDataFormat */
 
 /**
  * The `--read-format` option, parsed: `<format>[:<variants>]`, where
@@ -183,6 +185,18 @@ export class ReadFormat {
 
   /** @type {ReadFormat} The default: `fval1:multi`. */
   static DEFAULT = new ReadFormat(ReadFormat.FVAL1, true, null);
+
+  /**
+   * Gets the data format (`core.dataFormats`) of a format, which `fvi`
+   * reads it with (and parses `--arg-format` arguments with).
+   *
+   * @param {string} format The format, one of {@link ReadFormat.FORMATS}.
+   * @returns {FabricDataFormat} The data format.
+   */
+  static dataFormatFor(format) {
+    return /** @type {FabricDataFormat} */ (FabricDataFormats.forNameElseNull(
+      ReadFormat.dataFormatNameOf(format)));
+  }
 
   /**
    * Gets the name of the data format (`core.dataFormats`) of a format: the

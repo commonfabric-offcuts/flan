@@ -1,6 +1,8 @@
-import { FabricFunction, FabricRecord } from '@this/data-model';
+import { FabricRecord, FabricSymbol } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
-import { FreeVariables } from '@this/flan-ast';
+import {
+  Call, FreeVariables, Intrinsics, Literal, Program, TopLevelBlocks, VarRef
+} from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { CoreSources } from '@this/std-builtins';
 import { FabricIntrinsics } from '@this/std-core';
@@ -20,8 +22,9 @@ import { ImportSources } from '#x/ImportSources';
  * The sources of one scheme which are written in Flan, as one vat has
  * them: the system Flan modules (whose text the build embeds in this
  * package), each of which gives the source
- * <code><i>scheme</i>:<i>name</i></code> the members it exports, its result
- * being the record of them. There are two schemes:
+ * <code><i>scheme</i>:<i>name</i></code> the members it exports: the
+ * `const`s, functions, and classes its text writes with `export`, by name.
+ * There are two schemes:
  *
  * * `core:`, the modules of `src/flan-system/core/`, which every vat has:
  *   public APIs. A source may be a module alone (`core:options`), or both a
@@ -148,6 +151,12 @@ export class FlanModules {
   });
 
   /**
+   * @type {string} The intrinsics object's method which makes a record of
+   * keys and values.
+   */
+  static #RECORD_METHOD = 'record';
+
+  /**
    * @type {Map<string, PreparedExpression>} The modules prepared so far,
    * by source (`<scheme>:<name>`).
    */
@@ -232,8 +241,8 @@ export class FlanModules {
   }
 
   /**
-   * Evaluates a prepared module, and checks that its result is a record of
-   * functions.
+   * Evaluates a prepared module, which gives the record of its exports (see
+   * {@link #prepare}).
    *
    * @param {string} scheme The scheme.
    * @param {string} name The module's name.
@@ -251,13 +260,7 @@ export class FlanModules {
       throw FlanModules.#failure(scheme, name, e);
     }
 
-    if (!((result instanceof FabricRecord)
-        && [...result.values()].every((v) => (v instanceof FabricFunction)))) {
-      throw FlanInternalError.systemFlan(FlanModules.pathOf(scheme, name),
-        'Its result is not a record of functions.');
-    }
-
-    return result;
+    return /** @type {FabricRecord} */ (result);
   }
 
   /**
@@ -315,9 +318,12 @@ export class FlanModules {
   }
 
   /**
-   * Prepares a module from its text: parses it, as a program, checks that
-   * it names nothing but what it imports, and prepares it with the built-in
+   * Prepares a module from its text: parses it, as a module, checks that it
+   * names nothing but what it imports, and prepares it with the built-in
    * `core:` sources alone, so that an import from any other is an error.
+   * What is prepared is the module's program with a result added, the
+   * record of its exports, by name (see {@link #withExportsRecord}), so
+   * that evaluating it gives the source's members.
    *
    * @param {string} scheme The scheme.
    * @param {string} name The module's name.
@@ -330,7 +336,7 @@ export class FlanModules {
     let   program;
 
     try {
-      program = FlanParser.parseProgram(text, path);
+      program = FlanParser.parseModule(text, path);
     } catch (e) {
       throw FlanModules.#failure(scheme, name, e);
     }
@@ -344,11 +350,35 @@ export class FlanModules {
     }
 
     try {
-      return FlanRuntime.prepareProgram(program,
+      return FlanRuntime.prepareProgram(
+        FlanModules.#withExportsRecord(program),
         { sources: ImportSources.CORE });
     } catch (e) {
       throw FlanModules.#failure(scheme, name, e);
     }
+  }
+
+  /**
+   * Makes a module's program into one which gives the record of its
+   * exports: its body, with the record as the result of its innermost
+   * top-level block (see `TopLevelBlocks`), where each exported name is in
+   * scope; `intrinsics.record(@<name>, <name>, ...)`, or the empty record
+   * for a module which exports nothing.
+   *
+   * @param {Program} program The module's program.
+   * @returns {Program} The program giving its exports' record.
+   */
+  static #withExportsRecord(program) {
+    const { exports } = program;
+    const record = (exports.length === 0)
+      ? Literal.of(new FabricRecord([]))
+      : Call.of(Intrinsics.of(), FlanModules.#RECORD_METHOD,
+        exports.flatMap((e) =>
+          [Literal.of(new FabricSymbol(e)), VarRef.of(e)]));
+
+    return Program.of([...program.imports],
+      TopLevelBlocks.withResult(/** @type {*} */ (program.body), record),
+      program.span, program.doc);
   }
 
   static {
