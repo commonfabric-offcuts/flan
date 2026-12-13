@@ -113,7 +113,7 @@ $ flan --debug-ast=docs small.flan
           name: @x,
           span: {
             length: 1,
-            start: 87
+            start: 101
           }
         },
         name: @id,
@@ -128,13 +128,14 @@ $ flan --debug-ast=docs small.flan
         ],
         span: {
           length: 42,
-          start: 46
-        }
+          start: 60
+        },
+        unused: true
       }
     ],
     span: {
-      length: 56,
-      start: 32
+      length: 63,
+      start: 39
     },
     statements: [],
     vars: [
@@ -145,15 +146,16 @@ $ flan --debug-ast=docs small.flan
         expr: #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 44
+            start: 51
           },
           value: 1
         },
         name: @one,
         span: {
           length: 13,
-          start: 32
-        }
+          start: 39
+        },
+        unused: true
       }
     ]
   },
@@ -161,9 +163,9 @@ $ flan --debug-ast=docs small.flan
     The file.
     """,
   span: {
-    length: 56,
+    length: 63,
     path: "small.flan",
-    start: 32
+    start: 39
   }
 }
 --
@@ -177,7 +179,7 @@ $ flan --debug-ast small.flan
           name: @x,
           span: {
             length: 1,
-            start: 87
+            start: 101
           }
         },
         name: @id,
@@ -189,13 +191,14 @@ $ flan --debug-ast small.flan
         ],
         span: {
           length: 42,
-          start: 46
-        }
+          start: 60
+        },
+        unused: true
       }
     ],
     span: {
-      length: 56,
-      start: 32
+      length: 63,
+      start: 39
     },
     statements: [],
     vars: [
@@ -203,22 +206,23 @@ $ flan --debug-ast small.flan
         expr: #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 44
+            start: 51
           },
           value: 1
         },
         name: @one,
         span: {
           length: 13,
-          start: 32
-        }
+          start: 39
+        },
+        unused: true
       }
     ]
   },
   span: {
-    length: 56,
+    length: 63,
     path: "small.flan",
-    start: 32
+    start: 39
   }
 }
 --
@@ -228,7 +232,7 @@ $ flan --debug-ast=docs layout.flan
   body: #core.flan.ast.Block@1 {
     span: {
       length: 11,
-      start: 125
+      start: 132
     },
     statements: [],
     vars: [
@@ -243,22 +247,23 @@ $ flan --debug-ast=docs layout.flan
         expr: #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 135
+            start: 142
           },
           value: 1
         },
         name: @a,
         span: {
           length: 11,
-          start: 125
-        }
+          start: 132
+        },
+        unused: true
       }
     ]
   },
   span: {
     length: 11,
     path: "layout.flan",
-    start: 125
+    start: 132
   }
 }
 --
@@ -268,7 +273,7 @@ $ flan --debug-ast=docs sameLine.flan
   body: #core.flan.ast.Block@1 {
     span: {
       length: 11,
-      start: 40
+      start: 47
     },
     statements: [],
     vars: [
@@ -279,22 +284,23 @@ $ flan --debug-ast=docs sameLine.flan
         expr: #core.flan.ast.Literal@1 {
           span: {
             length: 1,
-            start: 50
+            start: 57
           },
           value: 1
         },
         name: @a,
         span: {
           length: 11,
-          start: 40
-        }
+          start: 47
+        },
+        unused: true
       }
     ]
   },
   span: {
     length: 11,
     path: "sameLine.flan",
-    start: 40
+    start: 47
   }
 }
 --

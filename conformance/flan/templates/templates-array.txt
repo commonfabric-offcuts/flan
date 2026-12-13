@@ -106,7 +106,7 @@ exit 1
 $ flan --eval '`${[1, 2], array: { map: fn (unused i, unused x) => ?{}[@k], sep: "," }}`'
 --
 stderr:
-program:1:2-58: Template keyword `array`'s `map` must give a value; got `void` for index 0.
+program:1:2-72: Template keyword `array`'s `map` must give a value; got `void` for index 0.
 --
 exit 1
 

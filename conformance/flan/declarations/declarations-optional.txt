@@ -37,7 +37,7 @@ exit 1
 $ fvi --no-read 'unused const a = void'
 --
 stderr:
-program:1:11-14: Cannot use an expression which produces `void` as the value of a `const`.
+program:1:18-21: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 

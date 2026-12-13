@@ -50,7 +50,7 @@ $ fvi --no-read --write-format=debug 'class A { unused static const K = 1; unuse
 $ flan --eval 'class B { unused static const K = 1 }; new (B.class)()'
 --
 stderr:
-program:1:33-47: Cannot make an instance of class `metaclass B` with `new`.
+program:1:40-54: Cannot make an instance of class `metaclass B` with `new`.
 --
 exit 1
 

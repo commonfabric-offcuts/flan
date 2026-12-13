@@ -59,11 +59,11 @@ $ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".map(fn (unu
 # Long ones: the calls are one after another.
 #
 
-$ printf '%16384s' '' | fvi --read-format=string:whole-file --write-format=compact 'const m = it.map(fn (i, c) => "x"); [m.length, m[0], m[16383]]'
+$ printf '%16384s' '' | fvi --read-format=string:whole-file --write-format=compact 'const m = it.map(fn (unused i, unused c) => "x"); [m.length, m[0], m[16383]]'
 [16384,"x","x"]
 --
 
-$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const m = it.map(fn (i, b) => 7); [m.length, m[0], m[16383]]'
+$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const m = it.map(fn (unused i, unused b) => 7); [m.length, m[0], m[16383]]'
 [16384,7,7]
 --
 
@@ -74,49 +74,49 @@ $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const m = it.map(fn (i,
 $ fvi --no-read '"ab".map(fn (unused i, unused c) => "xy")'
 --
 stderr:
-program:1:1-27: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points.
+program:1:1-41: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points.
 --
 exit 1
 
 $ fvi --no-read '"ab".map(fn (unused i, unused c) => 1)'
 --
 stderr:
-program:1:1-24: The result of the function given to `.map()` must be a one-code-point `string`; got `int`.
+program:1:1-38: The result of the function given to `.map()` must be a one-code-point `string`; got `int`.
 --
 exit 1
 
 $ fvi --no-read '"ab".map(fn (unused i, unused c) => ?{}[@a])'
 --
 stderr:
-program:1:1-30: The result of the function given to `.map()` must be a one-code-point `string`; got `void`.
+program:1:1-44: The result of the function given to `.map()` must be a one-code-point `string`; got `void`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].map(fn (unused i, unused b) => 256)'
 --
 stderr:
-program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `256`.
+program:1:1-43: The result of the function given to `.map()` must be an `int` from 0 to 255; got `256`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].map(fn (unused i, unused b) => -1)'
 --
 stderr:
-program:1:1-28: The result of the function given to `.map()` must be an `int` from 0 to 255; got `-1`.
+program:1:1-42: The result of the function given to `.map()` must be an `int` from 0 to 255; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].map(fn (unused i, unused b) => "x")'
 --
 stderr:
-program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `string`.
+program:1:1-43: The result of the function given to `.map()` must be an `int` from 0 to 255; got `string`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].map(fn (unused i, unused b) => ?{}[@a])'
 --
 stderr:
-program:1:1-33: The result of the function given to `.map()` must be an `int` from 0 to 255; got `void`.
+program:1:1-47: The result of the function given to `.map()` must be an `int` from 0 to 255; got `void`.
 --
 exit 1
 

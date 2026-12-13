@@ -13,7 +13,7 @@
 #
 
 child.flan:
-unused fn child(source, ?grant) {
+fn child(source, ?grant) {
   const program = ((source.type == @string)
     ? dataFormats.flanCode.parse(source)
     : source)
@@ -23,7 +23,7 @@ unused fn child(source, ?grant) {
 --
 
 read.flan:
-unused fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
+fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
 --
 
 data.flan:

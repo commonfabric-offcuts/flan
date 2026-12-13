@@ -369,13 +369,13 @@ exit 1
 $ flan --eval 'class A { unused const x = void }; new A()'
 --
 stderr:
-program:1:21-24: Cannot use an expression which produces `void` as the value of an instance variable.
+program:1:28-31: Cannot use an expression which produces `void` as the value of an instance variable.
 --
 exit 1
 
 $ flan --eval 'class A { unused const x; constructor() { x = void } }; new A()'
 --
 stderr:
-program:1:40-43: Cannot use an expression which produces `void` as the value of an instance variable.
+program:1:47-50: Cannot use an expression which produces `void` as the value of an instance variable.
 --
 exit 1

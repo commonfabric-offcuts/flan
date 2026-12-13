@@ -10,7 +10,7 @@ $ flan --eval 'implementation.limits[@symbolLength]'
 --
 
 ident-1024.txt: values
-"import { fval1 } from core:dataFormats\nconst #ident(\""
+"import { fval1 } from core:dataFormats\nunused const #ident(\""
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

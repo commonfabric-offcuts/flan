@@ -49,7 +49,7 @@ $ fvi --no-read --write-format=compact 'let n = 0; block out { { a: 1, b: 2 }.fi
 # A long one: the calls are one after another.
 #
 
-$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const a = it.keys().map(fn (i, v) => v % 3); const f = a.filter(fn (i, v) => v == 0); [a.length, f.length, f[5460]]'
+$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const a = it.keys().map(fn (unused i, v) => v % 3); const f = a.filter(fn (unused i, v) => v == 0); [a.length, f.length, f[5460]]'
 [16384,5462,0]
 --
 
@@ -60,21 +60,21 @@ $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const a = it.keys().map
 $ fvi --no-read '[1].filter(fn (unused i, unused v) => 1)'
 --
 stderr:
-program:1:1-26: The result of the function given to `.filter()` must be a `boolean`; got `int`.
+program:1:1-40: The result of the function given to `.filter()` must be a `boolean`; got `int`.
 --
 exit 1
 
 $ fvi --no-read '[1].filter(fn (unused i, unused v) => ?{}[@x])'
 --
 stderr:
-program:1:1-32: The result of the function given to `.filter()` must be a `boolean`; got `void`.
+program:1:1-46: The result of the function given to `.filter()` must be a `boolean`; got `void`.
 --
 exit 1
 
 $ fvi --no-read '{ a: 1 }.filter(fn (unused k, unused v) => "x")'
 --
 stderr:
-program:1:1-33: The result of the function given to `.filter()` must be a `boolean`; got `string`.
+program:1:1-47: The result of the function given to `.filter()` must be a `boolean`; got `string`.
 --
 exit 1
 
@@ -88,13 +88,13 @@ exit 1
 $ fvi --no-read '[1].filter(fn (unused v) => true)'
 --
 stderr:
-program:1:1-26: Function takes 1 argument; got 2.
+program:1:1-33: Function takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read '"ab".filter(fn (unused i, unused c) => true)'
 --
 stderr:
-program:1:1-30: Cannot call `.filter()` on a value of type `string`.
+program:1:1-44: Cannot call `.filter()` on a value of type `string`.
 --
 exit 1

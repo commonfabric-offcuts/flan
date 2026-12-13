@@ -65,7 +65,7 @@ $ fvi --no-read --write-format=compact 'const fact = fn f(n) => (n <= 1) ? 1 : n
 $ fvi --no-read 'unused const g = fn f() => 1; f'
 --
 stderr:
-program:1:24: Unbound variable: `f`.
+program:1:31: Unbound variable: `f`.
 --
 exit 2
 

@@ -26,7 +26,15 @@ fn main(grant) {
 tree.flan:
 const parent = vats.make(dataFormats.flanCode.read(
   fileSystem.openRead("parent.flan")))
-unused const call = parent.init({ :vats })
+const call = parent.init({ :vats })
+--
+
+# The same, for a program which does not call the parent's face.
+
+treeOnly.flan:
+const parent = vats.make(dataFormats.flanCode.read(
+  fileSystem.openRead("parent.flan")))
+parent.init({ :vats })
 --
 
 # The children, in the order made, the same `Vat` each time. A child's face
@@ -92,7 +100,7 @@ const kids = parent.children
 => [kids.length, kids[0].ended, kids[0].endReason, kids[1].ended]
 --
 
-$ flan --eval "$(cat tree.flan endParent.flan)"
+$ flan --eval "$(cat treeOnly.flan endParent.flan)"
 [
   2,
   true,
@@ -121,7 +129,7 @@ const again = try { => parent.reap(kids[0]) } catch (e) { => e.problem }
   kids[0].ended, again]
 --
 
-$ flan --eval "$(cat tree.flan reap.flan)"
+$ flan --eval "$(cat treeOnly.flan reap.flan)"
 [
   #core.problem.VatNotEnded@1 {},
   1,

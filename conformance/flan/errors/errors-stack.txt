@@ -119,14 +119,14 @@ $ flan viaMethod.flan
     span: {
       length: 13,
       path: "viaMethod.flan",
-      start: 62
+      start: 69
     }
   },
   {
     span: {
       length: 13,
       path: "viaMethod.flan",
-      start: 108
+      start: 115
     }
   }
 ]

@@ -40,7 +40,7 @@ caught(fn () => (1).bogus)
 caught(fn () => (1).bogus())
 caught(fn () => stdout.bogus)
 caught(fn () => stdout.bogus())
-caught(fn () => [1].filter(fn (i, v) => 1))
+caught(fn () => [1].filter(fn (unused i, unused v) => 1))
 --
 
 $ fvi --no-read --write-format=compact --load-from=values.flan
@@ -129,7 +129,6 @@ $ fvi --no-read --write-format=compact --load-from=calls.flan
 
 arith.flan:
 import { messageOf } from core:errors
-import base from core:base
 
 fn caught(thunk) {
   return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }

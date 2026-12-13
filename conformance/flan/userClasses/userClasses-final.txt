@@ -35,21 +35,21 @@ $ flan --eval 'class A { final public m() => 1 }; class B extends A { static pub
 $ flan --eval 'class A { final public m() => 1 }; unused class B extends A { public m() => 2 }'
 --
 stderr:
-program:1:36-72: Cannot override final method `m` of class `A` in class `B`.
+program:1:43-79: Cannot override final method `m` of class `A` in class `B`.
 --
 exit 1
 
 $ flan --eval 'class A { final public m() => 1 }; class B extends A {}; unused class C extends B { public m() => 2 }'
 --
 stderr:
-program:1:58-94: Cannot override final method `m` of class `A` in class `C`.
+program:1:65-101: Cannot override final method `m` of class `A` in class `C`.
 --
 exit 1
 
 $ flan --eval 'class A { static final public s() => 1 }; unused class B extends A { static public s() => 2 }'
 --
 stderr:
-program:1:43-86: Cannot override final static method `s` of class `A` in class `B`.
+program:1:50-93: Cannot override final static method `s` of class `A` in class `B`.
 --
 exit 1
 
@@ -130,6 +130,7 @@ fval1: #core.flan.ast.Program@1 {
       },
       #core.flan.ast.Class@1 {
         name: @B,
+        unused: true,
         superclass: #core.flan.ast.VarRef@1 { name: @A },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceConstructor: #core.flan.ast.Function@1 {

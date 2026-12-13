@@ -184,9 +184,10 @@ fval1: #core.flan.ast.Program@1 {
     funcs: [
       #core.flan.ast.Class@1 {
         name: @P,
+        unused: true,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-        instanceVars: [ { name: @x } ],
+        instanceVars: [ { name: @x, unused: true } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           params: [],
           expr: #core.flan.ast.Block@1 {
@@ -318,14 +319,14 @@ $ flan --debug-ast small.flan
               result: #core.flan.ast.Block@1 {
                 span: {
                   length: 2,
-                  start: 59
+                  start: 73
                 },
                 statements: []
               },
               resultOpt: true,
               span: {
                 length: 17,
-                start: 44
+                start: 58
               },
               statements: [
                 #core.flan.ast.SuperConstruct@1 {
@@ -338,7 +339,7 @@ $ flan --debug-ast small.flan
             resultOpt: true,
             span: {
               length: 17,
-              start: 44
+              start: 58
             },
             statements: [
               #core.flan.ast.VarSet@1 {
@@ -351,7 +352,7 @@ $ flan --debug-ast small.flan
                 expr: #core.flan.ast.Literal@1 {
                   span: {
                     length: 1,
-                    start: 39
+                    start: 53
                   },
                   value: 2
                 },
@@ -359,7 +360,7 @@ $ flan --debug-ast small.flan
                 opt: true,
                 span: {
                   length: 12,
-                  start: 28
+                  start: 42
                 }
               }
             ]
@@ -373,7 +374,7 @@ $ flan --debug-ast small.flan
           resultOpt: true,
           span: {
             length: 17,
-            start: 44
+            start: 58
           }
         },
         instanceFuncs: [
@@ -382,15 +383,16 @@ $ flan --debug-ast small.flan
               name: @x,
               span: {
                 length: 1,
-                start: 99
+                start: 120
               }
             },
             name: @h,
             params: [],
             span: {
               length: 11,
-              start: 89
-            }
+              start: 110
+            },
+            unused: true
           }
         ],
         instanceMethods: [
@@ -399,14 +401,14 @@ $ flan --debug-ast small.flan
               name: @this,
               span: {
                 length: 4,
-                start: 81
+                start: 95
               }
             },
             name: @get,
             params: [],
             span: {
               length: 20,
-              start: 65
+              start: 79
             }
           }
         ],
@@ -416,13 +418,14 @@ $ flan --debug-ast small.flan
           },
           {
             name: @y,
-            opt: true
+            opt: true,
+            unused: true
           }
         ],
         name: @P,
         span: {
-          length: 102,
-          start: 0
+          length: 116,
+          start: 7
         },
         staticConstructor: #core.flan.ast.Function@1 {
           expr: #core.flan.ast.Block@1 {
@@ -433,12 +436,13 @@ $ flan --debug-ast small.flan
         },
         superclass: #core.flan.ast.VarRef@1 {
           name: @Object
-        }
+        },
+        unused: true
       }
     ],
     span: {
-      length: 102,
-      start: 0
+      length: 116,
+      start: 7
     },
     statements: []
   },
@@ -454,9 +458,9 @@ $ flan --debug-ast small.flan
     }
   ],
   span: {
-    length: 102,
+    length: 116,
     path: "small.flan",
-    start: 0
+    start: 7
   }
 }
 --
@@ -523,7 +527,7 @@ exit 1
 $ flan instanceExpr.fval1
 --
 stderr:
-instanceExpr.fval1: At `body.funcs[0].instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `memberClass`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class's `instanceConstructor`); got a value of type `pickle`.
+instanceExpr.fval1: At `body.funcs[0].instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `memberClass`, `opt`, `mutable`, `unused`, and `doc`; its initializer is an assignment in the class's `instanceConstructor`); got a value of type `pickle`.
 --
 exit 1
 

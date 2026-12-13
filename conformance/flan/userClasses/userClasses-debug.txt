@@ -34,7 +34,7 @@ $ flan --eval 'class Point { unused const x; unused const y; constructor(x, y) {
 --
 
 $ fvi --no-read --write-format=debug:compact \
-  'class P { const a; const ?b; constructor(a, ?b) {} }; [new P(1), new P([2], { c: 3 })]'
+  'class P { unused const a; unused const ?b; constructor(a, ?b) {} }; [new P(1), new P([2], { c: 3 })]'
 [#object(P) {a:1},#object(P) {a:[2],b:{c:3}}]
 --
 
@@ -43,7 +43,7 @@ $ fvi --no-read --write-format=debug:compact \
 #
 
 $ fvi --no-read --write-format=debug:compact \
-  'class Box { const v; constructor(v) {} }; new Box(new Box(1))'
+  'class Box { unused const v; constructor(v) {} }; new Box(new Box(1))'
 #object(Box) {v:#object(Box) {v:1}}
 --
 
@@ -60,7 +60,7 @@ $ fvi --no-read --write-format=debug:compact 'class E { public m() => 1 }; new E
 #
 
 $ fvi --no-read \
-  'import { debug } from core:dataFormats; class P { const x = 1 }; debug.write(stdout, new P(), layout: @compact); 1'
+  'import { debug } from core:dataFormats; class P { unused const x = 1 }; debug.write(stdout, new P(), layout: @compact); 1'
 #object(P)
 1
 --

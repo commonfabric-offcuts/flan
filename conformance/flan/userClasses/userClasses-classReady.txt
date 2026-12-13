@@ -48,7 +48,7 @@ stdout.printStr("after\n")
 $ flan early.flan
 --
 stderr:
-early.flan:3:22-26: Cannot use class `A` before its initialization is complete.
+early.flan:3:29-33: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 
@@ -59,7 +59,7 @@ exit 1
 $ flan --eval 'unused class A { static const T = 1; unused static const S = new A().f(); public f() => class.T }'
 --
 stderr:
-program:1:48-58: Cannot use class `A` before its initialization is complete.
+program:1:62-72: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 
@@ -68,7 +68,7 @@ exit 1
 $ flan --eval 'class A { static public m() => 1 }; unused class B extends A { unused static const K = super.m() }'
 --
 stderr:
-program:1:74-82: Cannot use class `B` before its initialization is complete.
+program:1:88-96: Cannot use class `B` before its initialization is complete.
 --
 exit 1
 
@@ -99,7 +99,7 @@ $ flan --eval 'let ?saved; const r = try { => (class C { static { saved = this; 
 $ flan --eval 'let ?saved; unused const r = try { => (class C { static { saved = this; throw #x.Y@1 {} }; static public m() => 1 }) } catch { => @caught }; => saved.m()'
 --
 stderr:
-program:1:138-146: Cannot use class `C` before its initialization is complete.
+program:1:145-153: Cannot use class `C` before its initialization is complete.
 --
 exit 1
 

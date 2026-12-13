@@ -319,7 +319,7 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
           name: @a,
           span: {
             length: 1,
-            start: 22
+            start: 43
           }
         },
         name: @f,
@@ -331,30 +331,33 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
           {
             key: @k,
             kind: @keyword,
-            name: @b
+            name: @b,
+            unused: true
           },
           {
             key: @c,
             kind: @optKeyword,
-            name: @c
+            name: @c,
+            unused: true
           }
         ],
         span: {
-          length: 23,
-          start: 0
-        }
+          length: 37,
+          start: 7
+        },
+        unused: true
       }
     ],
     span: {
-      length: 23,
-      start: 0
+      length: 37,
+      start: 7
     },
     statements: []
   },
   span: {
-    length: 23,
+    length: 37,
     path: "program",
-    start: 0
+    start: 7
   }
 }
 --

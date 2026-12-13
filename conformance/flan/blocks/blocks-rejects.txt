@@ -65,7 +65,7 @@ exit 2
 $ fvi --no-read '{ unused const a = 1 }; a'
 --
 stderr:
-program:1:18: Unbound variable: `a`.
+program:1:25: Unbound variable: `a`.
 --
 exit 2
 

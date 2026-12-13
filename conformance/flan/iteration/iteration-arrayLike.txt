@@ -45,11 +45,11 @@ $ fvi --no-read --write-format=compact 'block found { #0x[010203].forEach(fn (i,
 # Long ones: the calls are one after another, and a string is walked once.
 #
 
-$ printf '%16384s' '' | fvi --read-format=string:whole-file --write-format=compact 'let n = 0; it.forEach(fn (i, c) { n = n + 1 }); [it.length, n, it.keys().length]'
+$ printf '%16384s' '' | fvi --read-format=string:whole-file --write-format=compact 'let n = 0; it.forEach(fn (unused i, unused c) { n = n + 1 }); [it.length, n, it.keys().length]'
 [16384,16384,16384]
 --
 
-$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'let n = 0; it.forEach(fn (i, b) { n = n + b + 1 }); [it.length, n, it.keys().length]'
+$ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'let n = 0; it.forEach(fn (unused i, b) { n = n + b + 1 }); [it.length, n, it.keys().length]'
 [16384,16384,16384]
 --
 

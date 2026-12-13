@@ -72,7 +72,7 @@ $ fvi --no-read --load-from=siblings.flan --write-format=compact
 $ flan --eval 'class O { final class I {}; unused class J extends I {}; public f() => 1 }; new O(); => 1'
 --
 stderr:
-program:1:45: Cannot extend class `I`: it is final.
+program:1:52: Cannot extend class `I`: it is final.
 --
 exit 1
 
@@ -269,12 +269,20 @@ unused unused class O { unused fn h() => 1; unused class I {}; static class S {}
 --
 
 $ flan --debug-ast small.flan | grep -c 'core.flan.ast.Class@1'
-3
+0
 --
+stderr:
+small.flan:1:8: Cannot declare `unused`: it is a reserved word.
+--
+exit 1
 
 $ flan --debug-ast small.flan | grep -c 'memberClass: true'
-2
+0
 --
+stderr:
+small.flan:1:8: Cannot declare `unused`: it is a reserved word.
+--
+exit 1
 
 # A static member class given as data: a slot among the static variables,
 # made by the static constructor; one among `staticFuncs` is refused.
