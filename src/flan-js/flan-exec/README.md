@@ -13,11 +13,12 @@ returns `null` for one which produces none, as the top level of a program
 allows. Preparing translates the AST, once, into internal objects which
 carry the behavior, one for each node: the private `Translator`, the one
 place which tells nodes apart by their `kind` and says from where a node
-stands what its value is for, makes a `CallExec` for a `Call`, an
-`ApplyExec` for an `Apply`, a `VarRefExec` for a `VarRef`, and so on (all
-private), each evaluating its own part, polymorphically.
-`MethodCaller`, which `CallExec` and `ApplyExec` share, is where a method's
-name becomes the member of a value's model protocol that it calls.
+stands what its value is for, makes a `CallExec` for a `Call` whose
+message is known as written (an `ApplyExec` or a `SendExec` for any other), a
+`VarRefExec` for a `VarRef`, and so on (all private), each evaluating its own
+part, polymorphically.
+`MethodCaller`, which `CallExec`, `ApplyExec`, and `SendExec` share, is where
+a method's name becomes the member of a value's model protocol that it calls.
 An `Environment` is an immutable set of bindings of names to values (or to
 `void`, as an omitted optional parameter is bound, or to a `Variable`, the
 mutable cell a `let` makes, which every environment made from that one

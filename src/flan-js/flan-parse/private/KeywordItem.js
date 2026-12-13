@@ -12,11 +12,10 @@
  * `(<expression>): ?<operand>`, whose keyword is the symbol the first
  * expression produces; or a keyword spread, `...: <expression>`, which has no
  * keyword of its own and gives the entries of the record its expression
- * produces. It
- * is not a node: the call it is in desugars its keyword arguments to the
- * keyword arguments' expression of an `Apply`, a record whose entries they
- * are. Not a value either, so that `@this/fval-syntax`'s `BaseValueParser`
- * does not take it for one.
+ * produces. It is not a node: the call it is in desugars its keyword
+ * arguments to the keyword arguments' expression of a message made as it
+ * runs, a record whose entries they are. Not a value either, so that
+ * `@this/fval-syntax`'s `BaseValueParser` does not take it for one.
  */
 export class KeywordItem {
   /**

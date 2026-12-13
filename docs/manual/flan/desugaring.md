@@ -12,9 +12,17 @@ the AST page's [from text to nodes](./ast/from-text.md).
 ## The core
 
 The core of an expression is a variable, a literal, a parenthesized
-expression, and the method call `.name(arguments)` applied to an expression,
-where `name` is an identifier or a string and each argument is an expression
-or an argument spread. A variable's two spellings, the identifier and
+expression, a [message](../data-model/message.md#flan-syntax)
+`#.name(arguments)` whose arguments are plain, where `name` is an identifier
+or a string and each argument is an expression, and the
+[application](../data-model/message.md#applying-a-message) of a message to an
+expression, `a.*m`. The method call `.name(arguments)` is the application of
+the message of its name and arguments: `a.name(x, k: y)` is
+`a.*#.name(x, k: y)`, and the two parse to the same node. A message whose
+arguments are not plain (with a spread, an optional argument, a computed
+keyword, or a keyword spread), or whose name is computed, is the call of the
+intrinsics object's method `message` (see
+[literals with expressions in them](#literals-with-expressions-in-them)). A variable's two spellings, the identifier and
 <code>#ident("<i>name</i>")</code>, are one form written two ways: neither is
 defined by the other. (A [`const`
 declaration](./declarations.md#const-declarations) and a [function
@@ -38,15 +46,18 @@ These are core too, each a node of the AST with a meaning of its own:
 Every other form is defined by a transformation into the core rather than by a
 meaning of its own, most as a call of a method whose name the form gives. A
 form means what its core form means, and the core form may always be written
-out instead: `it.length` and `it."get length"()` are the same method call.
+out instead: `it.length`, `it."get length"()`, and
+`it.*#."get length"()` are the same method call.
 
 ```console
 $ fvi --write-format=compact 'it.length
 it."get length"()
+it.*#."get length"()
 it[1]
 it."op []"(1)
 (fn (x) => x * 2)(3)
 (fn (x) => x * 2)."op ()"(3)' <<<'["a", "b"]'
+2
 2
 2
 "b"
@@ -170,7 +181,7 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   [`IsVoid`](./ast/is-void.md)).
 * A call with an optional argument, `f(?x)`, passes its positional
   arguments as one array, made as an array literal of the same items would
-  be (see [`Apply`](./ast/apply.md)). An optional element, `[?x]`, is a
+  be (see [`Call`](./ast/call.md#calls-whose-message-is-made-as-they-run)). An optional element, `[?x]`, is a
   spread of an array of its operand's value or of none; an optional entry,
   `{ k: ?x }`, is a `with` of its key and of its operand as an optional
   argument, which is `with` of the key alone where `x` produces `void`; and
@@ -193,8 +204,9 @@ they build:
   <code>intrinsics.pickle(<i>tag</i>, <i>payload</i>)</code>, a call of the
   intrinsics object's method
   [`pickle`](../data-model/pickle.md#the-method-pickle).
-* A [message](../data-model/message.md#flan-syntax), whatever its arguments,
-  is <code>intrinsics.message(<i>name</i>, <i>args</i>,
+* A [message](../data-model/message.md#flan-syntax) whose name is computed or
+  whose arguments are not plain (see [the core](#the-core)) is
+  <code>intrinsics.message(<i>name</i>, <i>args</i>,
   <i>keywords</i>)</code>, a call of the intrinsics object's method
   [`message`](../data-model/message.md#the-method-message), its positional
   arguments the array literal of the same items, and its keyword arguments
@@ -378,8 +390,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   (or with nothing), and which gives the vat's **face**:
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
-    arguments, positional and keyword (an `Apply` of `op ()` with a rest
-    and a keyword-rest parameter's values), which gives the face.
+    arguments, positional and keyword (a call of `op ()` with a rest and a
+    keyword-rest parameter's values, its message made as it runs), which
+    gives the face.
   * Without one, the init function takes the grant through the program's
     free names: it is <code>fn (?<i>grant</i>) => (fn (:<i>a</i>,
     :<i>b</i>, ...: <i>rest</i>) { <i>body</i> })(...:

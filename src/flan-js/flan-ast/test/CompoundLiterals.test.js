@@ -153,7 +153,7 @@ describe('parsing', () => {
     expect(primary.target).toBeInstanceOf(Intrinsics);
     expect(primary.target).toBe(Intrinsics.of());
     expect(primary.name).toBe('pickle');
-    expect(primary.args.length).toBe(2);
+    expect(/** @type {*} */ (primary.args).length).toBe(2);
   });
 
   test('a nested literal with no parts stays a value inside a computed value', () => {
@@ -625,7 +625,7 @@ describe('spread entries', () => {
     // argument is the payload.
     const node = ((primary.kind === 'call')
         && (/** @type {Call} */ (primary).name === 'pickle'))
-      ? /** @type {Call} */ (primary).args[1]
+      ? /** @type {*} */ (/** @type {Call} */ (primary).args)[1]
       : primary;
 
     expect(node).toBeInstanceOf(Call);
@@ -840,9 +840,10 @@ describe('spread entries', () => {
     const text  = '[1, [...b, ...b]]';
     const outer = /** @type {Call} */ (
       FlanParser.parseExpression(text, 'test'));
-    const inner = /** @type {Call} */ (outer.args[0]);
-    const ast   = Call.of(outer.target, outer.name, [
-      Call.of(inner.target, inner.name, [...inner.args])
+    const inner = /** @type {Call} */ (/** @type {*} */ (outer.args)[0]);
+    const ast   = Call.of(outer.target, /** @type {string} */ (outer.name), [
+      Call.of(inner.target, /** @type {string} */ (inner.name),
+        [...(/** @type {*} */ (inner.args))])
     ], outer.span);
     const caught = thrownBy(() =>
       withSpanText(text, FlanRuntime.prepareExpression(ast))

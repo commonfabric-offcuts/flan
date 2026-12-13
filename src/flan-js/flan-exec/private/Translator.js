@@ -1,6 +1,7 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  BreakPaths, Class, ClassRefs, FreeVariables, TailBreaks, UniversalPrelude
+  BreakPaths, Call, Class, ClassRefs, FreeVariables, TailBreaks,
+  UniversalPrelude
 } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
@@ -20,6 +21,8 @@ import { KeywordListExec } from '#p/KeywordListExec';
 import { LiteralExec } from '#p/LiteralExec';
 import { LocalBreakExec } from '#p/LocalBreakExec';
 import { LoopExec } from '#p/LoopExec';
+import { MessageExec } from '#p/MessageExec';
+import { SendExec } from '#p/SendExec';
 import { SuperConstructExec } from '#p/SuperConstructExec';
 import { SuperTargetExec } from '#p/SuperTargetExec';
 import { ThrowExec } from '#p/ThrowExec';
@@ -34,12 +37,11 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
 /** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
 /** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
-/** @typedef {import('@this/flan-ast').Apply} Apply */
+/** @typedef {import('@this/flan-ast').Message} Message */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').StaticRef} StaticRef */
 /** @typedef {import('@this/flan-ast').Super} Super */
 /** @typedef {import('@this/flan-ast').SuperConstruct} SuperConstruct */
-/** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Import} Import */
 /** @typedef {import('@this/flan-ast').Program} Program */
@@ -62,7 +64,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/KeywordListExec').KeywordPiece} KeywordPiece */
 /** @typedef {import('#x/ImportSources').ImportSources} ImportSources */
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
+ * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
  *   FlanExpression
  * An expression node.
@@ -171,18 +173,6 @@ export class Translator {
     const inner = span?.path ?? path;
 
     switch (node.kind) {
-      case 'apply': {
-        return new ApplyExec(
-          this.translateExpression(node.target, inner), node.name,
-          this.#argListOf(node.args, inner)
-            ?? this.translateExpression(node.args, inner),
-          span,
-          (node.keywords === null)
-            ? null
-            : (this.#keywordListOf(node.keywords, inner)
-              ?? this.translateExpression(node.keywords, inner)));
-      }
-
       case 'block': {
         if (node.breaker !== null) {
           return this.#resultChecked(node,
@@ -201,22 +191,41 @@ export class Translator {
       }
 
       case 'call': {
+        if (node.staticMessage === null) {
+          return this.#translateApplication(node, span, inner);
+        }
+
         const target = this.#breakTargets.get(node);
 
         if (target !== undefined) {
           // A call of a block's breaker which gives a breaking value (see
           // `BreakPaths`).
           return new LocalBreakExec(
-            (node.args.length === 0)
+            (/** @type {*} */ (node.args).length === 0)
               ? null
-              : this.translateExpression(node.args[0], inner),
+              : this.translateExpression(
+                /** @type {*} */ (node.args)[0], inner),
             span, target);
         }
 
-        const { keywords } = node;
+        const message      = /** @type {Message} */ (node.staticMessage);
+        const { keywords } = message;
 
         return new CallExec(
-          this.translateExpression(node.target, inner), node.name,
+          this.translateExpression(node.target, inner), message.name,
+          message.args.map((arg) => this.translateExpression(arg, inner)),
+          span,
+          (keywords === null)
+            ? null
+            : keywords.map((k, i) => ((i % 2) === 0)
+              ? /** @type {string} */ (k)
+              : this.translateExpression(/** @type {*} */ (k), inner)));
+      }
+
+      case 'message': {
+        const { keywords } = node;
+
+        return new MessageExec(node.name,
           node.args.map((arg) => this.translateExpression(arg, inner)),
           span,
           (keywords === null)
@@ -412,7 +421,8 @@ export class Translator {
   }
 
   /**
-   * Gets the arguments of an `Apply` as a list to evaluate directly (see
+   * Gets the arguments of a call given as one array (a message made as it
+   * runs) as a list to evaluate directly (see
    * {@link ArgListExec}), if its arguments' expression is the parser's
    * desugaring of plain and optional arguments only: an array literal with
    * no holes or an `intrinsics.array(...)`, then calls of `append` (plain
@@ -427,7 +437,7 @@ export class Translator {
    * @param {?string} path The path its span inherits, or `null` for none.
    * @returns {?ArgListExec} The arguments, or `null` if the expression is not
    *   of that shape, or has no optional argument (which the parser does not
-   *   make an `Apply` of in the first place), or the intrinsics are not the
+   *   make such a call of in the first place), or the intrinsics are not the
    *   standard set (whose `array` the shape starts from).
    */
   #argListOf(node, path) {
@@ -505,9 +515,10 @@ export class Translator {
       }
 
       case 'call': {
-        const { target, name, args } = node;
+        const { target, name } = node;
+        const args              = node.args;
 
-        if (node.keywords !== null) {
+        if ((args === null) || (node.keywords !== null)) {
           return false;
         } else if ((target.kind === 'intrinsics') && (name === 'array')) {
           // The start of the chain.
@@ -541,12 +552,13 @@ export class Translator {
   }
 
   /**
-   * Gets the keyword arguments of an `Apply` as a list to evaluate directly
+   * Gets the keyword arguments of a call given as one record (a message made
+   * as it runs) as a list to evaluate directly
    * (see {@link KeywordListExec}), if its keywords' expression is the
    * parser's desugaring of plain and optional keyword arguments only: a
    * record literal or an `intrinsics.record(...)` of keyword-value pairs,
    * then calls of `with` (plain pairs) and `overlay` (of record literals,
-   * which are plain keywords with literal values), and `Apply`s of `with`
+   * which are plain keywords with literal values), and calls of `with`
    * whose arguments are the shape {@link #argListOf} takes of one literal
    * keyword and one optional value. Each of those makes a record, and so has
    * the records' own `with` and `overlay` to call, which are what the list
@@ -589,9 +601,12 @@ export class Translator {
       }
 
       case 'call': {
-        const { target, name, args } = node;
+        const { target, name } = node;
+        const args              = node.args;
 
-        if (node.keywords !== null) {
+        if (args === null) {
+          return this.#addOptKeywordPiece(node, inner, pieces);
+        } else if (node.keywords !== null) {
           return false;
         } else if ((target.kind === 'intrinsics') && (name === 'record')) {
           // The start of the chain.
@@ -630,40 +645,149 @@ export class Translator {
         return true;
       }
 
-      case 'apply': {
-        // An optional keyword: `<record>.with(...[@k].concat(<optional>))`.
-        if ((node.name !== 'with') || (node.keywords !== null)
-            || !this.#addKeywordPieces(node.target, inner, pieces)) {
-          return false;
-        }
-
-        /** @type {Array<ArgPiece>} */
-        const args = [];
-
-        if (!this.#addArgPieces(node.args, inner, args)
-            || (args.length !== 2) || args[0].opt || !args[1].opt
-            || !(args[0].exec instanceof LiteralExec)
-            || (args[0].exec.value.typeName !== 'symbol')) {
-          return false;
-        }
-
-        const { exec, span: valueSpan } = args[1];
-
-        pieces.push({
-          key:  /** @type {FabricSymbol} */ (args[0].exec.value).string,
-          exec,
-          opt:  true,
-          method: null,
-          span: valueSpan
-        });
-
-        return true;
-      }
-
       default: {
         return false;
       }
     }
+  }
+
+  /**
+   * Adds the keyword argument an optional keyword makes, if the node is of
+   * its shape (see {@link #keywordListOf}): the call of `with` on the chain so
+   * far, its message made as it runs, whose arguments are of the shape
+   * {@link #argListOf} takes of one literal keyword and one optional value,
+   * `<record>.with(...[@k].concat(<optional>))`.
+   *
+   * @param {Call} node The call.
+   * @param {?string} path The path its parts' spans inherit, or `null` for
+   *   none.
+   * @param {Array<KeywordPiece>} pieces The list.
+   * @returns {boolean} Whether the node was of that shape. If not, the list
+   *   may have had some keyword arguments added.
+   */
+  #addOptKeywordPiece(node, path, pieces) {
+    const parts = this.#messagePartsOf(node.message);
+
+    if ((parts === null) || (parts.name !== 'with')
+        || (parts.keywords !== null)
+        || !this.#addKeywordPieces(node.target, path, pieces)) {
+      return false;
+    }
+
+    /** @type {Array<ArgPiece>} */
+    const args = [];
+
+    if (!this.#addArgPieces(parts.args, path, args)
+        || (args.length !== 2) || args[0].opt || !args[1].opt
+        || !(args[0].exec instanceof LiteralExec)
+        || (args[0].exec.value.typeName !== 'symbol')) {
+      return false;
+    }
+
+    const { exec, span: valueSpan } = args[1];
+
+    pieces.push({
+      key:  /** @type {FabricSymbol} */ (args[0].exec.value).string,
+      exec,
+      opt:  true,
+      method: null,
+      span: valueSpan
+    });
+
+    return true;
+  }
+
+  /**
+   * Gets the parts of a message made as it runs by the call of the intrinsics
+   * object's method `message` with a literal name, if that is what the node
+   * is, and the intrinsics are the standard set (whose `message` the shape
+   * stands for): its name, and its arguments' and keyword arguments'
+   * expressions.
+   *
+   * @param {FlanExpression} node The message's node.
+   * @returns {?{ name: string, args: FlanExpression,
+   *   keywords: ?FlanExpression }} The parts, or `null` if the node is not
+   *   of that shape.
+   */
+  #messagePartsOf(node) {
+    if (!this.#standard || (node.kind !== 'call')
+        || (node.target.kind !== 'intrinsics')
+        || (node.name !== Call.MESSAGE_METHOD)
+        || (node.keywords !== null)) {
+      return null;
+    }
+
+    const args = /** @type {ReadonlyArray<FlanExpression>} */ (node.args);
+    const name = args[0];
+
+    if ((args.length < 2) || (args.length > 3) || (name.kind !== 'literal')
+        || (name.value.typeName !== 'symbol')) {
+      return null;
+    }
+
+    return {
+      name:     /** @type {FabricSymbol} */ (name.value).string,
+      args:     args[1],
+      keywords: args[2] ?? null
+    };
+  }
+
+  /**
+   * Translates a call whose message is not a `Message` node. Where the
+   * message is made by the call of the intrinsics object's method `message`
+   * with a literal name (as a call with a spread among its arguments is; see
+   * {@link #messagePartsOf}), the call calls the method with the parts
+   * directly, without making the message (see `ApplyExec`); where it is a
+   * literal message, the call is as one of its `Message` node would be;
+   * otherwise the message is evaluated as it runs, and applied (see
+   * `SendExec`).
+   *
+   * @param {Call} node The call.
+   * @param {?FlanSpan} span Its span, with its path filled in.
+   * @param {?string} path The path its parts' spans inherit, or `null` for
+   *   none.
+   * @returns {ExpressionExec} The translation.
+   */
+  #translateApplication(node, span, path) {
+    const target  = this.translateExpression(node.target, path);
+    const message = node.message;
+    const parts   = this.#messagePartsOf(message);
+
+    if (parts !== null) {
+      const { args, keywords } = parts;
+
+      return new ApplyExec(target, parts.name,
+        this.#argListOf(args, path) ?? this.translateExpression(args, path),
+        span,
+        (keywords === null)
+          ? null
+          : (this.#keywordListOf(keywords, path)
+            ?? this.translateExpression(keywords, path)));
+    } else if ((message.kind === 'literal')
+        && (message.value.typeName === 'message')) {
+      const value       = /** @type {*} */ (message.value);
+      const messageSpan = Translator.#spanOf(message, path);
+      const literalOf   = (/** @type {BaseFabricValue} */ v) =>
+        new LiteralExec(v, messageSpan);
+      const args        = [];
+      const keywords    = [];
+
+      const items       = value.args.items();
+
+      while (items.next()) {
+        args.push(literalOf(items.element));
+      }
+
+      for (const [key, arg] of value.keywords.entries()) {
+        keywords.push(key, literalOf(arg));
+      }
+
+      return new CallExec(target, value.name.string, args, span,
+        (keywords.length === 0) ? null : keywords);
+    }
+
+    return new SendExec(target,
+      this.translateExpression(message, path), span);
   }
 
   /**
@@ -838,7 +962,8 @@ export class Translator {
    * `SuperConstruct`). One whose arguments are a list of plain values (as the
    * parser makes of positional arguments, with the standard intrinsics) runs
    * the construction with them directly; any other passes its arguments and
-   * keyword arguments as an `Apply` does.
+   * keyword arguments as a call given them as one array and one record does
+   * (see `ApplyExec`).
    *
    * @param {SuperConstruct} node The call.
    * @param {?FlanSpan} span Its span, with its path filled in.
@@ -1040,14 +1165,17 @@ export class Translator {
    */
   #translateTail(node, path, tail) {
     if (tail.calls.has(/** @type {*} */ (node))) {
+      // A call of `break` whose message is a `Message` node (see
+      // `TailBreaks`).
       const call  = /** @type {Call} */ (node);
+      const args  = /** @type {ReadonlyArray<FlanExpression>} */ (call.args);
       const span  = Translator.#spanOf(call, path);
       const inner = span?.path ?? path;
 
       return new LocalBreakExec(
-        (call.args.length === 0)
+        (args.length === 0)
           ? null
-          : this.translateExpression(call.args[0], inner),
+          : this.translateExpression(args[0], inner),
         span);
     }
 
@@ -1321,9 +1449,11 @@ export class Translator {
     if (!def.opt || def.mutable
         || (test.kind !== 'isVoid') || !isRef(test.expr) || !isEmpty
         || (elseNode === null) || (elseNode.kind !== 'call')
+        || (elseNode.staticMessage === null)
         || (elseNode.target.kind !== 'intrinsics')
         || (elseNode.name !== 'array') || (elseNode.keywords !== null)
-        || (elseNode.args.length !== 1) || !isRef(elseNode.args[0])) {
+        || (/** @type {*} */ (elseNode.args).length !== 1)
+        || !isRef(/** @type {*} */ (elseNode.args)[0])) {
       return null;
     }
 

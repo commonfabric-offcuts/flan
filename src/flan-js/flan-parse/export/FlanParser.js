@@ -7,7 +7,7 @@ import {
 import { LanguageParser } from '#p/LanguageParser';
 
 /** @typedef {import('@this/flan-ast').Block} Block */
-/** @typedef {import('@this/flan-ast').Apply} Apply */
+/** @typedef {import('@this/flan-ast').Message} Message */
 /** @typedef {import('@this/flan-ast').Class} Class */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
@@ -23,7 +23,7 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
+ * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
  *   FlanExpression
  *   An expression node.

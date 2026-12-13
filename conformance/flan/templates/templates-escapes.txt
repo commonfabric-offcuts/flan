@@ -180,7 +180,7 @@ piece.flan:
 `a\n$`$$${1}`
 --
 
-$ flan --debug-ast piece.flan | fvi --write-format=compact 'it.payload[@body].payload[@statements][0].payload[@args][0].payload[@value]'
+$ flan --debug-ast piece.flan | fvi --write-format=compact 'it.payload[@body].payload[@statements][0].payload[@message].payload[@args][0].payload[@value]'
 ["a\\n`$",""]
 --
 

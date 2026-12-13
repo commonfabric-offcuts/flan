@@ -20,11 +20,12 @@ import { MethodCaller } from '#p/MethodCaller';
  */
 
 /**
- * The keyword arguments of an `Apply` whose keywords' expression is a record
+ * The keyword arguments of a call given as one record (see `ApplyExec`)
+ * whose expression is a record
  * built of plain and optional keyword arguments only (`f(k: a, j: ?b)`, as
  * the parser desugars it: a record literal or an `intrinsics.record`, then
  * `with` and `overlay` calls of literal entries, with each optional keyword
- * an `Apply` of `with` whose arguments are the keyword and a block which
+ * a call of `with` whose arguments are the keyword and a block which
  * binds the value and makes an array of it or of none), made into a list of
  * keyword arguments to evaluate directly. Evaluating it gives what evaluating
  * that expression would, as a map from each keyword to its value, in the

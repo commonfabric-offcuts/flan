@@ -1,4 +1,3 @@
-export { Apply } from '#x/Apply';
 export { Block } from '#x/Block';
 export { BreakPaths } from '#x/BreakPaths';
 export { Call } from '#x/Call';
@@ -16,6 +15,7 @@ export { IsVoid } from '#x/IsVoid';
 export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
 export { LoopBreaks } from '#x/LoopBreaks';
+export { Message } from '#x/Message';
 export { Program } from '#x/Program';
 export { StaticRef } from '#x/StaticRef';
 export { Super } from '#x/Super';

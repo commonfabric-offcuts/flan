@@ -22,14 +22,14 @@ exit 1
 $ fvi --no-read '#.m(void)'
 --
 stderr:
-program:1:5-8: Cannot use an expression which produces `void` as a method argument.
+program:1:5-8: Cannot use an expression which produces `void` as a message argument.
 --
 exit 1
 
 $ fvi --no-read '#.m(k: void)'
 --
 stderr:
-program:1:8-11: Cannot use an expression which produces `void` as a method argument.
+program:1:8-11: Cannot use an expression which produces `void` as a keyword argument.
 --
 exit 1
 
@@ -57,21 +57,21 @@ exit 1
 $ fvi --no-read 'intrinsics.message(@m, 1)'
 --
 stderr:
-program:1:24: Argument 2 of `.message()` must be a value of type `array`; got `int`.
+program:1:1-25: Arguments must be a value of type `array`; got `int`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.message(@m, [], [])'
 --
 stderr:
-program:1:28-29: Argument 3 of `.message()` must be a value of type `record`; got `array`.
+program:1:1-30: Keyword arguments must be a value of type `record`; got `array`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.message(@m, [1, hole])'
 --
 stderr:
-program:1:24-32: Argument 2 of `.message()` must not have holes; index 1 is a hole.
+program:1:1-33: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 

@@ -8,8 +8,8 @@
  * A spread as the parser reads it, `...` and an expression, among an array
  * literal's elements, a record literal's entries, or a call's arguments. It
  * is not a node: the literal or the call it is in desugars it (to an
- * argument of a `concat` or `overlay` call, or to the arguments of an
- * `Apply`). Not a value either, so that `@this/fval-syntax`'s
+ * argument of a `concat` or `overlay` call, or to the arguments of a message
+ * made as it runs). Not a value either, so that `@this/fval-syntax`'s
  * `BaseValueParser` does not take it for one.
  */
 export class SpreadItem {

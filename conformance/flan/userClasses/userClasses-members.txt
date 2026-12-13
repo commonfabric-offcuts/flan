@@ -369,11 +369,10 @@ fval1: #core.flan.ast.Program@1 {
         staticMethods: [
           #core.flan.ast.Function@1 {
             expr: #core.flan.ast.Call@1 {
-              args: [],
-              name: @hi,
               target: #core.flan.ast.VarRef@1 {
                 name: @S
-              }
+              },
+              message: #core.flan.ast.Message@1 { name: @hi, args: [] }
             },
             name: @get,
             params: []
@@ -392,18 +391,19 @@ fval1: #core.flan.ast.Program@1 {
     ],
     statements: [
       #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.Call@1 {
-            args: [],
-            name: @get,
-            target: #core.flan.ast.VarRef@1 {
-              name: @O
-            }
-          }
-        ],
-        name: @printStr,
         target: #core.flan.ast.VarRef@1 {
           name: @stdout
+        },
+        message: #core.flan.ast.Message@1 {
+          name: @printStr,
+          args: [
+          #core.flan.ast.Call@1 {
+            target: #core.flan.ast.VarRef@1 {
+              name: @O
+            },
+            message: #core.flan.ast.Message@1 { name: @get, args: [] }
+          }
+        ]
         }
       }
     ]
@@ -511,10 +511,18 @@ fval1: #core.flan.ast.Program@1 {
           #core.flan.ast.Function@1 {
             name: @make,
             params: [],
-            expr: #core.flan.ast.Apply@1 {
+            expr: #core.flan.ast.Call@1 {
               target: #core.flan.ast.VarRef@1 { name: @I },
-              name: @"op new",
-              args: #core.flan.ast.Literal@1 { value: [] }
+              message: #core.flan.ast.Call@1 {
+                target: #core.flan.ast.Intrinsics@1(null),
+                message: #core.flan.ast.Message@1 {
+                  name: @message,
+                  args: [
+                    #core.flan.ast.Literal@1 { value: @"op new" },
+                    #core.flan.ast.Literal@1 { value: [] }
+                  ]
+                }
+              }
             }
           }
         ]
@@ -523,22 +531,30 @@ fval1: #core.flan.ast.Program@1 {
     statements: [
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.VarRef@1 { name: @stdout },
-        name: @printStr,
-        args: [
+        message: #core.flan.ast.Message@1 {
+          name: @printStr,
+          args: [
           #core.flan.ast.Call@1 {
             target: #core.flan.ast.Call@1 {
-              target: #core.flan.ast.Apply@1 {
+              target: #core.flan.ast.Call@1 {
                 target: #core.flan.ast.VarRef@1 { name: @O },
-                name: @"op new",
-                args: #core.flan.ast.Literal@1 { value: [] }
+                message: #core.flan.ast.Call@1 {
+                  target: #core.flan.ast.Intrinsics@1(null),
+                  message: #core.flan.ast.Message@1 {
+                    name: @message,
+                    args: [
+                      #core.flan.ast.Literal@1 { value: @"op new" },
+                      #core.flan.ast.Literal@1 { value: [] }
+                    ]
+                  }
+                }
               },
-              name: @make,
-              args: []
+              message: #core.flan.ast.Message@1 { name: @make, args: [] }
             },
-            name: @hi,
-            args: []
+            message: #core.flan.ast.Message@1 { name: @hi, args: [] }
           }
         ]
+        }
       }
     ]
   }

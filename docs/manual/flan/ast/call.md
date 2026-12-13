@@ -2,35 +2,34 @@ Flan AST types: `Call`
 ======================
 
 ```json5
-#core.flan.ast.Call@1 {
-  target :: Any, name :: Symbol, args :: [...Any], keywords? :: [...Any]
-}
+#core.flan.ast.Call@1 { target :: Any, message :: Any }
 ```
 
-`core.flan.ast.Call@1`: a call of a method of a value.
+`core.flan.ast.Call@1`: a call of a method of a value, which applies a
+[`message`](../../data-model/message.md) to the value: the method the message
+names is called, with the message's arguments.
 
 * `target`: an expression, whose value's method is called.
-* `name`: the method's name.
-* `args`: the positional arguments, in order, each an expression.
-* `keywords`: the keyword arguments as pairs, in the order written: each
-  keyword, a `symbol`, followed by its expression,
-  as [`.with()`](../../data-model/record.md#methods) takes its arguments. An
-  even number of elements, with no keyword twice. Not present if the call
-  has none.
+* `message`: an expression, whose value is the message: a
+  [`Message`](./message.md) node, for a call whose shape is known as
+  written, or any other expression.
 
-The target is evaluated, then each of `args`, then each expression of
-`keywords`, in order; then the method is looked up and called, with the
-keywords checked against those it takes. A keyword argument whose
-expression produces `void` is a runtime error, located at the expression.
+The target is evaluated, then the message; then the method the message names
+is looked up on the target's value and called with the message's arguments,
+the keywords checked against those the method takes. A message which is not a
+`message` is a runtime error, located at `message`: ``Message to apply must be
+a value of type `message`; got `<type>`.`` This is what
+[applying a message](../../data-model/message.md#applying-a-message),
+<code><i>target</i>.&#42;<i>message</i></code>, is, with the message's own
+node as `message`.
 
-`f(1, k: x, :y)` is `f` with `args` `[Literal 1]` and `keywords` `[@k,
-VarRef x, @y, VarRef y]`. A call or method call whose shape is decided only
-as it runs, with an argument spread, an optional argument, an optional
-keyword argument, a computed keyword argument, or a keyword spread, is an
-[`Apply`](./apply.md) instead.
+## Calls whose shape is known as written
 
 Each [form](../expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-which applies to a value is a `Call`, with the name it is defined as calling:
+which applies to a value is a `Call` whose `message` is a `Message` node with
+no span of its own, of the name the form is defined as calling and its
+arguments, which the call evaluates as it calls the method (it need make no
+message), each argument with the error a call's argument gives:
 
 | Form            | `name`             | `args`              |
 |:----------------|:-------------------|:--------------------|
@@ -45,6 +44,10 @@ which applies to a value is a `Call`, with the name it is defined as calling:
 | `!t`, `~t`      | `@"op !"`, `@"op ~"` | none              |
 | `+t`, `-t`      | `@"op +"`, `@"op -"` | none              |
 
+`f(1, k: x, :y)` is `f` with the `message` `Message { name: @"op ()", args:
+[Literal 1], keywords: [@k, VarRef x, @y, VarRef y] }`. The application of a
+message written out, `t.*#.m(a)`, is the same `Call` as `t.m(a)`.
+
 A [comparison operator](../operators.md#comparison-operators), `a == b` for
 pickle, an [arithmetic operator](../operators.md#arithmetic-operators), `a + b`,
 a [bitwise operator](../operators.md#bitwise-operators), `a & b`, the [coercion
@@ -52,11 +55,75 @@ operator](../operators.md#the-coercion-operator-as), `x as T`, or the
 [instance-test operator](../operators.md#the-instance-test-operator-instanceof),
 `x instanceof C`, is the call of the [intrinsics
 object](./intrinsics-object.md)'s method for the operator: a `Call` whose
-`target` is an `Intrinsics` node, whose `name` is `@"infix "` and then the
-operator (`@"infix =="`), and whose `args` are the two operands. A pickle
-literal with an expression in it, `#Tag@1(e)` or `#(t) [e]`, is likewise the
-call of the intrinsics object's method `pickle`: a `Call` whose `target` is an
-`Intrinsics` node, whose `name` is `@pickle`, and whose `args` are the tag and
-the payload. An array or record literal with an expression in it is calls too,
-as in [arrays](./from-text.md#arrays). A chain of forms nests: in `t.a[1]`, the `Call` of
-`@"op []"` has as its `target` the `Call` of `@"get a"`.
+`target` is an `Intrinsics` node, whose message's `name` is `@"infix "` and
+then the operator (`@"infix =="`), and whose message's `args` are the two
+operands. A pickle literal with an expression in it, `#Tag@1(e)` or
+`#(t) [e]`, is likewise the call of the intrinsics object's method `pickle`:
+a `Call` whose `target` is an `Intrinsics` node, whose message's `name` is
+`@pickle`, and whose message's `args` are the tag and the payload. An array
+or record literal with an expression in it is calls too, as in
+[arrays](./from-text.md#arrays). A chain of forms nests: in `t.a[1]`, the `Call`
+of `@"op []"` has as its `target` the `Call` of `@"get a"`.
+
+## Calls whose message is made as they run
+
+A method call or a call whose shape is decided only as it runs, one with an
+[argument spread](../expressions.md#expressions) or an optional argument
+among its positional arguments, or with an optional or computed
+[keyword argument](../functions.md#keyword-arguments) (`k: ?e`, `:?k`,
+`(k): e`) or a keyword spread (`...: e`), is a `Call` whose `message` is the
+call of the intrinsics object's method
+[`message`](../../data-model/message.md#the-method-message): a `Call` whose
+`target` is an `Intrinsics` node, and whose message is a `Message` node of
+the name `message` whose `args` are a `Literal` of the name the form is
+defined as calling (as above), the positional arguments' expression, and, if
+the call has keyword arguments, the keyword arguments' expression, none of
+them with a span of its own. The positional arguments' expression is the
+spread's conversion, `intrinsics."infix as"(e, intrinsics.Array)` (see
+[Arrays](./from-text.md#arrays)), if the arguments are just one spread,
+`...e`, and otherwise the node an [array literal](./from-text.md#arrays) of
+the same items is, with the argument list's span, from its `(` through its
+`)`:
+
+| Form                | name        | positional arguments                    |
+|:--------------------|:------------|:-----------------------------------------|
+| `f(...xs)`          | `@"op ()"`  | `xs`                                     |
+| `t.m(...xs)`        | `@m`        | `xs`                                     |
+| `t.m(a, ...xs, 2)`  | `@m`        | `intrinsics.array(a).concat(xs, [2])`    |
+| `t.m(1, ...xs, b)`  | `@m`        | `[1].concat(xs).append(b)`               |
+
+An [optional argument](../expressions.md#expressions), `?` and an operand,
+is, as an item, the spread of an array of the operand's value, or of no
+elements, which is a `Block` that binds the operand's value with an optional
+[`VarDef`](./var-def.md) of the name `opt value` (or, if the text writes that
+name as `#ident("opt value")`, `opt value 2`, and so on) and produces, by an
+`If` on an `IsVoid` of it, an empty array or an array of it. So `f(a, ?b)`
+has the positional arguments
+`intrinsics.array(a).concat(Block { statements: [VarDef { name:
+@"opt value", expr: b, opt: true }], result: If { test: IsVoid {
+expr: VarRef @"opt value" }, then: [], else: intrinsics.array(VarRef
+@"opt value") } })`, each node of the `Block` with the span of `?b`.
+The operand is evaluated once. An optional array element is the same
+spread (see [Arrays](./from-text.md#arrays)).
+
+The keyword arguments' expression, if the call has keyword arguments, is the
+node a [record literal](./from-text.md#records) of the same entries is (an
+optional keyword argument being an optional entry, a computed keyword
+argument, `(k): e`, an entry of a computed key, and a keyword spread,
+`...: e`, a spread), with the argument list's span. A call with keyword
+arguments and no positional ones has the `Literal` empty array as its
+positional arguments. So `f(1, k: x, j: ?y)` has the positional arguments
+`Literal [1]` and the keyword arguments `intrinsics.record(@k, x)` with
+`with(@j, ?y)` applied, as `{ k: x, j: ?y }` is, and `f(...: r, k: x)` has
+the keyword arguments of `{ ...r, k: x }`.
+
+Such a call is what making its message and applying it is, and reports what
+the method `message` reports: positional arguments which are not an `array`,
+or have a hole, are a runtime error (``Arguments must be a value of type
+`array`; got `<type>`.``, ``Arguments must not have holes; index <index> is
+a hole.``), located at the positional arguments' expression, as are keyword
+arguments which are not a `record` (``Keyword arguments must be a value of
+type `record`; got `<type>`.``), located at the keyword arguments'
+expression. An empty record of keyword arguments is as none. For a function,
+a message of the name `op ()` calls it with the spread arguments: `f(...xs)`
+calls `f` with the elements of `xs`.

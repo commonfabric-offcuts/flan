@@ -588,9 +588,9 @@ keyword:
   -- a function's parameters out of their order (`required`, `opt`, at most
   one `rest`, the keyword ones, at most one `keywordRest`).
 * <code>Expected keyword pairs (an even number of elements); got
-  <i>count</i>.</code> -- a `Call`'s `keywords` of an odd count of elements, or
-  none.
-* ``Cannot give the keyword argument `<key>` twice.`` -- a `Call`'s
+  <i>count</i>.</code> -- a `Message`'s `keywords` of an odd count of
+  elements, or none.
+* ``Cannot give the keyword argument `<key>` twice.`` -- a `Message`'s
   `keywords` with one keyword twice; located at the second.
 * <code>Expected at least two operands; got <i>count</i>.</code> -- a
   `VoidWrangler` with fewer than two.
@@ -602,7 +602,7 @@ keyword:
   error for the same program's text has (``Cannot use a `=>` statement in
   an `if` whose value is not used.`` and the rest, in
   [blocks](./blocks.md#errors)); located at the `Block`'s `result`, or at
-  the `Call` or `Apply` of `break`.
+  the `Call` of `break`.
 * A rule of a `Class` broken (see [classes](./classes.md#errors)), with the
   message the syntax error for the same class's text has; located at the
   node the syntax error is located at (a `VarSet`, a `VarRef`, a member's
@@ -1072,11 +1072,12 @@ Problem: `core.problem.ArgsHaveHole@1 { index :: Int }`.
 * `Arguments must not have holes; index <index> is a hole.`
 
 The arguments of a call with an argument spread, made into one array (see [Flan
-AST types](./ast/apply.md)), where that array has a hole, which no argument can
-be. _index_ is that of the array's first hole among all the arguments, in plain
-decimal: so `it.f(...[1, hole * 3])` reports `Arguments must not have holes;
-index 1 is a hole.`, located at the arguments (here the spread's operand, `[1,
-hole * 3]`), and `it.f(0, ...[1, hole])` reports index 2, located at the
+AST types](./ast/call.md#calls-whose-message-is-made-as-they-run)), or a
+message's positional arguments, where that array has a hole, which no argument
+can be. _index_ is that of the array's first hole among all the arguments, in
+plain decimal: so `it.f(...[1, hole * 3])` reports `Arguments must not have
+holes; index 1 is a hole.`, located at the arguments (here the spread's operand,
+`[1, hole * 3]`), and `it.f(0, ...[1, hole])` reports index 2, located at the
 argument list, `(0, ...[1, hole])`.
 
 #### ArgsUnpaired
@@ -1857,21 +1858,25 @@ expected :: [...Symbol], type :: Symbol }`.
 
 * ``<part> must be a value of type `<expected>`; got `<type>`.``
 
-A part of a construct whose result is of the wrong type. An `Apply` built
-otherwise than by parsing whose `args` is not an `array` reports _Part_ as
-`Arguments`, and one whose `keywords` is not a `record` as `Keyword arguments`,
-at that expression. (A spread is not such a part: an argument spread, an array
-or record literal's spread, and a keyword spread convert a value of another type
-with the intrinsics object's `infix as` first, so `f(...1)`, `[...1]`, and `{
-...1 }` report the conversion's error, ``Cannot convert a value of type `int` to
-class `Array`.`` or ``…to class `Record`.``, at the spread's expression; see
-[spreads and `as`](./operators.md#spreads-and-as). Called directly, `concat` and
-`overlay` convert nothing: `[1].concat(2)` reports `` Argument 1 of `.concat()`
-must be a value of type `array`; got `int`. `` at the argument. An array or
-record literal's computed keys and hole counts are arguments of the methods the
-literal desugars to, whose own messages report them: `{ (1): 1 }` reports ``
-Argument 1 of `.record()` must be a value of type `symbol` or `string`; got
-`int`. ``, at the argument.) The [method
+A part of a construct whose result is of the wrong type. A call whose message is
+made as it runs, and the [method
+`message`](../data-model/message.md#the-method-message), report positional
+arguments which are not an `array` as `Arguments`, and keyword arguments which
+are not a `record` as `Keyword arguments`, at that expression (or the call); and
+an application of a message reports a message which is not a `message` as
+`Message to apply`, at the message: `[1].*1` reports `` Message to apply must be
+a value of type `message`; got `int`. `` (A spread is not such a part: an
+argument spread, an array or record literal's spread, and a keyword spread
+convert a value of another type with the intrinsics object's `infix as` first,
+so `f(...1)`, `[...1]`, and `{ ...1 }` report the conversion's error, ``Cannot
+convert a value of type `int` to class `Array`.`` or ``…to class `Record`.``, at
+the spread's expression; see [spreads and `as`](./operators.md#spreads-and-as).
+Called directly, `concat` and `overlay` convert nothing: `[1].concat(2)` reports
+`` Argument 1 of `.concat()` must be a value of type `array`; got `int`. `` at
+the argument. An array or record literal's computed keys and hole counts are
+arguments of the methods the literal desugars to, whose own messages report
+them: `{ (1): 1 }` reports `` Argument 1 of `.record()` must be a value of type
+`symbol` or `string`; got `int`. ``, at the argument.) The [method
 `pickle`](../data-model/pickle.md#the-method-pickle) reports a tag which is not
 a `symbol` the same way, as `Pickle tag`, at the call: `#(1)(2)` reports ``
 Pickle tag must be a value of type `symbol`; got `int`. `` So does the [method

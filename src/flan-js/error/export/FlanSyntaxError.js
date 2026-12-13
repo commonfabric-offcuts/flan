@@ -698,6 +698,20 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A message applied to `super`, `super.*<message>`, which names no method
+   * of the superclass as written.
+   *
+   * @param {object} location Where `super` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static superApplied(location) {
+    return new FlanSyntaxError(
+      'Cannot apply a message to `super`: name its method, as '
+      + '`super.<name>(...)`.',
+      location);
+  }
+
+  /**
    * The word `super` other than as the target of a call: `super(<args>)`,
    * or `super.<name>` (and a call of it).
    *

@@ -3,7 +3,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Apply, Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
+  Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
 } from '@this/flan-ast';
 import {
   FlanRuntime, ImportSources, StandardImports, Vat
@@ -207,7 +207,7 @@ describe('while', () => {
     expect(/** @type {VarRef} */ (cont.target).name).toBe('break continue');
     expect(cont.args).toEqual([]);
     expect(/** @type {VarRef} */ (brk.target).name).toBe('break break');
-    expect(brk.args.length).toBe(1);
+    expect(/** @type {*} */ (brk.args).length).toBe(1);
   });
 
   test('produces `void` when its condition ends it', () => {
@@ -230,7 +230,7 @@ describe('while', () => {
     // `break` alone calls the breaker with no argument; `break ?void` is
     // an optional argument like any other, whose operand is `void`.
     expect(thenOf('while (true) { break }').args).toEqual([]);
-    expect(thenOf('while (true) { break ?void }')).toBeInstanceOf(Apply);
+    expect(thenOf('while (true) { break ?void }').staticMessage).toBeNull();
   });
 
   test('rejects `break ?void` where the `while`\'s value is not used', () => {

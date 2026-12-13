@@ -11,40 +11,50 @@ parses to this AST (written in FVAL1, with the spans left out); its array is
   body: #core.flan.ast.Block@1 {
     statements: [
       #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.Call@1 {
-            args: [
-              #core.flan.ast.Literal@1 {
-                value: 1
-              }
-            ],
-            name: @f,
-            target: #core.flan.ast.VarRef@1 {
-              name: @n
-            }
-          }
-        ],
-        name: @append,
-        target: #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.Call@1 {
+              message: #core.flan.ast.Message@1 {
+                args: [
+                  #core.flan.ast.Literal@1 {
+                    value: 1
+                  }
+                ],
+                name: @f
+              },
+              target: #core.flan.ast.VarRef@1 {
+                name: @n
+              }
+            }
+          ],
+          name: @append
+        },
+        target: #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.Call@1 {
+                message: #core.flan.ast.Message@1 {
+                  args: [
+                    #core.flan.ast.VarRef@1 {
+                      name: @n
+                    }
+                  ],
+                  name: @emptyArray
+                },
+                target: #core.flan.ast.Intrinsics@1(null)
+              }
+            ],
+            name: @concat
+          },
+          target: #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Message@1 {
               args: [
                 #core.flan.ast.VarRef@1 {
                   name: @n
                 }
               ],
-              name: @emptyArray,
-              target: #core.flan.ast.Intrinsics@1(null)
-            }
-          ],
-          name: @concat,
-          target: #core.flan.ast.Call@1 {
-            args: [
-              #core.flan.ast.VarRef@1 {
-                name: @n
-              }
-            ],
-            name: @array,
+              name: @array
+            },
             target: #core.flan.ast.Intrinsics@1(null)
           }
         }
@@ -53,8 +63,10 @@ parses to this AST (written in FVAL1, with the spans left out); its array is
     vars: [
       #core.flan.ast.VarDef@1 {
         expr: #core.flan.ast.Call@1 {
-          args: [],
-          name: @"get length",
+          message: #core.flan.ast.Message@1 {
+            args: [],
+            name: @"get length"
+          },
           target: #core.flan.ast.VarRef@1 {
             name: @it
           }
@@ -68,5 +80,5 @@ parses to this AST (written in FVAL1, with the spans left out); its array is
 
 As `fvi`'s top-level program, the same text is a `Program` whose body is a
 `Function` of `emit result` and `it` whose `expr` is that `Block`, but with
-its statement an `Apply` of `op ()` on the `VarRef` of `emit result`,
-emitting the array.
+its statement a `Call` of `op ()` on the `VarRef` of `emit result`, its
+message made as it runs, emitting the array.

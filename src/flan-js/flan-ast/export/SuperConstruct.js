@@ -13,7 +13,8 @@ import { AstPayload } from '#p/AstPayload';
  * runs the superclass's constructor on the object being made (rather than
  * making a new object, as `new` does), with the arguments {@link #args}
  * evaluates to (an `array`) and, if it has {@link #keywords}, the keyword
- * arguments that evaluates to (a `record`), as an `Apply` passes its own.
+ * arguments that evaluates to (a `record`), as a call whose message is made
+ * as it runs passes its own.
  * It stands only as a statement of a constructor's body (which
  * `ClassChecks` checks). Make one with {@link SuperConstruct.of}.
  *

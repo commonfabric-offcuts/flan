@@ -148,7 +148,7 @@ export class LoopBreaks {
             return LoopBreaks.#isUnbound(target, names)
               ? LoopBreaks.#problemOf(target,
                 AstWalk.step(at, 'target'), span, names, loopOutside,
-                node.args)
+                node.args ?? [])
               : null;
           }
 

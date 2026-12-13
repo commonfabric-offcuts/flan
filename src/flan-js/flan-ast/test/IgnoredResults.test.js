@@ -1,6 +1,5 @@
 import { FlanArgError } from '@this/error';
 
-import { Apply } from '#x/Apply';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function as FunctionNode } from '#x/Function';
@@ -198,9 +197,10 @@ describe('firstOf()', () => {
         { kind: 'break', construct: 'namedBlock', name: 'k' });
     });
 
-    test('as an `Apply`, as `break k ?v` is', () => {
+    test('as a call whose message is made as it runs, as `break k ?v` is', () => {
       const node = block([
-        block([Apply.of(ref('break k'), 'break', ref('args'))], null, 'break k')
+        block([Call.applyOf(ref('break k'), 'break', ref('args'))], null,
+          'break k')
       ]);
 
       expect(find(node)).toMatchObject({ kind: 'break', name: 'k' });
