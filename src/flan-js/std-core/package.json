@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@this/codec-debug": "*",
-    "@this/codec-fval1": "*",
     "@this/data-model": "*",
     "@this/error": "*",
     "@this/std-print": "*",

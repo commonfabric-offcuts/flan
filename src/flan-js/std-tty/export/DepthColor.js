@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricRecord } from '@this/data-model';
+import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { Color } from '#x/Color';
@@ -11,7 +11,10 @@ import { Color } from '#x/Color';
  * one that is, by the rules the manual's `fvi/fvi-tty.md` states (the xterm
  * tables upward, the nearest color downward). This is policy for whoever
  * chooses a palette: what prints (a data format's `write()`) takes each
- * color as exactly one, and derives nothing.
+ * color as exactly one, and derives nothing. It judges a color for
+ * `core:tty`'s `modeOf()` (see `ColorLuma`); resolving a palette record's
+ * colors is `core:tty`'s `resolvePalette()`, written in Flan, which follows
+ * the same rules.
  */
 export class DepthColor {
   /** @type {string} The standard color's name, at depth `ansi16`. */
@@ -132,12 +135,6 @@ export class DepthColor {
   ]);
 
   /**
-   * @type {ReadonlyArray<string>} The keys of a style record whose values
-   * are colors.
-   */
-  static #COLOR_KEYS = Object.freeze(['color', 'background']);
-
-  /**
    * @type {ReadonlyArray<string>} The xterm RGB values of the sixteen
    * standard colors, in name order: xterm's default `color0` through
    * `color15` resources (its `XTerm-col.ad`), X11 color names, at the values
@@ -252,58 +249,6 @@ export class DepthColor {
           `a value of type \`${value.typeName}\` is not a color`);
       }
     }
-  }
-
-  /**
-   * Resolves the colors of a palette record for a depth: makes the palette
-   * record which is the given one with each color (the `color` and the
-   * `background` of each style record) replaced by the one color it is at
-   * the depth, written as `Color#toValue()` writes it. Everything else in
-   * the record is passed on as it is, a `null` in place of a color or of a
-   * style record included, and is for whoever reads the result as a palette
-   * (`Palette.fromValue()`) to judge.
-   *
-   * @param {BaseFabricValue} value The palette record.
-   * @param {string} depth The depth, one of {@link DepthColor.DEPTHS}.
-   * @returns {BaseFabricValue} The resolved record, or the value itself if
-   *   it is not a record.
-   * @throws {FlanArgError} Thrown if a color in the record is not a
-   *   color.
-   */
-  static resolvePalette(value, depth) {
-    BaseFabricValue.mustBeValue(value);
-
-    if (!DepthColor.DEPTHS.includes(depth)) {
-      throw FlanArgError.mustBeOneOf('depth', [...DepthColor.DEPTHS]);
-    } else if (value.typeName !== 'record') {
-      return value;
-    }
-
-    const kinds = /** @type {Iterable<[string, *]>} */ (
-      /** @type {*} */ (value).entries());
-    const result = [];
-
-    for (const [kind, style] of kinds) {
-      if (style.typeName !== 'record') {
-        result.push([kind, style]);
-        continue;
-      }
-
-      const members = [];
-
-      for (const [key, member] of style.entries()) {
-        const isColor = DepthColor.#COLOR_KEYS.includes(key)
-          && (member.typeName !== 'null');
-
-        members.push([key, isColor
-          ? DepthColor.fromValue(member).atDepth(depth).toValue()
-          : member]);
-      }
-
-      result.push([kind, new FabricRecord(members)]);
-    }
-
-    return new FabricRecord(result);
   }
 
   /**

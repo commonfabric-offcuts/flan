@@ -1,7 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FlanArgError } from '@this/error';
-import { SpanKind } from '@this/output';
-import { Color, DepthColor, Palette } from '@this/std-tty';
+import { Color, DepthColor } from '@this/std-tty';
 
 const parse = (text) => Fval1Parser.parseOne(text);
 
@@ -128,54 +127,5 @@ describe('DepthColor', () => {
     bad('{ rgb: 1 }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ rgb: "00cd00" }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ "24": "red" }', 'Invalid color: unknown depth `24`.');
-  });
-
-  describe('resolvePalette()', () => {
-    const record = parse(`{
-      default: {},
-      key:     { bold: true, color: { ansi16: "red", rgb: "#ee4444" } },
-      string:  { color: "green", background: "#fff" },
-      int:     { dim: true, color: null },
-      type:    null
-    }`);
-
-    test.each`
-      depth         | key          | string        | background
-      ${'ansi16'}   | ${'red'}     | ${'green'}    | ${'brightWhite'}
-      ${'xterm256'} | ${'xterm203'} | ${'xterm2'}  | ${'xterm231'}
-      ${'rgb'}      | ${'#ee4444'} | ${'#00cd00'}  | ${'#ffffff'}
-    `('makes each color the one it is at $depth', ({ depth, key, string, background }) => {
-      const resolved = /** @type {*} */ (
-        DepthColor.resolvePalette(record, depth));
-      const style    = (kind) => resolved.getElseNull(kind);
-
-      expect(style('key').getElseNull('color').value).toBe(key);
-      expect(style('key').getElseNull('bold').value).toBe(true);
-      expect(style('string').getElseNull('color').value).toBe(string);
-      expect(style('string').getElseNull('background').value).toBe(background);
-      expect(style('int').getElseNull('color').typeName).toBe('null');
-      expect(style('int').getElseNull('dim').value).toBe(true);
-      expect(style('type').typeName).toBe('null');
-      expect(style('default').typeName).toBe('record');
-
-      // The result is a palette record of the kind a renderer takes.
-      const palette = Palette.fromValue(resolved);
-
-      expect(palette.styleFor(SpanKind.KEY).color?.toValue().value).toBe(key);
-      expect(palette.has('type')).toBe(false);
-    });
-
-    test('passes on what is not its to judge, and refuses a bad color or depth', () => {
-      expect(DepthColor.resolvePalette(parse('1'), 'rgb').value).toBe(1n);
-      expect(/** @type {*} */ (
-        DepthColor.resolvePalette(parse('{ key: 1, florp: { zorch: 2 } }'), 'rgb'))
-        .getElseNull('florp').getElseNull('zorch').value).toBe(2n);
-      expect(() => DepthColor.resolvePalette(parse('{ key: { color: "florp" } }'), 'rgb'))
-        .toThrow('Invalid color: `"florp"` is not a standard color name');
-      expect(() => DepthColor.resolvePalette(parse('{ key: { color: { rgb: 1 } } }'), 'rgb'))
-        .toThrow('Invalid color: `rgb` must be an RGB value');
-      expect(() => DepthColor.resolvePalette(record, 'auto'))
-        .toThrow(FlanArgError);
-    });
   });
 });

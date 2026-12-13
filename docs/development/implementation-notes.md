@@ -336,9 +336,10 @@ changes no existing number or case:
   desugaring makes.
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every vat has.
-* Then the functions of the import source `core:tty`, shared by every vat
-  as the classes are: `modeOf` (`-19`), `overlayPalette` (`-20`), and
-  `resolvePalette` (`-21`).
+* Then the built-in function of the import source `core:tty`, shared by
+  every vat as the classes are: `modeOf` (`-19`). `-20` and `-21` are
+  unused: they were `overlayPalette` and `resolvePalette`, which are now
+  written in Flan (`src/flan-system/core/tty.flan`), and so each vat's own.
 * Then the built-in class `Error` (`-22`), and the functions of the import
   source `core:errors`, shared by every vat: `messageOf` (`-23`) and
   `locationOf` (`-24`).

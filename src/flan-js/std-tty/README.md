@@ -16,10 +16,11 @@ Choosing a palette for a terminal is here too, apart from the rendering, as
 depth-aware palette records, which `core:tty` offers programs and `fvi` uses:
 the default palettes (`DefaultPalette`), FVAL1 records whose colors may be
 given per depth; `DepthColor`, such a color, with the derivation of one
-depth's color from another's and the resolving of a palette record's colors
-for a depth; `PaletteRecord`, the checking of such a record and the laying
-of one over another; and `ColorLuma`, the judgment of a background color as
-light or dark.
+depth's color from another's; and `ColorLuma`, the judgment of a background
+color as light or dark. Resolving a palette record's colors for a depth, and
+laying one record over another, are `core:tty`'s `resolvePalette()` and
+`overlayPalette()`, written in Flan (`src/flan-system/core/tty.flan`),
+which `@this/cli-common` calls for `fvi`'s and `flan`'s own palettes.
 
 ## References
 

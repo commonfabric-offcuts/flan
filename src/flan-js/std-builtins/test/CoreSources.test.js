@@ -48,12 +48,12 @@ describe('CoreSources.recordElseNull()', () => {
     expect([...record.keys()]).toContain('flanCode');
   });
 
-  test('`core:tty` holds the default palettes and functions', () => {
+  test('`core:tty` holds its built-in members, the default palettes and `modeOf`', () => {
     const record = recordOf('tty');
     const modeOf = /** @type {FabricFunction} */ (record.getElseNull('modeOf'));
 
     expect([...record.keys()].sort()).toStrictEqual(
-      ['defaultPalettes', 'modeOf', 'overlayPalette', 'resolvePalette']);
+      ['defaultPalettes', 'modeOf']);
     expect(record).toBe(FabricTty.RECORD);
     expect(/** @type {FabricRecord} */ (record.getElseNull('defaultPalettes'))
       .keys()).toContain('light');
