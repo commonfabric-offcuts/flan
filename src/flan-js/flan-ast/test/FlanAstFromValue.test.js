@@ -52,6 +52,21 @@ const ref   = (name) => node('VarRef', { name: `@${name}` });
 const intr  = () => new FabricPickle(
   new FabricSymbol('core.flan.ast.Intrinsics@1'), FabricNull.INSTANCE);
 
+/**
+ * Makes a `Call` of a target and a `Message` node of the given parts.
+ *
+ * @param {*} target The target.
+ * @param {string} name The name, as `node()` takes a symbol.
+ * @param {Array<*>} args The arguments.
+ * @param {?Array<*>} [keywords] The keyword pairs, or `null` for none.
+ * @returns {FabricPickle} The node.
+ */
+const call = (target, name, args, keywords = null) => node('Call', {
+  target,
+  message: node('Message',
+    (keywords === null) ? { name, args } : { name, args, keywords })
+});
+
 // A class's constructor which calls `super()` and does nothing else, and a
 // static constructor which does nothing.
 const ctorNode   = () => node('Function', {
@@ -165,8 +180,8 @@ describe('FlanAst.fromValue()', () => {
         node('Loop', { expr: node('IsVoid', { expr: ref('a') }) }),
         node('If', { test: ref('a'), then: lit(1), else: lit(2) }),
         node('VoidWrangler', { operands: [ref('a'), lit(0)] }),
-        node('Apply', { target: ref('f'), name: '@op ()', args: ref('xs'), keywords: ref('r') }),
-        node('Call', { target: intr(), name: '@infix +', args: [lit(1), lit(2)], keywords: ['@k', lit(3)] })
+        node('Call', { target: ref('f'), message: ref('m') }),
+        call(intr(), '@infix +', [lit(1), lit(2)], ['@k', lit(3)])
       ],
       result:  ref('a'),
       breaker: '@out',
@@ -180,6 +195,7 @@ describe('FlanAst.fromValue()', () => {
     expect(read.vars[0].mutable).toBe(true);
     expect(read.funcs[0].params).toStrictEqual([{ name: 'x', kind: 'required' }]);
     expect(read.statements[5].keywords).toStrictEqual(['k', read.statements[5].keywords[1]]);
+    expect(read.statements[4].staticMessage).toBeNull();
     expect(read.breaker).toBe('out');
   });
 
@@ -195,7 +211,7 @@ describe('FlanAst.fromValue()', () => {
     ['a field of the wrong form', null, () => node('VarRef', { name: 'x' }), 'At `name`: Expected a `symbol`; got a value of type `string`.'],
     ['a flag that is not `true`', null, () => node('VarDef', { name: '@x', expr: lit(1), opt: false }), 'At `opt`: Expected `true` (or no such field); got `false`.'],
     ['a statement where an expression must be', null, () => node('If', { test: node('VarSet', { name: '@x', expr: lit(1) }), then: lit(1) }), 'At `test`: Expected an expression; got a `VarSet`.'],
-    ['a deep path', null, () => node('Block', { statements: [lit(1), node('Call', { target: ref('f'), name: '@m', args: [lit(1), node('VarRef', { name: 1 })] })] }), 'At `statements[1].args[1].name`: Expected a `symbol`; got a value of type `int`.'],
+    ['a deep path', null, () => node('Block', { statements: [lit(1), call(ref('f'), '@m', [lit(1), node('VarRef', { name: 1 })])] }), 'At `statements[1].message.args[1].name`: Expected a `symbol`; got a value of type `int`.'],
     ['a hole in a node array', null, () => node('Block', { statements: withHole() }), 'At `statements[1]`: Expected an element (no hole); got a hole.'],
     ['an empty `vars`', null, () => node('Block', { vars: [], statements: [] }), 'At `vars`: Expected a non-empty `array` of `VarDef`s (or no such field); got an empty `array`.'],
     ['a non-`VarDef` in `vars`', null, () => node('Block', { vars: [ref('x')], statements: [] }), 'At `vars[0]`: Expected a `VarDef`; got a `VarRef`.'],
@@ -208,12 +224,12 @@ describe('FlanAst.fromValue()', () => {
     ['a keyword parameter without a key', null, () => node('Function', { params: [{ name: '@a', kind: '@keyword' }], expr: lit(1) }), 'At `params[0]`: Missing field `key` of a `parameter`.'],
     ['a key on a positional parameter', null, () => node('Function', { params: [{ name: '@a', kind: '@required', key: '@k' }], expr: lit(1) }), 'At `params[0].key`: Expected no `key` (only a keyword parameter has one); got a value of type `symbol`.'],
     ['two keyword parameters of one key', null, () => node('Function', { params: [{ name: '@a', kind: '@keyword', key: '@k' }, { name: '@b', kind: '@optKeyword', key: '@k' }], expr: lit(1) }), 'At `params[1]`: Cannot declare the keyword parameter `k` twice.'],
-    ['unpaired keywords', null, () => node('Call', { target: ref('f'), name: '@op ()', args: [], keywords: ['@k'] }), 'At `keywords`: Expected keyword pairs (an even number of elements); got 1.'],
-    ['a keyword given twice', null, () => node('Call', { target: ref('f'), name: '@op ()', args: [], keywords: ['@k', lit(1), '@k', lit(2)] }), 'At `keywords[2]`: Cannot give the keyword argument `k` twice.'],
+    ['unpaired keywords', null, () => node('Message', { name: '@op ()', args: [], keywords: ['@k'] }), 'At `keywords`: Expected keyword pairs (an even number of elements); got 1.'],
+    ['a keyword given twice', null, () => node('Message', { name: '@op ()', args: [], keywords: ['@k', lit(1), '@k', lit(2)] }), 'At `keywords[2]`: Cannot give the keyword argument `k` twice.'],
     ['too few operands', null, () => node('VoidWrangler', { operands: [lit(1)] }), 'At `operands`: Expected at least two operands; got 1.'],
     ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of type `int`.'],
     ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
-    ['a class-side reference outside a class', null, () => node('Program', { body: node('Call', { target: ref('class'), name: '@"get k"', args: [] }) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
+    ['a class-side reference outside a class', null, () => node('Program', { body: call(ref('class'), '@"get k"', []) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
     ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [{ name: '@x', expr: lit(1) }], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0].expr`: Expected no such field (an instance variable has `name`, `memberClass`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class\'s `instanceConstructor`); got a value of type `pickle`.'],
     ['a static variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticVars: [{ name: '@k', expr: lit(1) }], staticConstructor: staticNode() }), 'At `staticVars[0].expr`: Expected no such field (a static variable has `name`, `memberClass`, `opt`, `mutable`, and `doc`; its initializer is an assignment in the class\'s `staticConstructor`); got a value of type `pickle`.'],
     ['an unnamed class in `funcs`', null, () => node('Block', { funcs: [node('Class', { superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: staticNode() })], statements: [] }), 'At `funcs[0]`: Expected a `Class` with a `name`; got one without.'],
@@ -236,11 +252,8 @@ describe('FlanAst.fromValue()', () => {
   });
 
   test('reports the first problem in depth-first field order', () => {
-    const tree = node('Call', {
-      target: node('VarRef', { name: 1 }),
-      name:   '@m',
-      args:   [node('VarRef', { name: 2 })]
-    });
+    const tree = call(node('VarRef', { name: 1 }), '@m',
+      [node('VarRef', { name: 2 })]);
 
     expect(errorOf(tree)).toBe(
       'At `target.name`: Expected a `symbol`; got a value of type `int`.');
@@ -269,9 +282,7 @@ describe('stated results which go nowhere', () => {
   });
 
   test('reports a `break` with a value out of a `block` statement', () => {
-    const brk = node('Call', {
-      target: ref('break k'), name: '@break', args: [lit(1)]
-    });
+    const brk = call(ref('break k'), '@break', [lit(1)]);
     const tree = node('Block', {
       statements: [node('Block', { breaker: '@break k', statements: [brk] })]
     });

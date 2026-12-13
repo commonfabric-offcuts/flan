@@ -34,7 +34,11 @@ The text a span covers is the node's own, from its first token through its
 last, with no whitespace before or after it. A `Call` covers all of its text:
 its target and what is applied to it (`a.b[1]`, not just `[1]`), and for an
 operator, the operator and its operands (all of `a == b`, and all of `!a`).
-An `Intrinsics` node, which has no text of its own, has no span. An
+An `Intrinsics` node, which has no text of its own, has no span, and nor has
+a call's `Message`, nor the message of a call whose message is made as it
+runs and the parts of that message which the call's text has no stretch of
+(see [`Call`](./call.md)); a message written alone, `#.m(...)`, covers its
+text. An
 expression in parentheses is its inner expression's node, whose span is the
 inner text, without the parentheses; a `Call` applied to it starts at its
 `(`. A [declaration](./var-def.md) starts at the word `const` or `let`, and an
@@ -46,8 +50,9 @@ covers the stretch of the literal's text it stands for (see
 
 A span is optional, and so is each of its fields. Parsing gives every node a
 span with `start` and `length` (but for a node with no text of its own: an
-`Intrinsics` node, and the call of `array` or `record` with no arguments that an
-array or record literal starting with a spread or a `delete` entry starts from),
+`Intrinsics` node, a call's message as above, and the call of `array` or
+`record` with no arguments that an array or record literal starting with a
+spread or a `delete` entry starts from),
 and gives the root the source's path, if it has one. Two ASTs that differ only
 in their spans, or only in where their paths are written, are different values;
 to compare the trees alone, compare them with every span taken out.

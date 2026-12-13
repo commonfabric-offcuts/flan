@@ -65,4 +65,4 @@ The description of `fvi`'s options, for `sys:options`' `parse()`.
 ---
 fn description() => DESCRIPTION
 
-=> { description: description }
+=> { :description }

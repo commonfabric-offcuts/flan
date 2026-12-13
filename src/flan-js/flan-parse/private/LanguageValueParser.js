@@ -20,7 +20,7 @@ import { WithoutItem } from '#p/WithoutItem';
  * @typedef {import('@this/flan-ast').Literal
  *   |import('@this/flan-ast').VarRef
  *   |import('@this/flan-ast').Call
- *   |import('@this/flan-ast').Apply
+ *   |import('@this/flan-ast').Message
  *   |import('@this/flan-ast').VoidWrangler
  *   |import('@this/flan-ast').Intrinsics
  *   |import('@this/flan-ast').Block
@@ -798,7 +798,8 @@ export class LanguageValueParser extends BaseValueParser {
    * Gets the node an array literal with an expression, a spread, or a run of
    * holes counted by an expression in it desugars to, from its items (as the
    * base class hands them over); and likewise the arguments' expression of a
-   * call with a spread among its arguments (an `Apply`), from those
+   * call with a spread among its arguments (whose message is made as it
+   * runs), from those
    * arguments, each in a {@link NodeBox}. The items fall into pieces: each
    * maximal stretch of literal items (literal elements and runs of holes
    * counted by a number) is a {@link Literal} of the array they make; each

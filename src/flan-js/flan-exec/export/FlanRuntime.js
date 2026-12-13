@@ -10,7 +10,7 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
-/** @typedef {import('@this/flan-ast').Apply} Apply */
+/** @typedef {import('@this/flan-ast').Message} Message */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Class} Class */
@@ -99,7 +99,7 @@ export class FlanRuntime {
    * Prepares a parsed expression for evaluation. An expression has no
    * imports (only a `Program` has).
    *
-   * @param {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
+   * @param {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
    *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
    *   expression The expression, an expression node, as
    *   `FlanParser.parseExpression()` gives it.
@@ -109,7 +109,7 @@ export class FlanRuntime {
   static prepareExpression(expression, options = {}) {
     if (!FlanAst.isExpression(expression)) {
       throw FlanArgError.mustBe('expression',
-        'Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If|Loop'
+        'Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If|Loop'
         + '|Function|IsVoid');
     }
 

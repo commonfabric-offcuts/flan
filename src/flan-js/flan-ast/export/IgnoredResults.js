@@ -309,28 +309,25 @@ export class IgnoredResults {
         span);
 
     switch (node.kind) {
-      case 'apply': {
-        return IgnoredResults.#breakIn(node, true, path, scope, span)
-          ?? visit(node.target, null, scope, 'target')
-          ?? visit(node.args, null, scope, 'args')
-          ?? ((node.keywords === null)
-            ? null
-            : visit(node.keywords, null, scope, 'keywords'));
-      }
-
       case 'block': {
         return IgnoredResults.#visitBlock(node, discard, path, scope, span);
       }
 
       case 'call': {
-        const found =
-          IgnoredResults.#breakIn(node, node.args.length !== 0, path, scope,
-            span)
+        // A call whose message is not a `Message` node may pass a value.
+        const { args } = node;
+
+        return IgnoredResults.#breakIn(node,
+          (args === null) || (args.length !== 0), path, scope, span)
           ?? visit(node.target, null, scope, 'target')
-          ?? (node.argsAreLiterals
-            ? null
-            : IgnoredResults.#visitAll(node.args, null,
-              AstWalk.step(path, 'args'), scope, span));
+          ?? visit(node.message, null, scope, 'message');
+      }
+
+      case 'message': {
+        const found = node.argsAreLiterals
+          ? null
+          : IgnoredResults.#visitAll(node.args, null,
+            AstWalk.step(path, 'args'), scope, span);
 
         if (found !== null) {
           return found;
@@ -524,7 +521,7 @@ export class IgnoredResults {
    * Checks whether a call is a breaker call with a value (one which gives the
    * breaker's block a value) whose block's value is discarded.
    *
-   * @param {import('#x/Call').Call|import('#x/Apply').Apply} node The call.
+   * @param {import('#x/Call').Call} node The call.
    * @param {boolean} hasValue Whether it passes a value.
    * @param {?Array<string|number>} path Its path from the root, when
    *   explaining; `null` when only finding.

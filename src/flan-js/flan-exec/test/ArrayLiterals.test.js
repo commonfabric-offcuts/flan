@@ -131,7 +131,7 @@ describe('errors about a method argument', () => {
   });
 
   test('with a spread among the arguments, are located at the arguments', () => {
-    // The call is an `Apply`, whose arguments are one expression.
+    // The call's message is made as it runs, its arguments one expression.
     expect(() => run('[1].concat([2], ...[[3], 4])'))
       .toThrow('`([2], ...[[3], 4])`: Argument 3 of `.concat()` must be a value of type `array`; got `int`.');
     expect(() => run('[1].concat(...[[2]], 5)'))

@@ -4,10 +4,10 @@ import {
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Apply, Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
+  Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
   Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
-  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude, VarDef,
-  VarRef, VarSet, VoidWrangler
+  Message, StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
+  VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -31,7 +31,7 @@ import { ReservedWords } from '#x/ReservedWords';
  */
 
 /**
- * @typedef {Literal|VarRef|Call|Apply|VoidWrangler|Intrinsics|Block|If
+ * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct
  *   |StaticRef} FlanExpression
  * An expression node.
@@ -514,7 +514,7 @@ export class LanguageParser extends LanguageValueParser {
 
       const itemSpan = /** @type {?TextSpan} */ (statement.span);
 
-      return Apply.of(VarRef.of(emit, itemSpan), Call.CALL_METHOD,
+      return Call.applyOf(VarRef.of(emit, itemSpan), Call.CALL_METHOD,
         this.#optArrayOf(new OptItem(
           /** @type {FlanExpression} */ (statement), itemSpan)),
         itemSpan);
@@ -796,7 +796,8 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Tells whether the `{` just read begins a block rather than a record, by
    * what follows it, per the manual's Flan page: a record if the `{` is
-   * followed by a `}` (the empty record), a `...`, a key and a `:`, a
+   * followed by a `}` (the empty record), a `...`, a `:` (which begins a
+   * shorthand entry), a key and a `:`, a
    * parenthesized expression and a `:`, or an identifier and a `,` or a `}`;
    * a block otherwise. The key is read as a record's is, in a tag's place.
    * Consumes nothing: the tokens are read past a mark, which is then reset.
@@ -810,7 +811,8 @@ export class LanguageParser extends LanguageValueParser {
     try {
       const first = this._prot_nextInTagPlace();
 
-      if (first.isPunctuation('}') || first.isPunctuation('...')) {
+      if (first.isPunctuation('}') || first.isPunctuation('...')
+          || first.isPunctuation(':')) {
         return false;
       } else if (first.isPunctuation('(')) {
         return !this.#colonAfterParentheses();
@@ -913,8 +915,53 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses a record's shorthand entry, if the token is a `:`: `:<name>` or
+   * `:?<name>`, for `<name>: <name>` and `<name>: ?<name>`, as a keyword
+   * argument's shorthand is (see {@link #keywordArgFrom}).
+   *
+   * @override
+   * @param {Token} token The token.
+   * @returns {?[string, (NodeBox|OptItem)]} The entry, or `null` if the
+   *   token is not a `:`.
+   */
+  _impl_parseShorthandEntry(token) {
+    if (!token.isPunctuation(':')) {
+      return null;
+    }
+
+    const opt       = this._prot_consumePunctuation('?') !== null;
+    const nameToken = this._prot_next();
+    const name      = this.#nameFrom(nameToken);
+    const varRef    = this.#referenceOf(name, nameToken.position, nameToken);
+    const value     = opt
+      ? new OptItem(varRef, this.#spanOf(token.position + 1))
+      : new NodeBox(varRef);
+
+    return [name, value];
+  }
+
+  /**
+   * Gets the syntax error of a record entry which is a name alone, `{ a }`,
+   * or `{ a, b }`: its form is reserved, and the error points to the
+   * shorthand which says `a: a`, `:a`. Any other key which no `:` follows is
+   * the general mismatch.
+   *
+   * @override
+   * @param {Token} key The key's token.
+   * @param {Token} next The token after it.
+   * @returns {?FlanSyntaxError} The error, or `null` for the general one.
+   */
+  _impl_entryWithoutColon(key, next) {
+    return ((next.isPunctuation(',') || next.isPunctuation('}'))
+        && LanguageParser.#isIdentifier(key)
+        && !LanguageParser.#isReservedWord(key.text))
+      ? FlanSyntaxError.recordNameAlone(key.text, key.location)
+      : null;
+  }
+
+  /**
    * Makes the call of a method with arguments among which is an optional one,
-   * `?` and an operand: an `Apply` whose arguments' expression omits each
+   * `?` and an operand: a call whose message's arguments omit each
    * optional argument whose operand produces `void`, as a call written with
    * such arguments is (see {@link #argsNodeOf}). An optional entry of a
    * record or an array literal is such a call of `with`, with the entry's key
@@ -934,7 +981,7 @@ export class LanguageParser extends LanguageValueParser {
     const spans = args.map((arg) =>
       /** @type {?TextSpan} */ (arg.span ?? argsSpan));
 
-    return Apply.of(target, name,
+    return Call.applyOf(target, name,
       this.#argsNodeOf(args, spans, argsSpan), span);
   }
 
@@ -1235,7 +1282,8 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Makes the reference for a name written in a program, at a `primary` or
-   * as a keyword argument's shorthand: the variable it names; or, for the
+   * as a keyword argument's or a record entry's shorthand: the variable it
+   * names; or, for the
    * name of a namespace import in scope (one no declaration nearer hides),
    * the binding its `.<name>`, which must come next, names (see {@link
    * #namespaceRefOf}). A namespace's name anywhere else is no value, and so
@@ -1674,6 +1722,16 @@ export class LanguageParser extends LanguageValueParser {
         };
       } else if (token.isPunctuation('[')) {
         ({ name, args } = this.#parseBracketRest());
+      } else if (token.isPunctuation('.')
+          && (this._prot_stream.peek() === '*')) {
+        // The application of a message, `.*` and a `primary`.
+        this._prot_stream.advance(1);
+        node = Call.ofMessage(node,
+          LanguageParser.#unspanned(this.#primaryFrom(
+            this._prot_next(), closer, inList, commaEnds)),
+          this.#spanOf(start));
+        bare = false;
+        continue;
       } else if (token.isPunctuation('.')) {
         const written = this.#parseMemberName();
         const open    = this._prot_consumePunctuation('(');
@@ -1733,8 +1791,10 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Makes the node for a call of a method on a target, from its arguments
-   * as written (see {@link #parseArgs}): a `Call` if its shape is known as
-   * written, and otherwise an `Apply`.
+   * as written (see {@link #parseArgs}): a `Call` whose message is a
+   * `Message` node if its shape is known as written, and otherwise one whose
+   * message is a call of the intrinsics object's method `message` (see
+   * `Call.applyOf()`).
    *
    * @param {FlanExpression} target The target.
    * @param {string} name The method's name.
@@ -1744,39 +1804,27 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?number} argsStart Where the argument list starts, or `null` if
    *   it has none (a getter call or the bracket form).
    * @param {?number} start Where the call's text starts.
-   * @returns {Call|Apply} The node.
+   * @returns {Call} The node.
    */
   #callNodeOf(target, name, args, argSpans, argsStart, start) {
     // Keyword arguments come after all the positional ones. A call whose
-    // shape is known as written (no spread, no optional argument, and no
-    // optional keyword argument) is a `Call`, with its keyword arguments
-    // as pairs; any other is an `Apply`, whose arguments and keyword
-    // arguments are each one expression, decided as it runs.
+    // shape is known as written has a `Message` node, with its keyword
+    // arguments as pairs; any other has a message made as it runs, whose
+    // arguments and keyword arguments are each one expression.
     const keywords   = /** @type {Array<KeywordItem>} */ (
       args.filter((arg) => (arg instanceof KeywordItem)));
     const count      = args.length - keywords.length;
     const positional = args.slice(0, count);
-    const isStatic   =
-      !positional.some((arg) =>
-        (arg instanceof SpreadItem) || (arg instanceof OptItem))
-      && !keywords.some((kw) =>
-        (kw.key === null) || (kw.value instanceof OptItem));
 
-    if (isStatic) {
+    if (LanguageParser.#isStaticShape(args)) {
       return Call.of(target, name, /** @type {*} */ (positional),
-        this.#spanOf(start),
-        (keywords.length === 0)
-          ? null
-          : keywords.flatMap((kw) => [
-            /** @type {string} */ (kw.key),
-            /** @type {FlanExpression} */ (kw.value)
-          ]));
+        this.#spanOf(start), LanguageParser.#keywordPairsOf(keywords));
     }
 
     const argsSpan = this.#spanOf(argsStart);
 
     if (keywords.length !== 0) {
-      return Apply.of(target, name,
+      return Call.applyOf(target, name,
         (count === 0)
           ? Literal.of(new FabricArray([]), argsSpan)
           : this.#argsNodeOf(
@@ -1787,7 +1835,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     // With no keyword arguments, the arguments are all positional.
-    return Apply.of(target, name,
+    return Call.applyOf(target, name,
       this.#argsNodeOf(
         /** @type {Array<FlanExpression|SpreadItem|OptItem>} */ (args),
         argSpans, argsSpan),
@@ -2421,7 +2469,7 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Call|Apply} The invocation.
+   * @returns {Call} The invocation.
    */
   #parseNamedBreakRest(keyword, inList, closer, commaEnds) {
     const plainName  = this.#nameFrom(this._prot_next());
@@ -2554,7 +2602,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Makes the invocation of a breaker by an escaping form: a call of its
    * method `break` with the value as its argument, or with none; or, for a
-   * value marked with `?`, an `Apply` whose arguments are those of an
+   * value marked with `?`, a call whose message's arguments are those of an
    * optional argument (see {@link #argsNodeOf}), so that the breaker
    * gets the value, or no argument where it produces `void`.
    *
@@ -2562,11 +2610,11 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?(FlanExpression|OptItem)} value The value, or `null` for
    *   none.
    * @param {?TextSpan} span The form's span.
-   * @returns {Call|Apply} The invocation.
+   * @returns {Call} The invocation.
    */
   #breakerInvocation(target, value, span) {
     if (value instanceof OptItem) {
-      return Apply.of(target, Block.BREAK_METHOD,
+      return Call.applyOf(target, Block.BREAK_METHOD,
         this.#argsNodeOf([value], [value.span], value.span), span);
     }
 
@@ -3345,7 +3393,7 @@ export class LanguageParser extends LanguageValueParser {
    * from its `#` through its `)`.
    *
    * @param {Token} hash The `#`, just read.
-   * @returns {Call} The node.
+   * @returns {Call|Message} The node.
    */
   #parseMessageRest(hash) {
     const start = hash.position;
@@ -3354,6 +3402,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const first = this._prot_next();
     let   name;
+    let   written = null;
 
     if (first.position !== (start + 2)) {
       throw FlanSyntaxError.expected(
@@ -3362,7 +3411,8 @@ export class LanguageParser extends LanguageValueParser {
       name = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
     } else {
-      name = Literal.of(new FabricSymbol(this.#memberNameFrom(first)),
+      written = this.#memberNameFrom(first);
+      name    = Literal.of(new FabricSymbol(written),
         this.#spanOf(first.position));
     }
 
@@ -3371,6 +3421,12 @@ export class LanguageParser extends LanguageValueParser {
     const keywords         = /** @type {Array<KeywordItem>} */ (
       args.filter((arg) => (arg instanceof KeywordItem)));
     const count            = args.length - keywords.length;
+
+    if ((written !== null) && LanguageParser.#isStaticShape(args)) {
+      return Message.of(written, /** @type {*} */ (args.slice(0, count)),
+        this.#spanOf(start), LanguageParser.#keywordPairsOf(keywords));
+    }
+
     const argsSpan         = this.#spanOf(open.position);
     const callArgs         = [
       name,
@@ -3398,7 +3454,7 @@ export class LanguageParser extends LanguageValueParser {
    * that code may make which call is `ClassChecks`'s.
    *
    * @param {Token} keyword The word `super`, just read.
-   * @returns {Call|Apply|SuperConstruct} The call.
+   * @returns {Call|SuperConstruct} The call.
    */
   #parseSuperRest(keyword) {
     if (!this.#inClass) {
@@ -3418,8 +3474,8 @@ export class LanguageParser extends LanguageValueParser {
       const count           = args.length - keywords.length;
       const argsSpan        = this.#spanOf(call.position);
 
-      // Its arguments and keyword arguments are each one expression, as an
-      // `Apply`'s are.
+      // Its arguments and keyword arguments are each one expression, as
+      // those of a message made as it runs are.
       return SuperConstruct.of(
         (count === 0)
           ? Literal.of(new FabricArray([]), argsSpan)
@@ -3432,6 +3488,8 @@ export class LanguageParser extends LanguageValueParser {
           : this.#keywordsNodeOf(keywords, argsSpan));
     } else if (this._prot_consumePunctuation('.') === null) {
       throw FlanSyntaxError.superBare(keyword.location);
+    } else if (this._prot_stream.peek() === '*') {
+      throw FlanSyntaxError.superApplied(keyword.location);
     }
 
     const written = this.#parseMemberName();
@@ -3839,7 +3897,7 @@ export class LanguageParser extends LanguageValueParser {
    * what the class has).
    *
    * @param {Token} keyword The word `class`, just read.
-   * @returns {Call|Apply} The call.
+   * @returns {Call} The call.
    */
   #parseSideRefRest(keyword) {
     if (!this.#inClass) {
@@ -3850,6 +3908,16 @@ export class LanguageParser extends LanguageValueParser {
     const target = VarRef.of(Class.KEYWORD, this.#spanOf(start));
 
     this._prot_next();
+
+    if (this._prot_stream.peek() === '*') {
+      // The application of a message to the class, `class.*<primary>`.
+      this._prot_stream.advance(1);
+
+      return Call.ofMessage(target,
+        LanguageParser.#unspanned(
+          this.#primaryFrom(this._prot_next(), null, false, false)),
+        this.#spanOf(start));
+    }
 
     const written = this.#parseMemberName();
     const open    = this._prot_consumePunctuation('(');
@@ -4058,7 +4126,7 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Call|Apply} The invocation.
+   * @returns {Call} The invocation.
    */
   #parseLoopBreakRest(keyword, inList, closer, commaEnds) {
     const word = keyword.text;
@@ -4106,7 +4174,7 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @returns {Call|Apply} The invocation.
+   * @returns {Call} The invocation.
    */
   #parseReturnRest(keyword, inList, closer, commaEnds) {
     const word = keyword.text;
@@ -4139,7 +4207,7 @@ export class LanguageParser extends LanguageValueParser {
    * call: `new X(a).y` is `(new X(a)).y`.
    *
    * @param {Token} keyword The word `new`, just read.
-   * @returns {Call|Apply} The call of `op new`.
+   * @returns {Call} The call of `op new`.
    */
   #parseNewRest(keyword) {
     const token = this._prot_next();
@@ -4402,8 +4470,8 @@ export class LanguageParser extends LanguageValueParser {
    * Every position that declares a variable, a function, a class, a
    * parameter, a catch name, a block's name, or an import's binding, or
    * that refers to one by its name alone (a variable reference, `new`'s
-   * class, a keyword shorthand, a named `break`, `breaker`), reads its name
-   * here, and nowhere else.
+   * class, a keyword or record entry shorthand, a named `break`,
+   * `breaker`), reads its name here, and nowhere else.
    *
    * @param {Token} token The name's first token.
    * @returns {string} The name.
@@ -5177,8 +5245,8 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Gets the arguments' expression of a call with a spread or an optional
-   * argument among its arguments, which is an `Apply`: the one spread's
-   * operand, if the arguments are just that spread, and otherwise the
+   * argument among its arguments, whose message is made as it runs: the one
+   * spread's operand, if the arguments are just that spread, and otherwise the
    * expression an array literal with the same items desugars to (see
    * `_prot_arrayNodeOf()`), with the argument list's span. An optional
    * argument is, as an item, the spread of an array of its operand's value,
@@ -6145,25 +6213,81 @@ export class LanguageParser extends LanguageValueParser {
       const target = /** @type {FlanExpression} */ (walk(call.target));
 
       if (ref.kind !== 'helperCall') {
-        return StaticRef.of(target, ref.member, call.span);
+        return StaticRef.of(target, /** @type {string} */ (ref.member),
+          call.span);
       }
 
       // The function, spanning the reference to the class, called.
-      const func = StaticRef.of(target, ref.member, call.target.span);
+      const func = StaticRef.of(target, /** @type {string} */ (ref.member),
+        call.target.span);
 
-      return (call.kind === 'call')
-        ? Call.of(func, Call.CALL_METHOD,
+      if (call.staticMessage !== null) {
+        return Call.of(func, Call.CALL_METHOD,
           call.args.map((/** @type {*} */ a) => walk(a)), call.span,
           (call.keywords === null)
             ? null
             : call.keywords.map((/** @type {*} */ k, /** @type {number} */ i) =>
-              (((i % 2) === 0) ? k : walk(k))))
-        : Apply.of(func, Call.CALL_METHOD, /** @type {*} */ (walk(call.args)),
-          call.span,
-          (call.keywords === null)
-            ? null
-            : /** @type {*} */ (walk(call.keywords)));
+              (((i % 2) === 0) ? k : walk(k))));
+      }
+
+      // The call of the intrinsic `message` with the helper's name, as its
+      // name is fixed: the same call, of `op ()`.
+      const [, args, keywords] = call.message.args;
+
+      return Call.applyOf(func, Call.CALL_METHOD,
+        /** @type {*} */ (walk(args)), call.span,
+        (keywords === undefined) ? null : /** @type {*} */ (walk(keywords)));
     });
+  }
+
+  /**
+   * Indicates whether arguments as written (see {@link #parseArgs}) have a
+   * shape known as written: no spread, optional argument, optional keyword
+   * argument, computed keyword, or keyword spread. A call or a message of
+   * such arguments has a {@link Message} node; any other's shape is decided
+   * only as it runs.
+   *
+   * @param {Array<FlanExpression|SpreadItem|OptItem|KeywordItem>} args The
+   *   arguments.
+   * @returns {boolean} Whether their shape is known as written.
+   */
+  static #isStaticShape(args) {
+    return args.every((arg) => (arg instanceof KeywordItem)
+      ? ((arg.key !== null) && !(arg.value instanceof OptItem))
+      : !((arg instanceof SpreadItem) || (arg instanceof OptItem)));
+  }
+
+  /**
+   * Gets the keyword arguments of a shape known as written (see
+   * {@link #isStaticShape}) as a {@link Message} node takes them: pairs of a
+   * keyword and its expression.
+   *
+   * @param {Array<KeywordItem>} keywords The keyword arguments.
+   * @returns {?Array<string|FlanExpression>} The pairs, or `null` for none.
+   */
+  static #keywordPairsOf(keywords) {
+    return (keywords.length === 0)
+      ? null
+      : keywords.flatMap((kw) => [
+        /** @type {string} */ (kw.key),
+        /** @type {FlanExpression} */ (kw.value)
+      ]);
+  }
+
+  /**
+   * Gets the node of a message to apply, as a call's: a {@link Message} node
+   * with no span of its own, as a call form's message has (so that
+   * `<target>.*#.<name>(...)` is the node `<target>.<name>(...)` is), and any
+   * other expression as it is.
+   *
+   * @param {FlanExpression} node The message's node.
+   * @returns {FlanExpression} The node to apply.
+   */
+  static #unspanned(node) {
+    return (node instanceof Message)
+      ? Message.of(node.name, [...node.args], null,
+        (node.keywords === null) ? null : [...node.keywords])
+      : node;
   }
 
   /**

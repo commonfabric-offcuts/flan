@@ -2,7 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricPickle, FabricRecord, FabricSymbol } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import {
-  Block, Call, FlanAst, Literal, VarDef, VarRef
+  Block, Call, FlanAst, Literal, Message, VarDef, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
@@ -24,115 +24,115 @@ describe('Flan AST nodes as values', () => {
     const one = `#${T}.Literal@1{value:1}`;
     const I   = `#${T}.Intrinsics@1(null)`;
 
+    /**
+     * Writes a `Call` whose message is a `Message` node, as FVAL1 does.
+     *
+     * @param {string} target The target's text.
+     * @param {string} name The name's text, as a symbol's after its `@`.
+     * @param {string} args The arguments' texts, joined by `,`.
+     * @returns {string} The text.
+     */
+    const call = (target, name, args) =>
+      `#${T}.Call@1{message:#${T}.Message@1{args:[${args}],name:@${name}},`
+      + `target:${target}}`;
+
+    /**
+     * Writes a `Call` whose message is made as it runs: the call of the
+     * intrinsic `message` with the name and the arguments' expression.
+     *
+     * @param {string} target The target's text.
+     * @param {string} name The name's text, as a symbol's after its `@`.
+     * @param {string} args The arguments' expression's text.
+     * @returns {string} The text.
+     */
+    const applied = (target, name, args) => `#${T}.Call@1{message:`
+      + call(I, 'message', `#${T}.Literal@1{value:@${name}},${args}`)
+      + `,target:${target}}`;
+
     // A spread's operand `x`, converted as the spread's syntax converts it,
     // to the class the intrinsics object's getter gives.
-    const spreadOf = (className) => `#${T}.Call@1{args:[${x},`
-      + `#${T}.Call@1{args:[],name:@"get ${className}",target:${I}}],`
-      + `name:@"infix as",target:${I}}`;
+    const spreadOf = (className) =>
+      call(I, '"infix as"', `${x},${call(I, `"get ${className}"`, '')}`);
     const xa = spreadOf('Array');
     const xr = spreadOf('Record');
 
     // The block an optional argument, element, or value of `x` is.
     const opt      = `#${T}.VarRef@1{name:@"opt value"}`;
     const optBlock = `#${T}.Block@1{result:#${T}.If@1{`
-      + `else:#${T}.Call@1{args:[${opt}],name:@array,target:${I}},`
+      + `else:${call(I, 'array', opt)},`
       + `test:#${T}.IsVoid@1{expr:${opt}},then:#${T}.Literal@1{value:[]}},`
       + `statements:[],vars:[#${T}.VarDef@1{expr:${x},name:@"opt value",`
       + 'opt:true}]}';
+    const lit = (text) => `#${T}.Literal@1{value:${text}}`;
 
     test.each([
       ['a variable', 'x', x],
       ['a literal', '1', one],
-      ['a getter call', 'x.a',
-        `#${T}.Call@1{args:[],name:@"get a",target:${x}}`],
-      ['a bracket form', 'x[0]',
-        `#${T}.Call@1{args:[#${T}.Literal@1{value:0}],name:@"op []",`
-        + `target:${x}}`],
-      ['a call', 'x(1)',
-        `#${T}.Call@1{args:[${one}],name:@"op ()",target:${x}}`],
-      ['a method call with a spread: an `Apply`', 'x.f(1, ...x)',
-        `#${T}.Apply@1{args:#${T}.Call@1{args:[${xa}],name:@concat,`
-        + `target:#${T}.Literal@1{value:[1]}},name:@f,target:${x}}`],
-      ['a call of just a spread: an `Apply` of its operand', 'x(...x)',
-        `#${T}.Apply@1{args:${xa},name:@"op ()",target:${x}}`],
+      ['a getter call', 'x.a', call(x, '"get a"', '')],
+      ['a bracket form', 'x[0]', call(x, '"op []"', lit('0'))],
+      ['a call', 'x(1)', call(x, '"op ()"', one)],
+      ['a method call with a spread: its message made as it runs',
+        'x.f(1, ...x)',
+        applied(x, 'f', call(lit('[1]'), 'concat', xa))],
+      ['a call of just a spread: its message made of its operand', 'x(...x)',
+        applied(x, '"op ()"', xa)],
+      ['an application of a message: the call of its form', 'x.*#.f(1)',
+        call(x, 'f', one)],
+      ['an application of a message made as it runs', 'x.*x',
+        `#${T}.Call@1{message:${x},target:${x}}`],
+      ['a message of a shape known as written: a `Message`', '#.f(1, k: x)',
+        `#${T}.Message@1{args:[${one}],keywords:[@k,${x}],name:@f}`],
       ['a chain of forms', 'x.a[0]',
-        `#${T}.Call@1{args:[#${T}.Literal@1{value:0}],name:@"op []",`
-        + `target:#${T}.Call@1{args:[],name:@"get a",target:${x}}}`],
+        call(call(x, '"get a"', ''), '"op []"', lit('0'))],
       ['a parenthesized expression, which is its inner one', '((x))', x],
       ['an array with expressions in it: the calls it desugars to',
         '[1, (x), hole * 2, hole * (x)]',
-        `#${T}.Call@1{args:[`
-        + `#${T}.Literal@1{value:[hole*2]},`
-        + `#${T}.Call@1{args:[${x}],name:@emptyArray,target:${I}}],`
-        + `name:@concat,target:#${T}.Call@1{args:[${x}],name:@append,`
-        + `target:#${T}.Literal@1{value:[1]}}}`],
+        call(call(lit('[1]'), 'append', x), 'concat',
+          `${lit('[hole*2]')},${call(I, 'emptyArray', x)}`)],
       ['an array with a spread among elements: `concat` and `append`',
         '[(x), ...x, (x), x.a]',
-        `#${T}.Call@1{args:[${x},`
-        + `#${T}.Call@1{args:[],name:@"get a",target:${x}}],name:@append,`
-        + `target:#${T}.Call@1{args:[${xa}],name:@concat,`
-        + `target:#${T}.Call@1{args:[${x}],name:@array,target:${I}}}}`],
+        call(call(call(I, 'array', x), 'concat', xa), 'append',
+          `${x},${call(x, '"get a"', '')}`)],
       ['an array of computed elements only: a call of `array`', '[(x), x.a]',
-        `#${T}.Call@1{args:[${x},`
-        + `#${T}.Call@1{args:[],name:@"get a",target:${x}}],`
-        + `name:@array,target:${I}}`],
+        call(I, 'array', `${x},${call(x, '"get a"', '')}`)],
       ['an array with indexed entries: `with` and `without`',
         '[1, 0: (x), 2: hole, 3: hole]',
-        `#${T}.Call@1{args:[#${T}.Literal@1{value:2},#${T}.Literal@1{value:3}],`
-        + `name:@without,target:#${T}.Call@1{args:[#${T}.Literal@1{value:0},`
-        + `${x}],name:@with,target:#${T}.Literal@1{value:[1]}}}`],
-      ['an indexed entry with an optional value: an `Apply` of `with`',
+        call(call(lit('[1]'), 'with', `${lit('0')},${x}`), 'without',
+          `${lit('2')},${lit('3')}`)],
+      ['an indexed entry with an optional value: a call of `with`',
         '[0: ?x]',
-        `#${T}.Apply@1{args:#${T}.Call@1{args:[${optBlock}],`
-        + `name:@concat,target:#${T}.Literal@1{value:[0]}},name:@with,`
-        + `target:#${T}.Literal@1{value:[]}}`],
-      ['a record with an optional entry: an `Apply` of `with`', '{ a: ?x }',
-        `#${T}.Apply@1{args:#${T}.Call@1{args:[${optBlock}],`
-        + `name:@concat,target:#${T}.Literal@1{value:[@a]}},name:@with,`
-        + `target:#${T}.Literal@1{value:{}}}`],
+        applied(lit('[]'), 'with', call(lit('[0]'), 'concat', optBlock))],
+      ['a record with an optional entry: a call of `with`', '{ a: ?x }',
+        applied(lit('{}'), 'with', call(lit('[@a]'), 'concat', optBlock))],
       ['an array beginning with a spread', '[...x, (x)]',
-        `#${T}.Call@1{args:[${x}],name:@append,`
-        + `target:#${T}.Call@1{args:[${xa}],name:@concat,`
-        + `target:#${T}.Literal@1{value:[]}}}`],
+        call(call(lit('[]'), 'concat', xa), 'append', x)],
       ['a call with a spread among arguments: `concat` and `append`',
         'x.f(1, ...x, (x))',
-        `#${T}.Apply@1{args:#${T}.Call@1{args:[${x}],name:@append,`
-        + `target:#${T}.Call@1{args:[${xa}],name:@concat,`
-        + `target:#${T}.Literal@1{value:[1]}}},name:@f,target:${x}}`],
+        applied(x, 'f', call(call(lit('[1]'), 'concat', xa), 'append', x))],
       ['an array whose expressions are all literals: a literal', '[(1), [(2)]]',
-        `#${T}.Literal@1{value:[1,[2]]}`],
+        lit('[1,[2]]')],
       ['a record with expressions in it: the calls it desugars to',
         '{ a: (x), b: delete, ...x, (x): 1 }',
-        `#${T}.Call@1{args:[${x},${one}],name:@with,`
-        + `target:#${T}.Call@1{args:[${xr}],name:@overlay,`
-        + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@b}],name:@without,`
-        + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@a},${x}],`
-        + `name:@record,target:${I}}}}}`],
+        call(call(call(call(I, 'record', `${lit('@a')},${x}`), 'without',
+          lit('@b')), 'overlay', xr), 'with', `${x},${one}`)],
       ['a record with literal stretches: `Literal` pieces, overlaid',
         '{ a: 1, b: (x), c: 2, d: 3 }',
-        `#${T}.Call@1{args:[#${T}.Literal@1{value:{c:2,d:3}}],name:@overlay,`
-        + `target:#${T}.Call@1{args:[#${T}.Literal@1{value:@b},${x}],`
-        + `name:@with,target:#${T}.Literal@1{value:{a:1}}}}`],
+        call(call(lit('{a:1}'), 'with', `${lit('@b')},${x}`), 'overlay',
+          lit('{c:2,d:3}'))],
       ['a record beginning with a spread', '{ ...x, a: delete }',
-        `#${T}.Call@1{args:[#${T}.Literal@1{value:@a}],name:@without,`
-        + `target:#${T}.Call@1{args:[${xr}],name:@overlay,`
-        + `target:#${T}.Literal@1{value:{}}}}`],
+        call(call(lit('{}'), 'overlay', xr), 'without', lit('@a'))],
       ['a record of computed pairs only: a call of `record`', '{ (x): (x) }',
-        `#${T}.Call@1{args:[${x},${x}],name:@record,target:${I}}`],
+        call(I, 'record', `${x},${x}`)],
       ['a record whose expressions are all literals: a literal',
         '{ a: (1), b: { c: (2) } }',
-        `#${T}.Literal@1{value:{a:1,b:{c:2}}}`],
+        lit('{a:1,b:{c:2}}')],
       ['a pickle with an expression in it: a call of `pickle`',
         '#"t" (x)',
-        `#${T}.Call@1{args:[#${T}.Literal@1{value:@t},${x}],`
-        + `name:@pickle,target:#${T}.Intrinsics@1(null)}`],
+        call(I, 'pickle', `${lit('@t')},${x}`)],
       ['a `void` wrangler', 'x ?? 1',
         `#${T}.VoidWrangler@1{operands:[${x},${one}]}`],
-      ['a prefix operator', '!x',
-        `#${T}.Call@1{args:[],name:@"op !",target:${x}}`],
-      ['a comparison operator', 'x == 1',
-        `#${T}.Call@1{args:[${x},${one}],name:@"infix ==",`
-        + `target:#${T}.Intrinsics@1(null)}`]
+      ['a prefix operator', '!x', call(x, '"op !"', '')],
+      ['a comparison operator', 'x == 1', call(I, '"infix =="', `${x},${one}`)]
     ])('%s', (name_unused, source, expected) => {
       const node = FlanParser.parseExpression(source);
 
@@ -169,8 +169,9 @@ describe('Flan AST nodes as values', () => {
   test('holds names as symbols, which the getters give as strings', () => {
     const ref    = VarRef.of('two words');
     const def    = VarDef.of('n', ref);
-    const getter = Call.of(ref, 'get length', []);
-    const method = Call.of(ref, 'op !', []);
+    const getter = /** @type {Message} */ (
+      Call.of(ref, 'get length', []).message);
+    const method = /** @type {Message} */ (Call.of(ref, 'op !', []).message);
 
     for (const node of [ref, def, getter, method]) {
       const payload = /** @type {FabricRecord} */ (node.payload);
@@ -327,18 +328,29 @@ describe('Flan AST nodes as values', () => {
         return;
       }
 
-      visit(node);
+      // A call form's `Message` node has no text of its own.
+      if ((node.kind !== 'message') || (node.span !== null)) {
+        visit(node);
+      }
 
-      for (const key of ['vars', 'funcs', 'statements', 'result', 'expr',
-        'target', 'args', 'operands']) {
+      const keys = (node.kind === 'call')
+        ? ['target', 'message']
+        : ['vars', 'funcs', 'statements', 'result', 'expr', 'args',
+          'operands'];
+
+      for (const key of keys) {
         walk(node[key], visit);
       }
     };
 
     test.each([
       ['it.f(1, (it), ...it[2])', [
-        'block: it.f(1, (it), ...it[2])', 'apply: it.f(1, (it), ...it[2])',
-        'varRef: it', 'call: (1, (it), ...it[2])', 'call: 1, (it)',
+        'block: it.f(1, (it), ...it[2])', 'call: it.f(1, (it), ...it[2])',
+        'varRef: it',
+        // Its message, made as it runs by the intrinsic `message`, with no
+        // text of its own.
+        'call', 'intrinsics', 'literal',
+        'call: (1, (it), ...it[2])', 'call: 1, (it)',
         'literal: 1', 'varRef: it',
         // The spread's conversion,
         // `intrinsics."infix as"(it[2], intrinsics.Array)`, at its operand.

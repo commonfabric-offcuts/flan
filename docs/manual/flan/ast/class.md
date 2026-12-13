@@ -78,8 +78,8 @@ made as above, by its own class's code. Then the class's
 `instanceConstructor` on the same object, in the superclass's part, with its
 arguments; for `Object`, it takes none and does nothing. Every
 `instanceConstructor` makes that call exactly once on every path. A `Call`
-or `Apply` on a `Super` calls the superclass's method of its `name` with
-`this` unchanged:
+on a `Super` calls the superclass's method its message names with `this`
+unchanged:
 one every value has, `this`'s own; otherwise, for an object, the one the
 superclass's objects have, in the object's part of the class which defines
 it, and for a class, the superclass's static method bound to the class.
@@ -142,20 +142,20 @@ above: `this`, `class`, the names in `instanceVars`, and the names in
 `instanceFuncs`. In the code of `staticConstructor`, `staticMethods`, and
 `staticFuncs`, these names are bound: `this`, the names in `staticVars`, and
 the names in `staticFuncs`.
-A `VarRef` of `class` may appear only as the `target` of a `Call` or an
-`Apply`, and only in the first of those (the instance code); inside a class
+A `VarRef` of `class` may appear only as the `target` of a `Call`, and only
+in the first of those (the instance code); inside a class
 nested in this one's code, it refers to the nested class. So may a `Super`,
 in either, under the rules of [subclasses](../classes.md#subclasses), and
 a `SuperConstruct`, as a statement of `instanceConstructor`; inside a class
 nested in this one's code, each is the nested class's.
 
-A `Call` or an `Apply` whose `target` is a `VarRef` of `class`, or of the
+A `Call` whose `target` is a `VarRef` of `class`, or of the
 class's `name` where that refers to this class (no node between declares the
 name anew), is a [class-side
 reference](../classes.md#class-side-references) to a method of the class
 object, called as any call is. A read of the class's private static state is
 a [`StaticRef`](./static-ref.md) whose `target` is such a `VarRef`, and a call of
-a static helper function is a `Call` (or `Apply`) of `op ()` on one: the
+a static helper function is a `Call` of `op ()` on one: the
 parser writes these where its resolution of the text (see the
 [classes](../classes.md#class-side-references) page) reaches the class's
 state. A `StaticRef` names a static variable or static helper function of

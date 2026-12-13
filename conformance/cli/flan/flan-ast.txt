@@ -31,8 +31,10 @@ hand.fval1:
 fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
     target: #core.flan.ast.VarRef@1 { name: @stdout },
-    name: @printStr,
-    args: [ #core.flan.ast.Literal@1 { value: "hello\n" } ]
+    message: #core.flan.ast.Message@1 {
+      name: @printStr,
+      args: [ #core.flan.ast.Literal@1 { value: "hello\n" } ]
+    }
   }
 }
 --
@@ -47,11 +49,13 @@ fval1: #core.flan.ast.Program@1 {
   ],
   body: #core.flan.ast.Call@1 {
     target: #core.flan.ast.VarRef@1 { name: @j },
-    name: @write,
-    args: [
+    message: #core.flan.ast.Message@1 {
+      name: @write,
+      args: [
       #core.flan.ast.VarRef@1 { name: @stdout },
       #core.flan.ast.Literal@1 { value: "hello again" }
     ]
+    }
   }
 }
 --
@@ -71,8 +75,10 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Literal@1 { value: 1 },
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.VarRef@1 { name: @f },
-        name: @"op ()",
-        args: [ #core.flan.ast.VarRef@1 { name: "x" } ]
+        message: #core.flan.ast.Message@1 {
+          name: @"op ()",
+          args: [ #core.flan.ast.VarRef@1 { name: "x" } ]
+        }
       }
     ]
   }
@@ -162,23 +168,25 @@ $ flan --debug-ast - < <(fvi --read-format=flan-code --read-from=sum.flan --writ
     },
     statements: [
       #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.VarRef@1 {
-            name: @x,
-            span: {
-              length: 1,
-              start: 0
-            }
-          },
-          #core.flan.ast.Literal@1 {
-            span: {
-              length: 1,
-              start: 4
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @x,
+              span: {
+                length: 1,
+                start: 0
+              }
             },
-            value: 1
-          }
-        ],
-        name: @"infix +",
+            #core.flan.ast.Literal@1 {
+              span: {
+                length: 1,
+                start: 4
+              },
+              value: 1
+            }
+          ],
+          name: @"infix +"
+        },
         span: {
           length: 5,
           start: 0
@@ -204,23 +212,25 @@ $ flan --debug-ast sum.flan
     },
     statements: [
       #core.flan.ast.Call@1 {
-        args: [
-          #core.flan.ast.VarRef@1 {
-            name: @x,
-            span: {
-              length: 1,
-              start: 0
-            }
-          },
-          #core.flan.ast.Literal@1 {
-            span: {
-              length: 1,
-              start: 4
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @x,
+              span: {
+                length: 1,
+                start: 0
+              }
             },
-            value: 1
-          }
-        ],
-        name: @"infix +",
+            #core.flan.ast.Literal@1 {
+              span: {
+                length: 1,
+                start: 4
+              },
+              value: 1
+            }
+          ],
+          name: @"infix +"
+        },
         span: {
           length: 5,
           start: 0
@@ -311,7 +321,7 @@ exit 1
 $ flan deep.fval1
 --
 stderr:
-deep.fval1: At `body.statements[1].args[0].name`: Expected a `symbol`; got a value of type `string`.
+deep.fval1: At `body.statements[1].message.args[0].name`: Expected a `symbol`; got a value of type `string`.
 --
 exit 1
 

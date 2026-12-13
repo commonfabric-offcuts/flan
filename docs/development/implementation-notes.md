@@ -70,7 +70,8 @@ manual's page on Flan AST types specifies. (In JS, each node's class also has a
 getter `kind`, a short name for its type, which the code uses to tell nodes
 apart.) The AST is the desugared form of the program, a minimal set of node
 types for what it means: every form which applies to a value is the one `Call`
-it is defined as, and parentheses leave no node, so two texts which mean the
+it is defined as, the application of a message to the value (a `Message` node,
+for a call whose shape is known as written), and parentheses leave no node, so two texts which mean the
 same parse to the same nodes, told apart only by their spans. Compound literals
 are calls too, of the intrinsics object's and the values' own methods, so what a
 value in one must be (a record key, a pickle tag, a hole count, a spread's
@@ -589,7 +590,8 @@ manual's `try` and `throw`).
   activations (`flan-exec`'s `Frames`): each call of a Flan function pushes a
   small frame record (its name, its call site, its caller) on entry and pops
   it on exit, in a `try`/`finally` in the function's body; and each call
-  site (`CallExec`, `ApplyExec`) records its span just before it calls, for
+  site (`CallExec`, `ApplyExec`, `SendExec`) records its span just before it
+  calls, for
   the callee to take as its call site. The pop restores the call site too,
   for a native method which calls a Flan function more than once (`map`'s
   callback has `map`'s call as its call site each time). Capture walks the

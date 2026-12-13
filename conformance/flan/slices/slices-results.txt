@@ -92,23 +92,25 @@ $ fvi --no-read --write-format=compact '[[1, 2, 3]."op [..]"(1), [1, 2, 3]."op [
 $ flan --debug-ast --eval 'x[1..!2]'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 2
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 2
+          },
+          value: 1
         },
-        value: 1
-      },
-      #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 6
-        },
-        value: 2
-      }
-    ],
-    name: @"op [..!]",
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 6
+          },
+          value: 2
+        }
+      ],
+      name: @"op [..!]"
+    },
     span: {
       length: 8,
       start: 0
@@ -132,19 +134,21 @@ $ flan --debug-ast --eval 'x[1..!2]'
 $ flan --debug-ast --eval 'x[..2]'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Call@1 {
-    args: [
-      #core.flan.ast.Literal@1 {
-        value: 0
-      },
-      #core.flan.ast.Literal@1 {
-        span: {
-          length: 1,
-          start: 4
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          value: 0
         },
-        value: 2
-      }
-    ],
-    name: @"op [..]",
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 4
+          },
+          value: 2
+        }
+      ],
+      name: @"op [..]"
+    },
     span: {
       length: 6,
       start: 0

@@ -10,7 +10,8 @@
 # copies the config file next to that install so that its imports resolve,
 # and runs ESLint with `src/` as the working directory. <path>s are relative
 # to `src/`; the default is every JS tree that exists, plus the config file
-# itself. `--fix` passes through to ESLint. Also runs
+# itself. A warning fails the lint as an error does (`--max-warnings=0`).
+# `--fix` passes through to ESLint. Also runs
 # `src/tester/lint/check-deps.js` over each product tree (no circular
 # dependencies, cross-package imports only through package entry points,
 # declared dependencies that match the imports, and `import` statements in
@@ -196,6 +197,7 @@ eslintOpts=(
     --cache --cache-location "${lintDir}/cache"
     --no-warn-ignored
     --no-error-on-unmatched-pattern
+    --max-warnings=0
 )
 
 if (( doFix )); then

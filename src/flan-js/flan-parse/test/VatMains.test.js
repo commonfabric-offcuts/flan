@@ -1,5 +1,5 @@
 import { FlanAstError } from '@this/error';
-import { Apply, Block, Function as FunctionNode } from '@this/flan-ast';
+import { Block, Call, Function as FunctionNode } from '@this/flan-ast';
 import { FlanParser, VatMains } from '@this/flan-parse';
 
 /**
@@ -20,7 +20,8 @@ describe('VatMains.programOf()', () => {
     expect(init).toBeInstanceOf(FunctionNode);
     expect(init.params.map((p) => [p.kind, p.name]))
       .toStrictEqual([['opt', 'vat grant']]);
-    expect(init.expr).toBeInstanceOf(Apply);
+    expect(init.expr).toBeInstanceOf(Call);
+    expect(init.expr.staticMessage).toBeNull();
     expect(init.expr.name).toBe('op ()');
     expect(bound).toBeInstanceOf(FunctionNode);
     expect(bound.params.map((p) => [p.kind, p.name, p.key])).toStrictEqual([
@@ -38,10 +39,10 @@ describe('VatMains.programOf()', () => {
     expect(init.params.map((p) => [p.kind, p.name])).toStrictEqual(
       [['rest', 'vat args'], ['keywordRest', 'vat keywords']]);
     expect(init.expr).toBeInstanceOf(Block);
-    expect(init.expr.result).toBeInstanceOf(Apply);
+    expect(init.expr.result).toBeInstanceOf(Call);
     expect(init.expr.result.target.name).toBe('main');
-    expect(init.expr.result.args.name).toBe('vat args');
-    expect(init.expr.result.keywords.name).toBe('vat keywords');
+    expect(init.expr.result.message.args[1].name).toBe('vat args');
+    expect(init.expr.result.message.args[2].name).toBe('vat keywords');
   });
 
   test('the names it adds avoid the program\'s', () => {

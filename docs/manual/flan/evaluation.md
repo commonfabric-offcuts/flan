@@ -58,7 +58,7 @@ Evaluation
   [array literal](../data-model/array.md#flan-syntax) of the same items would
   be (an optional argument being the spread of an array of its value, or of
   none), which is checked to be an array with no holes once all of
-  it is evaluated (see [Flan AST types](./ast/apply.md)). Keyword
+  it is evaluated (see [Flan AST types](./ast/call.md#calls-whose-message-is-made-as-they-run)). Keyword
   arguments are evaluated after all the positional ones, left to right as
   written, and together make a record, as the record literal of the same
   entries would (an optional keyword argument being an optional entry, and

@@ -18,11 +18,12 @@ import { MethodCaller } from '#p/MethodCaller';
  */
 
 /**
- * The arguments of an `Apply` whose arguments' expression is an array built
- * of plain and optional arguments only (`f(a, ?x)`, as the parser desugars
- * it: an `intrinsics.array` or empty array, then `append` and `concat`
- * calls, with each optional argument a block which binds its operand's value
- * and makes an array of it or of none), made into a list of arguments to
+ * The arguments of a call given as one array (see `ApplyExec`) whose
+ * expression is an array built of plain and optional arguments only
+ * (`f(a, ?x)`, as the parser desugars it: an `intrinsics.array` or empty
+ * array, then `append` and `concat` calls, with each optional argument a
+ * block which binds its operand's value and makes an array of it or of
+ * none), made into a list of arguments to
  * evaluate directly. Evaluating it gives what evaluating that expression
  * would, as the arguments: each argument evaluated once, left to right, an
  * optional one omitted where it produces `void`, and a plain one which
@@ -52,7 +53,7 @@ export class ArgListExec {
 
   /**
    * @returns {?FlanSpan} The span of the arguments' expression, which an
-   * error about one of the arguments carries (as for an `Apply`'s).
+   * error about one of the arguments carries (as for an `ApplyExec`'s).
    */
   get span() {
     return this.#span;

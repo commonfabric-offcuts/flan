@@ -52,23 +52,23 @@ of a field which may be left out, and <code>[...<i>Type</i>]</code> for an
 array of <i>Type</i>s.
 `Any` in a shape stands for a node (and, in a `Literal`, for any value); which
 nodes a field may hold is in the field's description. The `span` field, which
-every node may have, is left out of the shapes. An **expression** is an `Apply`,
-a `Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a
-`Literal`, a `Loop`, a `Throw`, a `Try`, a `VarRef`, or a `VoidWrangler`: a node
+every node may have, is left out of the shapes. An **expression** is a
+`Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a
+`Literal`, a `Loop`, a `Message`, a `Throw`, a `Try`, a `VarRef`, or a
+`VoidWrangler`: a node
 which evaluates to a value (or, for some, to `void`, and for a `Throw`, to
 nothing). A `Class` is one too where an expression stands, and is a class
 statement among a block's `funcs`. A `StaticRef`, a `Super`, and a
 `SuperConstruct` are expressions too,
 which stand only in a class's code, where the rules of
 [classes](../classes.md) let them (see [`Class`](./class.md): a `Super` only as the
-`target` of a `Call` or an `Apply`, and a `SuperConstruct` only as a statement
+`target` of a `Call`, and a `SuperConstruct` only as a statement
 of an `instanceConstructor`). The others are a `VarDef` and a `VarSet`, each of
 which stands only in a block; an `Import`, which stands only in a `Program`; and a `Program`, which
 stands only at the root of a tree.
 
 The types, each on a page of its own:
 
-* [`Apply`](./apply.md)
 * [`Block`](./block.md)
 * [`Call`](./call.md)
 * [`Class`](./class.md)
@@ -79,6 +79,7 @@ The types, each on a page of its own:
 * [`IsVoid`](./is-void.md)
 * [`Literal`](./literal.md)
 * [`Loop`](./loop.md)
+* [`Message`](./message.md)
 * [`Program`](./program.md)
 * [`StaticRef`](./static-ref.md)
 * [`Super`](./super.md)

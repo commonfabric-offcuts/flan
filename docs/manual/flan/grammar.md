@@ -124,6 +124,7 @@ postfixed      ::= primary
                  | newExpr
                  | postfixed "." memberName
                  | postfixed "." memberName "(" args? ")"
+                 | postfixed ".*" primary
                  | postfixed "[" key "]"
                  | postfixed "[" key? (".." | "..!") key "]"
                  | postfixed "[" key (".." | "..!") "]"
@@ -143,6 +144,7 @@ name           ::= identifier | identForm
 identForm      ::= "#" "ident" "(" string ")"
 namespaceRef   ::= name "." memberName
 sideRef        ::= "class" "." memberName ("(" args? ")")?
+                 | "class" ".*" primary
 superRef       ::= "super" "(" args? ")"
                  | "super" "." memberName ("(" args? ")")?
 key            ::= expression
@@ -162,6 +164,7 @@ element        ::= expression | hole | spread | "?" operand
 hole           ::= "hole" | "hole" "*" expression
 indexed        ::= (int | part) ":" (expression | "hole" | "?" operand)
 property       ::= (recordKey | part) ":" (expression | "delete" | "?" operand)
+                 | ":" "?"? name
                  | spread
 pickle       ::= "#" (tag   | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
@@ -222,7 +225,10 @@ after the end of an `operand`
 is the binary operator; otherwise, directly before a digit or the word
 `infinity` or `nan`, it is the sign of a number, part of its token, and not
 a `prefixOp`. A `key` ends at the `]`
-after it, and each `arg` at the `,` or the `)` after it; an `arg` which
+after it, and each `arg` at the `,` or the `)` after it. `.*` is one token,
+its `.` and `*` with nothing between them, and the
+[application of a message](../data-model/message.md#applying-a-message); a
+`superRef` takes none. An `arg` which
 begins with a `part` followed by a `:` is a `keywordArg`. Here `recordKey`,
 `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so is `record`, made of the

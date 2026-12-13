@@ -19,22 +19,28 @@ import { MethodCaller } from '#p/MethodCaller';
 const FRAMES = Frames.state;
 
 /**
- * The executable form of an `Apply`: what calling a method with its arguments
- * given as one array does. The target is evaluated, then the arguments'
- * expression, which must yield an array with no holes; then the method is
- * looked up on the target's value, the receiver, its argument count checked
- * against the array's length, and the method called with the array's
- * elements, and, if it has keyword arguments, their expression's value, which
- * must be a record, as the keyword arguments: each key a keyword, with its
- * value (see `MethodCaller`, which this shares with `CallExec`). Where the
- * arguments' expression is the parser's desugaring of plain and optional
- * arguments only (`f(a, ?x)`), `Translator` gives the arguments as an
- * {@link ArgListExec} instead, which evaluates them directly, to the same
- * effect, without building the array; and likewise, where the keyword
- * arguments' expression is the desugaring of plain and optional keyword
- * arguments only (`f(k: a, j: ?b)`), a {@link KeywordListExec}, without
- * building the record. One of the internal objects that `Translator` makes
- * from a parsed program or expression.
+ * The executable form of a call whose arguments are given as one array, and
+ * whose keyword arguments, if any, as one record: what calling a method with
+ * them does. A `Call` whose message is the call of the intrinsics object's
+ * method `message` with a literal name (as a call with a spread among its
+ * arguments is) is one of these, with the standard intrinsics, as is a
+ * `SuperConstruct`. The target is evaluated, then the arguments'
+ * expression, then the keyword arguments' expression, if any; then the
+ * arguments must be an array with no holes and the keyword arguments a
+ * record, as the method `message` requires of them too, reporting the same
+ * errors; then the method is looked up on the target's value, the receiver,
+ * its argument count checked against the array's length, and the method
+ * called with the array's elements, and the record's entries as the keyword
+ * arguments: each key a keyword, with its value (see `MethodCaller`, which
+ * this shares with `CallExec`). Where the arguments'
+ * expression is the parser's desugaring of plain and optional arguments only
+ * (`f(a, ?x)`), `Translator` gives the arguments as an {@link ArgListExec}
+ * instead, which evaluates them directly, to the same effect, without
+ * building the array; and likewise, where the keyword arguments' expression
+ * is the desugaring of plain and optional keyword arguments only
+ * (`f(k: a, j: ?b)`), a {@link KeywordListExec}, without building the
+ * record. One of the internal objects that `Translator` makes from a parsed
+ * program or expression.
  */
 export class ApplyExec {
   /** @type {ExpressionExec} The target, translated. */
@@ -113,20 +119,23 @@ export class ApplyExec {
     try {
       const receiver = caller.receiverOf(this.#target.evaluateElseNull(env));
       const argsExec = this.#args;
-      let   args;
+      const kwExec   = this.#keywords;
+      const argsPart = (argsExec instanceof ArgListExec)
+        ? argsExec.valuesOf(env)
+        : this.#partValue(argsExec, env, false);
+      let   keywords = null;
 
-      if (argsExec instanceof ArgListExec) {
-        args = argsExec.valuesOf(env);
-      } else {
-        const items = this.#argsArray(env).items();
-
-        args = [];
-        while (items.next()) {
-          args.push(/** @type {BaseFabricValue} */ (items.element));
-        }
+      if (kwExec instanceof KeywordListExec) {
+        keywords = kwExec.mapOf(env);
+      } else if (kwExec !== null) {
+        keywords = this.#keywordsMap(this.#partValue(kwExec, env, true),
+          kwExec);
       }
 
-      const keywords = this.#keywordsMap(env);
+      const args = Array.isArray(argsPart)
+        ? argsPart
+        : this.#argsList(/** @type {BaseFabricValue} */ (argsPart),
+          /** @type {ExpressionExec} */ (argsExec));
 
       if (keywords !== null) {
         FRAMES.callSite = this.#span;
@@ -143,81 +152,50 @@ export class ApplyExec {
   }
 
   /**
-   * Evaluates the arguments' expression, and checks that the result is an
+   * Gets the arguments from the value of their expression, which must be an
    * array with no holes. An array with none has as many elements as its
    * length, so the check costs nothing then; otherwise we walk its items to
    * the first run of holes, each run being one item however long it is.
    *
-   * @param {Environment} env The environment.
-   * @returns {FabricArray} The array.
-   * @throws {FlanRuntimeError} Thrown if the expression fails or produces
-   *   `void`, or its value is not an array with no holes.
+   * @param {BaseFabricValue} value The value.
+   * @param {ExpressionExec} exec The expression, for an error's location.
+   * @returns {Array<BaseFabricValue>} The arguments.
+   * @throws {FlanRuntimeError} Thrown if the value is not an array with no
+   *   holes.
    */
-  #argsArray(env) {
-    const exec  = /** @type {ExpressionExec} */ (this.#args);
-    const value = exec.evaluateElseNull(env);
-
-    if (value === null) {
-      throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.voidFor(
-          MethodCaller.argsUseOf(this.#caller.name, false)),
-        exec.span);
-    }
-
+  #argsList(value, exec) {
     if (value.typeName !== 'array') {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.partWrongType(
-          'arguments', 'array', value.typeName),
+        FlanRuntimeError.partWrongType('arguments', 'array', value.typeName),
         exec.span);
     }
 
-    const array = /** @type {FabricArray} */ (value);
+    const items = /** @type {FabricArray} */ (value).items();
+    const args  = [];
 
-    if (array.size !== array.length) {
-      const items = array.items();
-      let   index = 0;
-
-      while (items.next()) {
-        if (items.holeCount !== 0) {
-          throw FlanRuntimeError.withSpan(
-            FlanRuntimeError.argsHaveHole(index), exec.span);
-        }
-
-        index++;
+    while (items.next()) {
+      if (items.holeCount !== 0) {
+        throw FlanRuntimeError.withSpan(
+          FlanRuntimeError.argsHaveHole(items.index), exec.span);
       }
+
+      args.push(/** @type {BaseFabricValue} */ (items.element));
     }
 
-    return array;
+    return args;
   }
 
   /**
-   * Evaluates the keyword arguments' expression, if there is one, which must
-   * yield a record, or the keyword arguments as a list.
+   * Gets the keyword arguments from the value of their expression, which
+   * must be a record.
    *
-   * @param {Environment} env The environment.
-   * @returns {?Map<string, BaseFabricValue>} The keyword arguments, from each
-   *   keyword's name to its value, or `null` if the call has none.
-   * @throws {FlanRuntimeError} Thrown if the expression fails, produces
-   *   `void`, or yields a value which is not a record.
+   * @param {BaseFabricValue} value The value.
+   * @param {ExpressionExec} exec The expression, for an error's location.
+   * @returns {Map<string, BaseFabricValue>} The keyword arguments, from each
+   *   keyword's name to its value.
+   * @throws {FlanRuntimeError} Thrown if the value is not a record.
    */
-  #keywordsMap(env) {
-    const exec = this.#keywords;
-
-    if (exec === null) {
-      return null;
-    } else if (exec instanceof KeywordListExec) {
-      return exec.mapOf(env);
-    }
-
-    const value = exec.evaluateElseNull(env);
-
-    if (value === null) {
-      throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.voidFor(
-          MethodCaller.argsUseOf(this.#caller.name, true)),
-        exec.span);
-    }
-
+  #keywordsMap(value, exec) {
     if (value.typeName !== 'record') {
       throw FlanRuntimeError.withSpan(
         FlanRuntimeError.partWrongType(
@@ -226,6 +204,30 @@ export class ApplyExec {
     }
 
     return new Map(/** @type {FabricRecord} */ (value).entries());
+  }
+
+  /**
+   * Evaluates the arguments' or the keyword arguments' expression, which
+   * must produce a value.
+   *
+   * @param {ExpressionExec} exec The expression.
+   * @param {Environment} env The environment.
+   * @param {boolean} keywords Whether it is the keyword arguments'.
+   * @returns {BaseFabricValue} The value.
+   * @throws {FlanRuntimeError} Thrown if the expression fails or produces
+   *   `void`.
+   */
+  #partValue(exec, env, keywords) {
+    const value = exec.evaluateElseNull(env);
+
+    if (value === null) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.voidFor(
+          MethodCaller.argsUseOf(this.#caller.name, keywords)),
+        exec.span);
+    }
+
+    return value;
   }
 
   /**

@@ -371,6 +371,21 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A record entry which is a name alone (`{ a }`, `{ a, b }`), a reserved
+   * form; the shorthand for `a: a` is `:a`.
+   *
+   * @param {string} name The name.
+   * @param {object} location Where the name is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static recordNameAlone(name, location) {
+    return new FlanSyntaxError(
+      `A record entry needs a \`:\`; write \`:${name}\` for `
+        + `\`${name}: ${name}\`.`,
+      location);
+  }
+
+  /**
    * An unquoted pickle or hash tag which does not fit the tag syntax, or
    * a `#` and a run beginning with a digit which is not the base `0x`.
    *
@@ -694,6 +709,20 @@ export class FlanSyntaxError extends FlanError {
     return new FlanSyntaxError(
       'Cannot use `super` except in a class\'s constructor, methods, helper '
         + 'functions, and static members.',
+      location);
+  }
+
+  /**
+   * A message applied to `super`, `super.*<message>`, which names no method
+   * of the superclass as written.
+   *
+   * @param {object} location Where `super` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static superApplied(location) {
+    return new FlanSyntaxError(
+      'Cannot apply a message to `super`: name its method, as '
+      + '`super.<name>(...)`.',
       location);
   }
 

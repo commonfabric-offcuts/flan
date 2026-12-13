@@ -24,6 +24,16 @@ program which runs against a value, may an import bind that value's name
 (`fvi`'s `it`), which would hide it. (In the [AST](./ast/program.md), the
 imports are the program's `Program` node's, around its body.)
 
+An import's braces are a list of the bindings it declares, not a record:
+a name alone there is the short form, `import { json } from
+core:dataFormats`, and `{ :json }` is a syntax error. Elsewhere, where a
+variable is passed or bound under a key of its own name, the short form is
+`:json` instead: a [record's shorthand
+entry](../data-model/record.md#flan-syntax) (`{ :json }`), a [keyword
+argument](./functions.md#keyword-arguments) (`f(:json)`), and a keyword
+parameter (`fn f(:json)`). And a name alone in a record, `{ json }`, is a
+syntax error.
+
 A **namespace import** declares its _namespace_, a `name`, as an import
 declares a name, and from then on
 <code><i>namespace</i>.<i>name</i></code> is a reference to the source's binding
@@ -106,8 +116,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- The name of a
   [namespace import](#imports) anywhere but before a `.` and the
-  name of one of its source's bindings: alone, as a keyword argument's
-  shorthand, or assigned to. Located at the name.
+  name of one of its source's bindings: alone, as a keyword argument's or a
+  record entry's shorthand, or assigned to. Located at the name.
 * ``Cannot use `import` except at the top of a program, before its other
   statements.`` -- An [import](#imports) after another statement
   of a program, inside a block or a function, or in text which is not a
