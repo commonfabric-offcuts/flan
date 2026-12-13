@@ -39,7 +39,10 @@ form](./blocks.md#keyword-forms), and its block, or its `=>`, must be on the
 line of its `)` where a line break ends a statement. A body marked with a `?`,
 <code>=> ?<i>operand</i></code>, is in a position which [accepts
 `void`](./evaluation.md#producing-void), as a block's marked
-result is.
+result is; a call of a function written with an unmarked `=>` must produce a
+value, and one which produces `void` (as a `return` with no value out of it
+does) is a runtime error. A function with a block produces what its block
+does.
 
 Evaluating a function expression makes a new
 [function](../runtime/function.md), an object with an `iota` of its own

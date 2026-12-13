@@ -1,5 +1,5 @@
 import { FabricArray, FabricFunction, FabricRecord } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
@@ -84,6 +84,9 @@ export class FunctionExec {
    */
   #systemMade;
 
+  /** @type {boolean} Whether a call may produce `void`. */
+  #resultOpt;
+
   /** @type {?string} The name of a system-made function's `iota`s. */
   #systemIotaName;
 
@@ -107,9 +110,11 @@ export class FunctionExec {
    * @param {?string} [systemIotaName] The name of a system-made function's
    *   `iota`s (the node's `systemIotaName`), or `null` (the default) for
    *   none.
+   * @param {boolean} [resultOpt] Whether a call may produce `void` (the
+   *   node's `resultOpt`); `true` (the default) for one which may.
    */
   constructor(name, params, expr, span, selfName = null, systemMade = false,
-      systemIotaName = null) {
+      systemIotaName = null, resultOpt = true) {
     const restParam        = params.find((p) => (p.kind === 'rest'));
     const keywordRestParam = params.find((p) => (p.kind === 'keywordRest'));
 
@@ -132,6 +137,7 @@ export class FunctionExec {
     this.#selfName = selfName;
     this.#systemMade     = systemMade;
     this.#systemIotaName = systemIotaName;
+    this.#resultOpt      = resultOpt;
     Object.freeze(this);
   }
 
@@ -198,6 +204,7 @@ export class FunctionExec {
     const keywordRest = this.#keywordRest;
     const expr        = this.#expr;
     const name        = this.#name;
+    const resultOpt   = this.#resultOpt;
 
     const body = (/** @type {Array<*>} */ ...args) => {
       let callEnv = /** @type {Environment} */ (scope.env);
@@ -241,7 +248,15 @@ export class FunctionExec {
       state.top = { name, callSite, caller, iotaFactory };
 
       try {
-        return expr.evaluateElseNull(callEnv);
+        const result = expr.evaluateElseNull(callEnv);
+
+        if ((result === null) && !resultOpt) {
+          // A function whose result is not marked `=> ?` must give a value.
+          throw FlanRuntimeError.withSpan(
+            FlanRuntimeError.voidFor(FunctionExec.#RESULT_USE), expr.span);
+        }
+
+        return result;
       } catch (e) {
         throw ErrorValues.carrierOf(e, iotaFactory);
       } finally {
@@ -263,6 +278,12 @@ export class FunctionExec {
   //
   // Static members
   //
+
+  /**
+   * @type {string} What a function's result is for, in the error for one
+   * which produces `void` where it may not.
+   */
+  static #RESULT_USE = 'the result of a function';
 
   /**
    * Binds a call's keyword arguments: each keyword parameter to the keyword

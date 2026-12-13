@@ -240,7 +240,7 @@ describe('a top-level program', () => {
   test('emits nothing for an expression which produces `void`', () => {
     expect(run('intrinsics.iota().name; const a = 5; intrinsics.iota().name ?? a'))
       .toStrictEqual([5n]);
-    expect(run('?{}[@a]; ?{ a: 1 }[@a]')).toStrictEqual([1n]);
+    expect(run('{}[@a]; { a: 1 }[@a]')).toStrictEqual([1n]);
     expect(run('{}[@a]; [][0]')).toStrictEqual([]);
   });
 

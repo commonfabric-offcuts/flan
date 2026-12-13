@@ -137,10 +137,11 @@ give produces
   (`const ?x = ...`, `let ?x = ...`, and `let ?x` alone), an [optional
   assignment](./declarations.md#let-declarations-and-assignments) (`x = ?y`), an
   [optional element, entry, or indexed value](./expressions.md#expressions)
-  (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), and a marked escape (`return ?x`,
+  (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), a marked result (a block's or a
+  program's `=> ?x`, a function's `=> ?x`), and a marked escape (`return ?x`,
   `break ?x`, `break k ?x`); and `??` and the `?` operator take one by what
-  they are. A statement, and a program's or a function's result, pass one on
-  as it is, and may be marked all the same (`=> ?x`, `?x`).
+  they are. A statement whose value is not used takes one as it is, and has
+  no mark.
 
 **Positions which accept `void`.** Where an expression stands decides, by
 the syntax alone, whether a `void` it produces is accepted there or is an
@@ -150,17 +151,22 @@ the bracket form, saying that it produced `void` where a value is required.
 | Position | Accepts `void`? |
 |---|---|
 | the operand of the `?` operator (`x[k]?`), and each operand of `??` but the last (`x[k] ?? d`) | yes |
-| an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value, an optional declaration's or assignment's expression, and an escape's value (`f(?x[k])`, `[?x[k]]`, `const ?v = x[k]`, `v = ?x[k]`, `return ?x[k]`) | yes |
-| a statement whose value is not used, a top-level statement, and a program's or a function's `=>` result | yes |
-| anything else, where a value is required: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value, and `return` or `break` without `?` | no |
+| an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value, an optional declaration's or assignment's expression, a result, and an escape's value (`f(?x[k])`, `[?x[k]]`, `const ?v = x[k]`, `v = ?x[k]`, `=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`) | yes |
+| a statement whose value is not used, and a top-level statement | yes |
+| anything else, where a value is required: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value, and a result (`=> x[k]`, `fn () => x[k]`), `return`, or `break` without `?` | no |
 
-A block's result, an `if`'s or a conditional's branches, the last operand of
-`??`, and parentheses pass a `void` through to the position of the form
-around them.
+An `if`'s or a conditional's branches, the last operand of `??`, and
+parentheses pass a `void` through to the position of the form around them.
+A block, a program, or a function whose result is unmarked must produce a
+value, whether its result gives none or an escape out of it gives none (a
+`break` or `return` with no value); one which produces `void` is a runtime
+error, as a `return` of `void` without `?` is. A function or a program
+which may produce `void` says so with `=> ?`; a function with a block, and
+a program with no `=>`, produce what their blocks do.
 
-A function's result, a program's, and a top-level statement's pass a `void`
-on to wherever the function is called, or to the context which runs the
-program, which decides what it means there: `fvi` writes no result for it.
+A top-level statement passes a `void` on to the context which runs the
+program, which decides what it means there: `fvi` writes no result for
+it.
 
 ```
 $ fvi --no-read --write-format=compact 'stdout.printStr("a\n"); 1; stdout.printStr("b\n")'
@@ -186,7 +192,7 @@ $ flan --eval '[{ a: 1 }[@b] ?? 5, [1, hole, 3][1] ?? @hole]'
 $ flan --eval 'const v = { a: 1 }[@b]; => v'
 program:1:11-22: Cannot use an expression which produces `void` as the value of a `const`.
 
-$ fvi --write-format=compact '?it[@name]' <<<'{ name: "x" } { id: 1 } { name: "z" }'
+$ fvi --write-format=compact 'it[@name]' <<<'{ name: "x" } { id: 1 } { name: "z" }'
 "x"
 "z"
 ```

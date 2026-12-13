@@ -19,7 +19,10 @@ result, and it produces the result's value; without a result, or if the
 result produces none, the block [produces
 `void`](./evaluation.md#producing-void). A
 result marked with a `?`, <code>=> ?<i>operand</i></code>, is in a position
-which [accepts `void`](./evaluation.md#producing-void). The
+which [accepts `void`](./evaluation.md#producing-void); an unmarked one must
+produce a value, and a block with an unmarked result which produces `void`
+(by its result, or by a `break` out of it with no value) is a runtime error.
+The
 statements' own values are not used. A `=>` statement anywhere but last in a
 block is a syntax error, and so is one in a top-level program, which has no
 result. A block holds at least a statement or a result: `{}` is the empty

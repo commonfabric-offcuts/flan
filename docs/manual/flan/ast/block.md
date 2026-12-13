@@ -4,7 +4,7 @@ Flan AST types: `Block`
 ```
 #core.flan.ast.Block@1 {
   breaker? :: Symbol, vars? :: [...Any], funcs? :: [...Any],
-  statements :: [...Any], result? :: Any
+  statements :: [...Any], result? :: Any, resultOpt? :: true
 }
 ```
 
@@ -45,3 +45,9 @@ caught. A block with no breaker makes none.
 * `statements`: expressions and `VarSet`s, in order, possibly none.
 * `result`: an expression, the expression of the block's `=>` statement. Not
   present if the block has none.
+* `resultOpt`: `true` where the result may produce `void`, as a result
+  written <code>=> ?<i>operand</i></code> may. Only present with a `result`.
+  Without it, a block with a result which would produce `void`, by its
+  result or by its breaker given no value, is a runtime error, ``Cannot use
+  an expression which produces `void` as the result of a block.``, located
+  at the result.

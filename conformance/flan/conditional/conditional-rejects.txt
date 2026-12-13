@@ -76,6 +76,6 @@ const x = true
 $ flan split.flan
 --
 stderr:
-split.flan:2:7: Unexpected token `:`; expected an expression operator or end of statement.
+split.flan:2:3: Unexpected token `?`; expected an expression.
 --
 exit 1

@@ -82,10 +82,10 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read 'const e1 = try { => [1][5] } catch (e) { => e }; throw e1'
+$ fvi --no-read 'const e1 = try { => [1][@x] } catch (e) { => e }; throw e1'
 --
 stderr:
-program:1:12-47: Cannot use an expression which produces `void` as the value of a `const`.
+program:1:21-27: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

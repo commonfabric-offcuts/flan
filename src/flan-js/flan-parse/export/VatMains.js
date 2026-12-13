@@ -169,7 +169,7 @@ export class VatMains {
     const params =
       [{ kind: 'rest', name: args }, { kind: 'keywordRest', name: keywords }];
 
-    return FunctionNode.of(null, params, body, null);
+    return FunctionNode.of(null, params, body, null, null, true);
   }
 
   /**
@@ -357,7 +357,7 @@ export class VatMains {
           if (${id(n.args)}.length != 0) {
             ${r} = ${s}(...${id(n.args)})
           }
-          => if (${r}?) { => ?${r}() }
+          => ?(if (${r}?) { => ?${r}() })
         }`
       : `
         const ${s} = ${startText}
@@ -368,7 +368,7 @@ export class VatMains {
             ${id(n.started)} = true
             ${r} = ${s}(...${id(n.args)})
           }
-          => if (${r}?) { => ?${r}() }
+          => ?(if (${r}?) { => ?${r}() })
         }`;
   }
 
@@ -438,7 +438,7 @@ export class VatMains {
    */
   static #fnOf(params, expr, span, iotaName = null) {
     return FunctionNode.asSystemMade(
-      FunctionNode.of(null, params, expr, span), iotaName);
+      FunctionNode.of(null, params, expr, span, null, true), iotaName);
   }
 
   /**
@@ -502,7 +502,7 @@ export class VatMains {
    */
   static #withResult(block, result) {
     return Block.of([...block.statements], result, block.span, block.breaker,
-      [...block.vars], [...block.funcs]);
+      [...block.vars], [...block.funcs], true);
   }
 
   /**

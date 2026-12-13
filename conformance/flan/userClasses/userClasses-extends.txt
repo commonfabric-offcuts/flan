@@ -398,10 +398,10 @@ $ flan --eval 'class A { const x; constructor(x) { super() }; public m() => [sup
 ]
 --
 
-$ flan --eval 'fn f() => void; class B extends f() {}'
+$ flan --eval 'fn f() => ?void; class B extends f() {}'
 --
 stderr:
-program:1:33-35: Cannot use an expression which produces `void` as a class's superclass.
+program:1:34-36: Cannot use an expression which produces `void` as a class's superclass.
 --
 exit 1
 
@@ -645,6 +645,7 @@ $ flan --debug-ast small.flan
               name: @"new keywords"
             }
           ],
+          resultOpt: true,
           span: {
             length: 10,
             start: 0
@@ -659,7 +660,8 @@ $ flan --debug-ast small.flan
           expr: #core.flan.ast.Block@1 {
             statements: []
           },
-          params: []
+          params: [],
+          resultOpt: true
         },
         superclass: #core.flan.ast.VarRef@1 {
           name: @Object
@@ -694,6 +696,7 @@ $ flan --debug-ast small.flan
               name: @x
             }
           ],
+          resultOpt: true,
           span: {
             length: 32,
             start: 33
@@ -732,7 +735,8 @@ $ flan --debug-ast small.flan
           expr: #core.flan.ast.Block@1 {
             statements: []
           },
-          params: []
+          params: [],
+          resultOpt: true
         },
         superclass: #core.flan.ast.VarRef@1 {
           name: @A,
@@ -786,7 +790,7 @@ fval1: #core.flan.ast.Program@1 {
         name: @A,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
         instanceVars: [ { name: @x } ],
-        instanceConstructor: #core.flan.ast.Function@1 {
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [ { kind: @required, name: @"param x" } ],
           expr: #core.flan.ast.Block@1 {
             statements: [
@@ -798,9 +802,9 @@ fval1: #core.flan.ast.Program@1 {
             ]
           }
         },
-        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
         instanceMethods: [
-          #core.flan.ast.Function@1 {
+          #core.flan.ast.Function@1 { resultOpt: true,
             name: @show,
             params: [],
             expr: #core.flan.ast.Call@1 {
@@ -814,7 +818,7 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @B,
         superclass: #core.flan.ast.VarRef@1 { name: @A },
-        instanceConstructor: #core.flan.ast.Function@1 {
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [
             { kind: @rest, name: @args },
             { kind: @keywordRest, name: @keywords }
@@ -828,7 +832,7 @@ fval1: #core.flan.ast.Program@1 {
             ]
           }
         },
-        staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } }
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [] } }
       }
     ],
     statements: [

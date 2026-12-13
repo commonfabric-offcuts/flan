@@ -11,7 +11,8 @@ $ fvi --no-read --write-format=compact 'try { => 1 } catch (e) { => 2 }'
 1
 --
 
-$ fvi --no-read --write-format=compact 'try { => [1][5] } catch (e) { => 2 }'
+$ fvi --no-read --write-format=compact 'try { => [1][@x] } catch (e) { => 2 }'
+2
 --
 
 $ fvi --no-read --write-format=compact 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => e.problem }'
@@ -57,8 +58,10 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 1
 --
 
-$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { => [1][5] } catch (e) { say(@handled); => 2 } finally { say(@fin) }'
+$ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { => [1][@x] } catch (e) { say(@handled); => 2 } finally { say(@fin) }'
+@handled
 @fin
+2
 --
 
 $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { throw #a@1(1) } finally { say(@fin) }'
@@ -173,7 +176,8 @@ $ fvi --no-read --write-format=compact 'try { => dataFormats.json.parse("[") } c
 --
 
 # A converted one is caught.
-$ fvi --no-read --write-format=compact 'try { => {}[@nope] } catch (e) { => @caught }'
+$ fvi --no-read --write-format=compact 'try { => {}[1] } catch (e) { => @caught }'
+@caught
 --
 
 #
@@ -185,12 +189,9 @@ $ fvi --no-read --write-format=compact 'const e1 = try { throw #a@1(1) } catch (
 [true,true]
 --
 
-$ fvi --no-read --write-format=compact 'const e1 = try { => [1][5] } catch (e) { => e }; try { throw { #my.Wrapped@1(@outer), cause: e1 } } catch (e) { => [e.problem, e.cause.problem] }'
+$ fvi --no-read --write-format=compact 'const e1 = try { => [1][@x] } catch (e) { => e }; try { throw { #my.Wrapped@1(@outer), cause: e1 } } catch (e) { => [e.problem, e.cause.problem] }'
+[#my.Wrapped@1(@outer),#core.problem.IndexNotInt@1{type:@symbol}]
 --
-stderr:
-program:1:12-47: Cannot use an expression which produces `void` as the value of a `const`.
---
-exit 1
 
 #
 # The catch name is in scope in the handler only, and cannot be assigned.

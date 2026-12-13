@@ -111,7 +111,7 @@ $ flan --eval '{ const n = 2; => n }'
 2
 --
 
-$ flan --eval '=> stdout.printStr("no value\n")'
+$ flan --eval '=> ?stdout.printStr("no value\n")'
 no value
 --
 

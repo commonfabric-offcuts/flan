@@ -28,8 +28,8 @@ methods and intrinsics each form calls.
   the call of the emit function with the optional argument
   <code>?<i>expr</i></code>: an `Apply` of `op ()` on the `VarRef` of `emit
   result`, whose `args` is what <code>f(?<i>expr</i>)</code> gives (see optional
-  arguments, below). The `?` adds no acceptance of `void` to _expr_'s position;
-  a marked statement (<code>?<i>operand</i></code>) has that already. Each node
+  arguments, below), so that a statement which produces `void` emits
+  nothing. Each node
   made for a statement has the statement's span; the `Function` and its `Block`
   have the span of the statements. When the program refers to `exit` free
   (and imports no `exit`), the `Block` begins with the top-level form's
@@ -206,11 +206,11 @@ methods and intrinsics each form calls.
   makes the escape an `Apply` of `break` instead, whose arguments are those of
   an optional argument (the _operand_ as <code>f(?<i>operand</i>)</code> gives
   it): the breaker gets the operand's value, or no argument where it produces
-  `void`. A marked result (<code>=> ?<i>operand</i></code>, as a block's result
-  or a function's body) and a marked expression statement
-  (<code>?<i>operand</i></code>) are the operand's node itself: the mark
-  changes nothing, those positions passing a `void` on either way (see the
-  Flan page's [Producing `void`](../evaluation.md#producing-void)).
+  `void`. A marked result (<code>=> ?<i>operand</i></code>) is the operand's
+  node itself, with the block's `resultOpt` (or, as a function's body, the
+  function's) `true`; an unmarked one leaves it absent (see the Flan page's
+  [Producing `void`](../evaluation.md#producing-void)). A function with a
+  block has `resultOpt` `true`, its block saying what it produces.
 * So every escape is a `Call` (or, with a marked value, an `Apply`) of
   `break` on a `VarRef`, of a name that a
   `Block`'s `breaker` binds: <code>break <i>name</i></code>, `break break`,

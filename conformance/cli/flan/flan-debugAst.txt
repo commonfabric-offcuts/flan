@@ -934,6 +934,7 @@ $ flan --debug-ast --eval 'fn a() => b(); fn b() => 1; const c = 2; fn d() => c'
         }
       ]
     },
+    resultOpt: true,
     span: {
       length: 52,
       start: 0
@@ -1063,6 +1064,7 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
           }
         ]
       },
+      resultOpt: true,
       span: {
         length: 12,
         start: 7
@@ -1075,6 +1077,7 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
         name: @x
       }
     ],
+    resultOpt: true,
     span: {
       length: 19,
       start: 0
@@ -1136,6 +1139,7 @@ $ flan --debug-ast --eval 'let ?x; x = ?1; let y = 2; y = 3'
         }
       ]
     },
+    resultOpt: true,
     span: {
       length: 32,
       start: 0

@@ -302,7 +302,7 @@ describe('a block with a breaker', () => {
 
     test('produces the escaped value, or `void`', () => {
       expect(run('block k { break k 2; => 3 }')).toBe(2n);
-      expect(run('block k { break k; => 3 }')).toBeNull();
+      expect(run('block k { break k; => ?3 }')).toBeNull();
     });
 
     test('breaks from nested forms and to an outer block', () => {

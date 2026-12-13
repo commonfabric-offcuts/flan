@@ -642,11 +642,9 @@ output form, followed by a newline. The output is canonical: it does not depend
 on how the input was written, so `fvi` with no expression works as a
 pretty-printer or a normalizer. An expression which
 [produces `void`](../flan/evaluation.md#producing-void) has no result, and
-nothing is written for it: no line, in any form. An expression marked with a
-`?` (<code>?<i>operand</i></code>) is in a position which
-[accepts `void`](../flan/evaluation.md#producing-void), so `fvi '?it[@name]'`
-writes the `name` of each value which has one and nothing for the others,
-where `fvi 'it[@name]'` fails at the first value without one.
+nothing is written for it: no line, in any form. So `fvi 'it[@name]'` writes
+the `name` of each value which has one, and nothing for the others, a
+[bracket form](../flan/expressions.md) producing `void` for a missing key.
 
 The form is selected with
 <code>--write-format=<i>format</i>&#91;:<i>variants</i>&#93;</code>:

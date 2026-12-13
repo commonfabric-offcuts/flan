@@ -916,8 +916,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
   marked with a prefix `?`: an
   [optional argument, element, or entry](./expressions.md#expressions), or a
-  [marked result or statement](./evaluation.md#producing-void) (`=> ?x`,
-  `return ?x`, `?x`), which is one operand, so that what the `?` applies to
+  [marked result or escape](./evaluation.md#producing-void) (`=> ?x`,
+  `return ?x`), which is one operand, so that what the `?` applies to
   is plain (`f(?a + 1)`, `=> ?a ?? b`). It is written `f(?(a + 1))`,
   `=> ?(a ?? b)`. Located at the operator.
 * ``Cannot use `<token>` after a `?` test without parentheses.`` -- A `.`,

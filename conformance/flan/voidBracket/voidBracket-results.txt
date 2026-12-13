@@ -8,27 +8,27 @@
 
 #
 # The positions which accept `void`: the operand of a presence test, each
-# operand of `??` but the last, and an operand marked with a prefix `?`: an
+# operand of `??` but the last, an operand marked with a prefix `?` (an
 # argument, an array element, a record entry's value, an optional
-# declaration's expression, and an expression statement.
+# declaration's expression), and a statement whose value is not used.
 #
 
 $ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(...xs) => xs; const ?v = r[@b]; [r[@b]?, r[@a]?, r[@b] ?? @none, r[@b] ?? r[@c] ?? @none, f(?r[@b], ?r[@a]), [?r[@b], ?r[@a]], { x: ?r[@b], y: ?r[@a] }, v ?? @none]'
 [false,true,@none,@none,[1],[1],{y:1},@none]
 --
 
-$ fvi --no-read --write-format=compact 'const r = { a: 1 }; ?r[@a]; ?r[@b]; ?[10, 20][5]; ?"ab"[1]'
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; r[@a]; r[@b]; [10, 20][5]; "ab"[1]'
 1
 "b"
 --
 
 #
-# The forms which pass their result through to their own position: a
-# block's `=>` result, an `if`'s and a conditional's branches, the last
-# operand of `??`, and parentheses.
+# The forms which pass their result through to their own position: an
+# `if`'s and a conditional's branches, the last operand of `??`, and
+# parentheses; and a block's result, where it is marked `=> ?`.
 #
 
-$ fvi --no-read --write-format=compact 'const r = { a: 1 }; const t = true; [(t ? r[@b] : 1) ?? @c, (if (t) { => r[@b] } else { => 1 }) ?? @i, { => r[@b] } ?? @k, (r[@b]) ?? @p, (r[@c] ?? r[@b])?, (t ? (if (t) { => r[@b] }) : 1) ?? @nested]'
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; const t = true; [(t ? r[@b] : 1) ?? @c, (if (t) { => ?r[@b] } else { => 1 }) ?? @i, { => ?r[@b] } ?? @k, (r[@b]) ?? @p, (r[@c] ?? r[@b])?, (t ? (if (t) { => ?r[@b] }) : 1) ?? @nested]'
 [@c,@i,@k,@p,false,@nested]
 --
 
@@ -40,7 +40,7 @@ $ fvi --no-read --write-format=compact 'const r = { a: 1 }; const ?v = (true ? r
 # A result marked with a prefix `?` accepts `void` too: a block's
 # `=> ?<expr>`, a function's `=> ?<expr>`, and the value of `return`,
 # `break`, and a named `break`, which escape with no value where it produces
-# `void`.
+# `void`. Unmarked, each is a position where a value is required.
 #
 
 $ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(k) => ?r[k]; fn g(k) { => ?r[k] }; fn h(k) { return ?r[k] }; [f(@a), f(@b) ?? @f, g(@b) ?? @g, h(@a), h(@b) ?? @h]'
@@ -63,9 +63,9 @@ $ fvi --no-read --write-format=compact 'const r = { a: { b: 2 } }; [{ => ?r[@a][
 # Where a value is required, the `void` is the error it is there: the
 # target of a call or of another bracket form (so `x[a][b] ?? d` fails for
 # a missing `a`), an argument or element without `?`, a test, a `const`'s
-# value, and `return` and `break` without `?`. A function's `=>` result, a
-# statement whose value is not used, and a top-level statement pass it on,
-# as for any expression which produces `void`.
+# value, a block's or a function's `=>` result, and `return` and `break`,
+# each without `?`. A statement whose value is not used, and a top-level
+# statement, pass it on, as for any expression which produces `void`.
 #
 
 $ fvi --no-read 'const r = { a: 1 }; r[@x][@c] ?? 5'
@@ -76,8 +76,11 @@ program:1:21-29: Cannot use an expression which produces `void` as the receiver 
 exit 1
 
 $ fvi --no-read 'const r = { a: 1 }; fn f() => r[@b]; f() ?? 5'
-5
 --
+stderr:
+program:1:31-35: Cannot use an expression which produces `void` as the result of a function.
+--
+exit 1
 
 $ fvi --no-read 'const r = { a: 1 }; fn f() { return r[@b] }; f() ?? 5'
 --
@@ -112,9 +115,9 @@ $ fvi --no-read '[10, 20][5]'
 # `void`.
 #
 
-$ flan --eval '?{ a: 1 }[@b]'
+$ flan --eval '{ a: 1 }[@b]'
 --
 
-$ flan --eval '?{ a: 1 }[@a]'
+$ flan --eval '{ a: 1 }[@a]'
 1
 --

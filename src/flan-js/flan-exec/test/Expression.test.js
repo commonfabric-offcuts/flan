@@ -1388,7 +1388,7 @@ describe('bracket forms and `void`', () => {
     ${'=> (block b { break b ?value[@b] }) ?? 4'}      | ${'{ a: 1 }'}  | ${4n}
     ${'=> (while (true) { break ?value[@b] }) ?? 5'}      | ${'{ a: 1 }'}  | ${5n}
     ${'=> (while (true) { break ?value[@a] })'}           | ${'{ a: 1 }'}  | ${1n}
-    ${'fn f() => value[@b]; => f() ?? 7'}                 | ${'{ a: 1 }'}  | ${7n}
+    ${'fn f() => ?value[@b]; => f() ?? 7'}                | ${'{ a: 1 }'}  | ${7n}
     ${'value[@b]; => 8'}                                  | ${'{ a: 1 }'}  | ${8n}
   `('evaluates `$text` on $value to $expected', ({ text, value, expected }) => {
     expect(/** @type {*} */ (evaluateBlock(text, value)).value).toBe(expected);
@@ -1417,7 +1417,7 @@ describe('bracket forms and `void`', () => {
     text                         | message
     ${'=> ?a ?? b'}              | ${'1:7: Cannot use `??` in an operand marked with `?` without parentheses.'}
     ${'=> ?a ? 1 : 2'}           | ${'1:7: Cannot use `?` in an operand marked with `?` without parentheses.'}
-    ${'?a + 1'}                  | ${'1:4: Cannot use `+` in an operand marked with `?` without parentheses.'}
+    ${'?a + 1'}                  | ${'1:1: Unexpected token `?`; expected an expression.'}
     ${'fn f() { return ?a + 1 }'} | ${'1:20: Cannot use `+` in an operand marked with `?` without parentheses.'}
     ${'while (c) { continue ?a }'} | ${'1:22: Cannot give a value to `continue`.'}
   `('reports $message for the block $text', ({ text, message }) => {

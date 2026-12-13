@@ -16,16 +16,28 @@ program:1:23: Unexpected token `?`; expected an expression.
 exit 2
 
 #
+# An expression statement is not marked: one whose value is not used
+# accepts `void` as it is.
+#
+
+$ fvi --no-read '1; ?{ a: 1 }[@b]'
+--
+stderr:
+program:1:4: Unexpected token `?`; expected an expression.
+--
+exit 2
+
+#
 # A marked result is one operand: a binary operator or a conditional in it
 # needs parentheses, so that what the `?` applies to is plain.
 #
 
-$ fvi --no-read 'const r = { a: 1 }; ?r[@a] ?? 1'
+$ flan --eval 'const r = { a: 1 }; => ?r[@a] ?? 1'
 --
 stderr:
-program:1:28: Cannot use `??` in an operand marked with `?` without parentheses.
+program:1:31: Cannot use `??` in an operand marked with `?` without parentheses.
 --
-exit 2
+exit 1
 
 $ flan --eval 'fn f() { return ?1 + 2 }; => f()'
 --
@@ -64,24 +76,24 @@ exit 1
 # form, or which produces `void`, is an error too.
 #
 
-$ fvi --no-read '?{ a: 1 }[1]'
+$ fvi --no-read '{ a: 1 }[1]'
 --
 stderr:
-program:1:2-12: Record key must be a `symbol` or `string`; got a value of type `int`.
+program:1:1-11: Record key must be a `symbol` or `string`; got a value of type `int`.
 --
 exit 1
 
-$ fvi --no-read '?5[0]'
+$ fvi --no-read '5[0]'
 --
 stderr:
-program:1:2-5: Cannot index a value of type `int`.
+program:1:1-4: Cannot index a value of type `int`.
 --
 exit 1
 
-$ fvi --no-read '?(void)[0]'
+$ fvi --no-read '(void)[0]'
 --
 stderr:
-program:1:2-10: Cannot use an expression which produces `void` as the receiver of a bracket form.
+program:1:1-9: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 

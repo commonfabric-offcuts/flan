@@ -38,13 +38,8 @@ $ fvi --write-format=compact --read-from=ints.fval 'const a = it + 1; let b = a;
 
 #
 # A bracket form produces `void` for a missing key, so a statement which is
-# one emits nothing for it, marked (`?<operand>`) or not.
+# one emits nothing for it.
 #
-
-$ fvi --write-format=compact --read-from=records.fval '?it[@a]'
-1
-3
---
 
 $ fvi --write-format=compact --read-from=records.fval 'it[@a]'
 1
