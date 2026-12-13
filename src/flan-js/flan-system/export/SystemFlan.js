@@ -13,6 +13,7 @@ import { SYSTEM_FLAN_PROGRAMS } from '#generated/programs';
 import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
 
 /** @typedef {import('@this/flan-ast').Program} Program */
+/** @typedef {import('@this/std-core').FabricForwarder} FabricForwarder */
 /**
  * @typedef {ReturnType<VatMaker['make']>} VatHandle
  * The host side of a vat a system program runs in.
@@ -57,6 +58,12 @@ export class SystemFlan {
 
   /** @type {Map<string, Program>} The programs parsed so far, by name. */
   static #programs = new Map();
+
+  /** @type {string} The method of a program's face which runs it. */
+  static #RUN_METHOD = 'run';
+
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
 
   /**
    * @type {?Environment} The environment modules are evaluated in, made
@@ -167,12 +174,14 @@ export class SystemFlan {
 
   /**
    * Makes a vat of a system program, as `vats.make` makes one of a program
-   * (with `VatMaker`), for the host to run directly: not yet initialized.
-   * The host then calls its `initFromHost([grant])`, which gives the
-   * program's face, and its `runFromHost([])`, which calls the face's
-   * `run()`; an error either raises reaches the host as it is (as a user's
-   * program's would), and {@link VatHandle#exitStatusElseNull} gives the
-   * status of the program's `exit`, if it called it.
+   * (with `VatMaker`): not yet initialized. The host then calls it as a
+   * Flan program which made it would: its `init([grant], null)` gives the
+   * program's face, as a forwarder in the host's vat, whose
+   * `forward('run', [], ...)` calls the face's `run()`. An error the
+   * program raises reaches the host as an `Error` of the host's vat, made
+   * again from the program's, and the vat's ending as `VatEnded`;
+   * {@link VatHandle#exitStatusElseNull} gives the status of the program's
+   * `exit`, if it called it.
    *
    * @param {string} name The program's name, one of {@link
    *   SystemFlan.PROGRAM_NAMES}.
@@ -250,7 +259,8 @@ export class SystemFlan {
    *   converts it.
    * @throws {FlanInternalError} Thrown if the program cannot be made into a
    *   vat (see {@link #makeProgram}).
-   * @throws {*} What the program's initialization or run raises, as it is.
+   * @throws {*} What the program's initialization or run raises, made again
+   *   as an `Error` of the host's vat (see {@link #makeProgram}).
    */
   static runProgram(name, grant) {
     return SystemFlan.#run(SystemFlan.makeProgram(name), grant);
@@ -469,9 +479,11 @@ export class SystemFlan {
    * @returns {*} What `run()` gives, converted.
    */
   static #run(vat, grant) {
-    vat.initFromHost([SystemFlan.toFabric(grant)], null);
+    const face = /** @type {FabricForwarder} */
+      (vat.init([SystemFlan.toFabric(grant)], null));
 
-    return SystemFlan.fromFabric(vat.runFromHost([], null));
+    return SystemFlan.fromFabric(
+      face.forward(SystemFlan.#RUN_METHOD, [], SystemFlan.#NO_KEYWORDS));
   }
 
   /**

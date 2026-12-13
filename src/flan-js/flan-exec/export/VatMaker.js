@@ -54,8 +54,8 @@ export class VatMaker {
    *   value.
    * @param {IotaFactory} iotaFactory The factory of the making vat's
    *   identities, for the errors it raises there.
-   * @param {boolean} [forHost] Whether a host is making the vat to run it
-   *   directly (see `VatHandle#runFromHost()`), in which case an error in
+   * @param {boolean} [forHost] Whether a host is making the vat, as a tool
+   *   makes one of its user's program, in which case an error in
    *   preparing the program reaches it as it is, located in the program's
    *   text, which the host has.
    * @returns {VatHandle} The vat's host side (see `FabricVat`).

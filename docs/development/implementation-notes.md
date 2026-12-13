@@ -222,10 +222,18 @@ grant, optionally, calling a function whose keyword parameters are the
 program's free names (and whose keyword rest takes the rest) with the
 grant's entries as its keyword arguments, so a name the grant lacks fails
 the initialization. Both are ordinary functions, taking the program's
-sequence numbers as anything the program makes does. `fvi` runs its program in a vat made this way, granted
-what its own vat holds (`VatHandle#initFromHost()`), checking the
-program's free names against that grant first, so a name it lacks is
-still a usage error before any input is read.
+sequence numbers as anything the program makes does. `fvi` runs its
+program in a vat made this way, granted what its own vat holds, checking
+the program's free names against that grant first, so a name it lacks is
+still a usage error before any input is read. It calls the vat as a Flan
+program which made it would: `VatHandle#init()` gives the face as a
+forwarder in `fvi`'s own vat, and each value read is run by the face's
+`run` through it (`FabricForwarder#forward()`), the value crossing in as
+values cross. An error the program raises comes back an `Error` of
+`fvi`'s vat, made again from the program's, and the vat's ending
+`VatEnded`, whose cause is an `Error` of the problem it ended with; `fvi`
+reports either by its problem and its stack's first frame, which is where
+in the program it arose, as the program's own run would have located it.
 
 The universal prelude (the imports every program has without writing them:
 `Any`, `Value`, `Object`, the data types' classes, `Error`, and
@@ -484,15 +492,16 @@ In JS:
   parses it once per process and checks that it declares `main`
   (`VatMains.declaresMain()`); `SystemFlan.makeProgram(name)` makes a vat
   of it with `VatMaker`, for a host (`forHost`), as a tool makes its user's
-  program's; and `SystemFlan.runProgram(name, grant)` calls the vat's
-  `initFromHost([grant])` and then `runFromHost([])`, which calls the
-  face's `run()`. The grant holds the program's data, as `options`, and
-  the capabilities the host gives that program, and nothing reaches the
-  program otherwise. A program which fails to parse, does not declare
-  `main`, or cannot be made into a vat is a bug,
-  `FlanInternalError.systemFlanProgram()`; an error of its initialization
-  or its run reaches the host as it is, as a user's program's does, since
-  a program may run a user's program (as `fvi`'s is to).
+  program's; and `SystemFlan.runProgram(name, grant)` calls the vat as
+  `fvi` calls its user's: `init([grant])`, which gives the face as a
+  forwarder, and then the face's `run()` through it. The grant holds the
+  program's data, as `options`, and the capabilities the host gives that
+  program, and nothing reaches the program otherwise. A program which
+  fails to parse, does not declare `main`, or cannot be made into a vat is
+  a bug, `FlanInternalError.systemFlanProgram()`; an error of its
+  initialization or its run reaches the host as an `Error` made again in
+  the host's vat (or `VatEnded`), as a user's program's does, since a
+  program may run a user's program (as `fvi`'s is to).
 
 The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness
