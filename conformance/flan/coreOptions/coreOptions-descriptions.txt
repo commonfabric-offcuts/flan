@@ -1,5 +1,5 @@
 #
-# `sys:options`' `parse()`: a description which is not as the manual's
+# `core:options`' `parse()`: a description which is not as the manual's
 # `runtime/options.md` gives it, or arguments which are not an array of
 # strings, are a wrong argument to `parse()`, an error of the program
 # rather than of its user, located at the call. `check.flan` calls
@@ -10,7 +10,7 @@
 check.flan:
 import { fval1 } from core:dataFormats
 import { messageOf } from core:errors
-import { parse } from sys:options
+import { parse } from core:options
 
 const result = try {
   => parse(fval1.parse(args[0]), [])
@@ -149,16 +149,16 @@ $ flan check.flan '{ conflicts: @a, options: {} }'
 # The arguments, located at the call when uncaught.
 #
 
-$ flan --eval 'import { parse } from sys:options; parse({ options: {} }, ["a", 1])'
+$ flan --eval 'import { parse } from core:options; parse({ options: {} }, ["a", 1])'
 --
 stderr:
-program:1:36-67: Argument 2 of `parse()` must be an array of strings: Not every element is a `string`.
+program:1:37-68: Argument 2 of `parse()` must be an array of strings: Not every element is a `string`.
 --
 exit 1
 
-$ flan --eval 'import { parse } from sys:options; parse({ options: {} }, "a")'
+$ flan --eval 'import { parse } from core:options; parse({ options: {} }, "a")'
 --
 stderr:
-program:1:36-62: Argument 2 of `parse()` must be a value of type `array`; got `string`.
+program:1:37-63: Argument 2 of `parse()` must be a value of type `array`; got `string`.
 --
 exit 1

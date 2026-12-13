@@ -12,7 +12,7 @@ rather than in either. Each file is one **module**,
   input's source), for an error in reading the input, and for where in the
   program a span is; and the hint for an unbound `it` with `--no-read`.
 * `fviOptions.flan` -- `fvi`'s command line as data: the description of its
-  options which `sys:options`' `parse()` takes, which `fvi` parses its
+  options which `core:options`' `parse()` takes, which `fvi` parses its
   arguments by.
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
@@ -20,15 +20,23 @@ rather than in either. Each file is one **module**,
   color depth, and the color mode (and whether deciding it needs the
   terminal's background color, which the caller asks for).
 
-The modules here are internal: the implementation loads them, and no
-program can import them. Those in `sys/` are public: each,
-<code>sys/<i>name</i>.flan</code>, is the import source
-<code>sys:<i>name</i></code>, which every vat's programs may import, an API
-which user code can rely on, specified by the manual (see "`sys:`" in
-[`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#sys)):
+The modules here are internal: each, <code><i>name</i>.flan</code>, is the
+import source <code>sys:<i>name</i></code>, which only system Flan (the
+programs here, which the implementation runs in vats of system Flan, and
+the implementation itself) imports; no user program can (see "`sys:`" in
+[`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#sys)).
+Those in `core/` are public: each,
+<code>core/<i>name</i>.flan</code>, gives the import source
+<code>core:<i>name</i></code> what it exports, which every vat's programs
+may import, an API which user code can rely on, specified by the manual
+(see "`core:`" in
+[`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#core)).
+A source may also have built-in members, which the implementation provides
+natively; its module's exports join them, and may not share a name with
+one:
 
-* `sys/options.flan` -- `sys:options`, the parsing of a command's arguments
-  against a description of its options
+* `core/options.flan` -- `core:options`, the parsing of a command's
+  arguments against a description of its options
   ([`docs/manual/runtime/options.md`](../../docs/manual/runtime/options.md)).
 
 Beside the modules are the system **programs**, in `programs/`, each
@@ -38,16 +46,22 @@ yet.
 
 ## The module format (interim)
 
-A module, internal or in `sys/`, is a Flan program as `flan` runs one (a
+A module, internal or in `core/`, is a Flan program as `flan` runs one (a
 block without its braces), whose result, its `=>` statement, is a record of
-functions: the module's exports, by name. For a `sys:` module, that record
-is the source's: what an `import` binds. A module names nothing from
+functions: the module's exports, by name. For a module in `core/`, that
+record is what it gives its source: what an `import` binds, with the
+source's built-in members, if it has any. A module names nothing from
 outside itself but what it imports (a program's global environment binds
-no names), and may import only from the `core:` sources (`import { tty }
-from core:`, say), never from `sys:`, and is granted nothing, so its functions are pure
-functions of their arguments, and a module needs no capabilities. Loading a
-module which names anything else, or imports from another source, is an
-error.
+no names), and may import only from the built-in members of the `core:`
+sources (`import { tty } from core:`, say; a module of a source with
+built-in members reaches them by importing its own source), never from a
+module in `core/` or from `sys:`, and is granted nothing, so its functions
+are pure functions of their arguments, and a module needs no capabilities.
+Loading a module which names anything else, or imports from another
+source, is an error. A module does not use its intrinsics' `iota()` or
+`exit`: it is prepared once for every vat, with the standard intrinsics,
+which have neither. (What it makes as it runs, its functions and classes,
+is the vat's own all the same.)
 
 This format is a stepping stone: a module's form may change (an `export`
 syntax, say), and its functions are written so that only how they are
@@ -64,9 +78,9 @@ it with a grant, which gives the program's face, and calls the face's
 `run()`. The grant is a record of what the program may use, and the
 program uses only what the grant passes: it holds the program's data, as
 `options`, and whatever capabilities the implementation grants that
-program (streams, say). A program may import from the `core:` and `sys:`
-sources, as any program a vat runs may, and names nothing else from
-outside itself: it declares `main`, so a free name is an unbound variable.
+program (streams, say). A program may import from the `core:` sources, as
+any program a vat runs may, and, as system Flan, from the `sys:` sources,
+the internal modules; and it names nothing else from outside itself: it declares `main`, so a free name is an unbound variable.
 
 ```scala
 fn main(grant) {
@@ -85,12 +99,14 @@ fn main(grant) {
 An implementation ships every module and program here with each of its
 builds, and reads none of them from the file system as it runs. The
 JavaScript implementation embeds their text when it is built, loads a
-module the first time it is used (a `sys:` module, the first time each vat
-imports it), and makes a program's vat each time it runs the program; see "System Flan" in
+module the first time a vat uses it (each vat evaluating its own, though
+the module is parsed and prepared only once per process), and makes a
+program's vat each time it runs the program; see "System Flan" in
 [`docs/development/implementation-notes.md`](../../docs/development/implementation-notes.md#system-flan).
 
 The conformance suite runs the internal modules' functions directly,
 through each implementation's `flan`: a case's working directory holds a
 copy of this directory, as `flan-system/` (see "The harness" in
 [`conformance/README.md`](../../conformance/README.md#the-harness)). The
-`sys:` modules' cases import them, as any program does.
+modules in `core/` are tested through their sources, which the cases
+import, as any program does.

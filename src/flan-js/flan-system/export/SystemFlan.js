@@ -3,14 +3,10 @@ import {
   FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
-import { FreeVariables } from '@this/flan-ast';
-import {
-  Environment, FlanRuntime, ImportSources, Vat, VatMaker
-} from '@this/flan-exec';
+import { ImportSources, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
 
 import { SYSTEM_FLAN_PROGRAMS } from '#generated/programs';
-import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
 
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/std-core').FabricForwarder} FabricForwarder */
@@ -22,26 +18,27 @@ import { SYSTEM_FLAN_SOURCES } from '#generated/sources';
 /**
  * The system Flan modules: Flan source which is part of the implementation,
  * the same for every implementation (`src/flan-system/`, whose `README.md`
- * gives the module format), which the build embeds in this package. A
- * module is loaded the first time it is asked for, once per process: its
- * text parsed, checked to name nothing but what it imports (from the
- * `core:` sources only, the default when preparing outside a vat, and
- * granted nothing), and evaluated in the system modules' own vat, which has no
- * capabilities, giving the record
- * of its functions. {@link SystemFlan.call} calls one of them from
- * JavaScript, with plain JS values in and out.
+ * gives the module format). The internal modules are the `sys:` sources,
+ * which only a vat of system Flan has (`ImportSources.SYSTEM`; see
+ * `@this/flan-exec`, which embeds them): the implementation reads them
+ * through a vat of its own, of system Flan, made the first time, which has
+ * no capabilities, and in which a module is evaluated the first time it is
+ * asked for (and parsed and prepared once per process, as for any vat),
+ * giving the record of its functions. {@link SystemFlan.call} calls one of
+ * them from JavaScript, with plain JS values in and out.
  *
  * A module is the implementation's own code, so its failing to load, or one
  * of its functions failing, is a bug: a `FlanInternalError`. What a
- * module makes (its functions, say) is of the system modules' vat, and is
- * not handed to a program's.
+ * module makes (its functions, say) is of that vat, and is not handed to a
+ * program's.
  *
  * Beside the modules are the system **programs** (`src/flan-system/
  * programs/`), which the build embeds too: each an ordinary program which
  * declares `main(grant)`, run in a vat of its own as a program's
  * `vats.make` would make one (see {@link SystemFlan.makeProgram} and
  * {@link SystemFlan.runProgram}), with what the host grants it, its data
- * (`options`) included, and nothing else.
+ * (`options`) included, and nothing else; a vat of system Flan, so that its
+ * program may import the `sys:` sources.
  *
  * This is the interim loading of system Flan; `import` (the backlog's
  * BL-102) is to bind the same modules' exports for programs.
@@ -53,9 +50,6 @@ export class SystemFlan {
   // Static members
   //
 
-  /** @type {Map<string, FabricRecord>} The modules loaded so far, by name. */
-  static #modules = new Map();
-
   /** @type {Map<string, Program>} The programs parsed so far, by name. */
   static #programs = new Map();
 
@@ -66,24 +60,18 @@ export class SystemFlan {
   static #NO_KEYWORDS = new Map();
 
   /**
-   * @type {?Environment} The environment modules are evaluated in, made
-   * when the first one is loaded: an empty one, in the system modules'
-   * vat.
+   * @type {?Vat} The vat of system Flan the implementation reads the
+   * `sys:` and `core:` sources through (see {@link #module} and {@link
+   * #coreSource}), made the first time one is asked for.
    */
-  static #environment = null;
+  static #vat = null;
 
   /**
-   * @type {?Vat} The vat the implementation reads the `sys:` modules
-   * through (see {@link #sysModule}), made the first time one is asked for.
-   */
-  static #sysVat = null;
-
-  /**
-   * @type {ReadonlyArray<string>} The names of the system modules, in
-   * order.
+   * @type {ReadonlyArray<string>} The names of the system modules (the
+   * internal ones, the `sys:` sources), in order.
    */
   static get NAMES() {
-    return Object.freeze(Object.keys(SYSTEM_FLAN_SOURCES).sort());
+    return ImportSources.SYS_NAMES;
   }
 
   /**
@@ -205,8 +193,9 @@ export class SystemFlan {
   }
 
   /**
-   * Gets a system module: the record of its functions, loading it if it
-   * has not been loaded yet.
+   * Gets a system module, the `sys:` source of its name as the
+   * implementation's own vat of system Flan has it: the record of its
+   * functions, evaluated in that vat if this is the first time.
    *
    * @param {string} name The module's name, one of {@link SystemFlan.NAMES}.
    * @returns {FabricRecord} The module's record.
@@ -214,11 +203,13 @@ export class SystemFlan {
    * @throws {FlanInternalError} Thrown if the module fails to load.
    */
   static module(name) {
-    let result = SystemFlan.#modules.get(name);
+    const result = SystemFlan.NAMES.includes(name)
+      ? SystemFlan.#vatOf().importSources.recordElseNull(
+        `${ImportSources.SYS_SCHEME}:${name}`)
+      : null;
 
-    if (result === undefined) {
-      result = SystemFlan.#load(name);
-      SystemFlan.#modules.set(name, result);
+    if (result === null) {
+      throw FlanArgError.mustBeOneOf('name', SystemFlan.NAMES);
     }
 
     return result;
@@ -273,27 +264,28 @@ export class SystemFlan {
   }
 
   /**
-   * Gets a `sys:` module's record, the record of its exports, as a program
-   * importing <code>sys:<i>name</i></code> gets it: for the implementation's
-   * own use of a public module (`fvi`'s use of `sys:options`, say). The
-   * modules are read through one vat of the implementation's own, made the
+   * Gets a `core:` source's record, as a program importing
+   * <code>core:<i>name</i></code> in a vat gets it, the members its system
+   * Flan module exports included: for the implementation's own use of a
+   * source written in Flan (`fvi`'s use of `core:options`, say). The
+   * sources are read through one vat of the implementation's own, made the
    * first time, with no capabilities; what a module's functions make is of
    * that vat. Unlike {@link #call}, nothing here converts values or wraps
    * errors: a caller calls the functions as Fabric functions, and handles
    * what they throw.
    *
-   * @param {string} name The module's name, as in <code>sys:<i>name</i></code>.
-   * @returns {FabricRecord} The module's record.
-   * @throws {FlanArgError} Thrown if there is no such module.
+   * @param {string} name The source's path, as in
+   *   <code>core:<i>name</i></code>.
+   * @returns {FabricRecord} The source's record.
+   * @throws {FlanArgError} Thrown if there is no such source.
    */
-  static sysModule(name) {
-    SystemFlan.#sysVat ??= new Vat(ImportSources.CORE);
-
-    const record =
-      SystemFlan.#sysVat.importSources.recordElseNull(`sys:${name}`);
+  static coreSource(name) {
+    const record = (name === '')
+      ? null
+      : SystemFlan.#vatOf().importSources.recordElseNull(`core:${name}`);
 
     if (record === null) {
-      throw FlanArgError.mustBe('name', 'the name of a `sys:` module');
+      throw FlanArgError.mustBe('name', 'the name of a `core:` source');
     }
 
     return record;
@@ -361,20 +353,6 @@ export class SystemFlan {
   }
 
   /**
-   * Loads a module from the given text, as a system module is loaded, and
-   * without keeping it: for a unit test of the loading, which cannot change
-   * the embedded modules.
-   *
-   * @param {string} name The module's name, for messages.
-   * @param {string} text The module's text.
-   * @returns {FabricRecord} The module's record.
-   * @throws {FlanInternalError} Thrown if the module fails to load.
-   */
-  static _testing_loadText(name, text) {
-    return SystemFlan.#loadText(name, text);
-  }
-
-  /**
    * Runs a program from the given text, as a system program is run (see
    * {@link #runProgram}), and without keeping it: for a unit test, which
    * cannot change the embedded programs.
@@ -390,73 +368,6 @@ export class SystemFlan {
   }
 
   /**
-   * Loads a system module.
-   *
-   * @param {string} name The module's name.
-   * @returns {FabricRecord} The module's record.
-   * @throws {FlanArgError} Thrown if there is no such module.
-   * @throws {FlanInternalError} Thrown if the module fails to load.
-   */
-  static #load(name) {
-    if (!Object.hasOwn(SYSTEM_FLAN_SOURCES, name)) {
-      throw FlanArgError.mustBeOneOf('name', SystemFlan.NAMES);
-    }
-
-    return SystemFlan.#loadText(name, SYSTEM_FLAN_SOURCES[name]);
-  }
-
-  /**
-   * Loads a module from its text: parses it, checks that it names nothing
-   * but what it imports, prepares it (with the `core:`
-   * import sources alone, so that an import from any other is an error),
-   * evaluates it, and checks that its result is a record of functions.
-   *
-   * @param {string} name The module's name.
-   * @param {string} text The module's text.
-   * @returns {FabricRecord} The module's record.
-   * @throws {FlanInternalError} Thrown if the module fails to load.
-   */
-  static #loadText(name, text) {
-    let program;
-
-    try {
-      program = FlanParser.parseProgram(text, `flan-system/${name}.flan`);
-    } catch (e) {
-      throw FlanInternalError.systemFlan(
-        name, SystemFlan.#messageOf(e), e);
-    }
-
-    const others = FreeVariables.of(program);
-
-    if (others.length !== 0) {
-      throw FlanInternalError.systemFlan(name,
-        `It names \`${others[0]}\`; a module may name nothing from outside`
-        + ' itself but what it imports.');
-    }
-
-    let result;
-
-    try {
-      // A module's import resolution is the `core:` sources alone: it has
-      // no capabilities.
-      result = FlanRuntime.prepareProgram(
-        program, { sources: ImportSources.CORE })
-        .evaluate(SystemFlan.#environmentOf());
-    } catch (e) {
-      throw FlanInternalError.systemFlan(
-        name, SystemFlan.#messageOf(e), e);
-    }
-
-    if (!((result instanceof FabricRecord)
-        && [...result.values()].every((v) => (v instanceof FabricFunction)))) {
-      throw FlanInternalError.systemFlan(name,
-        'Its result is not a record of functions.');
-    }
-
-    return result;
-  }
-
-  /**
    * Makes a vat of a system program (see {@link #makeProgram}).
    *
    * @param {string} name The program's name, for messages.
@@ -468,7 +379,7 @@ export class SystemFlan {
    */
   static #makeVat(name, program, iotaFactory) {
     try {
-      return VatMaker.STANDARD.make(program, iotaFactory, true);
+      return VatMaker.SYSTEM.make(program, iotaFactory, true);
     } catch (e) {
       throw FlanInternalError.systemFlanProgram(
         name, SystemFlan.#messageOf(e), e);
@@ -520,18 +431,15 @@ export class SystemFlan {
   }
 
   /**
-   * Gets the environment modules are evaluated in, making it if this is
-   * the first time.
+   * Gets the vat of system Flan the implementation reads sources through,
+   * making it if this is the first time.
    *
-   * @returns {Environment} The environment.
+   * @returns {Vat} The vat.
    */
-  static #environmentOf() {
-    if (SystemFlan.#environment === null) {
-      SystemFlan.#environment =
-        Environment.fromBindings([], new IotaFactory());
-    }
+  static #vatOf() {
+    SystemFlan.#vat ??= new Vat(ImportSources.SYSTEM);
 
-    return SystemFlan.#environment;
+    return SystemFlan.#vat;
   }
 
   /**

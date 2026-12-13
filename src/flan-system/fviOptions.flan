@@ -1,6 +1,6 @@
 ---
 `fvi`'s command line, as data: the description of its options which
-`sys:options`' `parse()` takes (see the manual's `runtime/options.md`;
+`core:options`' `parse()` takes (see the manual's `runtime/options.md`;
 `fvi`'s options are in `fvi/README.md`). A system Flan module (see this
 directory's `README.md`): its result is the record of its functions.
 
@@ -11,7 +11,7 @@ record, a path `fvi` can open), and what depends on more than one value,
 ---
 
 ---
-The description of `fvi`'s options, by key: each as `sys:options` takes
+The description of `fvi`'s options, by key: each as `core:options` takes
 it, with `takes` naming what the option takes, as its "needs" message
 words it. The formats, `--incremental-writes`, and `--no-read` may be
 given again, the last one counting; `--read-from` and `--read-value` may be
@@ -61,7 +61,7 @@ const DESCRIPTION = {
 }
 
 ---
-The description of `fvi`'s options, for `sys:options`' `parse()`.
+The description of `fvi`'s options, for `core:options`' `parse()`.
 ---
 fn description() => DESCRIPTION
 

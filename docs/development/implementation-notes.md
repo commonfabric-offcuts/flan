@@ -423,7 +423,7 @@ implementation: **system Flan**, in `src/flan-system/`, beside
 `flan-js` and `flan-rust` rather than in either. Each file is a
 module, <code><i>name</i>.flan</code>: a Flan program as `flan` runs one, whose
 result is the record of its functions, and which names nothing from outside
-itself but what it imports, from the `core:` sources only (and is granted
+itself but what it imports, from the built-in `core:` members only (and is granted
 nothing, so has no capabilities). Its functions are pure functions of their
 arguments. The directory's `README.md` states the format. Beside the
 modules are the system programs (below). The first module is `ttyPolicy`, the tools' decisions about an output from the tty
@@ -436,9 +436,9 @@ needed, and only then does the host ask (once); `colorModeOf()` then takes
 the answer, if any, as the fact `background`. Making the palette from the
 depth and the mode is still JS. `fviOptions` is `fvi`'s command line as
 data, the description of its options, which `fvi`'s `CommandLine` parses
-its arguments by, with `sys:options`' `parse()` (through
-`SystemFlan.sysModule()`, which reads a `sys:` module through a vat of the
-implementation's own); a problem `parse()` throws, `CommandOption*`, is a
+its arguments by, with `core:options`' `parse()` (through
+`SystemFlan.coreSource()`, which reads a `core:` source through a vat of
+the implementation's own); a problem `parse()` throws, `CommandOption*`, is a
 usage error, and what an option's value must be is still checked in JS
 after it. `fviErrors` is `fvi`'s error messages: the line for an error of
 the program's run, which reaches `fvi` as an `Error`; the line for one of
@@ -448,48 +448,63 @@ the `--no-read` hint for an unbound `it`. `FviRunner` and
 `RunEnvironment` call it. What is neither an `Error` nor a catalogued
 problem (an internal error) is still given by its message, in JS.
 
-Those modules are internal. The modules in `src/flan-system/sys/` are
-public: each is the import source <code>sys:<i>name</i></code> (the manual's
-"`sys:`" in `runtime/imports.md`), its record what an `import` binds. The
-first is `sys:options`, the parsing of a command's arguments against a
+Those modules are internal: each is the import source
+<code>sys:<i>name</i></code>, which only a vat of system Flan has (the
+manual's "`sys:`" in `runtime/imports.md`), so that system programs may
+import them and no user program can. The modules in `src/flan-system/core/`
+are public: each gives the import source <code>core:<i>name</i></code> its
+exports (the manual's "Sources written in Flan" in `runtime/imports.md`),
+joining the source's built-in members, if it has any. The first is
+`core:options`, the parsing of a command's arguments against a
 description of its options, for programs and for `fvi`'s own command line
 (later, `flan`'s). The format is interim: its form may change (an
 `export` syntax, say), and only how a module is loaded is meant to.
 
 In JS:
 
-* **Embedding.** `scripts/dev-build` writes the text of every module into the
-  built `@this/flan-system` package, as `generated/sources.js`
-  (`src/tester/build/generate-flan-system.js`), which the package imports as
-  `#generated/sources`. So every build (Node, the standalone binary, the
-  browser bundle) carries the modules, and none reads a file for one. The
-  generated file is never in the source tree: `scripts/dev-typecheck` writes
-  it into its copy of the source the same way, and `check-deps.js` takes a
-  `#generated/` import as the build's.
-* **Loading.** `SystemFlan.module(name)` loads a module the first time it is
-  asked for, once per process: it parses the text as a program, as `flan`
-  runs one (`FlanParser.parseProgram()`), checks that its free variables
-  are just `intrinsics` (`FreeVariables.of()`, which counts what it imports
-  as bound), and evaluates it (`FlanRuntime.prepareProgram()`) in an
-  environment of
-  the intrinsics alone, with an `IotaFactory` of its own: the system modules'
-  vat, which has no capabilities. Its result must be a record of functions.
-  What a module makes stays in that vat: the tools call its functions and
-  convert what they give back, and nothing of it reaches a program's vat.
-* **`sys:` modules.** `scripts/dev-build` writes the text of the modules
-  in `sys/` into the built `@this/flan-exec` instead, as
-  `generated/sys-sources.js` (the same generator), since the vats which
-  serve them are there. `SysModules` (private to `@this/flan-exec`) parses,
-  checks, and prepares a module once per process, as `SystemFlan` does, with
-  the path `sys:<name>` in its spans; and evaluates it once per vat, in the
-  vat's global environment, so that its functions are the vat's own. A
-  `Vat` adds its `SysModules` to its import resolution
+* **Embedding.** `scripts/dev-build` writes the text of the modules into
+  the built `@this/flan-exec` package, which serves them: the internal ones
+  as `generated/sys-sources.js`, and those in `core/` as
+  `generated/core-sources.js` (`src/tester/build/generate-flan-system.js`),
+  which the package imports as `#generated/sys-sources` and
+  `#generated/core-sources`. So every build (Node, the standalone binary,
+  the browser bundle) carries the modules, and none reads a file for one.
+  The generated files are never in the source tree: `scripts/dev-typecheck`
+  writes them into its copy of the source the same way, and `check-deps.js`
+  takes a `#generated/` import as the build's.
+* **Loading.** `FlanModules` (private to `@this/flan-exec`) parses, checks,
+  and prepares a module once per process: it parses the text as a program,
+  as `flan` runs one (`FlanParser.parseProgram()`), with the path
+  `<scheme>:<name>` in its spans; checks that it names nothing from outside
+  itself (`FreeVariables.of()`, which counts what it imports as bound); and
+  prepares it (`FlanRuntime.prepareProgram()`) against the built-in `core:`
+  sources alone and the standard intrinsics (`ImportSources.CORE`). It
+  evaluates it once per vat, in the vat's global environment, so that its
+  functions are the vat's own; its result must be a record of functions.
+  What it prepares holds nothing of any vat's: its imports' values are
+  built-in members, the same in every vat; its `Intrinsics` nodes are the
+  standard set, which behave as a vat's copy but for `iota()` and `exit`,
+  which a module does not use; and what it makes as it runs (functions,
+  classes) takes its `iota` from the environment it runs in. A `Vat` adds
+  a `FlanModules` of `core:` to its import resolution
+  (`ImportSources.withCoreModules()`), which serves
+  <code>core:<i>name</i></code> from it, the module's record joined to the
+  built-in one (a module may not export a built-in name), and the naked
+  `core:` with each such source; and, if the resolution it is handed is of
+  system Flan (`ImportSources.SYSTEM`), one of `sys:`
   (`ImportSources.withSysModules()`), which serves
-  <code>sys:<i>name</i></code> from it; a resolution outside a vat has no
-  `sys:` sources, and a module may not import from them. A module's errors
-  meant for its caller (`sys:options`' usage problems) leave out its own
-  frames from the error's stack, so that, as a built-in function's, they
-  are located at the call.
+  <code>sys:<i>name</i></code>. Flan is evaluated only in vats, so a
+  resolution a host makes, which it hands a vat, has the built-in members
+  alone, and a module may import only those. A module's errors meant for
+  its caller (`core:options`' usage problems) leave out its own frames from
+  the error's stack, so that, as a built-in function's, they are located at
+  the call.
+* **The implementation's use.** `SystemFlan.module(name)` gives an internal
+  module's record, and `SystemFlan.coreSource(name)` a `core:` source's,
+  read through one vat of system Flan of `SystemFlan`'s own, made the
+  first time, which has no capabilities. What a module makes stays in that
+  vat: the tools call its functions and convert what they give back, and
+  nothing of it reaches a program's vat.
 * **Calling.** `SystemFlan.call(module, function, args, keywords)` converts
   plain JS values to Fabric values and back: a boolean, an integer, a
   string, a registered JS symbol (`Symbol.for('auto')` for `@auto`), and a
@@ -504,8 +519,9 @@ In JS:
   `main(grant)`, as `vats.make` takes one. `SystemFlan.program(name)`
   parses it once per process and checks that it declares `main`
   (`VatMains.declaresMain()`); `SystemFlan.makeProgram(name)` makes a vat
-  of it with `VatMaker`, for a host (`forHost`), as a tool makes its user's
-  program's; and `SystemFlan.runProgram(name, grant)` calls the vat as
+  of it with `VatMaker.SYSTEM`, which makes vats of system Flan (so the
+  program may import the `sys:` sources), for a host (`forHost`), as a
+  tool makes its user's program's; and `SystemFlan.runProgram(name, grant)` calls the vat as
   `fvi` calls its user's: `init([grant])`, which gives the face as a
   forwarder, and then the face's `run()` through it. The grant holds the
   program's data, as `options`, and the capabilities the host gives that
@@ -520,9 +536,9 @@ The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness
 puts a copy of `src/flan-system/` in each case's working directory, and a
 case wraps a module's text in a function and calls it, so the same cases
-judge every implementation's evaluation of the same source. A `sys:`
-module's cases (`conformance/flan/sysOptions/`) import it, as a program
-does.
+judge every implementation's evaluation of the same source. A `core:`
+module's cases (`conformance/flan/coreOptions/`) import its source, as a
+program does.
 
 ## Hashing
 

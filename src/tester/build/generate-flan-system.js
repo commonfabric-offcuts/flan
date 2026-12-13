@@ -9,15 +9,17 @@
  * The module exports `<export-name>` (by default `SYSTEM_FLAN_SOURCES`), a
  * frozen object from each module's name (its file name less `.flan`) to
  * its text, in name order; a directory which does not exist holds none.
- * `scripts/dev-build` writes the modules of `src/flan-system/` into the
- * built `@this/flan-system` package (as `generated/sources.js`, which the
- * package imports as `#generated/sources`), and the programs of
- * `src/flan-system/programs/` beside them (as `generated/programs.js`,
- * exporting `SYSTEM_FLAN_PROGRAMS`), and those of `src/flan-system/sys/`,
- * which the `sys:` sources serve, into the built `@this/flan-exec` package
- * (as `generated/sys-sources.js`, exporting `SYS_FLAN_SOURCES`);
- * `scripts/dev-typecheck` writes both into its copy of the source. Neither
- * is ever in the source tree. See "System Flan" in
+ * `scripts/dev-build` writes the programs of `src/flan-system/programs/`
+ * into the built `@this/flan-system` package (as `generated/programs.js`,
+ * exporting `SYSTEM_FLAN_PROGRAMS`, which the package imports as
+ * `#generated/programs`); and the modules of `src/flan-system/`, the
+ * internal ones, which the `sys:` sources serve, and of
+ * `src/flan-system/core/`, which the `core:` sources written in Flan
+ * serve, into the built `@this/flan-exec` package (as
+ * `generated/sys-sources.js` and `generated/core-sources.js`, exporting
+ * `SYS_FLAN_SOURCES` and `CORE_FLAN_SOURCES`). `scripts/dev-typecheck`
+ * writes them all into its copy of the source. None is ever in the source
+ * tree. See "System Flan" in
  * `docs/development/implementation-notes.md`.
  *
  * Exits 0 on success, 1 if the directory (one which exists) cannot be read

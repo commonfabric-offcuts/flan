@@ -1188,7 +1188,7 @@ needs :: String }`.
 * `` `<option>` needs <needs>. ``
 
 A command-line option which takes a value, given none, or given an empty one
-which it does not take (see [`sys:options`](../runtime/options.md#problems)).
+which it does not take (see [`core:options`](../runtime/options.md#problems)).
 _option_ is the option as the argument spells it; _needs_ is what it takes, as
 its description words it (`a path`).
 
@@ -1202,7 +1202,7 @@ value :: String, choices :: [...String] }`.
 * `` `<option>` takes `<choice1>`, `<choice2>`, or `<choice3>`. ``
 
 A command-line option given a value which is not one of its _choices_ (see
-[`sys:options`](../runtime/options.md#problems)). _value_ is the value given.
+[`core:options`](../runtime/options.md#problems)). _value_ is the value given.
 
 #### CommandOptionRepeated
 
@@ -1211,7 +1211,7 @@ Problem: `core.problem.CommandOptionRepeated@1 { option :: String }`.
 * ``Cannot repeat `<option>`.``
 
 A command-line option given more than once, which its description does not allow
-(see [`sys:options`](../runtime/options.md#problems)).
+(see [`core:options`](../runtime/options.md#problems)).
 
 #### CommandOptionTakesNoValue
 
@@ -1224,7 +1224,7 @@ choices? :: [...String] }`.
 
 A command-line option which takes no value, given one; or one whose value is
 optional, given a value which is not one of its _choices_ (see
-[`sys:options`](../runtime/options.md#problems)).
+[`core:options`](../runtime/options.md#problems)).
 
 #### CommandOptionUnknown
 
@@ -1233,7 +1233,7 @@ Problem: `core.problem.CommandOptionUnknown@1 { arg :: String }`.
 * `Unknown option: <arg>`
 
 A command-line option word which names no option (see
-[`sys:options`](../runtime/options.md#problems)). _arg_ is the word, value and
+[`core:options`](../runtime/options.md#problems)). _arg_ is the word, value and
 all (`--bogus=1`), or, in a cluster of short options, the one unknown (`-x`).
 
 #### CommandOptionsConflict
@@ -1244,7 +1244,7 @@ option2 :: String }`.
 * ``Cannot combine `<option1>` with `<option2>`.``
 
 Two command-line options given together which the description says conflict (see
-[`sys:options`](../runtime/options.md#problems)), each named by its long name
+[`core:options`](../runtime/options.md#problems)), each named by its long name
 (`--write-to`), or its short name if it has no long one.
 
 #### ComparedTooDeep
@@ -1479,7 +1479,7 @@ Problem: `core.problem.ImportNoSource@1 { source :: String, span? :: Record }`.
 
 An [import](./imports.md#imports) from a source which the context the program is
 prepared in does not offer (see [import sources](../runtime/imports.md)): one no
-context has, or one this one leaves out, such as `sys:` in a system Flan module.
+context has, or one this one leaves out, such as `sys:` in a user program.
 _span_, present where [`vats.make()`](../runtime/vats.md#methods) raises it, is
 the import's span in the program the vat is made of.
 

@@ -164,7 +164,9 @@ order, each depending only on those before it:
   one from a host's facilities, which `fvi` and `flan` both use. A `Vat` is
   handed only that, with the host's grant: it makes its own grant by adding
   what mints identities from its sequence (`fileSystem` around the file
-  opener, and `vats`), and its own intrinsics, and has the vat's `IotaFactory` and its global environment,
+  opener, and `vats`), its own intrinsics, and its own of the sources
+  written in Flan (the `core:` ones, and, in a vat of system Flan, made of
+  `ImportSources.SYSTEM`, the `sys:` ones), and has the vat's `IotaFactory` and its global environment,
   which binds no names. A program evaluates in environments made from
   `vat.globalEnvironment`. `new Vat(StandardImports.of({ stdout, stderr }))`
   gives the vat's streams their print sinks, where what a program prints
@@ -174,13 +176,13 @@ order, each depending only on those before it:
   `@this/flan-parse`.
 * `flan-system/` (`@this/flan-system`): system Flan, the Flan source which is
   part of the implementation (`src/flan-system/`, beside this tree, the same
-  for every implementation). `SystemFlan` loads a module the first time it
-  is asked for, in a vat of its own with no capabilities, and calls its
-  functions with plain JS values in and out; and runs a system program, in a
-  vat of its own, with the grant the host gives it. The modules' and
-  programs' text is not in the package's source: `scripts/dev-build` embeds
-  it in the built package (`generated/sources.js` and
-  `generated/programs.js`).
+  for every implementation). `SystemFlan` reads an internal module, a
+  `sys:` source, through a vat of system Flan of its own with no
+  capabilities, and calls its functions with plain JS values in and out;
+  and runs a system program, in a vat of system Flan of its own, with the
+  grant the host gives it. The programs' text is not in the package's
+  source: `scripts/dev-build` embeds it in the built package
+  (`generated/programs.js`), and the modules' in `@this/flan-exec`.
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and

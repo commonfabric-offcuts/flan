@@ -36,8 +36,8 @@ The top level groups the areas by what their cases are mostly about:
   streams and their
   printing (`flan/streams/`), terminal palettes, `core.tty`
   (`flan/coreTty/`), the system Flan modules' functions
-  (`flan/systemFlan/`), `sys:options`' parsing of a command's arguments
-  (`flan/sysOptions/`), expressions which produce `void`
+  (`flan/systemFlan/`), `core:options`' parsing of a command's arguments
+  (`flan/coreOptions/`), expressions which produce `void`
   (`flan/producesVoid/`), the `void` wrangler (`flan/voidWrangler/`), top-level
   programs and their line breaks (`flan/topLevel/`), doc comments
   (`flan/docComments/`), `const` declarations

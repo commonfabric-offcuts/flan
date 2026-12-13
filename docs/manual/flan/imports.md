@@ -68,9 +68,9 @@ a line is a whole import, and the next line a statement of its own.
 Which sources there are, and what each binds, is up to the context which
 prepares the program (see [import sources](../runtime/imports.md)): `fvi`
 and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
-`core:errors`, `core:implementation`, `core:tty`, `core:intrinsics`, and
-`core:` itself, which hold only values
-that are the same everywhere; and the `sys:` modules. A program's
+`core:errors`, `core:implementation`, `core:options`, `core:tty`,
+`core:intrinsics`, and `core:` itself, which convey no authority. A
+program's
 capabilities (`stdout`, `stdin`, `fileSystem`, and the like) are no
 source: it takes them, as its vat [grants](../runtime/imports.md#the-grant)
 them, through the names it uses free. An import of a source the
