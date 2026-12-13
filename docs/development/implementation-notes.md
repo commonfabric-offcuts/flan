@@ -440,7 +440,13 @@ its arguments by, with `core:options`' `parse()` (through
 `SystemFlan.coreSource()`, which reads a `core:` source through a vat of
 the implementation's own); a problem `parse()` throws, `CommandOption*`, is a
 usage error, and what an option's value must be is still checked in JS
-after it.
+after it. `fviErrors` is `fvi`'s error messages: the line for an error of
+the program's run, which reaches `fvi` as an `Error`; the line for one of
+reading the input, by its problem, which `FlanRuntime.problemOf()` gives
+for an error of `fvi`'s own reading; where a span is in the program; and
+the `--no-read` hint for an unbound `it`. `FviRunner` and
+`RunEnvironment` call it. What is neither an `Error` nor a catalogued
+problem (an internal error) is still given by its message, in JS.
 
 Those modules are internal. The modules in `src/flan-system/core/` are
 public: each gives the import source <code>core:<i>name</i></code> its

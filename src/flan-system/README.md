@@ -7,6 +7,10 @@ and any other), and so kept here, beside `flan-js` and `flan-rust`,
 rather than in either. Each file is one **module**,
 <code><i>name</i>.flan</code>.
 
+* `fviErrors.flan` -- `fvi`'s error messages: the one line it writes for
+  an error the program raised as it ran (located in the program, after the
+  input's source), for an error in reading the input, and for where in the
+  program a span is; and the hint for an unbound `it` with `--no-read`.
 * `fviOptions.flan` -- `fvi`'s command line as data: the description of its
   options which `core:options`' `parse()` takes, which `fvi` parses its
   arguments by.

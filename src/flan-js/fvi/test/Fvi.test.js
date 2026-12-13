@@ -1608,8 +1608,9 @@ describe('--load-from', () => {
 describe('text longer than a string can be', () => {
   // We lower the limit, as no test can make strings of the real length; to
   // no less than the longest argument, which `core:options` makes strings of
-  // as it parses the command line.
-  const LIMIT         = 40;
+  // as it parses the command line, nor the longest message, which system
+  // Flan (`fviErrors`) makes as a string.
+  const LIMIT         = 200;
   const withMaxLength = (fn) => StringUtil._testing_withMaxLength(LIMIT, fn);
   const TEXT_TOO_LONG = `Text too long: more than ${LIMIT} UTF-16 code units.`;
 
@@ -1907,13 +1908,13 @@ describe('--incremental-writes', () => {
   });
 
   test('with `on`, writes a value whose text is longer than a string can be, without making that text', () => {
-    // As low as the longest argument (see "text longer than a string can
-    // be").
-    const limit = 40;
+    // As low as the longest argument or message (see "text longer than a
+    // string can be").
+    const limit = 200;
 
     StringUtil._testing_withMaxLength(limit, () => {
       const args  = ['--write-format=compact', '--read-from=in'];
-      const item  = 'a'.repeat(20);
+      const item  = 'a'.repeat(90);
       const files = { in: `["${item}", "${item}", "${item}"]` };
       const on   = runLogged(['--incremental-writes=on', ...args], files);
 
