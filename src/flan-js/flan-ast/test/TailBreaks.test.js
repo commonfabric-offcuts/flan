@@ -51,7 +51,7 @@ describe('TailBreaks.of()', () => {
     expect(TailBreaks.of(bodyOf('fn f(x) { if (x) { return 1 } }'))
       ?.calls.size).toBe(1);
     expect(TailBreaks.of(bodyOf(
-      'fn f(x) { if (x) { return 1 } else { const y = 2 } }'))
+      'fn f(x) { if (x) { return 1 } else { unused const y = 2 } }'))
       ?.calls.size).toBe(1);
   });
 
@@ -77,7 +77,7 @@ describe('TailBreaks.of()', () => {
     expect(TailBreaks.of(
       bodyOf('fn f() { try { 1 } finally { return 2 } }'))).toBeNull();
     expect(TailBreaks.of(
-      bodyOf('fn f(x) { if (x) { return 1 }; const y = 2 }'))).toBeNull();
+      bodyOf('fn f(x) { if (x) { return 1 }; unused const y = 2 }'))).toBeNull();
   });
 
   test('leaves a nested function\'s `return` to it', () => {

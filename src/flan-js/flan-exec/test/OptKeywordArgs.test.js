@@ -38,17 +38,47 @@ const messageOf = (text) => {
 };
 
 /**
- * Prelude for the checks: `v()` produces `void`, `t(x)` logs `x` (or `@v`
- * for `void`) and produces it, and `g` gives its keyword arguments back as a
- * record.
+ * Gets the mark for a definition of a name: `unused` if some text which
+ * follows it does not refer to the name, else nothing.
+ *
+ * @param {string} name The name.
+ * @param {string} text The text.
+ * @returns {string} The mark, as a prefix for the definition.
  */
-const PRELUDE = 'let log = []; '
-  + 'fn v() { }; '
-  + 'fn t(?x) { log = [...log, x ?? @v]; => ?x }; '
-  + 'fn g(...xs, ...: kw) => kw; ';
+const markFor = (name, text) =>
+  (new RegExp(`\\b${name}\\b`).test(text) ? '' : 'unused ');
 
-/** Prelude for the error checks, short so the expected locations are plain. */
-const ERROR_PRELUDE = 'fn v() { }; fn g(...xs, ...: kw) => kw; ';
+/**
+ * Gets the prelude for the checks, for the text which follows it: `v()`
+ * produces `void`, `t(x)` logs `x` (or `@v` for `void`) and produces it, and
+ * `g` gives its keyword arguments back as a record. Those the text does not
+ * use are marked `unused`.
+ *
+ * @param {string} text The text.
+ * @returns {string} The prelude.
+ */
+const preludeFor = (text) => 'let log = []; '
+  + `${markFor('v', text)}fn v() { }; `
+  + `${markFor('t', text)}fn t(?x) { log = [...log, x ?? @v]; => ?x }; `
+  + `${markFor('g', text)}fn g(unused ...xs, ...: kw) => kw; `;
+
+/**
+ * Runs a block's text after the prelude for it.
+ *
+ * @param {string} text The text.
+ * @returns {*} The result value, or `null`.
+ */
+const runAfterPrelude = (text) => run(`${preludeFor(text)} ${text}`);
+
+/**
+ * Gets the prelude for the error checks, short so the expected locations are
+ * plain, for the text which follows it.
+ *
+ * @param {string} text The text.
+ * @returns {string} The prelude.
+ */
+const errorPreludeFor = (text) => `${markFor('v', text)}fn v() { }; `
+  + `${markFor('g', text)}fn g(...: kw) => kw; `;
 
 describe('calls with optional keyword arguments', () => {
   test.each`
@@ -62,7 +92,8 @@ describe('calls with optional keyword arguments', () => {
     ${'g(1, ?v(), k: ?2)'}               | ${'{ k: 2 }'}
     ${'g(k: ?1, ...: { q: 9 })'}         | ${'{ k: 1, q: 9 }'}
   `('$call gives $expected', ({ call, expected }) => {
-    const got = run(`${PRELUDE} const x = 10; const ?y = v(); => ${call}`);
+    const got = runAfterPrelude(`${markFor('x', call)}const x = 10; `
+      + `${markFor('y', call)}const ?y = v(); => ${call}`);
 
     expect(got.equals(run(`=> ${expected}`))).toBe(true);
   });
@@ -72,13 +103,13 @@ describe('calls with optional keyword arguments', () => {
     ${'g(z: t(1), a: ?t(2), m: t(3), b: ?t(?v()))'}    | ${'[1, 2, 3, @v]'}
     ${'g(t(0), k: ?t(1), j: t(2))'}                    | ${'[0, 1, 2]'}
   `('evaluates each value once, in order: $call', ({ call, expected }) => {
-    const got = run(`${PRELUDE} ${call}; => log`);
+    const got = runAfterPrelude(`${call}; => log`);
 
     expect(got.equals(run(`=> ${expected}`))).toBe(true);
   });
 
   test('works for method calls', () => {
-    const got = run(`${PRELUDE} const o = [1, 2, 1]; `
+    const got = runAfterPrelude('const o = [1, 2, 1]; '
       + '=> [o.locate(1, from: ?1), o.locate(1, from: ?v())]');
 
     expect(got.equals(run('=> [2, 0]'))).toBe(true);
@@ -86,18 +117,19 @@ describe('calls with optional keyword arguments', () => {
 
   // The expected messages and locations are those of the general path (the
   // keyword arguments as a record), checked against a build without the list
-  // (where `flan --eval` reports `48-50` and so on, with the source text at
+  // (where `flan --eval` reports `41-43` and so on, with the source text at
   // hand). An unknown keyword is named in the order of a record's keys.
   test.each`
     text                                     | message
-    ${'g(k: v(), j: ?1)'}                    | ${'@47+3: Cannot use an expression which produces `void` as a method argument.'}
-    ${'g(j: ?1, k: v())'}                    | ${'@54+3: Cannot use an expression which produces `void` as a method argument.'}
+    ${'g(k: v(), j: ?1)'}                    | ${'@40+3: Cannot use an expression which produces `void` as a method argument.'}
+    ${'g(j: ?1, k: v())'}                    | ${'@47+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'g(k: ?{}[@a].type)'}                  | ${'@48+11: Cannot use an expression which produces `void` as the receiver of a getter call.'}
     ${'g(k: ?(1 + "a"))'}                    | ${'@49+7: Cannot add values of different types: `int`, `string`.'}
-    ${'fn h(x) => x; h(1, zz: ?2, aa: 3)'}   | ${'@56+19: Function `h` takes no keyword argument `aa`.'}
-    ${'[1].locate(1, from: ?"x")'}           | ${'@42+25: Keyword argument `from` must be a value of type `int`; got `string`.'}
+    ${'fn h(x) => x; h(1, zz: ?2, aa: 3)'}   | ${'@63+19: Function `h` takes no keyword argument `aa`.'}
+    ${'[1].locate(1, from: ?"x")'}           | ${'@49+25: Keyword argument `from` must be a value of type `int`; got `string`.'}
   `('reports errors as before: $text', ({ text, message }) => {
-    expect(messageOf(`${ERROR_PRELUDE}${text}`)).toBe(`program${message}`);
+    expect(messageOf(`${errorPreludeFor(text)}${text}`))
+      .toBe(`program${message}`);
   });
 
   describe('as translated', () => {
@@ -119,7 +151,7 @@ describe('calls with optional keyword arguments', () => {
       };
 
       try {
-        run(text);
+        runAfterPrelude(text);
       } finally {
         proto.mapOf = original;
       }
@@ -135,7 +167,8 @@ describe('calls with optional keyword arguments', () => {
       ${'g(1, ?2, k: 3)'}
       ${'g(:?x)'}
     `('evaluates $call as a list, making no record of its keywords', ({ call }) => {
-      expect(usedList(`${PRELUDE} const x = 1; => ${call}`)).toBe(true);
+      expect(usedList(`${markFor('x', call)}const x = 1; => ${call}`))
+        .toBe(true);
     });
 
     test.each`
@@ -144,7 +177,8 @@ describe('calls with optional keyword arguments', () => {
       ${'g(k: ?1, ...: r)'}
       ${'g(...: r, k: ?1)'}
     `('leaves $call to the general path', ({ call }) => {
-      expect(usedList(`${PRELUDE} const r = { q: 1 }; => ${call}`)).toBe(false);
+      expect(usedList(`${markFor('r', call)}const r = { q: 1 }; => ${call}`))
+        .toBe(false);
     });
   });
 });

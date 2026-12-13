@@ -272,11 +272,11 @@ describe('VatMaker', () => {
   });
 
   test.each([
-    ['fn main() => 1\nfn f() => zork', 'UnboundVariable', 25, 4],
-    ['import { foo } from core:base\nfn main() => 1', 'ImportNoName', 0, 29],
+    ['fn main() => f()\nfn f() => zork', 'UnboundVariable', 27, 4],
+    ['import { foo } from core:base\nfn main() => foo', 'ImportNoName', 0, 29],
     ['import ns from core:base\nfn main() => ns.zip', 'ImportNoNamespaceName',
       38, 6],
-    ['import { x } from nope:x\nfn main() => 1', 'ImportNoSource', 0, 24]
+    ['import { x } from nope:x\nfn main() => x', 'ImportNoSource', 0, 24]
   ])('locates a made program\'s error by its span fact: %j',
     (text, name, start, length) => {
       const error = errorOf(() => VatMaker.STANDARD.make(
@@ -403,7 +403,7 @@ describe('ending a vat', () => {
     }));
     const vats   = /** @type {FabricVats} */ (parent.capabilityElseNull('vats'));
     const made   = vats._model_make(FlanParser.parseProgram(
-      'const out = fileSystem.openWrite("x")\n=> 1'));
+      'unused const out = fileSystem.openWrite("x")\n=> 1'));
 
     made._model_init(new FabricRecord([
       ['fileSystem', parent.capabilityElseNull('fileSystem')]

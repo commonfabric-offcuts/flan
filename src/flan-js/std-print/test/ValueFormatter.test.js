@@ -1,7 +1,7 @@
 import {
   AnsiRenderer, FabricDataFormats, FlanParser, FlanRuntime, FlanRuntimeError,
-  Fval1Parser, ImportSources, PrintFormat, PrintStyle, PrintTextStyle, SpanKind,
-  StandardImports, TextPrintSink, ValueFormatter, ValuePrinter, Vat
+  Fval1Parser, Import, ImportSources, PrintFormat, PrintStyle, PrintTextStyle,
+  SpanKind, StandardImports, TextPrintSink, ValueFormatter, ValuePrinter, Vat
 } from '@this/flan';
 
 /** @typedef {import('@this/flan').Environment} Environment */
@@ -86,7 +86,16 @@ const rendererFor = (format) => {
 };
 
 /**
- * Runs a program in a vat whose `stdout` collects text.
+ * The prelude of the programs {@link printed} runs: `debug`, from
+ * `core:dataFormats`, imported by a program which refers to it.
+ */
+const PRELUDE = Object.freeze([
+  Import.of('core:dataFormats', [{ key: 'debug', name: 'debug' }])
+]);
+
+/**
+ * Runs a program, after {@link PRELUDE}, in a vat whose `stdout` collects
+ * text.
  *
  * @param {string} text The program.
  * @returns {string} What it printed.
@@ -95,8 +104,7 @@ const printed = (text) => {
   const out     = [];
   const vat     = new Vat(
     StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
-  const program = FlanParser.parseEvalProgram(
-    `import { debug } from core:dataFormats\n${text}`);
+  const program = FlanParser.parseEvalProgram(text, null, PRELUDE);
 
   vat.prepareProgram(program).evaluateElseNull(vat.environmentFor(program));
 

@@ -1074,7 +1074,7 @@ describe('FabricIntrinsics', () => {
         .toThrow('Template keyword `array` needs an `array` with no holes;'
           + ' index 1 is a hole.');
       expect(() => evaluate(vat,
-        '`${[1], array: { map: fn (i, x) => ?void, sep: "," }}`')).toThrow(
+        '`${[1], array: { map: fn (unused i, unused x) => ?void, sep: "," }}`')).toThrow(
         'Template keyword `array`\'s `map` must give a value; got `void` for'
           + ' index 0.');
       expect(() => evaluate(vat, '`${[1], array: 1}`')).toThrow(

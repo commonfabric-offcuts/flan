@@ -301,7 +301,7 @@ describe('evaluation', () => {
   test('an error past a limit passes through', () => {
     expect(() => run('fn deep(n) { let a = []; let i = 0; while (i < n) '
       + '{ a = [a]; i += 1 }; return a }\n'
-      + '=> try { => deep(600) :==: deep(600) } catch (e) { => 0 }'))
+      + '=> try { => deep(600) :==: deep(600) } catch (unused e) { => 0 }'))
       .toThrow(/nesting too deep/);
   });
 
@@ -320,10 +320,10 @@ describe('evaluation', () => {
 
       expect(() => run(`${json}let s = ""\nlet i = 0\n`
         + 'while (i < 600) { s = `${s}[`; i += 1 }\n'
-        + '=> try { => json.parse(s) } catch (e) { => 0 }'))
+        + '=> try { => json.parse(s) } catch (unused e) { => 0 }'))
         .toThrow(/Nesting too deep/);
-      expect(run(`${json}=> try { => json.parse("[") } catch (e) { => 0 }`)
-        .value).toBe(0n);
+      expect(run(`${json}=> try { => json.parse("[") } `
+        + 'catch (unused e) { => 0 }').value).toBe(0n);
     });
 
   test('no `catch` or `finally` runs as an error past a limit passes', () => {
@@ -350,11 +350,11 @@ describe('evaluation', () => {
       + 'deep(600) } finally { stdout.printStr("fin"); return 1 } }\n'
       + '=> f()')).toThrow(/nesting too deep/);
     expect(() => runOut(`${deep}=> try { => deep(600) :==: deep(600) } `
-      + 'catch (e) { stdout.printStr("caught") } '
+      + 'catch (unused e) { stdout.printStr("caught") } '
       + 'finally { stdout.printStr("fin") }')).toThrow(/nesting too deep/);
     expect(() => runOut(`${deep}fn g() { return try { => deep(600) :==: `
       + 'deep(600) } finally { stdout.printStr("inner") } }\n'
-      + '=> try { => [1].map(fn (i, v) { => g() }) } '
+      + '=> try { => [1].map(fn (unused i, unused v) { => g() }) } '
       + 'finally { stdout.printStr("outer") }')).toThrow(/nesting too deep/);
     expect(printed).toEqual([]);
 
@@ -365,9 +365,10 @@ describe('evaluation', () => {
   });
 
   test('breakers pass through, and `finally` runs on each way out', () => {
-    expect(run('block k { => try { break k 7 } catch (e) { => 0 } }')
+    expect(run('block k { => try { break k 7 } catch (unused e) { => 0 } }')
       .value).toBe(7n);
-    expect(run('fn f() { try { return 1 } catch (e) { return 2 } }\n=> f()')
+    expect(run(
+      'fn f() { try { return 1 } catch (unused e) { return 2 } }\n=> f()')
       .value).toBe(1n);
     expect(run('let n = 0\ntry { n = 1 } finally { n += 10 }\n=> n').value)
       .toBe(11n);
@@ -419,7 +420,7 @@ describe('evaluation', () => {
   test('a vat with only `core:` still has errors', () => {
     const vat = new Vat(ImportSources.CORE);
     const program = FlanParser.parseEvalProgram(
-      'try { throw #a@1(1) } catch (e) { => 1 }', 'program');
+      'try { throw #a@1(1) } catch (unused e) { => 1 }', 'program');
 
     const result = /** @type {*} */ (FlanRuntime.prepareProgram(program)
       .evaluateElseNull(vat.globalEnvironment));

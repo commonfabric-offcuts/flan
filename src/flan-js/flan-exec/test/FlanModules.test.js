@@ -129,7 +129,7 @@ describe('the `sys:` sources', () => {
       expect(ImportSources.SYSTEM.recordElseNull(source)).toBeNull();
     }
 
-    expect(() => runIn(vat, 'import { decide } from sys:ttyPolicy\n=> 1'))
+    expect(() => runIn(vat, 'import { decide } from sys:ttyPolicy\n=> decide'))
       .toThrow('Cannot import from `sys:ttyPolicy`: no such source.');
   });
 
@@ -233,7 +233,7 @@ describe('FlanModules', () => {
   `('loads a `$scheme:` module, whose members are its exports', ({ scheme }) => {
     const module = FlanModules._testing_loadText(scheme, 'ok',
       'import { modeOf } from core:tty\n'
-      + 'export fn twice(x) => x * 2\nfn hidden() => 1\n'
+      + 'export fn twice(x) => x * 2\nunused fn hidden() => 1\n'
       + 'export const LIMIT = twice(modeOf("#000000") == @dark ? 2 : 3)\n'
       + 'export class Point {}\n',
       freshEnvironment());
@@ -245,7 +245,7 @@ describe('FlanModules', () => {
 
   test('loads a module which exports nothing as the empty record', () => {
     const module = FlanModules._testing_loadText('sys', 'none',
-      'const a = 1\n', freshEnvironment());
+      'unused const a = 1\n', freshEnvironment());
 
     expect(module.size).toBe(0);
   });
@@ -292,14 +292,14 @@ describe('FlanModules', () => {
     what                            | text
     ${'text which does not parse'}  | ${'fn (\n'}
     ${'a name from outside'}        | ${'export fn f() => stdout\n'}
-    ${'a global even unused'}       | ${'const c = core\n'}
+    ${'a global even unused'}       | ${'unused const c = core\n'}
     ${'a result'}                   | ${'export const a = 1\n=> { :a }\n'}
     ${'an exported `let`'}          | ${'export let a = 1\n'}
-    ${'a failure as it runs'}       | ${'const a = 1 / 0\n'}
-    ${'an import from `cap:`'}      | ${'import { stdout } from cap:\n'}
-    ${'an import of nothing there'} | ${'import { nope } from core:base\n'}
-    ${'an import from `sys:`'}      | ${'import { decide } from sys:ttyPolicy\n'}
-    ${'an import of a Flan source'} | ${'import { parse } from core:options\n'}
+    ${'a failure as it runs'}       | ${'unused const a = 1 / 0\n'}
+    ${'an import from `cap:`'}      | ${'import { stdout } from cap:\nexport fn f() => stdout\n'}
+    ${'an import of nothing there'} | ${'import { nope } from core:base\nexport fn f() => nope\n'}
+    ${'an import from `sys:`'}      | ${'import { decide } from sys:ttyPolicy\nexport fn f() => decide\n'}
+    ${'an import of a Flan source'} | ${'import { parse } from core:options\nexport fn f() => parse\n'}
   `('reports $what as a bug, naming the module', ({ text }) => {
     for (const scheme of ['core', 'sys']) {
       const load = () => FlanModules._testing_loadText(scheme, 'bad', text,

@@ -236,7 +236,7 @@ describe('a top-level program', () => {
   test('emits each expression\'s result, and nothing for a declaration', () => {
     expect(run('1; 2')).toStrictEqual([1n, 2n]);
     expect(run('const a = 1; a; const b = 2; b; a')).toStrictEqual([1n, 2n, 1n]);
-    expect(run('const a = 1')).toStrictEqual([]);
+    expect(run('unused const a = 1')).toStrictEqual([]);
     expect(run('let a = 1; a = 2; a')).toStrictEqual([2n]);
     expect(run('fn f() => 3; f()')).toStrictEqual([3n]);
   });
@@ -251,8 +251,9 @@ describe('a top-level program', () => {
   test('binds a name for the statements after its declaration only', () => {
     expect(run('x; const x = 1; x')).toStrictEqual([7n, 1n]);
     expect(run('const x = [x, x].length; x')).toStrictEqual([2n]);
-    expect(() => run('y; const y = 1')).toThrow('Unbound variable: `y`.');
-    expect(() => run('const y = y')).toThrow(
+    expect(() => run('y; unused const y = 1'))
+      .toThrow('Unbound variable: `y`.');
+    expect(() => run('unused const y = y')).toThrow(
       '`y`: Unbound variable: `y`.');
   });
 
@@ -320,11 +321,12 @@ describe('a top-level program', () => {
   });
 
   test('requires a declaration\'s expression to produce a value', () => {
-    expect(() => run('const a = intrinsics.iota().name')).toThrow(
+    expect(() => run('unused const a = intrinsics.iota().name')).toThrow(
       '`intrinsics.iota().name`: Cannot use an expression which '
         + 'produces `void` as the value of a `const`.');
-    expect(() => run('const a = intrinsics.iota().name')).toThrow(FlanRuntimeError);
-    expect(() => run('1; const a = [1][@x]; 2')).toThrow(
+    expect(() => run('unused const a = intrinsics.iota().name'))
+      .toThrow(FlanRuntimeError);
+    expect(() => run('1; unused const a = [1][@x]; 2')).toThrow(
       '`[1][@x]`: Index must be an `int`; got a value of type `symbol`.');
   });
 
@@ -347,7 +349,7 @@ describe('a top-level program', () => {
     expect(free('b; a; b')).toStrictEqual(['b', 'a']);
     expect(free('const a = 1; a; b')).toStrictEqual(['b']);
     expect(free('a; const a = 1; a')).toStrictEqual(['a']);
-    expect(free('const a = a')).toStrictEqual(['a']);
+    expect(free('unused const a = a')).toStrictEqual(['a']);
     expect(free('const a = b; const b = a; [a, b, c]'))
       .toStrictEqual(['b', 'c']);
     expect(free('const a = 1; #ident("a"); #ident("b c"); #ident("b c")'))

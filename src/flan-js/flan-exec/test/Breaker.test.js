@@ -333,7 +333,8 @@ describe('a block with a breaker', () => {
 
     test('the breaker takes the next `iota`', () => {
       expect(run('block k { => (breaker k).iota.sequence }')).toBe(0n);
-      expect(run('block k { const b = breaker k; => intrinsics.iota().sequence }'))
+      expect(run(
+        'block k { unused const b = breaker k; => intrinsics.iota().sequence }'))
         .toBe(1n);
     });
 
@@ -345,7 +346,8 @@ describe('a block with a breaker', () => {
 
     test('a block with no breaker takes no `iota`', () => {
       expect(run('{ => intrinsics.iota().sequence }')).toBe(0n);
-      expect(run('{ const a = { => 1 }; => intrinsics.iota().sequence }')).toBe(0n);
+      expect(run('{ unused const a = { => 1 }; => intrinsics.iota().sequence }'))
+        .toBe(0n);
     });
 
     test('needs an environment of a vat', () => {

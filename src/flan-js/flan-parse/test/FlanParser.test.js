@@ -212,7 +212,7 @@ describe('FlanParser', () => {
 
       expect(module).toBeInstanceOf(Program);
       expect(module.exports).toStrictEqual(['f', 'X', 'C']);
-      expect(FlanParser.parseModule('const a = 1', 'm').exports)
+      expect(FlanParser.parseModule('unused const a = 1', 'm').exports)
         .toStrictEqual([]);
     });
 

@@ -226,10 +226,12 @@ describe('the comparison operators', () => {
 
   test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op :==:") = 5\n'
-      + '(fn (intrinsics) => 1 :==: 2)(6); (fn (intrinsics) => 1 :!=: 2)(6)'))
+      'unused const #ident("op :==:") = 5\n'
+      + '(fn (unused intrinsics) => 1 :==: 2)(6); '
+      + '(fn (unused intrinsics) => 1 :!=: 2)(6)'))
       .toStrictEqual([false, true]);
-    expect(runProgram('1 :==: 1\n(fn () { const intrinsics = stdout; => 2 })()'))
+    expect(runProgram(
+      '1 :==: 1\n(fn () { unused const intrinsics = stdout; => 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :==: 2; it :!=: 3')))
       .toStrictEqual(['it']);
@@ -365,10 +367,12 @@ describe('the ordering operators', () => {
 
   test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op :<:") = 5\n'
-      + '(fn (intrinsics) => 1 :<: 2)(6); (fn (intrinsics) => 1 :>: 2)(6)'))
+      'unused const #ident("op :<:") = 5\n'
+      + '(fn (unused intrinsics) => 1 :<: 2)(6); '
+      + '(fn (unused intrinsics) => 1 :>: 2)(6)'))
       .toStrictEqual([true, false]);
-    expect(runProgram('1 :<: 2\n(fn () { const intrinsics = stdout; => 2 })()'))
+    expect(runProgram(
+      '1 :<: 2\n(fn () { unused const intrinsics = stdout; => 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
       .toStrictEqual(['it']);
@@ -508,10 +512,12 @@ describe('the intra-type equality operators', () => {
 
   test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op ==") = 5\n'
-      + '(fn (intrinsics) => 1 == 2)(6); (fn (intrinsics) => 1 != 2)(6)'))
+      'unused const #ident("op ==") = 5\n'
+      + '(fn (unused intrinsics) => 1 == 2)(6); '
+      + '(fn (unused intrinsics) => 1 != 2)(6)'))
       .toStrictEqual([false, true]);
-    expect(runProgram('1 == 1\n(fn () { const intrinsics = stdout; => 2 })()'))
+    expect(runProgram(
+      '1 == 1\n(fn () { unused const intrinsics = stdout; => 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 == 2; it != 3')))
       .toStrictEqual(['it']);
@@ -674,10 +680,12 @@ describe('the intra-type ordering operators', () => {
 
   test('call the intrinsics object\'s methods whatever a program binds', () => {
     expect(runProgram(
-      'const #ident("op <") = 5\n'
-      + '(fn (intrinsics) => 1 < 2)(6); (fn (intrinsics) => 1 > 2)(6)'))
+      'unused const #ident("op <") = 5\n'
+      + '(fn (unused intrinsics) => 1 < 2)(6); '
+      + '(fn (unused intrinsics) => 1 > 2)(6)'))
       .toStrictEqual([true, false]);
-    expect(runProgram('1 < 2\n(fn () { const intrinsics = stdout; => 2 })()'))
+    expect(runProgram(
+      '1 < 2\n(fn () { unused const intrinsics = stdout; => 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
       .toStrictEqual(['it']);

@@ -55,8 +55,8 @@ const POINT = `
   class Point {
     const x
     const y
-    const ?label
-    const size = 2
+    unused const ?label
+    unused const size = 2
 
     constructor(x, y, ?label) {}
 
@@ -179,7 +179,9 @@ const p = new Point(1, 2)
         const n
         class Twice { public of(v) => v * 2 }
         let doubled = 0
-        constructor(n) { doubled = new Twice().of(n) + h(); const me = this }
+        constructor(n) {
+          doubled = new Twice().of(n) + h(); unused const me = this
+        }
         fn h() => n
         public get() => doubled
       }
@@ -274,7 +276,8 @@ describe('getters and operators\' methods, named by strings', () => {
 
 describe('class statements, parsed', () => {
   test('parse to a `Class` among the block\'s `funcs`', () => {
-    const block = /** @type {*} */ (FlanParser.parseBlock(POINT));
+    const block =
+      /** @type {*} */ (FlanParser.parseBlock(`${POINT}\n=> Point`));
     const node  = block.funcs[0];
 
     expect(node).toBeInstanceOf(Class);
@@ -307,7 +310,7 @@ describe('class statements, parsed', () => {
   });
 
   test('round-trip through their value', () => {
-    const block = FlanParser.parseBlock(POINT);
+    const block = FlanParser.parseBlock(`${POINT}\n=> Point`);
 
     expect(FlanAst.fromValue(block)).toStrictEqual(block);
   });
@@ -343,7 +346,7 @@ describe('class statements, parsed', () => {
 describe('initializers, in text', () => {
   test('use the instance variables whose initializers come before them', () => {
     expect(runJs(
-      'class P { const b = 4; const a = b * 2; constructor(c) {}; '
+      'class P { const b = 4; const a = b * 2; constructor(unused c) {}; '
       + 'public both() => [a, b] }; => new P(0).both()'))
       .toStrictEqual([8n, 4n]);
   });
@@ -369,7 +372,7 @@ describe('static members', () => {
       static public make() => new Counter(start)
       static public "get origin"() => twice
       static public me() => this
-      static fn double(k) => k * 2
+      unused static fn double(k) => k * 2
 
       public get() => n
     }
@@ -486,7 +489,7 @@ describe('static members', () => {
   test('a hidden class name is an ordinary value, not the class', () => {
     expect(() => run(`
       class P {
-        static const k = 1
+        unused static const k = 1
         public m(P) => P.k
       }
       => new P().m(new P())`)).toThrow('Cannot get `.k` of `P`');
@@ -494,8 +497,8 @@ describe('static members', () => {
 
   test('static state read through `class.` before the class is ready '
     + 'ends the run', () => {
-    expect(() => run('class A { static const a = new A().f(); '
-      + 'static const b = 1; public f() => class.b }')).toThrow(
+    expect(() => run('class A { unused static const a = new A().f(); '
+      + 'static const b = 1; public f() => class.b }; => A')).toThrow(
       'Cannot use class `A` before its initialization is complete.');
   });
 
@@ -503,10 +506,11 @@ describe('static members', () => {
     () => {
       const text = `
         class A {
-          static const a = A.f()
+          unused static const a = A.f()
           static public f() => b
           static const b = 1
         }
+        => A
       `;
 
       expect(() => run(text)).toThrow(FlanRuntimeError);
@@ -527,7 +531,7 @@ describe('static members', () => {
       } catch {
         => 0
       }
-      class D { static const k = 1 }
+      class D { unused static const k = 1 }
       => [r, saved.objectReady, D.objectReady]`)).toStrictEqual(
       [0n, false, true]);
   });
@@ -582,7 +586,7 @@ describe('static members', () => {
   test('a static method called from a static block before the class is '
     + 'ready ends the run', () => {
     expect(() => run('class A { static const k; static { k = A.f() }; '
-      + 'static public f() => k }')).toThrow(
+      + 'static public f() => k }; => A')).toThrow(
       'Cannot use class `A` before its initialization is complete.');
   });
 
@@ -599,7 +603,8 @@ describe('static members', () => {
   });
 
   test('parse to a `Class` with its static members', () => {
-    const block = /** @type {*} */ (FlanParser.parseBlock(COUNTER));
+    const block =
+      /** @type {*} */ (FlanParser.parseBlock(`${COUNTER}\n=> Counter`));
     const node  = block.funcs[0];
 
     expect(node.staticVars.map((/** @type {*} */ v) => v.name))
@@ -710,8 +715,10 @@ describe('subclasses, evaluated', () => {
   });
 
   test('an object of a subclass has each class\'s part', () => {
-    const obj = run(`class A { const x; constructor(x) {} }
-class B extends A { const x; const y = 3; constructor(a, x) { super(a) } }
+    const obj = run(`class A { unused const x; constructor(x) {} }
+class B extends A {
+  unused const x; unused const y = 3; constructor(a, x) { super(a) }
+}
 => new B(1, 2)`);
 
     expect(obj).toBeInstanceOf(FabricUserObject);
@@ -726,10 +733,10 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
   });
 
   test.each([
-    ['class B extends 5 {}', 'NotAClass'],
-    ['final class A {}; class B extends A {}', 'NotExtendable'],
-    ['class A {}; class B extends A.class {}', 'NotExtendable'],
-    ['class A extends B {}; class B {}', 'DefinitionNotEvaluated']
+    ['unused class B extends 5 {}', 'NotAClass'],
+    ['final class A {}; unused class B extends A {}', 'NotExtendable'],
+    ['class A {}; unused class B extends A.class {}', 'NotExtendable'],
+    ['unused class A extends B {}; class B {}', 'DefinitionNotEvaluated']
   ])('reject at run time `%s`', (text, problem) => {
     expect(() => run(text)).toThrow(FlanRuntimeError);
 
@@ -751,7 +758,7 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
   test('a constructor with no `super(...)` calls `super()` after the '
       + 'initializers', () => {
     expect(() => run(`class A { const n; constructor(n) {}; public g() => n }
-class B extends A { const x = 1; constructor(y) {}; public g2() => x }
+class B extends A { const x = 1; constructor(unused y) {}; public g2() => x }
 => new B(5)`)).toThrow('takes 1 argument; got 0');
     expect(runJs(`class A { }
 class B extends A { const x; constructor(x) {}; public g() => x }
@@ -768,10 +775,11 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
 
   test.each([
     // `Int`, `Value`, and `Any`, reached with no prelude.
-    ['class V extends (1).class.superclass {}', 'it is sealed'],
-    ['class V extends (1).class.superclass.superclass {}', 'it is sealed'],
-    ['class V extends (1).class {}', 'it is final'],
-    ['final class A {}; class B extends A {}', 'it is final']
+    ['unused class V extends (1).class.superclass {}', 'it is sealed'],
+    ['unused class V extends (1).class.superclass.superclass {}',
+      'it is sealed'],
+    ['unused class V extends (1).class {}', 'it is final'],
+    ['final class A {}; unused class B extends A {}', 'it is final']
   ])('`%s` is refused: %s', (text, words) => {
     expect(() => run(text)).toThrow(words);
   });
@@ -802,7 +810,7 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
   test('the AST has the superclass, and `super(...)` is a `SuperConstruct`',
     () => {
       const node = FlanParser.parseBlock(
-        'class A {}; class B extends A { constructor() { super() } }');
+        'class A {}; class B extends A { constructor() { super() } }; => B');
       const b    = /** @type {Class} */ (node.funcs[1]);
       const ctor = /** @type {*} */ (b.instanceConstructor);
       const call = ctor.expr.statements[0];
@@ -853,15 +861,15 @@ describe('a class\'s parts, one of each class over it', () => {
       let log = []
       class A { static { log = [...log, this.name] } }
       class B extends A { static { log = [...log, [@own, this.name]] } }
-      class C extends B {}
+      unused class C extends B {}
       => log
     `)).toStrictEqual(['A', 'B', ['own', 'B'], 'C', ['own', 'C']]);
   });
 
   test('a class has its parts\' state, the topmost first', () => {
     const b = run(`
-      class A { static const k = this.name }
-      class B extends A { static const k = 2 }
+      class A { unused static const k = this.name }
+      class B extends A { unused static const k = 2 }
       => B
     `);
 
@@ -872,7 +880,7 @@ describe('a class\'s parts, one of each class over it', () => {
     expect(plain(`
       let log = []
       class A {
-        static const k = 1
+        unused static const k = 1
         static class I { static { log = [...log, @I] } }
         static { log = [...log, @block] }
         static public i() => I
@@ -923,7 +931,7 @@ describe('class expressions', () => {
       'const Q = (class N { public me() => N }); '
       + 'const n = new Q(); => [n.me() == Q, Q.name == @N]'))
       .toStrictEqual([true, true]);
-    expect(() => run('const Q = (class N {}); => N'))
+    expect(() => run('unused const Q = (class N {}); => N'))
       .toThrow(FlanRuntimeError);
   });
 
@@ -949,7 +957,7 @@ describe('class expressions', () => {
   });
 
   test('are a `Class` node in expression position', () => {
-    const node = /** @type {*} */ (FlanParser.parseBlock('const c = class {}'))
+    const node = /** @type {*} */ (FlanParser.parseBlock('unused const c = class {}'))
       .vars[0].expr;
 
     expect(node.kind).toBe('class');
@@ -1087,7 +1095,8 @@ describe('mutable (`let`) instance and static variables', () => {
 
   test('are marked `mutable` in the AST', () => {
     const node = /** @type {*} */ (FlanParser.parseBlock(
-      'class C { let a = 1; const b = 2; static let k = 3 }')).funcs[0];
+      'class C { let a = 1; const b = 2; static let k = 3; '
+      + 'public m() => [a, b]; static public s() => k }; => C')).funcs[0];
 
     expect(node.instanceVars.map((v) => v.mutable ?? false))
       .toStrictEqual([true, false]);
@@ -1107,20 +1116,21 @@ describe('`final` methods', () => {
   test('are noted in the AST, by side', () => {
     const node = /** @type {*} */ (FlanParser.parseBlock(
       'class C { final public m() => 1; public n() => 2; '
-      + 'static final public "get s"() => 3 }')).funcs[0];
+      + 'static final public "get s"() => 3 }; => C')).funcs[0];
 
     expect(node.finalMethods).toStrictEqual(['m']);
     expect(node.staticFinalMethods).toStrictEqual(['get s']);
   });
 
   test.each([
-    ['class A { final public m() => 1 }; class B extends A { public m() => 2 }',
-      /Cannot override final method `m` of class `A` in class `B`/],
+    ['class A { final public m() => 1 }; '
+      + 'unused class B extends A { public m() => 2 }',
+    /Cannot override final method `m` of class `A` in class `B`/],
     ['class A { final public m() => 1 }; class B extends A {}; '
-      + 'class C extends B { public m() => 2 }',
+      + 'unused class C extends B { public m() => 2 }',
     /Cannot override final method `m` of class `A` in class `C`/],
     ['class A { static final public s() => 1 }; '
-      + 'class B extends A { static public s() => 2 }',
+      + 'unused class B extends A { static public s() => 2 }',
     /Cannot override final static method `s` of class `A` in class `B`/]
   ])('reject overriding, as the class is made: `%s`', (text, message) => {
     expect(() => run(text)).toThrow(FlanRuntimeError);
@@ -1200,14 +1210,16 @@ describe('member classes', () => {
       => new O().f()`))
       .toStrictEqual([1n, 2n]);
     expect(() => run(
-      'class O { final class I {}; class J extends I {}; public f() => 1 }; '
+      'class O { final class I {}; unused class J extends I {}; '
+      + 'public f() => 1 }; '
       + 'new O()'))
       .toThrow(/Cannot extend class `I`: it is final/);
   });
 
   test('are slots the constructor assigns, in the AST', () => {
     const node = /** @type {*} */ (FlanParser.parseBlock(
-      'class C { const a = 1; class I {}; fn h() => 1; static class S {} }'))
+      'class C { const a = 1; class I {}; fn h() => 1; static class S {}; '
+      + 'public m() => [a, I, h()]; static public s() => S }; => C'))
       .funcs[0];
     const ctor = node.instanceConstructor;
 
@@ -1229,15 +1241,15 @@ describe('member classes', () => {
       fn note(x) { log = log.append(x); return x }
       fn sup(tag) { note(tag); return Object }
       class O {
-        const a = note(1)
-        class I extends sup(2) {
-          static const s = note(3)
+        unused const a = note(1)
+        unused class I extends sup(2) {
+          unused static const s = note(3)
           static { note(4) }
         }
-        const b = note(5)
+        unused const b = note(5)
         constructor() { note(6) }
       }
-      const o = new O()
+      new O()
       => log`))
       .toStrictEqual([1n, 2n, 3n, 4n, 5n, 6n]);
   });
