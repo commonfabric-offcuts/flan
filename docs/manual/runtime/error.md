@@ -9,8 +9,8 @@ An error, in a program, is an object of the class `Error`, which
 * `problem`: a [pickle](../data-model/pickle.md), what went wrong. It is the
   error's data, and the part a program usually inspects: the system's
   problems are tagged <code>core.problem.<i>Name</i>@1</code>, their payloads
-  records of the facts (`core.problem.IndexOutOfRange@1 { index: 5, length: 1
-  }`); a program's own may be tagged however it likes.
+  records of the facts (`core.problem.IndexNotInt@1 { type: @symbol }`); a
+  program's own may be tagged however it likes.
 * `stack`: an `array` of frames, the calls which were being evaluated where
   the error was made, from the innermost out, each a record `{ span, name? }`:
   the [span](../flan/ast/spans.md) of what was being evaluated in the frame
@@ -22,11 +22,10 @@ An error, in a program, is an object of the class `Error`, which
   [`void`](../flan/evaluation.md#producing-void).
 
 ```console
-$ flan --eval 'try { => [1][5] } catch (e) { => [e.problem, e.stack.length, e.cause ?? @none] }'
+$ flan --eval 'try { => [1][@x] } catch (e) { => [e.problem, e.stack.length, e.cause ?? @none] }'
 [
-  #core.problem.IndexOutOfRange@1 {
-    index: 5,
-    length: 1
+  #core.problem.IndexNotInt@1 {
+    type: @symbol
   },
   1,
   @none
@@ -58,9 +57,8 @@ vat it is made in, when it is made.
   <i>s</i>)</code> would, so its stack is captured at the `throw` unless given
   one. An `Error` made with `new` and thrown later keeps the stack of its `new`.
 * By the system, for its own errors which a program can catch: the
-  errors of values and calls (an index out of range,
-  `core.problem.IndexOutOfRange@1 { index, length }`, a missing key, a
-  wrong argument, and so on), and those of arithmetic, comparison,
+  errors of values and calls (an index of the wrong type,
+  `core.problem.IndexNotInt@1 { type }`, a wrong argument, and so on), and those of arithmetic, comparison,
   conversion and coercion, and templates (division by zero, operands of
   different types, an `as` that cannot convert, and so on); and those of
   options, streams and files, the data formats' writing, and hashing (a

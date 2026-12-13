@@ -8,18 +8,20 @@
  *
  * The module exports `<export-name>` (by default `SYSTEM_FLAN_SOURCES`), a
  * frozen object from each module's name (its file name less `.flan`) to
- * its text, in name order. `scripts/dev-build` writes the modules of
- * `src/flan-system/` into the built `@this/flan-system` package (as
- * `generated/sources.js`, which the package imports as
- * `#generated/sources`), and those of `src/flan-system/sys/`, which the
- * `sys:` sources serve, into the built `@this/flan-exec` package (as
- * `generated/sys-sources.js`, exporting `SYS_FLAN_SOURCES`);
+ * its text, in name order; a directory which does not exist holds none.
+ * `scripts/dev-build` writes the modules of `src/flan-system/` into the
+ * built `@this/flan-system` package (as `generated/sources.js`, which the
+ * package imports as `#generated/sources`), and the programs of
+ * `src/flan-system/programs/` beside them (as `generated/programs.js`,
+ * exporting `SYSTEM_FLAN_PROGRAMS`), and those of `src/flan-system/sys/`,
+ * which the `sys:` sources serve, into the built `@this/flan-exec` package
+ * (as `generated/sys-sources.js`, exporting `SYS_FLAN_SOURCES`);
  * `scripts/dev-typecheck` writes both into its copy of the source. Neither
  * is ever in the source tree. See "System Flan" in
  * `docs/development/implementation-notes.md`.
  *
- * Exits 0 on success, 1 if the directory cannot be read or holds a module
- * whose name is not an identifier, 2 on usage problems.
+ * Exits 0 on success, 1 if the directory (one which exists) cannot be read
+ * or holds a module whose name is not an identifier, 2 on usage problems.
  */
 
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -28,6 +30,24 @@ import { argv, exit } from 'node:process';
 
 /** @type {RegExp} What a module's name must be: a Flan identifier. */
 const NAME_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Gets the names of the files in a directory, none if it does not exist.
+ *
+ * @param {string} dir The directory.
+ * @returns {Promise<Array<string>>} The names.
+ */
+async function filesIn(dir) {
+  try {
+    return await readdir(dir);
+  } catch (e) {
+    if (/** @type {NodeJS.ErrnoException} */ (e)?.code === 'ENOENT') {
+      return [];
+    }
+
+    throw e;
+  }
+}
 
 /**
  * Does the work.
@@ -43,7 +63,7 @@ async function main() {
     return 2;
   }
 
-  const names = (await readdir(dir))
+  const names = (await filesIn(dir))
     .filter((f) => f.endsWith('.flan'))
     .map((f) => basename(f, '.flan'))
     .sort();

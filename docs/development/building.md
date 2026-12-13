@@ -761,11 +761,13 @@ are the stable paths that `scripts/dev-conformance` and the manual's examples
 use.
 
 The build also embeds the system Flan modules (`src/flan-system/*.flan`) in
-the built `@this/flan-system` package, as `generated/sources.js`, and the
+the built `@this/flan-system` package, as `generated/sources.js`, the system
+programs (`src/flan-system/programs/*.flan`) beside them, as
+`generated/programs.js`, and the
 `sys:` modules (`src/flan-system/sys/*.flan`) in the built `@this/flan-exec`,
-as `generated/sys-sources.js` (both by
+as `generated/sys-sources.js` (all by
 `src/tester/build/generate-flan-system.js`), so every build carries them;
-neither file is ever in the source tree. See "System Flan" in the
+none of those files is ever in the source tree. See "System Flan" in the
 [implementation notes](./implementation-notes.md#system-flan). In the same
 way it writes the build's name (`flan-js`) and version (the umbrella
 package's, `src/flan-js/flan/package.json`) into the built

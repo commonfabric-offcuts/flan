@@ -8,27 +8,13 @@ value.fvj1:
 fvj1:[{"/hole":3}]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.length' < \
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.type.string; it.length; it[0] ?? @hole; it[2] ?? @hole; it.size' < \
   value.fvj1
 "array"
 3
---
-
-$ fvi --read-format=fvj1 'it[0]' < value.fvj1
---
-stderr:
-stdin: program:1:1-5: Cannot get index 0: it is a hole.
---
-exit 1
-
-$ fvi --read-format=fvj1 'it[2]' < value.fvj1
---
-stderr:
-stdin: program:1:1-5: Cannot get index 2: it is a hole.
---
-exit 1
-
-$ fvi --read-format=fvj1 --write-format=compact it.size < value.fvj1
+@hole
+@hole
 0
 --
 

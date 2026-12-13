@@ -72,14 +72,15 @@ export class AstReader {
   static #TYPES = new Map([
     ['Apply',        AstReader.#type('apply', 'target name args keywords?')],
     ['Block',        AstReader.#type('block',
-      'breaker? vars? funcs? statements result?')],
+      'breaker? vars? funcs? statements result? resultOpt?')],
     ['Call',         AstReader.#type('call', 'target name args keywords?')],
     ['Class',        AstReader.#type('class',
       'name? doc? final? superclass instanceVars? instanceConstructor '
       + 'instanceMethods? finalMethods? '
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
       + 'staticFinalMethods? staticFuncs?')],
-    ['Function',     AstReader.#type('function', 'name? params expr doc?')],
+    ['Function',     AstReader.#type('function',
+      'name? params expr doc? resultOpt?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
       'source namespace? bindings?')],
@@ -891,8 +892,15 @@ export class AstReader {
           at('statements'), 'statement',
           'an `array` of expressions and `VarSet`s', false);
         const result     = optExpr('result');
+        const resultOpt  = flag('resultOpt');
 
-        return Block.of(statements, result, span, breaker, vars, funcs);
+        if (resultOpt && (result === null)) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('resultOpt')),
+            'absent, in a block with no result', '`true`');
+        }
+
+        return Block.of(statements, result, span, breaker, vars, funcs,
+          resultOpt);
       }
 
       case 'Call': {
@@ -1007,7 +1015,8 @@ export class AstReader {
         const name   = (get('name') === null) ? null : symbol('name');
         const params = AstReader.#params(req('params'), at('params'));
 
-        return Function.of(name, params, expr('expr'), span, doc());
+        return Function.of(name, params, expr('expr'), span, doc(),
+          flag('resultOpt'));
       }
 
       case 'If': {

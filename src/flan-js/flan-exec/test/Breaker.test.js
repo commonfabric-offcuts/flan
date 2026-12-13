@@ -302,7 +302,7 @@ describe('a block with a breaker', () => {
 
     test('produces the escaped value, or `void`', () => {
       expect(run('block k { break k 2; => 3 }')).toBe(2n);
-      expect(run('block k { break k; => 3 }')).toBeNull();
+      expect(run('block k { break k; => ?3 }')).toBeNull();
     });
 
     test('breaks from nested forms and to an outer block', () => {
@@ -326,9 +326,9 @@ describe('a block with a breaker', () => {
     });
 
     test('an error in the expression is not caught', () => {
-      expect(messageOf(() => run('block k { => [1][5] }'),
+      expect(messageOf(() => run('block k { => [1][@x] }'),
         FlanRuntimeError))
-        .toMatch(/Index 5 out of range/);
+        .toMatch(/Index must be an `int`/);
     });
 
     test('the breaker takes the next `iota`', () => {

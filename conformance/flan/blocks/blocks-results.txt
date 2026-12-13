@@ -22,7 +22,7 @@ $ fvi --no-read --write-format=compact --load-from=values.flan
 
 effects.flan:
 { stdout.printStr("a\n"); stdout.printStr("b\n") }
-{ => stdout.printStr("c\n") }
+{ => ?stdout.printStr("c\n") }
 [1]
 --
 

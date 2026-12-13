@@ -592,31 +592,9 @@ export class BaseFabricValue {
 
   /**
    * Converts a bracket-form key to a JS array index, for the indexable types
-   * (array, bytes, string), or throws the appropriate runtime error.
-   *
-   * @param {BaseFabricValue} key The key.
-   * @param {number} length The length of the thing being indexed.
-   * @returns {number} The index, in `0 <= index < length`.
-   * @throws {FlanRuntimeError} Thrown if `key` is not an `int` or is out
-   *   of range (including negative).
-   */
-  _prot_indexFromKey(key, length) {
-    const index = BaseFabricValue.#intKeyValueOf(key,
-      () => FlanRuntimeError.indexNotInt(key.typeName));
-
-    if ((index < 0n) || (index >= BigInt(length))) {
-      throw FlanRuntimeError.indexOutOfRange(index, length);
-    }
-
-    return Number(index);
-  }
-
-  /**
-   * Converts the key given to the method `op ?[]` to a JS array index, for
-   * the indexable types (array, bytes, string), or `null` if there is no
-   * such index (the key is negative or not less than the length), for which
-   * `op ?[]` produces `void`. A key which is not an `int` is the error it is
-   * for `op []`.
+   * (array, bytes, string), or `null` if there is no such index (the key is
+   * negative or not less than the length), for which the bracket form
+   * (`op []`) produces `void`.
    *
    * @param {BaseFabricValue} key The key.
    * @param {number} length The length of the thing being indexed.
@@ -1126,8 +1104,8 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the value of an index key, for the methods `op []` and `op ?[]`,
-   * or throws the error the caller gives if the key is not an `int`.
+   * Gets the value of an index key, for the method `op []` and the slice
+   * forms, or throws the error the caller gives if the key is not an `int`.
    *
    * @param {BaseFabricValue} key The key.
    * @param {() => FlanRuntimeError} wrongType Makes the error for a key

@@ -227,8 +227,7 @@ const VEC = `
     public "op -"(?o) => o? ? new Vec(x - o.x, y - o.y) : new Vec(-x, -y)
     public "op *"(k) => new Vec(x * k, y * k)
     public "op ~"() => new Vec(y, x)
-    public "op []"(i) => (i == 0) ? x : y
-    public "op ?[]"(i) => ?((i == 0) ? x : void)
+    public "op []"(i) => ?((i == 0) ? x : void)
     public "op [..]"(?a, ?b) => [a ?? -1, b ?? -1]
     public "op ()"(...args) => args
     public "a b"() => 7
@@ -245,8 +244,8 @@ describe('getters and operators\' methods, named by strings', () => {
     ['`op +` as prefix', '=> (+new Vec(1, 2)).y', 2n],
     ['`op *`', '=> (new Vec(1, 2) * 10).y', 20n],
     ['`op ~`', '=> (~new Vec(1, 2)).x', 2n],
-    ['the bracket form', '=> new Vec(5, 6)[1]', 6n],
-    ['the lenient bracket form', '=> new Vec(5, 6)[1] ?? 99', 99n],
+    ['the bracket form', '=> new Vec(5, 6)[0]', 5n],
+    ['the bracket form, producing `void`', '=> new Vec(5, 6)[1] ?? 99', 99n],
     ['a call', '=> new Vec(1, 2)(3, 4)[1]', 4n]
   ])('%s calls the class\'s method', (label_unused, text, expected) => {
     expect(runJs(`${VEC}\n${text}`)).toBe(expected);

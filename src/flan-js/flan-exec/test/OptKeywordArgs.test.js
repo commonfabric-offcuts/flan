@@ -92,7 +92,7 @@ describe('calls with optional keyword arguments', () => {
     text                                     | message
     ${'g(k: v(), j: ?1)'}                    | ${'@47+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'g(j: ?1, k: v())'}                    | ${'@54+3: Cannot use an expression which produces `void` as a method argument.'}
-    ${'g(k: ?{}[@a].type)'}                  | ${'@48+6: No such key: `a`.'}
+    ${'g(k: ?{}[@a].type)'}                  | ${'@48+11: Cannot use an expression which produces `void` as the receiver of a getter call.'}
     ${'g(k: ?(1 + "a"))'}                    | ${'@49+7: Cannot add values of different types: `int`, `string`.'}
     ${'fn h(x) => x; h(1, zz: ?2, aa: 3)'}   | ${'@56+19: Function `h` takes no keyword argument `aa`.'}
     ${'[1].locate(1, from: ?"x")'}           | ${'@42+25: Keyword argument `from` must be a value of type `int`; got `string`.'}

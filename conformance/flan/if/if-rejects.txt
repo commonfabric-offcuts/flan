@@ -36,14 +36,14 @@ exit 1
 $ fvi --no-read 'if ([1][5]) { => 2 }'
 --
 stderr:
-program:1:5-10: Index 5 out of range (length 1).
+program:1:5-10: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 
-$ fvi --no-read 'if (true) { => [1][5] }'
+$ fvi --no-read 'if (true) { => [1][@x] }'
 --
 stderr:
-program:1:16-21: Index 5 out of range (length 1).
+program:1:16-22: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

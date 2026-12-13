@@ -18,12 +18,9 @@ $ fvi --read-format=fvj1 --write-format=fvj1 'it[0]' < value.fvj1
 fvj1:1
 --
 
-$ fvi --read-format=fvj1 'it[1]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'it[1] ?? @hole' < value.fvj1
+@hole
 --
-stderr:
-stdin: program:1:1-5: Cannot get index 1: it is a hole.
---
-exit 1
 
 $ fvi --read-format=fvj1 --write-format=fvj1 'it[2]; it[3]' < value.fvj1
 fvj1:{"/Undefined@1":null}

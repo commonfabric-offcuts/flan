@@ -7,9 +7,10 @@
 # JavaScript: assembles `src/flan-js`'s packages under
 # `out/flan-js/node_modules/@this/` (beside a generated top-level
 # `package.json` and the install of its external dependencies), embeds the
-# system Flan modules (`src/flan-system/`) in the built `@this/flan-system`
-# package (its `generated/sources.js`) and the `sys:` modules
-# (`src/flan-system/sys/`) in the built `@this/flan-exec` (its
+# system Flan modules (`src/flan-system/`) and programs
+# (`src/flan-system/programs/`) in the built `@this/flan-system` package
+# (its `generated/sources.js` and `generated/programs.js`) and the `sys:`
+# modules (`src/flan-system/sys/`) in the built `@this/flan-exec` (its
 # `generated/sys-sources.js`), writes the build's name and version
 # into the built `@this/std-builtins` (its `generated/build.js`), generates the
 # `out/flan-js/bin/fvi.js` and `flan.js` runners, copies `src/tester` to
@@ -115,6 +116,13 @@ if (( doJs )); then
     node "${outDir}/tester/build/generate-flan-system.js" \
         "${srcDir}/flan-system" \
         "${outDir}/flan-js/node_modules/${umbrellaName}/flan-system/generated/sources.js" \
+    || exit "$?"
+
+    # The system Flan programs, embedded beside the modules.
+    node "${outDir}/tester/build/generate-flan-system.js" \
+        "${srcDir}/flan-system/programs" \
+        "${outDir}/flan-js/node_modules/${umbrellaName}/flan-system/generated/programs.js" \
+        SYSTEM_FLAN_PROGRAMS \
     || exit "$?"
 
     # The `sys:` modules, embedded in the package which serves them.

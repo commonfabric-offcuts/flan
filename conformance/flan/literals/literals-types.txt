@@ -158,10 +158,10 @@ $ fvi --write-format=compact '[1, 2].length' < empty.fval
 # A runtime error in a bracket form or a getter call on a literal reports as
 # usual.
 #
-$ fvi '[1][5]' < null.fval
+$ fvi '[1][@x]' < null.fval
 --
 stderr:
-stdin: program:1:1-6: Index 5 out of range (length 1).
+stdin: program:1:1-7: Index must be an `int`; got a value of type `symbol`.
 --
 exit 1
 

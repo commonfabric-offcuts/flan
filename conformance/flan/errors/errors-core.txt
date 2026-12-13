@@ -11,16 +11,16 @@ $ fvi --no-read --write-format=compact 'import { errors: errs } from core:; errs
 [@locationOf,@messageOf]
 --
 
-$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; [messageOf(#core.problem.IndexOutOfRange@1 { index: 5, length: 1 }), messageOf(#my.Oops@1 { x: 1 })]'
-["Index 5 out of range (length 1).","#my.Oops@1{x:1}"]
+$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; [messageOf(#core.problem.IndexNotInt@1 { type: @symbol }), messageOf(#my.Oops@1 { x: 1 })]'
+["Index must be an `int`; got a value of type `symbol`.","#my.Oops@1{x:1}"]
 --
 
-$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; try { => [1][5] } catch (e) { => messageOf(e) }'
-"Index 5 out of range (length 1)."
+$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; try { => [1][@x] } catch (e) { => messageOf(e) }'
+"Index must be an `int`; got a value of type `symbol`."
 --
 
-$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; messageOf(#core.problem.IndexOutOfRange@1 { index: 5 })'
-"#core.problem.IndexOutOfRange@1{index:5}"
+$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; messageOf(#core.problem.SliceEndBeforeStart@1 { start: 5 })'
+"#core.problem.SliceEndBeforeStart@1{start:5}"
 --
 
 $ fvi --no-read --write-format=compact 'import { locationOf } from core:errors; [locationOf({ path: "p", start: 3, length: 4 }), locationOf({ start: 3 }), locationOf({ path: "p" }), locationOf({ path: "p", start: 2, length: 5 }, "a\nbcdef\ng")]'

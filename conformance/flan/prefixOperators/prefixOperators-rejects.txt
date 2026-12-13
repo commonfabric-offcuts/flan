@@ -401,7 +401,7 @@ exit 1
 $ fvi '!it[5]' < values.fval
 --
 stderr:
-stdin: program:1:2-6: Index 5 out of range (length 2).
+stdin: program:1:1-6: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 

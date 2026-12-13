@@ -169,16 +169,14 @@ describe('evaluation', () => {
     expect(result.problem.tag).toEqual(new FabricSymbol('a@1'));
   });
 
-  test('a `catch` catches an index out of range, as its problem', () => {
-    const result = run('try { => [1][5] } catch (e) { => e.problem }');
+  test('a `catch` catches an index of the wrong type, as its problem', () => {
+    const result = run('try { => [1][@x] } catch (e) { => e.problem }');
 
-    expect(result.tag.string).toBe('core.problem.IndexOutOfRange@1');
+    expect(result.tag.string).toBe('core.problem.IndexNotInt@1');
   });
 
   test.each`
     text                              | name
-    ${'{}[@nope]'}                    | ${'NoSuchKey'}
-    ${'[1, hole][1]'}                 | ${'IndexIsHole'}
     ${'1[0]'}                         | ${'NotIndexable'}
     ${'[1][2..1]'}                    | ${'SliceEndBeforeStart'}
     ${'(1).nope'}                     | ${'TypeLacksGetter'}
@@ -268,7 +266,7 @@ describe('evaluation', () => {
       FlanRuntimeError.objectLacksMethod('call', null, null),
       FlanRuntimeError.breakerFinished('exit'),
       FlanRuntimeError.voidFor('a method argument'),
-      FlanRuntimeError.noSuchKey('k')
+      FlanRuntimeError.divisionByZero()
     ];
 
     for (const error of errors) {
@@ -292,12 +290,12 @@ describe('evaluation', () => {
 
   test('a system tag with a payload of the wrong kinds renders as `debug`',
     () => {
-      const tag   = new FabricSymbol('core.problem.NoSuchKey@1');
+      const tag   = new FabricSymbol('core.problem.IndexNotInt@1');
       const value = new FabricPickle(tag,
-        new FabricRecord([['key', new FabricInt(1n)]]));
+        new FabricRecord([['type', new FabricInt(1n)]]));
 
       expect(FabricError.messageOf(value))
-        .toBe('#core.problem.NoSuchKey@1{key:1}');
+        .toBe('#core.problem.IndexNotInt@1{type:1}');
     });
 
   test('an error past a limit passes through', () => {
@@ -361,7 +359,7 @@ describe('evaluation', () => {
     expect(printed).toEqual([]);
 
     // The same `finally` does run as an ordinary error passes.
-    expect(() => runOut('=> try { => [1][9] } finally { stdout.printStr("fin") }'))
+    expect(() => runOut('=> try { => [1][@x] } finally { stdout.printStr("fin") }'))
       .toThrow();
     expect(printed).toEqual(['fin']);
   });

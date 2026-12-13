@@ -87,14 +87,14 @@ $ fvi --no-read --write-format=compact 'dataFormats.json.write(stdout, [1.5], la
 @dark
 --
 
-$ fvi --no-read --write-format=compact 'try { [1][5] } catch (e) { => [errors.messageOf(e), errors.locationOf(e.stack[0][@span])] }'
-["Index 5 out of range (length 1).","program@6+6"]
+$ fvi --no-read --write-format=compact 'try { [1][@x] } catch (e) { => [errors.messageOf(e), errors.locationOf(e.stack[0][@span])] }'
+["Index must be an `int`; got a value of type `symbol`.","program@6+7"]
 --
 
-$ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@locationOf], errors.messageOf(#core.problem.IndexOutOfRange@1 { index: 2, length: 0 })]'
+$ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@locationOf], errors.messageOf(#core.problem.IndexNotInt@1 { type: @symbol })]'
 [
   true,
-  "Index 2 out of range (length 0)."
+  "Index must be an `int`; got a value of type `symbol`."
 ]
 --
 

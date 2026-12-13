@@ -235,27 +235,14 @@ pairs as `.with()` does, starting from an empty record.
 ### Index operator `x[k]`
 
 ```
-."op []"(key :: Symbol | String) :: Any
+."op []"(key :: Symbol | String) :: Any | void
 ```
 
 What the bracket form `["key"]` calls: the value of the property with the
-given key. A key that isn't present is an error. Nothing else names a key, so
-an `int` in the brackets is an error: `it[10]` on a record is not the same as
-`it["10"]` (or `it[@"10"]`), but an error.
-
-### Optional index operator `x[k] ?? d`
-
-```
-."op ?[]"(key :: Symbol | String) :: Any | void
-```
-
-The value of the property with the given key, as `[key]` gives it, or, where
-the key isn't present, [`void`](../flan/evaluation.md#producing-void) rather
-than an error, so that `??` gives a default. A key that is neither a `symbol`
-nor a `string` is still an error. A bracket form calls it in place of `op []`
-where it stands in a position which [accepts
-`void`](../flan/evaluation.md#producing-void) (as in `it[k] ?? d`); it has no
-syntax of its own.
+given key, or, where the key isn't present, it [produces `void`](../flan/evaluation.md#producing-void), so that `??` gives a
+default (`it[k] ?? d`). Nothing else names a key, so an `int` in the brackets
+is an error: `it[10]` on a record is not the same as `it["10"]` (or
+`it[@"10"]`), but an error.
 
 ### Coercion operator `x as C`
 

@@ -483,11 +483,11 @@ describe('BaseFabricValue', () => {
     expect(() => parse('[1]')['_model_op []'](0n)).toThrow(FlanArgError);
   });
 
-  test('bracket access checks the range', () => {
-    expect(() => parse('[1]')['_model_op []'](int(1))).toThrow(FlanRuntimeError);
-    expect(() => parse('[1]')['_model_op []'](int(-1))).toThrow(FlanRuntimeError);
-    expect(() => parse('[hole]')['_model_op []'](int(0))).toThrow(FlanRuntimeError);
-    expect(() => parse('{ a: 1 }')['_model_op []'](str('b'))).toThrow(FlanRuntimeError);
+  test('bracket access gives `null` (for `void`) where there is nothing', () => {
+    expect(parse('[1]')['_model_op []'](int(1))).toBeNull();
+    expect(parse('[1]')['_model_op []'](int(-1))).toBeNull();
+    expect(parse('[hole]')['_model_op []'](int(0))).toBeNull();
+    expect(parse('{ a: 1 }')['_model_op []'](str('b'))).toBeNull();
     expect(parse('{ a: 1 }')['_model_op []'](str('a')).value).toBe(1n);
     expect(parse('#0x[00ff]')['_model_op []'](int(1)).value).toBe(255n);
   });

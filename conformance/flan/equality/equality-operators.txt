@@ -228,14 +228,14 @@ exit 1
 $ fvi --no-read '1 :==: [1][5]'
 --
 stderr:
-program:1:8-13: Index 5 out of range (length 1).
+program:1:8-13: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '[1][5] :==: 1'
 --
 stderr:
-program:1:1-6: Index 5 out of range (length 1).
+program:1:1-6: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

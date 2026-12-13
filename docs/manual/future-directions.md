@@ -191,12 +191,12 @@ stop the call before `z` is evaluated, and the whole call would produce
 
 Flan has no void contagion. A `void` is accepted only where a position
 [accepts `void`](./flan/evaluation.md#producing-void), explicitly, and is
-an error anywhere else. The [bracket form](./flan/expressions.md) shows
-the consequence: in an accepting position it is lenient, producing `void`
-for a missing key, but only that one bracket form is in the accepting
-position, so `x[a][b] ?? d` fails on a missing `a` and gives `d` for a
-missing `b`. Writing it down takes a table of positions, which suggests
-room for improvement.
+an error anywhere a value is required. The [bracket
+form](./flan/expressions.md) shows the consequence: it produces `void` for
+a missing key, which a `??` after it accepts, but only the last bracket
+form of a chain stands before the `??`, so `x[a][b] ?? d` fails on a
+missing `a` (whose `void` is the receiver of `[b]`) and gives `d` for a
+missing `b`.
 
 JavaScript's optional chaining is a narrow, opt-in form of void
 contagion, with `null` and `undefined` in the place of `void`:
@@ -213,24 +213,17 @@ contagion, with `null` and `undefined` in the place of `void`:
 
 Decided so far: any void contagion in Flan would be opt-in only, written
 where it applies, never a general rule. And accepting a `void` *result* (as
-the lenient bracket form does) is not to be conflated with allowing a `void`
-*operand* (as JavaScript's short-circuit does, in effect). So a per-link
-spelling of the lenient lookup (`?[`, after JavaScript's `?.[`) would not,
-alone, make a chain lenient: in `x?[a]?[b]`, a missing `a` would give the
-second link a `void` operand, which is an error.
+`??` does of a bracket form's) is not to be conflated with allowing a `void`
+*operand* (as JavaScript's short-circuit does, in effect).
 
-Open:
-
-* Whether Flan should have an opt-in form of void contagion at all, and
-  how it is written. The current thinking is a marked form of
-  parentheses meaning "void contagion within", for example (not a settled
-  spelling) `?(foo(x, y, z))`: inside it, a `void` anywhere moots the whole
-  parenthesized expression, which produces `void`. So `?(x[a][b]) ?? d`
-  would give `d` for a missing `a` too. Much is left to define, notably
-  the inner boundaries where the contagion loses force (nested functions,
-  and likely blocks, among others).
-* Whether the lenient lookup should get its own spelling (`?[`), instead
-  of or as well as depending on the position it is written in.
+Open: whether Flan should have an opt-in form of void contagion at all, and
+how it is written. The current thinking is a marked form of parentheses
+meaning "void contagion within", for example (not a settled spelling)
+`?(foo(x, y, z))`: inside it, a `void` anywhere moots the whole
+parenthesized expression, which produces `void`. So `?(x[a][b]) ?? d` would
+give `d` for a missing `a` too. Much is left to define, notably the inner
+boundaries where the contagion loses force (nested functions, and likely
+blocks, among others).
 
 ## Stack traces and vats
 
