@@ -45,6 +45,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     command line through a real shell with any `fvi` as the implementation
     under test, per the harness contract in `conformance/README.md`.
     `scripts/dev-conformance` wraps it.
+  * `RunProgress.js`: the progress lines a run writes as it goes, one every
+    ten case files done.
   * `ShellHarness.js`: the shell side of that harness contract (the `fvi`
     and `quote` wrappers, the environment, `bash -c`), shared by `run-cli.js`
     and `lint/check-examples.js`.

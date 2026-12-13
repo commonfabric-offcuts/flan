@@ -245,10 +245,10 @@ shape is known as written has it, and a call written
   message made as it runs has them (see [calls whose message is made as they run](./call.md#calls-whose-message-is-made-as-they-run)), with the
   argument list's span. So `#.m(...xs)` is `intrinsics.message(@m,
   intrinsics."infix as"(xs, intrinsics.Array))`.
-* <code><i>target</i>.&#42;<i>message</i></code> is a `Call` whose `target`
-  is _target_ and whose `message` is _message_'s node, spanning from the
-  target through the message; a `Message` there has no span of its own, so
-  that `t.*#.m(1)` is the same `Call` as `t.m(1)`.
+* <code><i>target</i>(&#42;<i>message</i>)</code> is a `Call` whose
+  `target` is _target_ and whose `message` is _message_'s node, spanning
+  from the target through the `)`; a `Message` there has no span of its
+  own, so that `t(*#.m(1))` is the same `Call` as `t.m(1)`.
 * An expression in parentheses is that expression's node: parentheses are
   syntax only.
 * A [template](../templates.md#templates) is a `Call` of the intrinsics

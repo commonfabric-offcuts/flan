@@ -946,7 +946,9 @@ The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
 `conformance/README.md` specifies, with the chosen implementation as `fvi`.
 It is the one judge for every implementation: one is complete when it
-passes every case. The runner reports any failing case with its file
+passes every case. As it goes, it writes a line every ten case files done,
+<code>Working... <i>n</i> of <i>m</i> files done.</code>, the plain run and
+`--update` alike. Then it reports any failing case with its file
 and line, the command line, the exit status, and the expected and actual
 stdout and stderr. Note that an `fvi` which fails every input with exit
 status 1 passes every case that expects exactly that status; the cases that
