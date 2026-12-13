@@ -5,10 +5,13 @@ import {
 import {
   Block, FlanAst, FreeVariables, If, Literal, VarRef
 } from '@this/flan-ast';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -64,7 +67,7 @@ const makeSink = () => {
 const run = (text, stdout = undefined) => {
   const vat    = new Vat(
     StandardImports.of((stdout === undefined) ? {} : { stdout }));
-  const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
+  const result = coreVat.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(envOf(vat).with('x', new FabricInt(7n)));
 
   return (result === null) ? null : /** @type {*} */ (result).value;

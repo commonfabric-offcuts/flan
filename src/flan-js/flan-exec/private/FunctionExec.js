@@ -15,7 +15,7 @@ import { Frames } from '#p/Frames';
  */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * @typedef {{ env: ?Environment }} FunctionScope
@@ -261,7 +261,7 @@ export class FunctionExec {
    * @type {string} What a function's result is for, in the error for one
    * which produces `void` where it may not.
    */
-  static #RESULT_USE = 'the result of a function';
+  static #RESULT_USE = 'the result of this function';
 
   /**
    * Binds a call's keyword arguments: each keyword parameter to the keyword

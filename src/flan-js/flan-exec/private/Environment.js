@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
-import { Variable } from '#x/Variable';
+import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 

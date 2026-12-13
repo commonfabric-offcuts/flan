@@ -125,7 +125,11 @@ In detail:
     at the end of the input gives an empty string when it is the input's
     first read, or comes just after a read of this kind which read a
     separator, with nothing read since: an empty input is one empty string,
-    and `a\nb\n` is three, the last empty.
+    and `a\nb\n` is three, the last empty. A `@newlineSeparated` read
+    which meets a `\r` gives its string without waiting for the byte after
+    it (as for typed input), and the next such read skips a `\n` there,
+    the rest of the same separator; a read of another kind in between
+    takes that `\n` as it is.
   * `@newlineTerminated` and `@nullTerminated`: a string is what lies before
     the next terminator, and the terminator, which is part of it, or else
     the rest of the input: so the strings, one after another, are the

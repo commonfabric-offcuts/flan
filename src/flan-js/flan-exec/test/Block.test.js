@@ -5,12 +5,13 @@ import {
 import {
   Block, FlanAst, FreeVariables, Literal, VarDef, VarRef
 } from '@this/flan-ast';
-import {
-  FlanRuntime, ImportSources, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -66,7 +67,7 @@ const makeSink = () => {
 const run = (text, stdout = undefined) => {
   const vat    = new Vat(
     StandardImports.of((stdout === undefined) ? {} : { stdout }));
-  const result = FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
+  const result = coreVat.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(envOf(vat).with('x', new FabricInt(7n)));
 
   return (result === null) ? null : /** @type {*} */ (result).value;
@@ -230,9 +231,9 @@ describe('Block', () => {
   describe('a result which must produce a value', () => {
     test('is a runtime error where the block produces `void`', () => {
       expect(() => run('{ => void }')).toThrow(
-        'Cannot use an expression which produces `void` as the result of a block.');
+        'Cannot use an expression which produces `void` as the result of this block.');
       expect(() => run('block k { break k; => 1 }')).toThrow(
-        /as the result of a block/);
+        /as the result of this block/);
     });
 
     test('is no error where marked `=> ?`', () => {
@@ -283,10 +284,10 @@ describe('Block', () => {
 
     test('keeps the literal meanings in arrays and records', () => {
       const arr = /** @type {*} */ (
-        FlanRuntime.prepareExpression(FlanParser.parseExpression('[hole, 1]'))
+        coreVat.prepareExpression(FlanParser.parseExpression('[hole, 1]'))
           .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
       const rec = /** @type {*} */ (
-        FlanRuntime.prepareExpression(
+        coreVat.prepareExpression(
           FlanParser.parseExpression('{ a: delete }'))
           .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
 

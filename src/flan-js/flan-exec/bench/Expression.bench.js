@@ -54,10 +54,13 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricClass, FabricRecord, FabricString
 } from '@this/data-model';
-import {
-  Environment, FlanRuntime, ImportSources, Vat
-} from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Writes a value as compact FVAL1.
@@ -128,7 +131,7 @@ function readAll(text) {
   let count = 0;
 
   for (const expression of expressionsOf(text)) {
-    FlanRuntime.prepareExpression(expression).evaluate(Environment.EMPTY);
+    coreVat.prepareExpression(expression).evaluate(coreVat.globalEnvironment);
     count++;
   }
 
@@ -194,7 +197,7 @@ const IDENTIFIER_PROGRAMS = Object.freeze([
 /**
  * @type {Environment} The environment `lang-access-eval` evaluates in.
  */
-const STEP_ENVIRONMENT = Environment.EMPTY
+const STEP_ENVIRONMENT = coreVat.globalEnvironment
   .with('value', Fval1Parser.parseOne(
     '{ a: [{ b: [1, 2], c: "x" }], k: "a", n: 1 }'))
   .with('k', Fval1Parser.parseOne('"a"'))
@@ -421,7 +424,7 @@ export const CASES = Object.freeze([
     inputs: ACCESS_EXPRESSIONS,
     run:    (text, count) => {
       const expression =
-        FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+        coreVat.prepareExpression(FlanParser.parseExpression(text));
       let   result     = 0;
 
       for (let i = 0; i < count; i++) {
@@ -439,7 +442,7 @@ export const CASES = Object.freeze([
       // `Object`, which a class with no `extends` refers to, bound as a
       // program's universal prelude binds it.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
-      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+      const func = /** @type {*} */ (vat.prepareExpression(
         FlanParser.parseBlock(`${CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
       let   result = 0;
@@ -456,7 +459,7 @@ export const CASES = Object.freeze([
     inputs: FN_EXPRESSIONS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
-      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+      const func = /** @type {*} */ (vat.prepareExpression(
         FlanParser.parseBlock(`const xs = [1, 2, 3]\n=> fn () => ${text}`))
         .evaluate(vat.globalEnvironment));
       let   result = 0;
@@ -477,7 +480,7 @@ export const CASES = Object.freeze([
       const vat  = new Vat(ImportSources.CORE);
       // `Object`, as for `lang-class-eval`.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
-      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+      const func = /** @type {*} */ (vat.prepareExpression(
         FlanParser.parseBlock(`${LET_CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
       let   result = 0;
@@ -500,7 +503,7 @@ export const CASES = Object.freeze([
       const vat  = new Vat(ImportSources.CORE);
       // `Object`, as for `lang-class-eval`.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
-      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+      const func = /** @type {*} */ (vat.prepareExpression(
         FlanParser.parseBlock(`${STATIC_CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
       let   result = 0;
@@ -522,7 +525,7 @@ export const CASES = Object.freeze([
       const vat  = new Vat(ImportSources.CORE);
       // `Object`, as for `lang-class-eval`.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
-      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+      const func = /** @type {*} */ (vat.prepareExpression(
         FlanParser.parseBlock(`${MEMBER_CLASSES}\n=> fn () => ${text}`))
         .evaluate(env));
       let   result = 0;
@@ -541,7 +544,7 @@ export const CASES = Object.freeze([
       const vat  = new Vat(ImportSources.CORE);
       // `Object`, as for `lang-class-eval`.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
-      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+      const func = /** @type {*} */ (vat.prepareExpression(
         FlanParser.parseBlock(text)).evaluate(env));
       let   result = 0;
 
@@ -559,7 +562,7 @@ export const CASES = Object.freeze([
       const vat  = new Vat(ImportSources.CORE);
       // `Object`, as for `lang-class-eval`.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
-      const func = /** @type {*} */ (FlanRuntime.prepareExpression(
+      const func = /** @type {*} */ (vat.prepareExpression(
         FlanParser.parseBlock(text)).evaluate(env));
       let   result = 0;
 

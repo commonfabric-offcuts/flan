@@ -1,18 +1,21 @@
 import { FabricInt } from '@this/data-model';
 import { FlanError, FlanRuntimeError } from '@this/error';
-import { Environment, FlanRuntime } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Parses the text of an expression, from a source named `p`, and prepares it
  * for evaluation.
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression.
  */
 const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'p'));
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'p'));
 
 describe('FlanRuntimeError', () => {
   test('factories make instances of the class', () => {
@@ -128,7 +131,7 @@ describe('FlanRuntimeError', () => {
 
     try {
       prepare('value[1]')
-        .evaluate(Environment.EMPTY.with('value', new FabricInt(1n)));
+        .evaluate(coreVat.globalEnvironment.with('value', new FabricInt(1n)));
     } catch (e) {
       caught = e;
     }

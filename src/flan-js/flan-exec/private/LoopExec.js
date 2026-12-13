@@ -4,7 +4,7 @@ import { BreakSignal } from '#p/BreakSignal';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * The executable form of a `Loop`: what evaluating a loop does, which is to

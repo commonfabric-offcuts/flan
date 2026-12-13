@@ -5,5 +5,4 @@ export { ColorLuma } from '#x/ColorLuma';
 export { DefaultPalette } from '#x/DefaultPalette';
 export { DepthColor } from '#x/DepthColor';
 export { Palette } from '#x/Palette';
-export { PaletteRecord } from '#x/PaletteRecord';
 export { Style } from '#x/Style';

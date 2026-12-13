@@ -1,13 +1,15 @@
 import { FabricArray, FabricClass, FabricSymbol } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { Call } from '@this/flan-ast';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricError } from '@this/std-core';
 
+import { Environment } from '#p/Environment';
 import { Frames } from '#p/Frames';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -34,7 +36,7 @@ const run = (text) => {
   const vat     = new Vat(StandardImports.of({}));
   const program = FlanParser.parseEvalProgram(text, 'program');
 
-  return FlanRuntime.prepareProgram(program).evaluateElseNull(envOf(vat));
+  return coreVat.prepareProgram(program).evaluateElseNull(envOf(vat));
 };
 
 /**

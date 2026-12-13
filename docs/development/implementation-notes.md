@@ -137,11 +137,11 @@ override); a host that has the source turns the span into a line and column.
 
 What a program means depends on two things besides its AST, which whatever
 prepares it for evaluation gives, as **parameters of evaluation**, both in
-one **import resolution** (an `ImportSources`): `FlanRuntime`'s
-`prepareExpression()`, `prepareProgram()`, and `prepareTopLevelProgram()`
-take it as their `sources` option, and a `Vat` holds its own
-(`Vat#prepareExpression()` and the like), which `fvi` and `flan` prepare
-with.
+one **import resolution** (an `ImportSources`). A `Vat` holds its own,
+and preparing goes through it (`Vat#prepareExpression()` and the like),
+which is how `fvi`, `flan`, and the implementation's own system Flan
+prepare; underneath, the private `FlanRuntime` takes the resolution as its
+`sources` option. A vat is the only public way to evaluate Flan.
 
 * **The intrinsics** (the resolution's `intrinsics`, by default
   `FabricIntrinsics.STANDARD`; `ImportSources#withIntrinsics()` changes
@@ -265,8 +265,12 @@ has without writing them, after the universal prelude's) is imports of the
 program's, in its AST.
 `@this/cli-common`'s `CommandLinePrelude.IMPORTS` are the namespace
 imports `base`, `dataFormats`, `errors`, `implementation`, and `tty`, with
-no spans, which `fvi` and `flan` parse a command-line program with as its
-`prelude` (`FlanParser.parseTopLevelProgram()`, `parseEvalProgram()`). The
+no spans, which `flan` parses a command-line program with as its `prelude`
+(`FlanParser.parseEvalProgram()`). `fvi` parses its program as a program
+would, with `core:dataFormats`' `flanCode.parse(text, form: @topLevel,
+item: @it, path:, prelude:)`, its prelude the same imports as text
+(`CommandLinePrelude.TEXT`), as the Flan `fvi` is to; its texts and
+locations of syntax errors are the same either way. The
 parser declares the prelude's names at the program's top before anything
 the program writes, so "declared twice" applies to them as to any import's;
 it resolves <code><i>namespace</i>.<i>name</i></code> (a prelude namespace's or
@@ -332,9 +336,10 @@ changes no existing number or case:
   desugaring makes.
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every vat has.
-* Then the functions of the import source `core:tty`, shared by every vat
-  as the classes are: `modeOf` (`-19`), `overlayPalette` (`-20`), and
-  `resolvePalette` (`-21`).
+* Then the built-in function of the import source `core:tty`, shared by
+  every vat as the classes are: `modeOf` (`-19`). `-20` and `-21` are
+  unused: they were `overlayPalette` and `resolvePalette`, which are now
+  written in Flan (`src/flan-system/core/tty.flan`), and so each vat's own.
 * Then the built-in class `Error` (`-22`), and the functions of the import
   source `core:errors`, shared by every vat: `messageOf` (`-23`) and
   `locationOf` (`-24`).
@@ -443,7 +448,7 @@ the implementation's own); a problem `parse()` throws, `CommandOption*`, is a
 usage error, and what an option's value must be is still checked in JS
 after it. `fviErrors` is `fvi`'s error messages: the line for an error of
 the program's run, which reaches `fvi` as an `Error`; the line for one of
-reading the input, by its problem, which `FlanRuntime.problemOf()` gives
+reading the input, by its problem, which `Vat.problemOf()` gives
 for an error of `fvi`'s own reading; where a span is in the program; and
 the `--no-read` hint for an unbound `it`. `FviRunner` and
 `RunEnvironment` call it. What is neither an `Error` nor a catalogued
@@ -481,7 +486,7 @@ In JS:
   as `flan` runs one (`FlanParser.parseProgram()`), with the path
   `<scheme>:<name>` in its spans; checks that it names nothing from outside
   itself (`FreeVariables.of()`, which counts what it imports as bound); and
-  prepares it (`FlanRuntime.prepareProgram()`) against the built-in `core:`
+  prepares it (with the private `FlanRuntime`) against the built-in `core:`
   sources alone and the standard intrinsics (`ImportSources.CORE`). It
   evaluates it once per vat, in the vat's global environment, so that its
   functions are the vat's own; its result must be a record of functions.

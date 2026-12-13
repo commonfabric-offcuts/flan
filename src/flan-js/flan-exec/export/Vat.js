@@ -4,14 +4,17 @@ import { FreeVariables } from '@this/flan-ast';
 import { BuiltIns } from '@this/std-builtins';
 import { FabricBreaker } from '@this/std-core';
 
+import { Environment } from '#p/Environment';
+import { ErrorValues } from '#p/ErrorValues';
 import { FlanModules } from '#p/FlanModules';
+import { FlanRuntime } from '#p/FlanRuntime';
+import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
-import { Environment } from '#x/Environment';
-import { FlanRuntime } from '#x/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /**
  * @typedef {import('#x/PreparedExpression').PreparedExpression}
@@ -21,7 +24,7 @@ import { ImportSources } from '#x/ImportSources';
  * @typedef {import('#x/PreparedTopLevelProgram').PreparedTopLevelProgram}
  *   PreparedTopLevelProgram
  */
-/** @typedef {import('#x/FlanRuntime').PrepareOptions} PrepareOptions */
+/** @typedef {import('#p/FlanRuntime').PrepareOptions} PrepareOptions */
 
 /**
  * A vat, per the manual's runtime chapter: the place where identity-bearing
@@ -316,6 +319,30 @@ export class Vat {
   // Static members
   //
 
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
+
+  /**
+   * Calls a method of a value, as a program's call of it does (`x.m(...)`):
+   * for a host which uses the language's objects as a program would, such
+   * as `fvi` reading its input with a data format's `read`. The arguments
+   * and the result are as the call's in a program; an error is the
+   * program's would be, before any of the program's handling (a runtime or
+   * syntax error, not an `Error`).
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @param {string} name The method's name.
+   * @param {ReadonlyArray<BaseFabricValue>} [args] The positional
+   *   arguments; none by default.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` (the default) for none.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
+   */
+  static callMethod(receiver, name, args = [], keywords = null) {
+    return new MethodCaller(name).invoke(
+      receiver, args, keywords ?? Vat.#NO_KEYWORDS);
+  }
+
   /**
    * Gets the names a vat's grant has (see {@link #grant}), for a host's
    * import resolution, without making the vat: those of the host's grant,
@@ -344,6 +371,22 @@ export class Vat {
     // A record's keys are in order (see `FabricRecord`); these are all
     // ASCII, for which that is the code-unit order `sort()` uses.
     return names.sort();
+  }
+
+  /**
+   * Gets the problem of an error a host met outside any program's
+   * evaluation (one of its own reading, say), as the `Error` a program
+   * would have been given for it has it: the system problem's pickle,
+   * `core.problem.<name>@1`, its payload a record of the problem's facts;
+   * for a syntax error, `NotWellFormed`, of the syntax error's facts. So a
+   * host can render it as it renders one which reached it as an `Error`.
+   *
+   * @param {*} error The error.
+   * @returns {?FabricPickle} The problem, or `null` if the error is neither
+   *   a syntax error nor a runtime error which is a catalogued problem.
+   */
+  static problemOf(error) {
+    return ErrorValues.problemOfElseNull(error);
   }
 
   static {

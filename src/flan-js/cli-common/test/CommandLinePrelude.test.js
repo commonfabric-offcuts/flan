@@ -44,3 +44,13 @@ describe('.IMPORTS', () => {
     expect(FreeVariables.of(program)).toStrictEqual(['stdout']);
   });
 });
+
+describe('.TEXT', () => {
+  test('is the import statements of the namespaces, as `.IMPORTS` imports them', () => {
+    const parsed = FlanParser.parseImports(CommandLinePrelude.TEXT, 'prelude');
+
+    expect(parsed.map((i) => [i.source, i.namespace, i.bindings]))
+      .toStrictEqual(CommandLinePrelude.IMPORTS.map(
+        (i) => [i.source, i.namespace, i.bindings]));
+  });
+});

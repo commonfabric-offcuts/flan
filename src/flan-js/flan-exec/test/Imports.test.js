@@ -3,12 +3,15 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Import, Program } from '@this/flan-ast';
-import {
-  Environment, FlanRuntime, ImportSources, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { CoreSources, FabricDataFormats } from '@this/std-builtins';
 import { FabricIntrinsics, FabricOutputStream } from '@this/std-core';
+
+import { FlanRuntime } from '#p/FlanRuntime';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -40,16 +43,16 @@ const collector = () => {
 };
 
 describe('preparing imports', () => {
-  test('binds a `core:` source\'s values, outside any vat', () => {
-    const result = FlanRuntime.prepareProgram(
+  test('binds a `core:` source\'s values', () => {
+    const result = coreVat.prepareProgram(
       parse('import { json: j } from core:dataFormats\n=> j'))
-      .evaluate(Environment.EMPTY);
+      .evaluate(coreVat.globalEnvironment);
 
     expect(result).toBe(FabricDataFormats.forNameElseNull('json'));
   });
 
-  test('has only the `core:` sources outside a vat, and no `cap:` in one', () => {
-    expect(() => FlanRuntime.prepareProgram(
+  test('has no `cap:` source, in any vat', () => {
+    expect(() => coreVat.prepareProgram(
       parse('import { stdout } from cap:\n=> stdout')))
       .toThrow('test@0+27: Cannot import from `cap:`: no such source.');
     expect(() => new Vat(StandardImports.of({ stdout: collector().sink }))
@@ -61,7 +64,7 @@ describe('preparing imports', () => {
     let thrown = null;
 
     try {
-      FlanRuntime.prepareProgram(parse('import { x } from core:base\n=> x'));
+      coreVat.prepareProgram(parse('import { x } from core:base\n=> x'));
     } catch (e) {
       thrown = e;
     }
@@ -90,7 +93,7 @@ describe('preparing imports', () => {
       parse('import { n } from my:thing\nimport { Breaker } from core:base\n'
         + '=> [n, Breaker]'),
       { sources })
-      .evaluate(Environment.EMPTY);
+      .evaluate(coreVat.globalEnvironment);
 
     expect(/** @type {*} */ (result).length).toBe(2);
   });
@@ -119,11 +122,11 @@ describe('imports of a top-level program', () => {
   const runAll = (program, items) => {
     /** @type {Array<BaseFabricValue>} */
     const results = [];
-    const runner  = FlanRuntime.prepareTopLevelProgram(program)
+    const runner  = coreVat.prepareTopLevelProgram(program)
       .runnerFor((v) => results.push(v));
 
     for (const item of items) {
-      runner(Environment.EMPTY, item);
+      runner(coreVat.globalEnvironment, item);
     }
 
     return results;
@@ -149,7 +152,7 @@ describe('imports of a top-level program', () => {
   });
 
   test('reports an import a source has not, when prepared', () => {
-    expect(() => FlanRuntime.prepareTopLevelProgram(
+    expect(() => coreVat.prepareTopLevelProgram(
       FlanParser.parseTopLevelProgram('import { x } from core:base\nx',
         'test', 'it')))
       .toThrow('test@0+27: Cannot import `x` from `core:base`: it has no `x`.');
@@ -160,28 +163,28 @@ describe('imports of a top-level program', () => {
     ${'a bare function'}  | ${FlanParser.parseTopLevelProgram('1', null, 'it').body}
     ${'a block program'}  | ${FlanParser.parseProgram('=> 1')}
   `('rejects $what', ({ node }) => {
-    expect(() => FlanRuntime.prepareTopLevelProgram(node))
+    expect(() => coreVat.prepareTopLevelProgram(node))
       .toThrow(FlanArgError);
   });
 });
 
 describe('preparing a program or an expression', () => {
   test('`prepareExpression()` rejects a `Program`', () => {
-    expect(() => FlanRuntime.prepareExpression(
+    expect(() => coreVat.prepareExpression(
       /** @type {*} */ (FlanParser.parseProgram('=> 1'))))
       .toThrow(FlanArgError);
   });
 
   test('`prepareProgram()` rejects an expression', () => {
-    expect(() => FlanRuntime.prepareProgram(
+    expect(() => coreVat.prepareProgram(
       /** @type {*} */ (FlanParser.parseExpression('1'))))
       .toThrow(FlanArgError);
   });
 
   test('`prepareProgram()` takes a lone expression body', () => {
-    expect(FlanRuntime.prepareProgram(
+    expect(coreVat.prepareProgram(
       FlanParser.parseEvalProgram('import { json } from core:dataFormats\njson'))
-      .evaluate(Environment.EMPTY))
+      .evaluate(coreVat.globalEnvironment))
       .toBe(FabricDataFormats.forNameElseNull('json'));
   });
 });
@@ -349,10 +352,10 @@ describe('the intrinsics, as a parameter', () => {
   test('the translation uses the set it is given', () => {
     const block = parse('=> 10 + 3');
 
-    expect(FlanRuntime.prepareProgram(block)
-      .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(13n));
+    expect(coreVat.prepareProgram(block)
+      .evaluate(coreVat.globalEnvironment)).toStrictEqual(new FabricInt(13n));
     expect(FlanRuntime.prepareProgram(block, withIntrinsics(MINUS))
-      .evaluate(Environment.EMPTY)).toStrictEqual(new FabricInt(7n));
+      .evaluate(coreVat.globalEnvironment)).toStrictEqual(new FabricInt(7n));
   });
 
   test('a vat prepares with its own copy, which `core:intrinsics` holds', () => {
@@ -374,13 +377,13 @@ describe('the intrinsics, as a parameter', () => {
       'import { intrinsics: i } from core:intrinsics\n=> [i, intrinsics]');
     const result = /** @type {*} */ (
       FlanRuntime.prepareProgram(block, withIntrinsics(MINUS))
-        .evaluate(Environment.EMPTY));
+        .evaluate(coreVat.globalEnvironment));
 
     expect(result.getElseNull(0)).toBe(FabricIntrinsics.STANDARD);
     expect(result.getElseNull(1)).toBe(MINUS);
-    expect(/** @type {*} */ (FlanRuntime.prepareProgram(block)
-      .evaluate(Environment.EMPTY)).getElseNull(1))
-      .toBe(FabricIntrinsics.STANDARD);
+    expect(/** @type {*} */ (coreVat.prepareProgram(block)
+      .evaluate(coreVat.globalEnvironment)).getElseNull(1))
+      .toBe(coreVat.intrinsics);
 
     // The universal prelude's `intrinsics` is no import of the program's.
     expect(block.imports.some((n) => n.bindings.some(
@@ -401,7 +404,7 @@ describe('the intrinsics, as a parameter', () => {
     const fn    = new FabricFunction(new FabricIota(-98n, 'f'), 0,
       (/** @type {Array<BaseFabricValue>} */ ...args) =>
         new FabricInt(BigInt(args.length)), true);
-    const env   = Environment.EMPTY.with('f', fn);
+    const env   = coreVat.globalEnvironment.with('f', fn);
     const call  = parse('const ?v = 1\n=> f(?v, 2)');
 
     expect(FlanRuntime.prepareProgram(block, withIntrinsics(SPY))
@@ -426,7 +429,7 @@ describe('the intrinsics, as a parameter', () => {
       new Map([['infix -', () => new FabricString('x')]]));
 
     expect(FlanRuntime.prepareProgram(parse('=> 1 - 2'),
-      withIntrinsics(set)).evaluate(Environment.EMPTY))
+      withIntrinsics(set)).evaluate(coreVat.globalEnvironment))
       .toStrictEqual(new FabricString('x'));
     expect(Object.isFrozen(set)).toBe(true);
   });
@@ -434,9 +437,9 @@ describe('the intrinsics, as a parameter', () => {
 
 describe('namespace imports, prepared', () => {
   test('bind each name the program refers to', () => {
-    const result = FlanRuntime.prepareProgram(
+    const result = coreVat.prepareProgram(
       parse('import ns from core:dataFormats\n=> [ns.json, ns.fval1, ns.json]'))
-      .evaluate(Environment.EMPTY);
+      .evaluate(coreVat.globalEnvironment);
 
     const array = /** @type {*} */ (result);
 
@@ -451,7 +454,7 @@ describe('namespace imports, prepared', () => {
     let thrown = null;
 
     try {
-      FlanRuntime.prepareProgram(
+      coreVat.prepareProgram(
         parse('import ns from core:base\nconst a = 1\n=> [ns.Nope, ns.Nope, a]'));
     } catch (e) {
       thrown = e;
@@ -465,7 +468,7 @@ describe('namespace imports, prepared', () => {
   });
 
   test('of a source there is not, report it at the import', () => {
-    expect(() => FlanRuntime.prepareProgram(
+    expect(() => coreVat.prepareProgram(
       parse('import ns from core:nope\n=> ns.x')))
       .toThrow('test@0+24: Cannot import from `core:nope`: no such source.');
   });

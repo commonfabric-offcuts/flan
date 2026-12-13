@@ -49,6 +49,16 @@ beforeAll(async () => {
   await Flan.init();
 });
 
+/**
+ * Gets a default palette, resolved for a depth as `TtyOptions` resolves it.
+ *
+ * @param {string} mode The color mode.
+ * @param {string} depth The depth.
+ * @returns {*} The palette.
+ */
+const defaultPaletteFor = (mode, depth) =>
+  PaletteOverride.paletteOf(DefaultPalette.recordForMode(mode), depth);
+
 describe('TtyOptions', () => {
   test('has defaults, which detect everything', () => {
     const options = new TtyOptions();
@@ -297,9 +307,9 @@ describe('TtyOptions', () => {
       expect(member(light, 'color')).toBeNull();
       expect(member(dark, 'color')).toBeNull();
       expect(member(light, 'palette')
-        .equals(DefaultPalette.forMode('light', 'rgb').toValue())).toBe(true);
+        .equals(defaultPaletteFor('light', 'rgb').toValue())).toBe(true);
       expect(member(dark, 'palette')
-        .equals(DefaultPalette.forMode('dark', 'ansi16').toValue())).toBe(true);
+        .equals(defaultPaletteFor('dark', 'ansi16').toValue())).toBe(true);
       expect(Palette.fromValue(member(light, 'palette')).toValue()
         .equals(member(light, 'palette'))).toBe(true);
     });
@@ -342,7 +352,7 @@ describe('TtyOptions', () => {
       });
       const palette = member(
         options.printOptions(WriteFormat.DEFAULT, facts(false)), 'palette');
-      const base    = DefaultPalette.forMode('light', 'ansi16');
+      const base    = defaultPaletteFor('light', 'ansi16');
       const want    = base.withOverrides(
         /** @type {Palette} */ (overrides.forMode('light', 'ansi16')));
 
@@ -366,23 +376,23 @@ describe('TtyOptions', () => {
       };
 
       expect(paletteOf(asking(true, { r: 0, g: 0, b: 0 }))
-        .equals(DefaultPalette.forMode('dark', 'ansi16').toValue())).toBe(true);
+        .equals(defaultPaletteFor('dark', 'ansi16').toValue())).toBe(true);
       expect(paletteOf(asking(true, { r: 255, g: 255, b: 255 }))
-        .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
+        .equals(defaultPaletteFor('light', 'ansi16').toValue())).toBe(true);
       expect(paletteOf(asking(true, null))
-        .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
+        .equals(defaultPaletteFor('light', 'ansi16').toValue())).toBe(true);
       expect(asked).toBe(3);
 
       // Judged by luma: light at 128 and above.
       expect(paletteOf(asking(true, { r: 128, g: 128, b: 128 }))
-        .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
+        .equals(defaultPaletteFor('light', 'ansi16').toValue())).toBe(true);
       expect(paletteOf(asking(true, { r: 127, g: 127, b: 127 }))
-        .equals(DefaultPalette.forMode('dark', 'ansi16').toValue())).toBe(true);
+        .equals(defaultPaletteFor('dark', 'ansi16').toValue())).toBe(true);
       expect(asked).toBe(5);
 
       // Not a terminal: nothing to ask. And no color: no palette to pick.
       expect(paletteOf(asking(false, { r: 0, g: 0, b: 0 }))
-        .equals(DefaultPalette.forMode('light', 'ansi16').toValue())).toBe(true);
+        .equals(defaultPaletteFor('light', 'ansi16').toValue())).toBe(true);
       new TtyOptions({ color: 'none' })
         .printOptions(WriteFormat.DEFAULT, asking(true, null));
       new TtyOptions({ color: 'ansi16', colorMode: 'dark' })

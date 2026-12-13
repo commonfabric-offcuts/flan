@@ -2,7 +2,7 @@ import { FlanRuntimeError } from '@this/error';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * The executable form of a block whose result must produce a value (one
@@ -69,7 +69,7 @@ export class BlockResultExec {
    * @type {string} What a block's result is for, in the error for one which
    * produces `void` where it may not.
    */
-  static #USE = 'the result of a block';
+  static #USE = 'the result of this block';
 
   static {
     Object.freeze(this);

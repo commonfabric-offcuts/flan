@@ -5,12 +5,13 @@ import {
 import {
   Block, FlanAst, FreeVariables, Function, Literal, VarRef
 } from '@this/flan-ast';
-import {
-  FlanRuntime, ImportSources, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -46,7 +47,7 @@ const envOf = (vat) => {
 const evaluate = (text) => {
   const vat = new Vat(ImportSources.CORE);
 
-  return FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
+  return coreVat.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(envOf(vat));
 };
 
@@ -224,9 +225,9 @@ describe('Function', () => {
     test('is a runtime error where a call produces `void`', () => {
       expect(messageOf(() => run('const f = fn () => void; => f()'),
         FlanRuntimeError)).toMatch(
-        /Cannot use an expression which produces `void` as the result of a function\./);
+        /Cannot use an expression which produces `void` as the result of this function\./);
       expect(messageOf(() => run('const f = fn (b) => b ? 1 : (return); => f(false)'),
-        FlanRuntimeError)).toMatch(/as the result of a function/);
+        FlanRuntimeError)).toMatch(/as the result of this function/);
     });
 
     test('is no error where marked, or for a block\'s function', () => {
@@ -470,7 +471,7 @@ describe('Function', () => {
         stderr: { printStr: () => null, printValue: () => null }
       }));
 
-      FlanRuntime.prepareExpression(FlanParser.parseExpression(
+      coreVat.prepareExpression(FlanParser.parseExpression(
         '{ fn f(...r) => r; => f(?stdout.printStr("x"), 1) }'))
         .evaluateElseNull(envOf(vat));
       expect(count).toBe(1);

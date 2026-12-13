@@ -27,7 +27,7 @@ import { FlanRuntimeError } from '@this/error';
 /**
  * @typedef {import('#p/VoidWranglerExec').VoidWranglerExec} VoidWranglerExec
  */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A

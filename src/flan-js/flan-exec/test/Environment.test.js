@@ -2,18 +2,23 @@ import { Fval1Parser } from '@this/codec-fval1';
 import { FabricInt } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
-import { Environment, FlanRuntime } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Parses the text of an expression and prepares it for evaluation.
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression.
  */
 const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+  coreVat.prepareExpression(FlanParser.parseExpression(text));
 
 describe('Environment', () => {
   test('`EMPTY` binds nothing', () => {

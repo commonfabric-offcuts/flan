@@ -31,46 +31,63 @@ export class ByteTally {
   }
 
   /**
-   * Counts some bytes.
+   * Counts some bytes. The line breaks are found with the bytes' own
+   * search (each kind of break searched for once), and only the bytes after
+   * the last break, which set the column, are looked at one by one.
    *
    * @param {Uint8Array} bytes The bytes.
    * @param {number} start Index of the first byte to count.
    * @param {number} end Index just past the last byte to count.
    */
   add(bytes, start, end) {
-    let line    = this.#line;
-    let column  = this.#column;
-    let afterCR = this.#afterCR;
+    if (start >= end) {
+      return;
+    }
 
-    for (let i = start; i < end; i++) {
-      const byte = bytes[i];
+    const view      = bytes.subarray(start, end);
+    const length    = view.length;
+    let   line      = this.#line;
+    let   lastBreak = -1;
+    let   nextLf    = view.indexOf(0x0a);
+    let   nextCr    = view.indexOf(0x0d);
 
-      if (byte === 0x0a) {
+    while ((nextLf !== -1) || (nextCr !== -1)) {
+      const at = ((nextCr !== -1) && ((nextLf === -1) || (nextCr < nextLf)))
+        ? nextCr
+        : nextLf;
+
+      if (at === nextCr) {
+        line++;
+        nextCr = view.indexOf(0x0d, at + 1);
+      } else {
         // The newline of a pair belongs to the break counted at its carriage
         // return.
+        const afterCR = (at === 0) ? this.#afterCR : (view[at - 1] === 0x0d);
+
         if (!afterCR) {
           line++;
-          column = 1;
         }
 
-        afterCR = false;
-      } else if (byte === 0x0d) {
-        line++;
-        column  = 1;
-        afterCR = true;
-      } else {
-        if ((byte & 0xc0) !== 0x80) {
-          column++;
-        }
+        nextLf = view.indexOf(0x0a, at + 1);
+      }
 
-        afterCR = false;
+      lastBreak = at;
+    }
+
+    // A column counts characters: each byte which does not continue one.
+    let column = (lastBreak === -1) ? this.#column : 1;
+
+    for (let i = lastBreak + 1; i < length; i++) {
+      if ((view[i] & 0xc0) !== 0x80) {
+        column++;
       }
     }
 
     this.#line    = line;
     this.#column  = column;
-    this.#afterCR = afterCR;
+    this.#afterCR = (view[length - 1] === 0x0d);
   }
+
 
   /**
    * Makes a copy, to count on from here without disturbing this one.

@@ -1,10 +1,13 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FreeVariables } from '@this/flan-ast';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -36,11 +39,11 @@ const envOf = (vat) => {
  * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression, as `withSpanText()` wraps it.
  */
 const prepare = (text) => withSpanText(text,
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
  * Parses the text of a top-level program, from a source named `test`, and
@@ -48,11 +51,11 @@ const prepare = (text) => withSpanText(text,
  * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareTopLevelProgram>} The
+ * @returns {ReturnType<typeof coreVat.prepareTopLevelProgram>} The
  *   prepared program, as `withSpanText()` wraps it.
  */
 const prepareTopLevelProgram = (text) => withSpanText(text,
-  FlanRuntime.prepareTopLevelProgram(
+  coreVat.prepareTopLevelProgram(
     FlanParser.parseTopLevelProgram(text, 'test')));
 
 /** A print sink which prints nothing. */

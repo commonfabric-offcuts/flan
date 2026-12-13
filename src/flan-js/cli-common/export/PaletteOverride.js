@@ -1,5 +1,6 @@
 import {
-  BaseFabricValue, DepthColor, FlanArgError, Palette
+  BaseFabricValue, DepthColor, FabricSymbol, FlanArgError, FlanRuntimeError,
+  Palette, SystemFlan
 } from '@this/flan';
 
 /**
@@ -41,7 +42,7 @@ export class PaletteOverride {
     // finds whatever is wrong with it at any.
     for (const record of [light, dark]) {
       if (record !== null) {
-        PaletteOverride.#paletteOf(record, DepthColor.DEPTH_RGB);
+        PaletteOverride.paletteOf(record, DepthColor.DEPTH_RGB);
       }
     }
 
@@ -67,7 +68,7 @@ export class PaletteOverride {
 
     return (record === null)
       ? null
-      : PaletteOverride.#paletteOf(record, depth);
+      : PaletteOverride.paletteOf(record, depth);
   }
 
   /**
@@ -147,7 +148,7 @@ export class PaletteOverride {
 
     for (const [key, member] of value.entries()) {
       try {
-        PaletteOverride.#paletteOf(member, DepthColor.DEPTH_RGB);
+        PaletteOverride.paletteOf(member, DepthColor.DEPTH_RGB);
         palettes[key] = member;
       } catch (e) {
         if (e instanceof FlanArgError) {
@@ -161,18 +162,44 @@ export class PaletteOverride {
   }
 
   /**
-   * Reads a palette record of `fvi`'s kind as the palette it is at a depth.
+   * Reads a palette record of `fvi`'s kind as the palette it is at a depth:
+   * resolves its colors with `core:tty`'s `resolvePalette()`, as a program
+   * would (it is written in Flan), and reads the result as a palette.
    *
    * @param {BaseFabricValue} record The palette record.
    * @param {string} depth The depth, one of `DepthColor.DEPTHS`.
    * @returns {Palette} The palette.
-   * @throws {FlanArgError} Thrown if the record is not a
-   *   well-formed palette record.
+   * @throws {FlanArgError} Thrown if the record is not a well-formed
+   *   palette record, saying what is wrong with it.
    */
-  static #paletteOf(record, depth) {
+  static paletteOf(record, depth) {
     BaseFabricValue.mustBeValue(record);
 
-    return Palette.fromValue(DepthColor.resolvePalette(record, depth));
+    if (record.typeName !== 'record') {
+      throw FlanArgError.mustBe('palette', 'record');
+    }
+
+    const resolve = /** @type {*} */ (
+      SystemFlan.coreSource('tty').getElseNull('resolvePalette'));
+    let   resolved;
+
+    try {
+      resolved = resolve.call([record, new FabricSymbol(depth)]);
+    } catch (e) {
+      // What is wrong with the record, as the problem of its argument says.
+      const facts = (e instanceof FlanRuntimeError)
+        ? e.value?.problem?.payload
+        : null;
+      const why   = facts?.getElseNull?.('why')?.value ?? null;
+
+      if (why !== null) {
+        throw new FlanArgError(why);
+      }
+
+      throw e;
+    }
+
+    return Palette.fromValue(resolved);
   }
 
   static {

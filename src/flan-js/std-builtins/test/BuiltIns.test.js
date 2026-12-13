@@ -74,10 +74,13 @@ describe('BuiltIns', () => {
     }
 
     // As the implementation notes number them: `-1` down to `-78`, but for
-    // `-1` and `-16`, which are no longer used. (Other tests in the same run
-    // may make classes of their own, with numbers of their own.)
+    // `-1`, `-16`, `-20`, and `-21`, which are no longer used. (Other tests
+    // in the same run may make classes of their own, with numbers of their
+    // own.)
+    const unused = [-1n, -16n, -20n, -21n];
+
     for (let n = -1n; n >= -78n; n--) {
-      expect(numbers.includes(n)).toBe((n !== -1n) && (n !== -16n));
+      expect(numbers.includes(n)).toBe(!unused.includes(n));
     }
   });
 

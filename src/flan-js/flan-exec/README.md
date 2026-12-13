@@ -1,9 +1,11 @@
 @this/flan-exec
 ===============
 
-Flan's evaluation, of the AST of `@this/flan-ast`. `FlanRuntime` prepares a
-parsed program or expression for evaluation: `prepareTopLevelProgram()`
-makes a `PreparedTopLevelProgram`, whose `run(env, onResult, item)` runs
+Flan's evaluation, of the AST of `@this/flan-ast`. A vat is the only way in:
+a `Vat` prepares a parsed program or expression for evaluation in it (with
+the private `FlanRuntime`), and gives the environments it is evaluated in,
+made from its global environment. `prepareTopLevelProgram()` makes a
+`PreparedTopLevelProgram`, whose `run(env, onResult, item)` runs
 the program as a call of it would (binding its emit function and its item,
 and taking no `iota` of its own), handing each result the program emits to
 `onResult` (none for one which produces `void`, nor for a declaration); and
@@ -19,7 +21,9 @@ message is known as written (an `ApplyExec` or a `SendExec` for any other), a
 part, polymorphically.
 `MethodCaller`, which `CallExec`, `ApplyExec`, and `SendExec` share, is where
 a method's name becomes the member of a value's model protocol that it calls.
-An `Environment` is an immutable set of bindings of names to values (or to
+An `Environment` (private; a vat's `globalEnvironment` is one, as is each
+made from it with `with()` and the like) is an immutable set of bindings of
+names to values (or to
 `void`, as an omitted optional parameter is bound, or to a `Variable`, the
 mutable cell a `let` makes, which every environment made from that one
 shares, closures included, so that each sees what an assignment, a
@@ -47,7 +51,9 @@ no names. A program takes the grant through the names it uses free (see
 `Vat#environmentFor()` and `VatMains`). A host catches the vat's exit's
 escape at the program's top: `Vat#exitStatusOf()` gives
 the status an escape by it carries, and `Vat#finish()` finishes it when the
-program ends.
+program ends. `Vat.problemOf()` gives the problem of an error a host met
+outside any program's evaluation (its own reading of input, say), as a
+program would be given it.
 
 This package does not depend on `@this/flan-parse`: what it evaluates is an
 AST, however it was made.

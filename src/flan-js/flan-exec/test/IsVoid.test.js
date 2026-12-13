@@ -3,13 +3,14 @@ import { FlanArgError } from '@this/error';
 import {
   Call, FlanAst, FreeVariables, IsVoid, Literal, VarRef
 } from '@this/flan-ast';
-import {
-  FlanRuntime, ImportSources, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -51,7 +52,7 @@ const QUIET_SINK = Object.freeze({
  */
 const run = (text) => {
   const prepared = withSpanText(text,
-    FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+    coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')));
   const vat      = new Vat(
     StandardImports.of({ stdout: QUIET_SINK, stderr: QUIET_SINK }));
   const result   = prepared.evaluateElseNull(
@@ -102,7 +103,7 @@ describe('IsVoid', () => {
 
     test('evaluates to whether its expression produces `void`', () => {
       const evaluate = (/** @type {*} */ expr) =>
-        FlanRuntime.prepareExpression(IsVoid.of(expr))
+        coreVat.prepareExpression(IsVoid.of(expr))
           .evaluateElseNull(envOf(new Vat(ImportSources.CORE)));
 
       expect(evaluate(Literal.of(new FabricInt(1n)))).toBe(FabricBoolean.FALSE);
@@ -158,7 +159,7 @@ describe('IsVoid', () => {
           printValue: () => null },
         stderr: QUIET_SINK
       }));
-      const result  = FlanRuntime.prepareExpression(
+      const result  = coreVat.prepareExpression(
         FlanParser.parseExpression('[stdout.printStr("a")?, stdout.printStr("b")?]'))
         .evaluateElseNull(envOf(vat));
 
