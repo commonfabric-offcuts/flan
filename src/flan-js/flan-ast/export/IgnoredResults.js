@@ -52,13 +52,17 @@ import { Loop } from '#x/Loop';
  */
 
 /**
- * @typedef {null|{ construct: ?IgnoredConstruct, lastInFunction: boolean }}
- *   Discard
+ * @typedef {null|{
+ *   construct:      ?IgnoredConstruct,
+ *   name?:          ?string,
+ *   lastInFunction: boolean
+ * }} Discard
  * Whether a node's value is discarded, and if so, by what: `null` for a value
  * which is used; else `construct`, the construct which a stated result in the
  * node would give the value of (for an `if`'s blocks, the `if`, or the
  * `while` a desugared `if` is the body of), or `null` when the node is a
- * statement and names itself; and `lastInFunction`, as
+ * statement and names itself; `name`, the named block's name, for a
+ * `namedBlock` (absent otherwise); and `lastInFunction`, as
  * {@link IgnoredResult} has it.
  */
 
@@ -69,12 +73,13 @@ import { Loop } from '#x/Loop';
  * <value>`, a loop's `break <value>`), which gives the value of a construct
  * whose value is discarded. A value is discarded where it is a statement of
  * a block (not its result), or the block of a `Loop`; and so is the value of
- * the blocks of an `if` whose value is discarded. Everywhere else (a result,
- * an argument, a variable's value, a function's expression, a `Program`'s
- * body, a test), the value is used. A top-level program's statements are
- * arguments of its emit function in the tree, so their values are used; a
- * `while`'s block, the `then` of the `if` inside its `Loop`, is discarded
- * always.
+ * the blocks of an `if` whose value is discarded, and the value of a nested
+ * block (see {@link #isNested}) where its outer block's is. Everywhere else
+ * (a result, an argument, a variable's value, a function's expression, a
+ * `Program`'s body, a test), the value is used. A top-level program's
+ * statements are arguments of its emit function in the tree, so their values
+ * are used; a `while`'s block, the `then` of the `if` inside its `Loop`, is
+ * discarded always.
  *
  * Breakers are found by Flan's scoping: a call `#ident("break <name>")
  * .break(...)` refers to the innermost block which binds the breaker
@@ -619,15 +624,16 @@ export class IgnoredResults {
    */
   static #visitBlock(node, discard, path, scope, span, isFunctionBody = false) {
     const { breaker, funcs, result, statements, vars } = node;
+    const nested = IgnoredResults.#isNested(node);
 
-    if ((discard !== null) && (result !== null)) {
+    if ((discard !== null) && (result !== null) && !nested) {
       if (path === null) {
         return IgnoredResults.#FOUND;
       }
 
       const named = (discard.construct === null)
         ? IgnoredResults.#namingOf(breaker)
-        : { construct: discard.construct, name: null };
+        : { construct: discard.construct, name: discard.name ?? null };
 
       return Object.freeze({
         kind:           'result',
@@ -693,10 +699,53 @@ export class IgnoredResults {
       }
     }
 
-    return (result === null)
-      ? null
-      : IgnoredResults.#visit(result, null,
-        AstWalk.step(path, 'result'), inner, span);
+    const resultPath = AstWalk.step(path, 'result');
+
+    if (result === null) {
+      return null;
+    } else if (!nested) {
+      return IgnoredResults.#visit(result, null, resultPath, inner, span);
+    } else if (discard === null) {
+      // A nested block is the rest of this one: of a function's body, too.
+      return IgnoredResults.#visitBlock(/** @type {BlockNode} */ (result),
+        null, resultPath, inner, result.span ?? span, isFunctionBody);
+    }
+
+    // A nested block's value is discarded where this one's is, by what
+    // discards this one, which it names as this one would be named.
+    const passed = ((path === null) || (discard.construct !== null))
+      ? discard
+      : {
+        ...IgnoredResults.#namingOf(breaker),
+        lastInFunction: discard.lastInFunction
+      };
+
+    return IgnoredResults.#visit(result, passed, resultPath, inner, span);
+  }
+
+  /**
+   * Checks whether a block's result is a nested block, as the parser makes
+   * one for a declaration after a statement (or a `const` or `let` after a
+   * function statement), per the manual's page on Flan AST types: the
+   * result is a `Block` with no breaker which begins with a definition (its
+   * `vars` or `funcs` not empty), and the block's `resultOpt` is `true`,
+   * passing the nested block's result through. Such a result is the rest of
+   * the block, not a stated result.
+   *
+   * @param {BlockNode} node The block.
+   * @returns {boolean} Whether its result is a nested block.
+   */
+  static #isNested(node) {
+    const { result } = node;
+
+    if (!node.resultOpt || (result?.kind !== 'block')) {
+      return false;
+    }
+
+    const inner = /** @type {BlockNode} */ (result);
+
+    return (inner.breaker === null)
+      && ((inner.vars.length !== 0) || (inner.funcs.length !== 0));
   }
 
   /**

@@ -52,9 +52,14 @@ other means. Before it is evaluated, the value is checked against the
   gives the value of a `Block` or an `If` whose value is discarded. A
   value is discarded where it is an element of a `Block`'s `statements`, or
   a `Loop`'s `expr`, and so are the values of an `If`'s `then` and `else`
-  where the `If`'s is. A breaker's `VarRef` refers to the innermost `Block`
-  around it which binds that `breaker`, through any `Function`s between them,
-  unless a declaration, a parameter, or an import of the name is nearer. This
+  where the `If`'s is. A nested `Block`, as the parse of a declaration
+  after a statement makes one (see [from text to nodes](./from-text.md)), is
+  no stated result: a `result` which is a `Block` with no `breaker` and with
+  `vars` or `funcs`, of a `Block` whose `resultOpt` is `true`, is the rest
+  of that `Block`, its value discarded where that `Block`'s is. A breaker's
+  `VarRef` refers to the innermost `Block` around it which binds that
+  `breaker`, through any `Function`s between them, unless a declaration, a
+  parameter, or an import of the name is nearer. This
   is checked after the references to loops' breakers, and the first such
   result found, depth first, is the error.
 * The rules of [classes](../classes.md) hold of each `Class`: what its

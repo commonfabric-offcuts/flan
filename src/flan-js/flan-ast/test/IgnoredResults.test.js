@@ -28,6 +28,22 @@ const ref   = (/** @type {string} */ name) => VarRef.of(name);
 function block(statements, result = null, breaker = null, vars = []) {
   return Block.of(statements, result, null, breaker, vars);
 }
+/**
+ * Makes a block whose result is a nested block, as the parser makes one for
+ * a declaration after a statement: `{ <statements>; const v = 1; <rest> }`.
+ *
+ * @param {Array<*>} statements The statements before the declaration.
+ * @param {Array<*>} rest The statements after it.
+ * @param {*} [result] The nested block's result, or `null`.
+ * @param {?string} [breaker] The outer block's breaker's name, or `null`.
+ * @returns {Block} The block.
+ */
+function nesting(statements, rest, result = null, breaker = null) {
+  const inner = Block.of(rest, result, null, null,
+    [VarDef.of('v', ref('one'))], [], result !== null);
+
+  return Block.of(statements, inner, null, breaker, [], [], true);
+}
 const brk = (/** @type {string} */ breaker, /** @type {Array<*>} */ args) =>
   Call.of(ref(breaker), 'break', args);
 const fn = (/** @type {*} */ expr, params = [], name = null) =>
@@ -61,6 +77,10 @@ describe('firstOf()', () => {
       ${'a `while` statement with bare breaks'}    | ${block([whileOf(block([brk('break break', []), brk('break continue', [])]))])}
       ${'a named block statement, valueless'}      | ${block([block([brk('break k', [])], null, 'break k')])}
       ${'a named block whose value is used'}       | ${block([], block([brk('break k', [ref('v')])], null, 'break k'))}
+      ${'an `if` statement whose block nests one'} | ${block([If.of(ref('c'), nesting([ref('a')], [ref('v')]))])}
+      ${'a `while` whose block nests one'}         | ${block([whileOf(nesting([ref('a')], [ref('v')]))])}
+      ${'a block statement which nests one'}       | ${block([nesting([ref('a')], [ref('v')])])}
+      ${'a named block statement nesting one'}     | ${block([nesting([ref('a')], [brk('break k', [])], null, 'break k')])}
       ${'a `Program` whose body is an `if`'}       | ${Program.of([], If.of(ref('c'), block([], ref('a'))))}
       ${'a top-level program\'s emitted `if`'}     | ${Program.of([], fn(block([Call.of(ref('emit result'), 'call', [If.of(ref('c'), block([], ref('a')))])])))}
     `('$label', ({ node }) => {
@@ -158,6 +178,44 @@ describe('firstOf()', () => {
 
       expect(find(node)?.path).toStrictEqual(
         ['result', 'statements', 0, 'then', 'result']);
+    });
+
+    test('in a block nested in a discarded one, named as the outer is', () => {
+      const node = block([whileOf(nesting([ref('a')], [], ref('v')))]);
+
+      expect(find(node)).toMatchObject({
+        kind: 'result', construct: 'while',
+        path: ['statements', 0, 'statements', 0, 'expr', 'statements', 0,
+          'then', 'result', 'result']
+      });
+    });
+
+    test('in a block nested in a named block statement, naming it', () => {
+      const node = block([nesting([ref('a')], [], ref('v'), 'break k')]);
+
+      expect(find(node)).toMatchObject({
+        kind: 'result', construct: 'namedBlock', name: 'k',
+        path: ['statements', 0, 'result', 'result']
+      });
+    });
+
+    test('that is a block without `resultOpt`, though it begins with a definition', () => {
+      // `if (c) { a; => { const v = one } }`: a stated result, not a nesting.
+      const inner = Block.of([], null, null, null, [VarDef.of('v', ref('one'))]);
+      const node  = block([If.of(ref('c'), block([ref('a')], inner))]);
+
+      expect(find(node)).toMatchObject(
+        { construct: 'if', path: ['statements', 0, 'then', 'result'] });
+    });
+
+    test('in an `if` which ends a function\'s nested body, with the hint', () => {
+      const body = nesting([ref('a')], [If.of(ref('c'), block([], ref('v')))]);
+
+      expect(find(block([fn(body)]))).toMatchObject({
+        construct: 'if', lastInFunction: true,
+        path: ['statements', 0, 'expr', 'result', 'statements', 0, 'then',
+          'result']
+      });
     });
 
     test('first in depth-first order', () => {
