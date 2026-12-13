@@ -2,12 +2,12 @@ import {
   FabricFunction, FabricInt, FabricRecord, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
-import {
-  Environment, FlanRuntime, ImportSources, Vat
-} from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
+import { Environment } from '#p/Environment';
 import { FlanModules } from '#p/FlanModules';
+import { FlanRuntime } from '#p/FlanRuntime';
 
 /**
  * Parses a program as `flan` runs one, from a source named `test`.

@@ -1,15 +1,11 @@
 import { FlanArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
-import { ErrorValues } from '#p/ErrorValues';
-import { MethodCaller } from '#p/MethodCaller';
 import { Translator } from '#p/Translator';
 import { ImportSources } from '#x/ImportSources';
 import { PreparedExpression } from '#x/PreparedExpression';
 import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/flan-ast').Message} Message */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
@@ -54,46 +50,6 @@ export class FlanRuntime {
   //
   // Static members
   //
-
-  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
-  static #NO_KEYWORDS = new Map();
-
-  /**
-   * Calls a method of a value, as a program's call of it does (`x.m(...)`):
-   * for a host which uses the language's objects as a program would, such
-   * as `fvi` reading its input with a data format's `read`. The arguments
-   * and the result are as the call's in a program; an error is the
-   * program's would be, before any of the program's handling (a runtime or
-   * syntax error, not an `Error`).
-   *
-   * @param {BaseFabricValue} receiver The receiver.
-   * @param {string} name The method's name.
-   * @param {ReadonlyArray<BaseFabricValue>} [args] The positional
-   *   arguments; none by default.
-   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
-   *   arguments, or `null` (the default) for none.
-   * @returns {?BaseFabricValue} The result, or `null` for `void`.
-   */
-  static callMethod(receiver, name, args = [], keywords = null) {
-    return new MethodCaller(name).invoke(
-      receiver, args, keywords ?? FlanRuntime.#NO_KEYWORDS);
-  }
-
-  /**
-   * Gets the problem of an error a host met outside any program's
-   * evaluation (one of its own reading, say), as the `Error` a program
-   * would have been given for it has it: the system problem's pickle,
-   * `core.problem.<name>@1`, its payload a record of the problem's facts;
-   * for a syntax error, `NotWellFormed`, of the syntax error's facts. So a
-   * host can render it as it renders one which reached it as an `Error`.
-   *
-   * @param {*} error The error.
-   * @returns {?FabricPickle} The problem, or `null` if the error is neither
-   *   a syntax error nor a runtime error which is a catalogued problem.
-   */
-  static problemOf(error) {
-    return ErrorValues.problemOfElseNull(error);
-  }
 
   /**
    * Prepares a parsed expression for evaluation. An expression has no

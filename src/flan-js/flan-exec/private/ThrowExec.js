@@ -8,7 +8,7 @@ import { ErrorValues } from '#p/ErrorValues';
 import { Evaluation } from '#p/Evaluation';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 

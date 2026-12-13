@@ -4,7 +4,7 @@ import { VarRef } from '@this/flan-ast';
 import { ClassExec } from '#p/ClassExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A

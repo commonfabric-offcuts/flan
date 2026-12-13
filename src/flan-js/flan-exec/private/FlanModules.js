@@ -9,10 +9,10 @@ import { FabricIntrinsics } from '@this/std-core';
 
 import { CORE_FLAN_SOURCES } from '#generated/core-sources';
 import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
-import { FlanRuntime } from '#x/FlanRuntime';
+import { FlanRuntime } from '#p/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
 
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 /**
  * @typedef {import('#x/PreparedExpression').PreparedExpression}
  *   PreparedExpression

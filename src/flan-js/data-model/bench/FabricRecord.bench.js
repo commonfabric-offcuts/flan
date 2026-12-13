@@ -12,9 +12,12 @@
  */
 
 import {
-  Environment, Flan, Fid1, FlanParser, FlanRuntime, Fval1Parser,
-  Fval1Stringifier, Fvj1Parser, JsonParser
+  Fid1, Flan, FlanParser, Fval1Parser, Fval1Stringifier, Fvj1Parser,
+  ImportSources, JsonParser, Vat
 } from '@this/flan';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/flan').FabricRecord} FabricRecord */
@@ -374,9 +377,9 @@ export const CASES = Object.freeze([
     ({ value, key }) => ((value.getElseNull(key) === null) ? 0 : 1)),
   callCase('record-lookup-bracket', 1000,
     lookupInputs(LOOKUP_SIZES, ['first', 'last'], (record, key) => ({
-      expression: FlanRuntime.prepareExpression(
+      expression: coreVat.prepareExpression(
         FlanParser.parseExpression(`value["${key}"]`)),
-      env:        Environment.EMPTY.with('value', record.value)
+      env:        coreVat.globalEnvironment.with('value', record.value)
     })),
     ({ expression, env }) => expression.evaluate(env).typeName.length),
   callCase('record-equals', 10, equalsInputs(SIZES),

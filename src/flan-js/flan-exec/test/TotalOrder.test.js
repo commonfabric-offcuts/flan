@@ -3,10 +3,13 @@ import {
   FabricPickle, FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-/** @typedef {import('@this/flan-exec').Environment} Environment */
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -36,11 +39,11 @@ const envOf = (vat) => {
  * Parses the text of an expression and prepares it for evaluation.
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression.
  */
 const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+  coreVat.prepareExpression(FlanParser.parseExpression(text));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({

@@ -1,8 +1,8 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
+import { Environment } from '#p/Environment';
 import { Frames } from '#p/Frames';
-import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -28,20 +28,19 @@ import { Environment } from '#x/Environment';
 
 /**
  * A parsed expression, or a program whose body is one, made ready for
- * evaluation, in any number of environments: what
- * `FlanRuntime.prepareExpression()` and `FlanRuntime.prepareProgram()`
- * return. Evaluating it does what the manual's Flan page says of the
- * expression (a program's body, with its imports bound); an expression may
- * produce `void`, which {@link #evaluateElseNull} accepts and
- * {@link #evaluate} does not.
+ * evaluation, in any number of environments: what `Vat#prepareExpression()`
+ * and `Vat#prepareProgram()` return. Evaluating it does what the manual's
+ * Flan page says of the expression (a program's body, with its imports
+ * bound); an expression may produce `void`, which {@link #evaluateElseNull}
+ * accepts and {@link #evaluate} does not.
  */
 export class PreparedExpression {
   /** @type {ExpressionExec} The expression, translated. */
   #exec;
 
   /**
-   * Constructs an instance. Use `FlanRuntime.prepareExpression()` or
-   * `FlanRuntime.prepareProgram()` rather than calling this directly.
+   * Constructs an instance. Use `Vat#prepareExpression()` or
+   * `Vat#prepareProgram()` rather than calling this directly.
    *
    * @param {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
    *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef

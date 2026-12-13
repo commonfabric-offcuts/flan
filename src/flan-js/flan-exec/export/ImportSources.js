@@ -144,10 +144,11 @@ export class ImportSources {
   }
 
   /**
-   * @returns {boolean} Whether this is a resolution of system Flan (see
-   * {@link ImportSources.SYSTEM}): a vat made of it serves the `sys:`
-   * sources, the implementation's internal modules, which a vat of any
-   * other resolution never does, so that no user program imports them.
+   * @returns {boolean} Internal: for `Vat` only. Whether this is a
+   * resolution of system Flan (see {@link ImportSources.SYSTEM}): a vat
+   * made of it serves the `sys:` sources, the implementation's internal
+   * modules, which a vat of any other resolution never does, so that no
+   * user program imports them.
    */
   get isSystem() {
     return this.#system;
@@ -292,9 +293,9 @@ export class ImportSources {
   }
 
   /**
-   * Makes a resolution like this one, with the given `core:` modules: a vat
-   * gives its own, which evaluates each module in the vat the first time
-   * one of its programs imports its source.
+   * Internal: for `Vat` only. Makes a resolution like this one, with the
+   * given `core:` modules: a vat gives its own, which evaluates each module
+   * in the vat the first time one of its programs imports its source.
    *
    * @param {?ModuleSet} coreModules The modules, or `null` for none.
    * @returns {ImportSources} The new resolution.
@@ -309,10 +310,11 @@ export class ImportSources {
   }
 
   /**
-   * Makes a resolution like this one, with the given `sys:` modules: a vat
-   * of system Flan gives its own, which evaluates each module in the vat
-   * the first time one of its programs imports it. Only a resolution of
-   * system Flan (see {@link #isSystem}) may have them.
+   * Internal: for `Vat` only. Makes a resolution like this one, with the
+   * given `sys:` modules: a vat of system Flan gives its own, which
+   * evaluates each module in the vat the first time one of its programs
+   * imports it. Only a resolution of system Flan (see {@link #isSystem})
+   * may have them.
    *
    * @param {?ModuleSet} sysModules The modules, or `null` for none.
    * @returns {ImportSources} The new resolution.
@@ -369,8 +371,9 @@ export class ImportSources {
   //
 
   /**
-   * @type {string} The scheme of the implementation's internal modules,
-   * which only system Flan imports from.
+   * @type {string} Internal: for `@this/flan-system` only. The scheme of
+   * the implementation's internal modules, which only system Flan imports
+   * from.
    */
   static SYS_SCHEME = 'sys';
 
@@ -393,16 +396,18 @@ export class ImportSources {
   });
 
   /**
-   * @type {ImportSources} The resolution of system Flan: the `core:`
-   * sources alone, as {@link ImportSources.CORE}, and, in a vat made of
-   * it, the `sys:` sources too, the implementation's internal modules. Only
-   * the implementation's own code makes vats of it (see `VatMaker.SYSTEM`).
+   * @type {ImportSources} Internal: for `@this/flan-system` only, never for
+   * a host. The resolution of system Flan: the `core:` sources alone, as
+   * {@link ImportSources.CORE}, and, in a vat made of it, the `sys:` sources
+   * too, the implementation's internal modules. Only the implementation's
+   * own code makes vats of it (see `VatMaker.SYSTEM`).
    */
   static SYSTEM = ImportSources.CORE.#with({ system: true });
 
   /**
-   * @returns {ReadonlyArray<string>} The names of the `sys:` sources, the
-   * implementation's internal modules, in order.
+   * @returns {ReadonlyArray<string>} Internal: for `@this/flan-system`
+   * only. The names of the `sys:` sources, the implementation's internal
+   * modules, in order.
    */
   static get SYS_NAMES() {
     return Object.freeze(Object.keys(SYS_FLAN_SOURCES).sort());

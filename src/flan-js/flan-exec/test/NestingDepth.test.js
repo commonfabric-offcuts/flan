@@ -1,6 +1,9 @@
 import { FabricInt } from '@this/data-model';
-import { FlanRuntime, StandardImports, Vat } from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * The depth to which Flan source nesting is guaranteed (see the manual's
@@ -18,7 +21,7 @@ const DEPTH = 256;
 const run = (text) => {
   const vat = new Vat(StandardImports.of({}));
 
-  return FlanRuntime.prepareExpression(FlanParser.parseExpression(text))
+  return coreVat.prepareExpression(FlanParser.parseExpression(text))
     .evaluate(vat.globalEnvironment);
 };
 

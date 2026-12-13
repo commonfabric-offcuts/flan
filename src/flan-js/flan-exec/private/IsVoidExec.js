@@ -2,7 +2,7 @@ import { FabricBoolean } from '@this/data-model';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * The executable form of an `IsVoid`: what evaluating one does, which is to

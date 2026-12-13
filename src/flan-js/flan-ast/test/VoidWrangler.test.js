@@ -1,13 +1,16 @@
 import { BaseFabricValue, FabricInt } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Call, FlanAst, FreeVariables } from '@this/flan-ast';
-import {
-  Environment, FlanRuntime, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
 import { VoidWrangler } from '#x/VoidWrangler';
+
+/** @typedef {import('@this/flan-exec').Vat['globalEnvironment']} Environment */
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -39,11 +42,11 @@ const envOf = (vat) => {
  * its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression, as `withSpanText()` wraps it.
  */
 const prepare = (text) => withSpanText(text,
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -200,7 +203,7 @@ describe('VoidWrangler', () => {
   });
 
   test('is evaluated in the environment it is given', () => {
-    expect(() => prepare('x ?? 1').evaluate(Environment.EMPTY))
+    expect(() => prepare('x ?? 1').evaluate(coreVat.globalEnvironment))
       .toThrow(FlanRuntimeError);
   });
 });

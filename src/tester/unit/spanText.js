@@ -35,7 +35,7 @@ export function spanText(source, fn) {
 }
 
 /**
- * Wraps a prepared expression or program (`FlanRuntime.prepareExpression()`
+ * Wraps a prepared expression or program (`Vat#prepareExpression()`
  * or `prepareTopLevelProgram()`) so that what evaluating it throws is
  * rewritten as {@link spanText} rewrites it.
  *

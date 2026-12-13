@@ -1,11 +1,14 @@
 import { FabricBoolean, FabricInt } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { Call, FreeVariables, Intrinsics } from '@this/flan-ast';
-import {
-  Environment, FlanRuntime, StandardImports, Vat
-} from '@this/flan-exec';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
+
+import { Environment } from '#p/Environment';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -38,11 +41,11 @@ const envOf = (vat) => {
  *
  * @param {string|Iterator<string>} text The text, or an iterator of chunks
  *   delivering it.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression, as `withSpanText()` wraps it.
  */
 const prepare = (text) => withSpanText(text,
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')));
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')));
 
 /**
  * Parses the text of a top-level program, from a source named `test`, and
@@ -50,11 +53,11 @@ const prepare = (text) => withSpanText(text,
  * what text its span covers (see `withSpanText()`).
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareTopLevelProgram>} The
+ * @returns {ReturnType<typeof coreVat.prepareTopLevelProgram>} The
  *   prepared program, as `withSpanText()` wraps it.
  */
 const prepareTopLevelProgram = (text) => withSpanText(text,
-  FlanRuntime.prepareTopLevelProgram(
+  coreVat.prepareTopLevelProgram(
     FlanParser.parseTopLevelProgram(text, 'test')));
 
 /** A print sink which prints nothing. */
@@ -234,7 +237,7 @@ describe('the comparison operators', () => {
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :==: 2; it :!=: 3')))
       .toStrictEqual(['it']);
     expect(/** @type {*} */ (prepare('1 :==: 1')
-      .evaluate(Environment.EMPTY)).value).toBe(true);
+      .evaluate(coreVat.globalEnvironment)).value).toBe(true);
   });
 
   test.each`
@@ -255,7 +258,7 @@ describe('the comparison operators', () => {
     const parsed = FlanParser.parseExpression(chunks);
 
     expect(FreeVariables.of(parsed)).toStrictEqual(['x']);
-    expect(FlanRuntime.prepareExpression(parsed).evaluate(
+    expect(coreVat.prepareExpression(parsed).evaluate(
       envOf(newVat()).with('x', new FabricInt(7n))))
       .toBe(FabricBoolean.from(false));
   });
@@ -318,8 +321,8 @@ describe('the ordering operators', () => {
 
       const env = envOf(newVat()).with('x', new FabricInt(7n));
 
-      expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
-        .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
+      expect(coreVat.prepareExpression(sugared).evaluate(env)
+        .equals(coreVat.prepareExpression(written).evaluate(env)))
         .toBe(true);
       expect(prepare(`1 ${operator} 2`)
         .evaluate(env.with('intrinsics', new FabricInt(5n)))
@@ -373,7 +376,7 @@ describe('the ordering operators', () => {
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
       .toStrictEqual(['it']);
     expect(/** @type {*} */ (prepare('1 :<=>: 1')
-      .evaluate(Environment.EMPTY)).string).toBe('==');
+      .evaluate(coreVat.globalEnvironment)).string).toBe('==');
   });
 
   test.each`
@@ -448,8 +451,8 @@ describe('the intra-type equality operators', () => {
 
     const env = envOf(newVat()).with('x', new FabricInt(7n));
 
-    expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
-      .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
+    expect(coreVat.prepareExpression(sugared).evaluate(env)
+      .equals(coreVat.prepareExpression(written).evaluate(env)))
       .toBe(true);
     expect(prepare(`1 ${operator} 2`)
       .evaluate(env.with('intrinsics', new FabricInt(5n)))
@@ -516,7 +519,7 @@ describe('the intra-type equality operators', () => {
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 == 2; it != 3')))
       .toStrictEqual(['it']);
     expect(/** @type {*} */ (prepare('1 == 1')
-      .evaluate(Environment.EMPTY)).value).toBe(true);
+      .evaluate(coreVat.globalEnvironment)).value).toBe(true);
   });
 
   test.each`
@@ -628,8 +631,8 @@ describe('the intra-type ordering operators', () => {
 
       const env = envOf(newVat()).with('x', newVat().makeIota());
 
-      expect(FlanRuntime.prepareExpression(sugared).evaluate(env)
-        .equals(FlanRuntime.prepareExpression(written).evaluate(env)))
+      expect(coreVat.prepareExpression(sugared).evaluate(env)
+        .equals(coreVat.prepareExpression(written).evaluate(env)))
         .toBe(true);
       expect(prepare(`1 ${operator} 2`)
         .evaluate(env.with('intrinsics', new FabricInt(5n)))
@@ -682,7 +685,7 @@ describe('the intra-type ordering operators', () => {
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
       .toStrictEqual(['it']);
     expect(/** @type {*} */ (prepare('1 <=> 1')
-      .evaluate(Environment.EMPTY)).string).toBe('==');
+      .evaluate(coreVat.globalEnvironment)).string).toBe('==');
   });
 
   test.each`

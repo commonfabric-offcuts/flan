@@ -122,9 +122,10 @@ export class VatMaker {
   static STANDARD = new VatMaker();
 
   /**
-   * @type {VatMaker} The instance of system Flan, whose vats have the
-   * `sys:` sources (see `ImportSources.SYSTEM`): for the implementation's
-   * own programs, and never granted.
+   * @type {VatMaker} Internal: for `@this/flan-system` only, never for a
+   * host. The instance of system Flan, whose vats have the `sys:` sources
+   * (see `ImportSources.SYSTEM`): for the implementation's own programs,
+   * and never granted.
    */
   static SYSTEM = new VatMaker(ImportSources.SYSTEM);
 

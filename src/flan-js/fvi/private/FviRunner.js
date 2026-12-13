@@ -2,7 +2,7 @@ import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
   FabricBoolean, FabricDataFormats, FabricError, FabricFileSystem,
   FabricForwarder, FabricOutputStream, FabricRecord, FabricString,
-  FabricSymbol, FlanError, FlanRuntime, FlanRuntimeError,
+  FabricSymbol, FlanError, FlanRuntimeError,
   PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
 
@@ -180,7 +180,7 @@ export class FviRunner {
    * @yields {BaseFabricValue} The values.
    */
   *#valuesOf(source, readFormat) {
-    const call   = FlanRuntime.callMethod;
+    const call   = Vat.callMethod;
     const format = ReadFormat.dataFormatFor(readFormat.format);
 
     if (source.hasText) {
@@ -418,7 +418,7 @@ export class FviRunner {
     let program;
 
     try {
-      program = /** @type {*} */ (FlanRuntime.callMethod(
+      program = /** @type {*} */ (Vat.callMethod(
         /** @type {BaseFabricValue} */ (
           FabricDataFormats.forNameElseNull(FviRunner.#FLAN_CODE)),
         'parse', [new FabricString(options.expression)],
@@ -609,7 +609,7 @@ export class FviRunner {
    * @returns {string} The message line.
    */
   static #formatInputError(error, source) {
-    const problem = FlanRuntime.problemOf(error);
+    const problem = Vat.problemOf(error);
 
     return (problem === null)
       ? `${source}: ${error.message}`

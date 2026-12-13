@@ -137,11 +137,11 @@ override); a host that has the source turns the span into a line and column.
 
 What a program means depends on two things besides its AST, which whatever
 prepares it for evaluation gives, as **parameters of evaluation**, both in
-one **import resolution** (an `ImportSources`): `FlanRuntime`'s
-`prepareExpression()`, `prepareProgram()`, and `prepareTopLevelProgram()`
-take it as their `sources` option, and a `Vat` holds its own
-(`Vat#prepareExpression()` and the like), which `fvi` and `flan` prepare
-with.
+one **import resolution** (an `ImportSources`). A `Vat` holds its own,
+and preparing goes through it (`Vat#prepareExpression()` and the like),
+which is how `fvi`, `flan`, and the implementation's own system Flan
+prepare; underneath, the private `FlanRuntime` takes the resolution as its
+`sources` option. A vat is the only public way to evaluate Flan.
 
 * **The intrinsics** (the resolution's `intrinsics`, by default
   `FabricIntrinsics.STANDARD`; `ImportSources#withIntrinsics()` changes
@@ -448,7 +448,7 @@ the implementation's own); a problem `parse()` throws, `CommandOption*`, is a
 usage error, and what an option's value must be is still checked in JS
 after it. `fviErrors` is `fvi`'s error messages: the line for an error of
 the program's run, which reaches `fvi` as an `Error`; the line for one of
-reading the input, by its problem, which `FlanRuntime.problemOf()` gives
+reading the input, by its problem, which `Vat.problemOf()` gives
 for an error of `fvi`'s own reading; where a span is in the program; and
 the `--no-read` hint for an unbound `it`. `FviRunner` and
 `RunEnvironment` call it. What is neither an `Error` nor a catalogued
@@ -486,7 +486,7 @@ In JS:
   as `flan` runs one (`FlanParser.parseProgram()`), with the path
   `<scheme>:<name>` in its spans; checks that it names nothing from outside
   itself (`FreeVariables.of()`, which counts what it imports as bound); and
-  prepares it (`FlanRuntime.prepareProgram()`) against the built-in `core:`
+  prepares it (with the private `FlanRuntime`) against the built-in `core:`
   sources alone and the standard intrinsics (`ImportSources.CORE`). It
   evaluates it once per vat, in the vat's global environment, so that its
   functions are the vat's own; its result must be a record of functions.

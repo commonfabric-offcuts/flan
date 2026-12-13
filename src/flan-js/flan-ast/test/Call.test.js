@@ -1,7 +1,7 @@
 import { FabricArray, FabricInt } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
-import { Environment, FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { Call } from '#x/Call';
@@ -9,6 +9,11 @@ import { Literal } from '#x/Literal';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
+
+/** @typedef {import('@this/flan-exec').Vat['globalEnvironment']} Environment */
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -38,11 +43,11 @@ const envOf = (vat) => {
  * Parses the text of an expression and prepares it for evaluation.
  *
  * @param {string} text The text.
- * @returns {ReturnType<typeof FlanRuntime.prepareExpression>} The prepared
+ * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression.
  */
 const prepare = (text) =>
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text));
+  coreVat.prepareExpression(FlanParser.parseExpression(text));
 
 /**
  * Evaluates the text of an expression.
@@ -273,7 +278,7 @@ describe('a call, evaluated', () => {
   });
 
   test('evaluates its arguments in the environment, values as they are', () => {
-    const env = Environment.EMPTY.with('a', new FabricInt(2n));
+    const env = coreVat.globalEnvironment.with('a', new FabricInt(2n));
 
     expect(evaluate('[1, 2, 3][a]', env).value).toBe(3n);
     expect(evaluate('(2)."op :==:"(a)', env).value).toBe(true);

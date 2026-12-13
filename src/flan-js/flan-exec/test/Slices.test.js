@@ -4,9 +4,12 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { Call } from '@this/flan-ast';
-import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Parses and evaluates an expression in a new vat's standard global
@@ -17,7 +20,7 @@ import { withSpanText } from 'flan-tester/unit/spanText.js';
  * @returns {*} The value.
  */
 const run = (text) => withSpanText(text,
-  FlanRuntime.prepareExpression(FlanParser.parseExpression(text, 'test')))
+  coreVat.prepareExpression(FlanParser.parseExpression(text, 'test')))
   .evaluate(new Vat(ImportSources.CORE).globalEnvironment);
 
 /**

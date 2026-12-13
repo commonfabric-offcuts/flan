@@ -1,9 +1,12 @@
 import { FabricInt } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
-import { FlanRuntime, ImportSources, Vat } from '@this/flan-exec';
+import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { KeywordListExec } from '#p/KeywordListExec';
+
+/** The vat this file's code is prepared in and evaluated in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Evaluates a block's text in a new vat's standard global environment, giving
@@ -15,7 +18,7 @@ import { KeywordListExec } from '#p/KeywordListExec';
 const run = (text) => {
   const vat = new Vat(ImportSources.CORE);
 
-  return FlanRuntime.prepareExpression(
+  return coreVat.prepareExpression(
     FlanParser.parseExpression(`{ ${text} }`, 'program'))
     .evaluateElseNull(vat.globalEnvironment);
 };

@@ -6,13 +6,13 @@ import { Class } from '@this/flan-ast';
 
 import { FuncsExec } from '#p/FuncsExec';
 import { PendingVariables } from '#p/PendingVariables';
-import { Variable } from '#x/Variable';
+import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 
-/** @typedef {import('#x/Environment').Environment} Environment */
+/** @typedef {import('#p/Environment').Environment} Environment */
 
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
 
