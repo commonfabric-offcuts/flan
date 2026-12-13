@@ -1192,7 +1192,7 @@ export class ProblemDocs {
           + 'argument spread); ``the value of a `const` ``, ``the value of a '
           + '`let` ``, and `the value of an assignment`; ``the value of a '
           + '`break` or `return` ``; `the result of this block` (a block\'s '
-          + 'unmarked `=>`) and `the result of a function`; `an if test`; '
+          + 'unmarked `=>`) and `the result of this function`; `an if test`; '
           + 'and, from the library\'s '
           + '`evaluate()`, `a result`. (The operands of a '
           + 'comparison operator, a pickle\'s tag and payload, an array '
