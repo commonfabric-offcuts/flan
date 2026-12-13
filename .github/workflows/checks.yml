@@ -61,7 +61,7 @@ permissions:
 # standard runner, but that the three longest jobs of the everyday set, which
 # a pull request waits for, run on the runner that the repository variable
 # `FLAN_CI_PR_HEAVY_RUNNER` names, if it is set: a larger runner, for a
-# quicker result.
+# quicker result. So does `conformance-update`, in every set.
 env:
   RUNNER: &runner ubuntu-latest
   HEAVY_RUNNER: &heavy-runner >-
@@ -198,9 +198,10 @@ jobs:
   conformance-update:
     name: Conformance update (JS build)
     if: inputs.set == 'js' || inputs.set == 'full'
-    runs-on: *runner
-    # The whole suite through the JS build took 51 minutes on a standard
-    # runner (2026-12-13).
+    # The larger runner, where the repository variable names one, in every
+    # set: the whole suite through the JS build took 51 minutes on a
+    # standard runner (2026-12-13).
+    runs-on: ${{ vars.FLAN_CI_PR_HEAVY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - name: Check out

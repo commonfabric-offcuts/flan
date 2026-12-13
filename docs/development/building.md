@@ -591,9 +591,10 @@ steps, with networking denied as it is locally:
 
 Each job runs on one of GitHub's standard Linux runners, except that the
 three longest jobs a pull request waits for (Lint, Unit tests (JS), and
-Conformance (standalone binary), in the everyday set) run on the runner that
-the repository variable `FLAN_CI_PR_HEAVY_RUNNER` names, when it is set: a
-larger runner, which the organization provides.
+Conformance (standalone binary), in the everyday set), and the conformance
+update through the JS build in every set (51 minutes on a standard runner),
+run on the runner that the repository variable `FLAN_CI_PR_HEAVY_RUNNER`
+names, when it is set: a larger runner, which the organization provides.
 
 Node is of the release line that the standalone binary holds (see "The
 Node of the standalone build" below), the Rust toolchain is `rustup`'s
