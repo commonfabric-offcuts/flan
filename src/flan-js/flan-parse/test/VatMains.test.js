@@ -28,8 +28,6 @@ describe('VatMains.programOf()', () => {
       ['keywordRest', 'vat rest', undefined]
     ]);
     expect(bound.expr).toBe(program.body);
-    expect(init.systemMade).toBe(true);
-    expect(bound.systemMade).toBe(true);
   });
 
   test('a program with `main` gives an init function of any arguments, calling `main` with them', () => {
@@ -116,20 +114,20 @@ describe('VatMains.programOf()', () => {
       expect(writing.params[0].name).toBe('vatResults2');
     });
 
-    test('marks its own functions system-made, and the program\'s not', () => {
-      const { init, writing, bound, face } = partsOf('fn f() => 1; f()');
+    test('puts the program\'s own function in the face\'s block as it is', () => {
+      const text     = 'fn f() => 1; f()';
+      const topLevel = FlanParser.parseTopLevelProgram(text).body;
+      const { init, writing, bound, face } = partsOf(text);
       const [body, emit] = face.vars.map((v) => v.expr);
-      const f            = body.expr.funcs[0];
 
-      for (const fn of [init, writing, bound, body]) {
-        expect(fn.systemMade).toBe(true);
-        expect(fn.systemIotaName).toBeNull();
+      expect(body).toStrictEqual(topLevel);
+      expect(body.span).not.toBeNull();
+
+      // The desugaring's own functions are none of the program's text.
+      for (const fn of [init, writing, bound, emit]) {
+        expect(fn).toBeInstanceOf(FunctionNode);
+        expect(fn.span).toBeNull();
       }
-
-      expect(emit.systemMade).toBe(true);
-      expect(emit.systemIotaName).toBe('emit');
-      expect(f.name).toBe('f');
-      expect(f.systemMade).toBe(false);
     });
   });
 });

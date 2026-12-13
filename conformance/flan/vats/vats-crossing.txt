@@ -312,7 +312,7 @@ $ flan --eval "$(cat child.flan read.flan intrinsicsIn.flan)"
     @Forwarder,
     false,
     true,
-    0
+    2
   ],
   5
 ]
