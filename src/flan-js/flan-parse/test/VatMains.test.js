@@ -1,7 +1,5 @@
 import { FlanAstError } from '@this/error';
-import {
-  Apply, Block, Function as FunctionNode, VarSet
-} from '@this/flan-ast';
+import { Apply, Block, Function as FunctionNode } from '@this/flan-ast';
 import { FlanParser, VatMains } from '@this/flan-parse';
 
 /**
@@ -64,75 +62,66 @@ describe('VatMains.programOf()', () => {
   });
 
   describe('a top-level program', () => {
-    test('gives an init function of the grant giving a run function', () => {
-      const init  = /** @type {*} */ (VatMains.programOf(
-        FlanParser.parseTopLevelProgram('it; it + x', null, 'it')).body);
-      const bound = boundOf(init);
+    /**
+     * Gets the parts of a top-level program's init function: the function of
+     * the writing keys, the function of the free names, and the block which
+     * makes the face.
+     *
+     * @param {string} text The program's text.
+     * @param {?string} [item] The name of the value it runs against.
+     * @returns {*} The parts.
+     */
+    const partsOf = (text, item = null) => {
+      const program = VatMains.programOf(
+        FlanParser.parseTopLevelProgram(text, null, item));
+      const init    = /** @type {*} */ (program.body);
+      const writing = init.expr.target;
+      const bound   = writing.expr.target;
+
+      return { program, init, writing, bound, face: bound.expr };
+    };
+
+    test('gives an init function of the grant, taking `results`, `format`, and `print`', () => {
+      const { init, writing, bound } = partsOf('it; it + x', 'it');
 
       expect(init).toBeInstanceOf(FunctionNode);
       expect(init.params.map((p) => [p.kind, p.name]))
         .toStrictEqual([['opt', 'vat grant']]);
+      expect(writing.params.map((p) => [p.kind, p.key ?? null]))
+        .toStrictEqual([['keyword', 'results'], ['keyword', 'format'],
+          ['optKeyword', 'print'], ['keywordRest', null]]);
       expect(bound.params.map((p) => [p.kind, p.name])).toStrictEqual(
-        [['keyword', 'x'], ['keywordRest', 'vat rest']]);
-      expect(bound.expr).toBeInstanceOf(Block);
-      expect(bound.expr.result).toBeInstanceOf(FunctionNode);
-      expect(bound.expr.result.params.map((p) => [p.kind, p.name]))
-        .toStrictEqual([['rest', 'vatArgs']]);
+        [['keyword', 'x'], ['keywordRest', 'vat rest 2']]);
     });
 
-    test('binds the run\'s value under the program\'s own name for it', () => {
-      const init  = /** @type {*} */ (VatMains.programOf(
-        FlanParser.parseTopLevelProgram('value', null, 'value')).body);
-      const start = boundOf(init).expr.vars[0].expr;
+    test('gives a face of a class with one method, `run`', () => {
+      const { face } = partsOf('it', 'it');
+      const cls      = face.funcs.find((f) => (f.kind === 'class'));
 
-      expect(start).toBeInstanceOf(FunctionNode);
-      expect(start.params.map((p) => p.name)).toStrictEqual(['value']);
+      expect(face).toBeInstanceOf(Block);
+      expect(cls.name).toBe('VatFace');
+      expect(face.result.kind).toBe('call');
     });
 
-    test('runs each statement in a step of its own', () => {
-      const init  = /** @type {*} */ (VatMains.programOf(
-        FlanParser.parseTopLevelProgram('1; 2; 3')).body);
-      const start = boundOf(init).expr.vars[0].expr;
+    test('imports `Object`, which the face\'s class extends', () => {
+      const { program } = partsOf('1');
 
-      // The run's start stores its first step, a function whose block runs
-      // the first statement, then stores the step for the rest.
-      const firstSet = start.expr.statements[0];
-
-      expect(firstSet).toBeInstanceOf(VarSet);
-      expect(firstSet.name).toBe('vatNextStep');
-
-      const first = firstSet.expr.expr;
-
-      expect(first.statements.length).toBe(2);
-      expect(first.statements[1]).toBeInstanceOf(VarSet);
-      expect(first.statements[1].name).toBe('vatNextStep');
-
-      const second = first.statements[1].expr.expr;
-      const third  = second.statements[1].expr.expr;
-
-      expect(second.statements.length).toBe(2);
-      expect(third.statements.length).toBe(1);
+      expect(program.imports.map((i) => [i.source, i.bindings]))
+        .toStrictEqual([['core:base', [{ key: 'Object', name: 'Object' }]]]);
     });
 
     test('its names avoid the program\'s', () => {
-      const init = /** @type {*} */ (VatMains.programOf(
-        FlanParser.parseTopLevelProgram('vatArgs', null, 'vatArgs')).body);
+      const { writing } = partsOf('vatResults', 'vatResults');
 
-      expect(boundOf(init).expr.result.params[0].name).toBe('vatArgs2');
+      expect(writing.params[0].name).toBe('vatResults2');
     });
 
     test('marks its own functions system-made, and the program\'s not', () => {
-      const init  = /** @type {*} */ (VatMains.programOf(
-        FlanParser.parseTopLevelProgram('fn f() => 1; f()')).body);
-      const bound = boundOf(init);
-      const start = bound.expr.vars[0].expr;
-      const emit  = start.expr.vars
-        .find((/** @type {*} */ v) => (v.name === FunctionNode.EMIT_NAME))
-        .expr;
-      const first = start.expr.statements[0].expr;
-      const f     = first.expr.funcs[0];
+      const { init, writing, bound, face } = partsOf('fn f() => 1; f()');
+      const [body, emit] = face.vars.map((v) => v.expr);
+      const f            = body.expr.funcs[0];
 
-      for (const fn of [init, bound, bound.expr.result, start, first]) {
+      for (const fn of [init, writing, bound, body]) {
         expect(fn.systemMade).toBe(true);
         expect(fn.systemIotaName).toBeNull();
       }
@@ -141,7 +130,6 @@ describe('VatMains.programOf()', () => {
       expect(emit.systemIotaName).toBe('emit');
       expect(f.name).toBe('f');
       expect(f.systemMade).toBe(false);
-      expect(f.systemIotaName).toBeNull();
     });
   });
 });

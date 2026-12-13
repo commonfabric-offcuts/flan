@@ -147,6 +147,12 @@ export class FlanRuntimeError extends FlanError {
   static #INTERPOLATE = 'interpolate';
 
   /**
+   * @type {WeakSet<FlanRuntimeError>} The errors whose location is settled
+   * as none (see {@link #unlocated}).
+   */
+  static #UNLOCATED = new WeakSet();
+
+  /**
    * An import whose source has no binding of the name it imports. Found
    * when the program is prepared, before anything is evaluated.
    *
@@ -1826,11 +1832,27 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * Marks an error, if it is a runtime error with no span, as one whose
+   * location is settled as none (one which no outer part locates, see
+   * {@link #withSpan}): an error which ends the run, leaving a function
+   * with no span and none of whose nodes had one to give it (code which a
+   * desugaring made, such as a top-level program's writing of its
+   * results), is located as the function's frame is, by nothing.
+   *
+   * @param {*} error The error.
+   */
+  static unlocated(error) {
+    if ((error instanceof FlanRuntimeError) && (error.span === null)) {
+      FlanRuntimeError.#UNLOCATED.add(error);
+    }
+  }
+
+  /**
    * Gets an error with the given span: the error itself if it has a span
-   * already (the span of where it arose, which no outer part replaces) or if
-   * there is no span to give it, or if it is not a runtime error; and
-   * otherwise a new one with the same message, the span, and the error as
-   * its `cause`.
+   * already (the span of where it arose, which no outer part replaces), if
+   * its location is settled as none (see {@link #unlocated}), or if there is
+   * no span to give it, or if it is not a runtime error; and otherwise a new
+   * one with the same message, the span, and the error as its `cause`.
    *
    * @param {*} error The error.
    * @param {?ErrorSpan} span The span, or `null` for none.
@@ -1838,7 +1860,8 @@ export class FlanRuntimeError extends FlanError {
    */
   static withSpan(error, span) {
     if ((span === null) || !(error instanceof FlanRuntimeError)
-        || (error.span !== null) || (error.value !== null)) {
+        || (error.span !== null) || (error.value !== null)
+        || FlanRuntimeError.#UNLOCATED.has(error)) {
       // An error which carries a Flan `Error` has its location from the
       // error's stack, or none if the stack is empty.
       return error;

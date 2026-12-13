@@ -319,8 +319,8 @@ changes no existing number or case:
   vat's own exit breaker, in its intrinsics).
 * `-16` is unused. It was the number of the function a top-level program
   emits its results with, which is no built-in object, but a system-made
-  value (below), as are the other functions of a top-level program's
-  state machine.
+  value (below), as are the other functions a top-level program's
+  desugaring makes.
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every vat has.
 * Then the functions of the import source `core:tty`, shared by every vat
@@ -392,9 +392,11 @@ Within a vat, no two `iota`s have the same number, without exception.
 Besides the program's numbers (from `0` up) and the built-in objects'
 (fixed, from `-1` down), a vat has a third range: the **system-made**
 values, which the implementation makes for a program and which the
-program did not write, such as the functions of a top-level program's
-state machine (its init and run functions, runs, steps, and emit
-function; see the manual's desugaring page). Each one made takes the next
+program did not write, such as the functions a top-level program's
+desugaring makes (its init function, the functions which take its grant,
+its body's function, and its emit function; see the manual's desugaring
+page). The class of a top-level program's face, and the face, are not
+system-made: they take the program's first numbers. Each one made takes the next
 number of the vat's system-made sequence (`IotaFactory#makeSystemIota()`),
 which counts down from `IotaFactory.SYSTEM_FIRST` (`-2^32`), far below the
 built-in objects' numbers, so that the two ranges never meet. Which number

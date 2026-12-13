@@ -249,9 +249,10 @@ program of, as a maker of [vats](./vats.md) needs:
 
 * `form? :: @program | @topLevel | @expression`: `@program` (without it),
   a program as a `flan` program file is, its body a `Block`; `@topLevel`, a
-  top-level program as `fvi` runs one, which a vat runs as a
-  [state machine](./vats.md#top-level-programs); or `@expression`, a
-  program whose body is one expression (text of statements is an error).
+  top-level program as `fvi` runs one, which a vat runs
+  [writing its own results](./vats.md#top-level-programs); or
+  `@expression`, a program whose body is one expression (text of
+  statements is an error).
 * `item? :: Symbol`: for `@topLevel` only (with another form, it is an
   error), the name the value a top-level program runs against is bound
   under (as `fvi` binds `it`). Without it, the program runs against no

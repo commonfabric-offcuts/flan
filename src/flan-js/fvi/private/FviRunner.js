@@ -2,8 +2,8 @@ import {
   CommandLinePrelude, Exit, HostGrants, SpanLocations
 } from '@this/cli-common';
 import {
-  FabricOutputStream, FlanError, FlanRuntimeError,
-  FlanSyntaxError, FlanParser, PrintFormat, Vat, VatMaker
+  FabricDataFormats, FabricOutputStream, FabricRecord, FlanError,
+  FlanRuntimeError, FlanSyntaxError, FlanParser, PrintFormat, Vat, VatMaker
 } from '@this/flan';
 
 import { CommandLine } from '#p/CommandLine';
@@ -31,10 +31,11 @@ import { Source } from '#p/Source';
  * writes what is held and closes the output.
  *
  * The user's program runs in a vat of its own, made from it as a top-level
- * program (see the manual's page on `vats`): its run function is a state
- * machine, so each value read starts a run (`run(it)`), which gives the
- * program's results one at a time, and `run()` the next, until it gives
- * none. The run's own vat holds what the program's vat is granted.
+ * program (see the manual's page on `vats`), granted what the run's own vat
+ * holds, and the results stream (`results`), the format the results are
+ * written in (`format`), and the options they are written with (`print`):
+ * its face's `run(it)` runs the program against a value read (or `run()`
+ * against none), the program writing each result as it is made.
  */
 export class FviRunner {
   /**
@@ -52,19 +53,6 @@ export class FviRunner {
   /** @type {ResultsSink} Where the results go, its output open. */
   #results;
 
-  /**
-   * @type {FabricOutputStream} The results stream, an output stream over
-   * {@link #results}, which the results are written to.
-   */
-  #stream;
-
-  /**
-   * @type {PrintFormat} The format the results are written in: what the
-   * options record the results stream's opening gave makes, as a data
-   * format's `write()` makes one from a program's options.
-   */
-  #format;
-
   /** @type {RunEnvironment} The environment of the run. */
   #runEnv;
 
@@ -76,17 +64,13 @@ export class FviRunner {
    * @param {Options} options The options.
    * @param {VatHandle} program The vat the program runs in, initialized.
    * @param {ResultsSink} results Where the results go, its output open.
-   * @param {FabricOutputStream} stream The results stream, over `results`.
-   * @param {PrintFormat} format The format the results are written in.
    * @param {RunEnvironment} runEnv The environment of the run.
    */
-  constructor(options, program, results, stream, format, runEnv) {
+  constructor(options, program, results, runEnv) {
     this.#io      = results.io;
     this.#options = options;
     this.#program = program;
     this.#results = results;
-    this.#stream  = stream;
-    this.#format  = format;
     this.#runEnv  = runEnv;
   }
 
@@ -152,12 +136,9 @@ export class FviRunner {
 
   /**
    * Runs the program against a value read (or against none, with
-   * `--no-read`), writing each result it gives as it is produced to the
-   * results stream, as a data format's `write()` writes to a stream
-   * (`FabricOutputStream#writeValue()`), in the results' format. The run gives
-   * them one at a time (`run(it)`, then `run()` for each next one), so each
-   * is printed before the program goes on, interleaved with what the
-   * program writes itself. Reports a runtime error, which ends the run with
+   * `--no-read`): its face's `run(it)` (or `run()`), the program writing
+   * each result to the results stream as it is made, interleaved with what
+   * it writes itself. Reports a runtime error, which ends the run with
    * status 1. A call of `exit.break(...)` ends the run at once, with the
    * status it gives.
    *
@@ -170,14 +151,7 @@ export class FviRunner {
     const program = this.#program;
 
     try {
-      // An expression which produces `void` gives nothing, and a definition
-      // or an assignment gives nothing either; `void` means the run is done.
-      let result = program.runFromHost((item === null) ? [] : [item], null);
-
-      while (result !== null) {
-        this.#stream.writeValue(result, this.#format);
-        result = program.runFromHost([], null);
-      }
+      program.runFromHost((item === null) ? [] : [item], null);
     } catch (e) {
       const status = program.exitStatusElseNull()
         ?? this.#runEnv.exitStatusOf(e);
@@ -341,27 +315,55 @@ export class FviRunner {
       throw e;
     }
 
-    // A top-level program's initialization runs none of its code: it binds
-    // the names the program uses free to the members of the grant, which
-    // is every capability the run's vat holds, under the same names.
-    programVat.initFromHost([grant], null);
-
-    const runEnv = RunEnvironment.of(vat);
-
     // Every check of the command line has now been made; open the results'
     // output, which gives the options record the results are written with,
     // and make the results stream over it, in the run's vat. The stream's
     // `iota` is system-made, so takes none of the numbers a program's
     // `iota`s have.
     const record = results.open();
-    const format = PrintFormat.fromOptions(record, null, 'print');
     const stream = new FabricOutputStream(
       /** @type {IotaFactory} */ (vat.globalEnvironment.iotaFactory)
         .makeSystemIota(FviRunner.#RESULTS_NAME),
       results);
 
-    return new FviRunner(options, programVat, results, stream, format,
-      runEnv);
+    // A top-level program's initialization runs none of its code: it binds
+    // the names the program uses free to the members of the grant, which
+    // is every capability the run's vat holds, under the same names; and
+    // it takes the results stream, the format, and the write options.
+    programVat.initFromHost(
+      [FviRunner.#programGrantOf(grant, stream, record)], null);
+
+    return new FviRunner(options, programVat, results,
+      RunEnvironment.of(vat));
+  }
+
+  /**
+   * Gets what the program's vat is granted: every member of the run's vat's
+   * grant, and the results stream (`results`), the format the results are
+   * written in (`format`: the data format the options name, but
+   * `debugState` for `debug`, so that objects' state shows), and the options
+   * they are written with (`print`: the options record, but its `format`).
+   *
+   * @param {FabricRecord} grant The run's vat's grant.
+   * @param {FabricOutputStream} stream The results stream.
+   * @param {FabricRecord} record The options record the results stream's
+   *   opening gave (`{ format, ...options }`).
+   * @returns {FabricRecord} The grant.
+   */
+  static #programGrantOf(grant, stream, record) {
+    const name   = PrintFormat.fromOptions(record, null, 'print').format;
+    const format = (name === PrintFormat.DEBUG)
+      ? grant.getElseNull('debugState')
+      : FabricDataFormats.forNameElseNull(name);
+    const print  = new FabricRecord(
+      [...record.entries()].filter(([key]) => (key !== 'format')));
+
+    return new FabricRecord([
+      ...grant.entries(),
+      ['results', stream],
+      ['format', /** @type {*} */ (format)],
+      ['print', print]
+    ]);
   }
 
   /**

@@ -47,8 +47,8 @@ What `init` does depends on the program's kind:
   argument, which fails the initialization. Such a program's result is
   the face.
 * A top-level program (one parsed with `form: @topLevel`, as `fvi` runs
-  one) takes its grant so too, and its face is a function which runs it as
-  a **state machine**: see [below](#top-level-programs).
+  one) takes its grant so too, and its face is an object which runs it,
+  writing its results itself: see [below](#top-level-programs).
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
@@ -64,45 +64,51 @@ A program is made into the form a vat runs by
 
 A top-level program is a sequence of statements, each of whose values is a
 result, run against a value (bound under the name `item:` gives, when the
-program is parsed) or against none. In a vat, it runs as a state machine,
-one result at a time, through its face, a run function (for now; a face
-with methods is to replace it):
+program is parsed) or against none. In a vat, it writes its own results.
+Its grant has, besides the names the program uses free:
 
-* `step(value)` starts a new run of the program, with `value` bound, and
-  gives the run's first result. A run in progress is dropped.
-* `step()` gives the run's next result.
-* Either gives `void` once the run is exhausted: a statement which produces
-  `void` gives no result, so `void` never stands for one.
+* `results` -- The [output stream](./streams.md) the results are written
+  to.
+* `format` -- What they are written with: a
+  [data format](./data-formats.md), or
+  [`debugState`](./debug-state.md).
+* `print` (optional) -- A record of the keyword arguments of the writing,
+  such as `layout`; none if it is left out.
 
-The statements run one at a time, in order, as far as the next result
-takes. The emit function, `#ident("emit result")`, gives a result from
-anywhere, such as a nested function or a loop; a run gives its results in
-the order given. A program parsed without `item:` runs against no value:
-it has one run, which the first `step()` starts and the later ones
-continue, and `step(value)` is an error.
+A grant which lacks `results` or `format` fails the initialization. The
+face is an object with one method:
 
-An error which a statement raises and does not catch ends the run: the run
-first gives the results it has, then raises the error (catchable, as any
-error of a vat's), and after that is exhausted. The vat lives on, and the
-next `step(value)` starts a new run.
+* `.run(item?) :: void` -- Runs the program against `item`, which is given
+  exactly when the program runs against a value, writing each result as it
+  is made, with <code><i>format</i>.write(<i>results</i>, <i>value</i>,
+  ...: <i>print</i>)</code>. A statement which produces `void` writes
+  nothing. Each run is the whole program again.
 
-The functions which make the program a state machine are not the
-program's, and take none of the program's sequence numbers (see
-[desugaring](../flan/desugaring.md#programs-and-imports)): the `iota`s and
-objects a run makes are numbered as they are when the program runs as
-written. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
-a vat of its own, granted what its own vat holds.
+The emit function, `#ident("emit result")`, writes a result from anywhere,
+such as a nested function or a loop, at once: the results and what the
+program writes itself come out in the order they are made. An error which
+a statement raises and does not catch ends the run, the results written
+before it staying written; the error reaches `run`'s caller, catchable as
+any error of a vat's, and the vat lives on for the next run. An error in
+writing a result is the writing's, located by none of the program's text.
+
+The face and its class are the program's, made by its
+[desugaring](../flan/desugaring.md#programs-and-imports): they take the
+first of the program's sequence numbers, before any the program's own text
+takes. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
+a vat of its own, granted what its own vat holds, its results stream, and
+the format `--write-format` names.
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, item: @it))
-const step = v.init()
-=> [step(5), step(), step() ?? @done, step(7)]'
-[
-  6,
-  50,
-  @done,
-  8
-]
+const face = v.init({ results: stdout, format: dataFormats.fval1 })
+face.run(5)
+=> face.run(7) ?? @void'
+6
+50
+8
+70
+@void
 ```
 
 ## Methods

@@ -8,6 +8,7 @@ import {
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
+import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -53,9 +54,9 @@ export class VatHandle {
   #init;
 
   /**
-   * @type {?FabricFunction} Its face, as a host which runs it directly has
-   * it (see {@link #initFromHost}): a run function, which each of the
-   * host's runs calls; or `null` before then (or once ended).
+   * @type {?BaseFabricValue} Its face, as a host which runs it directly
+   * has it (see {@link #initFromHost}): a top-level program's, whose `run`
+   * each of the host's runs calls; or `null` before then (or once ended).
    */
   #main = null;
 
@@ -114,6 +115,10 @@ export class VatHandle {
     this.#side.handle = this;
     Object.seal(this);
   }
+
+  //
+  // Instance members
+  //
 
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
@@ -278,10 +283,10 @@ export class VatHandle {
 
   /**
    * Initializes the vat for a host which runs it directly, as a tool runs a
-   * user's program: as {@link #init}, except that the face, a run function
-   * (a top-level program's), is kept for {@link #runFromHost} rather than
-   * given, and an error the initialization raises reaches the host as it
-   * is (see {@link #runFromHost}).
+   * user's program: as {@link #init}, except that the face (a top-level
+   * program's, whose `run` writes its results) is kept for {@link
+   * #runFromHost} rather than given, and an error the initialization
+   * raises reaches the host as it is (see {@link #runFromHost}).
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
@@ -299,8 +304,8 @@ export class VatHandle {
     this.#init = null;
 
     try {
-      this.#main = /** @type {FabricFunction} */
-        (this.#invoke(init, args, keywords, this.#callerIotas, false, true));
+      this.#main =
+        this.#invoke(init, args, keywords, this.#callerIotas, false, true);
     } catch (e) {
       if (this.#ending === null) {
         this.#end({ name: 'VatInitFailed', facts: {} });
@@ -312,8 +317,9 @@ export class VatHandle {
 
   /**
    * Runs the vat for a host which runs it directly, as a tool runs a user's
-   * program and prints what it gives: calls the face its initialization
-   * gave (see {@link #initFromHost}), whose result is the host's to print,
+   * program: calls the method `run` of the face its initialization gave
+   * (see {@link #initFromHost}), a top-level program's, whose result is the
+   * host's,
    * whatever it is (not checked as data, the host being no vat), and an
    * error the vat's program raises reaches the host as it is (not made
    * again in a vat), so the host reports it as it reports any of its own
@@ -336,8 +342,8 @@ export class VatHandle {
         'a vat run by its host before its initialization');
     }
 
-    return this.#invoke(
-      this.#main, args, keywords, this.#callerIotas, false, true);
+    return this.#invoke(this.#main, args, keywords, this.#callerIotas, false,
+      true, VatHandle.#RUN_METHOD);
   }
 
   /**
@@ -359,10 +365,11 @@ export class VatHandle {
   }
 
   /**
-   * Calls a function of the vat's program, the arguments crossing into the
-   * vat, and the result out of it if asked, as values cross between vats.
+   * Calls a function of the vat's program, or a method of an object of it,
+   * the arguments crossing into the vat, and the result out of it if asked,
+   * as values cross between vats.
    *
-   * @param {FabricFunction} func The function.
+   * @param {*} func The function, or the object whose method is called.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
@@ -373,9 +380,12 @@ export class VatHandle {
    * @param {boolean} [forHost] Whether the caller is a host running the vat
    *   directly, to which an error reaches as it is (see {@link
    *   #runFromHost}).
+   * @param {?string} [method] The name of the method of `func` to call, or
+   *   `null` (the default) to call `func` itself.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  #invoke(func, args, keywords, callerIotas, checkResult, forHost = false) {
+  #invoke(func, args, keywords, callerIotas, checkResult, forHost = false,
+      method = null) {
     const main       = func;
     const side       = this.#side;
     const callerSide = VatSides.of(callerIotas);
@@ -399,7 +409,10 @@ export class VatHandle {
     let result;
 
     try {
-      result = main.call(inArgs, inKeywords);
+      result = (method === null)
+        ? main.call(inArgs, inKeywords)
+        : new MethodCaller(method).invoke(main, inArgs,
+          inKeywords ?? VatHandle.#NO_KEYWORDS);
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;
@@ -562,6 +575,17 @@ export class VatHandle {
       ErrorValues.problemValueOf('VatEnded', { reason }), cause, stack)
       .carrier;
   }
+
+
+  //
+  // Static members
+  //
+
+  /** @type {string} The method of a top-level program's face a host runs. */
+  static #RUN_METHOD = 'run';
+
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
 
   static {
     Object.freeze(this);
