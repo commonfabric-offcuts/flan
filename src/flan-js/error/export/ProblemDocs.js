@@ -844,7 +844,7 @@ export class ProblemDocs {
           + 'and keyword arguments which are not a `record` as `Keyword '
           + 'arguments`, at that expression (or the call); and an application '
           + 'of a message reports a message which is not a `message` as '
-          + '`Message to apply`, at the message: `[1].*1` reports `` Message '
+          + '`Message to apply`, at the message: `[1](*1)` reports `` Message '
           + 'to apply must be a value of type `message`; got `int`. `` (A '
           + 'spread is not such a part: an argument spread, an array or record '
           + 'literal\'s spread, and a keyword spread convert a value of '

@@ -19,7 +19,7 @@ an [optional argument](../flan/evaluation.md#producing-void) which is left out
 is absent from the message, as it is from the call.
 
 A message is applied to a value with
-[<code><i>target</i>.&#42;<i>message</i></code>](#applying-a-message), which
+[<code><i>target</i>(&#42;<i>message</i>)</code>](#applying-a-message), which
 calls the method it names with its arguments.
 
 A message is data, like any value of the data model: it is its content, and
@@ -207,31 +207,41 @@ program:1:1-33: Arguments must not have holes; index 1 is a hole.
 
 ## Applying a message
 
-<code><i>target</i>.&#42;<i>message</i></code> applies a message to a value,
+<code><i>target</i>(&#42;<i>message</i>)</code> applies a message to a value,
 its **target**: it calls the target's method which the message names, with the
-message's arguments, as the call written out would. It is a postfix form, as a
-method call's `.` is, and what follows the `.*` is a `primary` (a variable, a
-message, or an expression in parentheses), so that `t.*m.x` is `(t.*m).x`, and
-an expression with more to it is written in parentheses: `t.*(ms[0])`. The `.`
-and the `*` are written with nothing between them.
+message's arguments, as the call written out would. The parentheses always
+enclose a message: in a call, `f(x)`, the arguments are written out and the
+method `op ()` goes without saying; here the `*` takes a message whole, its
+name with it, as a `*` dereferences a pointer in C. It is a postfix form, as a
+call is, so `t(*m).x` is `(t(*m)).x`. The message is any expression, up to the
+`)`, and is the call's only argument: `f(*m, 1)` and `f(1, *m)` are syntax
+errors. A method call's parentheses hold its arguments, so `t.m(*msg)` is a
+syntax error too; to apply a message to the value of a getter, put the getter
+call in parentheses: `(t.m)(*msg)`.
+
+(In Python, `f(*args)` spreads positional arguments into a call. Here the `*`
+takes a message, which carries the method's name as well as its arguments;
+Flan's spread of arguments is `...`, as in `f(...args)`.)
 
 The target is evaluated, then the message, which must be a `message`; then the
 method the message names is looked up on the target's value and called with
 the message's arguments, exactly as for any call: a method the target does not
 have, an argument count it does not take, and a keyword it does not take are
 the errors a call gives. Any value may be the target, since every value has
-methods. A function's call is its method `op ()`, so `f.*#."op ()"(x)` is
+methods. A function's call is its method `op ()`, so `f(*#."op ()"(x))` is
 `f(x)`.
 
 Every form which applies to a value is the application of a message: the
 method call <code>t.<i>name</i>(<i>arguments</i>)</code> is
-<code>t.&#42;#.<i>name</i>(<i>arguments</i>)</code>, and the two parse to the
-same node (see [desugaring](../flan/desugaring.md#the-core)). A message applied
-to `super` is a syntax error: a method of the superclass is called by its name,
-<code>super.<i>name</i>(...)</code>.
+<code>t(&#42;#.<i>name</i>(<i>arguments</i>))</code>, and the two parse to the
+same node (see [desugaring](../flan/desugaring.md#the-core)). In a class's
+code, `this(*msg)` and `class(*msg)` apply a message to the object and to the
+class, by the [class's rules](../flan/classes.md#class-side-references). A
+message applied to `super` is a syntax error: a method of the superclass is
+called by its name, <code>super.<i>name</i>(...)</code>.
 
 ```console
-$ flan --eval 'const m = #.with(@b, 2); => [{ a: 1 }.*m, [1, 2].*#."get size"(), [10, 20].*#."op []"(1)]'
+$ flan --eval 'const m = #.with(@b, 2); => [{ a: 1 }(*m), [1, 2](*#."get size"()), [10, 20](*#."op []"(1))]'
 [
   {
     a: 1,
@@ -241,17 +251,20 @@ $ flan --eval 'const m = #.with(@b, 2); => [{ a: 1 }.*m, [1, 2].*#."get size"(),
   20
 ]
 
-$ flan --eval 'const ms = [#."get size"(), #."op []"(0)]; => ms.map(fn (i, m) => [7, 8].*m)'
+$ flan --eval 'const ms = [#."get size"(), #."op []"(0)]; => ms.map(fn (i, m) => [7, 8](*m))'
 [
   2,
   7
 ]
 
-$ flan --eval '[1].*1'
+$ flan --eval '[1](*1)'
 program:1:6: Message to apply must be a value of type `message`; got `int`.
 
-$ flan --eval '[1].*#.nope()'
-program:1:1-13: Cannot call `.nope()` on a value of type `array`.
+$ flan --eval '[1](*#.nope())'
+program:1:1-14: Cannot call `.nope()` on a value of type `array`.
+
+$ flan --eval '[1].concat(*#.nope())'
+program:1:12: Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.
 ```
 
 ## Methods

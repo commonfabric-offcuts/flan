@@ -713,8 +713,38 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A message applied to `super`, `super.*<message>`, which names no method
-   * of the superclass as written.
+   * A message applied with `*` other than as a call's only argument
+   * (`<target>(*<message>)`): with other arguments, or in another list of
+   * arguments.
+   *
+   * @param {object} location Where the `*` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static appliedNotAlone(location) {
+    return new FlanSyntaxError(
+      'Cannot use `*` except as the only argument of a call, as '
+      + '`<target>(*<message>)`.',
+      location);
+  }
+
+  /**
+   * A message applied with `*` in a method call's arguments
+   * (`<target>.<name>(*<message>)`), which applies a message to a value,
+   * not in a method call.
+   *
+   * @param {object} location Where the `*` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static appliedInMethodCall(location) {
+    return new FlanSyntaxError(
+      'Cannot apply a message in a method call: to apply one to the value of '
+      + 'a getter, write `(<target>.<name>)(*<message>)`.',
+      location);
+  }
+
+  /**
+   * A message applied to `super`, `super(*<message>)`, which names no
+   * method of the superclass as written.
    *
    * @param {object} location Where `super` is.
    * @returns {FlanSyntaxError} The error.

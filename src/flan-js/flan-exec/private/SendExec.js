@@ -18,7 +18,7 @@ const FRAMES = Frames.state;
 
 /**
  * The executable form of a `Call` whose message is made as it runs and
- * applied, `<target>.*<message>` (one whose message is a `Message` node is a
+ * applied, `<target>(*<message>)` (one whose message is a `Message` node is a
  * `CallExec`, and one whose message is made by the intrinsics object's
  * method `message` with a literal name an `ApplyExec`): the target is
  * evaluated, then the message, which must be a `message`; then the method

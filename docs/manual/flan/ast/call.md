@@ -20,7 +20,7 @@ the keywords checked against those the method takes. A message which is not a
 `message` is a runtime error, located at `message`: ``Message to apply must be
 a value of type `message`; got `<type>`.`` This is what
 [applying a message](../../data-model/message.md#applying-a-message),
-<code><i>target</i>.&#42;<i>message</i></code>, is, with the message's own
+<code><i>target</i>(&#42;<i>message</i>)</code>, is, with the message's own
 node as `message`.
 
 ## Calls whose shape is known as written
@@ -46,7 +46,7 @@ message), each argument with the error a call's argument gives:
 
 `f(1, k: x, :y)` is `f` with the `message` `Message { name: @"op ()", args:
 [Literal 1], keywords: [@k, VarRef x, @y, VarRef y] }`. The application of a
-message written out, `t.*#.m(a)`, is the same `Call` as `t.m(a)`.
+message written out, `t(*#.m(a))`, is the same `Call` as `t.m(a)`.
 
 A [comparison operator](../operators.md#comparison-operators), `a == b` for
 pickle, an [arithmetic operator](../operators.md#arithmetic-operators), `a + b`,
