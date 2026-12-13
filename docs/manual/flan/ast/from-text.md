@@ -225,7 +225,7 @@ methods and intrinsics each form calls.
 * A literal with no expression, spread, `delete` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
   is a compound literal. A pickle literal with any of them is a `Call` of the
-  intrinsics object's method `pickle`, as [above](./call.md); and an array or record
+  intrinsics object's method `pickle`, as in [`Call`](./call.md); and an array or record
   literal with any of them is the calls it desugars to, as [below](#arrays).
 * A [message](../../data-model/message.md#flan-syntax) is a `Call` of the
   intrinsics object's method `message`, with the message's span, from its `#`
@@ -233,7 +233,7 @@ methods and intrinsics each form calls.
   `args` are its name (a `Literal` of the `symbol`, or the expression in
   parentheses), then the node of its positional arguments, and then, if it
   has keyword arguments, the node of those, each as an `Apply`'s `args` and
-  `keywords` are made from a call's arguments ([above](./apply.md)), with the
+  `keywords` are made from a call's arguments (see [`Apply`](./apply.md)), with the
   argument list's span. So `#.m(1, k: x)` is `intrinsics.message(@m, [1],
   intrinsics.record(@k, x))`, and `#.m()` is `intrinsics.message(@m, [])`.
 * An expression in parentheses is that expression's node: parentheses are
@@ -263,11 +263,11 @@ methods and intrinsics each form calls.
 * Each getter call, method call, bracket form, and call, each prefix
   operator, and each comparison, arithmetic, bitwise, and coercion
   operator,
-  is a `Call`, as [above](./call.md),
+  is a `Call`, as in [`Call`](./call.md),
   with its plain keyword arguments, if any, as its `keywords`; except that
   a method call or a call with an argument written with `...` or `?`, or
   with a keyword argument written with `?` (`k: ?e`, `:?k`) or a keyword
-  spread (`...: e`), is an `Apply`, as [above](./apply.md). A bracket form's `Call` names
+  spread (`...: e`), is an `Apply`, as in [`Apply`](./apply.md). A bracket form's `Call` names
   `op []`, wherever the form stands. A slice
   form's `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start
   and the end as its `args`, the start alone where no end is written, and a
