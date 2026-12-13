@@ -23,7 +23,32 @@ import { ByteTally } from '#p/ByteTally';
  * `parseNext()` parses the next value of a series from text, given in
  * chunks, and says how much of the text it consumed, in UTF-16 code units;
  * `parseOne()` parses all of the text as exactly one value. Each locates a
- * syntax error from the given `origin` option.
+ * syntax error from the given `origin` option. {@link
+ * FabricInputStream#readNext} also makes an instance, `new parser(source,
+ * path, options)` over text given in chunks, whose `parseNext()` parses
+ * the next value of the series, again and again, and whose
+ * `consumedLength` says how much of the text it has consumed so far.
+ */
+
+/**
+ * @typedef {{ text: string, charStart: number, byteStart: number,
+ * byteEnd: number }} SeriesChunk
+ * A chunk of text a series of value reads has given its parser: its text,
+ * where it starts in the series' text (in UTF-16 code units), and the bytes
+ * it was decoded from, counting from the series' start.
+ */
+
+/**
+ * @typedef {{ parser: StreamParser, reader: *, chunks: Array<SeriesChunk>,
+ * chars: number, bytes: number, at: number }} Series
+ * The state of consecutive value reads of a series with one parser, which
+ * share one parser instance over one run of text (see
+ * {@link FabricInputStream#readNext}): the parser class; its instance;
+ * the chunks of text given it which reach past what it has consumed; how
+ * much text it has consumed, in UTF-16 code units, and the bytes that took,
+ * from the series' start; and where in the input as a whole the last of its
+ * reads left off, which is where the next one must start for the series to
+ * go on.
  */
 
 /**
@@ -119,6 +144,21 @@ export class FabricInputStream extends FabricObject {
   #atStringStart = true;
 
   /**
+   * @type {boolean} Whether the last thing taken was a `-separated` newline
+   * string read's carriage return, given before the next byte was read, so
+   * that a newline after it, if the next read is such a read too, is the
+   * second byte of the same break, and is skipped.
+   */
+  #afterReturn = false;
+
+  /**
+   * @type {?Series} The series of value reads in progress, which the next
+   * value read with the same parser goes on with if nothing else has been
+   * read since (see {@link #readNext}); or `null` for none.
+   */
+  #series = null;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The stream's `iota`.
@@ -189,17 +229,41 @@ export class FabricInputStream extends FabricObject {
   readNext(parser) {
     this.#checkOpen();
 
-    const chunks = [];
+    // Consecutive reads with the same parser, with nothing else read between
+    // them, go on with one parser over one run of text, as a series is read
+    // in one pass; anything else starts a series anew where the input is.
+    let series = this.#series;
 
-    this.#settle();
+    if ((series === null) || (series.parser !== parser)
+        || (series.at !== this.#position)) {
+      this.#settle();
+      series        = FabricInputStream.#newSeries(parser);
+      series.reader = new (/** @type {*} */ (parser))(
+        this.#textChunks(series), this.name, { origin: this.#tally.origin });
+      this.#series = series;
+    }
 
-    const { value, length } = parser.parseNext(
-      this.#textChunks(chunks), this.name, { origin: this.#tally.origin });
+    let value;
 
-    this.#consume(FabricInputStream.#utf8LengthOf(chunks, length));
+    try {
+      value = series.reader.parseNext();
+    } catch (e) {
+      this.#series = null;
+      throw e;
+    }
+
+    const chars = series.reader.consumedLength;
+    const bytes = FabricInputStream.#bytesThrough(series, chars);
+
+    this.#consume(bytes - series.bytes);
+    series.chars = chars;
+    series.bytes = bytes;
+    series.at    = this.#position;
+    FabricInputStream.#dropConsumed(series);
 
     return value;
   }
+
 
   /**
    * Reads the rest of the input as text, for a data format's `read`: all of
@@ -270,7 +334,8 @@ export class FabricInputStream extends FabricObject {
     this.#settle();
 
     const value = parser.parseOne(
-      this.#textChunks([]), this.name, { origin: this.#tally.origin });
+      this.#textChunks(FabricInputStream.#newSeries()), this.name,
+      { origin: this.#tally.origin });
 
     this.#consume(rest);
 
@@ -381,6 +446,14 @@ export class FabricInputStream extends FabricObject {
   }
 
   /**
+   * @returns {number} Where the first byte not yet handed out is in the
+   * input as a whole: how many bytes have been handed out.
+   */
+  get #position() {
+    return this.#discarded + this.#start;
+  }
+
+  /**
    * Gets some of the bytes not yet handed out, as a view of the buffer, valid
    * until the stream next reads from its source.
    *
@@ -403,6 +476,7 @@ export class FabricInputStream extends FabricObject {
 
     if (count !== 0) {
       this.#atStringStart = false;
+      this.#afterReturn   = false;
     }
   }
 
@@ -571,6 +645,18 @@ export class FabricInputStream extends FabricObject {
    * @returns {?FabricString} The string, or `null` if there is none left.
    */
   #readString(newline, terminated) {
+    if (this.#afterReturn) {
+      // The last string ended at a carriage return given before the byte
+      // after it was read: a newline here is the rest of that break.
+      this.#afterReturn = false;
+
+      if (newline && !terminated && this.#fill(1)
+          && (this.#buffer[this.#start] === 0x0a)) {
+        this.#consume(1);
+        this.#atStringStart = true;
+      }
+    }
+
     let at = this.#indexOfBreak(newline, 0);
 
     // Read until there is a break, or the input ends, looking at each byte
@@ -605,9 +691,14 @@ export class FabricInputStream extends FabricObject {
     }
 
     // A carriage return and a newline after it are one break, so we look at
-    // the byte after a carriage return.
-    const isPair = newline
-      && (this.#buffer[this.#start + at] === 0x0d)
+    // the byte after a carriage return. With a `-separated` split, whose
+    // strings do not include their breaks, a carriage return whose next
+    // byte has not been read yet ends the string at once, without waiting
+    // for that byte (as for interactive input), and the next such read
+    // skips a newline there.
+    const isReturn = newline && (this.#buffer[this.#start + at] === 0x0d);
+    const early    = isReturn && !terminated && (this.#available < (at + 2));
+    const isPair   = isReturn && !early
       && this.#fill(at + 2)
       && (this.#buffer[this.#start + at + 1] === 0x0a);
     const breakLength = isPair ? 2 : 1;
@@ -615,6 +706,7 @@ export class FabricInputStream extends FabricObject {
 
     this.#consume(at + breakLength);
     this.#atStringStart = !terminated;
+    this.#afterReturn   = early;
 
     return new FabricString(text);
   }
@@ -659,24 +751,30 @@ export class FabricInputStream extends FabricObject {
    * however many bytes are waiting) to a block, and reads more from the
    * source only when those have all been decoded. An invalid byte sequence
    * is an error only once the parser asks for text which reaches it, so that
-   * bytes after a value need not be text.
+   * bytes after a value need not be text. The chunks go on past what the
+   * series' reads take, from the series' start (see {@link #readNext}).
    *
-   * @param {Array<string>} chunks Where to record each chunk given out, in
-   *   order, for {@link #utf8LengthOf}.
+   * @param {Series} series The series the chunks are for, where each chunk
+   *   given out is recorded, for {@link #bytesThrough}.
    * @yields {string} Each chunk, not empty.
    */
-  *#textChunks(chunks) {
+  *#textChunks(series) {
     const decoder = new Utf8Decoder(this.name);
     let   fed     = 0;
+    let   chars   = 0;
     let   piece   = FabricInputStream.#FIRST_PIECE_SIZE;
 
     for (;;) {
-      if ((fed === this.#available) && !this.#fill(fed + 1)) {
+      // The bytes fed, counting from the first byte not yet handed out:
+      // the series' reads have taken some of those it was fed.
+      const at = fed - series.bytes;
+
+      if ((at === this.#available) && !this.#fill(at + 1)) {
         try {
           decoder.finish();
         } catch (e) {
           if (e instanceof FlanSyntaxError) {
-            throw this.#utf8Error(decoder.byteOffset);
+            throw this.#utf8Error(decoder.byteOffset - series.bytes);
           }
 
           throw e;
@@ -685,42 +783,50 @@ export class FabricInputStream extends FabricObject {
         return;
       }
 
-      const to      = Math.min(this.#available, fed + piece);
+      const to        = Math.min(this.#available, at + piece);
+      const byteStart = decoder.byteOffset;
       let   text;
-      let   problem = null;
+      let   problem   = null;
 
       piece = Math.min(piece * 2, FabricInputStream.#BLOCK_SIZE);
 
       try {
-        text = decoder.decode(this.#bytesAt(fed, to));
+        text = decoder.decode(this.#bytesAt(at, to));
       } catch (e) {
         if (!(e instanceof FlanSyntaxError)) {
           throw e;
         }
 
         // The text up to the problem is given out first. The decoder has not
-        // changed, and holds the bytes from `byteOffset` to `fed`.
-        const from  = decoder.byteOffset;
+        // changed, and holds the bytes from `byteOffset` to `fed`. Where the
+        // problem is counts from the series' start, since the series' reads
+        // may take more before the parser asks for more and meets it.
+        const from  = decoder.byteOffset - series.bytes;
         const found = Utf8Decoder.problemOf(this.#bytesAt(from, to));
+        const end   = from + (found?.offset ?? (to - from));
 
-        problem = from + (found?.offset ?? (to - from));
-        text    = (problem > fed)
-          ? decoder.decode(this.#bytesAt(fed, problem))
+        problem = end + series.bytes;
+        text    = (end > at)
+          ? decoder.decode(this.#bytesAt(at, end))
           : '';
       }
 
-      fed = to;
+      fed += to - at;
 
       if (text !== '') {
-        chunks.push(text);
+        series.chunks.push({
+          text, charStart: chars, byteStart, byteEnd: decoder.byteOffset
+        });
+        chars += text.length;
         yield text;
       }
 
       if (problem !== null) {
-        throw this.#utf8Error(problem);
+        throw this.#utf8Error(problem - series.bytes);
       }
     }
   }
+
 
   /**
    * Makes the syntax error for a byte sequence which is not well-formed
@@ -764,45 +870,115 @@ export class FabricInputStream extends FabricObject {
   static #FIRST_PIECE_SIZE = 256;
 
   /**
-   * Gets the length, as UTF-8, of the start of some text.
+   * Gets how many bytes a series' text takes, from the series' start through
+   * a point in it: those of the chunks wholly before the point, as they
+   * were decoded, and those of the start of the chunk it falls in, counted
+   * as UTF-8. Only the chunks from the one holding the series' last point
+   * on are kept, so this costs as much as the text between the two points.
    *
-   * @param {ReadonlyArray<string>} chunks The text, in chunks, none of which
-   *   splits a surrogate pair.
-   * @param {number} length How much of it, in UTF-16 code units, which does
-   *   not split a surrogate pair.
-   * @returns {number} The length of that much, in bytes.
+   * @param {Series} series The series.
+   * @param {number} chars The point, in UTF-16 code units from the series'
+   *   start, at or after the last one, and not splitting a surrogate pair.
+   * @returns {number} The bytes through it.
    */
-  static #utf8LengthOf(chunks, length) {
-    let left  = length;
-    let bytes = 0;
+  static #bytesThrough(series, chars) {
+    let bytes = series.bytes;
+    let from  = series.chars;
 
-    for (const chunk of chunks) {
-      const end = Math.min(left, chunk.length);
+    for (const chunk of series.chunks) {
+      const end = chunk.charStart + chunk.text.length;
 
-      for (let i = 0; i < end; i++) {
-        const c = chunk.charCodeAt(i);
+      if (end <= from) {
+        continue;
+      } else if ((from === chunk.charStart) && (chars >= end)) {
+        // The whole chunk.
+        bytes = chunk.byteEnd;
+        from  = end;
+      } else {
+        const stop = Math.min(chars, end);
 
-        if (c < 0x80) {
-          bytes++;
-        } else if (c < 0x800) {
-          bytes += 2;
-        } else if ((c >= 0xd800) && (c <= 0xdfff)) {
-          // Each half of a pair, which is four bytes.
-          bytes += 2;
-        } else {
-          bytes += 3;
-        }
+        // A chunk whose bytes are as many as its characters is all ASCII, a
+        // byte a character.
+        bytes += ((chunk.byteEnd - chunk.byteStart) === chunk.text.length)
+          ? (stop - from)
+          : FabricInputStream.#utf8LengthOf(
+            chunk.text, from - chunk.charStart, stop - chunk.charStart);
+        from = stop;
       }
 
-      left -= end;
-
-      if (left === 0) {
+      if (from === chars) {
         break;
       }
     }
 
     return bytes;
   }
+
+  /**
+   * Lets a series go of the chunks wholly before what its reads have taken.
+   *
+   * @param {Series} series The series.
+   */
+  static #dropConsumed(series) {
+    const chunks = series.chunks;
+    let   count  = 0;
+
+    while ((count < chunks.length)
+        && ((chunks[count].charStart + chunks[count].text.length)
+          <= series.chars)) {
+      count++;
+    }
+
+    if (count !== 0) {
+      chunks.splice(0, count);
+    }
+  }
+
+  /**
+   * Makes a series, from the first byte not yet handed out (see
+   * {@link #textChunks}), its reader not yet made.
+   *
+   * @param {?StreamParser} [parser] The parser, or `null` (the default) for
+   *   a read which reads text once, and is no series.
+   * @returns {Series} The series.
+   */
+  static #newSeries(parser = null) {
+    return {
+      parser: /** @type {*} */ (parser), reader: null, chunks: [], chars: 0,
+      bytes: 0, at: 0
+    };
+  }
+
+  /**
+   * Gets the length, as UTF-8, of part of some text.
+   *
+   * @param {string} text The text.
+   * @param {number} from Where the part starts, in UTF-16 code units, not
+   *   splitting a surrogate pair.
+   * @param {number} to Where it ends, likewise.
+   * @returns {number} Its length, in bytes.
+   */
+  static #utf8LengthOf(text, from, to) {
+    let bytes = 0;
+
+    for (let i = from; i < to; i++) {
+      const c = text.charCodeAt(i);
+
+      if (c < 0x80) {
+        bytes++;
+      } else if (c < 0x800) {
+        bytes += 2;
+      } else if ((c >= 0xd800) && (c <= 0xdfff)) {
+        // Each half of a pair, which is four bytes.
+        bytes += 2;
+      } else {
+        bytes += 3;
+      }
+    }
+
+    return bytes;
+  }
+
 
   static {
     Object.freeze(this);

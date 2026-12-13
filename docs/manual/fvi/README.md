@@ -130,8 +130,9 @@ is two values. Whitespace and comments between values are allowed and
 ignored, just as they are within a value.
 
 Input bytes, from stdin or a file, are decoded as UTF-8 (see [Text
-encoding](../formats/fval1/README.md#text-encoding)); an invalid byte sequence is
-a syntax error, located where it occurs.
+encoding](../formats/fval1/README.md#text-encoding)), as they are read; an
+invalid byte sequence is a syntax error, located where it occurs, after
+the values before it.
 
 Zero values is fine: there is no output, and the run succeeds.
 
@@ -557,10 +558,12 @@ found before any input is read, as an unbound variable is.
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), as a program run by
 [`flan`](../flan-cmd/README.md) does. Where `fvi` reads its input from stdin
-too, the two share it: each read, the program's or `fvi`'s, takes bytes the
-other has not, so a program which reads `stdin` while `fvi` reads values
-from it takes some of the input from under `fvi`. Which bytes each gets is
-not specified, since `fvi` reads ahead of the values it has processed.
+too, the two share it: `fvi` reads it through the same `stdin`, with
+[`core:dataFormats`](../runtime/data-formats.md)' `read`, as a program
+would, and each read, the program's or `fvi`'s, takes bytes the other has
+not, so a program which reads `stdin` while `fvi` reads values from it
+takes some of the input from under `fvi`. Which bytes each gets is not
+specified.
 Once `fvi` has read stdin to its end, it [closes](#reading-from-files) it,
 for the program too: a read of `stdin` after that, as in a run against
 the one value of a `whole-file` read, is the error ``Cannot read from

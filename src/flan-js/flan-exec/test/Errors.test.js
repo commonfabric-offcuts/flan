@@ -1,5 +1,6 @@
 import {
-  FabricInt, FabricPickle, FabricRecord, FabricSymbol, IotaFactory
+  FabricInt, FabricPickle, FabricRecord, FabricString, FabricSymbol,
+  IotaFactory
 } from '@this/data-model';
 import {
   FlanArgError, FlanAstError, FlanRuntimeError, FlanSyntaxError
@@ -9,6 +10,7 @@ import {
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+import { FabricDataFormats } from '@this/std-builtins';
 import { FabricError } from '@this/std-core';
 
 import { Environment } from '#p/Environment';
@@ -475,5 +477,25 @@ describe('Vat.problemOf()', () => {
   test('gives `null` for an error which is no catalogued problem', () => {
     expect(Vat.problemOf(new Error('x'))).toBeNull();
     expect(Vat.problemOf(new FlanRuntimeError('x'))).toBeNull();
+  });
+});
+
+describe('Vat.callMethod()', () => {
+  test('calls a method as a program\'s call does, keywords and all', () => {
+    const record = new FabricRecord([['a', FabricInt.from(1)]]);
+
+    const keys = /** @type {*} */ (Vat.callMethod(record, 'keys'));
+
+    expect(keys.length).toBe(1);
+    expect(keys.getElseNull(0).string).toBe('a');
+    expect(() => Vat.callMethod(
+      /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1')), 'parse',
+      [new FabricString('[1')], new Map([['path', new FabricString('p')]])))
+      .toThrow(/^p:1:3: /);
+  });
+
+  test('raises what the call raises, before any program\'s handling', () => {
+    expect(() => Vat.callMethod(FabricInt.from(1), 'nope'))
+      .toThrow(FlanRuntimeError);
   });
 });

@@ -8,7 +8,6 @@ import {
 
 import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
-import { InputReader } from '#p/InputReader';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
 import { RunEnvironment } from '#p/RunEnvironment';
@@ -126,7 +125,7 @@ evaluated; 2 for a usage error.`;
       return options.args.map((arg) => new FabricString(arg));
     }
 
-    const dataFormat = InputReader.dataFormatFor(format);
+    const dataFormat = ReadFormat.dataFormatFor(format);
 
     return options.args.map((arg, i) => {
       try {
