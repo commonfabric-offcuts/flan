@@ -220,7 +220,10 @@ Values cross between vats in both directions: a vat's grant and its face,
 and the arguments of a call of a forwarder and its result. An object or `iota` of one vat is never one of another's; what
 stands for it there is the receiving vat's own:
 
-* **Data** crosses as it is.
+* **Data** crosses as it is. A value which holds an object or `iota` (as
+  an array's element, a record's value, a pickle's payload, or a message's
+  argument, at any depth) crosses as a copy, in which each of those crosses
+  as follows.
 * **A built-in capability object** is made again in the receiving vat:
   an object of the same class, bound to the same thing outside the vats.
   A stream a file system opened is another stream of the same file, a

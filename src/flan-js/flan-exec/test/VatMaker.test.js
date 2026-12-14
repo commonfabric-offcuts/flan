@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricInt, FabricRecord, FabricString, FabricSymbol,
-  IotaFactory
+  FabricArray, FabricBoolean, FabricInt, FabricMessage, FabricRecord,
+  FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
@@ -159,6 +159,25 @@ describe('VatMaker', () => {
     // The vat's stand-in, crossing back, is the original again.
     expect(/** @type {*} */ (inner).getElseNull(1)).toBe(iota);
     expect(/** @type {*} */ (again).getElseNull(1)).toBe(iota);
+  });
+
+  test('crosses a message\'s arguments in and out, and back as themselves', () => {
+    const { face, caller } = make(
+      'fn main() => fn (m) => [m, m.args[0].sequence < 0, m.keywords[@k].sequence < 0]');
+    const iota    = caller.makeIota();
+    const message = new FabricMessage(new FabricSymbol('m'),
+      new FabricArray([iota]), new FabricRecord([['k', iota]]));
+    const result  = /** @type {FabricArray} */ (call(face, message));
+
+    // In the vat, each argument is a stand-in.
+    expect(result.getElseNull(1)).toBe(FabricBoolean.TRUE);
+    expect(result.getElseNull(2)).toBe(FabricBoolean.TRUE);
+
+    // Crossing back, the message holds the original again.
+    const back = /** @type {FabricMessage} */ (result.getElseNull(0));
+
+    expect(back.args.getElseNull(0)).toBe(iota);
+    expect(back.keywords.getElseNull('k')).toBe(iota);
   });
 
   test('crosses an object as a forwarder, whose calls run in its own vat', () => {

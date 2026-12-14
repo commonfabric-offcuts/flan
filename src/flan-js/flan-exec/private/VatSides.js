@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricIota, FabricObject, FabricPickle, FabricRecord,
-  IotaFactory
+  FabricArray, FabricIota, FabricMessage, FabricObject, FabricPickle,
+  FabricRecord, IotaFactory
 } from '@this/data-model';
 import { FlanError, FlanRuntimeError } from '@this/error';
 import { BuiltIns, FabricDebugState } from '@this/std-builtins';
@@ -301,7 +301,7 @@ export class VatSides {
   /**
    * Finds an identity-bearing value (an object or an `iota`) in a value, if
    * there is one: the value itself, or one held by it (an element, a
-   * property, or a pickle's payload), at any depth.
+   * property, a pickle's payload, or a message's argument), at any depth.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {?(FabricObject|FabricIota)} The first one found, or `null` if
@@ -312,6 +312,9 @@ export class VatSides {
       return value;
     } else if (value instanceof FabricPickle) {
       return VatSides.identityInElseNull(value.payload);
+    } else if (value instanceof FabricMessage) {
+      return VatSides.identityInElseNull(value.args)
+        ?? VatSides.identityInElseNull(value.keywords);
     } else if (value instanceof FabricRecord) {
       for (const v of value.values()) {
         const found = VatSides.identityInElseNull(v);
@@ -402,6 +405,12 @@ export class VatSides {
     } else if (value instanceof FabricPickle) {
       return new FabricPickle(value.tag,
         VatSides.#crossDeep(value.payload, from, to));
+    } else if (value instanceof FabricMessage) {
+      return new FabricMessage(value.name,
+        /** @type {FabricArray} */
+        (VatSides.#crossDeep(value.args, from, to)),
+        /** @type {FabricRecord} */
+        (VatSides.#crossDeep(value.keywords, from, to)));
     } else if (value instanceof FabricRecord) {
       return new FabricRecord([...value.entries()].map(([k, v]) =>
         [k, VatSides.#crossDeep(v, from, to)]));
