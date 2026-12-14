@@ -4,7 +4,8 @@ import {
 import { FlanAstError } from '@this/error';
 import {
   Block, Call, FlanAst, FreeVariables, Function as FunctionNode, Import,
-  Literal, Program, TopLevelBlocks, UniversalPrelude, VarRef, VoidWrangler
+  Literal, Param, Program, TopLevelBlocks, UniversalPrelude, VarRef,
+  VoidWrangler
 } from '@this/flan-ast';
 
 import { FlanParser } from '#x/FlanParser';
@@ -182,7 +183,7 @@ export class VatMains {
 
     /** @type {Array<*>} */
     const params =
-      [{ kind: 'rest', name: args }, { kind: 'keywordRest', name: keywords }];
+      [Param.of(args, 'rest'), Param.of(keywords, 'keywordRest')];
 
     return FunctionNode.of(null, params,
       TopLevelBlocks.withResult(body, ending, true), null, null, true);
@@ -213,7 +214,7 @@ export class VatMains {
       VoidWrangler.of([VarRef.of(grant, null),
         Literal.of(new FabricRecord([]))]));
 
-    return VatMains.#fnOf([{ kind: 'opt', name: grant }], call);
+    return VatMains.#fnOf([Param.of(grant, 'opt')], call);
   }
 
   /**
@@ -230,9 +231,9 @@ export class VatMains {
   static #boundOf(program, inner, fresh) {
     /** @type {Array<*>} */
     const params = FreeVariables.of(program).map(
-      (name) => ({ kind: 'keyword', name, key: name }));
+      (name) => Param.of(name, 'keyword', { key: name }));
 
-    params.push({ kind: 'keywordRest', name: fresh('vat rest') });
+    params.push(Param.of(fresh('vat rest'), 'keywordRest'));
 
     return VatMains.#fnOf(params, inner);
   }
@@ -264,10 +265,10 @@ export class VatMains {
     const rest   = fresh('vat rest');
     /** @type {Array<*>} */
     const params = [
-      { kind: 'keyword',    name: n.results, key: resultsKey },
-      { kind: 'keyword',    name: n.format,  key: formatKey },
-      { kind: 'optKeyword', name: n.print,   key: printKey },
-      { kind: 'keywordRest', name: rest }
+      Param.of(n.results, 'keyword',     { key: resultsKey }),
+      Param.of(n.format,  'keyword',     { key: formatKey }),
+      Param.of(n.print,   'optKeyword',  { key: printKey }),
+      Param.of(rest,      'keywordRest')
     ];
     const bound  = VatMains.#boundOf(program, VatMains.#faceOf(topLevel, n),
       fresh);
@@ -278,7 +279,7 @@ export class VatMains {
       VoidWrangler.of([VarRef.of(grant, null),
         Literal.of(new FabricRecord([]))]));
 
-    return VatMains.#fnOf([{ kind: 'opt', name: grant }], call);
+    return VatMains.#fnOf([Param.of(grant, 'opt')], call);
   }
 
   /**
@@ -356,7 +357,7 @@ export class VatMains {
    * Makes an anonymous function of the desugaring, with no span (being none
    * of the program's text).
    *
-   * @param {ReadonlyArray<*>} params The parameters.
+   * @param {ReadonlyArray<Param>} params The parameters.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @returns {FunctionNode} The function.
    */
@@ -380,7 +381,7 @@ export class VatMains {
 
     return (params.length >= 1) && (params.length <= 2)
       && (params[0].name === FunctionNode.EMIT_NAME)
-      && params.every((p) => p.kind === 'required')
+      && params.every((p) => p.paramKind === 'required')
       && (/** @type {FunctionNode} */ (body).expr instanceof Block);
   }
 

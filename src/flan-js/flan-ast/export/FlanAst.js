@@ -246,13 +246,13 @@ export class FlanAst {
 
       case 'class': {
         return Class.of(node.name,
-          node.instanceVars,
+          /** @type {*} */ (mapAll(node.instanceVars)),
           /** @type {*} */ (map(node.instanceConstructor)),
           /** @type {*} */ (mapAll(node.instanceMethods)),
           /** @type {*} */ (mapAll(node.instanceFuncs)),
           span, node.isFinal, node.doc,
           {
-            staticVars:        node.staticVars,
+            staticVars:        /** @type {*} */ (mapAll(node.staticVars)),
             staticConstructor: /** @type {*} */ (map(node.staticConstructor)),
             staticMethods:     /** @type {*} */ (mapAll(node.staticMethods)),
             staticFuncs:       /** @type {*} */ (mapAll(node.staticFuncs)),
@@ -263,7 +263,8 @@ export class FlanAst {
       }
 
       case 'function': {
-        return Function.of(node.name, node.params,
+        return Function.of(node.name,
+          /** @type {*} */ (mapAll(node.params)),
           /** @type {*} */ (map(node.expr)), span, node.doc, node.resultOpt,
           node.unused);
       }
@@ -288,10 +289,13 @@ export class FlanAst {
       }
 
       case 'try': {
-        return Try.of(/** @type {*} */ (map(node.body)), node.catchName,
+        return Try.of(/** @type {*} */ (map(node.body)),
+          (node.catchParam === null)
+            ? null
+            : /** @type {*} */ (map(node.catchParam)),
           (node.handler === null) ? null : /** @type {*} */ (map(node.handler)),
           (node.finally === null) ? null : /** @type {*} */ (map(node.finally)),
-          span, node.catchUnused);
+          span);
       }
 
       case 'message': {
@@ -308,6 +312,11 @@ export class FlanAst {
 
       case 'loop': {
         return Loop.of(/** @type {*} */ (map(node.expr)), span);
+      }
+
+      case 'param':
+      case 'classVar': {
+        return node.withSpan(span);
       }
 
       case 'varDef': {

@@ -13,7 +13,8 @@ other means. Before it is evaluated, the value is checked against the
   (with no holes) of the nodes it lists, a node of a kind which may stand
   there (an expression where an expression must be, a `VarDef` in a block's
   `vars`, a `Function` with a `name` or a `Class` in its `funcs`, an
-  `Import` in a program's `imports`), and so on. A `Program` stands only at the root.
+  `Import` in a program's `imports`, a `Param` in a function's `params`, a
+  `ClassVar` in a class's `instanceVars` and `staticVars`), and so on. A `Program` stands only at the root.
 * An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
   `mutable`, a `VarSet`'s `opt`, a `Class`'s `final` and its instance
   variables' `opt`) is absent or `true`, never `false`; and one
@@ -31,7 +32,8 @@ other means. Before it is evaluated, the value is checked against the
   `Program`'s `body`, to one of its namespace imports' names, which are no
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's parameters in their order, no name or keyword twice; a `Try`'s
-  `handler` or `finally`, and its `catchName` only with a `handler`; a
+  `handler` or `finally`, and its `catchParam` (a `@required` `Param` with
+  no `doc`) only with a `handler`; a
   `Message`'s `keywords` in pairs, no keyword twice; a `Program`'s
   `exports` each a `const`, function, or class its `body` defines at its top
   level, none twice (``At `exports[0]`: Cannot export `<name>`: it is not
@@ -82,9 +84,9 @@ other means. Before it is evaluated, the value is checked against the
   the first which is not an error at its definition's path (``At
   `body.vars[0]`: Unused variable `x`: use it, or mark it `unused`.``, or
   ``Cannot mark `x` unused: it is used.``); and a mark only on what has a
-  name to mark (an `unused` on a `Function` or `Class` with no `name`, or a
-  `catchUnused` with no `catchName`, is ``Expected no such field (only a
-  name is marked unused)``). This is checked last, after the rules of
+  name to mark (an `unused` on a `Function` or `Class` with no `name` is
+  ``Expected no such field (only a name is marked unused)``). This is checked
+  last, after the rules of
   classes.
 
 The nodes are checked depth first, each node's fields in the order its type's

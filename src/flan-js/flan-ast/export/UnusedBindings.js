@@ -214,9 +214,11 @@ export class UnusedBindings {
         if (node.handler !== null) {
           this.#scopes.push(new Map());
 
-          if (node.catchName !== null) {
-            this.#declare(node.catchName, 'variable', node.catchUnused,
-              [...path, 'catchName'], span);
+          const catchParam = node.catchParam;
+
+          if (catchParam !== null) {
+            this.#declare(catchParam.name, 'variable', catchParam.unused,
+              [...path, 'catchParam'], catchParam.span ?? span);
           }
 
           walk(node.handler, 'handler');
@@ -411,8 +413,8 @@ export class UnusedBindings {
     }
 
     for (const [i, p] of node.params.entries()) {
-      this.#declare(p.name, paramsCount ? 'parameter' : null,
-        p.unused ?? false, [...path, 'params', i], span);
+      this.#declare(p.name, paramsCount ? 'parameter' : null, p.unused,
+        [...path, 'params', i], p.span ?? span);
     }
 
     this.#walk(node.expr, [...path, 'expr'], span);

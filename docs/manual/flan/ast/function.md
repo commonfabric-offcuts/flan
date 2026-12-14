@@ -3,12 +3,8 @@ Flan AST types: `Function`
 
 ```json5
 #core.flan.ast.Function@1 {
-  name? :: Symbol,
-  params :: [...{
-    name :: Symbol, kind :: Symbol, key? :: Symbol, doc? :: String,
-    unused? :: true
-  }],
-  expr :: Any, doc? :: String, resultOpt? :: true, unused? :: true
+  name? :: Symbol, params :: [...Param], expr :: Any, doc? :: String,
+  resultOpt? :: true, unused? :: true
 }
 ```
 
@@ -35,12 +31,7 @@ of no `key` among the parameters (with no `keywordRest` parameter), or
 without one which a `keyword` parameter takes.
 
 * `name`: the function's name.
-* `params`: the parameters, each with `name`, the name the parameter binds;
-  `kind`, `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, or
-  `@keywordRest`; for `@keyword` and `@optKeyword` only, `key`, the keyword;
-  optionally, `doc`, the text of the parameter's
-  [doc comment](../doc-comments.md#doc-comments); and `unused`, `true`,
-  for a parameter marked [unused](../declarations.md#unused-bindings). The
+* `params`: the parameters, each a [`Param`](./param.md). The
   `required` ones come first, then the `opt` ones, then at most one `rest`,
   then the keyword ones in any order, then at most one `keywordRest`; no
   two with the same `name`, and no two with the same `key`.

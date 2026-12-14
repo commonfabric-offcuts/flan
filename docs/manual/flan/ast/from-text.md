@@ -24,14 +24,14 @@ shape is known as written has it, and a call written
 * The word [`unused`](../declarations.md#unused-bindings) is no node: it
   is the `unused` of the definition it marks (a `VarDef`, a function
   statement's `Function`, a class statement's `Class`, a class's variable's
-  record or helper function's `Function`, or a parameter's record), or the
-  `catchUnused` of the `Try` whose catch name it marks.
+  `ClassVar` or helper function's `Function`, or a parameter's `Param`, a
+  catch name's included).
 * A [doc comment](../doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
   function statement's `Function`, the `Class`, a class's instance or static
-  variable's record or method's, static method's, helper function's, or
+  variable's `ClassVar` or method's, static method's, helper function's, or
   static helper function's `Function`, or the
-  parameter's record), and only
+  parameter's `Param`), and only
   when the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](../programs.md#top-level-programs)'s body is a
   `Function` with no `name`, whose `params` are the `required` parameter
@@ -188,7 +188,7 @@ shape is known as written has it, and a call written
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the
-  `catch`'s block, with `catchName` the name in its parentheses, and its
+  `catch`'s block, with `catchParam` the name in its parentheses, and its
   `finally` the `finally`'s block. <code>throw <i>x</i></code> is a `Throw`
   whose `problem` is _x_; <code>throw { <i>problem</i>, <i>keyword arguments</i>
   }</code> is one whose `problem` is _problem_ and whose `keywords` is the

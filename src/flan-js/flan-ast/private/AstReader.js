@@ -10,6 +10,7 @@ import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 import { ClassChecks } from '#x/ClassChecks';
+import { ClassVar } from '#x/ClassVar';
 import { FreeVariables } from '#x/FreeVariables';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
@@ -21,6 +22,7 @@ import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { LoopBreaks } from '#x/LoopBreaks';
 import { Message } from '#x/Message';
+import { Param } from '#x/Param';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
@@ -37,17 +39,20 @@ import { VoidWrangler } from '#x/VoidWrangler';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
-/** @typedef {import('#x/Function').FunctionParam} FunctionParam */
+/** @typedef {import('#x/Param').ParamKind} ParamKind */
 
 /**
  * @typedef {'any'|'expression'|'statement'|'varDef'|'namedFunction'
- *   |'unnamedFunction'|'definition'|'import'|'program'} Want
+ *   |'unnamedFunction'|'definition'|'import'|'program'|'param'|'classVar'}
+ *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
  * `VarDef`; a `Function` with a `name` (a class's method or helper); a
  * `Function` with no name (a class's constructor); a named `Function` or a
- * `Class` (a block's `funcs`); an `Import` (a program's `imports`); or a
- * `Program` (the root of a program to run).
+ * `Class` (a block's `funcs`); an `Import` (a program's `imports`); a
+ * `Program` (the root of a program to run); a `Param` (a function's
+ * `params`, a `Try`'s `catchParam`); or a `ClassVar` (a class's
+ * `instanceVars` and `staticVars`).
  */
 
 /**
@@ -74,6 +79,8 @@ export class AstReader {
     ['Block',        AstReader.#type('block',
       'breaker? vars? funcs? statements result? resultOpt?')],
     ['Call',         AstReader.#type('call', 'target message')],
+    ['ClassVar',     AstReader.#type('classVar',
+      'name opt? mutable? memberClass? unused? doc?')],
     ['Class',        AstReader.#type('class',
       'name? doc? final? superclass instanceVars? instanceConstructor '
       + 'instanceMethods? finalMethods? '
@@ -89,6 +96,8 @@ export class AstReader {
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Message',      AstReader.#type('message', 'name args keywords?')],
+    ['Param',        AstReader.#type('param',
+      'name kind key? doc? unused?')],
     ['Program',      AstReader.#type('program',
       'imports? body exports? doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
@@ -96,7 +105,7 @@ export class AstReader {
     ['SuperConstruct', AstReader.#type('superConstruct', 'args keywords?')],
     ['Throw',        AstReader.#type('throw', 'problem keywords?')],
     ['Try',          AstReader.#type('try',
-      'body catchName? catchUnused? handler? finally?')],
+      'body catchParam? handler? finally?')],
     ['VarDef',       AstReader.#type('varDef',
       'name expr mutable? opt? unused? doc?')],
     ['VarRef',       AstReader.#type('varRef', 'name')],
@@ -455,173 +464,42 @@ export class AstReader {
   }
 
   /**
-   * Reads a `Class`'s `instanceVars` or `staticVars`: records of `name`, and
-   * optionally `opt`, `mutable`, `memberClass`, and `doc`, with no name
-   * twice. (A variable's initializer is an assignment in its side's
-   * constructor, as is a member class's making.)
+   * Reads a `Class`'s `instanceVars` or `staticVars`: `ClassVar`s. (A
+   * variable's initializer is an assignment in its side's constructor, as is
+   * a member class's making.)
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
    * @param {boolean} [isClassSide] Whether these are static variables.
-   * @returns {Array<*>} The variables, as `Class.of()` takes them.
+   * @returns {Array<ClassVar>} The variables.
    */
-  static #varRecords(value, path, isClassSide = false) {
-    const what     = isClassSide ? 'static variable' : 'instance variable';
-    const expected = `a non-empty \`array\` of ${what} records`;
-    const elements = AstReader.#elements(value, path, expected);
-    const result   = [];
+  static #classVars(value, path, isClassSide = false) {
+    const what = isClassSide ? 'static variable' : 'instance variable';
 
-    if (elements.length === 0) {
-      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path), expected,
-        'an empty `array`');
-    }
-
-    for (let i = 0; i < elements.length; i++) {
-      const here    = AstReader.#step(path, i);
-      const element = elements[i];
-
-      if (!(element instanceof FabricRecord)) {
-        throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          `a ${what} record \`{ name, opt?, mutable?, memberClass?, unused?, `
-            + 'doc? }`',
-          AstReader.#got(element));
-      }
-
-      const fields =
-        ['doc', 'memberClass', 'mutable', 'name', 'opt', 'unused'];
-
-      for (const field of element.keys()) {
-        if (!fields.includes(field)) {
-          throw FlanAstErrors.fieldForm(
-            FlanAstErrors.pathText(AstReader.#step(here, field)),
-            `no such field (a${isClassSide ? '' : 'n'} ${what} has \`name\`, `
-              + '`memberClass`, `opt`, `mutable`, `unused`, and `doc`; its '
-              + 'initializer '
-              + 'is an '
-              + 'assignment in the '
-              + `class's \`${isClassSide ? 'static' : 'instance'}`
-              + 'Constructor`)',
-            AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
-        }
-      }
-
-      const name = AstReader.#symbol(
-        AstReader.#required(element, 'name', here, what),
-        AstReader.#step(here, 'name'));
-
-      /** @type {*} */
-      const entry = { name };
-      const opt     = element.getElseNull('opt');
-      const mutable = element.getElseNull('mutable');
-      const doc     = element.getElseNull('doc');
-
-      if ((opt !== null)
-          && AstReader.#flag(opt, AstReader.#step(here, 'opt'))) {
-        entry.opt = true;
-      }
-
-      if ((mutable !== null)
-          && AstReader.#flag(mutable, AstReader.#step(here, 'mutable'))) {
-        entry.mutable = true;
-      }
-
-      const memberClass = element.getElseNull('memberClass');
-
-      if ((memberClass !== null)
-          && AstReader.#flag(memberClass,
-            AstReader.#step(here, 'memberClass'))) {
-        if (entry.opt || entry.mutable) {
-          throw FlanAstErrors.fieldForm(
-            FlanAstErrors.pathText(AstReader.#step(here, 'memberClass')),
-            'no such field with `opt` or `mutable` (a member class\'s slot '
-              + 'is neither)',
-            AstReader.#got(memberClass));
-        }
-
-        entry.memberClass = true;
-      }
-
-      const unused = element.getElseNull('unused');
-
-      if ((unused !== null)
-          && AstReader.#flag(unused, AstReader.#step(here, 'unused'))) {
-        entry.unused = true;
-      }
-
-      if (doc !== null) {
-        entry.doc = AstReader.#string(doc, AstReader.#step(here, 'doc'));
-      }
-
-      result.push(Object.freeze(entry));
-    }
-
-    return result;
+    return AstReader.#nodes(value, path, 'classVar',
+      `a non-empty \`array\` of \`ClassVar\`s (the ${what}s)`, true);
   }
 
   /**
-   * Reads a `Function`'s `params`.
+   * Reads a `Function`'s `params`: `Param`s, in the order of their kinds, no
+   * name or keyword twice.
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
-   * @returns {Array<FunctionParam>} The parameters.
+   * @returns {Array<Param>} The parameters.
    */
   static #params(value, path) {
-    const elements = AstReader.#elements(value, path,
-      'an `array` of parameter records');
-    /** @type {Array<FunctionParam>} */
-    const result   = [];
+    /** @type {Array<Param>} */
+    const result   = AstReader.#nodes(value, path, 'param',
+      'an `array` of `Param`s', false);
     const names    = new Set();
     const keys     = new Set();
+    /** @type {?ParamKind} */
     let   prevKind = null;
 
-    for (let i = 0; i < elements.length; i++) {
-      const here    = AstReader.#step(path, i);
-      const element = elements[i];
-
-      if (!(element instanceof FabricRecord)) {
-        throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          'a parameter record `{ name, kind, key?, doc? }`',
-          AstReader.#got(element));
-      }
-
-      for (const field of element.keys()) {
-        if (!['doc', 'key', 'kind', 'name', 'unused'].includes(field)) {
-          throw FlanAstErrors.fieldForm(
-            FlanAstErrors.pathText(AstReader.#step(here, field)),
-            'no such field (a parameter has `name`, `kind`, `key`, `unused`, '
-              + 'and `doc`)',
-            AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
-        }
-      }
-
-      const name = AstReader.#symbol(
-        AstReader.#required(element, 'name', here, 'parameter'),
-        AstReader.#step(here, 'name'));
-      const kindValue = AstReader.#required(element, 'kind', here,
-        'parameter');
-      const kind = (kindValue instanceof FabricSymbol)
-        ? kindValue.string
-        : null;
-
-      if ((kind === null) || !AstReader.#KIND_RANKS.has(kind)) {
-        throw FlanAstErrors.fieldForm(
-          FlanAstErrors.pathText(AstReader.#step(here, 'kind')),
-          'one of `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, '
-          + 'and `@keywordRest`', AstReader.#got(kindValue));
-      }
-
-      const isKeyword = (kind === 'keyword') || (kind === 'optKeyword');
-      const keyValue  = element.getElseNull('key');
-
-      if (isKeyword && (keyValue === null)) {
-        throw FlanAstErrors.missingField(FlanAstErrors.pathText(here),
-          'parameter', 'key');
-      } else if (!isKeyword && (keyValue !== null)) {
-        throw FlanAstErrors.fieldForm(
-          FlanAstErrors.pathText(AstReader.#step(here, 'key')),
-          'no `key` (only a keyword parameter has one)',
-          AstReader.#got(keyValue));
-      }
+    for (const [i, param] of result.entries()) {
+      const here = AstReader.#step(path, i);
+      const kind = param.paramKind;
 
       if (prevKind !== null) {
         const ranks    = AstReader.#KIND_RANKS;
@@ -635,41 +513,22 @@ export class AstReader {
         }
       }
 
-      if (names.has(name)) {
-        throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here), name);
+      if (names.has(param.name)) {
+        throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here),
+          param.name);
       }
 
-      names.add(name);
+      names.add(param.name);
 
-      /** @type {FunctionParam} */
-      const param = { name, kind: /** @type {*} */ (kind) };
-
-      if (isKeyword) {
-        const key = AstReader.#symbol(/** @type {BaseFabricValue} */ (keyValue),
-          AstReader.#step(here, 'key'));
-
-        if (keys.has(key)) {
-          throw FlanAstErrors.paramKeyTwice(FlanAstErrors.pathText(here), key);
+      if (param.key !== null) {
+        if (keys.has(param.key)) {
+          throw FlanAstErrors.paramKeyTwice(FlanAstErrors.pathText(here),
+            param.key);
         }
 
-        keys.add(key);
-        param.key = key;
+        keys.add(param.key);
       }
 
-      const docValue = element.getElseNull('doc');
-
-      if (docValue !== null) {
-        param.doc = AstReader.#string(docValue, AstReader.#step(here, 'doc'));
-      }
-
-      const unusedValue = element.getElseNull('unused');
-
-      if ((unusedValue !== null)
-          && AstReader.#flag(unusedValue, AstReader.#step(here, 'unused'))) {
-        param.unused = true;
-      }
-
-      result.push(Object.freeze(param));
       prevKind = kind;
     }
 
@@ -793,6 +652,22 @@ export class AstReader {
         break;
       }
 
+      case 'param': {
+        if (kind !== 'param') {
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `Param`', typeName);
+        }
+        break;
+      }
+
+      case 'classVar': {
+        if (kind !== 'classVar') {
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `ClassVar`', typeName);
+        }
+        break;
+      }
+
       case 'import': {
         if (kind !== 'import') {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
@@ -883,8 +758,8 @@ export class AstReader {
       AstReader.#symbol(req(name), at(name));
     const doc = () =>
       (get('doc') === null) ? null : AstReader.#string(req('doc'), at('doc'));
-    // A mark that something is unused, `field` (`unused` or `catchUnused`),
-    // which only a node with a name to mark (`hasName`) may have.
+    // A mark that something is unused, `field` (`unused`), which only a node
+    // with a name to mark (`hasName`) may have.
     const unusedFlag = (/** @type {string} */ field, hasName = true) => {
       if (!flag(field)) {
         return false;
@@ -943,7 +818,7 @@ export class AstReader {
         const name      = (get('name') === null) ? null : symbol('name');
         const vars      = (get('instanceVars') === null)
           ? []
-          : AstReader.#varRecords(req('instanceVars'), at('instanceVars'));
+          : AstReader.#classVars(req('instanceVars'), at('instanceVars'));
         const ctor      = /** @type {*} */ (AstReader.#node(
           req('instanceConstructor'), at('instanceConstructor'),
           'unnamedFunction'));
@@ -979,7 +854,7 @@ export class AstReader {
 
         const staticVars    = (get('staticVars') === null)
           ? []
-          : AstReader.#varRecords(req('staticVars'), at('staticVars'), true);
+          : AstReader.#classVars(req('staticVars'), at('staticVars'), true);
         const staticCtor    = /** @type {*} */ (AstReader.#node(
           req('staticConstructor'), at('staticConstructor'),
           'unnamedFunction'));
@@ -1042,6 +917,56 @@ export class AstReader {
           flag('resultOpt'), unusedFlag('unused', name !== null));
       }
 
+      case 'Param': {
+        const kindValue = req('kind');
+        const kind      = (kindValue instanceof FabricSymbol)
+          ? kindValue.string
+          : null;
+
+        if ((kind === null) || !AstReader.#KIND_RANKS.has(kind)) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('kind')),
+            'one of `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, '
+            + 'and `@keywordRest`', AstReader.#got(kindValue));
+        }
+
+        const isKeyword = (kind === 'keyword') || (kind === 'optKeyword');
+
+        if (isKeyword && (get('key') === null)) {
+          throw FlanAstErrors.missingField(
+            FlanAstErrors.pathText(AstReader.#parentOf(at('key'))), 'Param',
+            'key');
+        } else if (!isKeyword && (get('key') !== null)) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('key')),
+            'no `key` (only a keyword parameter has one)',
+            AstReader.#got(req('key')));
+        }
+
+        return Param.of(symbol('name'), /** @type {ParamKind} */ (kind), {
+          key:    isKeyword ? symbol('key') : null,
+          doc:    doc(),
+          unused: flag('unused'),
+          span
+        });
+      }
+
+      case 'ClassVar': {
+        const opt     = flag('opt');
+        const mutable = flag('mutable');
+
+        if (flag('memberClass') && (opt || mutable)) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(at('memberClass')),
+            'no such field with `opt` or `mutable` (a member class\'s slot '
+              + 'is neither)',
+            AstReader.#got(req('memberClass')));
+        }
+
+        return ClassVar.of(symbol('name'), {
+          opt, mutable, memberClass: flag('memberClass'),
+          unused: flag('unused'), doc: doc(), span
+        });
+      }
+
       case 'If': {
         const test       = expr('test');
         const thenBranch = expr('then');
@@ -1102,15 +1027,25 @@ export class AstReader {
       }
 
       case 'Try': {
-        const body      = expr('body');
-        const catchName = (get('catchName') === null)
+        const body       = expr('body');
+        const catchParam = (get('catchParam') === null)
           ? null
-          : symbol('catchName');
-        const handler   = optExpr('handler');
+          : /** @type {Param} */ (AstReader.#node(req('catchParam'),
+            at('catchParam'), 'param'));
+        const handler    = optExpr('handler');
         const finallyExpr = optExpr('finally');
 
+        if ((catchParam !== null)
+            && ((catchParam.paramKind !== 'required')
+              || (catchParam.doc !== null))) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('catchParam')),
+            'a `Param` of kind `@required` with no `doc`',
+            `one of kind \`@${catchParam.paramKind}\``
+              + ((catchParam.doc === null) ? '' : ' with a `doc`'));
+        }
+
         if ((handler === null)
-            && ((finallyExpr === null) || (catchName !== null))) {
+            && ((finallyExpr === null) || (catchParam !== null))) {
           // A `try` needs a handler or a `finally`, and a catch name needs a
           // handler to be bound in.
           throw FlanAstErrors.missingField(
@@ -1118,8 +1053,7 @@ export class AstReader {
             'handler');
         }
 
-        return Try.of(body, catchName, handler, finallyExpr, span,
-          unusedFlag('catchUnused', catchName !== null));
+        return Try.of(body, catchParam, handler, finallyExpr, span);
       }
 
       case 'Program': {

@@ -164,9 +164,13 @@ $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
         }
       },
       params: [
-        {
+        #core.flan.ast.Param@1 {
           kind: @keywordRest,
-          name: @r
+          name: @r,
+          span: {
+            length: 6,
+            start: 5
+          }
         }
       ],
       span: {

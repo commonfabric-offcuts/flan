@@ -20,14 +20,16 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/SuperConstruct').SuperConstruct} SuperConstruct */
 /** @typedef {import('#x/Throw').Throw} Throw */
 /** @typedef {import('#x/Try').Try} Try */
+/** @typedef {import('#x/Param').Param} Param */
+/** @typedef {import('#x/ClassVar').ClassVar} ClassVar */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarSet').VarSet} VarSet */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Block|Call|Class|FlanFunction|If|Import|Intrinsics|IsVoid
- *   |Literal|Loop|Message|Program|StaticRef|Super|SuperConstruct|Throw|Try
- *   |VarDef|VarRef|VarSet|VoidWrangler}
+ * @typedef {Block|Call|Class|ClassVar|FlanFunction|If|Import|Intrinsics
+ *   |IsVoid|Literal|Loop|Message|Param|Program|StaticRef|Super
+ *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */

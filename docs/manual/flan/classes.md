@@ -1160,11 +1160,11 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Instance variable `<name>` has no initializer, and no constructor
   assigns it.`` -- an instance variable without an initializer which no
   parameter or assignment of the constructor assigns, or a class with no
-  constructor. Located at the class statement.
+  constructor. Located at the variable.
 * ``Cannot bind instance variable `<name>` to an optional parameter:
   declare it `const ?<name>`.`` -- a constructor's optional parameter
   named like an instance variable which may not hold `void`. Located at
-  the constructor.
+  the parameter.
 * ``Cannot declare `<name>` in the constructor: it is an instance
   variable's name.`` -- a declaration in the constructor (a `const`, a
   `let`, or a function statement) of an instance variable's name.
@@ -1208,7 +1208,7 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   it.``, and the like). Located at the method.
 * ``Static variable `<name>` has no initializer, and no static block
   assigns it.`` -- a static variable with no initializer which no static
-  block assigns. Located at the class.
+  block assigns. Located at the variable.
 * ``Static variable `<name>` is not assigned on every path through the
   static blocks.`` -- one which a static block assigns on some paths
   through the class's static initialization but not all (see [static

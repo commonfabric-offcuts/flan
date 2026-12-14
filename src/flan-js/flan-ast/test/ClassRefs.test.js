@@ -3,6 +3,7 @@ import { FabricArray, FabricInt } from '@this/data-model';
 import { Block } from '#x/Block';
 import { Class } from '#x/Class';
 import { ClassRefs } from '#x/ClassRefs';
+import { ClassVar } from '#x/ClassVar';
 import { Function as FunctionNode } from '#x/Function';
 import { Literal } from '#x/Literal';
 import { StaticRef } from '#x/StaticRef';
@@ -29,7 +30,7 @@ const classOf = (name, methods, staticMethods) => Class.of(name, [],
     SuperConstruct.of(Literal.of(new FabricArray([])))])),
   methods, [], null, false, null,
   {
-    staticVars:        [{ name: 'v' }],
+    staticVars:        [ClassVar.of('v')],
     staticConstructor: FunctionNode.of(null, [],
       Block.of([VarSet.of('v', one())])),
     staticMethods

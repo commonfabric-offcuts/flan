@@ -1303,8 +1303,8 @@ export class Translator {
    */
   static #simpleConstructorElseNull(ctor, names) {
     const params = ctor.params;
-    const pass   = (params.length === 2) && (params[0].kind === 'rest')
-      && (params[1].kind === 'keywordRest')
+    const pass   = (params.length === 2) && (params[0].paramKind === 'rest')
+      && (params[1].paramKind === 'keywordRest')
       && !names.has(params[0].name) && !names.has(params[1].name);
 
     if (!pass && (params.length !== 0)) {
