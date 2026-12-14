@@ -27,8 +27,31 @@ const evalProg = (/** @type {string} */ text, docs = false) =>
   FlanParser.parseEvalProgram(text, 'p', [], { docs });
 
 const NOT_EXPECTED = 'Unexpected doc comment; a doc comment documents a '
-  + 'file, a file-level `const`, `let`, function, or class statement, a '
+  + 'file, a `const`, `let`, function, or class statement, a '
   + 'class\'s member, or a function\'s parameter.';
+
+/**
+ * Gets every `doc` in an AST, at any depth, but its root's own.
+ *
+ * @param {*} root The root.
+ * @returns {Array<string>} The docs.
+ */
+function docsIn(root) {
+  /** @type {Array<string>} */
+  const result = [];
+
+  FlanAst.rewritten(root, (node) => {
+    const doc = /** @type {*} */ (node).doc ?? null;
+
+    if ((node !== root) && (typeof doc === 'string')) {
+      result.push(doc);
+    }
+
+    return null;
+  });
+
+  return result;
+}
 
 describe('where a doc comment is kept', () => {
   const text = '---\nThe file.\n---\n\n'
@@ -108,6 +131,34 @@ describe('a doc comment\'s text', () => {
     expect(docOf(comment)).toBe(doc);
   });
 
+  test('in any block, a declaration\'s, a function\'s, and a class\'s', () => {
+    const text = 'fn f(n) {\n'
+      + '  ---\n  K.\n  ---\n  const k = 1\n'
+      + '  ---\n  G.\n  ---\n  fn g() => k\n'
+      + '  ---\n  C.\n  ---\n  unused class C {}\n'
+      + '  let i = 0\n'
+      + '  while (i < n) {\n'
+      + '    ---\n    J.\n    ---\n    const j = i + g()\n'
+      + '    i = j\n'
+      + '  }\n'
+      + '  => i\n'
+      + '}\n'
+      + '=> f(2)';
+    const func = /** @type {*} */ (program(text, true).body).funcs[0];
+
+    expect(func.doc).toBeNull();
+    expect(docsIn(func).sort()).toEqual(['C.\n', 'G.\n', 'J.\n', 'K.\n']);
+  });
+
+  test('in a block, without `docs: true`, nowhere', () => {
+    const text = 'fn f() {\n  ---\n  K.\n  ---\n  const k = 1\n  => k\n}\n'
+      + '=> f()';
+    const plain = 'fn f() {\n  const k = 1\n  => k\n}\n=> f()';
+
+    expect(FlanAst.withoutSpans(program(text))
+      .equals(FlanAst.withoutSpans(program(plain)))).toBe(true);
+  });
+
   test('the closing run\'s line goes on as after any token', () => {
     const vars = /** @type {*} */ (program('---\nA.\n--- const a = 1\n=> a',
       true).body).vars;
@@ -124,7 +175,9 @@ describe('a misplaced or ill-formed doc comment is a syntax error', () => {
     ${'a block comment after'}              | ${'---\nD.\n---\n/* c */ const a = 1\n=> a'}       | ${'p:1:1: Cannot have a comment between a doc comment and what it documents.'}
     ${'nothing after'}                      | ${'const a = 1\n---\nD.\n---'}                      | ${'p:2:1: A doc comment must be followed by what it documents.'}
     ${'another doc comment after'}          | ${'---\nA.\n---\n---\nB.\n---\nconst a = 1\n=> a'} | ${'p:1:1: A doc comment must be followed by what it documents.'}
-    ${'in a block'}                         | ${'const a = {\n---\nD.\n---\nconst b = 1\n=> b\n}\n=> a'} | ${`p:2:1: ${NOT_EXPECTED}`}
+    ${'before a block\'s expression'}      | ${'const a = {\n---\nD.\n---\n1 + 1\n=> 2\n}\n=> a'} | ${`p:2:1: ${NOT_EXPECTED}`}
+    ${'before a block\'s `=>` statement'}  | ${'const a = {\n---\nD.\n---\n=> 2\n}\n=> a'}  | ${`p:2:1: ${NOT_EXPECTED}`}
+    ${'a blank line after, in a block'}     | ${'const a = {\n---\nD.\n---\n\nconst b = 1\n=> b\n}\n=> a'} | ${'p:2:1: Cannot have a blank line between a doc comment and what it documents.'}
     ${'before an expression statement'}     | ${'---\nD.\n---\n1 + 1'}                            | ${`p:1:1: ${NOT_EXPECTED}`}
     ${'before an assignment'}               | ${'let a = 1\n---\nD.\n---\na = 2\n=> a'}          | ${`p:2:1: ${NOT_EXPECTED}`}
     ${'before an import'}                   | ${'---\nD.\n---\nimport { a } from cap:\n=> a'}    | ${`p:1:1: ${NOT_EXPECTED}`}
@@ -149,8 +202,8 @@ describe('a misplaced or ill-formed doc comment is a syntax error', () => {
       .toBe(`2:1: ${NOT_EXPECTED}`);
   });
 
-  test('in a top-level program, inside a block', () => {
-    expect(errorOf(() => topLevel('{\n---\nD.\n---\nconst a = 1\n=> a\n}')))
+  test('in a top-level program, inside a block, before no declaration', () => {
+    expect(errorOf(() => topLevel('{\n---\nD.\n---\n1 + 1\n=> 2\n}')))
       .toBe(`p:2:1: ${NOT_EXPECTED}`);
   });
 

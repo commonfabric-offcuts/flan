@@ -294,9 +294,9 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Notes that the doc comments' text is to be kept in the nodes made: the
-   * file's (see {@link #fileDoc}), a file-level declaration's, and a
-   * parameter's, as their `doc`. Without this, where each doc comment is is
-   * still checked, but its text goes nowhere.
+   * file's (see {@link #fileDoc}), a declaration's, and a parameter's, as
+   * their `doc`. Without this, where each doc comment is is still checked,
+   * but its text goes nowhere.
    */
   keepDocs() {
     this.#keepDocs = true;
@@ -1081,10 +1081,11 @@ export class LanguageParser extends LanguageValueParser {
    * Checks a doc comment read where a statement begins, and tells whether
    * it is the file's: one at the very top of a program (or of a block
    * without braces read alone), with a blank line after it, whose text this
-   * notes (see {@link #fileDoc}). Any other must be at a file-level
-   * statement and attached to it (see {@link #checkDocAttachment}); the
-   * statement after it must then be a declaration or a function statement,
-   * which its caller checks (see {@link #documented}).
+   * notes (see {@link #fileDoc}). Any other, at a file-level statement or
+   * at one in a block, must be attached to it (see {@link
+   * #checkDocAttachment}); the statement after it must then be a
+   * declaration or a function or class statement, which its caller checks
+   * (see {@link #documented}).
    *
    * @param {Token} token The doc comment.
    * @param {boolean} fileLevel Whether the statement is at the top of a
@@ -1095,9 +1096,8 @@ export class LanguageParser extends LanguageValueParser {
   #docBeforeStatement(token, fileLevel) {
     const doc = /** @type {DocComment} */ (token.value);
 
-    if (!fileLevel) {
-      throw FlanSyntaxError.docCommentNotExpected(token.location);
-    } else if (this.#atProgramStart && doc.blankLineAfter && !doc.endAfter) {
+    if (fileLevel && this.#atProgramStart && doc.blankLineAfter
+        && !doc.endAfter) {
       this.#atProgramStart = false;
       this.#fileDoc        = doc.text;
       return true;
