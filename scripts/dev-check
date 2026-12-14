@@ -19,8 +19,9 @@
 # (which changes files only if the fixtures or their importers changed).
 #
 # Before the first step, checks that what all the steps need is in place,
-# at both layers (for the everyday set, the `sea` and `rust` scopes; the full
-# set adds the `wasm32-wasip2` target and `wasm-tools`, for the Rust build).
+# at both layers (for the everyday set, the `sea`, `browser`, and `rust`
+# scopes; the full set adds the `wasm32-wasip2` target and `wasm-tools`, for
+# the Rust build).
 # If anything is missing, lists it with the command that installs it, and
 # exits nonzero. Then stops at the first step that fails, with that step's
 # exit status. Each step is one of the other `dev-*` scripts.
@@ -106,9 +107,11 @@ function run-update-step {
 
 # What the steps need, all checked before the first step, so that one message
 # lists all of it: the `sea` scope (the JS trees and the standalone binary,
-# and the linter's and typechecker's trees), the `rust` scope (the Rust lint
-# and tests), and for the full set, what the Rust build adds.
+# and the linter's and typechecker's trees), the `browser` scope (the unit
+# tests in the browser), the `rust` scope (the Rust lint and tests), and for
+# the full set, what the Rust build adds.
 require-scope sea
+require-scope browser
 require-scope rust
 if (( doFull )); then
     require-tool wasm-target
@@ -122,10 +125,10 @@ echo ''
 run-step dev-check-network
 
 if (( doFull )); then
-    run-step dev-build
+    run-step dev-build --js --sea --rust
+else
+    run-step dev-build --js --sea
 fi
-
-run-step dev-build --js --sea
 run-step dev-lint
 run-step dev-typecheck
 run-step dev-test

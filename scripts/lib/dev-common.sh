@@ -319,10 +319,12 @@ unset devUnrestricted devWantsHelp
 # machine (see "Prerequisites" in `docs/development/building.md`), and
 # project-local items, which `scripts/dev-install-deps` installs (into `out/`,
 # and into Playwright's and Cargo's caches). Both layers are grouped into
-# scopes, named as `scripts/dev-build` names what it builds:
+# scopes, named as `scripts/dev-build` names what it builds, and as
+# `scripts/dev-test` names its browser run:
 #
-# * `js`: Node and `npm`; the `npm` trees and Playwright's Chromium.
+# * `js`: Node and `npm`; the `npm` trees.
 # * `sea`: what `js` has, and the Node for the standalone build.
+# * `browser`: what `js` has, and Playwright's Chromium.
 # * `rust`: the `rustup`-managed Rust toolchain (with no Homebrew `rust`
 #   formula); the Rust workspace's crates.
 # * `wasm`: what `rust` has, and the `wasm32-wasip2` target, `wasm-tools`,
@@ -344,7 +346,7 @@ unset devUnrestricted devWantsHelp
 #
 
 # Every scope, in order.
-allScopes=(js sea rust wasm)
+allScopes=(js sea browser rust wasm)
 
 # The system tools, in the order they are checked and installed: each may be
 # a precondition of those after it.
@@ -454,11 +456,15 @@ function scope-needs {
     case "$1" in
         js)
             scopeTools='node'
-            scopeItems="${npmTrees[*]/#/npm:} playwright"
+            scopeItems="${npmTrees[*]/#/npm:}"
             ;;
         sea)
             scopeTools='node'
-            scopeItems="${npmTrees[*]/#/npm:} playwright sea-node"
+            scopeItems="${npmTrees[*]/#/npm:} sea-node"
+            ;;
+        browser)
+            scopeTools='node'
+            scopeItems="${npmTrees[*]/#/npm:} playwright"
             ;;
         rust)
             scopeTools='rust'
@@ -476,8 +482,9 @@ function scope-needs {
 # a means of installing).
 function need-scope {
     case "$1" in
-        node|npm:*|playwright)           needScope='js' ;;
+        node|npm:*)                      needScope='js' ;;
         sea-node)                        needScope='sea' ;;
+        playwright)                      needScope='browser' ;;
         rust|cargo)                      needScope='rust' ;;
         wasm-target|wasm-tools|wasmtime) needScope='wasm' ;;
         *)                               needScope='' ;;
@@ -485,8 +492,8 @@ function need-scope {
 }
 
 # Sets `scopeFlags` to the options that name the given scopes, leaving out a
-# scope that another one given includes (`js` with `sea`, `rust` with
-# `wasm`).
+# scope that another one given includes (`js` with `sea` or `browser`, `rust`
+# with `wasm`).
 function scope-flags {
     local scope
     scopeFlags=''
@@ -494,6 +501,7 @@ function scope-flags {
     for scope in "${allScopes[@]}"; do
         if [[ " $* " != *" ${scope} "* ]] \
             || [[ ${scope} == 'js' && " $* " == *' sea '* ]] \
+            || [[ ${scope} == 'js' && " $* " == *' browser '* ]] \
             || [[ ${scope} == 'rust' && " $* " == *' wasm '* ]]; then
             continue
         fi
@@ -501,13 +509,13 @@ function scope-flags {
     done
 }
 
-# Handles a scope option (`--js`, `--sea`, `--rust`, or `--wasm`) for the
-# scripts that take them, adding the scope to `scopes`. Returns nonzero if the
-# argument is not a scope option.
+# Handles a scope option (`--js`, `--sea`, `--browser`, `--rust`, or
+# `--wasm`) for the scripts that take them, adding the scope to `scopes`.
+# Returns nonzero if the argument is not a scope option.
 function scope-option {
     case "$1" in
-        --js|--sea|--rust|--wasm) scopes+=("${1#--}") ;;
-        *)                        return 1 ;;
+        --js|--sea|--browser|--rust|--wasm) scopes+=("${1#--}") ;;
+        *)                                  return 1 ;;
     esac
 }
 
@@ -522,7 +530,7 @@ function expand-scopes {
         given=" ${allScopes[*]} "
     fi
 
-    if [[ ${given} == *' sea '* ]]; then
+    if [[ ${given} == *' sea '* || ${given} == *' browser '* ]]; then
         given+='js '
     fi
 

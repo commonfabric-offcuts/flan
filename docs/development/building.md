@@ -41,14 +41,16 @@ the `npm` trees from scratch.
 ### Scopes
 
 `scripts/dev-install-deps` and `scripts/dev-check-prerequisites` take the
-scopes that `scripts/dev-build` and `scripts/dev-conformance` take, as
-options, and with none, act on every scope:
+scopes that `scripts/dev-build` and `scripts/dev-conformance` take, and the
+`--browser` that `scripts/dev-test` takes, as options, and with none, act on
+every scope:
 
 * `--js`: The system tools are Node and `npm`. The project-local items are the
-  `npm` trees (test tooling, library, linter, typechecker); Playwright's
-  Chromium.
+  `npm` trees (test tooling, library, linter, typechecker).
 * `--sea`: The system tools are those of `--js`. The project-local items are
   those of `--js`; the Node for the standalone build.
+* `--browser`: The system tools are those of `--js`. The project-local items
+  are those of `--js`; Playwright's Chromium.
 * `--rust`: The system tools are the `rustup`-managed Rust toolchain, and no
   Homebrew `rust` formula. The project-local items are the Rust workspace's
   crates.
@@ -68,11 +70,13 @@ script states exactly what it needs of them:
   the library tree); for the Rust, the Rust toolchain and the crates.
 * `scripts/dev-conformance`: Node, for the runner; the library tree with
   `--js`; `wasmtime` with `--wasm`.
-* `scripts/dev-check`: everything of `--sea` and `--rust`, checked before its
-  first step; `--full` adds the `wasm32-wasip2` target and `wasm-tools`.
+* `scripts/dev-check`: everything of `--sea`, `--browser`, and `--rust`,
+  checked before its first step; `--full` adds the `wasm32-wasip2` target and
+  `wasm-tools`.
 * The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
   `scripts/dev-diff`, `scripts/dev-render-png`): Node, `npm`, and the `npm`
-  trees they run from.
+  trees they run from (and Playwright's Chromium, for
+  `scripts/dev-render-png`).
 
 So `scripts/dev-build --js --sea` needs no Rust or WASM tools, and
 `scripts/dev-install-deps --sea` installs everything it needs on a machine
@@ -727,8 +731,7 @@ points back at `src/`. `scripts/dev-install-deps` installs the `npm`
 dependencies of both, not the build: before building, the build writes each
 tree's manifest and checks the install against it and the lockfile (see
 "Dependency versions"; a changed dependency is a prerequisite failure, not a
-stale tree), and checks that Playwright's Chromium is present (see "Scopes"
-for what each side needs).
+stale tree; see "Scopes" for what each side needs).
 
 ### Package layout
 

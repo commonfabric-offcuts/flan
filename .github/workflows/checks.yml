@@ -125,7 +125,7 @@ jobs:
       - name: Set up
         uses: ./.github/actions/setup
         with:
-          scopes: js
+          scopes: browser
       - name: Build
         run: scripts/dev-build --js
       - name: Test
