@@ -28,10 +28,10 @@ which it passes on, and, for itself alone:
   every check of the program has passed, and gives `{ results, format,
   print }`, what the program's vat is initialized with besides; or, having
   reported an output it cannot open as a usage error, nothing.
-* `progress`, an output stream to which the name of each source is written
-  before it is read, so that the host can name the source in reporting an
-  error which ends this vat itself (one past a limit of the implementation,
-  in reading).
+* `noteCurrentSourceFile`, the host's function which is given the name of
+  each source before it is read, so that the host can name the source in
+  reporting an error which ends this vat itself (one past a limit of the
+  implementation, in reading).
 * `inputFiles`, the file system the input files are opened with: the
   user's program's `fileSystem`, or a read-only one where the host grants
   that none.
@@ -49,7 +49,9 @@ import {
 The keys of this program's grant which are its own, not passed on to the
 user's program.
 ---
-const OWN_KEYS = [@options, @openResultFile, @progress, @inputFiles, @vats]
+const OWN_KEYS = [
+  @options, @openResultFile, @noteCurrentSourceFile, @inputFiles, @vats
+]
 
 ---
 The tag of the problem of a call of a vat which has ended.
@@ -215,7 +217,7 @@ fn main(
       fail(inputErrorLine(e.problem, name), 1)
     }
 
-    grant[@progress].printStr(name)
+    grant[@noteCurrentSourceFile](name)
 
     if (src[@text]?) {
       runOn(face, read(fn () => format.parse(src[@text], path: name)), name)

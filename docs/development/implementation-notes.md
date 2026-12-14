@@ -553,7 +553,8 @@ In JS:
   - `openResultFile`, which opens the results' output once the user's program
     has been checked (reporting an output it cannot open as a usage error
     itself) and gives `{ results, format, print }`;
-  - `progress`, where `fviMain` notes each source's name before reading it;
+  - `noteCurrentSourceFile(name)`, which `fviMain` calls with each source's
+    name before reading it, and which remembers it;
   - `inputFiles`, the file system it opens the input with.
 
   `fviMain` parses the user's program (`flanCode.parse`), makes its vat

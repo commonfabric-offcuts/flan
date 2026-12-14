@@ -1,7 +1,7 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
   FabricArray, FabricDataFormats, FabricError, FabricFileSystem,
-  FabricFunction, FabricOutputStream, FabricRecord, FlanError,
+  FabricFunction, FabricOutputStream, FabricRecord, FabricString, FlanError,
   FlanRuntimeError, PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
 
@@ -33,7 +33,8 @@ import { Source } from '#p/Source';
  * the user's program is granted, which the system program passes on, and
  * the system program's own capabilities, `openResultFile` (which opens the
  * results' output, once the program has checked the user's program) and
- * `progress` (where it notes each source's name before reading it). An
+ * `noteCurrentSourceFile` (which it gives each source's name before reading
+ * it). An
  * error which ends the system program's vat itself (one past a limit of the
  * implementation, met in reading) is reported here, by `fvi`'s message
  * rules, after the name of the source being read.
@@ -54,8 +55,8 @@ export class FviRunner {
   /** @type {FabricForwarder} The system program's face. */
   #face;
 
-  /** @type {{ last: ?string }} The name of the source last noted. */
-  #progress;
+  /** @type {{ name: ?string }} The name of the source last noted. */
+  #current;
 
   /**
    * Constructs an instance. Use {@link FviRunner.fromArgs}, which makes
@@ -66,15 +67,15 @@ export class FviRunner {
    * @param {RunEnvironment} runEnv The environment of the run.
    * @param {VatHandle} system The system program's vat, initialized.
    * @param {FabricForwarder} face The system program's face.
-   * @param {{ last: ?string }} progress The name of the source last noted.
+   * @param {{ name: ?string }} current The name of the source last noted.
    */
-  constructor(io, results, runEnv, system, face, progress) {
+  constructor(io, results, runEnv, system, face, current) {
     this.#io       = io;
     this.#results  = results;
     this.#runEnv   = runEnv;
     this.#system   = system;
     this.#face     = face;
-    this.#progress = progress;
+    this.#current  = current;
   }
 
   //
@@ -132,7 +133,7 @@ export class FviRunner {
     const ending  = FviRunner.#causeOf(error);
     const value   = (ending instanceof FlanRuntimeError) ? ending.value : null;
     const problem = (value instanceof FabricError) ? value.problem : null;
-    const name    = this.#progress.last;
+    const name    = this.#current.name;
     const line    = ((problem === null) || (name === null))
       ? ending.message
       : SystemFlan.call(FviRunner.#ERRORS_MODULE, 'inputErrorLine',
@@ -218,26 +219,26 @@ export class FviRunner {
     const grant      = vat.grant;
     const iotas      = /** @type {IotaFactory} */
       (vat.globalEnvironment.iotaFactory);
-    const progress   = { last: /** @type {?string} */ (null) };
+    const current    = { name: /** @type {?string} */ (null) };
 
     // The system program's own capabilities, beside the user's program's
     // grant, which it passes on: `openResultFile`, which opens the results'
     // output (once, when the user's program has been checked) and gives
-    // what the user's program's vat is initialized with besides; `progress`,
-    // where each source's name is noted before it is read; and
+    // what the user's program's vat is initialized with besides;
+    // `noteCurrentSourceFile`, which is given each source's name before it is
+    // read, and remembers it; and
     // `inputFiles`, the file system it opens the input files with (the
     // run's, or a read-only one where the host grants none).
     const openResultFile = new FabricFunction(
       iotas.makeSystemIota('openResultFile'), 0,
       () => FviRunner.#openResultFile(runResults, grant, iotas));
-    const noted       = new FabricOutputStream(
-      iotas.makeSystemIota('progress'), Object.freeze({
-        printStr:   (/** @type {string} */ text) => {
-          progress.last = text;
-        },
-        printValue: () => null
-      }));
-    const inputFiles  = grant.getElseNull('fileSystem')
+    const noteCurrentSourceFile = new FabricFunction(
+      iotas.makeSystemIota('noteCurrentSourceFile'), 1,
+      (/** @type {BaseFabricValue} */ name) => {
+        current.name = /** @type {FabricString} */ (name).value;
+        return null;
+      });
+    const inputFiles = grant.getElseNull('fileSystem')
       ?? new FabricFileSystem(iotas.makeSystemIota('inputFiles'), iotas,
         Object.freeze({
           openSource: flushing.openSource,
@@ -252,13 +253,13 @@ export class FviRunner {
         ...grant.entries(),
         ['options', FviRunner.#optionsOf(options)],
         ['openResultFile', openResultFile],
-        ['progress', noted],
+        ['noteCurrentSourceFile', noteCurrentSourceFile],
         ['inputFiles', inputFiles]
       ])
     ], null));
 
     return new FviRunner(
-      io, results, RunEnvironment.of(vat), system, face, progress);
+      io, results, RunEnvironment.of(vat), system, face, current);
   }
 
   /**
