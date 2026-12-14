@@ -910,10 +910,12 @@ diagnostic is kept, and fails the check, unless it is in a suppressed category:
 a pattern each instance of which only a cast or a redundant guard in the source
 would fix, suppressed as a whole rather than annotated at each instance. The
 suppressed categories, each explained in that script's header, are: the
-`typeName`-dispatch pattern (a member of a specific value class used after the
-type has been checked by name), and nullability the compiler cannot see past (a
-`catch` binding, `codePointAt()`). A property that exists on no value class, a
-wrong argument in library code, and a wrong JSDoc annotation are all kept.
+`typeName`-dispatch pattern (a member of a specific value class used, on a value
+typed `BaseFabricValue`, after the type has been checked by name), and
+nullability the compiler cannot see past (a `catch` binding, `codePointAt()`).
+A property that exists on no value class, a missing property on any type other
+than `BaseFabricValue`, a wrong argument in library code, and a wrong JSDoc
+annotation are all kept.
 
 A deliberate type error in a test (a wrong argument passed to assert that the
 library rejects it) is marked where it is, with <code>// @ts-expect-error:
