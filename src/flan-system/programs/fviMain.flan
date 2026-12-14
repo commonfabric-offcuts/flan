@@ -130,13 +130,13 @@ fn main(
   // the usage error it is, and gives nothing, for which `fvi` exits with
   // the status `2`.
   fn openResultFile() {
-    const resultFile = grant[@openResultFile]() ?? {}
+    const opened = grant[@openResultFile]() ?? {}
 
-    if (resultFile.size == 0) {
+    if (opened.size == 0) {
       exit.break(2)
     }
 
-    => resultFile
+    => opened
   }
 
   // Reports an error the user's program raised as it ran, which ends the run:
@@ -259,8 +259,8 @@ fn main(
     ---
     public run() {
       const vat    = make(parse())
-      const resultFile = openResultFile()
-      const face       = vat.init({ ...userGrant, ...resultFile })
+      const opened = openResultFile()
+      const face   = vat.init({ ...userGrant, ...opened })
 
       if (noRead) {
         runOn(face)
