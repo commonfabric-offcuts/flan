@@ -40,10 +40,22 @@ const a = 1
 
 inBlock.flan:
 const a = {
-  ---
-  In a block.
-  ---
   const b = 1
+
+  ---
+  Before an expression statement in a block.
+  ---
+  b + 1
+  => b
+}
+--
+
+inBlockResult.flan:
+const a = {
+  const b = 1
+  ---
+  Before a block's result.
+  ---
   => b
 }
 --
@@ -132,28 +144,35 @@ exit 1
 $ flan inBlock.flan
 --
 stderr:
-inBlock.flan:2:3: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+inBlock.flan:4:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+--
+exit 1
+
+$ flan inBlockResult.flan
+--
+stderr:
+inBlockResult.flan:3:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's parameter.
 --
 exit 1
 
 $ flan expression.flan
 --
 stderr:
-expression.flan:1:1: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+expression.flan:1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's parameter.
 --
 exit 1
 
 $ flan import.flan
 --
 stderr:
-import.flan:1:1: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+import.flan:1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's parameter.
 --
 exit 1
 
 $ flan inExpression.flan
 --
 stderr:
-inExpression.flan:3:3: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+inExpression.flan:3:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's parameter.
 --
 exit 1
 

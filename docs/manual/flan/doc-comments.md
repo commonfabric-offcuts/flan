@@ -1,8 +1,9 @@
 Doc comments
 ============
 
-A **doc comment** documents what it is attached to: a file, a file-level
-declaration, or a function's parameter. Unlike a comment, it is part of the
+A **doc comment** documents what it is attached to: a file, a declaration
+(at a file's top level or in any block), or a function's parameter. Unlike a
+comment, it is part of the
 syntax: where one may stand, and what it documents, are checked when the
 program is parsed, and its text can be kept in the program's
 [AST](./ast/README.md) (below).
@@ -51,11 +52,12 @@ fn add(
   It may stand:
   * At the top of a file, before anything else, with a blank line after
     it: the file's doc comment, documenting the whole program.
-  * Before a file-level `const` or `let` declaration, or a file-level
-    [function statement](./functions.md#function-statements): one at the top of
-    a
-    program, not in a block; and likewise before a file-level
-    [class statement](./classes.md).
+  * Before a `const` or `let` declaration, a
+    [function statement](./functions.md#function-statements), or a
+    [class statement](./classes.md): one at the top of a program, or one in
+    any block (a function's body, a `while`'s, an `if`'s, and the rest),
+    whether or not a tool reads its doc comment there, since a doc comment
+    is read in the source too.
   * In a class's body, before an instance or static variable, a method or
     static method, or a helper or static helper function (before its
     `static`; not before the constructor or a static block).
@@ -109,15 +111,14 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot have control character `\u{<hex>}` in a doc comment.`` -- A
   control character other than a tab in a doc comment, which has no
   escapes. Located at the character.
-* ``Unexpected doc comment; a doc comment documents a file, a file-level
-  `const`, `let`, function, or class statement, a class's member, or a
-  function's parameter.`` -- A
-  doc comment where none may be: within an expression; in a block; before
-  an import, a `=>` statement, a `?` statement, an expression statement, or
-  an assignment; before a class's constructor; or, at the top of a program,
-  before anything but a declaration, a function statement, or a class
-  statement, unless it is first in the program
-  with a blank line after it (the file's). Located at the doc comment.
+* ``Unexpected doc comment; a doc comment documents a file, a `const`,
+  `let`, function, or class statement, a class's member, or a function's
+  parameter.`` -- A doc comment where none may be: within an expression;
+  before an import, a `=>` statement, a `?` statement, an expression
+  statement, or an assignment; before a class's constructor; or, at the top
+  of a program or in a block, before anything but a declaration, a function
+  statement, or a class statement, unless it is first in the program with
+  a blank line after it (the file's). Located at the doc comment.
 * `Cannot have a blank line between a doc comment and what it documents.`
   -- A doc comment followed by a blank line, but for the file's, first in a
   program. Located at the doc comment.

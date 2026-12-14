@@ -80,6 +80,6 @@ $ flan --debug-ast documented.flan | fvi --write-format=compact --load-from=noDo
 $ flan doubled.flan
 --
 stderr:
-doubled.flan:4:3: Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+doubled.flan:4:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's parameter.
 --
 exit 1

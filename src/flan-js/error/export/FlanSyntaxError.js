@@ -1296,7 +1296,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static docCommentNotExpected(location) {
     return new FlanSyntaxError(
-      'Unexpected doc comment; a doc comment documents a file, a file-level `const`, `let`, function, or class statement, a class\'s member, or a function\'s parameter.',
+      'Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class\'s member, or a function\'s parameter.',
       location);
   }
 

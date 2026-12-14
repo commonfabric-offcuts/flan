@@ -340,10 +340,12 @@ export fn parse(
   let found   = {}
   let stopped = false
 
-  // Notes an option's value, by its `repeat`: `@error` (the default)
-  // throws if the option is already found, `@last` keeps the last value,
-  // and `@all` keeps every value, in an array (for a flag, the count). An
-  // option with `stops` ends the parsing.
+  ---
+  Notes an option's value, by its `repeat`: `@error` (the default)
+  throws if the option is already found, `@last` keeps the last value,
+  and `@all` keeps every value, in an array (for a flag, the count). An
+  option with `stops` ends the parsing.
+  ---
   fn note(key, written, value) {
     const option = options[key]
     const repeat = option[@repeat] ?? @error
@@ -362,7 +364,9 @@ export fn parse(
     }
   }
 
-  // Throws the problem of an option which takes a value given none.
+  ---
+  Throws the problem of an option which takes a value given none.
+  ---
   fn needsValue(option, written) {
     raise(#core.problem.CommandOptionNeedsValue@1 {
       needs:  option[@takes],
@@ -370,7 +374,9 @@ export fn parse(
     })
   }
 
-  // Checks a value given to an option which takes one, and notes it.
+  ---
+  Checks a value given to an option which takes one, and notes it.
+  ---
   fn noteValue(key, written, value) {
     const option   = options[key]
     const ?choices = option[@choices]
@@ -393,7 +399,9 @@ export fn parse(
     note(key, written, value)
   }
 
-  // Parses a long option word, `--name` or `--name=value`.
+  ---
+  Parses a long option word, `--name` or `--name=value`.
+  ---
   fn parseLong(arg) {
     const eqAt    = arg.locate("=") ?? arg.length
     const written = arg[0..!eqAt]
@@ -421,9 +429,11 @@ export fn parse(
     }
   }
 
-  // Parses the short option at `at` in a short option word (`-x`, a
-  // cluster `-xyz`, or `-xvalue`), and gives whether the word goes on with
-  // another.
+  ---
+  Parses the short option at `at` in a short option word (`-x`, a
+  cluster `-xyz`, or `-xvalue`), and gives whether the word goes on with
+  another.
+  ---
   fn parseShortAt(arg, at) {
     const written = `-${arg[at]}`
     const ?key    = index[@shorts][arg[at]]
@@ -449,8 +459,10 @@ export fn parse(
     return false
   }
 
-  // Parses a short option word, a short option at a time. (A loop, not
-  // recursion, so that a long word needs no deep calls.)
+  ---
+  Parses a short option word, a short option at a time. (A loop, not
+  recursion, so that a long word needs no deep calls.)
+  ---
   fn parseShort(arg) {
     let at = 1
 
@@ -459,10 +471,12 @@ export fn parse(
     }
   }
 
-  // Parses the word at `at`, if it is an option word, and gives the index
-  // of the next one to read, or `void` where the options end, at a
-  // positional argument or `--` (or after an option which stops the
-  // parsing).
+  ---
+  Parses the word at `at`, if it is an option word, and gives the index
+  of the next one to read, or `void` where the options end, at a
+  positional argument or `--` (or after an option which stops the
+  parsing).
+  ---
   fn parseAt(at) {
     const ?arg = args[at]
 

@@ -3,8 +3,9 @@
 # a line beginning (after spaces and tabs) with a run of the same length
 # closes it. One documents what directly follows it, with no blank line
 # and no comment between: the file (first in the program, with a blank line
-# after it), a file-level `const`, `let`, or function statement, or a
-# parameter. Anywhere else is a syntax error. A doc comment changes nothing
+# after it), a `const`, `let`, function, or class statement (at the top of
+# the program or in any block), or a parameter. Anywhere else is a syntax
+# error. A doc comment changes nothing
 # about what the program does; its text is in the AST only on request
 # (`--debug-ast=docs`).
 #
@@ -95,6 +96,88 @@ sameLine.flan:
 ---
 The closing run's line goes on.
 --- unused const a = 1
+--
+
+nested.flan:
+fn outer(n) {
+  ---
+  Twice a number.
+  ---
+  fn twice(
+    ---
+    The number.
+    ---
+    x
+  ) => x * 2
+
+  ---
+  The step.
+  ---
+  const step = 1
+
+  ---
+  The count so far.
+  ---
+  let i = 0
+
+  ---
+  A class in a function's body.
+  ---
+  class One {
+    ---
+    Gets one.
+    ---
+    public get() => step
+  }
+
+  while (i < n) {
+    ---
+    In a loop's body.
+    ---
+    const next = i + new One().get()
+
+    if (next > 0) {
+      ---
+      In an `if`'s body.
+      ---
+      fn noted() => next
+
+      i = noted()
+    }
+  }
+
+  => twice(i)
+}
+
+const total = {
+  ---
+  In a block expression.
+  ---
+  const t = outer(3)
+  => t
+}
+
+stdout.printStr(`${total}\n`)
+--
+
+allDocs.flan:
+let docs = []
+
+fn walk(v) {
+  if (v.type == @pickle) {
+    walk(v.payload)
+  } else if (v.type == @record) {
+    if (v[@doc]?) {
+      docs = [...docs, v[@doc]]
+    }
+    v.forEach(fn (unused k, x) { walk(x) })
+  } else if (v.type == @array) {
+    v.forEach(fn (unused i, x) { walk(x) })
+  }
+}
+
+walk(it)
+docs
 --
 
 $ flan docs.flan
@@ -391,3 +474,23 @@ stderr:
 program: At `doc`: Expected a `string`; got a value of type `symbol`.
 --
 exit 1
+
+#
+# A declaration, or a function or class statement, in any block takes a
+# doc comment too: a function's body, a loop's, an `if`'s, and a block
+# expression's. It changes nothing about what the program does, and is in
+# the AST on request, as at the top of a program. (The docs are listed in
+# the order a walk of the AST's records meets them, by key.)
+#
+
+$ flan nested.flan
+6
+--
+
+$ flan --debug-ast=docs nested.flan | fvi --write-format=compact --load-from=allDocs.flan
+["Twice a number.\n","The number.\n","A class in a function's body.\n","Gets one.\n","In an `if`'s body.\n","In a loop's body.\n","The step.\n","The count so far.\n","In a block expression.\n"]
+--
+
+$ flan --debug-ast nested.flan | fvi --write-format=compact --load-from=allDocs.flan
+[]
+--

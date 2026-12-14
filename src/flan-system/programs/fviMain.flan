@@ -69,7 +69,9 @@ const UNBOUND_VARIABLE = @"core.problem.UnboundVariable@1"
 Makes the run: the face, whose `run()` does it.
 ---
 fn main(
-  // The grant, as the module's doc comment describes it.
+  ---
+  The grant, as the module's doc comment describes it.
+  ---
   grant
 ) {
   const options   = grant[@options]
@@ -81,7 +83,9 @@ fn main(
   const noRead    = options[@noRead]
   const program   = { path: source[@path], text: source[@text] }
 
-  // Writes a line to `stderr`, and exits with a status.
+  ---
+  Writes a line to `stderr`, and exits with a status.
+  ---
   fn fail(
     ---
     The line, without its newline.
@@ -96,8 +100,10 @@ fn main(
     exit.break(status)
   }
 
-  // Parses the user's program, as a top-level program, failing for a syntax
-  // error, which is located in it.
+  ---
+  Parses the user's program, as a top-level program, failing for a syntax
+  error, which is located in it.
+  ---
   fn parse() => try {
     => dataFormats[@flanCode].parse(source[@text], form: @topLevel,
       path: source[@path], item: ?(noRead ? void : item),
@@ -106,9 +112,11 @@ fn main(
     fail(messageOf(e), 2)
   }
 
-  // Makes the user's program's vat, failing for a variable it uses which its
-  // grant will not have, or an import of what is not there, each located in
-  // the program.
+  ---
+  Makes the user's program's vat, failing for a variable it uses which its
+  grant will not have, or an import of what is not there, each located in
+  the program.
+  ---
   fn make(ast) => try {
     => grant[@vats].make(ast, grantNames: userGrant.keys())
   } catch (e) {
@@ -124,10 +132,12 @@ fn main(
     fail(`${where}${message}`, 2)
   }
 
-  // Opens the results' output: `openResultFile()` reports an output which
-  // cannot be opened (or a `--tty` palette which cannot be drawn on it) as
-  // the usage error it is, and gives nothing, for which `fvi` exits with
-  // the status `2`.
+  ---
+  Opens the results' output: `openResultFile()` reports an output which
+  cannot be opened (or a `--tty` palette which cannot be drawn on it) as
+  the usage error it is, and gives nothing, for which `fvi` exits with
+  the status `2`.
+  ---
   fn openResultFile() {
     const opened = grant[@openResultFile]() ?? {}
 
@@ -138,9 +148,11 @@ fn main(
     => opened
   }
 
-  // Reports an error the user's program raised as it ran, which ends the run:
-  // the vat's ending by its `exit` as its status, and any other as the line
-  // for it, with the status `1`.
+  ---
+  Reports an error the user's program raised as it ran, which ends the run:
+  the vat's ending by its `exit` as its status, and any other as the line
+  for it, with the status `1`.
+  ---
   fn runFailed(
     ---
     The error, an `Error` of this vat, made again from the program's.
@@ -163,8 +175,10 @@ fn main(
       : runErrorLine(cause, program), 1)
   }
 
-  // Runs the user's program against a value (or against none), reporting an
-  // error it raises.
+  ---
+  Runs the user's program against a value (or against none), reporting an
+  error it raises.
+  ---
   fn runOn(
     ---
     Its face.
@@ -186,11 +200,13 @@ fn main(
     }
   }
 
-  // Reads a source's values, and runs the user's program against each, as
-  // it is read; reporting an error in reading, the line for it after the
-  // source's name (or as it is, for one located in the source already), with
-  // the status `1`. Stdin, which the user's program shares, is closed once
-  // read to its end, as a file is.
+  ---
+  Reads a source's values, and runs the user's program against each, as
+  it is read; reporting an error in reading, the line for it after the
+  source's name (or as it is, for one located in the source already), with
+  the status `1`. Stdin, which the user's program shares, is closed once
+  read to its end, as a file is.
+  ---
   fn readAndRun(
     ---
     The user's program's face.

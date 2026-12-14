@@ -374,9 +374,10 @@ $ flan --eval 'const name = "Flan"
 * **A file-level definition has a [doc comment](./doc-comments.md#doc-comments)
   above it** saying what it is or does: each function, and each constant
   whose meaning its name does not carry; and so does each parameter of a
-  file-level function whose name does not say all a caller needs. Use `//`
-  comments for what is about the code rather than what it defines.
-  (Provisional.)
+  file-level function whose name does not say all a caller needs. A
+  function defined in a block, such as a helper nested in a function's
+  body, has one too. Use `//` comments for what is about the code rather
+  than what it defines. (Provisional.)
 * **Full sentences, dry and literal:** what the code is and does, not its
   history and not a story about it.
 
