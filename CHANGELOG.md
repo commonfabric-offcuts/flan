@@ -2,6 +2,125 @@ Changelog
 ==
 ## Unreleased
 
+* **Doc comments in any block**: a doc comment may stand before a `const`,
+  `let`, function, or class statement in any block (a function's body, a
+  loop's, an `if`'s, a block expression), not only at a program's top
+  level, and goes on the AST node as it does there.
+
+* **Unused bindings are errors**: a binding which nothing reads (a `const`,
+  `let`, function, or class statement, a parameter, a catch name, or a
+  class's variable, helper function, or member class) is an error, such as
+  ``Unused parameter `i`: use it, or mark it `unused`.``, checked of a
+  program's text and of an AST read from data alike. The new reserved word
+  `unused` marks a binding meant to go unread (`fn (unused i, v) => v`),
+  and a marked binding which is read is the error ``Cannot mark `i` unused:
+  it is used.`` The AST records the mark as `unused: true`.
+
+* **Parameters, catch names, and class variables are AST nodes**: `Param`
+  (in a `Function`'s `params`, and a `Try`'s `catchParam`) and `ClassVar`
+  (in a `Class`'s `instanceVars` and `staticVars`), each with a span, so
+  that an error about a binding is located at the binding: `fn f(x, y) =>
+  x` reports `y` at `1:9`, not `1:1`.
+
+* **`fvi`'s top level is written in Flan**: the system program `fviMain`
+  parses the user's program, makes and initializes its vat, reads the
+  input, runs the program against each value, and reports what goes wrong,
+  with the texts and exit statuses `fvi` gave before. `fvi`'s command line
+  is described as data and parsed by `core:options`, so every argument
+  which begins with `-` is an option word until the options end: a program
+  which begins with `-` follows `--` (`fvi -- '-1 + 3'`). `--help` and
+  `--version` act in the order given. The input is read through
+  `core:dataFormats`' readers, through the same `stdin` the program has:
+  once read to its end, it is closed for both (``Cannot read from `stdin`:
+  it is closed.``, which a second `-` source now is too).
+
+* **Modules, `export`, and `core:` sources written in Flan**: a module is
+  Flan text which writes `export` before a top-level `const`, function, or
+  class statement, and has no `=>` result (`export` is a reserved word, and
+  an error anywhere else; the `Program` node has `exports`). A `core:`
+  source's members may be a module's exports, which each vat makes its own
+  of. The first is `core:options`, whose `parse(description, args)` parses a
+  command line against a description of its options, in the POSIX and GNU
+  syntax, with `CommandOption*` problems; and `core:tty`'s `overlayPalette`
+  and `resolvePalette` are now written in Flan. `sys:` sources are the
+  implementation's internal modules, which only its own Flan imports.
+
+* **Record shorthand**: a record entry may be `:a`, for `a: a`, or `:?a`,
+  for `a: ?a`, mixed with the other kinds of entry, as a keyword argument
+  may. `{ a }` stays an error, which now points to the shorthand.
+
+* **The `message` type**: a new type of the data model, a method's name
+  with positional and keyword arguments (a call with its target taken
+  out), of the class `Message` (`.name`, `.args`, `.keywords`). It is
+  written `#.round(2, mode: @half)` in FVAL1 and in Flan (in Flan also
+  `#.(expr)(...)`, its name computed), hashes under the tag byte `13`, and
+  is `Message@1` in FVJ1. `target(*msg)` applies a message to a target.
+  Every argument list takes a computed keyword, `(key): value`. In the
+  AST, a `Call` is `{ target, message }`, a `Message` node where the call's
+  shape is written out.
+
+* **Vats are granted, then called through their face**, and `cap:` is
+  gone: `vats.make(program)` runs none of the program; `vat.init(grant)`,
+  once, hands the vat its grant, runs its initialization, and gives its
+  face, which the caller then calls. A program which declares `main` gets
+  the grant as `main`'s argument; any other uses the grant's names free, as
+  a program run by `flan` or `fvi` uses what they grant it (`stdout`,
+  `args`, and the rest) with no import. `vats.make(program, grantNames:
+  [...])` reports a free name the grant will lack as an unbound variable,
+  located in the program. `make`'s errors are catchable and located (the
+  import problems and `UnboundVariable` have a `span`), and a vat which
+  ends by an error keeps that error's stack in its `VatEnded` cause.
+
+* **Objects cross between vats as forwarders**: what is passed into a vat
+  or out of it crosses as data, as is; a built-in capability is made again
+  in the receiving vat; and any other object (a function, a breaker, a
+  passed `exit`) becomes a `Forwarder`, whose calls run in its own vat, and
+  an `iota` a stand-in, the same one each time it crosses. `NotCrossable`
+  and `NotGrantable` are gone.
+
+* **Top-level programs in vats write their own results**: a top-level
+  program's grant has, besides its free names, `results`, `format`, and
+  optionally `print`, and its face's `run(?item)` runs it against a value
+  (or none), writing each result as it is made, with
+  `format.write(results, value, ...: print)`. `fvi` runs its program so.
+
+* **`intrinsics`, `iota`s, and `exit`**: every program has `intrinsics`, its
+  vat's own, in its universal prelude. `intrinsics.iota()` makes an `iota`
+  (the function `iota` is gone), and `intrinsics.exit` is the vat's own exit
+  breaker, which is no longer granted; a top-level program which uses
+  `exit` without binding it has it.
+
+* **`debugState`**: a capability, which `flan` and `fvi` grant, of the
+  class `DebugState`, whose `write` writes a value in the `debug` form
+  showing object state (`#object(Point) { x: 3, y: 4 }`).
+
+* **An unmarked `=>` gives a value, and `op ?[]` is gone**: `x[k]` always
+  calls `op []`, which gives `void` for a missing key, the usual error
+  where a value is required (a top-level statement passes it on, so
+  `fvi 'it[@name]'` skips values without `name`). A `=>` result (a
+  block's, a program's, a function's, a constructor's) without a `?` which
+  produces `void` is the error ``Cannot use an expression which produces
+  `void` as the result of this block.`` (or ``... of this function.``);
+  `=> ?x` may give `void`, which the AST records as `resultOpt`. A
+  statement takes no `?`.
+
+* **Templates**: the hole keyword `array:` renders an array element by
+  element, joined as its record says (`sep`, `lastSep`, `pairSep`, `open`,
+  `close`, `empty`, `map`); the text between holes takes a string's
+  escapes (`\n` and the like, `\$` and `` \` `` being errors), and `` $` ``
+  writes a backtick.
+
+* **Errors which end the run, and the engine's failures**: a `throw` of what
+  cannot be thrown, or with a `cause` or `stack` of the wrong type, is a
+  catalogued problem (`ThrowWrongValue` and its kin) which ends the run. A
+  failure of the engine, such as its stack overflowing, is the problem
+  `EngineFailure`, which `fvi` and `flan` report with status 1 (`The
+  engine failed: the stack overflowed.`) rather than crashing.
+
+* **The library evaluates only in vats**: a `Vat` is the only public way to
+  evaluate Flan (`vat.prepareExpression()` and the like); `FlanRuntime` is
+  private.
+
 * **A class's members are separated as statements are**: a member after a
   block body's `}` (a method's, a helper function's, the constructor's, a
   static block's, or a member class's), or after an instance variable with
@@ -105,42 +224,9 @@ Changelog
   which produces no value, so the usual runtime error. FVJ1, which writes a
   hole as `/hole`, is unchanged.
 
-* **A vat is initialized, then run** (a change to the protocol):
-  `vats.make(...)` runs none of the program; `vat.init(...args) :: void`
-  runs its initialization, once, before any run (`run` before `init` is
-  the error `VatNotInitialized`, a second `init` is `VatAlreadyInitialized`,
-  and an initialization which raises an error ends the vat, with
-  `VatInitFailed`); and `vat.run(...)` only runs. A program which declares
-  `fn main` has its other top-level code run by `init`, and may declare
-  `fn init(...)`, which `vat.init(...)` calls with its arguments.
-
-* **Top-level programs run in vats as state machines**: a vat of a program
-  parsed with `form: @topLevel` gives its results one at a time:
-  `vat.run(v)` starts a run against `v` and gives its first result,
-  `vat.run()` the next, and either gives `void` once the run is exhausted.
-  `flanCode.parse` takes `item:`, the name the value is bound under.
-
-* **`fvi` runs its program in a vat**, as a top-level program: `init` once,
-  then, per value read, `run(value)` and `run()` until `void` (with
-  `--no-read`, `run()` alone), writing each result. Its output, errors, and
-  exit statuses are as before. The program now has `stdin` (at its end
-  where `fvi` reads its input from stdin) and `fileSystem`, as `flan`'s
-  does. The functions which make a top-level program a state machine (the
-  emit function among them) take none of the program's sequence numbers,
-  so the program numbers its `iota`s and objects in a vat as it does when
-  run directly; each has an `iota` of its own, a negative number which no
-  other `iota` of the vat has.
-
-* **A vat granted `exit` gets only that**: it no longer also has a
-  `terminal` (one of no terminal) which it was not granted, beside any it
-  was.
-
-* **A vat is run with `vat.run(...)`**, a method of its own, in place of
-  calling it (`vat(...)`, the method `op ()`), which a `Vat` no longer has.
-
 * **A vat's children**: `vat.children :: [...Vat]` gives the vats a vat
   made, in the order made, ended ones included, each a `Vat` of the
-  controller's own (the same object each time), callable and controllable:
+  controller's own (the same object each time), and controllable:
   a controller reaches its whole tree of vats. A child stays listed, ended
   ones included, until the controller reaps it with `vat.reap(child)`,
   which takes only an ended child (else `VatNotEnded`, or `NotAChildVat` for
