@@ -1,5 +1,4 @@
-import { ProgramChecks } from '@this/cli-common';
-import { StandardImports, SystemFlan, ValuePrinter } from '@this/flan';
+import { StandardImports, ValuePrinter } from '@this/flan';
 
 /** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/flan').Vat['globalEnvironment']} Environment */
@@ -84,20 +83,18 @@ export class RunEnvironment {
    */
   static ITEM_VARIABLE = 'it';
 
-  /** @type {string} The system Flan module of `fvi`'s message rules. */
-  static #ERRORS_MODULE = 'fviErrors';
-
   /**
    * Makes the import resolution of the run's own vat, the standard one
    * (`StandardImports`), from which the run makes its vat, and grants the
    * program's vat what it holds (and a program given on the command line
-   * its prelude). The vat's streams print through the run's
-   * output, which does not exist until the output is open, so their print
-   * sinks reach it through `outputOf`, which is not called until something is
-   * printed.
+   * its prelude). The vat's streams print through the run's output, once it
+   * is open: their print sinks reach it through `outputOf`, which is not
+   * called until something is printed; before then, stdout and stderr are
+   * printed to as they are, unstyled (as `fvi`'s messages about the
+   * program, which come before the output is opened, are).
    *
-   * @param {() => ResultsOutput} outputOf Function that gets the run's
-   *   output.
+   * @param {() => ?ResultsOutput} outputOf Function that gets the run's
+   *   output, or `null` if it is not open yet.
    * @param {object} [io] The I/O environment, for the facts about stdout
    *   (`isTTY`, `columns`) and stderr (`stderrIsTTY`, `stderrColumns`),
    *   which the streams' `isTerminal` and `columns` give, none if absent;
@@ -108,9 +105,10 @@ export class RunEnvironment {
    *   env: object }} [runArgs] The run's `args`, `argv`, and `env`, which
    *   the vat's grant holds (see `StandardImports.of()`), or `null` (the
    *   default) for none.
-   * @param {{ stdin?: ?object, fileSystem?: ?object }} [grants] The vat's
-   *   `stdin`, a byte source, and its `fileSystem`'s file opener (see
-   *   `HostGrants`), each `null` or absent (the default) for none.
+   * @param {{ stdin?: ?object, fileSystem?: ?object, vats?: ?* }} [grants]
+   *   The vat's `stdin`, a byte source; its `fileSystem`'s file opener (see
+   *   `HostGrants`); and its `vats`' vat maker (`VatMaker`); each `null` or
+   *   absent (the default) for none.
    * @returns {ImportSources} The import resolution.
    */
   static importsOf(outputOf, io = {}, runArgs = null, grants = {}) {
@@ -125,17 +123,23 @@ export class RunEnvironment {
       ...factsOf(fd),
       printStr: (/** @type {string} */ text,
           /** @type {?PrintTextStyle} */ style) => {
-        outputOf().printStr(fd, text, style);
+        const output = outputOf();
+
+        if (output === null) {
+          io.write(fd, text);
+        } else {
+          output.printStr(fd, text, style);
+        }
       },
       printValue: (/** @type {BaseFabricValue} */ value,
           /** @type {PrintFormat} */ format) => {
-        const output = outputOf();
+        const output = /** @type {ResultsOutput} */ (outputOf());
 
         output.printValue(
           fd, new ValuePrinter(output.formatFor(fd, format)), value);
       },
       writeBytes: (/** @type {Uint8Array} */ bytes) => {
-        outputOf().writeBytes(fd, bytes);
+        /** @type {ResultsOutput} */ (outputOf()).writeBytes(fd, bytes);
       }
     });
 
@@ -144,36 +148,11 @@ export class RunEnvironment {
       stderr:     sinkFor(2),
       stdin:      grants.stdin ?? null,
       fileSystem: grants.fileSystem ?? null,
+      vats:       grants.vats ?? null,
       terminal:   io.terminal ?? null,
       debugState: true,
       ...(runArgs ?? {})
     });
-  }
-
-  /**
-   * Checks that every variable a program mentions is one the run binds: one
-   * the program imports (the command-line prelude's imports among them, if
-   * it has them) or declares; `it`, which the program binds itself unless
-   * there is no input; or a member of the run's grant, which the program
-   * takes through the names it uses free. This is checked before reading
-   * any input.
-   *
-   * @param {Program} program The program.
-   * @param {boolean} noRead Whether there is no input (`--no-read`).
-   * @param {Iterable<string>} granted The names of the run's grant.
-   * @returns {?{ message: string, span: ?{ path?: string, start?: number } }}
-   *   The error for the first variable which is not bound (its message, and
-   *   the span of where the variable is first written, or `null` if the
-   *   parser gave it none), or `null` if every one is bound.
-   */
-  static unboundOf(program, noRead, granted) {
-    // The hint is `fvi`'s message rules' (system Flan's `fviErrors`): with
-    // `--no-read`, there is no input for `it`.
-    return ProgramChecks.unboundOf(program, granted, (name) =>
-      SystemFlan.call(RunEnvironment.#ERRORS_MODULE, 'unboundHintOf', [
-        name, RunEnvironment.ITEM_VARIABLE, noRead,
-        ProgramChecks.hintOf(name)
-      ]));
   }
 
   /**

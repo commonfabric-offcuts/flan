@@ -1221,6 +1221,12 @@ them are required to behave identically; the conformance suite (see
 See the `README.md` in each of those directories, and
 `docs/development/building.md` for how to build them.
 
+`fvi`'s top level, from parsing the program to reporting what goes wrong
+(all but reading the command line and rendering the results), is written
+in Flan, as a system program which an implementation runs in a vat of its
+own: `src/flan-system/programs/fviMain.flan`, the same for every
+implementation.
+
 ## References
 
 * Node's [single-executable

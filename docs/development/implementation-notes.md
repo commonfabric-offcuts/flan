@@ -450,9 +450,9 @@ after it. `fviErrors` is `fvi`'s error messages: the line for an error of
 the program's run, which reaches `fvi` as an `Error`; the line for one of
 reading the input, by its problem, which `Vat.problemOf()` gives
 for an error of `fvi`'s own reading; where a span is in the program; and
-the `--no-read` hint for an unbound `it`. `FviRunner` and
-`RunEnvironment` call it. What is neither an `Error` nor a catalogued
-problem (an internal error) is still given by its message, in JS.
+the `--no-read` hint for an unbound `it`. The system program `fviMain`
+(below) imports it, and `FviRunner` calls it for the one error it reports
+itself.
 
 Those modules are internal: each is the import source
 <code>sys:<i>name</i></code>, which only a vat of system Flan has (the
@@ -539,7 +539,34 @@ In JS:
   a bug, `FlanInternalError.systemFlanProgram()`; an error of its
   initialization or its run reaches the host as an `Error` made again in
   the host's vat (or `VatEnded`), as a user's program's does, since a
-  program may run a user's program (as `fvi`'s is to).
+  program may run a user's program (as `fvi`'s does).
+* **`fvi`.** `fvi`'s top level is the system program `fviMain`.
+  `FviRunner` keeps what comes before it and around it:
+  - the command line, through `core:options` with `sys:fviOptions`, up to
+    the options record that `fviMain` takes as data;
+  - the tty and the rendering of the results (`ResultsSink`);
+  - the grant.
+
+  The grant is what the user's program is granted (the run's vat's), which
+  `fviMain` passes on. Beside it are `fviMain`'s own capabilities:
+  - `vats`;
+  - `openResultFile`, which opens the results' output once the user's program
+    has been checked (reporting an output it cannot open as a usage error
+    itself) and gives `{ results, format, print }`;
+  - `noteCurrentSourceFile(name)`, which `fviMain` calls with each source's
+    name before reading it, and which remembers it.
+
+  `fviMain` opens the input files with the grant's `fileSystem`.
+
+  `fviMain` parses the user's program (`flanCode.parse`), makes its vat
+  with `vats.make(program, grantNames:)` (so a name the grant lacks is an
+  unbound variable, located, before anything runs), initializes it, reads
+  and runs, and reports with `sys:fviErrors`' lines. It exits through its
+  own vat's `exit`, whose status `FviRunner` takes. The one error
+  `FviRunner` reports itself is one that ends `fviMain`'s vat, such as one
+  past a limit met in reading: it is reported after the name of the source
+  last noted, by `fviErrors`' `inputErrorLine()`, with status 1 (2 before
+  any source, as in parsing the user's program).
 
 The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness
