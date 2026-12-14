@@ -44,6 +44,12 @@ these, each by name in [`core:base`](./imports.md#core):
 * `FileSystem` -- The [file system](./file-system.md).
 * `Terminal` -- The [terminal object](./terminal.md).
 * `Error` -- An [error](./error.md).
+* `Vats` -- [`vats`](./vats.md), the capability to make vats.
+* `Vat` -- A [vat](./vats.md).
+* `Forwarder` -- What stands in one vat for an object of another (see
+  [what crosses](./vats.md#what-crosses)).
+* `DebugState` -- [`debugState`](./debug-state.md), the `debug` that shows
+  object state.
 * `Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.

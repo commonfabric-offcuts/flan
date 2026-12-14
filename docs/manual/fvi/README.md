@@ -518,9 +518,10 @@ itself, as it is made. With `--no-read`, `fvi` calls `run` once, with
 nothing. So the results, and what the program writes directly (to
 `stdout`, say), come out in the order they are made, the emit function's
 (`#ident("emit result")`) included. The exit status and the text and
-location of an error are as for a program run directly: an error in the
-program, or its `exit.break(...)`, ends its vat, and `fvi` ends as it
-says.
+location of an error are as for a program run directly: an error which
+the program raises and does not catch ends that run, reaching `fvi` from
+its call of `run`, and its `exit.break(...)` ends its vat; either way,
+`fvi` ends as it says.
 
 Every program has the
 [universal prelude](../runtime/imports.md#the-universal-prelude): imports
@@ -605,9 +606,10 @@ $ fvi 'it.type; it.length' <<<'[1, 2] "abc"'
 ```
 
 An argument of `--` marks the end of options: whatever follows it is taken as
-the expression and then its arguments, even if it begins with `--`. (Only
-arguments beginning with `--` are options, so a negative number such as
-`(-42).type` needs no `--`; it is there for shell users who expect it.)
+the expression and then its arguments, even if it begins with `-`. So a
+program which begins with `-` follows `--` (see the
+[synopsis](#synopsis)); one which begins otherwise, such as `(-42).type`,
+needs none.
 
 An expression that fails on a value (a key of the wrong type, a `void` where a
 value is required, a getter the value's type doesn't have) is an error for that

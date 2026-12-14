@@ -352,9 +352,10 @@ $ flan --eval 'let sum = 0
 ```
 
 Its companion [`map`](../data-model/README.md#map) makes a value of the
-same type from the function's results, as in `[1, 2, 3].map(fn (i, v) =>
-v * 2)`, and `filter` keeps the entries of a record or an array for which
-the function yields `true`, as in `[1, 2, 3].filter(fn (i, v) => v != 2)`.
+same type from the function's results, as in
+`[1, 2, 3].map(fn (unused i, v) => v * 2)`, and `filter` keeps the entries
+of a record or an array for which the function yields `true`, as in
+`[1, 2, 3].filter(fn (unused i, v) => v != 2)`.
 
 ## Errors
 

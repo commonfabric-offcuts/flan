@@ -1426,13 +1426,15 @@ expected :: String, actual :: String }`.
 A result of the function given to a method, which is not what the method needs
 of it, located at the method's call. _what_ is `` `void` ``, the result's type,
 a string's length, or an out-of-range `int` in plain decimal. A string's and a
-`blob`'s `.map()` need an element of their own: `"ab".map(fn (i, c) => 1)` is ``
-The result of the function given to `.map()` must be a one-code-point `string`;
-got `int`. ``, and `#0x[01].map(fn (i, b) => 256)` is `` The result of the
+`blob`'s `.map()` need an element of their own:
+`"ab".map(fn (unused i, unused c) => 1)` is `` The result of the function
+given to `.map()` must be a one-code-point `string`; got `int`. ``, and
+`#0x[01].map(fn (unused i, unused b) => 256)` is `` The result of the
 function given to `.map()` must be an `int` from 0 to 255; got `256`. `` (A
 record's and an array's `.map()` take any result, `void` included.) A
-`.filter()` needs a `boolean`: `[1].filter(fn (i, v) => 1)` is `` The result of
-the function given to `.filter()` must be a `boolean`; got `int`. ``
+`.filter()` needs a `boolean`: `[1].filter(fn (unused i, unused v) => 1)` is
+`` The result of the function given to `.filter()` must be a `boolean`; got
+`int`. ``
 
 #### HashAlgorithmUnknown
 
@@ -2442,10 +2444,10 @@ object, or of a user-defined class, before it is
 thrown. Once one is raised,
 the run ends at once, running as little of the program as possible: no
 `Error` is made of it, no `catch` catches it, and no `finally` runs on its
-way out. Uncaught, each is reported as before. In the future, the plan is
-that such an error, which ends its vat, can be caught from a different vat
-with access to that one (one which made it, say), the problem crossing
-between them as data.
+way out. Uncaught, each is reported as before. In a vat a program made,
+such an error ends the vat, and the controller which made it can catch
+that, as a [`VatEnded`](../runtime/vats.md#errors) error whose cause is an
+`Error` of the problem.
 
 What is past a stated limit is outside what is promised, and a program which
 could catch such an error could make its behavior turn on where one

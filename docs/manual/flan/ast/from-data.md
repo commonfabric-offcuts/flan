@@ -13,12 +13,15 @@ other means. Before it is evaluated, the value is checked against the
   (with no holes) of the nodes it lists, a node of a kind which may stand
   there (an expression where an expression must be, a `VarDef` in a block's
   `vars`, a `Function` with a `name` or a `Class` in its `funcs`, an
-  `Import` in a program's `imports`, a `Param` in a function's `params`, a
-  `ClassVar` in a class's `instanceVars` and `staticVars`), and so on. A `Program` stands only at the root.
-* An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
-  `mutable`, a `VarSet`'s `opt`, a `Class`'s `final` and its instance
-  variables' `opt`) is absent or `true`, never `false`; and one
-  which is "not present if there are none" (a program's `imports`, a
+  `Import` in a program's `imports`, a `Param` in a function's `params` and
+  a `Try`'s `catchParam`, a `ClassVar` in a class's `instanceVars` and
+  `staticVars`), and so on. A `Program` stands only at the root.
+* An optional field which says "absent, or `true`" (a `VarDef`'s `opt`,
+  `mutable`, and `unused`, a `VarSet`'s `opt`, a `Block`'s `resultOpt`, a
+  `Function`'s `resultOpt` and `unused`, a `Param`'s `unused`, a `Class`'s
+  `final` and `unused`, and a `ClassVar`'s `opt`, `mutable`, `memberClass`,
+  and `unused`) is absent or `true`, never `false`; and one which is "not
+  present if there are none" (a program's `imports` and `exports`, a
   block's `vars` and `funcs`, a `Message`'s `keywords`, a namespace import's
   `bindings`, a `Class`'s `instanceVars`, `instanceMethods`,
   `instanceFuncs`, `staticVars`, `staticMethods`, and `staticFuncs`) is

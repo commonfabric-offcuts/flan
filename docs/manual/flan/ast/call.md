@@ -49,8 +49,9 @@ message), each argument with the error a call's argument gives:
 message written out, `t(*#.m(a))`, is the same `Call` as `t.m(a)`.
 
 A [comparison operator](../operators.md#comparison-operators), `a == b` for
-pickle, an [arithmetic operator](../operators.md#arithmetic-operators), `a + b`,
-a [bitwise operator](../operators.md#bitwise-operators), `a & b`, the [coercion
+instance, an [arithmetic operator](../operators.md#arithmetic-operators),
+`a + b`, a [bitwise operator](../operators.md#bitwise-operators), `a & b`, the
+[coercion
 operator](../operators.md#the-coercion-operator-as), `x as T`, or the
 [instance-test operator](../operators.md#the-instance-test-operator-instanceof),
 `x instanceof C`, is the call of the [intrinsics
