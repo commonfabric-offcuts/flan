@@ -22,6 +22,10 @@ A set of packages under the umbrella name `@this`, one directory each; see the
 what a package contains and how packages import one another. In dependency
 order, each depending only on those before it:
 
+* `text-syntax/` (`@this/text-syntax`): the basics of Flan's text syntax
+  which the error classes need, with no dependencies of its own:
+  `IdentifierUtil` (the identifier syntax) and `StringEscapes` (a string's
+  escapes).
 * `error/` (`@this/error`): the error classes, `FlanError` and its
   subclasses `FlanSyntaxError` and `FlanRuntimeError` (the
   language-level errors, whose texts the manual specifies),
@@ -31,13 +35,17 @@ order, each depending only on those before it:
   `Base64Url`, `Hex`, `IdentifierUtil`, `StringUtil`, `TagSyntax` (the
   interchange tag syntax, which FVAL1 and FVJ1 share), `TwosComplement`,
   `Utf8`.
+* `text-width/` (`@this/text-width`): the display width of text, as a
+  terminal lays it out: `TextWidth`, and `TextCell`, a grapheme cluster
+  with its width, over the external `string-width`.
 * `sha256/` (`@this/sha256`): `Sha256`, which picks the best available
   implementation: the host's `node:crypto` under Node (private
   `NodeHasher`, the one library file that touches a Node module, which it
   asks the host for at run time rather than importing), chosen as it loads,
-  and otherwise the pure-JS `@noble/hashes` (`NobleHasher`), the project's
-  one external runtime dependency, imported on demand by `Sha256.init()`
-  (which `Flan.init()` calls).
+  and otherwise the pure-JS `@noble/hashes` (`NobleHasher`), one of the
+  project's two external runtime dependencies (`string-width` is the
+  other), imported on demand by `Sha256.init()` (which `Flan.init()`
+  calls).
 * `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
   grammar: `CharStream` (a bounded-lookahead character stream over a chunk
   source, with marks), `Token`, and `BaseTokenizer`.
@@ -122,31 +130,38 @@ order, each depending only on those before it:
   `FabricFileSystem`, the file system object, which opens files as streams;
   `FabricBreaker`, the breaker a `block`, a `while`, or a function using
   `return` makes; `FabricTerminal`, the terminal object; `FabricTty`,
-  `core:tty`.
-* `std-builtins/` (`@this/std-builtins`): what a vat is made with, above the
-  codecs and `@this/flan-parse`: `BuiltIns`, the table of the built-in
-  objects, which makes those a host makes and those a vat makes;
-  `CoreSources`, the `core:` import sources;
-  and `FabricDataFormats`, the data formats (`core:dataFormats`), each a
-  `FabricDataFormat`.
+  `core:tty`'s built-in members; `FabricError` and `FabricErrors`, the
+  class `Error` and `core:errors`; `FabricVats` and `FabricVat`, `vats` and
+  the vats it makes; and `FabricForwarder`, what stands in one vat for an
+  object of another.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
   does nothing, each node a value (a pickle tagged
   <code>core.flan.ast.<i>ClassName</i>@1</code>). `Block` (whose `vars` are
   declarations, `const` and `let`, each a `VarDef`; whose `funcs` are function
   statements; whose statements are expressions and assignments, each a `VarSet`;
   and which may have a breaker), `VarRef`, `Literal`, `Call`, `Message`,
-  `VoidWrangler`, `If`, `Loop`, `Function`, `IsVoid`, and `Intrinsics`, each
-  with a `kind` and a static factory;
+  `VoidWrangler`, `If`, `Loop`, `Function`, `Param`, `IsVoid`,
+  `Intrinsics`, `Try`, `Throw`, `Class`, `ClassVar`, `StaticRef`, `Super`,
+  `SuperConstruct`, `Import`, and `Program`, each with a `kind` and a
+  static factory; the checks of a parsed tree (`ClassChecks`,
+  `IgnoredResults`, `LoopBreaks`, `UnusedBindings`, and the like);
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.
-* `flan-parse/` (`@this/flan-parse`): `FlanParser` makes the AST from Flan
-  text (`parseTopLevelProgram()`, `parseProgram()`, `parseEvalProgram()`,
-  each giving a `Program`; `parseExpression()`, `parseBlock()`, by the
-  private
-  `LanguageParser`). An expression's literals are read by the private
-  `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag
-  forms (any quoted tag, and an unquoted tag with a prefix and no version).
+* `flan-parse/` (`@this/flan-parse`): `FlanParser` makes the AST from Flan text
+  (`parseTopLevelProgram()`, `parseProgram()`, `parseEvalProgram()`, and
+  `parseModule()`, each giving a `Program`; `parseExpression()`, `parseBlock()`,
+  by the private `LanguageParser`); `VatMains` desugars a program a vat is made
+  of into its init function. An expression's literals are read by the private
+  `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag forms
+  (any quoted tag, and an unquoted tag with a prefix and no version).
+* `std-builtins/` (`@this/std-builtins`): what a vat is made with, above the
+  codecs and `@this/flan-parse`: `BuiltIns`, the table of the built-in
+  objects, which makes those a host makes and those a vat makes;
+  `CoreSources`, the `core:` import sources' built-in members;
+  `FabricDataFormats`, the data formats (`core:dataFormats`), each a
+  `FabricDataFormat`; `FabricDebugState`, `debugState`; and
+  `FabricImplementation`, `core:implementation`.
 * `flan-exec/` (`@this/flan-exec`): Flan's evaluation, whose only way in
   is a vat. A `Vat` prepares an AST for evaluation in it (with the private
   `FlanRuntime`), translating it once into private internal objects which
@@ -173,8 +188,9 @@ order, each depending only on those before it:
   gives the vat's streams their print sinks, where what a program prints
   goes (`@this/std-print`'s `TextPrintSink` is one over a function that
   takes text, which styles a printed value when the program's options ask
-  for it); a stream given none is not in its grant. It does not depend on
-  `@this/flan-parse`.
+  for it); a stream given none is not in its grant. It uses
+  `@this/flan-parse` to parse the system Flan modules and to desugar a
+  program a vat is made of (`VatMains`).
 * `flan-system/` (`@this/flan-system`): system Flan, the Flan source which is
   part of the implementation (`src/flan-system/`, beside this tree, the same
   for every implementation). `SystemFlan` reads an internal module, a
