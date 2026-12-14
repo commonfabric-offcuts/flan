@@ -183,11 +183,7 @@ fn main(
     ?name
   ) {
     try {
-      if (value?) {
-        face.run(value)
-      } else {
-        face.run()
-      }
+      face.run(?value)
     } catch (e) {
       runFailed(e, ?name)
     }
@@ -211,48 +207,55 @@ fn main(
     const name       = src[@name]
     const readFormat = options[@readFormat]
     const format     = dataFormats[readFormat[@format]]
-    const read       = fn (body) => try {
-      => body()
-    } catch (e) {
-      fail(inputErrorLine(e.problem, name), 1)
-    }
+    const ?split     = readFormat[@split]
 
     grant[@noteCurrentSourceFile](name)
 
-    if (src[@text]?) {
-      runOn(face, read(fn () => format.parse(src[@text], path: name)), name)
-      return
-    }
+    // An error of the user's program is reported where the program is run
+    // (by `runFailed()`), which ends the run, so an error which reaches this
+    // `catch` is one in reading.
+    try {
+      if (src[@text]?) {
+        runOn(face, format.parse(src[@text], path: name), name)
+        return
+      }
 
-    const stream = read(fn () => ((src[@path] == "-")
-      ? grant[@stdin]
-      : grant[@inputFiles].openRead(src[@path])))
+      const stream = ((src[@path] == "-")
+        ? grant[@stdin]
+        : grant[@inputFiles].openRead(src[@path]))
 
-    if (readFormat[@toEnd]) {
-      const value = read(fn () => ((readFormat[@format] == @flanCode)
-        ? format.read(stream)
-        : format.read(stream, toEnd: true)))
+      if (readFormat[@toEnd]) {
+        const value = ((readFormat[@format] == @flanCode)
+          ? format.read(stream)
+          : format.read(stream, toEnd: true))
+
+        stream.close()
+        runOn(face, value, name)
+        return
+      }
+
+      // TODO(danfuzz): Declare `value` in the loop's body, once binding a
+      // name no longer copies the environment it is bound in.
+      let ?value
+
+      while (true) {
+        value = ?format.read(stream, split: ?split)
+
+        if (!value?) {
+          break
+        }
+
+        try {
+          face.run(value)
+        } catch (e) {
+          runFailed(e, name)
+        }
+      }
 
       stream.close()
-      runOn(face, value, name)
-      return
+    } catch (e) {
+      fail(inputErrorLine(e.problem, name), 1)
     }
-
-    let more = true
-
-    while (more) {
-      // A record, which has no `value` once the input is at its end.
-      const got = read(fn () =>
-        ({ value: ?format.read(stream, split: ?readFormat[@split]) }))
-
-      if (got[@value]?) {
-        runOn(face, got[@value], name)
-      } else {
-        more = false
-      }
-    }
-
-    stream.close()
   }
 
   class Face {
