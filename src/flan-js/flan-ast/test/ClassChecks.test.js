@@ -5,11 +5,13 @@ import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 import { ClassChecks } from '#x/ClassChecks';
+import { ClassVar } from '#x/ClassVar';
 import { Function as FunctionNode } from '#x/Function';
 import { If } from '#x/If';
 import { Intrinsics } from '#x/Intrinsics';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
+import { Param } from '#x/Param';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
 import { SuperConstruct } from '#x/SuperConstruct';
@@ -26,8 +28,11 @@ const set   = (/** @type {string} */ name, /** @type {*} */ expr) =>
   VarSet.of(name, expr);
 const block = (/** @type {Array<*>} */ statements, /** @type {*} */ result
   = null) => Block.of(statements, result);
-const param = (/** @type {string} */ name, kind = 'required') =>
-  ({ name, kind });
+const param = (/** @type {string} */ name,
+    /** @type {import('#x/Param').ParamKind} */ kind = 'required') =>
+  Param.of(name, kind);
+// A class's variable, from the fields of its `ClassVar`.
+const cvar  = (/** @type {*} */ v) => ClassVar.of(v.name, v);
 const ctor  = (/** @type {Array<*>} */ params, /** @type {*} */ body) =>
   FunctionNode.of(null, params, body);
 const named = (/** @type {string} */ name, /** @type {*} */ body) =>
@@ -57,7 +62,7 @@ const desugared = (vars, construct) => {
   const names = new Set(vars.map((v) => v.name));
   const sets  = vars.filter((v) => v.expr !== undefined)
     .map((v) => set(v.name, v.expr));
-  const bare  = vars.map(({ expr: expr_unused, ...v }) => v);
+  const bare  = vars.map(({ expr: expr_unused, ...v }) => cvar(v));
   const inits = (/** @type {Array<*>} */ params, /** @type {Array<*>} */ first,
       /** @type {*} */ body) => {
     const all = [...first, ...sets];
@@ -80,11 +85,11 @@ const desugared = (vars, construct) => {
       return p;
     }
 
-    const opt = (p.kind === 'opt') || (p.kind === 'optKeyword');
+    const opt = (p.paramKind === 'opt') || (p.paramKind === 'optKeyword');
 
     first.push(VarSet.of(p.name, ref(`param ${p.name}`), null, opt));
 
-    return { ...p, name: `param ${p.name}` };
+    return Param.of(`param ${p.name}`, p.paramKind, { key: p.key });
   });
 
   return [bare, inits(params, first,
@@ -172,7 +177,7 @@ describe('ClassChecks.firstOf()', () => {
       cls([{ name: 'x' }], ctor([param('x', 'opt')], block([]))),
       /Cannot assign with `\?` to `x`/],
     ['a parameter named like an instance variable (as only an AST can have)',
-      Class.of('C', [{ name: 'x' }], ctor([param('x')], block([
+      Class.of('C', [cvar({ name: 'x' })], ctor([param('x')], block([
         superOf([])])),
       [], [], null, false, null, null, ref('Object')),
       /Cannot declare `x` in the constructor/],
@@ -231,7 +236,7 @@ describe('ClassChecks.firstOf()', () => {
       'Cannot define method `"op *"` with these parameters: its operator '
         + 'passes 1 argument, positionally.'],
     ['a binary operator with a keyword',
-      method('op *', [{ name: 'k', kind: 'keyword', key: 'k' }]),
+      method('op *', [Param.of('k', 'keyword', { key: 'k' })]),
       'Cannot define method `"op *"` with these parameters: its operator '
         + 'passes 1 argument, positionally.'],
     ['`op ~` with one', method('op ~', [param('a')]),
@@ -272,7 +277,9 @@ describe('ClassChecks.firstOf(), of static members', () => {
    */
   const sCls = (statics, vars = [], methods = [], funcs = []) =>
     Class.of('C', ...desugared(vars, null), methods, funcs, null, false,
-      null, statics, ref('Object'));
+      null,
+      { ...statics, staticVars: (statics.staticVars ?? []).map(cvar) },
+      ref('Object'));
   const sMethod = (/** @type {string} */ name, /** @type {Array<*>} */ params,
       /** @type {*} */ body = lit(1)) => FunctionNode.of(name, params, body);
 
@@ -526,7 +533,9 @@ describe('ClassChecks.firstOf(), of static members', () => {
     test('leaves `class` in a class inside the class to that class', () => {
       const inner = Class.of('D', ...desugared([], null),
         [named('g', state('class', 'j'))],
-        [], null, false, null, withVars([['j', lit(1)]]), ref('Object'));
+        [], null, false, null,
+        { ...withVars([['j', lit(1)]]), staticVars: [cvar({ name: 'j' })] },
+        ref('Object'));
       const body  = Block.of([], state('class', 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();

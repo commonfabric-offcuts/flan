@@ -155,9 +155,11 @@ describe('a top-level program', () => {
     expect(parsed.imports).toStrictEqual([]);
     expect(program).toBeInstanceOf(FunctionNode);
     expect(program.name).toBeNull();
-    expect(emit).toStrictEqual({ name: FunctionNode.EMIT_NAME, kind: 'required' });
+    expect(emit.name).toBe(FunctionNode.EMIT_NAME);
+    expect(emit.paramKind).toBe('required');
     expect(FunctionNode.EMIT_NAME).toBe('emit result');
-    expect(program.params[1]).toStrictEqual({ name: 'it', kind: 'required' });
+    expect(program.params[1].name).toBe('it');
+    expect(program.params[1].paramKind).toBe('required');
     expect(noItem.params).toHaveLength(1);
 
     // An expression statement is a call of the emit function, with its

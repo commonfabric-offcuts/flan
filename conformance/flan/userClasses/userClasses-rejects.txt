@@ -220,7 +220,7 @@ exit 1
 $ flan --eval 'class A { const x; constructor(?x) {} }'
 --
 stderr:
-program:1:20: Cannot bind instance variable `x` to an optional parameter: declare it `const ?x`.
+program:1:32: Cannot bind instance variable `x` to an optional parameter: declare it `const ?x`.
 --
 exit 1
 
@@ -240,14 +240,14 @@ exit 1
 $ flan --eval 'class A { const x }'
 --
 stderr:
-program:1:1: Instance variable `x` has no initializer, and no constructor assigns it.
+program:1:11: Instance variable `x` has no initializer, and no constructor assigns it.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor() {} }'
 --
 stderr:
-program:1:1: Instance variable `x` has no initializer, and no constructor assigns it.
+program:1:11: Instance variable `x` has no initializer, and no constructor assigns it.
 --
 exit 1
 

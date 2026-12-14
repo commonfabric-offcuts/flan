@@ -64,14 +64,18 @@ which stand only in a class's code, where the rules of
 [classes](../classes.md) let them (see [`Class`](./class.md): a `Super` only as the
 `target` of a `Call`, and a `SuperConstruct` only as a statement
 of an `instanceConstructor`). The others are a `VarDef` and a `VarSet`, each of
-which stands only in a block; an `Import`, which stands only in a `Program`; and a `Program`, which
-stands only at the root of a tree.
+which stands only in a block; a `Param`, which stands only among a
+`Function`'s `params` and as a `Try`'s `catchParam`; a `ClassVar`, which
+stands only among a `Class`'s `instanceVars` and `staticVars`; an `Import`,
+which stands only in a `Program`; and a `Program`, which stands only at the
+root of a tree.
 
 The types, each on a page of its own:
 
 * [`Block`](./block.md)
 * [`Call`](./call.md)
 * [`Class`](./class.md)
+* [`ClassVar`](./class-var.md)
 * [`Function`](./function.md)
 * [`If`](./if.md)
 * [`Import`](./import.md)
@@ -80,6 +84,7 @@ The types, each on a page of its own:
 * [`Literal`](./literal.md)
 * [`Loop`](./loop.md)
 * [`Message`](./message.md)
+* [`Param`](./param.md)
 * [`Program`](./program.md)
 * [`StaticRef`](./static-ref.md)
 * [`Super`](./super.md)

@@ -858,18 +858,30 @@ $ flan --debug-ast --eval '(fn f(a, unused ?b, unused ...c) => a)'
     },
     name: @f,
     params: [
-      {
+      #core.flan.ast.Param@1 {
         kind: @required,
-        name: @a
+        name: @a,
+        span: {
+          length: 1,
+          start: 6
+        }
       },
-      {
+      #core.flan.ast.Param@1 {
         kind: @opt,
         name: @b,
+        span: {
+          length: 2,
+          start: 16
+        },
         unused: true
       },
-      {
+      #core.flan.ast.Param@1 {
         kind: @rest,
         name: @c,
+        span: {
+          length: 4,
+          start: 27
+        },
         unused: true
       }
     ],
@@ -1123,9 +1135,13 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
       statements: []
     },
     params: [
-      {
+      #core.flan.ast.Param@1 {
         kind: @required,
-        name: @x
+        name: @x,
+        span: {
+          length: 1,
+          start: 4
+        }
       }
     ],
     resultOpt: true,

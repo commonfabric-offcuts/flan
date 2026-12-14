@@ -1226,11 +1226,12 @@ describe('member classes', () => {
       .funcs[0];
     const ctor = node.instanceConstructor;
 
-    expect(node.instanceVars).toStrictEqual(
-      [{ name: 'a' }, { name: 'I', memberClass: true }]);
+    expect(node.instanceVars.map((/** @type {*} */ v) =>
+      [v.name, v.memberClass])).toStrictEqual([['a', false], ['I', true]]);
     expect(node.instanceFuncs.map((f) => f.kind)).toStrictEqual(['function']);
     expect(node.staticFuncs).toStrictEqual([]);
-    expect(node.staticVars).toStrictEqual([{ name: 'S', memberClass: true }]);
+    expect(node.staticVars.map((/** @type {*} */ v) =>
+      [v.name, v.memberClass])).toStrictEqual([['S', true]]);
     expect(ctor.expr.statements.map((st) => [st.kind, st.name, st.expr.kind]))
       .toStrictEqual([['varSet', 'a', 'literal'], ['varSet', 'I', 'class']]);
     expect(node.staticConstructor.expr.statements.map((st) =>

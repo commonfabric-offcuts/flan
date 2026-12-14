@@ -3,12 +3,32 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Block, FlanAst, FreeVariables, Function, Literal, VarRef
+  Block, FlanAst, FreeVariables, Function, Literal, Param, VarRef
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { Environment } from '#p/Environment';
+
+/**
+ * Makes `Param`s of plain records of their fields.
+ *
+ * @param {*} records The records, each `{ name, kind, key? }`.
+ * @returns {Array<Param>} The parameters.
+ */
+const paramsOf = (records) => records.map(
+  (/** @type {*} */ r) => Param.of(r.name, r.kind,
+    (r.key === undefined) ? {} : { key: r.key }));
+
+/**
+ * Gets plain records of the fields of `Param`s, for comparing.
+ *
+ * @param {ReadonlyArray<Param>} params The parameters.
+ * @returns {Array<*>} The records, each `{ name, kind, key? }`.
+ */
+const shapeOf = (params) => params.map((p) => ({
+  name: p.name, kind: p.paramKind, ...((p.key === null) ? {} : { key: p.key })
+}));
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
@@ -86,8 +106,7 @@ describe('Function', () => {
   describe('constructor', () => {
     test('makes a node with a name, parameters, and an expression', () => {
       const expr   = VarRef.of('x');
-      const params =
-        [{ name: 'x', kind: /** @type {'required'} */ ('required') }];
+      const params = [Param.of('x', 'required')];
       const node   = Function.of('f', params, expr);
 
       expect(node.kind).toBe('function');
@@ -98,7 +117,7 @@ describe('Function', () => {
     });
 
     test('is the pickle `core.flan.ast.Function@1`', () => {
-      const node = Function.of(null, [{ name: 'r', kind: 'rest' }],
+      const node = Function.of(null, [Param.of('r', 'rest')],
         Literal.of(new FabricInt(1n)));
       const payload = /** @type {*} */ (node.payload);
 
@@ -126,7 +145,8 @@ describe('Function', () => {
         { name: 'a', kind: 'rest' }, { name: 'b', kind: 'opt' }]],
       ['an unknown kind', [{ name: 'a', kind: 'maybe' }]]
     ])('rejects parameters that are %s', (label_unused, params) => {
-      expect(() => Function.of(null, /** @type {*} */ (params),
+      expect(() => Function.of(null,
+        Array.isArray(params) ? paramsOf(params) : /** @type {*} */ (params),
         Literal.of(new FabricInt(1n)))).toThrow(FlanArgError);
     });
 
@@ -134,12 +154,12 @@ describe('Function', () => {
       const params = /** @type {*} */ ([
         { name: 'a', kind: 'required' }, { name: 'b', kind: 'opt' },
         { name: 'c', kind: 'opt' }, { name: 'd', kind: 'rest' }]);
-      const node   = Function.of(null, params, VarRef.of('a'));
+      const node   = Function.of(null, paramsOf(params), VarRef.of('a'));
       const array  = /** @type {*} */ (node.payload).getElseNull('params');
       const kinds  = [0, 1, 2, 3].map((i) =>
-        array.getElseNull(i).getElseNull('kind').string);
+        array.getElseNull(i).payload.getElseNull('kind').string);
 
-      expect(node.params).toEqual(params);
+      expect(shapeOf(node.params)).toEqual(params);
       expect(kinds).toEqual(['required', 'opt', 'opt', 'rest']);
     });
 
@@ -174,7 +194,7 @@ describe('Function', () => {
 
       expect(node.kind).toBe('function');
       expect(node.name).toBeNull();
-      expect(node.params).toEqual([
+      expect(shapeOf(node.params)).toEqual([
         { name: 'a', kind: 'required' }, { name: 'b', kind: 'required' },
         { name: 'c', kind: 'rest' }
       ]);
@@ -185,7 +205,7 @@ describe('Function', () => {
       const node = /** @type {*} */ (
         FlanParser.parseExpression('fn (a, ?b, ? c, ...d) => [a, ?b, ?c, d]'));
 
-      expect(node.params).toEqual([
+      expect(shapeOf(node.params)).toEqual([
         { name: 'a', kind: 'required' }, { name: 'b', kind: 'opt' },
         { name: 'c', kind: 'opt' }, { name: 'd', kind: 'rest' }
       ]);

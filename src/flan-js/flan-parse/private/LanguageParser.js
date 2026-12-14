@@ -4,10 +4,10 @@ import {
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import {
-  Block, Call, Class, ClassChecks, ClassRefs, FlanAst, FreeVariables,
-  Function as FunctionNode, If, Import, Intrinsics, IsVoid, Literal, Loop,
-  Message, Program, StaticRef, Super, SuperConstruct, Throw, Try,
-  UniversalPrelude, VarDef, VarRef, VarSet, VoidWrangler
+  Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
+  FreeVariables, Function as FunctionNode, If, Import, Intrinsics, IsVoid,
+  Literal, Loop, Message, Param, Program, StaticRef, Super, SuperConstruct,
+  Throw, Try, UniversalPrelude, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -24,11 +24,6 @@ import { ReservedWords } from '#x/ReservedWords';
 /** @typedef {import('#p/WithoutItem').WithoutItem} WithoutItem */
 /** @typedef {import('#p/DocCommentTokenizer').DocComment} DocComment */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
-/**
- * @typedef {{ name: string, kind: 'required' }} FunctionParam A parameter
- * of a function this parser makes up (see {@link
- * LanguageParser#topLevelProgramOf}).
- */
 
 /**
  * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
@@ -563,11 +558,10 @@ export class LanguageParser extends LanguageValueParser {
         itemSpan);
     });
 
-    /** @type {Array<FunctionParam>} */
-    const params = [{ name: emit, kind: 'required' }];
+    const params = [Param.of(emit, 'required')];
 
     if (item !== null) {
-      params.push({ name: item, kind: 'required' });
+      params.push(Param.of(item, 'required'));
     }
 
     return FunctionNode.of(null, params, this.blockOf(body, null, span),
@@ -2802,11 +2796,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_expectPunctuation('(');
 
-    /**
-     * @type {Array<{ name: string,
-     *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
-     *   key?: string, doc?: string, unused?: boolean }>}
-     */
+    /** @type {Array<Param>} */
     const params         = [];
     const names          = new Set();
     const keys           = new Set();
@@ -2858,6 +2848,7 @@ export class LanguageParser extends LanguageValueParser {
 
         const nameToken = this._prot_next();
         const restName  = this.#bindingNameOf(nameToken);
+        const restSpan  = this.#spanOf(token.position);
 
         if (names.has(restName)) {
           throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(restName),
@@ -2865,7 +2856,8 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         names.add(restName);
-        params.push({ name: restName, kind: 'keywordRest', ...docOf });
+        params.push(Param.of(restName, 'keywordRest',
+          { ...docOf, span: restSpan }));
         hadKeywordRest = true;
 
         const after = this._prot_next();
@@ -2887,6 +2879,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if (keywordParam !== null) {
         const { key, name: binding, opt, namePosition } = keywordParam;
+        const paramSpan = this.#spanOf(token.position);
 
         if (keys.has(key)) {
           throw FlanSyntaxError.keywordParameterTwice(key,
@@ -2898,9 +2891,8 @@ export class LanguageParser extends LanguageValueParser {
 
         keys.add(key);
         names.add(binding);
-        params.push({
-          name: binding, kind: opt ? 'optKeyword' : 'keyword', key, ...docOf
-        });
+        params.push(Param.of(binding, opt ? 'optKeyword' : 'keyword',
+          { ...docOf, key, span: paramSpan }));
 
         const after = this._prot_next();
 
@@ -2923,13 +2915,15 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const isRest     = token.isPunctuation('...');
-      const isOpt = !isRest && token.isPunctuation('?');
+      const isOpt      = !isRest && token.isPunctuation('?');
+      const paramStart = token.position;
 
       if (isRest || isOpt) {
         token = this._prot_next();
       }
 
       const paramName = this.#bindingNameOf(token);
+      const paramSpan = this.#spanOf(paramStart);
 
       if (keys.size !== 0) {
         throw FlanSyntaxError.positionalParameterAfterKeyword(
@@ -2956,7 +2950,7 @@ export class LanguageParser extends LanguageValueParser {
           paramName, token.location);
       }
 
-      params.push({ name: paramName, kind, ...docOf });
+      params.push(Param.of(paramName, kind, { ...docOf, span: paramSpan }));
 
       if (after.isPunctuation(')')) {
         break;
@@ -3186,7 +3180,10 @@ export class LanguageParser extends LanguageValueParser {
         /** @type {number} */ position) => {
       const memberName = /** @type {string} */ (cls.name);
 
-      vars.push({ name: memberName, memberClass: true, ...unusedOf() });
+      vars.push({
+        name: memberName, memberClass: true, ...unusedOf(),
+        span: this.#spanOf(position)
+      });
       varFrom ??= position;
       varInit.push(VarSet.of(memberName, cls, this.#spanOf(position), false));
       varSpan = this.#spanOf(varFrom);
@@ -3199,7 +3196,10 @@ export class LanguageParser extends LanguageValueParser {
         /** @type {number} */ position) => {
       const memberName = /** @type {string} */ (cls.name);
 
-      staticVars.push({ name: memberName, memberClass: true, ...unusedOf() });
+      staticVars.push({
+        name: memberName, memberClass: true, ...unusedOf(),
+        span: this.#spanOf(position)
+      });
       staticFrom ??= position;
       staticInit.push(VarSet.of(memberName, cls, this.#spanOf(position),
         false));
@@ -3260,7 +3260,8 @@ export class LanguageParser extends LanguageValueParser {
         if ((word === VarDef.KEYWORD) || (word === VarDef.LET_KEYWORD)) {
           const v = {
             ...this.#parseInstanceVarRest(memberDoc, false, word),
-            ...unusedOf()
+            ...unusedOf(),
+            span: this.#spanOf(token.position)
           };
 
           if (v.expr === undefined) {
@@ -3284,7 +3285,8 @@ export class LanguageParser extends LanguageValueParser {
               || (nextWord === VarDef.LET_KEYWORD)) {
             const v = {
               ...this.#parseInstanceVarRest(memberDoc, true, nextWord),
-              ...unusedOf()
+              ...unusedOf(),
+              span: this.#spanOf(token.position)
             };
 
             if (v.expr === undefined) {
@@ -3389,10 +3391,11 @@ export class LanguageParser extends LanguageValueParser {
     const staticCtor   = FunctionNode.of(null, [],
       Block.of(staticInit, null, (staticInit.length === 0) ? null : staticSpan),
       (staticInit.length === 0) ? null : staticSpan, null, true);
-    const parsed       = Class.of(name, vars, instanceCtor, methods, funcs,
-      classSpan, isFinal, doc,
+    const classVarOf   = (/** @type {*} */ v) => ClassVar.of(v.name, v);
+    const parsed       = Class.of(name, vars.map(classVarOf), instanceCtor,
+      methods, funcs, classSpan, isFinal, doc,
       {
-        staticVars,
+        staticVars:        staticVars.map(classVarOf),
         staticConstructor: staticCtor,
         staticMethods:     staticMeth,
         staticFuncs:       staticFns,
@@ -3458,18 +3461,15 @@ export class LanguageParser extends LanguageValueParser {
       const body         = Block.of([pass], null, null);
 
       return FunctionNode.of(null,
-        [
-          { kind: 'rest', name: argsName },
-          { kind: 'keywordRest', name: keywordsName }
-        ],
+        [Param.of(argsName, 'rest'), Param.of(keywordsName, 'keywordRest')],
         inits([], body, varSpan ?? classSpan), classSpan, null, true);
     }
 
     // A member class's slot is no parameter's to assign.
     const ivars    = new Map(vars.filter((v) => !v.memberClass)
       .map((v) => [v.name, v]));
-    const location = () =>
-      this.locationOfSpan(/** @type {*} */ (construct.span));
+    const location = (/** @type {Param} */ p) =>
+      this.locationOfSpan(/** @type {*} */ (p.span ?? construct.span));
     /** @type {Array<VarSet>} */
     const sets     = [];
     const params   = construct.params.map((p) => {
@@ -3479,12 +3479,12 @@ export class LanguageParser extends LanguageValueParser {
         return p;
       }
 
-      const opt = (p.kind === 'opt') || (p.kind === 'optKeyword');
+      const opt = (p.paramKind === 'opt') || (p.paramKind === 'optKeyword');
 
       if (opt && !v.opt) {
         throw FlanSyntaxError.classRule(`Cannot bind instance variable `
           + `\`${p.name}\` to an optional parameter: declare it `
-          + `\`const ?${p.name}\`.`, location());
+          + `\`const ?${p.name}\`.`, location(p));
       }
 
       const renamed = LanguageParser.#freshName(
@@ -3492,11 +3492,8 @@ export class LanguageParser extends LanguageValueParser {
 
       sets.push(VarSet.of(p.name, VarRef.of(renamed, null), null, opt));
 
-      const isKeyword = (p.kind === 'keyword') || (p.kind === 'optKeyword');
-
-      return (isKeyword && (p.key === undefined))
-        ? { ...p, name: renamed, key: p.name }
-        : { ...p, name: renamed };
+      return Param.of(renamed, p.paramKind,
+        { key: p.key, doc: p.doc, unused: p.unused, span: p.span });
     });
 
     // Whether the constructor's own expression may produce `void` is checked
@@ -3783,8 +3780,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} doc The text of its doc comment, or `null`.
    * @param {boolean} isStaticVar Whether it is a static variable.
    * @param {string} word The word which declares it, `const` or `let`.
-   * @returns {Class['instanceVars'][number] & { expr?: FlanExpression }} The
-   *   variable, with its initializer, if it has one.
+   * @returns {{ name: string, opt?: boolean, mutable?: boolean,
+   *   doc?: string, expr?: FlanExpression }} The variable, as the fields of
+   *   its `ClassVar` (but its span), with its initializer, if it has one.
    */
   #parseInstanceVarRest(doc, isStaticVar, word) {
     this._prot_endAtLineBreaks();
@@ -4532,8 +4530,8 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const body = this._impl_parseBlockRest(this._prot_expectPunctuation('{'));
-    let   catchName   = null;
-    let   catchUnused = false;
+    /** @type {?Param} */
+    let   catchParam  = null;
     let   handler     = null;
     let   finallyExpr = null;
     const wordAhead   = (/** @type {string} */ word) => {
@@ -4551,14 +4549,16 @@ export class LanguageParser extends LanguageValueParser {
 
       if (this._prot_consumePunctuation('(') !== null) {
         let nameToken = this._prot_next();
+        let unused    = false;
 
         // A catch name marked unused, `catch (unused <name>)`.
         if (LanguageParser.#isUnusedWord(nameToken)) {
-          catchUnused = true;
-          nameToken   = this._prot_next();
+          unused    = true;
+          nameToken = this._prot_next();
         }
 
-        catchName = this.#bindingNameOf(nameToken);
+        catchParam = Param.of(this.#bindingNameOf(nameToken), 'required',
+          { unused, span: this.#spanOf(nameToken.position) });
         this._prot_expectPunctuation(')');
 
         if (inList) {
@@ -4569,14 +4569,14 @@ export class LanguageParser extends LanguageValueParser {
 
       const open = this._prot_expectPunctuation('{');
 
-      if (catchName === null) {
+      if (catchParam === null) {
         handler = this._impl_parseBlockRest(open);
       } else {
         // The catch name is in scope in the handler (and is no variable an
         // assignment may change).
         this.#outerScopes.push(this.#declared);
         this.#declared = new Map(
-          [[catchName, LanguageParser.#PARAMETER_DECLARATION]]);
+          [[catchParam.name, LanguageParser.#PARAMETER_DECLARATION]]);
 
         try {
           handler = this._impl_parseBlockRest(open);
@@ -4597,8 +4597,8 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.tryWithoutCatch(keyword.location);
     }
 
-    const node = Try.of(body, catchName, handler, finallyExpr,
-      this.#spanOf(keyword.position), catchUnused);
+    const node = Try.of(body, catchParam, handler, finallyExpr,
+      this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, keyword);
 
