@@ -12,6 +12,18 @@ import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
 
 /**
+ * Opens a file to write, as an I/O environment's `openOutput()` does, for
+ * the tests which write no files: there is a file system, as a host has,
+ * but no file can be opened to write.
+ *
+ * @returns {never} Never returns.
+ * @throws {Error} Always.
+ */
+function openNoOutput() {
+  throw new Error('Cannot open file: EACCES.');
+}
+
+/**
  * Makes an input over bytes, as `Fvi.run()` opens one.
  *
  * @param {Uint8Array} bytes The bytes.
@@ -69,6 +81,7 @@ function run(args, files = {}, env = {},
     env,
     queryBackground: terminal.queryBackground ?? (() => null),
     write:           (fd, text) => out[fd].push(text),
+    openOutput:      openNoOutput,
     openSource:      (path) => {
       if (!Object.hasOwn(files, path)) {
         throw new Error('Cannot open file: ENOENT.');
@@ -394,6 +407,7 @@ describe('writing output', () => {
       env:             {},
       queryBackground: () => null,
       write:           (fd, text) => events.push(`${fd}: ${text}`),
+      openOutput:      openNoOutput,
       openSource:      () => ({
         read: (buffer) => {
           const bytes = new TextEncoder().encode(chunks?.[at++] ?? '');
@@ -489,6 +503,7 @@ describe('--read-format=string', () => {
       env: {},
       queryBackground: () => null,
       write:           (fd, chunk) => out[fd].push(chunk),
+      openOutput:      openNoOutput,
       openSource:      () => ({
         read: (buffer) => {
           if (at >= bytes.length) {
@@ -699,6 +714,7 @@ describe('--tty', () => {
           return null;
         },
         write:           (fd_unused, text) => out.push(text),
+        openOutput:      openNoOutput,
         openSource:      () => {
           throw new Error('Cannot open file: ENOENT.');
         }
@@ -1749,6 +1765,7 @@ describe('--incremental-writes', () => {
       env:             {},
       queryBackground: () => null,
       write:           (fd, text) => events.push(`${fd}: ${text}`),
+      openOutput:      openNoOutput,
       openSource:      (path) => {
         if (!Object.hasOwn(files, path)) {
           throw new Error('Cannot open file: ENOENT.');

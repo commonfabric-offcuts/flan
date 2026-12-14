@@ -32,9 +32,6 @@ which it passes on, and, for itself alone:
   each source before it is read, so that the host can name the source in
   reporting an error which ends this vat itself (one past a limit of the
   implementation, in reading).
-* `inputFiles`, the file system the input files are opened with: the
-  user's program's `fileSystem`, or a read-only one where the host grants
-  that none.
 * `vats`, which the user's program's vat is made with, and which the user's
   program is not granted.
 ---
@@ -50,7 +47,7 @@ The keys of this program's grant which are its own, not passed on to the
 user's program.
 ---
 const OWN_KEYS = [
-  @options, @openResultFile, @noteCurrentSourceFile, @inputFiles, @vats
+  @options, @openResultFile, @noteCurrentSourceFile, @vats
 ]
 
 ---
@@ -222,7 +219,7 @@ fn main(
 
       const stream = ((src[@path] == "-")
         ? grant[@stdin]
-        : grant[@inputFiles].openRead(src[@path]))
+        : grant[@fileSystem].openRead(src[@path]))
 
       if (readFormat[@toEnd]) {
         const value = ((readFormat[@format] == @flanCode)

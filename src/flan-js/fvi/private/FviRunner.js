@@ -1,6 +1,6 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
-  FabricArray, FabricDataFormats, FabricError, FabricFileSystem,
+  FabricArray, FabricDataFormats, FabricError,
   FabricFunction, FabricOutputStream, FabricRecord, FabricString, FlanError,
   FlanRuntimeError, PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
@@ -225,10 +225,9 @@ export class FviRunner {
     // grant, which it passes on: `openResultFile`, which opens the results'
     // output (once, when the user's program has been checked) and gives
     // what the user's program's vat is initialized with besides;
-    // `noteCurrentSourceFile`, which is given each source's name before it is
-    // read, and remembers it; and
-    // `inputFiles`, the file system it opens the input files with (the
-    // run's, or a read-only one where the host grants none).
+    // and `noteCurrentSourceFile`, which is given each source's name before
+    // it is read, and remembers it. It opens the input files with the
+    // grant's `fileSystem`.
     const openResultFile = new FabricFunction(
       iotas.makeSystemIota('openResultFile'), 0,
       () => FviRunner.#openResultFile(runResults, grant, iotas));
@@ -238,14 +237,6 @@ export class FviRunner {
         current.name = /** @type {FabricString} */ (name).value;
         return null;
       });
-    const inputFiles = grant.getElseNull('fileSystem')
-      ?? new FabricFileSystem(iotas.makeSystemIota('inputFiles'), iotas,
-        Object.freeze({
-          openSource: flushing.openSource,
-          openOutput: () => {
-            throw FlanRuntimeError.cannotOpenFile();
-          }
-        }));
 
     const system = SystemFlan.makeProgram(FviRunner.#MAIN_PROGRAM, iotas);
     const face   = /** @type {FabricForwarder} */ (system.init([
@@ -253,8 +244,7 @@ export class FviRunner {
         ...grant.entries(),
         ['options', FviRunner.#optionsOf(options)],
         ['openResultFile', openResultFile],
-        ['noteCurrentSourceFile', noteCurrentSourceFile],
-        ['inputFiles', inputFiles]
+        ['noteCurrentSourceFile', noteCurrentSourceFile]
       ])
     ], null));
 

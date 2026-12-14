@@ -554,8 +554,9 @@ In JS:
     has been checked (reporting an output it cannot open as a usage error
     itself) and gives `{ results, format, print }`;
   - `noteCurrentSourceFile(name)`, which `fviMain` calls with each source's
-    name before reading it, and which remembers it;
-  - `inputFiles`, the file system it opens the input with.
+    name before reading it, and which remembers it.
+
+  `fviMain` opens the input files with the grant's `fileSystem`.
 
   `fviMain` parses the user's program (`flanCode.parse`), makes its vat
   with `vats.make(program, grantNames:)` (so a name the grant lacks is an
