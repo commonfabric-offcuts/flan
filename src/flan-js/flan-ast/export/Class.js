@@ -1,10 +1,11 @@
-import { FabricBoolean, FabricObject, FabricPickle, FabricRecord }
+import { FabricBoolean, FabricObject, FabricPickle }
   from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { OwnlessFunctions } from '#p/OwnlessFunctions';
 import { Block } from '#x/Block';
+import { ClassVar } from '#x/ClassVar';
 import { Function as FunctionNode } from '#x/Function';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -17,20 +18,7 @@ import { Function as FunctionNode } from '#x/Function';
  */
 
 /**
- * @typedef {{ name: string, opt?: boolean, mutable?: boolean,
- *   memberClass?: boolean, unused?: boolean, doc?: string }} MemberVar
- * One instance variable or static variable of a class: its name; whether it may
- * hold `void` (`const ?x`, `let ?x`); whether it is mutable (a `let`, which the
- * class's own code may assign after construction); whether it is a member
- * class's slot (see {@link Class}); whether it is marked unused (its name
- * bound and, on purpose, never used: see `UnusedBindings`); and its doc
- * comment's text, if it has one and the parser kept it. Its initializer, if it
- * has one, is an assignment in the class's constructor (`instanceConstructor`)
- * or static constructor (`staticConstructor`).
- */
-
-/**
- * @typedef {{ staticVars?: ReadonlyArray<MemberVar>,
+ * @typedef {{ staticVars?: ReadonlyArray<ClassVar>,
  *   staticConstructor?: ?FlanFunction,
  *   staticMethods?: ReadonlyArray<FlanFunction>,
  *   staticFuncs?: ReadonlyArray<FlanFunction>,
@@ -120,11 +108,11 @@ import { Function as FunctionNode } from '#x/Function';
  * on Flan AST types), whose `finalMethods` and `staticFinalMethods` are arrays
  * of `symbol`s, there only if not empty; whose `name`, a `symbol`, is
  * absent for an anonymous class; whose `final`, the `boolean` `true`, is there
- * only for a class declared `final`; whose `superclass` is an expression; whose
- * `instanceVars` are records `{ name, opt?, mutable?, memberClass?, unused?,
- * doc? }` and `staticVars` records of the same; whose `unused`, the
- * `boolean` `true`, is there only for a class statement marked unused; and
- * whose lists are there only if not empty. Make one with {@link Class.of}.
+ * only for a class declared `final`; whose `superclass` is an expression;
+ * whose `instanceVars` and `staticVars` are arrays of `ClassVar`s; whose
+ * `unused`, the `boolean` `true`, is there only for a class statement marked
+ * unused; and whose lists are there only if not empty. Make one with
+ * {@link Class.of}.
  */
 export class Class extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -133,7 +121,7 @@ export class Class extends FabricPickle {
   /** @type {?string} The name, or `null` for an anonymous class. */
   #name;
 
-  /** @type {ReadonlyArray<MemberVar>} The instance variables. */
+  /** @type {ReadonlyArray<ClassVar>} The instance variables. */
   #instanceVars;
 
   /** @type {FlanFunction} The constructor. */
@@ -167,7 +155,7 @@ export class Class extends FabricPickle {
    */
   #superclass;
 
-  /** @type {ReadonlyArray<MemberVar>} The static variables. */
+  /** @type {ReadonlyArray<ClassVar>} The static variables. */
   #staticVars;
 
   /** @type {FlanFunction} The static constructor. */
@@ -186,7 +174,7 @@ export class Class extends FabricPickle {
    * directly.
    *
    * @param {?string} name The name, or `null` for an anonymous class.
-   * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
+   * @param {ReadonlyArray<ClassVar>} instanceVars The instance variables.
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
@@ -286,7 +274,7 @@ export class Class extends FabricPickle {
         /** @type {*} */ (superclass))]);
 
     if (theVars.length !== 0) {
-      fields.push(['instanceVars', Class.#varsValueOf(theVars)]);
+      fields.push(['instanceVars', AstPayload.array(theVars)]);
     }
 
     fields.push(['instanceConstructor', instanceConstructor]);
@@ -305,7 +293,7 @@ export class Class extends FabricPickle {
     }
 
     if (theStaticVars.length !== 0) {
-      fields.push(['staticVars', Class.#varsValueOf(theStaticVars)]);
+      fields.push(['staticVars', AstPayload.array(theStaticVars)]);
     }
 
     fields.push(['staticConstructor', staticConstructor]);
@@ -403,7 +391,7 @@ export class Class extends FabricPickle {
     return this.#instanceMethods;
   }
 
-  /** @returns {ReadonlyArray<MemberVar>} The instance variables. */
+  /** @returns {ReadonlyArray<ClassVar>} The instance variables. */
   get instanceVars() {
     return this.#instanceVars;
   }
@@ -469,7 +457,7 @@ export class Class extends FabricPickle {
     return this.#staticMethods;
   }
 
-  /** @returns {ReadonlyArray<MemberVar>} The static variables. */
+  /** @returns {ReadonlyArray<ClassVar>} The static variables. */
   get staticVars() {
     return this.#staticVars;
   }
@@ -553,7 +541,7 @@ export class Class extends FabricPickle {
    * Makes a class statement.
    *
    * @param {?string} name The name, or `null` for an anonymous class.
-   * @param {ReadonlyArray<MemberVar>} instanceVars The instance variables.
+   * @param {ReadonlyArray<ClassVar>} instanceVars The instance variables.
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
    *   named.
@@ -587,12 +575,10 @@ export class Class extends FabricPickle {
    *
    * @param {*} vars The variables.
    * @param {string} argName The name of the argument, for an error.
-   * @returns {ReadonlyArray<MemberVar>} The same, checked and frozen.
+   * @returns {ReadonlyArray<ClassVar>} The same, checked and frozen.
    */
   static #checkVars(vars, argName) {
-    const what = 'array of `{ name: string, opt?: boolean, mutable?: '
-      + 'boolean, memberClass?: boolean, unused?: boolean, doc?: string }`, '
-      + 'no name twice, a member class neither `opt` nor `mutable`';
+    const what = 'array of `ClassVar`, no name twice';
 
     if (!Array.isArray(vars)) {
       throw FlanArgError.mustBe(argName, what);
@@ -600,87 +586,15 @@ export class Class extends FabricPickle {
 
     const names = new Set();
 
-    return Object.freeze(vars.map((v) => {
-      const { name, opt, mutable, memberClass, unused, expr, doc } = v ?? {};
-
-      if ((typeof name !== 'string') || names.has(name)
-          || ((opt !== undefined) && (typeof opt !== 'boolean'))
-          || ((mutable !== undefined) && (typeof mutable !== 'boolean'))
-          || ((memberClass !== undefined)
-            && ((typeof memberClass !== 'boolean')
-              || (memberClass && (opt || mutable))))
-          || ((unused !== undefined) && (typeof unused !== 'boolean'))
-          || (expr !== undefined)
-          || ((doc !== undefined) && (typeof doc !== 'string'))) {
+    for (const v of vars) {
+      if (!(v instanceof ClassVar) || names.has(v.name)) {
         throw FlanArgError.mustBe(argName, what);
       }
 
-      names.add(name);
+      names.add(v.name);
+    }
 
-      /** @type {MemberVar} */
-      const checked = { name };
-
-      if (opt) {
-        checked.opt = true;
-      }
-
-      if (mutable) {
-        checked.mutable = true;
-      }
-
-      if (memberClass) {
-        checked.memberClass = true;
-      }
-
-      if (unused) {
-        checked.unused = true;
-      }
-
-      if (doc !== undefined) {
-        checked.doc = doc;
-      }
-
-      return Object.freeze(checked);
-    }));
-  }
-
-  /**
-   * Makes the value of a class's `instanceVars` or `staticVars` field: an
-   * `array` of records `{ name, opt?, mutable?, memberClass?, unused?, doc?
-   * }`.
-   *
-   * @param {ReadonlyArray<MemberVar>} vars The variables.
-   * @returns {import('@this/data-model').FabricArray} The value.
-   */
-  static #varsValueOf(vars) {
-    return AstPayload.array(vars.map((v) => {
-      /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
-      const varFields = [];
-
-      if (v.doc !== undefined) {
-        varFields.push(['doc', AstPayload.string(v.doc)]);
-      }
-
-      if (v.mutable) {
-        varFields.push(['mutable', FabricBoolean.TRUE]);
-      }
-
-      if (v.memberClass) {
-        varFields.push(['memberClass', FabricBoolean.TRUE]);
-      }
-
-      varFields.push(['name', AstPayload.symbol(v.name)]);
-
-      if (v.opt) {
-        varFields.push(['opt', FabricBoolean.TRUE]);
-      }
-
-      if (v.unused) {
-        varFields.push(['unused', FabricBoolean.TRUE]);
-      }
-
-      return new FabricRecord(varFields);
-    }));
+    return Object.freeze([...vars]);
   }
 
   /**

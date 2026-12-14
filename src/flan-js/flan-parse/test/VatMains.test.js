@@ -18,16 +18,17 @@ describe('VatMains.programOf()', () => {
     const bound   = boundOf(init);
 
     expect(init).toBeInstanceOf(FunctionNode);
-    expect(init.params.map((p) => [p.kind, p.name]))
+    expect(init.params.map((p) => [p.paramKind, p.name]))
       .toStrictEqual([['opt', 'vat grant']]);
     expect(init.expr).toBeInstanceOf(Call);
     expect(init.expr.staticMessage).toBeNull();
     expect(init.expr.name).toBe('op ()');
     expect(bound).toBeInstanceOf(FunctionNode);
-    expect(bound.params.map((p) => [p.kind, p.name, p.key])).toStrictEqual([
-      ['keyword', 'a', 'a'], ['keyword', 'b', 'b'],
-      ['keywordRest', 'vat rest', undefined]
-    ]);
+    expect(bound.params.map((p) => [p.paramKind, p.name, p.key]))
+      .toStrictEqual([
+        ['keyword', 'a', 'a'], ['keyword', 'b', 'b'],
+        ['keywordRest', 'vat rest', null]
+      ]);
     expect(bound.expr).toBe(program.body);
   });
 
@@ -36,7 +37,7 @@ describe('VatMains.programOf()', () => {
       FlanParser.parseProgram('const x = 1\nfn main(y) => x + y')).body);
 
     expect(init).toBeInstanceOf(FunctionNode);
-    expect(init.params.map((p) => [p.kind, p.name])).toStrictEqual(
+    expect(init.params.map((p) => [p.paramKind, p.name])).toStrictEqual(
       [['rest', 'vat args'], ['keywordRest', 'vat keywords']]);
     expect(init.expr).toBeInstanceOf(Block);
     expect(init.expr.result).toBeInstanceOf(Call);
@@ -84,12 +85,12 @@ describe('VatMains.programOf()', () => {
       const { init, writing, bound } = partsOf('it; it + x', 'it');
 
       expect(init).toBeInstanceOf(FunctionNode);
-      expect(init.params.map((p) => [p.kind, p.name]))
+      expect(init.params.map((p) => [p.paramKind, p.name]))
         .toStrictEqual([['opt', 'vat grant']]);
-      expect(writing.params.map((p) => [p.kind, p.key ?? null]))
+      expect(writing.params.map((p) => [p.paramKind, p.key ?? null]))
         .toStrictEqual([['keyword', 'results'], ['keyword', 'format'],
           ['optKeyword', 'print'], ['keywordRest', null]]);
-      expect(bound.params.map((p) => [p.kind, p.name])).toStrictEqual(
+      expect(bound.params.map((p) => [p.paramKind, p.name])).toStrictEqual(
         [['keyword', 'x'], ['keywordRest', 'vat rest 2']]);
     });
 

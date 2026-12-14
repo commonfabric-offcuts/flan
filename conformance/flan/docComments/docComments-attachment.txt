@@ -118,12 +118,16 @@ $ flan --debug-ast=docs small.flan
         },
         name: @id,
         params: [
-          {
+          #core.flan.ast.Param@1 {
             doc: """
               The value.
               """,
             kind: @required,
-            name: @x
+            name: @x,
+            span: {
+              length: 1,
+              start: 94
+            }
           }
         ],
         span: {
@@ -184,9 +188,13 @@ $ flan --debug-ast small.flan
         },
         name: @id,
         params: [
-          {
+          #core.flan.ast.Param@1 {
             kind: @required,
-            name: @x
+            name: @x,
+            span: {
+              length: 1,
+              start: 94
+            }
           }
         ],
         span: {

@@ -2,7 +2,8 @@
 # Doc comments on a class statement, and in its body on its instance
 # variables, methods, helper functions, and the parameters of each: kept
 # in the AST (`flan --debug-ast=docs`), as a `Class`'s `doc`, an instance
-# variable's record's `doc`, and a member `Function`'s.
+# variable's `ClassVar`'s `doc`, a parameter's `Param`'s, and a member
+# `Function`'s.
 #
 
 documented.flan:
@@ -48,15 +49,15 @@ docs.flan:
 const c = it.payload[@body].payload[@funcs][0].payload
 [
   c[@doc],
-  c[@instanceVars][0][@doc],
-  c[@instanceConstructor].payload[@params][0][@doc]
+  c[@instanceVars][0].payload[@doc],
+  c[@instanceConstructor].payload[@params][0].payload[@doc]
 ]
 [c[@instanceMethods][0].payload[@doc], c[@instanceFuncs][0].payload[@doc]]
 --
 
 noDocs.flan:
 const c = it.payload[@body].payload[@funcs][0].payload
-[c[@doc]?, c[@instanceVars][0][@doc]?]
+[c[@doc]?, c[@instanceVars][0].payload[@doc]?]
 --
 
 $ flan --debug-ast=docs documented.flan | fvi --write-format=compact --load-from=docs.flan

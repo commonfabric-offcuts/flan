@@ -4,14 +4,10 @@ Flan AST types: `Class`
 ```json5
 #core.flan.ast.Class@1 {
   name? :: Symbol, doc? :: String, final? :: true, superclass :: Any,
-  instanceVars? :: [...{
-    name :: Symbol, opt? :: true, mutable? :: true, memberClass? :: true,
-    unused? :: true, doc? :: String }],
+  instanceVars? :: [...ClassVar],
   instanceConstructor :: Any, instanceMethods? :: [...Any],
   finalMethods? :: [...Symbol], instanceFuncs? :: [...Any],
-  staticVars? :: [...{
-    name :: Symbol, opt? :: true, mutable? :: true, memberClass? :: true,
-    unused? :: true, doc? :: String }],
+  staticVars? :: [...ClassVar],
   staticConstructor :: Any, staticMethods? :: [...Any],
   staticFinalMethods? :: [...Symbol], staticFuncs? :: [...Any],
   unused? :: true
@@ -91,14 +87,10 @@ it, and for a class, the superclass's static method bound to the class.
 * `final`: `true`, for a class declared `final`; not present otherwise.
 * `superclass`: an expression, the superclass: for a class with no
   `extends`, a `VarRef` of `Object`.
-* `instanceVars`: the instance variables, in order, each with its `name`;
-  `opt`, for one which may hold `void` (`const ?x`, `let ?x`); `mutable`, for
-  one declared `let`, which the class's methods and helper functions may
-  assign; `memberClass`, for a [member class](../classes.md#member-classes)'s
-  slot (neither `opt` nor `mutable`), which `instanceConstructor` assigns the
-  member class, a `Class`; `unused`, for one marked
-  [unused](../declarations.md#unused-bindings); and its `doc`, if any. Not
-  present if there are none. (A `let ?x` without an initializer has the
+* `instanceVars`: the instance variables, in order, each a
+  [`ClassVar`](./class-var.md), among them (marked `memberClass`) the member
+  classes' slots, which `instanceConstructor` assigns. Not present if there
+  are none. (A `let ?x` without an initializer has the
   initializer `void`, an empty `Block`, as a local `let ?x` does.)
 * `instanceConstructor`: a `Function` with no `name`, the constructor, which
   assigns each of `instanceVars` (an instance variable's initializer is a

@@ -1,0 +1,32 @@
+Flan AST types: `ClassVar`
+==========================
+
+```json5
+#core.flan.ast.ClassVar@1 {
+  name :: Symbol, opt? :: true, mutable? :: true, memberClass? :: true,
+  unused? :: true, doc? :: String
+}
+```
+
+`core.flan.ast.ClassVar@1`: an instance variable or a static variable of a
+[`Class`](./class.md) (among its `instanceVars` or its `staticVars`), a
+member class's slot included. It is no expression: it stands only in those
+two fields. Its initializer, if it has one, is no part of it: it is a
+`VarSet` of it in the class's `instanceConstructor` or `staticConstructor`
+(see `Class`).
+
+* `name`: the variable's name.
+* `opt`: `true` for one which may hold `void` (`const ?x`, `let ?x`).
+* `mutable`: `true` for one declared `let`, which the class's methods and
+  helper functions may assign.
+* `memberClass`: `true` for a [member class](../classes.md#member-classes)'s
+  slot, which is neither `opt` nor `mutable`, and which its side's
+  constructor assigns the member class, a `Class`.
+* `unused`: `true` for one marked
+  [unused](../declarations.md#unused-bindings), whose name nothing reads.
+* `doc`: the text of its [doc comment](../doc-comments.md#doc-comments).
+
+Its [span](./spans.md) covers its declaration, `static let ?n = 0` or `const
+x`, the same text its initializer's `VarSet` covers, if it has one; a member
+class's slot's covers the member class statement. Neither covers the word
+`unused` or a doc comment before it.

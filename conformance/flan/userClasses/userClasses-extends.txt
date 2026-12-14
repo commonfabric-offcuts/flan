@@ -636,11 +636,11 @@ $ flan --debug-ast small.flan
             ]
           },
           params: [
-            {
+            #core.flan.ast.Param@1 {
               kind: @rest,
               name: @"new args"
             },
-            {
+            #core.flan.ast.Param@1 {
               kind: @keywordRest,
               name: @"new keywords"
             }
@@ -691,9 +691,13 @@ $ flan --debug-ast small.flan
             ]
           },
           params: [
-            {
+            #core.flan.ast.Param@1 {
               kind: @required,
               name: @x,
+              span: {
+                length: 1,
+                start: 59
+              },
               unused: true
             }
           ],
@@ -793,9 +797,9 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         name: @A,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        instanceVars: [ { name: @x } ],
+        instanceVars: [ #core.flan.ast.ClassVar@1 { name: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
-          params: [ { kind: @required, name: @"param x" } ],
+          params: [ #core.flan.ast.Param@1 { kind: @required, name: @"param x" } ],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.VarSet@1 {
@@ -826,8 +830,8 @@ fval1: #core.flan.ast.Program@1 {
         superclass: #core.flan.ast.VarRef@1 { name: @A },
         instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [
-            { kind: @rest, name: @args },
-            { kind: @keywordRest, name: @keywords }
+            #core.flan.ast.Param@1 { kind: @rest, name: @args },
+            #core.flan.ast.Param@1 { kind: @keywordRest, name: @keywords }
           ],
           expr: #core.flan.ast.Block@1 {
             statements: [
@@ -874,7 +878,7 @@ fval1: #core.flan.ast.Program@1 {
         name: @B,
         superclass: #core.flan.ast.VarRef@1 { name: @A },
         instanceConstructor: #core.flan.ast.Function@1 {
-          params: [ { kind: @required, name: @x } ],
+          params: [ #core.flan.ast.Param@1 { kind: @required, name: @x } ],
           expr: #core.flan.ast.Block@1 { statements: [] }
         },
         staticConstructor: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Block@1 { statements: [] } }

@@ -90,7 +90,7 @@ $ fvi --no-read --load-from=ctor.flan --write-format=compact
 $ flan --eval 'class A { let x; public m() => x }'
 --
 stderr:
-program:1:1: Instance variable `x` has no initializer, and no constructor assigns it.
+program:1:11: Instance variable `x` has no initializer, and no constructor assigns it.
 --
 exit 1
 
@@ -218,7 +218,7 @@ fval1: #core.flan.ast.Program@1 {
         name: @P,
         superclass: #core.flan.ast.VarRef@1 { name: @Object },
         staticConstructor: #core.flan.ast.Function@1 { resultOpt: true, params: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-        instanceVars: [ { name: @x, mutable: true } ],
+        instanceVars: [ #core.flan.ast.ClassVar@1 { name: @x, mutable: true } ],
         instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           params: [],
           expr: #core.flan.ast.Block@1 {

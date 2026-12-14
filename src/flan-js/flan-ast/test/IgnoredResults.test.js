@@ -7,6 +7,7 @@ import { If } from '#x/If';
 import { IgnoredResults } from '#x/IgnoredResults';
 import { Import } from '#x/Import';
 import { Loop } from '#x/Loop';
+import { Param } from '#x/Param';
 import { Program } from '#x/Program';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
@@ -265,7 +266,7 @@ describe('firstOf()', () => {
     test('but not past a nearer parameter of the name', () => {
       const node = block([
         block([fn(block([brk('break k', [ref('v')])]),
-          [{ name: 'break k', kind: 'required' }])], null, 'break k')
+          [Param.of('break k', 'required')])], null, 'break k')
       ]);
 
       expect(find(node)).toBeNull();

@@ -5,10 +5,30 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Call, FlanAst, FreeVariables, Function, Literal, VarRef
+  Call, FlanAst, FreeVariables, Function, Literal, Param, VarRef
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
+
+/**
+ * Makes `Param`s of plain records of their fields.
+ *
+ * @param {*} records The records, each `{ name, kind, key? }`.
+ * @returns {Array<Param>} The parameters.
+ */
+const paramsOf = (records) => records.map(
+  (/** @type {*} */ r) => Param.of(r.name, r.kind,
+    (r.key === undefined) ? {} : { key: r.key }));
+
+/**
+ * Gets plain records of the fields of `Param`s, for comparing.
+ *
+ * @param {ReadonlyArray<Param>} params The parameters.
+ * @returns {Array<*>} The records, each `{ name, kind, key? }`.
+ */
+const shapeOf = (params) => params.map((p) => ({
+  name: p.name, kind: p.paramKind, ...((p.key === null) ? {} : { key: p.key })
+}));
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
@@ -189,13 +209,14 @@ describe('keyword parameters and arguments', () => {
   });
 
   test('a `Function` node holds keyword parameters with their keys', () => {
-    const fn = Function.of(null, [
+    const fn = Function.of(null, paramsOf([
       { name: 'a', kind: 'required' },
       { name: 'v', kind: 'keyword', key: 'k' },
       { name: 'w', kind: 'optKeyword', key: 'j' }
-    ], VarRef.of('a'));
+    ]), VarRef.of('a'));
 
-    expect(fn.params[1]).toStrictEqual({ name: 'v', kind: 'keyword', key: 'k' });
+    expect(shapeOf(fn.params)[1])
+      .toStrictEqual({ name: 'v', kind: 'keyword', key: 'k' });
   });
 
   test.each([
@@ -206,7 +227,7 @@ describe('keyword parameters and arguments', () => {
       { name: 'w', kind: 'keyword', key: 'k' }]],
     [[{ name: 'r', kind: 'rest' }, { name: 's', kind: 'rest' }]]
   ])('a `Function` node rejects parameters %j', (params) => {
-    expect(() => Function.of(null, /** @type {*} */ (params), VarRef.of('a')))
+    expect(() => Function.of(null, paramsOf(params), VarRef.of('a')))
       .toThrow(FlanArgError);
   });
 });
@@ -298,13 +319,14 @@ describe('keyword rest parameters and keyword spreads', () => {
   });
 
   test('a `Function` node holds a keyword rest parameter', () => {
-    const fn = Function.of(null, [
+    const fn = Function.of(null, paramsOf([
       { name: 'a', kind: 'rest' },
       { name: 'v', kind: 'keyword', key: 'k' },
       { name: 'r', kind: 'keywordRest' }
-    ], VarRef.of('a'));
+    ]), VarRef.of('a'));
 
-    expect(fn.params[2]).toStrictEqual({ name: 'r', kind: 'keywordRest' });
+    expect(shapeOf(fn.params)[2])
+      .toStrictEqual({ name: 'r', kind: 'keywordRest' });
   });
 
   test.each([
@@ -313,7 +335,7 @@ describe('keyword rest parameters and keyword spreads', () => {
     [[{ name: 'r', kind: 'keywordRest', key: 'k' }]],
     [[{ name: 'r', kind: 'keywordRest' }, { name: 'a', kind: 'required' }]]
   ])('a `Function` node rejects parameters %j', (params) => {
-    expect(() => Function.of(null, /** @type {*} */ (params), VarRef.of('a')))
+    expect(() => Function.of(null, paramsOf(params), VarRef.of('a')))
       .toThrow(FlanArgError);
   });
 

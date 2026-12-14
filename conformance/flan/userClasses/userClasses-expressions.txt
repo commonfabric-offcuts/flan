@@ -253,11 +253,11 @@ $ flan --debug-ast --eval 'unused const C = class {}'
               ]
             },
             params: [
-              {
+              #core.flan.ast.Param@1 {
                 kind: @rest,
                 name: @"new args"
               },
-              {
+              #core.flan.ast.Param@1 {
                 kind: @keywordRest,
                 name: @"new keywords"
               }

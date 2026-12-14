@@ -11,7 +11,7 @@ import { ClassRefs } from '#x/ClassRefs';
 
 /** @typedef {import('#x/Function').Function} FlanFunction */
 
-/** @typedef {import('#x/Class').MemberVar} MemberVar */
+/** @typedef {import('#x/ClassVar').ClassVar} ClassVar */
 
 /**
  * @typedef {{ message: string, span: ?FlanSpan,
@@ -302,7 +302,7 @@ export class ClassChecks {
       } else if (ivars.has(name)) {
         return problem(`Cannot name method \`${shown}\` like `
           + `${ClassChecks.#varWordOf(
-            /** @type {MemberVar} */ (ivars.get(name)), true)}.`, m.span, at);
+            /** @type {ClassVar} */ (ivars.get(name)), true)}.`, m.span, at);
       } else if (ClassRefs.objectMethodNames().has(name)) {
         return problem(`Cannot define method \`${shown}\`: every object has `
           + 'a method of that name.', m.span, at);
@@ -322,7 +322,7 @@ export class ClassChecks {
 
       if (ivars.has(name)) {
         const what = ClassChecks.#varWordOf(
-          /** @type {MemberVar} */ (ivars.get(name)), true);
+          /** @type {ClassVar} */ (ivars.get(name)), true);
 
         return problem(`Cannot name ${ClassChecks.#memberWordOf(f)} `
           + `\`${name}\` like ${what}.`, f.span,
@@ -454,7 +454,7 @@ export class ClassChecks {
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {ReadonlyMap<string, import('#x/Class').MemberVar>} ivars The
+   * @param {ReadonlyMap<string, ClassVar>} ivars The
    *   instance variables, by name.
    * @param {ReadonlyMap<string, string>} helpers The helper functions' and
    *   member classes' names, each with what it is (`helper function` or
@@ -630,7 +630,7 @@ export class ClassChecks {
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {ReadonlyMap<string, import('#x/Class').MemberVar>} ivars The
+   * @param {ReadonlyMap<string, ClassVar>} ivars The
    *   instance variables, by name.
    * @param {ReadonlyMap<string, string>} helpers The helper functions' and
    *   member classes' names, each with what it is (`helper function` or
@@ -647,8 +647,7 @@ export class ClassChecks {
         ? `Member class \`${name}\` is not made by the constructor.`
         : `Instance variable \`${name}\` has no initializer, and no `
           + 'constructor assigns it.',
-      span: node.span,
-      path
+      ...ClassChecks.#varPlaceOf(node, path, 'instanceVars', name)
     });
 
     const ctorPath = AstWalk.step(path, 'instanceConstructor');
@@ -663,8 +662,8 @@ export class ClassChecks {
         return {
           message: `Cannot declare \`${p.name}\` in the constructor: it is `
             + `${ClassChecks.#varWordOf(
-              /** @type {MemberVar} */ (ivars.get(p.name)), true)}'s name.`,
-          span: ctor.span ?? node.span,
+              /** @type {ClassVar} */ (ivars.get(p.name)), true)}'s name.`,
+          span: p.span ?? ctor.span ?? node.span,
           path: AstWalk.step(ctorPath, 'params', i)
         };
       }
@@ -735,8 +734,7 @@ export class ClassChecks {
           + 'constructor.'
         : `Static variable \`${name}\` has no initializer, and no static `
           + 'block assigns it.',
-      span: node.span,
-      path
+      ...ClassChecks.#varPlaceOf(node, path, 'staticVars', name)
     });
 
     const ctorPath = AstWalk.step(path, 'staticConstructor');
@@ -1393,7 +1391,7 @@ export class ClassChecks {
 
     const { min, max } = /** @type {{ min: number, max: number }} */ (arity);
     const positional   = params.every((p) =>
-      (p.kind === 'required') || (p.kind === 'opt'));
+      (p.paramKind === 'required') || (p.paramKind === 'opt'));
 
     if (positional && (params.length >= min) && (params.length <= max)) {
       return null;
@@ -1412,10 +1410,32 @@ export class ClassChecks {
   }
 
   /**
+   * Gets where a problem with one of a class's variables is located: at the
+   * variable, if it has a span, and otherwise at the class.
+   *
+   * @param {Class} node The class.
+   * @param {?ReadonlyArray<string|number>} path The class's path, or `null`
+   *   while only finding.
+   * @param {'instanceVars'|'staticVars'} field The field the variable is in.
+   * @param {string} name The variable's name.
+   * @returns {{ span: ?FlanSpan, path: ?ReadonlyArray<string|number> }} Its
+   *   span and path.
+   */
+  static #varPlaceOf(node, path, field, name) {
+    const index = node[field].findIndex((v) => (v.name === name));
+    const found = node[field][index];
+
+    return {
+      span: found.span ?? node.span,
+      path: AstWalk.step(path, field, index)
+    };
+  }
+
+  /**
    * Gives what a class's instance variable is, in words, for a message: an
    * instance variable, or a member class (its slot).
    *
-   * @param {import('#x/Class').MemberVar} v The variable.
+   * @param {ClassVar} v The variable.
    * @param {boolean} withArticle Whether to begin with `a` or `an`.
    * @returns {string} The words.
    */

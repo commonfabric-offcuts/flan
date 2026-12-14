@@ -3,8 +3,7 @@ Flan AST types: `Try`
 
 ```json5
 #core.flan.ast.Try@1 {
-  body :: Any, catchName? :: Symbol, catchUnused? :: true, handler? :: Any,
-  finally? :: Any
+  body :: Any, catchParam? :: Param, handler? :: Any, finally? :: Any
 }
 ```
 
@@ -12,16 +11,15 @@ Flan AST types: `Try`
 [`try`](../try-and-throw.md#errors-as-values-try-and-throw),
 which evaluates its `body` and produces what it produces; if the body throws
 an `Error` and there is a `handler`, which evaluates the handler instead,
-with the error bound to `catchName`, if there is one, and produces what the
+with the error bound to `catchParam`'s name, if there is one, and produces what the
 handler produces. The `finally` expression, if there is one, is evaluated on
 every way out, and what it produces goes nowhere. Breakers pass through.
 
 * `body`: an expression.
-* `catchName`: the name the caught error is bound to in the
-  handler. Not present for a `catch` with no name, or with no `handler`.
-* `catchUnused`: `true` for a catch name marked
-  [unused](../declarations.md#unused-bindings) (`catch (unused e)`), which
-  nothing reads. Only with a `catchName`.
+* `catchParam`: a [`Param`](./param.md) of kind `@required` with no `doc`,
+  the catch name, which the caught error is bound to in the handler, and
+  which may be marked `unused` (`catch (unused e)`). Not present for a
+  `catch` with no name, or with no `handler`.
 * `handler`: an expression. Not present if there is no `catch`.
 * `finally`: an expression. Not present if there is no `finally`. A `Try`
   has a `handler`, a `finally`, or both.

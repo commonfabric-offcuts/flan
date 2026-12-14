@@ -324,20 +324,32 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
         },
         name: @f,
         params: [
-          {
+          #core.flan.ast.Param@1 {
             kind: @required,
-            name: @a
+            name: @a,
+            span: {
+              length: 1,
+              start: 12
+            }
           },
-          {
+          #core.flan.ast.Param@1 {
             key: @k,
             kind: @keyword,
             name: @b,
+            span: {
+              length: 4,
+              start: 22
+            },
             unused: true
           },
-          {
+          #core.flan.ast.Param@1 {
             key: @c,
             kind: @optKeyword,
             name: @c,
+            span: {
+              length: 3,
+              start: 35
+            },
             unused: true
           }
         ],

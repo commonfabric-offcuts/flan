@@ -5,7 +5,7 @@ import {
 import { FlanArgError, FlanAstError } from '@this/error';
 import {
   Block, FlanAst, FreeVariables, Function as FunctionNode, Import, Literal,
-  Program, VarRef
+  Param, Program, VarRef
 } from '@this/flan-ast';
 
 /**
@@ -121,7 +121,7 @@ describe('Program', () => {
   });
 
   test('takes a function as its body, as a top-level program\'s', () => {
-    const func = FunctionNode.of(null, [{ name: 'it', kind: 'required' }],
+    const func = FunctionNode.of(null, [Param.of('it', 'required')],
       VarRef.of('it'));
 
     expect(Program.of([], func).body).toBe(func);
@@ -181,7 +181,7 @@ describe('FreeVariables with imports', () => {
 
   test('lets a function body\'s parameters hide an import', () => {
     const program = Program.of([importOf('cap:', 'it')],
-      FunctionNode.of(null, [{ name: 'x', kind: 'required' }],
+      FunctionNode.of(null, [Param.of('x', 'required')],
         Block.of([VarRef.of('it'), VarRef.of('x'), VarRef.of('y')])));
 
     expect(FreeVariables.of(program)).toStrictEqual(['y']);
@@ -355,8 +355,8 @@ describe('namespace imports', () => {
 
   test('allows a reference to the namespace\'s name a nearer binding hides', () => {
     const node = read('#core.flan.ast.Program@1 { imports: [' + NS_IMPORT
-      + '], body: #core.flan.ast.Function@1 { params: [{ name: @ns, kind: '
-      + '@required }], expr: #core.flan.ast.VarRef@1 { name: @ns } } }');
+      + '], body: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { name: '
+      + '@ns, kind: @required }], expr: #core.flan.ast.VarRef@1 { name: @ns } } }');
 
     expect(node).toBeInstanceOf(Program);
   });

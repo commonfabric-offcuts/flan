@@ -7,12 +7,7 @@ import { Frames } from '#p/Frames';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 
-/**
- * @typedef {{ name: string,
- *   kind: 'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest',
- *   key?: string }}
- *   FunctionParam A function's parameter, as the `Function` node holds it.
- */
+/** @typedef {import('@this/flan-ast').Param} Param */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/Environment').Environment} Environment */
@@ -84,7 +79,7 @@ export class FunctionExec {
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
-   * @param {ReadonlyArray<FunctionParam>} params The parameters, as the
+   * @param {ReadonlyArray<Param>} params The parameters, as the
    *   node checked them: the required ones, then the optional ones, then at
    *   most one rest, then the keyword ones, then at most one keyword rest.
    * @param {ExpressionExec} expr The expression a call evaluates,
@@ -97,21 +92,21 @@ export class FunctionExec {
    *   node's `resultOpt`); `true` (the default) for one which may.
    */
   constructor(name, params, expr, span, selfName = null, resultOpt = true) {
-    const restParam        = params.find((p) => (p.kind === 'rest'));
-    const keywordRestParam = params.find((p) => (p.kind === 'keywordRest'));
+    const restParam        = params.find((p) => (p.paramKind === 'rest'));
+    const keywordRestParam = params.find((p) => (p.paramKind === 'keywordRest'));
 
     this.#name     = name;
     this.#required = Object.freeze(
-      params.filter((p) => (p.kind === 'required')).map((p) => p.name));
+      params.filter((p) => (p.paramKind === 'required')).map((p) => p.name));
     this.#opt = Object.freeze(
-      params.filter((p) => (p.kind === 'opt')).map((p) => p.name));
+      params.filter((p) => (p.paramKind === 'opt')).map((p) => p.name));
     this.#rest     = restParam?.name ?? null;
     this.#keywords = Object.freeze(params
-      .filter((p) => (p.key !== undefined))
+      .filter((p) => (p.key !== null))
       .map((p) => Object.freeze({
         key:      /** @type {string} */ (p.key),
         name:     p.name,
-        opt: (p.kind === 'optKeyword')
+        opt: (p.paramKind === 'optKeyword')
       })));
     this.#keywordRest = keywordRestParam?.name ?? null;
     this.#expr     = expr;
