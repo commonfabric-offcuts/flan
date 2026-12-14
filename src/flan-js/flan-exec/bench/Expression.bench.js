@@ -173,6 +173,22 @@ function namesOf(count, length) {
 }
 
 /**
+ * Makes the program a `call` case evaluates once, for the function it then
+ * calls: the setup, and then that function, whose body is the expression.
+ * Not every expression uses every name the setup binds, and a name a
+ * program never reads is an error, so the program's result reads them all
+ * too, once, as the program is evaluated (not as the function is called).
+ *
+ * @param {string} setup The setup's statements.
+ * @param {ReadonlyArray<string>} names The names the setup binds.
+ * @param {string} text The expression.
+ * @returns {string} The program.
+ */
+function programOf(setup, names, text) {
+  return `${setup}\n=> [fn () => ${text}, ${names.join(', ')}][0]`;
+}
+
+/**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs
  *   `lang-identifier-parse` parses, each with its name for the report: names
  *   of one or two characters, of typical lengths, and of exactly the longest
@@ -313,8 +329,11 @@ const CLASS_EXPRESSIONS = Object.freeze([
 const FN_EXPRESSIONS = Object.freeze([
   { name: 'anonymous-fn', input: '(fn (x) => x)' },
   { name: 'named-fn', input: '(fn f(x) => x)' },
-  { name: 'self-referring-fn', input: '(fn (x) => #ident("(anonymous)"))' },
-  { name: 'map-anonymous-fn', input: 'xs.map(fn (x, i) => x)' }
+  {
+    name:  'self-referring-fn',
+    input: '(fn (unused x) => #ident("(anonymous)"))'
+  },
+  { name: 'map-anonymous-fn', input: 'xs.map(fn (x, unused i) => x)' }
 ].map((i) => Object.freeze(i)));
 
 /**
@@ -443,7 +462,7 @@ export const CASES = Object.freeze([
       // program's universal prelude binds it.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (vat.prepareExpression(
-        FlanParser.parseBlock(`${CLASSES}\n=> fn () => ${text}`))
+        FlanParser.parseBlock(programOf(CLASSES, ['base', 'sub'], text)))
         .evaluate(env));
       let   result = 0;
 
@@ -460,7 +479,8 @@ export const CASES = Object.freeze([
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareExpression(
-        FlanParser.parseBlock(`const xs = [1, 2, 3]\n=> fn () => ${text}`))
+        FlanParser.parseBlock(
+          programOf('const xs = [1, 2, 3]', ['xs'], text)))
         .evaluate(vat.globalEnvironment));
       let   result = 0;
 
@@ -481,7 +501,7 @@ export const CASES = Object.freeze([
       // `Object`, as for `lang-class-eval`.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (vat.prepareExpression(
-        FlanParser.parseBlock(`${LET_CLASSES}\n=> fn () => ${text}`))
+        FlanParser.parseBlock(programOf(LET_CLASSES, ['tally'], text)))
         .evaluate(env));
       let   result = 0;
 
@@ -504,7 +524,7 @@ export const CASES = Object.freeze([
       // `Object`, as for `lang-class-eval`.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (vat.prepareExpression(
-        FlanParser.parseBlock(`${STATIC_CLASSES}\n=> fn () => ${text}`))
+        FlanParser.parseBlock(programOf(STATIC_CLASSES, ['Sub'], text)))
         .evaluate(env));
       let   result = 0;
 
@@ -526,7 +546,7 @@ export const CASES = Object.freeze([
       // `Object`, as for `lang-class-eval`.
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (vat.prepareExpression(
-        FlanParser.parseBlock(`${MEMBER_CLASSES}\n=> fn () => ${text}`))
+        FlanParser.parseBlock(programOf(MEMBER_CLASSES, ['inner'], text)))
         .evaluate(env));
       let   result = 0;
 
