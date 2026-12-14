@@ -69,19 +69,67 @@ const UNBOUND_VARIABLE = @"core.problem.UnboundVariable@1"
 Makes the run: the face, whose `run()` does it.
 ---
 fn main(
-  // The grant, as the module's doc comment describes it.
+  ---
+  The grant, as the module's doc comment describes it.
+  ---
   grant
-) {
-  const options   = grant[@options]
-  const userGrant = grant.without(...OWN_KEYS)
-  const stderr    = grant[@stderr]
-  const exit      = intrinsics.exit
-  const source    = options[@program]
-  const item      = options[@item]
-  const noRead    = options[@noRead]
-  const program   = { path: source[@path], text: source[@text] }
+) => new FviRun(grant)
 
-  // Writes a line to `stderr`, and exits with a status.
+---
+One run of `fvi`, and the face of this program's vat: its `run()` does it.
+---
+class FviRun {
+  ---
+  The grant, as the module's doc comment describes it.
+  ---
+  const grant
+
+  ---
+  The run's data, the grant's `options`.
+  ---
+  const options
+
+  ---
+  What the user's program is granted: the grant, without this program's own
+  keys.
+  ---
+  const userGrant
+
+  ---
+  The user's program's source, the options' `program`.
+  ---
+  const source
+
+  ---
+  The user's program as `sys:fviErrors` takes it: its `path` and `text`.
+  ---
+  const program
+
+  constructor(grant) {
+    options   = grant[@options]
+    userGrant = grant.without(...OWN_KEYS)
+    source    = options[@program]
+    program   = { path: source[@path], text: source[@text] }
+  }
+
+  ---
+  Runs `fvi`, as the module's doc comment describes.
+  ---
+  public run() {
+    const vat    = make(parse())
+    const opened = openResultFile()
+    const face   = vat.init({ ...userGrant, ...opened })
+
+    if (options[@noRead]) {
+      runOn(face)
+    } else {
+      options[@sources].forEach(fn (unused i, src) { readAndRun(face, src) })
+    }
+  }
+
+  ---
+  Writes a line to `stderr`, and exits with a status.
+  ---
   fn fail(
     ---
     The line, without its newline.
@@ -92,55 +140,71 @@ fn main(
     ---
     status
   ) {
-    stderr.printStr(`${line}\n`)
-    exit.break(status)
+    grant[@stderr].printStr(`${line}\n`)
+    intrinsics.exit.break(status)
   }
 
-  // Parses the user's program, as a top-level program, failing for a syntax
-  // error, which is located in it.
+  ---
+  Parses the user's program, as a top-level program, failing for a syntax
+  error, which is located in it.
+  ---
   fn parse() => try {
     => dataFormats[@flanCode].parse(source[@text], form: @topLevel,
-      path: source[@path], item: ?(noRead ? void : item),
+      path: source[@path],
+      item: ?(options[@noRead] ? void : options[@item]),
       prelude: ?source[@prelude])
   } catch (e) {
     fail(messageOf(e), 2)
   }
 
-  // Makes the user's program's vat, failing for a variable it uses which its
-  // grant will not have, or an import of what is not there, each located in
-  // the program.
-  fn make(ast) => try {
+  ---
+  Makes the user's program's vat, failing for a variable it uses which its
+  grant will not have, or an import of what is not there, each located in
+  the program.
+  ---
+  fn make(
+    ---
+    The user's program, as `parse()` gives it.
+    ---
+    ast
+  ) => try {
     => grant[@vats].make(ast, grantNames: userGrant.keys())
   } catch (e) {
+    const item     = options[@item].string
+    const noRead   = options[@noRead]
     const facts    = e.problem.payload
     const location = programLocationOf(facts[@span] ?? {}, program) ?? ""
     const where    = (location == "") ? "" : `${location}: `
     const message  = ((noRead && (e.problem.tag == UNBOUND_VARIABLE)
-        && (facts[@reference] == item.string))
-      ? `Unbound variable: $`${item.string}$`${
-        unboundHintOf(item.string, item.string, noRead, "")}.`
+        && (facts[@reference] == item))
+      ? `Unbound variable: $`${item}$`${unboundHintOf(item, item, noRead, "")}.`
       : messageOf(e))
 
     fail(`${where}${message}`, 2)
   }
 
-  // Opens the results' output: `openResultFile()` reports an output which
-  // cannot be opened (or a `--tty` palette which cannot be drawn on it) as
-  // the usage error it is, and gives nothing, for which `fvi` exits with
-  // the status `2`.
+  ---
+  Opens the results' output, giving what the user's program's vat is
+  initialized with besides its grant. The grant's `openResultFile()` reports
+  an output which cannot be opened (or a `--tty` palette which cannot be
+  drawn on it) as the usage error it is, and gives nothing, for which `fvi`
+  exits with the status `2`.
+  ---
   fn openResultFile() {
     const opened = grant[@openResultFile]() ?? {}
 
     if (opened.size == 0) {
-      exit.break(2)
+      intrinsics.exit.break(2)
     }
 
     => opened
   }
 
-  // Reports an error the user's program raised as it ran, which ends the run:
-  // the vat's ending by its `exit` as its status, and any other as the line
-  // for it, with the status `1`.
+  ---
+  Reports an error the user's program raised as it ran, which ends the run:
+  the vat's ending by its `exit` as its status, and any other as the line
+  for it, with the status `1`.
+  ---
   fn runFailed(
     ---
     The error, an `Error` of this vat, made again from the program's.
@@ -156,15 +220,17 @@ fn main(
     const cause = ended ? error.cause : error
 
     if (ended && (cause.problem.tag == EXITED)) {
-      exit.break(cause.problem.payload[@status])
+      intrinsics.exit.break(cause.problem.payload[@status])
     }
 
     fail(name? ? runErrorLine(cause, program, name)
       : runErrorLine(cause, program), 1)
   }
 
-  // Runs the user's program against a value (or against none), reporting an
-  // error it raises.
+  ---
+  Runs the user's program against a value (or against none), reporting an
+  error it raises.
+  ---
   fn runOn(
     ---
     Its face.
@@ -186,11 +252,13 @@ fn main(
     }
   }
 
-  // Reads a source's values, and runs the user's program against each, as
-  // it is read; reporting an error in reading, the line for it after the
-  // source's name (or as it is, for one located in the source already), with
-  // the status `1`. Stdin, which the user's program shares, is closed once
-  // read to its end, as a file is.
+  ---
+  Reads a source's values, and runs the user's program against each, as it
+  is read; reporting an error in reading, the line for it after the
+  source's name (or as it is, for one located in the source already), with
+  the status `1`. Stdin, which the user's program shares, is closed once
+  read to its end, as a file is.
+  ---
   fn readAndRun(
     ---
     The user's program's face.
@@ -254,23 +322,4 @@ fn main(
       fail(inputErrorLine(e.problem, name), 1)
     }
   }
-
-  class Face {
-    ---
-    Runs `fvi`, as the module's doc comment describes.
-    ---
-    public run() {
-      const vat    = make(parse())
-      const opened = openResultFile()
-      const face   = vat.init({ ...userGrant, ...opened })
-
-      if (noRead) {
-        runOn(face)
-      } else {
-        options[@sources].forEach(fn (unused i, src) { readAndRun(face, src) })
-      }
-    }
-  }
-
-  => new Face()
 }
