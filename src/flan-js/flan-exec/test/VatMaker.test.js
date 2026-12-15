@@ -1,16 +1,17 @@
 import {
-  FabricArray, FabricBoolean, FabricInt, FabricMessage, FabricRecord,
-  FabricString, FabricSymbol, IotaFactory
+  FabricArray, FabricBoolean, FabricInt, FabricMessage, FabricPickle,
+  FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
 import { FabricDataFormats } from '@this/std-builtins';
 import {
-  FabricForwarder, FabricOutputStream, FabricVat, FabricVats
+  FabricError, FabricForwarder, FabricOutputStream, FabricVat, FabricVats
 } from '@this/std-core';
 
 import { MethodCaller } from '#p/MethodCaller';
+import { VatSides } from '#p/VatSides';
 
 /**
  * Makes a vat of a program's text, as `vats.make()` does, and initializes
@@ -206,6 +207,21 @@ describe('VatMaker', () => {
     // The vat lives on.
     expect(problemOf(() => call(face)))
       .toBe('core.problem.IndexNotInt@1');
+  });
+
+  test('crosses the stack of an error it makes again', () => {
+    const from  = VatSides.of(new IotaFactory());
+    const to    = VatSides.of(new IotaFactory());
+    const iota  = from.iotaFactory.makeIota();
+    const error = new FabricError(from.iotaFactory.makeIota(),
+      new FabricPickle(new FabricSymbol('my.Oops@1'), new FabricInt(1n)),
+      null, new FabricArray([new FabricRecord([['at', iota]])]));
+    const again = VatSides.remade(error, from, to);
+    const held  = /** @type {*} */ (again.stack.getElseNull(0))
+      .getElseNull('at');
+
+    expect(held).not.toBe(iota);
+    expect(held.sequence < 0n).toBe(true);
   });
 
   test('ends the vat on an error which ends the run', () => {

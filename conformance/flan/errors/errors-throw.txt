@@ -136,6 +136,15 @@ program:1:1-27: The `stack` of a `throw` must be an `array`; got a value of type
 --
 exit 1
 
+# A stack is an `array` of frames, each a record of a `span` and,
+# optionally, a `name`, as an error's `stack` gives them.
+$ fvi --no-read 'throw { #a@1(1), stack: [{ span: { path: @p } }] }'
+--
+stderr:
+program:1:1-50: The `stack` of a `throw` must be an `array` of stack frames: The `path` of the `span` of its element at index 0 must be a `string`; got `symbol`.
+--
+exit 1
+
 $ fvi --no-read 'throw stdout'
 --
 stderr:

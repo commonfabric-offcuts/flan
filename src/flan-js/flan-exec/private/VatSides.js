@@ -370,8 +370,8 @@ export class VatSides {
   }
 
   /**
-   * Makes an `Error` of one vat again in another: of the same problem
-   * (crossing as a value does) and stack, with its cause made again too.
+   * Makes an `Error` of one vat again in another: of the same problem and
+   * stack (each crossing as a value does), with its cause made again too.
    *
    * @param {FabricError} error The error.
    * @param {VatSide} from The vat it is of.
@@ -384,7 +384,8 @@ export class VatSides {
       : VatSides.remade(error.cause, from, to);
 
     return new FabricError(to.iotaFactory.makeIota(),
-      VatSides.cross(error.problem, from, to), cause, error.stack);
+      VatSides.cross(error.problem, from, to), cause,
+      /** @type {FabricArray} */ (VatSides.cross(error.stack, from, to)));
   }
 
   /**

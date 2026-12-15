@@ -1072,6 +1072,14 @@ export class ProblemDocs {
         forms: [{ class: null }, {}]
       }],
 
+      ['ThrowStackNotWellFormed', {
+        doc:
+          'A braced `throw` whose keyword argument `stack` is an `array` '
+          + 'which is not one of stack frames, as an `Error`\'s '
+          + '[`stack`](../runtime/error.md) is. _why_ is what is wrong, a '
+          + 'sentence of its own. Located at the `throw`.'
+      }],
+
       ['ThrowWrongValue', {
         doc:
           'A <code>throw <i>x</i></code> whose value is neither an `Error` '
