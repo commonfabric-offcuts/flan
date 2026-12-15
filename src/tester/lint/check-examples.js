@@ -25,13 +25,20 @@
  * path contains the given text; `--jobs` sets how many blocks run at once
  * (default 8).
  *
- * Exits 0 if every example run matches, 1 if any does not (or a page is
- * malformed), 2 on usage problems.
+ * Likewise, each example file under `docs/` (see `DocFiles.examplePaths()`)
+ * must be one `fvi` takes: a value (`.fval`) must read as FVAL1, a whole
+ * file, and a program (`.flan`) must run, its value written in `debug` form,
+ * which writes any value. Each runs as one command line, under the same
+ * harness, and we check only that it succeeds. `--only` applies to these
+ * paths too.
+ *
+ * Exits 0 if every example run matches and every example file is taken, 1
+ * if any is not (or a page is malformed), 2 on usage problems.
  */
 
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { argv, exit, hrtime } from 'node:process';
 
 import { ShellHarness } from '../conformance/ShellHarness.js';
@@ -113,6 +120,49 @@ async function runBlock(harness, workDir, block) {
 }
 
 /**
+ * Makes the command line which checks an example file (see the header).
+ *
+ * @param {string} path The file's absolute path.
+ * @returns {string} The command line.
+ */
+function exampleFileCommand(path) {
+  const quoted = ShellHarness.shellQuote(path);
+
+  return path.endsWith('.flan')
+    ? `fvi --no-read --load-from=${quoted} --write-format=debug >/dev/null`
+    : `fvi --read-format=fval1:whole-file --read-from=${quoted} >/dev/null`;
+}
+
+/**
+ * Checks one example file, and reports it if `fvi` does not take it.
+ *
+ * @param {ShellHarness} harness The harness.
+ * @param {string} workDir The working directory.
+ * @param {string} projectDir The project directory.
+ * @param {string} path The file's path, relative to the project directory.
+ * @returns {Promise<number>} 1 if the check failed, 0 if not.
+ */
+async function runExampleFile(harness, workDir, projectDir, path) {
+  await mkdir(workDir);
+
+  const command = exampleFileCommand(resolve(projectDir, path));
+  const result  = await harness.run(command, workDir);
+
+  if (result.status === 0) {
+    return 0;
+  }
+
+  console.log([
+    `FAIL ${path}`,
+    `  command: ${command}`,
+    `  status: ${result.status}`,
+    `  output:\n${show(result.stderr.toString('utf8'))}`
+  ].join('\n'));
+
+  return 1;
+}
+
+/**
  * Runs the check.
  *
  * @returns {Promise<number>} The exit status.
@@ -149,6 +199,9 @@ async function main() {
   const docs = (await DocFiles.load(projectDir))
     .filter((doc) => (only === null) || doc.path.includes(only));
 
+  const files = (await DocFiles.examplePaths(projectDir))
+    .filter((path) => (only === null) || path.includes(only));
+
   const blocks    = [];
   let   malformed = 0;
 
@@ -161,21 +214,31 @@ async function main() {
     }
   }
 
-  const toRun   = blocks.filter((b) => b.skipReason === null);
-  const skipped = blocks.filter((b) => b.skipReason !== null);
-  const count   = (bs) => bs.reduce((n, b) => n + b.examples.length, 0);
-  const start   = hrtime.bigint();
-  const runDir  = await mkdtemp(join(tmpdir(), 'flan-examples-'));
-  let   failed  = 0;
+  const toRun       = blocks.filter((b) => b.skipReason === null);
+  const skipped     = blocks.filter((b) => b.skipReason !== null);
+  const count       = (bs) => bs.reduce((n, b) => n + b.examples.length, 0);
+  const start       = hrtime.bigint();
+  const runDir      = await mkdtemp(join(tmpdir(), 'flan-examples-'));
+  let   failed      = 0;
+  let   filesFailed = 0;
 
   try {
-    const harness = await ShellHarness.make(runDir, command,
+    const harness   = await ShellHarness.make(runDir, command,
       (flan === null) ? null : ShellHarness.commandOfPath(flan));
-    const tasks   = toRun.map((block, i) =>
+    const tasks     = toRun.map((block, i) =>
       () => runBlock(harness, join(runDir, `block-${i}`), block));
+    const fileTasks = files.map((path, i) =>
+      () => runExampleFile(harness, join(runDir, `file-${i}`), projectDir,
+        path));
+    const results   =
+      await ShellHarness.runAll([...tasks, ...fileTasks], jobs);
 
-    for (const n of await ShellHarness.runAll(tasks, jobs)) {
+    for (const n of results.slice(0, tasks.length)) {
       failed += n;
+    }
+
+    for (const n of results.slice(tasks.length)) {
+      filesFailed += n;
     }
   } finally {
     await rm(runDir, { recursive: true, force: true });
@@ -185,8 +248,9 @@ async function main() {
   const ran     = count(toRun);
 
   console.log(`Examples: ${ran + count(skipped)} in ${blocks.length} block(s); ran ${ran}: ${ran - failed} passed, ${failed} failed; skipped ${count(skipped)} in ${skipped.length} marked block(s).${malformed ? ` ${malformed} malformed page(s).` : ''} (${seconds.toFixed(1)}s)`);
+  console.log(`Example files: ${files.length}; ${files.length - filesFailed} taken, ${filesFailed} failed.`);
 
-  return ((failed === 0) && (malformed === 0)) ? 0 : 1;
+  return ((failed === 0) && (filesFailed === 0) && (malformed === 0)) ? 0 : 1;
 }
 
 exit(await main());

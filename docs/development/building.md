@@ -678,7 +678,8 @@ Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
 Docs: five checks over the project's Markdown files (every `*.md` outside
-`out/`), each a script in `src/tester/lint/`:
+`out/`) and the example files the manual ships beside them, each a script in
+`src/tester/lint/`:
 
 * `check-docs.js`: the manual quotes code exactly where it does so. The
   default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
@@ -695,8 +696,11 @@ Docs: five checks over the project's Markdown files (every `*.md` outside
   must exist; an anchor must be one the target's headings make, by GitHub's
   rules. Links inside code spans and fenced code are not links.
 * `check-examples.js`: the command examples show what the commands do (see
-  "Command examples" below). They run against the built JS CLI, so the docs
-  check needs `scripts/dev-build --js` first, and reports it if not built.
+  "Command examples" below), and `fvi` takes each example file under `docs/`:
+  a value (`*.fval`, such as the style demo `docs/manual/fvi/style-demo.fval`)
+  reads as FVAL1, and a program (`*.flan`) runs, its value written in `debug`
+  form. They run against the built JS CLI, so the docs check needs
+  `scripts/dev-build --js` first, and reports it if not built.
 * `problem-reference.js --check`: the manual's runtime error catalog, the
   generated part of `docs/manual/flan/errors.md`, is what the code makes of
   `ProblemCatalog` and `ProblemDocs` (in `src/flan-js/error/export/`): each
