@@ -48,7 +48,7 @@ these, each by name in [`core:base`](./imports.md#core):
 * `Vat` -- A [vat](./vats.md).
 * `Forwarder` -- What stands in one vat for an object of another (see
   [what crosses](./vats.md#what-crosses)).
-* `DebugState` -- [`debugState`](./debug-state.md), the `debug` that shows
+* `DebugState` -- [`debugState`](./debugState.md), the `debug` that shows
   object state.
 * `Class` -- A [class](./class.md).
 

@@ -1,8 +1,8 @@
-Flan AST types: `Literal`
-=========================
+Flan AST types: `LiteralAst`
+============================
 
-```json5
-#core.flan.ast.Literal@1 { value :: Any }
+```ts
+type LiteralAst = #core.flan.ast.Literal@1 { value :: Any }
 ```
 
 `core.flan.ast.Literal@1`: a value written as itself.

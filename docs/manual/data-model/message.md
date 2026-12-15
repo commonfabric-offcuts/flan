@@ -143,7 +143,7 @@ message ::= "#." (memberName | part) "(" args? ")"
   as they would go into the call.
 * A message whose name is written as a `memberName` and whose arguments are
   plain (no spread, optional argument, computed keyword, or keyword spread) is
-  core: the AST's [`Message`](../flan/ast/message.md) node, which makes the
+  core: the AST's [`Message`](../flan/ast/MessageAst.md) node, which makes the
   message of its name and its arguments' values, the arguments evaluated in
   order. Any other is the call of the
   [intrinsics object](../runtime/intrinsics.md)'s

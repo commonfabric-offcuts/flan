@@ -76,13 +76,13 @@ fn add(
 A doc comment's text is not part of the program's meaning, and is left out
 of its AST unless the parse is asked to keep it (the `docs` option of the
 library's parse, and [`flan --debug-ast=docs`](../flan-cmd/README.md)):
-then it is the `doc` of the [`Program`](./ast/program.md) (the file's), of
-the [`VarDef`](./ast/var-def.md) or [`Function`](./ast/function.md) a
-declaration or function statement is, of the [`Class`](./ast/class.md) a
+then it is the `doc` of the [`Program`](./ast/ProgramAst.md) (the file's), of
+the [`VarDef`](./ast/VarDefAst.md) or [`Function`](./ast/FunctionAst.md) a
+declaration or function statement is, of the [`Class`](./ast/ClassAst.md) a
 class statement is, of a class's instance or static variable's
-[`ClassVar`](./ast/class-var.md) or its method's, static method's, helper
+[`ClassVar`](./ast/ClassVarAst.md) or its method's, static method's, helper
 function's, or static helper function's `Function`, and of the parameter's
-[`Param`](./ast/param.md).
+[`Param`](./ast/ParamAst.md).
 
 ```console
 $ printf 'const a = 1\n---\nDoc.\n---\n\nconst b = 2\n' | flan -

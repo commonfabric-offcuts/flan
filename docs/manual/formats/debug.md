@@ -52,7 +52,7 @@ its type's name, and in parentheses what tells it from others of its type:
   [class a program defines](../flan/classes.md#output-forms), by its
   class's name: `#object(Point)`.
 
-Written with [`debugState`](../runtime/debug-state.md), the capability a
+Written with [`debugState`](../runtime/debugState.md), the capability a
 host may grant, an object of a class a program defines has its state after
 it, a record of its instance variables: `#object(Point) { x: 3, y: 4 }`.
 That is how [`fvi`](../fvi/README.md#debug) writes its results in this

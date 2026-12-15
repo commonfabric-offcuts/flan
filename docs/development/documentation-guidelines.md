@@ -86,6 +86,9 @@ of its own.
   Fabric [`labs`](https://github.com/commonfabric/labs) project". After that,
   `labs` alone does. The rule is for documentation files only: in a source
   file, its doc comments included, `labs` alone does throughout.
+* A documentation file which names something in code is named for it, in
+  that name's case and style (`IfAst.md`, `debugState.md`), as the coding
+  guidelines' [naming](./coding-guidelines/README.md#naming) rule states.
 * Flan, the language, is a proper noun, written plainly rather than in
   backticks (`flan` where a directory name is wanted). `fvi` is one tool that
   evaluates Flan. What evaluates Flan is the language runtime, or just the
@@ -124,10 +127,11 @@ of its own.
 * A fenced block whose first line begins with `$ ` is a command example, which
   `scripts/dev-lint --docs` runs, and is tagged `console`: see "Command
   examples" in [building](./building.md#command-examples).
-* In the manual, a block of Flan is tagged `scala`, and one of FVAL1 (a
-  value, or an AST type's shape) `json5`, so that GitHub highlights them with
-  those languages' highlighters, the nearest it has (it has none for Flan or
-  FVAL1). A method signature, a grammar, or a diagram has no tag.
+* In the manual, a block of Flan is tagged `scala`, one of FVAL1 (a value)
+  `json5`, and one of type declarations (below) `ts`, so that GitHub
+  highlights them with those languages' highlighters, the nearest it has (it
+  has none for Flan, FVAL1, or the type notation). A method signature, a
+  grammar, or a diagram has no tag.
 * A syntax synopsis, a block showing the form of a construct with
   metavariables, is an HTML `<pre>` block with each metavariable in `<i>`
   (`try { <i>body</i> } catch { <i>handler</i> }`), not a fenced block with
@@ -152,9 +156,10 @@ of its own.
     `why? :: String`. That covers parameters, and the fields of a record's,
     a pickle's, or an AST node's shape, written as a literal of the value
     with each field given its type: `{ name :: Symbol, version :: String }`,
-    `#core.flan.ast.If@1 { test :: Any, then :: Any, else? :: Any }`. `::`
-    reads as "such that", and is distinct from the `:` of TypeScript and of
-    Flan's own records and keyword arguments.
+    `#core.flan.ast.If@1 { test :: ExpressionAst, then :: ExpressionAst,
+    else? :: ExpressionAst }`. `::` reads as "such that", and is distinct
+    from the `:` of TypeScript and of Flan's own records and keyword
+    arguments.
   * A method's or function's result is written after its parameters, `) ::
     Type`, and a rest parameter as an array: `.append(...items :: [...Any])
     :: Array`. A getter is `.length :: Int`. A keyword parameter is written
@@ -170,6 +175,23 @@ of its own.
     void`: `.forEach(function :: Function) :: void`. Every signature states
     its result. Parentheses group a union within an array: `[...(Symbol |
     String)]`.
+  * A type may be given a name, capitalized as a class is, by a declaration
+    `type Name = Type`, as in TypeScript, in a fenced block (tagged `ts`) on
+    the page which defines what it names: `type Span = { path? :: String,
+    start? :: Int, length? :: Int }`. The name then stands for the type
+    wherever a type is written, and in prose about the type: `span? ::
+    Span`. A name is worth declaring where it makes a recurring type, or a
+    long union, legible: `type Ordering = @"<" | @"==" | @">"`. Like `::`, a
+    declaration is documentation's notation, not Flan syntax.
+  * The type of an AST node is named for its tag's name with `Ast` after it,
+    `IfAst` for `core.flan.ast.If@1` and `ClassVarAst` for
+    `core.flan.ast.ClassVar@1` (which keeps it apart from a class, as
+    `FunctionAst` from `Function`), and its declaration is its shape: `type
+    IfAst = #core.flan.ast.If@1 { test :: ExpressionAst, ... }`. The unions
+    of node types, such as `ExpressionAst`, are declared in the AST types'
+    [README](../manual/flan/ast/README.md#types). Prose calls a node by its
+    tag's name, "an `If`", "the `Block`'s `result`", and uses the type's
+    name where it is about the type, "checked against `ProgramAst`".
 * A method reference (the data model's "Methods" sections) gives each method
   an entry of its own, in one shape, which is meant to become generated from
   doc comments (in Flan code, or in declaration skeletons for classes written

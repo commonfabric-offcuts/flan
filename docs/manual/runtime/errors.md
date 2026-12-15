@@ -9,15 +9,15 @@ Runtime library: rendering errors
   catalog has), the catalog's message, from its facts; for any other pickle, and
   for a system problem whose payload lacks a fact, its compact `debug` form.
   Given an `Error`, its problem's message.
-* `locationOf(span :: Record, text? :: String) :: String | void`: where a
+* `locationOf(span :: Span, text? :: String) :: String | void`: where a
   span is. With the source text, by lines and columns,
   <code><i>path</i>:<i>line</i>:<i>column</i></code>, then
   <code>-<i>column</i></code> (or <code>-<i>line</i>:<i>column</i></code>) for
   the span's last character if it is longer than one; without it, by code
   points, <code><i>path</i>@<i>start</i>+<i>length</i></code>. The span is a
-  record of a `string` `path` and `int`s `start` and `length`, any of which may
-  be absent; the path is left out where there is none, and with no `start`, the
-  location is the path alone, or `void` if there is none either.
+  [`Span`](../flan/ast/spans.md); the path is left out where there is none,
+  and with no `start`, the location is the path alone, or `void` if there is
+  none either.
 
 ```console
 $ fvi --no-read --write-format=compact 'import { locationOf, messageOf } from core:errors

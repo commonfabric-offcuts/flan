@@ -78,7 +78,7 @@ The classes under `Object`:
 * `Vat` -- [Vats](./vats.md) made with it.
 * `Forwarder` -- What stands in one vat for an object of another (see
   [what crosses](./vats.md#what-crosses)).
-* `DebugState` -- [`debugState`](./debug-state.md), the `debug` that shows
+* `DebugState` -- [`debugState`](./debugState.md), the `debug` that shows
   object state.
 
 Each class is reached by name in [`core:base`](./imports.md#core), one of
