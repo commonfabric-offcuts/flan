@@ -7,7 +7,7 @@ import {
 
 import { CommandLine } from '#p/CommandLine';
 import { ReadFormat } from '#p/ReadFormat';
-import { ResultsSink } from '#p/ResultsSink';
+import { ResultFileSink } from '#p/ResultFileSink';
 import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
 
@@ -29,22 +29,21 @@ import { Source } from '#p/Source';
  *
  * What stays here is what comes before the system program and around it:
  * the command line (to the options record the program takes as data), the
- * tty and the rendering of the results (`ResultsSink`), and the grant: what
- * the user's program is granted, which the system program passes on, and
- * the system program's own capabilities, `openResultFile` (which opens the
- * results' output, once the program has checked the user's program) and
+ * tty and the rendering of the results (`ResultFileSink`), and the grant:
+ * what the user's program is granted, which the system program passes on,
+ * and the system program's own capabilities, `openResultFile` (which opens
+ * the result file, once the program has checked the user's program) and
  * `noteCurrentSourceFile` (which it gives each source's name before reading
- * it). An
- * error which ends the system program's vat itself (one past a limit of the
- * implementation, met in reading) is reported here, by `fvi`'s message
- * rules, after the name of the source being read.
+ * it). An error which ends the system program's vat itself (one past a
+ * limit of the implementation, met in reading) is reported here, by `fvi`'s
+ * message rules, after the name of the source being read.
  */
 export class FviRunner {
   /** @type {object} The I/O environment. */
   #io;
 
-  /** @type {ResultsSink} Where the results go. */
-  #results;
+  /** @type {ResultFileSink} The result file, where the results go. */
+  #resultFile;
 
   /** @type {RunEnvironment} The environment of the run. */
   #runEnv;
@@ -63,19 +62,20 @@ export class FviRunner {
    * one.
    *
    * @param {object} io The I/O environment.
-   * @param {ResultsSink} results Where the results go.
+   * @param {ResultFileSink} resultFile The result file, where the results
+   *   go.
    * @param {RunEnvironment} runEnv The environment of the run.
    * @param {VatHandle} system The system program's vat, initialized.
    * @param {FabricForwarder} face The system program's face.
    * @param {{ name: ?string }} current The name of the source last noted.
    */
-  constructor(io, results, runEnv, system, face, current) {
-    this.#io       = io;
-    this.#results  = results;
-    this.#runEnv   = runEnv;
-    this.#system   = system;
-    this.#face     = face;
-    this.#current  = current;
+  constructor(io, resultFile, runEnv, system, face, current) {
+    this.#io         = io;
+    this.#resultFile = resultFile;
+    this.#runEnv     = runEnv;
+    this.#system     = system;
+    this.#face       = face;
+    this.#current    = current;
   }
 
   //
@@ -90,7 +90,7 @@ export class FviRunner {
   finish() {
     this.#system.end();
     this.#runEnv.finish();
-    this.#results.finish();
+    this.#resultFile.finish();
   }
 
   /**
@@ -202,36 +202,36 @@ export class FviRunner {
     // reading and the user's program share, and it and the files the run's
     // `fileSystem` opens write the output held (once there is an output)
     // before each read.
-    /** @type {?ResultsSink} */
-    let   results = null;
-    const flush   = () => results?.flush();
-    const stdin   = HostGrants.stdinOf(io, flush);
-    const imports = RunEnvironment.importsOf(
-      () => (results?.isOpen ? results.output : null), io, runArgs, {
+    /** @type {?ResultFileSink} */
+    let   resultFile = null;
+    const flush      = () => resultFile?.flush();
+    const stdin      = HostGrants.stdinOf(io, flush);
+    const imports    = RunEnvironment.importsOf(
+      () => (resultFile?.isOpen ? resultFile.output : null), io, runArgs, {
         stdin,
         fileSystem: HostGrants.fileOpenerOf(io, flush),
         vats:       VatMaker.STANDARD
       });
 
-    results = new ResultsSink(io, options, outputBufferSize, stdin);
+    resultFile = new ResultFileSink(io, options, outputBufferSize, stdin);
 
-    const runResults = results;
-    const vat        = new Vat(imports);
-    const grant      = vat.grant;
-    const iotas      = /** @type {IotaFactory} */
+    const runResultFile = resultFile;
+    const vat           = new Vat(imports);
+    const grant         = vat.grant;
+    const iotas         = /** @type {IotaFactory} */
       (vat.globalEnvironment.iotaFactory);
-    const current    = { name: /** @type {?string} */ (null) };
+    const current       = { name: /** @type {?string} */ (null) };
 
     // The system program's own capabilities, beside the user's program's
-    // grant, which it passes on: `openResultFile`, which opens the results'
-    // output (once, when the user's program has been checked) and gives
+    // grant, which it passes on: `openResultFile`, which opens the result
+    // file (once, when the user's program has been checked) and gives
     // what the user's program's vat is initialized with besides;
     // and `noteCurrentSourceFile`, which is given each source's name before
     // it is read, and remembers it. It opens the input files with the
     // grant's `fileSystem`.
     const openResultFile = new FabricFunction(
       iotas.makeIota('openResultFile'), 0,
-      () => FviRunner.#openResultFile(runResults, grant, iotas));
+      () => FviRunner.#openResultFile(runResultFile, grant, iotas));
     const noteCurrentSourceFile = new FabricFunction(
       iotas.makeIota('noteCurrentSourceFile'), 1,
       (/** @type {BaseFabricValue} */ name) => {
@@ -250,7 +250,7 @@ export class FviRunner {
     ], null));
 
     return new FviRunner(
-      io, results, RunEnvironment.of(vat), system, face, current);
+      io, resultFile, RunEnvironment.of(vat), system, face, current);
   }
 
   /**
@@ -274,31 +274,32 @@ export class FviRunner {
   }
 
   /**
-   * Opens the results' output, for the system program's `openResultFile()`:
+   * Opens the result file, for the system program's `openResultFile()`:
    * resolves how the results are printed and written, by what the output
    * is, and gives what the user's program's vat is initialized with besides
-   * its grant: the results stream (`results`), the format the results are
-   * written in (`format`: the data format the options name, but
-   * `debugState` for `debug`, so that objects' state shows), and the
-   * options they are written with (`print`: the options record, but its
-   * `format`).
+   * its grant: the result file, as an output stream (`resultFile`), the
+   * format the results are written in (`format`: the data format the
+   * options name, but `debugState` for `debug`, so that objects' state
+   * shows), and the options they are written with (`print`: the options
+   * record, but its `format`).
    *
    * An output which cannot be opened, or a palette which names `border`
    * with no width to draw it at, is a usage error, which this reports, as
-   * `ResultsSink#open()` does, giving nothing; the system program then
+   * `ResultFileSink#open()` does, giving nothing; the system program then
    * exits with status `2`.
    *
-   * @param {ResultsSink} results Where the results go.
+   * @param {ResultFileSink} resultFile The result file, where the results
+   *   go.
    * @param {FabricRecord} grant The run's vat's grant.
    * @param {IotaFactory} iotas The run's vat's identities.
-   * @returns {?FabricRecord} `{ results, format, print }`, or `null`
+   * @returns {?FabricRecord} `{ resultFile, format, print }`, or `null`
    *   (`void`) for a usage error, which has been reported.
    */
-  static #openResultFile(results, grant, iotas) {
+  static #openResultFile(resultFile, grant, iotas) {
     let record;
 
     try {
-      record = results.open();
+      record = resultFile.open();
     } catch (e) {
       if (e instanceof Exit) {
         return null;
@@ -308,7 +309,7 @@ export class FviRunner {
     }
 
     const stream = new FabricOutputStream(
-      iotas.makeIota('results'), results);
+      iotas.makeIota('resultFile'), resultFile);
     const name   = PrintFormat.fromOptions(record, null, 'print').format;
     const format = (name === PrintFormat.DEBUG)
       ? grant.getElseNull('debugState')
@@ -317,7 +318,7 @@ export class FviRunner {
       [...record.entries()].filter(([key]) => (key !== 'format')));
 
     return new FabricRecord([
-      ['results', stream],
+      ['resultFile', stream],
       ['format', /** @type {*} */ (format)],
       ['print', print]
     ]);

@@ -15,6 +15,8 @@ standard color's name), `xterm256` (an `xterm<N>` index), and `rgb` (an RGB
 value).
 ---
 
+import { raise } from sys:moduleErrors
+
 ---
 The facts naming `resolvePalette()` in the problem of an argument to it
 which is not as it must be.
@@ -25,11 +27,6 @@ const RESOLVE_FACTS = { callee: @function, name: @resolvePalette }
 The facts naming `overlayPalette()` likewise.
 ---
 const OVERLAY_FACTS = { callee: @function, name: @overlayPalette }
-
----
-The path of this module's spans, as its frames give it.
----
-const MODULE_PATH = "core:tty"
 
 ---
 The depths a palette resolves for, from the least precise to the most.
@@ -114,24 +111,6 @@ What a string which is no color is not, as its problem says it.
 ---
 const NOT_A_COLOR = (
   `a standard color name, an $`xterm<N>$` index, or ${AN_RGB_VALUE}`)
-
----
-Throws a problem, located at the call into this module: the error's stack
-leaves out the frames of this module's own code, so that its first frame
-is the call of the function, as a built-in function's error is located at
-its call.
----
-fn raise(
-  ---
-  The problem, a pickle.
-  ---
-  problem
-) {
-  const stack = new Error(problem).stack.filter(
-    fn (-, frame) => ((frame[@span][@path] ?? "") != MODULE_PATH))
-
-  throw { problem, :stack }
-}
 
 ---
 Throws the problem of an argument which is not a palette record as it
