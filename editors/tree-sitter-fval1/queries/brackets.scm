@@ -1,0 +1,5 @@
+("(" @open ")" @close)
+("[" @open "]" @close)
+("{" @open "}" @close)
+(("\"" @open "\"" @close) (#set! rainbow.exclude))
+(((multiline_string_open) @open (multiline_string_close) @close) (#set! rainbow.exclude))
