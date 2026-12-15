@@ -1,6 +1,6 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
-  FabricArray, FabricFunction, FabricRecord, FabricString
+  FabricFunction, FabricRecord, FabricString, JsValueUtil
 } from '@this/data-model';
 import { FlanError, FlanRuntimeError, ProblemCatalog } from '@this/error';
 import { Vat, VatMaker } from '@this/flan-exec';
@@ -353,8 +353,9 @@ export class FviRunner {
       sources =
         paths.map((path) => Source.forPath(path, readFormat.wholeFile));
     }
-    const split   = readFormat.separator;
-    const record  = SystemFlan.toFabric({
+    const split = readFormat.separator;
+
+    return JsValueUtil.toFabric({
       program: {
         text:    expression,
         path:    loadFrom ?? FviRunner.#PROGRAM_LABEL,
@@ -368,16 +369,11 @@ export class FviRunner {
         split:  (split === null)
           ? undefined
           : Symbol.for(ReadFormat.dataFormatNameOf(split))
-      }
+      },
+      sources: sources.map((source) => (source.hasText
+        ? { name: source.name, text: source.text }
+        : { name: source.name, path: source.path }))
     });
-
-    return new FabricRecord([
-      ...(/** @type {FabricRecord} */ (record).entries()),
-      ['sources', new FabricArray(sources.map((source) => SystemFlan.toFabric(
-        source.hasText
-          ? { name: source.name, text: source.text }
-          : { name: source.name, path: source.path })))]
-    ]);
   }
 
   static {

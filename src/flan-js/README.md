@@ -59,7 +59,9 @@ order, each depending only on those before it:
   The fourteen datatypes are its concrete subclasses, `FabricArray` through
   `FabricUndefined`.
   The base also holds the registry of hash algorithms that `hash()`
-  looks up by name; `registerHashAlgorithm()` fills it.
+  looks up by name; `registerHashAlgorithm()` fills it. `JsValueUtil`
+  converts between plain JS values and Fabric values, for the
+  implementation's JS code which hands data to Flan code and takes it back.
 * `fval-syntax/` (`@this/fval-syntax`): `BaseParser` (recursive descent over
   tokens) and `BaseValueParser`, the abstract base of the value grammars: every
   value production, with the tag check (`_impl_checkTag()`) left to a subclass.

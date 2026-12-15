@@ -65,7 +65,7 @@ export class TtyOptions {
 
   /**
    * @type {object} These options as the `ttyPolicy` module takes them: its
-   * `tty` record, as plain JS (see `SystemFlan.toFabric()`).
+   * `tty` record, as plain JS (see `JsValueUtil.toFabric()`).
    */
   #policyOptions;
 

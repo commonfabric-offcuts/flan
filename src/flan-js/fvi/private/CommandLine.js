@@ -1,7 +1,7 @@
 import {
   CliTool, Exit, TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
-import { FabricArray, FabricBoolean, FabricString } from '@this/data-model';
+import { FabricString, JsValueUtil } from '@this/data-model';
 import {
   FlanArgError, FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
@@ -252,31 +252,6 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Converts a value of a parse's result to JS: a `string` to its text, a
-   * `boolean` to a JS boolean, and an `array` to an array of those.
-   *
-   * @param {*} value The value.
-   * @returns {*} The JS value.
-   */
-  static #jsOf(value) {
-    if (value instanceof FabricArray) {
-      const result = [];
-
-      for (let i = 0; i < value.length; i++) {
-        result.push(CommandLine.#jsOf(value.getElseNull(i)));
-      }
-
-      return result;
-    } else if (value instanceof FabricString) {
-      return value.value;
-    } else if (value instanceof FabricBoolean) {
-      return value.value;
-    }
-
-    throw FlanArgError.mustBe('value', 'a string, a boolean, or an array');
-  }
-
-  /**
    * Indicates whether something thrown by `core:options`' `parse()` is a
    * problem with the command line: a Flan error whose problem is one of the
    * catalog's `CommandOption*`.
@@ -331,7 +306,8 @@ evaluated; 2 for a usage error.`;
    *
    * @param {Array<string>} args The arguments.
    * @param {object} io The I/O environment, for reporting a usage error.
-   * @returns {{ options: Readonly<Record<string, *>>, rest: Array<string> }}
+   * @returns {{ options: Readonly<Record<string, *>>,
+   *   rest: ReadonlyArray<string> }}
    *   The options given, by key, each a string, an array of strings, or
    *   `true`; and the arguments after the options.
    */
@@ -348,7 +324,7 @@ evaluated; 2 for a usage error.`;
     try {
       result = /** @type {FabricRecord} */ (parse.call([
         description,
-        new FabricArray(args.map((arg) => new FabricString(arg)))
+        JsValueUtil.toFabric(args)
       ]));
     } catch (e) {
       if (CommandLine.#isUsageProblem(e)) {
@@ -358,16 +334,9 @@ evaluated; 2 for a usage error.`;
       throw e;
     }
 
-    const options = {};
-
-    for (const [key, value] of
-      /** @type {FabricRecord} */ (result.getElseNull('options')).entries()) {
-      options[key] = CommandLine.#jsOf(value);
-    }
-
     return {
-      options: Object.freeze(options),
-      rest:    CommandLine.#jsOf(result.getElseNull('args'))
+      options: JsValueUtil.fromFabric(result.getElseNull('options')),
+      rest:    JsValueUtil.fromFabric(result.getElseNull('args'))
     };
   }
 
