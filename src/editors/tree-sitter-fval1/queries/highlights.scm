@@ -5,16 +5,18 @@
 ; Format prefix
 (format_prefix) @keyword
 
-; Keys, properties, and message names
+; Keys, properties, and message names. A string that stands for a name (a
+; `quoted_name`) is colored as the name it is, rather than as a string.
 (property_identifier) @property
 (versioned_tag) @property
 (record_key (whole_number) @property)
+(record_key (quoted_name) @property)
 
 (message_literal
-  name: (member_identifier) @function.method)
+  name: [(member_identifier) (quoted_name)] @function.method)
 
 (keyword_argument
-  name: (member_identifier) @property)
+  name: [(member_identifier) (quoted_name)] @property)
 
 ; Literals
 (null_literal) @constant.builtin
@@ -30,8 +32,8 @@
 (symbol_literal) @string.special.symbol
 (symbol_literal (string) @string.special.symbol)
 
-(escape_sequence) @string.escape
-(line_continuation) @string.escape
+(string (escape_sequence) @string.escape)
+(string (line_continuation) @string.escape)
 
 (pickle_tag) @type
 (hash_tag) @type

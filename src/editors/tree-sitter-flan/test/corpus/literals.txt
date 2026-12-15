@@ -206,7 +206,7 @@ Pickles and messages
   (expression_statement
     (message_literal
       (message_prefix)
-      name: (string
+      name: (quoted_name
         (string_content))
       arguments: (arguments
         (int_literal))))
@@ -256,7 +256,7 @@ Arrays and records with Flan extensions
         value: (int_literal))
       (record_property
         key: (record_key
-          (string
+          (quoted_name
             (string_content)))
         value: (int_literal))
       (record_property

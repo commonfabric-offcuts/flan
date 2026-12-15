@@ -1,0 +1,44 @@
+// A name written as a string, or as `#ident("...")`, is colored as the name
+// written plainly would be in its place; a string that is a value is not.
+import { "a b": ab } from flan:core;
+//        ^ property
+class Point {
+  const x;
+  constructor(x) {}
+  public "op +"(p) => new Point(x + p.x);
+//        ^ function.method
+  public "get x"() => x;
+//        ^ function.method
+  static public "make it"() => class."other one"();
+//               ^ function.method
+//                                    ^ function.method
+  public go() => super."get x"();
+//                      ^ function.method
+}
+fn #ident("if")(#ident("x y"), "k w": kw) => 1;
+//         ^ function
+//                      ^ variable.parameter
+//                              ^ property
+const v = p."op +"(q);
+//           ^ function.method
+const w = p."get x";
+//           ^ property
+const m = #."op +"(1, "k w": 2);
+//           ^ function.method
+//                     ^ property
+const r = { "a b": 1, plain: 2 };
+//           ^ property
+const c = f("k w": 1);
+//           ^ property
+const z = #ident("a b") + #ident("Up");
+//                ^ variable
+//                                ^ type
+const s = "a b";
+//         ^ string
+const e = p."a\tb" + "a\tb";
+//            ^ property
+//                     ^ string.escape
+const y = @"a b";
+//          ^ string.special.symbol
+const t = #"x.Y@1"(1);
+//          ^ string
