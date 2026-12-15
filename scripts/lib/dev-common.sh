@@ -319,16 +319,19 @@ unset devUnrestricted devWantsHelp
 # machine (see "Prerequisites" in `docs/development/building.md`), and
 # project-local items, which `scripts/dev-install-deps` installs (into `out/`,
 # and into Playwright's and Cargo's caches). Both layers are grouped into
-# scopes, named as `scripts/dev-build` names what it builds, and as
-# `scripts/dev-test` names its browser run:
+# scopes, named as `scripts/dev-build` names what it builds, as
+# `scripts/dev-test` names its browser run, and, for the editor tooling under
+# `editors/`, `editors`:
 #
-# * `js`: Node and `npm`; the `npm` trees.
+# * `js`: Node and `npm`; the `npm` trees of the JS build and its checks.
 # * `sea`: what `js` has, and the Node for the standalone build.
 # * `browser`: what `js` has, and Playwright's Chromium.
 # * `rust`: the `rustup`-managed Rust toolchain (with no Homebrew `rust`
 #   formula); the Rust workspace's crates.
 # * `wasm`: what `rust` has, and the `wasm32-wasip2` target, `wasm-tools`,
 #   and `wasmtime`.
+# * `editors`: Node and `npm`; the editor tooling's `npm` tree, and the
+#   Tree-sitter CLI (`tree-sitter`) in it.
 #
 # `scripts/dev-check-prerequisites` and `scripts/dev-install-deps` take the
 # scopes as options. Every other script states exactly what it needs, with
@@ -346,7 +349,7 @@ unset devUnrestricted devWantsHelp
 #
 
 # Every scope, in order.
-allScopes=(js sea browser rust wasm)
+allScopes=(js sea browser rust wasm editors)
 
 # The system tools, in the order they are checked and installed: each may be
 # a precondition of those after it.
@@ -474,6 +477,10 @@ function scope-needs {
             scopeTools='rust wasm-target wasm-tools wasmtime'
             scopeItems='cargo'
             ;;
+        editors)
+            scopeTools='node'
+            scopeItems='npm:editors tree-sitter'
+            ;;
     esac
 }
 
@@ -482,6 +489,7 @@ function scope-needs {
 # a means of installing).
 function need-scope {
     case "$1" in
+        npm:editors|tree-sitter)         needScope='editors' ;;
         node|npm:*)                      needScope='js' ;;
         sea-node)                        needScope='sea' ;;
         playwright)                      needScope='browser' ;;
@@ -509,13 +517,13 @@ function scope-flags {
     done
 }
 
-# Handles a scope option (`--js`, `--sea`, `--browser`, `--rust`, or
-# `--wasm`) for the scripts that take them, adding the scope to `scopes`.
-# Returns nonzero if the argument is not a scope option.
+# Handles a scope option (`--js`, `--sea`, `--browser`, `--rust`, `--wasm`,
+# or `--editors`) for the scripts that take them, adding the scope to
+# `scopes`. Returns nonzero if the argument is not a scope option.
 function scope-option {
     case "$1" in
-        --js|--sea|--browser|--rust|--wasm) scopes+=("${1#--}") ;;
-        *)                                  return 1 ;;
+        --js|--sea|--browser|--rust|--wasm|--editors) scopes+=("${1#--}") ;;
+        *)                                            return 1 ;;
     esac
 }
 
@@ -647,9 +655,10 @@ function require-scope {
                 fi
                 require-npm-tree "${item#npm:}"
                 ;;
-            playwright) require-playwright-chromium ;;
-            sea-node)   require-sea-node ;;
-            cargo)      require-cargo-crates ;;
+            playwright)  require-playwright-chromium ;;
+            sea-node)    require-sea-node ;;
+            cargo)       require-cargo-crates ;;
+            tree-sitter) require-tree-sitter-cli ;;
         esac
     done
 }
@@ -1084,23 +1093,29 @@ function check-wasmtime {
 # separated; see "Dependency versions" in `docs/development/building.md`.
 #
 
-# The `npm` trees: the test tooling, the library tree that `scripts/dev-build`
-# assembles, the linter (`scripts/dev-lint`), and the typechecker
-# (`scripts/dev-typecheck`).
+# The `npm` trees of the JS build and its checks (the `js` scope's): the test
+# tooling, the library tree that `scripts/dev-build` assembles, the linter
+# (`scripts/dev-lint`), and the typechecker (`scripts/dev-typecheck`).
 npmTrees=(tester flan-js lint typecheck)
+
+# Every `npm` tree: those above, and the editor tooling's (the `editors`
+# scope's), which holds the Tree-sitter CLI.
+allNpmTrees=("${npmTrees[@]}" editors)
 
 # Sets `npmTreeHome` to the checked-in directory that holds the named `npm`
 # tree's lockfile (`package-lock.json`) and the source of its manifest: for
 # the test tooling, its own `package.json`; for the library tree, its
 # packages, each declaring its own external dependencies; for the linter and
-# the typechecker, a `package.json` of their own. The linter's follows the
-# major versions that the `lactoserv` project's linter uses. (It sets a
-# variable rather than printing, to spare the install checks that every dev
-# script makes at startup a subshell.)
+# the typechecker, a `package.json` of their own; for the editor tooling,
+# `editors/package.json`. The linter's follows the major versions that the
+# `lactoserv` project's linter uses. (It sets a variable rather than printing,
+# to spare the install checks that every dev script makes at startup a
+# subshell.)
 function npm-tree-home {
     case "$1" in
         tester|flan-js) npmTreeHome="${srcDir}/$1" ;;
         lint|typecheck)     npmTreeHome="${projectDir}/scripts/lib/$1" ;;
+        editors)            npmTreeHome="${projectDir}/editors" ;;
         *)
             echo "Unknown npm tree: $1" 1>&2
             return 1
@@ -1122,7 +1137,7 @@ function npm-tree-manifest {
     local home="${npmTreeHome}"
 
     case "${name}" in
-        tester|lint)
+        tester|lint|editors)
             cat "${home}/package.json"
             ;;
         flan-js)
@@ -1366,6 +1381,71 @@ function install-playwright-chromium {
 
 
 #
+# The Tree-sitter CLI
+#
+# The editor tooling's `npm` tree pins the `tree-sitter-cli` package, whose
+# version is the CLI's. The package holds no binary: its install script,
+# `install.js`, downloads the one for the platform from the Tree-sitter
+# project's release of that version, into the package's directory. Since no
+# install script runs during an `npm` install (`--ignore-scripts`), the
+# install step runs that one explicitly, as it fetches Playwright's browser.
+#
+
+# The installed `tree-sitter-cli` package, and the CLI binary that its install
+# script puts there. The editor tooling runs the binary directly (not the
+# package's `cli.js`, which only starts it).
+treeSitterCliDir="${outDir}/editors/node_modules/tree-sitter-cli"
+treeSitterCli="${treeSitterCliDir}/tree-sitter"
+
+# Where the Tree-sitter CLI keeps its cache (the parsers it compiles, and the
+# lock files it compiles them under), in place of the user's cache directory,
+# where a restricted run may not write.
+treeSitterCacheDir="${outDir}/editors/cache"
+
+# Runs the Tree-sitter CLI with the given arguments, with its cache under
+# `out/` (see `treeSitterCacheDir`). The CLI finds its cache directory by the
+# XDG convention, on macOS as on Linux.
+function run-tree-sitter {
+    XDG_CACHE_HOME="${treeSitterCacheDir}" "${treeSitterCli}" "$@"
+}
+
+# Whether the Tree-sitter CLI is in place: the binary is there and says it is
+# of the installed package's version. Runs the binary, which reaches nothing.
+function tree-sitter-cli-is-installed {
+    local manifest
+
+    [[ -x ${treeSitterCli} && -r ${treeSitterCliDir}/package.json ]] \
+        || return 1
+
+    manifest="$(< "${treeSitterCliDir}/package.json")"
+    [[ ${manifest} =~ \"version\":\ *\"([^\"]+)\" ]] || return 1
+
+    [[ "$("${treeSitterCli}" --version 2>/dev/null)" \
+        == "tree-sitter ${BASH_REMATCH[1]}"* ]]
+}
+
+# Notes Node as needed, and the Tree-sitter CLI as missing if it is not in
+# place.
+function require-tree-sitter-cli {
+    if ! require-tool node || ! tree-sitter-cli-is-installed; then
+        note-missing-item tree-sitter \
+            'Tree-sitter CLI (`tree-sitter`) in out/editors'
+    fi
+}
+
+# Network: downloads the Tree-sitter CLI binary with the installed package's
+# own install script, unless it is in place already. The editor tooling's
+# `npm` tree must be installed.
+function install-tree-sitter-cli {
+    if tree-sitter-cli-is-installed; then
+        return 0
+    fi
+
+    (cd "${treeSitterCliDir}" && node install.js)
+}
+
+
+#
 # The Node for the standalone build
 #
 
@@ -1550,7 +1630,7 @@ function remove-build-output {
         [[ -e ${entry} ]] || continue
         name="$(basename "${entry}")"
 
-        if [[ " ${npmTrees[*]} " == *" ${name} "* ]]; then
+        if [[ " ${allNpmTrees[*]} " == *" ${name} "* ]]; then
             keep='node_modules package.json package-lock.json'
         elif [[ ${name} == 'node-sea' ]]; then
             keep="$(basename "${seaNodeDistDir}")"

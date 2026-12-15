@@ -5,23 +5,39 @@
 # untouched.
 #
 # Usage:
-#     editors/tree-sitter-fval1/build-grammar.sh [path-to-tree-sitter]
+#     editors/tree-sitter-fval1/build-grammar.sh
+#
+# Runs the Tree-sitter CLI (`tree-sitter`) that `scripts/dev-install-deps`
+# installs into `out/editors/` (with `--editors`, or with no scope); if it is
+# not installed, says so, names that command, and exits nonzero. Runs with
+# networking denied; `--unrestricted` opts out (see "No networking" in
+# `docs/development/building.md`).
+
+. "$(dirname "$0")/../../scripts/lib/dev-common.sh" || exit "$?"
+
+for arg in "$@"; do
+  case "${arg}" in
+    --help|-h)
+      sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: ${arg}" 1>&2
+      exit 2
+      ;;
+  esac
+done
+
+require-scope editors
+exit-if-missing-deps
 
 set -euo pipefail
 
 scriptDir=$(cd "$(dirname "$0")" && pwd)
-repoRoot=$(cd "${scriptDir}/../.." && pwd)
-treeSitter="${1:-${TREE_SITTER:-tree-sitter}}"
-outDir="${repoRoot}/out/tree-sitter-fval1"
+grammarDir="${outDir}/tree-sitter-fval1"
 
-if ! command -v "${treeSitter}" >/dev/null 2>&1; then
-  echo "tree-sitter CLI not found: ${treeSitter}" >&2
-  echo "Install tree-sitter-cli or pass its path as the first argument." >&2
-  exit 1
-fi
-
-rm -rf "${outDir}"
-mkdir -p "${outDir}"
+rm -rf "${grammarDir}"
+mkdir -p "${grammarDir}"
 cp -R \
   "${scriptDir}/grammar.js" \
   "${scriptDir}/package.json" \
@@ -29,6 +45,6 @@ cp -R \
   "${scriptDir}/src" \
   "${scriptDir}/queries" \
   "${scriptDir}/test" \
-  "${outDir}/"
+  "${grammarDir}/"
 
-(cd "${outDir}" && "${treeSitter}" generate --abi=14)
+(cd "${grammarDir}" && run-tree-sitter generate --abi=14)

@@ -9,7 +9,7 @@
 # `docs/development/building.md`.
 #
 #     scripts/dev-install-deps [--js] [--sea] [--browser] [--rust] [--wasm] \
-#         [--prerequisites] [--dry-run] [--reinstall] \
+#         [--editors] [--prerequisites] [--dry-run] [--reinstall] \
 #         [--update[=<lockfile>] | --upgrade[=<lockfile>]]
 #
 # Installs what the given scopes need (see "First-time setup" in
@@ -33,13 +33,18 @@
 #   in source (`src/tester/build/SeaNodeRelease.js`).
 # * The crates of the Rust workspace (`--rust`, `--wasm`), for every target,
 #   at the versions its `Cargo.lock` pins, into Cargo's cache.
+# * The editor tooling's `npm` tree (`--editors`), `out/editors`, installed
+#   as the others are; and the Tree-sitter CLI (`tree-sitter`) in it, which
+#   the pinned `tree-sitter-cli` package's own install script downloads, run
+#   explicitly.
 #
 # First, it reports the system tools of the scopes, as
 # `scripts/dev-check-prerequisites` does. With `--prerequisites`, it installs
 # the missing ones first, by running that script with `--install` (which asks
 # before anything destructive, so run it from a terminal). Either way it then
 # installs each item whose own system tools are present (Node and `npm` for
-# the first three, the Rust toolchain for the crates), skips the others, and
+# the `npm` trees, Playwright's Chromium, the standalone build's Node, and the
+# Tree-sitter CLI; the Rust toolchain for the crates), skips the others, and
 # ends with one list of what is still missing at both layers and the command
 # that installs it, exiting nonzero if anything is.
 #
@@ -55,7 +60,8 @@
 # dependency. `--upgrade` first rewrites each lockfile with every dependency
 # at the newest version its declared range allows. Either takes the name of
 # one lockfile to rewrite, in place of all of them: an `npm` tree's (`tester`,
-# `flan-js`, `lint`, or `typecheck`), or `cargo` for the Rust workspace's.
+# `flan-js`, `lint`, `typecheck`, or `editors`), or `cargo` for the Rust
+# workspace's.
 # Either checks first that the registry it resolves versions from can be
 # reached, and stops at once if not. Either then installs as
 # above. These are the only operations that change a checked-in lockfile;
@@ -113,8 +119,9 @@ expand-scopes "${scopes[@]}"
 # Steps
 #
 # Each step is named by an item: `npm:<tree>` for an `npm` tree, `playwright`,
-# `sea-node`, or `cargo`. In dependency order: Playwright is installed from
-# the tester tree.
+# `sea-node`, `cargo`, or `tree-sitter`. In dependency order: Playwright is
+# installed from the tester tree, and the Tree-sitter CLI from the editor
+# tooling's.
 #
 
 items=()
@@ -158,10 +165,11 @@ fi
 # Prints what the given item is.
 function item-label {
     case "$1" in
-        npm:*)      echo "npm packages in out/${1#npm:}" ;;
-        playwright) echo $'Playwright\'s Chromium' ;;
-        sea-node)   echo 'Node for the standalone build' ;;
-        cargo)      echo 'Rust crates for src/flan-rust' ;;
+        npm:*)       echo "npm packages in out/${1#npm:}" ;;
+        playwright)  echo $'Playwright\'s Chromium' ;;
+        sea-node)    echo 'Node for the standalone build' ;;
+        cargo)       echo 'Rust crates for src/flan-rust' ;;
+        tree-sitter) echo 'Tree-sitter CLI (`tree-sitter`) in out/editors' ;;
     esac
 }
 
@@ -189,26 +197,31 @@ function item-command {
         cargo)
             echo 'cd src/flan-rust && cargo --locked fetch'
             ;;
+        tree-sitter)
+            echo 'cd out/editors/node_modules/tree-sitter-cli && node install.js'
+            ;;
     esac
 }
 
 # Whether the given item is in place. Reaches nothing.
 function item-is-installed {
     case "$1" in
-        npm:*)      npm-tree-is-installed "${1#npm:}" ;;
-        playwright) playwright-chromium-is-installed ;;
-        sea-node)   sea-node-is-installed ;;
-        cargo)      cargo-crates-are-installed ;;
+        npm:*)       npm-tree-is-installed "${1#npm:}" ;;
+        playwright)  playwright-chromium-is-installed ;;
+        sea-node)    sea-node-is-installed ;;
+        cargo)       cargo-crates-are-installed ;;
+        tree-sitter) tree-sitter-cli-is-installed ;;
     esac
 }
 
 # Network: installs the given item.
 function item-install {
     case "$1" in
-        npm:*)      install-npm-tree "${1#npm:}" ;;
-        playwright) install-playwright-chromium ;;
-        sea-node)   install-sea-node ;;
-        cargo)      install-cargo-crates ;;
+        npm:*)       install-npm-tree "${1#npm:}" ;;
+        playwright)  install-playwright-chromium ;;
+        sea-node)    install-sea-node ;;
+        cargo)       install-cargo-crates ;;
+        tree-sitter) install-tree-sitter-cli ;;
     esac
 }
 
