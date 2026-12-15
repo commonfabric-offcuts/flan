@@ -11,8 +11,11 @@ files).
   optional `fval1:` prefixes, signed number tokens, adjacent structured values,
   and all FVAL1 literal types).
 * `src/scanner.c`: external scanner for multi-line strings (`"""`).
-* `queries/`: `highlights.scm`, `brackets.scm`, and `indents.scm` (the single
-  copy of the queries, shared with [`../zed/`](../zed/) when staging).
+* `queries/`: `highlights.scm`, `brackets.scm`, `indents.scm`, and
+  `overrides.scm` (the single copy of the queries, shared with
+  [`../zed/`](../zed/) when staging). `overrides.scm` marks comments and
+  strings as Zed's `comment` and `string` scopes, in which `config.toml`'s
+  auto-closing `"` is off.
 * `test/corpus/`: Tree-sitter corpus tests covering FVAL1 syntax.
 * `test/highlight/`: Tree-sitter highlight tests of `queries/highlights.scm`,
   in particular that a name written as a string (`#."op +"(1)`,

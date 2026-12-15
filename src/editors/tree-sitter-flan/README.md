@@ -13,9 +13,11 @@ queries for Flan, following the
   breaks, `---` doc comments, multi-line strings (`"""`), and single-line and
   multi-line templates (including declared hole markers such as ```` ```$$ ````
   and nested interpolation).
-* `queries/`: `highlights.scm`, `brackets.scm`, `indents.scm`, and
-  `outline.scm` (the single copy of the queries, shared with
-  [`../zed/`](../zed/) when staging).
+* `queries/`: `highlights.scm`, `brackets.scm`, `indents.scm`, `outline.scm`,
+  and `overrides.scm` (the single copy of the queries, shared with
+  [`../zed/`](../zed/) when staging). `overrides.scm` marks comments, strings,
+  and templates as Zed's `comment` and `string` scopes, in which
+  `config.toml`'s auto-closing `"` and `` ` `` are off.
 * `test/corpus/`: Tree-sitter corpus tests covering Flan constructs.
 * `test/highlight/`: Tree-sitter highlight tests of `queries/highlights.scm`,
   in particular that a name written as a string (`x."op +"(1)`,
@@ -24,7 +26,7 @@ queries for Flan, following the
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-flan/`
   and runs `tree-sitter generate --abi=14` there.
 * `check-repo-flan.sh`: builds into `out/tree-sitter-flan/`, runs the corpus and
-  highlight tests, validates all four query files, and parses every `.flan` file
+  highlight tests, validates all five query files, and parses every `.flan` file
   in `src/flan-system/`, `conformance/flan/`, and `docs/`.
 
 ## Grammar scope
